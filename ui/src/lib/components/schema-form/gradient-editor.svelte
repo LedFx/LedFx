@@ -91,11 +91,12 @@
 			onchange={(color) => change(current, { color })}
 		/>
 		<NumberInput
-			aria-label={m.gradient_editor_percent({ number: place })}
+			aria-label={m.gradient_editor_share({ number: place })}
 			value={current.at}
 			min={0}
 			max={100}
-			class="w-16"
+			percentOf={100}
+			class="w-18"
 			keeps
 			onchange={(at) => change(current, { at: at! })}
 		/>

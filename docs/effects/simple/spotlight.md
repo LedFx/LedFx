@@ -19,9 +19,9 @@ The general idea is to have a base spawn rate of spots, even when no music is pl
 
 ## Settings
 
-### Size of a spot (%)
+### Size of a spot
 
-Relative spotlight width in percent of strip length. Lower values create narrow, punchy highlights
+How much of the strip one spot covers, as a percentage of its length. Lower values create narrow, punchy highlights
 
 ![Narrow width](../../_static/effects/simple/spotlight/narrow_width.png)
 
@@ -40,10 +40,10 @@ The effect ships with three built-in presets:
 
 | Preset                  | Size of a spot | Fade time | Most spots | Use the gradient | Color speed | Colors in a spot |
 |-------------------------|------------|-----------|------------------|--------------|----------------|-----------------|
-| Reset / Standard Values | 8%         | 0.8s      | 28               | Yes          | 0.12           | 0.08            |
-| Club Smooth             | 8%         | 0.45s     | 34               | Yes          | 0.18           | 0.1             |
-| Club Drop Max           | 4%         | 0.2s      | 96               | Yes          | 0.35           | 0.18            |
-| Small Spotlights        | 2%         | 0.15s     | 128              | Yes          | 0.12           | 0.08            |
+| Reset / Standard Values | 8%         | 0.8s      | 28               | Yes          | 0.12           | 8%              |
+| Club Smooth             | 8%         | 0.45s     | 34               | Yes          | 0.18           | 10%             |
+| Club Drop Max           | 4%         | 0.2s      | 96               | Yes          | 0.35           | 18%             |
+| Small Spotlights        | 2%         | 0.15s     | 128              | Yes          | 0.12           | 8%              |
 
 These are available through the normal LedFx preset system.
 

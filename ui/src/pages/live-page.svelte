@@ -101,6 +101,7 @@
 						min={field.min}
 						max={field.max}
 						step={field.step}
+						percentOf={field.percentOf}
 						onchange={(value) => draft.set(field.key, value)}
 					/>
 				</div>

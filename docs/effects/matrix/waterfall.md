@@ -47,10 +47,10 @@ Lower values create faster scrolling, higher values create slower, more gradual 
 
 Adds a fade effect to the waterfall as it scrolls away from the source position.
 
-- **Default**: 0.0 (no fade)
-- **Range**: 0.0 to 1.0
+- **Default**: 0% (no fade)
+- **Range**: 0% to 100%
 
-At 0.0, there is no fading and the full scrolling history is visible. At 1.0, maximum fade is applied, creating a gradient fade toward the background color.
+At 0%, there is no fading and the full scrolling history is visible. At 100%, maximum fade is applied, creating a gradient fade toward the background color.
 
 ### Fall from the middle
 
@@ -80,4 +80,4 @@ Using max makes the effect more responsive to peaks and transients, while mean p
 These settings only apply while **Fade out** is above 0
 
 - **Background color**: Sets the color that the waterfall fades toward, default is Black
-- **Background brightness**: Controls the brightness of the background, default is 1.0
+- **Background brightness**: Controls the brightness of the background, default is 100%

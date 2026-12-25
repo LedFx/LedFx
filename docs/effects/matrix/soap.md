@@ -32,7 +32,7 @@ The Soap effect includes a few unique controls:
 
 ![Soap settings](../../_static/effects/matrix/soap/soap_settings.png)
 
-- **Smear** — Controls density and size of the applied smear, below are examples using 0, 0.5 and 1
+- **Smear** — Controls density and size of the applied smear, below are examples using 0, 50% and 100%
 
 ```{image} /_static/effects/matrix/soap/density_0.png
 :width: 200px

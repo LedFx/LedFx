@@ -35,7 +35,8 @@ class MeltSparkle(AudioReactiveEffect, HSVEffect):
             CoercedFloat,
             InForms(
                 help="How much the bass speeds up the bright stripes, shifts their "
-                "colors and makes them swell."
+                "colors and makes them swell.",
+                percent_of=1,
             ),
         ] = Field(0.5, description="Audio Reactive modifier", ge=0.0001, le=1)
         bg_bright: Annotated[
@@ -43,6 +44,7 @@ class MeltSparkle(AudioReactiveEffect, HSVEffect):
             InForms(
                 title="Brightness of the stripes",
                 help="Lower lets the white flashes stand out more.",
+                percent_of=1,
             ),
         ] = Field(0.4, description="Brightness of the melt effect", ge=0, le=1)
         lava_width: Annotated[
@@ -50,6 +52,7 @@ class MeltSparkle(AudioReactiveEffect, HSVEffect):
             InForms(
                 title="Width of the stripes",
                 help="Higher leaves less darkness between them.",
+                percent_of=1,
             ),
         ] = Field(0.5, description="Size of the melting lava sections", ge=0, le=1)
         strobe_threshold: Annotated[
@@ -58,6 +61,7 @@ class MeltSparkle(AudioReactiveEffect, HSVEffect):
                 title="Threshold for flashes",
                 help="How loud the high sounds have to be for a flash. Lower gives "
                 "more of them.",
+                percent_of=1,
             ),
         ] = Field(
             0.75,
@@ -77,7 +81,8 @@ class MeltSparkle(AudioReactiveEffect, HSVEffect):
             CoercedFloat,
             InForms(
                 title="Length of a flash",
-                help="At 0 it is one LED, and at 1 nearly the whole light.",
+                help="At 0 it is one LED, and at 100% nearly the whole light.",
+                percent_of=1,
             ),
         ] = Field(
             0.3,

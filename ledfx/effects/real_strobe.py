@@ -83,8 +83,9 @@ class Strobe(AudioReactiveEffect, GradientEffect):
             InForms(
                 title="Color step",
                 help="How far each new color of the large flash is from the last one "
-                "in the gradient: at 0.25, a quarter of it. At 0 it keeps one "
+                "in the gradient: at 25%, a quarter of it. At 0 it keeps one "
                 "color.",
+                percent_of=1,
             ),
         ] = Field(
             0.0625, description="Amount of color change per bass strobe", ge=0, le=0.25

@@ -47,6 +47,7 @@ class Water(AudioReactiveEffect, HSVEffect):
                 title="Glow between the ripples",
                 help="Higher keeps the light brighter where there is no ripple. Below "
                 "0 it is darker, and only high ripples show.",
+                percent_of=1,
             ),
         ] = Field(0.12, description="Vertical Shift", ge=-0.2, le=1)
         bass_size: Annotated[

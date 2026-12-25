@@ -38,7 +38,8 @@ class BarAudioEffect(AudioReactiveEffect, GradientEffect):
             CoercedFloat,
             InForms(
                 title="Shift against the beat",
-                help="Shows everything earlier: at 0.5, by half a beat.",
+                help="Shows everything earlier: at 50%, by half a beat.",
+                percent_of=1,
             ),
         ] = Field(0, description="Offset the beat", ge=0.0, le=1.0)
         # if add 4, to skip every bar, a bit of extra work is required in audio.py

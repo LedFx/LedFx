@@ -90,7 +90,8 @@ class ScanAndFlareAudioEffect(AudioReactiveEffect, GradientEffect):
             CoercedFloat,
             InForms(
                 title="Size of the sparks",
-                help="Compared to the bar: at 0.1, a tenth of its length.",
+                help="Compared to the length of the bar.",
+                percent_of=1,
             ),
         ] = Field(0.1, description="of scan size ", ge=0.01, le=0.3)
         sparkles_time: Annotated[
@@ -106,6 +107,7 @@ class ScanAndFlareAudioEffect(AudioReactiveEffect, GradientEffect):
                 title="Threshold for sparks",
                 help="How loud the sound has to be for sparks. Lower gives more of "
                 "them.",
+                percent_of=1,
             ),
         ] = Field(0.6, description="level to trigger", ge=0.1, le=0.9)
         color_scan: RunnerColor = Field("#FF0000", description="Color of scan")

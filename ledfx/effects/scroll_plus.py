@@ -49,7 +49,8 @@ class ScrollAudioEffect(AudioReactiveEffect):
             CoercedFloat,
             InForms(
                 help="Higher leaves out more of the quiet sounds. At 0 every sound "
-                "shows."
+                "shows.",
+                percent_of=1,
             ),
         ] = Field(
             0.0,

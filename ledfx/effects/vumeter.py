@@ -66,7 +66,10 @@ class VuMeterAudioEffect(AudioReactiveEffect):
         ] = Field("#FFFFFF", description="Color of peak inidicator")
         peak_percent: Annotated[
             CoercedInt,
-            InForms(help="How much of the light each mark covers. 0: no marks."),
+            InForms(
+                help="How much of the light each mark covers. 0: no marks.",
+                percent_of=100,
+            ),
         ] = Field(
             1,
             description="% size of peak indicator that follows the filtered volume",
@@ -77,8 +80,9 @@ class VuMeterAudioEffect(AudioReactiveEffect):
             CoercedFloat,
             InForms(
                 title="Too loud from",
-                help="The volume from which the bar has the color of too loud. 1 is "
-                "as loud as it gets.",
+                help="The volume from which the bar has the color of too loud. 100% is"
+                " as loud as it gets.",
+                percent_of=1,
             ),
         ] = Field(0.8, description="Cut off limit for max volume warning", ge=0, le=1)
 

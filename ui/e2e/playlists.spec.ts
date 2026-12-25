@@ -171,7 +171,7 @@ test('says at each setting why it can’t be saved', async ({ page, request }) =
 
 	// What only LedFx can tell, it says at the setting that it names.
 	await settings.getByRole('button', { name: 'Advanced' }).click();
-	const shortest = settings.getByRole('spinbutton', { name: 'Shortest time (%)' });
+	const shortest = settings.getByRole('spinbutton', { name: 'Shortest time' });
 	await shortest.fill('200');
 	await shortest.press('Tab');
 	await save.click();

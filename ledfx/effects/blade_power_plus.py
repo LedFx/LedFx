@@ -32,6 +32,7 @@ class BladePowerPlus(AudioReactiveEffect, HSVEffect):
             InForms(
                 title="Afterglow",
                 help="How long the bar glows after a beat. Higher is longer.",
+                percent_of=1,
             ),
         ] = Field(0.7, description="Rate of color decay", ge=0, le=1)
         multiplier: Annotated[
@@ -39,6 +40,7 @@ class BladePowerPlus(AudioReactiveEffect, HSVEffect):
             InForms(
                 title="Reactivity",
                 help="How far the bar jumps with the sound. At 0 there is none.",
+                percent_of=1,
             ),
         ] = Field(
             0.5, description="Make the reactive bar bigger/smaller", ge=0.0, le=1.0

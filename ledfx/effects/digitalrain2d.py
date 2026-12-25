@@ -151,9 +151,10 @@ class DigitalRain2d(Twod, GradientEffect):
         width: Annotated[
             CoercedInt,
             InForms(
-                title="Width of a line (%)",
+                title="Width of a line",
                 help="How much of the matrix one line takes from left to right. It is "
                 "one LED at least.",
+                percent_of=100,
             ),
         ] = Field(1, description="Width of code lines as % of matrix", ge=1, le=30)
         run_seconds: Annotated[
@@ -171,9 +172,10 @@ class DigitalRain2d(Twod, GradientEffect):
         tail: Annotated[
             CoercedInt,
             InForms(
-                title="Length of the tail (%)",
+                title="Length of the tail",
                 help="How much of the matrix the tail of a line covers from top to "
                 "bottom.",
+                percent_of=100,
             ),
         ] = Field(
             67, description="Code line tail length as a % of the matrix", ge=1, le=100

@@ -62,6 +62,7 @@ class Imagespin(Twod):
                 title="Reactivity",
                 help="How much the picture grows with the sound, and turns while Spin "
                 "is on. At 0 the sound changes nothing.",
+                percent_of=1,
             ),
         ] = Field(
             0.5,
@@ -74,8 +75,9 @@ class Imagespin(Twod):
             InForms(
                 title="Smallest size",
                 help="How much of the matrix's width and height the picture may fill "
-                "in silence: at 0.3, a third. A picture with fewer pixels than that "
-                "is not enlarged.",
+                "in silence. A picture with fewer pixels than that is not "
+                "enlarged.",
+                percent_of=1,
             ),
         ] = Field(
             0.3, description="The minimum size multiplier for the image", ge=0.0, le=1.0

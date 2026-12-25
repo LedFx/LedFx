@@ -46,6 +46,7 @@ class ColorChord(AudioReactiveEffect):
                 title="Threshold",
                 help="A note weaker than this only glows faintly. The light is dark "
                 "when all notes together are weaker.",
+                percent_of=1,
             ),
         ] = Field(
             0.04,
@@ -70,7 +71,8 @@ class ColorChord(AudioReactiveEffect):
             CoercedFloat,
             InForms(
                 help="Higher is softer and calmer: more of the last picture stays in "
-                "the next."
+                "the next.",
+                percent_of=1,
             ),
         ] = Field(0.3, description="How much of the last frame stays", ge=0.0, le=0.95)
         gap: Annotated[bool, InForms(help="A dark LED between the notes.")] = Field(

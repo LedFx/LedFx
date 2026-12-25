@@ -69,6 +69,7 @@ class Filter(AudioReactiveEffect, GradientEffect):
                 title="Brightness boost",
                 help="Makes sounds of medium loudness brighter too. 0: as bright as "
                 "they are loud.",
+                percent_of=1,
             ),
         ] = Field(
             0.0,

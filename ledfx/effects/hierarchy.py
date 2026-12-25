@@ -43,7 +43,8 @@ class Hierarchy(AudioReactiveEffect):
             CoercedFloat,
             InForms(
                 help="Makes sounds of medium loudness brighter too. 0: as bright as "
-                "they are loud."
+                "they are loud.",
+                percent_of=1,
             ),
         ] = Field(
             0.0,
@@ -56,6 +57,7 @@ class Hierarchy(AudioReactiveEffect):
             InForms(
                 title="Threshold for the bass",
                 help="While the bass is quieter than this, the light follows the mids.",
+                percent_of=1,
             ),
         ] = Field(
             0.05,
@@ -69,6 +71,7 @@ class Hierarchy(AudioReactiveEffect):
                 title="Threshold for the mids",
                 help="While the mids are quieter than this too, the light follows the "
                 "highs.",
+                percent_of=1,
             ),
         ] = Field(
             0.05,

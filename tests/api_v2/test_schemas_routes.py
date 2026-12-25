@@ -53,6 +53,7 @@ from ledfx.configuration.fields import (
     X_CHOICE_HELP,
     X_LABELS,
     X_LEADS,
+    X_PERCENT_OF,
     X_REQUIRED_WHEN,
     in_forms,
 )
@@ -218,6 +219,7 @@ def _as_v2_says(v1_schema: object, model: type[BaseModel]) -> dict[str, object]:
             X_LABELS: shown.labels,
             X_CHOICE_HELP: shown.choice_help,
             X_LEADS: shown.leads or None,
+            X_PERCENT_OF: shown.percent_of,
         }
         settings[name] = {
             **as_dict(settings[name]),
@@ -816,6 +818,44 @@ async def test_a_setting_that_does_something_else_in_each_effect_says_what(
     shared = [names for names in effects_by_text.values() if len(names) > 1]
     the_same = [["effect/scan.speed", "effect/scan_and_flare.speed"]]
     assert shared == (the_same if setting == "speed" else [])
+
+
+# From 0 to 1, or a part of that, and still no share of anything.
+_PLAIN_NUMBERS = {
+    "effect/melt_and_sparkle.strobe_rate",
+    "effect/plasma2d.density_vertical",
+    "effect/plasma2d.lower",
+    "effect/plasma2d.radius",
+    "effect/plasma2d.twist",
+    "effect/radial.rotation",
+    "effect/radial.spin",
+    "effect/radial.star",
+    "effect/texter2d.value_option_1",
+}
+
+
+async def test_a_share_is_shown_as_a_percentage(v2_client: Client) -> None:
+    """A new setting from 0 to 1 is a share, a speed, a time, or in the list above."""
+    in_forms = await _settings_in_forms(v2_client)
+    up_to_1 = {
+        name: setting
+        for name, setting in in_forms.items()
+        if setting.get("type") == "number"
+        and isinstance(maximum := setting.get("maximum"), (int, float))
+        and maximum <= 1
+    }
+    marked = {name for name, setting in in_forms.items() if X_PERCENT_OF in setting}
+    plain = {
+        name
+        for name, setting in up_to_1.items()
+        if name not in marked
+        and not re.search(r"speed|\(seconds\)", str(setting["title"]), re.IGNORECASE)
+    }
+    assert plain == _PLAIN_NUMBERS
+    assert in_forms["config/core.global_brightness"][X_PERCENT_OF] == 1
+    assert in_forms["effect/spotlight.spot_width"][X_PERCENT_OF] == 100
+    # The unit stands behind the number, so not in the name too.
+    assert [name for name in marked if "%)" in str(in_forms[name]["title"])] == []
 
 
 async def test_every_time_in_a_form_says_its_unit(v2_client: Client) -> None:

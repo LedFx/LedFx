@@ -41,6 +41,7 @@ test('play live: scenes, a playlist, brightness and lights off, also on a second
 	const before = await brightness.getAttribute('aria-valuenow');
 	await brightness.press('ArrowLeft');
 	await expect(brightness).not.toHaveAttribute('aria-valuenow', before!);
+	await expect(brightness).toHaveAttribute('aria-valuetext', '99%');
 	await expect(other.getByRole('slider')).not.toHaveAttribute('aria-valuenow', before!);
 	await brightness.press('ArrowRight');
 	await expect(other.getByRole('slider')).toHaveAttribute('aria-valuenow', before!);

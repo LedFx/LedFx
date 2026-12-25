@@ -60,14 +60,16 @@ class Radial2d(Twod):
             CoercedFloat,
             InForms(
                 title="Middle, from left to right",
-                help="0 is the left edge and 1 the right one.",
+                help="0% is the left edge and 100% the right one.",
+                percent_of=1,
             ),
         ] = Field(0.5, description="X offset for center point", ge=0.0, le=1.0)
         y_offset: Annotated[
             CoercedFloat,
             InForms(
                 title="Middle, from top to bottom",
-                help="0 is the top and 1 the bottom.",
+                help="0% is the top and 100% the bottom.",
+                percent_of=1,
             ),
         ] = Field(0.5, description="Y offset for center point", ge=0.0, le=1.0)
         twist: Annotated[

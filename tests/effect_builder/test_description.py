@@ -6,7 +6,7 @@ import re
 import numpy as np
 import pytest
 
-from ledfx.configuration.fields import RUNTIME_CONTEXT
+from ledfx.configuration.fields import RUNTIME_CONTEXT, X_PERCENT_OF
 from ledfx.effect_builder.description import (
     COMMON_SETTINGS,
     MAX_DIALS,
@@ -535,6 +535,7 @@ def test_a_number_says_its_range_and_how_far_it_varies() -> None:
         "title": "Width",
         "description": "How much of the light one wave takes",
         X_VARIES: "time",
+        X_PERCENT_OF: 1,
     }
     varies = {name: schema.get(X_VARIES) for name, schema in _schemas().items()}
     assert varies["solid.brightness"] == "pixel"

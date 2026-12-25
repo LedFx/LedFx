@@ -27,11 +27,12 @@
         },
         "brightness": {
           "title": "Brightness",
-          "description": "At 0.5, all that the effect shows is half as bright.",
+          "description": "At 50%, all that the effect shows is half as bright.",
           "type": "number",
           "default": 1.0,
           "minimum": 0.0,
-          "maximum": 1.0
+          "maximum": 1.0,
+          "x-ledfx-percent-of": 1
         },
         "background_color": {
           "title": "Background color",
@@ -46,7 +47,8 @@
           "type": "number",
           "default": 1.0,
           "minimum": 0.0,
-          "maximum": 1.0
+          "maximum": 1.0,
+          "x-ledfx-percent-of": 1
         },
         "diag": {
           "title": "Show the frame rate",
@@ -180,11 +182,12 @@
         },
         "brightness": {
           "title": "Brightness",
-          "description": "At 0.5, all that the effect shows is half as bright.",
+          "description": "At 50%, all that the effect shows is half as bright.",
           "type": "number",
           "default": 1.0,
           "minimum": 0.0,
-          "maximum": 1.0
+          "maximum": 1.0,
+          "x-ledfx-percent-of": 1
         },
         "background_color": {
           "title": "Background color",
@@ -199,7 +202,8 @@
           "type": "number",
           "default": 1.0,
           "minimum": 0.0,
-          "maximum": 1.0
+          "maximum": 1.0,
+          "x-ledfx-percent-of": 1
         },
         "diag": {
           "title": "Show the frame rate",
@@ -339,11 +343,12 @@
         },
         "brightness": {
           "title": "Brightness",
-          "description": "At 0.5, all that the effect shows is half as bright.",
+          "description": "At 50%, all that the effect shows is half as bright.",
           "type": "number",
           "default": 1.0,
           "minimum": 0.0,
-          "maximum": 1.0
+          "maximum": 1.0,
+          "x-ledfx-percent-of": 1
         },
         "background_color": {
           "title": "Background color",
@@ -358,7 +363,8 @@
           "type": "number",
           "default": 1.0,
           "minimum": 0.0,
-          "maximum": 1.0
+          "maximum": 1.0,
+          "x-ledfx-percent-of": 1
         },
         "diag": {
           "title": "Show the frame rate",
@@ -454,11 +460,12 @@
         },
         "color_step": {
           "title": "Color step",
-          "description": "How far each new color is from the last one in the gradient: at 0.25, a quarter of it.",
+          "description": "How far each new color is from the last one in the gradient: at 25%, a quarter of it.",
           "type": "number",
           "default": 0.125,
           "minimum": 0.0625,
-          "maximum": 0.5
+          "maximum": 0.5,
+          "x-ledfx-percent-of": 1
         },
         "beat_skip": {
           "title": "Skip beats",
@@ -478,11 +485,12 @@
         },
         "beat_offset": {
           "title": "Shift against the beat",
-          "description": "Shows everything earlier: at 0.5, by half a beat.",
+          "description": "Shows everything earlier: at 50%, by half a beat.",
           "type": "number",
           "default": 0,
           "minimum": 0.0,
-          "maximum": 1.0
+          "maximum": 1.0,
+          "x-ledfx-percent-of": 1
         },
         "skip_every": {
           "title": "Beats to skip in a row",
@@ -542,11 +550,12 @@
         },
         "brightness": {
           "title": "Brightness",
-          "description": "At 0.5, all that the effect shows is half as bright.",
+          "description": "At 50%, all that the effect shows is half as bright.",
           "type": "number",
           "default": 1.0,
           "minimum": 0.0,
-          "maximum": 1.0
+          "maximum": 1.0,
+          "x-ledfx-percent-of": 1
         },
         "background_brightness": {
           "title": "Background brightness",
@@ -554,7 +563,8 @@
           "type": "number",
           "default": 1.0,
           "minimum": 0.0,
-          "maximum": 1.0
+          "maximum": 1.0,
+          "x-ledfx-percent-of": 1
         },
         "diag": {
           "title": "Show the frame rate",
@@ -640,7 +650,8 @@
           "type": "number",
           "default": 0.7,
           "minimum": 0,
-          "maximum": 1
+          "maximum": 1,
+          "x-ledfx-percent-of": 1
         },
         "multiplier": {
           "title": "Reactivity",
@@ -648,7 +659,8 @@
           "type": "number",
           "default": 0.5,
           "minimum": 0.0,
-          "maximum": 1.0
+          "maximum": 1.0,
+          "x-ledfx-percent-of": 1
         },
         "background_color": {
           "title": "Background color",
@@ -731,11 +743,12 @@
         },
         "brightness": {
           "title": "Brightness",
-          "description": "At 0.5, all that the effect shows is half as bright.",
+          "description": "At 50%, all that the effect shows is half as bright.",
           "type": "number",
           "default": 1.0,
           "minimum": 0.0,
-          "maximum": 1.0
+          "maximum": 1.0,
+          "x-ledfx-percent-of": 1
         },
         "background_color": {
           "title": "Background color",
@@ -750,7 +763,8 @@
           "type": "number",
           "default": 1.0,
           "minimum": 0.0,
-          "maximum": 1.0
+          "maximum": 1.0,
+          "x-ledfx-percent-of": 1
         },
         "diag": {
           "title": "Show the frame rate",
@@ -997,11 +1011,12 @@
         },
         "brightness": {
           "title": "Brightness",
-          "description": "At 0.5, all that the effect shows is half as bright.",
+          "description": "At 50%, all that the effect shows is half as bright.",
           "type": "number",
           "default": 1.0,
           "minimum": 0.0,
-          "maximum": 1.0
+          "maximum": 1.0,
+          "x-ledfx-percent-of": 1
         },
         "background_color": {
           "title": "Background color",
@@ -1016,7 +1031,8 @@
           "type": "number",
           "default": 1.0,
           "minimum": 0.0,
-          "maximum": 1.0
+          "maximum": 1.0,
+          "x-ledfx-percent-of": 1
         },
         "diag": {
           "title": "Show the frame rate",
@@ -1108,11 +1124,12 @@
         },
         "mask_cutoff": {
           "title": "Cut-off of the mask",
-          "description": "At 1 the two lights mix by how bright the mask is. Below 1 each place shows one of them, and the lower it is, the brighter the mask has to be for the foreground.",
+          "description": "At 100% the two lights mix by how bright the mask is. Below that each place shows one of them, and the lower it is, the brighter the mask has to be for the foreground.",
           "type": "number",
           "default": 1.0,
           "minimum": 0.01,
-          "maximum": 1.0
+          "maximum": 1.0,
+          "x-ledfx-percent-of": 1
         }
       },
       "additionalProperties": true
@@ -1169,11 +1186,12 @@
         },
         "brightness": {
           "title": "Brightness",
-          "description": "At 0.5, all that the effect shows is half as bright.",
+          "description": "At 50%, all that the effect shows is half as bright.",
           "type": "number",
           "default": 1.0,
           "minimum": 0.0,
-          "maximum": 1.0
+          "maximum": 1.0,
+          "x-ledfx-percent-of": 1
         },
         "background_color": {
           "title": "Background color",
@@ -1188,7 +1206,8 @@
           "type": "number",
           "default": 1.0,
           "minimum": 0.0,
-          "maximum": 1.0
+          "maximum": 1.0,
+          "x-ledfx-percent-of": 1
         },
         "diag": {
           "title": "Show the frame rate",
@@ -1268,7 +1287,8 @@
           "type": "number",
           "default": 0.5,
           "minimum": 1e-05,
-          "maximum": 1.0
+          "maximum": 1.0,
+          "x-ledfx-percent-of": 1
         }
       },
       "additionalProperties": true
@@ -1324,11 +1344,12 @@
         },
         "brightness": {
           "title": "Brightness",
-          "description": "At 0.5, all that the effect shows is half as bright.",
+          "description": "At 50%, all that the effect shows is half as bright.",
           "type": "number",
           "default": 1.0,
           "minimum": 0.0,
-          "maximum": 1.0
+          "maximum": 1.0,
+          "x-ledfx-percent-of": 1
         },
         "background_color": {
           "title": "Background color",
@@ -1343,7 +1364,8 @@
           "type": "number",
           "default": 1.0,
           "minimum": 0.0,
-          "maximum": 1.0
+          "maximum": 1.0,
+          "x-ledfx-percent-of": 1
         },
         "diag": {
           "title": "Show the frame rate",
@@ -1465,11 +1487,12 @@
         },
         "brightness": {
           "title": "Brightness",
-          "description": "At 0.5, all that the effect shows is half as bright.",
+          "description": "At 50%, all that the effect shows is half as bright.",
           "type": "number",
           "default": 1.0,
           "minimum": 0.0,
-          "maximum": 1.0
+          "maximum": 1.0,
+          "x-ledfx-percent-of": 1
         },
         "background_color": {
           "title": "Background color",
@@ -1484,7 +1507,8 @@
           "type": "number",
           "default": 1.0,
           "minimum": 0.0,
-          "maximum": 1.0
+          "maximum": 1.0,
+          "x-ledfx-percent-of": 1
         },
         "diag": {
           "title": "Show the frame rate",
@@ -1663,11 +1687,12 @@
         },
         "brightness": {
           "title": "Brightness",
-          "description": "At 0.5, all that the effect shows is half as bright.",
+          "description": "At 50%, all that the effect shows is half as bright.",
           "type": "number",
           "default": 1.0,
           "minimum": 0.0,
-          "maximum": 1.0
+          "maximum": 1.0,
+          "x-ledfx-percent-of": 1
         },
         "background_color": {
           "title": "Background color",
@@ -1682,7 +1707,8 @@
           "type": "number",
           "default": 1.0,
           "minimum": 0.0,
-          "maximum": 1.0
+          "maximum": 1.0,
+          "x-ledfx-percent-of": 1
         },
         "diag": {
           "title": "Show the frame rate",
@@ -1709,7 +1735,8 @@
           "type": "number",
           "default": 0.04,
           "minimum": 0.0,
-          "maximum": 0.5
+          "maximum": 0.5,
+          "x-ledfx-percent-of": 1
         },
         "level_decay_s": {
           "title": "Time to follow quieter music (seconds)",
@@ -1725,7 +1752,8 @@
           "type": "number",
           "default": 0.3,
           "minimum": 0.0,
-          "maximum": 0.95
+          "maximum": 0.95,
+          "x-ledfx-percent-of": 1
         },
         "gap": {
           "title": "Gap",
@@ -1786,11 +1814,12 @@
         },
         "brightness": {
           "title": "Brightness",
-          "description": "At 0.5, all that the effect shows is half as bright.",
+          "description": "At 50%, all that the effect shows is half as bright.",
           "type": "number",
           "default": 1.0,
           "minimum": 0.0,
-          "maximum": 1.0
+          "maximum": 1.0,
+          "x-ledfx-percent-of": 1
         },
         "background_color": {
           "title": "Background color",
@@ -1805,7 +1834,8 @@
           "type": "number",
           "default": 1.0,
           "minimum": 0.0,
-          "maximum": 1.0
+          "maximum": 1.0,
+          "x-ledfx-percent-of": 1
         },
         "diag": {
           "title": "Show the frame rate",
@@ -1942,7 +1972,8 @@
           "type": "number",
           "default": 0.5,
           "minimum": 0.0,
-          "maximum": 1.0
+          "maximum": 1.0,
+          "x-ledfx-percent-of": 1
         },
         "gradient_scale": {
           "title": "Width of the rings",
@@ -2046,11 +2077,12 @@
         },
         "brightness": {
           "title": "Brightness",
-          "description": "At 0.5, all that the effect shows is half as bright.",
+          "description": "At 50%, all that the effect shows is half as bright.",
           "type": "number",
           "default": 1.0,
           "minimum": 0.0,
-          "maximum": 1.0
+          "maximum": 1.0,
+          "x-ledfx-percent-of": 1
         },
         "background_color": {
           "title": "Background color",
@@ -2065,7 +2097,8 @@
           "type": "number",
           "default": 1.0,
           "minimum": 0.0,
-          "maximum": 1.0
+          "maximum": 1.0,
+          "x-ledfx-percent-of": 1
         },
         "diag": {
           "title": "Show the frame rate",
@@ -2145,7 +2178,8 @@
           "type": "number",
           "default": 0.25,
           "minimum": 1e-05,
-          "maximum": 1.0
+          "maximum": 1.0,
+          "x-ledfx-percent-of": 1
         },
         "sway": {
           "title": "Sway",
@@ -2225,11 +2259,12 @@
         },
         "brightness": {
           "title": "Brightness",
-          "description": "At 0.5, all that the effect shows is half as bright.",
+          "description": "At 50%, all that the effect shows is half as bright.",
           "type": "number",
           "default": 1.0,
           "minimum": 0.0,
-          "maximum": 1.0
+          "maximum": 1.0,
+          "x-ledfx-percent-of": 1
         },
         "background_color": {
           "title": "Background color",
@@ -2244,7 +2279,8 @@
           "type": "number",
           "default": 1.0,
           "minimum": 0.0,
-          "maximum": 1.0
+          "maximum": 1.0,
+          "x-ledfx-percent-of": 1
         },
         "diag": {
           "title": "Show the frame rate",
@@ -2371,12 +2407,13 @@
           "maximum": 30.0
         },
         "width": {
-          "title": "Width of a line (%)",
+          "title": "Width of a line",
           "description": "How much of the matrix one line takes from left to right. It is one LED at least.",
           "type": "integer",
           "default": 1,
           "minimum": 1,
-          "maximum": 30
+          "maximum": 30,
+          "x-ledfx-percent-of": 100
         },
         "run_seconds": {
           "title": "Shortest time to fall (seconds)",
@@ -2387,12 +2424,13 @@
           "maximum": 10.0
         },
         "tail": {
-          "title": "Length of the tail (%)",
+          "title": "Length of the tail",
           "description": "How much of the matrix the tail of a line covers from top to bottom.",
           "type": "integer",
           "default": 67,
           "minimum": 1,
-          "maximum": 100
+          "maximum": 100,
+          "x-ledfx-percent-of": 100
         },
         "tail_segments": {
           "title": "Steps in the tail",
@@ -2486,11 +2524,12 @@
         },
         "brightness": {
           "title": "Brightness",
-          "description": "At 0.5, all that the effect shows is half as bright.",
+          "description": "At 50%, all that the effect shows is half as bright.",
           "type": "number",
           "default": 1.0,
           "minimum": 0.0,
-          "maximum": 1.0
+          "maximum": 1.0,
+          "x-ledfx-percent-of": 1
         },
         "background_color": {
           "title": "Background color",
@@ -2505,7 +2544,8 @@
           "type": "number",
           "default": 1.0,
           "minimum": 0.0,
-          "maximum": 1.0
+          "maximum": 1.0,
+          "x-ledfx-percent-of": 1
         },
         "diag": {
           "title": "Show the frame rate",
@@ -2532,7 +2572,8 @@
           "type": "number",
           "default": 0.05,
           "minimum": 0.0,
-          "maximum": 1.0
+          "maximum": 1.0,
+          "x-ledfx-percent-of": 1
         },
         "surge": {
           "title": "Jump of the bass at a drop",
@@ -2590,11 +2631,12 @@
         },
         "brightness": {
           "title": "Brightness",
-          "description": "At 0.5, all that the effect shows is half as bright.",
+          "description": "At 50%, all that the effect shows is half as bright.",
           "type": "number",
           "default": 1.0,
           "minimum": 0.0,
-          "maximum": 1.0
+          "maximum": 1.0,
+          "x-ledfx-percent-of": 1
         },
         "background_color": {
           "title": "Background color",
@@ -2609,7 +2651,8 @@
           "type": "number",
           "default": 1.0,
           "minimum": 0.0,
-          "maximum": 1.0
+          "maximum": 1.0,
+          "x-ledfx-percent-of": 1
         },
         "diag": {
           "title": "Show the frame rate",
@@ -2746,11 +2789,12 @@
         },
         "brightness": {
           "title": "Brightness",
-          "description": "At 0.5, all that the effect shows is half as bright.",
+          "description": "At 50%, all that the effect shows is half as bright.",
           "type": "number",
           "default": 1.0,
           "minimum": 0.0,
-          "maximum": 1.0
+          "maximum": 1.0,
+          "x-ledfx-percent-of": 1
         },
         "background_color": {
           "title": "Background color",
@@ -2765,7 +2809,8 @@
           "type": "number",
           "default": 1.0,
           "minimum": 0.0,
-          "maximum": 1.0
+          "maximum": 1.0,
+          "x-ledfx-percent-of": 1
         },
         "diag": {
           "title": "Show the frame rate",
@@ -2845,7 +2890,8 @@
           "type": "number",
           "default": 0.2,
           "minimum": 1e-05,
-          "maximum": 1.0
+          "maximum": 1.0,
+          "x-ledfx-percent-of": 1
         }
       },
       "additionalProperties": true
@@ -2900,11 +2946,12 @@
         },
         "brightness": {
           "title": "Brightness",
-          "description": "At 0.5, all that the effect shows is half as bright.",
+          "description": "At 50%, all that the effect shows is half as bright.",
           "type": "number",
           "default": 1.0,
           "minimum": 0.0,
-          "maximum": 1.0
+          "maximum": 1.0,
+          "x-ledfx-percent-of": 1
         },
         "background_color": {
           "title": "Background color",
@@ -2919,7 +2966,8 @@
           "type": "number",
           "default": 1.0,
           "minimum": 0.0,
-          "maximum": 1.0
+          "maximum": 1.0,
+          "x-ledfx-percent-of": 1
         },
         "diag": {
           "title": "Show the frame rate",
@@ -3059,11 +3107,12 @@
         },
         "brightness": {
           "title": "Brightness",
-          "description": "At 0.5, all that the effect shows is half as bright.",
+          "description": "At 50%, all that the effect shows is half as bright.",
           "type": "number",
           "default": 1.0,
           "minimum": 0.0,
-          "maximum": 1.0
+          "maximum": 1.0,
+          "x-ledfx-percent-of": 1
         },
         "background_color": {
           "title": "Background color",
@@ -3078,7 +3127,8 @@
           "type": "number",
           "default": 1.0,
           "minimum": 0.0,
-          "maximum": 1.0
+          "maximum": 1.0,
+          "x-ledfx-percent-of": 1
         },
         "diag": {
           "title": "Show the frame rate",
@@ -3189,12 +3239,13 @@
           }
         },
         "peak_percent": {
-          "title": "Size of the peak marks (%)",
+          "title": "Size of the peak marks",
           "description": "How much of the height each mark covers. On a bar it is one LED at least.",
           "type": "integer",
           "default": 1,
           "minimum": 0,
-          "maximum": 5
+          "maximum": 5,
+          "x-ledfx-percent-of": 100
         },
         "peak_decay": {
           "title": "Fall speed of the peak marks",
@@ -3382,11 +3433,12 @@
         },
         "brightness": {
           "title": "Brightness",
-          "description": "At 0.5, all that the effect shows is half as bright.",
+          "description": "At 50%, all that the effect shows is half as bright.",
           "type": "number",
           "default": 1.0,
           "minimum": 0.0,
-          "maximum": 1.0
+          "maximum": 1.0,
+          "x-ledfx-percent-of": 1
         },
         "background_color": {
           "title": "Background color",
@@ -3401,7 +3453,8 @@
           "type": "number",
           "default": 1.0,
           "minimum": 0.0,
-          "maximum": 1.0
+          "maximum": 1.0,
+          "x-ledfx-percent-of": 1
         },
         "diag": {
           "title": "Show the frame rate",
@@ -3526,11 +3579,12 @@
         },
         "brightness": {
           "title": "Brightness",
-          "description": "At 0.5, all that the effect shows is half as bright.",
+          "description": "At 50%, all that the effect shows is half as bright.",
           "type": "number",
           "default": 1.0,
           "minimum": 0.0,
-          "maximum": 1.0
+          "maximum": 1.0,
+          "x-ledfx-percent-of": 1
         },
         "background_color": {
           "title": "Background color",
@@ -3545,7 +3599,8 @@
           "type": "number",
           "default": 1.0,
           "minimum": 0.0,
-          "maximum": 1.0
+          "maximum": 1.0,
+          "x-ledfx-percent-of": 1
         },
         "diag": {
           "title": "Show the frame rate",
@@ -3652,7 +3707,8 @@
           "type": "number",
           "default": 0.0,
           "minimum": 0.0,
-          "maximum": 1.0
+          "maximum": 1.0,
+          "x-ledfx-percent-of": 1
         }
       },
       "additionalProperties": true
@@ -3715,11 +3771,12 @@
         },
         "brightness": {
           "title": "Brightness",
-          "description": "At 0.5, all that the effect shows is half as bright.",
+          "description": "At 50%, all that the effect shows is half as bright.",
           "type": "number",
           "default": 1.0,
           "minimum": 0.0,
-          "maximum": 1.0
+          "maximum": 1.0,
+          "x-ledfx-percent-of": 1
         },
         "background_color": {
           "title": "Background color",
@@ -3734,7 +3791,8 @@
           "type": "number",
           "default": 1.0,
           "minimum": 0.0,
-          "maximum": 1.0
+          "maximum": 1.0,
+          "x-ledfx-percent-of": 1
         },
         "diag": {
           "title": "Show the frame rate",
@@ -3810,11 +3868,12 @@
         },
         "color_shift": {
           "title": "Color shift",
-          "description": "Where in the gradient the flames take their colors from: 0 is its start, 0.5 its middle, and 1 its start again.",
+          "description": "Where in the gradient the flames take their colors from: 0% is its start, 50% its middle, and 100% its start again.",
           "type": "number",
           "default": 0.15,
           "minimum": 0,
-          "maximum": 1
+          "maximum": 1,
+          "x-ledfx-percent-of": 1
         },
         "intensity": {
           "title": "Sparks",
@@ -3886,11 +3945,12 @@
         },
         "brightness": {
           "title": "Brightness",
-          "description": "At 0.5, all that the effect shows is half as bright.",
+          "description": "At 50%, all that the effect shows is half as bright.",
           "type": "number",
           "default": 1.0,
           "minimum": 0.0,
-          "maximum": 1.0
+          "maximum": 1.0,
+          "x-ledfx-percent-of": 1
         },
         "background_color": {
           "title": "Background color",
@@ -3905,7 +3965,8 @@
           "type": "number",
           "default": 1.0,
           "minimum": 0.0,
-          "maximum": 1.0
+          "maximum": 1.0,
+          "x-ledfx-percent-of": 1
         },
         "diag": {
           "title": "Show the frame rate",
@@ -3982,7 +4043,8 @@
           "type": "number",
           "default": 0.5,
           "minimum": 0.0,
-          "maximum": 1.0
+          "maximum": 1.0,
+          "x-ledfx-percent-of": 1
         },
         "velocity": {
           "title": "Speed",
@@ -3998,7 +4060,8 @@
           "type": "number",
           "default": 0.5,
           "minimum": 0.0,
-          "maximum": 1.0
+          "maximum": 1.0,
+          "x-ledfx-percent-of": 1
         },
         "blur_amount": {
           "title": "Blur (LEDs)",
@@ -4095,11 +4158,12 @@
         },
         "brightness": {
           "title": "Brightness",
-          "description": "At 0.5, all that the effect shows is half as bright.",
+          "description": "At 50%, all that the effect shows is half as bright.",
           "type": "number",
           "default": 1.0,
           "minimum": 0.0,
-          "maximum": 1.0
+          "maximum": 1.0,
+          "x-ledfx-percent-of": 1
         },
         "background_color": {
           "title": "Background color",
@@ -4114,7 +4178,8 @@
           "type": "number",
           "default": 1.0,
           "minimum": 0.0,
-          "maximum": 1.0
+          "maximum": 1.0,
+          "x-ledfx-percent-of": 1
         },
         "diag": {
           "title": "Show the frame rate",
@@ -4250,11 +4315,12 @@
         },
         "brightness": {
           "title": "Brightness",
-          "description": "At 0.5, all that the effect shows is half as bright.",
+          "description": "At 50%, all that the effect shows is half as bright.",
           "type": "number",
           "default": 1.0,
           "minimum": 0.0,
-          "maximum": 1.0
+          "maximum": 1.0,
+          "x-ledfx-percent-of": 1
         },
         "background_color": {
           "title": "Background color",
@@ -4269,7 +4335,8 @@
           "type": "number",
           "default": 1.0,
           "minimum": 0.0,
-          "maximum": 1.0
+          "maximum": 1.0,
+          "x-ledfx-percent-of": 1
         },
         "diag": {
           "title": "Show the frame rate",
@@ -4475,11 +4542,12 @@
         },
         "brightness": {
           "title": "Brightness",
-          "description": "At 0.5, all that the effect shows is half as bright.",
+          "description": "At 50%, all that the effect shows is half as bright.",
           "type": "number",
           "default": 1.0,
           "minimum": 0.0,
-          "maximum": 1.0
+          "maximum": 1.0,
+          "x-ledfx-percent-of": 1
         },
         "background_color": {
           "title": "Background color",
@@ -4494,7 +4562,8 @@
           "type": "number",
           "default": 1.0,
           "minimum": 0.0,
-          "maximum": 1.0
+          "maximum": 1.0,
+          "x-ledfx-percent-of": 1
         },
         "diag": {
           "title": "Show the frame rate",
@@ -4673,11 +4742,12 @@
         },
         "brightness": {
           "title": "Brightness",
-          "description": "At 0.5, all that the effect shows is half as bright.",
+          "description": "At 50%, all that the effect shows is half as bright.",
           "type": "number",
           "default": 1.0,
           "minimum": 0.0,
-          "maximum": 1.0
+          "maximum": 1.0,
+          "x-ledfx-percent-of": 1
         },
         "background_color": {
           "title": "Background color",
@@ -4692,7 +4762,8 @@
           "type": "number",
           "default": 1.0,
           "minimum": 0.0,
-          "maximum": 1.0
+          "maximum": 1.0,
+          "x-ledfx-percent-of": 1
         },
         "diag": {
           "title": "Show the frame rate",
@@ -4772,15 +4843,17 @@
           "type": "number",
           "default": 0.2,
           "minimum": 1e-05,
-          "maximum": 1.0
+          "maximum": 1.0,
+          "x-ledfx-percent-of": 1
         },
         "saturation_threshold": {
           "title": "Strength of the colors",
-          "description": "At 1 all colors are full. Lower lets some of them turn pale.",
+          "description": "At 100% all colors are full. Lower lets some of them turn pale.",
           "type": "number",
           "default": 1,
           "minimum": 0.0,
-          "maximum": 1.0
+          "maximum": 1.0,
+          "x-ledfx-percent-of": 1
         }
       },
       "additionalProperties": true
@@ -4836,11 +4909,12 @@
         },
         "brightness": {
           "title": "Brightness",
-          "description": "At 0.5, all that the effect shows is half as bright.",
+          "description": "At 50%, all that the effect shows is half as bright.",
           "type": "number",
           "default": 1.0,
           "minimum": 0.0,
-          "maximum": 1.0
+          "maximum": 1.0,
+          "x-ledfx-percent-of": 1
         },
         "background_color": {
           "title": "Background color",
@@ -4855,7 +4929,8 @@
           "type": "number",
           "default": 1.0,
           "minimum": 0.0,
-          "maximum": 1.0
+          "maximum": 1.0,
+          "x-ledfx-percent-of": 1
         },
         "diag": {
           "title": "Show the frame rate",
@@ -5011,11 +5086,12 @@
         },
         "brightness": {
           "title": "Brightness",
-          "description": "At 0.5, all that the effect shows is half as bright.",
+          "description": "At 50%, all that the effect shows is half as bright.",
           "type": "number",
           "default": 1.0,
           "minimum": 0.0,
-          "maximum": 1.0
+          "maximum": 1.0,
+          "x-ledfx-percent-of": 1
         },
         "background_color": {
           "title": "Background color",
@@ -5030,7 +5106,8 @@
           "type": "number",
           "default": 1.0,
           "minimum": 0.0,
-          "maximum": 1.0
+          "maximum": 1.0,
+          "x-ledfx-percent-of": 1
         },
         "diag": {
           "title": "Show the frame rate",
@@ -5078,7 +5155,8 @@
           "type": "number",
           "default": 0.0,
           "minimum": 0.0,
-          "maximum": 1.0
+          "maximum": 1.0,
+          "x-ledfx-percent-of": 1
         },
         "threshold_lows": {
           "title": "Threshold for the bass",
@@ -5086,7 +5164,8 @@
           "type": "number",
           "default": 0.05,
           "minimum": 0.0,
-          "maximum": 1.0
+          "maximum": 1.0,
+          "x-ledfx-percent-of": 1
         },
         "threshold_mids": {
           "title": "Threshold for the mids",
@@ -5094,7 +5173,8 @@
           "type": "number",
           "default": 0.05,
           "minimum": 0.0,
-          "maximum": 1.0
+          "maximum": 1.0,
+          "x-ledfx-percent-of": 1
         },
         "switch_time": {
           "title": "Time before the switch (seconds)",
@@ -5161,11 +5241,12 @@
         },
         "brightness": {
           "title": "Brightness",
-          "description": "At 0.5, all that the effect shows is half as bright.",
+          "description": "At 50%, all that the effect shows is half as bright.",
           "type": "number",
           "default": 1.0,
           "minimum": 0.0,
-          "maximum": 1.0
+          "maximum": 1.0,
+          "x-ledfx-percent-of": 1
         },
         "background_color": {
           "title": "Background color",
@@ -5180,7 +5261,8 @@
           "type": "number",
           "default": 1.0,
           "minimum": 0.0,
-          "maximum": 1.0
+          "maximum": 1.0,
+          "x-ledfx-percent-of": 1
         },
         "diag": {
           "title": "Show the frame rate",
@@ -5283,15 +5365,17 @@
           "type": "number",
           "default": 0.5,
           "minimum": 0.0,
-          "maximum": 1.0
+          "maximum": 1.0,
+          "x-ledfx-percent-of": 1
         },
         "min_size": {
           "title": "Smallest size",
-          "description": "How much of the matrix's width and height the picture may fill in silence: at 0.3, a third. A picture with fewer pixels than that is not enlarged.",
+          "description": "How much of the matrix's width and height the picture may fill in silence. A picture with fewer pixels than that is not enlarged.",
           "type": "number",
           "default": 0.3,
           "minimum": 0.0,
-          "maximum": 1.0
+          "maximum": 1.0,
+          "x-ledfx-percent-of": 1
         },
         "bilinear": {
           "title": "Smooth picture",
@@ -5389,11 +5473,12 @@
         },
         "brightness": {
           "title": "Brightness",
-          "description": "At 0.5, all that the effect shows is half as bright.",
+          "description": "At 50%, all that the effect shows is half as bright.",
           "type": "number",
           "default": 1.0,
           "minimum": 0.0,
-          "maximum": 1.0
+          "maximum": 1.0,
+          "x-ledfx-percent-of": 1
         },
         "background_color": {
           "title": "Background color",
@@ -5408,7 +5493,8 @@
           "type": "number",
           "default": 1.0,
           "minimum": 0.0,
-          "maximum": 1.0
+          "maximum": 1.0,
+          "x-ledfx-percent-of": 1
         },
         "diag": {
           "title": "Show the frame rate",
@@ -5498,36 +5584,40 @@
           }
         },
         "stretch_horizontal": {
-          "title": "Width of the picture (%)",
+          "title": "Width of the picture",
           "description": "Compared to its own width. You see no change while Fill the matrix is on.",
           "type": "integer",
           "default": 100,
           "minimum": 1,
-          "maximum": 200
+          "maximum": 200,
+          "x-ledfx-percent-of": 100
         },
         "stretch_vertical": {
-          "title": "Height of the picture (%)",
+          "title": "Height of the picture",
           "description": "Compared to its own height. You see no change while Fill the matrix is on.",
           "type": "integer",
           "default": 100,
           "minimum": 1,
-          "maximum": 200
+          "maximum": 200,
+          "x-ledfx-percent-of": 100
         },
         "center_horizontal": {
-          "title": "Horizontal shift (%)",
+          "title": "Horizontal shift",
           "description": "How far to the right the picture is moved, as a part of the matrix. Below 0: to the left.",
           "type": "integer",
           "default": 0,
           "minimum": -95,
-          "maximum": 95
+          "maximum": 95,
+          "x-ledfx-percent-of": 100
         },
         "center_vertical": {
-          "title": "Vertical shift (%)",
+          "title": "Vertical shift",
           "description": "How far down the picture is moved, as a part of the matrix. Below 0: up.",
           "type": "integer",
           "default": 0,
           "minimum": -95,
-          "maximum": 95
+          "maximum": 95,
+          "x-ledfx-percent-of": 100
         },
         "image_location": {
           "title": "Picture",
@@ -5592,11 +5682,12 @@
         },
         "image_brightness": {
           "title": "Brightness of the picture",
-          "description": "At 1 it is as bright as in its file.",
+          "description": "At 100% it is as bright as in its file.",
           "type": "number",
           "default": 1.0,
           "minimum": 0.1,
-          "maximum": 3.0
+          "maximum": 3.0,
+          "x-ledfx-percent-of": 1
         }
       },
       "additionalProperties": true
@@ -5669,11 +5760,12 @@
         },
         "brightness": {
           "title": "Brightness",
-          "description": "At 0.5, all that the effect shows is half as bright.",
+          "description": "At 50%, all that the effect shows is half as bright.",
           "type": "number",
           "default": 1.0,
           "minimum": 0.0,
-          "maximum": 1.0
+          "maximum": 1.0,
+          "x-ledfx-percent-of": 1
         },
         "background_color": {
           "title": "Background color",
@@ -5688,7 +5780,8 @@
           "type": "number",
           "default": 1.0,
           "minimum": 0.0,
-          "maximum": 1.0
+          "maximum": 1.0,
+          "x-ledfx-percent-of": 1
         },
         "diag": {
           "title": "Show the frame rate",
@@ -5768,7 +5861,8 @@
           "type": "number",
           "default": 0.6,
           "minimum": 0,
-          "maximum": 1
+          "maximum": 1,
+          "x-ledfx-percent-of": 1
         },
         "reactivity": {
           "title": "Response speed",
@@ -5834,11 +5928,12 @@
         },
         "brightness": {
           "title": "Brightness",
-          "description": "At 0.5, all that the effect shows is half as bright.",
+          "description": "At 50%, all that the effect shows is half as bright.",
           "type": "number",
           "default": 1.0,
           "minimum": 0.0,
-          "maximum": 1.0
+          "maximum": 1.0,
+          "x-ledfx-percent-of": 1
         },
         "background_color": {
           "title": "Background color",
@@ -5853,7 +5948,8 @@
           "type": "number",
           "default": 1.0,
           "minimum": 0.0,
-          "maximum": 1.0
+          "maximum": 1.0,
+          "x-ledfx-percent-of": 1
         },
         "diag": {
           "title": "Show the frame rate",
@@ -5987,11 +6083,12 @@
         },
         "brightness": {
           "title": "Brightness",
-          "description": "At 0.5, all that the effect shows is half as bright.",
+          "description": "At 50%, all that the effect shows is half as bright.",
           "type": "number",
           "default": 1.0,
           "minimum": 0.0,
-          "maximum": 1.0
+          "maximum": 1.0,
+          "x-ledfx-percent-of": 1
         },
         "background_color": {
           "title": "Background color",
@@ -6006,7 +6103,8 @@
           "type": "number",
           "default": 1.0,
           "minimum": 0.0,
-          "maximum": 1.0
+          "maximum": 1.0,
+          "x-ledfx-percent-of": 1
         },
         "diag": {
           "title": "Show the frame rate",
@@ -6082,11 +6180,12 @@
         },
         "reactivity": {
           "title": "Reactivity",
-          "description": "How far the bass pushes the stripes. At 0.5, the loudest bass pushes them by the length of the light.",
+          "description": "How far the bass pushes the stripes. At 50%, the loudest bass pushes them by the length of the light.",
           "type": "number",
           "default": 0.2,
           "minimum": 1e-05,
-          "maximum": 1.0
+          "maximum": 1.0,
+          "x-ledfx-percent-of": 1
         }
       },
       "additionalProperties": true
@@ -6142,11 +6241,12 @@
         },
         "brightness": {
           "title": "Brightness",
-          "description": "At 0.5, all that the effect shows is half as bright.",
+          "description": "At 50%, all that the effect shows is half as bright.",
           "type": "number",
           "default": 1.0,
           "minimum": 0.0,
-          "maximum": 1.0
+          "maximum": 1.0,
+          "x-ledfx-percent-of": 1
         },
         "background_color": {
           "title": "Background color",
@@ -6161,7 +6261,8 @@
           "type": "number",
           "default": 1.0,
           "minimum": 0.0,
-          "maximum": 1.0
+          "maximum": 1.0,
+          "x-ledfx-percent-of": 1
         },
         "diag": {
           "title": "Show the frame rate",
@@ -6241,7 +6342,8 @@
           "type": "number",
           "default": 0.5,
           "minimum": 0.0001,
-          "maximum": 1
+          "maximum": 1,
+          "x-ledfx-percent-of": 1
         }
       },
       "additionalProperties": true
@@ -6297,11 +6399,12 @@
         },
         "brightness": {
           "title": "Brightness",
-          "description": "At 0.5, all that the effect shows is half as bright.",
+          "description": "At 50%, all that the effect shows is half as bright.",
           "type": "number",
           "default": 1.0,
           "minimum": 0.0,
-          "maximum": 1.0
+          "maximum": 1.0,
+          "x-ledfx-percent-of": 1
         },
         "background_color": {
           "title": "Background color",
@@ -6316,7 +6419,8 @@
           "type": "number",
           "default": 1.0,
           "minimum": 0.0,
-          "maximum": 1.0
+          "maximum": 1.0,
+          "x-ledfx-percent-of": 1
         },
         "diag": {
           "title": "Show the frame rate",
@@ -6396,7 +6500,8 @@
           "type": "number",
           "default": 0.5,
           "minimum": 0.0001,
-          "maximum": 1
+          "maximum": 1,
+          "x-ledfx-percent-of": 1
         },
         "bg_bright": {
           "title": "Brightness of the stripes",
@@ -6404,7 +6509,8 @@
           "type": "number",
           "default": 0.4,
           "minimum": 0,
-          "maximum": 1
+          "maximum": 1,
+          "x-ledfx-percent-of": 1
         },
         "lava_width": {
           "title": "Width of the stripes",
@@ -6412,7 +6518,8 @@
           "type": "number",
           "default": 0.5,
           "minimum": 0,
-          "maximum": 1
+          "maximum": 1,
+          "x-ledfx-percent-of": 1
         },
         "strobe_threshold": {
           "title": "Threshold for flashes",
@@ -6420,7 +6527,8 @@
           "type": "number",
           "default": 0.75,
           "minimum": 0,
-          "maximum": 1
+          "maximum": 1,
+          "x-ledfx-percent-of": 1
         },
         "strobe_rate": {
           "title": "How often it can flash",
@@ -6432,11 +6540,12 @@
         },
         "strobe_width": {
           "title": "Length of a flash",
-          "description": "At 0 it is one LED, and at 1 nearly the whole light.",
+          "description": "At 0 it is one LED, and at 100% nearly the whole light.",
           "type": "number",
           "default": 0.3,
           "minimum": 0.0,
-          "maximum": 1.0
+          "maximum": 1.0,
+          "x-ledfx-percent-of": 1
         },
         "strobe_decay_rate": {
           "title": "Fade speed of a flash",
@@ -6509,11 +6618,12 @@
         },
         "brightness": {
           "title": "Brightness",
-          "description": "At 0.5, all that the effect shows is half as bright.",
+          "description": "At 50%, all that the effect shows is half as bright.",
           "type": "number",
           "default": 1.0,
           "minimum": 0.0,
-          "maximum": 1.0
+          "maximum": 1.0,
+          "x-ledfx-percent-of": 1
         },
         "background_brightness": {
           "title": "Background brightness",
@@ -6521,7 +6631,8 @@
           "type": "number",
           "default": 1.0,
           "minimum": 0.0,
-          "maximum": 1.0
+          "maximum": 1.0,
+          "x-ledfx-percent-of": 1
         },
         "diag": {
           "title": "Show the frame rate",
@@ -6552,11 +6663,12 @@
         },
         "pulse_ratio": {
           "title": "Length of a flash",
-          "description": "Which share of that time the light is on: at 0.3, a third of it.",
+          "description": "Which share of that time the light is on.",
           "type": "number",
           "default": 0.3,
           "minimum": 0.1,
-          "maximum": 0.9
+          "maximum": 0.9,
+          "x-ledfx-percent-of": 1
         },
         "steps": {
           "title": "Steps",
@@ -6650,11 +6762,12 @@
         },
         "brightness": {
           "title": "Brightness",
-          "description": "At 0.5, all that the effect shows is half as bright.",
+          "description": "At 50%, all that the effect shows is half as bright.",
           "type": "number",
           "default": 1.0,
           "minimum": 0.0,
-          "maximum": 1.0
+          "maximum": 1.0,
+          "x-ledfx-percent-of": 1
         },
         "background_color": {
           "title": "Background color",
@@ -6669,7 +6782,8 @@
           "type": "number",
           "default": 1.0,
           "minimum": 0.0,
-          "maximum": 1.0
+          "maximum": 1.0,
+          "x-ledfx-percent-of": 1
         },
         "diag": {
           "title": "Show the frame rate",
@@ -6763,11 +6877,12 @@
         },
         "color_step": {
           "title": "Color step",
-          "description": "How far each new color is from the last one in the gradient: at 0.25, a quarter of it.",
+          "description": "How far each new color is from the last one in the gradient: at 25%, a quarter of it.",
           "type": "number",
           "default": 0.125,
           "minimum": 0.0625,
-          "maximum": 0.5
+          "maximum": 0.5,
+          "x-ledfx-percent-of": 1
         }
       },
       "additionalProperties": true
@@ -6825,11 +6940,12 @@
         },
         "brightness": {
           "title": "Brightness",
-          "description": "At 0.5, all that the effect shows is half as bright.",
+          "description": "At 50%, all that the effect shows is half as bright.",
           "type": "number",
           "default": 1.0,
           "minimum": 0.0,
-          "maximum": 1.0
+          "maximum": 1.0,
+          "x-ledfx-percent-of": 1
         },
         "background_color": {
           "title": "Background color",
@@ -6844,7 +6960,8 @@
           "type": "number",
           "default": 1.0,
           "minimum": 0.0,
-          "maximum": 1.0
+          "maximum": 1.0,
+          "x-ledfx-percent-of": 1
         },
         "diag": {
           "title": "Show the frame rate",
@@ -6976,7 +7093,8 @@
           "type": "number",
           "default": 1.5,
           "minimum": 0.5,
-          "maximum": 1.5
+          "maximum": 1.5,
+          "x-ledfx-percent-of": 1
         },
         "zoom": {
           "title": "Detail",
@@ -7071,11 +7189,12 @@
         },
         "brightness": {
           "title": "Brightness",
-          "description": "At 0.5, all that the effect shows is half as bright.",
+          "description": "At 50%, all that the effect shows is half as bright.",
           "type": "number",
           "default": 1.0,
           "minimum": 0.0,
-          "maximum": 1.0
+          "maximum": 1.0,
+          "x-ledfx-percent-of": 1
         },
         "background_color": {
           "title": "Background color",
@@ -7090,7 +7209,8 @@
           "type": "number",
           "default": 1.0,
           "minimum": 0.0,
-          "maximum": 1.0
+          "maximum": 1.0,
+          "x-ledfx-percent-of": 1
         },
         "diag": {
           "title": "Show the frame rate",
@@ -7249,12 +7369,13 @@
           "default": "Your text here"
         },
         "height_percent": {
-          "title": "Size of the text (%)",
+          "title": "Size of the text",
           "description": "Compared to the height of the light. Some fonts come out larger or smaller.",
           "type": "integer",
           "default": 100,
           "minimum": 10,
-          "maximum": 150
+          "maximum": 150,
+          "x-ledfx-percent-of": 100
         },
         "text_color": {
           "title": "Color of the text",
@@ -7470,11 +7591,12 @@
         },
         "brightness": {
           "title": "Brightness",
-          "description": "At 0.5, all that the effect shows is half as bright.",
+          "description": "At 50%, all that the effect shows is half as bright.",
           "type": "number",
           "default": 1.0,
           "minimum": 0.0,
-          "maximum": 1.0
+          "maximum": 1.0,
+          "x-ledfx-percent-of": 1
         },
         "background_color": {
           "title": "Background color",
@@ -7489,7 +7611,8 @@
           "type": "number",
           "default": 1.0,
           "minimum": 0.0,
-          "maximum": 1.0
+          "maximum": 1.0,
+          "x-ledfx-percent-of": 1
         },
         "diag": {
           "title": "Show the frame rate",
@@ -7633,11 +7756,12 @@
         },
         "brightness": {
           "title": "Brightness",
-          "description": "At 0.5, all that the effect shows is half as bright.",
+          "description": "At 50%, all that the effect shows is half as bright.",
           "type": "number",
           "default": 1.0,
           "minimum": 0.0,
-          "maximum": 1.0
+          "maximum": 1.0,
+          "x-ledfx-percent-of": 1
         },
         "background_brightness": {
           "title": "Background brightness",
@@ -7645,7 +7769,8 @@
           "type": "number",
           "default": 1.0,
           "minimum": 0.0,
-          "maximum": 1.0
+          "maximum": 1.0,
+          "x-ledfx-percent-of": 1
         },
         "diag": {
           "title": "Show the frame rate",
@@ -7773,11 +7898,12 @@
         },
         "brightness": {
           "title": "Brightness",
-          "description": "At 0.5, all that the effect shows is half as bright.",
+          "description": "At 50%, all that the effect shows is half as bright.",
           "type": "number",
           "default": 1.0,
           "minimum": 0.0,
-          "maximum": 1.0
+          "maximum": 1.0,
+          "x-ledfx-percent-of": 1
         },
         "background_color": {
           "title": "Background color",
@@ -7792,7 +7918,8 @@
           "type": "number",
           "default": 1.0,
           "minimum": 0.0,
-          "maximum": 1.0
+          "maximum": 1.0,
+          "x-ledfx-percent-of": 1
         },
         "diag": {
           "title": "Show the frame rate",
@@ -8030,11 +8157,12 @@
         },
         "brightness": {
           "title": "Brightness",
-          "description": "At 0.5, all that the effect shows is half as bright.",
+          "description": "At 50%, all that the effect shows is half as bright.",
           "type": "number",
           "default": 1.0,
           "minimum": 0.0,
-          "maximum": 1.0
+          "maximum": 1.0,
+          "x-ledfx-percent-of": 1
         },
         "background_color": {
           "title": "Background color",
@@ -8049,7 +8177,8 @@
           "type": "number",
           "default": 1.0,
           "minimum": 0.0,
-          "maximum": 1.0
+          "maximum": 1.0,
+          "x-ledfx-percent-of": 1
         },
         "diag": {
           "title": "Show the frame rate",
@@ -8209,7 +8338,8 @@
           "type": "number",
           "default": 0.4,
           "minimum": 0.0,
-          "maximum": 1.0
+          "maximum": 1.0,
+          "x-ledfx-percent-of": 1
         },
         "speed_multiplication": {
           "title": "Speed reactivity",
@@ -8217,7 +8347,8 @@
           "type": "number",
           "default": 0.4,
           "minimum": 0.0,
-          "maximum": 1.0
+          "maximum": 1.0,
+          "x-ledfx-percent-of": 1
         }
       },
       "additionalProperties": true
@@ -8273,11 +8404,12 @@
         },
         "brightness": {
           "title": "Brightness",
-          "description": "At 0.5, all that the effect shows is half as bright.",
+          "description": "At 50%, all that the effect shows is half as bright.",
           "type": "number",
           "default": 1.0,
           "minimum": 0.0,
-          "maximum": 1.0
+          "maximum": 1.0,
+          "x-ledfx-percent-of": 1
         },
         "background_color": {
           "title": "Background color",
@@ -8292,7 +8424,8 @@
           "type": "number",
           "default": 1.0,
           "minimum": 0.0,
-          "maximum": 1.0
+          "maximum": 1.0,
+          "x-ledfx-percent-of": 1
         },
         "diag": {
           "title": "Show the frame rate",
@@ -8444,11 +8577,12 @@
         },
         "brightness": {
           "title": "Brightness",
-          "description": "At 0.5, all that the effect shows is half as bright.",
+          "description": "At 50%, all that the effect shows is half as bright.",
           "type": "number",
           "default": 1.0,
           "minimum": 0.0,
-          "maximum": 1.0
+          "maximum": 1.0,
+          "x-ledfx-percent-of": 1
         },
         "background_color": {
           "title": "Background color",
@@ -8463,7 +8597,8 @@
           "type": "number",
           "default": 1.0,
           "minimum": 0.0,
-          "maximum": 1.0
+          "maximum": 1.0,
+          "x-ledfx-percent-of": 1
         },
         "diag": {
           "title": "Show the frame rate",
@@ -8551,19 +8686,21 @@
         },
         "x_offset": {
           "title": "Middle, from left to right",
-          "description": "0 is the left edge and 1 the right one.",
+          "description": "0% is the left edge and 100% the right one.",
           "type": "number",
           "default": 0.5,
           "minimum": 0.0,
-          "maximum": 1.0
+          "maximum": 1.0,
+          "x-ledfx-percent-of": 1
         },
         "y_offset": {
           "title": "Middle, from top to bottom",
-          "description": "0 is the top and 1 the bottom.",
+          "description": "0% is the top and 100% the bottom.",
           "type": "number",
           "default": 0.5,
           "minimum": 0.0,
-          "maximum": 1.0
+          "maximum": 1.0,
+          "x-ledfx-percent-of": 1
         },
         "twist": {
           "title": "Twist",
@@ -8683,11 +8820,12 @@
         },
         "brightness": {
           "title": "Brightness",
-          "description": "At 0.5, all that the effect shows is half as bright.",
+          "description": "At 50%, all that the effect shows is half as bright.",
           "type": "number",
           "default": 1.0,
           "minimum": 0.0,
-          "maximum": 1.0
+          "maximum": 1.0,
+          "x-ledfx-percent-of": 1
         },
         "background_color": {
           "title": "Background color",
@@ -8702,7 +8840,8 @@
           "type": "number",
           "default": 1.0,
           "minimum": 0.0,
-          "maximum": 1.0
+          "maximum": 1.0,
+          "x-ledfx-percent-of": 1
         },
         "diag": {
           "title": "Show the frame rate",
@@ -8774,7 +8913,8 @@
           "type": "number",
           "default": 0.1,
           "minimum": 0.03,
-          "maximum": 0.3
+          "maximum": 0.3,
+          "x-ledfx-percent-of": 1
         },
         "mids_sensitivity": {
           "title": "Rise of the mids",
@@ -8782,7 +8922,8 @@
           "type": "number",
           "default": 0.05,
           "minimum": 0.03,
-          "maximum": 0.3
+          "maximum": 0.3,
+          "x-ledfx-percent-of": 1
         },
         "high_sensitivity": {
           "title": "Rise of the highs",
@@ -8790,7 +8931,8 @@
           "type": "number",
           "default": 0.1,
           "minimum": 0.03,
-          "maximum": 0.3
+          "maximum": 0.3,
+          "x-ledfx-percent-of": 1
         },
         "raindrop_animation": {
           "title": "Drops",
@@ -8860,11 +9002,12 @@
         },
         "brightness": {
           "title": "Brightness",
-          "description": "At 0.5, all that the effect shows is half as bright.",
+          "description": "At 50%, all that the effect shows is half as bright.",
           "type": "number",
           "default": 1.0,
           "minimum": 0.0,
-          "maximum": 1.0
+          "maximum": 1.0,
+          "x-ledfx-percent-of": 1
         },
         "background_color": {
           "title": "Background color",
@@ -8879,7 +9022,8 @@
           "type": "number",
           "default": 1.0,
           "minimum": 0.0,
-          "maximum": 1.0
+          "maximum": 1.0,
+          "x-ledfx-percent-of": 1
         },
         "diag": {
           "title": "Show the frame rate",
@@ -8969,11 +9113,12 @@
         },
         "brightness": {
           "title": "Brightness",
-          "description": "At 0.5, all that the effect shows is half as bright.",
+          "description": "At 50%, all that the effect shows is half as bright.",
           "type": "number",
           "default": 1.0,
           "minimum": 0.0,
-          "maximum": 1.0
+          "maximum": 1.0,
+          "x-ledfx-percent-of": 1
         },
         "background_color": {
           "title": "Background color",
@@ -8988,7 +9133,8 @@
           "type": "number",
           "default": 1.0,
           "minimum": 0.0,
-          "maximum": 1.0
+          "maximum": 1.0,
+          "x-ledfx-percent-of": 1
         },
         "diag": {
           "title": "Show the frame rate",
@@ -9034,19 +9180,21 @@
         },
         "hit_probability_per_sec": {
           "title": "Chance of a flash per second",
-          "description": "At 0.1 there is one every 10 seconds or so.",
+          "description": "At 10% there is one every 10 seconds or so.",
           "type": "number",
           "default": 0.1,
           "minimum": 0.01,
-          "maximum": 1.0
+          "maximum": 1.0,
+          "x-ledfx-percent-of": 1
         },
         "hit_relative_size": {
-          "title": "Size of a flash (%)",
+          "title": "Size of a flash",
           "description": "How much of the light one flash covers.",
           "type": "integer",
           "default": 10,
           "minimum": 1,
-          "maximum": 100
+          "maximum": 100,
+          "x-ledfx-percent-of": 100
         }
       },
       "additionalProperties": true
@@ -9103,11 +9251,12 @@
         },
         "brightness": {
           "title": "Brightness",
-          "description": "At 0.5, all that the effect shows is half as bright.",
+          "description": "At 50%, all that the effect shows is half as bright.",
           "type": "number",
           "default": 1.0,
           "minimum": 0.0,
-          "maximum": 1.0
+          "maximum": 1.0,
+          "x-ledfx-percent-of": 1
         },
         "background_color": {
           "title": "Background color",
@@ -9122,7 +9271,8 @@
           "type": "number",
           "default": 1.0,
           "minimum": 0.0,
-          "maximum": 1.0
+          "maximum": 1.0,
+          "x-ledfx-percent-of": 1
         },
         "diag": {
           "title": "Show the frame rate",
@@ -9184,11 +9334,12 @@
         },
         "color_step": {
           "title": "Color step",
-          "description": "How far each new color of the large flash is from the last one in the gradient: at 0.25, a quarter of it. At 0 it keeps one color.",
+          "description": "How far each new color of the large flash is from the last one in the gradient: at 25%, a quarter of it. At 0 it keeps one color.",
           "type": "number",
           "default": 0.0625,
           "minimum": 0,
-          "maximum": 0.25
+          "maximum": 0.25,
+          "x-ledfx-percent-of": 1
         },
         "bass_strobe_decay_rate": {
           "title": "Fade speed of the large flash",
@@ -9335,11 +9486,12 @@
         },
         "brightness": {
           "title": "Brightness",
-          "description": "At 0.5, all that the effect shows is half as bright.",
+          "description": "At 50%, all that the effect shows is half as bright.",
           "type": "number",
           "default": 1.0,
           "minimum": 0.0,
-          "maximum": 1.0
+          "maximum": 1.0,
+          "x-ledfx-percent-of": 1
         },
         "background_color": {
           "title": "Background color",
@@ -9354,7 +9506,8 @@
           "type": "number",
           "default": 1.0,
           "minimum": 0.0,
-          "maximum": 1.0
+          "maximum": 1.0,
+          "x-ledfx-percent-of": 1
         },
         "diag": {
           "title": "Show the frame rate",
@@ -9467,12 +9620,13 @@
           "default": true
         },
         "scan_width": {
-          "title": "Length of the bar (%)",
+          "title": "Length of the bar",
           "description": "How much of the light it covers. Several bars share the light, and each covers this much of its share.",
           "type": "integer",
           "default": 30,
           "minimum": 1,
-          "maximum": 100
+          "maximum": 100,
+          "x-ledfx-percent-of": 100
         },
         "speed": {
           "title": "Speed",
@@ -9590,11 +9744,12 @@
         },
         "brightness": {
           "title": "Brightness",
-          "description": "At 0.5, all that the effect shows is half as bright.",
+          "description": "At 50%, all that the effect shows is half as bright.",
           "type": "number",
           "default": 1.0,
           "minimum": 0.0,
-          "maximum": 1.0
+          "maximum": 1.0,
+          "x-ledfx-percent-of": 1
         },
         "background_color": {
           "title": "Background color",
@@ -9609,7 +9764,8 @@
           "type": "number",
           "default": 1.0,
           "minimum": 0.0,
-          "maximum": 1.0
+          "maximum": 1.0,
+          "x-ledfx-percent-of": 1
         },
         "diag": {
           "title": "Show the frame rate",
@@ -9690,12 +9846,13 @@
           "default": true
         },
         "scan_width": {
-          "title": "Length of the bar (%)",
+          "title": "Length of the bar",
           "description": "How much of the light it covers.",
           "type": "integer",
           "default": 30,
           "minimum": 1,
-          "maximum": 100
+          "maximum": 100,
+          "x-ledfx-percent-of": 100
         },
         "speed": {
           "title": "Speed",
@@ -9715,11 +9872,12 @@
         },
         "sparkles_size": {
           "title": "Size of the sparks",
-          "description": "Compared to the bar: at 0.1, a tenth of its length.",
+          "description": "Compared to the length of the bar.",
           "type": "number",
           "default": 0.1,
           "minimum": 0.01,
-          "maximum": 0.3
+          "maximum": 0.3,
+          "x-ledfx-percent-of": 1
         },
         "sparkles_time": {
           "title": "Life of a spark (seconds)",
@@ -9735,7 +9893,8 @@
           "type": "number",
           "default": 0.6,
           "minimum": 0.1,
-          "maximum": 0.9
+          "maximum": 0.9,
+          "x-ledfx-percent-of": 1
         },
         "color_scan": {
           "title": "Color of the bar",
@@ -9827,11 +9986,12 @@
         },
         "brightness": {
           "title": "Brightness",
-          "description": "At 0.5, all that the effect shows is half as bright.",
+          "description": "At 50%, all that the effect shows is half as bright.",
           "type": "number",
           "default": 1.0,
           "minimum": 0.0,
-          "maximum": 1.0
+          "maximum": 1.0,
+          "x-ledfx-percent-of": 1
         },
         "background_color": {
           "title": "Background color",
@@ -9846,7 +10006,8 @@
           "type": "number",
           "default": 1.0,
           "minimum": 0.0,
-          "maximum": 1.0
+          "maximum": 1.0,
+          "x-ledfx-percent-of": 1
         },
         "diag": {
           "title": "Show the frame rate",
@@ -9927,12 +10088,13 @@
           "default": true
         },
         "scan_width": {
-          "title": "Length of the bar (%)",
+          "title": "Length of the bar",
           "description": "How much of the light it covers.",
           "type": "integer",
           "default": 30,
           "minimum": 1,
-          "maximum": 100
+          "maximum": 100,
+          "x-ledfx-percent-of": 100
         },
         "speed": {
           "title": "Speed",
@@ -10068,11 +10230,12 @@
         },
         "brightness": {
           "title": "Brightness",
-          "description": "At 0.5, all that the effect shows is half as bright.",
+          "description": "At 50%, all that the effect shows is half as bright.",
           "type": "number",
           "default": 1.0,
           "minimum": 0.0,
-          "maximum": 1.0
+          "maximum": 1.0,
+          "x-ledfx-percent-of": 1
         },
         "background_color": {
           "title": "Background color",
@@ -10087,7 +10250,8 @@
           "type": "number",
           "default": 1.0,
           "minimum": 0.0,
-          "maximum": 1.0
+          "maximum": 1.0,
+          "x-ledfx-percent-of": 1
         },
         "diag": {
           "title": "Show the frame rate",
@@ -10132,11 +10296,12 @@
         },
         "decay": {
           "title": "Afterglow",
-          "description": "How long the streaks glow while they run. At 1 they are as bright at the end as at the start.",
+          "description": "How long the streaks glow while they run. At 100% they are as bright at the end as at the start.",
           "type": "number",
           "default": 0.97,
           "minimum": 0.8,
-          "maximum": 1.0
+          "maximum": 1.0,
+          "x-ledfx-percent-of": 1
         },
         "threshold": {
           "title": "Threshold",
@@ -10144,7 +10309,8 @@
           "type": "number",
           "default": 0.0,
           "minimum": 0,
-          "maximum": 1
+          "maximum": 1,
+          "x-ledfx-percent-of": 1
         },
         "color_lows": {
           "title": "Color of the bass",
@@ -10205,11 +10371,12 @@
         },
         "brightness": {
           "title": "Brightness",
-          "description": "At 0.5, all that the effect shows is half as bright.",
+          "description": "At 50%, all that the effect shows is half as bright.",
           "type": "number",
           "default": 1.0,
           "minimum": 0.0,
-          "maximum": 1.0
+          "maximum": 1.0,
+          "x-ledfx-percent-of": 1
         },
         "background_color": {
           "title": "Background color",
@@ -10224,7 +10391,8 @@
           "type": "number",
           "default": 1.0,
           "minimum": 0.0,
-          "maximum": 1.0
+          "maximum": 1.0,
+          "x-ledfx-percent-of": 1
         },
         "diag": {
           "title": "Show the frame rate",
@@ -10281,7 +10449,8 @@
           "type": "number",
           "default": 0.0,
           "minimum": 0,
-          "maximum": 1
+          "maximum": 1,
+          "x-ledfx-percent-of": 1
         },
         "color_lows": {
           "title": "Color of the bass",
@@ -10356,11 +10525,12 @@
         },
         "brightness": {
           "title": "Brightness",
-          "description": "At 0.5, all that the effect shows is half as bright.",
+          "description": "At 50%, all that the effect shows is half as bright.",
           "type": "number",
           "default": 1.0,
           "minimum": 0.0,
-          "maximum": 1.0
+          "maximum": 1.0,
+          "x-ledfx-percent-of": 1
         },
         "background_color": {
           "title": "Background color",
@@ -10375,7 +10545,8 @@
           "type": "number",
           "default": 1.0,
           "minimum": 0.0,
-          "maximum": 1.0
+          "maximum": 1.0,
+          "x-ledfx-percent-of": 1
         },
         "diag": {
           "title": "Show the frame rate",
@@ -10496,11 +10667,12 @@
         },
         "brightness": {
           "title": "Brightness",
-          "description": "At 0.5, all that the effect shows is half as bright.",
+          "description": "At 50%, all that the effect shows is half as bright.",
           "type": "number",
           "default": 1.0,
           "minimum": 0.0,
-          "maximum": 1.0
+          "maximum": 1.0,
+          "x-ledfx-percent-of": 1
         },
         "background_color": {
           "title": "Background color",
@@ -10515,7 +10687,8 @@
           "type": "number",
           "default": 1.0,
           "minimum": 0.0,
-          "maximum": 1.0
+          "maximum": 1.0,
+          "x-ledfx-percent-of": 1
         },
         "diag": {
           "title": "Show the frame rate",
@@ -10639,7 +10812,8 @@
           "type": "number",
           "default": 1.5,
           "minimum": 0.5,
-          "maximum": 3.0
+          "maximum": 3.0,
+          "x-ledfx-percent-of": 1
         },
         "zoom": {
           "title": "Detail",
@@ -10735,11 +10909,12 @@
         },
         "brightness": {
           "title": "Brightness",
-          "description": "At 0.5, all that the effect shows is half as bright.",
+          "description": "At 50%, all that the effect shows is half as bright.",
           "type": "number",
           "default": 1.0,
           "minimum": 0.0,
-          "maximum": 1.0
+          "maximum": 1.0,
+          "x-ledfx-percent-of": 1
         },
         "background_color": {
           "title": "Background color",
@@ -10754,7 +10929,8 @@
           "type": "number",
           "default": 1.0,
           "minimum": 0.0,
-          "maximum": 1.0
+          "maximum": 1.0,
+          "x-ledfx-percent-of": 1
         },
         "diag": {
           "title": "Show the frame rate",
@@ -10870,7 +11046,8 @@
           "type": "number",
           "default": 0.5,
           "minimum": 0.0,
-          "maximum": 1.0
+          "maximum": 1.0,
+          "x-ledfx-percent-of": 1
         },
         "speed": {
           "title": "Speed",
@@ -10978,11 +11155,12 @@
         },
         "brightness": {
           "title": "Brightness",
-          "description": "At 0.5, all that the effect shows is half as bright.",
+          "description": "At 50%, all that the effect shows is half as bright.",
           "type": "number",
           "default": 1.0,
           "minimum": 0.0,
-          "maximum": 1.0
+          "maximum": 1.0,
+          "x-ledfx-percent-of": 1
         },
         "background_color": {
           "title": "Background color",
@@ -10997,7 +11175,8 @@
           "type": "number",
           "default": 1.0,
           "minimum": 0.0,
-          "maximum": 1.0
+          "maximum": 1.0,
+          "x-ledfx-percent-of": 1
         },
         "diag": {
           "title": "Show the frame rate",
@@ -11079,11 +11258,12 @@
         },
         "brightness": {
           "title": "Brightness",
-          "description": "At 0.5, all that the effect shows is half as bright.",
+          "description": "At 50%, all that the effect shows is half as bright.",
           "type": "number",
           "default": 1.0,
           "minimum": 0.0,
-          "maximum": 1.0
+          "maximum": 1.0,
+          "x-ledfx-percent-of": 1
         },
         "background_color": {
           "title": "Background color",
@@ -11098,7 +11278,8 @@
           "type": "number",
           "default": 1.0,
           "minimum": 0.0,
-          "maximum": 1.0
+          "maximum": 1.0,
+          "x-ledfx-percent-of": 1
         },
         "diag": {
           "title": "Show the frame rate",
@@ -11159,12 +11340,13 @@
           "maximum": 10
         },
         "spot_width": {
-          "title": "Size of a spot (%)",
+          "title": "Size of a spot",
           "description": "How much of the light one spot covers.",
           "type": "number",
           "default": 8.0,
           "minimum": 0.5,
-          "maximum": 100.0
+          "maximum": 100.0,
+          "x-ledfx-percent-of": 100
         },
         "fade_time": {
           "title": "Fade time (seconds)",
@@ -11202,7 +11384,8 @@
           "type": "number",
           "default": 0.08,
           "minimum": 0.0,
-          "maximum": 1.0
+          "maximum": 1.0,
+          "x-ledfx-percent-of": 1
         },
         "center_color": {
           "title": "Color in the middle",
@@ -11280,11 +11463,12 @@
         },
         "brightness": {
           "title": "Brightness",
-          "description": "At 0.5, all that the effect shows is half as bright.",
+          "description": "At 50%, all that the effect shows is half as bright.",
           "type": "number",
           "default": 1.0,
           "minimum": 0.0,
-          "maximum": 1.0
+          "maximum": 1.0,
+          "x-ledfx-percent-of": 1
         },
         "background_color": {
           "title": "Background color",
@@ -11299,7 +11483,8 @@
           "type": "number",
           "default": 1.0,
           "minimum": 0.0,
-          "maximum": 1.0
+          "maximum": 1.0,
+          "x-ledfx-percent-of": 1
         },
         "diag": {
           "title": "Show the frame rate",
@@ -11474,11 +11659,12 @@
         },
         "brightness": {
           "title": "Brightness",
-          "description": "At 0.5, all that the effect shows is half as bright.",
+          "description": "At 50%, all that the effect shows is half as bright.",
           "type": "number",
           "default": 1.0,
           "minimum": 0.0,
-          "maximum": 1.0
+          "maximum": 1.0,
+          "x-ledfx-percent-of": 1
         },
         "background_color": {
           "title": "Background color",
@@ -11493,7 +11679,8 @@
           "type": "number",
           "default": 1.0,
           "minimum": 0.0,
-          "maximum": 1.0
+          "maximum": 1.0,
+          "x-ledfx-percent-of": 1
         },
         "diag": {
           "title": "Show the frame rate",
@@ -11652,12 +11839,13 @@
           "default": "Your text here"
         },
         "height_percent": {
-          "title": "Size of the text (%)",
+          "title": "Size of the text",
           "description": "Compared to the height of the light. Some fonts come out larger or smaller.",
           "type": "integer",
           "default": 100,
           "minimum": 10,
-          "maximum": 150
+          "maximum": 150,
+          "x-ledfx-percent-of": 100
         },
         "text_color": {
           "title": "Color of the text",
@@ -11828,11 +12016,12 @@
         },
         "brightness": {
           "title": "Brightness",
-          "description": "At 0.5, all that the effect shows is half as bright.",
+          "description": "At 50%, all that the effect shows is half as bright.",
           "type": "number",
           "default": 1.0,
           "minimum": 0.0,
-          "maximum": 1.0
+          "maximum": 1.0,
+          "x-ledfx-percent-of": 1
         },
         "background_color": {
           "title": "Background color",
@@ -11847,7 +12036,8 @@
           "type": "number",
           "default": 1.0,
           "minimum": 0.0,
-          "maximum": 1.0
+          "maximum": 1.0,
+          "x-ledfx-percent-of": 1
         },
         "diag": {
           "title": "Show the frame rate",
@@ -11923,19 +12113,21 @@
         },
         "phase_peak": {
           "title": "Brightest moment",
-          "description": "When in a twinkle the LED is brightest: 0 flashes on and fades out, 1 fades in and goes out at once.",
+          "description": "When in a twinkle the LED is brightest: 0% flashes on and fades out, 100% fades in and goes out at once.",
           "type": "number",
           "default": 0.33,
           "minimum": 0.0,
-          "maximum": 1.0
+          "maximum": 1.0,
+          "x-ledfx-percent-of": 1
         },
         "density": {
           "title": "Density",
-          "description": "Which share of the LEDs is lit in silence: at 0.3, a third of them.",
+          "description": "Which share of the LEDs is lit in silence.",
           "type": "number",
           "default": 0.3,
           "minimum": 1e-05,
-          "maximum": 1.0
+          "maximum": 1.0,
+          "x-ledfx-percent-of": 1
         },
         "frequency_range": {
           "title": "Frequency range",
@@ -11963,7 +12155,8 @@
           "type": "number",
           "default": 0.25,
           "minimum": 0.0,
-          "maximum": 1.0
+          "maximum": 1.0,
+          "x-ledfx-percent-of": 1
         },
         "density_reactivity": {
           "title": "Density reactivity",
@@ -11971,7 +12164,8 @@
           "type": "number",
           "default": 0.8,
           "minimum": 0.0,
-          "maximum": 1.0
+          "maximum": 1.0,
+          "x-ledfx-percent-of": 1
         }
       },
       "additionalProperties": true
@@ -12028,11 +12222,12 @@
         },
         "brightness": {
           "title": "Brightness",
-          "description": "At 0.5, all that the effect shows is half as bright.",
+          "description": "At 50%, all that the effect shows is half as bright.",
           "type": "number",
           "default": 1.0,
           "minimum": 0.0,
-          "maximum": 1.0
+          "maximum": 1.0,
+          "x-ledfx-percent-of": 1
         },
         "background_color": {
           "title": "Background color",
@@ -12047,7 +12242,8 @@
           "type": "number",
           "default": 1.0,
           "minimum": 0.0,
-          "maximum": 1.0
+          "maximum": 1.0,
+          "x-ledfx-percent-of": 1
         },
         "diag": {
           "title": "Show the frame rate",
@@ -12105,20 +12301,22 @@
           "default": "#FFFFFF"
         },
         "peak_percent": {
-          "title": "Size of the peak marks (%)",
+          "title": "Size of the peak marks",
           "description": "How much of the light each mark covers. 0: no marks.",
           "type": "integer",
           "default": 1,
           "minimum": 0,
-          "maximum": 5
+          "maximum": 5,
+          "x-ledfx-percent-of": 100
         },
         "max_volume": {
           "title": "Too loud from",
-          "description": "The volume from which the bar has the color of too loud. 1 is as loud as it gets.",
+          "description": "The volume from which the bar has the color of too loud. 100% is as loud as it gets.",
           "type": "number",
           "default": 0.8,
           "minimum": 0,
-          "maximum": 1
+          "maximum": 1,
+          "x-ledfx-percent-of": 1
         }
       },
       "additionalProperties": true
@@ -12174,11 +12372,12 @@
         },
         "brightness": {
           "title": "Brightness",
-          "description": "At 0.5, all that the effect shows is half as bright.",
+          "description": "At 50%, all that the effect shows is half as bright.",
           "type": "number",
           "default": 1.0,
           "minimum": 0.0,
-          "maximum": 1.0
+          "maximum": 1.0,
+          "x-ledfx-percent-of": 1
         },
         "background_color": {
           "title": "Background color",
@@ -12193,7 +12392,8 @@
           "type": "number",
           "default": 1.0,
           "minimum": 0.0,
-          "maximum": 1.0
+          "maximum": 1.0,
+          "x-ledfx-percent-of": 1
         },
         "diag": {
           "title": "Show the frame rate",
@@ -12273,7 +12473,8 @@
           "type": "number",
           "default": 0.12,
           "minimum": -0.2,
-          "maximum": 1
+          "maximum": 1,
+          "x-ledfx-percent-of": 1
         },
         "bass_size": {
           "title": "Height of the bass ripples",
@@ -12363,11 +12564,12 @@
         },
         "brightness": {
           "title": "Brightness",
-          "description": "At 0.5, all that the effect shows is half as bright.",
+          "description": "At 50%, all that the effect shows is half as bright.",
           "type": "number",
           "default": 1.0,
           "minimum": 0.0,
-          "maximum": 1.0
+          "maximum": 1.0,
+          "x-ledfx-percent-of": 1
         },
         "background_color": {
           "title": "Background color",
@@ -12382,7 +12584,8 @@
           "type": "number",
           "default": 1.0,
           "minimum": 0.0,
-          "maximum": 1.0
+          "maximum": 1.0,
+          "x-ledfx-percent-of": 1
         },
         "diag": {
           "title": "Show the frame rate",
@@ -12526,7 +12729,8 @@
           "type": "number",
           "default": 0.0,
           "minimum": 0.0,
-          "maximum": 1.0
+          "maximum": 1.0,
+          "x-ledfx-percent-of": 1
         }
       },
       "additionalProperties": true
@@ -12587,11 +12791,12 @@
         },
         "brightness": {
           "title": "Brightness",
-          "description": "At 0.5, all that the effect shows is half as bright.",
+          "description": "At 50%, all that the effect shows is half as bright.",
           "type": "number",
           "default": 1.0,
           "minimum": 0.0,
-          "maximum": 1.0
+          "maximum": 1.0,
+          "x-ledfx-percent-of": 1
         },
         "background_color": {
           "title": "Background color",
@@ -12606,7 +12811,8 @@
           "type": "number",
           "default": 1.0,
           "minimum": 0.0,
-          "maximum": 1.0
+          "maximum": 1.0,
+          "x-ledfx-percent-of": 1
         },
         "diag": {
           "title": "Show the frame rate",
@@ -16616,7 +16822,8 @@
           "type": "number",
           "default": 0.2,
           "minimum": 0.0,
-          "maximum": 1.0
+          "maximum": 1.0,
+          "x-ledfx-percent-of": 1
         },
         "audio_device_name": {
           "title": "Audio device name",
@@ -16701,7 +16908,8 @@
           "type": "number",
           "default": 0.4,
           "minimum": 0.0,
-          "maximum": 0.99
+          "maximum": 0.99,
+          "x-ledfx-percent-of": 1
         },
         "coeffs_type": {
           "title": "Spacing of the bands",
@@ -17061,11 +17269,12 @@
         },
         "max_brightness": {
           "title": "Brightness of this light",
-          "description": "At 0.5, all that it shows is half as bright.",
+          "description": "At 50%, all that it shows is half as bright.",
           "type": "number",
           "default": 1.0,
           "minimum": 0,
-          "maximum": 1
+          "maximum": 1,
+          "x-ledfx-percent-of": 1
         },
         "center_offset": {
           "title": "Shift along the light",
@@ -17436,11 +17645,12 @@
         },
         "global_brightness": {
           "title": "Brightness of all lights",
-          "description": "At 0.5, every light is half as bright as its own settings make it.",
+          "description": "At 50%, every light is half as bright as its own settings make it.",
           "type": "number",
           "default": 1.0,
           "minimum": 0,
-          "maximum": 1.0
+          "maximum": 1.0,
+          "x-ledfx-percent-of": 1
         },
         "startup_scene_id": {
           "title": "Scene at the start",
@@ -17787,7 +17997,8 @@
               "type": "number",
               "default": 0.2,
               "minimum": 0.0,
-              "maximum": 1.0
+              "maximum": 1.0,
+              "x-ledfx-percent-of": 1
             },
             "audio_device_name": {
               "title": "Audio device name",
@@ -18228,7 +18439,8 @@
               "type": "number",
               "default": 0.4,
               "minimum": 0.0,
-              "maximum": 0.99
+              "maximum": 0.99,
+              "x-ledfx-percent-of": 1
             },
             "coeffs_type": {
               "title": "Spacing of the bands",
@@ -19056,11 +19268,12 @@
             },
             "max_brightness": {
               "title": "Brightness of this light",
-              "description": "At 0.5, all that it shows is half as bright.",
+              "description": "At 50%, all that it shows is half as bright.",
               "type": "number",
               "default": 1.0,
               "minimum": 0,
-              "maximum": 1
+              "maximum": 1,
+              "x-ledfx-percent-of": 1
             },
             "center_offset": {
               "title": "Shift along the light",

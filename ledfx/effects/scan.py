@@ -46,9 +46,10 @@ class ScanAudioEffect(AudioReactiveEffect, GradientEffect, ModulateEffect):
         scan_width: Annotated[
             RunnerLength,
             InForms(
-                title="Length of the bar (%)",
+                title="Length of the bar",
                 help="How much of the light it covers. Several bars share the light, "
                 "and each covers this much of its share.",
+                percent_of=100,
             ),
         ] = Field(30, description="Width of scan eye in %", ge=1, le=100)
         speed: Annotated[

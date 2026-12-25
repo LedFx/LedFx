@@ -112,6 +112,7 @@
 				label={field.label}
 				value={value.formula}
 				names={namesFor(field)}
+				percentOf={field.percentOf}
 				refused={errors[field.key]}
 				onchange={(formula) => onchange(field, { formula })}
 			/>
@@ -127,6 +128,7 @@
 				min={field.min ?? 0}
 				max={field.max ?? 1}
 				step={field.kind === 'slider' ? field.step : 0.01}
+				percentOf={field.percentOf}
 				{signals}
 				{onheard}
 				error={isFollow(value as Follow) ? messages[field.key] : undefined}

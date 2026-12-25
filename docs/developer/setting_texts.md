@@ -16,7 +16,11 @@ stored files.
 - **A help is one sentence or more,** each with its full stop.
 - **No words of the code:** no filter, impulse, melbank, virtual or multiplier.
 - **"Color"** has one spelling everywhere, and a hook refuses the other one.
-- **The unit is in the name,** in brackets: (seconds), (ms), (Hz), (%), (LEDs), (pixels).
+- **The unit is in the name,** in brackets: (seconds), (ms), (Hz), (LEDs), (pixels).
+- **A share is a percentage.** What is a share of a whole, or a strength from nothing to full,
+  has `percent_of` in its `InForms`: the value that is 100%, mostly 1. The page then shows
+  35%, not 0.35, so the name has no (%), and the help says "at 50%", not "at 0.5". Speeds,
+  times, counts and turns stay plain numbers, also from 0 to 1.
 - What several effects have is in `ledfx/effects/settings.py`, with its name and help. Use it
   from there. Only its `description` for API v1 is written again.
 

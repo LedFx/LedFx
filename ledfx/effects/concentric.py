@@ -53,6 +53,7 @@ class Concentric(Twod, GradientEffect):
                 title="Reactivity",
                 help="How much faster the rings run the louder the sound is. At 0 the "
                 "sound changes nothing.",
+                percent_of=1,
             ),
         ] = Field(0.5, description="Frequency range's power multiplier", ge=0.0, le=1.0)
         gradient_scale: Annotated[

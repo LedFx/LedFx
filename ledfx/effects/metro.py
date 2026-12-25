@@ -62,7 +62,8 @@ class MetroEffect(AudioReactiveEffect):
             CoercedFloat,
             InForms(
                 title="Length of a flash",
-                help="Which share of that time the light is on: at 0.3, a third of it.",
+                help="Which share of that time the light is on.",
+                percent_of=1,
             ),
         ] = Field(0.3, description="Flash to blank ratio", ge=0.1, le=0.9)
         steps: Annotated[

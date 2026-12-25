@@ -19,7 +19,7 @@
 	import { togglePlaylist } from '$lib/state/toggle-playlist';
 	import NotFoundPage from './not-found-page.svelte';
 
-	const share = { type: 'integer', minimum: 10, maximum: 300 };
+	const share = { type: 'integer', minimum: 10, maximum: 300, 'x-ledfx-percent-of': 100 };
 	const FIELDS = parseFields(
 		{
 			required: ['name'],

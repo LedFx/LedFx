@@ -193,7 +193,7 @@ test('chooses which settings every light offers', async ({ page, request }) => {
 	await page.getByRole('dialog').getByRole('button', { name: 'Save' }).click();
 	await expect(page).toHaveURL(new RegExp(`lights/${SHELF}`));
 	const width = page.getByRole('spinbutton', { name: 'Width' });
-	await width.fill('0.7');
+	await width.fill('70');
 	await width.press('Tab');
 	const config = async () => (await light(request, SHELF)).effect?.config ?? {};
 	await expect.poll(async () => Object.values(await config())).toContain(0.7);
@@ -416,7 +416,7 @@ test('a save that LedFx had no time for can be tried again', async ({ page, requ
 		route.fulfill({ status: 503, json: { title: 'Busy', status: 503, detail: 'LedFx is busy.' } })
 	);
 	const width = page.getByRole('spinbutton', { name: 'Width' });
-	await width.fill('0.2');
+	await width.fill('20');
 	await width.press('Tab');
 	await expect(page.getByText('LedFx is busy.')).toBeVisible();
 	const save = page.getByRole('button', { name: 'Save', exact: true });
@@ -443,7 +443,7 @@ test('work that was not saved is there again after the browser threw the page aw
 	const back = (page: Page) => page.getByText('Your unsaved changes to “Mine” are back.');
 	await open(page);
 	const first = await widthOn(page);
-	await first.fill('0.2');
+	await first.fill('20');
 	await first.press('Tab');
 	await expect(page.getByText('Not saved', { exact: true })).toBeVisible();
 	await page.close();
@@ -453,22 +453,22 @@ test('work that was not saved is there again after the browser threw the page aw
 	await second.goto(address);
 	await expect(back(second)).toBeVisible();
 	const width = await widthOn(second);
-	await expect(width).toHaveValue('0.2');
+	await expect(width).toHaveValue('20');
 	// The light waits until somebody asks, and the other version isn't lost without a word.
 	await expect(second.getByText('Not tried out on “Shelf strip” yet.')).toBeVisible();
 	await expect(second.getByText('“Mine” was changed elsewhere meanwhile.')).toBeVisible();
 	await undo(second).click();
-	await expect(width).toHaveValue('0.6');
+	await expect(width).toHaveValue('60');
 	await expect(second.getByText('Saved', { exact: true })).toBeVisible();
 
 	// Whoever leaves without saving means it.
-	await width.fill('0.3');
+	await width.fill('30');
 	await width.press('Tab');
 	await second.getByRole('link', { name: 'Scenes' }).first().click();
 	await second.getByRole('button', { name: 'Leave' }).click();
 	await expect(second.getByRole('heading', { name: 'Scenes', level: 1 })).toBeVisible();
 	await second.goto(address);
-	await expect(await widthOn(second)).toHaveValue('0.6');
+	await expect(await widthOn(second)).toHaveValue('60');
 	await expect(back(second)).toBeHidden();
 });
 
@@ -477,7 +477,7 @@ test('a link while it is saved waits for LedFx, and nothing is lost', async ({ p
 	await open(page);
 	await page.getByRole('button', { name: 'Show the layers' }).click();
 	const width = page.getByRole('spinbutton', { name: 'Width' });
-	await width.fill('0.2');
+	await width.fill('20');
 	await width.press('Tab');
 	let answer = () => {};
 	let isAsked = false;
@@ -500,20 +500,20 @@ test('what somebody else saved meanwhile is not lost without a word', async ({ p
 	await open(page);
 	await page.getByRole('button', { name: 'Show the layers' }).click();
 	const width = page.getByRole('spinbutton', { name: 'Width' });
-	await expect(width).toHaveValue('0.4');
+	await expect(width).toHaveValue('40');
 
 	// Nothing was changed here, so the page goes on from the new one.
 	await saveElsewhere(request, 0.6);
 	await expect(page.getByText('This is the new version.')).toBeVisible();
-	await expect(width).toHaveValue('0.6');
+	await expect(width).toHaveValue('60');
 	await expect(page.getByText('Saved', { exact: true })).toBeVisible();
 
-	await width.fill('0.2');
+	await width.fill('20');
 	await width.press('Tab');
 	await saveElsewhere(request, 0.8);
 	const newer = page.getByText('“Mine” was changed elsewhere meanwhile.');
 	await expect(newer).toBeVisible();
-	await expect(width).toHaveValue('0.2');
+	await expect(width).toHaveValue('20');
 	await page.getByRole('button', { name: 'Save', exact: true }).click();
 	const dialog = page.getByRole('dialog', { name: 'Save “Mine”?' });
 	await expect(dialog).toContainText('Somebody saved another version meanwhile.');
@@ -526,9 +526,9 @@ test('what somebody else saved meanwhile is not lost without a word', async ({ p
 	// The other version can be looked at, and undone.
 	await page.getByRole('button', { name: 'Show that version' }).click();
 	await expect(newer).toBeHidden();
-	await expect(width).toHaveValue('0.8');
+	await expect(width).toHaveValue('80');
 	await undo(page).click();
-	await expect(width).toHaveValue('0.2');
+	await expect(width).toHaveValue('20');
 	await page.getByRole('button', { name: 'Save', exact: true }).click();
 	await expect(page).toHaveURL(new RegExp(`lights/${SHELF}`));
 	expect((await saved(request)).waves).toMatchObject({ width: 0.2 });

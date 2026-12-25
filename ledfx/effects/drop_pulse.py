@@ -105,6 +105,7 @@ class DropPulse(AudioReactiveEffect):
                 title="Weakest build-up to show",
                 help="How strong the rising sound before a drop has to be before the "
                 "light grows with it. Lower: it starts sooner, and more often.",
+                percent_of=1,
             ),
         ] = Field(
             0.05,

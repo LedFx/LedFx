@@ -43,8 +43,9 @@ class Twinklefox(AudioReactiveEffect, HSVEffect):
             CoercedFloat,
             InForms(
                 title="Brightest moment",
-                help="When in a twinkle the LED is brightest: 0 flashes on and fades "
-                "out, 1 fades in and goes out at once.",
+                help="When in a twinkle the LED is brightest: 0% flashes on and fades "
+                "out, 100% fades in and goes out at once.",
+                percent_of=1,
             ),
         ] = Field(
             0.33,
@@ -54,10 +55,7 @@ class Twinklefox(AudioReactiveEffect, HSVEffect):
         )
         density: Annotated[
             CoercedFloat,
-            InForms(
-                help="Which share of the LEDs is lit in silence: at 0.3, a third of "
-                "them."
-            ),
+            InForms(help="Which share of the LEDs is lit in silence.", percent_of=1),
         ] = Field(
             0.3,
             description="Share of the pixels that is lit when there is no sound",
@@ -71,7 +69,8 @@ class Twinklefox(AudioReactiveEffect, HSVEffect):
             CoercedFloat,
             InForms(
                 help="How much faster the LEDs twinkle the louder the sound is. At 0 "
-                "they keep their speed."
+                "they keep their speed.",
+                percent_of=1,
             ),
         ] = Field(
             0.25, description="How much sound speeds the twinkles up", ge=0.0, le=1.0
@@ -80,7 +79,8 @@ class Twinklefox(AudioReactiveEffect, HSVEffect):
             CoercedFloat,
             InForms(
                 help="How many more LEDs light up the louder the sound is. At 0 it is "
-                "always the same share."
+                "always the same share.",
+                percent_of=1,
             ),
         ] = Field(
             0.8,

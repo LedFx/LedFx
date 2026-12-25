@@ -108,9 +108,10 @@ class Texter2d(Twod, GradientEffect):
         height_percent: Annotated[
             CoercedInt,
             InForms(
-                title="Size of the text (%)",
+                title="Size of the text",
                 help="Compared to the height of the light. Some fonts come out larger "
                 "or smaller.",
+                percent_of=100,
             ),
         ] = Field(
             100,

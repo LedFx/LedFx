@@ -47,6 +47,6 @@ Leave **Lowest frequency (Hz)** and **Highest frequency (Hz)** of the light, und
 
 Applies a high level boost algorithm to the current detected level of the band pass filter output
 
-This function smoothly blends between a linear response and an aggressive curve that pulls higher values closer to 1 as the boost increases. When boost is 0, the output exactly matches the input. As boost grows toward 1, the function pushes brighter values harder toward the maximum, without over-amplifying lower ones
+It goes from 0 to 100%. This function smoothly blends between a linear response and an aggressive curve that pulls higher values closer to 1 as the boost increases. At 0 the output exactly matches the input. As the boost grows toward 100%, the function pushes brighter values harder toward the maximum, without over-amplifying lower ones
 
 ![Filter settings](../../_static/effects/simple/filter/boost_curve.png)

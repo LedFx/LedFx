@@ -2,6 +2,7 @@
 import { LAYER_DEFAULTS, type Follow, type Layer, type Param, type Place } from '$lib/builder/look';
 import type { Signal } from '$lib/builder/signals';
 import { parseFields, type Field } from '$lib/schema/fields';
+import { toShown, withUnit } from '$lib/schema/percent';
 import { m } from '$lib/paraglide/messages.js';
 import type { NodeType } from './types';
 
@@ -77,8 +78,14 @@ type Named = Pick<Signal, 'id' | 'name'>;
 export const signalName = (id: string, signals: readonly Named[]) =>
 	signals.find((signal) => signal.id === id)?.name ?? id;
 
-export const followSentence = ({ follow, from, to }: Follow, signals: readonly Named[]) =>
-	m.stack_follows({ signal: signalName(follow, signals), from: tidy(from), to: tidy(to) });
+export function followSentence(
+	{ follow, from, to }: Follow,
+	signals: readonly Named[],
+	percentOf?: number
+): string {
+	const end = (value: number) => withUnit(tidy(toShown(value, percentOf)), percentOf);
+	return m.stack_follows({ signal: signalName(follow, signals), from: end(from), to: end(to) });
+}
 
 /** The settings of how a layer mixes, by the names of the layer node's schema. */
 export const mixOf = ({ mode, opacity, invertMask, hidden }: Layer) => ({

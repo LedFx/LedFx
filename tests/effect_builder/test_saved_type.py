@@ -83,6 +83,7 @@ def test_a_number_is_a_setting_with_its_range() -> None:
     assert schema["description"] == "How much of the light one wave takes"
     assert (schema["default"], schema["minimum"], schema["maximum"]) == (0.3, 0.02, 4)
     assert "x-ledfx-varies" not in schema
+    assert schema["x-ledfx-v2"] == {"x-ledfx-percent-of": 1}
 
 
 def test_a_dial_without_a_label_has_the_title_of_the_nodes_setting() -> None:

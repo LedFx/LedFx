@@ -7,9 +7,16 @@ test('dim all lights at once, and switch them off', async ({ page, request }) =>
 	await page.goto('/#/');
 	const all = page.getByRole('region', { name: 'All lights' });
 	const brightness = all.getByRole('spinbutton', { name: 'Brightness of all lights' });
-	await brightness.fill('0.4');
+	await expect(brightness).toHaveAttribute('aria-valuetext', '100%');
+	await brightness.fill('40');
 	await brightness.press('Enter');
 	await expect.poll(async () => (await config()).global_brightness).toBe(0.4);
+	await expect(brightness).toHaveValue('40');
+	// Refused, and said as it was typed.
+	await brightness.fill('140');
+	await brightness.press('Enter');
+	await expect(all.getByRole('alert')).toHaveText('Enter a number from 0% to 100%.');
+	await expect(brightness).toHaveValue('40');
 	await all.getByRole('button', { name: 'Reset Brightness of all lights' }).click();
 	await expect.poll(async () => (await config()).global_brightness).toBe(1);
 

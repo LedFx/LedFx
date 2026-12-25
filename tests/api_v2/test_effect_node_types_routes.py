@@ -122,8 +122,10 @@ async def test_a_number_that_can_vary_is_shown_as_a_plain_one(
         "minimum": 0.02,
         "maximum": 4,
         "x-ledfx-varies": "time",
+        "x-ledfx-percent-of": 1,
     }
     sparks = nodes["sparks"]["schema"]["properties"]
+    assert "x-ledfx-percent-of" not in sparks["fade_ms"]
     assert sparks["size"]["x-ledfx-varies"] == "never"
     assert sparks["brightness"]["x-ledfx-varies"] == "pixel"
 
