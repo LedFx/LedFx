@@ -1,139 +1,100 @@
-# Audio Device Selection and Recovery
+# Audio device selection and recovery
 
-**Scope:** Audio preference persistence, explicit selection, startup resolution, and device hotplug recovery.
+LedFx has one audio stream, and one input that somebody chose for it. The input can be unplugged,
+get another number, or refuse to open. This page says how LedFx finds the chosen one again, and what
+it listens to meanwhile. The code is `AudioInputSource` in `ledfx/effects/audio.py`. The core and the
+API reach it through `AudioService` (`ledfx/audio_service.py`).
 
----
+## What is stored
 
-## Configuration Model
+`config.audio` has three things about the input:
 
-LedFx stores both a device index and a device name in `config.json`:
-
-```json
-{
-    "audio": {
-        "audio_device": 17,
-        "audio_device_name": "Windows WASAPI: Speakers (Realtek High Definition Audio) [Loopback]"
-    }
-}
-```
-
-`audio_device_name` is the persistent preferred-device identity when non-empty.
-`audio_device` is the numeric index currently resolved from enumeration; indices
-can change across refreshes and application restarts, so an index is not
-authoritative when a preferred name exists. Names use the format returned by
-`AudioInputSource.input_devices()`: `"{hostapi_name}: {device_name}"`.
-
-`_last_device_name` and `_last_active` track the active stream at runtime. They
-may describe a temporary fallback and do not replace the saved preference.
-
-## Resolution Lifecycle
-
-### Startup and Configuration Updates
-
-`AudioInputSource.update_config()` merges partial updates with the current audio
-config, validates the result, then calls `_resolve_device_from_name()` before
-activation. Resolution follows these rules:
-
-- If the saved index still maps to the preferred name, it is retained.
-- Otherwise, the device list is searched by name, using exact matching first
-    and partial matching for truncated names. A match updates the index.
-- If a regular preferred device is unavailable, the index is set to the current
-    default fallback. The preferred name is retained and saved.
-- If a `SENDSPIN:` preferred source is unavailable, LedFx reports the source as
-    unavailable and does not choose a physical-device fallback.
-- If no preferred name is stored, the legacy numeric index is used as the
-    starting selection.
-
-Runtime index validation may substitute a usable default index, but it does not
-change `audio_device_name`. Name resolution then gets the opportunity to restore
-the preferred device.
-
-### Activation and Persistence
-
-After a stream opens, `_persist_active_device_config()` updates the active
-numeric index. It populates `audio_device_name` only when the config has no
-preferred name, which upgrades legacy index-only configurations after a
-successful activation. When a named preference is unavailable and a fallback
-opens, the active index may be saved, but the fallback name never replaces the
-preference.
-
-`_persist_config()` synchronizes the audio model to central config and requests
-a disk save, unless the loop has stored a newer audio config since the source
-took its own (`AudioService.write_back_audio_config`). `_update_device_config()` uses this persistence path to update the
-runtime index without modifying the preferred name.
-
-### Hotplug Recovery
-
-`recover_device_after_list_change()` refreshes the device list and chooses the saved
-preferred name before consulting the last active name. The latter is used only
-when no preference exists (legacy configuration). On a normal device
-disconnection, LedFx resolves the preference again, stores a fallback index,
-and reactivates only if a stream had been active. If the preferred device
-returns, it is found by name and restored even when its index changed. An
-inactive source has its index resolved without opening a stream.
-
-### Explicit Selection
-
-An explicit device selection must update both the numeric index and preferred name. Partial changes to unrelated audio settings must preserve both existing values.
-
-The audio devices endpoint, general config endpoint, and MQTT selector record
-the selected device's current name. The general config endpoint handles
-`PUT /api/config {"audio": {"audio_device": 4}}` by resolving that index before
-passing the merged model to `AudioInputSource.update_config()`:
-
-```python
-audio["audio_device_name"] = AudioInputSource.input_devices().get(device, "")
-candidate.audio = AudioConfig.model_validate({**cfg.audio.model_dump(), **audio})
-```
-
-Direct `update_config()` callers that supply a changed index without a name are
-also treated as explicit selection and have the name resolved from the device
-list. Runtime fallback updates use `_update_device_config()` instead and never
-change the preferred name.
-
-### Edge Cases
-
-| Scenario | Behavior |
+| Setting | What it is |
 |---|---|
-| Legacy config (no `audio_device_name`) | Falls through to existing index-based logic. No regression. |
-| Preferred device temporarily unavailable | Name search fails; a fallback index is used, but the preferred name remains in config for restart/hotplug recovery. |
-| Device name truncated by PortAudio | `get_device_index_by_name()` already handles partial matching. |
-| Multiple devices with similar names | Exact match preferred, then longest partial match (existing logic). |
-| User manually edits config.json | Works as long as name string matches `input_devices()` format. |
-| WEB AUDIO devices | These also use the `"{hostapi}: {name}"` format via `input_devices()`. |
-| SENDSPIN devices | Resolve by name and never silently fall back to a physical device. |
-| Config saved on Windows, loaded on Linux | Host API names differ (`Windows WASAPI` vs `ALSA`). Name won't match, falls back to default. This is expected and correct. |
+| `audio_device_name` | The choice: `"<host API>: <name>"`, such as `"ALSA: USB Audio: - (hw:2,0)"` |
+| `audio_device_id` | The choice, for clients of v2. It tells inputs with the same name apart. v1 doesn't show it |
+| `audio_device` | The index that LedFx goes by now, maybe that of a stand-in |
 
-## Compatibility
+PortAudio numbers its devices afresh each time it starts, so an index alone says nothing for long.
+The id is worked out from the name (`ledfx/audio_inputs.py`). An ALSA name ends with the number of the
+card, which moves too, so LedFx leaves it out of the id and when it compares names.
 
-Configurations without `audio_device_name` remain valid. An empty name means
-the saved index is the only available selection; after a successful activation,
-LedFx stores that device's name for future resolution. No configuration
-migration step is required. When a preferred name exists, runtime validation
-may adjust the numeric index but must not replace the name.
+The name changes only when somebody chooses an input. So does the id, but for corrections when equal
+cards come or go. Code that opens another input for a while stores its index alone, with
+`_update_device_config()`. `_last_device_name` and `_last_active` are about the stream that was open
+last. They can be a stand-in's, so they are no choice either.
 
-## Regression Coverage
+With no name stored, LedFx opens the [default input](#a-stand-in), or the stored index in a
+config that has only that. The input that opens then becomes the choice.
 
-`tests/test_audio_device_persistence.py` mocks device enumeration and stream
-activation so the recovery cases do not require audio hardware. Coverage
-includes index drift, missing-device fallbacks, restoring a device at its
-original or a changed index, repeated disconnect cycles, explicit selection,
-unrelated config updates during fallback, legacy index-only configs, and
-Sendspin's no-physical-fallback behavior.
+## Choosing an input
 
-## Code References
+Index, name and id belong together. There are two ways that store all three:
 
-| Component | File | Symbol |
-|---|---|---|
-| Responsibility | File | Symbols |
-|---|---|---|
-| Audio config model | `ledfx/configuration/models.py` | `AudioInputConfig`, `AudioConfig` |
-| Runtime index validation | `ledfx/effects/audio.py` | `device_index_validator()` |
-| Startup/config resolution | `ledfx/effects/audio.py` | `update_config()`, `_resolve_device_from_name()` |
-| Hotplug recovery | `ledfx/effects/audio.py` | `recover_device_after_list_change()` |
-| Active index persistence | `ledfx/effects/audio.py` | `_update_device_config()`, `_persist_active_device_config()`, `_persist_config()` |
-| Device-name matching | `ledfx/effects/audio.py` | `input_devices()`, `get_device_index_by_name()` |
-| Stream activation | `ledfx/effects/audio.py` | `_activate_inner()` |
-| REST selection | `ledfx/api/audio_devices.py` | `put()`, `get()` |
-| General config selection | `ledfx/api/config.py` | `apply_patch()` |
-| MQTT selection | `ledfx/integrations/mqtt_hass.py` | audio selector handler |
+- `AudioService.select_device(index)`, for `PUT /api/audio/devices` and Home Assistant.
+- `Settings.update()` (`ledfx/settings.py`), for `PUT /api/config` and v2's `PATCH /config`. v2 looks
+  the input up by its id first.
+
+The source then changes over as a stream change, in turn with the others, and maybe on another
+thread. What it works out goes back into the shared config with
+`AudioService.write_back_audio_config()`, which drops it when a newer choice has been stored
+since. Don't write `config.audio` from the source in any other way.
+
+## Finding it again
+
+`_resolve_device_from_name()` looks for the chosen input when the source starts and at each change of
+the audio settings, and `recover_device_after_list_change()` when the devices change.
+`find_stored_input()` takes, of the inputs with the stored name, the one with the id, or else the one
+with the index, or else the first. If none has the name, it takes one whose name contains it, as a
+host API can cut names short.
+
+A config from another system finds nothing: Windows and Linux have other host APIs.
+
+### A stand-in
+
+If the chosen input isn't there, LedFx listens to the default one (`default_device_index()`): what
+the computer plays, where the system offers that as an input, or else the system's default input, or
+else the first in the list. The choice stays stored.
+
+LedFx goes back to the chosen input when the list of devices changes, when somebody chooses it again,
+and at the next start. It doesn't look for it by itself while the stand-in is open.
+
+A Sendspin or Snapcast server never gets a stand-in, not even one with a similar name. People would
+not notice that LedFx had switched to a microphone. LedFx sends `audio_source_error` instead, and
+counts it as [silence](../silence_scene.md).
+
+### When the devices change
+
+audio-hotplug tells the core, and on Linux `PipeWireWatch` does when PipeWire has restarted. PortAudio
+looks at the devices only as it starts, so LedFx closes its stream, restarts PortAudio, and finds the
+chosen input in the new list. It opens the stream if that was open before, or if something wants
+sound: an effect may have waited for an input.
+
+## Opening it
+
+`_activate_inner()` opens a system input in up to three steps:
+
+1. It opens the input.
+2. If that fails, it restarts PortAudio, finds the same input in the new list, and tries once more.
+3. If that fails too, it restarts PortAudio again, and opens the stand-in.
+
+The restart is there because PortAudio itself can be in a bad state. On a Windows computer with many
+devices, some of them (a headset's virtual output and Bluetooth hands-free inputs, through WDM-KS)
+disturbed PortAudio as it listed them. From then on a WASAPI input that worked failed to open, with
+an error of WDM-KS. After a restart of PortAudio it opened, with no wait in between. The second
+restart is there because the failed try can bring the bad state back.
+
+If nothing opens, the next effect that starts tries again, and so does the next change of the
+settings. `input_problem()` says why in words for people.
+
+:::{warning}
+A restart of PortAudio ends every stream of the process. Only `restart_portaudio()` may do it, off
+the loop, after the source has closed its own stream. The indexes from before are worth nothing then:
+read the devices again.
+:::
+
+A stream can also open well and stop sending later. `StallWatch` (`ledfx/stall_watch.py`) notices that
+and opens it again. After a stall, only the very same input will do, and there is no stand-in but one
+that was open already: the input often drops off the list for a moment, and LedFx would stay on
+another one. The [threading model](../threading_model.md) has the details, and those of the order of
+stream changes.
