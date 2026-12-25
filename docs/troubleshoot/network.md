@@ -1,5 +1,50 @@
 # Network & Performance Troubleshooting
 
+## What to check first
+
+Do your lights stutter, freeze for a moment, or run behind the music? Go through this from
+the top: what is quickest to rule out comes first.
+
+1. **Is it LedFx or the light?** Open the light. In the settings of its effect, under
+   **Advanced**, switch on **Show the frame rate**.
+   - **LedFx draws** far fewer than you set: the computer is too slow for this effect at
+     this size. Try another effect, and see [Underpowered host](#underpowered-host).
+   - **LedFx draws** enough, but **The light shows** far fewer: it is the Wi-Fi or the light.
+     Go on with step 2. Only a WLED tells how many it shows. For another light, compare it
+     with the preview on the page: does that run smoothly?
+   - Both are fine, but the lights don't keep time with the music: see
+     [Sound and silence](../settings/directing_audio.md#when-it-doesnt-look-right).
+2. **Is the Wi-Fi signal weak?** **Wi-Fi signal** is in the same place, in percent. WLED's own
+   page has it in dBm too, under **Info**: at -70 dBm or worse, such as -80, expect trouble.
+   For another light, look in its app or in your router.
+   Bring the controller and the access point closer together, or use a cable: see
+   [General Network Health](#general-network-health).
+3. **Are there too many LEDs on one controller, or on one pin?** A data pin can show 500 LEDs
+   about 60 times a second, and 1000 LEDs about 30 times.
+   [WLED recommends](https://kno.wled.ge/features/multi-strip/) at most 512 LEDs on a pin,
+   with four pins in use on an ESP32 and two on an ESP8266. For more LEDs, use more pins or
+   another controller, or lower **Frames per second** in the settings of the device, under
+   **Advanced**. See [WLED and pixel counts](../howto/tips.md#wled-and-pixel-counts).
+4. **Does LedFx send in the best way?** For a WLED, look at **How LedFx sends to WLED** in the
+   settings of the device.
+   - **DDP** is best from WLED 0.13 on.
+   - **UDP** is for an older WLED.
+   - **E1.31** needs a packet for every 170 LEDs.
+     [WLED recommends](https://kno.wled.ge/interfaces/e1.31-dmx/) no more than 510 LEDs with it.
+
+   If another program sends to the same light, the two take turns, and it flickers: see
+   [Both send to the same WLED](../howto/soundswitch_dmx.md#both-send-to-the-same-wled).
+5. **Are LedFx and the lights in different networks (VLANs)?** Then every picture goes through
+   your router, which has to keep up. Put a light into LedFx's network for a test. If you
+   keep them apart, LedFx doesn't find the lights: add them by their IP address. For a WLED,
+   the router has to let LedFx through to TCP port 80, and to the UDP port that it sends to:
+   4048 for DDP, 21324 for UDP, 5568 for E1.31.
+
+Does a WLED freeze and come back every few minutes? It may be restarting: see
+[mDNS WLED crash issues](#mdns-wled-crash-issues).
+
+## In detail
+
 The host system and networking infrastructure in which LedFx and the client devices live, is a big space and there are MANY things that can wrong, impacting your experience.
 
 These normally start with wailing, gnashing of teeth and cries of "why does LedFx lag...".
