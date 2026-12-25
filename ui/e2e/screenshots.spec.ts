@@ -27,7 +27,7 @@ test('screenshots', async ({ page, request, ledfx }) => {
 	await shoot(page, 'light-matrix-dark', `/#/lights/${PANEL}`);
 	await page.goto(`/#/lights/${DESK}`);
 	await page.getByRole('button', { name: /^Gradient / }).click();
-	await page.getByRole('button', { name: /^Edit “/ }).click();
+	await page.getByRole('button', { name: /^Change “/ }).click();
 	await snap(page, 'gradient-dark');
 	await shoot(page, 'light-settings-dark', `/#/light-settings/${ROOM}`);
 	const look = 'linear-gradient(90deg, rgb(0, 255, 255) 0%, rgb(255, 0, 178) 100%)';
