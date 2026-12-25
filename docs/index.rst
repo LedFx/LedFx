@@ -11,32 +11,82 @@ in a browser.
 What do you want to do?
 -----------------------
 
-.. list-table::
-   :widths: 40 60
+.. grid:: 1 2 3 3
+   :gutter: 3
 
-   * - **Start with LedFx**
-     - :doc:`Install it </installing>`, then take the :doc:`/guide/first_steps`.
-       No LEDs yet? :doc:`/howto/dummy_matrix`
-   * - **Add your lights**
-     - :doc:`/guide/add_a_light`, and a page for each :doc:`kind of device </devices/index_devices>`
-   * - **Let LedFx hear your music**
-     - :doc:`/guide/where_is_your_music` finds the best way for you
-   * - **Choose effects and colors**
-     - :doc:`/guide/effects`
-   * - **Bring your lights back with one press**
-     - :doc:`/settings/scenes` and :doc:`/settings/playlists`, and :doc:`/guide/play_live` for a party
-   * - **Join several devices, or build a matrix**
-     - :doc:`/howto/virtuals` and :doc:`/howto/mapping`
-   * - **Use Home Assistant**
-     - :doc:`/guide/home_assistant`
-   * - **Use a lighting desk**
-     - :doc:`/howto/soundswitch_dmx`
-   * - **Fix what doesn't work**
-     - :doc:`Lights that lag </troubleshoot/network>`,
-       :doc:`lights that don't follow the music </settings/directing_audio>`,
-       :doc:`other problems </troubleshoot/trouble>`, and how to :doc:`ask for help </howto/report>`
-   * - **Write a program, or work on LedFx**
-     - The :doc:`API </api_v2>`, and :doc:`how to contribute </contributing>`
+   .. grid-item-card:: :octicon:`rocket;1.1em` Start with LedFx
+      :link: /installing
+      :link-type: doc
+
+      Install it, then take the first steps.
+
+   .. grid-item-card:: :octicon:`light-bulb;1.1em` Add your lights
+      :link: /guide/add_a_light
+      :link-type: doc
+
+      WLED, Philips Hue, Nanoleaf, and many more.
+
+   .. grid-item-card:: :octicon:`device-desktop;1.1em` Try it without lights
+      :link: /howto/dummy_matrix
+      :link-type: doc
+
+      See the effects on the screen first.
+
+   .. grid-item-card:: :octicon:`unmute;1.1em` Let LedFx hear your music
+      :link: /guide/where_is_your_music
+      :link-type: doc
+
+      What the computer plays, a microphone, or a sound server.
+
+   .. grid-item-card:: :octicon:`paintbrush;1.1em` Choose effects and colors
+      :link: /guide/effects
+      :link-type: doc
+
+      By their picture. Then make them yours.
+
+   .. grid-item-card:: :octicon:`bookmark;1.1em` Keep scenes
+      :link: /settings/scenes
+      :link-type: doc
+
+      Bring your lights back with one press.
+
+   .. grid-item-card:: :octicon:`apps;1.1em` Join devices, or build a matrix
+      :link: /howto/virtuals
+      :link-type: doc
+
+      One light of several devices, and where its LEDs are.
+
+   .. grid-item-card:: :octicon:`home;1.1em` Use Home Assistant
+      :link: /guide/home_assistant
+      :link-type: doc
+
+      Your lights and scenes, beside the others in your home.
+
+   .. grid-item-card:: :octicon:`sliders;1.1em` Use a lighting desk
+      :link: /howto/soundswitch_dmx
+      :link-type: doc
+
+      DMX, SoundSwitch and other programs.
+
+   .. grid-item-card:: :octicon:`pulse;1.1em` Lights that lag
+      :link: /troubleshoot/network
+      :link-type: doc
+
+      Wi-Fi, too many LEDs, or a slow computer.
+
+   .. grid-item-card:: :octicon:`tools;1.1em` Something doesn't work
+      :link: /troubleshoot/trouble
+      :link-type: doc
+
+      Common problems, and how to ask for help.
+
+   .. grid-item-card:: :octicon:`code;1.1em` Write a program
+      :link: /api_v2
+      :link-type: doc
+
+      The API, for programs of your own.
+
+Do you want to work on LedFx itself? See :doc:`how to contribute </contributing>`.
 
 These pages are about LedFx 3. If yours looks different, see :doc:`/guide/classic_page`.
 
