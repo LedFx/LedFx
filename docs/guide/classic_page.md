@@ -17,6 +17,12 @@ Only the classic page has:
 - the BG Visualiser, whose picture the [Frontend](../effects/matrix/frontend.md) effect shows
 - the frame picker of the [Keybeat](../howto/keybeat.md) effect
 
+## Colors look pale on the classic page
+
+Its **Frontend Brightness Boost** makes dark colors brighter in the previews, and paler
+with it. It changes nothing on your lights. Set it to 0 under **Settings**, with the
+**Pixel Graphs** button. The new page doesn't have this setting.
+
 ## You still see the classic page after the update
 
 LedFx 2 didn't say how long a browser may keep its page, so yours may show it for some
