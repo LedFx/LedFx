@@ -372,10 +372,10 @@ def _core_with_tray_menu(icon: FakeTrayIcon) -> LedFxCore:
 def _start_by_choosing_quit(
     core: LedFxCore, icon: FakeTrayIcon, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Make the core's startup the user choosing "Quit Ledfx" in the tray."""
+    """Make the core's startup the user choosing "Quit LedFx" in the tray."""
 
     async def user_quits_from_the_tray(open_ui: bool, pause_all: bool) -> None:
-        icon.click("Quit Ledfx")
+        icon.click("Quit LedFx")
 
     monkeypatch.setattr(core, "async_start", user_quits_from_the_tray)
 

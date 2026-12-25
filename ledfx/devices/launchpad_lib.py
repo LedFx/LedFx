@@ -1,6 +1,6 @@
 #
 # Hack and slashed down from original lib, to remove pygame
-# remove all LED manipulations as LEDFX does this in single message
+# remove all LED manipulations as LedFx does this in single message
 # generally remove lint problems
 #
 # A Novation Launchpad control suite for Python.
