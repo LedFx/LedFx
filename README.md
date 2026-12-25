@@ -13,8 +13,8 @@
 </p>
 
 LedFx is a free program for a computer in your home. It listens to your music and sends live
-effects to your LED strips, panels and lamps over the network, all in time with each other. You
-control it in a browser, also from your phone.
+effects to your LED strips, panels and lamps over the network. You control it in a browser, also from
+your phone.
 
 ![Five lights on LedFx's page, each with an effect that moves with the music](https://raw.githubusercontent.com/LedFx/LedFx/main/docs/_static/guide/lights.webp)
 
@@ -29,7 +29,7 @@ control it in a browser, also from your phone.
 |---|---|
 | **Windows** | [Download](https://github.com/LedFx/LedFx/releases/latest) the file that ends in `win-x64-setup.zip` |
 | **Mac** | [Download](https://github.com/LedFx/LedFx/releases/latest) the file that ends in `osx-arm64.tar.gz`, or in `osx-intel.tar.gz` for a Mac with an Intel processor |
-| **Linux** | `python -m pip install ledfx`, with Python 3.11 to 3.14 |
+| **Linux** | A few packages, then one command: [Installing on Linux](https://docs.ledfx.app/en/latest/installing.html#linux-installation) |
 | **Docker** | `ghcr.io/ledfx/ledfx`: [how to run it](https://docs.ledfx.app/en/latest/installing.html#docker) |
 
 [Installing LedFx](https://docs.ledfx.app/en/latest/installing.html) has each of them step by step. Who builds the downloads, and
@@ -40,7 +40,8 @@ how those for Windows will be signed, is in the [Code signing policy](https://do
 1. Start LedFx, and open <http://localhost:8888> in a browser on the same computer.
 2. LedFx lists the lights it finds: press **Add**. If yours isn't there, press **Add a device**. No LEDs yet?
    **Try it on the screen**.
-3. Play some music, open your light and press the picture of an effect.
+3. Press **Choose an input**: what the computer plays, a microphone or a sound server.
+4. Play some music, open your light and press the picture of an effect.
 
 [First steps](https://docs.ledfx.app/en/latest/guide/first_steps.html) goes on from here.
 
