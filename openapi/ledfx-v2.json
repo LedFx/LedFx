@@ -31054,28 +31054,28 @@
           },
           "normalization": {
             "default": "gain",
-            "description": "How the bands are scaled for effects.",
+            "description": "How bright sounds get that are quieter than the rest, such as high ones beside loud bass.",
             "enum": [
               "gain",
               "pcen"
             ],
-            "title": "Normalization",
+            "title": "Quiet sounds",
             "type": "string",
             "x-ledfx-choice-help": {
-              "gain": "Adapts slowly to how loud the music is.",
-              "pcen": "Quiet passages and high sounds stay visible."
+              "gain": "The loudest sound sets the level for all.",
+              "pcen": "Each part of the sound goes by its own level."
             },
             "x-ledfx-labels": {
-              "gain": "One level for all bands",
-              "pcen": "A level for each band (experimental)"
+              "gain": "Stay darker than loud ones",
+              "pcen": "Get bright too (experimental)"
             }
           },
           "pcen_time_constant": {
             "default": 0.4,
-            "description": "pcen only: seconds over which each band's level is averaged. Shorter recovers faster after the music gets quieter; longer keeps sustained notes brighter.",
+            "description": "Only for quiet sounds that get bright too. Lower brings the lights back sooner after the music gets quieter. Higher keeps long notes bright for longer.",
             "maximum": 10.0,
             "minimum": 0.05,
-            "title": "PCEN time (seconds)",
+            "title": "Time to get used to a level (seconds)",
             "type": "number"
           },
           "peak_isolation": {
@@ -31146,28 +31146,28 @@
           },
           "normalization": {
             "default": "gain",
-            "description": "How the bands are scaled for effects.",
+            "description": "How bright sounds get that are quieter than the rest, such as high ones beside loud bass.",
             "enum": [
               "gain",
               "pcen"
             ],
-            "title": "Normalization",
+            "title": "Quiet sounds",
             "type": "string",
             "x-ledfx-choice-help": {
-              "gain": "Adapts slowly to how loud the music is.",
-              "pcen": "Quiet passages and high sounds stay visible."
+              "gain": "The loudest sound sets the level for all.",
+              "pcen": "Each part of the sound goes by its own level."
             },
             "x-ledfx-labels": {
-              "gain": "One level for all bands",
-              "pcen": "A level for each band (experimental)"
+              "gain": "Stay darker than loud ones",
+              "pcen": "Get bright too (experimental)"
             }
           },
           "pcen_time_constant": {
             "default": 0.4,
-            "description": "pcen only: seconds over which each band's level is averaged. Shorter recovers faster after the music gets quieter; longer keeps sustained notes brighter.",
+            "description": "Only for quiet sounds that get bright too. Lower brings the lights back sooner after the music gets quieter. Higher keeps long notes bright for longer.",
             "maximum": 10.0,
             "minimum": 0.05,
-            "title": "PCEN time (seconds)",
+            "title": "Time to get used to a level (seconds)",
             "type": "number"
           },
           "peak_isolation": {
@@ -31238,27 +31238,27 @@
             "type": "integer"
           },
           "normalization": {
-            "description": "How the bands are scaled for effects.",
+            "description": "How bright sounds get that are quieter than the rest, such as high ones beside loud bass.",
             "enum": [
               "gain",
               "pcen"
             ],
-            "title": "Normalization",
+            "title": "Quiet sounds",
             "type": "string",
             "x-ledfx-choice-help": {
-              "gain": "Adapts slowly to how loud the music is.",
-              "pcen": "Quiet passages and high sounds stay visible."
+              "gain": "The loudest sound sets the level for all.",
+              "pcen": "Each part of the sound goes by its own level."
             },
             "x-ledfx-labels": {
-              "gain": "One level for all bands",
-              "pcen": "A level for each band (experimental)"
+              "gain": "Stay darker than loud ones",
+              "pcen": "Get bright too (experimental)"
             }
           },
           "pcen_time_constant": {
-            "description": "pcen only: seconds over which each band's level is averaged. Shorter recovers faster after the music gets quieter; longer keeps sustained notes brighter.",
+            "description": "Only for quiet sounds that get bright too. Lower brings the lights back sooner after the music gets quieter. Higher keeps long notes bright for longer.",
             "maximum": 10.0,
             "minimum": 0.05,
-            "title": "PCEN time (seconds)",
+            "title": "Time to get used to a level (seconds)",
             "type": "number"
           },
           "peak_isolation": {

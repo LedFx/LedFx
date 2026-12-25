@@ -1242,6 +1242,7 @@
 	"react_more_effect": "How strongly a light reacts is up to its effect. Open the light, and change how sensitive or how fast its effect is, or choose another one.",
 	"react_more_input": "LedFx evens out loud and quiet music by itself. If the bar above hardly moves while music plays, turn up what LedFx listens to: the microphone, or the program that plays.",
 	"react_more_lights": "Lights with an effect",
+	"react_more_quiet": "If only the loudest sounds light up, such as the bass, change “Quiet sounds” to “Get bright too”, under “How the sound is split”.",
 	"react_more_title": "Should the lights react more?",
 	"recipe_gallery_blank": "Blank",
 	"recipe_gallery_blank_about": "Starts without a layer. You add them yourself.",

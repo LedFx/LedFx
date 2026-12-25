@@ -605,7 +605,7 @@ async def test_the_config_shows_the_everyday_settings_first(v2_client: Client) -
         for item in listed
     }
     assert everyday["audio"] == {"audio_device_id", "delay_ms", "min_volume"}
-    assert everyday["melbanks"] == {"samples", "max_frequencies"}
+    assert everyday["melbanks"] == {"samples", "max_frequencies", "normalization"}
     assert {"scan_on_startup", "startup_scene_id", "global_brightness"} <= everyday[
         "core"
     ]

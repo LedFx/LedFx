@@ -201,6 +201,23 @@ test('change how the sound is split', async ({ page, request }) => {
 	await expect.poll(frequencies).toEqual([350, 2000, 15000]);
 });
 
+test('let quiet sounds get bright too, where the page says it', async ({ page, request }) => {
+	await page.goto('/#/audio');
+	const help = page.getByRole('region', { name: 'Should the lights react more?' });
+	await expect(help).toContainText(
+		'change “Quiet sounds” to “Get bright too”, under “How the sound is split”'
+	);
+	const form = page.getByRole('region', { name: 'How the sound is split' });
+	const quiet = form.getByRole('combobox', { name: 'Quiet sounds' });
+	await expect(quiet).toContainText('Stay darker than loud ones');
+	await quiet.click();
+	await page.getByRole('option', { name: 'Get bright too' }).click();
+	const normalization = async () => (await sectionOf(request, 'melbanks')).normalization;
+	await expect.poll(normalization).toBe('pcen');
+	await form.getByRole('button', { name: 'Reset Quiet sounds' }).click();
+	await expect.poll(normalization).toBe('gain');
+});
+
 test('an input that LedFx refuses isn’t chosen', async ({ page, ledfx }) => {
 	const beats = [];
 	for (const name of ['Kitchen radio', 'Bedroom radio'])

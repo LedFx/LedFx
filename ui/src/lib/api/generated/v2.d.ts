@@ -20138,15 +20138,15 @@ export interface components {
              */
             min_frequency?: number;
             /**
-             * Normalization
-             * @description How the bands are scaled for effects.
+             * Quiet sounds
+             * @description How bright sounds get that are quieter than the rest, such as high ones beside loud bass.
              * @default gain
              * @enum {string}
              */
             normalization?: "gain" | "pcen";
             /**
-             * PCEN time (seconds)
-             * @description pcen only: seconds over which each band's level is averaged. Shorter recovers faster after the music gets quieter; longer keeps sustained notes brighter.
+             * Time to get used to a level (seconds)
+             * @description Only for quiet sounds that get bright too. Lower brings the lights back sooner after the music gets quieter. Higher keeps long notes bright for longer.
              * @default 0.4
              */
             pcen_time_constant?: number;
@@ -20181,15 +20181,15 @@ export interface components {
              */
             min_frequency?: number;
             /**
-             * Normalization
-             * @description How the bands are scaled for effects.
+             * Quiet sounds
+             * @description How bright sounds get that are quieter than the rest, such as high ones beside loud bass.
              * @default gain
              * @enum {string}
              */
             normalization?: "gain" | "pcen";
             /**
-             * PCEN time (seconds)
-             * @description pcen only: seconds over which each band's level is averaged. Shorter recovers faster after the music gets quieter; longer keeps sustained notes brighter.
+             * Time to get used to a level (seconds)
+             * @description Only for quiet sounds that get bright too. Lower brings the lights back sooner after the music gets quieter. Higher keeps long notes bright for longer.
              * @default 0.4
              */
             pcen_time_constant?: number;
@@ -20222,14 +20222,14 @@ export interface components {
              */
             min_frequency?: number;
             /**
-             * Normalization
-             * @description How the bands are scaled for effects.
+             * Quiet sounds
+             * @description How bright sounds get that are quieter than the rest, such as high ones beside loud bass.
              * @enum {string}
              */
             normalization?: "gain" | "pcen";
             /**
-             * PCEN time (seconds)
-             * @description pcen only: seconds over which each band's level is averaged. Shorter recovers faster after the music gets quieter; longer keeps sustained notes brighter.
+             * Time to get used to a level (seconds)
+             * @description Only for quiet sounds that get bright too. Lower brings the lights back sooner after the music gets quieter. Higher keeps long notes bright for longer.
              */
             pcen_time_constant?: number;
             /**
