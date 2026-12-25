@@ -2139,7 +2139,7 @@
 	"spi_bus_not_opened": "The SPI bus could not be opened.",
 	"spi_not_allowed": "LedFx may not use SPI. Add the user it runs as to the group spi, log that user in again and restart LedFx.",
 	"spi_not_supported": "This device works only when LedFx runs on a Raspberry Pi, or on another Linux computer with an SPI bus.",
-	"spi_package_missing": "The spidev package is not installed. Install ledfx[spi] with pip.",
+	"spi_package_missing": "The spidev package is not installed. Run: uv tool install --python 3.12 'ledfx[spi]'",
 	"spi_turned_off": "SPI is turned off. On a Raspberry Pi, turn it on with 'sudo raspi-config', under Interface Options.",
 	"spotify_soloist_not_answering": "Soloist, Spotify's speaker program, does not answer on LedFx's computer at port {port}.",
 	"spotify_soloist_not_chosen": "Soloist runs, but nobody has chosen it yet. Choose \"{speaker}\" as the speaker in your Spotify app.",
