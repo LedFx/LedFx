@@ -750,3 +750,19 @@ async def test_a_choice_that_keeps_the_index_is_published() -> None:
         await asyncio.sleep(0.001)
 
     assert audio_select(client) == (None, "SENDSPIN: attic")
+
+
+async def test_a_local_input_is_found_by_name_after_its_index_moved() -> None:
+    """A sound card before the chosen one was removed, and no audio runs."""
+    core, _integration, client = connected("ha")
+    core.config.audio = core.config.audio.model_copy(
+        update={"audio_device": 1, "audio_device_name": "ALSA: mic"}
+    )
+    client.reset_mock()
+
+    inputs = {0: "ALSA: mic", 1: "ALSA: line"}
+    with patch.object(AudioInputSource, "input_devices", return_value=inputs):
+        core.events.fire_event(AudioDeviceListChangedEvent())
+        await asyncio.sleep(0.001)
+
+    assert audio_select(client) == (["ALSA: mic", "ALSA: line"], "ALSA: mic")

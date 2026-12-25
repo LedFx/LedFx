@@ -32,7 +32,7 @@ from ledfx.configuration.fields import (
 from ledfx.configuration.models import replace_model
 from ledfx.configuration.plugin import PluginConfig, TypedConfig
 from ledfx.consts import PROJECT_VERSION
-from ledfx.effects.audio import AudioInputSource
+from ledfx.effects.audio import AudioInputSource, network_audio_source
 from ledfx.effects.single_color import SingleColorEffect
 from ledfx.errors import Conflict, Invalid, NotFound, SafeMode
 from ledfx.events import (
@@ -416,7 +416,16 @@ class MQTT_HASS(Integration):
         """Tell Home Assistant which input is chosen."""
         # HA's MQTT select reads "None" as no option, for no device set or
         # one that is not an input now.
-        index = AudioInputSource.index_now(self._ledfx.config.audio)
+        audio = self._ledfx.config.audio
+        index = AudioInputSource.index_now(audio)
+        name = audio.audio_device_name
+        if name and network_audio_source(name) is None:
+            # A local input's index moves too, and with no audio source running
+            # the stored one stays as it was.
+            found = AudioInputSource.find_stored_input(
+                name, audio.audio_device_id, audio.audio_device
+            )
+            index = None if found is None else found.index
         device_name = "None"
         if index is not None:
             device_name = AudioInputSource.input_devices().get(index, "None")
