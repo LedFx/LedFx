@@ -44,7 +44,7 @@ jobs:
   #
   # Tags, manual runs and the release PR run everything. The merge queue
   # (merge_group) runs lint, the OpenAPI spec, the web UI's tests, the Linux
-  # tests on the oldest and newest Python, the Windows tests on the newest, and
+  # tests on the oldest and newest Python, the Windows tests on 3.14, and
   # builds the Docker images.
   # Its branches hold contributors' code: no job gets a secret or may write there.
   # The push to main that follows has the commit that the queue tested, so it
@@ -64,9 +64,9 @@ jobs:
   # the install script counts as a change to what the packages are made from.
   #
   # Runners are few for the other jobs too. A PR runs its Linux tests on the
-  # oldest and newest Python and its Windows tests on the newest, and builds
-  # Docker images, installers and packages only when it changes what they are
-  # made from. One that changes pyproject.toml, uv.lock or this workflow tests
+  # oldest and newest Python and its Windows tests on 3.14, the Windows app's,
+  # and builds Docker images, installers and packages only when it changes what
+  # they are made from. One that changes pyproject.toml, uv.lock or this workflow tests
   # every Python on both.
   #
   # release-please pushes to its release PR after every merge too. While that
@@ -145,13 +145,13 @@ jobs:
           windows_checks=false
           # 3.11.1 is the oldest that uv has. The newest 3.11 lets things pass that
           # older ones refuse, such as Debian 12's 3.11.2.
-          pythons='["3.11.1", "3.12", "3.13", "3.14"]'
-          windows_pythons='["3.11", "3.14"]' # oldest and newest supported
+          pythons='["3.11.1", "3.12", "3.13", "3.14", "3.15"]'
+          windows_pythons='["3.11", "3.14", "3.15"]' # oldest, the Windows app's, newest
           browsers='["chromium", "firefox", "webkit"]' # webkit is Safari's engine
           # previous_filename: moving code out of ledfx/ into docs/ is still a code change
           if [[ "$EVENT" == merge_group || "$EVENT" == push && "$REF" == refs/heads/main ]]; then
             build=false macos=false
-            pythons='["3.11.1", "3.14"]' windows_pythons='["3.14"]' browsers='["chromium"]'
+            pythons='["3.11.1", "3.15"]' windows_pythons='["3.14"]' browsers='["chromium"]'
             # The queue's run on this very commit. Its "CI passed", not the
             # run's conclusion: the queue merges as soon as that check is green.
             if [ "$EVENT" = push ]; then
@@ -166,7 +166,7 @@ jobs:
           elif [ "$EVENT" = schedule ]; then
             # What a merge to main leaves out.
             docker=false
-            pythons='["3.12", "3.13"]' windows_pythons='["3.11"]' browsers='["firefox", "webkit"]'
+            pythons='["3.12", "3.13", "3.14"]' windows_pythons='["3.11", "3.15"]' browsers='["firefox", "webkit"]'
             complete=$(gh api -X GET "repos/$REPO/actions/workflows/ci.yml/runs" -f head_sha="$GITHUB_SHA" -f status=success \
               --jq '[.workflow_runs[] | select(.event | IN("schedule", "workflow_dispatch"))] | length') || complete=0
             if [ "$complete" != 0 ]; then
@@ -211,9 +211,9 @@ jobs:
               if [ -n "$all_files" ] && [[ "$BASE_REF" != release/* ]]; then
                 grep -qE "$packaging" <<< "$all_files" || build=false
                 if ! grep -qE "$deps" <<< "$all_files"; then
-                  # 3.14 on Windows: 3.11 leaves out the Sendspin tests, and
-                  # what fails on 3.11 alone fails on Linux too.
-                  pythons='["3.11.1", "3.14"]' windows_pythons='["3.14"]'
+                  # 3.14 on Windows, as in the Windows app: 3.11 leaves out the
+                  # Sendspin tests, and what fails on 3.11 alone fails on Linux too.
+                  pythons='["3.11.1", "3.15"]' windows_pythons='["3.14"]'
                 fi
               fi
               # Mid-stack (another open PR here builds on this branch): lint
@@ -228,7 +228,7 @@ jobs:
               fi
               if [ "$above" != 0 ]; then
                 platform=false build=false
-                pythons='["3.11.1", "3.14"]'
+                pythons='["3.11.1", "3.15"]'
               else
                 # The scripts that only smoke-windows runs: nothing else tests them.
                 ! grep -qE '^\.github/scripts/(check_setup\.ps1|check_loopback\.py)$' <<< "$all_files" || windows_checks=true
@@ -589,7 +589,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        python: ["3.11", "3.14"] # oldest and newest supported
+        python: ["3.11", "3.15"] # oldest and newest supported
     env:
       UV_PYTHON: ${{ matrix.python }}
       CFLAGS: -Wno-incompatible-function-pointer-types
