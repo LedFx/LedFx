@@ -1,37 +1,21 @@
-# How To: Complex Segments
+# How a frame gets to the devices
 
-LedFx has two ways to send a frame from a virtual to its devices, and chooses the
-quicker one for each virtual itself. You don't have to set anything.
+For developers. LedFx has two ways to send a frame from a virtual to its devices, and chooses the quicker one
+for each virtual itself:
 
-- **Segment by segment.** Each segment costs a little time, however short it is.
-  This is the quicker way for most virtuals.
-- **All pixels of a device at once**, through a list that says where each pixel goes,
-  made when the segments change. Each pixel costs a little more, but the number of
-  segments no longer matters. This is the quicker way for a hand-made map with many
-  short segments.
+- **Segment by segment.** Each segment costs a little time, however short it is. This is the quicker way for
+  most virtuals.
+- **All pixels of a device at once**, through a list that says where each pixel goes. It is made when the
+  segments change. Each pixel costs a little more, but the number of segments doesn't matter.
 
-LedFx takes the second way for a virtual with 16 segments or more that hold fewer than
-40 pixels each on average (gaps don't count), if its mapping is *span*. The lights and
-the preview show the same either way.
+LedFx takes the second way for a virtual with 16 segments or more that hold fewer than 40 pixels each on
+average, if its mapping is *span*. Gaps don't count. See `AT_ONCE_FROM_SEGMENTS` in `ledfx/virtuals.py`.
 
-Measured with one frame of 4,096 pixels on one device (Python 3.14):
+The lights and the preview have to show the same either way. So a change to `_flush_by_segment` needs the same
+one in `_flush_at_once`.
 
-| Segments | Segment by segment | At once |
-| --- | --- | --- |
-| 4 | 0.1 ms | 0.2 ms |
-| 256 | 0.3 ms | 0.1 ms |
-| 4,096 | 5.2 ms | 0.2 ms |
+The setting `complex_segments` of a virtual chose the second way before LedFx 3.0.0. LedFx still stores it for
+API v1, but it changes nothing any more. API v2 doesn't have it.
 
-## The Complex Segments setting
-
-Before LedFx 3.0 you chose the second way yourself, with **Complex Segments** in the
-settings of a virtual, on the [classic page](../guide/classic_page.md). The setting is still there and is kept, but it no longer changes
-how frames are sent.
-
-While you calibrate a virtual, each segment now always shows its moving pattern. With
-the setting on, it used to be one plain color.
-
-## See how long it takes
-
-If an effect has *diag* on under its advanced settings, LedFx sends the average time of
-sending a frame, once a second, to Teleplot.
+If the effect of a virtual has **Show the frame rate** on, LedFx sends the average time of sending a frame to
+the port of the VS Code extension Teleplot, once a second.
