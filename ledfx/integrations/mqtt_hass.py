@@ -426,11 +426,12 @@ class MQTT_HASS(Integration):
             found = AudioInputSource.find_stored_input(
                 name, audio.audio_device_id, audio.audio_device
             )
+            browser = name.startswith(f"{WEB_AUDIO}:")
+            if browser and found is not None and found.full_name != name:
+                found = None  # "phone2" is not the "phone" that left
             if found is not None:
                 index = found.index
-            elif self._ledfx.audio_service.source is None or name.startswith(
-                f"{WEB_AUDIO}:"
-            ):
+            elif self._ledfx.audio_service.source is None or browser:
                 # With a source, a sound card's stored index is that of the
                 # stand-in. A browser that left leaves another input there.
                 index = None
