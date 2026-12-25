@@ -1,6 +1,9 @@
-"""The response path: status, 204, Binary, encoding, validation, Location."""
+"""The response path: status, 204, Binary, encoding, validation, Location, gzip."""
 
+import asyncio
 import os
+from concurrent.futures import ThreadPoolExecutor
+from unittest.mock import patch
 
 import pytest
 from aiohttp import web
@@ -10,7 +13,7 @@ from pydantic import BaseModel, ConfigDict, Field, TypeAdapter
 from ledfx.api.v2.core.binding import bind, link_locations
 from ledfx.api.v2.core.encode import encode, validate_responses_enabled
 from ledfx.api.v2.core.router import Binary, Router
-from tests.api_v2.conftest import ServeRoutes
+from tests.api_v2.conftest import Client, ServeRoutes
 
 
 class Thing(BaseModel):
@@ -259,3 +262,138 @@ async def test_a_binary_route_may_answer_another_declared_status() -> None:
 
     response = await bind(router.routes[0])(_request_for(router))
     assert response.status == 304
+
+
+# aiohttp's client sends an Accept-Encoding of its own if a request has none.
+NOTHING_ACCEPTED = {"skip_auto_headers": ["Accept-Encoding"]}
+
+
+def _texts_router() -> Router:
+    router = Router(tag="t")
+
+    @router.get("/texts", etag=True)
+    async def get_texts() -> list[str]:
+        return ["the same for everybody"] * 1000
+
+    @router.get("/word", etag=True)
+    async def get_word() -> str:
+        return "short"
+
+    @router.get("/settings")
+    async def get_settings() -> list[str]:
+        return ["a password"] * 1000
+
+    return router
+
+
+@pytest.mark.parametrize(
+    "accepted",
+    [
+        "gzip",
+        "br, gzip",
+        "gzip, deflate, br, zstd",
+        "deflate, GZIP;q=0.5",
+        "br;q=1.0,gzip ; q=0.001",
+    ],
+)
+async def test_long_texts_come_with_gzip(
+    serve_routes: ServeRoutes, accepted: str
+) -> None:
+    client = await serve_routes(_texts_router())
+    response = await client.get("/texts", headers={"Accept-Encoding": accepted})
+    assert response.headers["Content-Encoding"] == "gzip"
+    assert response.headers["Vary"] == "Accept-Encoding"
+    assert int(response.headers["Content-Length"]) < 1000
+    assert await response.json() == ["the same for everybody"] * 1000
+
+
+async def test_what_a_client_accepts_may_be_split_over_header_lines(
+    serve_routes: ServeRoutes,
+) -> None:
+    client = await serve_routes(_texts_router())
+    lines = [("Accept-Encoding", "br"), ("Accept-Encoding", "gzip")]
+    response = await client.get("/texts", headers=lines)
+    assert response.headers["Content-Encoding"] == "gzip"
+
+
+@pytest.mark.parametrize(
+    "accepted",
+    [None, "", "identity", "br", "gzip;q=0", "gzip; Q=0.000, br", "not-gzip"],
+)
+async def test_a_client_that_takes_no_gzip_gets_none(
+    serve_routes: ServeRoutes, accepted: str | None
+) -> None:
+    client = await serve_routes(_texts_router())
+    headers = {} if accepted is None else {"Accept-Encoding": accepted}
+    response = await client.get("/texts", headers=headers, **NOTHING_ACCEPTED)
+    assert "Content-Encoding" not in response.headers
+    assert response.headers["Vary"] == "Accept-Encoding"
+    body = await response.read()
+    assert int(response.headers["Content-Length"]) == len(body) > 20_000
+
+
+async def test_a_short_text_comes_as_it_is(serve_routes: ServeRoutes) -> None:
+    client = await serve_routes(_texts_router())
+    response = await client.get("/word", headers={"Accept-Encoding": "gzip"})
+    assert "Content-Encoding" not in response.headers
+    assert response.headers["Vary"] == "Accept-Encoding"
+    assert await response.read() == b'"short"'
+
+
+async def test_an_answer_that_may_hold_a_secret_is_never_compressed(
+    serve_routes: ServeRoutes,
+) -> None:
+    client = await serve_routes(_texts_router())
+    response = await client.get("/settings", headers={"Accept-Encoding": "gzip"})
+    assert "Content-Encoding" not in response.headers
+    assert "Vary" not in response.headers
+
+
+@pytest.mark.parametrize("first", ["gzip", "identity"])
+@pytest.mark.parametrize("then", ["gzip", "identity"])
+async def test_one_etag_is_for_both_encodings(
+    serve_routes: ServeRoutes, first: str, then: str
+) -> None:
+    """A proxy may compress an answer, or unpack it, and pass the ETag on. So it is
+    a weak one: it promises the same text, not the same bytes."""
+    client = await serve_routes(_texts_router())
+    response = await client.get("/texts", headers={"Accept-Encoding": first})
+    etag = response.headers["ETag"]
+    assert etag.startswith('W/"')
+    for known in (etag, etag.removeprefix("W/")):
+        again = await client.get(
+            "/texts", headers={"Accept-Encoding": then, "If-None-Match": known}
+        )
+        assert (again.status, await again.read()) == (304, b"")
+        assert again.headers["ETag"] == etag
+        assert again.headers["Vary"] == "Accept-Encoding"
+        assert "Content-Encoding" not in again.headers
+
+
+@pytest.mark.parametrize("accepted", ["gzip", "identity"])
+async def test_head_says_what_get_would(v2_client: Client, accepted: str) -> None:
+    headers = {"Accept-Encoding": accepted}
+    get = await v2_client.get("/api/v2/schemas", headers=headers)
+    head = await v2_client.head("/api/v2/schemas", headers=headers)
+    assert (head.status, await head.read()) == (200, b"")
+    for name in ("Content-Encoding", "Content-Length", "ETag", "Vary"):
+        assert head.headers.get(name) == get.headers.get(name), name
+
+
+async def test_vary_names_the_origin_too(v2_client: Client) -> None:
+    headers = {"Accept-Encoding": "gzip", "Origin": "http://localhost:3000"}
+    response = await v2_client.get("/api/v2/schemas", headers=headers)
+    assert response.headers.getall("Vary") == ["Accept-Encoding", "Origin"]
+
+
+async def test_effects_run_on_while_an_answer_is_compressed(
+    serve_routes: ServeRoutes,
+) -> None:
+    client = await serve_routes(_texts_router())
+    with (
+        ThreadPoolExecutor(1) as executor,
+        patch.object(executor, "submit", wraps=executor.submit) as submit,
+    ):
+        asyncio.get_running_loop().set_default_executor(executor)
+        await client.get("/texts", headers={"Accept-Encoding": "gzip"})
+    submit.assert_called_once()
