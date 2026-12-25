@@ -42,6 +42,10 @@ Home Assistant has a device called **LedFx** now, with:
 | **Audio Selector** | Chooses what LedFx listens to |
 | **Send to the lights** | Off, LedFx sends no more pictures: a WLED shows its own effect, others keep their last picture. With **Dark when a light stops** on, all of them stay dark |
 
+Helpers aren't there: lights without LEDs, on a *Dummy* device, that the effect **Blender**
+of another light uses as its mask, foreground or background. Once no Blender uses one, it
+appears within half a minute.
+
 ## It doesn't connect
 
 - Is the broker running? In Home Assistant it is an app called *Mosquitto broker*.

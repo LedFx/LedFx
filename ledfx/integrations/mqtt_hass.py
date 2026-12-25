@@ -75,6 +75,10 @@ ANSWER_DELAY_MAX_SECONDS = 10
 # that tries to reach the broker.
 CLEAN_UP_WAIT = PUBLISH_CONNECT_TIMEOUT
 
+# Seconds after which the light of a virtual that became a helper of a Blender goes, and
+# comes back once it is none: not when somebody tries another effect for a moment.
+HELPERS_WAIT = 30
+
 # The names of the switches, by the id that Home Assistant knows. Each takes ON or
 # OFF. The second is LedFx's pause, "Play / Pause" before 3.0.0.
 SWITCHES: Mapping[str, str] = {
@@ -260,6 +264,10 @@ class MQTT_HASS(Integration):
         self._subscribed: set[str] = set()
         # The answer to Home Assistant's "online" while it waits. Loop only.
         self._waiting_answer: asyncio.TimerHandle | None = None
+        # The helpers of Blenders, which have no light.
+        self._helpers: set[str] = set()
+        # Their next change while it waits. Loop only.
+        self._waiting_change: asyncio.TimerHandle | None = None
 
     @property
     @override
@@ -313,8 +321,9 @@ class MQTT_HASS(Integration):
         self._announced_lights.pop(virtual_id, None)
 
     def _remove_lights_left_over(self, client: mqtt.Client) -> None:
-        """Those that went while the broker was away."""
-        for virtual_id in sorted(self._virtuals_with_states):
+        """Those that went while the broker was away, or LedFx."""
+        self._helpers = self._ledfx.virtuals.blender_helpers()
+        for virtual_id in sorted(self._virtuals_with_states | self._helpers):
             virtual = self._ledfx.virtuals.get(virtual_id)
             if virtual is None or not self._has_light(virtual):
                 self._remove_light(client, virtual_id)
@@ -592,6 +601,20 @@ class MQTT_HASS(Integration):
             )
         )
 
+        def helpers_may_have_changed(event: Event) -> None:
+            self._follow_helpers(client)
+
+        for cause in (
+            Event.EFFECT_SET,
+            Event.EFFECT_UPDATED,
+            Event.EFFECT_CLEARED,
+            Event.VIRTUAL_REMOVED,
+            Event.RESOURCE_CHANGED,
+        ):
+            self._listeners.append(
+                self._ledfx.events.add_listener(helpers_may_have_changed, cause)
+            )
+
         for status_topic in self._home_assistant_status_topics():
             self._subscribe(client, status_topic)
         self._remove_lights_of_old_ids(client)
@@ -807,10 +830,30 @@ class MQTT_HASS(Integration):
             self.publish_virtual_config(virtual_id, client)
             self.publish_light_state(virtual_id, client)
 
-    @staticmethod
-    def _has_light(virtual: "Virtual") -> bool:
-        """The helpers of blender have none."""
-        return not virtual.config.name.endswith(("-background", "-mask", "-foreground"))
+    def _has_light(self, virtual: "Virtual") -> bool:
+        """The helpers of Blenders have none."""
+        return virtual.id not in self._helpers
+
+    def _follow_helpers(self, client: mqtt.Client) -> None:
+        """Change the lights after a wait, unless all is as before by then."""
+        if self._ledfx.virtuals.blender_helpers() == self._helpers:
+            self._cancel_change()
+        elif self._waiting_change is None:
+            self._waiting_change = self._ledfx.loop.call_later(
+                HELPERS_WAIT, self._change_helpers, client
+            )
+
+    def _change_helpers(self, client: mqtt.Client) -> None:
+        self._waiting_change = None
+        before = self._helpers
+        self._helpers = self._ledfx.virtuals.blender_helpers()
+        for virtual_id in sorted(before ^ self._helpers):
+            self._keep_light_up_to_date(client, virtual_id)
+
+    def _cancel_change(self) -> None:
+        if self._waiting_change is not None:
+            self._waiting_change.cancel()
+            self._waiting_change = None
 
     def _announce_light(
         self,
@@ -1225,6 +1268,7 @@ class MQTT_HASS(Integration):
             self._waiting_answer = None
 
     def _remove_listeners(self) -> None:
+        self._cancel_change()
         for remove_listener in self._listeners:
             remove_listener()
         self._listeners = []
