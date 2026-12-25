@@ -425,7 +425,11 @@ class MQTT_HASS(Integration):
             found = AudioInputSource.find_stored_input(
                 name, audio.audio_device_id, audio.audio_device
             )
-            index = None if found is None else found.index
+            if found is not None:
+                index = found.index
+            elif self._ledfx.audio_service.source is None:
+                # With a source, the stored index is that of the stand-in.
+                index = None
         device_name = "None"
         if index is not None:
             device_name = AudioInputSource.input_devices().get(index, "None")
