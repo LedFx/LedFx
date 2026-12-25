@@ -51,7 +51,7 @@ dependencies = [
 name = "LedFx"
 version = "2.2.0"
 description = "A network based light effect controller"
-readme = "README.rst"
+readme = "README.md"
 
 [dependency-groups]
 dev = [
@@ -99,7 +99,7 @@ includes = [
     "ledfx_frontend",
     "ledfx_assets",
     "loopback",
-    "README.rst",
+    "README.md",
     "AUTHORS.rst",
     "CHANGELOG.rst",
     "LICENSE.txt",
