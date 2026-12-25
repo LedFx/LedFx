@@ -17,10 +17,15 @@ import timeit
 from typing import ClassVar
 
 import numpy as np
-import rtmidi
 from numpy.typing import NDArray
-from rtmidi import SystemError as RtmidiSystemError
-from rtmidi.midiutil import open_midiinput, open_midioutput
+from supriya_midi import (
+    MidiIn,
+    MidiOut,
+    RtMidiAPI,
+    RtMidiError,
+    RtMidiErrorType,
+    get_compiled_apis,
+)
 
 _LOGGER = logging.getLogger(__name__)
 JACK = "Jack Client"
@@ -46,17 +51,38 @@ def _alsa_has_midi() -> bool:
         return False
 
 
+def _log_input_error(kind: RtMidiErrorType, text: str, data: object) -> None:
+    _LOGGER.warning("MIDI input: %s", text)
+
+
+def open_midioutput(port: int) -> tuple[MidiOut, str]:
+    midi = MidiOut()
+    name = midi.get_port_name(port)
+    midi.open_port(port)
+    return midi, name
+
+
+def open_midiinput(port: int) -> tuple[MidiIn, str]:
+    midi = MidiIn()
+    name = midi.get_port_name(port)
+    midi.open_port(port)
+    # The port is open now, and RtMidi reports its errors on a thread of its own.
+    # supriya_midi raises them by default, which ends LedFx there:
+    # https://github.com/supriya-project/supriya-midi/issues/65
+    midi.set_error_callback(_log_input_error)
+    return midi, name
+
+
 # This code is not hardened for device not present or device removal
 # in all cases it will be necassary to restart ledfx to recover
 
 
 class RtmidiWrap:
-    apis: ClassVar[dict[int, str]] = {
-        rtmidi.API_MACOSX_CORE: "macOS (OS X) CoreMIDI",
-        rtmidi.API_LINUX_ALSA: "Linux ALSA",
-        rtmidi.API_UNIX_JACK: JACK,
-        rtmidi.API_WINDOWS_MM: "Windows MultiMedia",
-        rtmidi.API_RTMIDI_DUMMY: "RtMidi Dummy",
+    apis: ClassVar[dict[RtMidiAPI, str]] = {
+        RtMidiAPI.MACOSX_CORE: "macOS (OS X) CoreMIDI",
+        RtMidiAPI.LINUX_ALSA: "Linux ALSA",
+        RtMidiAPI.UNIX_JACK: JACK,
+        RtMidiAPI.WINDOWS_MM: "Windows MultiMedia",
     }
 
     # -------------------------------------------------------------------------------------
@@ -70,7 +96,7 @@ class RtmidiWrap:
 
     def SearchDevices(self, name, output=True, input=True, quiet=True):
         ret = []
-        available_apis = rtmidi.get_compiled_api()
+        available_apis = get_compiled_apis()
 
         for api, api_name in sorted(self.apis.items()):
             if api_name == JACK and len(available_apis) > 1:
@@ -79,11 +105,11 @@ class RtmidiWrap:
                 # time, from C, where LedFx can't catch them.
                 continue
             if api in available_apis:
-                if api == rtmidi.API_LINUX_ALSA and not _alsa_has_midi():
+                if api == RtMidiAPI.LINUX_ALSA and not _alsa_has_midi():
                     continue  # Asking it would write to the console too.
                 if output:
                     try:
-                        midi = rtmidi.MidiOut(api)
+                        midi = MidiOut(api)
                         ports = midi.get_ports()
                     except Exception as exc:  # noqa: BLE001
                         _tell_once(f"Could not probe MIDI output ports: {exc}")
@@ -95,7 +121,7 @@ class RtmidiWrap:
                             ret.append(port)
                 if input:
                     try:
-                        midi = rtmidi.MidiIn(api)
+                        midi = MidiIn(api)
                         ports = midi.get_ports()
                     except Exception as exc:  # noqa: BLE001
                         _tell_once(f"Could not probe MIDI input ports: {exc}")
@@ -126,7 +152,7 @@ class RtmidiWrap:
     def OpenOutput(self, midi_id):
         if self.devOut is None:
             try:
-                self.devOut, self.nameOut = open_midioutput(midi_id, interactive=False)
+                self.devOut, self.nameOut = open_midioutput(midi_id)
             except Exception as e:  # noqa: BLE001
                 _LOGGER.warning("%s", e)
                 self.devOut = None
@@ -150,7 +176,7 @@ class RtmidiWrap:
     def OpenInput(self, midi_id):
         if self.devIn is None:
             try:
-                self.devIn, self.nameIn = open_midiinput(midi_id, interactive=False)
+                self.devIn, self.nameIn = open_midiinput(midi_id)
             except Exception:  # noqa: BLE001
                 self.devIn = None
                 self.nameIn = None
@@ -845,7 +871,7 @@ class LaunchpadMk2(LaunchpadPro):
             _LOGGER.warning("Flush (%s): %s", type(e).__name__, e)
             return False
 
-        except RtmidiSystemError as e:
+        except RtMidiError as e:
             _LOGGER.warning("Flush (%s): %s", type(e).__name__, e)
             return False
 
@@ -1586,7 +1612,7 @@ class LaunchpadLPX(LaunchpadPro):
             _LOGGER.warning("Flush (%s): %s", type(e).__name__, e)
             return False
 
-        except RtmidiSystemError as e:
+        except RtMidiError as e:
             _LOGGER.warning("Flush (%s): %s", type(e).__name__, e)
             return False
 
@@ -2159,7 +2185,7 @@ class LaunchpadS(LaunchpadPro):
             _LOGGER.warning("Flush (%s): %s", type(e).__name__, e)
             return False
 
-        except RtmidiSystemError as e:
+        except RtMidiError as e:
             _LOGGER.warning("Flush (%s): %s", type(e).__name__, e)
             return False
 

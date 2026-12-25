@@ -26,7 +26,7 @@ FROM runtime AS sendspin
 ENV LEDFX_HTTP_ADDRESS_FILE=/home/ledfx/ledfx-config/.http-address
 ENV HOME=/home/ledfx PATH="/app/.venv/bin:$PATH" PYTHONUNBUFFERED=1 LEDFX_SENDSPIN_ONLY=1
 # The Launchpad plugin imports RtMidi at startup, even without audio devices.
-RUN apt-get update && apt-get install -y --no-install-recommends libasound2 libjack-jackd2-0 \
+RUN apt-get update && apt-get install -y --no-install-recommends libasound2 \
     && rm -rf /var/lib/apt/lists/* \
     && groupadd --gid 1000 ledfx && useradd --uid 1000 --gid 1000 --create-home ledfx \
     && install -d -o ledfx -g ledfx /home/ledfx/ledfx-config

@@ -5,7 +5,7 @@ from tests.configuration.model_schema import MODEL_SNAPSHOT, render_model_schema
 # Plugins whose module imports a dependency that may not install everywhere;
 # only these may be missing from the current registry.
 PLATFORM_OPTIONAL = {
-    "ledfx.devices.launchpad:launchpad",  # python-rtmidi (needs ALSA to build)
+    "ledfx.devices.launchpad:launchpad",  # supriya-midi (needs ALSA's library on Linux)
 }
 
 
