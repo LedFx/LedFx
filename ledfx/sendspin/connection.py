@@ -9,7 +9,7 @@ from aiosendspin.models import AudioCodec, Roles
 from aiosendspin.models.artwork import ArtworkChannel, ArtworkStatePayload
 from aiosendspin.models.core import DeviceInfo
 from aiosendspin.models.player import ClientHelloPlayerSupport, SupportedAudioFormat
-from aiosendspin.models.types import ArtworkSource, PictureFormat
+from aiosendspin.models.types import ArtworkSource, GoodbyeReason, PictureFormat
 from aiosendspin.noise import (
     ClientPairingStore,
     HandshakeAbortedError,
@@ -80,9 +80,9 @@ class SendspinConnection:
             raise ServerTooOldError("disconnected before the server told its group")
         raise ConnectionError("Sendspin server disconnected")
 
-    async def close(self) -> None:
+    async def close(self, reason: GoodbyeReason) -> None:
         try:
-            await self._client.disconnect()
+            await self._client.disconnect(reason)
         except asyncio.CancelledError:
             pass
         except Exception as e:

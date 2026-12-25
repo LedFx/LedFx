@@ -196,7 +196,9 @@ def test_now_playing_gets_the_covers_and_is_cleared_on_a_disconnect(
         "ledfx.sendspin.stream.SendspinNowPlayingProvider",
         MagicMock(return_value=now_playing),
     )
-    with open_stream(server, ledfx=SimpleNamespace(config_dir=None)) as stream:
+    with open_stream(
+        server, ledfx=SimpleNamespace(config_dir=None, quitting=True)
+    ) as stream:
         server.tell("artwork", 0, b"cover")
         now_playing.on_artwork.assert_called_once_with(0, b"cover")
         server.set_playback_speed(1000)

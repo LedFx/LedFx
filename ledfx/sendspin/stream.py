@@ -9,7 +9,7 @@ import logging
 import threading
 import time
 from collections.abc import Callable, Mapping
-from typing import Protocol
+from typing import TYPE_CHECKING, Protocol
 
 import numpy as np
 from aiohttp import ClientConnectorCertificateError
@@ -23,6 +23,7 @@ from aiosendspin.models.core import (
     StreamStartMessage,
 )
 from aiosendspin.models.metadata import MetadataStatePayload
+from aiosendspin.models.types import GoodbyeReason
 from aiosendspin.noise import (
     ClientPairingStore,
     Identity,
@@ -52,6 +53,9 @@ from ledfx.sendspin.playback import (
     SourceSilenceObserver,
 )
 from ledfx.utilities.security_utils import url_for_log
+
+if TYPE_CHECKING:
+    from ledfx.configuration.models import LedFxConfig
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -85,13 +89,19 @@ def _certificate_refused(error: Exception) -> Message:
 
 
 class _LedFxConfig(LedFxNowPlaying, Protocol):
-    """LedFx fields needed to persist Sendspin state."""
+    """What a stream needs of LedFx."""
+
+    @property
+    def config(self) -> "LedFxConfig": ...
 
     @property
     def config_dir(self) -> str: ...
 
     @property
     def events(self) -> Events: ...
+
+    @property
+    def quitting(self) -> bool: ...
 
 
 async def _tell_position(
@@ -142,6 +152,7 @@ class SendspinAudioStream:
         self.config = config
         self.callback = callback
         self._ledfx = ledfx
+        self._server_id = name
         self._device_name = f"SENDSPIN: {name}" if name else "SENDSPIN"
         self._on_problem = on_problem
         if not instance_id:
@@ -633,6 +644,19 @@ class SendspinAudioStream:
                 )
             )
 
+    def _goodbye_reason(self) -> GoodbyeReason:
+        """After RESTART the server keeps LedFx's place in its group for 3 minutes.
+        So LedFx says it unless somebody has quit LedFx, chosen another input or
+        removed this server: then nobody waits for it."""
+        ledfx = self._ledfx
+        if ledfx is not None and (
+            ledfx.quitting
+            or ledfx.config.audio.audio_device_name != self._device_name
+            or self._server_id not in ledfx.config.sendspin_servers
+        ):
+            return GoodbyeReason.SHUTDOWN
+        return GoodbyeReason.RESTART
+
     async def _connect_and_receive(self) -> None:
         """Connect to the server and play what it sends. Raises why that ended."""
         server_url = self.config.get("server_url")
@@ -717,7 +741,7 @@ class SendspinAudioStream:
         finally:
             for task in tasks:
                 task.cancel()
-            await connection.close()
+            await connection.close(self._goodbye_reason())
             self._client = None
             # Only now, as audio can come until it is closed. The wait for the next
             # attempt is no gap in the audio: the watchdog must not end it.

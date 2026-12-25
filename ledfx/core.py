@@ -66,6 +66,7 @@ from ledfx.nowplaying import NowPlayingService
 from ledfx.nowplaying.providers import LocalPlayers, local_players
 from ledfx.palette import Palette
 from ledfx.playlists import PlaylistManager
+from ledfx.power import SHUTDOWN_EXIT_CODE
 from ledfx.preset_manager import PresetManager
 from ledfx.preview import CoreDeviceFrames, PreviewSampler
 from ledfx.saved_effects import SavedEffects
@@ -489,6 +490,12 @@ class LedFxCore:
         """True once a stop has begun."""
         return self._stopping
 
+    @property
+    def quitting(self) -> bool:
+        """True once somebody has asked LedFx itself to stop for good. A SIGTERM
+        doesn't tell: Docker and Home Assistant also restart LedFx with it."""
+        return self.exit_code in (2, SHUTDOWN_EXIT_CODE)  # 2 is Ctrl-C
+
     def _on_sigterm(self) -> None:
         _LOGGER.info("Received SIGTERM.")
         self.stop(6)
@@ -896,6 +903,7 @@ class LedFxCore:
             _LOGGER.debug("LedFx is already stopping (exit code %s).", exit_code)
             return
         self._stopping = True
+        self.exit_code = exit_code
         # From the start: the HTTP server's stop waits for open requests, and
         # one may wait for the address of a picture's server.
         with lookups_given_up():
@@ -998,7 +1006,4 @@ class LedFxCore:
                 # stopping regardless, as for any other interruption above.
                 _LOGGER.debug("Stopped waiting for the executor to shut down")
             self.log_queue.remove()
-            # Don't overwrite error exit code
-            if self.exit_code != 1:
-                self.exit_code = exit_code
             self.loop.stop()

@@ -26,6 +26,7 @@ from aiosendspin.models.core import (
 )
 from aiosendspin.models.metadata import MetadataStatePayload, Progress
 from aiosendspin.models.player import ClientHelloPlayerSupport, StreamStartPlayer
+from aiosendspin.models.types import GoodbyeReason
 from aiosendspin.noise import ClientPairingStore, Identity
 from numpy.typing import NDArray
 
@@ -125,7 +126,7 @@ class FakeServer:
         await self._tell("group_update", None)  # a server tells it at once
         self._loop.call_soon(self._connected.set)
 
-    async def disconnect(self) -> None:
+    async def disconnect(self, _reason: GoodbyeReason) -> None:
         if self.last_words is not None:
             await self._tell(*self.last_words)
         await self._tell("disconnect")  # as the real client does
