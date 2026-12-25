@@ -26,8 +26,8 @@ purpose, with the reason. What the routes do is in [the API v2 reference](../api
    `previous`, not `prev`.
 3. **One kind of thing, one collection.** Built-in items and the user's are in the same one,
    the built-in first, and `builtin` tells them apart. Changing a built-in one is a 409.
-   Pictures (`/assets`) do it in another way: the user's come first, `source` tells them apart, and
-   deleting a built-in one is a 422.
+   Pictures (`/assets`) do it in another way: the user's come first, and `source` tells them apart
+   and chooses what is listed. Deleting a built-in one is a 422, as `path` is one in the user's assets.
    If an id works in two places of the API, both places name the same collection.
 4. **Below another thing only what belongs to it.** Something that has an id of its own and can
    be without a parent is at the top, and refers to others by id (`virtual_id`). A draft of an
