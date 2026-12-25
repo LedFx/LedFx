@@ -19,13 +19,15 @@ Under **Input**, choose one of these:
   Snapserver ([Snapcast](snapcast.md)). Press **Add a sound server**. No cable is needed,
   and the lights keep time with the speakers.
 
-Play some music. **What LedFx hears** shows how loud it is, and moves with it.
+Then start an effect that reacts to sound, such as **Energy**, on a light, and play some music.
+**What LedFx hears** shows how loud it is, and moves with it. Without such an effect LedFx doesn't
+listen, and shows nothing there.
 
 ## When it doesn't look right
 
 | What you see | What to do |
 |---|---|
-| Nothing moves | Choose another **Input**. Is the music playing on the computer that LedFx runs on? |
+| Nothing moves | Start an effect that reacts to sound, such as **Energy**. Then choose another **Input**. Is the music playing on the computer that LedFx runs on? |
 | The lights react too little | **Should the lights react more?** on the **Audio** page says what helps, and leads to your lights |
 | Only the bass lights up, and other sounds stay dark | Let [quiet sounds get bright too](#when-only-the-loudest-sounds-light-up) |
 | The lights move while no music plays | Raise **Loudest sound that counts as silence** |
@@ -70,126 +72,62 @@ To make it dark yourself, see [Lights off](../guide/lights_off.md).
 
 ### Linux
 
-Tested on Ubuntu 20.10 64-bit
+Look at the list under **Input** on the **Audio** page.
 
-**Requirements**
+**Is there one with "monitor" in its name?** That is what an output plays. Choose the one of the output
+you listen on. Newer systems have them, such as Ubuntu 26.04.
 
--   [PulseAudio](https://www.freedesktop.org/wiki/Software/PulseAudio/?)
--   [PulseAudio Volume
-    Control](https://freedesktop.org/software/pulseaudio/pavucontrol/)
+**Is there none?** Then connect the two yourself:
 
-**Instructions**
+1. Choose **pulse** as **Input**.
+2. Start an effect that reacts to sound, such as **Energy**, on a light. LedFx only listens then.
+3. Install and open **PulseAudio Volume Control** (`pavucontrol`). It works with PipeWire too.
+4. Under **Recording**, find **ALSA plug-in [python…]**. That is LedFx. Beside it, choose the
+   **Monitor of** the output you listen on.
 
--   On the **Audio** page of LedFx, choose \"pulse\" as **Input**
+![PulseAudio Volume Control, where LedFx listens to the monitor of an output](../_static/audio/direct_audio_linux_2.png)
 
--   In PulseAudio Volume Control under \"Recording\", choose \"ALSA
-    plug-in\" and set \"Capture from\" to the audio stream you want to
-    capture (e.g. \"Monitor of Built-in Audio Analog Stereo\")
+(linux-cli)=
 
-![image](../_static/audio/direct_audio_linux_2.png)
+**On a computer without a screen**, this makes what it plays the usual input:
 
-### Linux CLI
+```bash
+pactl set-default-source @DEFAULT_MONITOR@
+```
 
-Tested on Ubuntu 20.10 64-bit, Raspberry Pi OS (32 and 64-Bit)
+Choose **pulse** or **default** in LedFx. Every other program that uses the usual input then hears the
+same, in place of the microphone.
 
-**Requirements**
-
--   [PulseAudio](https://www.freedesktop.org/wiki/Software/PulseAudio/?)
--   [Pulsemixer](https://github.com/GeorgeFilipkin/pulsemixer/)
-
-**Instructions**
-
--   On the **Audio** page of LedFx, choose \"pulse\" as **Input**
-
--   In **Pulsemixer** under **"F1 Output",** choose your audio application and move it to output stream you want to listen on (e.g."Built-in Audio Digital Stereo")
-
-![image](../_static/audio/direct_audio_linux_cli_out.png)
-
--   In **Pulsemixer** under **"F2 Input"**, choose "python" and move it to the audio stream you want to capture (e.g. "Monitor of Built-in Audio Digital Stereo")
-
-![image](../_static/audio/direct_audio_linux_cli_in.png)
+This was tried on Debian 13 and Ubuntu 26.04, both with PipeWire.
 
 ### macOS
 
-From macOS 14.2, LedFx lists **System Audio \[Loopback\]** among the inputs. It hears
+From macOS 14.2, LedFx lists **System Audio [Loopback]** among the inputs. It hears
 everything the Mac plays, and you need nothing else. The LedFx app takes it by itself. macOS
 asks whether LedFx may use the microphone and record the system's audio: allow both.
 
 If the lights don't move while music plays, open **System Settings > Privacy & Security >
-Screen & System Audio Recording**, and turn on LedFx under **System Audio Recording Only**.
+Screen & System Audio Recording**, and
+[allow LedFx to record audio](https://support.apple.com/guide/mac-help/mchld6aa7d23/mac).
 Then start LedFx again.
 
 If you start LedFx in a terminal, macOS may not ask. Add your terminal app in the same place,
-start it again, and choose **System Audio \[Loopback\]** as **Input**.
+start it again, and choose **System Audio [Loopback]** as **Input**.
 
 #### Before macOS 14.2
 
-Tested on macOS Catalina 10.15.7
+Install [BlackHole](https://github.com/ExistentialAudio/BlackHole), a free program that passes
+sound from one app to another. Then:
 
-**Requirements**
-
--   [BlackHole](https://github.com/ExistentialAudio/BlackHole)
-
-**Instructions**
-
--   In Audio MIDI Setup, create a [Multi Output
-    Device](https://github.com/ExistentialAudio/BlackHole/wiki/Multi-Output-Device)
-
-![image](../_static/audio/directing_audio_macos_1.png)
-
--   In Audio MIDI Setup, choose \"BlackHole 2ch\" and set it as
-    \"Input\"
-
-![image](../_static/audio/directing_audio_macos_2.png)
-
--   On the **Audio** page of LedFx, choose \"BlackHole 2ch\" as
-    **Input**
-
-**Alternatives**
-
--   [Loopback](https://rogueamoeba.com/loopback/): Can direct the audio
-    output of individual applications but requires expensive license to
-    run more than 20 minutes.
+1. Make a [Multi-Output Device](https://github.com/ExistentialAudio/BlackHole/wiki/Multi-Output-Device)
+   of your speakers and BlackHole, and use it for the sound output. So you still hear the music.
+2. On the **Audio** page of LedFx, choose **BlackHole 2ch** as **Input**.
 
 ### Windows
 
-Tested on Windows 10 (21H2)
+LedFx lists each output of the computer among the inputs, with **[Loopback]** after its name.
+Choose the one you listen on.
 
-You rarely need this: LedFx lists each output of the computer among the inputs, with
-\[Loopback\] after its name. If yours is missing there, use one of these.
-
-**Stereo Mix (analog output)**
-
--   Follow the instructions described in the link to ensure the \"Stereo
-    Mix\" Device is available: <https://thegeekpage.com/stereo-mix/>
--   The result should be something like:
-
-![image](../_static/audio/directing_audio_win10_1.png)
-
--   Once the device is set as \"Default Device\" (right-click, Set as
-    Default Device), all generated analog sound from the PC should be
-    \"mixed\" into this input device and LedFx should work
-    appropriately.
--   *If your current setup uses a digital output (e.g.: HDMI), \"Stereo
-    Mix\" won\'t capture sound and an external tool needs to be used.*
-    An example configuration is described below.
-
-**External Tool (digital output)**
-
--   Using digital outputs, an external tool such as
-    <https://vb-audio.com/Voicemeeter/banana.htm> is needed. Other
-    \"virtual devices/cables\" applications should work similarly.
--   Once the tool is installed, set the tool\'s playback device as
-    default:
-
-![image](../_static/audio/directing_audio_win10_2.png)
-
--   Set the matching \"Recording\" device as default:
-
-![image](../_static/audio/directing_audio_win10_3.png)
-
--   And if you want to still listen to the audio on the digital output,
-    you can use the set the \"Listen\" device on the \"Recording\" input
-    (right-click -\> properties):
-
-![image](../_static/audio/directing_audio_win10_4.png)
+Does the music play, but LedFx hears nothing? Some players take the output for themselves, called
+[exclusive mode](https://learn.microsoft.com/windows/win32/coreaudio/loopback-recording), and
+nothing else can listen then. Switch that off in the player.

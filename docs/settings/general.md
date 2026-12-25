@@ -14,7 +14,7 @@ scenes, presets and settings.
 - **Start over…** removes everything you made.
 
 The copies that LedFx keeps are in its folder: see
-[Misc Troubleshooting](../troubleshoot/trouble.md).
+[When something doesn't work](../troubleshoot/trouble.md#copies-that-ledfx-makes).
 
 To move to another computer, export on the old one and import on the new one. Your own
 [pictures](asset_workflow.md) aren't in the file: copy the folder `assets` too. Other programs
@@ -22,7 +22,7 @@ that know your LedFx, such as Home Assistant, then take the new computer for the
 
 Do both computers keep running LedFx? Then such a program takes the two for one. To give
 one of them an identity of its own, stop LedFx there, take the line `instance_id` out of
-[`config.json`](../troubleshoot/trouble.md), and start it again. LedFx has no button for this.
+[`config.json`](../troubleshoot/trouble.md#where-ledfx-keeps-its-files), and start it again. LedFx has no button for this.
 
 ## Settings
 
@@ -45,7 +45,8 @@ Some of those under **Advanced**:
 The language of the page isn't among these. LedFx speaks English only for now. Once it has
 been translated, **Language** lets you choose, for each browser by itself.
 
-A setting that says **after a restart** counts once you press **Restart LedFx**.
+What you change here counts once you press **Save**. A setting that says **after a restart** counts
+once you then press **Restart LedFx**.
 
 What LedFx hears, and what your lights do when the sound stops, is under **Audio**: see
 [Sound and silence](directing_audio.md).
