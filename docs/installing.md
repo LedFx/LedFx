@@ -169,9 +169,9 @@ Your settings stay. They are in a folder of their own: `.ledfx` in your home fol
 
 :::{warning}
 Did you install LedFx with the script from `install.ledfx.app`? It put LedFx into `~/.ledfx`, together
-with your settings. Don't delete that folder, and don't choose **Uninstall** or **Repair** in the
-script: both delete it. In place of step 2, run `sudo systemctl disable --now ledfx`, so that the old
-LedFx doesn't start any more.
+with your settings. Don't delete that folder, and don't run the script again: its **Uninstall** and
+**Repair** delete it, and its **Update** leaves out parts that LedFx 3.0.0 needs. In place of step 2,
+run `sudo systemctl disable --now ledfx`, so that the old LedFx doesn't start any more.
 :::
 
 ## Docker
