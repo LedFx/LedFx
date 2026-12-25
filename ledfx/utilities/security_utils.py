@@ -170,7 +170,7 @@ def ws_url_without_login(url: str) -> str:
     """A WebSocket URL (ws or wss) without its login, query and fragment,
     which can hold a token. A token in the path or in its ;parameters stays:
     it is for who sees and changes the address in LedFx, not for a file or the
-    log (url_for_log). "" when it is no such URL with a
+    log (ws_url_without_secrets, url_for_log). "" when it is no such URL with a
     host, or when the scope of an IPv6 address in it is no interface name."""
     text = url.strip()
     try:
@@ -197,6 +197,16 @@ def ws_url_has_login_or_token(url: str) -> bool:
         return bool(url.strip())
     parsed = urllib.parse.urlsplit(url.strip())
     return "@" in parsed.netloc or bool(parsed.query) or bool(parsed.fragment)
+
+
+def ws_url_without_secrets(url: str) -> str:
+    """url as it is when it can hold no secret. Else ws_url_without_login, and
+    without its path when that isn't a usual one: it can hold a token too."""
+    shown = ws_url_without_login(url)
+    parsed = urllib.parse.urlsplit(shown)
+    if parsed.path not in _USUAL_WS_PATHS:
+        return parsed._replace(path="").geturl()
+    return shown if ws_url_has_login_or_token(url) else url
 
 
 def _path_for_log(path: str) -> str:

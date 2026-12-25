@@ -499,6 +499,7 @@ def test_a_stored_login_never_goes_to_another_destination(
 
 
 KITCHEN = "ws://me:hunter2@music.local:8927/sendspin"
+KEY_IN_PATH = "ws://music.local:8927/hunter2/sendspin"
 
 
 def servers(url: str) -> Entry:
@@ -518,6 +519,9 @@ def server_of(config: Entry) -> Entry:
         (KITCHEN, "ws://music.local:8927/sendspin"),
         ("wss://music.local/sendspin?token=hunter2", "wss://music.local/sendspin"),
         ("ws://music.local/sendspin#hunter2", "ws://music.local/sendspin"),
+        ("ws://music.local:8927/hunter2/sendspin", "ws://music.local:8927"),
+        ("wss://me:hunter2@music.local/hunter2", "wss://music.local"),
+        ("ws://music.local/sendspin;token=hunter2", "ws://music.local"),
         ("http://hunter2.local/sendspin", ""),
         ("ws://[fe80::1%hunter2?]/sendspin", ""),
         ("ws://[fe80::1%me:hunter2]/sendspin", ""),
@@ -545,8 +549,8 @@ def test_the_export_leaves_out_the_login_of_a_sendspin_server(
         "WS://music.local/sendspin",
         "ws://music.local/sendspin?",
         "ws://[fe80::1%eth0]:8927/sendspin",
-        # LedFx needs the path to connect: what is in it stays.
-        "ws://music.local/sendspin;token=x",
+        "ws://music.local:8927",
+        "ws://music.local:8927/sendspin/",
     ],
 )
 def test_the_export_keeps_a_sendspin_url_without_a_login(url: str) -> None:
@@ -555,10 +559,13 @@ def test_the_export_keeps_a_sendspin_url_without_a_login(url: str) -> None:
     assert exported(config) == config
 
 
-def test_the_login_of_a_sendspin_server_comes_back_into_the_same_ledfx() -> None:
-    config, to_enter = imported(exported(servers(KITCHEN)), stored=servers(KITCHEN))
+@pytest.mark.parametrize("url", [KITCHEN, KEY_IN_PATH])
+def test_the_login_of_a_sendspin_server_comes_back_into_the_same_ledfx(
+    url: str,
+) -> None:
+    config, to_enter = imported(exported(servers(url)), stored=servers(url))
 
-    assert server_of(config)["server_url"] == KITCHEN
+    assert server_of(config)["server_url"] == url
     assert to_enter == []
 
 
@@ -572,6 +579,52 @@ def test_a_sendspin_login_written_into_the_file_is_taken() -> None:
         server_of(config)["server_url"] == "ws://you:s3cret@music.local:8927/sendspin"
     )
     assert to_enter == []
+
+
+BOTH = "ws://me:hunter2@music.local:8927/ma/sendspin"
+
+
+def a_file_that_kept_the_path() -> Entry:
+    """As the export was before it left out the path."""
+    file = exported(servers(BOTH))
+    server_of(file)["server_url"] = "ws://music.local:8927/ma/sendspin"
+    return file
+
+
+def test_a_login_comes_back_to_a_file_that_kept_the_path() -> None:
+    config, to_enter = imported(a_file_that_kept_the_path(), stored=servers(BOTH))
+
+    assert server_of(config)["server_url"] == BOTH
+    assert to_enter == []
+
+
+def test_a_login_that_ledfx_has_not_either_is_named() -> None:
+    """As after an import into another LedFx, when nobody has entered it yet."""
+    stored = servers("ws://music.local:8927/sendspin")
+    _config, to_enter = imported(exported(servers(KITCHEN)), stored=stored)
+
+    assert to_enter == [
+        SecretsToEnter("sendspin_servers", "kitchen", "sendspin", ("server_url",))
+    ]
+
+
+def test_a_login_lost_from_a_file_that_kept_the_path_is_named() -> None:
+    config, to_enter = imported(a_file_that_kept_the_path(), stored=NOTHING)
+
+    assert server_of(config)["server_url"] == "ws://music.local:8927/ma/sendspin"
+    assert to_enter == [
+        SecretsToEnter("sendspin_servers", "kitchen", "sendspin", ("server_url",))
+    ]
+
+
+@pytest.mark.parametrize("stored", [NOTHING, servers("ws://other.local/hunter2")])
+def test_a_key_in_the_path_goes_to_no_other_server(stored: Entry) -> None:
+    config, to_enter = imported(exported(servers(KEY_IN_PATH)), stored=stored)
+
+    assert server_of(config)["server_url"] == "ws://music.local:8927"
+    assert to_enter == [
+        SecretsToEnter("sendspin_servers", "kitchen", "sendspin", ("server_url",))
+    ]
 
 
 @pytest.mark.parametrize("stored", [NOTHING, servers("ws://me:hunter2@other.local")])

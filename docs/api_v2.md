@@ -1004,8 +1004,9 @@ Behaviour worth knowing:
   names `ip_address` when the login of the stored one does not come back.
 - A Sendspin server's `server_url` with a login, a query or a fragment loses
   them, and the server is marked; one that is not `ws://` or `wss://` becomes
-  `""`. A token in its path, or in `;` parameters there, stays: LedFx needs the
-  path to connect. `secrets_to_enter` gives such a server
+  `""`. A path other than `/sendspin` can hold a token, so it is left out the same
+  way: the file then has only the host and port. An import puts the whole address back
+  when LedFx still has it. Else `secrets_to_enter` names the server, with
   `"section": "sendspin_servers"` and `"type": "sendspin"`.
 - Of a device or integration whose type is not installed, the export leaves out
   the whole `config`, as LedFx can't tell what is secret in it.
