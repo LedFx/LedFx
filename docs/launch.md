@@ -1,176 +1,87 @@
 # Command Line Options
 
-When launching LedFx from the command line, or by editing properties of a desktop shortcut it is possible to add various launch options explained below.
+LedFx needs no options. With them, you can change how it starts.
 
-- `--version`: Display the current version of LedFx.
-- `-c, --config <directory>`: Specify the directory that contains the configuration files. Defaults to .ledfx in the user data directory according to host OS
-- `--open-ui`: Automatically open the web interface
-- `-v, --verbose`: Set log level to INFO.
-- `-vv, --very-verbose`: Set log level to DEBUG.
-- `-p, --port <port>`: Specify the web interface port (HTTP). Default 8888
-- `-p_s, --port_secure <port>`: Specify the web interface port (HTTPS). Default 8443. LedFx listens there only when it has a certificate: see [LedFx over HTTPS](howto/https.md)
-- `--host <address>`: Specify the address to host the LedFx web interface. Default localhost, 127.0.0.1
-- `--tray`: Force LedFx system tray icon.
-- `--no-tray`: Force no LedFx system tray icon.
-- `--offline`: Send no crash reports, don't check for updates and don't look for devices, whatever the settings say. A search that you start yourself still works.
-- `--crash-reports yes|no`: Whether LedFx sends crash reports to its developers. LedFx stores the answer, so once is enough. An option that stays in a shortcut or a service file counts again at each start, also after you changed the setting in a client.
-- `--sentry-crash-test`: Crash LedFx, to test the crash reports of a LedFx that sends them.
-- `--ci-smoke-test`: Launch LedFx, check that it serves both of its web pages, and exit after 5 seconds. Fails if a part of LedFx is missing, or if LedFx can't watch for audio devices.
-- `--clear-config`: Launch LedFx, backup the config, clear the config, and continue with a clean startup.
-- `--clear-effects`: Launch LedFx, load the config, clear all active effects on all virtuals. Effect configurations are persisted, just turned off.
-- `--dump-schemas PATH`: Write every config JSON Schema (as served by /api/schemas) to PATH and exit.
-- `--dump-v2-schemas PATH`: Write every settings schema of API v2 (as served by /api/v2/schemas) to PATH and exit.
-- `--pause-all`: Start LedFx without sending its pictures to the lights, until you switch on **Send to the lights** in the settings. If **Dark when a light stops** is on, the lights are dark meanwhile. A PUT to /api/virtuals changes between the two each time
+| Option | What it does |
+|---|---|
+| `--open-ui` | Opens LedFx's page in your browser |
+| `-p`, `--port` | The port of the page, such as `--port 9000`. Without it, the one in the settings: 8888, unless you changed it |
+| `-p_s`, `--port_secure` | The same for HTTPS: 8443. LedFx listens there only with a certificate: see [LedFx over HTTPS](howto/https.md) |
+| `--host` | The address of this computer that LedFx listens on. Without it, **Listen on** in the settings: `0.0.0.0`, which is all of them. With `127.0.0.1`, no other computer or phone reaches LedFx |
+| `-c`, `--config` | Another folder for the settings |
+| `--offline` | Sends no crash reports, doesn't check for updates and doesn't look for devices, whatever the settings say. A search that you start yourself still works |
+| `--pause-all` | Sends nothing to the lights until you switch on **Send to the lights** in the settings. If **Dark when a light stops** is on, the lights are dark meanwhile |
+| `--clear-effects` | Starts with no effect running |
+| `--clear-config` | Starts with new, empty settings. The old ones stay in the same folder, in a file that begins with `config_backup_DELETE`. |
+| `--crash-reports yes`, or `no` | Whether LedFx sends [crash reports](privacy.md#crash-reports) to its developers. LedFx remembers the answer. In a shortcut, it counts again at each start |
+| `--tray`, `--no-tray` | With or without the icon beside the clock, or in the menu bar of a Mac. The downloads for Windows and Mac have it by themselves |
+| `-v`, `-vv` | Writes more into the log, or everything |
+| `--version` | Says which version this is, and stops |
 
+Use `--clear-config` and `--clear-effects` for one start only. In a shortcut, a service or the command of a
+container they count each time that starts, so take them out again afterwards.
 
-## Adding Command-Line Options to LedFx Launch
+`ledfx --help` lists all of them, also those for LedFx's developers.
 
-This guide explains how to add command-line options to the launch of `ledfx` across **Windows**, **Linux**, and **macOS**, including instructions for both creating new shortcuts and editing pre-existing ones.
+## Add an option
 
----
+**Windows, with the setup:** right-click LedFx's icon on the desktop, and choose **Properties**. At the
+end of **Target**, after the quotation mark, type a space and the option:
 
-### Windows
+``` text
+"C:\Program Files\LedFx\LedFx.exe" --port 9000
+```
 
-#### Adding Options via Command Prompt
+**Mac, with the app:** the program is inside the app. In a terminal, with the version that you have:
 
-1. Open **Command Prompt**.
-2. Navigate to the folder where `ledfx` is located using the `cd` command.
-3. Run `ledfx` with the desired options appended to the command:
+``` console
+$ /Applications/LedFx-3.0.0.app/Contents/MacOS/LedFx --port 9000
+```
 
-   ```console
-   ledfx [options]
-   ```
+**Installed with uv:** type it after `ledfx`:
 
-#### Adding Options to a Shortcut
+``` console
+$ ledfx --port 9000
+```
 
-##### Creating a New Shortcut
-1. Right-click on your desktop or a folder and select **New > Shortcut**.
-2. In the **Type the location of the item** field, provide the full path to the `ledfx.exe` executable, followed by the desired options:
+## Start LedFx with the computer
 
-   ```console
-   "C:\Path\To\LedFx\ledfx.exe" [options]
-   ```
+**Windows, with the setup:** tick **Start on login** in the setup. You can run it again for that.
 
-3. Click **Next**, name the shortcut (e.g., `LedFx Custom Launch`), and click **Finish**.
-4. Double-click the shortcut to launch `ledfx` with the specified options.
+**Windows, installed with uv, or with an option:** press the Windows key and R, type `shell:startup`, and
+press Enter. In the folder that opens, make a shortcut to
+`%USERPROFILE%\.local\bin\ledfx.exe`, or put a copy of LedFx's icon from the desktop there.
 
-##### Editing an Existing Shortcut
-1. Locate the existing shortcut (e.g., on the desktop or in a folder).
-2. Right-click the shortcut and select **Properties**.
-3. In the **Shortcut** tab, find the **Target** field. Add the desired options to the end of the existing path. For example:
+**Mac, with the app:** open **System Settings > General > Login Items & Extensions**, press the button
+to add one under the login items, and choose LedFx.
 
-   ```console
-   "C:\Path\To\LedFx\ledfx.exe" [options]
-   ```
+**Linux, installed with uv:**
 
-4. Click **OK** to save the changes.
-5. Launch `ledfx` using the shortcut with the updated options.
+1.  Make the file `~/.config/systemd/user/ledfx.service` with this in it. `%h` is your home folder:
 
----
+    ``` ini
+    [Unit]
+    Description=LedFx
 
-### Linux
+    [Service]
+    ExecStart=%h/.local/bin/ledfx
+    Restart=on-failure
 
-#### Adding Options via Terminal
+    [Install]
+    WantedBy=default.target
+    ```
 
-1. Open a terminal.
-2. If `ledfx` is installed globally, append options to the `ledfx` command:
+2.  Turn it on:
 
-   ```bash
-   ledfx [options]
-   ```
+    ``` console
+    $ systemctl --user enable --now ledfx
+    ```
 
-   If installed in a virtual environment, activate the virtual environment first, then run:
+3.  LedFx now starts when you log in. On a computer that nobody logs in to, such as a Raspberry Pi
+    without a screen, run this too:
 
-   ```bash
-   source /path/to/venv/bin/activate
-   ledfx [options]
-   ```
+    ``` console
+    $ sudo loginctl enable-linger $USER
+    ```
 
-#### Adding Options to a Desktop Launcher
-
-##### Creating a New Launcher
-1. Create a `.desktop` file in `~/.local/share/applications/` (e.g., `ledfx-custom.desktop`).
-2. Add the following content, replacing `[options]` with the desired options:
-
-   ```ini
-   [Desktop Entry]
-   Name=LedFx Custom Launch
-   Exec=ledfx [options]
-   Type=Application
-   Terminal=true
-   ```
-
-3. Save the file and make it executable:
-
-   ```bash
-   chmod +x ~/.local/share/applications/ledfx-custom.desktop
-   ```
-
-4. Launch `ledfx` from your desktop environment's application menu with the specified options.
-
-##### Editing an Existing Launcher
-1. Locate the existing `.desktop` file, typically in `~/.local/share/applications/`.
-2. Open the file with a text editor.
-3. Find the `Exec` line and append the desired options to the command. For example:
-
-   ```ini
-   Exec=ledfx [options]
-   ```
-
-4. Save the file and exit the editor.
-5. The launcher will now include the specified options when executed.
-
----
-
-### macOS
-
-:::: warning
-::: title
-Warning
-:::
-
-This section needs updating by those who understand the ways of Mac OS
-::::
-
-
-
-#### Adding Options via Terminal
-
-1. Open the **Terminal**.
-2. Run the `ledfx` command with options appended:
-
-   ```bash
-   ledfx [options]
-   ```
-
-   If using a virtual environment, activate it first:
-
-   ```bash
-   source /path/to/venv/bin/activate
-   ledfx [options]
-   ```
-
-#### Adding Options via Automator Application
-
-##### Creating a New Automator Application
-1. Open **Automator** and create a new **Application**.
-2. Add the **Run Shell Script** action.
-3. Enter the `ledfx` command with the desired options:
-
-   ```bash
-   /path/to/ledfx [options]
-   ```
-
-4. Save the Automator application (e.g., `LedFx Custom Launch`) to your Applications folder.
-5. Double-click the Automator application to launch `ledfx` with the specified options.
-
-##### Editing an Existing Automator Application
-1. Open the **Automator** application containing your `ledfx` launch workflow.
-2. Locate the **Run Shell Script** action and edit the command to include the desired options:
-
-   ```bash
-   /path/to/ledfx [options]
-   ```
-
-3. Save the changes.
-4. The Automator application will now launch `ledfx` with the updated options.
+`systemctl --user stop ledfx` stops it, and `systemctl --user status ledfx` tells you how it is.
