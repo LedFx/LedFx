@@ -1,10 +1,6 @@
 """schema_version 1 -> 2: drop runtime-only keys older builds persisted, and
 move Spotify triggers out of the scenes into the Spotify integration entry."""
 
-import logging
-
-_LOGGER = logging.getLogger(__name__)
-
 RUNTIME_ONLY_KEYS = ("hosts", "ledfx_presets")
 # The Scene model's fields (a test pins this against the model: steps stay pure).
 SCENE_FIELDS = frozenset(
@@ -57,6 +53,9 @@ def move_spotify_triggers(raw: dict[str, object]) -> dict[str, object]:
     Spotify entry's data held a stale copy of the scenes. Move the triggers
     to that entry's data, replacing the copy.
 
+    Without such an entry they stay in the scenes: a later step makes them LedFx's
+    own (give_ledfx_the_song_moments).
+
     Triggers that the data holds already stay. It has some when 2.1.9 started
     on a config of a newer LedFx: 2.1.9 leaves them there unused, and puts the
     ones made since in the scenes."""
@@ -82,19 +81,15 @@ def move_spotify_triggers(raw: dict[str, object]) -> dict[str, object]:
     entries = [
         e for e in integrations if isinstance(e, dict) and e.get("type") == "spotify"
     ]
-    if triggers and not entries:
-        # ponytail: dropped; triggers do nothing without a Spotify integration.
-        _LOGGER.info(
-            "Dropping Spotify triggers with no Spotify integration: %s", triggers
-        )
+    if not entries:
+        return raw
     out = {**raw, "scenes": new_scenes}
-    if entries:
-        out["integrations"] = [
-            {**e, "data": with_triggers(e.get("data"), triggers, new_scenes)}
-            if isinstance(e, dict) and e.get("type") == "spotify"
-            else e
-            for e in integrations
-        ]
+    out["integrations"] = [
+        {**e, "data": with_triggers(e.get("data"), triggers, new_scenes)}
+        if isinstance(e, dict) and e.get("type") == "spotify"
+        else e
+        for e in integrations
+    ]
     return out
 
 

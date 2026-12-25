@@ -68,6 +68,9 @@ V2_ONLY_SETTINGS = (
     "hub_id",
     "HubEntry",
     "HubLogin",
+    # v1 shows them as the triggers of a Spotify integration.
+    "song_moments",
+    "SongMoment",
     # v1 knows a Sendspin or Snapcast server by its id.
     "server_name",
 )

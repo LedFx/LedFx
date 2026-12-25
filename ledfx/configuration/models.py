@@ -1246,6 +1246,20 @@ class Venue(LedFxModel):
     color_pads: VenueColorPads = VenueColorPads()
 
 
+class SongMoment(LedFxModel):
+    """A moment of a song, at which LedFx starts a scene (ledfx.song_moments)."""
+
+    id: str
+    scene_id: SceneId
+    title: str
+    # None is known of an old one whose name had no artist in it.
+    artist: str = ""
+    # Spotify's id of the song.
+    song_id: str | None = None
+    duration_ms: int | None = Field(None, ge=0)
+    position_ms: int | float = Field(allow_inf_nan=False)
+
+
 class ImageCacheConfig(LedFxModel):
     model_config = ConfigDict(extra="allow")
 
@@ -1612,6 +1626,9 @@ class LedFxConfig(HoldsSecrets):
             advanced=True,
         ),
     ] = Field(False, description='Accept browser requests whose Origin is "null"')
+    song_moments: list[SongMoment] = Field(
+        list[SongMoment](), json_schema_extra={X_LEGACY: {"omit": True}}
+    )
     # Keys older builds only tolerated via ALLOW_EXTRA; not in the legacy schema.
     debug_asyncio: bool = Field(
         False, json_schema_extra={**_RO, X_LEGACY: {"omit": True}}

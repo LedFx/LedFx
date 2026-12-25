@@ -20,6 +20,7 @@ from ledfx.nowplaying.service import NowPlayingService
 from ledfx.scenes import SceneManager
 from ledfx.song_moments import SongMoments
 from tests.test_utilities.fake_ledfx import fake_ledfx
+from tests.test_utilities.song_moments import with_song_moments
 from tests.test_utilities.virtuals_core import deliver_events, enter_safe_mode
 
 SONG = "2JRo0gjbX4GrCqBYdRohoo"
@@ -120,7 +121,7 @@ class Player:
 async def player(monkeypatch: pytest.MonkeyPatch) -> Player:
     clock = Clock()
     monkeypatch.setattr("ledfx.nowplaying.models.monotonic", lambda: clock.now)
-    core = fake_ledfx(CONFIG)
+    core = fake_ledfx(with_song_moments(CONFIG))
     deliver_events(core)
     monkeypatch.setattr(core.loop, "call_later", clock.call_later)
     core.scenes = SceneManager(core)
@@ -285,9 +286,33 @@ async def test_nothing_starts_once_the_player_is_gone(player: Player) -> None:
     assert player.started == []
 
 
-async def test_nothing_starts_with_the_integration_off(player: Player) -> None:
-    await player.tells(9.0)
+async def test_a_scene_starts_with_the_integration_off(player: Player) -> None:
+    """The moments are LedFx's own: another player can play the song."""
     await player.ledfx.integrations.set_active("int_mvs1c00000", False)
+    await player.tells(9.0, track_id=None)
+    await player.clock.go_on(5.0)
+    assert player.started == ["Verse"]
+
+
+async def test_nothing_starts_without_a_spotify_integration(player: Player) -> None:
+    """Nobody can see or remove the moments then."""
+    player.ledfx.config.integrations.clear()
+    await player.tells(9.0)
+    await player.clock.go_on(5.0)
+    assert player.started == []
+
+
+async def test_nothing_starts_once_the_last_spotify_integration_is_removed(
+    player: Player,
+) -> None:
+    """Nobody could see or remove its moments then."""
+    integrations = player.ledfx.integrations
+    second = integrations.add("spotify", {"name": "Second"})
+    await integrations.remove("int_mvs1c00000")
+    assert len(player.ledfx.config.song_moments) == 3
+    await integrations.remove(second.id)
+    assert player.ledfx.config.song_moments == []
+    await player.tells(9.0)
     await player.clock.go_on(5.0)
     assert player.started == []
 

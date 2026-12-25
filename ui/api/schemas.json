@@ -17579,6 +17579,14 @@
           "type": "boolean",
           "default": false
         },
+        "song_moments": {
+          "title": "Song moments",
+          "type": "array",
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/SongMoment"
+          }
+        },
         "debug_asyncio": {
           "title": "Debug mode of asyncio",
           "type": "boolean",
@@ -18843,6 +18851,73 @@
           },
           "required": [
             "host"
+          ]
+        },
+        "SongMoment": {
+          "title": "SongMoment",
+          "description": "A moment of a song, at which LedFx starts a scene (ledfx.song_moments).",
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "title": "ID",
+              "type": "string"
+            },
+            "scene_id": {
+              "title": "Scene",
+              "type": "string"
+            },
+            "title": {
+              "title": "Title",
+              "type": "string"
+            },
+            "artist": {
+              "title": "Artist",
+              "type": "string",
+              "default": ""
+            },
+            "song_id": {
+              "title": "Song",
+              "default": null,
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "duration_ms": {
+              "title": "Duration (ms)",
+              "default": null,
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "position_ms": {
+              "title": "Position (ms)",
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "number"
+                }
+              ]
+            }
+          },
+          "required": [
+            "id",
+            "scene_id",
+            "title",
+            "position_ms"
           ]
         },
         "Venue": {

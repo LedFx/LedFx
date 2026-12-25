@@ -60,6 +60,8 @@ NOT_AN_ID_OF_OURS = {
     "devices.*.hardware_id": "from its maker: a MAC address, say",
     "instance_id": "this LedFx, for Sendspin",
     "melbank_collection.*.id": "nothing names a melbank",
+    "song_moments.*.id": "a later step makes them, with an id of the new form",
+    "song_moments.*.song_id": "Spotify's",
     "scenes.*.scene_image": "a picture",
     "scenes.*.scene_midiactivate": "a button of a MIDI controller",
     "scenes.*.scene_payload": "what the user sends to scene_puturl",

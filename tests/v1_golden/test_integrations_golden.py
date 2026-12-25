@@ -26,6 +26,7 @@ from ledfx.effects.rainbow import RainbowEffect as Rainbow
 from ledfx.integrations import IntegrationManager
 from ledfx.scenes import SceneManager
 from tests.test_utilities.fake_ledfx import fake_ledfx
+from tests.test_utilities.song_moments import with_song_moments
 from tests.v1_golden.harness import (
     Raw,
     Step,
@@ -222,7 +223,7 @@ SCENARIOS: dict[str, list[Step]] = {
 async def ledfx(monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[MagicMock]:
     """A fake core with the real SceneManager and IntegrationManager on the
     running loop, holding a Spotify and a QLC+ integration, both switched off."""
-    core = fake_ledfx(CONFIG)
+    core = fake_ledfx(with_song_moments(CONFIG))
     core.loop = asyncio.get_running_loop()
     core.scenes = SceneManager(core)
     core.integrations = IntegrationManager(core)

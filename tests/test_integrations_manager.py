@@ -22,6 +22,7 @@ from ledfx.integrations.qlc import QLC, WEBSOCKET_CLOSE_TIMEOUT
 from ledfx.integrations.spotify import Spotify
 from tests.test_utilities.fake_ledfx import fake_ledfx
 from tests.test_utilities.listed_ids import ListedIdSource
+from tests.test_utilities.song_moments import stored_triggers, with_song_moments
 from tests.test_utilities.stored_listeners import without_ids
 from tests.test_utilities.virtuals_core import enter_safe_mode
 from tests.v1_golden.harness import Step, build_app, replay
@@ -151,7 +152,7 @@ async def core() -> AsyncIterator[MagicMock]:
     """A fake core whose real IntegrationManager holds a Spotify and a QLC+
     integration, both switched off. Spotify is the one switched on: it
     only looks for a Soloist on this computer."""
-    core = fake_ledfx(CONFIG)
+    core = fake_ledfx(with_song_moments(CONFIG))
     core.loop = asyncio.get_running_loop()
     core.integrations = IntegrationManager(core)
     core.integrations.create_from_config(core.config.integrations)
@@ -287,12 +288,11 @@ async def test_store_data_keeps_a_copy_of_the_integrations_data(
 ) -> None:
     spotify = integration_named(core, "spotify")
     assert isinstance(spotify, Spotify)
-    spotify.delete_trigger("song1-0")
-
     core.integrations.store_data("spotify")
 
     assert stored(core, "spotify").data == {"party": {}}
-    spotify.add_trigger("party", "song2", "Song Two", 5)
+    # v1 takes any JSON. This one is no moment of a song, so it stays there.
+    spotify.add_trigger("party", "song2", "Song Two", "five")
     assert stored(core, "spotify").data == {"party": {}}
     core.config_store.request_save.assert_called_once()
 
@@ -310,7 +310,7 @@ async def test_each_trigger_command_is_stored(core: MagicMock) -> None:
     save = core.config_store.request_save
 
     spotify.create_trigger("party", "song2", "Song Two", 5)
-    assert stored(core, "spotify").data == {
+    assert stored_triggers(core) == {
         "party": {
             "song1-0": ["song1", "Song One", 0],
             "song2-5": ["song2", "Song Two", 5],
@@ -324,11 +324,12 @@ async def test_each_trigger_command_is_stored(core: MagicMock) -> None:
     )
     spotify.move_trigger("chill", "song2", "Song 2", 5)
     spotify.remove_trigger("song1-0")
-    assert stored(core, "spotify").data == {
+    assert stored_triggers(core) == {
         "party": {},
         "chill": {"song2-5": ["song2", "Song 2", 5]},
     }
-    assert save.call_count == 3
+    save.assert_called()
+    save.reset_mock()
 
     with pytest.raises(NotFound, match="Trigger 'song1-0'"):
         spotify.remove_trigger("song1-0")
@@ -337,7 +338,7 @@ async def test_each_trigger_command_is_stored(core: MagicMock) -> None:
     core.scenes.get.return_value = None
     with pytest.raises(NotFound, match="Scene 'ghost'"):
         spotify.create_trigger("ghost", "song9", "Song Nine", 0)
-    assert save.call_count == 3
+    save.assert_not_called()
 
 
 async def test_each_event_command_is_stored(core: MagicMock) -> None:
@@ -364,7 +365,7 @@ async def test_safe_mode_refuses_every_trigger_and_event_command(
     spotify = core.integrations.get_of_type("spotify", Spotify)
     qlc = core.integrations.get_of_type("qlc", QLC)
     rainbow = {"effect_name": "Rainbow"}
-    before = copy.deepcopy((spotify.stored_data, qlc.stored_data))
+    before = copy.deepcopy((stored_triggers(core), qlc.stored_data))
     enter_safe_mode(core)
 
     with pytest.raises(SafeMode):
@@ -378,7 +379,7 @@ async def test_safe_mode_refuses_every_trigger_and_event_command(
     with pytest.raises(SafeMode):
         qlc.remove_event("effect_set", rainbow)
 
-    assert (spotify.stored_data, qlc.stored_data) == before
+    assert (stored_triggers(core), qlc.stored_data) == before
 
 
 async def test_the_commands_raise_not_found_for_a_missing_integration(

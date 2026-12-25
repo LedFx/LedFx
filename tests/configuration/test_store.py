@@ -675,9 +675,12 @@ def test_a_config_that_2_1_9_wrote_is_migrated_whatever_its_version(
         "name": "Strip",
         "transmission": "multicast",
     }
-    triggers = {"a-5": ["a", "A", 5], "b-7": ["b", "B", 7]}
     scene_id = computed_id(IdKind.SCENE, "s1", set())
-    assert store.data.integrations[0].data == {scene_id: triggers}
+    assert store.data.integrations[0].data == {scene_id: {}}
+    assert [
+        (moment.scene_id, moment.song_id, moment.title, moment.position_ms)
+        for moment in store.data.song_moments
+    ] == [(scene_id, "b", "B", 7), (scene_id, "a", "A", 5)]
     # The file is this release's again, so the next start migrates nothing.
     ConfigStore.load(str(tmp_path))
     assert len(_backups(tmp_path, "VERSION")) == 1
@@ -718,7 +721,9 @@ def test_legacy_spotify_triggers_load_without_quarantine(tmp_path: Path) -> None
     assert store.error is None
     assert not (tmp_path / QUARANTINE_FILE_NAME).exists()
     scene_id = computed_id(IdKind.SCENE, "s1", set())
-    assert store.data.integrations[0].data == {scene_id: {"a-5": ["a", "A", 5]}}
+    assert store.data.integrations[0].data == {scene_id: {}}
+    [moment] = store.data.song_moments
+    assert (moment.scene_id, moment.song_id, moment.position_ms) == (scene_id, "a", 5)
     assert store.data.scenes[scene_id].name == "S1"
 
 

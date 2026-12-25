@@ -271,15 +271,15 @@ def test_integration_data_changes_reach_the_entry_only_through_its_api() -> None
     entry = ledfx.config.integrations[0]
 
     before = copy.deepcopy(entry.data)
-    spotify.add_trigger("scene", "b", "Song B", 5)
+    spotify.add_trigger("scene", "b", "Song B", "five")
     assert entry.data == before  # the plugin's copy changed, not the entry
 
     ledfx.integrations.store_data("sp")
     data = entry.data
-    assert isinstance(data, dict) and set(data["scene"]) == {"a-0", "b-5"}
+    assert isinstance(data, dict) and set(data["scene"]) == {"a-0", "b-five"}
 
-    spotify.delete_trigger("b-5")
-    assert set(data["scene"]) == {"a-0", "b-5"}  # not shared after write-back
+    spotify.delete_trigger("b-five")
+    assert set(data["scene"]) == {"a-0", "b-five"}  # not shared after write-back
 
 
 async def test_wled_boot_keeps_the_stored_custom_name() -> None:

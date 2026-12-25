@@ -19,6 +19,7 @@ from ledfx.configuration.migrations import (
 )
 from ledfx.configuration.migrations.hubs import give_devices_hubs
 from ledfx.configuration.migrations.report import MigrationReport
+from ledfx.configuration.migrations.song_moments import give_ledfx_the_song_moments
 from ledfx.configuration.migrations.v2 import RUNTIME_ONLY_KEYS, strip_envelope
 from ledfx.configuration.models import (
     RESTART_FIELDS,
@@ -48,6 +49,8 @@ _LOGGER = logging.getLogger(__name__)
 
 # The version whose step gives devices hubs (give_devices_hubs).
 SCHEMA_VERSION_WITH_HUBS = 13
+# And the one whose step takes the moments of songs out of the Spotify integration.
+SCHEMA_VERSION_WITH_SONG_MOMENTS = 15
 
 # Every name at the top of a config.json, of any version. The last ones are from before
 # 2.0.58, when it had no version in it.
@@ -357,6 +360,10 @@ class Settings:
         if from_version >= SCHEMA_VERSION_WITH_HUBS:
             # The step for them didn't run, but v1 exports devices without hubs.
             migrated = give_devices_hubs(migrated, report)
+        if from_version >= SCHEMA_VERSION_WITH_SONG_MOMENTS:
+            # v1 exports them as the triggers of a Spotify integration. That changes
+            # nothing for people, so it isn't in the report.
+            migrated = give_ledfx_the_song_moments(migrated, MigrationReport())
         strip_envelope(migrated)
         backup = await asyncio.to_thread(self._back_up, "IMPORT")
         report_file: MigrationReportFile | None = None

@@ -40,8 +40,8 @@ remove it. Moments from the classic page are there too.
 - **You jump over a moment?** Its scene doesn't start. When you go back, it starts again.
 - **You play the song somewhere else?** Its scene starts too, if LedFx knows
   [what plays](../settings/now_playing.md) there: the same title and artist, and the place in the
-  song. That can be a speaker of Music Assistant, for example. Spotify has to stay switched on in
-  LedFx, as the moments belong to it. Soloist needn't run.
+  song. That can be a speaker of Music Assistant, for example. Spotify can be switched off in
+  LedFx then, and Soloist needn't run. You no longer want a scene to start? Remove its moment.
 
 LedFx keeps the moments on your computer: the song's name and its id at Spotify, the time, and the
 scene. Removing Spotify from LedFx deletes them.

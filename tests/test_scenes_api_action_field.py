@@ -33,6 +33,7 @@ class MockLedFx:
         self.playlists = PlaylistManager(self)
         self.presets = PresetManager(fake)
         self.palette = fake.palette
+        self.song_moments = fake.song_moments
         self.scenes = SceneManager(self)
 
 

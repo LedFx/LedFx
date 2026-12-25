@@ -35,6 +35,7 @@ def test_the_prefixes_never_change() -> None:
         "SAVED_EFFECT": "eff",
         "DRAFT": "drf",
         "FLASH": "fls",
+        "SONG_MOMENT": "mom",
     }
 
 
