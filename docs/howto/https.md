@@ -38,9 +38,13 @@ files in the folder `ssl` inside its config folder:
 | Linux and macOS | `~/.ledfx/ssl` |
 | Docker | `/home/ledfx/ledfx-config/ssl` in the container |
 
-Make the folder `ssl` if it isn't there. LedFx reads the files when it starts, so restart
-it after you put them there or change them. Then open `https://`, one of the names in the
-certificate, and `:8443`, such as `https://raspberrypi.local:8443`.
+Make the folder `ssl` if it isn't there, put the files in it, and restart LedFx. Then open
+`https://`, one of the names in the certificate, and `:8443`, such as
+`https://raspberrypi.local:8443`.
+
+A new certificate needs no restart: put its two files in the place of the old ones. LedFx
+looks once a minute. New connections get the new certificate, and those that are open go
+on.
 
 To use another port, change **HTTPS port** under **Settings**, **Advanced**, or start LedFx
 with [`--port_secure`](../launch.md). Programs find the websockets at
@@ -73,7 +77,8 @@ own devices trust. It needs no domain and no internet.
    away `rootCA-key.pem`, which is beside it: whoever has it can pose as any website to
    your devices.
 
-mkcert's certificates last two years and three months. Then do steps 2 and 3 again.
+mkcert's certificates last two years and three months. Then do step 2 again, and put the
+new files in the place of the old ones.
 
 ### With a domain of your own: Let's Encrypt
 
@@ -85,7 +90,7 @@ that the domain is yours by an entry in its DNS.
 - **Copy** `fullchain.pem` and `privkey.pem` to LedFx's folder `ssl`. Certbot keeps them in
   `/etc/letsencrypt/live/ledfx.example.com/`, where only root can read them, and they are
   links there.
-- **After each renewal** copy them again, and restart LedFx. Certbot runs what is in
+- **After each renewal** copy them again. Certbot runs what is in
   `/etc/letsencrypt/renewal-hooks/deploy/` then. Such a script, with your domain, user and
   folder:
 
@@ -95,7 +100,6 @@ that the domain is yours by an entry in its DNS.
   to=/home/pi/.ledfx/ssl
   install -o pi -m 644 "$from/fullchain.pem" "$to/fullchain.pem"
   install -o pi -m 600 "$from/privkey.pem" "$to/privkey.pem"
-  curl -X POST http://localhost:8888/api/v2/system/restart
   ```
 
 - **Tell LedFx its name:** add `ledfx.example.com` to
@@ -103,7 +107,7 @@ that the domain is yours by an entry in its DNS.
   answers `Host not allowed`.
 
 A web server that gets and renews the certificate by itself, such as Caddy below, saves
-you the copying and the restarts.
+you the copying.
 
 ### Docker
 
@@ -196,7 +200,12 @@ In a folder of a site, both addresses end with a `/`. The other lines stay as th
 ## When it doesn't work
 
 LedFx goes on over `http` when it can't use the certificate, and its
-[log](report.md) says why, in a line that starts with `HTTPS is off:`.
+[log](report.md) says why, in a line that starts with `HTTPS is off:`. Mend it, and restart
+LedFx.
+
+When it can't use a new certificate, it goes on with the one it has.
+The log says why, after `LedFx can't use the new certificate`. Mend it, and LedFx uses it
+without a restart.
 
 | What you see | What to do |
 |---|---|
