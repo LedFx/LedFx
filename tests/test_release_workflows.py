@@ -318,6 +318,7 @@ def test_the_web_page_is_built_for_whoever_needs_it() -> None:
 
 
 on_linux = pytest.mark.skipif(sys.platform != "linux", reason="runs on Linux in CI")
+needs_jq = pytest.mark.skipif(shutil.which("jq") is None, reason="needs jq")
 
 
 def github_answers(
@@ -425,6 +426,7 @@ def kinds_for(tmp_path: Path, *files: str, head_repo: str = "a-fork/LedFx") -> s
     return {kind for kind in KINDS if plan[kind] == "true"}
 
 
+@needs_jq
 @on_linux
 def test_a_check_of_the_windows_app_is_tried_on_the_windows_app(
     tmp_path: Path,
@@ -484,6 +486,7 @@ def test_the_nightly_run_has_what_a_merge_to_main_leaves_out(tmp_path: Path) -> 
         assert sorted(both) == json.loads(everything[tests])
 
 
+@needs_jq
 @on_linux
 def test_main_does_not_test_again_what_the_merge_queue_tested(tmp_path: Path) -> None:
     queue = planned(tmp_path, "merge_group", "refs/heads/gh-readonly-queue/main/pr-1")
@@ -637,6 +640,7 @@ def test_edge_moves_unless_it_stays(tmp_path: Path, edge_stays: str) -> None:
     assert pushed == (of_the_commit if edge_stays else of_the_commit | moving)
 
 
+@needs_jq
 @on_linux
 @pytest.mark.parametrize(("newest", "stays"), [("abc", False), ("def", True)])
 def test_a_rerun_moves_edge_only_for_the_newest_commit(
@@ -682,6 +686,7 @@ def test_the_merge_queue_gets_no_secret_and_no_write_right() -> None:
             assert set(rights.values()) <= {"read"}, name
 
 
+@needs_jq
 @on_linux
 @pytest.mark.parametrize("complete", ["schedule", "workflow_dispatch"])
 def test_the_nightly_run_does_nothing_when_main_has_not_changed(
@@ -692,6 +697,7 @@ def test_the_nightly_run_does_nothing_when_main_has_not_changed(
     assert {kind: plan[kind] for kind in kinds} == dict.fromkeys(kinds, "false")
 
 
+@needs_jq
 @on_linux
 @pytest.mark.parametrize(
     ("gate", "other_job", "runs_again"),
@@ -739,6 +745,7 @@ def test_a_lost_job_is_run_again_only_when_ci_passed_wants_it(
     assert output.exists() is runs_again
 
 
+@needs_jq
 @on_linux
 @pytest.mark.parametrize(
     ("conclusion", "open_issues", "runner", "nights_before", "command"),
@@ -921,6 +928,7 @@ def ci_passed(
 MACOS_JOBS = {"test-macos", "frozen-macos", "smoke-macos"}
 
 
+@needs_jq
 @on_linux
 @pytest.mark.parametrize(
     ("event", "files", "queue"),
@@ -972,6 +980,7 @@ def test_ci_passed_needs_every_planned_job(
         assert let_through == (MACOS_JOBS if no_mac else set()), report
 
 
+@needs_jq
 @on_linux
 def test_only_a_pr_passes_without_a_mac(tmp_path: Path) -> None:
     plan = planned(tmp_path, "workflow_dispatch")
@@ -987,6 +996,7 @@ def test_only_a_pr_passes_without_a_mac(tmp_path: Path) -> None:
     assert not passed, report
 
 
+@needs_jq
 @on_linux
 @pytest.mark.parametrize(
     ("conclusion", "runner", "passes"),
