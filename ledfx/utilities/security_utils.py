@@ -38,9 +38,14 @@ _LOGGER = logging.getLogger(__name__)
 _DRIVE = re.compile(r"[A-Za-z]:[\\/]")
 
 
+# The paths of a WebSocket server that hold no key: Sendspin's usual one, and none.
+_USUAL_WS_PATHS = frozenset({"", "/", "/sendspin", "/sendspin/"})
+
+
 def url_for_log(location: str) -> str:
     """A URL without its login, parameters, query and fragment, which can hold
-    an access token. A path is returned as it is, but for what would be a login
+    an access token. That of a WebSocket server (ws or wss) keeps only a path that
+    is a usual one. A path is returned as it is, but for what would be a login
     or query if it were a URL without its scheme.
 
     An @ after the host can end a login too, as people mistype addresses, so
@@ -69,11 +74,20 @@ def _without_login_and_query(location: str) -> str:
     path, _, parameters = parsed.path.partition(";")
     if "@" in parameters + parsed.query + parsed.fragment:
         return "<url>"  # the end of a login, or a part of a token
+    is_websocket = parsed.scheme in ("ws", "wss")
     if "@" in path:
         start = f"{parsed.scheme}://" if parsed.netloc else ""
-        return f"{start}<...>{path.rpartition('@')[2]}"
+        host, slash, rest = path.rpartition("@")[2].partition("/")
+        path = _ws_path_for_log(slash + rest) if is_websocket else slash + rest
+        return f"{start}<...>{host}{path}"
     host = parsed.netloc.rpartition("@")[2].partition(";")[0]
+    if is_websocket:
+        path = _ws_path_for_log(path)
     return urllib.parse.urlunsplit((parsed.scheme, host, path, "", ""))
+
+
+def _ws_path_for_log(path: str) -> str:
+    return path if path in _USUAL_WS_PATHS else "/<...>"
 
 
 # Letters of any language, as in "küche.local".
@@ -155,8 +169,9 @@ _SCHEMES = frozenset({"mqtt", "mqtts", "ws", "wss", "tcp"})
 def ws_url_without_login(url: str) -> str:
     """A WebSocket URL (ws or wss) without its login, query and fragment,
     which can hold a token. A token in the path or in its ;parameters stays:
-    LedFx needs the path to connect. "" when it is no such URL with a host,
-    or when the scope of an IPv6 address in it is no interface name."""
+    it is for who sees and changes the address in LedFx, not for a file or the
+    log (ws_url_without_secrets, url_for_log). "" when it is no such URL with a
+    host, or when the scope of an IPv6 address in it is no interface name."""
     text = url.strip()
     try:
         parsed = urllib.parse.urlsplit(text)
@@ -184,6 +199,16 @@ def ws_url_has_login_or_token(url: str) -> bool:
     return "@" in parsed.netloc or bool(parsed.query) or bool(parsed.fragment)
 
 
+def ws_url_without_secrets(url: str) -> str:
+    """url as it is when it can hold no secret. Else ws_url_without_login, and
+    without its path when that isn't a usual one: it can hold a token too."""
+    shown = ws_url_without_login(url)
+    parsed = urllib.parse.urlsplit(shown)
+    if parsed.path not in _USUAL_WS_PATHS:
+        return parsed._replace(path="").geturl()
+    return shown if ws_url_has_login_or_token(url) else url
+
+
 def _path_for_log(path: str) -> str:
     before_query, _, query = path.partition("?")
     if "=" in query:
@@ -194,20 +219,23 @@ def _path_for_log(path: str) -> str:
     return path
 
 
-# From the // of a URL to the next one in its path, or to a space.
-_FROM_THE_SLASHES = re.compile(r"//+(?:(?!//)[^\s?#;])*(?:[?#;]\S*)?")
+# From the // of a URL to the next one in its path, or to a space. A ws or wss URL
+# always goes to the space: a key can follow a // in its path.
+_FROM_THE_SLASHES = re.compile(
+    r"(?i:(?<=ws:)|(?<=wss:))//\S*|//+(?:(?!//)[^\s?#;])*(?:[?#;]\S*)?"
+)
 _CLOSING = "\"'`<>()[]{},.:;!"
 
 
 def without_url_secrets(text: str) -> str:
-    """text without the login, parameters, query and fragment of each URL in it.
-    For a finished text of whatever origin: libraries log URLs, and quote them in
-    their errors.
+    """text without the login, parameters, query and fragment of each URL in it,
+    and without the path of a ws or wss URL that isn't a usual one. For a finished
+    text of whatever origin: libraries log URLs, and quote them in their errors.
 
     It is a second net, and not complete. It misses a URL that is escaped or
-    percent-encoded, and a login or query with a raw space in it. A key
-    in the path stays too, as in the URLs of a Hue bridge and a Nanoleaf. So LedFx
-    never logs those, passes its own through url_for_log, and keeps urllib3, which
+    percent-encoded, and a login or query with a raw space in it. A key in the
+    path of an http URL stays too, as in those of a Hue bridge and a Nanoleaf. So
+    LedFx never logs those, passes its own through url_for_log, and keeps urllib3, which
     logs each path at DEBUG, at WARNING (setup_logging)."""
     return _FROM_THE_SLASHES.sub(_without_secrets, text) if "//" in text else text
 
@@ -224,10 +252,16 @@ def _without_secrets(url: re.Match[str]) -> str:
         host = "<...>"  # the end of a login, or a part of a token
     if ":" in authority and "@" not in authority and "@" in path:
         # What looks like the port may be the start of a password with a / in it.
-        host, slash, path = "<...>", "", path.rpartition("@")[2]
+        after_login, slash, path = path.rpartition("@")[2].partition("/")
+        host = f"<...>{after_login}"
     # A quote or bracket can be a part of the query, so all of it goes up to the
     # space, but for the ones that close it.
     closing = hidden[len(hidden.rstrip(_CLOSING)) :]
+    scheme = url.string[max(0, url.start() - len("wss:")) : url.start()].lower()
+    if scheme.endswith(("ws:", "wss:")):
+        path_alone = path if hidden else path.rstrip(_CLOSING)
+        if path_alone and f"/{path_alone}" not in _USUAL_WS_PATHS:
+            path = f"<...>{path[len(path_alone) :]}"
     return f"{slashes}{host}{slash}{path}{closing}"
 
 

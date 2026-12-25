@@ -13,7 +13,7 @@ The mark is in the entry, not in a list by id, as a migration can change ids.
 
 An address that someone typed with a login, such as mqtt://me:secret@broker,
 is a secret too. The export has its host alone, and marks it. So does the URL
-of a Sendspin server, which keeps its path:
+of a Sendspin server, which keeps its path only when that is the usual one:
 
     "sendspin_servers": {"kitchen": {"server_url": "ws://music.local/sendspin",
                                      "secrets_left_out": ["server_url"], ...}}
@@ -44,6 +44,7 @@ from ledfx.utilities.security_utils import (
     address_without_login,
     ws_url_has_login_or_token,
     ws_url_without_login,
+    ws_url_without_secrets,
 )
 
 _LOGGER = logging.getLogger(__name__)
@@ -93,8 +94,8 @@ def leave_out_secrets(config: dict[str, object]) -> None:
             hub[MARK] = left_out
     for server in _servers(config).values():
         url = server.get("server_url")
-        if isinstance(url, str) and ws_url_has_login_or_token(url):
-            server["server_url"] = ws_url_without_login(url)
+        if isinstance(url, str) and url != (shown := ws_url_without_secrets(url)):
+            server["server_url"] = shown
             server[MARK] = ["server_url"]
 
 
@@ -138,11 +139,14 @@ def put_back_secrets(
         if not _take_mark(server):
             continue
         url = server.get("server_url")
-        stored_server = stored.sendspin_servers.get(server_id)
-        if stored_server is not None and url == ws_url_without_login(
-            stored_server.server_url
+        server_there = stored.sendspin_servers.get(server_id)
+        own = "" if server_there is None else server_there.server_url
+        # An export of a development version of LedFx 3.0.0 kept the path.
+        if own != url and url in (
+            ws_url_without_secrets(own),
+            ws_url_without_login(own),
         ):
-            server["server_url"] = stored_server.server_url
+            server["server_url"] = own
         elif isinstance(url, str) and ws_url_has_login_or_token(url):
             pass  # someone put a login into the file: it is the one to use
         else:
@@ -152,7 +156,7 @@ def put_back_secrets(
                 )
             )
             _LOGGER.warning(
-                "The imported config has no login in the server_url of Sendspin "
+                "The imported config has only a part of the server_url of Sendspin "
                 "server %r: enter it again.",
                 server_id,
             )

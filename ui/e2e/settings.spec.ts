@@ -103,6 +103,8 @@ test('export everything, start over, and get it back from the file', async ({ pa
 		password: 'open sesame'
 	};
 	await request.post('/api/v2/integrations', { data: { type: 'mqtt', config: broker } });
+	const server = { name: 'Kitchen', server_url: 'ws://127.0.0.1:1/my-key/sendspin' };
+	await request.post('/api/v2/sendspin-servers', { data: server });
 	const lights = async () => {
 		const answer = await request.get('/api/v2/virtuals').catch(() => undefined);
 		return answer?.ok() ? (await answer.json()).length : undefined;
@@ -119,6 +121,7 @@ test('export everything, start over, and get it back from the file', async ({ pa
 	const text = await readFile(file, 'utf8');
 	expect(JSON.parse(text).virtuals).toHaveLength(4);
 	expect(text).not.toContain('open sesame');
+	expect(text).not.toContain('my-key');
 
 	await page.getByRole('button', { name: 'Start over…' }).click();
 	await confirm('Start over');
@@ -152,9 +155,12 @@ test('export everything, start over, and get it back from the file', async ({ pa
 	await picker.setInputFiles(file);
 	await confirm('Import');
 	await expect.poll(lights, { timeout: 20_000 }).toBe(4);
-	// LedFx forgot the password when it started over.
+	// LedFx forgot the password and the key when it started over.
 	const left = page.getByRole('status').filter({ hasText: 'Enter these again' });
 	await expect(left).toContainText('Broker: password', { timeout: 20_000 });
+	await expect(left).toContainText('Kitchen: server url');
+	await left.getByRole('link', { name: 'Kitchen' }).click();
+	await expect(page.getByRole('heading', { name: 'Kitchen', level: 1 })).toBeVisible();
 	await page.goto(`/#/lights/${SHELF}`); // with the same ids
 	await expect(page.getByRole('heading', { name: 'Shelf strip', level: 1 })).toBeVisible({
 		timeout: 20_000

@@ -31,8 +31,7 @@ That is the last 100 lines, and what comes while the page is open. The whole log
 LedFx doesn't start, or if the problem was some time ago.
 
 LedFx 3 leaves passwords and keys out of its log. Names of your lights, IP addresses and folders are
-in it, so look through it before you post it. Look at the addresses of servers too: if there is a key
-or a password in one, take it out.
+in it, so look through it before you post it.
 
 :::{warning}
 Before version 3.0.0, LedFx can write keys and passwords into its log, such as the key of a Hue bridge or a
@@ -58,8 +57,7 @@ example. An export from the classic page, or from LedFx 2, has them too.
 
 An export without passwords still has the names and IP addresses of your lights and servers, your
 user name at an MQTT broker, the web addresses of your pictures, and the songs that start a scene.
-It is a text file: change what you don't want to show. If there is a key in the address of a server, it can
-still be there: take it out.
+It is a text file: change what you don't want to show.
 
 ### If LedFx doesn't start, or can't export
 

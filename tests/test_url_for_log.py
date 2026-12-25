@@ -85,7 +85,16 @@ def test_only_the_host_is_told_to_people(address: str, host: str | None) -> None
         (f"//me:{SECRET}@ha.local/a.png", "//ha.local/a.png"),
         # Part of a path, or a password: 12 may be the port or its start.
         (f"http://me:12/{SECRET}@ha.local/a.png", "http://<...>ha.local/a.png"),
-        (f"ws://me:12/{SECRET}@ha.local/s", "ws://<...>ha.local/s"),
+        (f"ws://me:12/{SECRET}@ha.local/sendspin", "ws://<...>ha.local/sendspin"),
+        # The path of a Sendspin server can hold a key too, unless it is the usual one.
+        ("ws://ha.local:8927/sendspin/", "ws://ha.local:8927/sendspin/"),
+        ("wss://ha.local", "wss://ha.local"),
+        ("ws://ha.local/", "ws://ha.local/"),
+        (f"ws://ha.local:8927/{SECRET}", "ws://ha.local:8927/<...>"),
+        (f"WSS://me:x@ha.local/{SECRET}/sendspin?a", "wss://ha.local/<...>"),
+        (f"ws://ha.local/sendspin/{SECRET}", "ws://ha.local/<...>"),
+        (f"ws://me:12/x@ha.local/{SECRET}", "ws://<...>ha.local/<...>"),
+        (f"ws%3A%2F%2Fha.local%2F{SECRET}", "ws://ha.local/<...>"),
         (f"http://proxy/http://me:{SECRET}@h/a.png?{SECRET}", "http://<...>h/a.png"),
         (f"asset://HTTP://me:{SECRET}@h/a.png", "asset://<...>h/a.png"),
         # What follows the @ may be a host, or the end of a token.
@@ -131,11 +140,24 @@ def test_a_url_is_logged_without_what_could_be_secret(
     ("text", "written"),
     [
         (
-            f"401, message='No', url='ws://h:1/s?token={SECRET}', attempt=2",
-            "401, message='No', url='ws://h:1/s', attempt=2",
+            f"401, message='No', url='ws://h:1/sendspin?token={SECRET}', attempt=2",
+            "401, message='No', url='ws://h:1/sendspin', attempt=2",
+        ),
+        (
+            f"401, message='No', url='ws://h:1/{SECRET}/sendspin', attempt=2",
+            "401, message='No', url='ws://h:1/<...>', attempt=2",
         ),
         (f"(url=URL('http://h/a.png#{SECRET}'))", "(url=URL('http://h/a.png'))"),
-        (f"at ws://me:{SECRET}@h/s and HTTP://{SECRET}@h", "at ws://h/s and HTTP://h"),
+        (f"at ws://me:{SECRET}@h/ and HTTP://{SECRET}@h", "at ws://h/ and HTTP://h"),
+        # A path of a WebSocket server that isn't the usual one.
+        (f"at WSS://h/{SECRET}?t={SECRET} now", "at WSS://h/<...> now"),
+        (f"(ws://h:1/{SECRET}).", "(ws://h:1/<...>)."),
+        (f"at ws://h:1//{SECRET}", "at ws://h:1/<...>"),
+        (f"'ws://h/ma//{SECRET}/sendspin', x", "'ws://h/<...>', x"),
+        (f"ws://me:12//{SECRET}@h/sendspin and", "ws://<...>h/sendspin and"),
+        # Where such a path ends can't be told from its quotes, only from a space.
+        (f"'ws://h/{SECRET}','ws://i/{SECRET}'", "'ws://h/<...>'"),
+        ("ws://h:1, ws://h/<...> and ws://h/sendspin.", None),
         # Where a query ends can't be told from its quotes, only from a space.
         (f'"http://h/a?t={SECRET}","next" and', '"http://h/a" and'),
         (f"http://h/a?l=',&t={SECRET}", "http://h/a"),
@@ -150,7 +172,7 @@ def test_a_url_is_logged_without_what_could_be_secret(
         (f"'http://h/a','http://me:{SECRET}@h/b'", "'http://h/a','http://h/b'"),
         (f"http:///me:{SECRET}@h/x", "http:///h/x"),
         # A / in a login.
-        (f"at ws://me:12/{SECRET}@h/x now", "at ws://<...>h/x now"),
+        (f"at ws://me:12/{SECRET}@h/{SECRET} now", "at ws://<...>h/<...> now"),
         (f"http://proxy/http://me:12/{SECRET}@h", "http://proxy/http://<...>h"),
         (f"http://h/a;token=x//{SECRET}", "http://h/a"),
         # What follows the @ may be a host, or the end of a token.

@@ -14,14 +14,28 @@
 	const toEnter = $derived(
 		(imported?.secrets_to_enter ?? []).map(({ section, id, settings }) => ({
 			id,
-			name: ledfx.nameOf(id),
 			settings: inWords(settings),
-			to:
-				section === 'devices'
-					? href({ name: 'device', id: id as DeviceId })
-					: href({ name: 'integration', id: id as IntegrationId })
+			...placeOf(section, id)
 		}))
 	);
+	/** The name and the page of what has the setting. */
+	function placeOf(section: Imported['secrets_to_enter'][number]['section'], id: string) {
+		switch (section) {
+			case 'devices':
+				return { name: ledfx.nameOf(id), to: href({ name: 'device', id: id as DeviceId }) };
+			case 'integrations':
+				return {
+					name: ledfx.nameOf(id),
+					to: href({ name: 'integration', id: id as IntegrationId })
+				};
+			case 'sendspin_servers': {
+				const server = ledfx.soundServers.find(
+					(each) => each.type === 'sendspin' && each.id === id
+				);
+				return { name: server?.name, to: href({ name: 'sound-server', id: server?.key ?? '' }) };
+			}
+		}
+	}
 	const kept = $derived(inWords(imported?.settings_kept ?? []));
 </script>
 
