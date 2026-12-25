@@ -35,7 +35,8 @@ How to get the log and your settings: https://docs.ledfx.app/en/latest/howto/rep
 <!-- Drop the log here, and your settings if they matter.
 
 Everybody can read this. Don't add config.json: your passwords and keys are in it. Use
-Settings > Backup > Export… with "With passwords and keys" off.
+Settings > Backup > Export… with "With passwords and keys" off. If there is a key in the address of a
+server, take it out of the log and the settings first.
 
 Is your LedFx older than 3.0.0? Its log can have keys and passwords in it, such as those of a Hue
 bridge or a Nanoleaf. Look through it and take them out before you post it. -->
