@@ -574,16 +574,17 @@ class MelbanksConfig(LedFxModel):
     normalization: Annotated[
         MelbankNormalization,
         InForms(
-            help="How the bands are scaled for effects.",
+            title="Quiet sounds",
+            help="How bright sounds get that are quieter than the rest, such as high "
+            "ones beside loud bass.",
             labels={
-                "gain": "One level for all bands",
-                "pcen": "A level for each band (experimental)",
+                "gain": "Stay darker than loud ones",
+                "pcen": "Get bright too (experimental)",
             },
             choice_help={
-                "gain": "Adapts slowly to how loud the music is.",
-                "pcen": "Quiet passages and high sounds stay visible.",
+                "gain": "The loudest sound sets the level for all.",
+                "pcen": "Each part of the sound goes by its own level.",
             },
-            advanced=True,
         ),
     ] = Field(
         "gain",
@@ -596,7 +597,14 @@ class MelbanksConfig(LedFxModel):
         ),
     )
     pcen_time_constant: Annotated[
-        CoercedFloat, InForms(title="PCEN time (seconds)", advanced=True)
+        CoercedFloat,
+        InForms(
+            title="Time to get used to a level (seconds)",
+            help="Only for quiet sounds that get bright too. Lower brings the lights "
+            "back sooner after the music gets quieter. Higher keeps long notes bright "
+            "for longer.",
+            advanced=True,
+        ),
     ] = Field(
         0.4,
         ge=0.05,

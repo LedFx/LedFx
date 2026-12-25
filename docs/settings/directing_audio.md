@@ -27,6 +27,7 @@ Play some music. **What LedFx hears** shows how loud it is, and moves with it.
 |---|---|
 | Nothing moves | Choose another **Input**. Is the music playing on the computer that LedFx runs on? |
 | The lights react too little | **Should the lights react more?** on the **Audio** page says what helps, and leads to your lights |
+| Only the bass lights up, and other sounds stay dark | Let [quiet sounds get bright too](#when-only-the-loudest-sounds-light-up) |
 | The lights move while no music plays | Raise **Loudest sound that counts as silence** |
 | They stand still while the music is quiet | Lower it |
 | They are ahead of the music, as with Bluetooth speakers | Raise **Delay of the lights**. 1000 is a second |
@@ -35,6 +36,20 @@ Play some music. **What LedFx hears** shows how loud it is, and moves with it.
 
 [How LedFx finds notes and beats](../configuring.md) has more about the settings under
 **Advanced**.
+
+## When only the loudest sounds light up
+
+In most music the bass is much louder than the high sounds. LedFx evens out how loud the
+music is as a whole, so turning it up doesn't change that: with effects such as **Blocks**,
+**Bands** and **Equalizer**, the parts for the quieter sounds stay dark or short.
+
+On the **Audio** page, under **How the sound is split**, set **Quiet sounds** to **Get
+bright too**. Each part of the sound then goes by its own level, and a hi-hat can light up nearly
+as much as the bass. It counts for all your lights at once. It is experimental: if you
+like it less, choose **Stay darker than loud ones** again.
+
+It helps most with high sounds in music with a beat. Is it still too dark? Lower **Peak
+isolation**, under **Advanced** in the same place.
 
 ## When the sound stops
 

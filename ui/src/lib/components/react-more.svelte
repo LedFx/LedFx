@@ -13,6 +13,7 @@
 	<h3 id="react-more" class="font-medium">{m.react_more_title()}</h3>
 	<ul class="grid list-disc gap-1 pl-5 text-muted-foreground">
 		<li>{m.react_more_input()}</li>
+		<li>{m.react_more_quiet()}</li>
 		<li>{m.react_more_effect()}</li>
 	</ul>
 	{#if lights.length > 0}
