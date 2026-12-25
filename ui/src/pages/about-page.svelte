@@ -7,8 +7,8 @@
 	import MessagesSquareIcon from '@lucide/svelte/icons/messages-square';
 	import ScaleIcon from '@lucide/svelte/icons/scale';
 	import SparklesIcon from '@lucide/svelte/icons/sparkles';
-	import logo from '../../../ledfx_assets/tray.png';
 	import { AUTHORS, type Author } from '$lib/authors';
+	import BrandMark from '$lib/components/brand-mark.svelte';
 	import ClassicLink from '$lib/components/classic-link.svelte';
 	import CopyButton from '$lib/components/copy-button.svelte';
 	import OutsideLink from '$lib/components/outside-link.svelte';
@@ -97,7 +97,7 @@
 
 <div class="grid max-w-4xl grid-cols-1 gap-6">
 	<section class="flex flex-wrap items-center gap-6 panel p-5 md:p-6" aria-label={m.shared_ledfx()}>
-		<img src={logo} alt="" width="512" height="512" class="size-28" />
+		<BrandMark large class="size-28" />
 		<div class="grid min-w-56 flex-1 gap-3">
 			<div>
 				<p class="text-lg font-semibold tabular-nums">

@@ -57,3 +57,18 @@ test('links to a newer LedFx only where a page is', async ({ page }) => {
 	await expect(newer).toBeVisible();
 	await expect(newer.getByRole('link')).toHaveCount(0);
 });
+
+test('the icons of the tab and of a home screen are there', async ({ page }) => {
+	await page.goto('/#/about');
+	const addresses = await page
+		.locator('link[rel=icon], link[rel=apple-touch-icon]')
+		.evaluateAll((links) => links.map((link) => (link as HTMLLinkElement).href));
+	const manifest = await (await page.request.get('/manifest.json')).json();
+	addresses.push(...manifest.icons.map(({ src }: { src: string }) => src));
+	expect(addresses).toHaveLength(5);
+	for (const address of addresses) {
+		const answer = await page.request.get(new URL(address, page.url()).href);
+		expect(answer, address).toBeOK();
+		expect(answer.headers()['content-type'], address).toContain('image/');
+	}
+});
