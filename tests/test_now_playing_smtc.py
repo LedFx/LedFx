@@ -41,9 +41,10 @@ class _FakeProps:
 
 
 class _FakeSession:
-    def __init__(self, props=None, fail_props=False):
+    def __init__(self, props=None, fail_props=False, app_id: str = "Player.exe"):
         self._props = props
         self._fail_props = fail_props
+        self.source_app_user_model_id = app_id
 
     async def try_get_media_properties_async(self):
         if self._fail_props:
@@ -373,6 +374,93 @@ class TestFetchAndPushMetadata:
         assert provider._last_title == "T"
         assert provider._last_artist == "A"
         assert provider._last_album == "B"
+
+
+APPLE_MUSIC = "AppleInc.AppleMusicWin_nzyj5cx40ttqa!App"
+
+
+class TestAppleMusic:
+    """The app on Windows sends the artist and the album in one field, as
+    github.com/steedsha/AMSMTCFix and github.com/dagkan/lastfm-scrobbler found."""
+
+    @staticmethod
+    async def _shown(
+        provider: SMTCNowPlayingProvider,
+        ledfx: _DummyLedFx,
+        app_id: str,
+        artist: str,
+        album: str,
+    ) -> tuple[str | None, str | None]:
+        provider._session = _FakeSession(
+            _FakeProps("Song", artist, album), app_id=app_id
+        )
+        await provider._fetch_and_push_metadata()
+        track = ledfx.now_playing.get_current().metadata
+        assert track is not None
+        return track.artist, track.album
+
+    @pytest.mark.parametrize("app_id", [APPLE_MUSIC, "AppleMusic.exe"])
+    @pytest.mark.parametrize(
+        ("sent", "artist", "album"),
+        [
+            ("Lorde — Melodrama", "Lorde", "Melodrama"),
+            # In French, in other languages of Europe, and from right to left.
+            (
+                "Daft Punk\u00a0— Random Access Memories",
+                "Daft Punk",
+                "Random Access Memories",
+            ),
+            ("Rammstein \u2013 Mutter", "Rammstein", "Mutter"),
+            ("Fairuz \u2013\u200f Kifak Inta", "Fairuz", "Kifak Inta"),
+            # Several artists stay together, and a shorter dash is part of a name.
+            ("Queen & David Bowie — Hot Space", "Queen & David Bowie", "Hot Space"),
+            ("Lorde — Melodrama \u2013 Live", "Lorde", "Melodrama \u2013 Live"),
+        ],
+    )
+    async def test_the_artist_is_parted_from_the_album(
+        self,
+        provider: SMTCNowPlayingProvider,
+        ledfx: _DummyLedFx,
+        app_id: str,
+        sent: str,
+        artist: str,
+        album: str,
+    ) -> None:
+        assert await self._shown(provider, ledfx, app_id, sent, "") == (artist, album)
+
+    @pytest.mark.parametrize(
+        "sent",
+        ["Lorde", "Jay-Z - Live", "One — Two — Three", "Lorde — ", " — Melodrama"],
+    )
+    async def test_a_text_that_leaves_a_doubt_stays(
+        self, provider: SMTCNowPlayingProvider, ledfx: _DummyLedFx, sent: str
+    ) -> None:
+        assert await self._shown(provider, ledfx, APPLE_MUSIC, sent, "") == (sent, None)
+
+    @pytest.mark.parametrize(
+        ("sent", "artist"),
+        [
+            ("A-Ha", "A-Ha"),
+            ("One — Two — Hunting High and Low", "One — Two"),
+            ("One — Two", "One — Two"),
+        ],
+    )
+    async def test_an_album_of_its_own_says_where_the_artist_ends(
+        self,
+        provider: SMTCNowPlayingProvider,
+        ledfx: _DummyLedFx,
+        sent: str,
+        artist: str,
+    ) -> None:
+        album = "Hunting High and Low"
+        shown = await self._shown(provider, ledfx, APPLE_MUSIC, sent, album)
+        assert shown == (artist, album)
+
+    async def test_another_app_keeps_its_artist(
+        self, provider: SMTCNowPlayingProvider, ledfx: _DummyLedFx
+    ) -> None:
+        shown = await self._shown(provider, ledfx, "Spotify.exe", "One — Two", "")
+        assert shown == ("One — Two", None)
 
 
 # ------------------------------------------------------------------
