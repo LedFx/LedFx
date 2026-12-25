@@ -297,11 +297,13 @@ def test_the_audio_selector_switches_to_the_named_device() -> None:
     ledfx.config_store.request_save.assert_called_once_with()
 
 
-def _connected_client(ledfx: MagicMock) -> MagicMock:
+def _connected_client(
+    ledfx: MagicMock, inputs: dict[int, str] = INPUT_DEVICES
+) -> MagicMock:
     """The client the integration published its states through."""
     ledfx.scenes.names.return_value = list[str]()  # published as JSON
     client = MagicMock()
-    with patch.object(AudioInputSource, "input_devices", return_value=INPUT_DEVICES):
+    with patch.object(AudioInputSource, "input_devices", return_value=inputs):
         _audio_selector(ledfx)._handle_connect(client)
     return client
 
@@ -324,6 +326,24 @@ def test_the_audio_selector_state_is_none_without_an_input_device(
     client = _connected_client(ledfx)
 
     client.publish.assert_any_call("ha/select/ledfxaudio/state", "None", retain=True)
+
+
+@pytest.mark.parametrize(
+    ("chosen", "state"),
+    [("SENDSPIN: den", "SENDSPIN: den"), ("SENDSPIN: kitchen", "None")],
+    ids=["moved", "removed"],
+)
+def test_the_audio_selector_goes_by_the_name_of_a_server(
+    chosen: str, state: str
+) -> None:
+    """A server before it, or the chosen one itself, was removed: attic has its
+    index now."""
+    inputs = {0: "ALSA: mic", 1: "SENDSPIN: den", 2: "SENDSPIN: attic"}
+    audio = {"audio_device": 2, "audio_device_name": chosen}
+
+    client = _connected_client(fake_ledfx({"audio": audio}), inputs)
+
+    client.publish.assert_any_call("ha/select/ledfxaudio/state", state, retain=True)
 
 
 def test_the_audio_selector_ignores_a_name_no_device_has() -> None:

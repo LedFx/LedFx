@@ -6,6 +6,7 @@ closed the stream and decided whether to reopen it from a class-level
 callback list that was always empty, so it never reopened.
 """
 
+import json
 import threading
 from collections.abc import Iterator
 from functools import partial
@@ -13,6 +14,7 @@ from unittest.mock import MagicMock
 
 import pytest
 
+from ledfx.api.audio_devices import AudioDevicesEndpoint
 from ledfx.api.sendspin_server import SendspinServerEndpoint
 from ledfx.api.sendspin_servers import SendspinServersEndpoint
 from ledfx.configuration.models import AudioConfig
@@ -23,8 +25,10 @@ from ledfx.effects.audio import (
     AudioInputSource,
     PortAudioDevices,
 )
+from ledfx.events import AudioDeviceChangeEvent
 from ledfx.messages import Message
 from ledfx.sendspin import SENDSPIN_AVAILABLE
+from ledfx.sendspin_servers import SendspinServers
 from tests.test_snapcast_server_change import local_inputs
 from tests.test_utilities.audio_core import an_effect_callback, no_stream_is_open
 from tests.test_utilities.fake_ledfx import fake_ledfx
@@ -468,3 +472,104 @@ async def test_a_server_added_and_then_chosen_does_not_open_the_input_before_it(
 
     assert opened_with(streams, "server_url") == [OLD_URL, kitchen_url]
     assert AudioInputSource.active_device_name() == "SENDSPIN: kitchen"
+
+
+def listening_to(streams: MagicMock, server_id: str, *, always_on: bool) -> MagicMock:
+    """A core that has local inputs too and listens to this server."""
+    core = make_core(always_on=False)
+    core.sendspin_servers = SendspinServers(core)
+    index = AudioInputSource.get_device_index_by_name(f"SENDSPIN: {server_id}")
+    core.audio_service.select_device(index)
+    core.config.sendspin_always_on = always_on
+    core.audio_service.subscribe(an_effect_callback)
+    assert opened_with(streams, "server_url") == [SERVERS[server_id]["server_url"]]
+    return core
+
+
+async def shown_by_v1(core: MagicMock) -> tuple[int, str]:
+    """The index and the name of the chosen input."""
+    response = await AudioDevicesEndpoint(core).get()
+    assert response.text is not None
+    shown = json.loads(response.text)
+    return shown["active_device_index"], shown["active_device_name"]
+
+
+@pytest.mark.usefixtures("local_inputs")
+@pytest.mark.parametrize("always_on", [True, False])
+async def test_the_chosen_server_plays_on_and_is_shown_when_another_is_removed(
+    streams: MagicMock, always_on: bool
+) -> None:
+    """Kitchen moves up to living-room's index, and den to kitchen's."""
+    core = listening_to(streams, "kitchen", always_on=always_on)
+    core.sendspin_servers.add("den", NEW_URL)
+    assert await shown_by_v1(core) == (6, "SENDSPIN: kitchen")
+
+    await delete(core, "living-room")
+
+    assert await shown_by_v1(core) == (5, "SENDSPIN: kitchen")
+    streams.return_value.close.assert_not_called()
+
+
+@pytest.mark.usefixtures("local_inputs")
+@pytest.mark.parametrize("always_on", [True, False])
+async def test_a_setting_changed_after_another_server_was_removed_leaves_the_stream_alone(
+    streams: MagicMock, always_on: bool
+) -> None:
+    """No input has kitchen's old index any more."""
+    core = listening_to(streams, "kitchen", always_on=always_on)
+    await delete(core, "living-room")
+
+    core.settings.update({"audio": {"min_volume": 0.4}})
+
+    streams.return_value.close.assert_not_called()
+    assert core.config.audio.audio_device_name == "SENDSPIN: kitchen"
+
+
+@pytest.mark.usefixtures("local_inputs")
+async def test_choosing_the_server_that_plays_again_leaves_the_stream_alone(
+    streams: MagicMock,
+) -> None:
+    core = listening_to(streams, "kitchen", always_on=False)
+    core.audio_service.select_device(6)
+    await delete(core, "living-room")
+    core.audio_service.select_device(5)
+
+    streams.return_value.close.assert_not_called()
+
+
+@pytest.mark.usefixtures("local_inputs")
+@pytest.mark.parametrize("always_on", [True, False])
+async def test_the_chosen_server_removed_while_it_plays_stays_the_choice(
+    streams: MagicMock, always_on: bool
+) -> None:
+    """It plays again once it is added again. Until then kitchen has its index, but
+    nobody chose kitchen: v1 shows the default input, as for any input that is gone."""
+    core = listening_to(streams, "living-room", always_on=always_on)
+
+    await delete(core, "living-room")
+    core.settings.update({"audio": {"min_volume": 0.4}})
+
+    assert not AudioInputSource.stream_active()
+    status = core.audio_service.input_status()
+    assert status.missing is not None
+    assert status.missing.full_name == "SENDSPIN: living-room"
+    assert status.chosen_id == status.missing.id
+    default = AudioInputSource.default_device_index()
+    assert await shown_by_v1(core) == (default, "SENDSPIN: living-room")
+
+
+@pytest.mark.usefixtures("local_inputs")
+@pytest.mark.parametrize("always_on", [True, False])
+async def test_a_removed_server_is_not_said_to_be_replaced(
+    streams: MagicMock, always_on: bool
+) -> None:
+    """Kitchen is the last in the list, so no input gets its index."""
+    core = listening_to(streams, "kitchen", always_on=always_on)
+    core.events.fire_event.reset_mock()
+
+    await delete(core, "kitchen")
+    core.settings.update({"audio": {"min_volume": 0.4}})
+
+    told = [call.args[0] for call in core.events.fire_event.call_args_list]
+    assert not [e for e in told if isinstance(e, AudioDeviceChangeEvent)]
+    assert not AudioInputSource.stream_active()
