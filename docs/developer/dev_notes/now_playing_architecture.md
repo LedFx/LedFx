@@ -127,6 +127,8 @@ is one, and so does Spotify's app on Linux, in `mpris:trackid`. Windows and the 
 1. The names are cleaned (`ledfx/nowplaying/normalise.py`) of what YouTube adds to them, such as
    "- Topic" or "(Official Video)". What can belong to the name, as in "Roxy Music", only goes when
    the title begins with the artist without it: "Zara Larsson - Lush Life" on "Zara Larsson Music".
+   When the title doesn't say, the search asks for both names, and the shorter one counts if none
+   of the recordings found is by the longer one.
 2. LedFx searches MusicBrainz for recordings, from strict to loose: with the album, without it,
    with the title as loose words, and with artist and title as plain text. The search ends at the
    first good cover: that of the song itself, on a release of the artist's own that is no

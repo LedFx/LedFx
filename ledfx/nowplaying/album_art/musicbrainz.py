@@ -28,6 +28,7 @@ from ledfx.nowplaying.normalise import (
     normalise_album,
     normalise_artist,
     normalise_title,
+    without_channel_words,
 )
 from ledfx.utilities.security_utils import error_for_log
 from ledfx.utils import download_picture
@@ -407,6 +408,10 @@ def _rank_releases(
 
     MusicBrainz' own order is not good enough for cover art. For example, a DJ
     compilation or remix can appear before the canonical single."""
+    credited = {_normalise_compare(_artist_credit_text(found)) for found in recordings}
+    if _normalise_compare(artist) not in credited:
+        artist = without_channel_words(artist)
+
     candidates_by_release: dict[str, _ReleaseCandidate] = {}
 
     for recording in recordings:
@@ -543,12 +548,15 @@ class MusicBrainzArtProvider(AlbumArtProvider):
     def _build_queries(self, artist: str, title: str, album: str | None) -> list[str]:
         """Build MusicBrainz recording search queries from strict to loose."""
         queries: list[str] = []
+        by_artist = f'artistname:"{_mb_quote(artist)}"'
+        if (name := without_channel_words(artist)) != artist:
+            by_artist = f'({by_artist} OR artistname:"{_mb_quote(name)}")'
 
         parts: list[str] = []
         if title:
             parts.append(f'recording:"{_mb_quote(title)}"')
         if artist:
-            parts.append(f'artistname:"{_mb_quote(artist)}"')
+            parts.append(by_artist)
         if album:
             parts.append(f'release:"{_mb_quote(album)}"')
         if parts:
@@ -559,7 +567,7 @@ class MusicBrainzArtProvider(AlbumArtProvider):
         if title:
             parts.append(f'recording:"{_mb_quote(title)}"')
         if artist:
-            parts.append(f'artistname:"{_mb_quote(artist)}"')
+            parts.append(by_artist)
         if parts:
             queries.append(" AND ".join(parts))
 
@@ -568,7 +576,7 @@ class MusicBrainzArtProvider(AlbumArtProvider):
         if title:
             parts.append(title)
         if artist:
-            parts.append(f'artistname:"{_mb_quote(artist)}"')
+            parts.append(by_artist)
         if parts:
             queries.append(" AND ".join(parts))
 

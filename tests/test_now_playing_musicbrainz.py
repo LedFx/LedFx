@@ -252,3 +252,40 @@ def test_the_artist_in_another_script_decides() -> None:
     first, _ = _rank_releases(recordings, "藤井風", "花", None)
 
     assert first.mbid == "花 by 藤井風"
+
+
+@pytest.mark.parametrize(
+    ("channel", "credited", "first"),
+    [
+        ("Zara Larsson Music", ["Someone Else", "Zara Larsson"], "Zara Larsson"),
+        ("Roxy Music", ["Roxy", "Roxy Music"], "Roxy Music"),
+    ],
+)
+def test_a_channels_name_can_be_that_of_the_artist_and_a_word(
+    channel: str, credited: list[str], first: str
+) -> None:
+    recordings = [
+        {
+            "id": artist,
+            "score": 100,
+            "title": "Song",
+            "artist-credit": [{"name": artist}],
+            "releases": [_release("Song", artist) | {"id": artist}],
+        }
+        for artist in credited
+    ]
+
+    best, other = _rank_releases(recordings, channel, "Song", None)
+
+    assert best.mbid == first
+    assert (best.is_good, other.is_good) == (True, False)
+
+
+def test_the_search_asks_for_the_artist_with_and_without_the_channels_word() -> None:
+    query, *_ = MusicBrainzArtProvider()._build_queries(
+        "Zara Larsson Music", "Lush Life", None
+    )
+    assert query == (
+        'recording:"Lush Life"'
+        ' AND (artistname:"Zara Larsson Music" OR artistname:"Zara Larsson")'
+    )

@@ -229,6 +229,14 @@ def normalise_artist(artist: str | None, title: str | None = None) -> str:
     return artist
 
 
+def without_channel_words(artist: str) -> str:
+    """The artist, if this is the name of a channel, such as "Zara Larsson Music". It can
+    also be the artist's own name, such as "Roxy Music": look for that one first."""
+    while (shorter := _ARTIST_CHANNEL_SUFFIX_RE.sub("", artist)) != artist:
+        artist = shorter
+    return artist
+
+
 def normalise_title(title: str | None, artist: str = "") -> str:
     """Remove YouTube/video/release noise from a track title.
 
