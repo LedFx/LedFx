@@ -685,11 +685,11 @@ export interface paths {
          * @description Answers at once with a job, which runs for about 5 seconds, and for 14 at
          *     most when a WLED is slow to answer; read it with GET /jobs/{job_id}. Its
          *     result grows as WLEDs answer. The search adds no device: to add one, create
-         *     a device with its type and config. The config has its host name, so a new IP
-         *     address does not lose it, or its IP address where LedFx cannot resolve that
-         *     name, as in a container. device_id names the device LedFx already had there
-         *     when it was found, or is null. While a search runs, another request gets the
-         *     same job.
+         *     a device with its type and config. The config has its IP address. It has
+         *     its host name instead when that doesn't end in .local and a name server knows
+         *     it, or when the WLED gave no address. device_id names the device LedFx already
+         *     had there when it was found, or is null. While a search runs, another request
+         *     gets the same job.
          */
         post: operations["discover_wleds"];
         delete?: never;
