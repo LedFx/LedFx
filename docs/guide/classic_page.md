@@ -20,9 +20,8 @@ Only the classic page has:
 ## Colors look pale on the classic page
 
 Its **Frontend Brightness Boost** makes dark colors brighter in the previews, and paler
-with it. Your lights always get the real colors. Set it to 0 under **Settings**, with the
-**Pixel Graphs** button. The new page doesn't have this setting: its previews show what the
-lights get.
+with it. It changes nothing on your lights. Set it to 0 under **Settings**, with the
+**Pixel Graphs** button. The new page doesn't have this setting.
 
 ## You still see the classic page after the update
 
