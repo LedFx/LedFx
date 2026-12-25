@@ -73,10 +73,18 @@ test('a Spotify login ends on the classic page', async ({ page, context, baseURL
 	await expect(page.locator('#root')).not.toBeEmpty();
 });
 
-test('the way to the classic page holds in a folder of another server', async ({ page, ledfx }) => {
+// It asks for its scripts at the root, which is the other server's: it would be blank.
+test('in a folder of another server nothing leads to the classic page', async ({ page, ledfx }) => {
 	const proxy = await startProxy(ledfx.url, '/ingress/Ab-1');
-	await page.goto(`${proxy.url}#/settings`);
-	const link = page.getByRole('link', { name: 'Classic page' });
-	expect(await link.evaluate((a: HTMLAnchorElement) => a.href)).toBe(`${proxy.url}classic/`);
+	for (const [address, heading] of [
+		['#/settings', 'Settings'],
+		['#/about', 'About']
+	] as const) {
+		await page.goto(proxy.url + address);
+		await expect(page.getByRole('heading', { name: heading, level: 1 })).toBeVisible();
+		await expect(page.locator('a[href^="classic"]')).toHaveCount(0);
+	}
+	await page.goto(`${proxy.url}#/User`);
+	await expect(page.getByRole('heading', { name: 'There is nothing here' })).toBeVisible();
 	proxy.stop();
 });

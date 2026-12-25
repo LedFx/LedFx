@@ -230,7 +230,7 @@ and each bump adds about 1.25 MB of compressed git history (the bundle is
 
 ## Web Page
 
-LedFx serves two web pages until the release candidate of 3.0.0: the one from `ui/` at `/`, and the one before it, from
+LedFx serves two web pages: the one from `ui/` at `/`, and the one before it, from
 `ledfx_frontend/`, at `/classic/`. A release has both. The first is not in the repository as it is
 served, so build it in a checkout, with Node.js 24.2 or newer, and start LedFx again:
 

@@ -82,8 +82,8 @@ const ROUTES: { name: Address['name']; section: string; params?: (typeof PARAMS)
 ];
 
 /**
- * Where links to the classic page lead here, by its section, which it takes in any case. They go with
- * that page, before the release candidate of 3.0.0.
+ * Where links to the classic page lead here, by its section, which it takes in any case. They go when
+ * that page does.
  */
 const CLASSIC_SECTIONS: Record<string, Address> = {
 	home: { name: 'lights' },
@@ -158,7 +158,8 @@ class Router {
 	#back?: { done: Promise<void>; isDone: () => void };
 
 	constructor() {
-		history.replaceState({ place: this.#place }, '');
+		// Without the "?" that the service worker puts there to leave the page of LedFx 2.
+		history.replaceState({ place: this.#place }, '', location.pathname + location.hash);
 		window.addEventListener('popstate', () => this.#arrive());
 		window.addEventListener('click', (event) => {
 			// Following a link to this very page would take the entry's place away, in Firefox without telling.

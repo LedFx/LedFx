@@ -33,6 +33,10 @@ test.each([
 	expect(classicAddress(hash)).toBeUndefined();
 });
 
+test('in a folder of another server its addresses stay here, as it would be blank', () => {
+	expect(classicAddress('#/user', false)).toBeUndefined();
+});
+
 test('a Spotify login ends on the classic page, once', () => {
 	logIn();
 	expect(classicAddress('#/Integrations')).toBe('classic/#/Integrations');

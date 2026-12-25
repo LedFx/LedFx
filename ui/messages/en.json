@@ -168,7 +168,7 @@
 	"broker_search_title": "Find the broker",
 	"choose_light_choose": "Choose a light",
 	"choose_light_label": "Light",
-	"classic_link_about": "MIDI controllers and gamepads are only on the page before this one. It stays until shortly before LedFx 3.0.0: {#link}Classic page{/link}",
+	"classic_link_about": "MIDI controllers and gamepads are only on the page before this one: {#link}Classic page{/link}",
 	"color_control_any": "Any color",
 	"color_control_saved": "{label}: saved colors",
 	"colors_page_about": "Colors and gradients that you can use by name.",
