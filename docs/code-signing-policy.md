@@ -1,12 +1,8 @@
 # Code signing policy
 
-:::: important
-::: title
-Important
-:::
-
+:::{important}
 LedFx's Windows downloads are not signed yet, so Windows can warn about them. We are preparing to have them signed for free through the SignPath Foundation. This page says how that will work.
-::::
+:::
 
 Once the releases are signed: Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org). Windows will then name "SignPath Foundation" as the publisher.
 
