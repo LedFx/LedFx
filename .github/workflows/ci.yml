@@ -142,13 +142,15 @@ jobs:
           # Everything, unless one of the cases below says less.
           code=true tests=true platform=true build=true docker=true macos=true ui=true
           windows_checks=false
-          pythons='["3.11", "3.12", "3.13", "3.14"]'
+          # 3.11.1 is the oldest that uv has. The newest 3.11 lets things pass that
+          # older ones refuse, such as Debian 12's 3.11.2.
+          pythons='["3.11.1", "3.12", "3.13", "3.14"]'
           windows_pythons='["3.11", "3.14"]' # oldest and newest supported
           browsers='["chromium", "firefox", "webkit"]' # webkit is Safari's engine
           # previous_filename: moving code out of ledfx/ into docs/ is still a code change
           if [[ "$EVENT" == merge_group || "$EVENT" == push && "$REF" == refs/heads/main ]]; then
             build=false macos=false
-            pythons='["3.11", "3.14"]' windows_pythons='["3.14"]' browsers='["chromium"]'
+            pythons='["3.11.1", "3.14"]' windows_pythons='["3.14"]' browsers='["chromium"]'
             # The queue's run on this very commit. Its "CI passed", not the
             # run's conclusion: the queue merges as soon as that check is green.
             if [ "$EVENT" = push ]; then
@@ -210,7 +212,7 @@ jobs:
                 if ! grep -qE "$deps" <<< "$all_files"; then
                   # 3.14 on Windows: 3.11 leaves out the Sendspin tests, and
                   # what fails on 3.11 alone fails on Linux too.
-                  pythons='["3.11", "3.14"]' windows_pythons='["3.14"]'
+                  pythons='["3.11.1", "3.14"]' windows_pythons='["3.14"]'
                 fi
               fi
               # Mid-stack (another open PR here builds on this branch): lint
@@ -225,7 +227,7 @@ jobs:
               fi
               if [ "$above" != 0 ]; then
                 platform=false build=false
-                pythons='["3.11", "3.14"]'
+                pythons='["3.11.1", "3.14"]'
               else
                 # The scripts that only smoke-windows runs: nothing else tests them.
                 ! grep -qE '^\.github/scripts/(check_setup\.ps1|check_loopback\.py)$' <<< "$all_files" || windows_checks=true

@@ -7,7 +7,7 @@ BeforeValidator, or pydantic emits raw ge/le instead of minimum/maximum.
 import ipaddress
 import logging
 from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Annotated, NewType
 from weakref import WeakKeyDictionary
 
@@ -68,7 +68,7 @@ BACKEND_ONLY_KEYS = (
 class JsonExtra:
     """Annotated metadata: merge keys into the field's JSON Schema."""
 
-    extra: dict[str, object]
+    extra: dict[str, object] = field(hash=False)
 
     def __get_pydantic_json_schema__(
         self, schema: core_schema.CoreSchema, handler: GetJsonSchemaHandler
@@ -140,8 +140,8 @@ class InForms:
 
     title: str | None = None
     help: str | None = None
-    labels: Mapping[str, str] | None = None
-    choice_help: Mapping[str, str] | None = None
+    labels: Mapping[str, str] | None = field(default=None, hash=False)
+    choice_help: Mapping[str, str] | None = field(default=None, hash=False)
     advanced: bool = False
     hidden: bool = False
     leads: bool = False
@@ -238,7 +238,7 @@ def fields_from_source(model: type[BaseModel], source_name: str) -> set[str]:
 class OneOf:
     """Annotated metadata: value must be one of options (re-read on every use)."""
 
-    options: Iterable[object] | Callable[[], Iterable[object]]
+    options: Iterable[object] | Callable[[], Iterable[object]] = field(hash=False)
 
     def values(self) -> list[object]:
         source = self.options() if callable(self.options) else self.options

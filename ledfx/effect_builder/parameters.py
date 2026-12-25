@@ -8,7 +8,7 @@ it is wrong; in a formula, at the character.
 
 import re
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from enum import StrEnum
 from functools import cache
 from typing import Annotated
@@ -320,7 +320,7 @@ class Choices:
     """Annotated metadata: a name for people and one line of help for each value
     of a Literal."""
 
-    by_value: Mapping[str, Choice]
+    by_value: Mapping[str, Choice] = field(hash=False)
 
     def __get_pydantic_json_schema__(
         self, schema: core_schema.CoreSchema, handler: GetJsonSchemaHandler
