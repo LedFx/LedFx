@@ -1,7 +1,6 @@
 """The node that shows a picture: which ones it takes, how they are read and drawn."""
 
 import asyncio
-import gc
 import io
 import logging
 import os
@@ -575,9 +574,10 @@ async def test_lights_share_a_picture_and_it_goes_with_the_last(
     assert third["a.png"] is first["a.png"]
     held = weakref.ref(third["a.png"])
     del first, second, third
-    await asyncio.sleep(0)
-    gc.collect()
-    assert held() is None
+    # The thread that read it lets go of it a moment after it has handed it over.
+    async with asyncio.timeout(5):
+        while held() is not None:
+            await asyncio.sleep(0.005)
 
 
 async def test_a_replaced_file_is_another_picture(on_the_loop: MagicMock) -> None:
