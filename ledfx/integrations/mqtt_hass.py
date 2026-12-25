@@ -926,9 +926,10 @@ class MQTT_HASS(Integration):
         self._publish_lights_switch(client)
         # HA's MQTT select reads "None" as no option, for no device set or
         # one that is not an input now.
-        device_name = AudioInputSource.input_devices().get(
-            self._ledfx.config.audio.audio_device, "None"
-        )
+        index = AudioInputSource.index_now(self._ledfx.config.audio)
+        device_name = "None"
+        if index is not None:
+            device_name = AudioInputSource.input_devices().get(index, "None")
         self._publish_state(client, "select/ledfxaudio/state", device_name)
         total_pixels = sum(
             device.pixel_count for device in self._ledfx.devices.values()

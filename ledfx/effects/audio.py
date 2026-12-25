@@ -70,7 +70,12 @@ from ledfx.configuration.fields import (
     OneOf,
     register_enum_source,
 )
-from ledfx.configuration.models import AudioConfig, MelbanksConfig, replace_model
+from ledfx.configuration.models import (
+    AudioConfig,
+    AudioInputConfig,
+    MelbanksConfig,
+    replace_model,
+)
 from ledfx.effects import Effect
 from ledfx.effects.demand import Demand
 from ledfx.effects.lows_clock import LowsClock
@@ -832,6 +837,16 @@ class AudioInputSource:
         return None
 
     @staticmethod
+    def index_now(audio: AudioInputConfig) -> int | None:
+        """The index of the input that LedFx goes by, or None when that is a server
+        that isn't there. A server's index moves when one before it is removed, so
+        only its name says which one it is."""
+        if network_audio_source(audio.audio_device_name) is None:
+            return audio.audio_device
+        index = AudioInputSource.get_device_index_by_name(audio.audio_device_name)
+        return None if index == -1 else index
+
+    @staticmethod
     def find_stored_input(
         full_name: str, id: str | None, index: int | None
     ) -> AudioInput | None:
@@ -1051,6 +1066,11 @@ class AudioInputSource:
             return
 
         if found_idx != -1:
+            active = self.active_input()
+            if active is not None and active.index != found_idx:
+                # A stand-in is open, and its index stays: with the chosen one's,
+                # choosing that again would look like no change.
+                return
             _LOGGER.info(
                 "Audio device '%s' moved from index %s to %s (enumeration changed)",
                 saved_name,
@@ -1126,7 +1146,10 @@ class AudioInputSource:
                 getattr(old_config, k) != getattr(new_config, k) for k in _PIPELINE_KEYS
             )
 
-            if old_config.audio_device != new_config.audio_device:
+            if (
+                old_config.audio_device != new_config.audio_device
+                and not self._name_the_same_server(old_config, new_config)
+            ):
                 device_changing = True
         else:
             old_config = None
@@ -1208,6 +1231,15 @@ class AudioInputSource:
             new.audio_device_name, new.audio_device_id, new.audio_device
         )
         return found is None or found.id != old.audio_device_id
+
+    @staticmethod
+    def _name_the_same_server(old: AudioConfig, new: AudioConfig) -> bool:
+        """Whether both choose the same Sendspin or Snapcast server, whatever their
+        indexes say (index_now)."""
+        return (
+            old.audio_device_name == new.audio_device_name
+            and network_audio_source(new.audio_device_name) is not None
+        )
 
     @staticmethod
     def _names_another_device(old: AudioConfig | None, new: AudioConfig) -> bool:

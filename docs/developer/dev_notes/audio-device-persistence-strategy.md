@@ -16,6 +16,9 @@ API reach it through `AudioService` (`ledfx/audio_service.py`).
 | `audio_device` | The index that LedFx goes by now, maybe that of a stand-in |
 
 PortAudio numbers its devices afresh each time it starts, so an index alone says nothing for long.
+A Sendspin or Snapcast server's index moves too when a server before it is removed, and LedFx doesn't
+store the new one at once. Read the index with `index_now()`, which goes by a server's name.
+
 The id is worked out from the name (`ledfx/audio_inputs.py`). An ALSA name ends with the number of the
 card, which moves too, so LedFx leaves it out of the id and when it compares names.
 
@@ -57,7 +60,8 @@ the computer plays, where the system offers that as an input, or else the system
 else the first in the list. The choice stays stored.
 
 LedFx goes back to the chosen input when the list of devices changes, when somebody chooses it again,
-and at the next start. It doesn't look for it by itself while the stand-in is open.
+and at the next start. It doesn't look for it by itself while the stand-in is open, and a change of
+another setting, such as the minimum volume, leaves the stand-in and its index as they are.
 
 A Sendspin or Snapcast server never gets a stand-in, not even one with a similar name. People would
 not notice that LedFx had switched to a microphone. LedFx sends `audio_source_error` instead, and

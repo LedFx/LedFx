@@ -213,6 +213,69 @@ def listening_to(portaudio: FakePortAudio, index: int, *names: str) -> MagicMock
     return core
 
 
+def with_a_stand_in(portaudio: FakePortAudio) -> MagicMock:
+    """A core that listens to line, as mic was busy when it was chosen. Mic is free
+    again now."""
+    core = listening_to(portaudio, 0, "line", "mic")
+    portaudio.busy["mic"] = 2  # each of LedFx's tries
+    core.audio_service.select_device(1)
+    assert open_devices(portaudio) == ["line"]
+    assert core.config.audio.audio_device_name == "ALSA: mic"
+    return core
+
+
+@pytest.mark.parametrize("change", [None, {"min_volume": 0.4}, {"delay_ms": 10}])
+def test_choosing_the_wanted_input_again_leaves_the_stand_in(
+    portaudio: FakePortAudio, change: dict[str, object] | None
+) -> None:
+    core = with_a_stand_in(portaudio)
+    if change is not None:
+        core.settings.update({"audio": change})
+
+    core.audio_service.select_device(1)
+
+    assert open_devices(portaudio) == ["mic"]
+    assert core.config.audio.audio_device == 1
+
+
+def test_a_new_min_volume_leaves_the_stand_in_open_and_shown(
+    portaudio: FakePortAudio,
+) -> None:
+    core = with_a_stand_in(portaudio)
+    opened = len(portaudio.streams)
+
+    for min_volume in (0.4, 0.5):
+        core.settings.update({"audio": {"min_volume": min_volume}})
+
+    assert len(portaudio.streams) == opened
+    assert open_devices(portaudio) == ["line"]
+    assert core.config.audio.audio_device == 0
+    assert core.config.audio.audio_device_name == "ALSA: mic"
+
+
+def test_choosing_the_input_that_is_open_again_does_not_open_it_again(
+    portaudio: FakePortAudio,
+) -> None:
+    core = listening_to(portaudio, 1, "line", "mic")
+    core.settings.update({"audio": {"min_volume": 0.4}})
+    core.audio_service.select_device(1)
+    assert len(portaudio.streams) == 1
+
+
+def test_choosing_the_stand_in_itself_does_not_open_it_again(
+    portaudio: FakePortAudio,
+) -> None:
+    core = with_a_stand_in(portaudio)
+    core.settings.update({"audio": {"min_volume": 0.4}})
+    opened = len(portaudio.streams)
+
+    core.audio_service.select_device(0)
+
+    assert len(portaudio.streams) == opened
+    assert open_devices(portaudio) == ["line"]
+    assert core.config.audio.audio_device_name == "ALSA: line"
+
+
 def test_an_equal_card_that_comes_does_not_replace_the_chosen_one(
     portaudio: FakePortAudio,
 ) -> None:
