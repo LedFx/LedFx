@@ -403,7 +403,7 @@ def test_a_release_runs_everything(
 ) -> None:
     plan = planned(tmp_path, event, ref, head_ref)
     assert {kind: plan[kind] for kind in KINDS} == dict.fromkeys(KINDS, "true")
-    assert json.loads(plan["pythons"]) == ["3.11", "3.12", "3.13", "3.14"]
+    assert json.loads(plan["pythons"]) == ["3.11.1", "3.12", "3.13", "3.14"]
     assert json.loads(plan["windows_pythons"]) == ["3.11", "3.14"]
 
 
