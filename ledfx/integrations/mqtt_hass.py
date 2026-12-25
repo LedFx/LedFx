@@ -390,6 +390,38 @@ class MQTT_HASS(Integration):
             event.audio_input_device_name,
         )
 
+    def _publish_audio_selector(
+        self, client: mqtt.Client, hass_device: _HassDevice
+    ) -> None:
+        """Tell Home Assistant which inputs there are. Publishing it again
+        replaces the options."""
+        client.publish(
+            f"{self.config.topic}/select/ledfxaudio/config",
+            json.dumps(
+                {
+                    "~": f"{self.config.topic}/select/ledfxaudio",
+                    "name": "Audio Selector",
+                    "unique_id": "ledfxaudio",
+                    "cmd_t": "~/set",
+                    "stat_t": "~/state",
+                    "icon": "mdi:volume-high",
+                    "options": [*AudioInputSource.input_devices().values()],
+                    "entity_category": "config",
+                    "device": hass_device,
+                }
+            ),
+        )
+
+    def _publish_audio_input(self, client: mqtt.Client) -> None:
+        """Tell Home Assistant which input is chosen."""
+        # HA's MQTT select reads "None" as no option, for no device set or
+        # one that is not an input now.
+        index = AudioInputSource.index_now(self._ledfx.config.audio)
+        device_name = "None"
+        if index is not None:
+            device_name = AudioInputSource.input_devices().get(index, "None")
+        self._publish_state(client, "select/ledfxaudio/state", device_name)
+
     def _publish_scene_selector(self, client: mqtt.Client) -> None:
         """Tell Home Assistant which scenes there are, by name, and which one
         is chosen. Publishing it again replaces the options."""
@@ -561,6 +593,10 @@ class MQTT_HASS(Integration):
                 self._keep_light_up_to_date(client, event.id)
             elif event.resource == Resource.EFFECT:
                 self._offer_effects_again(client)
+            elif event.resource == Resource.AUDIO_DEVICE:
+                # A choice can keep the index of the one before it, which
+                # sends no device change.
+                self._publish_audio_input(client)
             elif event.resource == Resource.SYSTEM:
                 self._publish_lights_switch(client)
 
@@ -582,6 +618,16 @@ class MQTT_HASS(Integration):
             self._ledfx.events.add_listener(
                 lambda event: self.publish_audio_input_changed(client, event),
                 Event.AUDIO_INPUT_DEVICE_CHANGED,
+            )
+        )
+
+        def inputs_changed(event: Event) -> None:
+            self._publish_audio_selector(client, self._hass_device())
+            self._publish_audio_input(client)
+
+        self._listeners.append(
+            self._ledfx.events.add_listener(
+                inputs_changed, Event.AUDIO_DEVICE_LIST_CHANGED
             )
         )
 
@@ -668,22 +714,7 @@ class MQTT_HASS(Integration):
 
         # AUDIO SELECTOR
         self._subscribe(client, f"{self.config.topic}/select/ledfxaudio/set")
-        client.publish(
-            f"{self.config.topic}/select/ledfxaudio/config",
-            json.dumps(
-                {
-                    "~": f"{self.config.topic}/select/ledfxaudio",
-                    "name": "Audio Selector",
-                    "unique_id": "ledfxaudio",
-                    "cmd_t": "~/set",
-                    "stat_t": "~/state",
-                    "icon": "mdi:volume-high",
-                    "options": [*AudioInputSource.input_devices().values()],
-                    "entity_category": "config",
-                    "device": hass_device,
-                }
-            ),
-        )
+        self._publish_audio_selector(client, hass_device)
 
         # TRANSITION TYPE
         self._subscribe(client, f"{self.config.topic}/select/ledfxtransitiontype/set")
@@ -924,13 +955,7 @@ class MQTT_HASS(Integration):
             "OFF" if self._ledfx.virtuals.paused else "ON",
         )
         self._publish_lights_switch(client)
-        # HA's MQTT select reads "None" as no option, for no device set or
-        # one that is not an input now.
-        index = AudioInputSource.index_now(self._ledfx.config.audio)
-        device_name = "None"
-        if index is not None:
-            device_name = AudioInputSource.input_devices().get(index, "None")
-        self._publish_state(client, "select/ledfxaudio/state", device_name)
+        self._publish_audio_input(client)
         total_pixels = sum(
             device.pixel_count for device in self._ledfx.devices.values()
         )
