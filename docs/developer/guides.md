@@ -47,5 +47,4 @@ silence_scene
 dev_notes/sendspin_network_resilience_test_plan
 dev_notes/audio-device-persistence-strategy
 dev_notes/audio-fallback-investigation
-dev_notes/client_sync_migration_guide
 ```
