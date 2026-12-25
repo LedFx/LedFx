@@ -1,232 +1,205 @@
-# Misc Troubleshooting
+# When something doesn't work
 
-## Windows blocks or removes LedFx
+What do you see?
 
-Is `LedFx.exe` gone, or does Windows Defender call it malware? Leave your protection on, and see
-[When Windows blocks or removes LedFx](../installing.md#when-windows-blocks-or-removes-ledfx).
+- [LedFx's page doesn't open](#ledfxs-page-doesnt-open)
+- [A light stays dark, or shows something else](#a-light-stays-dark-or-shows-something-else)
+- [Lights stutter, freeze or lag behind](network.md)
+- [Lights don't follow the music, or LedFx hears nothing](../settings/directing_audio.md#when-it-doesnt-look-right)
+- [LedFx doesn't find a light](../devices/finding_devices.md#when-it-isnt-found)
+- [LedFx doesn't start, or your lights and scenes are gone](#ledfx-doesnt-start-or-your-settings-are-gone)
+- [An update went wrong, and you want the older LedFx back](#go-back-to-an-older-ledfx)
+- [Windows blocks or removes LedFx](../installing.md#when-windows-blocks-or-removes-ledfx)
+- ["This Sendspin server is too old for LedFx"](../settings/sendspin.md)
 
-## Firmware Issues
+LedFx writes down what goes wrong. If its page opens, go to **Settings**, then **Log**, and choose
+**Problems only**. Is your problem not here? [Report a problem](../howto/report.md) says where to
+ask, and what others need to know.
+
+## LedFx's page doesn't open
+
+### On the computer that LedFx runs on
+
+1. Is LedFx running? The apps for Windows and Mac show LedFx's icon beside the clock. Its menu
+   has **Open**.
+2. Type the whole address: <http://localhost:8888>. It begins with `http`, not `https`.
+3. Does LedFx stop right after its start? Something else may use port 8888, or a second LedFx.
+   `ledfx.log` then says "Is LedFx Already Running?". It is in
+   [LedFx's folder](#where-ledfx-keeps-its-files). Stop the other one, or start LedFx
+   with `-p 8889` and open <http://localhost:8889>: see [Command line options](../launch.md).
+
+### From a phone or another computer
+
+1. Put the IP address of LedFx's computer in place of `localhost`, such as
+   `http://192.168.0.50:8888`.
+2. Both have to be in the same network. A guest Wi-Fi is another one.
+3. Let LedFx through the firewall of its computer. Windows asks when LedFx starts for the first
+   time. If you said no, Windows blocks LedFx and
+   [doesn't ask again](https://learn.microsoft.com/en-us/windows/security/operating-system-security/network-security/windows-firewall/rules#applications-rules).
+   Then open **Windows Security**, **Firewall & network protection**, **Allow an app through
+   firewall**, and allow LedFx in private networks. Leave the firewall itself on.
+   With another firewall, let TCP port 8888 in.
+4. Did you change **Listen on**, in the [settings](../settings/general.md) under **Advanced**? With
+   `127.0.0.1`, the page opens only on LedFx's own computer. Set it to `0.0.0.0`, press **Save**,
+   and then **Restart LedFx**.
+5. If LedFx runs in Docker, the container has to use the network of its host, or pass port 8888 on:
+   see [Installing](../installing.md#docker).
+
+Don't open the port to the internet. LedFx has no login: see [Security](../security.md).
+
+## A light stays dark, or shows something else
+
+Start with [It doesn't light up](../guide/add_a_light.md#it-doesnt-light-up). If that doesn't help:
+
+- Is **Send to the lights** on, in the settings? With it off, LedFx sends to none of them.
+- Does no light work from a Mac? Open **System Settings**, **Privacy & Security**, **Local
+  Network**, and [turn LedFx on](https://support.apple.com/guide/mac-help/mchla4f49138/mac).
 
 ### WLED
 
-> -   Sending data, WLED going into E1.31 mode but lights not working?
->     -   Try turning off multicast and setting the start universe to 1.
-> -   As long as the universe size is set to 510 LedFx should output to
->     all pixels. Maybe something in the code is not working past 1
->     universe as 1 universe is 170 LEDs
-> -   Make sure \"disable WiFi sleep\" is ticked in WiFi Settings on the
->     WLED web interface.
-> -   How many devices do you have?
->     -   Try 1 WLED device to start and work your way up to see where
->         the problem lies, whilst monitoring your computer performance
->         usage.
-> -   Determine if it's a networking problem: Try pinging the device -
->     any large variances in ping will cause issues - LedFx is extremely
->     latency sensitive. Command prompt ping the IP address of the WLED
->     device. For example: ping 192.168.1.101
+With DDP, which LedFx uses unless you change it, there is nothing to set in WLED.
+
+| What you see | What to do |
+|---|---|
+| The WLED goes on with its own effect | Somebody may have pressed **Override until reboot** on WLED's page. Press the star in its top left corner |
+| Only a part lights up | On WLED's page, look at the number of LEDs under **LED & Hardware**, which older versions call **LED Preferences**: LedFx takes it from there. Under **Sync Interfaces**, switch off **Use main segment only** |
+| Red and green are swapped | Change **Color Order** under **LED & Hardware** |
+| It is darker than on LedFx's page | WLED's own brightness counts too. WLED also dims by itself, to stay below **Maximum PSU Current**. That protects your power supply and wires: raise it only if you know what both can carry |
+
+WLED's guide explains [these settings](https://kno.wled.ge/features/settings/).
+
+Did you change **How LedFx sends to WLED**? DDP is best from WLED 0.13 on. The others need these
+settings in WLED, under **Sync Interfaces**. A new WLED has them so:
+
+- **UDP**: **Receive UDP realtime** is on.
+- **E1.31**: the type is **E1.31 (sACN)**, **Multicast** is off, **Start universe** and **DMX start
+  address** are 1, and **DMX mode** is **Multi RGB**. Restart the WLED after a change.
 
 ### ESPixelStick
 
-The ESPixelStick firmware is extremely streamlined and by far the lowest
-latency option.
+Choose **DDP** as its input, and add it to LedFx as **DDP**. It
+[needs no other settings](https://github.com/forkineye/ESPixelStick/wiki/Supported-Inputs-and-Outputs#ddp).
 
-ESPixelStick will drive all LEDs via the RX pin (like any real pixel
-pusher FW should do) and will let you have thousands of LEDs in any
-pixel order you want. The problem with the code is, it can\'t handle
-more than a single universe, which limits you to 170 pixels. More
-advanced FW will consume input spanning multiple universes.
+With **E1.31 (sACN)**, both sides have to split the LEDs in the same way, or the colors are wrong from
+LED 171 on:
 
-## LedFx Configuration File
+- In the ESPixelStick, set **Channels per Universe** to **510**. It is 512 unless you change it.
+- In LedFx, leave **Channels in a universe** at **510**. It is in the settings of the device, under
+  **Advanced**, and is enough for 170 LEDs.
 
-Does LedFx's page open only on the computer that LedFx runs on? Then set **Listen on** to
-`0.0.0.0`, under **Advanced** in the settings: see [Settings and backup](../settings/general.md).
+Its maker says how many LEDs it can take:
+[about 800 on one output](https://github.com/forkineye/ESPixelStick#readme), at 40 pictures a second.
 
-## LedFx Configuration File Corruption Recovery
+## LedFx doesn't start, or your settings are gone
 
-If you are concerned that your LedFx config.json is corrupted.
+(safe-mode)=
 
-Everything was working and you changed an effect setting or similar, and
-now things no longer work, even if you restart / reboot / reinstall, it
-is likely that the config.json has persisted a configuration that is
-triggering a bug and causeing a crash from startup.
+### "LedFx couldn't read its config"
 
-We will be very interested in a copy of your config.json file, please
-share in discord with context.
+LedFx's page says this at the top, and why. LedFx then runs on default settings and saves nothing.
+Your file `config.json` is still there, as it was.
 
-There are two methods which can be used to attempt recovery
+If you have an export, or a [copy that LedFx made](#copies-that-ledfx-makes):
 
-### Clear all active effects
+1. Open **Settings**. Under **Backup**, beside **Import**, press **Choose a file…**.
+2. Choose the newest file from before the trouble. Don't take one with `DECODE` in its name: that is
+   a copy of the file that LedFx can't read.
+3. Press **Import**. LedFx restarts with it.
 
-Launch LedFx and clear all active effects from config.json
+If you have none, stop LedFx, and open `config.json` in a text editor. The page names the line with
+the mistake. If you can't mend it, press **Start over…** under **Backup**.
 
-> ``` console
-> ledfx --clear-effects
-> ```
+### LedFx stops as soon as an effect starts
 
-If the issue is a poisoned configuration of a specific effect, using this
-launch option all active effects are cleared leaving all virtuals and
-other configurations untouched.
+Start LedFx once with this option. It switches off the effects of all lights, and keeps their settings:
 
-The effect configuration will still be present in your config, and if
-the specific effect is re-enabled, the crash will likely express again.
+```console
+ledfx --clear-effects
+```
 
-However with this method, you can recover and continue using LedFx with
-the other effects, and all your existing configuration.
+Then start LedFx as usual, and give the lights their effects again, one by one. Leave out the one
+that stops LedFx, and [tell the developers](../howto/report.md) which it is.
 
-You can also isolate which effect is poisoned by re-enabling them one by
-one, until the crash expresses.
+[Command line options](../launch.md) says how to add an option to a shortcut.
 
-Then pass your config.json to the LedFx team for further investigation
-via #help_and_support on Discord.
+### Start over
 
-### Backup and create clean config
+If the page opens, press **Start over…** under **Backup** in the settings. LedFx keeps a copy of
+what you had.
 
-Launch LedFx, backup and then create a clean config.json
+If LedFx doesn't start at all:
 
-> ``` console
-> ledfx --clear-config
-> ```
+1. Stop LedFx.
+2. In [LedFx's folder](#where-ledfx-keeps-its-files), give `config.json` another name, such as
+   `config-old.json`. Don't delete the folder.
+3. Start LedFx. It makes a new, empty `config.json`.
 
-This nuclear option will first backup, then completely clear your
-existing config.json, resolving any possible config poisoning.
+If LedFx runs now, you can try the old file: import it as above. If LedFx stops again, the old file
+is the reason.
 
-Note the backup json file will be named according to the following
-format
+### Go back to an older LedFx
 
-config_backup_<REASON>_<YYYYmmdd-HHMMSS>.json
+An older LedFx can't use all that a newer one saves. Without these steps, some of your lights stay
+dark. You lose what you changed since the update.
 
-for example `config_backup_DELETE_20260929-174512.json`. A `_1`, `_2`
-suffix is added if two backups land in the same second. LedFx also
-makes backups on its own; the reason says why:
+1. Stop LedFx, and install the older version.
+2. In [LedFx's folder](#where-ledfx-keeps-its-files), look for a file that starts with
+   `config_backup_VERSION`. If there is none, the update didn't change the format: leave
+   `config.json` as it is, and go to step 5.
+3. Give `config.json` another name, to keep it.
+4. Copy the newest `config_backup_VERSION` file, and name the copy `config.json`.
+5. Start LedFx.
 
--   `DECODE`: config.json was not valid JSON.
--   `OSERROR`: config.json could not be read.
--   `VERSION`: config.json was upgraded to a newer format.
--   `DOWNGRADE`: config.json was written by a newer LedFx.
--   `QUARANTINE`: invalid entries were removed from config.json.
--   `IMPORT`: config.json was replaced by an imported config.
--   `DELETE`: config.json was reset to defaults.
+If you use Home Assistant, delete LedFx's lights there. The old LedFx adds its own again.
 
-To go back to an older LedFx after an update, stop LedFx and keep a copy of
-config.json: the backup doesn't have what you changed since the update. Then copy
-the `VERSION` backup over config.json. Without that, lights with an effect that
-got another name since, such as Single Color, stay dark, and a QLC+
-integration has lost its event listeners. If you use Home Assistant, also
-delete LedFx's lights there: otherwise each is there twice, and the old entity
-ids belong to the ones that no longer answer.
+(quarantined-settings)=
 
-LedFx makes no second copy while config.json stays the same, so a file it
-cannot load is backed up once and not at every start.
+### One setting is back at its default
 
-It will be in the .ledfx directory along with the ledfx.log instances
+If LedFx can't use a single setting, it takes the default. A light or device that it can't use at all
+is left out. The old value is in `config.quarantine.jsonl`, in LedFx's folder. Each line there has one:
+`path` says where it was, `value` what it was, and `errors` why LedFx didn't take it. Enter it again on
+the page.
 
-### Safe mode
+### Copies that LedFx makes
 
-If config.json cannot be read, is not valid JSON, is not a LedFx config
-or cannot be upgraded, LedFx leaves the file untouched, starts on
-default settings and does not save any changes. It also stops saving
-(but keeps your settings) if it could not make a backup before changing
-the file. The reason is logged as an error and shown as
-`config_error` in `/api/info` (it is `null` when everything is fine).
-LedFx saves again after you import a config or start over, under
-**Backup** in the settings. To recover, fix or replace config.json with LedFx
-stopped, or import one of the backups.
+LedFx copies `config.json` before it replaces or mends the whole file. It makes no copy each day, so
+press **Export…** now and then: see [Settings and backup](../settings/general.md#backup).
 
-### Quarantined settings
+The copies are in LedFx's folder. Their names say why and when, such as
+`config_backup_DELETE_20260929-174512.json`:
 
-A single invalid value, such as a device without a type or an out of
-range effect setting, does not stop LedFx. The value is replaced by its
-default (or the entry is dropped), and the original is appended to
-`config.quarantine.jsonl` in the .ledfx directory, one JSON record per
-line:
+| Name | When LedFx makes it |
+|---|---|
+| `VERSION` | Before a newer LedFx changes the file to its own format |
+| `IMPORT` | Before an import |
+| `DELETE` | Before you start over |
+| `QUARANTINE` | Before it takes out what it can't use |
+| `DOWNGRADE` | When a newer LedFx wrote the file |
+| `DECODE`, `OSERROR` | When it can't read the file |
 
-> ``` text
-> {"time": "...", "path": "devices.1", "value": {...}, "errors": ["..."]}
-> ```
-
-`path` says where the value was and `errors` says why it was rejected.
-To get a value back, copy `value` from the record, correct it, and
-re-enter it in the UI, or put it back at `path` in config.json while
-LedFx is stopped.
-
-Please note: This is a dotfile naming convention and may be hidden by
-default in your file manager.
-
-.ledfx directory will be located in a number of possible locations
-according to OS.
-
-Examples of being, but not limited to, the following locations
-
-Windows:
-
-> ``` console
-> C:\Users\username\AppData\Roaming\.ledfx
-> %appdata%\.ledfx
-> ```
-
-Linux:
-
-> ``` console
-> /home/username/.ledfx
-> ~/.ledfx
-> ```
-
-MacOS:
-
-> ``` console
-> /Users/username/.ledfx
-> ~/.ledfx
-> ```
-
-## Speaker Sound
-
-My solution to this exact problem is ChromeCast audios, I have two in a
-group and ChromeCast to the group. One of them is connected to my DAC
-that is then connected to my amplifiers, and another is connected to a
-line in on my computer in a separate room that LedFx is running on.
-
-They\'re perfectly synchronized, but if you need to, you can do a delay
-on any of the ChromeCasts within the group to adjust sync.
-
-### Windows:
-
-See [What the computer plays](../settings/directing_audio.md#windows).
-
-### Squeezebox Server - Logitech
-
-MultiRoom: <https://www.picoreplayer.org/>
-
-### VBAN audio sync
-
-Using Voicemeeter use VBAN, also allows mobile phone app to play your
-audio. Needs a little tinkering between multi speaker devices for ms
-delay. Make sure you have static IP addresses for your device and it
-does support up to 4 outgoing devices streams.
-
-## Audio Levels
-
-Use Vumeter to check raw audio input levels
-
-See the [Dummy Vumeter How-To](../howto/dummy_vumeter.md) for more details.
-
-## Frequency Response
-
-Use a equalizer2d effect on a dummy matrix to investigate frequency response
-
-See the [Dummy Matrix How-To](../howto/dummy_matrix.md) for more details.
-
-Search on youtube or similar for a frequency sweep audio test.
-
-## Sendspin / Music Assistant Compatibility
-
-For version compatibility and Music Assistant setup guidance, see:
-
-- [Sendspin settings compatibility notes](../settings/sendspin.md)
-
-If LedFx says that the Sendspin server is too old, update Music Assistant to
-version 2.11 or newer.
-
-## Need more help?
-
-Ask on Discord, or open an issue: [Report a problem](../howto/report.md) says what others need to know to
-help you.
+They have your passwords in them, so keep them to yourself.
+
+## Where LedFx keeps its files
+
+| System | Folder | How to open it |
+|---|---|---|
+| Windows | `%APPDATA%\.ledfx` | Press Windows+R, type it, and press Enter |
+| macOS | `~/.ledfx` | In the Finder, press Shift+Command+G, and type it |
+| Linux, Raspberry Pi | `~/.ledfx` | Its name begins with a dot, so your file manager hides it. In most, Ctrl+H shows it |
+| Docker | `/home/ledfx/ledfx-config` | It is in the volume that you gave the container: see [Installing](../installing.md#the-folder-with-your-settings) |
+
+If you start LedFx with `-c`, it uses the folder that you name there.
+
+| File | What it is |
+|---|---|
+| `config.json` | Everything you made: devices, lights, scenes, presets and settings, with your passwords |
+| `config_backup_….json` | [Copies](#copies-that-ledfx-makes) of it |
+| `ledfx.log` | What LedFx did. Older ones end in `.1` to `.5` |
+| `assets` | [Pictures](../settings/asset_workflow.md) that you added |
+
+:::{warning}
+Don't delete the folder to start over. Your pictures go with it. On a Raspberry Pi, LedFx's install
+script puts the program itself in there, and its choices **Repair** and **Uninstall** delete the
+folder, with your settings. Copy `config.json` somewhere else first.
+:::
