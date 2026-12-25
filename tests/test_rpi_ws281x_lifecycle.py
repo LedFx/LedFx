@@ -203,7 +203,7 @@ async def test_without_the_ws281x_module_the_strip_is_offline() -> None:
         device.activate()
         await settle(device)
         assert reason_offline(device) == (
-            "The library for LED strips did not load. It needs a Raspberry Pi."
+            "This device works only when LedFx runs on a Raspberry Pi. The library for its LED strips did not load here."
         )
         await device.async_shutdown()
 
