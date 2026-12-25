@@ -257,7 +257,7 @@ class RPI_WS281X(Device[Ws281xOutput]):
                 "Unable to load ws281x module - are you on a Raspberry Pi?",
                 told=Message(
                     "led_strip_not_supported",
-                    "The library for LED strips did not load. It needs a Raspberry Pi.",
+                    "This device works only when LedFx runs on a Raspberry Pi. The library for its LED strips did not load here.",
                 ),
             )
         white_mode = self.config.white_mode or "None"

@@ -7,6 +7,7 @@ import asyncio
 import importlib
 import logging
 import pkgutil
+import platform
 import sys
 from collections.abc import Iterator
 
@@ -18,6 +19,8 @@ _LOGGER = logging.getLogger(__name__)
 PLUGIN_PACKAGES = ("ledfx.api", "ledfx.devices", "ledfx.effects", "ledfx.integrations")
 # Seconds that Windows has to name its media players.
 MEDIA_PLAYERS_TIMEOUT_S = 20.0
+# What a Raspberry Pi may call itself: pyproject.toml has rpi-ws281x only for these.
+RASPBERRY_PI_MACHINES = ("aarch64", "armv7l", "armv6l")
 
 
 def _optional_modules() -> Iterator[str]:
@@ -29,7 +32,8 @@ def _optional_modules() -> Iterator[str]:
         yield "ledfx.sendspin.stream"
     if sys.platform == "linux":
         yield "dbus_fast.aio"
-        yield "rpi_ws281x"
+        if platform.machine() in RASPBERRY_PI_MACHINES:
+            yield "rpi_ws281x"
     if sys.platform == "win32":
         yield "winrt.windows.media.control"
         yield "winrt.windows.storage.streams"

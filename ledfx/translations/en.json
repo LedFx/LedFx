@@ -269,7 +269,7 @@
 	"launchpad_not_opened": "The Launchpad could not be opened. Is another program using it?",
 	"launchpad_not_supported": "LedFx does not support this Launchpad.",
 	"led_strip_not_started": "The LED strip could not be started. LedFx needs to run as root, on a pin that nothing else uses.",
-	"led_strip_not_supported": "The library for LED strips did not load. It needs a Raspberry Pi.",
+	"led_strip_not_supported": "This device works only when LedFx runs on a Raspberry Pi. The library for its LED strips did not load here.",
 	"led_strip_stopped": "The LED strip stopped taking frames.",
 	"ledfx_is_offline": "LedFx was started with --offline.",
 	"ledfx_is_restarting": "LedFx is restarting. Try again after that.",
