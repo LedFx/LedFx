@@ -16,10 +16,15 @@ from ledfx.configuration.models import Segment, VirtualConfig, replace_model
 from ledfx.configuration.plugin import PluginConfig
 from ledfx.devices import SubVirtual
 from ledfx.effect_builder.description import read_description
-from ledfx.effects.audio import AudioInputSource
+from ledfx.effects.audio import AudioAnalysisSource, AudioInputSource
+from ledfx.events import (
+    AudioDeviceListChangedEvent,
+    Resource,
+    ResourceChangedEvent,
+)
 from ledfx.integrations.mqtt_hass import MQTT_HASS, answer_delay
 from ledfx.virtuals import Virtual
-from tests.test_utilities.fake_ledfx import fake_ledfx
+from tests.test_utilities.fake_ledfx import fake_ledfx, give_audio_source
 from tests.test_utilities.mqtt_message import mqtt_message
 from tests.test_utilities.virtuals_core import (
     add_virtual,
@@ -702,3 +707,99 @@ async def test_another_start_replaces_the_answer_waiting(
     second.cancel.assert_not_called()
     answer()
     assert topics_published(client) == announcement
+
+
+def audio_select(client: MagicMock) -> tuple[list[str] | None, str | None]:
+    """The options and the state of the audio selector published last."""
+    options = state = None
+    for call in client.publish.call_args_list:
+        if call.args[0] == "ha/select/ledfxaudio/config":
+            options = json.loads(call.args[1])["options"]
+        elif call.args[0] == "ha/select/ledfxaudio/state":
+            state = call.args[1]
+    return options, state
+
+
+async def test_a_new_list_of_inputs_is_published() -> None:
+    """The chosen server was missing at the start and is added later."""
+    core, _integration, client = connected("ha")
+    core.config.audio = core.config.audio.model_copy(
+        update={"audio_device": 1, "audio_device_name": "SENDSPIN: den"}
+    )
+    client.reset_mock()
+
+    inputs = {0: "ALSA: mic", 1: "SENDSPIN: den"}
+    with patch.object(AudioInputSource, "input_devices", return_value=inputs):
+        core.events.fire_event(AudioDeviceListChangedEvent())
+        await asyncio.sleep(0.001)
+
+    assert audio_select(client) == (["ALSA: mic", "SENDSPIN: den"], "SENDSPIN: den")
+
+
+async def test_a_choice_that_keeps_the_index_is_published() -> None:
+    """With no device change event, the change of the audio device says it."""
+    core, _integration, client = connected("ha")
+    core.config.audio = core.config.audio.model_copy(
+        update={"audio_device": 1, "audio_device_name": "SENDSPIN: attic"}
+    )
+    client.reset_mock()
+
+    inputs = {0: "ALSA: mic", 1: "SENDSPIN: attic"}
+    with patch.object(AudioInputSource, "input_devices", return_value=inputs):
+        core.events.fire_event(ResourceChangedEvent(Resource.AUDIO_DEVICE, None))
+        await asyncio.sleep(0.001)
+
+    assert audio_select(client) == (None, "SENDSPIN: attic")
+
+
+async def test_a_local_input_is_found_by_name_after_its_index_moved() -> None:
+    """A sound card before the chosen one was removed, and no audio runs."""
+    core, _integration, client = connected("ha")
+    core.config.audio = core.config.audio.model_copy(
+        update={"audio_device": 1, "audio_device_name": "ALSA: mic"}
+    )
+    client.reset_mock()
+
+    inputs = {0: "ALSA: mic", 1: "ALSA: line"}
+    with patch.object(AudioInputSource, "input_devices", return_value=inputs):
+        core.events.fire_event(AudioDeviceListChangedEvent())
+        await asyncio.sleep(0.001)
+
+    assert audio_select(client) == (["ALSA: mic", "ALSA: line"], "ALSA: mic")
+
+
+async def test_the_stand_in_of_an_absent_input_is_published() -> None:
+    """The chosen sound card is away, and the audio source took another."""
+    core, _integration, client = connected("ha")
+    give_audio_source(core, MagicMock(spec=AudioAnalysisSource))
+    core.config.audio = core.config.audio.model_copy(
+        update={"audio_device": 1, "audio_device_name": "ALSA: mic"}
+    )
+    client.reset_mock()
+
+    inputs = {0: "ALSA: other", 1: "ALSA: line"}
+    with patch.object(AudioInputSource, "input_devices", return_value=inputs):
+        core.events.fire_event(AudioDeviceListChangedEvent())
+        await asyncio.sleep(0.001)
+
+    assert audio_select(client) == (["ALSA: other", "ALSA: line"], "ALSA: line")
+
+
+@pytest.mark.parametrize("other", ["WEB AUDIO: tablet", "WEB AUDIO: phone2"])
+async def test_a_browser_that_left_is_not_published_as_another_input(
+    other: str,
+) -> None:
+    """Its stored index now holds the next input of the list."""
+    core, _integration, client = connected("ha")
+    give_audio_source(core, MagicMock(spec=AudioAnalysisSource))
+    core.config.audio = core.config.audio.model_copy(
+        update={"audio_device": 1, "audio_device_name": "WEB AUDIO: phone"}
+    )
+    client.reset_mock()
+
+    inputs = {0: "ALSA: mic", 1: other}
+    with patch.object(AudioInputSource, "input_devices", return_value=inputs):
+        core.events.fire_event(AudioDeviceListChangedEvent())
+        await asyncio.sleep(0.001)
+
+    assert audio_select(client) == (["ALSA: mic", other], "None")
