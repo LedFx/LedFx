@@ -1,159 +1,45 @@
 # Radial
 
-This is a simple example of the Radial effect using strobe and later, power effects as inputs.
+Bends what another light shows into a circle, a star or a spiral on your matrix. The first LED of
+the other light is in the middle, and its last one at the edge.
 
-<video width="426" height="720" controls loop>
-   <source src="../../_static/effects/matrix/radial/radial1.mp4" type="video/mp4">
-   Your browser does not support the video tag.
-</video>
-<br><br>
+![Ten shapes of the same rainbow](../../_static/effects/matrix/radial/shapes.jpg)
 
-## Overview
+## Set it up
 
-Radial is an effect that allows you to map the rendered output of an existing source virtual running another effect into the render space of the current virtual.
+1. You need a second light for the effect to take its picture from. A strip on the screen is enough: add a
+   [dummy device](../../howto/dummy_matrix.md#a-matrix-or-more-of-them) with 128 LEDs. The number needn't
+   fit the matrix.
+2. Give that light an effect. One that follows the music, such as **Scan** or **Energy**, makes the
+   shape move with it.
+3. Give your matrix the effect **Radial**, and choose the other light as **Source light**.
 
-It is intended that the target virtual for the Radial effect is a matrix.
+## The shapes
 
-The source virtual's pixel data is rendered into the target virtual with a sweep-like mapping.
+The picture above has a light with the effect **Gradient** in ten shapes. In the upper row, from left to
+right:
 
-This can lead to exotic and sometimes quite unexpected and impactful matrix effects.
+1. **Edges** 0: a circle
+2. **Edges** 1: straight lines from the middle to both sides
+3. **Edges** 2: an oval
+4. **Edges** 3: a triangle
+5. **Edges** 5: a shape with five corners. It goes up to 8
 
-The following demonstrations are based on using a dummy 1d strip of 128 pixels as the source and a 64 x 64 dummy matrix as the target.
+In the lower row:
 
-```{Note}
-See [Dummy Vumeter How-To](../../howto/dummy_vumeter.md) for a 1d strip as the source. We will name our example strip1.
+1. **Edges** 5, **Straight edges** off: round leaves in place of corners
+2. **Edges** 5, **Star** a little below 0: a star
+3. **Edges** 5, **Star** above 0: a star whose points are where the other has its hollows
+4. **Twist** 1: a spiral
+5. **Twist** 3: a spiral with three arms
 
-See [Dummy Matrix How-To](../../howto/dummy_matrix.md) for a 2d matrix as the target. We will name our example matrix1.
-```
+**Star** needs **Straight edges** and three edges or more. With a **Twist** that isn't a whole number, the
+two ends of the spiral don't meet, and you see a line there.
 
-All sources are stretched to fit, so beyond performance, there is no need to match source virtual to the target.
+## Turn and move it
 
-
-
-## Settings
-
-There are several controls for the Radial effect, but once understood, their application is straightforward.
-
-![Radial settings](../../_static/effects/matrix/radial/radial2.png)
-
-It is important to understand the basic principle of the Radial Effect.
-
-Via the setting of **Source light** the current 1d pixel frame from that source virtual is rendered into the matrix space and then rotated about the center in a sweep to fill the matrix.
-
-In the default configuration this should produce a well formed circular effect.
-
-### Source light example
-
-A 1d strip static effect, in this case **gradient**, is being used to keep images consistent in the following examples.
-
-An audio reactive effect for the **Source light** is where things really come alive!
-
-![source virtual](../../_static/effects/matrix/radial/radial3.png)
-
-### Mapping into the Radial Effect
-
-Left maps to the matrix center, and right to the outside edge. Then the strip is swept through a full 360 degrees.
-
-![Render details](../../_static/effects/matrix/radial/radial4.png)
-
-This gives a clean circular pattern that will update live as the source light renders its own effect.
-
-![Radial circle](../../_static/effects/matrix/radial/radial5.png)
-
-**Rotate** and **Brightness** are standard matrix controls for 90 degree step rotation and overall effect brightness, and not specific to Radial.
-
-### Edges
-
-**Edges** at the default 0 implies a circular mapping.
-
-Moving **Edges** to 1 will trigger a linear mapping from the center out, leading to a mirrored vertical pattern.
-
-![Radial Linear](../../_static/effects/matrix/radial/radial6.png)
-
-**Edges** set to 2 will trigger an oval.
-
-![Radial Oval](../../_static/effects/matrix/radial/radial7.png)
-
-**Edges** set to 3 gives us the first true polygon effect
-
-![Radial Triangle](../../_static/effects/matrix/radial/radial8.png)
-
-Things become more predictable as **Edges** moves from 3 all the way up to 8
-
-![Radial Octagon](../../_static/effects/matrix/radial/radial9.png)
-
-### Straight edges
-
-The **Straight edges** switch allows the inversion of the edge mapping for values 3 and above. It has no effect for values of 0 to 2.
-
-Using the example of a 3 edge triangle, turning the **Straight edges** switch off we get
-
-![Radial Inverted Triangle](../../_static/effects/matrix/radial/radial10.png)
-
-Here is 5 edge, to set us up for the **Star** slider example
-
-![Radial Inverted Pentagon](../../_static/effects/matrix/radial/radial11.png)
-
-### Star
-
-The **Star** slider allows the polygon edges to be pushed or pulled around the center point. Note it has no effect if **Straight edges** is off.
-
-First lets turn **Straight edges** back on so we get a well formed pentagon.
-
-![Radial Pentagon](../../_static/effects/matrix/radial/radial12.png)
-
-Move the **Star** slider to -0.11, as negative values give sharper points, and we achieve a well formed pentangle.
-
-![Radial pentangle](../../_static/effects/matrix/radial/radial13.png)
-
-Moving the slider further we can deform the polygon to the extreme, in this case -0.69
-
-![Radial Pentaleaf](../../_static/effects/matrix/radial/radial14.png)
-
-Positive **Star** values give a more organic effect, in this example at 0.28
-
-![Radial Pentagonic](../../_static/effects/matrix/radial/radial15.png)
-
-### Rotation
-
-The **Rotation** slider allows the effect to be smoothly rotated to any position if the **Spin** slider is set to zero, so it is otherwise static. So triangles for example can be precisely pointed down.
-
-![Radial Triangle Down](../../_static/effects/matrix/radial/radial16.png)
-
-### Twist
-
-**Twist** is used to impose a spiral transform onto the effect.
-
-Partial values such as 0.5 will apply the spiral, but start and end will not match, generating an artifact.
-
-In these examples we will twist with **Edges** set to 0 for a circular effect.
-
-![Radial Circle Twist a little](../../_static/effects/matrix/radial/radial17.png)
-
-Whole numbers will give a well formed spiral effect with the number of spokes matching the value, so in this example **Twist** is set to 3
-
-![Radial Circle Twist a little](../../_static/effects/matrix/radial/radial18.png)
-
-### Spin
-
-The **Spin** slider can be used to spin the effect in a clockwise or anti-clockwise direction, using the selected **Frequency range** as the audio impulse and the **Spin** slider magnitude to influence the level of impulse injected into the spin filter.
-
-<picture>
-   <source srcset="../../_static/effects/matrix/radial/radial19.gif" type="image/webp">
-   <img src="../../_static/effects/matrix/radial/radial19.gif" alt="spiny thing">
-</picture>
-<br><br>
-
-### The middle
-
-Finally **Middle, from left to right** and **Middle, from top to bottom** can be used to place the center of the effect anywhere in the matrix. In this case, we will push the center into the top left corner and have the 3 pointed inverted polygon sweeping past.
-
-<picture>
-   <source srcset="../../_static/effects/matrix/radial/radial20.gif" type="image/webp">
-   <img src="../../_static/effects/matrix/radial/radial20.gif" alt="spiny thing in a corner">
-</picture>
-<br><br>
-
-Now go back to the video at the top of this page and combined with audio reactive effects you can understand how these are achieved.
-
-There are **MANY** more surprising things that can be achieved, take some time and explore!
+- **Rotation** turns the shape, and it stays there.
+- **Spin** turns it with the sound: the louder, the faster. Below 0 it goes the other way round.
+  **Frequency range** is the part of the sound that it follows.
+- **Middle, from left to right** and **Middle, from top to bottom** move the middle, up to a corner of
+  the matrix.

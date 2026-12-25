@@ -1,42 +1,21 @@
 # Concentric
 
-## Overview
+Rings that run out from the middle of a matrix, or into it. They run by themselves, and faster
+with the sound.
 
-Concentric is a **matrix effect** that creates expanding and contracting rings from the center of the matrix.
-
-It is **audio reactive**, using a selectable audio band-pass filter to control the speed of the rings' motion.
-
-Here's an example with a 64x64 matrix & an 256x256 matrix:
-
-<video width="700" height="435" controls loop>
-   <source src="../../_static/effects/matrix/concentric/example.mp4" type="video/mp4">
-   Your browser does not support the video tag.
-</video>
-<br><br>
-
-## Presets
-
-- **RESET** — Rainbow gradient; rings expand at a moderate speed.
-- **OCEAN IMPLOSION** — Blue-green gradient; rings contract.
-- **FIRE EXPLOSION** — Red-orange gradient; rings expand rapidly.
-- **RAINBOW EXPLOSION** — Fast rainbow gradient; rings expand rapidly.
+![Red and orange rings that grow from the middle](../../_static/effects/matrix/concentric/fire.webp)
 
 ## Settings
 
-The Concentric effect includes a few controls:
+- **Speed** is how fast the rings run by themselves, and **Reactivity** how much the sound adds.
+  For rings that move only with the music, set **Speed** to 0.
+- **Frequency range** is the part of the sound that they follow.
+- **Width of the rings**: higher gives fewer and wider ones.
+- **Height of the rings** stretches them upwards. To stretch them sideways, **Rotate** the picture
+  by one quarter turn as well.
+- **Run inwards** turns their direction round.
 
-![Concentric settings](../../_static/effects/matrix/concentric/settings.png)
+## Presets
 
-- **Rotate** — Rotates the effect by 90° for every unit.
-- **Brightness** — Self-explanatory.
-
-Concentric effect specific settings:
-
-- **Gradient** — Gradient used for rings.
-- **Frequency range** — Selects which audio band-pass filter controls the speed of the rings' motion.
-- **Run inwards** — If enabled, makes rings contract instead of expand.
-- **Reactivity** — Factor by which the power of the frequency band is multiplied. (Higher = faster.)
-- **Width of the rings** — Scales the gradient across the matrix. (Higher, less repetitions.)
-- **Height of the rings** — Stretches the rings vertically. Useful for non-square matrices or not circular renders. (Can also be width with a rotation.)
-- **Soft middle** — Blurs the center of the rings to reduce harsh color changes. (Higher = blurrier.)
-- **Speed** — Minimum speed at any time. Useful to have a not-static effect during music changes or when no movement occurs in the specified frequency range. (Higher = faster.)
+**fire explosion**, **ocean implosion** and **rainbow explosion** are slower than **Default** while it is
+quiet, and follow the sound more. In **ocean implosion** the rings run inwards.

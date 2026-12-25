@@ -1,79 +1,63 @@
 # Common Settings
 
-Settings that appear in all effects unless specifically disabled and hidden where not applicable
+Many effects share these settings. A light shows only those that its effect uses, and some of
+them are under **Advanced**.
 
 ## All
 
-Settings in both 1d Strip and 2d Matrix effects.
-
 ### Brightness
 
-How bright all that the effect shows is, from 0 to 100%. At 50% it is half as bright
+How bright this effect is. The light has a brightness of its own too, in its **Light settings**,
+and **Brightness of all lights** is on the **Lights** page. All three count together.
+
+### Frequency range
+
+The part of the sound that the effect follows:
+
+| Choice | Sounds |
+|---|---|
+| **Deep bass** | Up to 100 Hz, such as a kick drum |
+| **Upper bass** | 100 to 250 Hz |
+| **All of the bass** | Both of them |
+| **Mids** | 250 to 3,000 Hz, such as voices |
+| **Highs** | 3,000 to 10,000 Hz, such as cymbals |
 
 ### Background color
 
-Is mixed into the picture, and shows alone where the effect draws nothing. Black is no background. On a matrix, **Background mode** can keep it out of what the effect draws.
+Is mixed into the picture, and shows alone where the effect draws nothing. Black is no
+background. **Background brightness** makes it darker.
 
-### Background brightness
+### Color speed
 
-How bright the background color is, from 0 to 100%.
+Moves the colors of the gradient along the light. At 0 they stay in place.
 
-### Color speed (`gradient_roll`)
+**Extra color speed with the bass**, under **Advanced**, moves them faster while the bass is
+loud. It does nothing while **Color speed** is 0.
 
-In effects that use a gradient. Shifts the gradient a little further every frame, range 0 to 10. 0 holds it still.
+### When a track with a cover plays
 
-### Extra color speed with the bass (`gradient_roll_bass`)
+Under **Advanced**, for effects with a gradient: whether they take the colors of the cover. LedFx
+has to know what plays: see [Now Playing](../settings/now_playing.md).
 
-In audio reactive effects that have Color speed. Rolls the gradient faster while the bass is loud, range 0 to 10. 0 (default) ignores the music, 1 rolls up to twice as fast, 10 up to eleven times as fast. It does nothing while Color speed is 0.
+## Strips
 
-## 1d Strip Only
+- **Blur** lets LEDs beside each other run into one another.
+- **Turn around** starts the effect at the other end.
+- **Mirror** shows the same on both halves of the light, from the middle outwards.
 
-Common settings specific to 1d strip effects.
+## Matrix
 
-### Blur
+- **Rotate** turns the picture by quarter turns.
+- **Flip horizontal** swaps left and right, and **Flip vertical** top and bottom. Both are under
+  **Advanced**.
+- **Background mode**, under **Advanced**, is where the background color shows. **Added to the
+  picture** mixes it into everything. **Behind the picture** shows it only where the effect draws
+  nothing.
+- **Show a test pattern**, under **Advanced**, draws a white frame, and a line from each corner. The
+  red one starts at the top left. If it doesn't on your matrix, change
+  [where the LEDs are](../howto/mapping.md).
 
-Amount to blur the effect, range 0 to 10
+## Show the frame rate
 
-### Turn around (`flip`)
-
-Will swap the left to right order of the effect render
-
-### Mirror
-
-Mirrors the effect render about the center point
-
-## 2d Matrix Only
-
-Common settings specific to 2d Matrix effects.
-
-### Flip horizontal
-
-Swaps left and right.
-
-### Flip vertical
-
-Swaps top and bottom.
-
-### Rotate
-
-90 degree rotation of the rendered matrix effect. 0 = Normal, 1 = 90 Degrees, 2 = 180 Degrees, 3 = 270 Degrees.
-
-## Advanced
-
-Settings under the advanced switch are hidden unless enabled
-
-### Show the frame rate (`diag`)
-
-Shows how fast LedFx draws the effect, and writes it to the log, too.
-
-See [The frame rate of an effect](../troubleshoot/network.md#the-frame-rate-of-an-effect) for more details.
-
-### Background mode
-
-Currently only implemented for 2d matrix effects. Some effects where background mode is not practical or applicable have all background controls default and hidden.
-
-The `background_mode` setting controls how an effect composes a configured background color with the effect's generated pixels.
-
-Choices
-- `additive` (default) — the background color is added to the effect pixels. This brightens pixels by component-wise addition and is useful for tinting or subtly brightening the effect.
-- `overwrite` — the background color is filled into the render space at the beginning of each frame and the effect overwritten on top. There is no alpha blending.
+Under **Advanced**: how many pictures a second LedFx draws for this light, and how long one takes.
+See [The frame rate of an effect](../troubleshoot/network.md#the-frame-rate-of-an-effect).

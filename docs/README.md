@@ -26,8 +26,8 @@ Task**, then the task. It installs LedFx as well, so first follow the
   `effects/index_effects.rst`.
 - LedFx, its release notes and other sites link to these pages. Don't rename or move one.
 - Write links between pages as relative ones, such as `../guide/effects.md`: they work on GitHub too.
-- `npm run screenshots` in `ui/` renews the pictures in `docs/_static/guide`. It needs ffmpeg for
-  the moving one, `lights.webp`, which the README shows as well.
+- `npm run screenshots` in `ui/` renews the pictures in `docs/_static/guide`, and those of the preview in
+  `docs/_static/effects`. It needs ffmpeg for the moving ones. The README shows `lights.webp` as well.
 
 ## How we write
 
