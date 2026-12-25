@@ -5,7 +5,7 @@ import logging
 from typing import NoReturn
 
 from aiosendspin.client import SendspinClient
-from aiosendspin.models import AudioCodec, PlayerCommand, Roles
+from aiosendspin.models import AudioCodec, Roles
 from aiosendspin.models.artwork import ArtworkChannel, ArtworkStatePayload
 from aiosendspin.models.core import DeviceInfo
 from aiosendspin.models.player import ClientHelloPlayerSupport, SupportedAudioFormat
@@ -96,10 +96,8 @@ def new_client(
     sample_rate: int,
     identity: Identity,
     pairing_store: ClientPairingStore,
-    volume: int,
-    is_muted: bool,
 ) -> SendspinClient:
-    """A client that tells the server what LedFx can play, and its volume."""
+    """A client that tells the server what LedFx can play."""
     # The server takes the first it can send. Plain sound comes first: LedFx has
     # nothing to decode, and one channel, all that LedFx uses, is only 0.8 Mbit/s.
     codecs = [AudioCodec.PCM]
@@ -138,7 +136,7 @@ def new_client(
             software_version=PROJECT_VERSION,
         ),
         player_support=player_support,
-        state_supported_commands=[PlayerCommand.VOLUME, PlayerCommand.MUTE],
-        initial_volume=volume,
-        initial_muted=is_muted,
+        # LedFx plays no sound, and Music Assistant would count its volume for its
+        # group's. With a mute but no volume, its page can't unmute LedFx alone.
+        state_supported_commands=[],
     )

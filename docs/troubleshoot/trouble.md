@@ -230,7 +230,7 @@ For version compatibility and Music Assistant setup guidance, see:
 - [Sendspin settings compatibility notes](../settings/sendspin.md)
 
 If LedFx says that the Sendspin server is too old, update Music Assistant to
-version 2.10.14 or newer.
+version 2.11 or newer.
 
 ## Need more help?
 

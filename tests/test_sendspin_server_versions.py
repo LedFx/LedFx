@@ -1,10 +1,10 @@
 """Which Sendspin servers LedFx can use, tried with a real one on loopback.
 
-LedFx needs a server with aiosendspin 11 or newer, as Music Assistant 2.10.14
-is the first to have. An older one either leaves out what LedFx's client needs
-to set up the connection (before aiosendspin 10), or names the client's group
-in a way that makes the client close it again (aiosendspin 10). Neither error
-says so, so LedFx has to.
+LedFx can only use a server with aiosendspin 11 or newer. Music Assistant 2.11,
+the oldest that LedFx supports, has version 14. A server with less than 11 either
+leaves out what LedFx's client needs to set up the connection (before aiosendspin
+10), or names the client's group in a way that makes the client close it again
+(aiosendspin 10). Neither error says so, so LedFx has to.
 """
 
 from __future__ import annotations
@@ -141,7 +141,7 @@ class Host:
 
     async def accept_the_player(self) -> PlayerV1Role:
         """Let the client that connects play without pairing, as Music Assistant
-        does, and wait until it has told its volume."""
+        does, and wait until it has told its state."""
         from aiosendspin.server.roles.player.v1 import PlayerV1Role
 
         server = self.server
@@ -155,7 +155,8 @@ class Host:
                 role
                 for role in client.active_roles
                 if isinstance(role, PlayerV1Role)
-                and role.get_player_volume() is not None
+                # The server goes by 1000 until the client tells.
+                and role.min_buffer_ms == 250
             ]
 
         await happens(lambda: bool(players()))
@@ -201,7 +202,7 @@ async def test_an_old_server_is_the_inputs_problem(
     (problem,) = listener.problems
     assert isinstance(problem, Message)
     assert problem.key == "sendspin_server_too_old"
-    assert "Music Assistant to version 2.10.14" in str(problem)
+    assert "Music Assistant to version 2.11" in str(problem)
     (event,) = listener.error_events()
     assert event.message == str(problem)
     assert event.device_name == "SENDSPIN: living-room"
@@ -373,53 +374,34 @@ async def test_the_server_finds_nothing_to_object_to(
     assert "non-compliant" not in caplog.text
 
 
-async def test_the_servers_volume_and_mute_reach_the_stream(
+async def test_the_server_sees_neither_volume_nor_mute(
     listener: Listener, host: Host
 ) -> None:
-    """At volume 0 and while muted the music counts as silence."""
+    """They would count for the volume and mute of LedFx's group (#3257)."""
     await host.start()
     listener.listen_to(host)
     player = await host.accept_the_player()
 
-    player.set_volume(30)
-    player.set_mute(True)
-
-    await happens(lambda: "sendspin_volume_changed" in listener.silent_as)
-    await happens(lambda: "sendspin_muted" in listener.silent_as)
+    assert player.state_supported_commands == []
 
 
-async def test_the_server_sees_the_volume_and_mute_that_it_set(
-    listener: Listener, host: Host
+async def test_a_volume_and_a_mute_that_the_server_sets_all_the_same_do_nothing(
+    listener: Listener, host: Host, caplog: pytest.LogCaptureFixture
 ) -> None:
-    """It counts what LedFx reports, not what it asked for (#3248)."""
+    from aiosendspin.models import PlayerCommand
+
+    caplog.set_level(logging.DEBUG, logger="aiosendspin.client")
     await host.start()
     listener.listen_to(host)
     player = await host.accept_the_player()
-    assert (player.volume, player.muted) == (100, False)
 
-    player.set_volume(30)
-    await happens(lambda: (player.volume, player.muted) == (30, False))
+    player.state_supported_commands = [PlayerCommand.VOLUME, PlayerCommand.MUTE]
+    player.set_volume(0)
     player.set_mute(True)
-    await happens(lambda: (player.volume, player.muted) == (30, True))
-    player.set_mute(False)
-    await happens(lambda: (player.volume, player.muted) == (30, False))
+    ignored = "Ignoring unsupported player command"
+    await happens(lambda: caplog.text.count(ignored) == 2)
 
-
-async def test_the_volume_and_mute_are_the_same_after_a_reconnect(
-    listener: Listener, host: Host
-) -> None:
-    """Also for a server that has forgotten them."""
-    await host.start()
-    listener.listen_to(host)
-    player = await host.accept_the_player()
-    player.set_volume(30)
-    player.set_mute(True)
-    await happens(lambda: "sendspin_muted" in listener.silent_as)
-
-    await host.restart()
-    player = await host.accept_the_player()
-
-    assert (player.volume, player.muted) == (30, True)
+    assert listener.silent_as == ["sendspin_connected"]
 
 
 async def test_the_server_sends_plain_sound(
