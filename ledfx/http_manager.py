@@ -10,7 +10,8 @@ from aiohttp import web, web_app
 from ledfx.api import RestApi
 from ledfx.api.origin_policy import origin_middleware
 from ledfx.api.v2 import mount_v2
-from ledfx.https import UnusableCertificate, tls_context, trouble_for_browsers
+from ledfx.https import ServedCertificate, UnusableCertificate
+from ledfx.loop_thread import log_failure_of
 from ledfx.web_pages import add_web_pages
 
 try:
@@ -65,6 +66,7 @@ class HttpServer:
         self.runner: web.AppRunner | None = None
         # A stop can come while start() still waits.
         self._stopped = False
+        self._following_certificate: asyncio.Task[None] | None = None
 
     def register_routes(self):
         self.api.register_routes(self.app)
@@ -94,12 +96,12 @@ class HttpServer:
         Reads the files on the loop: a wait for a thread would let a stop come in
         the middle of the start."""
         try:
-            ssl_context = tls_context(chain, key)
+            certificate = ServedCertificate(chain, key)
         except UnusableCertificate as error:
             _LOGGER.error("HTTPS is off: %s.", error)
             return
         try:
-            await self.start_tcpsite(runner, ssl_context)
+            await self.start_tcpsite(runner, certificate.listener_context)
         except (OSError, OverflowError) as error:  # OverflowError: no such port
             _LOGGER.error(
                 "HTTPS is off: port %d can't be used (%s). Another one can be chosen "
@@ -108,18 +110,12 @@ class HttpServer:
                 error,
             )
             return
-        try:
-            trouble = trouble_for_browsers(ssl_context, chain)
-        except Exception:
-            # Only a courtesy: HTTPS works without it.
-            _LOGGER.debug("Could not check the certificate %s", chain, exc_info=True)
-            return
-        if trouble:
-            _LOGGER.warning(
-                "The certificate in %s %s. LedFx reads a new one when it starts.",
-                chain,
-                trouble,
+        certificate.warn_of_trouble()
+        if not self._stopped:
+            self._following_certificate = asyncio.create_task(
+                certificate.follow_files()
             )
+            log_failure_of(self._following_certificate)
 
     async def start_tcpsite(
         self, runner: web.AppRunner, ssl_context: ssl.SSLContext | None = None
@@ -166,6 +162,8 @@ class HttpServer:
 
     async def stop(self):
         self._stopped = True
+        if self._following_certificate is not None:
+            self._following_certificate.cancel()
         if self.runner is None:
             # Never started: aiohttp refuses to shut down an app that was
             # never set up, and there is nothing to clean up (#2260).

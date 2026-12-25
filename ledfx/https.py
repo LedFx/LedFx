@@ -1,8 +1,15 @@
 """The certificate that LedFx serves HTTPS with, from the user's own files."""
 
+import asyncio
+import hashlib
+import logging
 import os
 import ssl
 import stat
+
+_LOGGER = logging.getLogger(__name__)
+
+SECONDS_BETWEEN_LOOKS = 60
 
 # OpenSSL's codes (X509_V_ERR_*) for a certificate out of its time.
 _OUT_OF_ITS_TIME = {9: "is not valid yet", 10: "has expired"}
@@ -14,6 +21,93 @@ _OF_ANOTHER_CERTIFICATE = ("KEY_VALUES_MISMATCH", "NO_CERTIFICATE_ASSIGNED")
 
 class UnusableCertificate(Exception):
     """LedFx can't serve HTTPS with these files. Says why, for people."""
+
+
+class ServedCertificate:
+    """The certificate that new connections get: the newest in these files that LedFx
+    can use. Raises UnusableCertificate if it can't use the first."""
+
+    def __init__(self, chain_path: str, key_path: str) -> None:
+        self._chain_path = chain_path
+        self._key_path = key_path
+        # The files as they were when LedFx last used them, or said what is wrong.
+        self._dealt_with = self._digests()
+        self._last_seen = self._dealt_with
+        self._newest = tls_context(chain_path, key_path)
+        # Stays for as long as LedFx listens. A new certificate is never loaded into
+        # it: OpenSSL would keep one of another kind (RSA, EC) beside the new one, and
+        # serve nothing at all after a key that doesn't fit.
+        self.listener_context = self._newest
+        self.listener_context.sni_callback = self._hand_over
+
+    def _hand_over(
+        self, connection: ssl.SSLObject, _name: str | None, _listener: ssl.SSLContext
+    ) -> None:
+        """Called at the start of each connection, also of one that names no host."""
+        connection.context = self._newest
+
+    async def follow_files(self) -> None:
+        """Use each new certificate, until cancelled."""
+        while True:
+            await asyncio.sleep(SECONDS_BETWEEN_LOOKS)
+            await asyncio.to_thread(self.look_again)
+
+    def look_again(self) -> None:
+        """Use what is in the files now, if that is new. Reads them, so not for the
+        loop."""
+        digests = self._digests()
+        same_as_last_time = digests == self._last_seen
+        self._last_seen = digests
+        if digests == self._dealt_with:
+            return
+        try:
+            context = tls_context(self._chain_path, self._key_path)
+        except (UnusableCertificate, OSError) as error:  # OSError: gone just now
+            # Somebody may still be copying them, unless they were so a look ago.
+            if same_as_last_time:
+                self._dealt_with = digests
+                _LOGGER.warning(
+                    "LedFx can't use the new certificate for HTTPS, and goes on with "
+                    "the one it has: %s.",
+                    error,
+                )
+            return
+        self._newest = context
+        self._dealt_with = digests
+        _LOGGER.info("New HTTPS connections get the new certificate")
+        self.warn_of_trouble()
+
+    def warn_of_trouble(self) -> None:
+        try:
+            trouble = trouble_for_browsers(self._newest, self._chain_path)
+        except Exception:
+            # Only a courtesy: HTTPS works without it.
+            _LOGGER.debug(
+                "Could not check the certificate %s", self._chain_path, exc_info=True
+            )
+            return
+        if trouble:
+            _LOGGER.warning(
+                "The certificate in %s %s. Once a new one is there, LedFx uses it "
+                "without a restart.",
+                self._chain_path,
+                trouble,
+            )
+
+    def _digests(self) -> tuple[bytes | None, bytes | None]:
+        """What tells whether the files have changed. Their times don't always: a copy
+        can keep those of the original, and some disks count in steps of 2 seconds."""
+        return _digest(self._chain_path), _digest(self._key_path)
+
+
+def _digest(path: str) -> bytes | None:
+    """None for a file that LedFx can't read."""
+    try:
+        _check_readable(path)
+        with open(path, "rb") as file:
+            return hashlib.file_digest(file, "sha256").digest()
+    except (UnusableCertificate, OSError):
+        return None
 
 
 def tls_context(chain_path: str, key_path: str) -> ssl.SSLContext:
