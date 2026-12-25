@@ -140,3 +140,108 @@ test('moving picture of the lights, for the README', async ({ page, playwright }
 		rmSync(work, { recursive: true });
 	}
 });
+
+test('pictures of the effects, for their pages', async ({ page, playwright }) => {
+	test.setTimeout(240_000);
+	const EFFECTS = join(import.meta.dirname, '../../docs/_static/effects');
+	const ledfx = await startLedfx({ config: FIXTURE_CONFIG });
+	const work = mkdtempSync(join(tmpdir(), 'ledfx-effects-'));
+	const beat = await playBeat(ledfx.url, 'Kitchen radio');
+	const request = await playwright.request.newContext({ baseURL: ledfx.url });
+	const ffmpeg = (...args: string[]) =>
+		execFileSync('ffmpeg', ['-y', ...args], { stdio: 'ignore' });
+	try {
+		await page.waitForTimeout(300);
+		await chooseInput(ledfx.url, 'Kitchen radio');
+		const add = async (name: string, pixel_count: number, rows: number) => {
+			const device = await make(request, '/api/v2/devices', {
+				type: 'dummy',
+				config: { name, pixel_count }
+			});
+			const id: string = device.own_virtual_id;
+			await request.patch(`/api/v2/virtuals/${id}`, { data: { config: { rows } } });
+			return id;
+		};
+		const matrix = await add('Film', 1024, 32);
+		const strip = await add('Film strip', 60, 1);
+		await page.setViewportSize({ width: 1200, height: 1000 });
+
+		/** The part of the page with the LEDs of a light that runs the effect. */
+		const run = async (light: string, type: string, settings: object, preset?: string) => {
+			const answer = preset
+				? await request.post(`/api/v2/virtuals/${light}/apply-preset`, {
+						data: { type, preset_id: preset }
+					})
+				: await request.put(`/api/v2/virtuals/${light}/effect`, {
+						data: { type, config: settings }
+					});
+			if (!answer.ok()) throw new Error(`${type}: ${await answer.text()}`);
+			await page.goto(`${ledfx.url}/#/lights/${light}`);
+			const canvas = page.getByLabel(/^Live preview of/).first();
+			await canvas.waitFor();
+			await page.waitForTimeout(2500);
+			const box = (await canvas.boundingBox())!;
+			if (light === strip) return box;
+			return { ...box, x: box.x + (box.width - box.height) / 2, width: box.height };
+		};
+		const film = async (
+			file: string,
+			light: string,
+			type: string,
+			settings = {},
+			preset?: string
+		) => {
+			const clip = await run(light, type, settings, preset);
+			const started = performance.now();
+			for (let i = 0; i < 40; i++) {
+				await page.waitForTimeout(Math.max(0, started + i * 100 - performance.now()));
+				writeFileSync(join(work, `${100 + i}.png`), await page.screenshot({ clip }));
+			}
+			const frames = ['-framerate', '10', '-start_number', '100', '-i', join(work, '%d.png')];
+			ffmpeg(...frames, '-loop', '0', '-quality', '60', join(EFFECTS, file));
+		};
+		await film('matrix/concentric/fire.webp', matrix, 'concentric', {}, 'fire-explosion');
+		await film('matrix/digitalrain/default.webp', matrix, 'digitalrain2d');
+		await film('matrix/flame/fire.webp', matrix, 'flame2d', {}, 'fire');
+		await film('matrix/smoke/default.webp', matrix, 'smoke2d');
+		await film('matrix/soap/default.webp', matrix, 'soap2d');
+		await film('matrix/waterfall/rgb.webp', matrix, 'waterfall2d', {}, 'rgb');
+		await film('simple/spotlight/default.webp', strip, 'spotlight');
+
+		const number = await run(matrix, 'number', { value_source: 'BPM', decimal_digits: 0 });
+		const jpeg = { type: 'jpeg', quality: 80 } as const;
+		await page.screenshot({ path: join(EFFECTS, 'matrix/number/bpm.jpg'), clip: number, ...jpeg });
+
+		// Radial's shapes, of a strip that shows a still rainbow.
+		await run(strip, 'gradient', {});
+		const shapes = [
+			{ edges: 0 },
+			{ edges: 1 },
+			{ edges: 2 },
+			{ edges: 3 },
+			{ edges: 5 },
+			{ edges: 5, polygon: false },
+			{ edges: 5, star: -0.11 },
+			{ edges: 5, star: 0.28 },
+			{ twist: 1 },
+			{ twist: 3 }
+		];
+		for (const [i, shape] of shapes.entries()) {
+			const clip = await run(matrix, 'radial', { source_virtual: strip, ...shape });
+			writeFileSync(join(work, `shape${i}.png`), await page.screenshot({ clip }));
+		}
+		const tiles = 'scale=200:-1,tile=5x2:padding=6:color=white';
+		ffmpeg(
+			'-i',
+			join(work, 'shape%d.png'),
+			'-vf',
+			tiles,
+			join(EFFECTS, 'matrix/radial/shapes.jpg')
+		);
+	} finally {
+		beat.stop();
+		await request.dispose();
+		await ledfx.stop();
+		rmSync(work, { recursive: true });
+	}
+});

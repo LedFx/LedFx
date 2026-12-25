@@ -1,36 +1,36 @@
 Effects
 =======
 
+You choose an effect by its picture, on the page of a light: see :doc:`/guide/effects`. The **i**
+beside a setting says what it does. The pages here are for effects that need more words than that.
+
 .. toctree::
-   :maxdepth: 4
+   :maxdepth: 1
 
    common_settings
 
-.. note::
-   Only a few Effects presently have documentation at this level, any assistance in improving the documentation is appreciated.
-
-2d Matrix
----------
+For a matrix
+------------
 
 .. toctree::
-   :maxdepth: 2
+   :maxdepth: 1
 
    matrix/concentric
    matrix/digitalrain
    matrix/flame
    matrix/frontend
+   matrix/number
    matrix/radial
    matrix/smoke
    matrix/soap
    matrix/texter
    matrix/waterfall
-   matrix/number
 
-1d Strip
---------
+For strips and lamps
+--------------------
 
 .. toctree::
-   :maxdepth: 2
+   :maxdepth: 1
 
    simple/bar
    simple/filter

@@ -22,6 +22,9 @@ The **Lights** page starts with four steps, and ticks each one when it is done:
 4. **Keep it as a scene.** One press brings your lights back to how they are now. See
    [Scenes](../settings/scenes.md).
 
+LedFx also asks there whether it may send its developers a report when something goes wrong in
+it. It sends none until you say yes: see [Privacy](../privacy.md#crash-reports).
+
 ## Where things are
 
 | Page | What it is for |
