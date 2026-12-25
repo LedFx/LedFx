@@ -33,11 +33,8 @@ advanced FW will consume input spanning multiple universes.
 
 ## LedFx Configuration File
 
-Did you try host: 0.0.0.0 or host: your-ipv4 (i.e.: 192.168.1.10)? The
-127 is your localhost internal network and running anything on that
-subnet will only be available from that device. Putting it on 0.0.0.0 or
-your host\'s LAN IP opens up the port, 8888 in our case, to other
-devices on your LAN from your host\'s IP.
+Does LedFx's page open only on the computer that LedFx runs on? Then set **Listen on** to
+`0.0.0.0`, under **Advanced** in the settings: see [Settings and backup](../settings/general.md).
 
 ## LedFx Configuration File Corruption Recovery
 
@@ -138,7 +135,7 @@ default (or the entry is dropped), and the original is appended to
 `config.quarantine.jsonl` in the .ledfx directory, one JSON record per
 line:
 
-> ``` json
+> ``` text
 > {"time": "...", "path": "devices.1", "value": {...}, "errors": ["..."]}
 > ```
 
@@ -188,12 +185,7 @@ on any of the ChromeCasts within the group to adjust sync.
 
 ### Windows:
 
-For setting up \"Stereo Mix\" recording device , please see
-<https://thegeekpage.com/stereo-mix/>
-
-If \"Stereo Mix\" is not picking up any sound, your \"Playback\" device
-is probably digital (e.g.: HDMI) and external tool must be used. See the
-\"Directing Audio\" documentation page.
+See [What the computer plays](../settings/directing_audio.md#windows).
 
 ### Squeezebox Server - Logitech
 
@@ -205,9 +197,6 @@ Using Voicemeeter use VBAN, also allows mobile phone app to play your
 audio. Needs a little tinkering between multi speaker devices for ms
 delay. Make sure you have static IP addresses for your device and it
 does support up to 4 outgoing devices streams.
-
-Alternatively:
-<https://www.audioanimals.co.uk/news/reviews/v-player-2-review-free-standalone-vst-host>
 
 ## Audio Levels
 
@@ -234,12 +223,5 @@ version 2.11 or newer.
 
 ## Need more help?
 
-Reach out to the LedFx team through Discord. Preferably copy and paste
-with your answers below
-
-> -   New build/recent upgrades?
-> -   python version?
-> -   LedFx version you are using?
-> -   restarted your PC and issue continues?
-> -   any changes/deleted your LedFx config file?
-> -   Problem:
+Ask on Discord, or open an issue: [Report a problem](../howto/report.md) says what others need to know to
+help you.

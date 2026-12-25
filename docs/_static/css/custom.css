@@ -15,3 +15,13 @@ div.rst-versions > div.rst-other-versions > div.injected > dl:nth-child(3) {
 .wy-table-responsive table th {
     white-space: normal !important;
 }
+
+/* The logo is 512 pixels wide */
+.wy-side-nav-search > a img.logo {
+    width: 96px;
+}
+
+/* The bar at the top of a phone has the color of the side bar's top */
+.wy-nav-top {
+    background: #2c2f33;
+}

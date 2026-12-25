@@ -138,7 +138,11 @@ def setup(app: "Sphinx") -> None:
 # further.  For a list of options available for each theme, see the
 # documentation.
 #
-html_theme_options = {"logo_only": True}
+# The dark gray is the one inside the logo.
+html_theme_options = {
+    "logo_only": True,
+    "style_nav_header_background": "#2c2f33",
+}
 
 html_context = {
     "display_github": True,
@@ -148,9 +152,8 @@ html_context = {
     "conf_py_path": "docs",
     "source_suffix": ".rst",
 }
-# TODO: Use os.path.join for these instead of hardcoding
-html_logo = "_static/small_white_alpha.png"
-html_favicon = "../ledfx_assets/favicon.ico"
+html_logo = "../ledfx_assets/discord.png"
+html_favicon = "../ledfx_assets/discord.ico"
 
 # Add any paths that contain custom static files (such as style sheets) here,
 # relative to this directory. They are copied after the builtin static files,
