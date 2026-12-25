@@ -146,8 +146,7 @@ class SourceSilenceObserver(Protocol):
     passes it to the silence scene. Called on the stream's thread."""
 
     def report_source_silence(self, reason: str) -> None:
-        """Playback is silent whatever the samples say: paused, muted, at
-        volume 0 or disconnected."""
+        """Playback is silent whatever the samples say: paused or disconnected."""
         ...
 
     def report_source_unknown(self, reason: str) -> None:
@@ -164,8 +163,6 @@ class PlaybackState:
         self._has_connected = False
         self._is_gone = False
         self._is_paused = False
-        self.is_muted = False
-        self.volume = 100
         # When audio last came or was announced. None while none is expected.
         self._last_audio: float | None = None
 
@@ -217,24 +214,10 @@ class PlaybackState:
             )
         return self._is_paused
 
-    def mute_told(self, mute: bool) -> None:
-        self.is_muted = mute
-        self._report("sendspin_muted" if mute else "sendspin_unmuted")
-
-    def volume_told(self, volume: int) -> None:
-        self.volume = volume
-        self._report("sendspin_volume_changed")
-
     def _report(self, reason: str) -> None:
         if self._observer is None:
             return
-        if (
-            self._is_gone
-            or self._is_paused
-            or self.is_muted
-            or self.volume == 0
-            or self._last_audio is None
-        ):
+        if self._is_gone or self._is_paused or self._last_audio is None:
             self._observer.report_source_silence(reason)
         else:
             self._observer.report_source_unknown(reason)

@@ -7,17 +7,11 @@ silence observer attached to it (#2200).
 
 from __future__ import annotations
 
-import logging
-from types import SimpleNamespace
 from typing import TYPE_CHECKING
 
 import pytest
 
 pytest.importorskip("aiosendspin", exc_type=ImportError)
-
-from aiosendspin.models import PlayerCommand
-from aiosendspin.models.core import ServerCommandPayload
-from aiosendspin.models.player import PlayerCommandPayload
 
 from tests.test_utilities.fake_ledfx import fake_ledfx
 from tests.test_utilities.fake_sendspin import (
@@ -64,16 +58,6 @@ def server(monkeypatch: pytest.MonkeyPatch, log: ReportLog) -> Iterator[FakeServ
         yield server
 
 
-def set_volume(server: FakeServer, volume: int) -> None:
-    command = PlayerCommandPayload(PlayerCommand.VOLUME, volume=volume)
-    server.tell("server_command", ServerCommandPayload(player=command))
-
-
-def set_mute(server: FakeServer, mute: bool) -> None:
-    command = PlayerCommandPayload(PlayerCommand.MUTE, mute=mute)
-    server.tell("server_command", ServerCommandPayload(player=command))
-
-
 def test_nothing_is_known_of_a_server_that_never_answered(
     monkeypatch: pytest.MonkeyPatch, log: ReportLog
 ) -> None:
@@ -93,9 +77,7 @@ def test_nothing_is_known_of_a_server_that_never_answered(
 def test_a_server_that_plays_nothing_is_silent(
     server: FakeServer, log: ReportLog
 ) -> None:
-    set_mute(server, False)
-
-    assert log.reports == [CONNECTED, ("silence", "sendspin_unmuted")]
+    assert log.reports == [CONNECTED]
 
 
 def test_a_stream_hands_back_to_the_volume_until_it_ends(
@@ -142,49 +124,6 @@ def test_a_track_without_progress_is_not_paused(
         ("silence", "sendspin_paused"),
         ("unknown", "sendspin_playback_resumed"),
     ]
-
-
-def test_mute_and_volume_0_are_silent(server: FakeServer, log: ReportLog) -> None:
-    server.start_stream()
-    set_mute(server, True)
-    set_volume(server, 0)
-    set_mute(server, False)
-    set_volume(server, 75)
-
-    assert log.reports[2:] == [
-        ("silence", "sendspin_muted"),
-        ("silence", "sendspin_volume_changed"),
-        ("silence", "sendspin_unmuted"),
-        ("unknown", "sendspin_volume_changed"),
-    ]
-
-
-def test_a_command_without_a_volume_changes_nothing(
-    server: FakeServer, log: ReportLog
-) -> None:
-    command = SimpleNamespace(command=PlayerCommand.VOLUME, volume=None)
-    server.tell("server_command", SimpleNamespace(player=command))
-    server.tell("server_command", ServerCommandPayload())
-
-    assert log.reports == [CONNECTED]
-
-
-def test_a_volume_that_a_server_sets_as_it_goes_is_no_error(
-    server: FakeServer,
-    monkeypatch: pytest.MonkeyPatch,
-    caplog: pytest.LogCaptureFixture,
-) -> None:
-    """LedFx can't report it any more."""
-
-    async def refuse(**_state: object) -> None:
-        raise RuntimeError("Client is not connected")
-
-    monkeypatch.setattr(server, "send_player_state", refuse)
-    caplog.set_level(logging.DEBUG, logger="ledfx")
-    set_volume(server, 30)
-    wait_until(lambda: "volume not reported" in caplog.text)
-
-    assert all(record.levelno < logging.ERROR for record in caplog.records)
 
 
 def test_a_server_that_goes_is_silent_until_it_plays_again(

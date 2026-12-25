@@ -15,10 +15,9 @@ import numpy as np
 from aiohttp import ClientConnectorCertificateError
 from aiosendspin.client import SendspinClient
 from aiosendspin.client.models import AudioFormat
-from aiosendspin.models import AudioCodec, PlayerCommand
+from aiosendspin.models import AudioCodec
 from aiosendspin.models.core import (
     GroupUpdatePayload,
-    ServerCommandPayload,
     ServerStatePayload,
     StreamClearMessage,
     StreamStartMessage,
@@ -32,7 +31,7 @@ from numpy.typing import NDArray
 
 from ledfx import flac
 from ledfx.events import AudioSourceErrorEvent, Events
-from ledfx.loop_thread import call_on_loop, log_failure_of, start_on_loop
+from ledfx.loop_thread import call_on_loop, log_failure_of
 from ledfx.messages import Message, Told
 from ledfx.name_lookup import LedFxLoop
 from ledfx.nowplaying.providers.sendspin import (
@@ -62,7 +61,7 @@ _PLAIN_SOUND = (AudioCodec.PCM, 16, 1)
 _SERVER_TOO_OLD = Message(
     "sendspin_server_too_old",
     "This Sendspin server is too old for LedFx. Update Music Assistant to version "
-    "2.10.14 or newer. If it is that new already, something else answers at the "
+    "2.11 or newer. If it is that new already, something else answers at the "
     "server's address.",
 )
 _TOO_OLD_RETRY_SECONDS = 60.0
@@ -137,8 +136,8 @@ class SendspinAudioStream:
         """Set up stream state; see the class docstring for the arguments.
 
         ``ledfx`` is optional and enables the Now Playing bridge.
-        ``silence_observer`` is told when playback is paused, muted or
-        disconnected, and when it may be audible again.
+        ``silence_observer`` is told when playback is paused or disconnected,
+        and when it may be audible again.
         """
         self.config = config
         self.callback = callback
@@ -336,26 +335,6 @@ class SendspinAudioStream:
                 buf_len,
                 id(self),
             )
-
-    def _server_command_handler(self, command_payload: ServerCommandPayload) -> None:
-        command = command_payload.player
-        if command is None or self._client is None:
-            return
-        if command.command == PlayerCommand.MUTE:
-            self._state.mute_told(bool(command.mute))
-        elif command.command == PlayerCommand.VOLUME and command.volume is not None:
-            self._state.volume_told(command.volume)
-        start_on_loop(asyncio.get_running_loop(), self._report_volume(self._client))
-
-    async def _report_volume(self, client: SendspinClient) -> None:
-        """The server shows the volume that LedFx reports, not the one it set."""
-        try:
-            await client.send_player_state(
-                available=True, volume=self._state.volume, muted=self._state.is_muted
-            )
-        except (ConnectionError, RuntimeError) as error:
-            # The server is gone. The next connection starts with this volume.
-            _LOGGER.debug("Sendspin volume not reported: %s", error)
 
     def _disconnect_handler(self) -> None:
         if self._active and self._version.too_old:
@@ -681,8 +660,6 @@ class SendspinAudioStream:
             sample_rate,
             identity,
             pairing_store,
-            volume=self._state.volume,
-            is_muted=self._state.is_muted,
         )
         client.add_audio_chunk_listener(self._audio_chunk_handler)
         client.add_stream_start_listener(self._stream_start_handler)
@@ -691,7 +668,6 @@ class SendspinAudioStream:
         client.add_disconnect_listener(self._disconnect_handler)
         client.add_group_update_listener(self._group_update_handler)
         client.add_metadata_listener(self._metadata_pause_handler)
-        client.add_server_command_listener(self._server_command_handler)
         provider = self._now_playing_provider
         if provider is not None:
             client.add_metadata_listener(

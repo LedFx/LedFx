@@ -136,8 +136,8 @@ class AudioService:
 
     def report_source_silence(self, reason: str) -> None:
         """Tell the silence observer, if one is attached, that the source is
-        silent (a Sendspin stream paused, muted or disconnected). Safe from
-        any thread."""
+        silent (a Sendspin stream paused or disconnected). Safe from any
+        thread."""
         observer = self._silence_observer
         if observer is not None:
             observer.report_source_silence(reason)

@@ -17,15 +17,18 @@ Check `http://your-ledfx-ip:8888/api/info` — the `sendspin` feature flag shoul
 ::: title
 **VERSION COMPATIBILITY (MUSIC ASSISTANT)**
 :::
-LedFx 3.0.0 and newer need **Music Assistant 2.10.14 or newer**. Other Sendspin
-servers need `aiosendspin` 11.0.0 or newer. The server in the `sendspin` command
-line tool doesn't have it yet (version 9.1.0, December 2026).
+LedFx 3.0.0 and newer need **Music Assistant 2.11 or newer**. LedFx may still
+connect to Music Assistant 2.10, but the mute button of a group with LedFx can then
+fail.
 
-With an older server LedFx says "This Sendspin server is too old for LedFx" in
-its log and as the reason the audio input doesn't work. Update Music Assistant,
-and LedFx connects by itself within about a minute. It can say the same if
-something other than a Sendspin server answers at the address, so check that if
-your Music Assistant is new enough.
+Other Sendspin servers need `aiosendspin` 11.0.0 or newer. The server in the
+`sendspin` command line tool doesn't have it yet (version 9.1.0, December 2026).
+
+If the server is so old that LedFx can't use it at all, LedFx says "This Sendspin
+server is too old for LedFx" in its log and as the reason the audio input doesn't
+work. Update Music Assistant, and LedFx connects by itself within about a minute. It
+can say the same if something other than a Sendspin server answers at the address, so
+check that if your Music Assistant is new enough.
 
 Going back from LedFx 3 to LedFx 2? LedFx 2 can't read the Sendspin pairings that
 LedFx 3 saved. It still plays without them, but can't save new pairings. To
@@ -90,6 +93,14 @@ there**. Enable the player there, then select it for playback or add it to a
 playing group. Merely seeing the client connected or listed in a group does not
 guarantee Music Assistant is sending it audio. When playback starts, LedFx logs
 `Sendspin stream started` and begins receiving audio chunks.
+
+LedFx has no volume and no mute in Music Assistant, because it plays no sound: the
+volume and the mute of a group reach only the speakers, and the lights go on while the
+speakers are muted. If you pause the music, the lights react as they do to silence.
+
+To play to LedFx and speakers together, start the group from a speaker and add LedFx
+to it. If LedFx leads the group, Music Assistant's page locks the volume and the mute
+button of the group (seen in version 2.11.2).
 
 When activated, LedFx will:
 

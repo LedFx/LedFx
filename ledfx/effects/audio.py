@@ -331,8 +331,8 @@ class SilenceObserver(Protocol):
         ...
 
     def report_source_silence(self, reason: str) -> None:
-        """The source is silent whatever the samples say: playback paused,
-        muted or disconnected."""
+        """The source is silent whatever the samples say: playback paused
+        or disconnected."""
         ...
 
     def report_source_unknown(self, reason: str) -> None:

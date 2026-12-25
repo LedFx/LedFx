@@ -35,7 +35,7 @@ status or virtual configuration as needed.
 
 A continuous silent classification starts one monotonic timeout. Activity cancels
 the pending timeout and restores the captured state immediately if an override
-is active. Sendspin stream end, pause metadata, mute, established-connection
+is active. Sendspin stream end, pause metadata, established-connection
 loss, and audio watchdog timeout feed the same controller. An established
 Sendspin connection with no active stream is silent; stream start or reconnection
 does not claim activity. Classification remains unknown until measured volume is
