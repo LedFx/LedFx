@@ -648,6 +648,7 @@
 	"hub_status_needs_pairing": "Needs pairing",
 	"hub_status_no_address": "Needs its address",
 	"hub_tries_again": "LedFx tries again every minute.",
+	"imported_notes_address": "address",
 	"imported_notes_kept": "Who may reach LedFx is as it was. The file has something else for: {settings}.",
 	"imported_notes_line": "{#link}{name}{/link}: {settings}",
 	"imported_notes_secrets": "The file has no passwords or keys. Enter these again:",

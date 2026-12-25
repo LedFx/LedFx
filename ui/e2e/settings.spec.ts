@@ -158,7 +158,7 @@ test('export everything, start over, and get it back from the file', async ({ pa
 	// LedFx forgot the password and the key when it started over.
 	const left = page.getByRole('status').filter({ hasText: 'Enter these again' });
 	await expect(left).toContainText('Broker: password', { timeout: 20_000 });
-	await expect(left).toContainText('Kitchen: server url');
+	await expect(left).toContainText('Kitchen: address');
 	await left.getByRole('link', { name: 'Kitchen' }).click();
 	await expect(page.getByRole('heading', { name: 'Kitchen', level: 1 })).toBeVisible();
 	await page.goto(`/#/lights/${SHELF}`); // with the same ids

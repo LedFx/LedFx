@@ -12,13 +12,12 @@
 	/** LedFx calls its settings by the names in its config. */
 	const inWords = (settings: string[]) => settings.join(', ').replaceAll('_', ' ');
 	const toEnter = $derived(
-		(imported?.secrets_to_enter ?? []).map(({ section, id, settings }) => ({
-			id,
-			settings: inWords(settings),
-			...placeOf(section, id)
-		}))
+		(imported?.secrets_to_enter ?? []).flatMap(({ section, id, settings }) => {
+			const place = placeOf(section, id);
+			return place?.name ? [{ id, settings: inWords(settings), ...place, name: place.name }] : [];
+		})
 	);
-	/** The name and the page of what has the setting. */
+	/** The name and the page of what has the setting, once LedFx is back and if it is still there. */
 	function placeOf(section: Imported['secrets_to_enter'][number]['section'], id: string) {
 		switch (section) {
 			case 'devices':
@@ -32,7 +31,13 @@
 				const server = ledfx.soundServers.find(
 					(each) => each.type === 'sendspin' && each.id === id
 				);
-				return { name: server?.name, to: href({ name: 'sound-server', id: server?.key ?? '' }) };
+				return (
+					server && {
+						name: server.name,
+						settings: m.imported_notes_address(), // as its page calls it
+						to: href({ name: 'sound-server', id: server.key })
+					}
+				);
 			}
 		}
 	}
@@ -47,15 +52,13 @@
 				<p>{m.imported_notes_secrets()}</p>
 				<ul class="grid gap-1">
 					{#each toEnter as { id, name, settings, to } (id)}
-						{#if name}
-							<li>
-								<ParaglideMessage message={m.imported_notes_line} inputs={{ name, settings }}>
-									{#snippet link({ children })}
-										<a href={to} class="text-link">{@render children?.()}</a>
-									{/snippet}
-								</ParaglideMessage>
-							</li>
-						{/if}
+						<li>
+							<ParaglideMessage message={m.imported_notes_line} inputs={{ name, settings }}>
+								{#snippet link({ children })}
+									<a href={to} class="text-link">{@render children?.()}</a>
+								{/snippet}
+							</ParaglideMessage>
+						</li>
 					{/each}
 				</ul>
 			{/if}
