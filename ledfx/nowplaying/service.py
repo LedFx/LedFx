@@ -321,9 +321,9 @@ class NowPlayingService:
         if track_changed or source_id != shown_before:
             if waiting is not None and waiting.needs_a_lookup:
                 self._art_resolver.on_track_changed(metadata)
-            elif not source.brings_covers and self._cover_fits_track():
+            elif source.brings_covers or self._cover_fits_track():
                 self._art_resolver.forget_track()  # that of the song before
-            elif not source.brings_covers:
+            else:
                 self._look_for_a_cover(source, metadata)
 
         self._show_what_plays_elsewhere()

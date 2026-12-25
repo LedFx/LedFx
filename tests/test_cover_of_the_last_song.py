@@ -103,6 +103,30 @@ async def test_a_podcast_does_not_get_the_cover_that_a_song_waits_for(
     assert not has_cover(core)
 
 
+async def test_the_next_track_ends_the_search_for_a_players_cover(
+    core: MagicMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Windows can take its time to give the cover of the next one."""
+    has_begun, is_over = asyncio.Event(), asyncio.Event()
+
+    async def slow_search(self: MusicBrainzArtProvider, track: TrackMetadata) -> None:
+        has_begun.set()
+        try:
+            await asyncio.Event().wait()
+        finally:
+            is_over.set()
+
+    monkeypatch.setattr(MusicBrainzArtProvider, "resolve", slow_search)
+    core.now_playing.set_metadata("smtc", TrackMetadata("smtc", title="First"))
+    core.now_playing.request_album_art_lookup("smtc")  # Windows had none
+    async with asyncio.timeout(5):
+        await has_begun.wait()
+
+    core.now_playing.set_metadata("smtc", TrackMetadata("smtc", title="Second"))
+    async with asyncio.timeout(1):
+        await is_over.wait()
+
+
 async def test_a_song_gets_its_cover_back_after_a_server_has_played(
     core: MagicMock,
 ) -> None:
