@@ -673,13 +673,16 @@ async def test_new_files_with_the_times_and_sizes_of_the_old_are_seen(
     tmp_path: Path,
 ) -> None:
     chain, key = FIRST.store(tmp_path)
-    # Text after the certificate is no part of it.
+    # Text after the certificate is no part of it. Windows would make two bytes of
+    # each line's end, and there are not as many lines in both.
     size = max(len(FIRST.chain), len(RENEWED.chain))
-    chain.write_text(FIRST.chain.ljust(size, "\n"), encoding="ascii")
+    chain.write_text(FIRST.chain.ljust(size, "\n"), encoding="ascii", newline="\n")
     before = chain.stat()
     certificate = ServedCertificate(str(chain), str(key))
     async with listening_with(certificate) as port:
-        chain.write_text(RENEWED.chain.ljust(size, "\n"), encoding="ascii")
+        chain.write_text(
+            RENEWED.chain.ljust(size, "\n"), encoding="ascii", newline="\n"
+        )
         key.write_text(RENEWED.key, encoding="ascii")
         for file in (chain, key):
             os.utime(file, ns=(before.st_atime_ns, before.st_mtime_ns))
