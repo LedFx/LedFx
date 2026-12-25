@@ -5,7 +5,7 @@ export type Cause = 'computer' | 'wifi' | 'light';
 
 /** "Much less": under three quarters. LedFx counts one frame short each second, and timers drift. */
 const MUCH_LESS = 0.75;
-/** docs/troubleshoot/network.md: "If you are -70 or worse, you are going to have a bad time." */
+/** docs/troubleshoot/network.md: "The signal should be better than -70 dBm". */
 const WEAK_DBM = -70;
 
 export function adviceFor({

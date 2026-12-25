@@ -1,97 +1,60 @@
 # How LedFx finds notes and beats
 
-These settings are on the **Audio** page, under **Advanced**. To connect lights, see
-[Add a light](guide/add_a_light.md).
+These settings are on the **Audio** page, under **Advanced**. Most people never need them. If
+something looks wrong, change one, and watch your lights with music that you know.
 
-## Audio analysis options - pitch method and onset method
+## Beats
 
-Caution: The defaults are default for a reason!
+Effects such as **Bar**, **BPM Strobe** and **Keybeat2d** follow the beat.
 
-(Developer) documentation describing the available onset and pitch methods is available here:
-- [Onset method](https://aubio.org/doc/latest/specdesc_8h.html)
-- [Pitch method](https://aubio.org/doc/latest/pitch_8h.html)
+**How to find the beat** has two choices. **beatnn** has the help of a small neural network. It follows most
+music better than **default**, but some songs worse. After a change, LedFx takes a few seconds to find
+the beat again.
 
-The `schmitt` and `specacf` pitch methods are no longer offered, and a saved
-config that uses either loads as `yinfft`.
+**Tempo range** helps if the lights flash twice as fast as the beat, or half as fast. LedFx expects about
+120 beats a minute. Drum and bass, at 174, can then look like 87, and slow hip-hop, at 85, like 170.
 
-The `superflux` onset method is not in aubio's own documentation. It is
-log-mel spectral flux with a maximum filter (SuperFlux, Böck and Widmer
-2013), computed causally, and always runs with a 4096-sample window. It
-reports onsets sooner than `hfc` but misses more of them in full mixes. For
-faster onsets on most music, use `hfc`, with `onset_low_latency` on `auto`
-(the default) or `on`.
+| Choose | For |
+|---|---|
+| **Automatic** | Most music |
+| **Slow (90 bpm)** | Hip-hop, R&B, downtempo |
+| **House (128 bpm)** | House, techno |
+| **Fast (170 bpm)** | Drum and bass |
+| **My own** | Anything else: type it under **Beats per minute** |
 
-`onset_low_latency` picks how onsets are confirmed: `on` reports each onset
-on the frame of its peak, 40-60 ms sooner, and `off` waits a few frames to
-confirm it. `auto` (the default) is on for every method except `energy`
-and `wphase`, which gain nothing from it, as in aubio-ledfx 0.6.0. With it
-on, `hfc` scores an F of 0.68 (reports within 50 ms) on annotated drums,
-guitar, piano and voice, against 0.28 with it off. With it on,
-LedFx raises the detection threshold for each method and window, so that
-sustained pads and strings do not set off onsets.
+Change it back for other music. With **Fast**, for example, slow music flashes at double speed more often.
 
-The `pyinfft` pitch method (the default) is not in aubio's own
-documentation. It is probabilistic YIN (pYIN, Mauch and Dixon 2014) on top
-of `yinfft`, computed causally: it follows the most likely note over time,
-so it jumps between notes far less often on music, but takes a few hundred
-milliseconds to follow a leap of an octave or more. It reports no pitch when
-it judges a frame unvoiced, and `pitch_tolerance` has no effect on it.
-`yinfft`, the default before, follows leaps at once but reports a pitch for
-many frames with no note in them. A saved config keeps the pitch method it
-has.
+**Show beats early** helps if the lights come after the beat. Raise it until they match,
+and lower it if they come too soon. It moves only what follows the beat. If all lights are too early, raise
+**Delay of the lights** in place of it.
 
-## Tempo method, range and beat oscillator
+**Beat effects follow** says how LedFx tells the time between two beats:
 
-`tempo_method` picks how beats are found:
+- **Each beat** counts from the last beat it found.
+- **The beat phase** stays closer to the music between beats. After a lot of drums at once, it can be
+  half a beat off for a few beats.
 
-- `default`: aubio's beat tracker.
-- `beatnn`: the same tracker, led by a small neural network that hears beats.
-  It follows most music better, but some songs worse, so try it on yours. The
-  settings page offers it only where the installed aubio-ledfx has it: 1.0.0
-  and later, which LedFx requires.
+## New sounds
 
-A change starts a new beat tracker, which takes a few seconds to find the beat
-again. A config that names a method the installed aubio-ledfx does not have
-keeps it, and LedFx uses `default` and logs an error.
+Some effects react to each drum hit or new note.
 
-`tempo_range` tells the beat tracker what tempo to expect. aubio prefers
-tempos near 120 bpm, so music far from it can be followed at double or half
-speed: 85 bpm hip-hop as 170, or 174 bpm drum and bass as 87.
+**How to find a new sound**: **hfc** is right for most music. **superflux** is a little
+faster, but misses more when much plays at once. The others are there to try.
 
-| `tempo_range` | Centre | For |
-|---|---|---|
-| `auto` (default) | 120 bpm | aubio's own preference; nothing is changed |
-| `slow` | 90 bpm | hip-hop, R&B, downtempo |
-| `house` | 128 bpm | house, techno |
-| `fast` | 170 bpm | drum and bass; pick it if drum and bass flashes at half speed on `auto` |
-| `custom` | `tempo_bpm` (50-220) | anything else |
+**Faster onsets** shows each new sound 40 to 60 milliseconds sooner, as LedFx doesn't wait to be sure.
+**Automatic** does that wherever it helps.
 
-A centre on the wrong side moves the error the other way: `fast` reads 90 bpm
-music at double speed more often. A change applies within about a second,
-without restarting the audio or losing the beat.
+## Notes
 
-`beat_oscillator_source` picks what moves the beat and bar oscillators that
-beat effects (Bar, Multicolor Bar, Strobe, Keybeat and others) follow:
+Effects such as **Pitch Spectrum** show the note that plays.
 
-- `beats` (default): counts each beat the tracker reports and, between
-  beats, runs on at the last tempo.
-- `phase`: aubio's beat phase, updated every audio frame. It follows the
-  music more closely between beats, but a beat no longer starts on exactly
-  the frame the tracker reports it, which effects that also react to that
-  report (Multicolor Bar's wipe mode) can show. After a dense drum fill the
-  phase can turn half a beat and sit off the beat for 4-5 beats (about
-  2.5 s) before it comes back. Until a tempo is found, and in silence,
-  `beats` takes over.
+**How to find the note**: **pyinfft** is steady, but takes a moment to follow a big jump in
+the melody. **yinfft** follows at once, but jumps about more. **yin** and **yinfast** are
+there to try.
 
-`beat_advance_ms` (0-200, default 0) shows beats that many milliseconds early,
-to make up for the time LedFx and your LEDs take to light them. It moves the
-beats, the beat phase and the bar position that beat effects follow; the tempo
-stays the same, and onsets, volume beats and the melbanks do not move.
+**Tolerance of the note** is how unclear a sound may be and still count as a note. It changes nothing
+with **pyinfft**.
 
-- `0` is off: beats show when the tracker finds them.
-- About 26 ms was measured for LedFx plus a 16x16 WLED matrix, on a test rig
-  without a camera. The time your audio takes to reach LedFx was not measured,
-  and other devices and networks differ.
-- So tune it by eye: raise it while beat effects light late, and lower it when
-  they light before the beat. A change applies at once, without losing the
-  beat.
+LedFx uses aubio for all of this. Its documentation explains the methods for
+[new sounds](https://aubio.org/doc/latest/specdesc_8h.html) and for
+[notes](https://aubio.org/doc/latest/pitch_8h.html).

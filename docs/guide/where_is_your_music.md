@@ -32,7 +32,7 @@ Music, films, games, a browser: LedFx hears all of it. Choose the input on the *
 | Windows | The output you listen on, with **[Loopback]** after its name. LedFx takes the usual one by itself |
 | Mac, from macOS 14.2 | **System Audio [Loopback]**. macOS asks you to allow it |
 | Older Mac | [BlackHole](../settings/directing_audio.md#macos), a free extra |
-| Linux | **pulse**, and [direct the sound to it](../settings/directing_audio.md#linux) |
+| Linux | The one with "monitor" in its name. If there is none, [**pulse**](../settings/directing_audio.md#linux) |
 
 - **Bluetooth speakers or headphones** play later than LedFx hears. Raise **Delay of the
   lights** until they match.
@@ -123,5 +123,5 @@ only the sound.
 
 ## Does LedFx hear it?
 
-Play something and open **Audio**. The bar under **What LedFx hears** moves with the music. If it
-doesn't, or if the lights are early or late, see [Sound and silence](../settings/directing_audio.md).
+Start an effect that reacts to sound, such as **Energy**, on a light. Then play something and open
+**Audio**. The bar under **What LedFx hears** moves with the music. If it doesn't, or if the lights are early or late, see [Sound and silence](../settings/directing_audio.md).

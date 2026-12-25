@@ -30,7 +30,7 @@ If your music plays *through* LedFx, as one of Music Assistant's
 plays on other speakers, and LedFx hears it with a microphone, for example. You need Music
 Assistant 2.7 or newer.
 
-1. In Music Assistant, open your profile, and make a long-lived access token there. It is
+1. In Music Assistant, open **Settings**, **Profile**, **Security**, and make a long-lived access token there. It is
    shown only once, and is good for a year: LedFx then says that it needs a new one.
 2. In LedFx, open **Settings**, press **Add an integration**, then **Music Assistant**. Press
    **Search**, and **Use** beside the server that it finds. If it finds none, enter the
