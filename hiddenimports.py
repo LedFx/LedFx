@@ -1,11 +1,11 @@
 hiddenimports = [
     "ledfx_senders._native",
-    "rtmidi.midiutil",
     "paho",
     "paho.mqtt",
     "paho.mqtt.client",
     "pystray._win32",
-    "rtmidi",
+    "supriya_midi",
+    "supriya_midi.rtmidi_ext",
     "samplerate",
     "sounddevice",
     "_sounddevice_data",

@@ -3,19 +3,21 @@ ones show: Launchpad S and Launchpad Mini (Mk1 and Mk2)."""
 
 import os
 from collections.abc import Generator
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 import numpy as np
 import pytest
+from supriya_midi import MidiIn, MidiOut, RtMidiAPI, RtMidiError, RtMidiErrorType
 
 import ledfx.devices.launchpad_lib as launchpad
 from ledfx.devices.launchpad import LaunchpadModel, attached_launchpad, open_launchpad
 
 
 class Ports:
-    """The MIDI ports of this computer: rtmidi's MidiOut and MidiIn."""
+    """The MIDI ports of this computer: supriya_midi's MidiOut and MidiIn."""
 
     def __init__(self, names: list[str]) -> None:
         self.names = names
@@ -32,9 +34,9 @@ def midi_ports(names: list[str]) -> Generator[None, None, None]:
     ports = Ports(["Midi Through:Midi Through Port-0 14:0", *names])
     one_api = list(launchpad.RtmidiWrap.apis)[:1]
     with (
-        patch.object(launchpad.rtmidi, "get_compiled_api", return_value=one_api),
-        patch.object(launchpad.rtmidi, "MidiOut", ports),
-        patch.object(launchpad.rtmidi, "MidiIn", ports),
+        patch.object(launchpad, "get_compiled_apis", return_value=one_api),
+        patch.object(launchpad, "MidiOut", ports),
+        patch.object(launchpad, "MidiIn", ports),
     ):
         yield
 
@@ -50,8 +52,8 @@ def test_jack_is_not_asked_where_alsa_has_the_ports() -> None:
 
     both = [api["Linux ALSA"], api["Jack Client"]]
     with (
-        patch.object(launchpad.rtmidi, "get_compiled_api", return_value=both),
-        patch.object(launchpad.rtmidi, "MidiOut", midi_out),
+        patch.object(launchpad, "get_compiled_apis", return_value=both),
+        patch.object(launchpad, "MidiOut", midi_out),
         patch.object(launchpad, "ALSA_SEQUENCER", os.devnull),
     ):
         assert launchpad.RtmidiWrap().SearchDevices("Launchpad S", input=False) == [0]
@@ -64,9 +66,9 @@ def test_alsa_is_not_asked_without_its_midi_system(
     """In a container, each question writes to the console, for each kind of Launchpad."""
     alsa = [n for n, name in launchpad.RtmidiWrap.apis.items() if name == "Linux ALSA"]
     with (
-        patch.object(launchpad.rtmidi, "get_compiled_api", return_value=alsa),
-        patch.object(launchpad.rtmidi, "MidiOut") as midi_out,
-        patch.object(launchpad.rtmidi, "MidiIn") as midi_in,
+        patch.object(launchpad, "get_compiled_apis", return_value=alsa),
+        patch.object(launchpad, "MidiOut") as midi_out,
+        patch.object(launchpad, "MidiIn") as midi_in,
         patch.object(launchpad, "ALSA_SEQUENCER", str(tmp_path / "seq")),
         patch.object(launchpad, "_told", set()),
         caplog.at_level("INFO", logger=launchpad.__name__),
@@ -139,7 +141,7 @@ def test_a_port_of_something_else_is_no_launchpad() -> None:
 class RedGreenPads:
     """The LEDs of a Launchpad with red and green ones, as Novation's
     Launchpad Programmer's Reference (2012) describes them: 8 rows of 8, then
-    the column on the right, then the row on top. It is an rtmidi MidiOut."""
+    the column on the right, then the row on top. It is a supriya_midi MidiOut."""
 
     def __init__(self) -> None:
         self._reset()
@@ -210,3 +212,70 @@ def test_a_launchpad_mini_shows_each_frame() -> None:
     assert mini.pad.flush(frame, False, False)
     assert leds.lit() == {58: (0, 2)}
     mini.pad.Close()
+
+
+@pytest.mark.parametrize(
+    "error_type", [RtMidiErrorType.DRIVER_ERROR, RtMidiErrorType.WARNING]
+)
+@pytest.mark.parametrize(
+    "pad", [launchpad.LaunchpadMk2, launchpad.LaunchpadLPX, launchpad.LaunchpadS]
+)
+def test_a_frame_that_midi_does_not_send_is_told(
+    pad: type[launchpad.LaunchpadBase], error_type: RtMidiErrorType
+) -> None:
+    """Windows reports a Launchpad that is gone as a driver error, and Linux as a
+    warning. LedFx connects again only when it hears of it."""
+    leds = MagicMock(spec=MidiOut)
+    leds.send_message.side_effect = RtMidiError("gone", error_type)
+    opened = pad()
+    opened.midi.devOut = leds
+    assert not opened.flush(np.zeros((81, 3)), False, False)
+
+
+@pytest.mark.parametrize("while_opening", [True, False])
+def test_an_error_on_the_thread_of_the_midi_input_is_only_logged(
+    caplog: pytest.LogCaptureFixture, while_opening: bool
+) -> None:
+    """An exception there ends LedFx."""
+
+    def overrun(port: int = 0) -> None:
+        on_error = midi.set_error_callback.call_args.args[0]
+        error = (RtMidiErrorType.WARNING, "MIDI input buffer overrun", None)
+        with ThreadPoolExecutor(1) as thread:
+            thread.submit(on_error, *error).result()
+
+    with patch.object(launchpad, "MidiIn", spec=MidiIn) as midi_in:
+        midi = midi_in.return_value
+        midi.get_port_name.return_value = "Launchpad S"
+        if while_opening:
+            midi.open_port.side_effect = overrun
+        assert launchpad.open_midiinput(0) == (midi, "Launchpad S")
+    midi.open_port.assert_called_once_with(0)
+    if not while_opening:
+        overrun()
+    assert "MIDI input buffer overrun" in caplog.text
+
+
+def test_a_midi_input_that_does_not_open_is_told() -> None:
+    def fail(port: int) -> None:
+        on_error = midi.set_error_callback.call_args.args[0]
+        on_error(RtMidiErrorType.DRIVER_ERROR, "error creating port", None)
+
+    with patch.object(launchpad, "MidiIn", spec=MidiIn) as midi_in:
+        midi = midi_in.return_value
+        midi.open_port.side_effect = fail
+        assert not launchpad.RtmidiWrap().OpenInput(0)
+
+
+def test_the_midi_system_without_devices_is_not_asked() -> None:
+    """RtMidi's dummy has no ports, and writes to the console when it is asked."""
+    asked = MagicMock(return_value=Ports(["Launchpad S"]))
+    with (
+        patch.object(
+            launchpad, "get_compiled_apis", return_value=[RtMidiAPI.RTMIDI_DUMMY]
+        ),
+        patch.object(launchpad, "MidiOut", asked),
+        patch.object(launchpad, "MidiIn", asked),
+    ):
+        assert launchpad.RtmidiWrap().SearchDevices("Launchpad S") == []
+    asked.assert_not_called()

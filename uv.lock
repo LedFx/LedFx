@@ -1522,13 +1522,13 @@ dependencies = [
     { name = "pyserial" },
     { name = "pystray" },
     { name = "python-dotenv" },
-    { name = "python-rtmidi" },
     { name = "requests" },
     { name = "rpi-ws281x", marker = "(platform_machine == 'aarch64' or platform_machine == 'armv6l' or platform_machine == 'armv7l' or platform_machine == 'armv8l') and sys_platform == 'linux'" },
     { name = "samplerate-ledfx" },
     { name = "sentry-sdk" },
     { name = "sounddevice" },
     { name = "soundfile" },
+    { name = "supriya-midi" },
     { name = "typing-extensions" },
     { name = "winrt-windows-foundation", marker = "sys_platform == 'win32'" },
     { name = "winrt-windows-media-control", marker = "sys_platform == 'win32'" },
@@ -1615,7 +1615,6 @@ requires-dist = [
     { name = "pyserial", specifier = ">=3.5" },
     { name = "pystray", specifier = ">=0.19.5" },
     { name = "python-dotenv", specifier = ">=1.0.0,<2.0.0" },
-    { name = "python-rtmidi", specifier = ">=1.5.8" },
     { name = "requests", specifier = ">=2.31.0" },
     { name = "rpi-ws281x", marker = "(platform_machine == 'aarch64' or platform_machine == 'armv6l' or platform_machine == 'armv7l' or platform_machine == 'armv8l') and sys_platform == 'linux'", specifier = ">=4.3.0" },
     { name = "samplerate-ledfx", specifier = ">=0.5.1" },
@@ -1623,6 +1622,7 @@ requires-dist = [
     { name = "sounddevice", specifier = ">=0.4.6" },
     { name = "soundfile", specifier = ">=0.13.1" },
     { name = "spidev", marker = "sys_platform == 'linux' and extra == 'spi'", specifier = ">=3.5" },
+    { name = "supriya-midi", specifier = ">=26.10b4" },
     { name = "typing-extensions", specifier = ">=4.4" },
     { name = "winrt-windows-foundation", marker = "sys_platform == 'win32'", specifier = ">=3.2.1" },
     { name = "winrt-windows-media-control", marker = "sys_platform == 'win32'", specifier = ">=3.2.1" },
@@ -3162,24 +3162,6 @@ wheels = [
 ]
 
 [[package]]
-name = "python-rtmidi"
-version = "1.5.8"
-source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/dd/ee/0f91965dcc471714c69df21e5ca3d94dc81411b7dee2d31ff1184bea07c9/python_rtmidi-1.5.8.tar.gz", hash = "sha256:7f9ade68b068ae09000ecb562ae9521da3a234361ad5449e83fc734544d004fa", size = 368130, upload-time = "2023-11-20T21:55:02.192Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/4b/0c/23be16b75c90946784b8d233e61db14cf0482def5396821a1ae0bdcd2739/python_rtmidi-1.5.8-cp311-cp311-macosx_10_9_x86_64.whl", hash = "sha256:30d117193dcad8af67c600c405f53eb096e4ff84849760be14c97270af334922", size = 150205, upload-time = "2023-11-20T21:54:31.849Z" },
-    { url = "https://files.pythonhosted.org/packages/4b/12/37d41151b08a292719f05dbeae15475537f8aa291cda34c6634b35916dff/python_rtmidi-1.5.8-cp311-cp311-macosx_11_0_arm64.whl", hash = "sha256:4e234dca7f9d783dd3f1e9c9c5c2f295f02b7af3085301d6eed3b428cf49d327", size = 146737, upload-time = "2023-11-20T21:54:33.299Z" },
-    { url = "https://files.pythonhosted.org/packages/53/5e/b866491545135c699bfbed62f54b93c4d6587afc2bba6e2cbbe898570c32/python_rtmidi-1.5.8-cp311-cp311-manylinux_2_28_aarch64.whl", hash = "sha256:271d625c489fffb39b3edc5aba67f7c8e29a04a0a0f056ce19e5a888a08b4c59", size = 294847, upload-time = "2023-11-20T21:54:35.017Z" },
-    { url = "https://files.pythonhosted.org/packages/a0/79/1ddb4fb1bdb1a8b8bd62007ca4980344a53b7f29633a7bca1088eed964ce/python_rtmidi-1.5.8-cp311-cp311-manylinux_2_28_x86_64.whl", hash = "sha256:46bbf32c8a4bf6c8f0df1c02a68689d0757f13cb7a69f27ccbbed3d7b2365918", size = 305433, upload-time = "2023-11-20T21:54:36.322Z" },
-    { url = "https://files.pythonhosted.org/packages/13/ff/2c55797dbf020d462132d1bc5b34d596b400fa197e2a259b8dd2ea2e5954/python_rtmidi-1.5.8-cp311-cp311-win_amd64.whl", hash = "sha256:cfea32c91752fa7aecfe3d6827535c190ba0e646a9accd6604f4fc70cf4b780f", size = 132937, upload-time = "2023-11-20T21:54:38.3Z" },
-    { url = "https://files.pythonhosted.org/packages/51/27/887b0378e0a907489a07bdeb808fa5ed349675245c6ee14d9f6d00304f96/python_rtmidi-1.5.8-cp312-cp312-macosx_10_9_x86_64.whl", hash = "sha256:5443634597eb340cdec0734f76267a827c2d366f00a6f9195141c78828016ac2", size = 158861, upload-time = "2023-11-20T21:54:39.549Z" },
-    { url = "https://files.pythonhosted.org/packages/4d/ec/57cecde253daab896ce53778520cd41eb062641862ebdb0ee6f97511b1d9/python_rtmidi-1.5.8-cp312-cp312-macosx_11_0_arm64.whl", hash = "sha256:29d9c9d9f82ce679fecad7bb4cb79f3a24574ea84600e377194b4cc1baacec0e", size = 153416, upload-time = "2023-11-20T21:54:40.835Z" },
-    { url = "https://files.pythonhosted.org/packages/6f/5b/dc19c53d9d512b74dc2cca3725591cc612b9465645695a0696352a8c8b54/python_rtmidi-1.5.8-cp312-cp312-manylinux_2_28_aarch64.whl", hash = "sha256:25f5a5db7be98911c41ca5bebb262fcf9a7c89600b88fd3c207ceafd3101e721", size = 305696, upload-time = "2023-11-20T21:54:42.037Z" },
-    { url = "https://files.pythonhosted.org/packages/f6/92/5a60f56dfb2740e644e932233928947423cd2101895319b331f84527eb31/python_rtmidi-1.5.8-cp312-cp312-manylinux_2_28_x86_64.whl", hash = "sha256:cec30924e305f55284594ccf35a71dee7216fd308dfa2dec1b3ed03e6f243803", size = 315579, upload-time = "2023-11-20T21:54:43.339Z" },
-    { url = "https://files.pythonhosted.org/packages/93/46/6af077d262f521ea2bf1ab60b8aad72f34fe6dd55af739176605369d449c/python_rtmidi-1.5.8-cp312-cp312-win_amd64.whl", hash = "sha256:052c89933cae4fca354012d8ca7248f4f9e1e3f062471409d48415a7f7d7e59e", size = 129755, upload-time = "2023-11-20T21:54:44.935Z" },
-]
-
-[[package]]
 name = "python-xlib"
 version = "0.33"
 source = { registry = "https://pypi.org/simple" }
@@ -4146,6 +4128,49 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/91/87/250059077b15ef8892c054aa12a5cf4c7dc9e546c5d91bc07ccfb04c6e56/starlette-1.11.2.tar.gz", hash = "sha256:1b1fea89bb142be4c71d5f5570ad4f113a418c5909c5bb351a69a041a4cd89dc", size = 2752172, upload-time = "2026-12-19T14:19:32.972Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/4f/c5/fe416a5a1e7666ad242bfe3fc875a3e0bc41636d0dbe55392ea6cabdda36/starlette-1.11.2-py3-none-any.whl", hash = "sha256:90b90d0111f9dee1411d613b4a57efb31e6cd8c3f506efddd5f7b15dd32e1aa1", size = 81601, upload-time = "2026-12-19T14:19:31.431Z" },
+]
+
+[[package]]
+name = "supriya-midi"
+version = "26.10b4"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "typing-extensions" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/07/c4/02997c3f757116b91e1358cd581572fd8e4d6b499672fed60bdef60c681f/supriya_midi-26.10b4.tar.gz", hash = "sha256:1d14756db9d66e53c4da1609932950d80e96e110b3473d1a95f1e71ddf650672", size = 1711802, upload-time = "2026-10-20T15:45:01.191Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/b6/9e/47f6b18665a42d6426877beca71eb2b4f6c953be4b26b54dedd3ba74bbcf/supriya_midi-26.10b4-cp311-cp311-macosx_10_13_x86_64.whl", hash = "sha256:ea1f190ae712dbbe70af6a6fef310be651b0f377be2aed8c029c655ff75090a0", size = 96782, upload-time = "2026-10-20T15:44:02.897Z" },
+    { url = "https://files.pythonhosted.org/packages/35/6d/d3a3db31f9e19f1ebb3fa7956e00735db429880ec2aed4f393510a8952e4/supriya_midi-26.10b4-cp311-cp311-macosx_11_0_arm64.whl", hash = "sha256:1d51d55c6e11d051792f593df2f658c9b9d581d6d935e7278cc982b9305d77d7", size = 92897, upload-time = "2026-10-20T15:44:04.316Z" },
+    { url = "https://files.pythonhosted.org/packages/89/50/cda22240e9051ef80fadfcd1876d2c760303c94faa522f3e76ae04f2ee64/supriya_midi-26.10b4-cp311-cp311-manylinux_2_26_aarch64.manylinux_2_28_aarch64.whl", hash = "sha256:1f49394ea048ad520c95070db9a402314b79578fa2f2d419f12ea9d5e96c7319", size = 2617913, upload-time = "2026-10-20T15:44:05.544Z" },
+    { url = "https://files.pythonhosted.org/packages/e6/2a/81488ebd3826dcb16a22323eb4aacd7c3bee118968ca1c8a52d59988b1c4/supriya_midi-26.10b4-cp311-cp311-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:9490436950612825108dcdf40608b9e69c0f4ffad8bb3f549c48d43c64c8f549", size = 2759109, upload-time = "2026-10-20T15:44:07.08Z" },
+    { url = "https://files.pythonhosted.org/packages/1a/3e/f376c3511d0c88bcf9d6cc7ed132cf27c360cdbc29b9eaaebba21a1954d9/supriya_midi-26.10b4-cp311-cp311-musllinux_1_2_aarch64.whl", hash = "sha256:e4fc2491e7015b6e075ba386eaa2998e912a8e3746f7633f2370d9be2efded0c", size = 1675958, upload-time = "2026-10-20T15:44:08.57Z" },
+    { url = "https://files.pythonhosted.org/packages/c0/f7/00a7e6c953132f2a86ad13b0dd54d3177dc0caf6f3265ed43518d2b829a3/supriya_midi-26.10b4-cp311-cp311-musllinux_1_2_x86_64.whl", hash = "sha256:b039103c93fe40077668a805812a0d3b9e9b1e2889c5eb2bf162e5e949db18e3", size = 1752374, upload-time = "2026-10-20T15:44:09.874Z" },
+    { url = "https://files.pythonhosted.org/packages/f3/4c/495f20f9381a924442caa7f56070a7e2ce94641c503bf032031b0523ce8b/supriya_midi-26.10b4-cp311-cp311-win_amd64.whl", hash = "sha256:b514bfa4c80076d0c7d6df684eb88e82234bed2b828d48b6ab9515a878b54086", size = 306437, upload-time = "2026-10-20T15:44:11.365Z" },
+    { url = "https://files.pythonhosted.org/packages/bd/af/010e823746000166bcf587d949e4d1699d13487be05c36e4baad438ba788/supriya_midi-26.10b4-cp311-cp311-win_arm64.whl", hash = "sha256:0ed74db85eace842672d19c73045fcda593a432309cc754ca0d33adf1c56130a", size = 474920, upload-time = "2026-10-20T15:44:12.616Z" },
+    { url = "https://files.pythonhosted.org/packages/73/d2/933d9c4b34c120a496f8e85f547190bc21bac7bf45d096d766e0d46832bd/supriya_midi-26.10b4-cp312-cp312-macosx_10_13_x86_64.whl", hash = "sha256:ae95c449d36333eef7c1978370134667009718e58ef082e9bc446cd2c41871d3", size = 96399, upload-time = "2026-10-20T15:44:13.911Z" },
+    { url = "https://files.pythonhosted.org/packages/4b/00/66355dbe79ada9d7571974bd9fa5a603ec9d64159db793d2bc18d96be4e8/supriya_midi-26.10b4-cp312-cp312-macosx_11_0_arm64.whl", hash = "sha256:a94c0bed66089b8c041c8158fcf6bd493911d9306e13aae118188bfadd1569e0", size = 92188, upload-time = "2026-10-20T15:44:15.003Z" },
+    { url = "https://files.pythonhosted.org/packages/7c/ee/70eebe70fc6db19d89369b47b88a291888f3edbd606c20b0c2cad3eeb922/supriya_midi-26.10b4-cp312-cp312-manylinux_2_26_aarch64.manylinux_2_28_aarch64.whl", hash = "sha256:9b266795b22fa7b1871d1d2647a101c944b6b4872fd7b96a407dafac1629e6ee", size = 2617078, upload-time = "2026-10-20T15:44:16.134Z" },
+    { url = "https://files.pythonhosted.org/packages/c2/e8/0cf460724dcc5132201892d8c84d6ec057a0ff02a8e3a61dd6069f0dbc71/supriya_midi-26.10b4-cp312-cp312-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:5c9608c4294e9c84f7d065accfbfd18782e297af74b81e26e4b7651e7c93004f", size = 2758607, upload-time = "2026-10-20T15:44:17.77Z" },
+    { url = "https://files.pythonhosted.org/packages/4a/c8/6089d5e0edddc9e399582d4ab200c7ec2b15f9a22583cb7e62685c4e4d9d/supriya_midi-26.10b4-cp312-cp312-musllinux_1_2_aarch64.whl", hash = "sha256:34c66995433daf197a861fc59f382659deb7360a2ce95ce791dd9faa10309c21", size = 1674419, upload-time = "2026-10-20T15:44:19.337Z" },
+    { url = "https://files.pythonhosted.org/packages/da/39/3d867399b0356a386cd35cb06d5ee3d38cc42bbc7c61856236a4b7badabe/supriya_midi-26.10b4-cp312-cp312-musllinux_1_2_x86_64.whl", hash = "sha256:07282cbca56320f097e7c0d1bfefdae16b11a19d7f420ff6fabce5bcdaea81eb", size = 1751693, upload-time = "2026-10-20T15:44:21.053Z" },
+    { url = "https://files.pythonhosted.org/packages/1b/82/4e1a10a3be534025a77c75fce2bbee52ac19ece541aca11f6adb6799d150/supriya_midi-26.10b4-cp312-cp312-win_amd64.whl", hash = "sha256:475db02e1b60e405eed3588456d93686d302fd4b0b1a65beec171bf61a637855", size = 306453, upload-time = "2026-10-20T15:44:23.75Z" },
+    { url = "https://files.pythonhosted.org/packages/bb/9f/98c02d7b7bcaaa01adf197f1742ecaec9aeefcbf4ffa1ae1685f16e01183/supriya_midi-26.10b4-cp312-cp312-win_arm64.whl", hash = "sha256:90225c3d410e2d59edff8e1a91d89670199746c28799ccbe712f7832acf68a46", size = 473637, upload-time = "2026-10-20T15:44:25.037Z" },
+    { url = "https://files.pythonhosted.org/packages/40/32/8ca06b7bde5d78f4c3fcc3e412d4d987f2082dcec5e16266d5bfd53bb9b1/supriya_midi-26.10b4-cp313-cp313-macosx_10_13_x86_64.whl", hash = "sha256:4f3445a825c588a76586207f8b3abb8382346407b203801a2bf6dc52bea659b7", size = 96437, upload-time = "2026-10-20T15:44:26.469Z" },
+    { url = "https://files.pythonhosted.org/packages/91/f3/34f631fdd7f021bf1417efb1a6f3048a5eea856307cf8104b5a818785e17/supriya_midi-26.10b4-cp313-cp313-macosx_11_0_arm64.whl", hash = "sha256:9113874ec63350d2f37deb4fa3abf7134dc0d234fb3dd466a2998f5c9fc8e750", size = 92296, upload-time = "2026-10-20T15:44:28.08Z" },
+    { url = "https://files.pythonhosted.org/packages/ed/54/df38443479be111966108c7b2ead2f1c77b835f6515a1d0a26ec446ab25c/supriya_midi-26.10b4-cp313-cp313-manylinux_2_26_aarch64.manylinux_2_28_aarch64.whl", hash = "sha256:aa343330d359b02ee9984bec4e3d9f00e4a5951aba7139fc5d7598f12ebb7dff", size = 2617096, upload-time = "2026-10-20T15:44:29.396Z" },
+    { url = "https://files.pythonhosted.org/packages/ec/20/f6b312ed07c5b5e5e82589e008fc3cc4f6d73f30ce114f4129052a655719/supriya_midi-26.10b4-cp313-cp313-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:00ba1c18ffb811e7a31eb89fa9b0ef65104c5e73583dc230f195edea46116f64", size = 2758538, upload-time = "2026-10-20T15:44:31.017Z" },
+    { url = "https://files.pythonhosted.org/packages/03/8d/9cc292c508b22b38869d7047d1716e13d40e156e03d17cadbfe47a39224b/supriya_midi-26.10b4-cp313-cp313-musllinux_1_2_aarch64.whl", hash = "sha256:afd07fcb70ca8effa00e9a14bd292b03680e927a5e9a84e831fe5536c24c1c1e", size = 1674362, upload-time = "2026-10-20T15:44:32.492Z" },
+    { url = "https://files.pythonhosted.org/packages/3d/2b/8571261c5b0f5f8af5445f3ee3eab388b71b74776a8810fe92cc6cf366e6/supriya_midi-26.10b4-cp313-cp313-musllinux_1_2_x86_64.whl", hash = "sha256:b69fcccb9e93c092663cd8b4180558a0c87a580d4f1cf615b4328a0d31d56d50", size = 1751328, upload-time = "2026-10-20T15:44:33.829Z" },
+    { url = "https://files.pythonhosted.org/packages/37/c0/640d5c1057422dd5e20b1c07aa0e419b73c2e8481180359d1fb4877384e5/supriya_midi-26.10b4-cp313-cp313-win_amd64.whl", hash = "sha256:65a5067327fcb65098f900a6cf37411a92e02a8424d024ee1cf924d2f5c479f8", size = 306356, upload-time = "2026-10-20T15:44:35.272Z" },
+    { url = "https://files.pythonhosted.org/packages/5a/ff/2786447dce1439f3d0ca227f2b001147bdda5ffe6418040949aa26b480f2/supriya_midi-26.10b4-cp313-cp313-win_arm64.whl", hash = "sha256:90afeac68d6ed979393ac4515ccf5e3ed2797f46001b47c38d0602d6cff249d8", size = 473680, upload-time = "2026-10-20T15:44:36.601Z" },
+    { url = "https://files.pythonhosted.org/packages/f1/64/d4c6b964f95d99c050ff6245c5325bd30a220caf9aaa985a3c9a88a1bce5/supriya_midi-26.10b4-cp314-cp314-macosx_10_15_x86_64.whl", hash = "sha256:f7fc920e1c3437fef5e4ae696eb0ccad8057d373fd4083566e6e7378f1f418f0", size = 96555, upload-time = "2026-10-20T15:44:38.02Z" },
+    { url = "https://files.pythonhosted.org/packages/74/1a/b007173b5de5e687ecda0b5570637087f551784d921cccacef572dadb4ce/supriya_midi-26.10b4-cp314-cp314-macosx_11_0_arm64.whl", hash = "sha256:c3d40af2f611e8d51d74d19375731de248363f5d03ff0ca77f5f4cb8b96ec7fe", size = 92383, upload-time = "2026-10-20T15:44:39.125Z" },
+    { url = "https://files.pythonhosted.org/packages/4b/34/605e362e00f50699931d71f56358a90a8d59dec605ae8515c9c54d693f5b/supriya_midi-26.10b4-cp314-cp314-manylinux_2_26_aarch64.manylinux_2_28_aarch64.whl", hash = "sha256:f72b5f781877520c9545bfeffc5bde200e6077ccdc4d46f5e7d77d58f8aae76e", size = 2617346, upload-time = "2026-10-20T15:44:40.338Z" },
+    { url = "https://files.pythonhosted.org/packages/1c/a7/5bf75b933ae013c65c04fba17e54dee2a66626f219fdd6bd3c6b2113a438/supriya_midi-26.10b4-cp314-cp314-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:e83967c1ae5ed4069d4c431b026e819726485470567e865320b8140f921d9eb0", size = 2758892, upload-time = "2026-10-20T15:44:41.92Z" },
+    { url = "https://files.pythonhosted.org/packages/16/e2/784874de5ba3a1c027e5bf74b3140d69d3961ef2fb82b1f4386d667d9b33/supriya_midi-26.10b4-cp314-cp314-musllinux_1_2_aarch64.whl", hash = "sha256:2052bbf0e7e5df7f21c20e72a5b4736b1633cf6c3b2e3a023f896817d50764bf", size = 1674613, upload-time = "2026-10-20T15:44:44.21Z" },
+    { url = "https://files.pythonhosted.org/packages/77/3c/987b23e614a1d2341013663fc6e18131ad8355e8c1e0a1bf6e74a28544b0/supriya_midi-26.10b4-cp314-cp314-musllinux_1_2_x86_64.whl", hash = "sha256:3dab247dd537e8e695bbd92f1d5a11f6b4256d7f1a8f5cb61d904f68918ddf83", size = 1751612, upload-time = "2026-10-20T15:44:45.551Z" },
+    { url = "https://files.pythonhosted.org/packages/87/b0/56b64a36ee74cf778a5778ac3d7b5f0798f0d7fdd6749ead1c172931dd99/supriya_midi-26.10b4-cp314-cp314-win_amd64.whl", hash = "sha256:02dae87e525ba4c76d5f15ba6705c439e940e9c5f5a1180c70d2b4fed9ffe914", size = 316117, upload-time = "2026-10-20T15:44:46.995Z" },
+    { url = "https://files.pythonhosted.org/packages/27/eb/ef2e02e1f9975b2cd65d6ac8a09c14164e12cfd9da6b7c69092769e9af3d/supriya_midi-26.10b4-cp314-cp314-win_arm64.whl", hash = "sha256:15d65227567e57bf945b26a4c4d1301ae179ecbb1789ee9ba1ec7e7e6c82ea39", size = 489150, upload-time = "2026-10-20T15:44:48.254Z" },
 ]
 
 [[package]]

@@ -837,36 +837,6 @@
     },
     {
       "path": "ledfx/devices/launchpad_lib.py",
-      "name": "missing-module-attribute",
-      "concise_description": "Could not import `SystemError` from `rtmidi`"
-    },
-    {
-      "path": "ledfx/devices/launchpad_lib.py",
-      "name": "missing-attribute",
-      "concise_description": "No attribute `API_MACOSX_CORE` in module `rtmidi`"
-    },
-    {
-      "path": "ledfx/devices/launchpad_lib.py",
-      "name": "missing-attribute",
-      "concise_description": "No attribute `API_LINUX_ALSA` in module `rtmidi`"
-    },
-    {
-      "path": "ledfx/devices/launchpad_lib.py",
-      "name": "missing-attribute",
-      "concise_description": "No attribute `API_UNIX_JACK` in module `rtmidi`"
-    },
-    {
-      "path": "ledfx/devices/launchpad_lib.py",
-      "name": "missing-attribute",
-      "concise_description": "No attribute `API_WINDOWS_MM` in module `rtmidi`"
-    },
-    {
-      "path": "ledfx/devices/launchpad_lib.py",
-      "name": "missing-attribute",
-      "concise_description": "No attribute `API_RTMIDI_DUMMY` in module `rtmidi`"
-    },
-    {
-      "path": "ledfx/devices/launchpad_lib.py",
       "name": "implicit-any-attribute",
       "concise_description": "This expression is implicitly inferred to be `Any | None`. Please provide an explicit type annotation."
     },
@@ -904,21 +874,6 @@
       "path": "ledfx/devices/launchpad_lib.py",
       "name": "implicit-any-parameter",
       "concise_description": "`SearchDevices` is missing an annotation for parameter `quiet`"
-    },
-    {
-      "path": "ledfx/devices/launchpad_lib.py",
-      "name": "missing-attribute",
-      "concise_description": "No attribute `get_compiled_api` in module `rtmidi`"
-    },
-    {
-      "path": "ledfx/devices/launchpad_lib.py",
-      "name": "missing-attribute",
-      "concise_description": "No attribute `MidiOut` in module `rtmidi`"
-    },
-    {
-      "path": "ledfx/devices/launchpad_lib.py",
-      "name": "missing-attribute",
-      "concise_description": "No attribute `MidiIn` in module `rtmidi`"
     },
     {
       "path": "ledfx/devices/launchpad_lib.py",

@@ -749,7 +749,7 @@ jobs:
       VERSION: ${{ needs.plan.outputs.version }}
       SUFFIX: ${{ matrix.suffix }}
       CFLAGS: -Wno-incompatible-function-pointer-types
-      # What numpy needs. Without it, python-rtmidi is compiled for the runner's macOS.
+      # What numpy needs. Without it, what has no wheel is compiled for the runner's macOS.
       MACOSX_DEPLOYMENT_TARGET: "14.0"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
