@@ -278,7 +278,7 @@ async def test_it_is_served_with_an_etag(v2_client: Client) -> None:
     body = await response.read()
     assert json.loads(body) == build_standalone_asyncapi()
     etag = response.headers["ETag"]
-    assert etag == f'"{hashlib.sha256(body).hexdigest()}"'
+    assert etag == f'W/"{hashlib.sha256(body).hexdigest()}"'
 
     cached = await v2_client.get(
         "/api/v2/asyncapi.json", headers={"If-None-Match": etag}

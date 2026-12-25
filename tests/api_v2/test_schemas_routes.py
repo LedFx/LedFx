@@ -1609,7 +1609,7 @@ async def test_unknown_types_and_kinds(v2_client: Client) -> None:
 async def test_an_etag_saves_sending_it_again(v2_client: Client, path: str) -> None:
     first = await v2_client.get(SCHEMAS + path)
     etag = first.headers["ETag"]
-    assert etag == f'"{hashlib.sha256(await first.read()).hexdigest()}"'
+    assert etag == f'W/"{hashlib.sha256(await first.read()).hexdigest()}"'
     again = await v2_client.get(SCHEMAS + path, headers={"If-None-Match": etag})
     assert (again.status, await again.read()) == (304, b"")
     assert again.headers["ETag"] == etag

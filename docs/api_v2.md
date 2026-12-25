@@ -594,6 +594,8 @@ Settings schemas, for making forms (`?language=` for [their texts](#texts-for-pe
   hold keys LedFx doesn't know. v2 requests refuse such keys.
 - The answers change only when LedFx or its plugins do. Send the `ETag` back in
   `If-None-Match` to get a 304 with no body. `GET /translations/{language}` has one too.
+  They come with gzip if your client accepts it, and the `ETag` is the same with and
+  without it: a weak one, `W/"…"`.
 
 Behaviour worth knowing:
 
