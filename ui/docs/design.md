@@ -1,25 +1,22 @@
-# The new web UI: design
+# The web UI: design
 
-A new web UI for LedFx, in Svelte 5, Vite, TypeScript, Tailwind CSS 4 and shadcn-svelte, in the folder `ui/`. Today's UI is LedFx-Frontend-v2, a repository of its own.
+LedFx's web page, in Svelte 5, Vite, TypeScript, Tailwind CSS 4 and shadcn-svelte, in the folder `ui/`. The page of LedFx 2, from the
+repository LedFx-Frontend-v2, is now the *classic page*: see [How it ships](#9-how-it-ships).
 
 ## 1. Why, and what for
 
-It is to be cohesive, modern, understandable, data-driven and easily maintained. Today's UI grew with LedFx over years, and showed what
-people need. It came before LedFx had schemas for everything, API v2, or ids that aren't names. This one starts from those, and lives in
-LedFx's repository, so that both change together.
+It is to be cohesive, modern, understandable, data-driven and easily maintained. It is built on LedFx's schemas for everything, on API v2, and on
+ids that aren't names. It lives in LedFx's repository, so that both change together.
 
 - **Goals:** someone new gets from "LedFx is running" to "my strip reacts to music" without the docs. A new effect or device type in
   LedFx appears here with no change here. An API change that breaks the UI fails `npm run verify`, not a user.
-- **Not goals:** everything today's page can do, in the first release; a plugin system; Electron; supporting LedFx releases before API v2.
+- **Not goals:** a plugin system; Electron; supporting LedFx releases before API v2.
 - **Would be a failure:** hand-built forms per effect, or an id made from a name.
 
-## 2. Approaches considered
+## 2. A single page, with a router of its own
 
-| | What | For | Against |
-|---|---|---|---|
-| **A. Vite single-page app (chosen)** | Svelte and Vite, a small typed hash router, static files | Little to learn and to maintain. The output fits LedFx's fixed routes as they are | A router of our own, about 100 lines |
-| B. SvelteKit with the static adapter | Kit's routing, hash mode | A known structure | Its server features are dead weight here, and it wants to own the output layout |
-| C. Rework LedFx-Frontend-v2 | Change the React UI in place | Nothing to catch up on | Every page would change anyway, for the new ids, API v2 and forms from schemas |
+Vite builds static files, which fit the fixed routes that LedFx serves. The router is small and typed, and uses the part after `#`
+(`src/lib/router.svelte.ts`). SvelteKit isn't used: its server features would be dead weight here, and it wants to own the output layout.
 
 ## 3. Information architecture
 
@@ -63,7 +60,7 @@ Wide screens have a side bar; phones have a bar at the bottom with the same item
 - **Lighting desk:** *Add* → what it does (press a pad, give a color, be a lamp) → which lights → press that button or move that fader on the desk, and its numbers fill in. The channel that rises most counts; of a lamp the others are the ones after it.
   Above the list: which universes come in, and one switch that gives the lights back to LedFx.
   A link that an older LedFx stored and can't use can only be removed. One that it shows but no longer takes opens with the reason at the control when you change or switch it.
-- **Make your own:** a light's effects lead to a page with LedFx's ready-made ones (`GET …/effect-recipes`) and, above them, the saved ones: run on a light, rename, duplicate, remove. Choosing a ready-made one saves a copy at once under a free name and offers a light; only the one whose page led there is chosen already. A saved effect is an effect type, so presets and scenes work as for any other. They have no pictures: that takes LedFx's renderer, and a draft of LedFx's needs a light.
+- **Make your own:** a light's effects lead to a page with LedFx's ready-made ones (`GET …/effect-recipes`) and, above them, the saved ones: run on a light, rename, duplicate, remove. Choosing a ready-made one saves a copy at once under a free name and offers a light; only the one whose page led there is chosen already. A saved effect is an effect type, so presets and scenes work as for any other. The ready-made ones show a short film; saved ones have no picture.
 - **The effect editor** (`#/effect-editor/<light>/<effect>`, `src/lib/builder` and `src/lib/components/builder`) changes what a saved effect is made of. It opens from the light that runs it, or asks for one. After a reload, from a bookmark or with Back it only reads: *Show it on …* puts it on the light. *Somebody else saves it too:* with nothing unsaved the page goes on from their version, else it says so and asks before it takes that version's place.
   - *LedFx draws it.* The page keeps a draft (`…/effect-drafts`) as what is on the screen, so the light and its preview show each change. The light's own effect goes on when the page is left, when somebody chooses something else for that light, or when nobody has renewed the draft for 150 s. The page says which of them it was, and how to go on. A light's card and page say that somebody is trying something out.
   - *Dials first, layers behind one button.* The dials are what a light's settings show. A layer is one of LedFx's node types with how it mixes with those below; its form is made from the type's schema (`GET …/effect-node-types`), so a new type needs no change here.
@@ -71,7 +68,7 @@ Wide screens have a side bar; phones have a bar at the bottom with the same item
   - *The document stays as it was.* `wire.ts` reads it as layers only when writing it gives the same document again. One that is built otherwise runs, and the page says that it can't be changed here.
   - *Undo* is one step for each change that somebody would name, and says what it takes back.
   - It starts with the settings that its light has. Saving changes the effect wherever it is used, and says where first. The light's settings can also be kept in the effect without opening the editor.
-  - *Not in it yet:* how loud each source is at the moment, a test beat, a draft without a light, which settings are dials, and beginning with nothing.
+  - *Without music* a test beat shows what follows the sound, and while a sound can be chosen, a meter shows how loud it is now.
 - **Presets:** tiles above the settings of an effect: the defaults, then your own, then LedFx's. Each shows its colors, unless the effect has none to
   choose. The one that equals the settings now is checked; your own can be renamed and removed, in the menu of the presets, while it is. *Save as preset* under a name you have replaces it.
 - **Gradients:** the picker shows your own and LedFx's first. *Change* opens a bar with draggable stops over one color area.
@@ -79,14 +76,13 @@ Wide screens have a side bar; phones have a bar at the bottom with the same item
   that have it show below. A new name is saved on a button. *Remove* there and in a picker asks in one dialog. LedFx removes none that a light, a scene, a preset or a saved effect uses, and the dialog shows them by name; the setting that a picker removes it from keeps the look.
 - **Scenes:** *Save as scene* (on Lights and Scenes) → name it and pick its lights; one that is off goes dark in the scene → a card with a stripe per light → press
   to start. Playlists show before there is a scene, and say that they need one. The one the lights show now is marked, as LedFx says it (`active`). When a light didn't get its part, a message says which and why. Removing a scene, a light or a device first says by name what goes or changes with it, as LedFx works it out. Playlists put scenes in order, with times.
-- **Audio input:** Audio → choose the input → a live spectrum beside it, and in words whether LedFx hears sound, silence, or isn't listening because no light
-  needs sound → the minimum volume and the delay below, the analysis under *Advanced*. LedFx doesn't send its volume, so there is no level to draw the minimum
-  on. When LedFx can't listen, a banner on every page says why and links here.
+- **Audio input:** Audio → choose the input → a live spectrum beside it, how loud it is, with a mark up to which it counts as silence, and in words whether LedFx hears sound, silence, or isn't listening because no light
+  needs sound → the minimum volume and the delay below, the analysis under *Advanced*. When LedFx can't listen, a banner on every page says why and links here.
   *Add a sound server* searches for Sendspin, or takes the address of a Sendspin server or a Snapserver, and LedFx listens to it at once. A server's settings are behind its input.
 - **Color pads:** a page of its own (`#/pads`), reached from the header of *Scenes* and from the lighting desk's dialog. *New set of pads* → name it and pick its lights → its page: the grid of pads, and beside it the lights, live. The pad that is on is marked, wherever it was pressed,
   and pressing it again gives the lights their own colors back. A light can be in one set, so choosing it moves it. The API calls it a pad set; the code, API v1 and config.json call it a venue, and no text shows that.
 - **What plays:** Audio names the track with its cover, when its source tells LedFx. Behind it is what the lights do with it: take the colors of the cover, run artist and title across a matrix, show the cover.
-- **Silence and bands:** on *Audio*, below the input: a scene for when the sound stops, and how LedFx splits the sound.
+- **Silence and bands:** on *Audio*, below the input: what the lights do when the sound stops (dark, a scene, or left to another program), and how LedFx splits the sound.
 - **Log:** from *Settings*. The newest line is at the bottom and stays in sight. It connects again by itself after LedFx was gone.
 - **Settings:** groups of rows from the core schema. A setting that needs a restart says so (LedFx lists them beside the schema), and one restart button collects them.
  - **Backup:** an export leaves passwords and keys out unless asked. After an import, the page names what has to be entered again, and which settings LedFx kept. When LedFx couldn't read its config, every page says so and leads here.
@@ -146,7 +142,7 @@ The focus stays on a button that changes what it does. When a button goes with w
 All colors are CSS variables in `src/app.css`, under shadcn's names. Components never name a color.
 
 **Pictures of effects.** `npm run effects:pictures` runs every effect of a LedFx checkout on dummy lights to a made-up beat, and records what it
-renders: one moment of a matrix effect, or two seconds of a strip from top to bottom. They are one file of 69 kB. An effect without a picture (a new one, or
+renders: one moment of a matrix effect, or two seconds of a strip from top to bottom. They are one small file. It also records a film of each ready-made effect. An effect without a picture (a new one, or
 one that needs another light) shows its name on a dark tile, so nothing breaks when LedFx is newer than the pictures.
 
 ## 5. Data-driven screens
@@ -226,8 +222,7 @@ v2 websocket ──► notices ──► which part of the store is stale → re
   | 512×512 | 197 KB | 0.21 ms | 120 | 11 % |
   | Strip of 65,535 | 3 KB | 0.14 ms | 120 | 8 % |
 
-  Before LedFx made them smaller, 512×512 took 0.56 ms and came to 110 a second. Not
-  measured with a GPU, on a phone, or over Wi-Fi.
+  Not measured with a GPU, on a phone, or over Wi-Fi.
 
 ## 7. Ids
 
@@ -237,7 +232,7 @@ LedFx's ids say nothing about a name (`dev_…`, `vrt_…`, `scn_…`), and a de
 - `DeviceId` and `VirtualId` are different TypeScript types, so passing one for the other doesn't compile.
 - A device's own light is the one whose `is_device` is the device's id. A light's devices come from its segments; the segment id `gap` is no device.
 - Ids in URLs are percent-encoded. An unknown one shows *not found* with a link home, since old bookmarks will break.
-- The browser stores no ids so far. When it does, the store must be rewritten from the migration report.
+- The browser stores no ids (`src/lib/state/preferences.svelte.ts`). If it ever does, the store must be rewritten from the migration report.
 - The end-to-end tests run on a config with opaque ids, where every device id differs from its light's.
 
 ## 8. Types and the API

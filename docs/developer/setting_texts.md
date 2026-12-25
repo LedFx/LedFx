@@ -32,8 +32,9 @@ then the user and password or the **Access token**, then the rest.
   there is no usual one.
 - Under **Advanced** is also what somebody with one ordinary controller never touches.
 
-After a change, make [the catalogue](translations.md) and the API's schemas again, and look
-for the old name in `docs/`.
+After a change, make [the catalogue](translations.md#the-catalogue) and
+[the API's schemas](developer.md#the-v2-openapi-spec) again, and look for the old name in `docs/`.
+`tests/api_v2/test_schemas_routes.py` holds what a machine can check of these rules.
 
 ## The words
 

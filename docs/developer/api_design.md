@@ -26,6 +26,8 @@ purpose, with the reason. What the routes do is in [the API v2 reference](../api
    `previous`, not `prev`.
 3. **One kind of thing, one collection.** Built-in items and the user's are in the same one,
    the built-in first, and `builtin` tells them apart. Changing a built-in one is a 409.
+   Pictures (`/assets`) do it in another way: the user's come first, `source` tells them apart, and
+   deleting a built-in one is a 422.
    If an id works in two places of the API, both places name the same collection.
 4. **Below another thing only what belongs to it.** Something that has an id of its own and can
    be without a parent is at the top, and refers to others by id (`virtual_id`). A draft of an
@@ -33,7 +35,8 @@ purpose, with the reason. What the routes do is in [the API v2 reference](../api
    are enough.
 5. **Two paths differ in more than one letter.** `/effect` next to `/effects` invites mistakes.
 6. **A fixed word may stand where an id goes only if it can't be an id.** The ids that LedFx
-   makes have a prefix (`vrt_…`), so `/virtuals/clear-effects` is safe.
+   makes for what it stores have a prefix (`vrt_…`), so `/virtuals/clear-effects` is safe. The id
+   of a built-in effect is a word, so a word below `/effects` must be none of those.
 7. **What is identified by a URL or a file path is asked for in the query**
    (`/images/content?src=…`), as its slashes don't fit into a path.
 
@@ -54,7 +57,8 @@ purpose, with the reason. What the routes do is in [the API v2 reference](../api
 - `PUT`, `PATCH` and `DELETE` can be sent twice without harm. `DELETE` of an unknown id is a 404,
   but a 204 for what also ends by itself, such as a flash: it may have ended just now.
   Ending a singleton that isn't there, such as a test pattern, is a 204.
-- What a `PUT` turns on, a `DELETE` ends. There is no `"enabled": false`.
+- What a `PUT` turns on, a `DELETE` ends. Its body has no `"enabled": false`.
+  Settings that a `PATCH` changes may have an `enabled`, such as those of the silence scene.
 - `Location` is in the answer when the new item has a `GET`, so also when a verb makes it:
   `POST /virtuals/{virtual_id}/duplicate`.
 
@@ -64,6 +68,9 @@ First look for a thing that the action makes, changes or ends. "Pause" is a fiel
 (`PATCH /playlist-player`), "clear the effect" is `DELETE …/effect`. When nothing fits, use
 `POST /things/{thing_id}/verb`, or `POST /things/verb` for many at once. The last segment is a
 verb, with its noun if it needs one: `activate`, `copy-effect`.
+
+`POST /now-playing/pause` is an action although "pause" is a field elsewhere: LedFx only asks
+another program's player, and that one says what came of it.
 
 LedFx is a player, so it has more actions than a shop has. Bending each into a noun
 ("activations") would only hide what happens.
@@ -98,7 +105,8 @@ A kind of thing has one of the two.
 - A list is a JSON array. LedFx has tens of things, not millions, so there are no pages. A list
   that has a state of its own, such as whether a search runs, is an object with `items`.
 - A field that names another thing ends in `_id` or `_ids`. That holds for effects too: `effect_id`.
-  Only what is an effect or a device itself has a `type`: `{"type": "rainbow", "config": {…}}`.
+  `type` is for the kind of the thing itself: `{"type": "rainbow", "config": {…}}`. A preset is
+  named by both, `type` and `preset_id`, as every effect type has a preset `reset`.
 - A number with a unit ends in it: `duration_s`, `ramp_ms`, `size_px`. The settings in a `config`
   and in `/config` keep the names that they are stored by, such as `min_frequency`. Their unit is in
   their help and in their schema.
@@ -121,24 +129,12 @@ added beside it, and the old one is marked `deprecated`.
 
 ## Where the rules come from
 
-| Rule | Google AIP | Microsoft Azure | Zalando | GitHub, Stripe, Spotify | LedFx |
-|---|---|---|---|---|---|
-| Collections plural | must (122) | must | must | yes | yes |
-| Segments | camelCase | kebab-case preferred | kebab-case | mixed | kebab-case |
-| Singletons | singular (156) | not looked at | a collection of one | Spotify: `/me/player` | singular |
-| Actions | `POST …:verb` (136) | `POST …:verb` | none, only nouns | `POST …/verb` | `POST …/verb` |
-| Own id: at the top | by hierarchy (122) | not looked at | yes (145) | mixed | yes |
-| `PUT` replaces the whole | `PATCH` preferred (134) | `PUT` or `PATCH` | must | mixed | yes |
-| Lists | object | object | object | GitHub: array | array |
+Mostly from the guidelines of [Google](https://google.aip.dev/general),
+[Azure](https://github.com/microsoft/api-guidelines/blob/vNext/azure/Guidelines.md) and
+[Zalando](https://opensource.zalando.com/restful-api-guidelines/). LedFx departs from all three
+in two points, on purpose:
 
-Read on 2026-12-23: Google's [AIP-122](https://google.aip.dev/122),
-[134](https://google.aip.dev/134), [136](https://google.aip.dev/136) and
-[156](https://google.aip.dev/156), the
-[Azure guidelines](https://github.com/microsoft/api-guidelines/blob/vNext/azure/Guidelines.md),
-[Zalando's](https://opensource.zalando.com/restful-api-guidelines/), and the references of
-[GitHub](https://docs.github.com/en/rest), [Stripe](https://docs.stripe.com/api) and
-[Spotify](https://developer.spotify.com/documentation/web-api).
-
-LedFx departs from all three guidelines in two points, on purpose. An action follows a slash, as at
-GitHub, Stripe and Spotify, because v2 has had it so everywhere. A list is an array, because an object
-helps mainly with pages, which LedFx doesn't need.
+- An action follows a slash, as at GitHub, Stripe and Spotify. Google and Azure have a colon
+  there, and Zalando has no actions.
+- A list is an array, not an object with the array in it. The object helps mainly with pages,
+  which LedFx doesn't need.

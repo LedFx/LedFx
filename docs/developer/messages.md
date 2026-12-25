@@ -24,13 +24,16 @@ raise Conflict(Message("light_not_active", '"{name}" is not active', name=virtua
   `ledfx/errors.py`, in a `Trouble`, as `told=` of an output's error, and
   wherever a parameter, a field or a result has the type `Told`. Give a new one
   that type too.
+- In a validator, raise `BadValue(Message(…))`, not a `ValueError` with a text. The key is
+  then the `type` of the refused field in v2's answer.
 - To pass on what another error said, take its `told`, not its `detail` or
   `str()`: these have the English only.
 - A sentence that is said in several places is a `Sentence`, written once and
   called with its values. `NotFound` and `UnknownId` have theirs in
   `ledfx/errors.py`, by kind: a new kind needs a line there.
 
-The API v1 answers and the log have the English, as before.
+API v1 and the log have only English, and in places other words than v2: `with_ids` of a
+`LedFxError` and `v1_text` of a `BadValue` hold them. v1's stay as they are.
 
 ## Choosing a key
 
@@ -49,7 +52,9 @@ English can change, the key can't.
    sentences never share one, also when they are about the same trouble.
 5. If the sentence says what to do about it, the key still names what is wrong:
    `serial_port_not_opened`, not `plug_in_device`.
-6. If the meaning changes, it is a new sentence with a new key. If only the wording
+6. No name of one of pydantic's errors, such as `string_too_short`: clients find those in the
+   same place as the keys.
+7. If the meaning changes, it is a new sentence with a new key. If only the wording
    changes, the key stays.
 
 ## Thinking of the translator
@@ -70,6 +75,8 @@ A translator sees the key, the English and the names of the values, and nothing 
   through `url_for_log`, which leaves out a login.
 
 ## What holds it
+
+After you add or change a sentence, make [the catalogue](translations.md#the-catalogue) again.
 
 `tests/test_messages.py` checks the keys and the values. It also counts the
 sentences that have no key yet, by file, in `tests/plain_sentences_allowlist.txt`.

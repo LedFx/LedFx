@@ -12,21 +12,18 @@ it names are in `ledfx/loop_thread.py`.
 | Main loop | `LedFxCore.loop` (`ledfx/core.py`): the API, WebSocket clients, integrations' handlers, timers | The registries (virtuals, devices, effects, scenes, integrations), `ConfigStore.data`, the Virtual and Device lifecycle (create, activate, update, delete), every asyncio object, and the now-playing state. |
 | Drawing thread | One for each core: `LedFxCore.drawing` (`ledfx/drawing.py`), thread `Drawing`. It runs while something is drawn: see [Drawing](#drawing) | Produces frames only: runs the steps of time-based effects, assembles each virtual's frame, flushes it to the devices, submits previews. |
 | Sender threads | One per active device whose sends can wait (`Device.SENDS_CAN_WAIT`): `FrameSender` in `ledfx/devices/frame_sender.py`, thread `Sender: <device name>` | Send the newest frame through the device's output, so that a serial line, a TCP connection or a DTLS stream doesn't hold up the drawing. |
-| Audio producers | The PortAudio callback, `AudioInputSource._audio_sample_callback` in `ledfx/effects/audio.py`; or the Sendspin stream's own thread and loop in `ledfx/sendspin/stream.py` | Analyse audio and notify subscribers (`_invoke_callbacks`). They report to the loop through a crossing, such as `SilenceSceneController.report_volume`. |
+| Audio producers | Whoever has a block of sound calls `AudioInputSource._audio_sample_callback` (`ledfx/effects/audio.py`): PortAudio's thread, or the thread of the Sendspin or Snapcast stream, which has a loop of its own (`ledfx/sendspin/stream.py`, `ledfx/snapcast/stream.py`). Sound from a browser comes on the main loop (`ledfx/api/web_audio.py`) | Analyse audio and notify subscribers (`_invoke_callbacks`), so an effect's `audio_data_updated` can run on any of these. They report to the loop through a crossing, such as `SilenceSceneController.report_volume`. |
 | Foreign library threads | paho (`MqttClient` in `ledfx/integrations/mqtt.py`, used by the MQTT and MQTT_HASS integrations), WinRT events (`ledfx/nowplaying/providers/smtc.py`), pystray and Cocoa (`ledfx/__main__.py`, `ledfx/mac_tray.py`) | Adapters: copy the library's data and hand it to the loop. audio-hotplug is created with `loop=` (`LedFxCore._start_audio_device_monitor`), so its callback already runs on the loop. |
 | Executor | `LedFxCore.thread_executor`, also the loop's default executor (`run_in_executor`, `asyncio.to_thread`) | Blocking I/O: files, sockets, HTTP. The loop applies the result, after checking it is still current (a generation check): see [Blocking I/O off the loop](#blocking-io-off-the-loop). |
+| Small pools | `AssetWork` in `ledfx/assets.py` (two threads, `pictures`), `PreviewSampler` in `ledfx/preview.py` (one, `preview`), the silence scene's journal in `ledfx/silence_scene.py` (one, `silence-journal`) | Work that would fill the executor or slow the drawing down, or whose writes must stay in order. |
 | Name lookups | A daemon thread for each host name (`ledfx/name_lookup.py`), thread `name lookup` | Ask the system for a host's address. LedFx's exit waits for the executor, but not for these: see [Name lookups](#name-lookups). |
 
 ## Crossing to the loop
 
 Only these hand work from another thread to the loop:
 
-- `call_on_loop(loop, fn, *args)` from `ledfx/loop_thread.py`. It drops the
-  call (with a debug log) once the loop has closed, where
-  `loop.call_soon_threadsafe` raises.
-- `start_on_loop(loop, coro)` from `ledfx/loop_thread.py` to start a
-  coroutine and forget it: it keeps the task until it finishes and logs
-  what it raises.
+- `call_on_loop(loop, fn, *args)` for a call, and `start_on_loop(loop, coro)`
+  for a coroutine to start and forget: see [Helpers](#helpers).
 - `asyncio.run_coroutine_threadsafe(coro, loop)` for a coroutine whose
   result the caller waits for.
 - `Events.fire_event` (`ledfx/events.py`): safe from any thread; each
@@ -62,7 +59,8 @@ can use it:
   never runs `fn` inline, even when the caller is already on the loop:
   `fn` always runs after the caller returns to the loop, so a caller
   holding a lock or iterating a list is never re-entered, and calls run
-  in the order they were made. `MqttClient` uses it for paho's callbacks.
+  in the order they were made. Once the loop has closed, it drops the call
+  with a debug log, where `loop.call_soon_threadsafe` raises.
 - `Generation`: `next()` starts a new generation and returns its
   `GenerationTicket`; `current()` reads the ticket in progress without
   advancing; `ticket.is_current()` says whether no newer generation has
@@ -280,9 +278,10 @@ on the loop. The device never opens or closes it itself.
   output, and stops it first in `_disconnect`. Its task on the loop asks
   the device every `CHECK_PERIOD_S` (5 s) whether it still streams, only
   while it gets frames. It reports the output lost when the device
-  restarted, or stopped streaming while it did not answer or LedFx was
-  paused. A device that stops from one answer to the next was turned off,
-  or taken over by another app, and is left alone. A Govee can't tell
+  restarted, or stopped streaming while it did not answer or got no frames
+  (LedFx was paused, or the sends failed). A device that stops from one
+  answer to the next was turned off, or taken over by another app, and is
+  left alone. A Govee can't tell
   whether it streams: it is reported when it answers that it is on after
   three questions without an answer. An answer that can't be read changes
   nothing.
@@ -443,30 +442,26 @@ for a step of an effect to end.
   zone in the executor, then connects only while its `OpenAttempt` is
   current: a deactivate or config change during a zone start that takes
   seconds stops the zone instead of streaming to it.
-- `OutputSupervisor` (`ledfx/devices/output_supervisor.py`): the one
-  place a device's output is opened and closed, on the loop; see
-  [Device output](#device-output).
-- `AddressLookupDevice.resolve_address` (`ledfx/devices/__init__.py`):
-  a networked device's address refresh, through `apply_if_current`.
 - `ImageAsset` (`ledfx/effects/utils/image_asset.py`): the image
   effects ask for their image when they first render, the executor reads
   it and makes its frames, resized to the matrix, and the loop hands it to
   the effect under `Effect.lock` while the request is current; a superseded
   load is closed. The effect draws nothing until its first image arrives,
   and its last frames until new ones are made (for new rows, say).
-- The asset, thumbnail and image cache routes (`ledfx/api/assets*.py`,
-  `ledfx/api/cache_images*.py`): each hands its file and picture work to
-  `asyncio.to_thread`, or, to make a thumbnail or a list, to the two
-  threads of `core.asset_work` (`AssetWork`): decoded pictures take much
-  memory. Requests can then overlap, so `ledfx/assets.py` holds a lock
-  while a folder is made or removed, and one while a metadata cache is read
-  and written back. Lists and deletes wait for their turn on the loop
-  (`AssetWork.metadata`), so that they don't fill the executor. A
+- The asset, thumbnail and image cache routes (`ledfx/api/assets*.py` and
+  `ledfx/api/cache_images*.py` in v1, `ledfx/images.py` for v2): each hands its
+  file work to `asyncio.to_thread`, and what decodes pictures (a thumbnail, a
+  list, an upload) to the two threads of `core.asset_work` (`AssetWork`), as
+  decoded pictures take much memory. Requests can then overlap, so
+  `ledfx/assets.py` holds a lock while one of the user's files is read, written
+  or removed, or a folder made or removed, and another while a metadata cache is
+  read and written back. v1's lists and all deletes wait for their turn on the
+  loop (`AssetWork.metadata`), so that they don't fill the executor. A
   thumbnail made from a picture that an upload replaced meanwhile is not
   kept in the cache.
-- `MqttClient` (`ledfx/integrations/mqtt.py`): paho's `on_connect` and
-  `on_message` hand the client and its data to the loop and do nothing
-  else. The loop drops a call from a client that is no longer the current
+- `MqttClient` (`ledfx/integrations/mqtt.py`): paho's callbacks (`on_connect`,
+  `on_message` and so on) hand the client and its data to the loop and do
+  nothing else. The loop drops a call from a client that is no longer the current
   one: each client started gets a ticket, and a stop or a newer start
   ends it. A client is stopped (`disconnect`, then `loop_stop`, which
   joins paho's thread) on a daemon thread of its own, not the executor:
@@ -526,7 +521,8 @@ for a step of an effect to end.
   for a moment isn't listed. So a sound card that comes back with a new number, and
   without a notice from the system, stays silent until the device list is refreshed
   or somebody chooses an input.
-  An open that fails after a choice of another input is tried on in the same way.
+  If another input is chosen while the first is away, and it doesn't open either,
+  LedFx goes on trying that one in the same way.
   PipeWire sends nothing to a stream that nobody has linked to a source, and would
   link a new one to the default source. So on Linux a quiet stream that is open
   counts only where LedFx knows that PipeWire has no part in it: on a sound card

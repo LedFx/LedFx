@@ -1,66 +1,22 @@
-# Silence Scene Recovery
+# What LedFx does in silence
 
-Silence-scene handling is backend-only and disabled by default. Configure it in
-`config.json` or through `PUT /api/config`:
+When the sound stops for long enough, LedFx can start a scene, make the lights dark, or let go of
+them. When the sound is back, the lights go on with what they did before. The code is
+`SilenceSceneController` (`ledfx/silence_scene.py`). For people it is under
+[Sound and silence](../settings/directing_audio.md#when-the-sound-stops).
 
-```json
-{
-  "silence_scene": {
-    "enabled": true,
-    "scene_id": "quiet-room",
-    "timeout_seconds": 5.0
-  }
-}
-```
+This page also has [Lights off](#lights-off), as it shares much of the code.
 
-`scene_id` is a scene key from `scenes`; it may be `null` while the feature is
-disabled or when no silence scene is selected. With the feature enabled and no
-scene selected, the timeout still applies: all virtual effects are cleared and
-the virtuals are deactivated, and the lights stay dark (see below). `timeout_seconds` must be finite and non-negative.
-The existing filtered audio volume and `audio.min_volume` are the only acoustic
-threshold: values strictly greater than the threshold are active, and values at
-or below it are silent. Missing measurements remain unknown until a sample or
-source lifecycle event arrives.
+## Settings
 
-`GET /api/config` includes the typed settings. `GET /api/info` includes a
-`silence_scene` status object with enabled state, selected scene, timeout,
-current audio classification, pending timeout, active override, restoration,
-and recovery-journal status. When no scene is selected, each virtual emits its
-normal final zero-pixel visualization frame before deactivation.
-WebSocket clients may subscribe to `silence_scene_entered` and
-`silence_scene_exited`. These are signal-only events; clients can fetch current
-status or virtual configuration as needed.
+They are in `config.silence_scene`. v1 reads them with `GET /api/config` and changes them with
+`PUT /api/config`, v2 with `GET` and `PATCH /config`:
 
-## Runtime Behavior
-
-A continuous silent classification starts one monotonic timeout. Activity cancels
-the pending timeout and restores the captured state immediately if an override
-is active. Sendspin stream end, pause metadata, established-connection
-loss, and audio watchdog timeout feed the same controller. An established
-Sendspin connection with no active stream is silent; stream start or reconnection
-does not claim activity. Classification remains unknown until measured volume is
-available, and the first received chunk also clears idle silence if a stream-start
-notification was missed. Source initialization and device changes alone do not
-count as silence.
-
-Before changing runtime state, the controller captures every virtual's actual
-active effect type/configuration and active state, plus playlist runtime state.
-When a scene is selected, it uses the normal scene manager/action implementation
-with persistence disabled, so `activate`, `forceblack`, `stop`, and `ignore`
-retain their usual meaning without writing temporary effects to virtual
-configuration. With no scene selected, it clears effects and deactivates all
-virtuals instead. Activity restores the captured virtual and playlist state in
-either mode.
-
-Playlist recovery captures the playlist ID, current position, shuffle order,
-runtime-resolved items, runtime mode/timing overrides, sampled duration, and
-remaining time. Playlist progression is paused during the override and resumes
-without reactivating the current playlist scene.
-
-## Settings in v2
-
-v2's `GET` and `PATCH /config` have one `action` in the place of `scene_id`, and
-`timeout_s` in the place of `timeout_seconds`:
+| v1 | v2 | |
+|---|---|---|
+| `enabled` | `enabled` | Off by default |
+| `timeout_seconds` | `timeout_s` | How long it has to be silent: 5 seconds by default, or any number from 0 on |
+| `scene_id` | `action` | What happens then |
 
 ```json
 {
@@ -72,160 +28,166 @@ v2's `GET` and `PATCH /config` have one `action` in the place of `scene_id`, and
 }
 ```
 
-The other two are `{"type": "dark"}`, which is no scene in v1, and
-`{"type": "let_go"}`, which v1 doesn't have. A `PATCH` replaces `action` as a
-whole. Switching `enabled` off keeps it, but deleting the chosen scene switches
-`enabled` off and leaves `dark`.
+The other two actions are `{"type": "dark"}` and `{"type": "let_go"}`. In v1, `scene_id: null` means
+dark. v1 doesn't know `let_go`: it shows `null` then, too. Sending that back changes nothing, and a
+scene chosen in v1 replaces `let_go`.
 
-`config.json` keeps `scene_id`, with `let_go` beside it for v2 alone. While
-LedFx is to let go of the lights, v1 shows `scene_id: null`, as for dark. Sending
-that back changes nothing; a scene chosen in v1 replaces `let_go`.
+Deleting the chosen scene switches `enabled` off. Otherwise the lights would go dark, which
+nobody asked for.
 
-## Staying Dark
+What happens now is in `silence_scene` of [`GET /api/info`](../apis/api.md), and of v2's
+`GET /system`. v1's events `silence_scene_entered` and `silence_scene_exited` come for all three
+actions, and have no fields.
 
-With the action `dark`, the lights stay black until the sound is back or somebody
-starts a scene or a playlist. Many go back to something of their own when no frame comes: a WLED
-after 2.5 s, unless its owner set another timeout. LedFx keeps these on and sends
-them black every 0.25 s (`ledfx/keep_sending.py`), which beats any timeout of 0.3 s
-or more: WLED, UDP Realtime with a timeout, DDP, E1.31, Art-Net, Open Pixel Control,
-OSC, Adalight, Hue, Govee and Twinkly. The other kinds stay black by themselves
-(`Device.stays_black`), so LedFx closes them. A light that was off before the silence
-stays off.
+## What counts as silence
 
-An effect that somebody sets, changes or clears concerns its virtual alone: the other
-lights stay dark, and what they showed comes back with the sound, the playlist too.
-That virtual leaves the recovery journal, so it then stays as it was left. Cleared
-again in the silence, its light goes dark again. A temporary effect changes nothing
-that comes back.
+Two things say whether it is silent:
 
-A color pad lights no light by itself in the dark. A light without an effect shows
-the pad that is on once the sound is back.
+- **The volume.** LedFx smooths it. It is silent at `audio.min_volume` or below. That is the
+  setting that effects go by, so don't add a second threshold.
+- **The source.** A Sendspin server says that it paused or that its stream ended. A connection that is
+  lost, a server that sends nothing any more, and a Sendspin or Snapcast server that can't be opened
+  are silence, too. While the source says so, the volume doesn't count. When it plays again, it
+  only takes that back, and the volume decides.
 
-LedFx's pause (`sending_paused` in v2) does the same while "Deactivate to black" is on. A scene's black light
-(`forceblack`) runs a black effect, which sends frames anyway. A light whose effect is
-cleared (`stop`) or that is switched off is given up, for something else to light it.
+Before LedFx has heard anything, and after a change of the input, it is not known: `audio_silent` is
+`null`. That stops a timeout, but doesn't end what the silence began. So a new input alone
+neither darkens the lights nor lights them.
 
-## Letting Go of the Lights
+While `enabled` is on, the controller listens to the audio, so the stream stays open without an
+effect that needs it.
 
-With the action `let_go`, LedFx stops sending after the timeout in place of
-activating a scene. Another program, or the light itself, lights it until the sound
-is back:
+## What happens
 
-- WLED, UDP Realtime, Hue, Govee and Twinkly go back to what they do by
-  themselves, with no black frame before. A UDP receiver told to wait for ever
-  (a timeout of 255) doesn't, and gets one.
-- LIFX and Zengge are turned off and a Launchpad goes blank, as whenever LedFx
-  closes them. They don't get back what they showed before LedFx.
-- Every other kind gets one black frame, or would keep its last one. A WLED added
-  as a DDP, E1.31 or Art-Net device is one of these, as LedFx can't tell that it
-  is a WLED: it is black for the few seconds until its own effect returns.
+1. The silence begins, and the timeout starts. Sound stops it.
+2. The controller notes what every virtual runs and where the playlist is, and writes that to the
+   [recovery journal](#recovery-journal). Nothing changes before the journal is on the disk. If it
+   can't be written, nothing happens at all.
+3. It pauses the playlist, and starts the scene or clears every effect. Neither is stored: the
+   virtuals' own effects stay in `config.json`.
+4. With the sound, the virtuals and the playlist come back. The playlist goes on in the middle of its
+   item, and doesn't start that item's scene again.
 
-The effects and the previews go on, and the active playlist waits. Nothing has to
-be restored, so there is no recovery journal. `Device.let_go` closes the output of
-a device that stays in use; `DeviceManager` does it for all, also for one added
-meanwhile. A test pattern still shows on a light that is let go.
+`let_go` changes no effect, so it needs no journal.
 
-An effect, a scene or a playlist that somebody starts takes all lights back at
-once, through v1, v2 or an integration. So do a virtual that is switched on, a
-flash, a forced color, a color pad, and a DMX wash that changes to
-something lit (a desk that goes on sending the same wash doesn't count). What
-nobody does takes nothing back: the end of a temporary effect, or the playlist's
-own steps. Neither do a change of the brightness, LedFx's pause, a cleared effect
-and a deleted device or virtual: they show once the lights are back.
+Changing the action or switching `enabled` off brings everything back first. If it is still silent, a
+new timeout starts.
 
-As after a silence scene, the playlist then stays paused, except after a skip. The
-lights stay taken until the next silence. `lights_let_go` in v2's `GET /system`
-says whether they are let go now.
+### When somebody does something meanwhile
 
-After a restart in the silence, the lights come on until the timeout is over.
+What somebody does with a scene, an effect or a playlist wins. During the timeout, it ends that:
+LedFx then does nothing until the sound has been back. Later, the controller gives up what was to come
+back, and the lights stay as they are now, also when the sound is back. Two things are different:
 
-## Lights Off
+- A skip in the playlist doesn't end the timeout. Later, the playlist goes on from there, and the
+  virtuals that the new item's scene leaves alone come back.
+- In the dark, an effect concerns its virtual alone: see [Staying dark](#staying-dark).
 
-`lights_off` in v2's `GET` and `PATCH /system`, and Home Assistant's switch "Lights",
-turn the lights off: `DeviceManager.set_lights_off`. It is no part of the silence, and
-wins over it:
+:::{warning}
+The controller hears of this by events such as `EFFECT_SET` and `SCENE_ACTIVATED`. What LedFx starts
+by itself, such as the next item of a playlist or the colors of a cover, has to run in
+`events.automated()`. Without that it counts as somebody's wish, and ends the silence.
+:::
 
-- Every light that LedFx lights is sent black in place of its frames
-  (`Device.show_black`), and black again every quarter of a second in case nothing is
-  drawn. So is one that it comes to light meanwhile. A light that LedFx doesn't use
-  stays as it is: it may be somebody's lamp. One that may still show the last picture
-  that LedFx sent (`Device.may_show_the_last_frame`) is opened for one black frame.
-- Effects, playlists, triggers and the previews go on. Nothing that starts turns the
-  lights on; only a test pattern shows.
-- Lights that the silence let go of go black too, and are let go again afterwards if
-  the silence lasts. After a silence that turned them dark, they stay dark until the
-  sound is back.
-- While the sending is paused too, the lights show the last picture from before the
-  pause once they are on.
+## Staying dark
+
+With the action `dark`, the lights stay black until the sound is back or somebody starts a scene or a
+playlist.
+
+Many lights show something of their own when no frame comes: a WLED after 2.5 s, unless its owner
+set another timeout. For those, `Device.stays_black` is false. LedFx keeps their output open and
+sends them black again every `RESEND_S` (`ledfx/keep_sending.py`), which is shorter than any timeout
+of 0.3 s or more. That goes for every kind of device whose packets a WLED may receive, such as DDP
+or Art-Net, as LedFx can't tell. The other kinds stay black by themselves, so LedFx closes them. A
+new kind of device has to say which it is.
+
+A light that was off before the silence stays off.
+
+An effect that somebody sets, changes or clears concerns its virtual alone. The others stay dark, and
+come back with the sound. That virtual leaves the journal, so it then stays as it was left. If its
+effect is cleared again, its light goes dark again. A temporary effect changes nothing that comes back.
+
+A color pad lights no light by itself in the dark. A light without an effect shows the pad that is on
+once the sound is back.
+
+LedFx's pause (`sending_paused` in v2) keeps the lights black in the same way while
+`flush_on_deactivate` is on.
+
+## Letting go of the lights
+
+With the action `let_go`, LedFx stops sending. Another program, or the light itself, lights it until the
+sound is back. What the light does then depends on its kind (`Device.keeps_last_frame`):
+
+- WLED, UDP Realtime, Hue, Govee and Twinkly go back to what they do by themselves, with no black
+  frame before. A UDP receiver told to wait for ever (a timeout of 255) doesn't, and gets one.
+- LIFX and Zengge are turned off and a Launchpad goes blank, as whenever LedFx closes them. They
+  don't get back what they showed before LedFx.
+- Every other kind gets one black frame, or would keep its last one. A WLED added as a DDP, E1.31 or
+  Art-Net device is one of these, as LedFx can't tell that it is a WLED: it is black for the few
+  seconds until its own effect returns.
+
+The effects and the previews go on, and the playlist waits. `Device.let_go` closes the output of a
+device that stays in use. `DeviceManager.let_go` does it for all, also for one added meanwhile. A
+test pattern still shows.
+
+The lights come back at once when somebody wants to see something: an effect, a scene or a playlist,
+a virtual that is switched on, a flash, a forced color, a color pad, an effect that is tried in the
+editor, or a DMX wash that changes to something lit. The last five call `VirtualManager.ask_for_light()`,
+and so must anything new of that kind. A cleared effect, a deleted virtual, another brightness and LedFx's
+pause ask for no light, so they don't bring the lights back. Neither does what nobody did, such as the
+end of a temporary effect.
+
+The playlist then stays paused, except after a skip. The lights stay on until the next silence.
+`silence_scene.lights_let_go` in v2's `GET /system` says whether they are let go now.
+
+It is not stored that the lights are let go. After a restart in the silence they come on until the
+timeout is over.
+
+## Lights off
+
+`lights_off` in v2's `GET` and `PATCH /system`, and Home Assistant's switch "Lights", turn the lights
+off: `DeviceManager.set_lights_off`. It is no part of the silence, and wins over it:
+
+- Every light that LedFx lights, or comes to light meanwhile, is sent black in place of its frames
+  (`Device.show_black`), and again every `RESEND_S`. A light that LedFx doesn't use stays as it is: it
+  may be somebody's lamp. One that may still show the last picture that LedFx sent
+  (`Device.may_show_the_last_frame`) is opened for one black frame.
+- Effects, playlists, triggers and the previews go on. Nothing that starts turns the lights on. Only
+  a test pattern shows.
+- Lights that the silence let go of go black too, and are let go again afterwards if the silence
+  lasts. After a silence that turned them dark, they stay dark until the sound is back.
+- While the sending is paused too, the lights show the last picture from before the pause once they
+  are on.
 - It is not saved: after a restart the lights are on.
 
 v1 neither shows nor changes it.
 
-## Recovery Journal
+## Recovery journal
 
-The controller writes `silence_scene_recovery.json` in the configuration
-directory before changing runtime effects. Version 1 contains:
+The effects of a silence scene aren't stored, but a crash in the silence would lose what ran only for
+the moment, and where the playlist was. So the controller writes that to
+`silence_scene_recovery.json` in the configuration folder, and deletes the file only once
+everything is back. A shutdown in the silence leaves it there too, for the next start.
 
-- `version`, `phase` (`active`, or `cancelled` once a user operation superseded
-  the override), and `silence_scene_id`.
-- `virtuals`: virtual ID to `active`, `effect_type`, and `effect_config` values.
-- `playlist`: an `active` flag and, when active, the playlist checkpoint fields
-  listed above.
+`SilenceRecoverySnapshot` and `PlaylistRecoveryCheckpoint` (`ledfx/playlists.py`) are its form.
+When you change it:
 
-Writes use a same-directory temporary file, file `fsync`, atomic replacement,
-and directory `fsync` where supported. A thread of its own does this, so a busy
-disk doesn't hold up LedFx. Nothing changes before the write is done: until then
-the sound, a user operation or a stop still calls the silence scene off, as
-during its timeout. After the silence, everything is back before the journal is
-deleted. A missing/unwritable journal prevents the silence override. The journal
-remains through shutdown and is removed only after
-all available virtual and playlist state has been restored. Deleted virtuals
-require no further restoration; a failed playlist restoration keeps recovery
-incomplete. Startup distinguishes no journal, successful recovery, incomplete
-recovery, and failed journal reads/validation. A valid but incomplete journal is
-retained and retried on a later activity change; it blocks a new silence
-override. Corrupt, unreadable, and unsupported-version journals are preserved
-with an actionable error, and automatic silence overrides remain disabled for
-that run. LedFx continues starting, but skips configured startup scene and
-playlist activation so neither can overwrite the unresolved operational state.
-The normal configured runtime remains available for manual operation and
-diagnosis. A missing journal keeps normal startup behavior unchanged. After
-successful recovery, normal silence monitoring starts even if the source is
-still silent, while the restored journal-free state is eligible for a new
-silence timeout.
+- A field that you add is missing in the journals that are there, so it has to be optional.
+- The journal has ids of virtuals and scenes, and types and settings of effects. A migration of
+  `config.json` that renames those has to change the journal too: see
+  `ConfigStore._migrate_silence_recovery`.
 
-A deliberate scene/effect/playlist operation supersedes the temporary override
-and invalidates its journal, except for an effect while the lights are dark (see
-"Staying Dark"). After a skip to the next or previous playlist item,
-the playlist goes on from there, unless it was paused before the silence, and
-the virtuals that the new item's scene leaves alone are restored. A skip during
-the timeout doesn't stop the timeout. Disabling the feature or changing/deleting
-the selected silence scene restores the prior state first. Runtime status is not
-written to `config.json`.
+A thread of its own writes it, as a busy disk can take seconds. Until the write is done, the sound or
+somebody's action still calls everything off, as during the timeout.
 
-## Frontend Follow-up
+### At the start of LedFx
 
-The frontend implementation belongs in a separate PR. Its configuration UI
-should expose the existing `silence_scene` settings:
+| The journal | What LedFx does |
+|---|---|
+| isn't there, or is marked as cancelled | Starts as usual |
+| can be read | Brings back what it says. The startup scene and playlist don't start, as they would replace that |
+| can be read, but something didn't come back | The same, and tries again at the next change between sound and silence. Until then no new silence action starts |
+| is damaged, or of another version | Leaves the file alone, and logs an error. The startup scene and playlist don't start, and the silence changes nothing in this run. That is so at each start until somebody deletes the file |
 
-- `enabled`: toggle, default off.
-- `scene_id`: optional scene selection. `null` means clear effects and
-  deactivate all virtuals after the timeout.
-- `timeout_seconds`: non-negative duration, default 5 seconds.
-
-Do not add a second audio threshold control. Silence classification uses the
-existing filtered volume and `audio.min_volume` setting. Save settings through
-`PUT /api/config`.
-
-For live status, read `silence_scene` from `GET /api/info`. It contains
-`enabled`, `scene_id`, `timeout_seconds`, `audio_silent`, `timeout_pending`,
-`silence_scene_active`, `restoring`, `state`, `reason`, and `recovery_pending`.
-
-Subscribe to `silence_scene_entered` and `silence_scene_exited`. These are
-signal-only events containing only `event_type`; do not expect a status payload.
-On either event, refetch `/api/info` and `/api/virtuals` so virtual active/effect
-state and matrix layout/configuration are authoritative. Also refresh playlist
-runtime state with `PUT /api/playlists` and `{"action":"state"}` so playlist
-widgets reflect the pause or resumed checkpoint. Refetch playlist definitions
-with `GET /api/playlists` only if the UI needs them. Do not rely on
-`scene_activated` for this refresh: it is a separate named-scene notification.
+A virtual or a playlist that was deleted, and an effect that this version refuses, count as back.
+Otherwise the journal would block the silence for good.
