@@ -183,17 +183,15 @@ To install on macOS (Apple Silicon) first ensure you have Python 3.11 through
 
 ## Raspberry Pi Installation
 
-<!-- Warning Box -->
-<div style="border: 2px solid red; padding: 10px; background-color: #f8d7da; color: #721c24; border-radius: 5px;">
-  <strong>Warning!</strong> This installation method is still in development. Use at your
-discretion.
-</div>
-<br>
-<!-- Note Box -->
-<div style="border: 2px solid blue; padding: 10px; background-color: #d1ecf1; color: #0c5460; border-radius: 5px;">
-  <strong>Note:</strong> To use LedFx on a pi you will need a USB audio card, or a loopback device (software, eg [aloop](https://www.alsa-project.org/wiki/Matrix:Module-aloop))
-</div>
-<br>
+:::{warning}
+This way of installing is still in development. Use it at your discretion.
+:::
+
+:::{note}
+To use LedFx on a Pi you need a USB audio card, or a loopback device in software, such as
+[aloop](https://www.alsa-project.org/wiki/Matrix:Module-aloop).
+:::
+
 Verify you have Python 3.11 through 3.14 by running `python3 --version`
 
 **1.** Modify /usr/share/alsa/alsa.conf:

@@ -95,9 +95,10 @@ test('moving picture of the lights, for the README', async ({ page, playwright }
 	// Of its own: the pictures above change the lights.
 	const ledfx = await startLedfx({ config: FIXTURE_CONFIG });
 	const work = mkdtempSync(join(tmpdir(), 'ledfx-film-'));
-	const beat = await playBeat(ledfx.url, 'Kitchen radio');
 	const request = await playwright.request.newContext({ baseURL: ledfx.url });
+	let beat: Awaited<ReturnType<typeof playBeat>> | undefined;
 	try {
+		beat = await playBeat(ledfx.url, 'Kitchen radio');
 		await page.waitForTimeout(300);
 		await chooseInput(ledfx.url, 'Kitchen radio');
 		const run = (id: string, type: string, config: object) =>
@@ -131,7 +132,7 @@ test('moving picture of the lights, for the README', async ({ page, playwright }
 		const webp = ['-loop', '0', '-quality', '70', join(PICTURES, 'lights.webp')];
 		execFileSync('ffmpeg', ['-y', ...frames, ...webp], { stdio: 'ignore' });
 	} finally {
-		beat.stop();
+		beat?.stop();
 		await request.dispose();
 		await ledfx.stop();
 		rmSync(work, { recursive: true });

@@ -1,27 +1,85 @@
-@import '_build/html/_static/css/theme.css';
-
-.rst-content pre.literal-block, .rst-content div[class^='highlight'] pre, .rst-content .linenodiv pre {
-    /*color of code blocks*/
-    background-color: #EEEEEE
+/* The font of LedFx's page */
+@font-face {
+    font-family: 'Geist Variable';
+    src: url('../fonts/geist-latin-wght-normal.woff2') format('woff2-variations');
+    font-weight: 100 900;
+    font-display: swap;
 }
 
-/* Hide "On GitHub" section from versions menu */
-div.rst-versions > div.rst-other-versions > div.injected > dl:nth-child(3) {
-    display: none;
+/* The logo beside the name, as on LedFx's page */
+.sidebar-brand {
+    flex-direction: row;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 0.75rem;
 }
 
-/* Prevent horizontal scroll bars on tables — allow cells to word-wrap instead */
-.wy-table-responsive table td,
-.wy-table-responsive table th {
-    white-space: normal !important;
+.sidebar-logo-container {
+    margin: 0;
 }
 
-/* The logo is 512 pixels wide */
-.wy-side-nav-search > a img.logo {
-    width: 96px;
+.sidebar-logo {
+    max-width: 44px;
 }
 
-/* The bar at the top of a phone has the color of the side bar's top */
-.wy-nav-top {
-    background: #2c2f33;
+.sidebar-brand-text {
+    margin: 0;
+    font-weight: 600;
+}
+
+/* Furo shows nothing when somebody goes to the search box with the keyboard */
+.sidebar-search-container:focus-within {
+    outline: 2px solid var(--color-brand-primary);
+    outline-offset: -2px;
+}
+
+/* Furo writes these in capitals, but the name is LedFx, never LEDFX */
+.caption,
+.caption-text,
+.toc-title,
+.field-list > dt,
+p.rubric {
+    text-transform: none !important;
+}
+
+/* Small letters need more room than capitals */
+.sidebar-tree .caption,
+.toc-title {
+    font-size: var(--font-size--small);
+}
+
+.sidebar-tree .current-page > .reference {
+    color: var(--color-brand-primary);
+    font-weight: 600;
+}
+
+article img {
+    border-radius: 0.5rem;
+}
+
+/* Some drawings are black, with nothing behind them */
+article img[src$='.png'],
+article img[src$='.gif'] {
+    background: white;
+}
+
+/* The page of an effect gives its film a size, which can be wider than a phone */
+article video {
+    max-width: 100%;
+    height: auto;
+}
+
+/* The cards of the first page, as wide as the text */
+.sd-container-fluid {
+    padding: 0;
+}
+
+.sd-card {
+    border: 1px solid var(--color-background-border);
+    border-radius: 0.625rem;
+    box-shadow: none !important; /* sphinx-design has !important too */
+}
+
+.sd-card:hover {
+    border-color: var(--color-brand-primary);
 }
