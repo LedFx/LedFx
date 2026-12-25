@@ -270,6 +270,17 @@ services:
     cpus: 1
     mem_limit: 512m
 
+  # A player of Music Assistant's that has a volume.
+  speaker:
+    build: sendspin
+    image: ledfx-testbed/sendspin
+    networks: [lan]
+    user: sendspin
+    command: python3 /speaker.py Radio ws://music-assistant:8927/sendspin
+    init: true
+    cpus: 1
+    mem_limit: 256m
+
   snapcast:
     build: snapcast
     image: ledfx-testbed/snapcast

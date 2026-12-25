@@ -4,5 +4,5 @@ COPY requirements.txt /
 RUN apt-get update && apt-get install -y --no-install-recommends iproute2 \
 	&& rm -rf /var/lib/apt/lists/* && pip install --no-cache-dir --require-hashes -r /requirements.txt \
 	&& useradd --create-home sendspin
-COPY server.py start.sh /
+COPY server.py speaker.py start.sh /
 CMD ["/start.sh"]
