@@ -9,6 +9,7 @@ album-art resolver looks for it.
 import asyncio
 import functools
 import logging
+import re
 import sys
 import threading
 from collections.abc import Callable
@@ -68,6 +69,16 @@ _ARTWORK_READ_TIMEOUT = 6.0
 _RESELECT_DELAYS = (2, 3, 5, 10, 15)
 
 
+# In the id of the Apple Music app: "AppleInc.AppleMusicWin_nzyj5cx40ttqa!App", or
+# "AppleMusic.exe" on some computers. A browser that plays it has another id.
+_APPLE_MUSIC = "applemusic"
+# What the app puts between artist and album: a long dash, or a shorter one in some
+# languages, with a mark beside it where people write from right to left.
+_LONG_DASH, _SHORTER_DASH = (
+    re.compile(rf"\s[\u200e\u200f]*{dash}[\u200e\u200f]*\s")
+    for dash in ("\u2014", "\u2013")
+)
+
 # A WinRT DateTime of zero, which SMTC reports for a time it never set.
 _UNSET_TIME_YEAR = 1601
 
@@ -108,6 +119,25 @@ def _app_of(session: "Session") -> str:
         return session.source_app_user_model_id or "<unknown>"
     except Exception:  # noqa: BLE001
         return "<unknown>"
+
+
+def _artist_and_album_of_apple_music(artist: str, album: str) -> tuple[str, str]:
+    """The Apple Music app sends "Artist — Album" as the artist and mostly no album.
+
+    A name can have such a dash too. Where more than one place could part the two,
+    and the app doesn't tell the album, the text stays as it is.
+    """
+    for dash in (_LONG_DASH, _SHORTER_DASH):
+        ways_to_part = [
+            (artist[: found.start()].strip(), artist[found.end() :].strip())
+            for found in dash.finditer(artist)
+        ]
+        if album:
+            ways_to_part = [way for way in ways_to_part if way[1] == album.strip()]
+        if ways_to_part:
+            no_doubt = len(ways_to_part) == 1 and all(ways_to_part[0])
+            return ways_to_part[0] if no_doubt else (artist, album)
+    return artist, album
 
 
 class SMTCNowPlayingProvider:
@@ -493,9 +523,12 @@ class SMTCNowPlayingProvider:
             self._maybe_clear()
             return
 
+        artist, album = props.artist or "", props.album_title or ""
+        if _APPLE_MUSIC in _app_of(session).lower():
+            artist, album = _artist_and_album_of_apple_music(artist, album)
         title = props.title or None
-        artist = props.artist or None
-        album = props.album_title or None
+        artist = artist or None
+        album = album or None
 
         self._last_title = title
         self._last_artist = artist
