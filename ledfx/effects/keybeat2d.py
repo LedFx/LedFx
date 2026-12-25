@@ -89,9 +89,10 @@ class Keybeat2d(Twod, GifBase):
         stretch_horizontal: Annotated[
             CoercedInt,
             InForms(
-                title="Width of the picture (%)",
+                title="Width of the picture",
                 help="Compared to its own width. You see no change while Fill the "
                 "matrix is on.",
+                percent_of=100,
             ),
         ] = Field(
             100, description="Percentage of original to matrix width", ge=1, le=200
@@ -99,9 +100,10 @@ class Keybeat2d(Twod, GifBase):
         stretch_vertical: Annotated[
             CoercedInt,
             InForms(
-                title="Height of the picture (%)",
+                title="Height of the picture",
                 help="Compared to its own height. You see no change while Fill the "
                 "matrix is on.",
+                percent_of=100,
             ),
         ] = Field(
             100, description="Percentage of original to matrix height", ge=1, le=200
@@ -110,7 +112,8 @@ class Keybeat2d(Twod, GifBase):
             CoercedInt,
             InForms(
                 help="How far to the right the picture is moved, as a part of the "
-                "matrix. Below 0: to the left."
+                "matrix. Below 0: to the left.",
+                percent_of=100,
             ),
         ] = Field(
             0,
@@ -122,7 +125,8 @@ class Keybeat2d(Twod, GifBase):
             CoercedInt,
             InForms(
                 help="How far down the picture is moved, as a part of the matrix. "
-                "Below 0: up."
+                "Below 0: up.",
+                percent_of=100,
             ),
         ] = Field(
             0,
@@ -209,7 +213,8 @@ class Keybeat2d(Twod, GifBase):
             CoercedFloat,
             InForms(
                 title="Brightness of the picture",
-                help="At 1 it is as bright as in its file.",
+                help="At 100% it is as bright as in its file.",
+                percent_of=1,
             ),
         ] = Field(1.0, description="Image brightness", ge=0.1, le=3.0)
 

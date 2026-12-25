@@ -168,6 +168,7 @@ class AudioInputConfig(LedFxModel):
             title="Loudest sound that counts as silence",
             help="Raise it if the lights move while no music plays. Lower it if they "
             "stand still while the music is quiet.",
+            percent_of=1,
         ),
     ] = Field(0.2, ge=0.0, le=1.0)
     audio_device: AudioDeviceIndex = None
@@ -543,6 +544,7 @@ class MelbanksConfig(LedFxModel):
         InForms(
             help="How far loud bands stand out from the ones beside them.",
             advanced=True,
+            percent_of=1,
         ),
     ] = Field(0.4, ge=0.0, le=0.99)
     coeffs_type: Annotated[
@@ -714,7 +716,8 @@ class VirtualConfig(LedFxModel):
         CoercedFloat,
         InForms(
             title="Brightness of this light",
-            help="At 0.5, all that it shows is half as bright.",
+            help="At 50%, all that it shows is half as bright.",
+            percent_of=1,
         ),
     ] = Field(1.0, ge=0, le=1, description="Max brightness for the device")
     center_offset: Annotated[
@@ -1484,7 +1487,8 @@ class LedFxConfig(HoldsSecrets):
         CoercedFloat,
         InForms(
             title="Brightness of all lights",
-            help="At 0.5, every light is half as bright as its own settings make it.",
+            help="At 50%, every light is half as bright as its own settings make it.",
+            percent_of=1,
         ),
     ] = Field(1.0, ge=0, le=1.0)
     ui_brightness_boost: CoercedFloat = Field(0.0, ge=0, le=1.0)

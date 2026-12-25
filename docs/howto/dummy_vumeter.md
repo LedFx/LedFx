@@ -13,7 +13,7 @@ as it comes in, before LedFx evens it out. If you have no light to spare, add a
 | **Color of the volume** | A good volume |
 | **Color of too loud** | Louder than **Too loud from** |
 | **Color of the peak marks** | The marks at the loudest and the quietest moment, which slowly come back |
-| **Size of the peak marks (%)**, **Fall speed of the peak marks** | How wide those marks are, and how fast they come back |
+| **Size of the peak marks**, **Fall speed of the peak marks** | How wide those marks are, and how fast they come back |
 
 Nothing moves at all? Then LedFx hears nothing: see
 [Sound and silence](../settings/directing_audio.md). Red is only a warning: the sound is louder

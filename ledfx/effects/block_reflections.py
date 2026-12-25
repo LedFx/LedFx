@@ -22,7 +22,10 @@ class BlockReflections(AudioReactiveEffect, HSVEffect):
         ] = Field(0.5, description="Effect Speed modifier", ge=0.00001, le=1.0)
         reactivity: Annotated[
             CoercedFloat,
-            InForms(help="How far the stripes and their colors move with the bass."),
+            InForms(
+                help="How far the stripes and their colors move with the bass.",
+                percent_of=1,
+            ),
         ] = Field(0.5, description="Audio Reactive modifier", ge=0.00001, le=1.0)
 
     config = TypedConfig(Config)

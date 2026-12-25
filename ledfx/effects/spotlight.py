@@ -61,8 +61,9 @@ class SpotlightAudioEffect(AudioReactiveEffect, GradientEffect):
         spot_width: Annotated[
             CoercedFloat,
             InForms(
-                title="Size of a spot (%)",
+                title="Size of a spot",
                 help="How much of the light one spot covers.",
+                percent_of=100,
             ),
         ] = Field(
             8.0,
@@ -116,6 +117,7 @@ class SpotlightAudioEffect(AudioReactiveEffect, GradientEffect):
                 title="Colors in a spot",
                 help="How far the color at the edge of a spot is from the one in its "
                 "middle, along the gradient. 0: one color.",
+                percent_of=1,
             ),
         ] = Field(
             0.08,

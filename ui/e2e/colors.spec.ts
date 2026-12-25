@@ -29,7 +29,7 @@ test('make a gradient of your own, keep it, and remove it', async ({ page, reque
 		.poll(stored)
 		.toBe('linear-gradient(90deg, rgb(0, 255, 255) 0%, rgb(255, 128, 0) 51%, rgb(0, 0, 255) 100%)');
 
-	const percent = editor.getByRole('spinbutton', { name: 'Place of color 2, in percent' });
+	const percent = editor.getByRole('spinbutton', { name: 'Place of color 2' });
 	await percent.fill('66.6');
 	await percent.press('Tab');
 	await expect.poll(stored).toContain('rgb(255, 128, 0) 66.6%');

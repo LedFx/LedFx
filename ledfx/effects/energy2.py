@@ -29,7 +29,8 @@ class Energy2(AudioReactiveEffect, HSVEffect):
             CoercedFloat,
             InForms(
                 help="How far the wave swings with the bass, and how much of it "
-                "turns white."
+                "turns white.",
+                percent_of=1,
             ),
         ] = Field(0.2, description="Audio Reactive modifier", ge=0.00001, le=1.0)
 

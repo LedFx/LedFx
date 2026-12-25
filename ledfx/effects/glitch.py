@@ -30,14 +30,16 @@ class Glitch(AudioReactiveEffect, HSVEffect):
             CoercedFloat,
             InForms(
                 help="How much speed the bass adds to the stripes. It is as much at "
-                "every Speed."
+                "every Speed.",
+                percent_of=1,
             ),
         ] = Field(0.2, description="Audio Reactive modifier", ge=0.00001, le=1.0)
         saturation_threshold: Annotated[
             CoercedFloat,
             InForms(
                 title="Strength of the colors",
-                help="At 1 all colors are full. Lower lets some of them turn pale.",
+                help="At 100% all colors are full. Lower lets some of them turn pale.",
+                percent_of=1,
             ),
         ] = Field(
             1, description="Ensure the saturation is above this value", ge=0.0, le=1.0

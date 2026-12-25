@@ -24,6 +24,7 @@ from ledfx.effect_builder.parameters import (
     Setting,
     TextLine,
     Varies,
+    share,
 )
 
 NODE_ID_PATTERN = r"^[A-Za-z0-9_-]{1,32}$"
@@ -71,7 +72,7 @@ _Speed = Annotated[
 
 
 class GeneratorParams(Params):
-    brightness: Annotated[Setting, Number(0, 1, Varies.PIXEL)] = Field(
+    brightness: Annotated[Setting, share(varies=Varies.PIXEL)] = Field(
         1.0, title="Brightness", description="Darkens the image"
     )
 
@@ -94,7 +95,7 @@ class GradientParams(GeneratorParams):
     )
     speed: _Speed = Field(0.1, title="Speed")
     angle: _Angle = Field(0.0, title="Angle")
-    offset: Annotated[Setting, Number(-1, 1, Varies.PIXEL)] = Field(
+    offset: Annotated[Setting, share(-1, 1, Varies.PIXEL)] = Field(
         0.0, title="Offset", description="Moves the colors along the gradient"
     )
     mirrored: bool = Field(
@@ -145,12 +146,12 @@ class WavesParams(GeneratorParams):
     gradient: Gradient = Field(
         _OCEAN, title="Colors", description="From between the waves to their crests"
     )
-    width: Annotated[Setting, Number(0.02, 4)] = Field(
+    width: Annotated[Setting, share(0.02, 4)] = Field(
         0.5, title="Width", description="How much of the light one wave takes"
     )
     speed: _Speed = Field(0.2, title="Speed")
     angle: _Angle = Field(0.0, title="Angle")
-    depth: Annotated[Setting, Number(0, 1, Varies.PIXEL)] = Field(
+    depth: Annotated[Setting, share(varies=Varies.PIXEL)] = Field(
         1.0, title="Depth", description="How clear the light is between the waves"
     )
 
@@ -162,10 +163,10 @@ class BarsParams(GeneratorParams):
     count: Annotated[Setting, Number(1, 32)] = Field(
         4.0, title="Bars", description="How many bars fit on the light"
     )
-    fill: Annotated[Setting, Number(0, 1)] = Field(
+    fill: Annotated[Setting, share()] = Field(
         0.5, title="Filled", description="How much of its place each bar takes"
     )
-    softness: Annotated[Setting, Number(0, 1)] = Field(
+    softness: Annotated[Setting, share()] = Field(
         0.0, title="Softness", description="How softly a bar ends"
     )
     speed: _Speed = Field(0.0, title="Speed")
@@ -194,13 +195,13 @@ class SparksParams(GeneratorParams):
     on: Annotated[SparksOn, Choices(_SPARKS_ON)] = Field(
         "never", title="Burst on", description="What sets off a burst of sparks"
     )
-    burst: Annotated[Setting, Number(0, 1)] = Field(
+    burst: Annotated[Setting, share()] = Field(
         0.1, title="Burst", description="How much of the light a burst takes"
     )
     fade_ms: Annotated[Setting, Number(20, 5000)] = Field(
         400.0, title="Fade (ms)", description="How long a spark takes to go out"
     )
-    size: Annotated[float, Number(0, 0.25, Varies.NEVER)] = Field(
+    size: Annotated[float, share(0, 0.25, Varies.NEVER)] = Field(
         0.0, title="Size", description="How much of the light a spark takes. 0: one LED"
     )
 
@@ -215,7 +216,7 @@ class NoiseParams(GeneratorParams):
     speed: Annotated[Setting, Number(0, 5)] = Field(
         0.3, title="Speed", description="How fast it changes"
     )
-    contrast: Annotated[Setting, Number(0, 1)] = Field(
+    contrast: Annotated[Setting, share()] = Field(
         0.5, title="Contrast", description="How far low and high places are apart"
     )
 
@@ -265,22 +266,22 @@ class ShapeParams(GeneratorParams):
     gradient: Gradient = Field(
         _WHITE, title="Colors", description="From the middle to the edge"
     )
-    x: Annotated[Setting, Number(0, 1)] = Field(
-        0.5, title="Across", description="Where its middle is: 0 left, 1 right"
+    x: Annotated[Setting, share()] = Field(
+        0.5, title="Across", description="Where its middle is: 0% left, 100% right"
     )
-    y: Annotated[Setting, Number(0, 1)] = Field(
-        0.5, title="Down", description="Where its middle is: 0 top, 1 bottom"
+    y: Annotated[Setting, share()] = Field(
+        0.5, title="Down", description="Where its middle is: 0% top, 100% bottom"
     )
-    size: Annotated[Setting, Number(0, 2)] = Field(
+    size: Annotated[Setting, share(0, 2)] = Field(
         0.5, title="Size", description="How much of the light it takes"
     )
-    thickness: Annotated[Setting, Number(0.01, 1)] = Field(
+    thickness: Annotated[Setting, share(0.01, 1)] = Field(
         0.1, title="Thickness", description="Of a ring or a line"
     )
     angle: Annotated[Setting, Number(0, 360)] = Field(
         0.0, title="Angle", description="Of a line: 0 is upright"
     )
-    softness: Annotated[Setting, Number(0, 1)] = Field(
+    softness: Annotated[Setting, share()] = Field(
         0.1, title="Softness", description="How softly its edge ends"
     )
 
@@ -312,10 +313,10 @@ class TextParams(GeneratorParams):
     font: Annotated[Font, Choices(_FONTS)] = Field(
         "Press Start 2P", title="Font", description="How the letters look"
     )
-    size: Annotated[float, Number(0.1, 4, Varies.NEVER)] = Field(
+    size: Annotated[float, share(0.1, 4, Varies.NEVER)] = Field(
         1.0,
         title="Size",
-        description="How tall a line is. 1: as tall as the light",
+        description="How tall a line is. 100%: as tall as the light",
     )
     gradient: Gradient = Field(
         _WHITE, title="Colors", description="From one end of the text to the other"
@@ -327,18 +328,18 @@ class TextParams(GeneratorParams):
         " runs backwards. 0: it stands at its place. A speed that follows the sound or is"
         " a formula stops it where it is",
     )
-    gap: Annotated[Setting, Number(0, 4)] = Field(
+    gap: Annotated[Setting, share(0, 4)] = Field(
         1.0,
         title="Gap",
         description="How much of the light is free before the text comes again",
     )
-    x: Annotated[Setting, Number(0, 1)] = Field(
+    x: Annotated[Setting, share()] = Field(
         0.5,
         title="Across",
-        description="Where the middle of a text that stands is: 0 left, 1 right",
+        description="Where the middle of a text that stands is: 0% left, 100% right",
     )
-    y: Annotated[Setting, Number(0, 1)] = Field(
-        0.5, title="Down", description="Where its middle is: 0 top, 1 bottom"
+    y: Annotated[Setting, share()] = Field(
+        0.5, title="Down", description="Where its middle is: 0% top, 100% bottom"
     )
 
 
@@ -349,7 +350,7 @@ _FITS: Mapping[str, Choice] = {
     "stretch": Choice("Stretch", "Covers the light, pulled out of shape if need be"),
 }
 # From half the light to the left to half of it to the right.
-_Place = Number(-0.5, 1.5)
+_Place = share(-0.5, 1.5)
 
 
 class PictureParams(GeneratorParams):
@@ -361,14 +362,14 @@ class PictureParams(GeneratorParams):
     fit: Annotated[Fit, Choices(_FITS)] = Field(
         "whole", title="Fit", description="How it fits on a matrix"
     )
-    zoom: Annotated[Setting, Number(0.1, 10)] = Field(
-        1.0, title="Zoom", description="Enlarges it. 1: as it fits"
+    zoom: Annotated[Setting, share(0.1, 10)] = Field(
+        1.0, title="Zoom", description="Enlarges it. 100%: as it fits"
     )
     x: Annotated[Setting, _Place] = Field(
-        0.5, title="Across", description="Where its middle is: 0 left, 1 right"
+        0.5, title="Across", description="Where its middle is: 0% left, 100% right"
     )
     y: Annotated[Setting, _Place] = Field(
-        0.5, title="Down", description="Where its middle is: 0 top, 1 bottom"
+        0.5, title="Down", description="Where its middle is: 0% top, 100% bottom"
     )
     speed: Annotated[Setting, Number(-5, 5)] = Field(
         1.0,
@@ -404,7 +405,7 @@ class LayerParams(Params):
     mode: Annotated[BlendMode, Choices(_BLEND_MODES)] = Field(
         "normal", title="Mix", description="How it mixes with what is below"
     )
-    opacity: Annotated[Setting, Number(0, 1, Varies.PIXEL)] = Field(
+    opacity: Annotated[Setting, share(varies=Varies.PIXEL)] = Field(
         1.0, title="Opacity", description="How much of it shows"
     )
     invert_mask: bool = Field(

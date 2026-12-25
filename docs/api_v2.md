@@ -519,8 +519,8 @@ Settings schemas, for making forms (`?language=` for [their texts](#texts-for-pe
   shows them. It is the schema v1 has at `/api/schemas`, but for the audio input,
   which has `audio_device_id` in place of `audio_device`, for `complex_segments` and
   the settings of v1's previews, which v2 doesn't have, and for some titles and
-  descriptions, MQTT's `topic`, `x-ledfx-labels`, `x-ledfx-choice-help` and
-  `x-ledfx-leads`, which only v2 has. What `x-ledfx-enum-source`, `readOnly` and
+  descriptions, MQTT's `topic`, `x-ledfx-labels`, `x-ledfx-choice-help`,
+  `x-ledfx-leads` and `x-ledfx-percent-of`, which only v2 has. What `x-ledfx-enum-source`, `readOnly` and
   the frame rate `examples` mean is the same too. `writeOnly` marks a secret,
   such as a password: `secrets_set` on the device or integration says whether it
   has a value.
@@ -540,6 +540,10 @@ Settings schemas, for making forms (`?language=` for [their texts](#texts-for-pe
   `x-ledfx-choice-help` has a line of help for the values that need one.
 - `x-ledfx-leads` marks a switch that the other settings beside it depend on: they
   only matter while it is on. The silence scene's `enabled` has it.
+- `x-ledfx-percent-of` marks a number that people should see and type as a
+  percentage: a share of a whole, or a strength from nothing to full. It is the value
+  that is 100%. A brightness has 1, so a form shows 0.35 as 35%. The value in a
+  request or an answer stays 0.35, and so do `minimum`, `maximum` and `default`.
 - A plugin type whose schema can't be made, or has a keyword the spec doesn't
   know, is left out, and the log names it.
 - Beside it is what a form needs to know about the settings: `hidden` names those

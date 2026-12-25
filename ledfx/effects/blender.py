@@ -195,9 +195,10 @@ class Blender(AudioReactiveEffect):
             CoercedFloat,
             InForms(
                 title="Cut-off of the mask",
-                help="At 1 the two lights mix by how bright the mask is. Below 1 each "
-                "place shows one of them, and the lower it is, the brighter the "
-                "mask has to be for the foreground.",
+                help="At 100% the two lights mix by how bright the mask is. Below that"
+                " each place shows one of them, and the lower it is, the brighter"
+                " the mask has to be for the foreground.",
+                percent_of=1,
             ),
         ] = Field(
             1.0,

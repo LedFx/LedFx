@@ -37,6 +37,7 @@ from ledfx.color import validate_color, validate_gradient
 from ledfx.configuration.fields import (
     X_CHOICE_HELP,
     X_LABELS,
+    X_PERCENT_OF,
     X_PICTURE,
     JsonExtra,
     PaletteSetting,
@@ -150,11 +151,12 @@ class Number:
     """Annotated metadata: a number of a node, from lowest to highest.
 
     Its JSON Schema is that of the plain value, for a form, with how far it
-    varies."""
+    varies. percent_of: as in InForms, for one that people see as a percentage."""
 
     lowest: float
     highest: float
     varies: Varies = Varies.TIME
+    percent_of: float | None = None
 
     def _checked(self, value: object) -> Setting:
         limits = _range(self.lowest, self.highest)
@@ -210,12 +212,21 @@ class Number:
     def __get_pydantic_json_schema__(
         self, schema: core_schema.CoreSchema, handler: GetJsonSchemaHandler
     ) -> JsonSchemaValue:
+        shown = {} if self.percent_of is None else {X_PERCENT_OF: self.percent_of}
         return {
             "type": "number",
             "minimum": self.lowest,
             "maximum": self.highest,
             X_VARIES: str(self.varies),
+            **shown,
         }
+
+
+def share(
+    lowest: float = 0, highest: float = 1, varies: Varies = Varies.TIME
+) -> Number:
+    """A number that is a share of a whole: 1 is 100%."""
+    return Number(lowest, highest, varies, percent_of=1)
 
 
 # On a whole number, which has no Number: it says that it stays as it is too.

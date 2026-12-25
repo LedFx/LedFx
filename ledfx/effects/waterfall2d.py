@@ -63,7 +63,8 @@ class Waterfall(Twod, GradientEffect):
             CoercedFloat,
             InForms(
                 help="How far a sound gives way to the background color as it falls. "
-                "At 0 no background shows."
+                "At 0 no background shows.",
+                percent_of=1,
             ),
         ] = Field(0.0, description="Fade out the waterfall effect", ge=0.0, le=1.0)
 

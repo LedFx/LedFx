@@ -4221,7 +4221,7 @@ export interface components {
             flush_on_deactivate?: boolean;
             /**
              * Brightness of all lights
-             * @description At 0.5, every light is half as bright as its own settings make it.
+             * @description At 50%, every light is half as bright as its own settings make it.
              */
             global_brightness?: number;
             /**
@@ -4414,7 +4414,7 @@ export interface components {
             flush_on_deactivate?: boolean;
             /**
              * Brightness of all lights
-             * @description At 0.5, every light is half as bright as its own settings make it.
+             * @description At 50%, every light is half as bright as its own settings make it.
              * @default 1
              */
             global_brightness?: number;
@@ -4555,7 +4555,7 @@ export interface components {
             flush_on_deactivate?: boolean;
             /**
              * Brightness of all lights
-             * @description At 0.5, every light is half as bright as its own settings make it.
+             * @description At 50%, every light is half as bright as its own settings make it.
              */
             global_brightness?: number;
             /**
@@ -9222,7 +9222,7 @@ export interface components {
             blur?: number;
             /**
              * Brightness
-             * @description At 0.5, all that the effect shows is half as bright.
+             * @description At 50%, all that the effect shows is half as bright.
              */
             brightness?: number;
             /**
@@ -9293,7 +9293,7 @@ export interface components {
             blur?: number;
             /**
              * Brightness
-             * @description At 0.5, all that the effect shows is half as bright.
+             * @description At 50%, all that the effect shows is half as bright.
              */
             brightness?: number;
             /**
@@ -9364,7 +9364,7 @@ export interface components {
             background_color?: string;
             /**
              * Shift against the beat
-             * @description Shows everything earlier: at 0.5, by half a beat.
+             * @description Shows everything earlier: at 50%, by half a beat.
              */
             beat_offset?: number;
             /**
@@ -9380,12 +9380,12 @@ export interface components {
             blur?: number;
             /**
              * Brightness
-             * @description At 0.5, all that the effect shows is half as bright.
+             * @description At 50%, all that the effect shows is half as bright.
              */
             brightness?: number;
             /**
              * Color step
-             * @description How far each new color is from the last one in the gradient: at 0.25, a quarter of it.
+             * @description How far each new color is from the last one in the gradient: at 25%, a quarter of it.
              */
             color_step?: number;
             /**
@@ -9474,7 +9474,7 @@ export interface components {
             blur?: number;
             /**
              * Brightness
-             * @description At 0.5, all that the effect shows is half as bright.
+             * @description At 50%, all that the effect shows is half as bright.
              */
             brightness?: number;
             /**
@@ -9567,7 +9567,7 @@ export interface components {
             blur?: number;
             /**
              * Brightness
-             * @description At 0.5, all that the effect shows is half as bright.
+             * @description At 50%, all that the effect shows is half as bright.
              */
             brightness?: number;
             /**
@@ -9706,7 +9706,7 @@ export interface components {
             blur?: number;
             /**
              * Brightness
-             * @description At 0.5, all that the effect shows is half as bright.
+             * @description At 50%, all that the effect shows is half as bright.
              */
             brightness?: number;
             /**
@@ -9742,7 +9742,7 @@ export interface components {
             mask?: string;
             /**
              * Cut-off of the mask
-             * @description At 1 the two lights mix by how bright the mask is. Below 1 each place shows one of them, and the lower it is, the brighter the mask has to be for the foreground.
+             * @description At 100% the two lights mix by how bright the mask is. Below that each place shows one of them, and the lower it is, the brighter the mask has to be for the foreground.
              */
             mask_cutoff?: number;
             /**
@@ -9782,7 +9782,7 @@ export interface components {
             blur?: number;
             /**
              * Brightness
-             * @description At 0.5, all that the effect shows is half as bright.
+             * @description At 50%, all that the effect shows is half as bright.
              */
             brightness?: number;
             /**
@@ -9868,7 +9868,7 @@ export interface components {
             blur?: number;
             /**
              * Brightness
-             * @description At 0.5, all that the effect shows is half as bright.
+             * @description At 50%, all that the effect shows is half as bright.
              */
             brightness?: number;
             /**
@@ -9945,7 +9945,7 @@ export interface components {
             blur?: number;
             /**
              * Brightness
-             * @description At 0.5, all that the effect shows is half as bright.
+             * @description At 50%, all that the effect shows is half as bright.
              */
             brightness?: number;
             /**
@@ -10034,7 +10034,7 @@ export interface components {
             blur?: number;
             /**
              * Brightness
-             * @description At 0.5, all that the effect shows is half as bright.
+             * @description At 50%, all that the effect shows is half as bright.
              */
             brightness?: number;
             /**
@@ -10103,7 +10103,7 @@ export interface components {
             blur?: number;
             /**
              * Brightness
-             * @description At 0.5, all that the effect shows is half as bright.
+             * @description At 50%, all that the effect shows is half as bright.
              */
             brightness?: number;
             /**
@@ -10230,7 +10230,7 @@ export interface components {
             blur?: number;
             /**
              * Brightness
-             * @description At 0.5, all that the effect shows is half as bright.
+             * @description At 50%, all that the effect shows is half as bright.
              */
             brightness?: number;
             /**
@@ -10337,7 +10337,7 @@ export interface components {
             blur?: number;
             /**
              * Brightness
-             * @description At 0.5, all that the effect shows is half as bright.
+             * @description At 50%, all that the effect shows is half as bright.
              */
             brightness?: number;
             /**
@@ -10418,7 +10418,7 @@ export interface components {
              */
             run_seconds?: number;
             /**
-             * Length of the tail (%)
+             * Length of the tail
              * @description How much of the matrix the tail of a line covers from top to bottom.
              */
             tail?: number;
@@ -10433,7 +10433,7 @@ export interface components {
              */
             test?: boolean;
             /**
-             * Width of a line (%)
+             * Width of a line
              * @description How much of the matrix one line takes from left to right. It is one LED at least.
              */
             width?: number;
@@ -10463,7 +10463,7 @@ export interface components {
             blur?: number;
             /**
              * Brightness
-             * @description At 0.5, all that the effect shows is half as bright.
+             * @description At 50%, all that the effect shows is half as bright.
              */
             brightness?: number;
             /**
@@ -10522,7 +10522,7 @@ export interface components {
             blur?: number;
             /**
              * Brightness
-             * @description At 0.5, all that the effect shows is half as bright.
+             * @description At 50%, all that the effect shows is half as bright.
              */
             brightness?: number;
             /**
@@ -10600,7 +10600,7 @@ export interface components {
             blur?: number;
             /**
              * Brightness
-             * @description At 0.5, all that the effect shows is half as bright.
+             * @description At 50%, all that the effect shows is half as bright.
              */
             brightness?: number;
             /**
@@ -10687,7 +10687,7 @@ export interface components {
             blur?: number;
             /**
              * Brightness
-             * @description At 0.5, all that the effect shows is half as bright.
+             * @description At 50%, all that the effect shows is half as bright.
              */
             brightness?: number;
             /**
@@ -10769,7 +10769,7 @@ export interface components {
             blur?: number;
             /**
              * Brightness
-             * @description At 0.5, all that the effect shows is half as bright.
+             * @description At 50%, all that the effect shows is half as bright.
              */
             brightness?: number;
             /**
@@ -10862,7 +10862,7 @@ export interface components {
              */
             peak_marks?: boolean;
             /**
-             * Size of the peak marks (%)
+             * Size of the peak marks
              * @description How much of the height each mark covers. On a bar it is one LED at least.
              */
             peak_percent?: number;
@@ -10928,7 +10928,7 @@ export interface components {
             blur?: number;
             /**
              * Brightness
-             * @description At 0.5, all that the effect shows is half as bright.
+             * @description At 50%, all that the effect shows is half as bright.
              */
             brightness?: number;
             /**
@@ -11004,7 +11004,7 @@ export interface components {
             boost?: number;
             /**
              * Brightness
-             * @description At 0.5, all that the effect shows is half as bright.
+             * @description At 50%, all that the effect shows is half as bright.
              */
             brightness?: number;
             /**
@@ -11092,12 +11092,12 @@ export interface components {
             blur?: number;
             /**
              * Brightness
-             * @description At 0.5, all that the effect shows is half as bright.
+             * @description At 50%, all that the effect shows is half as bright.
              */
             brightness?: number;
             /**
              * Color shift
-             * @description Where in the gradient the flames take their colors from: 0 is its start, 0.5 its middle, and 1 its start again.
+             * @description Where in the gradient the flames take their colors from: 0% is its start, 50% its middle, and 100% its start again.
              */
             color_shift?: number;
             /**
@@ -11194,7 +11194,7 @@ export interface components {
             blur_amount?: number;
             /**
              * Brightness
-             * @description At 0.5, all that the effect shows is half as bright.
+             * @description At 50%, all that the effect shows is half as bright.
              */
             brightness?: number;
             /**
@@ -11302,7 +11302,7 @@ export interface components {
             blur?: number;
             /**
              * Brightness
-             * @description At 0.5, all that the effect shows is half as bright.
+             * @description At 50%, all that the effect shows is half as bright.
              */
             brightness?: number;
             /**
@@ -11387,7 +11387,7 @@ export interface components {
             blur?: number;
             /**
              * Brightness
-             * @description At 0.5, all that the effect shows is half as bright.
+             * @description At 50%, all that the effect shows is half as bright.
              */
             brightness?: number;
             /**
@@ -11489,7 +11489,7 @@ export interface components {
             bounce?: boolean;
             /**
              * Brightness
-             * @description At 0.5, all that the effect shows is half as bright.
+             * @description At 50%, all that the effect shows is half as bright.
              */
             brightness?: number;
             /**
@@ -11574,7 +11574,7 @@ export interface components {
             blur?: number;
             /**
              * Brightness
-             * @description At 0.5, all that the effect shows is half as bright.
+             * @description At 50%, all that the effect shows is half as bright.
              */
             brightness?: number;
             /**
@@ -11626,7 +11626,7 @@ export interface components {
             reactivity?: number;
             /**
              * Strength of the colors
-             * @description At 1 all colors are full. Lower lets some of them turn pale.
+             * @description At 100% all colors are full. Lower lets some of them turn pale.
              */
             saturation_threshold?: number;
             /**
@@ -11660,7 +11660,7 @@ export interface components {
             blur?: number;
             /**
              * Brightness
-             * @description At 0.5, all that the effect shows is half as bright.
+             * @description At 50%, all that the effect shows is half as bright.
              */
             brightness?: number;
             /**
@@ -11747,7 +11747,7 @@ export interface components {
             blur?: number;
             /**
              * Brightness
-             * @description At 0.5, all that the effect shows is half as bright.
+             * @description At 50%, all that the effect shows is half as bright.
              */
             brightness?: number;
             /**
@@ -11845,7 +11845,7 @@ export interface components {
             blur?: number;
             /**
              * Brightness
-             * @description At 0.5, all that the effect shows is half as bright.
+             * @description At 50%, all that the effect shows is half as bright.
              */
             brightness?: number;
             /**
@@ -11891,7 +11891,7 @@ export interface components {
             image_source?: string;
             /**
              * Smallest size
-             * @description How much of the matrix's width and height the picture may fill in silence: at 0.3, a third. A picture with fewer pixels than that is not enlarged.
+             * @description How much of the matrix's width and height the picture may fill in silence. A picture with fewer pixels than that is not enlarged.
              */
             min_size?: number;
             /**
@@ -11961,16 +11961,16 @@ export interface components {
             blur?: number;
             /**
              * Brightness
-             * @description At 0.5, all that the effect shows is half as bright.
+             * @description At 50%, all that the effect shows is half as bright.
              */
             brightness?: number;
             /**
-             * Horizontal shift (%)
+             * Horizontal shift
              * @description How far to the right the picture is moved, as a part of the matrix. Below 0: to the left.
              */
             center_horizontal?: number;
             /**
-             * Vertical shift (%)
+             * Vertical shift
              * @description How far down the picture is moved, as a part of the matrix. Below 0: up.
              */
             center_vertical?: number;
@@ -12021,7 +12021,7 @@ export interface components {
             half_beat?: boolean;
             /**
              * Brightness of the picture
-             * @description At 1 it is as bright as in its file.
+             * @description At 100% it is as bright as in its file.
              */
             image_brightness?: number;
             /**
@@ -12066,12 +12066,12 @@ export interface components {
              */
             skip_frames?: string;
             /**
-             * Width of the picture (%)
+             * Width of the picture
              * @description Compared to its own width. You see no change while Fill the matrix is on.
              */
             stretch_horizontal?: number;
             /**
-             * Height of the picture (%)
+             * Height of the picture
              * @description Compared to its own height. You see no change while Fill the matrix is on.
              */
             stretch_vertical?: number;
@@ -12106,7 +12106,7 @@ export interface components {
             blur?: number;
             /**
              * Brightness
-             * @description At 0.5, all that the effect shows is half as bright.
+             * @description At 50%, all that the effect shows is half as bright.
              */
             brightness?: number;
             /**
@@ -12192,7 +12192,7 @@ export interface components {
             blur?: number;
             /**
              * Brightness
-             * @description At 0.5, all that the effect shows is half as bright.
+             * @description At 50%, all that the effect shows is half as bright.
              */
             brightness?: number;
             /**
@@ -12264,7 +12264,7 @@ export interface components {
             blur?: number;
             /**
              * Brightness
-             * @description At 0.5, all that the effect shows is half as bright.
+             * @description At 50%, all that the effect shows is half as bright.
              */
             brightness?: number;
             /**
@@ -12311,7 +12311,7 @@ export interface components {
             mirror?: boolean;
             /**
              * Reactivity
-             * @description How far the bass pushes the stripes. At 0.5, the loudest bass pushes them by the length of the light.
+             * @description How far the bass pushes the stripes. At 50%, the loudest bass pushes them by the length of the light.
              */
             reactivity?: number;
             /**
@@ -12345,7 +12345,7 @@ export interface components {
             blur?: number;
             /**
              * Brightness
-             * @description At 0.5, all that the effect shows is half as bright.
+             * @description At 50%, all that the effect shows is half as bright.
              */
             brightness?: number;
             /**
@@ -12431,7 +12431,7 @@ export interface components {
             blur?: number;
             /**
              * Brightness
-             * @description At 0.5, all that the effect shows is half as bright.
+             * @description At 50%, all that the effect shows is half as bright.
              */
             brightness?: number;
             /**
@@ -12513,7 +12513,7 @@ export interface components {
             strobe_threshold?: number;
             /**
              * Length of a flash
-             * @description At 0 it is one LED, and at 1 nearly the whole light.
+             * @description At 0 it is one LED, and at 100% nearly the whole light.
              */
             strobe_width?: number;
         };
@@ -12542,7 +12542,7 @@ export interface components {
             blur?: number;
             /**
              * Brightness
-             * @description At 0.5, all that the effect shows is half as bright.
+             * @description At 50%, all that the effect shows is half as bright.
              */
             brightness?: number;
             /**
@@ -12583,7 +12583,7 @@ export interface components {
             pulse_period?: number;
             /**
              * Length of a flash
-             * @description Which share of that time the light is on: at 0.3, a third of it.
+             * @description Which share of that time the light is on.
              */
             pulse_ratio?: number;
             /**
@@ -12617,12 +12617,12 @@ export interface components {
             blur?: number;
             /**
              * Brightness
-             * @description At 0.5, all that the effect shows is half as bright.
+             * @description At 50%, all that the effect shows is half as bright.
              */
             brightness?: number;
             /**
              * Color step
-             * @description How far each new color is from the last one in the gradient: at 0.25, a quarter of it.
+             * @description How far each new color is from the last one in the gradient: at 25%, a quarter of it.
              */
             color_step?: number;
             /**
@@ -12706,7 +12706,7 @@ export interface components {
             blur?: number;
             /**
              * Brightness
-             * @description At 0.5, all that the effect shows is half as bright.
+             * @description At 50%, all that the effect shows is half as bright.
              */
             brightness?: number;
             /**
@@ -12838,7 +12838,7 @@ export interface components {
             blur?: number;
             /**
              * Brightness
-             * @description At 0.5, all that the effect shows is half as bright.
+             * @description At 50%, all that the effect shows is half as bright.
              */
             brightness?: number;
             /**
@@ -12905,7 +12905,7 @@ export interface components {
              */
             gradient_source?: "auto" | "manual" | "album";
             /**
-             * Size of the text (%)
+             * Size of the text
              * @description Compared to the height of the light. Some fonts come out larger or smaller.
              */
             height_percent?: number;
@@ -13030,7 +13030,7 @@ export interface components {
             blur?: number;
             /**
              * Brightness
-             * @description At 0.5, all that the effect shows is half as bright.
+             * @description At 50%, all that the effect shows is half as bright.
              */
             brightness?: number;
             /**
@@ -13106,7 +13106,7 @@ export interface components {
             blur?: number;
             /**
              * Brightness
-             * @description At 0.5, all that the effect shows is half as bright.
+             * @description At 50%, all that the effect shows is half as bright.
              */
             brightness?: number;
             /**
@@ -13187,7 +13187,7 @@ export interface components {
             blur?: number;
             /**
              * Brightness
-             * @description At 0.5, all that the effect shows is half as bright.
+             * @description At 50%, all that the effect shows is half as bright.
              */
             brightness?: number;
             /**
@@ -13315,7 +13315,7 @@ export interface components {
             blur?: number;
             /**
              * Brightness
-             * @description At 0.5, all that the effect shows is half as bright.
+             * @description At 50%, all that the effect shows is half as bright.
              */
             brightness?: number;
             /**
@@ -13442,7 +13442,7 @@ export interface components {
             blur?: number;
             /**
              * Brightness
-             * @description At 0.5, all that the effect shows is half as bright.
+             * @description At 50%, all that the effect shows is half as bright.
              */
             brightness?: number;
             /**
@@ -13525,7 +13525,7 @@ export interface components {
             blur?: number;
             /**
              * Brightness
-             * @description At 0.5, all that the effect shows is half as bright.
+             * @description At 50%, all that the effect shows is half as bright.
              */
             brightness?: number;
             /**
@@ -13611,12 +13611,12 @@ export interface components {
             twist?: number;
             /**
              * Middle, from left to right
-             * @description 0 is the left edge and 1 the right one.
+             * @description 0% is the left edge and 100% the right one.
              */
             x_offset?: number;
             /**
              * Middle, from top to bottom
-             * @description 0 is the top and 1 the bottom.
+             * @description 0% is the top and 100% the bottom.
              */
             y_offset?: number;
         };
@@ -13645,7 +13645,7 @@ export interface components {
             blur?: number;
             /**
              * Brightness
-             * @description At 0.5, all that the effect shows is half as bright.
+             * @description At 50%, all that the effect shows is half as bright.
              */
             brightness?: number;
             /**
@@ -13734,7 +13734,7 @@ export interface components {
             blur?: number;
             /**
              * Brightness
-             * @description At 0.5, all that the effect shows is half as bright.
+             * @description At 50%, all that the effect shows is half as bright.
              */
             brightness?: number;
             /**
@@ -13788,7 +13788,7 @@ export interface components {
             blur?: number;
             /**
              * Brightness
-             * @description At 0.5, all that the effect shows is half as bright.
+             * @description At 50%, all that the effect shows is half as bright.
              */
             brightness?: number;
             /**
@@ -13814,11 +13814,11 @@ export interface components {
             hit_duration?: number;
             /**
              * Chance of a flash per second
-             * @description At 0.1 there is one every 10 seconds or so.
+             * @description At 10% there is one every 10 seconds or so.
              */
             hit_probability_per_sec?: number;
             /**
-             * Size of a flash (%)
+             * Size of a flash
              * @description How much of the light one flash covers.
              */
             hit_relative_size?: number;
@@ -13869,7 +13869,7 @@ export interface components {
             blur?: number;
             /**
              * Brightness
-             * @description At 0.5, all that the effect shows is half as bright.
+             * @description At 50%, all that the effect shows is half as bright.
              */
             brightness?: number;
             /**
@@ -13879,7 +13879,7 @@ export interface components {
             color_shift_delay?: number;
             /**
              * Color step
-             * @description How far each new color of the large flash is from the last one in the gradient: at 0.25, a quarter of it. At 0 it keeps one color.
+             * @description How far each new color of the large flash is from the last one in the gradient: at 25%, a quarter of it. At 0 it keeps one color.
              */
             color_step?: number;
             /**
@@ -13972,7 +13972,7 @@ export interface components {
             bounce?: boolean;
             /**
              * Brightness
-             * @description At 0.5, all that the effect shows is half as bright.
+             * @description At 50%, all that the effect shows is half as bright.
              */
             brightness?: number;
             /**
@@ -14061,7 +14061,7 @@ export interface components {
              */
             multiplier?: number;
             /**
-             * Length of the bar (%)
+             * Length of the bar
              * @description How much of the light it covers. Several bars share the light, and each covers this much of its share.
              */
             scan_width?: number;
@@ -14106,7 +14106,7 @@ export interface components {
             bounce?: boolean;
             /**
              * Brightness
-             * @description At 0.5, all that the effect shows is half as bright.
+             * @description At 50%, all that the effect shows is half as bright.
              */
             brightness?: number;
             /**
@@ -14169,7 +14169,7 @@ export interface components {
              */
             multiplier?: number;
             /**
-             * Length of the bar (%)
+             * Length of the bar
              * @description How much of the light it covers.
              */
             scan_width?: number;
@@ -14180,7 +14180,7 @@ export interface components {
             sparkles_max?: number;
             /**
              * Size of the sparks
-             * @description Compared to the bar: at 0.1, a tenth of its length.
+             * @description Compared to the length of the bar.
              */
             sparkles_size?: number;
             /**
@@ -14239,7 +14239,7 @@ export interface components {
             bounce?: boolean;
             /**
              * Brightness
-             * @description At 0.5, all that the effect shows is half as bright.
+             * @description At 50%, all that the effect shows is half as bright.
              */
             brightness?: number;
             /**
@@ -14324,7 +14324,7 @@ export interface components {
              */
             multiplier?: number;
             /**
-             * Length of the bar (%)
+             * Length of the bar
              * @description How much of the light it covers.
              */
             scan_width?: number;
@@ -14364,7 +14364,7 @@ export interface components {
             blur?: number;
             /**
              * Brightness
-             * @description At 0.5, all that the effect shows is half as bright.
+             * @description At 50%, all that the effect shows is half as bright.
              */
             brightness?: number;
             /**
@@ -14387,7 +14387,7 @@ export interface components {
             color_mids?: string;
             /**
              * Afterglow
-             * @description How long the streaks glow while they run. At 1 they are as bright at the end as at the start.
+             * @description How long the streaks glow while they run. At 100% they are as bright at the end as at the start.
              */
             decay?: number;
             /**
@@ -14441,7 +14441,7 @@ export interface components {
             blur?: number;
             /**
              * Brightness
-             * @description At 0.5, all that the effect shows is half as bright.
+             * @description At 50%, all that the effect shows is half as bright.
              */
             brightness?: number;
             /**
@@ -14518,7 +14518,7 @@ export interface components {
             blur?: number;
             /**
              * Brightness
-             * @description At 0.5, all that the effect shows is half as bright.
+             * @description At 50%, all that the effect shows is half as bright.
              */
             brightness?: number;
             /**
@@ -14595,7 +14595,7 @@ export interface components {
             blur?: number;
             /**
              * Brightness
-             * @description At 0.5, all that the effect shows is half as bright.
+             * @description At 50%, all that the effect shows is half as bright.
              */
             brightness?: number;
             /**
@@ -14717,7 +14717,7 @@ export interface components {
             blur?: number;
             /**
              * Brightness
-             * @description At 0.5, all that the effect shows is half as bright.
+             * @description At 50%, all that the effect shows is half as bright.
              */
             brightness?: number;
             /**
@@ -14829,7 +14829,7 @@ export interface components {
             blur?: number;
             /**
              * Brightness
-             * @description At 0.5, all that the effect shows is half as bright.
+             * @description At 50%, all that the effect shows is half as bright.
              */
             brightness?: number;
             /**
@@ -14878,7 +14878,7 @@ export interface components {
             blur?: number;
             /**
              * Brightness
-             * @description At 0.5, all that the effect shows is half as bright.
+             * @description At 50%, all that the effect shows is half as bright.
              */
             brightness?: number;
             /**
@@ -14951,7 +14951,7 @@ export interface components {
              */
             spot_color_span?: number;
             /**
-             * Size of a spot (%)
+             * Size of a spot
              * @description How much of the light one spot covers.
              */
             spot_width?: number;
@@ -14991,7 +14991,7 @@ export interface components {
             blur?: number;
             /**
              * Brightness
-             * @description At 0.5, all that the effect shows is half as bright.
+             * @description At 50%, all that the effect shows is half as bright.
              */
             brightness?: number;
             /**
@@ -15085,7 +15085,7 @@ export interface components {
             blur?: number;
             /**
              * Brightness
-             * @description At 0.5, all that the effect shows is half as bright.
+             * @description At 50%, all that the effect shows is half as bright.
              */
             brightness?: number;
             /**
@@ -15147,7 +15147,7 @@ export interface components {
              */
             gradient_source?: "auto" | "manual" | "album";
             /**
-             * Size of the text (%)
+             * Size of the text
              * @description Compared to the height of the light. Some fonts come out larger or smaller.
              */
             height_percent?: number;
@@ -15256,12 +15256,12 @@ export interface components {
             blur?: number;
             /**
              * Brightness
-             * @description At 0.5, all that the effect shows is half as bright.
+             * @description At 50%, all that the effect shows is half as bright.
              */
             brightness?: number;
             /**
              * Density
-             * @description Which share of the LEDs is lit in silence: at 0.3, a third of them.
+             * @description Which share of the LEDs is lit in silence.
              */
             density?: number;
             /**
@@ -15319,7 +15319,7 @@ export interface components {
             mirror?: boolean;
             /**
              * Brightest moment
-             * @description When in a twinkle the LED is brightest: 0 flashes on and fades out, 1 fades in and goes out at once.
+             * @description When in a twinkle the LED is brightest: 0% flashes on and fades out, 100% fades in and goes out at once.
              */
             phase_peak?: number;
             /**
@@ -15358,7 +15358,7 @@ export interface components {
             blur?: number;
             /**
              * Brightness
-             * @description At 0.5, all that the effect shows is half as bright.
+             * @description At 50%, all that the effect shows is half as bright.
              */
             brightness?: number;
             /**
@@ -15397,7 +15397,7 @@ export interface components {
             flip?: boolean;
             /**
              * Too loud from
-             * @description The volume from which the bar has the color of too loud. 1 is as loud as it gets.
+             * @description The volume from which the bar has the color of too loud. 100% is as loud as it gets.
              */
             max_volume?: number;
             /**
@@ -15411,7 +15411,7 @@ export interface components {
              */
             peak_decay?: number;
             /**
-             * Size of the peak marks (%)
+             * Size of the peak marks
              * @description How much of the light each mark covers. 0: no marks.
              */
             peak_percent?: number;
@@ -15446,7 +15446,7 @@ export interface components {
             blur?: number;
             /**
              * Brightness
-             * @description At 0.5, all that the effect shows is half as bright.
+             * @description At 50%, all that the effect shows is half as bright.
              */
             brightness?: number;
             /**
@@ -15553,7 +15553,7 @@ export interface components {
             blur?: number;
             /**
              * Brightness
-             * @description At 0.5, all that the effect shows is half as bright.
+             * @description At 50%, all that the effect shows is half as bright.
              */
             brightness?: number;
             /**
@@ -15664,7 +15664,7 @@ export interface components {
             blur?: number;
             /**
              * Brightness
-             * @description At 0.5, all that the effect shows is half as bright.
+             * @description At 50%, all that the effect shows is half as bright.
              */
             brightness?: number;
             /**
@@ -16234,17 +16234,17 @@ export interface components {
             speed?: number | components["schemas"]["FollowsSound"] | components["schemas"]["ByFormula"];
             /**
              * Across
-             * @description Where its middle is: 0 left, 1 right
+             * @description Where its middle is: 0% left, 100% right
              */
             x?: number | components["schemas"]["FollowsSound"] | components["schemas"]["ByFormula"];
             /**
              * Down
-             * @description Where its middle is: 0 top, 1 bottom
+             * @description Where its middle is: 0% top, 100% bottom
              */
             y?: number | components["schemas"]["FollowsSound"] | components["schemas"]["ByFormula"];
             /**
              * Zoom
-             * @description Enlarges it. 1: as it fits
+             * @description Enlarges it. 100%: as it fits
              */
             zoom?: number | components["schemas"]["FollowsSound"] | components["schemas"]["ByFormula"];
         };
@@ -16273,17 +16273,17 @@ export interface components {
             speed?: number | components["schemas"]["FollowsSound"] | components["schemas"]["ByFormula"];
             /**
              * Across
-             * @description Where its middle is: 0 left, 1 right
+             * @description Where its middle is: 0% left, 100% right
              */
             x?: number | components["schemas"]["FollowsSound"] | components["schemas"]["ByFormula"];
             /**
              * Down
-             * @description Where its middle is: 0 top, 1 bottom
+             * @description Where its middle is: 0% top, 100% bottom
              */
             y?: number | components["schemas"]["FollowsSound"] | components["schemas"]["ByFormula"];
             /**
              * Zoom
-             * @description Enlarges it. 1: as it fits
+             * @description Enlarges it. 100%: as it fits
              */
             zoom?: number | components["schemas"]["FollowsSound"] | components["schemas"]["ByFormula"];
         };
@@ -16328,12 +16328,12 @@ export interface components {
             thickness?: number | components["schemas"]["FollowsSound"] | components["schemas"]["ByFormula"];
             /**
              * Across
-             * @description Where its middle is: 0 left, 1 right
+             * @description Where its middle is: 0% left, 100% right
              */
             x?: number | components["schemas"]["FollowsSound"] | components["schemas"]["ByFormula"];
             /**
              * Down
-             * @description Where its middle is: 0 top, 1 bottom
+             * @description Where its middle is: 0% top, 100% bottom
              */
             y?: number | components["schemas"]["FollowsSound"] | components["schemas"]["ByFormula"];
         };
@@ -16378,12 +16378,12 @@ export interface components {
             thickness?: number | components["schemas"]["FollowsSound"] | components["schemas"]["ByFormula"];
             /**
              * Across
-             * @description Where its middle is: 0 left, 1 right
+             * @description Where its middle is: 0% left, 100% right
              */
             x?: number | components["schemas"]["FollowsSound"] | components["schemas"]["ByFormula"];
             /**
              * Down
-             * @description Where its middle is: 0 top, 1 bottom
+             * @description Where its middle is: 0% top, 100% bottom
              */
             y?: number | components["schemas"]["FollowsSound"] | components["schemas"]["ByFormula"];
         };
@@ -16661,7 +16661,7 @@ export interface components {
             gradient?: string;
             /**
              * Size
-             * @description How tall a line is. 1: as tall as the light
+             * @description How tall a line is. 100%: as tall as the light
              */
             size?: number;
             /**
@@ -16676,12 +16676,12 @@ export interface components {
             text?: string;
             /**
              * Across
-             * @description Where the middle of a text that stands is: 0 left, 1 right
+             * @description Where the middle of a text that stands is: 0% left, 100% right
              */
             x?: number | components["schemas"]["FollowsSound"] | components["schemas"]["ByFormula"];
             /**
              * Down
-             * @description Where its middle is: 0 top, 1 bottom
+             * @description Where its middle is: 0% top, 100% bottom
              */
             y?: number | components["schemas"]["FollowsSound"] | components["schemas"]["ByFormula"];
         };
@@ -16711,7 +16711,7 @@ export interface components {
             gradient?: string;
             /**
              * Size
-             * @description How tall a line is. 1: as tall as the light
+             * @description How tall a line is. 100%: as tall as the light
              */
             size?: number;
             /**
@@ -16726,12 +16726,12 @@ export interface components {
             text?: string;
             /**
              * Across
-             * @description Where the middle of a text that stands is: 0 left, 1 right
+             * @description Where the middle of a text that stands is: 0% left, 100% right
              */
             x?: number | components["schemas"]["FollowsSound"] | components["schemas"]["ByFormula"];
             /**
              * Down
-             * @description Where its middle is: 0 top, 1 bottom
+             * @description Where its middle is: 0% top, 100% bottom
              */
             y?: number | components["schemas"]["FollowsSound"] | components["schemas"]["ByFormula"];
         };
@@ -21870,6 +21870,11 @@ export interface components {
              */
             "x-ledfx-leads"?: boolean;
             /**
+             * X-ledfx-percent-of
+             * @description Show the number as a percentage: this value is 100%. The value itself, and minimum, maximum and default, are not in percent.
+             */
+            "x-ledfx-percent-of"?: number;
+            /**
              * X-ledfx-picture
              * @description The value names a picture, as the src of /images does. Empty: none.
              */
@@ -22951,7 +22956,7 @@ export interface components {
             mapping?: "span" | "copy";
             /**
              * Brightness of this light
-             * @description At 0.5, all that it shows is half as bright.
+             * @description At 50%, all that it shows is half as bright.
              */
             max_brightness?: number;
             /**
@@ -23025,7 +23030,7 @@ export interface components {
             mapping?: "span" | "copy";
             /**
              * Brightness of this light
-             * @description At 0.5, all that it shows is half as bright.
+             * @description At 50%, all that it shows is half as bright.
              */
             max_brightness?: number;
             /**
@@ -23101,7 +23106,7 @@ export interface components {
             mapping: "span" | "copy";
             /**
              * Brightness of this light
-             * @description At 0.5, all that it shows is half as bright.
+             * @description At 50%, all that it shows is half as bright.
              * @default 1
              */
             max_brightness: number;

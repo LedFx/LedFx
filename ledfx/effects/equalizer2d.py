@@ -53,7 +53,8 @@ class Equalizer2d(Twod, GradientEffect):
             CoercedInt,
             InForms(
                 help="How much of the height each mark covers. On a bar it is one LED "
-                "at least."
+                "at least.",
+                percent_of=100,
             ),
         ] = Field(
             1,

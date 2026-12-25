@@ -39,7 +39,9 @@ class Soap2D(Twod, GradientEffect):
     class Config(Twod.Config, GradientEffect.Config):
         density: Annotated[
             CoercedFloat,
-            InForms(title="Smear", help="How far the colors are pulled along."),
+            InForms(
+                title="Smear", help="How far the colors are pulled along.", percent_of=1
+            ),
         ] = Field(0.5, description="Smear amplitude [0..1]", ge=0.0, le=1.0)
         speed: Annotated[
             CoercedFloat,

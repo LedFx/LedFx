@@ -92,7 +92,9 @@ class Flame2d(Twod):
         spawn_rate: Annotated[
             CoercedFloat,
             InForms(
-                title="Flames", help="How many flames there are. At 0 there are none."
+                title="Flames",
+                help="How many flames there are. At 0 there are none.",
+                percent_of=1,
             ),
         ] = Field(0.5, description="Particles spawn rate", ge=0.0, le=1.0)
         velocity: Annotated[
@@ -109,6 +111,7 @@ class Flame2d(Twod):
                 title="Reactivity",
                 help="How much the sound makes the flames sway and grow. At 0 they "
                 "burn evenly.",
+                percent_of=1,
             ),
         ] = Field(
             0.5, description="Application of the audio power input", ge=0.0, le=1.0

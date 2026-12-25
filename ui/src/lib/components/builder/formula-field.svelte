@@ -15,11 +15,13 @@
 		value: string;
 		/** What it may name, offered as buttons. */
 		names: readonly { id: string; name: string }[];
+		/** The setting is shown as a percentage of this, and a formula is not. */
+		percentOf?: number;
 		onchange: (formula: string) => void;
 		/** Why LedFx refused it. */
 		refused?: FormulaProblem;
 	}
-	let { label, value, names, onchange, refused }: Props = $props();
+	let { label, value, names, percentOf, onchange, refused }: Props = $props();
 	const uid = $props.id();
 	const PAUSE_MS = 500;
 
@@ -77,7 +79,9 @@
 		value={text}
 		aria-label={m.formula_field_label({ label })}
 		aria-invalid={problem ? true : undefined}
-		aria-describedby={problem ? `${uid}-problem` : undefined}
+		aria-describedby={[problem && `${uid}-problem`, percentOf && `${uid}-percent`]
+			.filter(Boolean)
+			.join(' ') || undefined}
 		autocomplete="off"
 		autocapitalize="off"
 		spellcheck="false"
@@ -86,6 +90,11 @@
 		onblur={report}
 		onkeydown={(event) => event.key === 'Enter' && report()}
 	/>
+	{#if percentOf !== undefined}
+		<p id="{uid}-percent" class="text-sm text-muted-foreground">
+			{m.formula_field_percent({ value: percentOf })}
+		</p>
+	{/if}
 	{#if problem}
 		<div id="{uid}-problem" class="grid gap-1 text-sm">
 			{#if at !== undefined}

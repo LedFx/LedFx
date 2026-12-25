@@ -6,6 +6,7 @@
 	import { Input } from '$lib/components/ui/input';
 	import { Switch } from '$lib/components/ui/switch';
 	import type { Field } from '$lib/schema/fields';
+	import { outsideLimits } from '$lib/schema/limits';
 	import ErrorText from '../error-text.svelte';
 	import ColorControl from './color-control.svelte';
 	import HelpTip from './help-tip.svelte';
@@ -32,7 +33,7 @@
 	let {
 		field,
 		value,
-		error,
+		error: refused,
 		sources,
 		isStored = false,
 		helpInSight = false,
@@ -40,6 +41,15 @@
 	}: Props = $props();
 
 	const uid = $props.id();
+
+	/** Why the number that was set last is outside its limits. LedFx says that too, but not in percent. */
+	let outside = $state<string>();
+	const error = $derived(refused && (outside ?? refused));
+	function setNumber(next: number | null) {
+		outside =
+			field.kind === 'number' || field.kind === 'slider' ? outsideLimits(next, field) : undefined;
+		onchange(next);
+	}
 	const control = $derived({
 		id: uid,
 		disabled: field.readOnly,
@@ -136,7 +146,8 @@
 					min={field.min}
 					max={field.max}
 					step={field.step}
-					{onchange}
+					percentOf={field.percentOf}
+					onchange={setNumber}
 				/>
 			</div>
 		{/if}
@@ -145,12 +156,13 @@
 		{:else if field.kind === 'slider'}
 			<NumberInput
 				{...control}
-				class="w-16"
+				class="w-18"
 				{value}
 				min={field.min}
 				max={field.max}
 				step={field.step}
-				{onchange}
+				percentOf={field.percentOf}
+				onchange={setNumber}
 			/>
 		{:else if field.kind === 'number'}
 			<NumberInput
@@ -160,8 +172,9 @@
 				min={field.min}
 				max={field.max}
 				step={field.integer ? 1 : undefined}
+				percentOf={field.percentOf}
 				nullable={field.nullable}
-				{onchange}
+				onchange={setNumber}
 			/>
 		{:else if field.kind === 'color'}
 			<ColorControl {...control} label={field.label} {value} {onchange} />

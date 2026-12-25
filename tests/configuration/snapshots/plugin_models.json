@@ -40,7 +40,8 @@
     "title": "Brightness",
     "type": "number",
     "x-ledfx-v2": {
-     "description": "At 0.5, all that the effect shows is half as bright."
+     "description": "At 50%, all that the effect shows is half as bright.",
+     "x-ledfx-percent-of": 1
     }
    },
    "background_color": {
@@ -62,7 +63,8 @@
     "title": "Background Brightness",
     "type": "number",
     "x-ledfx-v2": {
-     "description": "How bright the background color is. You see no change while that is black."
+     "description": "How bright the background color is. You see no change while that is black.",
+     "x-ledfx-percent-of": 1
     }
    },
    "diag": {
@@ -210,7 +212,8 @@
     "title": "Brightness",
     "type": "number",
     "x-ledfx-v2": {
-     "description": "At 0.5, all that the effect shows is half as bright."
+     "description": "At 50%, all that the effect shows is half as bright.",
+     "x-ledfx-percent-of": 1
     }
    },
    "background_color": {
@@ -232,7 +235,8 @@
     "title": "Background Brightness",
     "type": "number",
     "x-ledfx-v2": {
-     "description": "How bright the background color is. You see no change while that is black."
+     "description": "How bright the background color is. You see no change while that is black.",
+     "x-ledfx-percent-of": 1
     }
    },
    "diag": {
@@ -402,7 +406,8 @@
     "title": "Brightness",
     "type": "number",
     "x-ledfx-v2": {
-     "description": "At 0.5, all that the effect shows is half as bright."
+     "description": "At 50%, all that the effect shows is half as bright.",
+     "x-ledfx-percent-of": 1
     }
    },
    "background_color": {
@@ -424,7 +429,8 @@
     "title": "Background Brightness",
     "type": "number",
     "x-ledfx-v2": {
-     "description": "How bright the background color is. You see no change while that is black."
+     "description": "How bright the background color is. You see no change while that is black.",
+     "x-ledfx-percent-of": 1
     }
    },
    "diag": {
@@ -548,8 +554,9 @@
     "title": "Color Step",
     "type": "number",
     "x-ledfx-v2": {
-     "description": "How far each new color is from the last one in the gradient: at 0.25, a quarter of it.",
-     "title": "Color step"
+     "description": "How far each new color is from the last one in the gradient: at 25%, a quarter of it.",
+     "title": "Color step",
+     "x-ledfx-percent-of": 1
     }
    },
    "beat_skip": {
@@ -575,8 +582,9 @@
     "title": "Beat Offset",
     "type": "number",
     "x-ledfx-v2": {
-     "description": "Shows everything earlier: at 0.5, by half a beat.",
-     "title": "Shift against the beat"
+     "description": "Shows everything earlier: at 50%, by half a beat.",
+     "title": "Shift against the beat",
+     "x-ledfx-percent-of": 1
     }
    },
    "skip_every": {
@@ -627,7 +635,8 @@
     "title": "Brightness",
     "type": "number",
     "x-ledfx-v2": {
-     "description": "At 0.5, all that the effect shows is half as bright."
+     "description": "At 50%, all that the effect shows is half as bright.",
+     "x-ledfx-percent-of": 1
     }
    },
    "background_brightness": {
@@ -638,7 +647,8 @@
     "title": "Background Brightness",
     "type": "number",
     "x-ledfx-v2": {
-     "description": "How bright the background color is. You see no change while that is black."
+     "description": "How bright the background color is. You see no change while that is black.",
+     "x-ledfx-percent-of": 1
     }
    },
    "diag": {
@@ -763,7 +773,8 @@
     "type": "number",
     "x-ledfx-v2": {
      "description": "How long the bar glows after a beat. Higher is longer.",
-     "title": "Afterglow"
+     "title": "Afterglow",
+     "x-ledfx-percent-of": 1
     }
    },
    "multiplier": {
@@ -775,7 +786,8 @@
     "type": "number",
     "x-ledfx-v2": {
      "description": "How far the bar jumps with the sound. At 0 there is none.",
-     "title": "Reactivity"
+     "title": "Reactivity",
+     "x-ledfx-percent-of": 1
     }
    },
    "background_color": {
@@ -849,7 +861,8 @@
     "title": "Brightness",
     "type": "number",
     "x-ledfx-v2": {
-     "description": "At 0.5, all that the effect shows is half as bright."
+     "description": "At 50%, all that the effect shows is half as bright.",
+     "x-ledfx-percent-of": 1
     }
    },
    "background_color": {
@@ -871,7 +884,8 @@
     "title": "Background Brightness",
     "type": "number",
     "x-ledfx-v2": {
-     "description": "How bright the background color is. You see no change while that is black."
+     "description": "How bright the background color is. You see no change while that is black.",
+     "x-ledfx-percent-of": 1
     }
    },
    "diag": {
@@ -1150,7 +1164,8 @@
     "title": "Brightness",
     "type": "number",
     "x-ledfx-v2": {
-     "description": "At 0.5, all that the effect shows is half as bright."
+     "description": "At 50%, all that the effect shows is half as bright.",
+     "x-ledfx-percent-of": 1
     }
    },
    "background_color": {
@@ -1172,7 +1187,8 @@
     "title": "Background Brightness",
     "type": "number",
     "x-ledfx-v2": {
-     "description": "How bright the background color is. You see no change while that is black."
+     "description": "How bright the background color is. You see no change while that is black.",
+     "x-ledfx-percent-of": 1
     }
    },
    "diag": {
@@ -1294,8 +1310,9 @@
     "title": "Mask Cutoff",
     "type": "number",
     "x-ledfx-v2": {
-     "description": "At 1 the two lights mix by how bright the mask is. Below 1 each place shows one of them, and the lower it is, the brighter the mask has to be for the foreground.",
-     "title": "Cut-off of the mask"
+     "description": "At 100% the two lights mix by how bright the mask is. Below that each place shows one of them, and the lower it is, the brighter the mask has to be for the foreground.",
+     "title": "Cut-off of the mask",
+     "x-ledfx-percent-of": 1
     }
    }
   },
@@ -1342,7 +1359,8 @@
     "title": "Brightness",
     "type": "number",
     "x-ledfx-v2": {
-     "description": "At 0.5, all that the effect shows is half as bright."
+     "description": "At 50%, all that the effect shows is half as bright.",
+     "x-ledfx-percent-of": 1
     }
    },
    "background_color": {
@@ -1364,7 +1382,8 @@
     "title": "Background Brightness",
     "type": "number",
     "x-ledfx-v2": {
-     "description": "How bright the background color is. You see no change while that is black."
+     "description": "How bright the background color is. You see no change while that is black.",
+     "x-ledfx-percent-of": 1
     }
    },
    "diag": {
@@ -1479,7 +1498,8 @@
     "title": "Reactivity",
     "type": "number",
     "x-ledfx-v2": {
-     "description": "How far the stripes and their colors move with the bass."
+     "description": "How far the stripes and their colors move with the bass.",
+     "x-ledfx-percent-of": 1
     }
    }
   },
@@ -1526,7 +1546,8 @@
     "title": "Brightness",
     "type": "number",
     "x-ledfx-v2": {
-     "description": "At 0.5, all that the effect shows is half as bright."
+     "description": "At 50%, all that the effect shows is half as bright.",
+     "x-ledfx-percent-of": 1
     }
    },
    "background_color": {
@@ -1548,7 +1569,8 @@
     "title": "Background Brightness",
     "type": "number",
     "x-ledfx-v2": {
-     "description": "How bright the background color is. You see no change while that is black."
+     "description": "How bright the background color is. You see no change while that is black.",
+     "x-ledfx-percent-of": 1
     }
    },
    "diag": {
@@ -1690,7 +1712,8 @@
     "title": "Brightness",
     "type": "number",
     "x-ledfx-v2": {
-     "description": "At 0.5, all that the effect shows is half as bright."
+     "description": "At 50%, all that the effect shows is half as bright.",
+     "x-ledfx-percent-of": 1
     }
    },
    "background_color": {
@@ -1712,7 +1735,8 @@
     "title": "Background Brightness",
     "type": "number",
     "x-ledfx-v2": {
-     "description": "How bright the background color is. You see no change while that is black."
+     "description": "How bright the background color is. You see no change while that is black.",
+     "x-ledfx-percent-of": 1
     }
    },
    "diag": {
@@ -1908,7 +1932,8 @@
     "title": "Brightness",
     "type": "number",
     "x-ledfx-v2": {
-     "description": "At 0.5, all that the effect shows is half as bright."
+     "description": "At 50%, all that the effect shows is half as bright.",
+     "x-ledfx-percent-of": 1
     }
    },
    "background_color": {
@@ -1930,7 +1955,8 @@
     "title": "Background Brightness",
     "type": "number",
     "x-ledfx-v2": {
-     "description": "How bright the background color is. You see no change while that is black."
+     "description": "How bright the background color is. You see no change while that is black.",
+     "x-ledfx-percent-of": 1
     }
    },
    "diag": {
@@ -1971,7 +1997,8 @@
     "type": "number",
     "x-ledfx-v2": {
      "description": "A note weaker than this only glows faintly. The light is dark when all notes together are weaker.",
-     "title": "Threshold"
+     "title": "Threshold",
+     "x-ledfx-percent-of": 1
     }
    },
    "level_decay_s": {
@@ -1994,7 +2021,8 @@
     "title": "Smoothing",
     "type": "number",
     "x-ledfx-v2": {
-     "description": "Higher is softer and calmer: more of the last picture stays in the next."
+     "description": "Higher is softer and calmer: more of the last picture stays in the next.",
+     "x-ledfx-percent-of": 1
     }
    },
    "gap": {
@@ -2050,7 +2078,8 @@
     "title": "Brightness",
     "type": "number",
     "x-ledfx-v2": {
-     "description": "At 0.5, all that the effect shows is half as bright."
+     "description": "At 50%, all that the effect shows is half as bright.",
+     "x-ledfx-percent-of": 1
     }
    },
    "background_color": {
@@ -2072,7 +2101,8 @@
     "title": "Background Brightness",
     "type": "number",
     "x-ledfx-v2": {
-     "description": "How bright the background color is. You see no change while that is black."
+     "description": "How bright the background color is. You see no change while that is black.",
+     "x-ledfx-percent-of": 1
     }
    },
    "diag": {
@@ -2249,7 +2279,8 @@
     "type": "number",
     "x-ledfx-v2": {
      "description": "How much faster the rings run the louder the sound is. At 0 the sound changes nothing.",
-     "title": "Reactivity"
+     "title": "Reactivity",
+     "x-ledfx-percent-of": 1
     }
    },
    "gradient_scale": {
@@ -2344,7 +2375,8 @@
     "title": "Brightness",
     "type": "number",
     "x-ledfx-v2": {
-     "description": "At 0.5, all that the effect shows is half as bright."
+     "description": "At 50%, all that the effect shows is half as bright.",
+     "x-ledfx-percent-of": 1
     }
    },
    "background_color": {
@@ -2366,7 +2398,8 @@
     "title": "Background Brightness",
     "type": "number",
     "x-ledfx-v2": {
-     "description": "How bright the background color is. You see no change while that is black."
+     "description": "How bright the background color is. You see no change while that is black.",
+     "x-ledfx-percent-of": 1
     }
    },
    "diag": {
@@ -2481,7 +2514,8 @@
     "title": "Reactivity",
     "type": "number",
     "x-ledfx-v2": {
-     "description": "How much faster the stripes move while the bass is loud."
+     "description": "How much faster the stripes move while the bass is loud.",
+     "x-ledfx-percent-of": 1
     }
    },
    "sway": {
@@ -2562,7 +2596,8 @@
     "title": "Brightness",
     "type": "number",
     "x-ledfx-v2": {
-     "description": "At 0.5, all that the effect shows is half as bright."
+     "description": "At 50%, all that the effect shows is half as bright.",
+     "x-ledfx-percent-of": 1
     }
    },
    "background_color": {
@@ -2584,7 +2619,8 @@
     "title": "Background Brightness",
     "type": "number",
     "x-ledfx-v2": {
-     "description": "How bright the background color is. You see no change while that is black."
+     "description": "How bright the background color is. You see no change while that is black.",
+     "x-ledfx-percent-of": 1
     }
    },
    "diag": {
@@ -2766,7 +2802,8 @@
     "type": "integer",
     "x-ledfx-v2": {
      "description": "How much of the matrix one line takes from left to right. It is one LED at least.",
-     "title": "Width of a line (%)"
+     "title": "Width of a line",
+     "x-ledfx-percent-of": 100
     }
    },
    "run_seconds": {
@@ -2789,7 +2826,8 @@
     "type": "integer",
     "x-ledfx-v2": {
      "description": "How much of the matrix the tail of a line covers from top to bottom.",
-     "title": "Length of the tail (%)"
+     "title": "Length of the tail",
+     "x-ledfx-percent-of": 100
     }
    },
    "tail_segments": {
@@ -2872,7 +2910,8 @@
     "title": "Brightness",
     "type": "number",
     "x-ledfx-v2": {
-     "description": "At 0.5, all that the effect shows is half as bright."
+     "description": "At 50%, all that the effect shows is half as bright.",
+     "x-ledfx-percent-of": 1
     }
    },
    "background_color": {
@@ -2894,7 +2933,8 @@
     "title": "Background Brightness",
     "type": "number",
     "x-ledfx-v2": {
-     "description": "How bright the background color is. You see no change while that is black."
+     "description": "How bright the background color is. You see no change while that is black.",
+     "x-ledfx-percent-of": 1
     }
    },
    "diag": {
@@ -2935,7 +2975,8 @@
     "type": "number",
     "x-ledfx-v2": {
      "description": "How strong the rising sound before a drop has to be before the light grows with it. Lower: it starts sooner, and more often.",
-     "title": "Weakest build-up to show"
+     "title": "Weakest build-up to show",
+     "x-ledfx-percent-of": 1
     }
    },
    "surge": {
@@ -2986,7 +3027,8 @@
     "title": "Brightness",
     "type": "number",
     "x-ledfx-v2": {
-     "description": "At 0.5, all that the effect shows is half as bright."
+     "description": "At 50%, all that the effect shows is half as bright.",
+     "x-ledfx-percent-of": 1
     }
    },
    "background_color": {
@@ -3008,7 +3050,8 @@
     "title": "Background Brightness",
     "type": "number",
     "x-ledfx-v2": {
-     "description": "How bright the background color is. You see no change while that is black."
+     "description": "How bright the background color is. You see no change while that is black.",
+     "x-ledfx-percent-of": 1
     }
    },
    "diag": {
@@ -3173,7 +3216,8 @@
     "title": "Brightness",
     "type": "number",
     "x-ledfx-v2": {
-     "description": "At 0.5, all that the effect shows is half as bright."
+     "description": "At 50%, all that the effect shows is half as bright.",
+     "x-ledfx-percent-of": 1
     }
    },
    "background_color": {
@@ -3195,7 +3239,8 @@
     "title": "Background Brightness",
     "type": "number",
     "x-ledfx-v2": {
-     "description": "How bright the background color is. You see no change while that is black."
+     "description": "How bright the background color is. You see no change while that is black.",
+     "x-ledfx-percent-of": 1
     }
    },
    "diag": {
@@ -3310,7 +3355,8 @@
     "title": "Reactivity",
     "type": "number",
     "x-ledfx-v2": {
-     "description": "How far the wave swings with the bass, and how much of it turns white."
+     "description": "How far the wave swings with the bass, and how much of it turns white.",
+     "x-ledfx-percent-of": 1
     }
    }
   },
@@ -3357,7 +3403,8 @@
     "title": "Brightness",
     "type": "number",
     "x-ledfx-v2": {
-     "description": "At 0.5, all that the effect shows is half as bright."
+     "description": "At 50%, all that the effect shows is half as bright.",
+     "x-ledfx-percent-of": 1
     }
    },
    "background_color": {
@@ -3379,7 +3426,8 @@
     "title": "Background Brightness",
     "type": "number",
     "x-ledfx-v2": {
-     "description": "How bright the background color is. You see no change while that is black."
+     "description": "How bright the background color is. You see no change while that is black.",
+     "x-ledfx-percent-of": 1
     }
    },
    "diag": {
@@ -3536,7 +3584,8 @@
     "title": "Brightness",
     "type": "number",
     "x-ledfx-v2": {
-     "description": "At 0.5, all that the effect shows is half as bright."
+     "description": "At 50%, all that the effect shows is half as bright.",
+     "x-ledfx-percent-of": 1
     }
    },
    "background_color": {
@@ -3558,7 +3607,8 @@
     "title": "Background Brightness",
     "type": "number",
     "x-ledfx-v2": {
-     "description": "How bright the background color is. You see no change while that is black."
+     "description": "How bright the background color is. You see no change while that is black.",
+     "x-ledfx-percent-of": 1
     }
    },
    "diag": {
@@ -3715,7 +3765,8 @@
     "title": "Peak Percent",
     "type": "integer",
     "x-ledfx-v2": {
-     "description": "How much of the height each mark covers. On a bar it is one LED at least."
+     "description": "How much of the height each mark covers. On a bar it is one LED at least.",
+     "x-ledfx-percent-of": 100
     }
    },
    "peak_decay": {
@@ -3909,7 +3960,8 @@
     "title": "Brightness",
     "type": "number",
     "x-ledfx-v2": {
-     "description": "At 0.5, all that the effect shows is half as bright."
+     "description": "At 50%, all that the effect shows is half as bright.",
+     "x-ledfx-percent-of": 1
     }
    },
    "background_color": {
@@ -3931,7 +3983,8 @@
     "title": "Background Brightness",
     "type": "number",
     "x-ledfx-v2": {
-     "description": "How bright the background color is. You see no change while that is black."
+     "description": "How bright the background color is. You see no change while that is black.",
+     "x-ledfx-percent-of": 1
     }
    },
    "diag": {
@@ -4072,7 +4125,8 @@
     "title": "Brightness",
     "type": "number",
     "x-ledfx-v2": {
-     "description": "At 0.5, all that the effect shows is half as bright."
+     "description": "At 50%, all that the effect shows is half as bright.",
+     "x-ledfx-percent-of": 1
     }
    },
    "background_color": {
@@ -4094,7 +4148,8 @@
     "title": "Background Brightness",
     "type": "number",
     "x-ledfx-v2": {
-     "description": "How bright the background color is. You see no change while that is black."
+     "description": "How bright the background color is. You see no change while that is black.",
+     "x-ledfx-percent-of": 1
     }
    },
    "diag": {
@@ -4237,7 +4292,8 @@
     "type": "number",
     "x-ledfx-v2": {
      "description": "Makes sounds of medium loudness brighter too. 0: as bright as they are loud.",
-     "title": "Brightness boost"
+     "title": "Brightness boost",
+     "x-ledfx-percent-of": 1
     }
    }
   },
@@ -4284,7 +4340,8 @@
     "title": "Brightness",
     "type": "number",
     "x-ledfx-v2": {
-     "description": "At 0.5, all that the effect shows is half as bright."
+     "description": "At 50%, all that the effect shows is half as bright.",
+     "x-ledfx-percent-of": 1
     }
    },
    "background_color": {
@@ -4306,7 +4363,8 @@
     "title": "Background Brightness",
     "type": "number",
     "x-ledfx-v2": {
-     "description": "How bright the background color is. You see no change while that is black."
+     "description": "How bright the background color is. You see no change while that is black.",
+     "x-ledfx-percent-of": 1
     }
    },
    "diag": {
@@ -4419,8 +4477,9 @@
     "title": "Color Shift",
     "type": "number",
     "x-ledfx-v2": {
-     "description": "Where in the gradient the flames take their colors from: 0 is its start, 0.5 its middle, and 1 its start again.",
-     "title": "Color shift"
+     "description": "Where in the gradient the flames take their colors from: 0% is its start, 50% its middle, and 100% its start again.",
+     "title": "Color shift",
+     "x-ledfx-percent-of": 1
     }
    },
    "intensity": {
@@ -4489,7 +4548,8 @@
     "title": "Brightness",
     "type": "number",
     "x-ledfx-v2": {
-     "description": "At 0.5, all that the effect shows is half as bright."
+     "description": "At 50%, all that the effect shows is half as bright.",
+     "x-ledfx-percent-of": 1
     }
    },
    "background_color": {
@@ -4511,7 +4571,8 @@
     "title": "Background Brightness",
     "type": "number",
     "x-ledfx-v2": {
-     "description": "How bright the background color is. You see no change while that is black."
+     "description": "How bright the background color is. You see no change while that is black.",
+     "x-ledfx-percent-of": 1
     }
    },
    "diag": {
@@ -4615,7 +4676,8 @@
     "type": "number",
     "x-ledfx-v2": {
      "description": "How many flames there are. At 0 there are none.",
-     "title": "Flames"
+     "title": "Flames",
+     "x-ledfx-percent-of": 1
     }
    },
    "velocity": {
@@ -4639,7 +4701,8 @@
     "type": "number",
     "x-ledfx-v2": {
      "description": "How much the sound makes the flames sway and grow. At 0 they burn evenly.",
-     "title": "Reactivity"
+     "title": "Reactivity",
+     "x-ledfx-percent-of": 1
     }
    },
    "blur_amount": {
@@ -4731,7 +4794,8 @@
     "title": "Brightness",
     "type": "number",
     "x-ledfx-v2": {
-     "description": "At 0.5, all that the effect shows is half as bright."
+     "description": "At 50%, all that the effect shows is half as bright.",
+     "x-ledfx-percent-of": 1
     }
    },
    "background_color": {
@@ -4753,7 +4817,8 @@
     "title": "Background Brightness",
     "type": "number",
     "x-ledfx-v2": {
-     "description": "How bright the background color is. You see no change while that is black."
+     "description": "How bright the background color is. You see no change while that is black.",
+     "x-ledfx-percent-of": 1
     }
    },
    "diag": {
@@ -4892,7 +4957,8 @@
     "title": "Brightness",
     "type": "number",
     "x-ledfx-v2": {
-     "description": "At 0.5, all that the effect shows is half as bright."
+     "description": "At 50%, all that the effect shows is half as bright.",
+     "x-ledfx-percent-of": 1
     }
    },
    "background_color": {
@@ -4914,7 +4980,8 @@
     "title": "Background Brightness",
     "type": "number",
     "x-ledfx-v2": {
-     "description": "How bright the background color is. You see no change while that is black."
+     "description": "How bright the background color is. You see no change while that is black.",
+     "x-ledfx-percent-of": 1
     }
    },
    "diag": {
@@ -5131,7 +5198,8 @@
     "title": "Brightness",
     "type": "number",
     "x-ledfx-v2": {
-     "description": "At 0.5, all that the effect shows is half as bright."
+     "description": "At 50%, all that the effect shows is half as bright.",
+     "x-ledfx-percent-of": 1
     }
    },
    "background_color": {
@@ -5153,7 +5221,8 @@
     "title": "Background Brightness",
     "type": "number",
     "x-ledfx-v2": {
-     "description": "How bright the background color is. You see no change while that is black."
+     "description": "How bright the background color is. You see no change while that is black.",
+     "x-ledfx-percent-of": 1
     }
    },
    "diag": {
@@ -5338,7 +5407,8 @@
     "title": "Brightness",
     "type": "number",
     "x-ledfx-v2": {
-     "description": "At 0.5, all that the effect shows is half as bright."
+     "description": "At 50%, all that the effect shows is half as bright.",
+     "x-ledfx-percent-of": 1
     }
    },
    "background_color": {
@@ -5360,7 +5430,8 @@
     "title": "Background Brightness",
     "type": "number",
     "x-ledfx-v2": {
-     "description": "How bright the background color is. You see no change while that is black."
+     "description": "How bright the background color is. You see no change while that is black.",
+     "x-ledfx-percent-of": 1
     }
    },
    "diag": {
@@ -5475,7 +5546,8 @@
     "title": "Reactivity",
     "type": "number",
     "x-ledfx-v2": {
-     "description": "How much speed the bass adds to the stripes. It is as much at every Speed."
+     "description": "How much speed the bass adds to the stripes. It is as much at every Speed.",
+     "x-ledfx-percent-of": 1
     }
    },
    "saturation_threshold": {
@@ -5486,8 +5558,9 @@
     "title": "Saturation Threshold",
     "type": "number",
     "x-ledfx-v2": {
-     "description": "At 1 all colors are full. Lower lets some of them turn pale.",
-     "title": "Strength of the colors"
+     "description": "At 100% all colors are full. Lower lets some of them turn pale.",
+     "title": "Strength of the colors",
+     "x-ledfx-percent-of": 1
     }
    }
   },
@@ -5534,7 +5607,8 @@
     "title": "Brightness",
     "type": "number",
     "x-ledfx-v2": {
-     "description": "At 0.5, all that the effect shows is half as bright."
+     "description": "At 50%, all that the effect shows is half as bright.",
+     "x-ledfx-percent-of": 1
     }
    },
    "background_color": {
@@ -5556,7 +5630,8 @@
     "title": "Background Brightness",
     "type": "number",
     "x-ledfx-v2": {
-     "description": "How bright the background color is. You see no change while that is black."
+     "description": "How bright the background color is. You see no change while that is black.",
+     "x-ledfx-percent-of": 1
     }
    },
    "diag": {
@@ -5737,7 +5812,8 @@
     "title": "Brightness",
     "type": "number",
     "x-ledfx-v2": {
-     "description": "At 0.5, all that the effect shows is half as bright."
+     "description": "At 50%, all that the effect shows is half as bright.",
+     "x-ledfx-percent-of": 1
     }
    },
    "background_color": {
@@ -5759,7 +5835,8 @@
     "title": "Background Brightness",
     "type": "number",
     "x-ledfx-v2": {
-     "description": "How bright the background color is. You see no change while that is black."
+     "description": "How bright the background color is. You see no change while that is black.",
+     "x-ledfx-percent-of": 1
     }
    },
    "diag": {
@@ -5832,7 +5909,8 @@
     "title": "Brightness Boost",
     "type": "number",
     "x-ledfx-v2": {
-     "description": "Makes sounds of medium loudness brighter too. 0: as bright as they are loud."
+     "description": "Makes sounds of medium loudness brighter too. 0: as bright as they are loud.",
+     "x-ledfx-percent-of": 1
     }
    },
    "threshold_lows": {
@@ -5844,7 +5922,8 @@
     "type": "number",
     "x-ledfx-v2": {
      "description": "While the bass is quieter than this, the light follows the mids.",
-     "title": "Threshold for the bass"
+     "title": "Threshold for the bass",
+     "x-ledfx-percent-of": 1
     }
    },
    "threshold_mids": {
@@ -5856,7 +5935,8 @@
     "type": "number",
     "x-ledfx-v2": {
      "description": "While the mids are quieter than this too, the light follows the highs.",
-     "title": "Threshold for the mids"
+     "title": "Threshold for the mids",
+     "x-ledfx-percent-of": 1
     }
    },
    "switch_time": {
@@ -5915,7 +5995,8 @@
     "title": "Brightness",
     "type": "number",
     "x-ledfx-v2": {
-     "description": "At 0.5, all that the effect shows is half as bright."
+     "description": "At 50%, all that the effect shows is half as bright.",
+     "x-ledfx-percent-of": 1
     }
    },
    "background_color": {
@@ -5937,7 +6018,8 @@
     "title": "Background Brightness",
     "type": "number",
     "x-ledfx-v2": {
-     "description": "How bright the background color is. You see no change while that is black."
+     "description": "How bright the background color is. You see no change while that is black.",
+     "x-ledfx-percent-of": 1
     }
    },
    "diag": {
@@ -6067,7 +6149,8 @@
     "type": "number",
     "x-ledfx-v2": {
      "description": "How much the picture grows with the sound, and turns while Spin is on. At 0 the sound changes nothing.",
-     "title": "Reactivity"
+     "title": "Reactivity",
+     "x-ledfx-percent-of": 1
     }
    },
    "min_size": {
@@ -6078,8 +6161,9 @@
     "title": "Min Size",
     "type": "number",
     "x-ledfx-v2": {
-     "description": "How much of the matrix's width and height the picture may fill in silence: at 0.3, a third. A picture with fewer pixels than that is not enlarged.",
-     "title": "Smallest size"
+     "description": "How much of the matrix's width and height the picture may fill in silence. A picture with fewer pixels than that is not enlarged.",
+     "title": "Smallest size",
+     "x-ledfx-percent-of": 1
     }
    },
    "bilinear": {
@@ -6172,7 +6256,8 @@
     "title": "Brightness",
     "type": "number",
     "x-ledfx-v2": {
-     "description": "At 0.5, all that the effect shows is half as bright."
+     "description": "At 50%, all that the effect shows is half as bright.",
+     "x-ledfx-percent-of": 1
     }
    },
    "background_color": {
@@ -6194,7 +6279,8 @@
     "title": "Background Brightness",
     "type": "number",
     "x-ledfx-v2": {
-     "description": "How bright the background color is. You see no change while that is black."
+     "description": "How bright the background color is. You see no change while that is black.",
+     "x-ledfx-percent-of": 1
     }
    },
    "diag": {
@@ -6313,7 +6399,8 @@
     "type": "integer",
     "x-ledfx-v2": {
      "description": "Compared to its own width. You see no change while Fill the matrix is on.",
-     "title": "Width of the picture (%)"
+     "title": "Width of the picture",
+     "x-ledfx-percent-of": 100
     }
    },
    "stretch_vertical": {
@@ -6325,7 +6412,8 @@
     "type": "integer",
     "x-ledfx-v2": {
      "description": "Compared to its own height. You see no change while Fill the matrix is on.",
-     "title": "Height of the picture (%)"
+     "title": "Height of the picture",
+     "x-ledfx-percent-of": 100
     }
    },
    "center_horizontal": {
@@ -6336,7 +6424,8 @@
     "title": "Center Horizontal",
     "type": "integer",
     "x-ledfx-v2": {
-     "description": "How far to the right the picture is moved, as a part of the matrix. Below 0: to the left."
+     "description": "How far to the right the picture is moved, as a part of the matrix. Below 0: to the left.",
+     "x-ledfx-percent-of": 100
     }
    },
    "center_vertical": {
@@ -6347,7 +6436,8 @@
     "title": "Center Vertical",
     "type": "integer",
     "x-ledfx-v2": {
-     "description": "How far down the picture is moved, as a part of the matrix. Below 0: up."
+     "description": "How far down the picture is moved, as a part of the matrix. Below 0: up.",
+     "x-ledfx-percent-of": 100
     }
    },
    "image_location": {
@@ -6458,8 +6548,9 @@
     "title": "Image Brightness",
     "type": "number",
     "x-ledfx-v2": {
-     "description": "At 1 it is as bright as in its file.",
-     "title": "Brightness of the picture"
+     "description": "At 100% it is as bright as in its file.",
+     "title": "Brightness of the picture",
+     "x-ledfx-percent-of": 1
     }
    }
   },
@@ -6506,7 +6597,8 @@
     "title": "Brightness",
     "type": "number",
     "x-ledfx-v2": {
-     "description": "At 0.5, all that the effect shows is half as bright."
+     "description": "At 50%, all that the effect shows is half as bright.",
+     "x-ledfx-percent-of": 1
     }
    },
    "background_color": {
@@ -6528,7 +6620,8 @@
     "title": "Background Brightness",
     "type": "number",
     "x-ledfx-v2": {
-     "description": "How bright the background color is. You see no change while that is black."
+     "description": "How bright the background color is. You see no change while that is black.",
+     "x-ledfx-percent-of": 1
     }
    },
    "diag": {
@@ -6643,7 +6736,8 @@
     "title": "Contrast",
     "type": "number",
     "x-ledfx-v2": {
-     "description": "How much darker it is between the blobs."
+     "description": "How much darker it is between the blobs.",
+     "x-ledfx-percent-of": 1
     }
    },
    "reactivity": {
@@ -6702,7 +6796,8 @@
     "title": "Brightness",
     "type": "number",
     "x-ledfx-v2": {
-     "description": "At 0.5, all that the effect shows is half as bright."
+     "description": "At 50%, all that the effect shows is half as bright.",
+     "x-ledfx-percent-of": 1
     }
    },
    "background_color": {
@@ -6724,7 +6819,8 @@
     "title": "Background Brightness",
     "type": "number",
     "x-ledfx-v2": {
-     "description": "How bright the background color is. You see no change while that is black."
+     "description": "How bright the background color is. You see no change while that is black.",
+     "x-ledfx-percent-of": 1
     }
    },
    "diag": {
@@ -6870,7 +6966,8 @@
     "title": "Brightness",
     "type": "number",
     "x-ledfx-v2": {
-     "description": "At 0.5, all that the effect shows is half as bright."
+     "description": "At 50%, all that the effect shows is half as bright.",
+     "x-ledfx-percent-of": 1
     }
    },
    "background_color": {
@@ -6892,7 +6989,8 @@
     "title": "Background Brightness",
     "type": "number",
     "x-ledfx-v2": {
-     "description": "How bright the background color is. You see no change while that is black."
+     "description": "How bright the background color is. You see no change while that is black.",
+     "x-ledfx-percent-of": 1
     }
    },
    "diag": {
@@ -7007,7 +7105,8 @@
     "title": "Reactivity",
     "type": "number",
     "x-ledfx-v2": {
-     "description": "How far the bass pushes the stripes. At 0.5, the loudest bass pushes them by the length of the light."
+     "description": "How far the bass pushes the stripes. At 50%, the loudest bass pushes them by the length of the light.",
+     "x-ledfx-percent-of": 1
     }
    }
   },
@@ -7054,7 +7153,8 @@
     "title": "Brightness",
     "type": "number",
     "x-ledfx-v2": {
-     "description": "At 0.5, all that the effect shows is half as bright."
+     "description": "At 50%, all that the effect shows is half as bright.",
+     "x-ledfx-percent-of": 1
     }
    },
    "background_color": {
@@ -7076,7 +7176,8 @@
     "title": "Background Brightness",
     "type": "number",
     "x-ledfx-v2": {
-     "description": "How bright the background color is. You see no change while that is black."
+     "description": "How bright the background color is. You see no change while that is black.",
+     "x-ledfx-percent-of": 1
     }
    },
    "diag": {
@@ -7191,7 +7292,8 @@
     "title": "Reactivity",
     "type": "number",
     "x-ledfx-v2": {
-     "description": "How much speed the bass adds to the flow. It is as much at every Speed."
+     "description": "How much speed the bass adds to the flow. It is as much at every Speed.",
+     "x-ledfx-percent-of": 1
     }
    }
   },
@@ -7238,7 +7340,8 @@
     "title": "Brightness",
     "type": "number",
     "x-ledfx-v2": {
-     "description": "At 0.5, all that the effect shows is half as bright."
+     "description": "At 50%, all that the effect shows is half as bright.",
+     "x-ledfx-percent-of": 1
     }
    },
    "background_color": {
@@ -7260,7 +7363,8 @@
     "title": "Background Brightness",
     "type": "number",
     "x-ledfx-v2": {
-     "description": "How bright the background color is. You see no change while that is black."
+     "description": "How bright the background color is. You see no change while that is black.",
+     "x-ledfx-percent-of": 1
     }
    },
    "diag": {
@@ -7375,7 +7479,8 @@
     "title": "Reactivity",
     "type": "number",
     "x-ledfx-v2": {
-     "description": "How much the bass speeds up the bright stripes, shifts their colors and makes them swell."
+     "description": "How much the bass speeds up the bright stripes, shifts their colors and makes them swell.",
+     "x-ledfx-percent-of": 1
     }
    },
    "bg_bright": {
@@ -7387,7 +7492,8 @@
     "type": "number",
     "x-ledfx-v2": {
      "description": "Lower lets the white flashes stand out more.",
-     "title": "Brightness of the stripes"
+     "title": "Brightness of the stripes",
+     "x-ledfx-percent-of": 1
     }
    },
    "lava_width": {
@@ -7399,7 +7505,8 @@
     "type": "number",
     "x-ledfx-v2": {
      "description": "Higher leaves less darkness between them.",
-     "title": "Width of the stripes"
+     "title": "Width of the stripes",
+     "x-ledfx-percent-of": 1
     }
    },
    "strobe_threshold": {
@@ -7411,7 +7518,8 @@
     "type": "number",
     "x-ledfx-v2": {
      "description": "How loud the high sounds have to be for a flash. Lower gives more of them.",
-     "title": "Threshold for flashes"
+     "title": "Threshold for flashes",
+     "x-ledfx-percent-of": 1
     }
    },
    "strobe_rate": {
@@ -7434,8 +7542,9 @@
     "title": "Strobe Width",
     "type": "number",
     "x-ledfx-v2": {
-     "description": "At 0 it is one LED, and at 1 nearly the whole light.",
-     "title": "Length of a flash"
+     "description": "At 0 it is one LED, and at 100% nearly the whole light.",
+     "title": "Length of a flash",
+     "x-ledfx-percent-of": 1
     }
    },
    "strobe_decay_rate": {
@@ -7506,7 +7615,8 @@
     "title": "Brightness",
     "type": "number",
     "x-ledfx-v2": {
-     "description": "At 0.5, all that the effect shows is half as bright."
+     "description": "At 50%, all that the effect shows is half as bright.",
+     "x-ledfx-percent-of": 1
     }
    },
    "background_brightness": {
@@ -7517,7 +7627,8 @@
     "title": "Background Brightness",
     "type": "number",
     "x-ledfx-v2": {
-     "description": "How bright the background color is. You see no change while that is black."
+     "description": "How bright the background color is. You see no change while that is black.",
+     "x-ledfx-percent-of": 1
     }
    },
    "diag": {
@@ -7569,8 +7680,9 @@
     "title": "Pulse Ratio",
     "type": "number",
     "x-ledfx-v2": {
-     "description": "Which share of that time the light is on: at 0.3, a third of it.",
-     "title": "Length of a flash"
+     "description": "Which share of that time the light is on.",
+     "title": "Length of a flash",
+     "x-ledfx-percent-of": 1
     }
    },
    "steps": {
@@ -7672,7 +7784,8 @@
     "title": "Brightness",
     "type": "number",
     "x-ledfx-v2": {
-     "description": "At 0.5, all that the effect shows is half as bright."
+     "description": "At 50%, all that the effect shows is half as bright.",
+     "x-ledfx-percent-of": 1
     }
    },
    "background_color": {
@@ -7694,7 +7807,8 @@
     "title": "Background Brightness",
     "type": "number",
     "x-ledfx-v2": {
-     "description": "How bright the background color is. You see no change while that is black."
+     "description": "How bright the background color is. You see no change while that is black.",
+     "x-ledfx-percent-of": 1
     }
    },
    "diag": {
@@ -7821,8 +7935,9 @@
     "title": "Color Step",
     "type": "number",
     "x-ledfx-v2": {
-     "description": "How far each new color is from the last one in the gradient: at 0.25, a quarter of it.",
-     "title": "Color step"
+     "description": "How far each new color is from the last one in the gradient: at 25%, a quarter of it.",
+     "title": "Color step",
+     "x-ledfx-percent-of": 1
     }
    }
   },
@@ -7869,7 +7984,8 @@
     "title": "Brightness",
     "type": "number",
     "x-ledfx-v2": {
-     "description": "At 0.5, all that the effect shows is half as bright."
+     "description": "At 50%, all that the effect shows is half as bright.",
+     "x-ledfx-percent-of": 1
     }
    },
    "background_color": {
@@ -7891,7 +8007,8 @@
     "title": "Background Brightness",
     "type": "number",
     "x-ledfx-v2": {
-     "description": "How bright the background color is. You see no change while that is black."
+     "description": "How bright the background color is. You see no change while that is black.",
+     "x-ledfx-percent-of": 1
     }
    },
    "diag": {
@@ -8072,7 +8189,8 @@
     "type": "number",
     "x-ledfx-v2": {
      "description": "Higher uses more of the gradient, up to its first and last colors.",
-     "title": "Contrast"
+     "title": "Contrast",
+     "x-ledfx-percent-of": 1
     }
    },
    "zoom": {
@@ -8155,7 +8273,8 @@
     "title": "Brightness",
     "type": "number",
     "x-ledfx-v2": {
-     "description": "At 0.5, all that the effect shows is half as bright."
+     "description": "At 50%, all that the effect shows is half as bright.",
+     "x-ledfx-percent-of": 1
     }
    },
    "background_color": {
@@ -8177,7 +8296,8 @@
     "title": "Background Brightness",
     "type": "number",
     "x-ledfx-v2": {
-     "description": "How bright the background color is. You see no change while that is black."
+     "description": "How bright the background color is. You see no change while that is black.",
+     "x-ledfx-percent-of": 1
     }
    },
    "diag": {
@@ -8399,7 +8519,8 @@
     "type": "integer",
     "x-ledfx-v2": {
      "description": "Compared to the height of the light. Some fonts come out larger or smaller.",
-     "title": "Size of the text (%)"
+     "title": "Size of the text",
+     "x-ledfx-percent-of": 100
     }
    },
    "text_color": {
@@ -8591,7 +8712,8 @@
     "title": "Brightness",
     "type": "number",
     "x-ledfx-v2": {
-     "description": "At 0.5, all that the effect shows is half as bright."
+     "description": "At 50%, all that the effect shows is half as bright.",
+     "x-ledfx-percent-of": 1
     }
    },
    "background_color": {
@@ -8613,7 +8735,8 @@
     "title": "Background Brightness",
     "type": "number",
     "x-ledfx-v2": {
-     "description": "How bright the background color is. You see no change while that is black."
+     "description": "How bright the background color is. You see no change while that is black.",
+     "x-ledfx-percent-of": 1
     }
    },
    "diag": {
@@ -8787,7 +8910,8 @@
     "title": "Brightness",
     "type": "number",
     "x-ledfx-v2": {
-     "description": "At 0.5, all that the effect shows is half as bright."
+     "description": "At 50%, all that the effect shows is half as bright.",
+     "x-ledfx-percent-of": 1
     }
    },
    "background_brightness": {
@@ -8798,7 +8922,8 @@
     "title": "Background Brightness",
     "type": "number",
     "x-ledfx-v2": {
-     "description": "How bright the background color is. You see no change while that is black."
+     "description": "How bright the background color is. You see no change while that is black.",
+     "x-ledfx-percent-of": 1
     }
    },
    "diag": {
@@ -8948,7 +9073,8 @@
     "title": "Brightness",
     "type": "number",
     "x-ledfx-v2": {
-     "description": "At 0.5, all that the effect shows is half as bright."
+     "description": "At 50%, all that the effect shows is half as bright.",
+     "x-ledfx-percent-of": 1
     }
    },
    "background_color": {
@@ -8970,7 +9096,8 @@
     "title": "Background Brightness",
     "type": "number",
     "x-ledfx-v2": {
-     "description": "How bright the background color is. You see no change while that is black."
+     "description": "How bright the background color is. You see no change while that is black.",
+     "x-ledfx-percent-of": 1
     }
    },
    "diag": {
@@ -9239,7 +9366,8 @@
     "title": "Brightness",
     "type": "number",
     "x-ledfx-v2": {
-     "description": "At 0.5, all that the effect shows is half as bright."
+     "description": "At 50%, all that the effect shows is half as bright.",
+     "x-ledfx-percent-of": 1
     }
    },
    "background_color": {
@@ -9261,7 +9389,8 @@
     "title": "Background Brightness",
     "type": "number",
     "x-ledfx-v2": {
-     "description": "How bright the background color is. You see no change while that is black."
+     "description": "How bright the background color is. You see no change while that is black.",
+     "x-ledfx-percent-of": 1
     }
    },
    "diag": {
@@ -9470,7 +9599,8 @@
     "type": "number",
     "x-ledfx-v2": {
      "description": "How much the waves grow with the sound. At 0 they keep their size.",
-     "title": "Size reactivity"
+     "title": "Size reactivity",
+     "x-ledfx-percent-of": 1
     }
    },
    "speed_multiplication": {
@@ -9482,7 +9612,8 @@
     "type": "number",
     "x-ledfx-v2": {
      "description": "How much the sound drives the waves. At 0 they move by themselves.",
-     "title": "Speed reactivity"
+     "title": "Speed reactivity",
+     "x-ledfx-percent-of": 1
     }
    }
   },
@@ -9509,7 +9640,8 @@
     "title": "Brightness",
     "type": "number",
     "x-ledfx-v2": {
-     "description": "At 0.5, all that the effect shows is half as bright."
+     "description": "At 50%, all that the effect shows is half as bright.",
+     "x-ledfx-percent-of": 1
     }
    },
    "background_color": {
@@ -9531,7 +9663,8 @@
     "title": "Background Brightness",
     "type": "number",
     "x-ledfx-v2": {
-     "description": "How bright the background color is. You see no change while that is black."
+     "description": "How bright the background color is. You see no change while that is black.",
+     "x-ledfx-percent-of": 1
     }
    },
    "diag": {
@@ -9716,7 +9849,8 @@
     "title": "Brightness",
     "type": "number",
     "x-ledfx-v2": {
-     "description": "At 0.5, all that the effect shows is half as bright."
+     "description": "At 50%, all that the effect shows is half as bright.",
+     "x-ledfx-percent-of": 1
     }
    },
    "background_color": {
@@ -9738,7 +9872,8 @@
     "title": "Background Brightness",
     "type": "number",
     "x-ledfx-v2": {
-     "description": "How bright the background color is. You see no change while that is black."
+     "description": "How bright the background color is. You see no change while that is black.",
+     "x-ledfx-percent-of": 1
     }
    },
    "diag": {
@@ -9864,8 +9999,9 @@
     "title": "X Offset",
     "type": "number",
     "x-ledfx-v2": {
-     "description": "0 is the left edge and 1 the right one.",
-     "title": "Middle, from left to right"
+     "description": "0% is the left edge and 100% the right one.",
+     "title": "Middle, from left to right",
+     "x-ledfx-percent-of": 1
     }
    },
    "y_offset": {
@@ -9876,8 +10012,9 @@
     "title": "Y Offset",
     "type": "number",
     "x-ledfx-v2": {
-     "description": "0 is the top and 1 the bottom.",
-     "title": "Middle, from top to bottom"
+     "description": "0% is the top and 100% the bottom.",
+     "title": "Middle, from top to bottom",
+     "x-ledfx-percent-of": 1
     }
    },
    "twist": {
@@ -9985,7 +10122,8 @@
     "title": "Brightness",
     "type": "number",
     "x-ledfx-v2": {
-     "description": "At 0.5, all that the effect shows is half as bright."
+     "description": "At 50%, all that the effect shows is half as bright.",
+     "x-ledfx-percent-of": 1
     }
    },
    "background_color": {
@@ -10007,7 +10145,8 @@
     "title": "Background Brightness",
     "type": "number",
     "x-ledfx-v2": {
-     "description": "How bright the background color is. You see no change while that is black."
+     "description": "How bright the background color is. You see no change while that is black.",
+     "x-ledfx-percent-of": 1
     }
    },
    "diag": {
@@ -10106,7 +10245,8 @@
     "type": "number",
     "x-ledfx-v2": {
      "description": "How much louder the bass has to get for a drop. Lower gives more drops.",
-     "title": "Rise of the bass"
+     "title": "Rise of the bass",
+     "x-ledfx-percent-of": 1
     }
    },
    "mids_sensitivity": {
@@ -10118,7 +10258,8 @@
     "type": "number",
     "x-ledfx-v2": {
      "description": "How much louder the mids have to get for a drop. Lower gives more drops.",
-     "title": "Rise of the mids"
+     "title": "Rise of the mids",
+     "x-ledfx-percent-of": 1
     }
    },
    "high_sensitivity": {
@@ -10130,7 +10271,8 @@
     "type": "number",
     "x-ledfx-v2": {
      "description": "How much louder the highs have to get for a drop. Lower gives more drops.",
-     "title": "Rise of the highs"
+     "title": "Rise of the highs",
+     "x-ledfx-percent-of": 1
     }
    },
    "raindrop_animation": {
@@ -10192,7 +10334,8 @@
     "title": "Brightness",
     "type": "number",
     "x-ledfx-v2": {
-     "description": "At 0.5, all that the effect shows is half as bright."
+     "description": "At 50%, all that the effect shows is half as bright.",
+     "x-ledfx-percent-of": 1
     }
    },
    "background_color": {
@@ -10214,7 +10357,8 @@
     "title": "Background Brightness",
     "type": "number",
     "x-ledfx-v2": {
-     "description": "How bright the background color is. You see no change while that is black."
+     "description": "How bright the background color is. You see no change while that is black.",
+     "x-ledfx-percent-of": 1
     }
    },
    "diag": {
@@ -10313,7 +10457,8 @@
     "title": "Brightness",
     "type": "number",
     "x-ledfx-v2": {
-     "description": "At 0.5, all that the effect shows is half as bright."
+     "description": "At 50%, all that the effect shows is half as bright.",
+     "x-ledfx-percent-of": 1
     }
    },
    "background_color": {
@@ -10335,7 +10480,8 @@
     "title": "Background Brightness",
     "type": "number",
     "x-ledfx-v2": {
-     "description": "How bright the background color is. You see no change while that is black."
+     "description": "How bright the background color is. You see no change while that is black.",
+     "x-ledfx-percent-of": 1
     }
    },
    "diag": {
@@ -10406,8 +10552,9 @@
     "title": "Hit Probability Per Sec",
     "type": "number",
     "x-ledfx-v2": {
-     "description": "At 0.1 there is one every 10 seconds or so.",
-     "title": "Chance of a flash per second"
+     "description": "At 10% there is one every 10 seconds or so.",
+     "title": "Chance of a flash per second",
+     "x-ledfx-percent-of": 1
     }
    },
    "hit_relative_size": {
@@ -10419,7 +10566,8 @@
     "type": "integer",
     "x-ledfx-v2": {
      "description": "How much of the light one flash covers.",
-     "title": "Size of a flash (%)"
+     "title": "Size of a flash",
+     "x-ledfx-percent-of": 100
     }
    }
   },
@@ -10466,7 +10614,8 @@
     "title": "Brightness",
     "type": "number",
     "x-ledfx-v2": {
-     "description": "At 0.5, all that the effect shows is half as bright."
+     "description": "At 50%, all that the effect shows is half as bright.",
+     "x-ledfx-percent-of": 1
     }
    },
    "background_color": {
@@ -10488,7 +10637,8 @@
     "title": "Background Brightness",
     "type": "number",
     "x-ledfx-v2": {
-     "description": "How bright the background color is. You see no change while that is black."
+     "description": "How bright the background color is. You see no change while that is black.",
+     "x-ledfx-percent-of": 1
     }
    },
    "diag": {
@@ -10585,8 +10735,9 @@
     "title": "Color Step",
     "type": "number",
     "x-ledfx-v2": {
-     "description": "How far each new color of the large flash is from the last one in the gradient: at 0.25, a quarter of it. At 0 it keeps one color.",
-     "title": "Color step"
+     "description": "How far each new color of the large flash is from the last one in the gradient: at 25%, a quarter of it. At 0 it keeps one color.",
+     "title": "Color step",
+     "x-ledfx-percent-of": 1
     }
    },
    "bass_strobe_decay_rate": {
@@ -10742,7 +10893,8 @@
     "title": "Brightness",
     "type": "number",
     "x-ledfx-v2": {
-     "description": "At 0.5, all that the effect shows is half as bright."
+     "description": "At 50%, all that the effect shows is half as bright.",
+     "x-ledfx-percent-of": 1
     }
    },
    "background_color": {
@@ -10764,7 +10916,8 @@
     "title": "Background Brightness",
     "type": "number",
     "x-ledfx-v2": {
-     "description": "How bright the background color is. You see no change while that is black."
+     "description": "How bright the background color is. You see no change while that is black.",
+     "x-ledfx-percent-of": 1
     }
    },
    "diag": {
@@ -10928,7 +11081,8 @@
     "type": "integer",
     "x-ledfx-v2": {
      "description": "How much of the light it covers. Several bars share the light, and each covers this much of its share.",
-     "title": "Length of the bar (%)"
+     "title": "Length of the bar",
+     "x-ledfx-percent-of": 100
     }
    },
    "speed": {
@@ -11047,7 +11201,8 @@
     "title": "Brightness",
     "type": "number",
     "x-ledfx-v2": {
-     "description": "At 0.5, all that the effect shows is half as bright."
+     "description": "At 50%, all that the effect shows is half as bright.",
+     "x-ledfx-percent-of": 1
     }
    },
    "background_color": {
@@ -11069,7 +11224,8 @@
     "title": "Background Brightness",
     "type": "number",
     "x-ledfx-v2": {
-     "description": "How bright the background color is. You see no change while that is black."
+     "description": "How bright the background color is. You see no change while that is black.",
+     "x-ledfx-percent-of": 1
     }
    },
    "diag": {
@@ -11193,7 +11349,8 @@
     "type": "integer",
     "x-ledfx-v2": {
      "description": "How much of the light it covers.",
-     "title": "Length of the bar (%)"
+     "title": "Length of the bar",
+     "x-ledfx-percent-of": 100
     }
    },
    "speed": {
@@ -11227,8 +11384,9 @@
     "title": "Sparkles Size",
     "type": "number",
     "x-ledfx-v2": {
-     "description": "Compared to the bar: at 0.1, a tenth of its length.",
-     "title": "Size of the sparks"
+     "description": "Compared to the length of the bar.",
+     "title": "Size of the sparks",
+     "x-ledfx-percent-of": 1
     }
    },
    "sparkles_time": {
@@ -11252,7 +11410,8 @@
     "type": "number",
     "x-ledfx-v2": {
      "description": "How loud the sound has to be for sparks. Lower gives more of them.",
-     "title": "Threshold for sparks"
+     "title": "Threshold for sparks",
+     "x-ledfx-percent-of": 1
     }
    },
    "color_scan": {
@@ -11338,7 +11497,8 @@
     "title": "Brightness",
     "type": "number",
     "x-ledfx-v2": {
-     "description": "At 0.5, all that the effect shows is half as bright."
+     "description": "At 50%, all that the effect shows is half as bright.",
+     "x-ledfx-percent-of": 1
     }
    },
    "background_color": {
@@ -11360,7 +11520,8 @@
     "title": "Background Brightness",
     "type": "number",
     "x-ledfx-v2": {
-     "description": "How bright the background color is. You see no change while that is black."
+     "description": "How bright the background color is. You see no change while that is black.",
+     "x-ledfx-percent-of": 1
     }
    },
    "diag": {
@@ -11484,7 +11645,8 @@
     "type": "integer",
     "x-ledfx-v2": {
      "description": "How much of the light it covers.",
-     "title": "Length of the bar (%)"
+     "title": "Length of the bar",
+     "x-ledfx-percent-of": 100
     }
    },
    "speed": {
@@ -11638,7 +11800,8 @@
     "title": "Brightness",
     "type": "number",
     "x-ledfx-v2": {
-     "description": "At 0.5, all that the effect shows is half as bright."
+     "description": "At 50%, all that the effect shows is half as bright.",
+     "x-ledfx-percent-of": 1
     }
    },
    "background_color": {
@@ -11660,7 +11823,8 @@
     "title": "Background Brightness",
     "type": "number",
     "x-ledfx-v2": {
-     "description": "How bright the background color is. You see no change while that is black."
+     "description": "How bright the background color is. You see no change while that is black.",
+     "x-ledfx-percent-of": 1
     }
    },
    "diag": {
@@ -11731,8 +11895,9 @@
     "title": "Decay",
     "type": "number",
     "x-ledfx-v2": {
-     "description": "How long the streaks glow while they run. At 1 they are as bright at the end as at the start.",
-     "title": "Afterglow"
+     "description": "How long the streaks glow while they run. At 100% they are as bright at the end as at the start.",
+     "title": "Afterglow",
+     "x-ledfx-percent-of": 1
     }
    },
    "threshold": {
@@ -11743,7 +11908,8 @@
     "title": "Threshold",
     "type": "number",
     "x-ledfx-v2": {
-     "description": "Higher leaves out more of the quiet sounds. At 0 every sound shows."
+     "description": "Higher leaves out more of the quiet sounds. At 0 every sound shows.",
+     "x-ledfx-percent-of": 1
     }
    },
    "color_lows": {
@@ -11803,7 +11969,8 @@
     "title": "Brightness",
     "type": "number",
     "x-ledfx-v2": {
-     "description": "At 0.5, all that the effect shows is half as bright."
+     "description": "At 50%, all that the effect shows is half as bright.",
+     "x-ledfx-percent-of": 1
     }
    },
    "background_color": {
@@ -11825,7 +11992,8 @@
     "title": "Background Brightness",
     "type": "number",
     "x-ledfx-v2": {
-     "description": "How bright the background color is. You see no change while that is black."
+     "description": "How bright the background color is. You see no change while that is black.",
+     "x-ledfx-percent-of": 1
     }
    },
    "diag": {
@@ -11909,7 +12077,8 @@
     "title": "Threshold",
     "type": "number",
     "x-ledfx-v2": {
-     "description": "Higher leaves out more of the quiet sounds. At 0 every sound shows."
+     "description": "Higher leaves out more of the quiet sounds. At 0 every sound shows.",
+     "x-ledfx-percent-of": 1
     }
    },
    "color_lows": {
@@ -11989,7 +12158,8 @@
     "title": "Brightness",
     "type": "number",
     "x-ledfx-v2": {
-     "description": "At 0.5, all that the effect shows is half as bright."
+     "description": "At 50%, all that the effect shows is half as bright.",
+     "x-ledfx-percent-of": 1
     }
    },
    "background_color": {
@@ -12011,7 +12181,8 @@
     "title": "Background Brightness",
     "type": "number",
     "x-ledfx-v2": {
-     "description": "How bright the background color is. You see no change while that is black."
+     "description": "How bright the background color is. You see no change while that is black.",
+     "x-ledfx-percent-of": 1
     }
    },
    "diag": {
@@ -12148,7 +12319,8 @@
     "title": "Brightness",
     "type": "number",
     "x-ledfx-v2": {
-     "description": "At 0.5, all that the effect shows is half as bright."
+     "description": "At 50%, all that the effect shows is half as bright.",
+     "x-ledfx-percent-of": 1
     }
    },
    "background_color": {
@@ -12170,7 +12342,8 @@
     "title": "Background Brightness",
     "type": "number",
     "x-ledfx-v2": {
-     "description": "How bright the background color is. You see no change while that is black."
+     "description": "How bright the background color is. You see no change while that is black.",
+     "x-ledfx-percent-of": 1
     }
    },
    "diag": {
@@ -12339,7 +12512,8 @@
     "type": "number",
     "x-ledfx-v2": {
      "description": "Higher uses more of the gradient, up to its first and last colors.",
-     "title": "Contrast"
+     "title": "Contrast",
+     "x-ledfx-percent-of": 1
     }
    },
    "zoom": {
@@ -12422,7 +12596,8 @@
     "title": "Brightness",
     "type": "number",
     "x-ledfx-v2": {
-     "description": "At 0.5, all that the effect shows is half as bright."
+     "description": "At 50%, all that the effect shows is half as bright.",
+     "x-ledfx-percent-of": 1
     }
    },
    "background_color": {
@@ -12444,7 +12619,8 @@
     "title": "Background Brightness",
     "type": "number",
     "x-ledfx-v2": {
-     "description": "How bright the background color is. You see no change while that is black."
+     "description": "How bright the background color is. You see no change while that is black.",
+     "x-ledfx-percent-of": 1
     }
    },
    "diag": {
@@ -12602,7 +12778,8 @@
     "type": "number",
     "x-ledfx-v2": {
      "description": "How far the colors are pulled along.",
-     "title": "Smear"
+     "title": "Smear",
+     "x-ledfx-percent-of": 1
     }
    },
    "speed": {
@@ -12688,7 +12865,8 @@
     "title": "Brightness",
     "type": "number",
     "x-ledfx-v2": {
-     "description": "At 0.5, all that the effect shows is half as bright."
+     "description": "At 50%, all that the effect shows is half as bright.",
+     "x-ledfx-percent-of": 1
     }
    },
    "background_color": {
@@ -12710,7 +12888,8 @@
     "title": "Background Brightness",
     "type": "number",
     "x-ledfx-v2": {
-     "description": "How bright the background color is. You see no change while that is black."
+     "description": "How bright the background color is. You see no change while that is black.",
+     "x-ledfx-percent-of": 1
     }
    },
    "diag": {
@@ -12798,7 +12977,8 @@
     "title": "Brightness",
     "type": "number",
     "x-ledfx-v2": {
-     "description": "At 0.5, all that the effect shows is half as bright."
+     "description": "At 50%, all that the effect shows is half as bright.",
+     "x-ledfx-percent-of": 1
     }
    },
    "background_color": {
@@ -12820,7 +13000,8 @@
     "title": "Background Brightness",
     "type": "number",
     "x-ledfx-v2": {
-     "description": "How bright the background color is. You see no change while that is black."
+     "description": "How bright the background color is. You see no change while that is black.",
+     "x-ledfx-percent-of": 1
     }
    },
    "diag": {
@@ -12915,7 +13096,8 @@
     "type": "number",
     "x-ledfx-v2": {
      "description": "How much of the light one spot covers.",
-     "title": "Size of a spot (%)"
+     "title": "Size of a spot",
+     "x-ledfx-percent-of": 100
     }
    },
    "fade_time": {
@@ -12973,7 +13155,8 @@
     "type": "number",
     "x-ledfx-v2": {
      "description": "How far the color at the edge of a spot is from the one in its middle, along the gradient. 0: one color.",
-     "title": "Colors in a spot"
+     "title": "Colors in a spot",
+     "x-ledfx-percent-of": 1
     }
    },
    "center_color": {
@@ -13042,7 +13225,8 @@
     "title": "Brightness",
     "type": "number",
     "x-ledfx-v2": {
-     "description": "At 0.5, all that the effect shows is half as bright."
+     "description": "At 50%, all that the effect shows is half as bright.",
+     "x-ledfx-percent-of": 1
     }
    },
    "background_color": {
@@ -13064,7 +13248,8 @@
     "title": "Background Brightness",
     "type": "number",
     "x-ledfx-v2": {
-     "description": "How bright the background color is. You see no change while that is black."
+     "description": "How bright the background color is. You see no change while that is black.",
+     "x-ledfx-percent-of": 1
     }
    },
    "diag": {
@@ -13260,7 +13445,8 @@
     "title": "Brightness",
     "type": "number",
     "x-ledfx-v2": {
-     "description": "At 0.5, all that the effect shows is half as bright."
+     "description": "At 50%, all that the effect shows is half as bright.",
+     "x-ledfx-percent-of": 1
     }
    },
    "background_color": {
@@ -13282,7 +13468,8 @@
     "title": "Background Brightness",
     "type": "number",
     "x-ledfx-v2": {
-     "description": "How bright the background color is. You see no change while that is black."
+     "description": "How bright the background color is. You see no change while that is black.",
+     "x-ledfx-percent-of": 1
     }
    },
    "diag": {
@@ -13504,7 +13691,8 @@
     "type": "integer",
     "x-ledfx-v2": {
      "description": "Compared to the height of the light. Some fonts come out larger or smaller.",
-     "title": "Size of the text (%)"
+     "title": "Size of the text",
+     "x-ledfx-percent-of": 100
     }
    },
    "text_color": {
@@ -13666,7 +13854,8 @@
     "title": "Brightness",
     "type": "number",
     "x-ledfx-v2": {
-     "description": "At 0.5, all that the effect shows is half as bright."
+     "description": "At 50%, all that the effect shows is half as bright.",
+     "x-ledfx-percent-of": 1
     }
    },
    "background_color": {
@@ -13688,7 +13877,8 @@
     "title": "Background Brightness",
     "type": "number",
     "x-ledfx-v2": {
-     "description": "How bright the background color is. You see no change while that is black."
+     "description": "How bright the background color is. You see no change while that is black.",
+     "x-ledfx-percent-of": 1
     }
    },
    "diag": {
@@ -13803,8 +13993,9 @@
     "title": "Phase Peak",
     "type": "number",
     "x-ledfx-v2": {
-     "description": "When in a twinkle the LED is brightest: 0 flashes on and fades out, 1 fades in and goes out at once.",
-     "title": "Brightest moment"
+     "description": "When in a twinkle the LED is brightest: 0% flashes on and fades out, 100% fades in and goes out at once.",
+     "title": "Brightest moment",
+     "x-ledfx-percent-of": 1
     }
    },
    "density": {
@@ -13815,7 +14006,8 @@
     "title": "Density",
     "type": "number",
     "x-ledfx-v2": {
-     "description": "Which share of the LEDs is lit in silence: at 0.3, a third of them."
+     "description": "Which share of the LEDs is lit in silence.",
+     "x-ledfx-percent-of": 1
     }
    },
    "frequency_range": {
@@ -13842,7 +14034,8 @@
     "title": "Speed Reactivity",
     "type": "number",
     "x-ledfx-v2": {
-     "description": "How much faster the LEDs twinkle the louder the sound is. At 0 they keep their speed."
+     "description": "How much faster the LEDs twinkle the louder the sound is. At 0 they keep their speed.",
+     "x-ledfx-percent-of": 1
     }
    },
    "density_reactivity": {
@@ -13853,7 +14046,8 @@
     "title": "Density Reactivity",
     "type": "number",
     "x-ledfx-v2": {
-     "description": "How many more LEDs light up the louder the sound is. At 0 it is always the same share."
+     "description": "How many more LEDs light up the louder the sound is. At 0 it is always the same share.",
+     "x-ledfx-percent-of": 1
     }
    }
   },
@@ -13900,7 +14094,8 @@
     "title": "Brightness",
     "type": "number",
     "x-ledfx-v2": {
-     "description": "At 0.5, all that the effect shows is half as bright."
+     "description": "At 50%, all that the effect shows is half as bright.",
+     "x-ledfx-percent-of": 1
     }
    },
    "background_color": {
@@ -13922,7 +14117,8 @@
     "title": "Background Brightness",
     "type": "number",
     "x-ledfx-v2": {
-     "description": "How bright the background color is. You see no change while that is black."
+     "description": "How bright the background color is. You see no change while that is black.",
+     "x-ledfx-percent-of": 1
     }
    },
    "diag": {
@@ -14018,7 +14214,8 @@
     "title": "Peak Percent",
     "type": "integer",
     "x-ledfx-v2": {
-     "description": "How much of the light each mark covers. 0: no marks."
+     "description": "How much of the light each mark covers. 0: no marks.",
+     "x-ledfx-percent-of": 100
     }
    },
    "max_volume": {
@@ -14029,8 +14226,9 @@
     "title": "Max Volume",
     "type": "number",
     "x-ledfx-v2": {
-     "description": "The volume from which the bar has the color of too loud. 1 is as loud as it gets.",
-     "title": "Too loud from"
+     "description": "The volume from which the bar has the color of too loud. 100% is as loud as it gets.",
+     "title": "Too loud from",
+     "x-ledfx-percent-of": 1
     }
    }
   },
@@ -14077,7 +14275,8 @@
     "title": "Brightness",
     "type": "number",
     "x-ledfx-v2": {
-     "description": "At 0.5, all that the effect shows is half as bright."
+     "description": "At 50%, all that the effect shows is half as bright.",
+     "x-ledfx-percent-of": 1
     }
    },
    "background_color": {
@@ -14099,7 +14298,8 @@
     "title": "Background Brightness",
     "type": "number",
     "x-ledfx-v2": {
-     "description": "How bright the background color is. You see no change while that is black."
+     "description": "How bright the background color is. You see no change while that is black.",
+     "x-ledfx-percent-of": 1
     }
    },
    "diag": {
@@ -14215,7 +14415,8 @@
     "type": "number",
     "x-ledfx-v2": {
      "description": "Higher keeps the light brighter where there is no ripple. Below 0 it is darker, and only high ripples show.",
-     "title": "Glow between the ripples"
+     "title": "Glow between the ripples",
+     "x-ledfx-percent-of": 1
     }
    },
    "bass_size": {
@@ -14310,7 +14511,8 @@
     "title": "Brightness",
     "type": "number",
     "x-ledfx-v2": {
-     "description": "At 0.5, all that the effect shows is half as bright."
+     "description": "At 50%, all that the effect shows is half as bright.",
+     "x-ledfx-percent-of": 1
     }
    },
    "background_color": {
@@ -14332,7 +14534,8 @@
     "title": "Background Brightness",
     "type": "number",
     "x-ledfx-v2": {
-     "description": "How bright the background color is. You see no change while that is black."
+     "description": "How bright the background color is. You see no change while that is black.",
+     "x-ledfx-percent-of": 1
     }
    },
    "diag": {
@@ -14531,7 +14734,8 @@
     "title": "Fade Out",
     "type": "number",
     "x-ledfx-v2": {
-     "description": "How far a sound gives way to the background color as it falls. At 0 no background shows."
+     "description": "How far a sound gives way to the background color as it falls. At 0 no background shows.",
+     "x-ledfx-percent-of": 1
     }
    }
   },
@@ -14567,7 +14771,8 @@
     "title": "Brightness",
     "type": "number",
     "x-ledfx-v2": {
-     "description": "At 0.5, all that the effect shows is half as bright."
+     "description": "At 50%, all that the effect shows is half as bright.",
+     "x-ledfx-percent-of": 1
     }
    },
    "background_color": {
@@ -14589,7 +14794,8 @@
     "title": "Background Brightness",
     "type": "number",
     "x-ledfx-v2": {
-     "description": "How bright the background color is. You see no change while that is black."
+     "description": "How bright the background color is. You see no change while that is black.",
+     "x-ledfx-percent-of": 1
     }
    },
    "diag": {

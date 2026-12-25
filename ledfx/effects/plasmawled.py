@@ -78,6 +78,7 @@ class Plasmawled(Twod, GradientEffect):
                 title="Size reactivity",
                 help="How much the waves grow with the sound. At 0 they keep their "
                 "size.",
+                percent_of=1,
             ),
         ] = Field(0.4, description="Sound to size multiplier", ge=0.0, le=1.0)
         speed_multiplication: Annotated[
@@ -86,6 +87,7 @@ class Plasmawled(Twod, GradientEffect):
                 title="Speed reactivity",
                 help="How much the sound drives the waves. At 0 they move by "
                 "themselves.",
+                percent_of=1,
             ),
         ] = Field(0.4, description="Sound to speed multiplier", ge=0.0, le=1.0)
 

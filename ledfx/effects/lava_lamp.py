@@ -21,7 +21,8 @@ class Lavalamp(AudioReactiveEffect, HSVEffect):
             InForms(help="How fast the blobs drift."),
         ] = Field(7, description="Effect Speed modifier", ge=0.1, le=15.0)
         contrast: Annotated[
-            CoercedFloat, InForms(help="How much darker it is between the blobs.")
+            CoercedFloat,
+            InForms(help="How much darker it is between the blobs.", percent_of=1),
         ] = Field(
             0.6, description="Difference between lighter and darker spots", ge=0, le=1
         )

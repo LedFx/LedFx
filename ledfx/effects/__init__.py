@@ -363,7 +363,10 @@ class Effect(BaseRegistry):
         mirror: Mirror = Field(False, description="Mirror the effect")
         brightness: Annotated[
             CoercedFloat,
-            InForms(help="At 0.5, all that the effect shows is half as bright."),
+            InForms(
+                help="At 50%, all that the effect shows is half as bright.",
+                percent_of=1,
+            ),
         ] = Field(1.0, description="Brightness of strip", ge=0.0, le=1.0)
         background_color: BackgroundColor = Field(
             "#000000", description="Apply a background color"
@@ -372,7 +375,8 @@ class Effect(BaseRegistry):
             CoercedFloat,
             InForms(
                 help="How bright the background color is. You see no change while "
-                "that is black."
+                "that is black.",
+                percent_of=1,
             ),
         ] = Field(1.0, description="Brightness of the background color", ge=0.0, le=1.0)
         diag: Annotated[

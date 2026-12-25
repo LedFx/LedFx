@@ -39,6 +39,9 @@ test('a row goes where its middle is dragged to', () => {
 test('a follow is a sentence', () => {
 	const follow: Follow = { follow: 'bass', from: 0.2, to: 1, riseMs: 0, fallMs: 200 };
 	expect(followSentence(follow, [{ id: 'bass', name: 'Bass' }])).toBe('follows Bass, 0.2 to 1');
+	expect(followSentence(follow, [{ id: 'bass', name: 'Bass' }], 1)).toBe(
+		'follows Bass, 20% to 100%'
+	);
 	expect(followSentence({ ...follow, from: 0.30000000000000004 }, [])).toBe(
 		'follows bass, 0.3 to 1'
 	);

@@ -19,6 +19,8 @@ interface FieldBase {
 	restart: boolean;
 	/** The others only matter while this one is on, so it comes first. */
 	leads: boolean;
+	/** People see and type it as a percentage of this. The value itself is not in percent. */
+	percentOf?: number;
 	/** What it may change with while it runs. Whoever can make it change offers that. */
 	varies?: 'time' | 'pixel';
 }
@@ -111,6 +113,7 @@ export function parseFields(
 				advanced: advanced.includes(key),
 				restart: restart.includes(key),
 				leads: own['x-ledfx-leads'] === true,
+				percentOf: asNumber(own['x-ledfx-percent-of']),
 				varies: variesWith(own['x-ledfx-varies']),
 				...shape
 			} as Field;

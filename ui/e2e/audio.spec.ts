@@ -29,7 +29,7 @@ test('choose an input, see that LedFx hears it, set what counts as silence', asy
 	const [loud, mark] = [level.locator('div'), level.locator('span')];
 	await expect.poll(async () => (await loud.boundingBox())!.width).toBeGreaterThan(50);
 	const minimum = page.getByRole('spinbutton', { name: 'Loudest sound that counts as silence' });
-	await minimum.fill('1');
+	await minimum.fill('100');
 	await minimum.press('Enter');
 	await expect(mark).toHaveAttribute('style', /left: 100%/);
 	await expect(status).toContainText('takes this for silence');
@@ -37,11 +37,11 @@ test('choose an input, see that LedFx hears it, set what counts as silence', asy
 	await expect(part.locator('[aria-current]')).toHaveCount(0);
 	await expect(part.getByRole('listitem')).toHaveCount(4);
 	await expect(loud).toHaveClass(/bg-input/);
-	await minimum.fill('0.2');
+	await minimum.fill('20');
 	await minimum.press('Enter');
 	await expect(status).toContainText('hears sound');
 
-	await minimum.fill('7');
+	await minimum.fill('700');
 	await minimum.press('Enter');
 	await expect(page.locator('[data-field=min_volume]').getByRole('alert')).toBeVisible();
 	beat.stop();

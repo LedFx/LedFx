@@ -24,6 +24,8 @@
 		min: number;
 		max: number;
 		step: number;
+		/** Shown as a percentage of this. */
+		percentOf?: number;
 		signals: readonly Signal[];
 		onheard: OnHeard;
 		onfollow: (follow: Follow) => void;
@@ -39,6 +41,7 @@
 		min,
 		max,
 		step,
+		percentOf,
 		signals,
 		onheard,
 		onfollow,
@@ -210,17 +213,20 @@
 									{min}
 									{max}
 									{step}
+									{percentOf}
 									disabled={false}
 									onchange={(next) => onfollow({ ...follow, [end]: next })}
 								/>
 							</div>
 							<NumberInput
 								aria-label={numbered({ label })}
-								class="w-16"
+								class="w-18"
 								value={follow[end]}
 								{min}
 								{max}
 								{step}
+								{percentOf}
+								keeps
 								onchange={(next) => next !== null && onfollow({ ...follow, [end]: next })}
 							/>
 						</div>
@@ -290,7 +296,9 @@
 		<div class="flex min-h-10 items-center justify-between gap-2">
 			<p class="min-w-0 text-sm">
 				<span class="block">{label}</span>
-				<span class="block text-muted-foreground">{followSentence(follow, signals)}</span>
+				<span class="block text-muted-foreground">
+					{followSentence(follow, signals, percentOf)}
+				</span>
 			</p>
 			<Button
 				data-opens

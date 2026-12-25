@@ -8,7 +8,7 @@ Settings in both 1d Strip and 2d Matrix effects.
 
 ### Brightness
 
-A 0 to 1 range slider to apply as a multiplier against the final rendered effect
+How bright all that the effect shows is, from 0 to 100%. At 50% it is half as bright
 
 ### Background color
 
@@ -16,7 +16,7 @@ Is mixed into the picture, and shows alone where the effect draws nothing. Black
 
 ### Background brightness
 
-How bright the background color is.
+How bright the background color is, from 0 to 100%.
 
 ### Color speed (`gradient_roll`)
 

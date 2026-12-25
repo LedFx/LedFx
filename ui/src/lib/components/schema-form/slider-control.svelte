@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { Slider } from '$lib/components/ui/slider';
 	import { decimalsOf } from '$lib/schema/fields';
+	import { toShown, withUnit } from '$lib/schema/percent';
 
 	interface Props {
 		label: string;
@@ -8,10 +9,12 @@
 		min: number;
 		max: number;
 		step: number;
+		/** Read as a percentage of this. The value and its limits are not in percent. */
+		percentOf?: number;
 		disabled: boolean;
 		onchange: (value: number) => void;
 	}
-	let { label, value, min, max, step, disabled, onchange }: Props = $props();
+	let { label, value, min, max, step, percentOf, disabled, onchange }: Props = $props();
 
 	const within = (number: number) => Math.min(max, Math.max(min, number));
 	const tidy = (number: number) => Number(number.toFixed(decimalsOf(step)));
@@ -38,5 +41,8 @@
 	{step}
 	{disabled}
 	thumbLabel={label}
+	thumbText={percentOf === undefined
+		? undefined
+		: withUnit(String(toShown(value, percentOf)), percentOf)}
 	class="py-2"
 />

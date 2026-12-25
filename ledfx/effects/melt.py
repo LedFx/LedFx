@@ -28,7 +28,8 @@ class Melt(AudioReactiveEffect, HSVEffect):
             CoercedFloat,
             InForms(
                 help="How much speed the bass adds to the flow. It is as much at "
-                "every Speed."
+                "every Speed.",
+                percent_of=1,
             ),
         ] = Field(0.5, description="Audio Reactive modifier", ge=0.0001, le=1)
 

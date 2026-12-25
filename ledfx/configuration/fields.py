@@ -50,6 +50,7 @@ X_RESTART = "x-ledfx-restart"  # changing this core field requires a restart
 X_LEGACY_SOURCE = "x-ledfx-legacy-source"  # legacy: list this EnumSource's options
 X_REQUIRED_WHEN = "x-ledfx-required-when"  # the settings that make this one required
 X_LEADS = "x-ledfx-leads"  # a switch: the others only matter while it is on
+X_PERCENT_OF = "x-ledfx-percent-of"  # shown as a percentage: the value that is 100%
 X_LABELS = "x-ledfx-labels"  # what people call the values of a choice
 X_CHOICE_HELP = "x-ledfx-choice-help"  # a line of help for the values that need one
 X_V2 = "x-ledfx-v2"  # keywords that v2's schemas have beside or in place of v1's
@@ -133,7 +134,9 @@ class InForms:
     choice_help: a line about a value that needs one, by value. It stands under the
     label: under 80 characters, and without the label's words.
     advanced: show it on request only. hidden: don't show it.
-    leads: the other settings only matter while this one is on."""
+    leads: the other settings only matter while this one is on.
+    percent_of: for a share of a whole, or a strength from nothing to full. People see
+    and type it as a percentage of this value. The setting itself stays as it is."""
 
     title: str | None = None
     help: str | None = None
@@ -142,6 +145,7 @@ class InForms:
     advanced: bool = False
     hidden: bool = False
     leads: bool = False
+    percent_of: float | None = None
 
     def __get_pydantic_json_schema__(
         self, schema: core_schema.CoreSchema, handler: GetJsonSchemaHandler
@@ -157,6 +161,8 @@ class InForms:
             said[X_CHOICE_HELP] = dict(self.choice_help)
         if self.leads:
             said[X_LEADS] = True
+        if self.percent_of is not None:
+            said[X_PERCENT_OF] = self.percent_of
         json_schema = handler(schema)
         if not said:
             return json_schema

@@ -44,6 +44,7 @@ class Smoke2d(Twod, GradientEffect):
                 title="Contrast",
                 help="Higher uses more of the gradient, up to its first and last "
                 "colors.",
+                percent_of=1,
             ),
         ] = Field(
             1.5,

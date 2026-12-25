@@ -78,7 +78,7 @@
 			{@render fact(m.frame_rate_shows(), m.frame_rate_per_second({ fps: Math.round(shownFps) }))}
 		{/if}
 		{#if signal !== undefined}
-			{@render fact(m.frame_rate_signal(), m.frame_rate_percent({ signal }))}
+			{@render fact(m.frame_rate_signal(), m.shared_percent({ number: signal }))}
 		{/if}
 	</dl>
 {/if}

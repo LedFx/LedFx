@@ -23,8 +23,9 @@ class Marching(AudioReactiveEffect, HSVEffect):
         reactivity: Annotated[
             CoercedFloat,
             InForms(
-                help="How far the bass pushes the stripes. At 0.5, the loudest bass "
-                "pushes them by the length of the light."
+                help="How far the bass pushes the stripes. At 50%, the loudest bass "
+                "pushes them by the length of the light.",
+                percent_of=1,
             ),
         ] = Field(0.2, description="Audio Reactive modifier", ge=0.00001, le=1.0)
 

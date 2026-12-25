@@ -28,8 +28,9 @@ class Fire(AudioReactiveEffect, HSVEffect):
             CoercedFloat,
             InForms(
                 title="Color shift",
-                help="Where in the gradient the flames take their colors from: 0 is "
-                "its start, 0.5 its middle, and 1 its start again.",
+                help="Where in the gradient the flames take their colors from: 0% is "
+                "its start, 50% its middle, and 100% its start again.",
+                percent_of=1,
             ),
         ] = Field(0.15, ge=0, le=1)
         intensity: Annotated[

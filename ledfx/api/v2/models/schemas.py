@@ -167,6 +167,13 @@ SchemaNode = TypedDict(
                 "whole light. pixel: a formula can also differ from pixel to pixel."
             ),
         ],
+        "x-ledfx-percent-of": Annotated[
+            int | float,
+            Field(
+                description="Show the number as a percentage: this value is 100%. "
+                "The value itself, and minimum, maximum and default, are not in percent."
+            ),
+        ],
         "x-ledfx-labels": Annotated[
             dict[str, str],
             Field(description="What people call the values of a choice, by value."),

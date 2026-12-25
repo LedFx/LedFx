@@ -7,6 +7,7 @@ setting follows the sound: then it is one end of that.
 import copy
 from collections.abc import Mapping
 from dataclasses import replace
+from typing import Annotated
 
 from pydantic import AfterValidator, Field
 from pydantic.fields import FieldInfo
@@ -15,6 +16,7 @@ from ledfx.configuration.fields import (
     CoercedFloat,
     Color,
     Gradient,
+    InForms,
     PaletteSetting,
 )
 from ledfx.effect_builder.description import Description, Dial, Node
@@ -73,7 +75,8 @@ def _field_of(dial: Dial, node: Node) -> tuple[object, object]:
     help_text = param.description
     number = number_of(param)
     if number is not None:
-        return CoercedFloat, Field(
+        shown = InForms(percent_of=number.percent_of)
+        return Annotated[CoercedFloat, shown], Field(
             default,
             title=title,
             description=help_text,

@@ -35,15 +35,17 @@ class ScrollAudioEffect(AudioReactiveEffect):
             CoercedFloat,
             InForms(
                 title="Afterglow",
-                help="How long the streaks glow while they run. At 1 they are as "
+                help="How long the streaks glow while they run. At 100% they are as "
                 "bright at the end as at the start.",
+                percent_of=1,
             ),
         ] = Field(0.97, description="Decay rate of the scroll", ge=0.8, le=1.0)
         threshold: Annotated[
             CoercedFloat,
             InForms(
                 help="Higher leaves out more of the quiet sounds. At 0 every sound "
-                "shows."
+                "shows.",
+                percent_of=1,
             ),
         ] = Field(
             0.0,

@@ -733,7 +733,8 @@
             "maximum": 1.0,
             "minimum": 0.0,
             "title": "Loudest sound that counts as silence",
-            "type": "number"
+            "type": "number",
+            "x-ledfx-percent-of": 1
           },
           "onset_low_latency": {
             "default": "auto",
@@ -918,7 +919,8 @@
             "maximum": 1.0,
             "minimum": 0.0,
             "title": "Loudest sound that counts as silence",
-            "type": "number"
+            "type": "number",
+            "x-ledfx-percent-of": 1
           },
           "onset_low_latency": {
             "default": "auto",
@@ -1097,7 +1099,8 @@
             "maximum": 1.0,
             "minimum": 0.0,
             "title": "Loudest sound that counts as silence",
-            "type": "number"
+            "type": "number",
+            "x-ledfx-percent-of": 1
           },
           "onset_low_latency": {
             "description": "Reports each onset 40 to 60 ms sooner, without waiting to confirm it.",
@@ -2062,11 +2065,12 @@
             "type": "boolean"
           },
           "global_brightness": {
-            "description": "At 0.5, every light is half as bright as its own settings make it.",
+            "description": "At 50%, every light is half as bright as its own settings make it.",
             "maximum": 1.0,
             "minimum": 0,
             "title": "Brightness of all lights",
-            "type": "number"
+            "type": "number",
+            "x-ledfx-percent-of": 1
           },
           "global_transitions": {
             "description": "A change to one light's transition changes that of every other light too.",
@@ -2345,11 +2349,12 @@
           },
           "global_brightness": {
             "default": 1.0,
-            "description": "At 0.5, every light is half as bright as its own settings make it.",
+            "description": "At 50%, every light is half as bright as its own settings make it.",
             "maximum": 1.0,
             "minimum": 0,
             "title": "Brightness of all lights",
-            "type": "number"
+            "type": "number",
+            "x-ledfx-percent-of": 1
           },
           "global_transitions": {
             "default": true,
@@ -2542,11 +2547,12 @@
             "type": "boolean"
           },
           "global_brightness": {
-            "description": "At 0.5, every light is half as bright as its own settings make it.",
+            "description": "At 50%, every light is half as bright as its own settings make it.",
             "maximum": 1.0,
             "minimum": 0,
             "title": "Brightness of all lights",
-            "type": "number"
+            "type": "number",
+            "x-ledfx-percent-of": 1
           },
           "global_transitions": {
             "description": "A change to one light's transition changes that of every other light too.",
@@ -9078,7 +9084,8 @@
             "maximum": 1.0,
             "minimum": 0.0,
             "title": "Background brightness",
-            "type": "number"
+            "type": "number",
+            "x-ledfx-percent-of": 1
           },
           "background_color": {
             "description": "Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.",
@@ -9101,11 +9108,12 @@
             "type": "number"
           },
           "brightness": {
-            "description": "At 0.5, all that the effect shows is half as bright.",
+            "description": "At 50%, all that the effect shows is half as bright.",
             "maximum": 1.0,
             "minimum": 0.0,
             "title": "Brightness",
-            "type": "number"
+            "type": "number",
+            "x-ledfx-percent-of": 1
           },
           "diag": {
             "description": "And how long LedFx takes to draw. It writes them to its log, too.",
@@ -9180,7 +9188,8 @@
             "maximum": 1.0,
             "minimum": 0.0,
             "title": "Background brightness",
-            "type": "number"
+            "type": "number",
+            "x-ledfx-percent-of": 1
           },
           "background_color": {
             "description": "Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.",
@@ -9203,11 +9212,12 @@
             "type": "number"
           },
           "brightness": {
-            "description": "At 0.5, all that the effect shows is half as bright.",
+            "description": "At 50%, all that the effect shows is half as bright.",
             "maximum": 1.0,
             "minimum": 0.0,
             "title": "Brightness",
-            "type": "number"
+            "type": "number",
+            "x-ledfx-percent-of": 1
           },
           "diag": {
             "description": "And how long LedFx takes to draw. It writes them to its log, too.",
@@ -9292,7 +9302,8 @@
             "maximum": 1.0,
             "minimum": 0.0,
             "title": "Background brightness",
-            "type": "number"
+            "type": "number",
+            "x-ledfx-percent-of": 1
           },
           "background_color": {
             "description": "Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.",
@@ -9301,11 +9312,12 @@
             "type": "string"
           },
           "beat_offset": {
-            "description": "Shows everything earlier: at 0.5, by half a beat.",
+            "description": "Shows everything earlier: at 50%, by half a beat.",
             "maximum": 1.0,
             "minimum": 0.0,
             "title": "Shift against the beat",
-            "type": "number"
+            "type": "number",
+            "x-ledfx-percent-of": 1
           },
           "beat_skip": {
             "description": "The light is dark on these beats.",
@@ -9330,18 +9342,20 @@
             "type": "number"
           },
           "brightness": {
-            "description": "At 0.5, all that the effect shows is half as bright.",
+            "description": "At 50%, all that the effect shows is half as bright.",
             "maximum": 1.0,
             "minimum": 0.0,
             "title": "Brightness",
-            "type": "number"
+            "type": "number",
+            "x-ledfx-percent-of": 1
           },
           "color_step": {
-            "description": "How far each new color is from the last one in the gradient: at 0.25, a quarter of it.",
+            "description": "How far each new color is from the last one in the gradient: at 25%, a quarter of it.",
             "maximum": 0.5,
             "minimum": 0.0625,
             "title": "Color step",
-            "type": "number"
+            "type": "number",
+            "x-ledfx-percent-of": 1
           },
           "diag": {
             "description": "And how long LedFx takes to draw. It writes them to its log, too.",
@@ -9462,7 +9476,8 @@
             "maximum": 1.0,
             "minimum": 0.0,
             "title": "Background brightness",
-            "type": "number"
+            "type": "number",
+            "x-ledfx-percent-of": 1
           },
           "background_color": {
             "description": "Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.",
@@ -9478,18 +9493,20 @@
             "type": "number"
           },
           "brightness": {
-            "description": "At 0.5, all that the effect shows is half as bright.",
+            "description": "At 50%, all that the effect shows is half as bright.",
             "maximum": 1.0,
             "minimum": 0.0,
             "title": "Brightness",
-            "type": "number"
+            "type": "number",
+            "x-ledfx-percent-of": 1
           },
           "decay": {
             "description": "How long the bar glows after a beat. Higher is longer.",
             "maximum": 1,
             "minimum": 0,
             "title": "Afterglow",
-            "type": "number"
+            "type": "number",
+            "x-ledfx-percent-of": 1
           },
           "diag": {
             "description": "And how long LedFx takes to draw. It writes them to its log, too.",
@@ -9570,7 +9587,8 @@
             "maximum": 1.0,
             "minimum": 0.0,
             "title": "Reactivity",
-            "type": "number"
+            "type": "number",
+            "x-ledfx-percent-of": 1
           }
         },
         "title": "EffectConfig_blade_power_plus",
@@ -9595,7 +9613,8 @@
             "maximum": 1.0,
             "minimum": 0.0,
             "title": "Background brightness",
-            "type": "number"
+            "type": "number",
+            "x-ledfx-percent-of": 1
           },
           "background_color": {
             "description": "Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.",
@@ -9628,11 +9647,12 @@
             "type": "number"
           },
           "brightness": {
-            "description": "At 0.5, all that the effect shows is half as bright.",
+            "description": "At 50%, all that the effect shows is half as bright.",
             "maximum": 1.0,
             "minimum": 0.0,
             "title": "Brightness",
-            "type": "number"
+            "type": "number",
+            "x-ledfx-percent-of": 1
           },
           "diag": {
             "description": "And how long LedFx takes to draw. It writes them to its log, too.",
@@ -9806,7 +9826,8 @@
             "maximum": 1.0,
             "minimum": 0.0,
             "title": "Background brightness",
-            "type": "number"
+            "type": "number",
+            "x-ledfx-percent-of": 1
           },
           "background_color": {
             "description": "Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.",
@@ -9835,11 +9856,12 @@
             "type": "number"
           },
           "brightness": {
-            "description": "At 0.5, all that the effect shows is half as bright.",
+            "description": "At 50%, all that the effect shows is half as bright.",
             "maximum": 1.0,
             "minimum": 0.0,
             "title": "Brightness",
-            "type": "number"
+            "type": "number",
+            "x-ledfx-percent-of": 1
           },
           "diag": {
             "description": "And how long LedFx takes to draw. It writes them to its log, too.",
@@ -9884,11 +9906,12 @@
             "x-ledfx-enum-source": "virtuals"
           },
           "mask_cutoff": {
-            "description": "At 1 the two lights mix by how bright the mask is. Below 1 each place shows one of them, and the lower it is, the brighter the mask has to be for the foreground.",
+            "description": "At 100% the two lights mix by how bright the mask is. Below that each place shows one of them, and the lower it is, the brighter the mask has to be for the foreground.",
             "maximum": 1.0,
             "minimum": 0.01,
             "title": "Cut-off of the mask",
-            "type": "number"
+            "type": "number",
+            "x-ledfx-percent-of": 1
           },
           "mask_stretch": {
             "description": "What to do when the light it comes from has more or fewer LEDs or rows than this one.",
@@ -9931,7 +9954,8 @@
             "maximum": 1.0,
             "minimum": 0.0,
             "title": "Background brightness",
-            "type": "number"
+            "type": "number",
+            "x-ledfx-percent-of": 1
           },
           "background_color": {
             "description": "Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.",
@@ -9947,11 +9971,12 @@
             "type": "number"
           },
           "brightness": {
-            "description": "At 0.5, all that the effect shows is half as bright.",
+            "description": "At 50%, all that the effect shows is half as bright.",
             "maximum": 1.0,
             "minimum": 0.0,
             "title": "Brightness",
-            "type": "number"
+            "type": "number",
+            "x-ledfx-percent-of": 1
           },
           "diag": {
             "description": "And how long LedFx takes to draw. It writes them to its log, too.",
@@ -10013,7 +10038,8 @@
             "maximum": 1.0,
             "minimum": 1e-05,
             "title": "Reactivity",
-            "type": "number"
+            "type": "number",
+            "x-ledfx-percent-of": 1
           },
           "speed": {
             "description": "How fast the stripes drift and change by themselves.",
@@ -10045,7 +10071,8 @@
             "maximum": 1.0,
             "minimum": 0.0,
             "title": "Background brightness",
-            "type": "number"
+            "type": "number",
+            "x-ledfx-percent-of": 1
           },
           "background_color": {
             "description": "Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.",
@@ -10068,11 +10095,12 @@
             "type": "number"
           },
           "brightness": {
-            "description": "At 0.5, all that the effect shows is half as bright.",
+            "description": "At 50%, all that the effect shows is half as bright.",
             "maximum": 1.0,
             "minimum": 0.0,
             "title": "Brightness",
-            "type": "number"
+            "type": "number",
+            "x-ledfx-percent-of": 1
           },
           "diag": {
             "description": "And how long LedFx takes to draw. It writes them to its log, too.",
@@ -10154,7 +10182,8 @@
             "maximum": 1.0,
             "minimum": 0.0,
             "title": "Background brightness",
-            "type": "number"
+            "type": "number",
+            "x-ledfx-percent-of": 1
           },
           "background_color": {
             "description": "Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.",
@@ -10187,11 +10216,12 @@
             "type": "number"
           },
           "brightness": {
-            "description": "At 0.5, all that the effect shows is half as bright.",
+            "description": "At 50%, all that the effect shows is half as bright.",
             "maximum": 1.0,
             "minimum": 0.0,
             "title": "Brightness",
-            "type": "number"
+            "type": "number",
+            "x-ledfx-percent-of": 1
           },
           "diag": {
             "description": "And how long LedFx takes to draw. It writes them to its log, too.",
@@ -10286,7 +10316,8 @@
             "maximum": 1.0,
             "minimum": 0.0,
             "title": "Background brightness",
-            "type": "number"
+            "type": "number",
+            "x-ledfx-percent-of": 1
           },
           "background_color": {
             "description": "Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.",
@@ -10302,11 +10333,12 @@
             "type": "number"
           },
           "brightness": {
-            "description": "At 0.5, all that the effect shows is half as bright.",
+            "description": "At 50%, all that the effect shows is half as bright.",
             "maximum": 1.0,
             "minimum": 0.0,
             "title": "Brightness",
-            "type": "number"
+            "type": "number",
+            "x-ledfx-percent-of": 1
           },
           "diag": {
             "description": "And how long LedFx takes to draw. It writes them to its log, too.",
@@ -10323,7 +10355,8 @@
             "maximum": 0.5,
             "minimum": 0.0,
             "title": "Threshold",
-            "type": "number"
+            "type": "number",
+            "x-ledfx-percent-of": 1
           },
           "gap": {
             "description": "A dark LED between the notes.",
@@ -10347,7 +10380,8 @@
             "maximum": 0.95,
             "minimum": 0.0,
             "title": "Smoothing",
-            "type": "number"
+            "type": "number",
+            "x-ledfx-percent-of": 1
           }
         },
         "title": "EffectConfig_color_chord",
@@ -10372,7 +10406,8 @@
             "maximum": 1.0,
             "minimum": 0.0,
             "title": "Background brightness",
-            "type": "number"
+            "type": "number",
+            "x-ledfx-percent-of": 1
           },
           "background_color": {
             "description": "Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.",
@@ -10400,11 +10435,12 @@
             "type": "number"
           },
           "brightness": {
-            "description": "At 0.5, all that the effect shows is half as bright.",
+            "description": "At 50%, all that the effect shows is half as bright.",
             "maximum": 1.0,
             "minimum": 0.0,
             "title": "Brightness",
-            "type": "number"
+            "type": "number",
+            "x-ledfx-percent-of": 1
           },
           "center_smoothing": {
             "description": "How much the smallest rings run into each other. 0: not at all.",
@@ -10521,7 +10557,8 @@
             "maximum": 1.0,
             "minimum": 0.0,
             "title": "Reactivity",
-            "type": "number"
+            "type": "number",
+            "x-ledfx-percent-of": 1
           },
           "rotate": {
             "description": "By how many quarter turns the picture is turned.",
@@ -10565,7 +10602,8 @@
             "maximum": 1.0,
             "minimum": 0.0,
             "title": "Background brightness",
-            "type": "number"
+            "type": "number",
+            "x-ledfx-percent-of": 1
           },
           "background_color": {
             "description": "Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.",
@@ -10581,11 +10619,12 @@
             "type": "number"
           },
           "brightness": {
-            "description": "At 0.5, all that the effect shows is half as bright.",
+            "description": "At 50%, all that the effect shows is half as bright.",
             "maximum": 1.0,
             "minimum": 0.0,
             "title": "Brightness",
-            "type": "number"
+            "type": "number",
+            "x-ledfx-percent-of": 1
           },
           "chop": {
             "description": "How fast the dark gaps between the stripes move.",
@@ -10654,7 +10693,8 @@
             "maximum": 1.0,
             "minimum": 1e-05,
             "title": "Reactivity",
-            "type": "number"
+            "type": "number",
+            "x-ledfx-percent-of": 1
           },
           "speed": {
             "description": "How fast the stripes crawl and sway. Higher also lets the bass speed them up more.",
@@ -10707,7 +10747,8 @@
             "maximum": 1.0,
             "minimum": 0.0,
             "title": "Background brightness",
-            "type": "number"
+            "type": "number",
+            "x-ledfx-percent-of": 1
           },
           "background_color": {
             "description": "Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.",
@@ -10740,11 +10781,12 @@
             "type": "number"
           },
           "brightness": {
-            "description": "At 0.5, all that the effect shows is half as bright.",
+            "description": "At 50%, all that the effect shows is half as bright.",
             "maximum": 1.0,
             "minimum": 0.0,
             "title": "Brightness",
-            "type": "number"
+            "type": "number",
+            "x-ledfx-percent-of": 1
           },
           "count": {
             "description": "How many lines there can be at the same time, for each LED across the matrix: at 1.9, nearly two.",
@@ -10850,8 +10892,9 @@
             "description": "How much of the matrix the tail of a line covers from top to bottom.",
             "maximum": 100,
             "minimum": 1,
-            "title": "Length of the tail (%)",
-            "type": "integer"
+            "title": "Length of the tail",
+            "type": "integer",
+            "x-ledfx-percent-of": 100
           },
           "tail_segments": {
             "description": "In how many steps the tail gets darker. More is smoother.",
@@ -10869,8 +10912,9 @@
             "description": "How much of the matrix one line takes from left to right. It is one LED at least.",
             "maximum": 30,
             "minimum": 1,
-            "title": "Width of a line (%)",
-            "type": "integer"
+            "title": "Width of a line",
+            "type": "integer",
+            "x-ledfx-percent-of": 100
           }
         },
         "title": "EffectConfig_digitalrain2d",
@@ -10895,7 +10939,8 @@
             "maximum": 1.0,
             "minimum": 0.0,
             "title": "Background brightness",
-            "type": "number"
+            "type": "number",
+            "x-ledfx-percent-of": 1
           },
           "background_color": {
             "description": "Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.",
@@ -10911,11 +10956,12 @@
             "type": "number"
           },
           "brightness": {
-            "description": "At 0.5, all that the effect shows is half as bright.",
+            "description": "At 50%, all that the effect shows is half as bright.",
             "maximum": 1.0,
             "minimum": 0.0,
             "title": "Brightness",
-            "type": "number"
+            "type": "number",
+            "x-ledfx-percent-of": 1
           },
           "diag": {
             "description": "And how long LedFx takes to draw. It writes them to its log, too.",
@@ -10944,7 +10990,8 @@
             "maximum": 1.0,
             "minimum": 0.0,
             "title": "Weakest build-up to show",
-            "type": "number"
+            "type": "number",
+            "x-ledfx-percent-of": 1
           },
           "surge": {
             "description": "How much louder the bass has to come back to set off the white flash at once. Higher: fewer false flashes, but some come late.",
@@ -10976,7 +11023,8 @@
             "maximum": 1.0,
             "minimum": 0.0,
             "title": "Background brightness",
-            "type": "number"
+            "type": "number",
+            "x-ledfx-percent-of": 1
           },
           "background_color": {
             "description": "Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.",
@@ -10992,11 +11040,12 @@
             "type": "number"
           },
           "brightness": {
-            "description": "At 0.5, all that the effect shows is half as bright.",
+            "description": "At 50%, all that the effect shows is half as bright.",
             "maximum": 1.0,
             "minimum": 0.0,
             "title": "Brightness",
-            "type": "number"
+            "type": "number",
+            "x-ledfx-percent-of": 1
           },
           "color_cycler": {
             "description": "Each beat gives the bass, the mids or the highs in turn another color.",
@@ -11079,7 +11128,8 @@
             "maximum": 1.0,
             "minimum": 0.0,
             "title": "Background brightness",
-            "type": "number"
+            "type": "number",
+            "x-ledfx-percent-of": 1
           },
           "background_color": {
             "description": "Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.",
@@ -11095,11 +11145,12 @@
             "type": "number"
           },
           "brightness": {
-            "description": "At 0.5, all that the effect shows is half as bright.",
+            "description": "At 50%, all that the effect shows is half as bright.",
             "maximum": 1.0,
             "minimum": 0.0,
             "title": "Brightness",
-            "type": "number"
+            "type": "number",
+            "x-ledfx-percent-of": 1
           },
           "diag": {
             "description": "And how long LedFx takes to draw. It writes them to its log, too.",
@@ -11161,7 +11212,8 @@
             "maximum": 1.0,
             "minimum": 1e-05,
             "title": "Reactivity",
-            "type": "number"
+            "type": "number",
+            "x-ledfx-percent-of": 1
           },
           "speed": {
             "description": "How fast the wave drifts and changes color by itself. At 1, one round takes about a minute.",
@@ -11210,7 +11262,8 @@
             "maximum": 1.0,
             "minimum": 0.0,
             "title": "Background brightness",
-            "type": "number"
+            "type": "number",
+            "x-ledfx-percent-of": 1
           },
           "background_color": {
             "description": "Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.",
@@ -11226,11 +11279,12 @@
             "type": "number"
           },
           "brightness": {
-            "description": "At 0.5, all that the effect shows is half as bright.",
+            "description": "At 50%, all that the effect shows is half as bright.",
             "maximum": 1.0,
             "minimum": 0.0,
             "title": "Brightness",
-            "type": "number"
+            "type": "number",
+            "x-ledfx-percent-of": 1
           },
           "diag": {
             "description": "And how long LedFx takes to draw. It writes them to its log, too.",
@@ -11312,7 +11366,8 @@
             "maximum": 1.0,
             "minimum": 0.0,
             "title": "Background brightness",
-            "type": "number"
+            "type": "number",
+            "x-ledfx-percent-of": 1
           },
           "background_color": {
             "description": "Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.",
@@ -11352,11 +11407,12 @@
             "type": "number"
           },
           "brightness": {
-            "description": "At 0.5, all that the effect shows is half as bright.",
+            "description": "At 50%, all that the effect shows is half as bright.",
             "maximum": 1.0,
             "minimum": 0.0,
             "title": "Brightness",
-            "type": "number"
+            "type": "number",
+            "x-ledfx-percent-of": 1
           },
           "center": {
             "description": "The bars grow from the middle to both sides. Off: from the bottom, or in a ring from its edge.",
@@ -11479,8 +11535,9 @@
             "description": "How much of the height each mark covers. On a bar it is one LED at least.",
             "maximum": 5,
             "minimum": 0,
-            "title": "Size of the peak marks (%)",
-            "type": "integer"
+            "title": "Size of the peak marks",
+            "type": "integer",
+            "x-ledfx-percent-of": 100
           },
           "power_gradient": {
             "description": "How each bar gets its color from the gradient.",
@@ -11558,7 +11615,8 @@
             "maximum": 1.0,
             "minimum": 0.0,
             "title": "Background brightness",
-            "type": "number"
+            "type": "number",
+            "x-ledfx-percent-of": 1
           },
           "background_color": {
             "description": "Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.",
@@ -11574,11 +11632,12 @@
             "type": "number"
           },
           "brightness": {
-            "description": "At 0.5, all that the effect shows is half as bright.",
+            "description": "At 50%, all that the effect shows is half as bright.",
             "maximum": 1.0,
             "minimum": 0.0,
             "title": "Brightness",
-            "type": "number"
+            "type": "number",
+            "x-ledfx-percent-of": 1
           },
           "diag": {
             "description": "And how long LedFx takes to draw. It writes them to its log, too.",
@@ -11660,7 +11719,8 @@
             "maximum": 1.0,
             "minimum": 0.0,
             "title": "Background brightness",
-            "type": "number"
+            "type": "number",
+            "x-ledfx-percent-of": 1
           },
           "background_color": {
             "description": "Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.",
@@ -11680,14 +11740,16 @@
             "maximum": 1.0,
             "minimum": 0.0,
             "title": "Brightness boost",
-            "type": "number"
+            "type": "number",
+            "x-ledfx-percent-of": 1
           },
           "brightness": {
-            "description": "At 0.5, all that the effect shows is half as bright.",
+            "description": "At 50%, all that the effect shows is half as bright.",
             "maximum": 1.0,
             "minimum": 0.0,
             "title": "Brightness",
-            "type": "number"
+            "type": "number",
+            "x-ledfx-percent-of": 1
           },
           "color": {
             "description": "The color of the whole light. You see no change while Use the gradient is on.",
@@ -11799,7 +11861,8 @@
             "maximum": 1.0,
             "minimum": 0.0,
             "title": "Background brightness",
-            "type": "number"
+            "type": "number",
+            "x-ledfx-percent-of": 1
           },
           "background_color": {
             "description": "Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.",
@@ -11815,18 +11878,20 @@
             "type": "number"
           },
           "brightness": {
-            "description": "At 0.5, all that the effect shows is half as bright.",
+            "description": "At 50%, all that the effect shows is half as bright.",
             "maximum": 1.0,
             "minimum": 0.0,
             "title": "Brightness",
-            "type": "number"
+            "type": "number",
+            "x-ledfx-percent-of": 1
           },
           "color_shift": {
-            "description": "Where in the gradient the flames take their colors from: 0 is its start, 0.5 its middle, and 1 its start again.",
+            "description": "Where in the gradient the flames take their colors from: 0% is its start, 50% its middle, and 100% its start again.",
             "maximum": 1,
             "minimum": 0,
             "title": "Color shift",
-            "type": "number"
+            "type": "number",
+            "x-ledfx-percent-of": 1
           },
           "diag": {
             "description": "And how long LedFx takes to draw. It writes them to its log, too.",
@@ -11927,7 +11992,8 @@
             "maximum": 1.0,
             "minimum": 0.0,
             "title": "Background brightness",
-            "type": "number"
+            "type": "number",
+            "x-ledfx-percent-of": 1
           },
           "background_color": {
             "description": "Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.",
@@ -11967,11 +12033,12 @@
             "type": "integer"
           },
           "brightness": {
-            "description": "At 0.5, all that the effect shows is half as bright.",
+            "description": "At 50%, all that the effect shows is half as bright.",
             "maximum": 1.0,
             "minimum": 0.0,
             "title": "Brightness",
-            "type": "number"
+            "type": "number",
+            "x-ledfx-percent-of": 1
           },
           "diag": {
             "description": "And how long LedFx takes to draw. It writes them to its log, too.",
@@ -12009,7 +12076,8 @@
             "maximum": 1.0,
             "minimum": 0.0,
             "title": "Reactivity",
-            "type": "number"
+            "type": "number",
+            "x-ledfx-percent-of": 1
           },
           "low_band": {
             "description": "For low sounds, such as a kick drum.",
@@ -12040,7 +12108,8 @@
             "maximum": 1.0,
             "minimum": 0.0,
             "title": "Flames",
-            "type": "number"
+            "type": "number",
+            "x-ledfx-percent-of": 1
           },
           "test": {
             "description": "A white frame, and a line from each corner, the red one from the top left. They show whether the matrix is turned or mirrored.",
@@ -12077,7 +12146,8 @@
             "maximum": 1.0,
             "minimum": 0.0,
             "title": "Background brightness",
-            "type": "number"
+            "type": "number",
+            "x-ledfx-percent-of": 1
           },
           "background_color": {
             "description": "Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.",
@@ -12110,11 +12180,12 @@
             "type": "number"
           },
           "brightness": {
-            "description": "At 0.5, all that the effect shows is half as bright.",
+            "description": "At 50%, all that the effect shows is half as bright.",
             "maximum": 1.0,
             "minimum": 0.0,
             "title": "Brightness",
-            "type": "number"
+            "type": "number",
+            "x-ledfx-percent-of": 1
           },
           "diag": {
             "description": "And how long LedFx takes to draw. It writes them to its log, too.",
@@ -12181,7 +12252,8 @@
             "maximum": 1.0,
             "minimum": 0.0,
             "title": "Background brightness",
-            "type": "number"
+            "type": "number",
+            "x-ledfx-percent-of": 1
           },
           "background_color": {
             "description": "Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.",
@@ -12226,11 +12298,12 @@
             "type": "number"
           },
           "brightness": {
-            "description": "At 0.5, all that the effect shows is half as bright.",
+            "description": "At 50%, all that the effect shows is half as bright.",
             "maximum": 1.0,
             "minimum": 0.0,
             "title": "Brightness",
-            "type": "number"
+            "type": "number",
+            "x-ledfx-percent-of": 1
           },
           "diag": {
             "description": "And how long LedFx takes to draw. It writes them to its log, too.",
@@ -12347,7 +12420,8 @@
             "maximum": 1.0,
             "minimum": 0.0,
             "title": "Background brightness",
-            "type": "number"
+            "type": "number",
+            "x-ledfx-percent-of": 1
           },
           "background_color": {
             "description": "Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.",
@@ -12385,11 +12459,12 @@
             "type": "boolean"
           },
           "brightness": {
-            "description": "At 0.5, all that the effect shows is half as bright.",
+            "description": "At 50%, all that the effect shows is half as bright.",
             "maximum": 1.0,
             "minimum": 0.0,
             "title": "Brightness",
-            "type": "number"
+            "type": "number",
+            "x-ledfx-percent-of": 1
           },
           "diag": {
             "description": "And how long LedFx takes to draw. It writes them to its log, too.",
@@ -12487,7 +12562,8 @@
             "maximum": 1.0,
             "minimum": 0.0,
             "title": "Background brightness",
-            "type": "number"
+            "type": "number",
+            "x-ledfx-percent-of": 1
           },
           "background_color": {
             "description": "Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.",
@@ -12503,11 +12579,12 @@
             "type": "number"
           },
           "brightness": {
-            "description": "At 0.5, all that the effect shows is half as bright.",
+            "description": "At 50%, all that the effect shows is half as bright.",
             "maximum": 1.0,
             "minimum": 0.0,
             "title": "Brightness",
-            "type": "number"
+            "type": "number",
+            "x-ledfx-percent-of": 1
           },
           "diag": {
             "description": "And how long LedFx takes to draw. It writes them to its log, too.",
@@ -12569,14 +12646,16 @@
             "maximum": 1.0,
             "minimum": 1e-05,
             "title": "Reactivity",
-            "type": "number"
+            "type": "number",
+            "x-ledfx-percent-of": 1
           },
           "saturation_threshold": {
-            "description": "At 1 all colors are full. Lower lets some of them turn pale.",
+            "description": "At 100% all colors are full. Lower lets some of them turn pale.",
             "maximum": 1.0,
             "minimum": 0.0,
             "title": "Strength of the colors",
-            "type": "number"
+            "type": "number",
+            "x-ledfx-percent-of": 1
           },
           "speed": {
             "description": "How fast the stripes move by themselves. What the bass adds is up to Reactivity.",
@@ -12608,7 +12687,8 @@
             "maximum": 1.0,
             "minimum": 0.0,
             "title": "Background brightness",
-            "type": "number"
+            "type": "number",
+            "x-ledfx-percent-of": 1
           },
           "background_color": {
             "description": "Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.",
@@ -12624,11 +12704,12 @@
             "type": "number"
           },
           "brightness": {
-            "description": "At 0.5, all that the effect shows is half as bright.",
+            "description": "At 50%, all that the effect shows is half as bright.",
             "maximum": 1.0,
             "minimum": 0.0,
             "title": "Brightness",
-            "type": "number"
+            "type": "number",
+            "x-ledfx-percent-of": 1
           },
           "diag": {
             "description": "And how long LedFx takes to draw. It writes them to its log, too.",
@@ -12739,7 +12820,8 @@
             "maximum": 1.0,
             "minimum": 0.0,
             "title": "Background brightness",
-            "type": "number"
+            "type": "number",
+            "x-ledfx-percent-of": 1
           },
           "background_color": {
             "description": "Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.",
@@ -12755,18 +12837,20 @@
             "type": "number"
           },
           "brightness": {
-            "description": "At 0.5, all that the effect shows is half as bright.",
+            "description": "At 50%, all that the effect shows is half as bright.",
             "maximum": 1.0,
             "minimum": 0.0,
             "title": "Brightness",
-            "type": "number"
+            "type": "number",
+            "x-ledfx-percent-of": 1
           },
           "brightness_boost": {
             "description": "Makes sounds of medium loudness brighter too. 0: as bright as they are loud.",
             "maximum": 1.0,
             "minimum": 0.0,
             "title": "Brightness boost",
-            "type": "number"
+            "type": "number",
+            "x-ledfx-percent-of": 1
           },
           "color_high": {
             "description": "For high sounds, such as cymbals.",
@@ -12813,14 +12897,16 @@
             "maximum": 1.0,
             "minimum": 0.0,
             "title": "Threshold for the bass",
-            "type": "number"
+            "type": "number",
+            "x-ledfx-percent-of": 1
           },
           "threshold_mids": {
             "description": "While the mids are quieter than this too, the light follows the highs.",
             "maximum": 1.0,
             "minimum": 0.0,
             "title": "Threshold for the mids",
-            "type": "number"
+            "type": "number",
+            "x-ledfx-percent-of": 1
           }
         },
         "title": "EffectConfig_hierarchy",
@@ -12850,7 +12936,8 @@
             "maximum": 1.0,
             "minimum": 0.0,
             "title": "Background brightness",
-            "type": "number"
+            "type": "number",
+            "x-ledfx-percent-of": 1
           },
           "background_color": {
             "description": "Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.",
@@ -12888,11 +12975,12 @@
             "type": "number"
           },
           "brightness": {
-            "description": "At 0.5, all that the effect shows is half as bright.",
+            "description": "At 50%, all that the effect shows is half as bright.",
             "maximum": 1.0,
             "minimum": 0.0,
             "title": "Brightness",
-            "type": "number"
+            "type": "number",
+            "x-ledfx-percent-of": 1
           },
           "clip": {
             "description": "Makes the picture smaller while it turns, so that all of it stays in sight. Off: its corners are cut off.",
@@ -12951,11 +13039,12 @@
             "x-ledfx-picture": true
           },
           "min_size": {
-            "description": "How much of the matrix's width and height the picture may fill in silence: at 0.3, a third. A picture with fewer pixels than that is not enlarged.",
+            "description": "How much of the matrix's width and height the picture may fill in silence. A picture with fewer pixels than that is not enlarged.",
             "maximum": 1.0,
             "minimum": 0.0,
             "title": "Smallest size",
-            "type": "number"
+            "type": "number",
+            "x-ledfx-percent-of": 1
           },
           "mirror": {
             "description": "Both halves of the light show the same, and what starts at one end of it starts in the middle.",
@@ -12967,7 +13056,8 @@
             "maximum": 1.0,
             "minimum": 0.0,
             "title": "Reactivity",
-            "type": "number"
+            "type": "number",
+            "x-ledfx-percent-of": 1
           },
           "pattern": {
             "description": "A picture for checking colors, in place of yours.",
@@ -13014,7 +13104,8 @@
             "maximum": 1.0,
             "minimum": 0.0,
             "title": "Background brightness",
-            "type": "number"
+            "type": "number",
+            "x-ledfx-percent-of": 1
           },
           "background_color": {
             "description": "Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.",
@@ -13053,25 +13144,28 @@
             "type": "number"
           },
           "brightness": {
-            "description": "At 0.5, all that the effect shows is half as bright.",
+            "description": "At 50%, all that the effect shows is half as bright.",
             "maximum": 1.0,
             "minimum": 0.0,
             "title": "Brightness",
-            "type": "number"
+            "type": "number",
+            "x-ledfx-percent-of": 1
           },
           "center_horizontal": {
             "description": "How far to the right the picture is moved, as a part of the matrix. Below 0: to the left.",
             "maximum": 95,
             "minimum": -95,
-            "title": "Horizontal shift (%)",
-            "type": "integer"
+            "title": "Horizontal shift",
+            "type": "integer",
+            "x-ledfx-percent-of": 100
           },
           "center_vertical": {
             "description": "How far down the picture is moved, as a part of the matrix. Below 0: up.",
             "maximum": 95,
             "minimum": -95,
-            "title": "Vertical shift (%)",
-            "type": "integer"
+            "title": "Vertical shift",
+            "type": "integer",
+            "x-ledfx-percent-of": 100
           },
           "deep_diag": {
             "description": "The beats and the frames as a graph on top of the picture, to look for what goes wrong.",
@@ -13119,11 +13213,12 @@
             "type": "boolean"
           },
           "image_brightness": {
-            "description": "At 1 it is as bright as in its file.",
+            "description": "At 100% it is as bright as in its file.",
             "maximum": 3.0,
             "minimum": 0.1,
             "title": "Brightness of the picture",
-            "type": "number"
+            "type": "number",
+            "x-ledfx-percent-of": 1
           },
           "image_location": {
             "description": "What the light shows.",
@@ -13186,15 +13281,17 @@
             "description": "Compared to its own width. You see no change while Fill the matrix is on.",
             "maximum": 200,
             "minimum": 1,
-            "title": "Width of the picture (%)",
-            "type": "integer"
+            "title": "Width of the picture",
+            "type": "integer",
+            "x-ledfx-percent-of": 100
           },
           "stretch_vertical": {
             "description": "Compared to its own height. You see no change while Fill the matrix is on.",
             "maximum": 200,
             "minimum": 1,
-            "title": "Height of the picture (%)",
-            "type": "integer"
+            "title": "Height of the picture",
+            "type": "integer",
+            "x-ledfx-percent-of": 100
           },
           "test": {
             "description": "A white frame, and a line from each corner, the red one from the top left. They show whether the matrix is turned or mirrored.",
@@ -13224,7 +13321,8 @@
             "maximum": 1.0,
             "minimum": 0.0,
             "title": "Background brightness",
-            "type": "number"
+            "type": "number",
+            "x-ledfx-percent-of": 1
           },
           "background_color": {
             "description": "Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.",
@@ -13240,18 +13338,20 @@
             "type": "number"
           },
           "brightness": {
-            "description": "At 0.5, all that the effect shows is half as bright.",
+            "description": "At 50%, all that the effect shows is half as bright.",
             "maximum": 1.0,
             "minimum": 0.0,
             "title": "Brightness",
-            "type": "number"
+            "type": "number",
+            "x-ledfx-percent-of": 1
           },
           "contrast": {
             "description": "How much darker it is between the blobs.",
             "maximum": 1,
             "minimum": 0,
             "title": "Contrast",
-            "type": "number"
+            "type": "number",
+            "x-ledfx-percent-of": 1
           },
           "diag": {
             "description": "And how long LedFx takes to draw. It writes them to its log, too.",
@@ -13345,7 +13445,8 @@
             "maximum": 1.0,
             "minimum": 0.0,
             "title": "Background brightness",
-            "type": "number"
+            "type": "number",
+            "x-ledfx-percent-of": 1
           },
           "background_color": {
             "description": "Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.",
@@ -13361,11 +13462,12 @@
             "type": "number"
           },
           "brightness": {
-            "description": "At 0.5, all that the effect shows is half as bright.",
+            "description": "At 50%, all that the effect shows is half as bright.",
             "maximum": 1.0,
             "minimum": 0.0,
             "title": "Brightness",
-            "type": "number"
+            "type": "number",
+            "x-ledfx-percent-of": 1
           },
           "diag": {
             "description": "And how long LedFx takes to draw. It writes them to its log, too.",
@@ -13459,7 +13561,8 @@
             "maximum": 1.0,
             "minimum": 0.0,
             "title": "Background brightness",
-            "type": "number"
+            "type": "number",
+            "x-ledfx-percent-of": 1
           },
           "background_color": {
             "description": "Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.",
@@ -13475,11 +13578,12 @@
             "type": "number"
           },
           "brightness": {
-            "description": "At 0.5, all that the effect shows is half as bright.",
+            "description": "At 50%, all that the effect shows is half as bright.",
             "maximum": 1.0,
             "minimum": 0.0,
             "title": "Brightness",
-            "type": "number"
+            "type": "number",
+            "x-ledfx-percent-of": 1
           },
           "diag": {
             "description": "And how long LedFx takes to draw. It writes them to its log, too.",
@@ -13537,11 +13641,12 @@
             "type": "boolean"
           },
           "reactivity": {
-            "description": "How far the bass pushes the stripes. At 0.5, the loudest bass pushes them by the length of the light.",
+            "description": "How far the bass pushes the stripes. At 50%, the loudest bass pushes them by the length of the light.",
             "maximum": 1.0,
             "minimum": 1e-05,
             "title": "Reactivity",
-            "type": "number"
+            "type": "number",
+            "x-ledfx-percent-of": 1
           },
           "speed": {
             "description": "How fast the stripes drift along the light.",
@@ -13573,7 +13678,8 @@
             "maximum": 1.0,
             "minimum": 0.0,
             "title": "Background brightness",
-            "type": "number"
+            "type": "number",
+            "x-ledfx-percent-of": 1
           },
           "background_color": {
             "description": "Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.",
@@ -13589,11 +13695,12 @@
             "type": "number"
           },
           "brightness": {
-            "description": "At 0.5, all that the effect shows is half as bright.",
+            "description": "At 50%, all that the effect shows is half as bright.",
             "maximum": 1.0,
             "minimum": 0.0,
             "title": "Brightness",
-            "type": "number"
+            "type": "number",
+            "x-ledfx-percent-of": 1
           },
           "diag": {
             "description": "And how long LedFx takes to draw. It writes them to its log, too.",
@@ -13655,7 +13762,8 @@
             "maximum": 1,
             "minimum": 0.0001,
             "title": "Reactivity",
-            "type": "number"
+            "type": "number",
+            "x-ledfx-percent-of": 1
           },
           "speed": {
             "description": "How fast the stripes flow by themselves. What the bass adds is up to Reactivity.",
@@ -13687,7 +13795,8 @@
             "maximum": 1.0,
             "minimum": 0.0,
             "title": "Background brightness",
-            "type": "number"
+            "type": "number",
+            "x-ledfx-percent-of": 1
           },
           "background_color": {
             "description": "Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.",
@@ -13700,7 +13809,8 @@
             "maximum": 1,
             "minimum": 0,
             "title": "Brightness of the stripes",
-            "type": "number"
+            "type": "number",
+            "x-ledfx-percent-of": 1
           },
           "blur": {
             "description": "Lets LEDs beside each other run into one another, for soft edges. 0: sharp.",
@@ -13710,11 +13820,12 @@
             "type": "number"
           },
           "brightness": {
-            "description": "At 0.5, all that the effect shows is half as bright.",
+            "description": "At 50%, all that the effect shows is half as bright.",
             "maximum": 1.0,
             "minimum": 0.0,
             "title": "Brightness",
-            "type": "number"
+            "type": "number",
+            "x-ledfx-percent-of": 1
           },
           "diag": {
             "description": "And how long LedFx takes to draw. It writes them to its log, too.",
@@ -13771,7 +13882,8 @@
             "maximum": 1,
             "minimum": 0,
             "title": "Width of the stripes",
-            "type": "number"
+            "type": "number",
+            "x-ledfx-percent-of": 1
           },
           "mirror": {
             "description": "Both halves of the light show the same, and what starts at one end of it starts in the middle.",
@@ -13783,7 +13895,8 @@
             "maximum": 1,
             "minimum": 0.0001,
             "title": "Reactivity",
-            "type": "number"
+            "type": "number",
+            "x-ledfx-percent-of": 1
           },
           "speed": {
             "description": "How fast the bright stripes flow. The white flashes do not follow it.",
@@ -13818,14 +13931,16 @@
             "maximum": 1,
             "minimum": 0,
             "title": "Threshold for flashes",
-            "type": "number"
+            "type": "number",
+            "x-ledfx-percent-of": 1
           },
           "strobe_width": {
-            "description": "At 0 it is one LED, and at 1 nearly the whole light.",
+            "description": "At 0 it is one LED, and at 100% nearly the whole light.",
             "maximum": 1.0,
             "minimum": 0.0,
             "title": "Length of a flash",
-            "type": "number"
+            "type": "number",
+            "x-ledfx-percent-of": 1
           }
         },
         "title": "EffectConfig_melt_and_sparkle",
@@ -13850,7 +13965,8 @@
             "maximum": 1.0,
             "minimum": 0.0,
             "title": "Background brightness",
-            "type": "number"
+            "type": "number",
+            "x-ledfx-percent-of": 1
           },
           "background_color": {
             "description": "Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.",
@@ -13866,11 +13982,12 @@
             "type": "number"
           },
           "brightness": {
-            "description": "At 0.5, all that the effect shows is half as bright.",
+            "description": "At 50%, all that the effect shows is half as bright.",
             "maximum": 1.0,
             "minimum": 0.0,
             "title": "Brightness",
-            "type": "number"
+            "type": "number",
+            "x-ledfx-percent-of": 1
           },
           "capture": {
             "description": "While it is on, LedFx notes how evenly it draws. Turned off, it shows that as a graph on the computer it runs on.",
@@ -13913,11 +14030,12 @@
             "type": "integer"
           },
           "pulse_ratio": {
-            "description": "Which share of that time the light is on: at 0.3, a third of it.",
+            "description": "Which share of that time the light is on.",
             "maximum": 0.9,
             "minimum": 0.1,
             "title": "Length of a flash",
-            "type": "number"
+            "type": "number",
+            "x-ledfx-percent-of": 1
           },
           "steps": {
             "description": "How many different flashes there are. The first is the whole light, and each next one has more and smaller parts.",
@@ -13949,7 +14067,8 @@
             "maximum": 1.0,
             "minimum": 0.0,
             "title": "Background brightness",
-            "type": "number"
+            "type": "number",
+            "x-ledfx-percent-of": 1
           },
           "background_color": {
             "description": "Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.",
@@ -13965,18 +14084,20 @@
             "type": "number"
           },
           "brightness": {
-            "description": "At 0.5, all that the effect shows is half as bright.",
+            "description": "At 50%, all that the effect shows is half as bright.",
             "maximum": 1.0,
             "minimum": 0.0,
             "title": "Brightness",
-            "type": "number"
+            "type": "number",
+            "x-ledfx-percent-of": 1
           },
           "color_step": {
-            "description": "How far each new color is from the last one in the gradient: at 0.25, a quarter of it.",
+            "description": "How far each new color is from the last one in the gradient: at 25%, a quarter of it.",
             "maximum": 0.5,
             "minimum": 0.0625,
             "title": "Color step",
-            "type": "number"
+            "type": "number",
+            "x-ledfx-percent-of": 1
           },
           "diag": {
             "description": "And how long LedFx takes to draw. It writes them to its log, too.",
@@ -14081,7 +14202,8 @@
             "maximum": 1.0,
             "minimum": 0.0,
             "title": "Background brightness",
-            "type": "number"
+            "type": "number",
+            "x-ledfx-percent-of": 1
           },
           "background_color": {
             "description": "Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.",
@@ -14114,11 +14236,12 @@
             "type": "number"
           },
           "brightness": {
-            "description": "At 0.5, all that the effect shows is half as bright.",
+            "description": "At 50%, all that the effect shows is half as bright.",
             "maximum": 1.0,
             "minimum": 0.0,
             "title": "Brightness",
-            "type": "number"
+            "type": "number",
+            "x-ledfx-percent-of": 1
           },
           "diag": {
             "description": "And how long LedFx takes to draw. It writes them to its log, too.",
@@ -14225,7 +14348,8 @@
             "maximum": 1.5,
             "minimum": 0.5,
             "title": "Contrast",
-            "type": "number"
+            "type": "number",
+            "x-ledfx-percent-of": 1
           },
           "test": {
             "description": "A white frame, and a line from each corner, the red one from the top left. They show whether the matrix is turned or mirrored.",
@@ -14267,7 +14391,8 @@
             "maximum": 1.0,
             "minimum": 0.0,
             "title": "Background brightness",
-            "type": "number"
+            "type": "number",
+            "x-ledfx-percent-of": 1
           },
           "background_color": {
             "description": "Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.",
@@ -14300,11 +14425,12 @@
             "type": "number"
           },
           "brightness": {
-            "description": "At 0.5, all that the effect shows is half as bright.",
+            "description": "At 50%, all that the effect shows is half as bright.",
             "maximum": 1.0,
             "minimum": 0.0,
             "title": "Brightness",
-            "type": "number"
+            "type": "number",
+            "x-ledfx-percent-of": 1
           },
           "decimal_digits": {
             "description": "0: whole numbers only.",
@@ -14397,8 +14523,9 @@
             "description": "Compared to the height of the light. Some fonts come out larger or smaller.",
             "maximum": 150,
             "minimum": 10,
-            "title": "Size of the text (%)",
-            "type": "integer"
+            "title": "Size of the text",
+            "type": "integer",
+            "x-ledfx-percent-of": 100
           },
           "impulse_decay": {
             "description": "How fast what a beat does wears off. Higher is short and sharp, lower is long and soft.",
@@ -14579,7 +14706,8 @@
             "maximum": 1.0,
             "minimum": 0.0,
             "title": "Background brightness",
-            "type": "number"
+            "type": "number",
+            "x-ledfx-percent-of": 1
           },
           "background_color": {
             "description": "Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.",
@@ -14595,11 +14723,12 @@
             "type": "number"
           },
           "brightness": {
-            "description": "At 0.5, all that the effect shows is half as bright.",
+            "description": "At 50%, all that the effect shows is half as bright.",
             "maximum": 1.0,
             "minimum": 0.0,
             "title": "Brightness",
-            "type": "number"
+            "type": "number",
+            "x-ledfx-percent-of": 1
           },
           "diag": {
             "description": "And how long LedFx takes to draw. It writes them to its log, too.",
@@ -14688,7 +14817,8 @@
             "maximum": 1.0,
             "minimum": 0.0,
             "title": "Background brightness",
-            "type": "number"
+            "type": "number",
+            "x-ledfx-percent-of": 1
           },
           "background_color": {
             "description": "Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.",
@@ -14704,11 +14834,12 @@
             "type": "number"
           },
           "brightness": {
-            "description": "At 0.5, all that the effect shows is half as bright.",
+            "description": "At 50%, all that the effect shows is half as bright.",
             "maximum": 1.0,
             "minimum": 0.0,
             "title": "Brightness",
-            "type": "number"
+            "type": "number",
+            "x-ledfx-percent-of": 1
           },
           "build_up": {
             "description": "The LEDs of earlier steps stay on until the end is reached. Off: only those of this step are on.",
@@ -14785,7 +14916,8 @@
             "maximum": 1.0,
             "minimum": 0.0,
             "title": "Background brightness",
-            "type": "number"
+            "type": "number",
+            "x-ledfx-percent-of": 1
           },
           "background_color": {
             "description": "Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.",
@@ -14818,11 +14950,12 @@
             "type": "number"
           },
           "brightness": {
-            "description": "At 0.5, all that the effect shows is half as bright.",
+            "description": "At 50%, all that the effect shows is half as bright.",
             "maximum": 1.0,
             "minimum": 0.0,
             "title": "Brightness",
-            "type": "number"
+            "type": "number",
+            "x-ledfx-percent-of": 1
           },
           "density": {
             "description": "How much smaller and more the waves get the louder the sound is.",
@@ -14978,7 +15111,8 @@
             "maximum": 1.0,
             "minimum": 0.0,
             "title": "Background brightness",
-            "type": "number"
+            "type": "number",
+            "x-ledfx-percent-of": 1
           },
           "background_color": {
             "description": "Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.",
@@ -15011,11 +15145,12 @@
             "type": "number"
           },
           "brightness": {
-            "description": "At 0.5, all that the effect shows is half as bright.",
+            "description": "At 50%, all that the effect shows is half as bright.",
             "maximum": 1.0,
             "minimum": 0.0,
             "title": "Brightness",
-            "type": "number"
+            "type": "number",
+            "x-ledfx-percent-of": 1
           },
           "diag": {
             "description": "And how long LedFx takes to draw. It writes them to its log, too.",
@@ -15113,7 +15248,8 @@
             "maximum": 1.0,
             "minimum": 0.0,
             "title": "Size reactivity",
-            "type": "number"
+            "type": "number",
+            "x-ledfx-percent-of": 1
           },
           "speed": {
             "description": "Higher is slower: at 255 the plasma moves half as fast as at 127. Without sound it stands still, unless Speed reactivity is 0.",
@@ -15127,7 +15263,8 @@
             "maximum": 1.0,
             "minimum": 0.0,
             "title": "Speed reactivity",
-            "type": "number"
+            "type": "number",
+            "x-ledfx-percent-of": 1
           },
           "stretch_horizontal": {
             "description": "Higher gives more waves from top to bottom.",
@@ -15171,7 +15308,8 @@
             "maximum": 1.0,
             "minimum": 0.0,
             "title": "Background brightness",
-            "type": "number"
+            "type": "number",
+            "x-ledfx-percent-of": 1
           },
           "background_color": {
             "description": "Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.",
@@ -15194,11 +15332,12 @@
             "type": "number"
           },
           "brightness": {
-            "description": "At 0.5, all that the effect shows is half as bright.",
+            "description": "At 50%, all that the effect shows is half as bright.",
             "maximum": 1.0,
             "minimum": 0.0,
             "title": "Brightness",
-            "type": "number"
+            "type": "number",
+            "x-ledfx-percent-of": 1
           },
           "diag": {
             "description": "And how long LedFx takes to draw. It writes them to its log, too.",
@@ -15286,7 +15425,8 @@
             "maximum": 1.0,
             "minimum": 0.0,
             "title": "Background brightness",
-            "type": "number"
+            "type": "number",
+            "x-ledfx-percent-of": 1
           },
           "background_color": {
             "description": "Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.",
@@ -15319,11 +15459,12 @@
             "type": "number"
           },
           "brightness": {
-            "description": "At 0.5, all that the effect shows is half as bright.",
+            "description": "At 50%, all that the effect shows is half as bright.",
             "maximum": 1.0,
             "minimum": 0.0,
             "title": "Brightness",
-            "type": "number"
+            "type": "number",
+            "x-ledfx-percent-of": 1
           },
           "diag": {
             "description": "And how long LedFx takes to draw. It writes them to its log, too.",
@@ -15434,18 +15575,20 @@
             "type": "number"
           },
           "x_offset": {
-            "description": "0 is the left edge and 1 the right one.",
+            "description": "0% is the left edge and 100% the right one.",
             "maximum": 1.0,
             "minimum": 0.0,
             "title": "Middle, from left to right",
-            "type": "number"
+            "type": "number",
+            "x-ledfx-percent-of": 1
           },
           "y_offset": {
-            "description": "0 is the top and 1 the bottom.",
+            "description": "0% is the top and 100% the bottom.",
             "maximum": 1.0,
             "minimum": 0.0,
             "title": "Middle, from top to bottom",
-            "type": "number"
+            "type": "number",
+            "x-ledfx-percent-of": 1
           }
         },
         "title": "EffectConfig_radial",
@@ -15470,7 +15613,8 @@
             "maximum": 1.0,
             "minimum": 0.0,
             "title": "Background brightness",
-            "type": "number"
+            "type": "number",
+            "x-ledfx-percent-of": 1
           },
           "background_color": {
             "description": "Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.",
@@ -15486,11 +15630,12 @@
             "type": "number"
           },
           "brightness": {
-            "description": "At 0.5, all that the effect shows is half as bright.",
+            "description": "At 50%, all that the effect shows is half as bright.",
             "maximum": 1.0,
             "minimum": 0.0,
             "title": "Brightness",
-            "type": "number"
+            "type": "number",
+            "x-ledfx-percent-of": 1
           },
           "diag": {
             "description": "And how long LedFx takes to draw. It writes them to its log, too.",
@@ -15513,7 +15658,8 @@
             "maximum": 0.3,
             "minimum": 0.03,
             "title": "Rise of the highs",
-            "type": "number"
+            "type": "number",
+            "x-ledfx-percent-of": 1
           },
           "lows_color": {
             "description": "For low sounds, such as a kick drum.",
@@ -15526,7 +15672,8 @@
             "maximum": 0.3,
             "minimum": 0.03,
             "title": "Rise of the bass",
-            "type": "number"
+            "type": "number",
+            "x-ledfx-percent-of": 1
           },
           "mids_color": {
             "description": "For sounds in the middle, such as voices.",
@@ -15539,7 +15686,8 @@
             "maximum": 0.3,
             "minimum": 0.03,
             "title": "Rise of the mids",
-            "type": "number"
+            "type": "number",
+            "x-ledfx-percent-of": 1
           },
           "mirror": {
             "description": "Both halves of the light show the same, and what starts at one end of it starts in the middle.",
@@ -15601,7 +15749,8 @@
             "maximum": 1.0,
             "minimum": 0.0,
             "title": "Background brightness",
-            "type": "number"
+            "type": "number",
+            "x-ledfx-percent-of": 1
           },
           "background_color": {
             "description": "Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.",
@@ -15617,11 +15766,12 @@
             "type": "number"
           },
           "brightness": {
-            "description": "At 0.5, all that the effect shows is half as bright.",
+            "description": "At 50%, all that the effect shows is half as bright.",
             "maximum": 1.0,
             "minimum": 0.0,
             "title": "Brightness",
-            "type": "number"
+            "type": "number",
+            "x-ledfx-percent-of": 1
           },
           "diag": {
             "description": "And how long LedFx takes to draw. It writes them to its log, too.",
@@ -15675,7 +15825,8 @@
             "maximum": 1.0,
             "minimum": 0.0,
             "title": "Background brightness",
-            "type": "number"
+            "type": "number",
+            "x-ledfx-percent-of": 1
           },
           "background_color": {
             "description": "Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.",
@@ -15691,11 +15842,12 @@
             "type": "number"
           },
           "brightness": {
-            "description": "At 0.5, all that the effect shows is half as bright.",
+            "description": "At 50%, all that the effect shows is half as bright.",
             "maximum": 1.0,
             "minimum": 0.0,
             "title": "Brightness",
-            "type": "number"
+            "type": "number",
+            "x-ledfx-percent-of": 1
           },
           "diag": {
             "description": "And how long LedFx takes to draw. It writes them to its log, too.",
@@ -15721,18 +15873,20 @@
             "type": "number"
           },
           "hit_probability_per_sec": {
-            "description": "At 0.1 there is one every 10 seconds or so.",
+            "description": "At 10% there is one every 10 seconds or so.",
             "maximum": 1.0,
             "minimum": 0.01,
             "title": "Chance of a flash per second",
-            "type": "number"
+            "type": "number",
+            "x-ledfx-percent-of": 1
           },
           "hit_relative_size": {
             "description": "How much of the light one flash covers.",
             "maximum": 100,
             "minimum": 1,
-            "title": "Size of a flash (%)",
-            "type": "integer"
+            "title": "Size of a flash",
+            "type": "integer",
+            "x-ledfx-percent-of": 100
           },
           "mirror": {
             "description": "Both halves of the light show the same, and what starts at one end of it starts in the middle.",
@@ -15769,7 +15923,8 @@
             "maximum": 1.0,
             "minimum": 0.0,
             "title": "Background brightness",
-            "type": "number"
+            "type": "number",
+            "x-ledfx-percent-of": 1
           },
           "background_color": {
             "description": "Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.",
@@ -15822,11 +15977,12 @@
             "type": "number"
           },
           "brightness": {
-            "description": "At 0.5, all that the effect shows is half as bright.",
+            "description": "At 50%, all that the effect shows is half as bright.",
             "maximum": 1.0,
             "minimum": 0.0,
             "title": "Brightness",
-            "type": "number"
+            "type": "number",
+            "x-ledfx-percent-of": 1
           },
           "color_shift_delay": {
             "description": "How long the large flash keeps a color before it takes the next one.",
@@ -15836,11 +15992,12 @@
             "type": "number"
           },
           "color_step": {
-            "description": "How far each new color of the large flash is from the last one in the gradient: at 0.25, a quarter of it. At 0 it keeps one color.",
+            "description": "How far each new color of the large flash is from the last one in the gradient: at 25%, a quarter of it. At 0 it keeps one color.",
             "maximum": 0.25,
             "minimum": 0,
             "title": "Color step",
-            "type": "number"
+            "type": "number",
+            "x-ledfx-percent-of": 1
           },
           "diag": {
             "description": "And how long LedFx takes to draw. It writes them to its log, too.",
@@ -15965,7 +16122,8 @@
             "maximum": 1.0,
             "minimum": 0.0,
             "title": "Background brightness",
-            "type": "number"
+            "type": "number",
+            "x-ledfx-percent-of": 1
           },
           "background_color": {
             "description": "Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.",
@@ -15986,11 +16144,12 @@
             "type": "boolean"
           },
           "brightness": {
-            "description": "At 0.5, all that the effect shows is half as bright.",
+            "description": "At 50%, all that the effect shows is half as bright.",
             "maximum": 1.0,
             "minimum": 0.0,
             "title": "Brightness",
-            "type": "number"
+            "type": "number",
+            "x-ledfx-percent-of": 1
           },
           "color_intensity": {
             "description": "Gets darker when the sound gets quieter.",
@@ -16124,8 +16283,9 @@
             "description": "How much of the light it covers. Several bars share the light, and each covers this much of its share.",
             "maximum": 100,
             "minimum": 1,
-            "title": "Length of the bar (%)",
-            "type": "integer"
+            "title": "Length of the bar",
+            "type": "integer",
+            "x-ledfx-percent-of": 100
           },
           "speed": {
             "description": "How fast the bar runs. The louder the sound it follows, the faster; silence stops it.",
@@ -16162,7 +16322,8 @@
             "maximum": 1.0,
             "minimum": 0.0,
             "title": "Background brightness",
-            "type": "number"
+            "type": "number",
+            "x-ledfx-percent-of": 1
           },
           "background_color": {
             "description": "Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.",
@@ -16183,11 +16344,12 @@
             "type": "boolean"
           },
           "brightness": {
-            "description": "At 0.5, all that the effect shows is half as bright.",
+            "description": "At 50%, all that the effect shows is half as bright.",
             "maximum": 1.0,
             "minimum": 0.0,
             "title": "Brightness",
-            "type": "number"
+            "type": "number",
+            "x-ledfx-percent-of": 1
           },
           "color_intensity": {
             "description": "Gets darker when the sound gets quieter.",
@@ -16280,8 +16442,9 @@
             "description": "How much of the light it covers.",
             "maximum": 100,
             "minimum": 1,
-            "title": "Length of the bar (%)",
-            "type": "integer"
+            "title": "Length of the bar",
+            "type": "integer",
+            "x-ledfx-percent-of": 100
           },
           "sparkles_max": {
             "description": "How many sparks there can be at the same time.",
@@ -16291,18 +16454,20 @@
             "type": "integer"
           },
           "sparkles_size": {
-            "description": "Compared to the bar: at 0.1, a tenth of its length.",
+            "description": "Compared to the length of the bar.",
             "maximum": 0.3,
             "minimum": 0.01,
             "title": "Size of the sparks",
-            "type": "number"
+            "type": "number",
+            "x-ledfx-percent-of": 1
           },
           "sparkles_threshold": {
             "description": "How loud the sound has to be for sparks. Lower gives more of them.",
             "maximum": 0.9,
             "minimum": 0.1,
             "title": "Threshold for sparks",
-            "type": "number"
+            "type": "number",
+            "x-ledfx-percent-of": 1
           },
           "sparkles_time": {
             "description": "How long a spark takes to go out.",
@@ -16353,7 +16518,8 @@
             "maximum": 1.0,
             "minimum": 0.0,
             "title": "Background brightness",
-            "type": "number"
+            "type": "number",
+            "x-ledfx-percent-of": 1
           },
           "background_color": {
             "description": "Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.",
@@ -16374,11 +16540,12 @@
             "type": "boolean"
           },
           "brightness": {
-            "description": "At 0.5, all that the effect shows is half as bright.",
+            "description": "At 50%, all that the effect shows is half as bright.",
             "maximum": 1.0,
             "minimum": 0.0,
             "title": "Brightness",
-            "type": "number"
+            "type": "number",
+            "x-ledfx-percent-of": 1
           },
           "color_high": {
             "description": "For high sounds, such as cymbals.",
@@ -16492,8 +16659,9 @@
             "description": "How much of the light it covers.",
             "maximum": 100,
             "minimum": 1,
-            "title": "Length of the bar (%)",
-            "type": "integer"
+            "title": "Length of the bar",
+            "type": "integer",
+            "x-ledfx-percent-of": 100
           },
           "speed": {
             "description": "How fast the bars run. Each is faster the louder its own part of the sound is, and silence stops it.",
@@ -16530,7 +16698,8 @@
             "maximum": 1.0,
             "minimum": 0.0,
             "title": "Background brightness",
-            "type": "number"
+            "type": "number",
+            "x-ledfx-percent-of": 1
           },
           "background_color": {
             "description": "Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.",
@@ -16546,11 +16715,12 @@
             "type": "number"
           },
           "brightness": {
-            "description": "At 0.5, all that the effect shows is half as bright.",
+            "description": "At 50%, all that the effect shows is half as bright.",
             "maximum": 1.0,
             "minimum": 0.0,
             "title": "Brightness",
-            "type": "number"
+            "type": "number",
+            "x-ledfx-percent-of": 1
           },
           "color_high": {
             "description": "For high sounds, such as cymbals.",
@@ -16571,11 +16741,12 @@
             "type": "string"
           },
           "decay": {
-            "description": "How long the streaks glow while they run. At 1 they are as bright at the end as at the start.",
+            "description": "How long the streaks glow while they run. At 100% they are as bright at the end as at the start.",
             "maximum": 1.0,
             "minimum": 0.8,
             "title": "Afterglow",
-            "type": "number"
+            "type": "number",
+            "x-ledfx-percent-of": 1
           },
           "diag": {
             "description": "And how long LedFx takes to draw. It writes them to its log, too.",
@@ -16604,7 +16775,8 @@
             "maximum": 1,
             "minimum": 0,
             "title": "Threshold",
-            "type": "number"
+            "type": "number",
+            "x-ledfx-percent-of": 1
           }
         },
         "title": "EffectConfig_scroll",
@@ -16629,7 +16801,8 @@
             "maximum": 1.0,
             "minimum": 0.0,
             "title": "Background brightness",
-            "type": "number"
+            "type": "number",
+            "x-ledfx-percent-of": 1
           },
           "background_color": {
             "description": "Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.",
@@ -16645,11 +16818,12 @@
             "type": "number"
           },
           "brightness": {
-            "description": "At 0.5, all that the effect shows is half as bright.",
+            "description": "At 50%, all that the effect shows is half as bright.",
             "maximum": 1.0,
             "minimum": 0.0,
             "title": "Brightness",
-            "type": "number"
+            "type": "number",
+            "x-ledfx-percent-of": 1
           },
           "color_high": {
             "description": "For high sounds, such as cymbals.",
@@ -16703,7 +16877,8 @@
             "maximum": 1,
             "minimum": 0,
             "title": "Threshold",
-            "type": "number"
+            "type": "number",
+            "x-ledfx-percent-of": 1
           }
         },
         "title": "EffectConfig_scroll_plus",
@@ -16728,7 +16903,8 @@
             "maximum": 1.0,
             "minimum": 0.0,
             "title": "Background brightness",
-            "type": "number"
+            "type": "number",
+            "x-ledfx-percent-of": 1
           },
           "background_color": {
             "description": "Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.",
@@ -16744,11 +16920,12 @@
             "type": "number"
           },
           "brightness": {
-            "description": "At 0.5, all that the effect shows is half as bright.",
+            "description": "At 50%, all that the effect shows is half as bright.",
             "maximum": 1.0,
             "minimum": 0.0,
             "title": "Brightness",
-            "type": "number"
+            "type": "number",
+            "x-ledfx-percent-of": 1
           },
           "color": {
             "description": "The color of the whole light.",
@@ -16830,7 +17007,8 @@
             "maximum": 1.0,
             "minimum": 0.0,
             "title": "Background brightness",
-            "type": "number"
+            "type": "number",
+            "x-ledfx-percent-of": 1
           },
           "background_color": {
             "description": "Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.",
@@ -16863,11 +17041,12 @@
             "type": "number"
           },
           "brightness": {
-            "description": "At 0.5, all that the effect shows is half as bright.",
+            "description": "At 50%, all that the effect shows is half as bright.",
             "maximum": 1.0,
             "minimum": 0.0,
             "title": "Brightness",
-            "type": "number"
+            "type": "number",
+            "x-ledfx-percent-of": 1
           },
           "diag": {
             "description": "And how long LedFx takes to draw. It writes them to its log, too.",
@@ -16967,7 +17146,8 @@
             "maximum": 3.0,
             "minimum": 0.5,
             "title": "Contrast",
-            "type": "number"
+            "type": "number",
+            "x-ledfx-percent-of": 1
           },
           "test": {
             "description": "A white frame, and a line from each corner, the red one from the top left. They show whether the matrix is turned or mirrored.",
@@ -17004,7 +17184,8 @@
             "maximum": 1.0,
             "minimum": 0.0,
             "title": "Background brightness",
-            "type": "number"
+            "type": "number",
+            "x-ledfx-percent-of": 1
           },
           "background_color": {
             "description": "Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.",
@@ -17037,18 +17218,20 @@
             "type": "number"
           },
           "brightness": {
-            "description": "At 0.5, all that the effect shows is half as bright.",
+            "description": "At 50%, all that the effect shows is half as bright.",
             "maximum": 1.0,
             "minimum": 0.0,
             "title": "Brightness",
-            "type": "number"
+            "type": "number",
+            "x-ledfx-percent-of": 1
           },
           "density": {
             "description": "How far the colors are pulled along.",
             "maximum": 1.0,
             "minimum": 0.0,
             "title": "Smear",
-            "type": "number"
+            "type": "number",
+            "x-ledfx-percent-of": 1
           },
           "diag": {
             "description": "And how long LedFx takes to draw. It writes them to its log, too.",
@@ -17183,7 +17366,8 @@
             "maximum": 1.0,
             "minimum": 0.0,
             "title": "Background brightness",
-            "type": "number"
+            "type": "number",
+            "x-ledfx-percent-of": 1
           },
           "background_color": {
             "description": "Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.",
@@ -17199,11 +17383,12 @@
             "type": "number"
           },
           "brightness": {
-            "description": "At 0.5, all that the effect shows is half as bright.",
+            "description": "At 50%, all that the effect shows is half as bright.",
             "maximum": 1.0,
             "minimum": 0.0,
             "title": "Brightness",
-            "type": "number"
+            "type": "number",
+            "x-ledfx-percent-of": 1
           },
           "diag": {
             "description": "And how long LedFx takes to draw. It writes them to its log, too.",
@@ -17250,7 +17435,8 @@
             "maximum": 1.0,
             "minimum": 0.0,
             "title": "Background brightness",
-            "type": "number"
+            "type": "number",
+            "x-ledfx-percent-of": 1
           },
           "background_color": {
             "description": "Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.",
@@ -17266,11 +17452,12 @@
             "type": "number"
           },
           "brightness": {
-            "description": "At 0.5, all that the effect shows is half as bright.",
+            "description": "At 50%, all that the effect shows is half as bright.",
             "maximum": 1.0,
             "minimum": 0.0,
             "title": "Brightness",
-            "type": "number"
+            "type": "number",
+            "x-ledfx-percent-of": 1
           },
           "center_color": {
             "description": "Of each spot, while Use the gradient is off.",
@@ -17360,14 +17547,16 @@
             "maximum": 1.0,
             "minimum": 0.0,
             "title": "Colors in a spot",
-            "type": "number"
+            "type": "number",
+            "x-ledfx-percent-of": 1
           },
           "spot_width": {
             "description": "How much of the light one spot covers.",
             "maximum": 100.0,
             "minimum": 0.5,
-            "title": "Size of a spot (%)",
-            "type": "number"
+            "title": "Size of a spot",
+            "type": "number",
+            "x-ledfx-percent-of": 100
           },
           "use_gradient": {
             "description": "Takes the colors from the gradient. Off: from the colors that are set one by one.",
@@ -17397,7 +17586,8 @@
             "maximum": 1.0,
             "minimum": 0.0,
             "title": "Background brightness",
-            "type": "number"
+            "type": "number",
+            "x-ledfx-percent-of": 1
           },
           "background_color": {
             "description": "Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.",
@@ -17420,11 +17610,12 @@
             "type": "number"
           },
           "brightness": {
-            "description": "At 0.5, all that the effect shows is half as bright.",
+            "description": "At 50%, all that the effect shows is half as bright.",
             "maximum": 1.0,
             "minimum": 0.0,
             "title": "Brightness",
-            "type": "number"
+            "type": "number",
+            "x-ledfx-percent-of": 1
           },
           "diag": {
             "description": "And how long LedFx takes to draw. It writes them to its log, too.",
@@ -17551,7 +17742,8 @@
             "maximum": 1.0,
             "minimum": 0.0,
             "title": "Background brightness",
-            "type": "number"
+            "type": "number",
+            "x-ledfx-percent-of": 1
           },
           "background_color": {
             "description": "Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.",
@@ -17584,11 +17776,12 @@
             "type": "number"
           },
           "brightness": {
-            "description": "At 0.5, all that the effect shows is half as bright.",
+            "description": "At 50%, all that the effect shows is half as bright.",
             "maximum": 1.0,
             "minimum": 0.0,
             "title": "Brightness",
-            "type": "number"
+            "type": "number",
+            "x-ledfx-percent-of": 1
           },
           "deep_diag": {
             "description": "The sound as a graph on top of the text, to look for what goes wrong.",
@@ -17674,8 +17867,9 @@
             "description": "Compared to the height of the light. Some fonts come out larger or smaller.",
             "maximum": 150,
             "minimum": 10,
-            "title": "Size of the text (%)",
-            "type": "integer"
+            "title": "Size of the text",
+            "type": "integer",
+            "x-ledfx-percent-of": 100
           },
           "impulse_decay": {
             "description": "How fast what a beat does wears off. Higher is short and sharp, lower is long and soft.",
@@ -17827,7 +18021,8 @@
             "maximum": 1.0,
             "minimum": 0.0,
             "title": "Background brightness",
-            "type": "number"
+            "type": "number",
+            "x-ledfx-percent-of": 1
           },
           "background_color": {
             "description": "Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.",
@@ -17843,25 +18038,28 @@
             "type": "number"
           },
           "brightness": {
-            "description": "At 0.5, all that the effect shows is half as bright.",
+            "description": "At 50%, all that the effect shows is half as bright.",
             "maximum": 1.0,
             "minimum": 0.0,
             "title": "Brightness",
-            "type": "number"
+            "type": "number",
+            "x-ledfx-percent-of": 1
           },
           "density": {
-            "description": "Which share of the LEDs is lit in silence: at 0.3, a third of them.",
+            "description": "Which share of the LEDs is lit in silence.",
             "maximum": 1.0,
             "minimum": 1e-05,
             "title": "Density",
-            "type": "number"
+            "type": "number",
+            "x-ledfx-percent-of": 1
           },
           "density_reactivity": {
             "description": "How many more LEDs light up the louder the sound is. At 0 it is always the same share.",
             "maximum": 1.0,
             "minimum": 0.0,
             "title": "Density reactivity",
-            "type": "number"
+            "type": "number",
+            "x-ledfx-percent-of": 1
           },
           "diag": {
             "description": "And how long LedFx takes to draw. It writes them to its log, too.",
@@ -17938,11 +18136,12 @@
             "type": "boolean"
           },
           "phase_peak": {
-            "description": "When in a twinkle the LED is brightest: 0 flashes on and fades out, 1 fades in and goes out at once.",
+            "description": "When in a twinkle the LED is brightest: 0% flashes on and fades out, 100% fades in and goes out at once.",
             "maximum": 1.0,
             "minimum": 0.0,
             "title": "Brightest moment",
-            "type": "number"
+            "type": "number",
+            "x-ledfx-percent-of": 1
           },
           "speed": {
             "description": "How fast each LED lights up and fades.",
@@ -17956,7 +18155,8 @@
             "maximum": 1.0,
             "minimum": 0.0,
             "title": "Speed reactivity",
-            "type": "number"
+            "type": "number",
+            "x-ledfx-percent-of": 1
           }
         },
         "title": "EffectConfig_twinklefox",
@@ -17981,7 +18181,8 @@
             "maximum": 1.0,
             "minimum": 0.0,
             "title": "Background brightness",
-            "type": "number"
+            "type": "number",
+            "x-ledfx-percent-of": 1
           },
           "background_color": {
             "description": "Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.",
@@ -17997,11 +18198,12 @@
             "type": "number"
           },
           "brightness": {
-            "description": "At 0.5, all that the effect shows is half as bright.",
+            "description": "At 50%, all that the effect shows is half as bright.",
             "maximum": 1.0,
             "minimum": 0.0,
             "title": "Brightness",
-            "type": "number"
+            "type": "number",
+            "x-ledfx-percent-of": 1
           },
           "color_max": {
             "description": "For the part of the bar above Too loud from.",
@@ -18038,11 +18240,12 @@
             "type": "boolean"
           },
           "max_volume": {
-            "description": "The volume from which the bar has the color of too loud. 1 is as loud as it gets.",
+            "description": "The volume from which the bar has the color of too loud. 100% is as loud as it gets.",
             "maximum": 1,
             "minimum": 0,
             "title": "Too loud from",
-            "type": "number"
+            "type": "number",
+            "x-ledfx-percent-of": 1
           },
           "mirror": {
             "description": "Both halves of the light show the same, and what starts at one end of it starts in the middle.",
@@ -18060,8 +18263,9 @@
             "description": "How much of the light each mark covers. 0: no marks.",
             "maximum": 5,
             "minimum": 0,
-            "title": "Size of the peak marks (%)",
-            "type": "integer"
+            "title": "Size of the peak marks",
+            "type": "integer",
+            "x-ledfx-percent-of": 100
           }
         },
         "title": "EffectConfig_vumeter",
@@ -18086,7 +18290,8 @@
             "maximum": 1.0,
             "minimum": 0.0,
             "title": "Background brightness",
-            "type": "number"
+            "type": "number",
+            "x-ledfx-percent-of": 1
           },
           "background_color": {
             "description": "Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.",
@@ -18109,11 +18314,12 @@
             "type": "number"
           },
           "brightness": {
-            "description": "At 0.5, all that the effect shows is half as bright.",
+            "description": "At 50%, all that the effect shows is half as bright.",
             "maximum": 1.0,
             "minimum": 0.0,
             "title": "Brightness",
-            "type": "number"
+            "type": "number",
+            "x-ledfx-percent-of": 1
           },
           "diag": {
             "description": "And how long LedFx takes to draw. It writes them to its log, too.",
@@ -18196,7 +18402,8 @@
             "maximum": 1,
             "minimum": -0.2,
             "title": "Glow between the ripples",
-            "type": "number"
+            "type": "number",
+            "x-ledfx-percent-of": 1
           },
           "viscosity": {
             "description": "Higher lets them run further before they are gone.",
@@ -18228,7 +18435,8 @@
             "maximum": 1.0,
             "minimum": 0.0,
             "title": "Background brightness",
-            "type": "number"
+            "type": "number",
+            "x-ledfx-percent-of": 1
           },
           "background_color": {
             "description": "Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.",
@@ -18268,11 +18476,12 @@
             "type": "number"
           },
           "brightness": {
-            "description": "At 0.5, all that the effect shows is half as bright.",
+            "description": "At 50%, all that the effect shows is half as bright.",
             "maximum": 1.0,
             "minimum": 0.0,
             "title": "Brightness",
-            "type": "number"
+            "type": "number",
+            "x-ledfx-percent-of": 1
           },
           "center": {
             "description": "New sounds come in at the middle and move to both sides. Off: they come in at the top.",
@@ -18301,7 +18510,8 @@
             "maximum": 1.0,
             "minimum": 0.0,
             "title": "Fade out",
-            "type": "number"
+            "type": "number",
+            "x-ledfx-percent-of": 1
           },
           "flip": {
             "description": "The effect starts at the other end of the light.",
@@ -18398,7 +18608,8 @@
             "maximum": 1.0,
             "minimum": 0.0,
             "title": "Background brightness",
-            "type": "number"
+            "type": "number",
+            "x-ledfx-percent-of": 1
           },
           "background_color": {
             "description": "Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.",
@@ -18414,11 +18625,12 @@
             "type": "number"
           },
           "brightness": {
-            "description": "At 0.5, all that the effect shows is half as bright.",
+            "description": "At 50%, all that the effect shows is half as bright.",
             "maximum": 1.0,
             "minimum": 0.0,
             "title": "Brightness",
-            "type": "number"
+            "type": "number",
+            "x-ledfx-percent-of": 1
           },
           "diag": {
             "description": "And how long LedFx takes to draw. It writes them to its log, too.",
@@ -20086,7 +20298,7 @@
                 "unevaluatedProperties": false
               }
             ],
-            "description": "Where its middle is: 0 left, 1 right",
+            "description": "Where its middle is: 0% left, 100% right",
             "title": "Across",
             "x-ledfx-varies": "time"
           },
@@ -20106,7 +20318,7 @@
                 "unevaluatedProperties": false
               }
             ],
-            "description": "Where its middle is: 0 top, 1 bottom",
+            "description": "Where its middle is: 0% top, 100% bottom",
             "title": "Down",
             "x-ledfx-varies": "time"
           },
@@ -20126,7 +20338,7 @@
                 "unevaluatedProperties": false
               }
             ],
-            "description": "Enlarges it. 1: as it fits",
+            "description": "Enlarges it. 100%: as it fits",
             "title": "Zoom",
             "x-ledfx-varies": "time"
           }
@@ -20214,7 +20426,7 @@
                 "$ref": "#/components/schemas/ByFormula"
               }
             ],
-            "description": "Where its middle is: 0 left, 1 right",
+            "description": "Where its middle is: 0% left, 100% right",
             "title": "Across",
             "x-ledfx-varies": "time"
           },
@@ -20232,7 +20444,7 @@
                 "$ref": "#/components/schemas/ByFormula"
               }
             ],
-            "description": "Where its middle is: 0 top, 1 bottom",
+            "description": "Where its middle is: 0% top, 100% bottom",
             "title": "Down",
             "x-ledfx-varies": "time"
           },
@@ -20250,7 +20462,7 @@
                 "$ref": "#/components/schemas/ByFormula"
               }
             ],
-            "description": "Enlarges it. 1: as it fits",
+            "description": "Enlarges it. 100%: as it fits",
             "title": "Zoom",
             "x-ledfx-varies": "time"
           }
@@ -20411,7 +20623,7 @@
                 "unevaluatedProperties": false
               }
             ],
-            "description": "Where its middle is: 0 left, 1 right",
+            "description": "Where its middle is: 0% left, 100% right",
             "title": "Across",
             "x-ledfx-varies": "time"
           },
@@ -20431,7 +20643,7 @@
                 "unevaluatedProperties": false
               }
             ],
-            "description": "Where its middle is: 0 top, 1 bottom",
+            "description": "Where its middle is: 0% top, 100% bottom",
             "title": "Down",
             "x-ledfx-varies": "time"
           }
@@ -20579,7 +20791,7 @@
                 "$ref": "#/components/schemas/ByFormula"
               }
             ],
-            "description": "Where its middle is: 0 left, 1 right",
+            "description": "Where its middle is: 0% left, 100% right",
             "title": "Across",
             "x-ledfx-varies": "time"
           },
@@ -20597,7 +20809,7 @@
                 "$ref": "#/components/schemas/ByFormula"
               }
             ],
-            "description": "Where its middle is: 0 top, 1 bottom",
+            "description": "Where its middle is: 0% top, 100% bottom",
             "title": "Down",
             "x-ledfx-varies": "time"
           }
@@ -21342,7 +21554,7 @@
             "type": "string"
           },
           "size": {
-            "description": "How tall a line is. 1: as tall as the light",
+            "description": "How tall a line is. 100%: as tall as the light",
             "maximum": 4,
             "minimum": 0.1,
             "title": "Size",
@@ -21393,7 +21605,7 @@
                 "unevaluatedProperties": false
               }
             ],
-            "description": "Where the middle of a text that stands is: 0 left, 1 right",
+            "description": "Where the middle of a text that stands is: 0% left, 100% right",
             "title": "Across",
             "x-ledfx-varies": "time"
           },
@@ -21413,7 +21625,7 @@
                 "unevaluatedProperties": false
               }
             ],
-            "description": "Where its middle is: 0 top, 1 bottom",
+            "description": "Where its middle is: 0% top, 100% bottom",
             "title": "Down",
             "x-ledfx-varies": "time"
           }
@@ -21503,7 +21715,7 @@
             "type": "string"
           },
           "size": {
-            "description": "How tall a line is. 1: as tall as the light",
+            "description": "How tall a line is. 100%: as tall as the light",
             "maximum": 4,
             "minimum": 0.1,
             "title": "Size",
@@ -21550,7 +21762,7 @@
                 "$ref": "#/components/schemas/ByFormula"
               }
             ],
-            "description": "Where the middle of a text that stands is: 0 left, 1 right",
+            "description": "Where the middle of a text that stands is: 0% left, 100% right",
             "title": "Across",
             "x-ledfx-varies": "time"
           },
@@ -21568,7 +21780,7 @@
                 "$ref": "#/components/schemas/ByFormula"
               }
             ],
-            "description": "Where its middle is: 0 top, 1 bottom",
+            "description": "Where its middle is: 0% top, 100% bottom",
             "title": "Down",
             "x-ledfx-varies": "time"
           }
@@ -31084,7 +31296,8 @@
             "maximum": 0.99,
             "minimum": 0.0,
             "title": "Peak isolation",
-            "type": "number"
+            "type": "number",
+            "x-ledfx-percent-of": 1
           },
           "samples": {
             "default": 24,
@@ -31176,7 +31389,8 @@
             "maximum": 0.99,
             "minimum": 0.0,
             "title": "Peak isolation",
-            "type": "number"
+            "type": "number",
+            "x-ledfx-percent-of": 1
           },
           "samples": {
             "default": 24,
@@ -31266,7 +31480,8 @@
             "maximum": 0.99,
             "minimum": 0.0,
             "title": "Peak isolation",
-            "type": "number"
+            "type": "number",
+            "x-ledfx-percent-of": 1
           },
           "samples": {
             "description": "How many parts the sound is split into, from low to high.",
@@ -37886,6 +38101,18 @@
             "title": "X-ledfx-leads",
             "type": "boolean"
           },
+          "x-ledfx-percent-of": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "description": "Show the number as a percentage: this value is 100%. The value itself, and minimum, maximum and default, are not in percent.",
+            "title": "X-ledfx-percent-of"
+          },
           "x-ledfx-picture": {
             "description": "The value names a picture, as the src of /images does. Empty: none.",
             "title": "X-ledfx-picture",
@@ -40570,11 +40797,12 @@
             }
           },
           "max_brightness": {
-            "description": "At 0.5, all that it shows is half as bright.",
+            "description": "At 50%, all that it shows is half as bright.",
             "maximum": 1,
             "minimum": 0,
             "title": "Brightness of this light",
-            "type": "number"
+            "type": "number",
+            "x-ledfx-percent-of": 1
           },
           "name": {
             "description": "What you want to call it.",
@@ -40700,11 +40928,12 @@
             }
           },
           "max_brightness": {
-            "description": "At 0.5, all that it shows is half as bright.",
+            "description": "At 50%, all that it shows is half as bright.",
             "maximum": 1,
             "minimum": 0,
             "title": "Brightness of this light",
-            "type": "number"
+            "type": "number",
+            "x-ledfx-percent-of": 1
           },
           "name": {
             "description": "What you want to call it.",
@@ -40829,11 +41058,12 @@
           },
           "max_brightness": {
             "default": 1.0,
-            "description": "At 0.5, all that it shows is half as bright.",
+            "description": "At 50%, all that it shows is half as bright.",
             "maximum": 1,
             "minimum": 0,
             "title": "Brightness of this light",
-            "type": "number"
+            "type": "number",
+            "x-ledfx-percent-of": 1
           },
           "name": {
             "description": "What you want to call it.",

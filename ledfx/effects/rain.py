@@ -52,6 +52,7 @@ class RainAudioEffect(AudioReactiveEffect):
                 title="Rise of the bass",
                 help="How much louder the bass has to get for a drop. Lower gives "
                 "more drops.",
+                percent_of=1,
             ),
         ] = Field(0.1, description="Sensitivity to low sounds", ge=0.03, le=0.3)
         mids_sensitivity: Annotated[
@@ -60,6 +61,7 @@ class RainAudioEffect(AudioReactiveEffect):
                 title="Rise of the mids",
                 help="How much louder the mids have to get for a drop. Lower gives "
                 "more drops.",
+                percent_of=1,
             ),
         ] = Field(0.05, description="Sensitivity to mid sounds", ge=0.03, le=0.3)
         high_sensitivity: Annotated[
@@ -68,6 +70,7 @@ class RainAudioEffect(AudioReactiveEffect):
                 title="Rise of the highs",
                 help="How much louder the highs have to get for a drop. Lower gives "
                 "more drops.",
+                percent_of=1,
             ),
         ] = Field(0.1, description="Sensitivity to high sounds", ge=0.03, le=0.3)
         raindrop_animation: Annotated[

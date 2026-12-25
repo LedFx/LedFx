@@ -78,8 +78,9 @@ ColorStep = Annotated[
     CoercedFloat,
     InForms(
         title="Color step",
-        help="How far each new color is from the last one in the gradient: at 0.25, a "
-        "quarter of it.",
+        help="How far each new color is from the last one in the gradient: at "
+        "25%, a quarter of it.",
+        percent_of=1,
     ),
 ]
 
@@ -92,7 +93,11 @@ Bounce = Annotated[
 ]
 RunnerLength = Annotated[
     CoercedInt,
-    InForms(title="Length of the bar (%)", help="How much of the light it covers."),
+    InForms(
+        title="Length of the bar",
+        help="How much of the light it covers.",
+        percent_of=100,
+    ),
 ]
 RunnerColor = Annotated[
     Color,

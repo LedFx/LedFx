@@ -46,14 +46,16 @@ class RandomFlashEffect(TemporalEffect):
             CoercedFloat,
             InForms(
                 title="Chance of a flash per second",
-                help="At 0.1 there is one every 10 seconds or so.",
+                help="At 10% there is one every 10 seconds or so.",
+                percent_of=1,
             ),
         ] = Field(0.1, description="Probability of hit per second", ge=0.01, le=1.0)
         hit_relative_size: Annotated[
             CoercedInt,
             InForms(
-                title="Size of a flash (%)",
+                title="Size of a flash",
                 help="How much of the light one flash covers.",
+                percent_of=100,
             ),
         ] = Field(10, description="Hit size relative to LED strip", ge=1, le=100)
 

@@ -18,7 +18,7 @@ How fast each pixel lights up and fades. A twinkle takes up to 33 seconds at 0, 
 
 ### Brightest moment
 
-When in a twinkle the pixel is brightest. At 0.33 it lights up quickly and fades slowly, like TwinkleFox. At 0 it flashes on and then fades out, like TwinkleCat. At 1 it fades in and goes out at once.
+When in a twinkle the pixel is brightest. At 33% it lights up quickly and fades slowly, like TwinkleFox. At 0 it flashes on and then fades out, like TwinkleCat. At 100% it fades in and goes out at once.
 
 ### Density
 
@@ -34,7 +34,7 @@ How much sound speeds the twinkles up. At 0 it doesn't.
 
 ### Density reactivity
 
-How much sound adds to the number of lit pixels. At 0 it adds none. At 1 the loudest sound lights every pixel.
+How much sound adds to the number of lit pixels. At 0 it adds none. At 100% the loudest sound lights every pixel.
 
 ### Gradient
 
@@ -44,7 +44,7 @@ Each twinkle takes a random color from the gradient. **Less of the middle colors
 
 | Preset           | Brightest moment | Reacts to sound | Colors                              |
 |------------------|------------------|-----------------|-------------------------------------|
-| Twinklecat       | 0          | Yes             | Standard                            |
-| Calm Twinklefox  | 0.33       | No              | Standard                            |
-| Calm Twinklecat  | 0          | No              | Standard                            |
-| Christmas Lights | 0.33       | Yes             | Red, orange, green, amber and blue  |
+| Twinklecat       | 0%         | Yes             | Standard                            |
+| Calm Twinklefox  | 33%        | No              | Standard                            |
+| Calm Twinklecat  | 0%         | No              | Standard                            |
+| Christmas Lights | 33%        | Yes             | Red, orange, green, amber and blue  |
