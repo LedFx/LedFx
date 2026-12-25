@@ -454,6 +454,15 @@ def test_a_check_of_the_install_script_is_tried(tmp_path: Path) -> None:
 
 
 @on_linux
+def test_the_package_records_what_a_windows_plays(tmp_path: Path) -> None:
+    """With the PortAudio in loopback/."""
+    job = path(workflow("ci.yml"), "jobs", "smoke-package")
+    assert ".github/scripts/check_loopback.py" in json.dumps(job)
+    library = "loopback/portaudio-binaries/libportaudio64bit.dll"
+    assert "build" in kinds_for(tmp_path, library)
+
+
+@on_linux
 def test_only_the_windows_build_follows_its_own_answer() -> None:
     jobs = mapping(workflow("ci.yml")["jobs"])
     follow = {
