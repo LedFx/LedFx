@@ -3,6 +3,7 @@ import { ACCOUNT } from '../setup/accounts.ts';
 import { expect, type LedFx, logged, test } from './fixtures.ts';
 
 const LOGIN = 'lights:open-sesame';
+const KEY = 'key-in-the-path';
 
 /** Those that give LedFx a token of their own. They are at one address, so one at a time. */
 const PAIRED = [
@@ -27,11 +28,12 @@ async function addAllThatHaveSecrets(ledfx: LedFx, { type, config }: Paired) {
 		await ledfx.call('PATCH', `/api/v2/integrations/${id}`, { active: true });
 	}
 	await ledfx.addSendspin('With a login', `ws://${LOGIN}@sendspin:8927/sendspin`);
-	await ledfx.setEffect(
-		await ledfx.addDevice(type, { name: 'Wall', ...config }),
-		'single_color',
-		{}
-	);
+	await ledfx.addSendspin('With a key', `ws://sendspin:8927/${KEY}/sendspin`);
+	// It listens to that one, which refuses: an error may not tell the key either.
+	const { items } = await ledfx.call('GET', '/api/v2/audio/devices');
+	const { id } = items.find(({ name }: { name: string }) => name === 'With a key');
+	await ledfx.call('PATCH', '/api/v2/config', { audio: { audio_device_id: id } });
+	await ledfx.setEffect(await ledfx.addDevice(type, { name: 'Wall', ...config }), 'energy', {});
 }
 
 /** What the export that has them holds under these names. */
@@ -56,11 +58,11 @@ for (const paired of PAIRED)
 		await expect.poll(lit).toBe(paired.count);
 
 		const all = await ledfx.call('GET', '/api/v2/config/export?include_secrets=true');
-		const secrets = [...new Set([...secretsIn(all), 'open-sesame'])];
+		const secrets = [...new Set([...secretsIn(all), 'open-sesame', KEY])];
 		console.log(`  ${secrets.length} different secrets`);
-		// The password of the broker, the login, and what the device gave.
-		expect(secrets.length).toBeGreaterThanOrEqual(3);
-		expect(JSON.stringify(all)).toContain('open-sesame');
+		// The password of the broker, the login, the key in the path, and what the device gave.
+		expect(secrets.length).toBeGreaterThanOrEqual(4);
+		for (const each of ['open-sesame', KEY]) expect(JSON.stringify(all)).toContain(each);
 
 		const exported = await ledfx.call('GET', '/api/v2/config/export');
 		const places: Record<string, string> = { 'the export': JSON.stringify(exported) };
@@ -74,9 +76,13 @@ for (const paired of PAIRED)
 		]) {
 			places[path] = JSON.stringify(await ledfx.call('GET', `/api/v2/${path}`));
 		}
+		await expect.poll(() => logged('ledfx', start)).toContain('Sendspin connection attempt failed');
 		places['the log'] = logged('ledfx', start);
 		for (const [place, text] of Object.entries(places)) {
-			const shown = secrets.filter((secret) => text.includes(secret));
+			// The address of a server is whole where you change it, but for a login.
+			const hidden =
+				place === 'sendspin-servers' ? secrets.filter((each) => each !== KEY) : secrets;
+			const shown = hidden.filter((secret) => text.includes(secret));
 			expect(shown, `secrets in ${place}`).toEqual([]);
 		}
 
@@ -88,10 +94,10 @@ for (const paired of PAIRED)
 			);
 		await expect.poll(states, { timeout: 45_000 }).toEqual(['connected', 'connected']);
 		const again = await ledfx.call('GET', '/api/v2/config/export?include_secrets=true');
-		expect([...new Set([...secretsIn(again), 'open-sesame'])].toSorted()).toEqual(
+		expect([...new Set([...secretsIn(again), 'open-sesame', KEY])].toSorted()).toEqual(
 			secrets.toSorted()
 		);
-		expect(JSON.stringify(again)).toContain('open-sesame');
+		for (const each of ['open-sesame', KEY]) expect(JSON.stringify(again)).toContain(each);
 		await wall.clear();
 		await expect.poll(lit).toBe(paired.count);
 	});

@@ -24,4 +24,4 @@ export XDG_RUNTIME_DIR="$HOME"
 python /testbed/serial-port.py &
 
 exec "${as_ledfx[@]}" \
-	python -m ledfx --no-tray --host 0.0.0.0 -p 8888 -c "$HOME/config"
+	python -m ledfx --verbose --no-tray --host 0.0.0.0 -p 8888 -c "$HOME/config"

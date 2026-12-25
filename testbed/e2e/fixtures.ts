@@ -290,7 +290,10 @@ const hasPage = () => inside('ledfx', ['ls', '/ledfx/ledfx']).split('\n').includ
 export const test = base.extend<{ ledfx: LedFx; wall: Wall }>({
 	page: async ({ page }, use, { skip }) => {
 		skip(!hasPage(), 'It goes through the web page, which is not built.');
+		const errors: string[] = [];
+		page.on('pageerror', (error) => errors.push(error.stack ?? error.message));
 		await use(page);
+		expect(errors, 'errors that nothing in the page caught').toEqual([]);
 	},
 	ledfx: async ({ request }, use) => {
 		const ledfx = new LedFx(request);
