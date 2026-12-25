@@ -22,7 +22,7 @@ in the film The Matrix. They fall faster with the music.
 | Preset | What you see |
 |---|---|
 | **Default** | Thin green lines with long tails |
-| **Matrix Fat** | Fewer and wider green lines, with shorter tails |
+| **Matrix Fat** | Fewer green lines with shorter tails. They are wider too, if the matrix is 50 LEDs across or more |
 | **Matrix Tint** | Green and orange lines |
 | **rainbow** | Wide lines in all colors |
 | **RGB** | Red, green and blue lines |

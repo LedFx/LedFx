@@ -55,7 +55,8 @@ has to know what plays: see [Now Playing](../settings/now_playing.md).
   nothing.
 - **Show a test pattern**, under **Advanced**, draws a white frame, and a line from each corner. The
   red one starts at the top left. If it doesn't on your matrix, change
-  [where the LEDs are](../howto/mapping.md).
+  [where the LEDs are](../howto/mapping.md). **GIF Player** and **Keybeat2d** don't draw it, so use
+  another effect for this.
 
 ## Show the frame rate
 

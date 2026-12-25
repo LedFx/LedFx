@@ -29,7 +29,7 @@ LedFx sends none until somebody agrees, and no answer is a no. You can answer in
 
 - in LedFx's setup for Windows
 - on LedFx's page, under **Lights**, where it asks "May LedFx report its faults?": press **Send reports** or **Don't send any**
-- later with **Crash reports** under **Settings**, or in another client that shows the setting; it holds at once
+- later with **Crash reports** under **Settings**: choose, and press **Save**. It holds at once. Another client can show the setting too
 - start LedFx once with `--crash-reports yes`, or `no`. LedFx stores the answer
 - write `"crash_reports": true`, or `false`, into `config.json` while LedFx is not running
 

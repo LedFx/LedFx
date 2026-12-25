@@ -92,8 +92,8 @@ Intel processor, take the app: with uv, parts of LedFx would have to be compiled
 
 ## Raspberry Pi Installation
 
-This is for the 64-bit Raspberry Pi OS. The 32-bit one doesn't work this way. We tried it on an emulated
-Debian for ARM, not yet on a real Pi.
+This is for the 64-bit Raspberry Pi OS. For the 32-bit one, see
+[below](#with-the-32-bit-raspberry-pi-os). We tried it on an emulated Debian for ARM, not yet on a real Pi.
 
 1.  Install PortAudio, which brings LedFx the sound, and a compiler for the library that drives an LED
     strip on the Pi's own pins:
@@ -107,6 +107,18 @@ Debian for ARM, not yet on a real Pi.
 - **The music comes through a cable?** A Pi has no input for sound. Plug in a USB sound card, and
   choose it on the **Audio** page. For other ways, see [Where is your music?](guide/where_is_your_music.md)
 - **An LED strip is wired to the Pi itself?** See [Raspberry Pi SPI](devices/spi_ws281x.md).
+
+### With the 32-bit Raspberry Pi OS
+
+uv can't install LedFx there. Take our script, on Raspberry Pi OS 12 (Bookworm) or newer:
+
+``` console
+$ curl -sSL https://install.ledfx.app/ | bash
+```
+
+It installs what LedFx needs, for which it may ask for your password, and puts LedFx into `~/.ledfx`, beside
+your settings. It also asks whether LedFx should start with the Pi. To update LedFx, run it again and choose
+**Update**. We tried it on emulated systems, not yet on a real Pi.
 
 ## Install with uv
 
@@ -133,7 +145,8 @@ Installed with uv, it hears only microphones and other inputs. A
     $ uv tool install --python 3.12 ledfx
     ```
 
-    With Python 3.13 or 3.14, a part of LedFx would have to be compiled.
+    Leave `--python 3.12` in. Without it, uv may take a Python that is too new for LedFx, or 3.11, with
+    which LedFx can't get the sound from Music Assistant.
 
 3.  Start LedFx. Its page opens in your browser:
 
@@ -155,7 +168,8 @@ To have it start with the computer, see
 This is for LedFx 3.0.0 and newer. LedFx 2.2.1 needs a C compiler as well, also on Windows and a Mac:
 on Debian and Ubuntu that is the package `build-essential`, on Fedora and Arch `gcc`.
 
-If you manage Python yourself, `pip install ledfx` works too, best with Python 3.12.
+If you manage Python yourself, `pip install ledfx` works too, with Python 3.12, 3.13 or 3.14. With 3.11, LedFx
+can't get the sound from Music Assistant.
 
 ### Change from pip to uv
 
@@ -166,12 +180,9 @@ Your settings stay: they are in [a folder of their own](troubleshoot/trouble.md#
     `python -m pip uninstall ledfx`.
 3.  [Install LedFx with uv](#install-with-uv).
 
-:::{warning}
-Did you install LedFx with the script from `install.ledfx.app`? It put LedFx into `~/.ledfx`, together
-with your settings. Don't delete that folder, and don't run the script again: its **Uninstall** and
-**Repair** delete it, and its **Update** leaves out parts that LedFx 3.0.0 needs. In place of step 2,
-run `sudo systemctl disable --now ledfx`, so that the old LedFx doesn't start any more.
-:::
+**Did you install LedFx with the script from `install.ledfx.app`?** You can stay with it: run it again and
+choose **Update**. To change to uv, run it and choose **Uninstall** in place of steps 1 and 2, and keep your
+settings when it asks. Don't delete the folder `~/.ledfx` yourself, as your settings are in it.
 
 ## Docker
 

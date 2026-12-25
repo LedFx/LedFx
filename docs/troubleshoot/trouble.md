@@ -199,7 +199,6 @@ If you start LedFx with `-c`, it uses the folder that you name there.
 | `assets` | [Pictures](../settings/asset_workflow.md) that you added |
 
 :::{warning}
-Don't delete the folder to start over. Your pictures go with it. On a Raspberry Pi, LedFx's install
-script puts the program itself in there, and its choices **Repair** and **Uninstall** delete the
-folder, with your settings. Copy `config.json` somewhere else first.
+Don't delete the folder to start over. Your pictures go with it, and so does LedFx itself if you installed it
+with the script from `install.ledfx.app`.
 :::

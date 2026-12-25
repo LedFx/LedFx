@@ -11,8 +11,8 @@ for each virtual itself:
 LedFx takes the second way for a virtual with 16 segments or more that hold fewer than 40 pixels each on
 average, if its mapping is *span*. Gaps don't count. See `AT_ONCE_FROM_SEGMENTS` in `ledfx/virtuals.py`.
 
-The lights and the preview have to show the same either way. So a change to `_flush_by_segment` needs the same
-one in `_flush_at_once`.
+The lights and the preview have to show the same either way. So a change to what
+`_flush_by_segment` does for *span* needs the same one in `_flush_at_once`.
 
 The setting `complex_segments` of a virtual chose the second way before LedFx 3.0.0. LedFx still stores it for
 API v1, but it changes nothing any more. API v2 doesn't have it.

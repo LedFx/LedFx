@@ -21,11 +21,13 @@ LedFx's page doesn't have these two settings, as a mistake there locks you out o
 Set them in one of these ways:
 
 - **In the file.** Stop LedFx, open `config.json` in
-  [LedFx's folder](troubleshoot/trouble.md), add the lines, and start LedFx again:
+  [LedFx's folder](troubleshoot/trouble.md#where-ledfx-keeps-its-files), and look for these two names. They are there already, and
+  usually have an empty list. Write yours between the brackets, leave the rest of the line as it is, and
+  start LedFx again:
 
   ```json
-  "allowed_hosts": ["ledfx.example.com"],
-  "allowed_origins": ["https://dashboard.example.net:8080"],
+  "allowed_hosts": ["ledfx.example.com"]
+  "allowed_origins": ["https://dashboard.example.net:8080"]
   ```
 
 - **With a command,** on LedFx's computer. It counts at once. The list that you send takes the place of
@@ -44,8 +46,8 @@ for a picture:
 
 - LedFx reads it only from its own folder, and from the pictures that come with it. A path that leads
   out of these is refused, also one with `../` in it.
-- It has to be a picture: GIF, PNG, JPEG, WebP, BMP, TIFF or ICO. LedFx looks at the ending and
-  at what is in the file.
+- What you add to LedFx has to be a picture: GIF, PNG, JPEG, WebP, BMP, TIFF or ICO. LedFx looks at the
+  ending and at what is in the file.
 
 ## Which addresses LedFx gets pictures from
 
