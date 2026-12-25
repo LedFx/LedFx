@@ -1,107 +1,34 @@
-# OSC Device
+# OSC
 
-## Why does this exist
+OSC is a way for programs and stage gear to talk to each other over the network. With this device, LedFx sends
+its colors as OSC messages, to a program of yours that can do something with them. For LED strips and lamps
+that take [DDP](ddp.md) or [Art-Net](artnet.md), use those instead.
 
-The OSC Device exists because OSC is a commonly
-used protocol in the lighting technics.
-The OSC Device is a device which sends commands
-to an OSC Server listening to any kind of path.
+## Set it up
 
+Open **Devices**, press **Add a device** and choose **OSC**.
 
-## How to use/setup
+- **Address** and **Port**: the computer that your program runs on, and the port where it listens for OSC. Keep it in your
+  own network: OSC has no password.
+- **Number of lights**: for how many LEDs or lamps LedFx sends colors.
+- **Path**: where the messages go, such as `/0/dmx/{address}`. LedFx puts a number in place of `{address}`.
+- **First number**: the one it starts with. It goes up by one with each message.
+- **Send type**: what your program expects. See below.
 
-To use the OSC Device, you firstly need to have
-an OSC Server running somewhere accessible over internet.
-If you don't have one, then you don't really
-have to read this. If you wish to make an OSC Server
-you could make use of the [DmxOscServer pip package](https://pypi.org/project/DmxOscServer)
-to make your own server, which you can use to control
-other stuff really easy (like GPIO based led panels)
+## What LedFx sends
 
+Each color is a number from 0 to 1. With the path above, and 0 as the first number:
 
-To set it up, open **Devices** in LedFx, press **Add a device** and choose **OSC**.
-
-Now you can set the path to which the messages
-will be send. It allows the placeholder `{address}`
-which represents the address counting from the
-starting address.
-
-Now you will have to set the starting address, under **First number**.
-This is the first address where LedFx will send
-to. The last address is `address + pixel_count - 1`
-
-Now at the 'Send Type' setting you choose between:
-
-- **One Argument**
-  - Will send an array to the specified address.
-  - Path: `<addr> [R, G, B]`
-  - **Pro's:**
-    - Works good
-  - **Cons:**
-    - Not all servers support it
-
-- **Three Arguments**
-  - Will send 3 arguments to the specified address.
-  - Path: `<addr> R G B`
-  - **Pro's:**
-    - Works everywhere
-  - **Cons:**
-    - None
-
-- **Three Addresses (least recommended, since it has to send a lot which creates a lot of lag)**
-  - Will send the RGB data on 3 seperate addresses starting from the specified address.
-  - Paths: `<addr> R`, `<addr+1> G`, `<addr+2> B`
-  - **Pro's:**
-    - Works with QLC+ with the 'Generic RGB' fixture
-  - **Cons:**
-    - Sends a lot of data
-    - Can slow down the result (will result into 'latency' at your receiving server)
-
-- **All To One (recommended, but requires a custom server)**
-  - Will send ALL the RGB data to ONE path.
-  - Path: `<addr> [[R, G, B],[R, G, B],[R, G, B]]`
-  - **Pro's:**
-    - Sends all the data in one message
-    - No slowing down
-  - **Cons:**
-    - Requires a custom server to handle
-    - Might become an issue if you're having too much pixels (possibly)
-
-
-Then you have to set the **Number of lights**.
-You should see this as 'Address/Channel Count',
-since it represents the amount of addresses
-your server is listening on using the selected send type.
-This means that if you choose 'Three Addresses'
-as send type, then if you have 9 addresses listening
-in the order like `R,G,B,R,G,B,R,G,B`, then you
-should set this setting to **3** since you are
-having 3 'pixels' on which your server is listening
-
-Then you can set the **Port** and **Address** at which
-your OSC Server is listening.
-Then press **Add**.
-
-
-Here is an configuration for a fixture sending to
-the path `/0/dmx/{address}` (DMX mapping to universe 0)
-with starting address also at 0 and having 90 addresses
-where it is like R, G, B, R, G, B, etc. which makes the
-send type to be '3 addresses' and the pixel count to 30.
-The server whichs handles the fixture is listening at
-`localhost:9000`:
-
-![image](../_static/devices/osc_sample_setup.png)
-
-## What it does
-
-The OSC Device does the same as all the others,
-except the OSC Device sends the RGB data to a
-server matching the OSC Protocol.
+| Send type | The messages for two lights |
+|---|---|
+| **A message per LED, as a list** | `/0/dmx/0 [R, G, B]` and `/0/dmx/1 [R, G, B]` |
+| **A message per LED, three numbers** | `/0/dmx/0 R G B` and `/0/dmx/1 R G B` |
+| **A message per color of an LED** | `/0/dmx/0 R`, `/0/dmx/1 G`, `/0/dmx/2 B`, and `/0/dmx/3 R`, `/0/dmx/4 G`, `/0/dmx/5 B` |
+| **One message for all LEDs** | `/0/dmx/0 [[R, G, B], [R, G, B]]` |
 
 LedFx sends a message for every light each time one of them changes.
 While nothing changes, it sends the same messages again every 2 seconds:
-that is how it finds out that your server is gone, and shows the device offline.
-It can only do so if your network or the server's computer says that nothing arrives.
+that is how it finds out that your program is gone, and shows the device offline.
+It can only do so if your network or the program's computer says that nothing arrives.
 With a firewall that drops messages in silence, the device goes on showing online.
-A server that starts again, or missed a message, has the right colors after that too.
+A program that starts again, or missed a message, has the right colors after that too.

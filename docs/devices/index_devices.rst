@@ -1,8 +1,8 @@
 Devices
 =======
 
-.. note::
-   Only a few devices presently have documentation at this level, any assistance in improving the documentation is appreciated.
+:doc:`Add a light </guide/add_a_light>` says which type yours is, and how to add it. These pages have more on
+some of the types.
 
 .. toctree::
    :maxdepth: 2

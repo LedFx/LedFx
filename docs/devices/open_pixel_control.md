@@ -1,4 +1,4 @@
-# Open Pixel Control Device
+# Open Pixel Control
 
 [Open Pixel Control](http://openpixelcontrol.org/) (OPC) is a simple protocol for LED controllers and for programs that
 show lights, such as fcserver for Fadecandy boards and the simulator that comes with OPC. LedFx sends the frames, and

@@ -1,4 +1,4 @@
-# Raspberry Pi SPI Device
+# Raspberry Pi SPI
 
 The **Raspberry Pi SPI (WS281x)** device drives a WS2812B strip, or an SK6812
 strip with white LEDs (RGBW), that is wired straight to a Raspberry Pi. It is
@@ -17,7 +17,10 @@ outside the times in their data sheets.
 | --- | --- |
 | Data in (DIN) | GPIO 10 (pin 19) for SPI bus 0, GPIO 20 (pin 38) for bus 1. A Pi with a 26-pin header has only bus 0 |
 | Ground | A ground pin, such as pin 20, and the ground of the strip's power supply |
-| 5 V | The strip's own power supply |
+| 5 V | The strip's own power supply, not a pin of the Pi |
+
+How strong the power supply has to be, and what a long strip needs: see
+[A longer strip](../guide/add_a_light.md#a-longer-strip).
 
 A strip on 5 V may not read the Pi's 3.3 V signal reliably. If colors are
 wrong or flicker, put a level shifter between the two, such as a 74AHCT125.
@@ -63,10 +66,10 @@ For bus 1, the device is `/dev/spidev1.0`.
 
 - **Color order**: `GRB` suits most strips. If red and green are swapped, try
   `RGB`.
-- **White LEDs**: `None` for a strip without white LEDs. For an RGBW strip,
-  `Zero` leaves the white LED off, `Brighter` adds it to the colors, and
-  `Accurate` replaces the white in the colors with it. `Brighter` lights all
-  four LEDs at once: check that the power supply can take it.
+- **White LEDs**: **The strip has no white** for a strip without them. For an RGBW strip,
+  **White stays off** leaves them dark, **White on top of the colors** adds white to the
+  colors, and **White in place of mixed white** replaces the white in the colors with it. White on
+  top lights all four LEDs at once: check that the power supply can take it.
 
 ## Strip length and frame rate
 
