@@ -65,12 +65,8 @@ test('LedFx is a player of Music Assistant', async ({ page, ledfx }) => {
 	await wantSound(ledfx);
 	await ledfx.addSendspin('Music Assistant', 'ws://music-assistant:8927/sendspin');
 	const status = await listenTo(page, /music.assistant/i);
-	const player = async () =>
-		(await music.do<{ player_id: string; name: string; available: boolean }[]>('players/all')).find(
-			({ name, available }) => available && name === 'LedFx'
-		);
-	await expect.poll(async () => (await player())?.name).toBe('LedFx');
-	const queue_id = (await player())!.player_id;
+	await expect(() => music.player('LedFx')).toPass();
+	const { player_id: queue_id } = await music.player('LedFx');
 
 	const [track] = await music.do<{ uri: string; name: string }[]>('music/tracks/library_items');
 	expect(track?.name).toBe('Steady Beat');

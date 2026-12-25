@@ -1,6 +1,22 @@
 // Music Assistant's API: https://www.music-assistant.io/api/, and its own page at /api-docs
 import { ACCOUNT } from './accounts.ts';
 
+interface Player {
+	name: string;
+	player_id: string;
+	/** Not while it is gone. */
+	available: boolean;
+	playback_state: string;
+	/** "none" if it has no volume. */
+	volume_control: string;
+	mute_control: string;
+	volume_level: number | null;
+	volume_muted: boolean | null;
+	group_volume: number;
+	/** With itself, and empty without a group. */
+	group_members: string[];
+}
+
 export class MusicAssistant {
 	#url: string;
 	#token: string | undefined;
@@ -71,10 +87,9 @@ export class MusicAssistant {
 		throw new Error('Music Assistant has not found the test music');
 	}
 
-	async player(name: string): Promise<{ player_id: string; playback_state: string }> {
-		const all =
-			await this.do<{ name: string; player_id: string; playback_state: string }[]>('players/all');
-		const player = all.find((each) => each.name === name);
+	async player(name: string): Promise<Player> {
+		const all = await this.do<Player[]>('players/all');
+		const player = all.find((each) => each.available && each.name === name);
 		if (!player)
 			throw new Error(
 				`Music Assistant has no "${name}": ${all.map((each) => each.name).join(', ')}`
