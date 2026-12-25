@@ -40,7 +40,7 @@ export const test = base.extend<{ onlyV2: boolean }, { config: string; ledfx: Ru
 	},
 	/** Off for the classic page, which uses API v1. */
 	onlyV2: [true, { option: true }],
-	/** The page uses API v2 only, whatever a test does with it. */
+	/** The page uses API v2 only and throws no error, whatever a test does with it. */
 	page: async ({ page, onlyV2 }, use) => {
 		const others: string[] = [];
 		const look = (each: { url(): string }) => {
@@ -49,10 +49,14 @@ export const test = base.extend<{ onlyV2: boolean }, { config: string; ledfx: Ru
 		};
 		page.on('request', look);
 		page.on('websocket', look);
+		const errors: string[] = [];
+		page.on('pageerror', (error) => errors.push(error.stack ?? error.message));
 		await use(page);
 		// An answer that a test makes up may still be under way: it is of no use any more.
 		if (!page.isClosed()) await page.unrouteAll({ behavior: 'ignoreErrors' });
-		if (onlyV2) expect(others, 'asked of another API than v2').toEqual([]);
+		if (!onlyV2) return;
+		expect(others, 'asked of another API than v2').toEqual([]);
+		expect(errors, 'errors that nothing in the page caught').toEqual([]);
 	}
 });
 
