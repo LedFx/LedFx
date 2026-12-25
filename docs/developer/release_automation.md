@@ -1,11 +1,12 @@
 # Release publication and Discord recovery
 
-Release-please owns the version update, changelog, tag, and draft release. CI
-builds and smoke-tests the tag, then one production approval promotes the
-tested artifacts. The publication job verifies immutable inputs, publishes
-Python distributions and versioned Docker manifests, verifies signed provenance,
-then uploads missing verified archives and makes GitHub public last. `release: published` starts a separate
-Discord workflow; notification failures cannot rerun publication.
+release-please owns the version, the changelog, the tag and the draft of the GitHub release.
+The tag's CI run builds and smoke-tests everything, and one approval of the environment
+`production` promotes what it tested. The job `publish-release` in
+[`ci.yml`](../../.github/workflows/ci.yml) checks the files, publishes the Python package and
+the versioned Docker images, verifies the signed provenance, uploads the archives and makes the
+GitHub release public last. `release: published` then starts the messages to Discord in a
+workflow of their own, so a fault there can't publish anything again.
 
 ## Before merging the release PR
 
@@ -16,13 +17,26 @@ check `CI passed` is then missing, and GitHub doesn't merge a draft.
 To release:
 
 1. Run the full CI on main, as described below.
-2. Mark the PR ready for review. That starts the full CI on its newest commit,
+2. Look at `label` in `ledfx_frontend/BUILD_INFO.json`. If it is below the new version, the classic
+   page will offer this release as an update: raise it first, with
+   `tools/bump_frontend_version.py` or the workflow **Frontend update**.
+3. Mark the PR ready for review. That starts the full CI on its newest commit,
    with the macOS jobs. A merge to main pushes to the PR again, and CI then
    starts again too, so hold other merges back until the release PR is merged.
-3. Once `CI passed` is green on its newest commit, and nothing else waits in the
+4. Once `CI passed` is green on its newest commit, and nothing else waits in the
    merge queue, choose **Merge when ready**. The queue tests the PR on top of
    main and merges it. release-please then makes the tag, and the tag run tests
    and builds everything again.
+
+release-please looks at the newest 500 commits only. If main has more since the last release, the
+older ones are missing in the changelog and in the notes, breaking changes too. The log of its run
+then says `Expected 1 commits, only found 0`. `commit-search-depth` in
+`release-please-config.json` raises that number, but GitHub refuses a release whose text is longer
+than 125,000 characters.
+
+To write the notes yourself, change the PR's description between its two lines `---`, and leave
+the heading with the version: that text becomes the release. The next merge to main overwrites it,
+and what you changed in `CHANGELOG.md` too, so do this last.
 
 To put the release off, convert the PR back to a draft. Other pull requests run
 CI as drafts too, and marking one ready starts nothing.
@@ -64,108 +78,81 @@ wait for a macOS machine that never comes, and their macOS jobs aren't re-run on
 
 ## Credentials and approvals
 
-`ledfx-automation` needs repository **Contents: read/write** to publish the
-draft and persist delivery checkpoints, and **Attestations: read/write** to
-store and verify release provenance. Its existing PR/issue permissions remain
-used by release-please and PR-title automation, but publication tokens request
-only contents and attestations. Notification tokens request only contents.
-
-The complete App configuration for these workflows is:
+The workflows act as the GitHub App `ledfx-automation`. Each job asks for only the permissions
+that it needs. For a release the App needs these:
 
 | Repository permission | Access | Used for |
 | --- | --- | --- |
-| Contents | Read/write | Release-please tags/drafts, final publication, delivery state |
-| Attestations | Read/write | Store and verify artifact provenance |
-| Pull requests | Read/write | Release-please release PRs and existing PR automation |
-| Issues | Read/write | Release-please labels and existing PR comments |
-| Metadata | Read (automatic) | Repository metadata |
+| Contents | Read/write | release-please's tag and draft, the publication, the state of the Discord messages |
+| Attestations | Read/write | Store and verify the provenance |
+| Pull requests | Read/write | The release PR |
+| Issues | Read/write | release-please's labels |
+| Metadata | Read (automatic) | |
 
-Install the App only on repositories it operates on. No organization permission
-or additional Actions, Workflows, Administration, or Artifact metadata permission
-is required for this release flow. The publication job separately grants its
-workflow token `id-token: write` and `packages: write` for signing and GHCR.
+The job `publish-release` also gives its workflow token `id-token: write`, for signing and for
+PyPI, and `packages: write`, for GHCR.
 
-Keep `AUTOMATION_APP_CLIENT_ID` and `AUTOMATION_APP_PRIVATE_KEY` available to
-both the production publication job and the independent notification workflow.
-The notification workflow also needs repository secrets
-`DISCORD_ANNOUNCEMENTS_WEBHOOK`, `DISCORD_RELEASETHREAD_WEBHOOK`, and
-`SHAUNS_OPENROUTER_KEY`. A forum/media channel webhook is required for release
-threads. Set repository variable `OPENROUTER_MODEL` to override
-`openrouter/auto`.
+These are secrets of the organization:
 
-Use webhooks from the same Discord server: announcements link to the thread
-using Discord's clickable channel reference (`<#thread-id>`).
+- `AUTOMATION_APP_CLIENT_ID` and `AUTOMATION_APP_PRIVATE_KEY`, the App's
+- `DISCORD_ANNOUNCEMENTS_WEBHOOK` and `DISCORD_RELEASETHREAD_WEBHOOK`. The second has to be the
+  webhook of a forum or media channel. Both have to be on the same Discord server, as the
+  announcement links to the thread (`<#thread-id>`)
+- `SHAUNS_OPENROUTER_KEY`, for the summary. Without it the announcement has a fixed text
 
-PyPI still uses Trusted Publishing with `LedFx/LedFx`, caller workflow `ci.yml`,
-and environment `production`. The shared composite action runs inside that
-caller job; it does not replace the publisher with a reusable workflow. GHCR uses the workflow's packages-write
-token; Docker Hub uses its existing credentials. Official provenance signing
-uses the job's OIDC token. OCI attestations are pushed to the registries with
-optional storage records disabled, so `artifact-metadata: write` is not needed.
-No new production approval is added for notification retries.
+The repository variable `OPENROUTER_MODEL` chooses another model than `openrouter/auto`.
+Docker Hub's login, `DOCKERHUB_USERNAME` and `DOCKERHUB_TOKEN`, is in the repository's secrets.
+
+PyPI has no token: its Trusted Publishing trusts the workflow `ci.yml` of `LedFx/LedFx` in the
+environment `production`. It doesn't take a reusable workflow, so the upload has to stay in
+`ci.yml` itself.
+
+`production` takes only `v*` tags, and one of its reviewers has to approve, also for an admin. A
+ruleset keeps everyone but admins from moving or deleting a `v*` tag.
 
 ## Publication and retries
 
-The SHA-pinned [LedFx/release-ci](https://github.com/LedFx/release-ci) action owns
-identity, checksum, provenance, and retry verification. It derives the pure Python wheel and sdist from existing project metadata.
-The `[tool.release-ci]` settings in [`pyproject.toml`](../../pyproject.toml)
-name four frozen GitHub archives, the file with their checksums, and AMD64/ARM64 indexes in two registries. The caller retains builds, approvals, artifact downloads, App
-credentials, official PyPI upload, and attestation steps. Update the shared action
-pin deliberately with its configuration and workflow regression tests; no local copy of
-the publisher is maintained.
+The action [LedFx/release-ci](https://github.com/LedFx/release-ci) checks identity, checksums and
+provenance, and what a retry finds. `[tool.release-ci]` in
+[`pyproject.toml`](../../pyproject.toml) names the four archives, the file with their checksums, and
+the Docker images. The builds, the approval, the tokens, the upload to PyPI and the signing stay in
+`ci.yml`. `ci.yml` uses the action four times, by commit: `tests/test_release_workflows.py` holds
+that it is the same one each time.
 
-The four phases are `prepare`, `check-upload`, `promote`, and `finalize`. They
-share a frozen identity and artifact-hash snapshot. `check-upload` refreshes remote
-checksums immediately before PyPI's `skip-existing` upload. The job retains the
-snapshot and signed attestation bundles as workflow artifacts for recovery.
+Its phases are `prepare`, `check-upload`, `promote` and `finalize`. They share a snapshot of the
+release's identity and of the hashes of its files, which `prepare` makes. `check-upload` reads the
+checksums at PyPI again right before the upload, as that skips files that are there. The job keeps
+the snapshot and the signed attestations as an artifact of the run.
 
-The publisher requires the release-please draft, a remote tag resolving to the
-tested commit, nonempty release notes, the four expected frozen archives with their checksums, and
-a matching wheel/sdist. It never creates a replacement tag or guesses release
-notes. Missing draft assets are uploaded. Existing GitHub and PyPI files must
-match the local SHA-256 checksums; a conflicting file stops publication without
-deletion or replacement. Versioned Docker manifests must reference the same
-tested AMD64 and ARM64 digests. Authentication and network failures are not
-treated as missing releases, files, or manifests.
+The action needs release-please's draft with release notes, a tag that leads to the tested commit,
+exactly the files that `pyproject.toml` names, and the wheel and the sdist. It never makes a tag
+or release notes. Files that are missing in the draft are uploaded. A file that is already at
+GitHub or PyPI must have the checksum of the local one, or the publication stops: nothing is
+deleted or replaced. A versioned Docker image must consist of the tested AMD64 and ARM64 images. A
+failed login or network is an error, not a missing file.
 
-Rerun failed publication jobs from the **same tag run**, preserving the tested
-artifacts. Once GitHub is public, retries verify the release and its provenance
-without changing assets, release notes, or latest pointers. If a retry finds a
-different payload under an existing version, investigate rather than moving
-the tag or clobbering a published file.
+Rerun failed publication jobs from the **same tag run**, so that they use the tested files. GitHub,
+PyPI and the registries have no transaction in common: a failed run can leave files in the draft
+or a published package, and the rerun goes on from what it finds. Once the GitHub release is public,
+a rerun only verifies. If it finds other content under a version that is out, look for the cause.
+Don't move the tag or replace a published file.
 
-Publication jobs queue across tags. A stable `vMAJOR.MINOR.PATCH` version moves
-GitHub latest and Docker latest only when no newer stable GitHub release exists,
-including a draft. An older maintenance version still gets its versioned
-downloads and Docker tags. Prereleases never become the stable latest.
+Publications of several tags wait for each other. A version `vMAJOR.MINOR.PATCH` becomes "latest"
+at GitHub and Docker only when no newer stable release exists, not even as a draft. So `v2.2.2`
+stays without "latest" once `v3.0.0` has a draft, and still gets its downloads and Docker tags. An
+abandoned draft of a newer version holds "latest" back until somebody deletes it. Prereleases never
+become "latest", and don't hold it back.
 
-Maintenance patches are eligible too: publishing `v2.2.1` after `v2.2.0` updates
-both Docker latest tags and GitHub latest when it is the newest stable release.
-If `v2.3.0` is a draft or already public, publishing `v2.2.1` preserves those
-latest pointers. An abandoned newer stable draft can delay latest promotion
-until a maintainer resolves it; the older version still publishes its immutable
-artifacts. Newer prereleases do not block stable latest promotion.
-
-GitHub, PyPI, and the registries do not provide a shared transaction. A failed
-run can leave verified assets staged or a distribution already published;
-rerunning the same tag resumes by checking what exists. A newer stable draft
-also prevents an older retry from rolling latest pointers back after partial
-publication. The publisher rechecks release identity and validates assets on the
-exact fresh response used before publishing by release ID, but GitHub's release API provides no atomic metadata
-compare-and-swap, and the registries provide no
-portable create-if-absent guard. Avoid editing the draft, moving the tag, or
-running another publisher for these Docker tags while publication is running.
+Don't edit the draft, move the tag or push these Docker tags while a publication runs. The action
+checks again before each step, but neither GitHub nor the registries can check and write in one.
 
 ## Verify provenance
 
-The production CI job generates signed provenance for the four frozen
-archives and their checksums, the wheel/sdist, and both registries' promoted image indexes. PyPI's
-PEP 740 attestations remain enabled as well. The GitHub draft is published only
-after provenance verification checks the repository, CI signer workflow,
-source tag and commit, and GitHub-hosted runner identity.
-
-Stable Docker latest tags move only after those checks pass. Each latest tag
-copies the exact attested image-index digest; GitHub publication follows last.
+The job `publish-release` signs the provenance of the four archives and the file with their
+checksums, the wheel, the sdist, and the image in both registries. Before Docker's `latest` moves and
+the GitHub release goes public, it verifies for each of them the repository, the workflow, the tag,
+the commit, and that a machine of GitHub's signed it. PyPI has attestations of its own too. Releases
+up to 2.2.1 have neither provenance nor the file with the checksums.
 
 `LedFx-<version>-SHA256SUMS.txt` has the SHA-256 of each archive. It shows that a
 download is complete and unchanged; who built it is what the provenance shows. On
@@ -180,94 +167,84 @@ On Windows, `Get-FileHash LedFx-3.0.0-win-x64.zip` prints the number to compare.
 For the provenance of a downloaded file, substitute the tag and commit of the release:
 
 ```bash
-gh attestation verify LedFx-2.2.1-win-x64.zip \
+gh attestation verify LedFx-3.0.0-win-x64.zip \
   --repo LedFx/LedFx \
   --signer-workflow LedFx/LedFx/.github/workflows/ci.yml \
-  --source-ref refs/tags/v2.2.1 \
+  --source-ref refs/tags/v3.0.0 \
   --source-digest RELEASE_COMMIT_SHA \
   --deny-self-hosted-runners
 ```
 
-For an image, use its immutable digest rather than a mutable latest tag:
+For an image, use its digest. A tag such as `latest` can move:
 
 ```bash
 gh attestation verify oci://ghcr.io/ledfx/ledfx@sha256:IMAGE_DIGEST \
   --repo LedFx/LedFx \
   --signer-workflow LedFx/LedFx/.github/workflows/ci.yml \
-  --source-ref refs/tags/v2.2.1 \
+  --source-ref refs/tags/v3.0.0 \
   --source-digest RELEASE_COMMIT_SHA \
   --deny-self-hosted-runners
 ```
 
-These attestations establish which workflow promoted these bytes from the
-release's source commit. They do not establish reproducibility or independently
-audit the source or dependencies. See [GitHub's attestation guide](https://docs.github.com/en/actions/how-tos/secure-your-work/use-artifact-attestations/use-artifact-attestations)
-and the [verification command](https://cli.github.com/manual/gh_attestation_verify).
+The attestations show which workflow published these bytes from which commit, not that the source or its
+dependencies are good. More is in [GitHub's guide](https://docs.github.com/en/actions/how-tos/secure-your-work/use-artifact-attestations/use-artifact-attestations)
+and at the [command](https://cli.github.com/manual/gh_attestation_verify).
 
 ## Notification delivery
 
-The notification workflow fetches the published release and executes scripts
-from the default branch. It first posts the full changelog to a version-titled
-thread, splitting long notes without truncation. Whitespace-only fragments use
-code fences so Discord accepts them while preserving the original characters.
-It then asks OpenRouter for
-short highlights and posts the summary with release and thread links. An LLM
-failure produces a factual fallback; it does not prevent full changelog
-delivery. Messages cannot ping users or roles.
+`release-notifications.yml` reads the published release and runs
+`.github/ci_scripts/announce_release.py` from main. That posts the whole changelog to a new thread,
+in several messages if it is long. Then it asks OpenRouter for the highlights, and posts them as the
+announcement with links to the release and the thread. If OpenRouter fails, the announcement has a
+fixed text. The messages can't ping anybody.
 
-Delivery checkpoints live on branch `automation/release-notifications`, in
-`releases/<GitHub-release-id>.json`. The branch is created automatically from
-the default branch when needed. Ensure branch protection/rules permit the
-automation App to write that operational branch. It does not trigger main/tag
-CI or release-please. State contains IDs, changelog hashes, generated message
-content and progress; webhook URLs and credentials are never recorded.
+What was delivered is kept on the branch `automation/release-notifications`, in
+`releases/<GitHub-release-id>.json`: ids, hashes, the text of the announcement and the progress, but
+no secrets. The script makes the branch if it isn't there, so no ruleset may keep the App from
+writing to it.
 
-The sender saves a pending operation **before** sending and confirmed IDs
-**after** Discord acknowledges it. Confirmed chunks/messages are skipped on
-retry. A definite rejected request can be retried; a timeout, lost confirmation,
-or checkpoint error stops automatic delivery because the message may already
-exist. The workflow reports this uncertainty instead of replaying a send.
+The script saves what it is about to send **before** it sends, and the id of the message **after**
+Discord has confirmed it. A retry skips what is confirmed. What Discord clearly refused can be sent
+again. After a timeout, a lost confirmation or an error in saving, the script stops, because the
+message may be there.
 
-Retry notifications independently from the default branch:
+:::{warning}
+Don't change the notes of a release, or its list of files, until it is announced. Their hash is in
+the state, and a retry refuses a release that has another one.
+:::
+
+To retry, from main:
 
 ```bash
 gh workflow run release-notifications.yml --repo LedFx/LedFx --ref main \
-  -f tag=v2.2.1
+  -f tag=v3.0.0
 ```
 
-For an unresolved pending operation, inspect Discord and the release's state
-file on the operational branch. State schema version 1 records confirmed
-changelog messages in `message_ids`; its length determines the next chunk.
-Use Discord's developer mode to copy the message and thread/channel IDs.
+If the retry says that a delivery is pending, look in Discord whether the message is there, and
+edit the state file on the branch. Discord's developer mode shows the ids of messages and threads.
 
-- If `pending.kind` is `chunk` and that chunk was delivered, append its message
-  ID to `message_ids`. For `pending.index == 0`, also set `thread_id` to the
-  created thread's channel ID. Set `pending` to JSON `null`.
-- If `pending.kind` is `announcement` and it was delivered, set
-  `announcement.id` to the message ID and set `pending` to `null`.
-- If the pending message is verified absent, set only `pending` to `null`;
-  preserve confirmed progress so the next dispatch sends that operation.
+- `pending.kind` is `chunk`, and the message is there: append its id to `message_ids`. If
+  `pending.index` is 0, also set `thread_id` to the id of the new thread. Set `pending` to
+  `null`.
+- `pending.kind` is `announcement`, and it is there: set `announcement.id` to its id, and
+  `pending` to `null`.
+- The message isn't there: set only `pending` to `null`. The next run sends it.
 
-Then dispatch again. Keep `schema_version`, release identity, `source_sha256`,
-`chunk_sha256`, and the persisted announcement content/hash intact. Edit only
-the pending operation's confirmation fields; do not remove required keys or
-delete the entire state file. Deleting state discards confirmed delivery
-evidence and permits duplicates. Uncertain delivery requires operator
-reconciliation rather than an exactly-once guarantee across Discord and GitHub.
+Then start the workflow again. Change nothing else in the file, as the script refuses a state that
+doesn't fit the release, and don't delete it: everything would be sent again.
 
-Dry runs display the proposed content without sending or writing state. They
-can still incur an OpenRouter request when a key is configured. Development
-tests mock the external services; do not use the real webhooks for validation.
+To see the messages without sending them:
+
+```bash
+git show v3.0.0:pyproject.toml > pyproject-3.0.0.toml
+gh api repos/LedFx/LedFx/releases/tags/v3.0.0 > release.json
+GITHUB_REPOSITORY=LedFx/LedFx python3 .github/ci_scripts/announce_release.py \
+  release.json pyproject-3.0.0.toml --dry-run
+```
+
+With `SHAUNS_OPENROUTER_KEY` in the environment, this asks OpenRouter too.
 
 ## Maintenance branches
 
-Backport the shared action pin, publication workflow wiring, release policy,
-and notification workflow before the next
-maintenance tag. GitHub loads a release-event workflow from the released tag;
-checking out notification code from the default branch does not install the
-workflow into an old tag. Default-branch manual dispatch can announce an older
-published release once this workflow is installed on main.
-
-Follow [Releasing a patch](releasing_a_patch.md) for compatibility checks and
-release-please setup. Keep its patch-only versioning configuration confined to
-the maintenance branch.
+A tag runs the workflows of its own commit, `release-notifications.yml` included. What a maintenance
+branch needs from main before its next tag is in [Releasing a patch](releasing_a_patch.md).
