@@ -316,6 +316,11 @@ def a_folder_instead(chain: Path, key: Path) -> None:
     key.mkdir()
 
 
+def a_pipe_instead(chain: Path, key: Path) -> None:
+    key.unlink()
+    os.mkfifo(key)
+
+
 def as_it_is(chain: Path, key: Path) -> None:
     pass
 
@@ -369,6 +374,13 @@ posix_files = pytest.mark.skipif(
         ),
         pytest.param(
             GOOD, a_folder_instead, "no privkey.pem", id="a folder for a file"
+        ),
+        pytest.param(
+            GOOD,
+            a_pipe_instead,
+            "no privkey.pem",
+            id="a pipe for a file",
+            marks=posix_files,
         ),
     ],
 )
@@ -640,6 +652,19 @@ async def test_a_look_between_the_copies_of_the_two_files_is_no_trouble(
         key.write_text(RENEWED.key, encoding="ascii")
         certificate.look_again()
         assert await served_at(port) == RENEWED.chain
+
+    assert not caplog.records
+
+
+def test_each_copy_gets_its_time_after_the_old_files_were_put_back(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    chain, key = FIRST.store(tmp_path)
+    certificate = ServedCertificate(str(chain), str(key))
+
+    for on_disk in (RENEWED.chain, FIRST.chain, RENEWED.chain):
+        chain.write_text(on_disk, encoding="ascii")
+        certificate.look_again()
 
     assert not caplog.records
 

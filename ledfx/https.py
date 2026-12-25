@@ -32,8 +32,7 @@ class ServedCertificate:
         self._key_path = key_path
         # The files as they were when LedFx last used them, or said what is wrong.
         self._dealt_with = self._digests()
-        # The files as they were at the last look, if LedFx can't use them.
-        self._unusable: tuple[bytes | None, bytes | None] | None = None
+        self._last_seen = self._dealt_with
         self._newest = tls_context(chain_path, key_path)
         # Stays for as long as LedFx listens. A new certificate is never loaded into
         # it: OpenSSL would keep one of another kind (RSA, EC) beside the new one, and
@@ -57,20 +56,21 @@ class ServedCertificate:
         """Use what is in the files now, if that is new. Reads them, so not for the
         loop."""
         digests = self._digests()
+        same_as_last_time = digests == self._last_seen
+        self._last_seen = digests
         if digests == self._dealt_with:
             return
         try:
             context = tls_context(self._chain_path, self._key_path)
         except (UnusableCertificate, OSError) as error:  # OSError: gone just now
             # Somebody may still be copying them, unless they were so a look ago.
-            if digests == self._unusable:
+            if same_as_last_time:
                 self._dealt_with = digests
                 _LOGGER.warning(
                     "LedFx can't use the new certificate for HTTPS, and goes on with "
                     "the one it has: %s.",
                     error,
                 )
-            self._unusable = digests
             return
         self._newest = context
         self._dealt_with = digests
@@ -103,9 +103,10 @@ class ServedCertificate:
 def _digest(path: str) -> bytes | None:
     """None for a file that LedFx can't read."""
     try:
+        _check_readable(path)
         with open(path, "rb") as file:
             return hashlib.file_digest(file, "sha256").digest()
-    except OSError:
+    except (UnusableCertificate, OSError):
         return None
 
 
