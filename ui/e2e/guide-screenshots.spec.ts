@@ -7,6 +7,7 @@ import type { APIRequestContext, Page } from '@playwright/test';
 import { chooseInput, playBeat } from '../scripts/sound.ts';
 import { FIXTURE_CONFIG, startLedfx } from '../scripts/ledfx.ts';
 import { DESK, PANEL, ROOM, SHELF, test } from './fixtures/ledfx';
+import { NO_VERSION } from './fixtures/pictures';
 
 test.skip(!process.env.SCREENSHOTS, 'only with SCREENSHOTS=1');
 // Set here, it gives this file a LedFx of its own: the other pictures make scenes of the same names.
@@ -21,7 +22,8 @@ const shoot = async (page: Page, name: string, address: string, height = 750, wi
 };
 const snap = async (page: Page, name: string) => {
 	await page.waitForTimeout(1500); // a few frames of the previews
-	await page.screenshot({ path: join(PICTURES, `${name}.jpg`), type: 'jpeg', quality: 80 });
+	const path = join(PICTURES, `${name}.jpg`);
+	await page.screenshot({ path, type: 'jpeg', quality: 80, ...NO_VERSION });
 };
 const make = async (request: APIRequestContext, path: string, data: object) =>
 	(await request.post(path, { data })).json();
@@ -126,7 +128,7 @@ test('moving picture of the lights, for the README', async ({ page, playwright }
 		const started = performance.now();
 		for (let i = 0; i < 6 * FPS; i++) {
 			await page.waitForTimeout(Math.max(0, started + (i * 1000) / FPS - performance.now()));
-			writeFileSync(join(work, `${100 + i}.png`), await page.screenshot({ clip }));
+			writeFileSync(join(work, `${100 + i}.png`), await page.screenshot({ clip, ...NO_VERSION }));
 		}
 		const frames = ['-framerate', `${FPS}`, '-start_number', '100', '-i', join(work, '%d.png')];
 		const webp = ['-loop', '0', '-quality', '70', join(PICTURES, 'lights.webp')];
