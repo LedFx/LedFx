@@ -15,6 +15,7 @@ from ledfx.api.websocket import (
     MAX_PAYLOAD_SIZE,
     TARGET_MODES,
     VALID_CLIENT_TYPES,
+    WEB_AUDIO_CLIENTS,
     BroadcastData,
     ClientMetadata,
     ClientType,
@@ -1010,3 +1011,28 @@ class TestConstants:
         """Test MAX_PAYLOAD_SIZE is reasonable"""
         assert MAX_PAYLOAD_SIZE == 2048
         assert MAX_PAYLOAD_SIZE > 0
+
+
+def test_set_client_info_with_null_data_is_answered(
+    websocket_connection: WebsocketConnection, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """ "data": null registers the client with the defaults."""
+    send = MagicMock()
+    monkeypatch.setattr(websocket_connection, "send", send)
+
+    websocket_connection.set_client_info_handler({"id": 1, "data": None})
+
+    assert websocket_connection.client_type == "unknown"
+    assert websocket_connection.client_name
+    send.assert_called()
+
+
+def test_audio_stream_start_without_client_adds_no_input(
+    websocket_connection: WebsocketConnection,
+) -> None:
+    """No "WEB AUDIO: None" input for a message that names no client."""
+    before = set(WEB_AUDIO_CLIENTS)
+
+    websocket_connection.audio_stream_start_handler({"id": 1})
+
+    assert set(WEB_AUDIO_CLIENTS) == before

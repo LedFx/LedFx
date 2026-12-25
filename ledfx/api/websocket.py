@@ -720,7 +720,7 @@ class WebsocketConnection:
     @websocket_handler("set_client_info")
     def set_client_info_handler(self, message):
         """Handle client metadata initialization"""
-        data = message.get("data", {})
+        data = message.get("data") or {}  # "data": null must still be answered
         device_id = data.get("device_id")
         name = data.get("name")
         client_type = data.get("type", "unknown")
@@ -1019,6 +1019,10 @@ class WebsocketConnection:
     @websocket_handler("audio_stream_start")
     def audio_stream_start_handler(self, message):
         client = message.get("client")
+
+        if not isinstance(client, str):
+            _LOGGER.warning("audio_stream_start without a client name, ignored")
+            return
 
         if client in WEB_AUDIO_CLIENTS:
             _LOGGER.warning("Web audio client %s already exists", client)
