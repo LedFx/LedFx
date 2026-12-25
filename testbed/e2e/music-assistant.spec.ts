@@ -1,6 +1,6 @@
 import { MusicAssistant } from '../setup/music-assistant.ts';
 import { PORTS } from '../testbed.ts';
-import { expect, test } from './fixtures.ts';
+import { COLOR, expect, test } from './fixtures.ts';
 
 /** Speakers of Music Assistant's own, for trying things out. LedFx is none of them. */
 const [KITCHEN, BEDROOM] = ['Demo Open Speaker', 'Demo Guest Speaker'];
@@ -49,4 +49,51 @@ test('LedFx knows the song on another speaker of Music Assistant, and pauses it'
 	await expect.poll(state).toBe('paused');
 	await plays.getByRole('button', { name: 'Play the song' }).click();
 	await expect.poll(state).toBe('playing');
+});
+
+test('a scene starts at the moment that was chosen in a song, the next time it plays', async ({
+	page,
+	ledfx,
+	wall
+}) => {
+	const [RED, BLUE] = ['#ff0000', '#0000ff'];
+	const shelf = await ledfx.addShelf();
+	await ledfx.setEffect(shelf, 'single_color', { ...COLOR, color: RED });
+	await ledfx.addScene('Drop', shelf, BLUE);
+	const token = await music.makeToken('LedFx');
+	const config = { name: 'Rooms', ip_address: 'music-assistant', token };
+	await ledfx.call('POST', '/api/v2/integrations', {
+		type: 'music_assistant',
+		config,
+		active: true
+	});
+
+	await page.goto('/#/now-playing');
+	await music.playOn(KITCHEN);
+	const moments = page.getByRole('region', { name: 'Scenes in songs' });
+	// It is with the song, and beside the button.
+	await expect(page.getByText(/^0:0[5-9] \/ 2:40$/).first()).toBeVisible({ timeout: 30_000 });
+	await moments.getByRole('button', { name: 'Start a scene here' }).click();
+	const dialog = page.getByRole('dialog');
+	await dialog.getByRole('combobox', { name: 'Scene' }).click();
+	await page.getByRole('option', { name: 'Drop' }).click();
+	await expect(page.getByText(/^0:1\d \/ 2:40$/).first()).toBeVisible({ timeout: 10_000 }); // it plays on
+	await dialog.getByRole('button', { name: 'Save' }).click();
+	await expect(moments).toContainText('Starts “Drop”');
+	const [{ position_ms: moment, ...song }] = await ledfx.call('GET', '/api/v2/song-moments');
+	expect(song).toMatchObject({ title: 'Steady Beat', artist: 'Test Bed', song_id: null });
+
+	// Not now: the moment has passed.
+	await wall.becomes('ddp', 50, RED);
+	const position = async (): Promise<number> =>
+		(await ledfx.call('GET', '/api/v2/now-playing')).track?.position_ms ?? 0;
+	await music.playOn(KITCHEN);
+	await expect.poll(position).toBeLessThan(moment - 1000);
+	await wall.becomes('ddp', 50, RED);
+	await expect
+		.poll(async () => (await wall.pixels('ddp'))[0], { timeout: 20_000, intervals: [50] })
+		.toBe(BLUE);
+	const late = (await position()) - moment;
+	expect(late).toBeGreaterThan(-100);
+	expect(late).toBeLessThan(1000);
 });
