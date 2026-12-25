@@ -70,17 +70,21 @@ protection on, and do this:
    [check a download](code-signing-policy.md#check-a-download).
 2. **"Windows protected your PC"** is only a warning, about a program that Windows doesn't know. If
    the file is from our releases page, choose **More info** and then **Run anyway**.
-3. **Did Defender remove it? Tell Microsoft that it is a false alarm.** Send the file through
-   [Microsoft's page for that](https://www.microsoft.com/wdsi/filesubmission), as a **Home
-   customer**, and say that it was detected by mistake. This helps everybody who uses LedFx. Sign
-   in there, so that you can see the answer later.
+3. **Did Defender remove it? Tell Microsoft that it is a false alarm.** Send the zip that you
+   downloaded through [Microsoft's page for that](https://www.microsoft.com/wdsi/filesubmission),
+   as a **Home customer**, and say that it was detected by mistake. This helps everybody who uses
+   LedFx. Sign in there, so that you can see the answer later.
 4. **Wait for the answer, or restore the file.** In the **Windows Security** app, open **Protection
-   history**, choose the entry about LedFx, and then **Restore** under **Actions**. Defender then
-   finds the file again and asks: **Allow on device** lets it run. From then on Defender
-   doesn't stop this file, also if it was bad after all. So do this only with a file from our
-   releases page. If LedFx still doesn't start, install it again.
+   history**, and choose the entry about LedFx.
+   - **Threat quarantined:** choose **Restore** under **Actions**. Defender then finds the file
+     again and asks: **Allow on device** lets it run.
+   - **Threat blocked:** the file is gone. Choose **Allow** under **Actions**, and download or
+     install LedFx again.
 
-Or install LedFx with Python, which needs no `LedFx.exe`. Take
+   From then on Defender doesn't stop this file, also if it was bad after all. So do this only with
+   a file from our releases page.
+
+From 3.0.0 on you can also install LedFx with Python, which needs no `LedFx.exe`. Take
 [Python 3.12](https://www.python.org/downloads/windows/): with a newer one, Windows needs a C++
 compiler for one of LedFx's parts. Then, in a terminal:
 

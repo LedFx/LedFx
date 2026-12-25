@@ -63,8 +63,8 @@ Give a universe of QLC+ an output of its [Art-Net plugin](https://docs.qlcplus.o
 
 - **IP address:** that of the computer LedFx runs on. Otherwise QLC+ sends to every device in
   your network.
-- **Universe:** QLC+ counts from 1 and Art-Net from 0, so universe 1 of QLC+ is universe 0 in
-  LedFx.
+- **Art-Net Universe:** LedFx uses this number. QLC+ counts from 1 and Art-Net from 0, so
+  universe 1 of QLC+ is universe 0 here, unless you change it.
 - **On one computer:** use `127.0.0.1`, and start LedFx before QLC+. Otherwise QLC+ takes the
   port that LedFx has to listen on.
 
@@ -133,7 +133,8 @@ A scene or an effect that starts in LedFx presses buttons and moves sliders in Q
 lamps go along with your LEDs.
 
 1. Start QLC+ 5.2 or newer with its web interface: `qlcplus5 --web`. Leave out `--web-auth`, as
-   LedFx can't log in.
+   LedFx can't log in. Without a login, everybody on your network can use that page, so don't do
+   this on a network that you share with strangers.
 2. In LedFx, open **Settings**, press **Add an integration** and choose **QLC+**. Type the
    **Address** of the computer that QLC+ runs on, and press **Add**.
 3. Under **What starts what**, press **Add**. Choose under **When** what happens in LedFx, such as
@@ -150,9 +151,11 @@ A WLED shows whatever arrives, and doesn't ask who sent it. When LedFx and a des
 same time, it flickers between the two. So let only one of them send:
 
 - **The desk's turn:** switch the light off in LedFx, on its card. To give away all lights at once,
-  switch **Send to the lights** off under **Settings**.
-- **LedFx's turn:** stop the desk from sending first, and then switch the light on again. A desk at
-  zero still sends: black. QLC+ stops when you take the output away from its universe, or close it.
+  switch **Send to the lights** off under **Settings**. If **Dark when a light stops** is on there,
+  switch that off first, or LedFx goes on sending black.
+- **LedFx's turn:** stop the desk from sending first, and then switch the light, or **Send to the
+  lights**, on again. A desk at zero still sends: black. QLC+ stops when you take the output away
+  from its universe, or close it.
 - **Nobody's turn:** when nothing arrives any more, the WLED goes back to its own effect, usually
   after 2.5 seconds. That is the **Timeout** in WLED's settings, under **Sync Interfaces**.
 

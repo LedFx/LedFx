@@ -16,6 +16,7 @@ the top: what is quickest to rule out comes first.
      [Sound and silence](../settings/directing_audio.md#when-it-doesnt-look-right).
 2. **Is the Wi-Fi signal weak?** **Wi-Fi signal** is in the same place, in percent. WLED's own
    page has it in dBm too, under **Info**: at -70 dBm or worse, such as -80, expect trouble.
+   For another light, look in its app or in your router.
    Bring the controller and the access point closer together, or use a cable: see
    [General Network Health](#general-network-health).
 3. **Are there too many LEDs on one controller, or on one pin?** A data pin can show 500 LEDs

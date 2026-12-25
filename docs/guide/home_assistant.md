@@ -69,7 +69,7 @@ your scene in both places:
 
 ```yaml
 type: button
-name: Evening
+name: "Evening"
 icon: mdi:palette
 tap_action:
   action: perform-action
@@ -77,7 +77,7 @@ tap_action:
   target:
     entity_id: select.ledfx_scene_selector
   data:
-    option: Evening
+    option: "Evening"
 ```
 
 If nothing happens, look up the entity ID of your **Scene Selector** in Home Assistant: it can be
