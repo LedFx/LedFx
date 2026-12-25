@@ -38,6 +38,31 @@ test('a light that is added later gets there too', async ({ page, ledfx }) => {
 	await expect.poll(async () => (await light('Later'))?.entity_id).toBeDefined();
 });
 
+test('Home Assistant gets a light whatever its name is, but not the helpers of a Blender', async ({
+	page,
+	ledfx
+}) => {
+	const dummy = (name: string) => ledfx.addDevice('dummy', { name, pixel_count: 10 });
+	const [mask, foreground, background] = [
+		await dummy('Circle'),
+		await dummy('Fire'),
+		await dummy('Sky')
+	];
+	await dummy('Scuba-mask');
+	const shelf = await ledfx.addShelf();
+	await ledfx.setEffect(shelf, 'blender', { mask, foreground, background });
+	await connectToBroker(page, 'mqtt_hass');
+	const helpers = async () =>
+		Promise.all(['Circle', 'Fire', 'Sky'].map(async (name) => (await light(name)) !== undefined));
+	await expect.poll(async () => (await light('Shelf'))?.entity_id).toBeDefined();
+	await expect.poll(async () => (await light('Scuba-mask'))?.entity_id).toBeDefined();
+	expect(await helpers()).toEqual([false, false, false]);
+
+	// Lights like any other, once no Blender uses them. LedFx waits half a minute for that.
+	await ledfx.setEffect(shelf, 'single_color', COLOR);
+	await expect.poll(helpers, { timeout: 45_000 }).toEqual([true, true, true]);
+});
+
 test('a scene is started from Home Assistant', async ({ page, ledfx, wall }) => {
 	const shelf = await ledfx.addShelf();
 	await ledfx.addScene('Evening', shelf, '#00ff00');
