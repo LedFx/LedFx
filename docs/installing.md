@@ -57,6 +57,39 @@ Launch LedFx with the `--open-ui` option to launch the back end and automaticall
 $ .\LedFx.exe --open-ui
 ```
 
+### When Windows blocks or removes LedFx
+
+Windows can warn about LedFx, and Windows Defender sometimes takes it for malware and removes
+`LedFx.exe` or another of its files. That is because our downloads
+[aren't signed yet](code-signing-policy.md), so Windows doesn't know who made them. Leave your
+protection on, and do this:
+
+1. **Make sure that it is ours.** Download LedFx only from the
+   [releases page](https://github.com/LedFx/LedFx/releases) of this project. Delete a file that you
+   have from anywhere else. From 3.0.0 on you can also
+   [check a download](code-signing-policy.md#check-a-download).
+2. **"Windows protected your PC"** is only a warning, about a program that Windows doesn't know. If
+   the file is from our releases page, choose **More info** and then **Run anyway**.
+3. **Did Defender remove it? Tell Microsoft that it is a false alarm.** Send the file through
+   [Microsoft's page for that](https://www.microsoft.com/wdsi/filesubmission), as a **Home
+   customer**, and say that it was detected by mistake. This helps everybody who uses LedFx. Sign
+   in there, so that you can see the answer later.
+4. **Wait for the answer, or restore the file.** In the **Windows Security** app, open **Protection
+   history**, choose the entry about LedFx, and then **Restore** under **Actions**. Defender then
+   finds the file again and asks: **Allow on device** lets it run. From then on Defender
+   doesn't stop this file, also if it was bad after all. So do this only with a file from our
+   releases page. If LedFx still doesn't start, install it again.
+
+Or install LedFx with Python, which needs no `LedFx.exe`. Take
+[Python 3.12](https://www.python.org/downloads/windows/): with a newer one, Windows needs a C++
+compiler for one of LedFx's parts. Then, in a terminal:
+
+``` console
+$ py -3.12 -m venv ledfx-venv
+$ .\ledfx-venv\Scripts\python -m pip install ledfx
+$ .\ledfx-venv\Scripts\python -m ledfx --open-ui
+```
+
 ## Linux Installation
 
 To install on Linux first ensure you have Python 3.11 through 3.14 installed.
