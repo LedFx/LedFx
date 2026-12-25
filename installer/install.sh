@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-  # For https://install.ledfx.app, which gives people installers/ledfx-pypi.sh of
-  # LedFx/ledfx-tools so far. Until it leads here, that one counts: change both.
+  # For https://install.ledfx.app. So far that gives people an older copy, which is
+  # in LedFx/ledfx-tools and stays as it is. This one is ahead, and takes over once
+  # the address leads to it.
   if [ -t 0 ] ; then
     screen_size=$(stty size)
   else
@@ -90,6 +91,17 @@ except Exception as error:
     fi
   }
 
+  # A LedFx that somebody started by hand would write its settings again when it quits.
+  stop-ledfx-for-new-settings () {
+    stop-service
+    if pgrep -u "$UID" -f '/bin/ledfx( |$)' > /dev/null; then
+      echo "LedFx is still running, and would write your present settings again. Quit it first, then run this script again."
+      echo "Nothing was changed."
+      start-service
+      return 1
+    fi
+  }
+
   remove-service () {
     if [ -f "$SERVICE_FILE" ]; then
       sudo systemctl disable --now ledfx \
@@ -124,7 +136,8 @@ except Exception as error:
     echo "Waiting for LedFx to start"
     for _ in {1..30}; do
       sleep 2
-      if curl -s -o /dev/null http://localhost:8888/; then
+      # Its name: another program can have this port
+      if curl -s -m 5 http://localhost:8888/api/info | grep -q LedFx; then
         return 0
       fi
       if [ "$(systemctl show ledfx -p NRestarts --value)" != "$restarts" ]; then
@@ -184,16 +197,23 @@ except Exception as error:
     rm -rf "${FORMER_PROGRAM:?}"
   }
 
+  former-program-is-back () {
+    if ! put-former-program-back; then
+      echo "The LedFx that you had could NOT be put back. The reason is above, and the rest of it is in $FORMER_PROGRAM"
+      return 1
+    fi
+    if [ -f "$LEDFX_DIR/bin/ledfx" ]; then
+      echo "The LedFx that you had is back in its place."
+    fi
+  }
+
   # Ctrl-C or a closed terminal. People press Ctrl-C twice: finish this first.
   interrupted () {
     trap '' INT TERM HUP
     echo
     echo "Interrupted: LedFx was NOT installed."
-    put-former-program-back
+    former-program-is-back
     start-service
-    if [ -f "$LEDFX_DIR/bin/ledfx" ]; then
-      echo "The LedFx that you had is back in its place."
-    fi
     exit 130
   }
 
@@ -202,8 +222,9 @@ except Exception as error:
   install-program () {
     local package=ledfx
     # Left by a run that was cut off, before the new program worked
-    if [ -d "$FORMER_PROGRAM" ] && ! program-works 2> /dev/null; then
-      put-former-program-back
+    if [ -d "$FORMER_PROGRAM" ] && ! program-works 2> /dev/null && ! former-program-is-back; then
+      echo "LedFx was NOT installed."
+      return 1
     fi
     if ! rm -rf "${FORMER_PROGRAM:?}"; then
       echo "LedFx was NOT installed. Delete this folder first, with sudo: $FORMER_PROGRAM"
@@ -234,13 +255,10 @@ except Exception as error:
       return 0
     fi
     trap '' INT TERM HUP
-    put-former-program-back
-    trap - INT TERM HUP
     echo
     echo "LedFx was NOT installed. The reason is above."
-    if [ -f "$LEDFX_DIR/bin/ledfx" ]; then
-      echo "The LedFx that you had is back in its place."
-    fi
+    former-program-is-back
+    trap - INT TERM HUP
     python-note
     return 1
   }
@@ -320,10 +338,16 @@ EOF
     local item
     local away
     away=$HOME/ledfx-settings-$(date +%Y%m%d-%H%M%S)
-    mkdir "$away" || return 1
+    if ! mkdir "$away"; then
+      echo "Your settings could NOT be moved. They are still in $LEDFX_DIR, and LedFx uses them."
+      return
+    fi
     for item in "$LEDFX_DIR"/* "$LEDFX_DIR"/.[!.]*; do
       if [ -e "$item" ] && [[ " ${PROGRAM_PARTS[*]} " != *" $(basename "$item") "* ]]; then
-        mv "$item" "$away/"
+        if ! mv "$item" "$away/"; then
+          echo "NOT all of your settings could be moved. What was moved is in $away, the rest is still in $LEDFX_DIR"
+          return
+        fi
       fi
     done
     echo "Your former settings are in $away"
@@ -331,7 +355,7 @@ EOF
 
   fresh-install () {
     if whiptail --defaultno --yesno "Start again without your settings? They are not deleted, but moved to a folder ledfx-settings-... in your home folder." "${r}" "${c}"; then
-      install-ledfx without-settings
+      stop-ledfx-for-new-settings && install-ledfx without-settings
     else
       echo "Nothing was changed."
     fi
@@ -344,7 +368,7 @@ EOF
       echo "Nothing was changed."
       return
     fi
-    stop-service
+    stop-ledfx-for-new-settings || return 1
     mv "$LEDFX_DIR/config.json" "$away" && echo "Your former configuration is now $away"
     start-service
     echo "Relaunch LedFx to rebuild if you aren't using a service. Otherwise you're good to go."
@@ -378,6 +402,14 @@ EOF
   }
 
   menu () {
+    # A small system can be without it, and then there is nothing to choose from.
+    if command -v apt-get > /dev/null && ! command -v whiptail > /dev/null; then
+      sudo apt-get update
+      if ! sudo apt-get install -y whiptail; then
+        echo "This script needs whiptail for its questions. Nothing was changed."
+        return 1
+      fi
+    fi
     if [ -f "$LEDFX_DIR/config.json" ] && [ -d "$LEDFX_DIR/bin" ]; then
 
     INSTALLOPTION=$(

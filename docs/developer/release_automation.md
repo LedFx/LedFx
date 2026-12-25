@@ -84,9 +84,9 @@ to main must not reach them. The docs carry a copy, and Read the Docs moves its 
 newest release: [docs.ledfx.app/en/stable/install.sh](https://docs.ledfx.app/en/stable/install.sh) is that
 release's script, and [latest](https://docs.ledfx.app/en/latest/install.sh) is main's.
 
-**So far `install.ledfx.app` leads to `installers/ledfx-pypi.sh` on the main branch of
-[ledfx-tools](https://github.com/LedFx/ledfx-tools), and that copy counts.** Make each change in both.
-Once a release has the script, the owner changes the redirect at Cloudflare to
+**So far `install.ledfx.app` leads to an older copy, `installers/ledfx-pypi.sh` on the main branch of
+[ledfx-tools](https://github.com/LedFx/ledfx-tools).** That one stays as it is: make changes here. Once a
+release has the script, the owner changes the redirect at Cloudflare to
 `https://docs.ledfx.app/en/stable/install.sh`, and the other copy goes.
 
 CI installs the newest LedFx from PyPI with it in Debian, and updates that to the wheel it has just
