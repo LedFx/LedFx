@@ -527,8 +527,10 @@ class Keybeat2d(Twod, GifBase):
         self.m_draw.text((0, 0), diag_string, fill=color, font=self.font)
 
     def draw(self):
-        if not self.frames:
-            return  # the GIF has not arrived yet: a blank frame
+        if not self.frames:  # the GIF has not arrived yet: a blank frame
+            if self.test:
+                self.draw_test(self.m_draw)
+            return
         beat_kick = False
         skip_beat = False
 
@@ -597,3 +599,6 @@ class Keybeat2d(Twod, GifBase):
 
         if self.deep_diag:
             self.overlay(beat_kick, skip_beat)
+
+        if self.test:
+            self.draw_test(self.m_draw)
