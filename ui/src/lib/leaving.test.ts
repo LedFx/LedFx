@@ -206,6 +206,25 @@ test('a link asks, and a page that the app leaves by itself does not', async () 
 	forget();
 });
 
+test('what takes a while opens its page only for who is still there', async () => {
+	goTo({ name: 'devices' });
+	await shows('devices');
+	const from = router.current;
+	goTo({ name: 'audio' });
+	await shows('audio');
+	goTo({ name: 'log' }, { replace: true, from });
+	goTo({ name: 'log' }, { from });
+	expect([router.current.name, location.hash]).toEqual(['audio', '#/audio']);
+
+	history.back(); // to the same page, but no longer for that
+	await shows('devices');
+	goTo({ name: 'log' }, { replace: true, from });
+	expect(router.current.name).toBe('devices');
+
+	goTo({ name: 'log' }, { replace: true, from: router.current });
+	expect(router.current.name).toBe('log');
+});
+
 test('Back closes the dialog on top, and only then leaves the page', async () => {
 	goTo({ name: 'devices' });
 	await shows('devices');

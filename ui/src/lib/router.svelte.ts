@@ -131,8 +131,14 @@ export function href(address: Address): string {
 /** The pages that need nothing to be named. */
 export const PLAIN_PAGES = ROUTES.filter(({ params }) => !params).map(({ name }) => name);
 
-/** Goes to a page. replace: the one before it is no use to come back to, so nothing is asked. */
-export function goTo(address: Address, { replace = false } = {}): void {
+interface HowToGo {
+	/** The page before it is no use to come back to, so nothing is asked. */
+	replace?: boolean;
+	/** router.current before something that took a while: whoever went elsewhere meanwhile stays there. */
+	from?: Route;
+}
+export function goTo(address: Address, { replace = false, from }: HowToGo = {}): void {
+	if (from && from !== router.current) return;
 	if (replace) router.replace(address);
 	else location.hash = href(address);
 }

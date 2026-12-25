@@ -8,7 +8,7 @@
 	import TypeList from '$lib/components/type-list.svelte';
 	import { formFields, GUIDES } from '$lib/integration-guides';
 	import { m } from '$lib/paraglide/messages.js';
-	import { goTo, href } from '$lib/router.svelte';
+	import { goTo, href, router } from '$lib/router.svelte';
 	import { useLedFx } from '$lib/state/ledfx.svelte';
 	import NotFoundPage from './not-found-page.svelte';
 
@@ -31,8 +31,9 @@
 	let form = $state<SettingsForm>();
 
 	async function add(config: Settings) {
+		const from = router.current;
 		const id = await ledfx.api.addIntegration(type!.id, { ...guide?.start?.(ledfx), ...config });
-		goTo({ name: 'integration', id }, { replace: true });
+		goTo({ name: 'integration', id }, { replace: true, from });
 	}
 </script>
 
