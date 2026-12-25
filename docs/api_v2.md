@@ -1,7 +1,7 @@
 # API v2 reference
 
 LedFx serves a typed REST API under `/api/v2`, next to the v1 API described
-in the other pages of this section. v1 keeps working, and new work goes into v2.
+in the other pages of this section.
 
 - A running LedFx serves the contract, an OpenAPI 3.2 document, at
   `/api/v2/openapi.json`, and this reference at `/api/v2/docs` (for example
@@ -44,15 +44,15 @@ or `reason`.
   value, its `type` is the key of the sentence.
 - What people wrote, such as the names of lights and scenes or the label of a dial, is
   never translated, and neither is what an extension says.
-- `GET /translations` lists the languages that LedFx has, and
+- `GET /translations` lists the languages that LedFx has: so far that is English alone.
   `GET /translations/{language}` has the sentences of one by their keys, also by the
   `type` of an entry in `errors`. Put the `params` in the place of their names in braces.
   Where a sentence depends on a number, it is
   `{"value": "count", "forms": {"one": "…", "other": "…"}}`: take the form by the plural
   category of that value, as `Intl.PluralRules` gives it, or else `other`. The built-in
   colors are there too, `red` as `color_name_red`. What isn't translated is missing.
-- The texts of the settings come translated: `GET /schemas?language=de`, and the same for
-  `/effect-node-types` and `/effect-recipes`. A text without a translation is in English, and
+- `GET /schemas`, `/effect-node-types` and `/effect-recipes` take a `?language=`, such as
+  `de`, for their texts. A text without a translation is in English, and
   all of them are if LedFx doesn't have the language. `de-AT` gets `de`, and `pt`
   gets `pt-BR` if that is the only Portuguese. The header
   `Content-Language` says which one came. An effect's `category` is always in
@@ -63,21 +63,27 @@ or `reason`.
 Every v2 path starts with `/api/v2`. LedFx makes the id of what it stores: a
 kind and ten random characters, such as `vrt_7k2m9x4qwe` for a virtual or
 `dev_0c3r8t5hzn` for a device. An id never changes and says nothing about the
-name. For a virtual, device, scene, playlist, integration, set of pads or DMX
-mapping, an id of another form in a path is a 422.
+name. Take an id as LedFx gives it, and don't build one yourself.
 
-Other ids have forms of their own. A built-in preset, color or gradient has a
-word, such as `reset`, and a Sendspin or Snapcast server an id made from its
-first name. Those of event listeners and jobs look different again. Take an id as LedFx gives it, and don't build or check one yourself.
+Some have a form of their own: a built-in effect or preset has a word, such as
+`rainbow` or `reset`, a Sendspin or Snapcast server an id made from its first name,
+and a job a UUID. In a path, an id of another form is a 422. For an effect, a preset,
+a color, a gradient, a Sendspin or Snapcast server and the `key` of a found device it
+is a 404, as for one that names nothing.
 
 Request bodies are JSON and are checked strictly: unknown keys, wrong types
 (`"0.5"` for a number) and out-of-range values are refused with a 422 problem whose `errors` name each
-field, for example `["body", "config", "max_brightness"]`.
+field, for example `["body", "config", "max_brightness"]`. While a `PATCH` has unknown
+keys, `errors` names only those. A body that is not JSON is a 400, another
+`Content-Type` than `application/json` a 415, and more than 5 MB a 413.
+
+A web page of an origin that LedFx doesn't allow gets a 403
+(`urn:ledfx:problem:forbidden`). The setting `allowed_origins` adds one.
 
 A name has at most 128 characters. LedFx stores it without the spaces around it,
 and refuses one with a control character, such as a line break, with a 422. So it
 does with one that shows nothing: empty, or only spaces and invisible characters.
-Only a DMX mapping needs no name, and there such a one becomes `null`.
+Only in a DMX mapping, which needs no name, such a one becomes `null`.
 
 Virtuals:
 
@@ -155,10 +161,7 @@ Hubs, the bridges and servers that devices are behind:
   `/available-devices` stays with its device.
 - While LedFx can't use a hub, its devices are offline, and their `trouble` has the
   code `hub`. The hub's own `trouble` says why, once for all of them.
-- A hub stays when its last device is deleted here. In v1, which shows no hubs, it
-  goes with that device.
-- Tried with [diyHue](https://github.com/diyhue/diyHue), not yet with a real Hue
-  bridge.
+- A hub stays when its last device is deleted.
 
 Color pads. A pad set has a grid of them, and the virtuals that they all recolor (a
 venue in v1):
@@ -211,8 +214,9 @@ An entry is `{"id", "name", "value", "builtin"}`. A built-in one can't be change
 or deleted (409), and neither can one be deleted that a light, a scene, a preset
 or a saved effect uses. The answer says what uses it, and so does `GET …/usage`
 before anything changes: `{"virtual_ids", "scene_ids", "presets",
-"effect_ids"}`, each preset as `{"effect_id", "preset_id", "name"}`.
-`effect_ids` has the saved effects that draw with it.
+"effect_ids", "playlist_ids"}`, each preset as `{"effect_id", "preset_id", "name"}`.
+`effect_ids` has the saved effects that draw with it. `playlist_ids` is only for
+pictures, and empty here.
 
 A setting of an effect that holds a color or a gradient takes a value (`#ff8800`,
 `linear-gradient(90deg, …)`) or the id of a saved or built-in one
@@ -234,15 +238,15 @@ Playlists:
 | `PATCH /playlist-player` | Pause, or go on: `{"paused": true}` |
 | `POST /playlist-player/stop`, `…/next`, `…/previous` | Stop, or go to the next or the previous scene |
 
-- An empty `items` list is refused with a 422, so no playlist plays every scene
-  by accident. `{"every_scene": true}` drops the items, and `{"items": […]}`
+- A new playlist without `items` is one of every scene. An empty `items` list is a
+  422. In a `PATCH`, `{"every_scene": true}` drops the items, and `{"items": […]}`
   makes it a list again.
 - `missing_scene_ids` names the scenes in `items` that don't exist. When you
   delete a scene, playlists lose it, and one left with no scene is deleted.
 - A new playlist gives each scene 30 seconds, unless you send
   `default_duration_ms` or the item has a `duration_ms`.
-- A time in a request is at most a week, also in `items` you read and send back.
-  A longer one from v1 is shown, and stays as long as you don't send it.
+- A time in a request is from half a second to a week, also in `items` you read and
+  send back. A longer one from v1 is shown, and stays as long as you don't send it.
 - Starting a playlist with no scene to play is a 409, and so is pausing or
   skipping when nothing plays.
 
@@ -268,7 +272,7 @@ Effects, and how people build their own:
 - **A dial's id holds its value.** Under another label the value stays. If a dial
   is gone, or a value is outside its new range, `PUT` mends the stored settings of
   virtuals, scenes and presets in the same step: `"adjusted": [{"kind": "scene",
-  "id": "party"}]`.
+  "id": "scn_5h2k9w7qxc"}]`.
 - **One that a virtual or a scene uses can't be deleted** (409). The answer says
   which.
 - **A 422 names everything that is wrong** with a definition, each with its place:
@@ -280,8 +284,9 @@ Effects, and how people build their own:
   leaves. Everybody else sees the light as before; only `draft` on the virtual says
   that there is one. Nothing of a draft is stored.
 - **A draft ends** `duration_s` seconds after the last `PATCH` that was accepted (5
-  to 300, or 60), so none stays when its client is gone. `PATCH` with `{}` only
-  renews it. A refused `PATCH` changes nothing, and so doesn't renew it either.
+  to 300, and 60 unless you say so), so none stays when its client is gone. `PATCH`
+  with `{}` only renews it. A refused `PATCH` changes nothing, and so doesn't renew it
+  either. There can be 8 drafts at a time: one more is a 409.
 - **Who operates the light gets it:** the draft leaves, and `light_lost` says why.
   A light that is switched off stays dark (`"off"`): switch it on first. Then
   `PATCH` with that light as `virtual_id` shows the draft there again.
@@ -291,9 +296,10 @@ Effects, and how people build their own:
   on when somebody else gets the light. Send a `shape` for a draft that starts
   without a light, or to see it in another one; it counts while the draft is on no
   light. With `null` it keeps the one that it has. A shape is tried out whenever you send
-  it, and refused if it takes too long to draw (422). A definition that only the light can draw in time is taken: after that
-  light the draft isn't drawn, and `problem` says why, until a change that fits. On no
-  light, a draft is drawn only while somebody watches, at most 60 times a second.
+  it, and refused if it takes too long to draw (422). A definition that only the light can
+  draw in time is taken: after that light the draft isn't drawn, and `problem` says why,
+  until a change that fits. On no light, a draft is drawn only while somebody watches, at
+  most 60 times a second.
 - **A definition that fails while it is drawn** gives way to the one before:
   `running_revision` is lower than `revision`, and `problem` says why. If there is
   none before, or it takes too long, the light shows its own effect again. One that
@@ -307,15 +313,7 @@ Effects, and how people build their own:
   is darker than the draft was.
 - **While a draft shows,** an effect with `restore_after_s` is refused (409, "is being
   streamed to") on the light of a whole device that the draft's light uses, as it is
-  while an effect runs there.
-
-System:
-
-| Method and path | What it does |
-|---|---|
-| `GET /system` | The server's name, version and API versions |
-| `GET /system/migration-report` | What the last update of LedFx changed in the config: new ids by old id, new names, and references it removed or kept, each with a code, the kind of thing that is missing, and the current id and name of the thing that has it. `null` when it changed nothing |
-| `PATCH /system/migration-report` | `{"acknowledged": true}`: the user has seen it, so clients show no message about it. The report stays, for clients that store ids |
+  while an effect runs there. A draft on such a light is refused in the same way.
 
 LedFx's own settings:
 
@@ -347,7 +345,7 @@ Pictures:
 | `GET /assets` | List the user's pictures and the built-in ones, or with `?source=user` or `?source=builtin` only those |
 | `GET /assets/accepted-types` | The file types and the size that an upload may have |
 | `POST /assets` | Store a picture: a form (`multipart/form-data`) with the parts `path` (`icons/led.png`) and `file`, up to 10 MB. When the path is taken it gets a free one, such as `icons/led (2).png`: use the `src` of the answer. The part `overwrite=true` replaces the picture instead |
-| `DELETE /assets?path=` | Delete a picture of the user's. Effects that use it lose it |
+| `DELETE /assets?path=` | Delete a picture of the user's, also one that is used. Effects keep its path in their settings, and show their default picture when they start again |
 | `GET /assets/usage?path=` | What uses a picture of the user's, as for a color, and the playlists that have it as their image |
 | `GET /images/content?src=` | The picture as it is stored |
 | `GET /images/thumbnail?src=` | A small copy, `size_px` (128) at its longer side; `dimension` and `animated` change that |
@@ -365,8 +363,9 @@ not in the list: `GET /now-playing` has its `src`. A listed picture also has a
 
 Looking at a picture downloads nothing. LedFx fetches a URL when an effect shows it,
 or when you ask with `POST /image-cache/refresh`, and keeps the picture. Until then
-`GET /images/…` answers 404 for it. LedFx answers 503 when a download, or making
-what was asked for, takes longer than 10 seconds.
+`GET /images/…` answers 404 for it. It fetches from the internet only: to refresh from
+an address in the home network, or from a name that can't be looked up, is a 422. LedFx
+answers 503 when a download, or making what was asked for, takes longer than 10 seconds.
 
 Discovery and jobs:
 
@@ -390,6 +389,8 @@ LedFx itself:
 |---|---|
 | `GET /system` | Which LedFx this is (`id`), the version and build, the Python version, the platform and whether LedFx runs as an app or in a container (for a report), the address, what this LedFx can do, why it is in safe mode, whether the lights are off (`lights_off`) or the sending to them is paused (`sending_paused`), what the silence scene is doing, and whether the silence let go of the lights (`lights_let_go`) |
 | `PATCH /system` | Turn the lights off or on: `{"lights_off": true}`. Pause the sending to them, or go on: `{"sending_paused": true}`. LedFx saves neither |
+| `GET /system/migration-report` | What the last update of LedFx changed in the config: new ids by old id, new names, and references it removed or kept, each with a code, the kind of thing that is missing, and the current id and name of the thing that has it. `null` when it changed nothing |
+| `PATCH /system/migration-report` | `{"acknowledged": true}`: the user has seen it, so clients show no message about it. The report stays, for clients that store ids |
 | `GET /system/update` | Whether there is a newer release. `status` is `turned_off` when the setting `check_for_updates` is off |
 | `GET /system/crash-report-example` | A crash report as LedFx would send it, for an error that did not happen, to show before you ask |
 | `POST /system/shutdown`, `/system/restart` | Stop or restart, at once or after `{"delay_s": 5}` |
@@ -426,15 +427,14 @@ Now playing:
 - `local_players` says whether LedFx asks the media players on this computer what
   they play (Windows and Linux). It is off until the user turns it on, because
   artist and title then go to MusicBrainz to find a cover, also those of a song that
-  Soloist plays. A Sendspin server and Soloist set the track also when it is off, so
-  `false` doesn't mean that nothing plays. It is v1's setting `now_playing_enabled`,
-  which v2's `/config` doesn't have. Where LedFx can't ask the players, as on a Mac,
-  `features.local_players` in `GET /system` is false. The switch then counts only for
-  the covers of Soloist's songs.
+  Soloist plays. A Sendspin server, Soloist and Music Assistant set the track also when it
+  is off, so `false` doesn't mean that nothing plays. Where LedFx can't ask the players,
+  as on a Mac, `features.local_players` in `GET /system` is false. The switch then counts
+  only for the covers of Soloist's songs.
 - The gradient colors every virtual when its `virtual_ids` is `null`. A list
   there names at least one: to color none, send `"enabled": false`. The track
   text and the cover show on the virtuals in their list only, so an empty one
-  means none. (v1 has an empty list for the gradient's every virtual.)
+  means none.
 - `track_text.preset_id` is the `id` of one of `GET /effects/texter2d/presets`,
   or `null` for the effect's own defaults.
 
@@ -482,6 +482,7 @@ Integrations:
 | `DELETE /integrations/{integration_id}` | Delete an integration |
 | `POST /integrations/{integration_id}/devices/{device_id}/set-up` | Sound for WLED: change what a chosen WLED needs before it can follow the sound, and restart it; answers 202 with a job. Only when a person asks for it |
 | `GET /integrations/{integration_id}/speakers` | Music Assistant: the speakers to choose from for the setting `speaker` |
+| `GET`, `PATCH /integrations/{integration_id}/devices/{device_id}/wled-effect` | Sound for WLED: what a chosen WLED shows by itself and which effects it can draw, or choose another for one part of it |
 | `GET`, `POST /integrations/{integration_id}/listeners` | QLC+: list the event listeners, or send values to QLC+ at each event (`{"event_type": "scene_activated", "filters": [{"name": "scene_id", "value": "scn_5h2k9w7qxc"}], "values": [{"widget_id": "3", "action": "press"}, {"widget_id": "4", "value": 128}]}`) |
 | `PATCH`, `DELETE …/listeners/{listener_id}` | QLC+: change only what you send of a listener (`event_type`, `filters`, `values`, `active`), or delete it |
 | `GET …/event-types`, `GET …/widgets` | QLC+: what a listener can listen to, and the widgets it can send to |
@@ -498,11 +499,13 @@ The same goes for a stored integration. One that did load has `"available": true
 In the spec, `DeviceBase` and `IntegrationBase` are what the loaded ones of every type
 have in common.
 
-In safe mode every change that would be saved answers
-409 (`urn:ledfx:problem:safe-mode`); reads keep working, and so do the runtime
-tools that save nothing: clear-effects, flashes, force-color, calibration,
-highlight, fallback (ending a temporary effect), pausing, and activating or
-pinging a device or showing a test pattern on it. Shutdown and restart work too.
+LedFx runs in safe mode when it could not load `config.json`, or not back it up before
+changing it at the start: `config_error` in `GET /system` says why. Then every change
+that would be saved, the start of an effect too, answers 409
+(`urn:ledfx:problem:safe-mode`). Reads keep working, and so does what saves nothing:
+`clear-effects`, `restore-effect`, flashes, `force-color`, calibration, `highlight`,
+drafts, `PATCH /system`, a search, and activating or pinging a device or showing a test
+pattern on it. Shutdown and restart work too, and import and reset end the safe mode.
 
 A shutdown or restart that waits for its `delay_s` can't be called off. A restart
 in the meantime, also that of an import or a reset, drops it.
@@ -511,19 +514,15 @@ Settings schemas, for making forms (`?language=` for [their texts](#texts-for-pe
 
 | Method and path | What it does |
 |---|---|
-| `GET /schemas` | List every settings schema: effects, devices, integrations, audio servers, now playing and LedFx's own config |
-| `GET /schemas/{kind}` | List one kind: `effect`, `device`, `integration`, `audio_server`, `now_playing` or `config` |
+| `GET /schemas` | List every settings schema: effects, devices, integrations, hubs, audio servers, now playing and LedFx's own config |
+| `GET /schemas/{kind}` | List one kind: `effect`, `device`, `integration`, `hub`, `audio_server`, `now_playing` or `config` |
 | `GET /schemas/{kind}/{type}` | Read one, for example `/schemas/effect/rainbow` or `/schemas/config/audio` |
 
 - `schema` is JSON Schema (draft 2020-12), with the settings in the order a form
-  shows them. It is the schema v1 has at `/api/schemas`, but for the audio input,
-  which has `audio_device_id` in place of `audio_device`, for `complex_segments` and
-  the settings of v1's previews, which v2 doesn't have, and for some titles and
-  descriptions, MQTT's `topic`, `x-ledfx-labels`, `x-ledfx-choice-help`,
-  `x-ledfx-leads` and `x-ledfx-percent-of`, which only v2 has. What `x-ledfx-enum-source`, `readOnly` and
-  the frame rate `examples` mean is the same too. `writeOnly` marks a secret,
-  such as a password: `secrets_set` on the device or integration says whether it
-  has a value.
+  shows them. `SchemaNode` in the [reference](#reference) says what each `x-ledfx-…`
+  keyword in it means. `writeOnly` marks a secret, such as a password: `secrets_set` on
+  the device or integration says whether it has a value. A `refresh_rate` has the rates
+  that LedFx's computer can deliver as `examples`.
 - MQTT's `topic` is required, and has no default. Its `examples` has a topic for a
   form to start with. Two LedFx on one broker need two topics: with the same one,
   each overwrites what the other publishes.
@@ -535,15 +534,6 @@ Settings schemas, for making forms (`?language=` for [their texts](#texts-for-pe
   with `if` and `then`, so a validator for JSON Schema 2020-12 checks it; with
   several, `allOf` has one pair for each. A config without the setting is a 422
   at `body.config.<setting>`, together with whatever else is wrong.
-- `x-ledfx-labels` says what people call the values of a choice, by value:
-  `{"span": "One effect across all of them", "copy": "The same on each"}`.
-  `x-ledfx-choice-help` has a line of help for the values that need one.
-- `x-ledfx-leads` marks a switch that the other settings beside it depend on: they
-  only matter while it is on. The silence scene's `enabled` has it.
-- `x-ledfx-percent-of` marks a number that people should see and type as a
-  percentage: a share of a whole, or a strength from nothing to full. It is the value
-  that is 100%. A brightness has 1, so a form shows 0.35 as 35%. The value in a
-  request or an answer stays 0.35, and so do `minimum`, `maximum` and `default`.
 - A plugin type whose schema can't be made, or has a keyword the spec doesn't
   know, is left out, and the log names it.
 - Beside it is what a form needs to know about the settings: `hidden` names those
@@ -554,11 +544,10 @@ Settings schemas, for making forms (`?language=` for [their texts](#texts-for-pe
   takes. For a device or integration, `secret` names its passwords and tokens.
   The `action` of `silence_scene` is one of `oneOf`, and its `discriminator` says
   which one goes with each `type`. Its `x-ledfx-labels` go by `type` too.
-- An integration's `name` is what people call it (v1 has `Home Assistant MQTT`
-  where v2 has `Home Assistant`), and its `summary` says in one sentence what they
-  get from it. `can_add` is false for a type that does nothing until a client does
-  its part, so a client that doesn't should not offer it. The `summary` gives the
-  reason.
+- An integration's `name` is what people call it, and its `summary` says in one
+  sentence what they get from it. `can_add` is false for a type that does nothing until
+  a client does its part, so a client that doesn't should not offer it. The `summary`
+  gives the reason.
 - An integration type's `discoverable_with` names the search that finds what it
   connects to: `mqtt` for `POST /discovery/mqtt`, with the types `mqtt` and
   `mqtt_hass`, and `music-assistant` for `POST /discovery/music-assistant`. It is null
@@ -604,7 +593,7 @@ Settings schemas, for making forms (`?language=` for [their texts](#texts-for-pe
 - Plugin schemas say `additionalProperties: true`, because a stored config may
   hold keys LedFx doesn't know. v2 requests refuse such keys.
 - The answers change only when LedFx or its plugins do. Send the `ETag` back in
-  `If-None-Match` to get a 304 with no body.
+  `If-None-Match` to get a 304 with no body. `GET /translations/{language}` has one too.
 
 Behaviour worth knowing:
 
@@ -684,10 +673,10 @@ Behaviour worth knowing:
   is often one on the same address, at port 1883. Offer both, and let the user
   type an address too. A broker found at port 8883 usually needs `tls: true`, and
   as its `ip_address` the name in its certificate.
-- OpenRGB doesn't announce itself, so no search finds a server: add it with
-  `POST /hubs`, at `127.0.0.1` for the one on LedFx's own machine. The list behind it
-  leaves out the devices that LedFx can't drive: those without LEDs, and those without
-  a direct mode.
+- OpenRGB doesn't announce itself. LedFx finds only a server on its own computer, at the
+  usual port, and lists it in `GET /found-devices`; no `POST /discovery/…` looks for one.
+  Add any other with `POST /hubs`. The list behind it leaves out the devices that LedFx
+  can't drive: those without LEDs, and those without a direct mode.
 - A search for Sendspin servers listens for 3 seconds, and takes 6 at most. It
   adds no server: send the `name` and `server_url` of one it found to
   `POST /sendspin-servers`. `server_id` is the server LedFx already had with
@@ -703,11 +692,6 @@ Behaviour worth knowing:
   `POST /discovery/…` starts a new search. A job that has finished stays as it
   is. One whose `can_cancel` is false, such as the look for a Launchpad, soon
   ends by itself: cancelling it is a 409.
-- v2 shares the server's app-wide origin middleware; there is no separate CORS
-  setup. Its 403 refusals on `/api/v2` are problems too
-  (`urn:ledfx:problem:forbidden`).
-- A request body over the size limit answers 413, and a mutating route that
-  gets a non-JSON body answers 415.
 - `POST /virtuals` takes `segments` beside `config`, so one request makes a
   complete virtual. If any part is refused, no virtual is made.
 - `duplicate` copies a virtual's settings, segments (also those on a device that
@@ -739,7 +723,7 @@ Behaviour worth knowing:
   and send both. A device keeps its secrets, as its address can come from the
   router.
 - An integration's `ip_address` is a host name or an IP address, and nothing
-  else: one with a port, a scheme or a login is a 422. v1 stores such an address;
+  else: one with a port, a scheme or a login is a 422. v1 can store such an address;
   v2 shows its host, or `""` when LedFx can't tell the host from a login. It
   stays until it is changed, so send only the settings that you change.
 - `dmx_paused` keeps the DMX input off the lights, which go on with their
@@ -747,11 +731,10 @@ Behaviour worth knowing:
   Each shows its own pause only, and LedFx keeps it when it restarts. `dmx_mapped`
   on a set of pads and a virtual says whether a DMX input controls it at all, so
   whether a pause does anything.
-- A DMX input's mapping has an id that stays when it is replaced; v1 names it by
-  its place in the list. Its `channels` have names: `button` for a `trigger`, `r`,
-  `g` and `b` for a `color`, and `dimmer` too for a `fixture`. A `PATCH` takes the
-  settings that the mapping's type has. For another type, `PUT` a mapping in its
-  place.
+- A DMX input's mapping has an id that stays when it is replaced. Its `channels` have
+  names: `button` for a `trigger`, `r`, `g` and `b` for a `color`, and `dimmer` too for a
+  `fixture`. A `PATCH` takes the settings that the mapping's type has. For another type,
+  `PUT` a mapping in its place.
 - A mapping that LedFx can't use, which v1 may have stored, shows as
   `{"type": "unusable", "id": "…", "stored": {…}, "errors": […]}`, with the refused
   fields as in a 422, their `loc` from `stored` on: put a usable one in its place,
@@ -764,8 +747,6 @@ Behaviour worth knowing:
 - A change of the mappings tells of the integration, and of each set of pads and
   virtual whose `dmx_mapped` changes. No notice tells of `GET …/dmx`, which changes many
   times a second: `subscribe_dmx` over the websocket follows it.
-- An MQTT integration needs a `topic`: v1 also stores an empty one, which stays
-  until it is changed.
 - An integration that is switched on and can't connect has a `trouble`: a `reason`
   in one sentence for people, `since`, the time it stopped working, and a `code`
   for your program, such as `wrong_login` or `no_answer`. The spec lists the
@@ -788,8 +769,8 @@ Behaviour worth knowing:
   follow the sound: a `state`, and a `reason` for people. LedFx only reads that from
   the WLED, every half a minute while the integration is on. `changes` lists the
   settings that `POST …/devices/{device_id}/set-up` would change (`{"setting": "port",
-  "now": 11988, "then": 11990}`): show them before you offer it. The WLED restarts, which
-  often takes about 20 seconds. Some need minutes to get back into their Wi-Fi: the job waits up
+  "now": 11988, "then": 11990}`): show them before you offer it. The WLED restarts, and
+  some need minutes to get back into their Wi-Fi: the job waits up
   to 10 minutes, and the `state` is `restarting` meanwhile. `set_up_job_id` is the last such
   job, so a client that comes later can follow it too. The WLED then shows what it shows after being switched on: say
   before the press that an unsaved effect or color is gone. LedFx then compares all settings of the WLED with those
@@ -817,7 +798,6 @@ Behaviour worth knowing:
   the WLED shows another effect afterwards, that is a 409. After a 503 the effect can have
   changed all the same: read it again.
 - LedFx asks the WLED each time, so ask when a person opens the list, not every few seconds.
-
 - With `tls: true`, an MQTT or Home Assistant integration connects over TLS, and
   checks the broker's certificate and that it is for the `ip_address`. For a
   broker with an authority of its own, `ca_certificate` is the path of its PEM file
@@ -826,9 +806,7 @@ Behaviour worth knowing:
   again after it `failed`, switch it off and on, or change its settings.
 - A Spotify integration follows [Soloist](https://developer.spotify.com/personal/documentation/soloist),
   Spotify's own speaker program, on LedFx's computer (`soloist --ws 127.0.0.1:9090`):
-  the song is in `GET /now-playing`. In v1, `status` says connected while the
-  integration is on, with Soloist or without, as LedFx's old page follows Spotify by
-  itself.
+  the song is in `GET /now-playing`.
 - A Music Assistant integration follows what plays on the speakers of that server: the song
   is in `GET /now-playing`. It needs an `ip_address` and a long-lived access `token`.
   `speaker` is the id of the one that counts, from `GET …/speakers`. Empty, it is the first
@@ -851,8 +829,7 @@ Behaviour worth knowing:
 - An answer has the `value` or the `action` that was sent, and null for the other.
   It can be sent back as it is. A request with both is a 422.
 - v1 stores a number for every kind of widget, so v2 shows a `value` for what v1
-  made. To a button, 255 is `press` and 0 is `release`. v1 shows an `action` that
-  v2 stored as that number.
+  made. To a button, 255 is `press` and 0 is `release`.
 - `GET …/widgets` asks QLC+ each time: a 409 when the integration is not
   connected, and a 503 when QLC+ does not answer.
 - A device's `online` is false when LedFx last failed to reach it. LedFx only
@@ -892,9 +869,8 @@ Behaviour worth knowing:
   409: pair with the bridge first.
 - An effect setting that names a virtual (blender's `mask`, `foreground` and
   `background`, radial's `source_virtual`) takes the id of a virtual there is,
-  or `""` for none. Any other id is a 422 at `body.config.<setting>`. Settings a
-  request leaves out are not checked. `source_virtual` also takes `unknown`,
-  which was its default.
+  or `""` for none. Any other id is a 422 at `body.config.<setting>`, but for
+  `unknown` in `source_virtual`. Settings a request leaves out are not checked.
 - Responses show stored values even when they lie outside the bounds v2 accepts
   in a request. A `PATCH` holds only the settings it sends to those bounds: a
   stored value beyond them (v1 and old files can store one) is kept and does not
@@ -904,7 +880,7 @@ Behaviour worth knowing:
   client must treat an unknown `type` as `UnknownPlugin` and not fail.
 - `PUT …/calibration` turns calibration on for `duration_s` seconds (1 to 3600), so
   it ends when the client is gone. Send it again to keep it on: the highlight stays.
-  `DELETE` ends it and the highlight. In v1 it lasts until it is turned off.
+  `DELETE` ends it and the highlight.
 - `PUT /devices/{device_id}/test-pattern` shows `parts` in place of what runs on
   the device, also while the lights are off or the sending is paused. `start` and `end` are inclusive and
   numbered as in a virtual's segments, a later part covers an earlier one, and
@@ -937,8 +913,8 @@ Behaviour worth knowing:
   defaults. Every effect type has a built-in preset `reset`, its defaults, so
   `apply-preset` takes the type too. A built-in preset cannot be changed or
   deleted: that is a 409.
-- `save-preset` under the name a preset had before a rename is a 409, as it
-  would make a second preset at its id. `PATCH` the preset by its id instead.
+- `save-preset` goes by the name that a preset has now. Under a name that it had before,
+  it makes a second preset.
 - `PATCH` on a preset merges `config` into its settings: one you leave out keeps
   its value. To replace them all, send every setting, for example the whole
   `config` of the effect a virtual runs.
@@ -961,10 +937,9 @@ Behaviour worth knowing:
   virtual, an effect type or a preset that is gone. A new or changed entry with
   one of these is a 422 at that entry.
 - Creating a scene from what the virtuals run, and a snapshot, save `stop` for a
-  virtual that runs nothing, so starting the scene makes it dark again. (v1 saves
-  `ignore`, which leaves it as it is.) A paused virtual is saved with its effect,
-  and a temporary effect counts as the one it replaced. A snapshot without
-  `virtual_ids` leaves the scene's `ignore` entries as they are.
+  virtual that runs nothing, so starting the scene makes it dark again. A paused virtual
+  is saved with its effect, and a temporary effect counts as the one it replaced. A
+  snapshot without `virtual_ids` leaves the scene's `ignore` entries as they are.
 - A scene is `active` when its virtuals show what it gives them. A virtual that
   is gone does not count, and a scene with no other is never active. One that is
   switched off does not show its effect, so the scene is not active. The
@@ -977,11 +952,11 @@ Behaviour worth knowing:
   or an edit is another one. A radio station tells no length, so its songs start nothing.
 - A pause holds that scene back. A jump past its moment doesn't start it. After a jump
   back it starts again. A step of less than 2 seconds is no jump: players correct their
-  position by that much.
+  position by that much. A moment that you store at the position where the song is starts
+  its scene the next time.
 - A moment of a song has one scene; a second one is a 409. The song and the position of a
   moment stay as they are: for another one, delete it and create a new one.
-- A moment that v1 made has `duration_ms` `null`, and can have an empty `artist`. v1 shows
-  only the moments that have Spotify's id.
+- A moment that v1 made has `duration_ms` `null`, and can have an empty `artist`.
 - `GET …/removal` answers what a `DELETE` would do, and changes nothing. For a
   virtual or a device: the devices and virtuals that go, the virtuals, scenes,
   sets of pads and parts of now playing that change, the DMX mappings that then do
@@ -1004,52 +979,49 @@ Behaviour worth knowing:
 - `PUT …/effect` without a `config` restores the settings the virtual last used
   for the type; if one of them no longer passes the type's checks, that is a 409
   naming the field, and nothing starts.
-
 - `PATCH /config` never restarts LedFx. `restart_required` in its answer says that
   a changed setting (such as `port`) waits for a restart. It stays true for
   later changes too, until LedFx restarts or the setting is back at the value
-  LedFx runs with. Import and reset do restart LedFx by themselves: they answer
-  202 first.
+  that it had when LedFx started. Import and reset do restart LedFx by themselves: they
+  answer 202 first.
 - `audio.audio_device_id` takes the `id` of an input in `GET /audio/devices`, or
   `null` for the default one. An unknown id is a 422 at
   `body.audio.audio_device_id`. The input that is chosen already stays valid while
-  it is unplugged, so a client can send back what it read. v1's index,
-  `audio_device`, is not in v2, nor are the settings of v1's previews.
+  it is unplugged, so a client can send back what it read.
 - `POST /audio/devices/refresh` stops the sound that LedFx hears for a moment, also
   that of a Sendspin or Snapcast server. The chosen input stays chosen, also when
   the system has given it another number.
-- A virtual's `config` has no `complex_segments` in v2. LedFx chooses by itself how
-  it sends the segments; v1 still shows the setting, which changes nothing.
-- An export names the secrets it leaves out in the device or integration they
+- An export names the secrets it leaves out in the hub, device or integration they
   belong to: `"secrets_left_out": ["password"]`. An import puts such a secret back
   when LedFx still has it for the same id, type and address (`ip_address` and
   ports), unless the file switches `tls` off. It lists the others in
-  `secrets_to_enter`, for the user to enter again.
-  An `ip_address` with a login in it is left out the same way: the file has its
+  `secrets_to_enter`, for the user to enter again. For the login of a Hue bridge, that
+  names each device behind it: pair with the bridge again.
+- An `ip_address` with a login in it is left out the same way: the file has its
   host alone, or `""` when LedFx can't tell the host from the login. So is one
   with a path, a query, a fragment or a scheme other than `mqtt`, `mqtts`,
   `ws`, `wss` or `tcp`, which can hold a token. An import to another address
   names `ip_address` when the login of the stored one does not come back.
-  A Sendspin server's `server_url` with a login, a query or a fragment loses
+- A Sendspin server's `server_url` with a login, a query or a fragment loses
   them, and the server is marked; one that is not `ws://` or `wss://` becomes
   `""`. A token in its path, or in `;` parameters there, stays: LedFx needs the
   path to connect. `secrets_to_enter` gives such a server
   `"section": "sendspin_servers"` and `"type": "sendspin"`.
-  Of a device or integration whose type is not installed, the export leaves out
+- Of a device or integration whose type is not installed, the export leaves out
   the whole `config`, as LedFx can't tell what is secret in it.
 - An import never lets anyone new reach LedFx. It keeps LedFx's own `host`,
   `allowed_origins`, `allowed_hosts` and `allow_null_origin`, and
   `settings_kept` names those in which the file differs. `PATCH /config` changes
   them. When `config.json` did not load, LedFx's own `host` is the default, which
   the whole network can reach. So it then takes the file's `host` if that is a
-  loopback address, such as `127.0.0.1`.
+  loopback address, such as `127.0.0.1`. An import also keeps LedFx's own
+  `crash_reports`, and doesn't name it.
 - An import brings the file's integrations, with the servers they connect to, such
   as an MQTT broker. LedFx connects to the enabled ones when it restarts, so a
   client should warn the user about a file from someone else.
 - When `config.json` did not load, LedFx runs on the default settings until an
   import or a reset. `GET /config` shows those, and the export answers 409
   `config-not-loaded`: copy `config.json` itself instead.
-- Import and reset work in safe mode, and end it.
 
 ## The websocket
 
@@ -1060,7 +1032,7 @@ itself go over REST. Every message is a JSON object with a `type`.
 LedFx   {"type": "hello", "client_id": "0f3c…", "api_version": "2.0.0"}
 client  {"type": "subscribe_changes", "id": 1, "resources": ["virtual", "scene"]}
 LedFx   {"type": "ok", "id": 1, "fps": null}
-LedFx   {"type": "changes", "id": 1, "changes": [{"resource": "virtual", "id": "desk", "change": "changed"}]}
+LedFx   {"type": "changes", "id": 1, "changes": [{"resource": "virtual", "id": "vrt_7k2m9x4qwe", "change": "changed"}]}
 client  {"type": "close", "id": 1}
 LedFx   {"type": "ok", "id": 1, "fps": null}
 ```
@@ -1070,19 +1042,22 @@ LedFx   {"type": "ok", "id": 1, "fps": null}
   that. A connection can have 256 of them open.
 - **A message that opens something gets one answer,** `ok` or `error`. An
   `error` has the `id` and the same problem as REST, changes nothing, and
-  leaves the connection open.
+  leaves the connection open. Its `id` is null when the message had none that is valid.
 - **Later versions add messages.** Ignore a `type`, a `resource` or a kind of
   binary message you don't know. LedFx answers a `type` it doesn't know with an
   `error`.
-- **A change notice has no values:** read the resource again. `"id": null` means
-  all of them, or a resource that exists once. For a `preset` the id is the
-  effect type. A scene has a notice too when it becomes `active` or no longer is,
-  a preset when a light begins or ceases to show it, and a device when its
-  `virtual_ids` or `active_virtual_ids` change. LedFx looks for these at most
+- **A change notice has no values:** read the resource again, or drop it when `change` is
+  `removed`. `"id": null` means all of them, or a resource that exists once. For a
+  `preset` the id is the effect type, and for a `schema` it is `effect/` and the id of a
+  saved effect.
+- **Some notices follow from others:** a scene has one too when it becomes `active` or no
+  longer is, a preset when a light begins or ceases to show it, a device when its
+  `virtual_ids` or `active_virtual_ids` change or its hub's `trouble` does, a hub when
+  what LedFx knows of it changes, a set of pads when its `pad_not_shown_on` changes, and an
+  integration when a `lit_by_ledfx` in its `devices` does. LedFx looks for these at most
   four times a second, so they come up to a quarter of a second after the virtual's.
-  What a scene or a virtual shows of a preset follows that preset and has no
-  notice of its own, and neither has the time left of a playlist's scene. Why LedFx
-  switched a virtual off is in its `off_because`.
+- **Some changes have no notice:** what a scene or a virtual shows of a preset, which
+  follows that preset, and the time left of a playlist's scene.
 - **To miss nothing,** subscribe, wait for the `ok`, then read over REST. After
   a reconnect, do that again. While you are connected no notice is lost: those
   that wait for a slow client are merged.
@@ -1117,11 +1092,8 @@ layout gets a kind of its own, which comes only to a client that asks for it whe
 it subscribes. Bytes 1, 6 and 7 are reserved: LedFx sends them as 0, and a client
 ignores what they hold.
 
-The colors are those the lights get. The settings of v1's previews
-(`transmission_mode`, `visualisation_fps`, `visualisation_maxlen` and
-`ui_brightness_boost`) do nothing here, and of v2 only `GET /config/export` has
-them, so that an import brings them back. The setting
-`preview_max_fps` (1 to 120, by default 120) caps the rate of every v2 preview:
+The colors are those the lights get. The setting `preview_max_fps` (1 to 120, by
+default 120) caps the rate of every v2 preview:
 a lower value saves work on a small computer. A preview is never faster than its
 light is drawn, so the `ok` says the lowest of the rate asked for, that setting
 and the light's refresh rate. An effect that takes longer to draw gives fewer
@@ -1134,9 +1106,9 @@ off, the previews show what the effects are at. The preview of a draft has the
 draft's own colors: before the light's brightness, and not turned as the light is.
 
 **Diagnostics** (`subscribe_virtual_diagnostics`) come about once a second while
-the virtual is drawn, for every effect. LedFx measures only while someone
-listens, whatever the effect's setting `diag` says; that is for v1. A light is
-slow when `fps` stays below `target_fps`. If `render_ms_average` is high, its
+the virtual is drawn, for every effect, whatever its setting `diag` says. LedFx
+measures only while someone listens.
+A light is slow when `fps` stays below `target_fps`. If `render_ms_average` is high, its
 own effect is slow; from 25 ms, LedFx draws it on a second thread and
 `slow_lane` is true. If `late_ms_average` is high, its frames wait while LedFx
 draws other lights. `sends_frames` is false while the virtual is drawn for its
@@ -1193,13 +1165,13 @@ network failed can find that its own name is still in use, until LedFx has notic
 the old connection is gone: it tries again for up to about half a minute, or joins with
 `null`.
 
-Sent again with the same id, the message changes the name or the type. Any other message
-with that id ends the membership, as it replaces whatever has the id. The clients that
-said who they are over v1's websocket are in the same list, and v1's `GET /api/clients`
-has those of v2 too.
+Sent again with the same id, the message changes the name or the type. With another id
+it is a 409. Any other message with the first id ends the membership, as it replaces
+whatever has the id. The clients that said who they are over v1's websocket are in the
+same list, and v1's `GET /api/clients` has those of v2 too.
 
 A client that has joined can send the others a message, for example to keep two
-screens on the same scene:
+screens on the same scene (before it has joined, that is a 409):
 
 ```text
 client  {"type": "send_client_message", "id": 3, "topic": "scene_sync", "to": {"mode": "all"}, "payload": {"scene_id": "scn_4f8k2m9x4q"}}
