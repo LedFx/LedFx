@@ -38,6 +38,36 @@ test('a light that is added later gets there too', async ({ page, ledfx }) => {
 	await expect.poll(async () => (await light('Later'))?.entity_id).toBeDefined();
 });
 
+test('a sound server that is added later can be chosen there, until it is removed', async ({
+	page,
+	ledfx
+}) => {
+	const chooser = async () =>
+		(await home.states()).find(({ attributes }) =>
+			attributes.friendly_name?.endsWith('Audio Selector')
+		);
+	const attic = async () =>
+		((await chooser())?.attributes.options as string[] | undefined)?.find((name) =>
+			/attic$/i.test(name)
+		);
+	await ledfx.addDevice('dummy', { name: 'Doorbell', pixel_count: 10 });
+	await connectToBroker(page, 'mqtt_hass');
+	// The lights are the last that LedFx announces: from here on, only a change adds an input.
+	await expect.poll(async () => (await light('Doorbell'))?.entity_id).toBeDefined();
+	expect(await attic()).toBeUndefined();
+
+	const { id } = await ledfx.addSendspin('Attic', 'ws://sendspin:8927/sendspin');
+	await expect.poll(attic).toBeDefined();
+	const option = await attic();
+	await home.act('select', 'select_option', { entity_id: (await chooser())!.entity_id, option });
+	await expect.poll(async () => (await chooser())?.state).toBe(option);
+	const { active_device_index, devices } = await ledfx.call('GET', '/api/audio/devices');
+	expect(devices[active_device_index]).toBe(option);
+
+	await ledfx.call('DELETE', `/api/v2/sendspin-servers/${id}`);
+	await expect.poll(attic).toBeUndefined();
+});
+
 test('Home Assistant gets a light whatever its name is, but not the helpers of a Blender', async ({
 	page,
 	ledfx
