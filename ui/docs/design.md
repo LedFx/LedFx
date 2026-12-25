@@ -253,7 +253,7 @@ Generated, never written by hand. API v2 comes from the spec beside this folder;
 ## 9. How it ships
 
 **LedFx serves the build at `/`.** `npm run build` writes `ledfx/web/`, which is not committed: CI builds it once, for the wheel, the frozen builds and Docker. LedFx serves
-fixed paths only, so it has `index.html`, `static/`, `favicon/`, `manifest.json`, `frontend_config.json` and both service worker files, and routing uses the
+fixed paths only, so it has `index.html`, `static/` (with its icons in `static/icons/`), `manifest.json`, `frontend_config.json` and both service worker files, and routing uses the
 part after `#`. The two service workers only remove themselves and their caches: browsers that used the UI before this one have one that would go
 on serving it.
 

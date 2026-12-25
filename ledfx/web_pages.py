@@ -21,7 +21,7 @@ CLASSIC_FOLDERS = (
     "static/media",
     "modules",
     "fonts",
-    "favicon",  # the new page has the same icons
+    "favicon",
 )
 # What each page has beside its index.html.
 FILES = (

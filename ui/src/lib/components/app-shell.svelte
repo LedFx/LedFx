@@ -160,7 +160,7 @@
 				</div>
 			{:else if ledfx.status === 'reconnecting' || ledfx.error}
 				<div class="grid min-h-[60dvh] place-content-center justify-items-center gap-2 text-center">
-					<BrandMark class="mb-2 size-16" />
+					<BrandMark large class="mb-2 size-16" />
 					<h1 class="text-xl font-semibold">{m.app_shell_no_answer()}</h1>
 					<p class="max-w-prose text-sm text-muted-foreground">
 						{ledfx.error ?? m.app_shell_no_answer_about()}
