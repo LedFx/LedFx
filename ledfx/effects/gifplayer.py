@@ -115,10 +115,11 @@ class GifPlayer(Twod, GifBase):
         )
 
     def draw(self):
-        if not self.frames:
-            return  # the GIF has not arrived yet: a blank frame
-        self.step_gif_if_time_elapsed()
-        self.matrix.paste(self.frame_data)
+        if self.frames:  # none until the GIF arrives: a blank frame
+            self.step_gif_if_time_elapsed()
+            self.matrix.paste(self.frame_data)
+        if self.test:
+            self.draw_test(self.m_draw)
 
     def step_gif_if_time_elapsed(self):
         """
