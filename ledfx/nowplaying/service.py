@@ -297,6 +297,7 @@ class NowPlayingService:
                 NowPlayingMetadataChangedEvent(source.id, metadata.to_dict())
             )
 
+        has_jumped = not track_changed and self._timing_diverged(metadata)
         if track_changed:
             _LOGGER.info(
                 "Track changed: %s - %s - %s",
@@ -311,7 +312,7 @@ class NowPlayingService:
             )
             self._apply_track_text_to_virtuals()
             self._emit_song_detected()
-        elif self._timing_diverged(metadata):
+        elif has_jumped:
             # Same track, but a client extrapolating from the last anchor would
             # now be wrong - a seek, a pause, or a resume. Send a correction.
             self._emit_song_detected()
@@ -321,10 +322,16 @@ class NowPlayingService:
         if track_changed or source_id != shown_before:
             if waiting is not None and waiting.needs_a_lookup:
                 self._art_resolver.on_track_changed(metadata)
-            elif not source.brings_covers and self._cover_fits_track():
+            elif source.brings_covers or self._cover_fits_track():
                 self._art_resolver.forget_track()  # that of the song before
-            elif not source.brings_covers:
+            else:
                 self._look_for_a_cover(source, metadata)
+        elif (
+            has_jumped
+            and self._art_resolver.got_no_answer
+            and not self._cover_fits_track()
+        ):
+            self._look_for_a_cover(source, metadata)
 
         self._show_what_plays_elsewhere()
         return track_changed

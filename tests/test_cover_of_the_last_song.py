@@ -8,6 +8,7 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
+from ledfx.nowplaying.album_art.base import SearchFailed
 from ledfx.nowplaying.album_art.musicbrainz import MusicBrainzArtProvider
 from ledfx.nowplaying.models import TrackMetadata
 from ledfx.nowplaying.providers.soloist import (
@@ -101,6 +102,115 @@ async def test_a_podcast_does_not_get_the_cover_that_a_song_waits_for(
         await is_over.wait()
     assert not may_answer.is_set()
     assert not has_cover(core)
+
+
+async def test_the_next_track_ends_the_search_for_a_players_cover(
+    core: MagicMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Windows can take its time to give the cover of the next one."""
+    has_begun, is_over = asyncio.Event(), asyncio.Event()
+
+    async def slow_search(self: MusicBrainzArtProvider, track: TrackMetadata) -> None:
+        has_begun.set()
+        try:
+            await asyncio.Event().wait()
+        finally:
+            is_over.set()
+
+    monkeypatch.setattr(MusicBrainzArtProvider, "resolve", slow_search)
+    core.now_playing.set_metadata("smtc", TrackMetadata("smtc", title="First"))
+    core.now_playing.request_album_art_lookup("smtc")  # Windows had none
+    async with asyncio.timeout(5):
+        await has_begun.wait()
+
+    core.now_playing.set_metadata("smtc", TrackMetadata("smtc", title="Second"))
+    async with asyncio.timeout(1):
+        await is_over.wait()
+
+
+def is_refused(core: MagicMock, monkeypatch: pytest.MonkeyPatch) -> AsyncMock:
+    """MusicBrainz gives no answer from now on."""
+    search = AsyncMock(side_effect=SearchFailed("It is too busy"))
+    monkeypatch.setattr(MusicBrainzArtProvider, "resolve", search)
+    return search
+
+
+async def tell(
+    core: MagicMock, source: str, position: float, playing: bool = True
+) -> None:
+    """The player tells of its song, and a search that this starts ends."""
+    track = TrackMetadata(source, title="Song", position=position, playing=playing)
+    is_new = core.now_playing.set_metadata(source, track)
+    if is_new and source == "smtc":  # Windows has no cover for it
+        core.now_playing.request_album_art_lookup(source)
+    resolver = core.now_playing._art_resolver
+    await until(lambda: resolver._resolve_task is None)
+
+
+@pytest.mark.parametrize("source", ["mpris", "spotify", "smtc"])
+async def test_a_refused_search_is_made_again_at_a_pause_or_a_seek(
+    core: MagicMock, monkeypatch: pytest.MonkeyPatch, source: str
+) -> None:
+    search = is_refused(core, monkeypatch)
+    await tell(core, source, 10)
+    assert search.await_count == 1
+    for tick in (10.1, 10.2, 10.3):
+        await tell(core, source, tick)
+    assert search.await_count == 1
+
+    await tell(core, source, 10.3, playing=False)
+    assert search.await_count == 2
+    await tell(core, source, 10.3)
+    assert search.await_count == 3
+    search.side_effect = None
+    search.return_value = None  # an answer: there is no cover
+    await tell(core, source, 90)
+    assert search.await_count == 4
+    await tell(core, source, 10)
+    assert search.await_count == 4
+
+
+async def test_a_seek_does_not_start_a_second_search_beside_the_first(
+    core: MagicMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    search = is_refused(core, monkeypatch)
+    await tell(core, "mpris", 10)
+    search.side_effect = asyncio.Event().wait
+    for position in (50, 90, 130):
+        track = TrackMetadata("mpris", title="Song", position=position, playing=True)
+        core.now_playing.set_metadata("mpris", track)
+        await asyncio.sleep(0.01)
+    assert search.await_count == 2
+
+
+async def test_a_refused_search_is_not_made_again_with_the_switch_off(
+    core: MagicMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    search = is_refused(core, monkeypatch)
+    await tell(core, "spotify", 10)
+    core.settings.update({"now_playing_enabled": False})
+    await tell(core, "spotify", 10, playing=False)
+    assert search.await_count == 1
+
+
+async def test_a_refused_search_is_not_made_again_for_a_server_with_its_own_covers(
+    core: MagicMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    search = is_refused(core, monkeypatch)
+    await tell(core, "mpris", 10)
+    for position in (10, 90):
+        await tell(core, "sendspin", position)
+    assert search.await_count == 1
+
+
+async def test_a_refused_search_is_not_made_again_once_there_is_a_cover(
+    core: MagicMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    search = is_refused(core, monkeypatch)
+    await tell(core, "smtc", 10)
+    assert show_cover(core.now_playing, "smtc", png_bytes(4, 4), "image/png")
+    await tell(core, "smtc", 90)
+    assert search.await_count == 1
 
 
 async def test_a_song_gets_its_cover_back_after_a_server_has_played(

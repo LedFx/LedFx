@@ -10,16 +10,17 @@ No API keys or user accounts required.
 import asyncio
 import logging
 import re
-import urllib.parse
+from asyncio import sleep
 from dataclasses import dataclass
 from difflib import SequenceMatcher
 from functools import partial
+from time import monotonic
 
 import aiohttp
 
 from ledfx.errors import LedFxError
 from ledfx.loop_thread import on_a_daemon_thread
-from ledfx.nowplaying.album_art.base import AlbumArtProvider
+from ledfx.nowplaying.album_art.base import AlbumArtProvider, SearchFailed
 from ledfx.nowplaying.models import TrackMetadata
 from ledfx.nowplaying.normalise import (
     _clean_spaces,
@@ -27,7 +28,9 @@ from ledfx.nowplaying.normalise import (
     normalise_album,
     normalise_artist,
     normalise_title,
+    without_channel_words,
 )
+from ledfx.utilities.security_utils import error_for_log
 from ledfx.utils import download_picture
 
 _LOGGER = logging.getLogger(__name__)
@@ -43,8 +46,18 @@ _CAA_FRONT_URL = "https://coverartarchive.org/release/{mbid}/front-500"
 # https://musicbrainz.org/doc/MusicBrainz_API/Rate_Limiting
 _USER_AGENT = "LedFx/1.0 (https://github.com/LedFx/LedFx)"
 
-# Maximum number of recording results to inspect per search query
-_MAX_RECORDINGS = 10
+# The most that MusicBrainz gives for one query. Many versions of a song have the same
+# score there, so among the first ten there may be only live ones and compilations.
+_MAX_RECORDINGS = 100
+
+# MusicBrainz allows one request a second. A little more, as some take longer to get there.
+_SECONDS_BETWEEN_SEARCHES = 1.1
+# It says "currently busy" to more than every second request at times, and to wait one
+# second. LedFx asks five times, and waits at least this long after each refusal. The
+# last wait is for the next song.
+_WAITS_WHEN_BUSY_S = (2, 5, 10, 15, 5)
+# With a longer wait than this, there is no cover for now.
+_LONGEST_WAIT_S = 30
 
 # Maximum number of scored release candidates to try against Cover Art Archive
 _MAX_RELEASE_CANDIDATES = 20
@@ -108,6 +121,8 @@ class _ReleaseCandidate:
     release_title: str
     recording_id: str
     reason: str
+    # The search can end with it.
+    is_good: bool
 
 
 @dataclass(frozen=True, slots=True)
@@ -367,6 +382,68 @@ def _release_score(
     return score, ",".join(reasons)
 
 
+def _is_good_match(recording: dict, release: dict, artist: str, title: str) -> bool:
+    """Whether this is the song itself, on a release of the artist's own."""
+    recording_title = recording.get("title") or ""
+    names = (
+        recording_title,
+        recording.get("disambiguation"),
+        release.get("title"),
+    )
+    return (
+        bool(artist and title)
+        and _normalise_compare(recording_title) == _normalise_compare(title)
+        and _normalise_compare(_artist_credit_text(release))
+        == _normalise_compare(artist)
+        and recording.get("video") is not True
+        and not any(_contains_bad_variant(name) for name in names)
+        and not _release_group_types(release) & _SCORING_RULES.bad_release_types
+    )
+
+
+def _rank_releases(
+    recordings: list[dict], artist: str, title: str, album: str | None
+) -> list[_ReleaseCandidate]:
+    """The releases that these recordings are on, the most promising first.
+
+    MusicBrainz' own order is not good enough for cover art. For example, a DJ
+    compilation or remix can appear before the canonical single."""
+    credited = {_normalise_compare(_artist_credit_text(found)) for found in recordings}
+    if _normalise_compare(artist) not in credited:
+        artist = without_channel_words(artist)
+
+    candidates_by_release: dict[str, _ReleaseCandidate] = {}
+
+    for recording in recordings:
+        base_score, base_reasons = _recording_score(recording, artist, title)
+
+        for release in recording.get("releases") or []:
+            mbid = release.get("id")
+            if not mbid:
+                continue
+
+            score, reason = _release_score(
+                release, base_score, base_reasons, artist, title, album
+            )
+            current = candidates_by_release.get(mbid)
+            if current is None or score > current.score:
+                candidates_by_release[mbid] = _ReleaseCandidate(
+                    score=score,
+                    mbid=mbid,
+                    recording_title=recording.get("title") or "",
+                    release_title=release.get("title") or "",
+                    recording_id=recording.get("id") or "",
+                    reason=reason,
+                    is_good=_is_good_match(recording, release, artist, title),
+                )
+
+    return sorted(
+        candidates_by_release.values(),
+        key=lambda candidate: candidate.score,
+        reverse=True,
+    )
+
+
 def _dedupe_preserve_order(values: list[str]) -> list[str]:
     """Remove duplicate strings while preserving order."""
     seen: set[str] = set()
@@ -390,7 +467,11 @@ def _mb_quote(value: str) -> str:
 
 
 class MusicBrainzArtProvider(AlbumArtProvider):
-    """Resolve album art via MusicBrainz recording search + Cover Art Archive."""
+    """Resolve album art via MusicBrainz recording search + Cover Art Archive.
+    Loop only, and one search at a time: AlbumArtResolver sees to that."""
+
+    def __init__(self) -> None:
+        self._may_ask_at = 0.0  # MusicBrainz, for whatever song
 
     async def resolve(self, metadata: TrackMetadata) -> bytes | None:
         artist = normalise_artist(metadata.artist, metadata.title)
@@ -407,16 +488,44 @@ class MusicBrainzArtProvider(AlbumArtProvider):
             album,
         )
 
-        candidates = await self._search_release_candidates(artist, title, album)
-        if not candidates:
-            _LOGGER.debug(
-                "MusicBrainz: no recordings found for artist=%r title=%r",
-                artist,
-                title,
-            )
-            return None
+        recordings: dict[str, dict] = {}
+        tried: set[str] = set()
+        candidates: list[_ReleaseCandidate] = []
+        failure: SearchFailed | None = None
 
-        for candidate in candidates[:_MAX_RELEASE_CANDIDATES]:
+        for query in self._build_queries(artist, title, album):
+            try:
+                found = await self._search_recordings(query)
+            except SearchFailed as error:
+                failure = error
+                break
+            for recording in found:
+                if recording_id := recording.get("id"):
+                    recordings.setdefault(recording_id, recording)
+            # Hundreds of releases: that would hold the loop for too long.
+            candidates = await asyncio.to_thread(
+                _rank_releases, list(recordings.values()), artist, title, album
+            )
+            good = [candidate for candidate in candidates if candidate.is_good]
+            if cover := await self._first_cover(good, tried):
+                return cover
+
+        cover = await self._first_cover(candidates, tried)
+        if cover is None and failure is not None:
+            raise failure
+        return cover
+
+    async def _first_cover(
+        self, candidates: list[_ReleaseCandidate], tried: set[str]
+    ) -> bytes | None:
+        """The cover of the first of these releases that has one. Those tried before
+        are left out."""
+        for candidate in candidates:
+            if candidate.mbid in tried:
+                continue
+            if len(tried) >= _MAX_RELEASE_CANDIDATES:
+                return None
+            tried.add(candidate.mbid)
             _LOGGER.debug(
                 "MusicBrainz: trying cover candidate score=%.1f release=%s "
                 "recording=%r release_title=%r reason=%s",
@@ -426,104 +535,28 @@ class MusicBrainzArtProvider(AlbumArtProvider):
                 candidate.release_title,
                 candidate.reason,
             )
-
-            data = await self._fetch_cover_art(candidate.mbid)
-            if data:
+            if data := await self._fetch_cover_art(candidate.mbid):
                 _LOGGER.info(
-                    "MusicBrainz: resolved artwork for artist=%r title=%r "
-                    "(release %s score %.1f)",
-                    artist,
-                    title,
+                    "MusicBrainz: found the cover of %r (release %s, score %.1f)",
+                    candidate.recording_title,
                     candidate.mbid,
                     candidate.score,
                 )
                 return data
-
-        _LOGGER.debug(
-            "MusicBrainz: cover art not found for artist=%r title=%r",
-            artist,
-            title,
-        )
         return None
-
-    async def _search_release_candidates(
-        self, artist: str, title: str, album: str | None
-    ) -> list[_ReleaseCandidate]:
-        """Query MusicBrainz and return scored release candidates.
-
-        MusicBrainz result order is not good enough for cover art. For example,
-        a DJ compilation or remix can appear before the canonical single. This
-        method collects all release candidates from several lightweight queries
-        and sorts them before any Cover Art Archive fetches happen.
-        """
-        recordings: list[dict] = []
-
-        for query in self._build_queries(artist, title, album):
-            data = await self._search_recordings(query)
-            for recording in data:
-                rid = recording.get("id")
-                if rid and not any(
-                    existing.get("id") == rid for existing in recordings
-                ):
-                    recordings.append(recording)
-
-        candidates_by_release: dict[str, _ReleaseCandidate] = {}
-
-        for recording in recordings:
-            base_score, base_reasons = _recording_score(recording, artist, title)
-            recording_title = recording.get("title") or ""
-            recording_id = recording.get("id") or ""
-
-            for release in recording.get("releases") or []:
-                mbid = release.get("id")
-                if not mbid:
-                    continue
-
-                release_title = release.get("title") or ""
-                score, reason = _release_score(
-                    release,
-                    base_score,
-                    base_reasons,
-                    artist,
-                    title,
-                    album,
-                )
-
-                candidate = _ReleaseCandidate(
-                    score=score,
-                    mbid=mbid,
-                    recording_title=recording_title,
-                    release_title=release_title,
-                    recording_id=recording_id,
-                    reason=reason,
-                )
-
-                current = candidates_by_release.get(mbid)
-                if current is None or candidate.score > current.score:
-                    candidates_by_release[mbid] = candidate
-
-        candidates = list(candidates_by_release.values())
-
-        candidates.sort(key=lambda candidate: candidate.score, reverse=True)
-
-        _LOGGER.debug(
-            "MusicBrainz: built %d scored release candidates for artist=%r title=%r",
-            len(candidates),
-            artist,
-            title,
-        )
-
-        return candidates
 
     def _build_queries(self, artist: str, title: str, album: str | None) -> list[str]:
         """Build MusicBrainz recording search queries from strict to loose."""
         queries: list[str] = []
+        by_artist = f'artistname:"{_mb_quote(artist)}"'
+        if (name := without_channel_words(artist)) != artist:
+            by_artist = f'({by_artist} OR artistname:"{_mb_quote(name)}")'
 
         parts: list[str] = []
         if title:
             parts.append(f'recording:"{_mb_quote(title)}"')
         if artist:
-            parts.append(f'artistname:"{_mb_quote(artist)}"')
+            parts.append(by_artist)
         if album:
             parts.append(f'release:"{_mb_quote(album)}"')
         if parts:
@@ -534,7 +567,7 @@ class MusicBrainzArtProvider(AlbumArtProvider):
         if title:
             parts.append(f'recording:"{_mb_quote(title)}"')
         if artist:
-            parts.append(f'artistname:"{_mb_quote(artist)}"')
+            parts.append(by_artist)
         if parts:
             queries.append(" AND ".join(parts))
 
@@ -543,7 +576,7 @@ class MusicBrainzArtProvider(AlbumArtProvider):
         if title:
             parts.append(title)
         if artist:
-            parts.append(f'artistname:"{_mb_quote(artist)}"')
+            parts.append(by_artist)
         if parts:
             queries.append(" AND ".join(parts))
 
@@ -557,43 +590,51 @@ class MusicBrainzArtProvider(AlbumArtProvider):
         return _dedupe_preserve_order(queries)
 
     async def _search_recordings(self, query: str) -> list[dict]:
-        """Run a single MusicBrainz recording search query."""
-        params = {
-            "query": query,
-            "fmt": "json",
-            "limit": str(_MAX_RECORDINGS),
-        }
+        """Run a single MusicBrainz recording search query, again when MusicBrainz is
+        too busy. Raises SearchFailed when it gives no answer."""
+        for wait_s in _WAITS_WHEN_BUSY_S:
+            await self._wait_for_turn()
+            _LOGGER.debug("MusicBrainz: search query=%r", query)
+            try:
+                async with (
+                    aiohttp.ClientSession() as session,
+                    session.get(
+                        _MB_SEARCH_URL,
+                        params={
+                            "query": query,
+                            "fmt": "json",
+                            "limit": str(_MAX_RECORDINGS),
+                        },
+                        headers={
+                            "User-Agent": _USER_AGENT,
+                            "Accept": "application/json",
+                        },
+                        timeout=aiohttp.ClientTimeout(total=_SEARCH_TIMEOUT),
+                    ) as resp,
+                ):
+                    if resp.status == 200:
+                        data = await resp.json(content_type=None)
+                        return data.get("recordings") or []
+                    status = resp.status
+                    retry_after = resp.headers.get("Retry-After", "")
+            except Exception as exc:
+                reason = error_for_log(exc) or type(exc).__name__
+                raise SearchFailed(f"No answer from MusicBrainz: {reason}") from exc
 
-        url = _MB_SEARCH_URL + "?" + urllib.parse.urlencode(params)
+            _LOGGER.debug("MusicBrainz: HTTP %d for query=%r", status, query)
+            if status != 429 and status < 500:
+                return []  # it doesn't take this query
+            asked_to_wait_s = int(retry_after) if retry_after.isdecimal() else 0
+            self._may_ask_at = monotonic() + max(wait_s, asked_to_wait_s)
+        raise SearchFailed("MusicBrainz is too busy")
 
-        _LOGGER.debug("MusicBrainz: search query=%r", query)
-
-        try:
-            async with (
-                aiohttp.ClientSession() as session,
-                session.get(
-                    url,
-                    headers={
-                        "User-Agent": _USER_AGENT,
-                        "Accept": "application/json",
-                    },
-                    timeout=aiohttp.ClientTimeout(total=_SEARCH_TIMEOUT),
-                    allow_redirects=True,
-                ) as resp,
-            ):
-                if resp.status != 200:
-                    _LOGGER.debug(
-                        "MusicBrainz search returned HTTP %d for query=%r",
-                        resp.status,
-                        query,
-                    )
-                    return []
-                data = await resp.json(content_type=None)
-        except Exception as exc:  # noqa: BLE001
-            _LOGGER.warning("MusicBrainz search failed for query=%r: %s", query, exc)
-            return []
-
-        return data.get("recordings") or []
+    async def _wait_for_turn(self) -> None:
+        wait_s = self._may_ask_at - monotonic()
+        if wait_s > _LONGEST_WAIT_S:
+            raise SearchFailed(f"MusicBrainz wants no request for {wait_s:.0f} s")
+        if wait_s > 0:
+            await sleep(wait_s)
+        self._may_ask_at = monotonic() + _SECONDS_BETWEEN_SEARCHES
 
     async def _fetch_cover_art(self, mbid: str) -> bytes | None:
         """Fetch the front cover for a release from Cover Art Archive."""

@@ -3,12 +3,12 @@
 import asyncio
 import threading
 from pathlib import Path
-from unittest.mock import MagicMock
+from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
 from ledfx.assets import StagedAsset
-from ledfx.nowplaying.album_art.base import AlbumArtProvider
+from ledfx.nowplaying.album_art.base import AlbumArtProvider, SearchFailed
 from ledfx.nowplaying.album_art.resolver import AlbumArtResolver
 from ledfx.nowplaying.models import ArtworkReference, NowPlayingState, TrackMetadata
 from ledfx.nowplaying.service import NowPlayingService, PreparedArtwork
@@ -86,6 +86,23 @@ async def test_a_forgotten_track_is_looked_up_again(
     await _let_tasks_run()
     assert provider.started == ["A", "A"]
     resolver.cancel_pending()
+
+
+@pytest.mark.parametrize(
+    ("failure", "times"), [(SearchFailed("It is too busy"), 2), (None, 1)]
+)
+async def test_only_a_search_with_an_answer_is_remembered(
+    service: MagicMock, failure: SearchFailed | None, times: int
+) -> None:
+    """Without one, the same song can ask again."""
+    provider = MagicMock(spec=AlbumArtProvider)
+    provider.resolve = AsyncMock(return_value=None, side_effect=failure)
+    resolver = AlbumArtResolver([provider], service, asyncio.get_running_loop())
+    for _ in range(2):
+        resolver.on_track_changed(_track("A"))
+        await _let_tasks_run()
+    assert provider.resolve.await_count == times
+    assert service.drop_the_last_tracks_cover.call_count == times
 
 
 async def test_a_cover_is_prepared_off_the_loop_and_published_on_it(

@@ -5,11 +5,14 @@ from abc import ABC, abstractmethod
 from ledfx.nowplaying.models import TrackMetadata
 
 
+class SearchFailed(Exception):
+    """The search got no answer: whether there is a cover is not known."""
+
+
 class AlbumArtProvider(ABC):
     """Asynchronously resolve album art from track metadata.
 
-    Implementations should be stateless where possible.  All network
-    failures must be caught internally and returned as ``None``.
+    Implementations should be stateless where possible.
     """
 
     @abstractmethod
@@ -22,5 +25,8 @@ class AlbumArtProvider(ABC):
         Returns:
             Raw image bytes (JPEG, PNG, etc.) or None if the provider
             could not find artwork.
+
+        Raises:
+            SearchFailed: If the provider can't be reached, or is too busy.
         """
         ...
