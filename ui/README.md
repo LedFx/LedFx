@@ -8,7 +8,7 @@ It has lights, effects, presets, scenes, playlists, color pads, sound, devices, 
 
 ## Run it
 
-You need Node 24.2 or newer, and `uv sync` in the folder above.
+You need Node.js 24.2 or newer, and LedFx's own packages in `.venv` in the folder above: see [Development setup](https://docs.ledfx.app/en/latest/developer/developer.html). On Windows, do it in WSL: the scripts here look for Python where Linux and macOS have it.
 
 ```sh
 npm ci
