@@ -20,6 +20,7 @@ from typing_extensions import override
 
 from ledfx import messages
 from ledfx.api.jsonutil import dumps
+from ledfx.audio_inputs import WEB_AUDIO
 from ledfx.color import coerce_color, parse_color
 from ledfx.configuration.fields import (
     HIDDEN,
@@ -427,8 +428,11 @@ class MQTT_HASS(Integration):
             )
             if found is not None:
                 index = found.index
-            elif self._ledfx.audio_service.source is None:
-                # With a source, the stored index is that of the stand-in.
+            elif self._ledfx.audio_service.source is None or name.startswith(
+                f"{WEB_AUDIO}:"
+            ):
+                # With a source, a sound card's stored index is that of the
+                # stand-in. A browser that left leaves another input there.
                 index = None
         device_name = "None"
         if index is not None:

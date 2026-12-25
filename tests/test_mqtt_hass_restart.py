@@ -783,3 +783,20 @@ async def test_the_stand_in_of_an_absent_input_is_published() -> None:
         await asyncio.sleep(0.001)
 
     assert audio_select(client) == (["ALSA: other", "ALSA: line"], "ALSA: line")
+
+
+async def test_a_browser_that_left_is_not_published_as_another_input() -> None:
+    """Its stored index now holds the next input of the list."""
+    core, _integration, client = connected("ha")
+    give_audio_source(core, MagicMock(spec=AudioAnalysisSource))
+    core.config.audio = core.config.audio.model_copy(
+        update={"audio_device": 1, "audio_device_name": "WEB AUDIO: phone"}
+    )
+    client.reset_mock()
+
+    inputs = {0: "ALSA: mic", 1: "WEB AUDIO: tablet"}
+    with patch.object(AudioInputSource, "input_devices", return_value=inputs):
+        core.events.fire_event(AudioDeviceListChangedEvent())
+        await asyncio.sleep(0.001)
+
+    assert audio_select(client) == (["ALSA: mic", "WEB AUDIO: tablet"], "None")
