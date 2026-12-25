@@ -2,7 +2,7 @@
 <script lang="ts">
 	import { m } from '$lib/paraglide/messages.js';
 	import type { Scene } from '$lib/api/types';
-	import { goTo } from '$lib/router.svelte';
+	import { goTo, router } from '$lib/router.svelte';
 	import { useLedFx } from '$lib/state/ledfx.svelte';
 	import { byName } from '$lib/text';
 	import NameAndPick from './name-and-pick.svelte';
@@ -11,9 +11,10 @@
 	const ledfx = useLedFx();
 
 	async function save(name: string, scenes: Scene[]) {
+		const from = router.current;
 		const items = scenes.map(({ id }) => ({ scene: id, seconds: null }));
 		const id = await ledfx.api.savePlaylist({ name, items });
-		goTo({ name: 'playlist', id });
+		goTo({ name: 'playlist', id }, { from });
 	}
 </script>
 

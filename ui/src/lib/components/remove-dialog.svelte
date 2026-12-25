@@ -3,7 +3,7 @@
 	import type { Snippet } from 'svelte';
 	import { toast } from 'svelte-sonner';
 	import { m } from '$lib/paraglide/messages.js';
-	import { goTo } from '$lib/router.svelte';
+	import { goTo, router } from '$lib/router.svelte';
 	import ConfirmDialog from './confirm-dialog.svelte';
 
 	interface Props {
@@ -33,8 +33,9 @@
 	async function confirm() {
 		// Both gone from the page once it is removed.
 		const [removed, then] = [name, next];
+		const from = router.current;
 		await remove();
-		if (then) goTo(then, { replace: true });
+		if (then) goTo(then, { replace: true, from });
 		toast.success(m.remove_done({ name: removed }));
 	}
 </script>

@@ -4,7 +4,7 @@
 	import { arrange } from '$lib/layout/change';
 	import { toSegments } from '$lib/layout/layout';
 	import { m } from '$lib/paraglide/messages.js';
-	import { goTo } from '$lib/router.svelte';
+	import { goTo, router } from '$lib/router.svelte';
 	import { useLedFx } from '$lib/state/ledfx.svelte';
 	import { byName } from '$lib/text';
 	import Checklist from './checklist.svelte';
@@ -43,11 +43,12 @@
 		const segments = asPicture
 			? toSegments(layout, (device) => ledfx.pixelsOf(device))
 			: chosen.map(({ id }) => ledfx.wholeOf(id));
+		const from = router.current;
 		const id = await ledfx.api.addVirtual(name, segments, {
 			rows: asPicture ? layout.down : 1,
 			mapping: way === 'each' ? 'copy' : 'span'
 		});
-		goTo({ name: asPicture ? 'light-layout' : 'light', id });
+		goTo({ name: asPicture ? 'light-layout' : 'light', id }, { from });
 	}
 </script>
 
