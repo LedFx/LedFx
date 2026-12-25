@@ -61,6 +61,16 @@ test('LedFx knows the song on another speaker of Music Assistant, and pauses it'
 	await expect.poll(state).toBe('playing');
 });
 
+/** Which of its three lamps a pixel shows most of. */
+function strongest(color: string): string {
+	const [red = 0, green = 0, blue = 0] = [1, 3, 5].map((at) =>
+		parseInt(color.slice(at, at + 2), 16)
+	);
+	const most = Math.max(red, green, blue);
+	if (most === 0) return 'dark';
+	return most === green ? 'green' : most === red ? 'red' : 'blue';
+}
+
 test('the lights take the colors of the cover that shows when that is switched on', async ({
 	page,
 	ledfx,
@@ -79,7 +89,10 @@ test('the lights take the colors of the cover that shows when that is switched o
 	const colors = page.getByRole('region', { name: 'Colors from the cover' }).getByRole('switch');
 	try {
 		await colors.click();
-		await expect.poll(async () => (await wall.pixels('ddp')).includes(GREEN)).toBe(false);
+		// The cover is red on the left and blue on the right.
+		await expect
+			.poll(async () => [...new Set((await wall.pixels('ddp')).map(strongest))].toSorted())
+			.toEqual(['blue', 'red']);
 	} finally {
 		const config = { gradient: { enabled: false } };
 		await ledfx.call('PATCH', '/api/v2/now-playing', { config });

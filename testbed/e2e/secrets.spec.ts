@@ -60,8 +60,8 @@ for (const paired of PAIRED)
 		const all = await ledfx.call('GET', '/api/v2/config/export?include_secrets=true');
 		const secrets = [...new Set([...secretsIn(all), 'open-sesame', KEY])];
 		console.log(`  ${secrets.length} different secrets`);
-		// The password of the broker, the login, and what the device gave.
-		expect(secrets.length).toBeGreaterThanOrEqual(3);
+		// The password of the broker, the login, the key in the path, and what the device gave.
+		expect(secrets.length).toBeGreaterThanOrEqual(4);
 		for (const each of ['open-sesame', KEY]) expect(JSON.stringify(all)).toContain(each);
 
 		const exported = await ledfx.call('GET', '/api/v2/config/export');
