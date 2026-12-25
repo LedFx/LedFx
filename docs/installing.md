@@ -145,7 +145,8 @@ Installed with uv, it hears only microphones and other inputs. A
     $ uv tool install --python 3.12 ledfx
     ```
 
-    With Python 3.13 or 3.14, a part of LedFx would have to be compiled.
+    Leave `--python 3.12` in. Without it, uv may take a Python that is too new for LedFx, or 3.11, with
+    which LedFx can't get the sound from Music Assistant.
 
 3.  Start LedFx. Its page opens in your browser:
 
@@ -167,7 +168,8 @@ To have it start with the computer, see
 This is for LedFx 3.0.0 and newer. LedFx 2.2.1 needs a C compiler as well, also on Windows and a Mac:
 on Debian and Ubuntu that is the package `build-essential`, on Fedora and Arch `gcc`.
 
-If you manage Python yourself, `pip install ledfx` works too, best with Python 3.12.
+If you manage Python yourself, `pip install ledfx` works too, with Python 3.12, 3.13 or 3.14. With 3.11, LedFx
+can't get the sound from Music Assistant.
 
 ### Change from pip to uv
 
