@@ -33,8 +33,10 @@ from ledfx.messages import Message, Sentence
 from ledfx.utils import WLED, Form, WLEDNoAnswer, WLEDRefused
 from ledfx.wled_discovery import mac_or_none
 
-# Whose set.cpp, cfg.cpp and AudioReactive were read for this module. Not their betas.
-_KNOWN_VERSION = re.compile(r"(0\.14|0\.15|16\.0)\.[0-9]+")
+# Whose set.cpp, xml.cpp, cfg.cpp and AudioReactive were read for this module. Not their
+# betas. Read them before you add one: the settings that a WLED shows don't tell how it
+# reads the page that LedFx sends.
+_KNOWN_VERSION = re.compile(r"(0\.14|0\.15|16\.0|16\.1)\.[0-9]+")
 
 # WLED's numbers for what it does with the sound of others.
 _SENDS = 1

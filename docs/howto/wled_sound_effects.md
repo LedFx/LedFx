@@ -46,7 +46,7 @@ into their Wi-Fi. LedFx waits up to 10 minutes for it. The WLED then shows what 
 being switched on: an effect or a color that you didn't save in it is gone. LedFx never does this by itself, and it
 checks afterwards that all other settings of the WLED are as they were.
 
-LedFx sets up WLED 0.14, 0.15 and 16.0. It changes nothing, and says so before you press, in
+LedFx sets up WLED 0.14, 0.15, 16.0 and 16.1. It changes nothing, and says so before you press, in
 
 - another version of WLED,
 - a WLED that is locked with a PIN: enter the PIN in the WLED's settings first, and try again,
