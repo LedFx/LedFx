@@ -1,6 +1,7 @@
 """A song that has no cover doesn't keep the one of the song before."""
 
 import asyncio
+import threading
 from collections.abc import AsyncIterator, Callable
 from pathlib import Path
 from unittest.mock import AsyncMock, MagicMock
@@ -14,7 +15,7 @@ from ledfx.nowplaying.providers.soloist import (
     PlaybackState,
     SoloistProvider,
 )
-from ledfx.nowplaying.service import NowPlayingService
+from ledfx.nowplaying.service import NowPlayingService, PreparedArtwork
 from tests.test_utilities.covers import show_cover
 from tests.test_utilities.fake_ledfx import fake_ledfx
 from tests.test_utilities.fake_soloist import CHOSEN, SONG, entity, playback_state
@@ -151,3 +152,48 @@ async def test_back_to_the_last_song_ends_the_search_for_the_next_ones_cover(
 
     play("Next")
     await until(lambda: width() == 8)
+
+
+@pytest.mark.parametrize("source", ["mpris", "spotify"])
+@pytest.mark.parametrize("is_written", [False, True])
+async def test_the_switch_leaves_no_file_of_a_cover_that_is_being_written(
+    core: MagicMock,
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    source: str,
+    is_written: bool,
+) -> None:
+    service: NowPlayingService = core.now_playing
+    prepare = service.prepare_artwork
+    is_held, may_go_on, is_done = (threading.Event() for _ in range(3))
+
+    def hold() -> None:
+        is_held.set()
+        assert may_go_on.wait(10)
+
+    def held_prepare(source_id: str, data: bytes, kind: str) -> PreparedArtwork | None:
+        if not is_written:
+            hold()
+        cover = prepare(source_id, data, kind)
+        if is_written:
+            hold()
+        is_done.set()
+        return cover
+
+    def files() -> list[Path]:
+        return [path for path in tmp_path.rglob("*") if path.is_file()]
+
+    monkeypatch.setattr(service, "prepare_artwork", held_prepare)
+    track = TrackMetadata(source, title="My Song", artist="Artist")
+    service.set_metadata(source, track)
+    await until(is_held.is_set)
+    assert len(files()) == is_written
+
+    core.config.now_playing_enabled = False
+    service.purge()
+    may_go_on.set()
+    await until(is_done.is_set)
+    await until(lambda: not files())
+    await asyncio.sleep(0.05)  # nor does a file come later
+    assert files() == []
+    assert not has_cover(core)
