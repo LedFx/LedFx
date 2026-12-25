@@ -90,9 +90,9 @@ curl -X POST http://localhost:8888/api/cache/images/refresh \
   -d '{"url": "https://example.com/image.gif"}'
 ```
 
-Removes the picture from the cache, gets it from the web again, and then answers
+Gets the picture from the web again, puts it in place of the old copy, and then answers
 `{"refreshed": true}`. If that fails, the `reason` starts with `"Failed to refresh URL"`, and
-the old copy is gone. The thumbnails stay as they are.
+the old copy stays. The thumbnails stay as they are.
 
 With `"all_variants": true`, it removes the picture and all its thumbnails, and gets nothing.
 The answer is then `{"cleared_count": 3}`. Use this for an `asset://` URL: there is nothing to

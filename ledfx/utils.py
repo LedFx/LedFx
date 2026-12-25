@@ -1447,10 +1447,12 @@ def download_picture(
     timeout: float,
     allow_private: bool = False,
     own_server: Server | None = None,
+    may_be_missing: bool = False,
 ) -> DownloadedPicture:
     """The whole picture at an http(s) URL, downloaded and checked. It is not
     cached. allow_private also takes an address on the user's own network, and
-    own_server that server's (see Server). Raises as image_from_url() does."""
+    own_server that server's (see Server). With may_be_missing, the log doesn't
+    warn of a 404. Raises as image_from_url() does."""
     shown = url_for_log(url)
     if not is_allowed_image_extension(url):
         _LOGGER.warning("URL has invalid image extension: %s", shown)
@@ -1507,7 +1509,9 @@ def download_picture(
         _LOGGER.warning("Image exceeded size limit during download")
         raise too_large from e
     except urllib.error.HTTPError as e:
-        _LOGGER.warning("HTTP error fetching %s: %s %s", shown, e.code, e.reason)
+        is_no_news = may_be_missing and e.code == 404
+        level = logging.DEBUG if is_no_news else logging.WARNING
+        _LOGGER.log(level, "HTTP error fetching %s: %s %s", shown, e.code, e.reason)
         raise NotReady(
             Message(
                 "picture_server_answered_error",

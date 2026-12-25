@@ -7,14 +7,18 @@ Uses publicly available, no-auth APIs:
 No API keys or user accounts required.
 """
 
+import asyncio
 import logging
 import re
 import urllib.parse
 from dataclasses import dataclass
 from difflib import SequenceMatcher
+from functools import partial
 
 import aiohttp
 
+from ledfx.errors import LedFxError
+from ledfx.loop_thread import on_a_daemon_thread
 from ledfx.nowplaying.album_art.base import AlbumArtProvider
 from ledfx.nowplaying.models import TrackMetadata
 from ledfx.nowplaying.normalise import (
@@ -24,6 +28,7 @@ from ledfx.nowplaying.normalise import (
     normalise_artist,
     normalise_title,
 )
+from ledfx.utils import download_picture
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -388,7 +393,7 @@ class MusicBrainzArtProvider(AlbumArtProvider):
     """Resolve album art via MusicBrainz recording search + Cover Art Archive."""
 
     async def resolve(self, metadata: TrackMetadata) -> bytes | None:
-        artist = normalise_artist(metadata.artist)
+        artist = normalise_artist(metadata.artist, metadata.title)
         title = normalise_title(metadata.title, artist)
         album = normalise_album(metadata.album)
 
@@ -592,21 +597,18 @@ class MusicBrainzArtProvider(AlbumArtProvider):
 
     async def _fetch_cover_art(self, mbid: str) -> bytes | None:
         """Fetch the front cover for a release from Cover Art Archive."""
-        url = _CAA_FRONT_URL.format(mbid=mbid)
-
+        download = partial(
+            download_picture,
+            _CAA_FRONT_URL.format(mbid=mbid),
+            timeout=_ART_TIMEOUT,
+            may_be_missing=True,  # many releases have no cover
+        )
         try:
-            async with (
-                aiohttp.ClientSession() as session,
-                session.get(
-                    url,
-                    headers={"User-Agent": _USER_AGENT},
-                    timeout=aiohttp.ClientTimeout(total=_ART_TIMEOUT),
-                    allow_redirects=True,
-                ) as resp,
-            ):
-                if resp.status != 200:
-                    return None
-                return await resp.read()
-        except Exception as exc:  # noqa: BLE001
-            _LOGGER.debug("Cover Art Archive fetch failed for %s: %s", mbid, exc)
-            return None
+            # The download's own limit doesn't hold for the look-up of the address.
+            async with asyncio.timeout(_ART_TIMEOUT):
+                return (await on_a_daemon_thread(download, "CoverDownload")).data
+        except LedFxError as error:
+            _LOGGER.debug("No cover of release %s: %s", mbid, error.detail)
+        except TimeoutError:
+            _LOGGER.debug("No cover of release %s in time", mbid)
+        return None

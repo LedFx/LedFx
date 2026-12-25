@@ -51,7 +51,7 @@ token again.
 
 | Switch | What happens when a track starts |
 |---|---|
-| **Colors from the cover** | Effects with a gradient take the colors of the cover |
+| **Colors from the cover** | Effects with a gradient take the colors of the cover, also of the one that shows when you switch it on |
 | **Artist and title** | They run across the light, which then goes on with what it did |
 | **The cover** | The light shows it, and then goes on with what it did |
 

@@ -66,11 +66,15 @@ def width_shown(service: NowPlayingService) -> int | None:
     return None if artwork is None else artwork.width
 
 
-def files(service: NowPlayingService, tmp_path: Path) -> list[bytes]:
-    """What is on the disk: the cover on show first, then those that wait."""
+def paths(tmp_path: Path) -> list[Path]:
+    """The cover on show first, then those that wait."""
     covers = [path for path in tmp_path.rglob("*") if path.is_file()]
-    covers.sort(key=lambda path: path.name.startswith("."))
-    return [path.read_bytes() for path in covers]
+    return sorted(covers, key=lambda path: path.name.startswith("."))
+
+
+def files(service: NowPlayingService, tmp_path: Path) -> list[bytes]:
+    """What is on the disk, in the order of paths()."""
+    return [path.read_bytes() for path in paths(tmp_path)]
 
 
 @pytest.mark.parametrize("source", ["spotify", "mpris", "smtc"])
@@ -251,8 +255,20 @@ async def test_each_player_on_this_computer_has_its_own_cover(
     service.purge()
     assert service.get_current().active_source_id is None
     async with asyncio.timeout(5):
-        while files(service, tmp_path):  # a thread deletes them
+        # A thread deletes them. Windows wouldn't let it while the test reads one.
+        while paths(tmp_path):
             await asyncio.sleep(0.005)
+
+
+async def test_a_cover_that_comes_after_the_switch_leaves_no_file(
+    service: NowPlayingService, tmp_path: Path
+) -> None:
+    play(service, "smtc")
+    late = service.prepare_artwork("smtc", png_bytes(4, 4), "image/png", None)
+    assert late is not None and len(paths(tmp_path)) == 1
+    service.purge()
+    assert not service.publish_artwork(late)
+    assert paths(tmp_path) == []
 
 
 async def test_a_servers_cover_that_waits_survives_the_switch(

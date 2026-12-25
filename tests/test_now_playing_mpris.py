@@ -104,6 +104,34 @@ class TestMPRISMetadata:
         assert p._ledfx.now_playing.covers_prepared == []
 
     @pytest.mark.parametrize(
+        ("track_id", "is_song"),
+        [
+            ("/com/spotify/track/2JRo0gjbX4GrCqBYdRohoo", True),
+            ("/com/spotify/local/abc", True),
+            ("/com/spotify/ad/2JRo0gjbX4GrCqBYdRohoo", False),
+            ("spotify:ad:2JRo0gjbX4GrCqBYdRohoo", False),
+            ("/com/spotify/episode/2JRo0gjbX4GrCqBYdRohoo", False),
+            ("/org/videolan/vlc/playlist/4", True),
+            (None, True),
+        ],
+    )
+    async def test_spotify_tells_an_advert_and_a_podcast_from_a_song(
+        self, track_id: str | None, is_song: bool, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        p = _provider()
+        track = {"xesam:title": _Variant("Title"), "mpris:trackid": _Variant(track_id)}
+        props = {"PlaybackStatus": _Variant("Playing"), "Metadata": _Variant(track)}
+        monkeypatch.setattr(
+            p, "_call_method", AsyncMock(return_value=_Reply(body=[props]))
+        )
+
+        await _push(p)
+
+        assert p._ledfx.now_playing.last_metadata is not None
+        _, metadata = p._ledfx.now_playing.last_metadata
+        assert metadata.is_song is is_song
+
+    @pytest.mark.parametrize(
         ("status", "playing"), [("Playing", True), ("Paused", False)]
     )
     async def test_the_length_is_in_seconds_and_a_pause_is_told(

@@ -1,14 +1,27 @@
 """Unit tests for MusicBrainz release scoring heuristics."""
 
-from unittest.mock import MagicMock
+import asyncio
+import logging
+import threading
+import urllib.error
+import urllib.request
+from email.message import Message
+from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
+from ledfx.nowplaying.album_art import musicbrainz
 from ledfx.nowplaying.album_art.musicbrainz import (
+    _CAA_FRONT_URL,
     MusicBrainzArtProvider,
     _contains_bad_variant,
     _release_score,
 )
+from ledfx.nowplaying.models import TrackMetadata
+from ledfx.utilities.security_utils import MAX_IMAGE_SIZE_BYTES
+from tests.test_utilities.fake_web import FakeWeb, fake_web, png_bytes
+
+SONG = TrackMetadata("mpris", title="Song", artist="Artist")
 
 
 def _release(title: str, artist: str, primary_type: str = "single") -> dict:
@@ -187,3 +200,102 @@ async def test_release_dedup_keeps_best_scoring_candidate(
     assert len(candidates) == 1
     assert candidates[0].recording_id == "r2"
     assert "release_artist_exact" in candidates[0].reason
+
+
+def _finds(monkeypatch: pytest.MonkeyPatch, *releases: str) -> MusicBrainzArtProvider:
+    """A provider whose search finds these releases, the best one first."""
+    provider = MusicBrainzArtProvider()
+    recordings = [
+        {
+            "id": f"recording of {mbid}",
+            "score": 100 - place,
+            "title": "Song",
+            "artist-credit": [{"name": "Artist"}],
+            "releases": [_release("Song", "Artist") | {"id": mbid}],
+        }
+        for place, mbid in enumerate(releases)
+    ]
+    search = AsyncMock(return_value=recordings)
+    monkeypatch.setattr(provider, "_search_recordings", search)
+    return provider
+
+
+async def test_a_cover_that_is_too_large_is_left_for_the_next(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    huge, small = (_CAA_FRONT_URL.format(mbid=mbid) for mbid in ("huge", "small"))
+    cover = png_bytes(8, 8)
+    web = fake_web(
+        monkeypatch, {huge: cover + bytes(MAX_IMAGE_SIZE_BYTES), small: cover}
+    )
+    web.stated_lengths[huge] = None
+
+    assert await _finds(monkeypatch, "huge", "small").resolve(SONG) == cover
+    assert web.fetched == [huge, small]
+
+
+async def test_a_release_without_a_cover_is_no_news(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    def not_found(
+        _web: FakeWeb, seconds: float, request: urllib.request.Request, **_options: bool
+    ) -> None:
+        raise urllib.error.HTTPError(
+            request.full_url, 404, "Not Found", Message(), None
+        )
+
+    monkeypatch.setattr(FakeWeb, "urlopen", not_found)
+    fake_web(monkeypatch, {})
+
+    with caplog.at_level(logging.INFO):
+        assert await _finds(monkeypatch, "bare", "bare too").resolve(SONG) is None
+    assert caplog.records == []
+
+
+async def test_a_look_up_that_hangs_does_not_hold_the_next_release(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    hanging, good = (_CAA_FRONT_URL.format(mbid=mbid) for mbid in ("hangs", "good"))
+    cover = png_bytes(8, 8)
+    fake_web(monkeypatch, {hanging: cover, good: cover})
+    may_go_on = threading.Event()
+
+    def look_up(url: str, *_options: object) -> tuple[bool, str]:
+        if url == hanging:
+            may_go_on.wait(10)
+        return True, ""
+
+    monkeypatch.setattr("ledfx.utils.validate_url_safety", look_up)
+    monkeypatch.setattr(musicbrainz, "_ART_TIMEOUT", 0.2)
+    try:
+        async with asyncio.timeout(5):
+            found = await _finds(monkeypatch, "hangs", "good").resolve(SONG)
+    finally:
+        may_go_on.set()
+        for thread in threading.enumerate():
+            if thread.name == "CoverDownload":  # it needs the fake web to the end
+                await asyncio.to_thread(thread.join, 5)
+    assert found == cover
+
+
+async def test_the_artist_in_another_script_decides(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Two songs have the same title: 花, a flower."""
+    provider = MusicBrainzArtProvider()
+    recordings = [
+        {
+            "id": artist,
+            "score": score,
+            "title": "花",
+            "artist-credit": [{"name": artist}],
+            "releases": [_release("花", artist) | {"id": f"花 by {artist}"}],
+        }
+        for artist, score in (("喜納昌吉", 100), ("藤井風", 98))
+    ]
+    search = AsyncMock(return_value=recordings)
+    monkeypatch.setattr(provider, "_search_recordings", search)
+
+    first, _ = await provider._search_release_candidates("藤井風", "花", None)
+
+    assert first.mbid == "花 by 藤井風"

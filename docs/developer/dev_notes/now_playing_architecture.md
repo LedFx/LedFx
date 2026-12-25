@@ -121,11 +121,12 @@ unless the caller allows it: Sendspin does, and Music Assistant does for its own
 For a source without covers, `AlbumArtResolver` asks `MusicBrainzArtProvider`
 (`ledfx/nowplaying/album_art/musicbrainz.py`). That needs no account, but tells MusicBrainz artist,
 title and album. So LedFx only searches while the switch "Players on LedFx's computer" is on, also
-for Spotify. It doesn't search for a podcast or an advert on Spotify (`TrackMetadata.is_song`). The
-players on the computer don't say what is one.
+for Spotify. It doesn't search for a podcast or an advert (`TrackMetadata.is_song`). Soloist says what
+is one, and so does Spotify's app on Linux, in `mpris:trackid`. Windows and the other players don't.
 
 1. The names are cleaned (`ledfx/nowplaying/normalise.py`) of what YouTube adds to them, such as
-   "- Topic" or "(Official Video)".
+   "- Topic" or "(Official Video)". What can belong to the name, as in "Roxy Music", only goes when
+   the title begins with the artist without it: "Zara Larsson - Lush Life" on "Zara Larsson Music".
 2. LedFx searches MusicBrainz for recordings, from strict to loose: with the album, without it,
    with the title as loose words, and with artist and title as plain text. All of these run, one
    after the other, as the first match is often a compilation.
@@ -134,7 +135,8 @@ players on the computer don't say what is one.
    and an album before an EP. A live version, remix or karaoke, a video, a compilation or
    soundtrack, and another artist's release count against it. The points are in `_ScoringRules`.
 4. LedFx asks the Cover Art Archive for the front cover of the best release, then of the next,
-   until one has a cover. It takes the small version: a full one can be larger than 10 MB.
+   until one has a cover. It takes the small version: a full one can be larger than 10 MB, the most
+   that `download_picture()` takes.
 
 The number of results, of releases tried and the time limits are constants at the top of
 `musicbrainz.py`. A request that fails counts as no result. LedFx remembers only the last track, so
@@ -151,6 +153,8 @@ Another place to search is an `AlbumArtProvider` (`album_art/base.py`), listed w
 | `track_text` | `VirtualManager.set_effect()` with `texter2d`: artist, album and title, cleaned as for the search | none |
 | `album_art` | the same, with `imagespin` | none |
 
+- Switching the gradient on, or adding virtuals to it, colors them at once if a cover shows. Track text
+  and cover wait for the next one.
 - Track text and cover start with `store=False`: a restart brings back the virtual's own effect. They
   need an open audio stream.
 - As an empty list means all virtuals for the gradient, deleting its only virtual switches it off

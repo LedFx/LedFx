@@ -20,6 +20,7 @@ from ledfx.api import RestEndpoint
 from ledfx.api.assets_download import AssetsDownloadEndpoint
 from ledfx.api.assets_thumbnail import AssetsThumbnailEndpoint
 from ledfx.api.cache_images import CacheImagesEndpoint
+from ledfx.api.cache_images_refresh import CacheRefreshEndpoint
 from ledfx.assets import AssetWork
 from ledfx.utils import init_image_cache
 from tests.test_utilities.fake_web import FakeWeb, fake_web, png_bytes
@@ -32,6 +33,7 @@ ENDPOINTS: list[type[RestEndpoint]] = [
     AssetsDownloadEndpoint,
     AssetsThumbnailEndpoint,
     CacheImagesEndpoint,
+    CacheRefreshEndpoint,
 ]
 
 
@@ -130,6 +132,27 @@ async def test_an_unreachable_url_fails_the_thumbnail(
         f"Failed to download or validate URL: {MISSING_URL}"
     )
     assert web_images.fetched == [MISSING_URL]
+
+
+async def test_a_refresh_that_fails_keeps_the_old_picture(
+    client: Client, web_images: FakeWeb
+) -> None:
+    async def picture() -> bytes:
+        response = await client.get("/api/assets/download", params={"path": PNG_URL})
+        assert response.headers["Content-Type"] == "image/png"
+        return await response.read()
+
+    async def refresh() -> ClientResponse:
+        return await client.post("/api/cache/images/refresh", json={"url": PNG_URL})
+
+    old = await picture()
+    del web_images.images[PNG_URL]
+    assert (await failure_reason(await refresh())).startswith("Failed to refresh URL")
+    assert await picture() == old
+
+    web_images.images[PNG_URL] = new = png_bytes(60, 60)
+    assert await (await refresh()).json() == {"refreshed": True}
+    assert await picture() == new
 
 
 async def test_asset_paths_that_are_not_urls_are_unaffected(
