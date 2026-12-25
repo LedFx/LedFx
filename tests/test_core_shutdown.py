@@ -8,6 +8,7 @@ import weakref
 from concurrent.futures import ThreadPoolExecutor
 from unittest.mock import AsyncMock, MagicMock
 
+import pytest
 from typing_extensions import override
 
 from ledfx.assets import AssetWork
@@ -108,6 +109,31 @@ async def test_a_failing_audio_monitor_stop_is_a_warning() -> None:
     monitor.stop.assert_called_once_with()
     http_stop.assert_awaited_once_with()
     assert core.exit_code == 0
+
+
+@pytest.mark.parametrize(
+    ("exit_code", "is_for_good"),
+    [
+        pytest.param(2, True, id="ctrl-c"),
+        pytest.param(3, True, id="quit"),
+        pytest.param(4, False, id="restart"),
+        pytest.param(6, False, id="sigterm"),
+    ],
+)
+async def test_the_audio_stream_closes_knowing_whether_ledfx_quits(
+    exit_code: int, is_for_good: bool
+) -> None:
+    """A Sendspin server keeps LedFx's place in its group if not (#3253)."""
+    core = _core()
+    core.audio_device_monitor = None
+    quitting: list[bool] = []
+    close = AsyncMock(side_effect=lambda: quitting.append(core.quitting))
+    core.audio_service = MagicMock(spec=AudioService, close=close)
+    assert not core.quitting
+
+    await core.async_stop(exit_code)
+
+    assert quitting == [is_for_good]
 
 
 async def test_a_cancelled_shutdown_still_finishes_and_returns_the_exit_code() -> None:

@@ -102,6 +102,12 @@ To play to LedFx and speakers together, start the group from a speaker and add L
 to it. If LedFx leads the group, Music Assistant's page locks the volume and the mute
 button of the group (seen in version 2.11.2).
 
+LedFx keeps its place in a group when it restarts or connects again, if it is back
+within three minutes. When you quit LedFx, choose another input or remove the server,
+it leaves the group at once. If LedFx leads the group, the music then stops for
+the whole group. Stopping LedFx's container or service looks like a restart: LedFx
+leaves the group three minutes later.
+
 When activated, LedFx will:
 
 1. Connect to the Sendspin server via WebSocket

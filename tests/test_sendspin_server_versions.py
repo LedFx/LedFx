@@ -25,6 +25,7 @@ import numpy as np
 import pytest
 from numpy.typing import NDArray
 
+from ledfx.configuration.models import AudioConfig, LedFxConfig
 from ledfx.events import AudioSourceErrorEvent
 from ledfx.messages import Message, Told
 from tests.test_utilities import mqtt_certificates as certificates
@@ -32,6 +33,7 @@ from tests.test_utilities.ports import port_of_its_own
 
 if TYPE_CHECKING:
     from aiosendspin.noise.models import NoiseMsg1Payload
+    from aiosendspin.server.client import SendspinClient
     from aiosendspin.server.roles.player.v1 import PlayerV1Role
     from aiosendspin.server.server import SendspinServer
 
@@ -79,7 +81,16 @@ class Listener:
         self.silent_as: list[str] = []
         self.heard: set[float] = set()
         self.ledfx = MagicMock(
-            config_dir=None, now_playing=None, loop=asyncio.get_running_loop()
+            config_dir=None,
+            now_playing=None,
+            loop=asyncio.get_running_loop(),
+            config=LedFxConfig.model_validate(
+                {
+                    "audio": {"audio_device_name": "SENDSPIN: living-room"},
+                    "sendspin_servers": {"living-room": {}, "kitchen": {}},
+                }
+            ),
+            quitting=False,
         )
         self.stream: SendspinAudioStream = SendspinAudioStream(
             config={},
@@ -359,6 +370,68 @@ async def test_a_server_that_restarts_is_not_too_old(
     await happens(lambda: bool(server.clients))
 
     assert listener.problems == []
+
+
+async def group_with_a_speaker(
+    listener: Listener, host: Host
+) -> tuple[SendspinClient, SendspinClient]:
+    """LedFx as the server knows it, and the speaker. Both ends know of the group:
+    a server that still writes when LedFx closes can lose LedFx's goodbye."""
+    server = await host.start()
+    listener.listen_to(host)
+    await host.accept_the_player()
+    (ledfx,) = server.clients
+    speaker = server.get_or_create_client("speaker")
+    told: list[str | None] = []
+    assert listener.stream._client is not None
+    listener.stream._client.add_group_update_listener(
+        lambda group: told.append(group.group_id)
+    )
+    await speaker.group.add_client(ledfx)
+    await happens(lambda: speaker.group.group_id in told)
+    return ledfx, speaker
+
+
+async def test_ledfx_is_in_its_group_again_when_it_comes_back(
+    listener: Listener, host: Host
+) -> None:
+    """After a restart, or when it opens the stream again (#3253)."""
+    ledfx, speaker = await group_with_a_speaker(listener, host)
+
+    await asyncio.to_thread(listener.stream.close)
+    await happens(lambda: not ledfx.is_connected)
+    listener.stream.start()
+    await happens(lambda: ledfx.is_connected)
+
+    assert ledfx.group is speaker.group
+
+
+def quit_ledfx(ledfx: MagicMock) -> None:
+    ledfx.quitting = True
+
+
+def choose_another_input(ledfx: MagicMock) -> None:
+    ledfx.config.audio = AudioConfig(audio_device_name="SENDSPIN: kitchen")
+
+
+def remove_the_server(ledfx: MagicMock) -> None:
+    del ledfx.config.sendspin_servers["living-room"]
+
+
+@pytest.mark.parametrize(
+    "end_it", [quit_ledfx, choose_another_input, remove_the_server]
+)
+async def test_the_group_does_not_wait_for_a_ledfx_that_somebody_took_away(
+    listener: Listener, host: Host, end_it: Callable[[MagicMock], None]
+) -> None:
+    ledfx, speaker = await group_with_a_speaker(listener, host)
+
+    end_it(listener.ledfx)
+    await asyncio.to_thread(listener.stream.close)
+
+    await happens(lambda: speaker.group.clients == [speaker])
+    assert host.server is not None
+    assert ledfx not in host.server.clients
 
 
 async def test_the_server_finds_nothing_to_object_to(
