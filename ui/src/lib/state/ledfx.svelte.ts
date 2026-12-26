@@ -43,6 +43,7 @@ import {
 	type SettingsSchema,
 	type System,
 	type UpdateReport,
+	type Updates,
 	type Venue,
 	type VenueId,
 	type Virtual,
@@ -113,6 +114,8 @@ export class LedFx {
 	savedEffects = $state.raw<SavedEffect[]>([]);
 	/** What an update of LedFx changed, until someone has seen it. */
 	updateReport = $state.raw<UpdateReport | null>(null);
+	/** Whether there is a newer LedFx. */
+	updates = $state.raw<Updates | null>(null);
 	/** Everything has been read at least once. */
 	loaded = $state(false);
 	/** Why something could not be read the last time, by what it is. */
@@ -200,6 +203,10 @@ export class LedFx {
 		// Not worth an error: the app works without it.
 		report: this.#reader('report', async () => {
 			this.updateReport = await api.updateReport().catch(() => null);
+		}),
+		// Nor is this.
+		updates: this.#reader('updates', async () => {
+			this.updates = await api.updates().catch(() => null);
 		})
 	};
 	/** What of the schemas is out of date: these types of effect, or everything (null). */

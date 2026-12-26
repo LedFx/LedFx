@@ -26,6 +26,7 @@ export const CHANGES = {
 	// The lights read their settings again: one that no longer fits was put right.
 	changeSavedEffect: ['effects', 'lights'],
 	changePads: ['venues'],
+	checkForUpdate: ['updates'],
 	chooseInput: ['audio'],
 	control: ['playlists'],
 	controlSong: ['nowPlaying'],

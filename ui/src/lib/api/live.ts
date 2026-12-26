@@ -29,7 +29,8 @@ const TOPIC_OF = {
 	audio: ['audio_device', 'sendspin_server', 'snapcast_server'],
 	nowPlaying: ['now_playing'],
 	config: ['config'],
-	report: ['migration_report']
+	report: ['migration_report'],
+	updates: ['update']
 } satisfies Record<string, Resource[]>;
 
 export type Topic = keyof typeof TOPIC_OF;

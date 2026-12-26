@@ -8,6 +8,7 @@
 	import { Button } from '$lib/components/ui/button';
 	import { Skeleton } from '$lib/components/ui/skeleton';
 	import { keepFocus } from '$lib/focus';
+	import { newsOf } from '$lib/newer';
 	import { m } from '$lib/paraglide/messages.js';
 	import { href, router } from '$lib/router.svelte';
 	import { SECTIONS } from '$lib/sections';
@@ -41,6 +42,7 @@
 	]);
 
 	const connected = $derived(ledfx.status === 'ready');
+	const newer = $derived(newsOf(ledfx.updates));
 
 	/** A LedFx that hangs takes the request, and never answers. */
 	const PATIENCE_MS = 10_000;
@@ -106,6 +108,11 @@
 					class="mt-1 hidden rounded-md px-3 py-1 text-xs text-muted-foreground tabular-nums hover:text-foreground md:block"
 				>
 					{m.shared_ledfx_version({ version: ledfx.system.version })}
+					{#if newer}
+						<span class="block text-primary-strong">
+							{m.app_shell_newer({ version: newer.version })}
+						</span>
+					{/if}
 				</a>
 			{/if}
 		</div>
