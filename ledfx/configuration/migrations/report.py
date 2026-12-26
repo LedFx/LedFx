@@ -27,6 +27,7 @@ ReportCode = Literal[
     "unreadable_hub",
     "unreadable_song_moment",
     "song_moments_start_again",
+    "too_many_leds_for_hyperhdr",
 ]
 """Why an entry is in the report, for a program: the reason is for people."""
 
