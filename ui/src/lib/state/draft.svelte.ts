@@ -2,6 +2,7 @@ import { SvelteSet } from 'svelte/reactivity';
 import { ApiError, messageOf } from '$lib/api/errors';
 import type { Settings } from '$lib/api/types';
 import { connection } from './connection.svelte';
+import { watchUnsaved } from './unsaved';
 
 /** Between two requests, so that dragging a slider doesn't flood LedFx. */
 export const PAUSE_MS = 50;
@@ -65,6 +66,11 @@ export class Draft {
 	}
 
 	async #pump(): Promise<void> {
+		// Nobody is asked about it when leaving, as it needs only a moment. A reload waits for it.
+		const end = watchUnsaved(
+			() => false,
+			() => this.#sending
+		);
 		while (Object.keys(this.#unsent).length > 0) {
 			const batch = this.#unsent;
 			this.#unsent = {};
@@ -78,6 +84,7 @@ export class Draft {
 			await new Promise((done) => setTimeout(done, PAUSE_MS));
 		}
 		this.#sending = undefined;
+		end();
 	}
 
 	/** Ends the drafts of these keys, except those edited again since. */

@@ -1258,6 +1258,8 @@
 	"recipe_gallery_blank_about": "Starts without a layer. You add them yourself.",
 	"recipe_gallery_suits_matrix": "Looks best on a matrix",
 	"recipe_gallery_suits_strip": "Looks best on a strip",
+	"reload_notice_load": "Load it again",
+	"reload_notice_updated": "LedFx was updated. Save what you changed here, then load this page again.",
 	"removal_changed": [
 		{
 			"declarations": ["input count", "input names", "local many = count: plural"],

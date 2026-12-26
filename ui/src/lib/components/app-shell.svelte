@@ -16,6 +16,7 @@
 
 	import BrandMark from './brand-mark.svelte';
 	import LightsOffButton from './lights-off-button.svelte';
+	import ReloadNotice from './reload-notice.svelte';
 	import UpdateNotice from './update-notice.svelte';
 
 	let { children }: { children: Snippet } = $props();
@@ -156,6 +157,7 @@
 				</div>
 			{/if}
 		</div>
+		<ReloadNotice />
 		{#if ledfx.loaded && !isLive}<UpdateNotice />{/if}
 		<div class={['mx-auto max-w-[96rem] px-4', !isLive && 'py-4 md:p-6 lg:p-8']}>
 			{#if ledfx.loaded}
