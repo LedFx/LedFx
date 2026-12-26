@@ -361,7 +361,7 @@
 	"node_type_unknown": "There is no node type '{type}'",
 	"node_unknown": "There is no node '{node}'",
 	"none_required": "Input should be None",
-	"not_a_host": "must be a host name or an IP address, and nothing else",
+	"not_a_host": "must be a host name or an IP address, and nothing else: the port has a setting of its own",
 	"not_a_picture_of_ledfx": "Choose one of your pictures or a built-in one. Upload a new one first",
 	"not_a_plain_value": "This setting can only be a plain number",
 	"not_a_setting": "A setting is a number, or has \"follow\" or \"formula\"",
