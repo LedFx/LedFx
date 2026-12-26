@@ -34,7 +34,7 @@ class ClientEndpoint(RestEndpoint):
         Perform action for client
 
         "action":
-            "sync": Trigger sync_event broadcast to all subscribed clients
+            "sync": Trigger client_sync broadcast to all subscribed clients
             Caller should provide a "client_id" attribute to identify the source client
 
         Returns:

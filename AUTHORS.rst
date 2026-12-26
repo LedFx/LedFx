@@ -24,6 +24,6 @@ Developers:
 
 * `Chris Reese <https://github.com/THATDONFC>`_
 
-* `bigredfrog <https://github.com/bigredfrog>`
+* `bigredfrog <https://github.com/bigredfrog>`_
 
 Special thanks to our `community developers! <https://github.com/LedFx/LedFx/graphs/contributors>`_

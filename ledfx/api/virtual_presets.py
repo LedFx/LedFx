@@ -185,15 +185,15 @@ class VirtualPresetsEndpoint(RestEndpoint):
         return await self.bare_request_success(response)
 
     async def delete(self, virtual_id: str) -> web.Response:
-        # TODO: This API is not currently used
-        # TODO: https://github.com/LedFx/LedFx/issues/1231
-        """Delete a virtual preset.
+        """Clear the effect of a virtual. It deletes no preset, and stays as it is
+        for the programs that use it: DELETE /api/effects/{effect_id}/presets/{preset_id}
+        deletes one.
 
         Args:
-            virtual_id (str): The ID of the virtual preset to delete.
+            virtual_id (str): The ID of the virtual whose effect to clear.
 
         Returns:
-            web.Response: The response indicating the success of the deletion.
+            web.Response: The response indicating the success.
         """
         virtual = self._ledfx.virtuals.get(virtual_id)
         if virtual is None:

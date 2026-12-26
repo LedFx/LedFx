@@ -1,4 +1,4 @@
-"""The audio service: one owner for the audio source (step 5, #2200).
+"""The audio service: one owner for the audio source (#2200).
 
 The core owns one AudioService, and the service owns the one audio source.
 It creates the source when something first subscribes (an audio effect,
