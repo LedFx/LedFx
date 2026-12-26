@@ -96,7 +96,7 @@ The same action is the same control, at the same place, with the same word, icon
 | To | It is | Part |
 |---|---|---|
 | Play and pause | One button that changes between *Play* and *Pause*, never two. *Previous* is before it, *Next* after it, and *Stop* last, where there is one. The words are the same for a playlist, a song and the previews | `transport.svelte` |
-| Start something | Press its card or tile. It pulses until LedFx has done it, and then has the mark. Pressing it again: a playlist pauses or plays on, a pad lets go, and a scene or an effect starts again | `start-card.svelte`, `live-tile.svelte`, `picture-tile.svelte`, `pad-grid.svelte` |
+| Start something | Press its card or tile. It pulses until LedFx has done it, and then has the mark. A pad has it at once. Pressing it again: a playlist pauses or plays on, a pad lets go, and a scene or an effect starts again | `start-card.svelte`, `live-tile.svelte`, `picture-tile.svelte`, `pad-grid.svelte` |
 | Turn on and off | A switch, which counts at once. In a form with *Save* it waits for that. If LedFx refuses, it goes back and a message says why | `quick-switch.svelte` |
 | Change, rename, duplicate or remove a thing | In its menu (⋯), in this order, on its card, in its row and on its page. What a page or a row is for stays a button | `more-menu.svelte` |
 | Remove what LedFx has stored | It asks “Remove “X”?”, and says what else goes. Then a message says that it is removed. What isn't saved yet, or can be undone, goes without a question | `remove-dialog.svelte` |
