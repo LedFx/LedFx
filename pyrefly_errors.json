@@ -683,11 +683,6 @@
     {
       "path": "ledfx/devices/__init__.py",
       "name": "implicit-any-parameter",
-      "concise_description": "`get_device` is missing an annotation for parameter `device_id`"
-    },
-    {
-      "path": "ledfx/devices/__init__.py",
-      "name": "implicit-any-parameter",
       "concise_description": "`add_new_device` is missing an annotation for parameter `device_type`"
     },
     {
@@ -2374,11 +2369,6 @@
       "path": "ledfx/effects/blender.py",
       "name": "missing-attribute",
       "concise_description": "Object of class `NoneType` has no attribute `config`"
-    },
-    {
-      "path": "ledfx/effects/blender.py",
-      "name": "no-matching-overload",
-      "concise_description": "No matching overload found for function `numpy._core.fromnumeric.shape` called with arguments: (ndarray | Unknown | None)"
     },
     {
       "path": "ledfx/effects/blender.py",
@@ -6089,11 +6079,6 @@
       "path": "ledfx/effects/utils/words.py",
       "name": "implicit-any-parameter",
       "concise_description": "`__init__` is missing an annotation for parameter `disp_size`"
-    },
-    {
-      "path": "ledfx/effects/utils/words.py",
-      "name": "implicit-any-attribute",
-      "concise_description": "This expression is implicitly inferred to be `Any | None`. Please provide an explicit type annotation."
     },
     {
       "path": "ledfx/effects/utils/words.py",

@@ -2235,7 +2235,7 @@ async def test_saved_devices_load_through_the_registry_with_their_order(
     core.devices = registry = DeviceManager(core, context_of_core(core))
     registry.create_from_config(core.config.devices)
 
-    device = registry.get_device("hue-room")
+    device = registry.get("hue-room")
     assert isinstance(device, HueDevice)
     assert device.config.pixel_order == expected_order
     assert device._channel_ids() == expected_channels

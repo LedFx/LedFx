@@ -181,23 +181,21 @@ class LifxDetection:
     saved_type: str
     # The type it runs as: "light", "strip", "matrix" or "mirror".
     lifx_type: str
-    # Shown as the device's type, as "LIFX Strip".
-    device_type: str
     size: LifxSize
 
 
-def identify(device: LifxApiDevice[DeviceState]) -> tuple[str, str]:
-    """The type a LIFX device runs as, and the name it is shown as."""
+def identify(device: LifxApiDevice[DeviceState]) -> str:
+    """The type a LIFX device runs as."""
     # CeilingLight and MirrorLight are subclasses of MatrixLight
     if isinstance(device, MirrorLight):
-        return "mirror", "LIFX Mirror"
+        return "mirror"
     if isinstance(device, MatrixLight):
-        return "matrix", "LIFX Matrix"
+        return "matrix"
     if isinstance(device, MultiZoneLight):
-        return "strip", "LIFX Strip"
+        return "strip"
     if isinstance(device, (Light, HevLight, InfraredLight)):
-        return "light", "LIFX Light"
-    return LIFX_TYPE_MAP.get(type(device).__name__, "light"), "LIFX"
+        return "light"
+    return LIFX_TYPE_MAP.get(type(device).__name__, "light")
 
 
 class NoLifxThere(OutputNotReady):
@@ -300,14 +298,13 @@ async def detect_lifx_device(ip: str, port: int, name: str) -> LifxDetection | N
                 saved_type,
                 device.serial,
             )
-            lifx_type, device_type = identify(device)
+            lifx_type = identify(device)
             size = await read_size(device, name)
             return LifxDetection(
                 serial=device.serial,
                 lifx_class=lifx_class,
                 saved_type=saved_type,
                 lifx_type=lifx_type,
-                device_type=device_type,
                 size=size,
             )
     except OSError as error:
@@ -548,7 +545,6 @@ class LifxDevice(NetworkedDevice[LifxOutput]):
 
     def __init__(self, context: DeviceContext, config: Config) -> None:
         super().__init__(context, config)
-        self._device_type = "LIFX"
         # What the device last reported about itself, and the address it
         # reported it from; None until it has been detected. Guarded by
         # device_lock.
@@ -638,7 +634,6 @@ class LifxDevice(NetworkedDevice[LifxOutput]):
         The caller holds device_lock."""
         self._detection = detection
         self._detected_at = destination
-        self._device_type = detection.device_type
         size = detection.size
         self._set_config_values(
             serial=detection.serial,

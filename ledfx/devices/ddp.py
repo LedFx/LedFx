@@ -9,7 +9,6 @@ from typing_extensions import override
 from ledfx.configuration.fields import X_REQUIRED, InForms, OutputSetting
 from ledfx.configuration.plugin import TypedConfig
 from ledfx.devices import LED_COUNT, NetworkedDevice
-from ledfx.devices.context import DeviceContext
 from ledfx.devices.native_packet import NativePacketDevice
 from ledfx.messages import BadValue, Message
 
@@ -62,10 +61,6 @@ class DDPDevice(NativePacketDevice[DDPSender]):
         )
 
     config = TypedConfig(Config)
-
-    def __init__(self, context: DeviceContext, config: Config) -> None:
-        super().__init__(context, config)
-        self._device_type = "DDP"
 
     @override
     def _validate_configuration(self) -> None:

@@ -6,7 +6,6 @@ import unicodedata
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
-from ledfx.color import parse_color
 from ledfx.consts import LEDFX_ASSETS_PATH
 from ledfx.effects.utils.pose import Pose, biased_round
 
@@ -63,9 +62,6 @@ class Textblock:
         self.width = right - left
         self.height = self.descent + self.ascent
         self.w_width = self.width / (disp_size[0] / 2)
-        self.w_height = self.height / (disp_size[0] / 2)
-        self.h_width = self.width / (disp_size[1] / 2)
-        self.h_height = self.height / (disp_size[1] / 2)
 
         # word images are greyscale masks only
         self.image = Image.new("L", (self.width, self.height))  # , "grey")
@@ -225,7 +221,6 @@ class Sentence:
         self.text = text
         self.font_path = FONT_MAPPINGS[font_name]
         self.points = points
-        self.start_color = parse_color("white")
         self.font = ImageFont.truetype(self.font_path, self.points)
         self.wordblocks = []
 
@@ -243,7 +238,6 @@ class Sentence:
         self.word_focus = -1
         self.word_focused_on = -1
         self.d_word_focus: float = 1
-        self.word_focus_callback = None
         # The last one is drawn over the others. None: as in the text, and the word in
         # focus last.
         self.drawing_order: list[int] | None = None
@@ -268,9 +262,6 @@ class Sentence:
             # allow this to go out of range for theshold testing elsewhere
             # clip at point of application
             self.word_focus += self.d_word_focus * dt
-            # TODO: where should this callback be called?
-            # at word or sentence level, what should we allow it to do?
-            # update or render level?
             if self.word_focus >= 1.0:
                 # move onto next word and restart counters
                 self.word_focused_on = (self.word_focused_on + 1) % self.wordcount

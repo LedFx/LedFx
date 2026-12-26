@@ -223,7 +223,6 @@ class Blender(AudioReactiveEffect):
         # TODO: refactor to shape tuples instead of rows and columns
         self.rows = self._virtual.config.rows
         self.columns = int(self.pixel_count / self.rows)
-        self.pixels_shape = np.shape(self.pixels)
 
     def config_updated(self, config):
         super().config_updated(config)

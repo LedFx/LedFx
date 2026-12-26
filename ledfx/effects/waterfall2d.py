@@ -102,7 +102,6 @@ class Waterfall(Twod, GradientEffect):
         super().config_updated(config)
         self.bands = self.config.bands
         self.center = self.config.center
-        self.grad_roll = self.config.gradient_roll
         self.max = self.config.max_vs_mean
         self.drop_secs = self.config.drop_secs
         self.fade_out = self.config.fade_out
@@ -143,7 +142,6 @@ class Waterfall(Twod, GradientEffect):
 
         # generate a grey scale fade mask based on fade_out
         self.fade_mask = None
-        self.black_bg = None
         if self.fade_out > 0.0:
             # Create fade mask - fades linearly in scroll direction
             self.fade_mask = Image.new("L", (self.r_width, self.r_height))
