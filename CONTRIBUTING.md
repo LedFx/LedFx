@@ -20,18 +20,17 @@ Issues that a maintainer assigned by hand have no such clock.
 
 ## Files that a tool writes
 
-These are easy to miss. If one is out of date, a check on your pull request goes red. Run the commands on Linux or in WSL, from top to bottom, and commit what they change. Those in `ui/` need `npm ci` there once.
+The API's documents, the list of all texts, the web page's types and a few others are made from the code. On a pull request from your fork a bot renews them for you, and commits them to your branch. Run `git pull` before you go on.
 
-| You changed | Run | Red without it |
-|---|---|---|
-| A setting, its text or its limits | `uv run ledfx --dump-openapi openapi/ledfx-v2.json`<br>`npm run api:pull` in `ui/`<br>`uv run --isolated --locked --python 3.12 --all-extras --dev python -m tests.catalogue`<br>`uv run python -c "from tests.configuration.model_schema import write_model_snapshot as w; w()"` | OpenAPI spec, Web UI, Test |
-| Only a route or a model of API v2 | `uv run ledfx --dump-openapi openapi/ledfx-v2.json`<br>`npm run api:types` in `ui/` | OpenAPI spec, Web UI |
-| Another text that people read | `uv run --isolated --locked --python 3.12 --all-extras --dev python -m tests.catalogue` | OpenAPI spec, Test |
-| Code with a type error that is gone now | `uv run --python 3.12 --group dev python tools/pyrefly_check.py --prune-baseline` | Lint (prek) |
+Do you want to do it yourself? One command writes all of them, on Linux or in WSL, with [Node.js](docs/developer/developer.md#get-ledfx-running). Commit what it changes:
 
-Did you change the limits, the default or the name of a setting? Then `test_schemas_golden.py` and `test_legacy_schema_snapshot.py` fail too. They hold what other programs get from API v1. Say in the pull request why that has to change, and a maintainer helps you to renew them.
+```console
+$ uv run --locked --python 3.12 --all-extras --dev python tools/generated_files.py
+```
 
-More about them is in [the developer docs](docs/developer/developer.md#the-v2-openapi-spec) and in [LedFx in other languages](docs/developer/translations.md#the-catalogue).
+If one is out of date, the check OpenAPI spec, Web UI, Test or Lint (prek) is red.
+
+Did you change the limits, the default or the name of a setting? Then tests with "golden" or "snapshot" in their name fail. They hold what other programs get from API v1, and nothing renews them by itself. Say in the pull request why that has to change, and a maintainer helps you.
 
 ## Good to know
 

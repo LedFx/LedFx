@@ -12,6 +12,16 @@ permissions:
 # prek twice, beside CI's own "Lint (prek)" job. That job still checks them all.
 # A skipped job takes no runner.
 #
+# On a fork's PR it also writes the files that are made from the code
+# (tools/generated_files.py), if the PR touches what they come from: nobody has to
+# know them for a first PR. The recorded answers of API v1 it leaves alone.
+#
+# This is LedFx/.github's autofix.yml with those steps in between. They can't be a
+# job beside it: autofix.ci takes one set of changes from a run.
+#
+# The PR's code runs here, so there is no secret, no cache and no right to write:
+# the autofix.ci app commits.
+#
 # A new push makes the running fix obsolete.
 concurrency:
   group: autofix-${{ github.ref }}
@@ -22,4 +32,61 @@ jobs:
     if: >-
       github.event.pull_request.head.repo.full_name != github.repository ||
       github.event.pull_request.user.login == 'renovate[bot]'
-    uses: LedFx/.github/.github/workflows/autofix.yml@3eb9a4add4179f6a7594ca06da294811a0c221d5 # main
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: false
+      - uses: j178/prek-action@ffc18817213fd6a7359ef0c4a8f3bcbc1590bee2 # v3.1.2
+        with:
+          install-only: true
+      # Fixers modify files and exit non-zero; autofix.ci picks up the changes.
+      - run: prek run --all-files
+        continue-on-error: true
+
+      - name: Does the PR touch what the generated files come from?
+        id: sources
+        if: github.event.pull_request.head.repo.full_name != github.repository
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          files=$(gh api "repos/$REPO/pulls/$PR/files" --paginate --jq '.[] | .filename, (.previous_filename // empty)')
+          if grep -E '^((ledfx|tests|docs)/.*\.py|ledfx/translations/.*|openapi/.*|ui/(api|scripts|src/lib/api/generated)/.*|pyrefly_errors\.json)$' <<< "$files"; then
+            echo "touched=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        if: steps.sources.outputs.touched == 'true'
+        with:
+          node-version-file: ui/package.json
+          package-manager-cache: false
+      - name: Install system dependencies
+        if: steps.sources.outputs.touched == 'true'
+        timeout-minutes: 5
+        run: |
+          # packages.microsoft.com answers 403 at times, failing apt-get update; nothing here installs from it.
+          sudo find /etc/apt/sources.list.d -type f -exec grep -q packages.microsoft.com {} \; -print -delete
+          sudo apt-get update
+          sudo apt-get install -y gcc libatlas3-base portaudio19-dev
+          # api:pull runs without a network, in a user namespace, which Ubuntu's AppArmor refuses by default.
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      # What can't be written, because the code has a mistake, stays as it is. CI's own
+      # jobs say what is wrong.
+      - name: Write the generated files
+        if: steps.sources.outputs.touched == 'true'
+        continue-on-error: true
+        env:
+          CFLAGS: -Wno-incompatible-function-pointer-types
+        run: uv run --locked --python 3.12 --all-extras --dev python tools/generated_files.py
+
+      # Also cancels other workflows on this commit: a fix commit replaces it.
+      - id: autofix
+        uses: autofix-ci/action@c5b2d67aa2274e7b5a18224e8171550871fc7e4a # v1.3.4
+      # Nothing to fix but still failing: report what needs a human.
+      - if: steps.autofix.outputs.autofix_started != 'true'
+        run: prek run --all-files --show-diff-on-failure
