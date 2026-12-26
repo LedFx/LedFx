@@ -20,7 +20,6 @@ from typing_extensions import override
 
 from ledfx import messages
 from ledfx.api.jsonutil import dumps
-from ledfx.audio_inputs import WEB_AUDIO
 from ledfx.color import coerce_color, parse_color
 from ledfx.configuration.fields import (
     HIDDEN,
@@ -33,7 +32,7 @@ from ledfx.configuration.fields import (
 from ledfx.configuration.models import replace_model
 from ledfx.configuration.plugin import PluginConfig, TypedConfig
 from ledfx.consts import PROJECT_VERSION
-from ledfx.effects.audio import AudioInputSource, network_audio_source
+from ledfx.effects.audio import AudioInputSource
 from ledfx.effects.single_color import SingleColorEffect
 from ledfx.errors import Conflict, Invalid, NotFound, SafeMode
 from ledfx.events import (
@@ -415,28 +414,12 @@ class MQTT_HASS(Integration):
 
     def _publish_audio_input(self, client: mqtt.Client) -> None:
         """Tell Home Assistant which input is chosen."""
-        # HA's MQTT select reads "None" as no option, for no device set or
-        # one that is not an input now.
-        audio = self._ledfx.config.audio
-        index = AudioInputSource.index_now(audio)
-        name = audio.audio_device_name
-        if name and network_audio_source(name) is None:
-            # A local input's index moves too, and with no audio source running
-            # the stored one stays as it was.
-            found = AudioInputSource.find_stored_input(
-                name, audio.audio_device_id, audio.audio_device
-            )
-            if found is not None:
-                index = found.index
-            elif self._ledfx.audio_service.source is None or name.startswith(
-                f"{WEB_AUDIO}:"
-            ):
-                # With a source, a sound card's stored index is that of the
-                # stand-in. A browser that left leaves another input there.
-                index = None
-        device_name = "None"
-        if index is not None:
-            device_name = AudioInputSource.input_devices().get(index, "None")
+        # HA's MQTT select reads "None" as no option. The chosen input if it
+        # is there, else the one LedFx listens to instead.
+        status = self._ledfx.audio_service.input_status()
+        names = {known.id: known.full_name for known in status.inputs}
+        shown = status.chosen_id if status.chosen_id in names else status.active_id
+        device_name = names.get(shown or "", "None")
         self._publish_state(client, "select/ledfxaudio/state", device_name)
 
     def _publish_scene_selector(self, client: mqtt.Client) -> None:
