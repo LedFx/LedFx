@@ -13,6 +13,7 @@
 	"api_path_unknown": "The API has nothing at this path.",
 	"api_reference_not_installed": "the API reference is not installed",
 	"audio_input_id_unknown": "No audio input has the id '{id}'",
+	"audio_input_in_use_uses_another": "Another program has {name} to itself, so LedFx listens to {other}.",
 	"audio_input_index_unknown": "Invalid device index [{index}]",
 	"audio_input_missing": "{name} isn't available.",
 	"audio_input_missing_uses_another": "{name} isn't available, so LedFx listens to {other}.",

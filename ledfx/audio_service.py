@@ -619,8 +619,15 @@ class AudioService:
                 "{name} is available, but LedFx doesn't listen to it.",
                 name=name_for_people(chosen.full_name),
             )
-        source = self._source
-        if source is not None and source.refused_input_id == chosen.id:
+        refused = None if self._source is None else self._source.refused_input
+        if refused is not None and refused.id == chosen.id:
+            if refused.in_use:
+                return Message(
+                    "audio_input_in_use_uses_another",
+                    "Another program has {name} to itself, so LedFx listens to {other}.",
+                    name=name_for_people(chosen.full_name),
+                    other=name_for_people(active.full_name),
+                )
             return Message(
                 "audio_input_refused_uses_another",
                 "LedFx couldn't open {name}, so it listens to {other}.",
