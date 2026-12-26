@@ -1,9 +1,8 @@
 # Architecture
 
 How LedFx works inside, for those who change it. Where things are in the code, and how an effect and a
-device are written, is in
-[copilot-instructions.md](https://github.com/LedFx/LedFx/blob/main/.github/copilot-instructions.md):
-GitHub Copilot reads that file too.
+device are written, is in [AGENTS.md](https://github.com/LedFx/LedFx/blob/main/AGENTS.md): coding agents
+read that file too.
 
 ## The parts
 
