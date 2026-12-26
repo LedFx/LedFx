@@ -1,6 +1,7 @@
 // A page wider than the screen has its navigation out of sight.
 import type { Locator } from '@playwright/test';
 import { expect, lights, read, SHELF, test } from './fixtures/ledfx';
+import { measure } from './fixtures/frame-rate';
 import { play } from './fixtures/now-playing';
 import { everyPage, wider } from './fixtures/pages';
 import { addScene, removeScene } from './fixtures/scenes';
@@ -51,6 +52,31 @@ test('the settings open at their start, and the effects where you left them', as
 	await show.getByRole('button', { name: 'Settings' }).click();
 	await expect(title).toBeInViewport();
 	expect(await underSwitcher(title)).toBeGreaterThan(0);
+	await request.put(`/api/v2/virtuals/${SHELF}/effect`, { data: { type: 'rainbow' } });
+});
+
+test('a note that comes over the settings covers none of them', async ({ page, request }) => {
+	let fps = 61;
+	await measure(page, () => ({ fps }));
+	await page.goto(`/#/lights/${SHELF}`);
+	const top = page.getByRole('group', { name: 'Show' });
+	const settings = page.getByRole('region', { name: 'Settings' });
+	const note = page.getByRole('status').filter({ hasText: 'too slow for this effect' });
+	const between = async () => {
+		const { y, height } = (await top.boundingBox())!;
+		return Math.round((await settings.boundingBox())!.y - y - height);
+	};
+
+	await page.getByRole('button', { name: 'Water', exact: true }).click();
+	await expect(settings.getByRole('heading', { name: 'Water' })).toBeInViewport();
+	const before = await between();
+	expect(before).toBeGreaterThan(0);
+	fps = 22;
+	await expect(note).toBeVisible({ timeout: 15_000 });
+	expect(await between()).toBe(before);
+	fps = 61;
+	await expect(note).toBeHidden({ timeout: 15_000 });
+	expect(await between()).toBe(before);
 	await request.put(`/api/v2/virtuals/${SHELF}/effect`, { data: { type: 'rainbow' } });
 });
 
