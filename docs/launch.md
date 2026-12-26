@@ -88,3 +88,5 @@ to add one under the login items, and choose LedFx.
     ```
 
 `systemctl --user stop ledfx` stops it, and `systemctl --user status ledfx` tells you how it is.
+
+<!-- throwaway: not for merging -->
