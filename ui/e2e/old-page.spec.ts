@@ -1,4 +1,4 @@
-import type { BrowserContext } from '@playwright/test';
+import type { BrowserContext, Page } from '@playwright/test';
 import { startProxy } from '../scripts/services.ts';
 import { expect, test } from './fixtures/ledfx';
 
@@ -71,6 +71,12 @@ async function updateWithWorker(context: BrowserContext, ledfx: string) {
 	return { ...server, asked };
 }
 
+/** How many there are. A page can't say while it loads again, as our worker makes it do once. */
+const workersOf = (page: Page) =>
+	page
+		.evaluate(async () => (await navigator.serviceWorker.getRegistrations()).length)
+		.catch(() => undefined);
+
 test('the service worker of LedFx 2 makes way, and takes its page along', async ({
 	context,
 	ledfx
@@ -80,9 +86,7 @@ test('the service worker of LedFx 2 makes way, and takes its page along', async 
 	await after.goto(`${server.url}#/Scenes`);
 	await expect(after.getByRole('heading', { name: 'Scenes', level: 1 })).toBeVisible();
 	await expect(after).toHaveURL(`${server.url}#/Scenes`);
-	const left = () =>
-		after.evaluate(async () => (await navigator.serviceWorker.getRegistrations()).length);
-	await expect.poll(left).toBe(0);
+	await expect.poll(() => workersOf(after)).toBe(0);
 
 	const again = await context.newPage();
 	await again.goto(`${server.url}#/Scenes`);
@@ -114,11 +118,7 @@ test('a kept page of LedFx 2 without a service worker makes way at the second vi
 	const first = await visit();
 	// The worker asks for the page, and removes itself.
 	await expect.poll(() => visits).toBeGreaterThan(0);
-	await expect
-		.poll(() =>
-			first.evaluate(async () => (await navigator.serviceWorker.getRegistrations()).length)
-		)
-		.toBe(0);
+	await expect.poll(() => workersOf(first)).toBe(0);
 	const second = await visit();
 	await expect(second.getByRole('heading', { name: 'Scenes', level: 1 })).toBeVisible();
 	server.stop();
