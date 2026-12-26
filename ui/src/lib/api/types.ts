@@ -81,6 +81,7 @@ export type {
 } from './v2/schemas';
 export type { Imported } from './v2/config';
 export type { Venue } from './v2/venues';
+export type { InstallStep } from './v2/install';
 export type { Release, System, UpdateReport, Updates } from './v2/system';
 export type { FrameRate } from './live';
 export type LogLine = Live['schemas']['LogLine'];

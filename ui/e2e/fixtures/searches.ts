@@ -1,5 +1,5 @@
 // The answers to LedFx's searches, so that a test never looks at a network or a USB port.
-import type { Page } from '@playwright/test';
+import type { Page, WebSocketRoute } from '@playwright/test';
 import type { components } from '../../src/lib/api/generated/v2';
 
 type Job = components['schemas']['Job'];
@@ -26,9 +26,22 @@ export function noticesOf(page: Page) {
 	return tellers.get(page)!;
 }
 
+/** Of the pages whose LedFx is gone. */
+const alone = new WeakSet<Page>();
+const sockets = new WeakMap<Page, WebSocketRoute>();
+
+/** The connection breaks, and LedFx isn't there until the returned function is called. After noticesOf. */
+export async function goAway(page: Page): Promise<() => void> {
+	alone.add(page);
+	await sockets.get(page)!.close();
+	return () => alone.delete(page);
+}
+
 async function routeNotices(page: Page) {
 	let tell: (resource: string, id: string | null) => void = () => {};
 	await page.routeWebSocket('**/api/v2/websocket', (socket) => {
+		if (alone.has(page)) return void socket.close();
+		sockets.set(page, socket);
 		const server = socket.connectToServer();
 		socket.onMessage((message) => {
 			const { type, id } = JSON.parse(String(message));

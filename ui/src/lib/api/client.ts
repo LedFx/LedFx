@@ -120,6 +120,8 @@ import {
 import { getOnNetwork, ignoreOffer } from './v2/found';
 import { holdFlash, startFlash } from './v2/flashes';
 import { addHub, getBehind, getHubs, removeHub, updateHub } from './v2/hubs';
+import { followInstall, startInstall } from './v2/install';
+import { cancelJob } from './v2/jobs';
 import { pair } from './v2/pairing';
 import { getDeviceRemoval, getHubRemoval, getLightRemoval, getSceneRemoval } from './v2/removal';
 import {
@@ -314,6 +316,9 @@ export const api = {
 	restart,
 	updates: getUpdates,
 	checkForUpdate,
+	startInstall,
+	followInstall,
+	cancelJob,
 	schemas: getSchemas,
 	effectType: getEffectType,
 

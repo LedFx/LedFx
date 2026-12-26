@@ -9,6 +9,7 @@
 	import { useLedFx } from '$lib/state/ledfx.svelte';
 	import CopyButton from './copy-button.svelte';
 	import OutsideLink from './outside-link.svelte';
+	import UpdateNow from './update-now.svelte';
 
 	let { open = $bindable() }: { open: boolean } = $props();
 	const ledfx = useLedFx();
@@ -38,7 +39,17 @@
 		python_package: { text: m.update_dialog_python, to: 'guide' },
 		home_assistant: { text: m.update_dialog_home_assistant }
 	};
-	const how = $derived(updates && HOW[updates.installation]);
+	/** LedFx does it, or can once it has checked the new version. */
+	const isByItself = $derived(
+		ledfx.install.isUnderWay ||
+			updates?.can_install ||
+			updates?.cannot_install_message?.key === 'update_being_checked'
+	);
+	const how = $derived(isByItself ? undefined : updates && HOW[updates.installation]);
+	/** On the setup's LedFx: why it can't now. For the others, how they get it says enough. */
+	const whyNot = $derived(
+		!isByItself && updates?.installation === 'windows_setup' && updates.cannot_install_reason
+	);
 </script>
 
 {#if updates && release}
@@ -65,8 +76,11 @@
 				</div>
 			{/if}
 			{#if page}<p><OutsideLink href={page}>{m.update_dialog_all()}</OutsideLink></p>{/if}
-			{#if how}
+			{#if isByItself}
+				<UpdateNow later={() => (open = false)} />
+			{:else if how}
 				<div class="grid gap-3 border-t pt-4">
+					{#if whyNot}<p>{whyNot}</p>{/if}
 					<p>{how.text()}</p>
 					{#if how.commands}
 						<div class="flex items-start gap-3">

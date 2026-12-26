@@ -59,6 +59,7 @@ import { optionsByName } from '$lib/text';
 import { Presets } from './presets.svelte';
 import { CHANGES, readingAfter } from './changes';
 import { connection } from './connection.svelte';
+import { Install } from './install.svelte';
 import { latest } from './latest';
 
 /** Until what could not be read is read again. */
@@ -73,6 +74,7 @@ export class LedFx {
 	readonly api = readingAfter(api, CHANGES, (topics) =>
 		Promise.all(topics.map((topic) => this.refresh(topic)))
 	);
+	readonly install = new Install(this.api);
 	status = $state<ConnectionStatus>('connecting');
 	virtuals = $state.raw<Virtual[]>([]);
 	/** What LedFx is, and how it runs. */
@@ -134,6 +136,7 @@ export class LedFx {
 			onStatus: (status) => (this.status = status),
 			onReady: () => {
 				connection.times++;
+				this.install.isBack();
 				this.#readAll();
 			}
 		});
@@ -206,7 +209,10 @@ export class LedFx {
 		}),
 		// Nor is this.
 		updates: this.#reader('updates', async () => {
-			this.updates = await api.updates().catch(() => this.updates);
+			const updates = await api.updates().catch(() => undefined);
+			if (!updates) return; // what is known stays
+			this.updates = updates;
+			if (updates.install_job_id) void this.install.follow(updates.install_job_id);
 		})
 	};
 	/** What of the schemas is out of date: these types of effect, or everything (null). */
@@ -334,6 +340,11 @@ export class LedFx {
 	/** What a person sees as a light: all but those that are only there for a Blender. */
 	get lights(): Virtual[] {
 		return this.virtuals.filter(({ blender_helper }) => !blender_helper);
+	}
+
+	/** Why the last update that LedFx installed itself didn't go. */
+	get failedInstall(): string | undefined {
+		return this.updates?.last_install?.failure_reason ?? undefined;
 	}
 
 	/** What a new light can't be called: LedFx keeps the names of devices for their own lights. */

@@ -18,6 +18,8 @@
 	import BrandMark from './brand-mark.svelte';
 	import LightsOffButton from './lights-off-button.svelte';
 	import ReloadNotice from './reload-notice.svelte';
+	import UpdateAway from './update-away.svelte';
+	import UpdateDone from './update-done.svelte';
 	import UpdateNotice from './update-notice.svelte';
 
 	let { children }: { children: Snippet } = $props();
@@ -130,7 +132,7 @@
 		<div role="status" class="contents">
 			{#if ledfx.loaded && !connected}
 				<p class="sticky top-0 z-10 bg-primary banner text-primary-foreground">
-					{m.app_shell_connection_lost()}
+					<UpdateAway />
 				</p>
 			{:else if ledfx.system?.config_error}
 				<p class="bg-destructive/15 banner text-destructive">
@@ -171,6 +173,7 @@
 		</div>
 		<ReloadNotice />
 		{#if ledfx.loaded && !isLive}<UpdateNotice />{/if}
+		<UpdateDone />
 		<div class={['mx-auto max-w-[96rem] px-4', !isLive && 'py-4 md:p-6 lg:p-8']}>
 			{#if ledfx.loaded}
 				<!-- Without a connection a control would do nothing, so none can be used. -->

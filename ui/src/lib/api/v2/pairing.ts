@@ -4,7 +4,7 @@ import { answer, v2 } from '../http';
 import type { DeviceId, HubId, VirtualId } from '../types';
 import { getOwnLight } from './devices';
 import type { Offer } from './found';
-import { followJob } from './jobs';
+import { cancelJob, followJob } from './jobs';
 
 type Schemas = components['schemas'];
 export type NewPairing = Schemas['HuePairing'] | Schemas['NanoleafPairing'];
@@ -44,11 +44,7 @@ export async function pair(
 		({ progress }) => tell((progress as Schemas['WaitingFor'] | null)?.what_to_do),
 		signal
 	);
-	if (!ended && id) {
-		const params = { path: { job_id: id } };
-		// It may have ended by itself.
-		await answer(v2.POST('/api/v2/jobs/{job_id}/cancel', { params })).catch(() => {});
-	}
+	if (!ended && id) await cancelJob(id);
 	const result = ended?.result as Schemas['Paired'] | undefined;
 	if (result?.hub_id) return { hub: result.hub_id as HubId };
 	if (!result?.device_id) return undefined;
