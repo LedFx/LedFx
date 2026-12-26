@@ -17689,14 +17689,6 @@
           "format": "ipv4",
           "default": "255.255.255.255"
         },
-        "lifx_discovery_timeout": {
-          "title": "LIFX search (seconds)",
-          "description": "How long LedFx waits for LIFX lights to answer.",
-          "type": "integer",
-          "default": 30,
-          "minimum": 1,
-          "maximum": 120
-        },
         "instance_id": {
           "title": "ID of this LedFx",
           "type": "string",
@@ -19775,7 +19767,6 @@
       "openrgb_create_segments",
       "flush_on_deactivate",
       "lifx_broadcast_address",
-      "lifx_discovery_timeout",
       "sendspin_always_on",
       "snapcast_always_on",
       "allowed_origins",
@@ -19798,7 +19789,6 @@
       "global_transitions",
       "host",
       "lifx_broadcast_address",
-      "lifx_discovery_timeout",
       "melbank_collection",
       "melbanks",
       "openrgb_create_segments",

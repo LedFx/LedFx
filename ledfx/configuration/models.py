@@ -1516,14 +1516,7 @@ class LedFxConfig(HoldsSecrets):
             advanced=True,
         ),
     ] = "255.255.255.255"
-    lifx_discovery_timeout: Annotated[
-        int,
-        InForms(
-            title="LIFX search (seconds)",
-            help="How long LedFx waits for LIFX lights to answer.",
-            advanced=True,
-        ),
-    ] = Field(30, ge=1, le=120)
+    lifx_discovery_timeout: int = Field(30, ge=1, le=120)
     instance_id: str = Field("", json_schema_extra=_RO)
     sendspin_servers: dict[str, SendspinServerConfig] = Field(
         dict[str, SendspinServerConfig](),

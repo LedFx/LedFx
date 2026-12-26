@@ -56,8 +56,8 @@ async def discover_wleds(ledfx: LedFxDep, jobs: JobsDep) -> Job:
 async def discover_lifx(ledfx: LedFxDep, jobs: JobsDep) -> Job:
     """Search the network for LIFX devices.
 
-    Answers at once with a job, which runs for as long as the setting
-    lifx_discovery_timeout says; read it with GET /jobs/{job_id}. It searches
+    Answers at once with a job, which runs for about 5 seconds, and for 10 at
+    most when a device is slow to answer; read it with GET /jobs/{job_id}. It searches
     by broadcast (to the setting lifx_broadcast_address) and by mDNS. Its
     result grows as devices answer. The search adds no device: to add one,
     create a device with its type and config. device_id names the device that

@@ -1292,8 +1292,6 @@
 	"schemas_lifx_broadcast_address_title": "LIFX broadcast address",
 	"schemas_lifx_class_help": "What LedFx's library for LIFX takes the light for.",
 	"schemas_lifx_class_title": "LIFX class",
-	"schemas_lifx_discovery_timeout_help": "How long LedFx waits for LIFX lights to answer.",
-	"schemas_lifx_discovery_timeout_title": "LIFX search (seconds)",
 	"schemas_lifx_type_help": "A light, a strip, a matrix or a mirror.",
 	"schemas_lifx_type_title": "Kind of light",
 	"schemas_login_title": "Login",
