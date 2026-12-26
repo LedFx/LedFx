@@ -5,7 +5,14 @@ from json import JSONDecodeError
 from aiohttp import web
 
 from ledfx.api import RestEndpoint
-from ledfx.lifx_discovery import LifxSearch, Method, SeenLifx, lifx_with_serial
+from ledfx.lifx_discovery import (
+    LIFX_UDP_PORT,
+    LifxSearch,
+    Method,
+    SeenLifx,
+    find_by_ip,
+    lifx_with_serial,
+)
 from ledfx.lifx_library import load_lifx
 
 _LOGGER = logging.getLogger(__name__)
@@ -63,7 +70,9 @@ class FindLifxEndpoint(RestEndpoint):
 
     async def _add(self, seen: SeenLifx) -> bool:
         """Add a found device. False if that failed."""
-        library = await load_lifx()
+        await load_lifx()
+        from lifx import LifxError
+
         try:
             # The label is the bulb's, not the user's choice: a name in use is
             # numbered rather than refused.
@@ -73,7 +82,7 @@ class FindLifxEndpoint(RestEndpoint):
                 "serial": seen.serial,
             }
             await self._ledfx.devices.add_new_device("lifx", device_config)
-        except (library.LifxError, OSError, ValueError) as error:
+        except (LifxError, OSError, ValueError) as error:
             _LOGGER.warning("LIFX add failed for %s: %s", seen.label, error)
             return False
         _LOGGER.info("LIFX added: %s (%s) at %s", seen.label, seen.serial, seen.ip)
@@ -220,9 +229,11 @@ class FindLifxEndpoint(RestEndpoint):
                 "Invalid ip_address: must be a valid IPv4 address"
             )
 
-        library = await load_lifx()
+        await load_lifx()
+        from lifx import LifxError
+
         try:
-            device = await library.find_by_ip(ip=ip_address)
+            device = await find_by_ip(ip=ip_address, port=LIFX_UDP_PORT)
 
             if device is None:
                 _LOGGER.warning("No LIFX device found at %s", ip_address)
@@ -257,7 +268,7 @@ class FindLifxEndpoint(RestEndpoint):
 
             return await self.bare_request_success(response)
 
-        except (library.LifxError, OSError) as e:
+        except (LifxError, OSError) as e:
             _LOGGER.warning(
                 "LIFX discovery failed for %s: %s",
                 ip_address,
