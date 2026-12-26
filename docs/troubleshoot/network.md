@@ -7,8 +7,12 @@ the top: what is quickest to rule out comes first.
 
 1. **Is it LedFx or the light?** Open the light. In the settings of its effect, under
    **Advanced**, switch on **Show the frame rate**.
-   - **LedFx draws** far fewer than you set: the computer is too slow for this effect at
-     this size. Try another effect, and see [The computer is too slow](#underpowered-host).
+   - **LedFx draws** far fewer than you set, and **Each takes** long, such as 20 ms: the
+     computer is too slow for this effect at this size. Try another effect, and see
+     [The computer is too slow](#underpowered-host).
+   - **LedFx draws** far fewer than you set, but **Each takes** little, such as 0.2 ms:
+     something else keeps LedFx from it. See
+     [LedFx is busy with something else](#busy-with-others).
    - **LedFx draws** enough, but **The light shows** far fewer: it is the Wi-Fi or the light.
      Go on with step 2. Only a WLED tells how many it shows. For another light, compare it
      with the preview on the page: does that run smoothly?
@@ -65,6 +69,20 @@ to its log, too.
 - Close other programs that keep the computer busy.
 - The previews on the page take work too. Press **Pause previews** in the menu, or lower **Most preview
   frames per second** in the settings, under **Advanced**. Your lights keep their own frame rate.
+
+(busy-with-others)=
+
+## LedFx is busy with something else
+
+LedFx draws your lights one after another. A few very large lights, or one with an effect that
+takes long, can use up the time, and then the small ones get fewer pictures too. The light that
+stutters is not the cause.
+
+- Look at your largest lights first. **Show the frame rate**, in the settings of their effect
+  under **Advanced**, tells what **Each takes**. Choose another effect for the slowest, or lower
+  its **Frames per second**.
+- Switch off lights that you don't need now.
+- Then try what helps when [the computer is too slow](#underpowered-host).
 
 (general-network-health)=
 
