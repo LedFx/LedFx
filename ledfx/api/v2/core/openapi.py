@@ -79,8 +79,13 @@ def _build(
         "info": {
             "title": "LedFx API",
             "version": version,
-            "description": "Clients must ignore unknown fields in responses:"
-            " new response fields are additive. Requests are strict.",
+            "description": "A later release can add to this API. Clients must ignore"
+            " fields of a response that they do not know, and expect values that are"
+            " not in an enum of a response here: new ones are additive. Requests are"
+            " strict. The settings in a config belong to the type of the effect, the"
+            " device or the integration, and not to this API: a release can add,"
+            " rename or remove some, or change their limits, and carries over those"
+            " that are stored. GET /api/v2/schemas has those of the running LedFx.",
         },
         "tags": [{"name": tag} for tag in sorted({r.spec.tag for r in routes})],
         "paths": paths,

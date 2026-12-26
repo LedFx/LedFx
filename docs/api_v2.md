@@ -13,6 +13,14 @@ in the other pages of this section.
   additions, major for a break).
 - Requests are strict, and responses may gain fields: ignore response fields
   you do not know.
+- **A list of values in a response may grow too,** such as the states of a job, the kinds
+  of an audio input or the reasons why a light is off. Treat a value that you don't know
+  as "something else", and don't fail. A client whose types are generated often
+  refuses such a value, so look for the option of your generator that takes it.
+- The settings in a `config` belong to the type of the effect, the device or the
+  integration, and not to the API. A release can add, rename or remove some, or change
+  their limits. What is stored is carried over. `GET /schemas` says which settings the
+  running LedFx has, so read them there rather than building them into a client.
 - In a client made with openapi-typescript, take the type of an answer from the
   answer: `Virtual["config"]` has every setting, while
   `components["schemas"]["VirtualConfig"]` is what a request may send, so every
