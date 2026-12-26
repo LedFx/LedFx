@@ -5,16 +5,13 @@ import asyncio
 import logging
 import random
 import re
+import struct
+import sys
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from ipaddress import IPv4Address, ip_address
 from typing import TYPE_CHECKING, Generic, Literal, TypeVar
 
-from lifx import Device as LifxApiDevice
-from lifx import LifxError, find_by_ip
-from lifx.devices.base import DeviceState
-from lifx.network import create_message, parse_message
-from lifx.protocol import packets
 from typing_extensions import TypedDict
 from zeroconf.asyncio import AsyncServiceInfo
 
@@ -29,15 +26,87 @@ from ledfx.finding import (
     announced_address,
     announced_addresses,
 )
+from ledfx.lifx_library import load_lifx
 from ledfx.mdns import Mdns, address_of_service
 from ledfx.names import is_blank, reported_name
 from ledfx.udp_search import Question, ask_the_network
 
 if TYPE_CHECKING:
+    from lifx import Device as LifxApiDevice
+    from lifx.devices.base import DeviceState
+
     from ledfx.core import LedFxCore
     from ledfx.devices import Device, DeviceManager
 
 _LOGGER = logging.getLogger(__name__)
+
+
+async def find_by_ip(ip: str, port: int) -> "LifxApiDevice[DeviceState] | None":
+    """The LIFX device at ip, as lifx-async finds it, loading the
+    library first. A test puts its own network here instead."""
+    await load_lifx()
+    from lifx import find_by_ip as lifx_find_by_ip
+
+    return await lifx_find_by_ip(ip=ip, port=port)
+
+
+def _network_errors() -> tuple[type[Exception], ...]:
+    """What searching raises when the network can't be searched. The
+    library's error is among them only once it is loaded: a search
+    that found nothing never loaded it, and raised none of its errors."""
+    if "lifx" in sys.modules:
+        from lifx import LifxError
+
+        return (LifxError, OSError, Unavailable)
+    return (OSError, Unavailable)
+
+
+# The LIFX header is 36 bytes: size, then origin/tagged/addressable and
+# the protocol number 1024 in one field, the source, the target serial
+# padded to 8 bytes, 6 reserved bytes, the res/ack flags, the sequence,
+# 8 reserved bytes, the packet type and 2 reserved bytes, all little
+# endian. A test holds these two to lifx-async's own create_message
+# and parse_message, so they stay right.
+_HEADER = struct.Struct("<HHI8s6sBBQHH")
+_PROTOCOL = 1024
+_ADDRESSABLE = 1 << 12
+_TAGGED = 1 << 13
+_GET_SERVICE = 2  # the packet type that asks every device to answer
+
+
+def _get_service_message(source: int) -> bytes:
+    """The 36 bytes that ask every LIFX device to answer, built without
+    the library: the search that sends it every start must not load it."""
+    return _HEADER.pack(
+        _HEADER.size,
+        _TAGGED | _ADDRESSABLE | _PROTOCOL,
+        source,
+        bytes(8),  # every device
+        bytes(6),
+        1,  # res_required
+        0,  # sequence
+        0,
+        _GET_SERVICE,
+        0,
+    )
+
+
+def _serial_that_answered(answer: bytes) -> str | None:
+    """The serial in a LIFX answer's header, or None if it is not one:
+    too short, a size that is not its length, not addressable, or a
+    protocol number that is not LIFX's."""
+    if len(answer) < _HEADER.size:
+        return None
+    size, protocol_field, _source, target, *_rest = _HEADER.unpack(
+        answer[: _HEADER.size]
+    )
+    if size != len(answer) or not protocol_field & _ADDRESSABLE:
+        return None
+    if protocol_field & 0xFFF != _PROTOCOL:
+        return None
+    # The target is 8 bytes, and a serial its first 6.
+    return target[:6].hex()
+
 
 # The question is broadcast again after these pauses: large networks lose
 # packets. All at the start: a device that has answered stays quiet for a while,
@@ -139,7 +208,7 @@ class LifxSearch(Generic[FoundT]):
                 scan.error = TimeoutError(f"{scan.method} took too long")
                 continue
             error = task.exception()
-            if isinstance(error, (LifxError, OSError, Unavailable)):
+            if isinstance(error, _network_errors()):
                 if self._logs_unavailable or not isinstance(error, Unavailable):
                     _LOGGER.warning("LIFX %s discovery error: %s", scan.method, error)
                 scan.error = error
@@ -156,13 +225,10 @@ class LifxSearch(Generic[FoundT]):
         self, found: list[FoundT], timeout: float, broadcast_address: str
     ) -> None:
         """Ask every device to answer, and listen for timeout seconds. Each that
-        answered is then asked who it is, also when that takes longer."""
-        message = create_message(
-            packets.Device.GetService(),
-            source=random.randint(2, 0xFFFFFFFF),
-            target=bytes(8),  # every device
-            res_required=True,
-        )
+        answered is then asked who it is, also when that takes longer.
+        The asking needs no library: only a light that answered loads it,
+        in _ask_who, so a start with no LIFX light never does."""
+        message = _get_service_message(random.randint(2, 0xFFFFFFFF))
         question = Question(
             message, LIFX_UDP_PORT, IPv4Address(broadcast_address), PAUSES_S
         )
@@ -171,12 +237,10 @@ class LifxSearch(Generic[FoundT]):
         answered = asyncio.Queue[tuple[str, str] | None]()
 
         async def note(answer: bytes, ip: str) -> bool:
-            try:
-                header, _ = parse_message(answer)
-            except LifxError:
+            serial = _serial_that_answered(answer)
+            if serial is None:
                 return False
-            # The target is 8 bytes, and a serial its first 6.
-            answered.put_nowait((header.target[:6].hex(), ip))
+            answered.put_nowait((serial, ip))
             return True
 
         async def ask_each() -> None:
@@ -215,6 +279,9 @@ class LifxSearch(Generic[FoundT]):
         if self._key(serial, ip) in self._seen:
             return True
         _LOGGER.debug("LIFX %s response from %s (serial=%s)", method, ip, serial)
+        await load_lifx()
+        from lifx import LifxError
+
         try:
             device = await find_by_ip(ip=ip, port=port)
             if device is not None:
@@ -227,7 +294,10 @@ class LifxSearch(Generic[FoundT]):
         return True
 
     async def _report(
-        self, device: LifxApiDevice[DeviceState], method: Method, found: list[FoundT]
+        self,
+        device: "LifxApiDevice[DeviceState]",
+        method: Method,
+        found: list[FoundT],
     ) -> None:
         """Tell on_seen of the device, unless another method already did, and
         close it: also when the scan is cancelled meanwhile."""
@@ -239,6 +309,9 @@ class LifxSearch(Generic[FoundT]):
                 _LOGGER.info("LIFX %s has no IPv4 address", device.serial)
                 return
             self._seen.add(key)
+            await load_lifx()
+            from lifx import LifxError
+
             try:
                 label = await device.get_label()
             except (LifxError, OSError):
@@ -362,7 +435,9 @@ async def _search_by_broadcast(ledfx: "LedFxCore") -> None:
     [scan] = await search.run(
         ("udp",), BROADCAST_SEARCH_S, ledfx.config.lifx_broadcast_address
     )
-    if isinstance(scan.error, (LifxError, OSError)):
+    if isinstance(scan.error, _network_errors()) and not isinstance(
+        scan.error, Unavailable
+    ):
         raise Unavailable(
             "Searching the network", str(scan.error), told=NETWORK_NOT_SEARCHED
         ) from scan.error
@@ -371,6 +446,9 @@ async def _search_by_broadcast(ledfx: "LedFxCore") -> None:
 
 
 async def _who_is_at(ledfx: "LedFxCore", address: str) -> str | None:
+    await load_lifx()
+    from lifx import LifxError
+
     try:
         device = await find_by_ip(ip=address, port=LIFX_UDP_PORT)
     except (LifxError, OSError):
@@ -426,7 +504,7 @@ async def find_lifx_devices(ledfx: "LedFxCore", found: list[FoundLIFX]) -> None:
     if found or len(errors) < len(scans):
         return
     for error in errors:
-        if not isinstance(error, (LifxError, OSError, Unavailable)):
+        if not isinstance(error, _network_errors()):
             raise error  # LedFx's own fault, not the network's
     reasons = "; ".join(
         str(error.reason if isinstance(error, Unavailable) else error)
