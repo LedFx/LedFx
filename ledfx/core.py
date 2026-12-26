@@ -606,6 +606,7 @@ class LedFxCore:
 
     async def async_start(self, open_ui=False, pause_all=False):
         _LOGGER.info("Starting LedFx, listening on %s:%s", self.host, self.port)
+        self.config_store.hold_saves()
 
         if (
             self.icon is not None
@@ -712,7 +713,8 @@ class LedFxCore:
 
         # Start the HTTP server once internal registries are initialized so
         # websockets and REST endpoints are fully ready before the UI opens.
-        await self.http.start(get_ssl_certs(config_dir=self.config_dir))
+        if await self.http.start(get_ssl_certs(config_dir=self.config_dir)):
+            self.config_store.release_saves()
 
         # Start audio device monitor for OS-level device change notifications
         if not SENDSPIN_ONLY:

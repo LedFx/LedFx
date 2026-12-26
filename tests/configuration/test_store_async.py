@@ -237,3 +237,23 @@ async def test_changes_that_keep_coming_are_saved_meanwhile(
     assert store._save_handle is not None
     wait = store._save_handle.when() - loop.time()
     assert 1 < wait <= store_module.SECONDS_BETWEEN_SAVES
+
+
+async def test_nothing_is_written_while_saves_are_held(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """LedFx starts, and doesn't know yet whether another one runs."""
+    monkeypatch.setattr(store_module, "SAVE_DELAY_SECONDS", 0.01)
+    store = ConfigStore.load(str(tmp_path))
+    store.attach_loop(asyncio.get_running_loop())
+    saved = _ports_saved(store, monkeypatch)
+    store.hold_saves()
+    store.data.port = 4242
+    store.request_save()
+    await _until(lambda: store._save_handle is None)
+    store.flush_sync()
+    assert await store.flush() is False
+    assert saved == []
+
+    store.release_saves()
+    await _until(lambda: saved == [4242])

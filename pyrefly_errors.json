@@ -6561,11 +6561,6 @@
       "concise_description": "`__init__` is missing an annotation for parameter `port_s`"
     },
     {
-      "path": "ledfx/http_manager.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`start` is missing an annotation for parameter `ssl_certs`"
-    },
-    {
       "path": "ledfx/integrations/__init__.py",
       "name": "implicit-any-parameter",
       "concise_description": "`__init__` is missing an annotation for parameter `ledfx`"

@@ -229,6 +229,8 @@ class ConfigStore:
         self._loop: asyncio.AbstractEventLoop | None = None
         self._save_handle: asyncio.TimerHandle | None = None
         self._last_save_began = float("-inf")  # in the loop's time
+        self._held = False  # see hold_saves
+        self._asked_while_held = False
         self._open_transaction: _OpenTransaction | None = None
 
     @property
@@ -526,7 +528,7 @@ class ConfigStore:
     def save_now(self) -> bool:
         """Write synchronously. Returns False if blocked by safe mode or on error."""
         assert_loop_thread(self._loop)
-        if self._blocked():
+        if self._held or self._blocked():
             return False
         self._cancel_pending()
         try:
@@ -544,6 +546,23 @@ class ConfigStore:
     # ---- loop integration ------------------------------------------------
     def attach_loop(self, loop: asyncio.AbstractEventLoop) -> None:
         self._loop = loop
+
+    def hold_saves(self) -> None:
+        """Write nothing until release_saves. Another LedFx may run with this
+        folder, and have saved changes since this one read config.json. Loop only.
+
+        Only request_save is remembered meanwhile. save_now and flush refuse: LedFx
+        calls them when it stops, and for an import or a reset, which says so."""
+        assert_loop_thread(self._loop)
+        self._held = True
+
+    def release_saves(self) -> None:
+        """Save again, and what was asked for meanwhile. Loop only."""
+        assert_loop_thread(self._loop)
+        self._held = False
+        if self._asked_while_held:
+            self._asked_while_held = False
+            self.request_save()
 
     def request_save(self) -> None:
         """Save soon, together with the changes until then. Safe to call from any
@@ -584,6 +603,9 @@ class ConfigStore:
 
     def _save_later(self, loop: asyncio.AbstractEventLoop) -> None:
         self._save_handle = None
+        if self._held:
+            self._asked_while_held = True
+            return
         if self._blocked():
             return
         self._last_save_began = loop.time()
@@ -608,7 +630,7 @@ class ConfigStore:
 
     async def flush(self) -> bool:
         """Write any pending change now and wait for it. False if blocked or failed."""
-        if self._blocked():
+        if self._held or self._blocked():
             return False
         self._cancel_pending()
         loop = asyncio.get_running_loop()
