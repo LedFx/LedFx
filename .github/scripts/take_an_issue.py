@@ -217,6 +217,12 @@ class History:
             for change in self.changes
         )
 
+    def changed_by_hand(self, login: str, since: datetime) -> bool:
+        return any(
+            same(change.login, login) and change.by != BOT and change.at > since
+            for change in self.changes
+        )
+
 
 def read_pull_request(data: dict[str, Any]) -> PullRequest:
     closed_at = data["closed_at"]
@@ -337,7 +343,7 @@ class Desk:
         waiting = [
             (one, command)
             for _, one in sorted(comments.items())
-            if (command := command_in(one.body)) and self.waits(one, history)
+            if (command := command_in(one.body)) and self.waits(one, command, history)
         ]
         # The same command many times in a row is one command.
         for _, run in groupby(waiting, lambda it: (it[0].login.lower(), it[1])):
@@ -347,7 +353,8 @@ class Desk:
             self.answer(number, history, comment, command, up_to=last.id)
             history = self.history(number)
 
-    def waits(self, comment: Comment, history: History) -> bool:
+    def waits(self, comment: Comment, command: Command, history: History) -> bool:
+        """Nobody answered it, and nobody has settled it by hand."""
         return (
             not comment.is_bot
             and comment.at >= self.now - CATCH_UP
@@ -355,6 +362,7 @@ class Desk:
                 same(said.asked_by, comment.login) and said.up_to >= comment.id
                 for said in history.said
             )
+            and not history.changed_by_hand(command.login or comment.login, comment.at)
         )
 
     def answer(
@@ -493,18 +501,18 @@ class Desk:
     def look_after(self) -> bool:
         """Answer what was missed, then remind and free. One issue that fails doesn't
         keep the others waiting. True when all went well."""
-        missed = {
+        missed = [
             int(data["issue_url"].rsplit("/", 1)[1])
-            for data in self.recent_comments
+            for data in sorted(self.recent_comments, key=lambda data: data["id"])
             if "/pull/" not in data["html_url"] and command_in(data["body"] or "")
-        }
+        ]
         path = f"repos/{self.repo}/issues?state=open&assignee=*&per_page=100"
         assigned = [
             item["number"] for item in gh("GET", path) if "pull_request" not in item
         ]
         well = True
         for work, numbers in (
-            (self.answer_commands, sorted(missed)),
+            (self.answer_commands, dict.fromkeys(missed)),  # each issue once
             (self.remind_or_free, sorted(assigned)),
         ):
             for number in numbers:
@@ -517,13 +525,17 @@ class Desk:
         return well
 
     @cached_property
-    def open_pull_requests(self) -> list[tuple[PullRequest, str]]:
-        """Each with its title and text. The issue's own history has those that
-        name it in their text, but not in the title alone."""
-        path = f"repos/{self.repo}/pulls?state=open&per_page=100"
+    def pull_requests(self) -> list[tuple[PullRequest, str]]:
+        """Those that are open, or were until a moment that still counts, each with its
+        title and text. The issue's own history has those that name it in their text,
+        but not in the title alone."""
+        since = (self.now - FREE_AFTER).strftime("%Y-%m-%dT%H:%M:%SZ")
+        closed = f"repos/{self.repo}/issues?state=closed&since={since}&per_page=100"
+        found = gh("GET", f"repos/{self.repo}/pulls?state=open&per_page=100")
+        found += [data for data in gh("GET", closed) if "pull_request" in data]
         return [
             (read_pull_request(data), f"{data['title']}\n{data['body'] or ''}")
-            for data in gh("GET", path)
+            for data in found
         ]
 
     def remind_or_free(self, number: int) -> None:
@@ -534,7 +546,7 @@ class Desk:
         names_it = re.compile(rf"(?:#|/issues/){number}(?!\d)")
         history.pull_requests += [
             pull_request
-            for pull_request, text in self.open_pull_requests
+            for pull_request, text in self.pull_requests
             if names_it.search(text)
         ]
         for login in issue.assignees:

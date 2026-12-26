@@ -195,6 +195,13 @@ class GitHub:
         match method, place.split("/"):
             case "GET", ["collaborators", login, "permission"]:
                 return {"permission": "write" if login in self.maintainers else "read"}
+            case "GET", ["issues"] if query["state"] == "closed":
+                since = query["since"]
+                return [
+                    pull | {"pull_request": {"url": "https://…"}}
+                    for pull in self.pulls
+                    if (pull["closed_at"] or "") >= since
+                ] + [{"number": 9002, "closed_at": self.at()}]
             case "GET", ["issues"]:
                 asked = query["assignee"]
                 return [
@@ -494,6 +501,51 @@ def test_a_dropped_run_is_made_good(github: GitHub) -> None:
     assert github.has(3) == []
 
 
+def test_missed_commands_are_answered_in_the_order_they_were_written(
+    github: GitHub,
+) -> None:
+    for number in (5, 6):
+        github.issue(number, "help wanted")
+        github.comment(number, "ann", "/assign")
+    github.write(6, "ann", "/unassign")
+    github.write(1, "ann", "/assign")
+    github.run()
+    assert github.has(1) == ["ann"]
+    assert github.has(6) == []
+
+
+def test_a_command_written_after_a_change_by_hand_counts(github: GitHub) -> None:
+    github.write(1, "ann", "/assign")  # no run answers it
+    github.now += timedelta(minutes=1)
+    github.change("assigned", 1, "ann", by="shaun")
+    github.change("unassigned", 1, "ann", by="shaun")
+    github.now += timedelta(minutes=1)
+    [answer] = github.comment(1, "ann", "/assign")
+    assert "It's yours" in answer
+    assert github.has(1) == ["ann"]
+
+
+@pytest.mark.parametrize("command", ["/assign", "/unassign"])
+def test_what_a_maintainer_did_by_hand_since_then_stays(
+    github: GitHub, command: str
+) -> None:
+    if command == "/unassign":
+        github.comment(1, "ann", "/assign")
+    github.now += timedelta(minutes=1)
+    comment = github.write(1, "ann", command)
+    github.fail_next = "/issues/1/comments"
+    with pytest.raises(Refused):
+        github.run(comment)
+    github.now += timedelta(minutes=1)
+    if command == "/assign":
+        github.change("unassigned", 1, "ann", by="shaun")
+    else:
+        github.change("assigned", 1, "ann", by="shaun")
+    before = github.has(1)
+    github.run()
+    assert github.has(1) == before
+
+
 def test_a_repeated_run_says_nothing_twice(github: GitHub) -> None:
     github.comment(1, "ann", "/assign")
     github.comment(1, "bob", "/assign")
@@ -644,11 +696,14 @@ def test_an_open_pull_request_stops_the_clock(
     assert len(github.said(1)) == 1
 
 
-def test_a_closed_pull_request_starts_the_clock_anew(github: GitHub) -> None:
+@pytest.mark.parametrize("pull", [{"body": "Closes #1"}, {"title": "fix: it (#1)"}])
+def test_a_closed_pull_request_starts_the_clock_anew(
+    github: GitHub, pull: dict[str, str]
+) -> None:
     github.comment(1, "ann", "/assign")
-    pull = github.pull(50, "ann", body="Closes #1")
+    opened = github.pull(50, "ann", **pull)
     github.pass_days(20)
-    github.close(pull)
+    github.close(opened)
     github.pass_days(2)
     assert len(github.said(1)) == 1
     github.pass_days(1)
