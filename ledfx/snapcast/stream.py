@@ -510,9 +510,6 @@ class SnapcastAudioStream:
         if self._format is None or self._muted:
             return
 
-        if self._pending_seconds() >= self.MAX_PENDING_SECONDS:
-            raise protocol.ProtocolError("it sends audio faster than it is played")
-
         last = self._last_chunk_ts
         self._last_chunk_ts = timestamp
         if last is not None and timestamp < last:
@@ -579,11 +576,11 @@ class SnapcastAudioStream:
         if offset is None or self._format is None:
             return  # clock not synced yet; audio cannot be placed in time
         rate = self._format.sample_rate
+        if self._pending_seconds() + len(samples) / rate > self.MAX_PENDING_SECONDS:
+            raise protocol.ProtocolError("it sends audio faster than it is played")
         block = self._block_size()
         play_time = server_ts + self._play_delay() - offset
 
-        if self._pending_seconds() >= self.MAX_PENDING_SECONDS:
-            return  # the next chunk ends the connection
         leftover_end = self._leftover_ts + len(self._leftover) / rate
         fits = abs(play_time - leftover_end) <= self.MAX_JOIN_ERROR
         if len(self._leftover) and fits:

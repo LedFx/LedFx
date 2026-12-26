@@ -61,9 +61,9 @@ def position_of(level: float, low: float = 0.4, high: float = 0.9) -> float:
     return (level - low) / (high - low) * RISING_SECONDS
 
 
-def wav_header(channels: int = 2, bits: int = 16) -> bytes:
+def wav_header(channels: int = 2, bits: int = 16, rate: int = RATE) -> bytes:
     align = channels * bits // 8
-    fmt = struct.pack("<HHIIHH", 1, channels, RATE, RATE * align, align, bits)
+    fmt = struct.pack("<HHIIHH", 1, channels, rate, rate * align, align, bits)
     return (
         b"RIFF"
         + struct.pack("<I", 36)
@@ -664,6 +664,20 @@ class TestSnapcastStream:
         assert event.device_name == "SNAPCAST: test-server"
         assert "opus" in event.message
 
+    def test_a_rate_that_no_server_sends_is_refused(self) -> None:
+        """At 50 Hz a block is a single sample, so each would wait on its own."""
+        ledfx = SimpleNamespace(events=MagicMock())
+        header = wav_header(channels=1, rate=50)
+        chunk = np.zeros(100_000, dtype="<i2").tobytes()
+        with FakeSnapserver("pcm", header, [(0.0, chunk)]) as server:
+            stream, _ = run_stream(server, 1.5, ledfx=ledfx)
+        assert not stream._pending
+        assert len(server.hellos) == 1
+        ledfx.events.fire_event.assert_called_once()
+        event = ledfx.events.fire_event.call_args.args[0]
+        assert event.error_type == "snapcast_codec_invalid"
+        assert "50 Hz" in event.message
+
     def test_flac_without_libsndfile_reports_error(self) -> None:
         ledfx = SimpleNamespace(events=MagicMock())
         header, _ = flac_stream(tone())
@@ -943,13 +957,15 @@ class TestTiming:
                 stream._on_wire_chunk(timestamp, second)
         assert len(stream._pending) <= 61 * 60
 
-    def test_blocks_after_a_minute_of_audio_are_not_kept(self) -> None:
-        """A little FLAC can decode to hours, a block at a time."""
-        stream = self.make_stream()
+    def test_a_chunk_of_over_a_minute_is_a_protocol_error(self) -> None:
+        rate = 8000
+        stream = SnapcastAudioStream({"host": "x"}, lambda *a: None)
+        stream._on_codec_header("pcm", wav_header(channels=1, rate=rate))
         stream._offset = 0.0
-        for second in range(100):
-            stream._schedule(np.zeros(RATE, dtype=np.float32), float(second))
-        assert len(stream._pending) <= 61 * 60
+        chunk = np.zeros(61 * rate, dtype="<i2").tobytes()
+        with pytest.raises(protocol.ProtocolError, match="faster than it is played"):
+            stream._on_wire_chunk(10.0, chunk)
+        assert not stream._pending
 
     @pytest.mark.parametrize(
         "settings",
