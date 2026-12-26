@@ -165,4 +165,6 @@ test('export everything, start over, and get it back from the file', async ({ pa
 	await expect(page.getByRole('heading', { name: 'Shelf strip', level: 1 })).toBeVisible({
 		timeout: 20_000
 	});
+	const [kitchen] = await read(request, '/api/v2/sendspin-servers');
+	expect(await request.delete(`/api/v2/sendspin-servers/${kitchen.id}`)).toBeOK();
 });
