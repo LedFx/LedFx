@@ -1509,6 +1509,23 @@ async def test_forms_leave_out_settings_that_change_nothing(v2_client: Client) -
     assert "min_frequency" in as_list(melbanks["changeable"])
 
 
+async def test_the_highest_frequencies_say_when_they_stop_counting(
+    v2_client: Client,
+) -> None:
+    """melbanks.max_frequencies builds the melbanks once, and the stored
+    melbank_collection goes before it from then on. A form that offers it says
+    so, where people change it."""
+    melbanks = await _get_one(v2_client, "config/melbanks")
+    properties = as_dict(as_dict(melbanks["schema"])["properties"])
+    said = as_dict(properties["max_frequencies"])["description"]
+    assert isinstance(said, str)
+    assert "does nothing" in said
+    assert "melbank collection" in said
+    # Not hidden: a LedFx that has no melbanks yet builds them from these.
+    assert "max_frequencies" not in as_list(melbanks["hidden"])
+    assert "max_frequencies" in as_list(melbanks["changeable"])
+
+
 def test_every_device_type_has_a_name_of_its_own() -> None:
     names = [device.NAME for device in registered(Device).values()]
     assert all(names)
