@@ -438,6 +438,7 @@
 	"effect_settings_copy_to": "Copy to…",
 	"effect_settings_not_made": "The change wasn’t made: “{light}” runs “{effect}” now",
 	"effect_settings_not_made_none": "The change wasn’t made: “{light}” runs no effect now",
+	"effect_settings_one_row": "It is made for a matrix, and this light is one long row. If yours is a matrix, {#link}place its LEDs on a picture{/link}.",
 	"effect_settings_unknown": "This LedFx doesn’t have the effect “{type}”. Its settings are kept, but it can’t run.",
 	"errors_no_answer": "LedFx doesn’t answer.",
 	"errors_unexplained": "LedFx answered with an error ({status}).",

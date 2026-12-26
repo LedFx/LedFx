@@ -22,6 +22,8 @@ export interface EffectType extends PluginType {
 	summary: string | null;
 	/** What else people may look for when they want it. */
 	searchWords: string[];
+	/** It is made for a matrix. */
+	usesRows: boolean;
 }
 export interface DeviceType extends PluginType {
 	/** LedFx can search for them. */
@@ -153,12 +155,14 @@ const effectTypeOf = ({
 	type,
 	search_words,
 	category_name,
+	uses_rows,
 	...rest
 }: Answer['EffectSchema']): EffectType => ({
 	id: type,
 	...rest,
 	category: category_name,
-	searchWords: search_words
+	searchWords: search_words,
+	usesRows: uses_rows
 });
 
 /** One type of effect. None when there is no such effect (any more). */

@@ -139,6 +139,34 @@ test('open a light, choose an effect, change a setting, see it live', async ({ p
 	await expect(settings.getByRole('button', { name: 'Reset Speed' })).toBeHidden();
 });
 
+test('an effect for a matrix says so on a light with one row, and leads to where its LEDs are placed', async ({
+	page,
+	request
+}) => {
+	const before = [];
+	for (const light of [SHELF, PANEL]) before.push(await effectOf(request, light));
+	const [shelf, panel] = before.map(({ type, config }) => ({ type, config }));
+	const hint = page.getByText('this light is one long row');
+	for (const light of [SHELF, PANEL]) {
+		await request.put(`/api/v2/virtuals/${light}/effect`, { data: { type: 'plasma2d' } });
+	}
+	await page.goto(`/#/lights/${PANEL}`); // it has 16 rows
+	await expect(page.getByRole('heading', { name: 'Plasma2d' })).toBeVisible();
+	await expect(hint).toBeHidden();
+	await page.goto(`/#/lights/${SHELF}`);
+	await expect(hint).toBeVisible();
+	await hint.getByRole('link', { name: 'place its LEDs on a picture' }).click();
+	await expect(page).toHaveURL(new RegExp(`#/light-layout/${SHELF}$`));
+	await expect(page.getByRole('form', { name: 'Where the LEDs are' })).toBeVisible();
+
+	// An effect for any light says nothing of it.
+	await request.put(`/api/v2/virtuals/${SHELF}/effect`, { data: shelf });
+	await page.goto(`/#/lights/${SHELF}`);
+	await expect(page.getByRole('region', { name: 'Presets' })).toBeVisible();
+	await expect(hint).toBeHidden();
+	await request.put(`/api/v2/virtuals/${PANEL}/effect`, { data: panel });
+});
+
 test('a value LedFx refuses goes back, with the reason beside it', async ({ page, request }) => {
 	await page.goto(`/#/lights/${SHELF}`);
 	const before = (await effectOf(request, SHELF)).config.speed;
