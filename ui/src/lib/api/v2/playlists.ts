@@ -86,16 +86,7 @@ function read(playlist: Shown): Playlist {
 }
 
 /** What LedFx is sent for some of the settings. */
-function write({
-	name,
-	picture,
-	every,
-	items,
-	seconds,
-	shuffle,
-	shortest,
-	longest
-}: Changes) {
+function write({ name, picture, every, items, seconds, shuffle, shortest, longest }: Changes) {
 	return {
 		...(name !== undefined && { name }),
 		...(picture !== undefined && { image: picture || null }),
