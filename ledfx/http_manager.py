@@ -1,4 +1,5 @@
 import asyncio
+import errno
 import logging
 import os
 import ssl
@@ -146,17 +147,33 @@ class HttpServer:
             self.base_url = url
         _LOGGER.info("Started webinterface at %s", url)
 
+    def _why_it_cannot_listen(self, error: OSError) -> str:
+        """The reason and what helps, for people."""
+        if error.errno == errno.EADDRINUSE:
+            return (
+                f"Something is running on port {self.port}. Is LedFx already running? "
+                "If not, start LedFx with another port, such as --port 9000."
+            )
+        if isinstance(error, PermissionError):
+            return (
+                f"This computer doesn't let LedFx use port {self.port}. Start LedFx "
+                "with another one, such as --port 9000."
+            )
+        return (
+            f"LedFx can't listen on {self.host}. Start it with --host 0.0.0.0, then "
+            'change "Listen on" in the settings.'
+        )
+
     async def handle_start_error(self, error: OSError) -> None:
         _LOGGER.error(
             "Shutting down - Failed to create HTTP server at port %d: %s.",
             self.port,
             error,
         )
-        _LOGGER.error("Is LedFx Already Running? If not, try a different port.")
+        reason = self._why_it_cannot_listen(error)
+        _LOGGER.error("%s", reason)
         if self._ledfx.icon is not None and self._ledfx.icon.HAS_NOTIFICATION:
-            self._ledfx.icon.notify(
-                f"Failed to start: something is running on port {self.port}\nIs LedFx already running?"
-            )
+            self._ledfx.icon.notify(f"Failed to start. {reason}")
         await asyncio.sleep(2)  # the notification shows until LedFx stops
         self._ledfx.stop(1)
 
