@@ -81,7 +81,8 @@ is a 404, as for one that names nothing.
 
 Request bodies are JSON and are checked strictly: unknown keys, wrong types
 (`"0.5"` for a number) and out-of-range values are refused with a 422 problem whose `errors` name each
-field, for example `["body", "config", "max_brightness"]`. While a `PATCH` has unknown
+field by its place in what you sent, for example `["body", "config", "max_brightness"]` or
+`["body", "virtuals", 0, "effect"]`. While a `PATCH` has unknown
 keys, `errors` names only those. A body that is not JSON is a 400, another
 `Content-Type` than `application/json` a 415, and more than 5 MB a 413.
 
@@ -679,9 +680,9 @@ Behaviour worth knowing:
   answered or run out of time (14 seconds in all at most). Its `result` grows
   meanwhile, so a client can show what is there before the search ends. While
   one runs, another `POST` returns the same job.
-- A search for LIFX devices runs for as long as the `lifx_discovery_timeout`
-  setting says (30 seconds by default). It searches by broadcast and by mDNS,
-  and fails only if neither can search the network. `device_id` goes by the
+- A search for LIFX devices listens for 5 seconds, and takes 10 at most when a
+  device is slow to say who it is. It searches by broadcast and by mDNS, and
+  fails only if neither can search the network. `device_id` goes by the
   serial number, so it is also there for a device whose address has changed.
 - A search for MQTT finds only the brokers that announce themselves, and many
   don't. Home Assistant does announce itself, but not which broker it uses: that
@@ -1390,8 +1391,8 @@ than one call. The options of a call can differ.
 | `POST /api/colors` | `POST /colors`, `PATCH /colors/{color_id}`, `POST /gradients`, `PATCH /gradients/{gradient_id}` |
 | `DELETE /api/colors` | `DELETE /colors/{color_id}`, `DELETE /gradients/{gradient_id}` |
 | `DELETE /api/colors/{color_id}` | `DELETE /colors/{color_id}`, `DELETE /gradients/{gradient_id}` |
-| `GET /api/config` | `GET /config`, `GET /now-playing`, `GET /config/export`. Not carried over: `wled_preferences`, which LedFx stores and nothing reads, and the settings of v1's previews: `transmission_mode`, `visualisation_fps`, `visualisation_maxlen` and `ui_brightness_boost` |
-| `PUT /api/config` | `PATCH /config`, `PATCH /now-playing`, `POST /system/restart`. Not carried over: `wled_preferences`, which LedFx stores and nothing reads, and the settings of v1's previews: `transmission_mode`, `visualisation_fps`, `visualisation_maxlen` and `ui_brightness_boost` |
+| `GET /api/config` | `GET /config`, `GET /now-playing`, `GET /config/export`. Not carried over: `wled_preferences`, which LedFx stores and nothing reads, and the settings of v1's previews: `transmission_mode`, `visualisation_fps`, `visualisation_maxlen` and `ui_brightness_boost`. Nor `lifx_discovery_timeout`, which only `/api/find_lifx` waits for |
+| `PUT /api/config` | `PATCH /config`, `PATCH /now-playing`, `POST /system/restart`. Not carried over: `wled_preferences`, which LedFx stores and nothing reads, and the settings of v1's previews: `transmission_mode`, `visualisation_fps`, `visualisation_maxlen` and `ui_brightness_boost`. Nor `lifx_discovery_timeout`, which only `/api/find_lifx` waits for |
 | `POST /api/config` | `POST /config/import` |
 | `DELETE /api/config` | `POST /config/reset` |
 | `GET /api/audio/devices` | `GET /audio/devices` |

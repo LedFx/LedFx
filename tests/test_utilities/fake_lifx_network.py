@@ -75,7 +75,7 @@ class FakeLifxNetwork:
             await network._mdns_has_answered()
             async with asyncio.timeout(seconds):
                 for bulb in network.by_broadcast:
-                    assert await on_answer(_service_reply(bulb), bulb.ip)
+                    assert await on_answer(service_reply(bulb), bulb.ip)
 
         async def find_by_ip(ip: str, port: int) -> FakeBulb | None:
             network.asked.append((ip, port))
@@ -111,7 +111,7 @@ def announced(bulb: FakeBulb) -> Advertised:
     )
 
 
-def _service_reply(bulb: FakeBulb) -> bytes:
+def service_reply(bulb: FakeBulb) -> bytes:
     """The bulb's answer to a broadcast that asks who is there."""
     return create_message(
         packets.Device.StateService(service=DeviceService.UDP, port=56700),

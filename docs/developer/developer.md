@@ -67,6 +67,17 @@ before each commit.
 The tests stay on your machine and off its audio devices: LedFx hears fake inputs, and a test that
 tries to reach another machine or a real audio device fails.
 
+Some files are made from the code: the API's documents, the catalogue of texts, the web page's types and
+schemas, and pyrefly's list of old errors. After you change a setting, a text or a route, write them all, on
+Linux (WSL works) and with Node.js:
+
+```console
+$ uv run --locked --python 3.12 --all-extras --dev python tools/generated_files.py
+```
+
+On a pull request from a fork, a bot does that and commits the result. The sections below say what each file
+is for. What `tests/` records of API v1 has no part in it: a change there is for a person to look at.
+
 Then [open a pull request](../contributing.md#open-a-pull-request).
 
 ## The merge queue

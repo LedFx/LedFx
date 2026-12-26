@@ -2094,13 +2094,6 @@
             "title": "LIFX broadcast address",
             "type": "string"
           },
-          "lifx_discovery_timeout": {
-            "description": "How long LedFx waits for LIFX lights to answer.",
-            "maximum": 120,
-            "minimum": 1,
-            "title": "LIFX search (seconds)",
-            "type": "integer"
-          },
           "melbank_collection": {
             "items": {
               "$ref": "#/components/schemas/MelbankEntry"
@@ -2383,14 +2376,6 @@
             "title": "LIFX broadcast address",
             "type": "string"
           },
-          "lifx_discovery_timeout": {
-            "default": 30,
-            "description": "How long LedFx waits for LIFX lights to answer.",
-            "maximum": 120,
-            "minimum": 1,
-            "title": "LIFX search (seconds)",
-            "type": "integer"
-          },
           "melbank_collection": {
             "items": {
               "$ref": "#/components/schemas/MelbankEntryUpdate"
@@ -2577,13 +2562,6 @@
             "format": "ipv4",
             "title": "LIFX broadcast address",
             "type": "string"
-          },
-          "lifx_discovery_timeout": {
-            "description": "How long LedFx waits for LIFX lights to answer.",
-            "maximum": 120,
-            "minimum": 1,
-            "title": "LIFX search (seconds)",
-            "type": "integer"
           },
           "melbank_collection": {
             "items": {
@@ -31247,7 +31225,7 @@
               2000,
               15000
             ],
-            "description": "LedFx splits the sound once for each of these, so that an effect can follow only the bass, for example. It needs at least three.",
+            "description": "LedFx splits the sound once for each of these, so that an effect can follow only the bass, for example. It needs at least three. LedFx builds the melbanks from these once and keeps them in the melbank collection: a change after that does nothing.",
             "items": {
               "maximum": 15000,
               "minimum": 21,
@@ -43714,7 +43692,6 @@
                       "startup_scene_id",
                       "startup_playlist_id",
                       "lifx_broadcast_address",
-                      "lifx_discovery_timeout",
                       "sendspin_always_on",
                       "snapcast_always_on",
                       "crash_reports",
@@ -43728,7 +43705,7 @@
                     ],
                     "type": "string"
                   },
-                  "maxItems": 27,
+                  "maxItems": 26,
                   "type": "array"
                 },
                 {
@@ -45722,7 +45699,7 @@
     },
     "/api/v2/discovery/lifx": {
       "post": {
-        "description": "Answers at once with a job, which runs for as long as the setting\nlifx_discovery_timeout says; read it with GET /jobs/{job_id}. It searches\nby broadcast (to the setting lifx_broadcast_address) and by mDNS. Its\nresult grows as devices answer. The search adds no device: to add one,\ncreate a device with its type and config. device_id names the device that\nLedFx already had for it when it was found, also when that one still has\nan old address, or is null. While a search runs, another request gets the\nsame job.",
+        "description": "Answers at once with a job, which runs for about 5 seconds, and for 10 at\nmost when a device is slow to answer; read it with GET /jobs/{job_id}. It searches\nby broadcast (to the setting lifx_broadcast_address) and by mDNS. Its\nresult grows as devices answer. The search adds no device: to add one,\ncreate a device with its type and config. device_id names the device that\nLedFx already had for it when it was found, also when that one still has\nan old address, or is null. While a search runs, another request gets the\nsame job.",
         "operationId": "discover_lifx",
         "responses": {
           "202": {

@@ -373,16 +373,17 @@ async def test_a_form_chooses_the_audio_input_as_patch_config_takes_it(
 
 async def test_v2s_forms_leave_out_what_only_v1_heeds(v2_client: Client) -> None:
     core = await _get_one(v2_client, "config/core")
-    preview = {
+    v1s = {
         "transmission_mode",
         "visualisation_fps",
         "visualisation_maxlen",
         "ui_brightness_boost",
+        "lifx_discovery_timeout",
     }
     settings = as_dict(as_dict(core["schema"])["properties"])
-    assert not preview & set(settings)
+    assert not v1s & set(settings)
     for names in ("advanced", "hidden", "changeable"):
-        assert not preview & set(as_list(core[names]))
+        assert not v1s & set(as_list(core[names]))
     assert "preview_max_fps" in settings
 
 
@@ -1507,6 +1508,23 @@ async def test_forms_leave_out_settings_that_change_nothing(v2_client: Client) -
     melbanks = await _get_one(v2_client, "config/melbanks")
     assert melbanks["hidden"] == ["min_frequency"]
     assert "min_frequency" in as_list(melbanks["changeable"])
+
+
+async def test_the_highest_frequencies_say_when_they_stop_counting(
+    v2_client: Client,
+) -> None:
+    """melbanks.max_frequencies builds the melbanks once, and the stored
+    melbank_collection goes before it from then on. A form that offers it says
+    so, where people change it."""
+    melbanks = await _get_one(v2_client, "config/melbanks")
+    properties = as_dict(as_dict(melbanks["schema"])["properties"])
+    said = as_dict(properties["max_frequencies"])["description"]
+    assert isinstance(said, str)
+    assert "does nothing" in said
+    assert "melbank collection" in said
+    # Not hidden: a LedFx that has no melbanks yet builds them from these.
+    assert "max_frequencies" not in as_list(melbanks["hidden"])
+    assert "max_frequencies" in as_list(melbanks["changeable"])
 
 
 def test_every_device_type_has_a_name_of_its_own() -> None:

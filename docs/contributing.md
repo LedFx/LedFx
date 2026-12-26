@@ -10,6 +10,8 @@ want to mend it yourself? [Report it](howto/report.md), or, if somebody could do
 
 ## Before you start
 
+- Looking for something to do? [CONTRIBUTING.md](https://github.com/LedFx/LedFx/blob/main/CONTRIBUTING.md)
+  has the list of free issues, and how to take one with `/assign`.
 - Open an issue first, unless the change is small and plainly right. You can also ask in
   [#dev_chat on Discord](https://discord.com/channels/469985374052286474/469985374601084958).
 - Put fixes that belong together in one pull request, rather than many tiny ones.
@@ -30,7 +32,8 @@ want to mend it yourself? [Report it](howto/report.md), or, if somebody could do
    - how somebody else can see it,
    - why the change is needed or better.
 
-On a pull request from a fork, a bot may push a commit that puts the formatting right. When all is well,
+On a pull request from a fork, a bot may push a commit that puts the formatting right and renews the files
+that are [made from the code](developer/developer.md#check-your-change). When all is well,
 a maintainer puts it into [the merge queue](developer/developer.md#the-merge-queue).
 
 ## Small changes, and AI
@@ -52,6 +55,7 @@ Are you a person who is just getting started with git? Say so in the pull reques
 welcome here.
 
 Code made with AI is fine too, as a tool that helps you do good work, and not as a way to send many
-changes that others have to sort out.
+changes that others have to sort out. Say in the pull request that you used it, and understand what you
+send.
 
 By opening a pull request you agree to these guidelines.

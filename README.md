@@ -63,7 +63,9 @@ Ask, help others and show what you built on [Discord](https://discord.gg/xyyHEqu
 
 ## Contributing
 
-Pull requests are welcome. Start with the [guidelines](https://docs.ledfx.app/en/latest/contributing.html) and the
+Pull requests are welcome. [How to contribute](https://github.com/LedFx/LedFx/blob/main/CONTRIBUTING.md) has a list of
+issues that you can take, and the way from there. The
+[guidelines](https://docs.ledfx.app/en/latest/contributing.html) say more about pull requests, and there is a
 [development setup](https://docs.ledfx.app/en/latest/developer/developer.html). Everybody here follows the
 [Code of Conduct](https://github.com/LedFx/LedFx/blob/main/CODE_OF_CONDUCT.md).
 

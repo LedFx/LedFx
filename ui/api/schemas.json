@@ -2608,7 +2608,7 @@
     ],
     "category": "Classic",
     "category_name": "Classic",
-    "uses_melbank_range": false,
+    "uses_melbank_range": true,
     "uses_rows": false,
     "advanced": [
       "diag"
@@ -16953,7 +16953,7 @@
         },
         "max_frequencies": {
           "title": "Highest frequencies (Hz)",
-          "description": "LedFx splits the sound once for each of these, so that an effect can follow only the bass, for example. It needs at least three.",
+          "description": "LedFx splits the sound once for each of these, so that an effect can follow only the bass, for example. It needs at least three. LedFx builds the melbanks from these once and keeps them in the melbank collection: a change after that does nothing.",
           "type": "array",
           "default": [
             350,
@@ -17688,14 +17688,6 @@
           "type": "string",
           "format": "ipv4",
           "default": "255.255.255.255"
-        },
-        "lifx_discovery_timeout": {
-          "title": "LIFX search (seconds)",
-          "description": "How long LedFx waits for LIFX lights to answer.",
-          "type": "integer",
-          "default": 30,
-          "minimum": 1,
-          "maximum": 120
         },
         "instance_id": {
           "title": "ID of this LedFx",
@@ -18484,7 +18476,7 @@
             },
             "max_frequencies": {
               "title": "Highest frequencies (Hz)",
-              "description": "LedFx splits the sound once for each of these, so that an effect can follow only the bass, for example. It needs at least three.",
+              "description": "LedFx splits the sound once for each of these, so that an effect can follow only the bass, for example. It needs at least three. LedFx builds the melbanks from these once and keeps them in the melbank collection: a change after that does nothing.",
               "type": "array",
               "default": [
                 350,
@@ -19775,7 +19767,6 @@
       "openrgb_create_segments",
       "flush_on_deactivate",
       "lifx_broadcast_address",
-      "lifx_discovery_timeout",
       "sendspin_always_on",
       "snapcast_always_on",
       "allowed_origins",
@@ -19798,7 +19789,6 @@
       "global_transitions",
       "host",
       "lifx_broadcast_address",
-      "lifx_discovery_timeout",
       "melbank_collection",
       "melbanks",
       "openrgb_create_segments",

@@ -27,8 +27,9 @@ export function ledfxDir() {
 	return dir;
 }
 
-export function ledfxPython() {
-	return join(ledfxDir(), '.venv/bin/python');
+export function ledfxPython(platform = process.platform) {
+	const python = platform === 'win32' ? '.venv/Scripts/python.exe' : '.venv/bin/python';
+	return join(ledfxDir(), python);
 }
 
 /** A free port on loopback. */
