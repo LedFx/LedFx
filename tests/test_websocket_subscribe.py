@@ -9,6 +9,7 @@ from types import MappingProxyType, SimpleNamespace
 from typing import cast
 from unittest.mock import MagicMock
 
+import numpy as np
 import pytest
 from aiohttp import (
     ClientWebSocketResponse,
@@ -21,13 +22,19 @@ from aiohttp.test_utils import TestClient, TestServer
 from typing_extensions import override
 
 import ledfx.api.websocket as websocket_module
+from ledfx.api.jsonutil import dumps
 from ledfx.api.websocket import (
     MAX_PENDING_MESSAGES,
     WebsocketConnection,
     WebsocketEndpoint,
     websocket_handlers,
 )
-from ledfx.events import Event, Events, LedFxShutdownEvent
+from ledfx.events import (
+    Event,
+    Events,
+    FrontendVisualiserDataEvent,
+    LedFxShutdownEvent,
+)
 
 # How long a test waits for what comes at once: a busy CI machine can stand
 # still for more than a second. It stays under the 60 s for which
@@ -110,6 +117,33 @@ def test_new_events_are_for_the_v2_websocket(
         f"Websocket cannot subscribe to {event_type} events - "
         "use /api/v2/websocket instead",
     )
+
+
+async def test_frontend_visualiser_data_arrives_without_its_pixels() -> None:
+    # The frame is an ndarray, which the JSON message cannot hold: the message
+    # was dropped on its way out, and the subscriber heard nothing at all.
+    core, conn = make_connection()
+    conn.subscribe_event_handler(
+        {"id": 1, "event_type": Event.FRONTEND_VISUALISER_DATA}
+    )
+    core.events.fire_event(
+        FrontendVisualiserDataEvent(
+            vis_id="vis-1",
+            pixels=np.zeros((2, 3, 3), dtype=np.uint8),
+            shape=(2, 3),
+            client_id="client-1",
+        )
+    )
+    await asyncio.sleep(0)
+    message = take_control(conn)
+    assert "pixels" not in message
+    assert dumps(message)
+    assert message["id"] == 1
+    assert message["event_type"] == Event.FRONTEND_VISUALISER_DATA
+    assert message["vis_id"] == "vis-1"
+    assert message["shape"] == (2, 3)
+    assert message["client_id"] == "client-1"
+    conn.clear_subscriptions()
 
 
 async def test_duplicate_subscription_id_delivers_once_and_is_removable() -> None:
