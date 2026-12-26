@@ -277,7 +277,8 @@ def test_the_end_of_a_temporary_effect_takes_no_pixels_back(
     left = ledfx.virtuals.get_or_raise(LEFT)
     assert running(ledfx) == {"kitchen-1"}
     assert left.active_effect.type == "rainbow"
-    assert left.entry is not None and left.entry.active is ran_before
+    # kitchen-1 has its place, also after a restart.
+    assert left.entry is not None and left.entry.active is False
     assert pauses == []
 
 
@@ -353,9 +354,10 @@ def test_a_device_stays_on_while_a_temporary_effect_gives_it_back(
 
 def test_the_end_of_a_temporary_effect_stores_no_pause(ledfx: MagicMock) -> None:
     """Bug fix: left, stored as running, is paused only because kitchen-1 runs
-    on its pixels. A temporary effect on it stored that pause at its end."""
+    on its pixels, for an effect that a restart forgets. A temporary effect on
+    left stored that pause at its end."""
     start(ledfx, "left")
-    start(ledfx, "kitchen-1")
+    ledfx.virtuals.set_effect(VirtualId("kitchen-1"), "rainbow", None, store=False)
     ledfx.virtuals.set_effect(LEFT, "single_color", cfg({}), fallback=30.0)
 
     ledfx.virtuals.fire_fallback(LEFT)

@@ -434,8 +434,8 @@ class Virtual:
     black_is_due = False
     _active = False
     # Set while it is off for another virtual, and not because somebody
-    # switched it off. The VirtualManager sets it. Not stored: at a restart
-    # both start, and the later one switches the other off again.
+    # switched it off. The VirtualManager sets it. Not stored: a restart finds
+    # it again (VirtualManager._find_why_off).
     off_because: OffBecause | None = None
     _retired = False  # set by retire
     _active_effect = None
@@ -2720,6 +2720,9 @@ class VirtualManager:
             self._ledfx.events.fire_event(
                 VirtualConfigUpdateEvent(entry.id, new_virtual.config)
             )
+        self._store_those_off_for_good()
+        for entry in config:
+            self._find_why_off(self._virtuals[entry.id])
         # Turn off the devices that no virtual started above uses.
         self.check_and_deactivate_devices()
 
@@ -2985,7 +2988,9 @@ class VirtualManager:
         ).model_copy(deep=True)
         self._ledfx.config_store.add_virtual(entry)
         self.create_from_config([entry], pause_all=self._paused)
-        return self.get_or_raise(entry.id)
+        copy = self.get_or_raise(entry.id)
+        self._forget_why_off(copy)  # it never ran
+        return copy
 
     def add_missing_own_virtuals(self) -> None:
         """Give each device that has no own virtual one, as an add does, with
@@ -4127,6 +4132,7 @@ class VirtualManager:
         entry = virtual.entry
         if entry is not None:
             entry.segments = virtual.segments
+        self._store_those_off_for_good()
         self._take_draft_off_without_pixels(virtual)
 
     def _apply_active(self, virtual: Virtual, active: bool) -> None:
@@ -4203,6 +4209,7 @@ class VirtualManager:
         entry = virtual.entry
         if entry is not None:
             entry.active = virtual.active
+        self._store_those_off_for_good()
 
     def set_dmx_paused(self, virtual_id: VirtualId, paused: bool) -> Virtual:
         """Mute DMX Input on a virtual, or unmute it, and store that. Raises
@@ -4610,6 +4617,7 @@ class VirtualManager:
                 return
             if not previous.runs_unstored:
                 virtual.update_effect_config(effect)
+                self._store_that_it_runs(virtual)
 
     def _start_effect(
         self,
@@ -4675,6 +4683,7 @@ class VirtualManager:
             virtual.remember_settings(effect)
         if stores_effect and not keep_active and virtual.entry is not None:
             virtual.entry.active = virtual.active
+            self._store_those_off_for_good()
         self._draft_makes_way(virtual)
 
     def _discard_refused(self, virtual: Virtual, effect: Effect) -> None:
@@ -4731,6 +4740,7 @@ class VirtualManager:
         now (TemporaryEffects calls this)."""
         assert_loop_thread(self._ledfx.loop)
         self._set_why_off(virtual, self._why_off(virtual, by))
+        self._store_those_off_for_good()
 
     def _running_effect(
         self, virtual: Virtual, *, of_type: str | None = None
@@ -5293,6 +5303,48 @@ class VirtualManager:
             for start, end in ranges_of_one.get(device.id, [])
         )
 
+    def store_which_run(self) -> None:
+        """A silence has put back what was lit before it, one light after the
+        other: store which of them run after a restart."""
+        assert_loop_thread(self._ledfx.loop)
+        for virtual in self.values():
+            self._store_that_it_runs(virtual)
+        self._store_those_off_for_good()
+
+    def _store_those_off_for_good(self) -> None:
+        """Store the virtuals that are off for another one as off: at a restart
+        they would start again, also if that one is off by then. Those that are off
+        only for a while, or for an effect that a restart forgets, stay as they
+        are."""
+        for virtual in self.values():
+            if virtual.off_because is None:
+                continue
+            off_because = self.lasting_off_because(virtual.id)
+            entry = virtual.entry
+            if off_because is None or entry is None or entry.active is False:
+                continue
+            shown_instead = self.lasting_effect(VirtualId(off_because.by_virtual_id))
+            if shown_instead is not None and not shown_instead.runs_unstored:
+                entry.active = False
+                self._ledfx.config_store.request_save()
+
+    def _find_why_off(self, virtual: Virtual) -> None:
+        """After a restart, the one that has the place of a virtual that is off is
+        why, whoever switched it off before."""
+        in_the_way = [] if virtual.active else self.running_in_the_way_of(virtual)
+        if in_the_way and virtual.off_because is None:
+            virtual.off_because = self._why_off(virtual, in_the_way[0])
+
+    def _store_that_it_runs(self, virtual: Virtual) -> None:
+        """If it does. It can run again by itself, and still be stored as off for
+        another virtual (_store_those_off_for_good)."""
+        effect, entry = virtual.running_effect, virtual.entry
+        if not virtual.active or effect is None or effect.runs_unstored:
+            return
+        if entry is not None and entry.active is False:
+            entry.active = True
+            self._ledfx.config_store.request_save()
+
     def _off_by_choice(self, virtual: Virtual) -> None:
         """Somebody switched virtual off, or stopped its effect. Then it doesn't
         come back when a temporary effect ends, and no other virtual is why it
@@ -5369,8 +5421,7 @@ class VirtualManager:
     def run_again(self, virtual: Virtual) -> None:
         """Run a virtual that was paused for another's temporary effect, now
         that its pixels are free (TemporaryEffects calls this). One whose
-        effect was cleared meanwhile stays off. Runtime only: its stored pause
-        state never changed."""
+        effect was cleared meanwhile stays off."""
         assert_loop_thread(self._ledfx.loop)
         if virtual.running_effect is None:
             return
@@ -5379,6 +5430,8 @@ class VirtualManager:
             virtual.active = True
         except RuntimeError:
             _LOGGER.exception("Could not run virtual %s again", virtual.log_name)
+            return
+        self._store_that_it_runs(virtual)
 
     def _pause_virtuals_in_the_way(
         self, virtual: Virtual, segments: Sequence[Segment]
