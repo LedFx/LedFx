@@ -237,7 +237,8 @@ class Texter2d(Twod, GradientEffect):
         self.sentence = Sentence(
             self.config.text,
             self.config.font,
-            round(self.r_height * self.config.height_percent / 100),
+            # On a low light a small size rounds to 0, which no font can draw.
+            max(1, round(self.r_height * self.config.height_percent / 100)),
             (self.r_width, self.r_height),
         )
         if self.deep_diag:
