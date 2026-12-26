@@ -127,10 +127,15 @@
 				</p>
 			{:else if ledfx.system?.config_error}
 				<p class="bg-destructive/15 banner text-destructive">
-					{m.app_shell_config_error({ reason: ledfx.system.config_error })}
-					<a href={href({ name: 'settings' })} class="underline underline-offset-4">
-						{m.app_shell_config_error_link()}
-					</a>
+					{#if ledfx.system.id === null}
+						{m.app_shell_config_error({ reason: ledfx.system.config_error })}
+						<a href={href({ name: 'settings' })} class="underline underline-offset-4">
+							{m.app_shell_config_error_link()}
+						</a>
+					{:else}
+						<!-- It has its config, and only can't write it now. -->
+						{ledfx.system.config_error}
+					{/if}
 				</p>
 			{:else if ledfx.loaded && (ledfx.audio.state === 'failed' || ledfx.error)}
 				<p class="bg-destructive/15 banner text-destructive">
