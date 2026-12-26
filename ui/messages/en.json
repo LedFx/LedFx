@@ -1527,7 +1527,7 @@
 	"split_missing_device": "LedFx can’t make a light with a device that it doesn’t have. Bring the device back, or remove that part under “Where the LEDs are”.",
 	"split_picture_border": "Border between part {first} and part {second}",
 	"split_picture_devices": "Its devices, in order",
-	"split_repeats_matrix": "This light repeats a matrix on each of its pieces. To cut it between rows, change Mapping to span in its settings first.",
+	"split_repeats_matrix": "This light repeats a matrix on each of its pieces. To cut it between rows, change “Several devices or parts” to “One effect across all of them” in its settings first.",
 	"split_uneven_rows": "Its LEDs don’t fill its rows evenly. Change that under “Where the LEDs are” first.",
 	"split_uses_twice": "This light uses some LEDs twice, so its parts couldn’t be on together.",
 	"spotify_link_open": "Open Spotify",
