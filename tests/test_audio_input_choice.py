@@ -2,10 +2,12 @@
 
 import json
 from collections.abc import Iterator, Mapping
-from unittest.mock import AsyncMock, MagicMock
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
+from ledfx.api import web_audio
+from ledfx.api.audio_devices import AudioDevicesEndpoint
 from ledfx.api.config import ConfigEndpoint
 from ledfx.audio_inputs import AudioInput, input_id
 from ledfx.configuration.models import AudioConfig
@@ -530,3 +532,93 @@ def test_an_activation_reads_one_device_list(
     listen(core)
     assert open_devices(portaudio) == ["mic"]
     assert AudioInputSource.active_device_name() == "JACK: mic"
+
+
+async def _v1_devices_shown(core: MagicMock) -> tuple[int | None, str, dict[str, str]]:
+    response = await AudioDevicesEndpoint(core).get()
+    assert response.text is not None
+    shown = json.loads(response.text)
+    return shown["active_device_index"], shown["active_device_name"], shown["devices"]
+
+
+async def _v1_config_audio(core: MagicMock) -> dict[str, object]:
+    request = MagicMock(json=AsyncMock(return_value="audio"))
+    response = await ConfigEndpoint(core).get(request)
+    assert response.text is not None
+    return json.loads(response.text)["audio"]
+
+
+async def test_v1_shows_the_chosen_browser_after_another_stops(
+    portaudio: FakePortAudio,
+) -> None:
+    """When an earlier browser stops, the chosen one moves up in the list."""
+    with patch.dict(
+        web_audio.WEB_AUDIO_CLIENTS,
+        {"phone": 48000, "tablet": 48000, "third": 48000},
+        clear=True,
+    ):
+        core = a_core(always_on=False, audio=AudioConfig())
+        core.audio_service.select_device(2)
+        listen(core)
+
+        index, name, devices = await _v1_devices_shown(core)
+        assert (index, name) == (2, "WEB AUDIO: tablet")
+        assert devices["2"] == "WEB AUDIO: tablet"
+        audio = await _v1_config_audio(core)
+        assert (audio["audio_device"], audio["audio_device_name"]) == (
+            2,
+            "WEB AUDIO: tablet",
+        )
+
+        web_audio.unlist_web_audio(core.events, "phone")
+
+        index, name, devices = await _v1_devices_shown(core)
+        assert (index, name) == (1, "WEB AUDIO: tablet")
+        assert devices["1"] == "WEB AUDIO: tablet"
+        assert devices["2"] == "WEB AUDIO: third"
+        audio = await _v1_config_audio(core)
+        assert (audio["audio_device"], audio["audio_device_name"]) == (
+            1,
+            "WEB AUDIO: tablet",
+        )
+        assert AudioInputSource.stream_active()
+        assert AudioInputSource.active_device_name() == "WEB AUDIO: tablet"
+
+
+async def test_v1_shows_the_default_input_when_the_chosen_browser_stops(
+    portaudio: FakePortAudio,
+) -> None:
+    """A chosen browser that is gone is answered as a server that is gone,
+    even when another browser with a similar name takes its old index."""
+    with patch.dict(
+        web_audio.WEB_AUDIO_CLIENTS,
+        {"tablet": 48000, "tablet2": 48000},
+        clear=True,
+    ):
+        core = a_core(always_on=False, audio=AudioConfig())
+        core.audio_service.select_device(1)
+
+        web_audio.unlist_web_audio(core.events, "tablet")
+
+        default = AudioInputSource.default_device_index()
+        assert AudioInputSource.index_now(core.config.audio) is None
+        index, name, _devices = await _v1_devices_shown(core)
+        assert (index, name) == (default, "WEB AUDIO: tablet")
+        audio = await _v1_config_audio(core)
+        assert (audio["audio_device"], audio["audio_device_name"]) == (
+            default,
+            "WEB AUDIO: tablet",
+        )
+
+
+async def test_v1_keeps_a_sound_cards_stored_index_when_a_stand_in_is_open(
+    portaudio: FakePortAudio,
+) -> None:
+    """A sound card keeps its stored index (here the stand-in's), as before."""
+    core = with_a_stand_in(portaudio)
+
+    assert AudioInputSource.index_now(core.config.audio) == 0
+    index, name, _devices = await _v1_devices_shown(core)
+    assert (index, name) == (0, "ALSA: mic")
+    audio = await _v1_config_audio(core)
+    assert (audio["audio_device"], audio["audio_device_name"]) == (0, "ALSA: mic")
