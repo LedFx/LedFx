@@ -12,7 +12,7 @@ const at = { params: { path: { playlist_id: id } } };
 const stored = {
 	id,
 	name: 'Friday',
-	image: null,
+	image: 'my cat.png',
 	every_scene: false,
 	items: [
 		{ scene_id: scene, duration_ms: 90_000 },
@@ -45,6 +45,7 @@ test('reads a playlist in seconds and percent; times that are off count for noth
 		{
 			id,
 			name: 'Friday',
+			picture: 'my cat.png',
 			every: false,
 			items: [
 				{ scene, seconds: 90 },
@@ -57,6 +58,17 @@ test('reads a playlist in seconds and percent; times that are off count for noth
 			longest: 100
 		}
 	]);
+});
+
+test('no picture is empty here, and null in LedFx', async () => {
+	vi.mocked(v2.GET).mockResolvedValueOnce([{ ...stored, image: null }] as never);
+	await expect(getPlaylists()).resolves.toMatchObject([{ picture: '' }]);
+	vi.mocked(v2.PATCH).mockResolvedValue(stored as never);
+	await savePlaylist({ picture: 'builtin://skull.gif' }, id);
+	await savePlaylist({ picture: '' }, id);
+	expect(vi.mocked(v2.PATCH).mock.calls.map((call) => call[1])).toEqual(
+		['builtin://skull.gif', null].map((image) => ({ ...at, body: { image } }))
+	);
 });
 
 test('changes only what is given', async () => {

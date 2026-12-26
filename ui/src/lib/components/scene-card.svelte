@@ -31,7 +31,7 @@
 	const draft = new Draft(
 		({ picture }) => ledfx.api.setScenePicture(id, picture as string),
 		(_key, _value, reason) =>
-			toast.error(m.scene_card_picture_failed({ name: scene.name }), { description: reason })
+			toast.error(m.shared_picture_failed({ name: scene.name }), { description: reason })
 	);
 	const picture = $derived(draft.over({ picture: scene.picture }).picture as string);
 
