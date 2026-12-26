@@ -429,6 +429,13 @@ class FrontendVisualiserDataEvent(Event):
         self.shape = shape
         self.client_id = client_id
 
+    @override
+    def to_dict(self) -> dict[str, object]:
+        """The JSON message, which has no place for raw pixels."""
+        return {
+            key: value for key, value in super().to_dict().items() if key != "pixels"
+        }
+
 
 class EffectSetEvent(Event):
     """Event emitted when an effect is set"""
