@@ -18,6 +18,7 @@ from ledfx.effects.audio import (
     ONSET_WINDOW,
     AudioAnalysisSource,
 )
+from ledfx.effects.math import ExpFilter
 from ledfx.effects.melbank import MIC_RATE
 from tests.test_utilities.fake_ledfx import fake_ledfx
 
@@ -107,6 +108,7 @@ def _source(**config: object) -> AudioAnalysisSource:
     hop = MIC_RATE // source._config.sample_rate
     source._raw_audio_sample = np.full(hop, 0.25, dtype=np.float32)
     source._processed_audio_sample = np.zeros(hop, dtype=np.float32)
+    source._volume_filter = ExpFilter(1.0)  # loud
     return source
 
 

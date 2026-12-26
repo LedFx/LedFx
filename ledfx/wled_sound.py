@@ -106,17 +106,11 @@ class WledSound:
 
     def _volume(self, audio: AudioAnalysisSource) -> float:
         volume = audio.volume(filtered=False)
-        if volume is None or not is_loud(audio):
+        if volume is None or not audio.is_loud():
             return 0.0
         # LedFx has it in decibels: 1 for 0 dB, and 0 for -100 dB.
         amplitude = 10 ** (5 * (volume - 1))
         return min(1.0, _GAIN * amplitude / self._loudest.update(amplitude))
-
-
-def is_loud(audio: AudioAnalysisSource) -> bool:
-    """Whether this block counts as sound."""
-    volume = audio.volume()
-    return volume is not None and volume > audio.min_volume
 
 
 def _bands(audio: AudioAnalysisSource) -> bytes:
