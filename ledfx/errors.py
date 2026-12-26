@@ -291,11 +291,6 @@ def told_in(error: Exception) -> Told:
     return error.told if isinstance(error, (LedFxError, BadValue)) else str(error)
 
 
-def reason_for_people(problem: "ErrorDetails") -> str:
-    """told_by, in English."""
-    return str(told_by(problem))
-
-
 _UNKNOWN_TYPE = {
     "device": Sentence("device_type_unknown", "Unknown device type: {type}"),
     "effect": Sentence("effect_type_unknown", "Unknown effect type: {type}"),

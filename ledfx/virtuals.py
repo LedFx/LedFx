@@ -469,9 +469,6 @@ class Virtual:
         self._config = config
         # Where the frames this virtual's devices send go (_send_to_device).
         self._device_frames = device_frames
-        # the multiplier to fade in/out of an effect. -ve values mean fading
-        # in, +ve mean fading out
-        self.fade_timer = 0
         self._segments = []
         # Whether these are the whole of the device this is the own virtual of,
         # by the size it had when they were set (VirtualManager.fit_to_device).
@@ -485,7 +482,6 @@ class Virtual:
         self._hl_end = 0
         self._hl_step = 1
         self._oneshots = []
-        self._os_active = False
         self.lock = threading.Lock()
         # The effects that frames which hang may be drawing, by the lock such a
         # frame holds (_leave_frame_behind). Loop only.
@@ -1805,7 +1801,6 @@ class Virtual:
             self._shows_pad_only = False
             if not ran:
                 self._take_pixels()
-            self._os_active = False
         self._start_frames()
         self._ledfx.events.fire_event(VirtualPauseEvent(self.id, not self._active))
 
@@ -1827,7 +1822,6 @@ class Virtual:
         known to hang, so don't wait for it (again)."""
         assert_loop_thread(self._ledfx.loop)
         self._active = False
-        self._os_active = False
         if self._draft is None:
             self._stop_frames(frame_hangs=frame_hangs)
         self._ledfx.events.fire_event(VirtualPauseEvent(self.id, not self._active))
