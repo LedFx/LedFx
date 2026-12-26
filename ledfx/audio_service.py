@@ -27,6 +27,7 @@ from typing import TYPE_CHECKING, Protocol
 import numpy as np
 from numpy.typing import NDArray
 
+from ledfx import audio_devices
 from ledfx.audio_inputs import (
     WEB_AUDIO,
     AudioInput,
@@ -397,10 +398,7 @@ class AudioService:
     @staticmethod
     def ensure_input_device(index: float, *, loc: tuple[str | int, ...] = ()) -> None:
         """Raise Invalid, at loc, when no input device has this index now."""
-        if (
-            isinstance(index, bool)
-            or index not in AudioInputSource.valid_device_indexes()
-        ):
+        if isinstance(index, bool) or index not in audio_devices.valid_device_indexes():
             raise Invalid(
                 Message(
                     "audio_input_index_unknown",
@@ -499,19 +497,19 @@ class AudioService:
     def device_name(index: int) -> str:
         """The name stored with a device index: the name of the input device
         with that index now, or "" when there is none."""
-        return AudioInputSource.input_devices().get(index, "")
+        return audio_devices.input_devices().get(index, "")
 
     @staticmethod
     def device_id(index: int) -> str | None:
         """The id stored with a device index: the id of the input device with
         that index now, or None when there is none."""
-        return AudioInputSource.input_id(index)
+        return audio_devices.input_id(index)
 
     @staticmethod
     def input_by_id(id: str, *, loc: tuple[str | int, ...] = ()) -> AudioInput:
         """The input with this id. Raises UnknownId, at loc, when it isn't
         there now."""
-        for audio_input in AudioInputSource.inputs():
+        for audio_input in audio_devices.inputs():
             if audio_input.id == id:
                 return audio_input
         raise UnknownId("audio input", id, loc=loc)
@@ -530,14 +528,14 @@ class AudioService:
             # With only Sendspin, only a name selects a server.
             if SENDSPIN_ONLY:
                 return None
-            for audio_input in AudioInputSource.inputs():
+            for audio_input in audio_devices.inputs():
                 if audio_input.index == audio.audio_device:
                     return audio_input
             return None
         full_name = audio.audio_device_name
         source = self._source
         found = (
-            AudioInputSource.find_stored_input(
+            audio_devices.find_stored_input(
                 full_name, audio.audio_device_id, audio.audio_device
             )
             if source is None
@@ -546,7 +544,7 @@ class AudioService:
         if found is not None:
             return found
         id = audio.audio_device_id or input_id(full_name)
-        if any(i.id == id for i in AudioInputSource.inputs()):
+        if any(i.id == id for i in audio_devices.inputs()):
             # An equal one that is there has got it. No listed input has number 0, so
             # a client that sends this id back never chooses another one.
             id = input_id(full_name, 0)
@@ -556,7 +554,7 @@ class AudioService:
     def input_status(self) -> InputStatus:
         """The audio inputs, which is chosen, which is open, and whether LedFx
         hears something. Only looks: opens nothing. Loop only."""
-        inputs = AudioInputSource.inputs()
+        inputs = audio_devices.inputs()
         chosen = self._chosen_input()
         active = AudioInputSource.active_input()
         is_missing = chosen is not None and chosen.id not in {i.id for i in inputs}

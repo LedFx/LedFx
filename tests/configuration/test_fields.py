@@ -4,6 +4,7 @@ from typing import Annotated, cast
 import pytest
 from pydantic import BaseModel, Field, ValidationError
 
+from ledfx import audio_devices
 from ledfx.configuration.fields import (
     RUNTIME_CONTEXT,
     X_ENUM_SOURCE,
@@ -165,15 +166,10 @@ def test_runtime_audio_hook_sees_the_coerced_int(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     from ledfx.configuration.models import AudioInputConfig
-    from ledfx.effects.audio import AudioInputSource
 
     devices = {1: "One", 4: "Four"}
-    monkeypatch.setattr(
-        AudioInputSource, "input_devices", staticmethod(lambda: devices)
-    )
-    monkeypatch.setattr(
-        AudioInputSource, "default_device_index", staticmethod(lambda: 1)
-    )
+    monkeypatch.setattr(audio_devices, "input_devices", staticmethod(lambda: devices))
+    monkeypatch.setattr(audio_devices, "default_device_index", staticmethod(lambda: 1))
 
     def device(value: object, runtime: bool) -> object:
         context = RUNTIME_CONTEXT if runtime else None

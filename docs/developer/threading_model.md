@@ -539,7 +539,7 @@ for a step of an effect to end.
   only place that restarts it, off the loop, under a lock that an open takes
   first, and never for a core that is stopping: a restart ends every open
   stream, which may be the next core's. Each start leaves its device list in
-  `AudioInputSource._portaudio_devices`, and every reader of the devices
+  `ledfx.audio_devices._portaudio_devices`, and every reader of the devices
   reads that, on any thread, never PortAudio itself. If PortAudio did not
   start, an open tries it again after 5 seconds, and then after twice as long
   each time, up to an hour (`PortAudioRetry`), as each failed import of

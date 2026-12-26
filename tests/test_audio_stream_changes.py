@@ -17,6 +17,7 @@ import pytest
 from aiohttp import web
 from typing_extensions import override
 
+from ledfx import audio_devices
 from ledfx.api.config import ConfigEndpoint
 from ledfx.audio_service import AudioService
 from ledfx.configuration.migrations import CURRENT_SCHEMA_VERSION
@@ -547,7 +548,7 @@ KITCHEN_MOVED = {0: "ALSA: mic", 1: "ALSA: loopback", 3: "SENDSPIN: kitchen"}
 
 def the_list_becomes(devices: dict[int, str]) -> None:
     """Change what the opens fixture's input_devices returns."""
-    listed = AudioInputSource.input_devices
+    listed = audio_devices.input_devices
     assert isinstance(listed, MagicMock)
     listed.return_value = devices
 

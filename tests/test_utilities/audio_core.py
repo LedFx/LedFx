@@ -10,6 +10,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
+from ledfx import audio_devices
 from ledfx.configuration.models import AudioConfig, LedFxConfig
 from ledfx.effects.audio import STREAM_IDLE_SECONDS, AudioInputSource
 from ledfx.events import Events
@@ -119,10 +120,10 @@ def opened_by(
     with (
         # autospec passes the source to the fake as self.
         patch.object(AudioInputSource, method, autospec=True, side_effect=fake),
-        patch.object(AudioInputSource, "input_devices", return_value=INPUT_DEVICES),
-        patch.object(AudioInputSource, "query_devices", return_value=DEVICES),
-        patch.object(AudioInputSource, "query_hostapis", return_value=HOSTAPIS),
-        patch.object(AudioInputSource, "default_device_index", return_value=0),
+        patch.object(audio_devices, "input_devices", return_value=INPUT_DEVICES),
+        patch.object(audio_devices, "query_devices", return_value=DEVICES),
+        patch.object(audio_devices, "query_hostapis", return_value=HOSTAPIS),
+        patch.object(audio_devices, "default_device_index", return_value=0),
     ):
         yield
 

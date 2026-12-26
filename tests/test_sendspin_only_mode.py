@@ -72,9 +72,10 @@ def test_only_mode_opens_nothing_in_place_of_a_saved_local_input(
 ) -> None:
     streams = MagicMock()
     monkeypatch.setattr("ledfx.sendspin.stream.SendspinAudioStream", streams)
+    monkeypatch.setattr("ledfx.audio_devices.SENDSPIN_ONLY", True)
     monkeypatch.setattr(audio_module, "SENDSPIN_ONLY", True)
     monkeypatch.setattr(audio_module, "sd", None)
-    monkeypatch.setattr(audio_module, "SENDSPIN_SERVERS", {"test": {}})
+    monkeypatch.setattr("ledfx.audio_devices.SENDSPIN_SERVERS", {"test": {}})
     no_stream_is_open(monkeypatch)
     core = fake_ledfx({"sendspin_always_on": False})
     # Index 0 is the Sendspin server now; it was the microphone when saved.

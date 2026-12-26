@@ -6,7 +6,8 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from ledfx.effects.audio import AudioAnalysisSource, AudioInputSource
+from ledfx import audio_devices
+from ledfx.effects.audio import AudioAnalysisSource
 from ledfx.errors import SafeMode
 from ledfx.events import Event, GlobalPauseEvent, Resource, ResourceChangedEvent
 from ledfx.integrations.mqtt_hass import MQTT_HASS
@@ -278,7 +279,7 @@ def _audio_selector(ledfx: MagicMock) -> MQTT_HASS:
 
 def _choose_audio_device(integration: MQTT_HASS, name: str) -> None:
     msg = mqtt_message("ha/select/ledfxaudio/set", name.encode())
-    with patch.object(AudioInputSource, "input_devices", return_value=INPUT_DEVICES):
+    with patch.object(audio_devices, "input_devices", return_value=INPUT_DEVICES):
         integration._handle_message(MagicMock(), msg)
 
 
@@ -303,7 +304,7 @@ def _connected_client(
     """The client the integration published its states through."""
     ledfx.scenes.names.return_value = list[str]()  # published as JSON
     client = MagicMock()
-    with patch.object(AudioInputSource, "input_devices", return_value=inputs):
+    with patch.object(audio_devices, "input_devices", return_value=inputs):
         _audio_selector(ledfx)._handle_connect(client)
     return client
 

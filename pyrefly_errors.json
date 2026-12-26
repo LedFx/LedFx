@@ -1762,16 +1762,6 @@
     },
     {
       "path": "ledfx/effects/audio.py",
-      "name": "implicit-any-empty-container",
-      "concise_description": "Cannot infer type of empty container; it will be treated as containing `Any`"
-    },
-    {
-      "path": "ledfx/effects/audio.py",
-      "name": "implicit-any-empty-container",
-      "concise_description": "Cannot infer type of empty container; it will be treated as containing `Any`"
-    },
-    {
-      "path": "ledfx/effects/audio.py",
       "name": "implicit-any-attribute",
       "concise_description": "This expression is implicitly inferred to be `Any | None`. Please provide an explicit type annotation."
     },
@@ -1809,11 +1799,6 @@
       "path": "ledfx/effects/audio.py",
       "name": "implicit-any-parameter",
       "concise_description": "`device_index_validator` is missing an annotation for parameter `val`"
-    },
-    {
-      "path": "ledfx/effects/audio.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`get_index_name` is missing an annotation for parameter `index`"
     },
     {
       "path": "ledfx/effects/audio.py",

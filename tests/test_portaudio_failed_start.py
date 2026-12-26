@@ -13,6 +13,7 @@ from unittest.mock import MagicMock
 
 import pytest
 
+from ledfx import audio_devices
 from ledfx.configuration.models import AudioConfig
 from ledfx.effects import audio as audio_module
 from ledfx.effects.audio import AudioInputSource, PortAudioDevices
@@ -115,10 +116,10 @@ def sounddevice(
     retry = PortAudioRetry(clock)
     retry.failed()
     monkeypatch.setattr(audio_module, "_portaudio_retry", retry)
-    monkeypatch.setattr(audio_module, "WEB_AUDIO_CLIENTS", {})
-    monkeypatch.setattr(audio_module, "SENDSPIN_SERVERS", {})
-    monkeypatch.setattr(audio_module, "SNAPCAST_SERVERS", {})
-    monkeypatch.setattr(AudioInputSource, "_portaudio_devices", PortAudioDevices())
+    monkeypatch.setattr(audio_devices, "WEB_AUDIO_CLIENTS", {})
+    monkeypatch.setattr(audio_devices, "SENDSPIN_SERVERS", {})
+    monkeypatch.setattr(audio_devices, "SNAPCAST_SERVERS", {})
+    monkeypatch.setattr(audio_devices, "_portaudio_devices", PortAudioDevices())
     no_stream_is_open(monkeypatch)
     return stand_in
 
@@ -126,7 +127,7 @@ def sounddevice(
 @pytest.fixture
 def browser_tab(sounddevice: StandIn, monkeypatch: pytest.MonkeyPatch) -> None:
     """A browser that sends its sound, which needs no PortAudio."""
-    monkeypatch.setattr(audio_module, "WEB_AUDIO_CLIENTS", {"browser-tab": None})
+    monkeypatch.setattr(audio_devices, "WEB_AUDIO_CLIENTS", {"browser-tab": None})
 
 
 def effects_come_and_go(core: MagicMock) -> None:
@@ -258,7 +259,7 @@ def choose_by_index(core: MagicMock) -> None:
 
 
 def choose_by_id(core: MagicMock) -> None:
-    [tab] = AudioInputSource.inputs()
+    [tab] = audio_devices.inputs()
     Settings(core).update({"audio": {"audio_device": tab.index}}, audio_input=tab)
 
 

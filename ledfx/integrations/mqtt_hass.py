@@ -18,7 +18,7 @@ import paho.mqtt.client as mqtt
 from pydantic import Field
 from typing_extensions import override
 
-from ledfx import messages
+from ledfx import audio_devices, messages
 from ledfx.api.jsonutil import dumps
 from ledfx.color import coerce_color, parse_color
 from ledfx.configuration.fields import (
@@ -30,7 +30,6 @@ from ledfx.configuration.fields import (
 from ledfx.configuration.models import replace_model
 from ledfx.configuration.plugin import PluginConfig, TypedConfig
 from ledfx.consts import PROJECT_VERSION
-from ledfx.effects.audio import AudioInputSource
 from ledfx.effects.single_color import SingleColorEffect
 from ledfx.errors import Conflict, Invalid, NotFound, SafeMode
 from ledfx.events import (
@@ -376,7 +375,7 @@ class MQTT_HASS(Integration):
                     "cmd_t": "~/set",
                     "stat_t": "~/state",
                     "icon": "mdi:volume-high",
-                    "options": [*AudioInputSource.input_devices().values()],
+                    "options": [*audio_devices.input_devices().values()],
                     "entity_category": "config",
                     "device": hass_device,
                 }
@@ -1068,7 +1067,7 @@ class MQTT_HASS(Integration):
         elif virtualid == "ledfxaudio":
             _LOGGER.debug("AUDIO DEVICE BROOOO: %s", payload)
             index = -1
-            for key, value in AudioInputSource.input_devices().items():
+            for key, value in audio_devices.input_devices().items():
                 if str(payload) == value:
                     index = key
 

@@ -3,6 +3,7 @@
 import numpy as np
 import pytest
 
+from ledfx import audio_devices
 from ledfx.effects import audio
 from ledfx.effects.audio import AudioAnalysisSource, AudioInputSource
 from ledfx.effects.melbank import MIC_RATE
@@ -27,7 +28,7 @@ def test_a_tone_keeps_its_level(
     monkeypatch.setattr(AudioInputSource, "update_config", keep_config)
     monkeypatch.setattr(fake_sounddevice.InputStream, "start", _stay_silent)
     monkeypatch.setattr(
-        AudioInputSource,
+        audio_devices,
         "_portaudio_devices",
         audio._list_portaudio_devices(),
     )

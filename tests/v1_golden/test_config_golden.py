@@ -16,9 +16,9 @@ from unittest.mock import MagicMock
 
 import pytest
 
+from ledfx import audio_devices
 from ledfx.api.config import ConfigEndpoint
 from ledfx.configuration import migrations
-from ledfx.effects.audio import AudioInputSource
 from tests.test_utilities.fake_ledfx import fake_ledfx, give_real_store
 from tests.v1_golden.harness import (
     Raw,
@@ -140,13 +140,13 @@ SCENARIOS: dict[str, list[Step]] = {
 @pytest.fixture
 def ledfx(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> MagicMock:
     """A fake core over a real store on disk, and two audio input devices."""
-    monkeypatch.setattr(AudioInputSource, "input_devices", lambda: INPUT_DEVICES)
+    monkeypatch.setattr(audio_devices, "input_devices", lambda: INPUT_DEVICES)
     monkeypatch.setattr(
-        AudioInputSource, "valid_device_indexes", lambda: tuple(INPUT_DEVICES)
+        audio_devices, "valid_device_indexes", lambda: tuple(INPUT_DEVICES)
     )
-    monkeypatch.setattr(AudioInputSource, "default_device_index", lambda: 0)
-    monkeypatch.setattr(AudioInputSource, "query_devices", lambda: ())
-    monkeypatch.setattr(AudioInputSource, "query_hostapis", lambda: ())
+    monkeypatch.setattr(audio_devices, "default_device_index", lambda: 0)
+    monkeypatch.setattr(audio_devices, "query_devices", lambda: ())
+    monkeypatch.setattr(audio_devices, "query_hostapis", lambda: ())
     core = fake_ledfx()
     core.hosts = ["10.0.0.2"]
     give_real_store(core, tmp_path)

@@ -7,6 +7,7 @@ from unittest.mock import MagicMock, call
 
 import pytest
 
+from ledfx import audio_devices
 from ledfx.api.sendspin_server import SendspinServerEndpoint
 from ledfx.api.sendspin_servers import SendspinServersEndpoint
 from ledfx.api.snapcast_server import SnapcastServerEndpoint
@@ -63,10 +64,10 @@ both_kinds = pytest.mark.parametrize("kind", [SENDSPIN, SNAPCAST], ids=lambda k:
 
 @pytest.fixture(autouse=True)
 def only_these_inputs(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
-    for module in ("ledfx.sendspin", "ledfx.effects.audio"):
+    for module in ("ledfx.sendspin", "ledfx.audio_devices", "ledfx.effects.audio"):
         monkeypatch.setattr(f"{module}.SENDSPIN_AVAILABLE", True)
-    monkeypatch.setattr("ledfx.effects.audio.WEB_AUDIO_CLIENTS", {})
-    monkeypatch.setattr(AudioInputSource, "_portaudio_devices", PortAudioDevices())
+    monkeypatch.setattr("ledfx.audio_devices.WEB_AUDIO_CLIENTS", {})
+    monkeypatch.setattr(audio_devices, "_portaudio_devices", PortAudioDevices())
     saved = dict(SENDSPIN_SERVERS), dict(SNAPCAST_SERVERS)
     SENDSPIN_SERVERS.clear()
     SNAPCAST_SERVERS.clear()
@@ -247,7 +248,7 @@ async def test_what_ledfx_says_of_an_input_has_its_servers_name(
     await rename(v2_client, kind, "kitchen", "Bath Room")
     await add(v2_client, kind, "Hall & Stairs")
     kitchen, hall = (f"{kind.host_api}: {id}" for id in ("kitchen", "hall-stairs"))
-    [index] = [i.index for i in AudioInputSource.inputs() if i.full_name == hall]
+    [index] = [i.index for i in audio_devices.inputs() if i.full_name == hall]
     core_of(v2_client).config.audio = AudioConfig(
         audio_device=0, audio_device_name=kitchen
     )

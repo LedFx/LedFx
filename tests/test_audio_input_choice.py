@@ -6,6 +6,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
+from ledfx import audio_devices
 from ledfx.api import web_audio
 from ledfx.api.audio_devices import AudioDevicesEndpoint
 from ledfx.api.config import ConfigEndpoint
@@ -47,7 +48,7 @@ def list_devices(monkeypatch: pytest.MonkeyPatch, names: Mapping[int, str]) -> N
     def input_devices() -> dict[int, str]:
         return dict(names)
 
-    monkeypatch.setattr(AudioInputSource, "input_devices", staticmethod(input_devices))
+    monkeypatch.setattr(audio_devices, "input_devices", staticmethod(input_devices))
 
 
 def first() -> int:
@@ -369,7 +370,7 @@ def test_a_substitute_does_not_replace_the_choice(
     core = core_with({})
     core.audio_service.select_device(1)
     list_devices(monkeypatch, {0: LINE})
-    monkeypatch.setattr(AudioInputSource, "default_device_index", staticmethod(first))
+    monkeypatch.setattr(audio_devices, "default_device_index", staticmethod(first))
     source = started_source(core)
     assert source._config.audio_device == 0
     assert core.config.audio.audio_device_name == MIC
@@ -389,9 +390,9 @@ def test_a_new_sendspin_server_does_not_replace_the_chosen_one(
     list_devices(monkeypatch, {0: LINE, 2: new})
     assert core.audio_service.chosen_input_id() == input_id(chosen)
 
-    source = started_source(core)
+    started_source(core)
 
-    assert source.get_device_index_by_name(chosen) == -1
+    assert audio_devices.get_device_index_by_name(chosen) == -1
     assert core.config.audio.audio_device_name == chosen
     assert core.config.audio.audio_device_id == input_id(chosen)
     assert core.audio_service.chosen_input_id() == input_id(chosen)
@@ -408,7 +409,7 @@ def test_an_index_alone_chooses_nothing_with_only_sendspin(
 def test_nothing_chosen(monkeypatch: pytest.MonkeyPatch) -> None:
     list_devices(monkeypatch, {0: MIC})
     assert core_with({}).audio_service.chosen_input_id() is None
-    assert AudioInputSource.find_stored_input("", None, 0) is None
+    assert audio_devices.find_stored_input("", None, 0) is None
 
 
 def test_an_input_by_its_id(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -441,7 +442,7 @@ class _ReplacedAfterTheFirstRead:
     def __init__(self, first: PortAudioDevices, then: PortAudioDevices) -> None:
         self._lists = [first, then]
 
-    def __get__(self, instance: object, owner: type) -> PortAudioDevices:
+    def __call__(self) -> PortAudioDevices:
         return self._lists.pop(0) if len(self._lists) > 1 else self._lists[0]
 
 
@@ -455,14 +456,14 @@ def test_the_inputs_come_from_one_device_list(monkeypatch: pytest.MonkeyPatch) -
     }
     before = PortAudioDevices(({"name": "ALSA"}, {"name": "JACK"}), (mic,))
     after = PortAudioDevices(({"name": "ALSA"},), ())
-    monkeypatch.setattr(AudioInputSource, "_portaudio_devices", before)
-    expected = AudioInputSource.input_devices()
+    monkeypatch.setattr(audio_devices, "_portaudio_devices", before)
+    expected = audio_devices.input_devices()
     monkeypatch.setattr(
-        AudioInputSource,
-        "_portaudio_devices",
+        audio_devices,
+        "portaudio_devices",
         _ReplacedAfterTheFirstRead(before, after),
     )
-    assert AudioInputSource.input_devices() == expected
+    assert audio_devices.input_devices() == expected
     assert expected[0] == "JACK: Mic"
 
 
@@ -484,11 +485,11 @@ def test_the_default_input_comes_from_one_device_list(
     }
     before = PortAudioDevices(({"name": "ALSA"},), (speakers, mic), 1, 0)
     monkeypatch.setattr(
-        AudioInputSource,
-        "_portaudio_devices",
+        audio_devices,
+        "portaudio_devices",
         _ReplacedAfterTheFirstRead(before, PortAudioDevices()),
     )
-    assert AudioInputSource.default_device_index() == 1
+    assert audio_devices.default_device_index() == 1
 
 
 class _ReplacedAtEveryRead:
@@ -498,7 +499,7 @@ class _ReplacedAtEveryRead:
     def __init__(self, *lists: PortAudioDevices) -> None:
         self._lists = list(lists)
 
-    def __get__(self, instance: object, owner: type) -> PortAudioDevices:
+    def __call__(self) -> PortAudioDevices:
         current = self._lists[0]
         self._lists.reverse()
         return current
@@ -516,8 +517,8 @@ def test_an_activation_reads_one_device_list(
         "default_samplerate": 48000.0,
     }
     monkeypatch.setattr(
-        AudioInputSource,
-        "_portaudio_devices",
+        audio_devices,
+        "portaudio_devices",
         _ReplacedAtEveryRead(
             PortAudioDevices(({"name": "ALSA"}, {"name": "JACK"}), (mic,)),
             PortAudioDevices(({"name": "JACK"},), ({**mic, "hostapi": 0},)),
@@ -600,8 +601,8 @@ async def test_v1_shows_the_default_input_when_the_chosen_browser_stops(
 
         web_audio.unlist_web_audio(core.events, "tablet")
 
-        default = AudioInputSource.default_device_index()
-        assert AudioInputSource.index_now(core.config.audio) is None
+        default = audio_devices.default_device_index()
+        assert audio_devices.index_now(core.config.audio) is None
         index, name, _devices = await _v1_devices_shown(core)
         assert (index, name) == (default, "WEB AUDIO: tablet")
         audio = await _v1_config_audio(core)
@@ -617,7 +618,7 @@ async def test_v1_keeps_a_sound_cards_stored_index_when_a_stand_in_is_open(
     """A sound card keeps its stored index (here the stand-in's), as before."""
     core = with_a_stand_in(portaudio)
 
-    assert AudioInputSource.index_now(core.config.audio) == 0
+    assert audio_devices.index_now(core.config.audio) == 0
     index, name, _devices = await _v1_devices_shown(core)
     assert (index, name) == (0, "ALSA: mic")
     audio = await _v1_config_audio(core)

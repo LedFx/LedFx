@@ -10,8 +10,9 @@ from abc import ABC, abstractmethod
 from itertools import chain, count
 from typing import TYPE_CHECKING, ClassVar, Generic, TypeVar
 
+from ledfx import audio_devices
+from ledfx.audio_devices import NetworkSourceKind
 from ledfx.configuration.models import SendspinServerConfig, SnapcastServerConfig
-from ledfx.effects.audio import AudioInputSource, NetworkSourceKind
 from ledfx.errors import Conflict, NotFound
 from ledfx.events import (
     AudioDeviceListChangedEvent,
@@ -50,7 +51,7 @@ class NetworkAudioServers(ABC, Generic[ServerConfigT]):
 
     kind: ClassVar[NetworkSourceKind]
     resource: ClassVar[Resource]
-    # The servers that AudioInputSource lists as audio devices, by id.
+    # The servers that ledfx.audio_devices lists as audio devices, by id.
     listed: ClassVar[dict[str, dict[str, object]]]
 
     def __init__(self, ledfx: LedFxCore) -> None:
@@ -69,7 +70,7 @@ class NetworkAudioServers(ABC, Generic[ServerConfigT]):
         """List the servers as audio devices, as the config has them now. The
         start calls it, and each change here."""
         assert_loop_thread(self._ledfx.loop)
-        devices_before = AudioInputSource.valid_device_indexes()
+        devices_before = audio_devices.valid_device_indexes()
         self.listed.clear()
         for server_id, server in self.all().items():
             self.listed[server_id] = server.model_dump()
@@ -79,7 +80,7 @@ class NetworkAudioServers(ABC, Generic[ServerConfigT]):
                 for server_id, s in self.all().items()
             )
             _LOGGER.info("Loaded %s servers: %s", self.kind, ", ".join(shown))
-        if AudioInputSource.valid_device_indexes() != devices_before:
+        if audio_devices.valid_device_indexes() != devices_before:
             self._ledfx.events.fire_event(AudioDeviceListChangedEvent())
         self._reconcile_always_on()
 
