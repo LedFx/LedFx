@@ -27,7 +27,7 @@ from ledfx.api.v2.core.binding import LedFxDep
 from ledfx.api.v2.core.encode import as_json
 from ledfx.api.v2.core.live import LiveRouter
 from ledfx.api.v2.core.live_connection import Connection
-from ledfx.api.v2.core.problem import ProblemError
+from ledfx.api.v2.core.problem import LOC_WITHOUT_MODEL, ProblemError
 from ledfx.api.v2.models.live import (
     MAX_NAME_LENGTH,
     ClientMessage,
@@ -222,6 +222,7 @@ class SendClientMessage(ClientMessage):
             discriminator="mode",
             json_schema_extra=lambda schema: schema.pop("discriminator", None),
         ),
+        LOC_WITHOUT_MODEL,
     ]
     payload: Annotated[
         dict[str, JsonValue], JsonExtra({"x-ledfx-max-json-bytes": MAX_PAYLOAD_SIZE})

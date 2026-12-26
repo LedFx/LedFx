@@ -12,6 +12,7 @@ from pydantic import (
 )
 
 from ledfx.api.v2.core.problem import (
+    LOC_WITHOUT_MODEL,
     MAX_PROBLEM_ERRORS,
     ProblemDetailError,
     validation_errors,
@@ -127,6 +128,7 @@ class FixtureMappingBody(BaseModel):
 MappingBody = Annotated[
     TriggerMappingBody | ColorMappingBody | FixtureMappingBody,
     Field(discriminator="type"),
+    LOC_WITHOUT_MODEL,
 ]
 
 
@@ -302,13 +304,14 @@ def stored_channels(channels: dict[str, int], mapping_type: str) -> object:
 def shown_mapping(mapping: StoredMapping) -> Mapping:
     """What v2 shows of a stored mapping."""
     if mapping.refused is not None:
+        errors = validation_errors(mapping.refused, prefix=("stored",))
+        for error in errors:
+            del error.loc[1:2]  # the type of the mapping, which is no place in it
         return UnusableMapping(
             type="unusable",
             id=mapping.id,
             stored={k: v for k, v in mapping.stored.items() if k != "id"},
-            errors=validation_errors(mapping.refused, prefix=("stored",))[
-                :MAX_PROBLEM_ERRORS
-            ],
+            errors=errors[:MAX_PROBLEM_ERRORS],
         )
     assert mapping.settings is not None  # it was not refused
     match mapping_view(mapping.settings):

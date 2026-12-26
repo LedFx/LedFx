@@ -408,6 +408,42 @@ async def test_a_name_in_use_is_a_conflict(v2_client: Client) -> None:
     assert len(core_of(v2_client).config.scenes) == 2
 
 
+@pytest.mark.parametrize(
+    ("change", "loc", "type_"),
+    [
+        *(
+            (
+                {"effect": {"type": "rainbow", "config": config}},
+                ["effect", "config"],
+                "model_type",
+            )
+            for config in (None, 5, "x", ["x"])
+        ),
+        ({"effect": {"config": {}}}, ["effect", "type"], "missing"),
+        ({"effect": 5}, ["effect"], "model_type"),
+        ({"preset": {"type": "rainbow"}}, ["preset", "preset_id"], "missing"),
+        ({"activate": 1}, ["activate"], "extra_forbidden"),
+        ({"virtual_id": 5}, ["virtual_id"], "string_type"),
+        ({"action": "stop", "effect": None}, ["effect"], "extra_forbidden"),
+        ({"action": "nosuch"}, [], "union_tag_invalid"),
+    ],
+)
+async def test_what_is_wrong_in_an_entry_has_its_place_in_it(
+    v2_client: Client, change: dict[str, object], loc: list[str], type_: str
+) -> None:
+    entry = {"virtual_id": IDS.bird, "action": "activate", "effect": RED, **change}
+    for method, path, body in (
+        ("POST", S, {"name": "New", "virtuals": [entry]}),
+        ("PATCH", f"{S}/{PARTY}", {"virtuals": [entry]}),
+    ):
+        resp = await v2_client.request(method, path, json=body)
+        problem = await expect_problem(resp, 422, "validation")
+        [error] = problem["errors"]
+        assert (error["loc"], error["type"]) == (["body", "virtuals", 0, *loc], type_)
+        if type_ == "model_type":
+            assert error["msg"] == "Input should be an object"
+
+
 async def test_an_entry_can_have_settings_of_its_own(v2_client: Client) -> None:
     entry = {"virtual_id": IDS.bird, "action": "activate", "effect": RED}
     await _change(v2_client, EVERY, virtuals=[entry])

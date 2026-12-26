@@ -21,6 +21,7 @@ from pydantic import (
 from pydantic.main import IncEx
 from typing_extensions import TypedDict
 
+from ledfx.api.v2.core.problem import LOC_WITHOUT_MODEL
 from ledfx.api.v2.core.stored import validate_stored, validate_stored_dict
 from ledfx.api.v2.models.plugins import strict_variant
 from ledfx.configuration.fields import X_ENUM_SOURCE, InForms, SceneIdSetting
@@ -164,7 +165,9 @@ _ACTION_IN_FORMS = InForms(
     },
 )
 _Action = Annotated[ActivateScene | GoDark | LetGo, _ACTION, _ACTION_IN_FORMS]
-_ActionBody = Annotated[ActivateSceneBody | GoDark | LetGo, _ACTION, _ACTION_IN_FORMS]
+_ActionBody = Annotated[
+    ActivateSceneBody | GoDark | LetGo, _ACTION, LOC_WITHOUT_MODEL, _ACTION_IN_FORMS
+]
 _Origin = Annotated[str, MinLen(1), MaxLen(2048)]
 _HostName = Annotated[str, MinLen(1), MaxLen(255)]
 
