@@ -31246,7 +31246,7 @@
               2000,
               15000
             ],
-            "description": "LedFx splits the sound once for each of these, so that an effect can follow only the bass, for example. It needs at least three.",
+            "description": "LedFx splits the sound once for each of these, so that an effect can follow only the bass, for example. It needs at least three. LedFx builds the melbanks from these once and keeps them in the melbank collection: a change after that does nothing.",
             "items": {
               "maximum": 15000,
               "minimum": 21,
