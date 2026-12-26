@@ -110,8 +110,12 @@ class Listener:
 
     def report_source_unknown(self, reason: str) -> None: ...
 
-    def listen_to(self, host: Host) -> None:
+    def point_at(self, host: Host) -> None:
+        """Where the stream connects to from its next attempt on."""
         self.stream.config = {"server_url": f"ws://127.0.0.1:{host.port}/sendspin"}
+
+    def listen_to(self, host: Host) -> None:
+        self.point_at(host)
         self.stream.start()
 
     def error_events(self) -> list[AudioSourceErrorEvent]:
@@ -286,20 +290,24 @@ async def test_a_server_that_is_not_there_is_the_inputs_problem_until_it_is(
 async def test_failed_tries_count_anew_after_a_connection(
     listener: Listener, host: Host, caplog: pytest.LogCaptureFixture
 ) -> None:
-    caplog.set_level(logging.INFO, logger=STREAM_LOGGER)
-    listener.listen_to(host)
-    await happens(lambda: "Sendspin connection lost (attempt=1)" in caplog.text)
+    # The server is there all the time, and LedFx gets the address of nobody instead:
+    # one that LedFx connects to while it starts or stops can leave it waiting.
+    nobody = Host()
     await host.start()
+    caplog.set_level(logging.INFO, logger=STREAM_LOGGER)
+    listener.listen_to(nobody)
+    await happens(lambda: "Sendspin connection lost (attempt=1)" in caplog.text)
+    listener.point_at(host)
     await happens(lambda: "Connected to Sendspin server" in caplog.text)
 
+    listener.point_at(nobody)
     # As the watchdog does.
     loop, connecting = listener.stream._loop, listener.stream._reconnect_task
     assert loop is not None and connecting is not None
     loop.call_soon_threadsafe(connecting.cancel)
-    await happens(lambda: "cancelled by watchdog" in caplog.text)
-    await host.stop()
     await happens(lambda: "Sendspin connection lost (attempt=3)" in caplog.text)
 
+    assert "cancelled by watchdog" in caplog.text
     assert not any(listener.problems)
 
 
