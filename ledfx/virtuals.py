@@ -2878,7 +2878,10 @@ class VirtualManager:
 
     def _repeat_frames(self) -> None:
         """Send what the lights show again: black, or the color that one was
-        given since. Some go back to a picture of their own when no frame comes."""
+        given since. Some go back to a picture of their own when no frame comes,
+        and may do so once flush_on_deactivate is switched off."""
+        if not self._ledfx.config.flush_on_deactivate:
+            return
         for device in self._ledfx.devices.values():
             if not device.stays_black:
                 device.repeat_frame()

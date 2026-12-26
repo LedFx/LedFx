@@ -565,6 +565,20 @@ async def test_a_pause_that_turns_the_lights_black_keeps_them_so(
     assert await lamp.is_quiet()
 
 
+async def test_the_setting_switched_off_in_a_pause_lets_go_of_the_lights(
+    ledfx: MagicMock, lamps: Callable[..., Lamp]
+) -> None:
+    """So that another program can have them, as without the setting."""
+    ledfx.config.flush_on_deactivate = True
+    lamp = lamps()
+    ledfx.virtuals.set_paused(True)
+    assert await lamp.is_black()
+
+    ledfx.config.flush_on_deactivate = False
+
+    assert await lamp.is_quiet()
+
+
 async def test_a_pause_without_the_setting_sends_nothing(
     ledfx: MagicMock, lamps: Callable[..., Lamp]
 ) -> None:
