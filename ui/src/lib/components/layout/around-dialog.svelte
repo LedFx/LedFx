@@ -72,6 +72,7 @@
 					id="{uid}-{side}"
 					class="w-20"
 					min={0}
+					max={count}
 					step={1}
 					value={counts[side]}
 					onchange={(value) => (typed = { ...typed, [side]: value! })}

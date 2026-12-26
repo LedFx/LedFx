@@ -30,3 +30,23 @@ test('notices a connection that died without a close, and connects again', async
 	await expect(reconnecting).toHaveCount(0);
 	expect(connections).toBe(2);
 });
+
+test('says that LedFx doesn’t answer when it hangs, and goes on when it answers after all', async ({
+	page
+}) => {
+	await page.clock.install();
+	let go = () => {};
+	const answers = new Promise<void>((done) => (go = done));
+	await page.route('**/api/v2/**', async (route) => {
+		await answers;
+		await route.continue();
+	});
+	await page.goto('/#/');
+	await expect(page.getByLabel('Loading')).toBeVisible();
+	const hangs = page.getByRole('heading', { name: 'LedFx doesn’t answer' });
+	await expect(hangs).toBeHidden();
+	await page.clock.runFor(10_000);
+	await expect(hangs).toBeVisible();
+	go();
+	await expect(page.getByRole('heading', { name: 'Lights', level: 1 })).toBeVisible();
+});

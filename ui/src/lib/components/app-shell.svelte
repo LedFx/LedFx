@@ -4,7 +4,7 @@
 	import PlayIcon from '@lucide/svelte/icons/play';
 	import SunIcon from '@lucide/svelte/icons/sun';
 	import { mode, toggleMode } from 'mode-watcher';
-	import type { Snippet } from 'svelte';
+	import { onMount, type Snippet } from 'svelte';
 	import { Button } from '$lib/components/ui/button';
 	import { Skeleton } from '$lib/components/ui/skeleton';
 	import { keepFocus } from '$lib/focus';
@@ -41,6 +41,14 @@
 	]);
 
 	const connected = $derived(ledfx.status === 'ready');
+
+	/** A LedFx that hangs takes the request, and never answers. */
+	const PATIENCE_MS = 10_000;
+	let isLate = $state(false);
+	onMount(() => {
+		const timer = setTimeout(() => (isLate = true), PATIENCE_MS);
+		return () => clearTimeout(timer);
+	});
 
 	/** The page for playing live has the screen to itself, and is dark, as the room is. */
 	const isLive = $derived(router.current.name === 'live');
@@ -158,7 +166,7 @@
 				<div inert={!connected} class={[!connected && 'opacity-60']}>
 					{@render children()}
 				</div>
-			{:else if ledfx.status === 'reconnecting' || ledfx.error}
+			{:else if ledfx.status === 'reconnecting' || ledfx.error || isLate}
 				<div class="grid min-h-[60dvh] place-content-center justify-items-center gap-2 text-center">
 					<BrandMark large class="mb-2 size-16" />
 					<h1 class="text-xl font-semibold">{m.app_shell_no_answer()}</h1>
