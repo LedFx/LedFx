@@ -4656,8 +4656,6 @@ export interface components {
             client_type: "controller" | "visualiser" | "mobile" | "display" | "api" | "not-set" | "unknown";
             /** Connected at */
             connected_at: string | null;
-            /** Device */
-            device_id: string | null;
             /** ID */
             id: string;
             /** IP */
@@ -22589,8 +22587,6 @@ export interface components {
             song_id: string | null;
             /** Title */
             title: string | null;
-            /** Track */
-            track_id: string | null;
             /**
              * URL
              * @description A page of the song, for people to open; null when there is none

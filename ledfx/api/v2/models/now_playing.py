@@ -300,7 +300,6 @@ class Track(BaseModel):
     title: str | None
     artist: str | None
     album: str | None
-    track_id: str | None
     song_id: str | None = Field(
         description="Spotify's id of the song; null when the source doesn't tell it"
     )
@@ -328,7 +327,6 @@ class Track(BaseModel):
             title=metadata.title,
             artist=metadata.artist,
             album=metadata.album,
-            track_id=metadata.track_id,
             song_id=metadata.song_id,
             url=metadata.url,
             position_ms=_in_ms(metadata.position_now()),
