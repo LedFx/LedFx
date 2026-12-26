@@ -92,12 +92,17 @@ async def test_it_hands_over_each_packet_and_its_sender(lamp: Lamp) -> None:
 async def test_it_asks_again_after_each_pause(lamp: Lamp) -> None:
     async with searching(lamp.question(0.01, 0.01)):
         await until(lambda: len(lamp.questions) == 3)
+        await asyncio.sleep(0.05)  # a fourth would come now
     assert lamp.questions == [b"who?"] * 3
 
 
 async def test_it_ends_when_its_time_is_over(lamp: Lamp) -> None:
+    loop = asyncio.get_running_loop()
+    start = loop.time()
     async with asyncio.timeout(TIMEOUT_S):
-        await ask_the_network(lamp.question(), 0.01, AsyncMock())
+        await ask_the_network(lamp.question(), 0.1, AsyncMock())
+    # Not 0.1: the clock of Windows may tick in steps of 0.016 s.
+    assert loop.time() - start > 0.05
 
 
 async def test_it_takes_so_many_answers_and_noise_is_none(
@@ -146,8 +151,13 @@ async def test_it_says_that_another_program_has_the_port(lamp: Lamp) -> None:
 
 async def test_a_search_that_is_stopped_closes_its_socket(lamp: Lamp) -> None:
     lamp.answers = ()
-    async with searching(lamp.question(60)):
-        await until(lambda: lamp.asked_from)
+    search = asyncio.create_task(
+        ask_the_network(lamp.question(60), 2 * TIMEOUT_S, AsyncMock())
+    )
+    await until(lambda: lamp.asked_from)
+    search.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await search
     # Its port is free again.
     with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as next_one:
         next_one.bind(("", *lamp.asked_from))
