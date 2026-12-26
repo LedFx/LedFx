@@ -161,6 +161,18 @@ def test_a_scene_from_before_236_keeps_all_that_people_gave_it() -> None:
     assert out["scenes"] == {"party": scene}
 
 
+@pytest.mark.parametrize("audio_device", [0, 3])
+def test_audio_settings_from_before_236_stay_with_any_input(audio_device: int) -> None:
+    audio = {"audio_device": audio_device, "min_volume": 0.1, "delay_ms": 120}
+    out = legacy_to_v1(_old("2.3.5", audio=audio))
+    assert out["audio"] == audio
+
+
+def test_audio_settings_from_before_audio_device_go() -> None:
+    out = legacy_to_v1(_old("1.0.0", audio={"host_api": 0, "device_index": 2}))
+    assert "audio" not in out
+
+
 def test_missing_version_with_virtuals_list() -> None:
     raw = _old(
         virtuals=[{"id": "v", "config": {"name": "V"}, "segments": []}],

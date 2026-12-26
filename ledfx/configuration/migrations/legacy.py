@@ -152,7 +152,7 @@ def legacy_to_v1(raw: dict[str, object]) -> dict[str, object]:
     old = copy.deepcopy(raw)
     new = copy.deepcopy(raw)
 
-    if not _obj(old.get("audio")).get("audio_device"):
+    if _obj(old.get("audio")).get("audio_device") is None:
         new.pop("audio", None)
     new.pop("crossfade", None)
     new.pop("fade", None)
