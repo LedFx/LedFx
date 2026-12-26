@@ -32,6 +32,7 @@
 	async function loadAgain() {
 		await tick();
 		await saved();
+		if (!isOther) return;
 		asks = hasUnsaved();
 		if (!asks) location.reload();
 	}
