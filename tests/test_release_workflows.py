@@ -318,7 +318,12 @@ def test_the_web_page_is_built_for_whoever_needs_it() -> None:
 
 
 on_linux = pytest.mark.skipif(sys.platform != "linux", reason="runs on Linux in CI")
-needs_jq = pytest.mark.skipif(shutil.which("jq") is None, reason="needs jq")
+# In CI on Linux they fail without jq: skipped, nobody would notice.
+needs_jq = pytest.mark.skipif(
+    shutil.which("jq") is None
+    and not (sys.platform == "linux" and os.environ.get("CI") == "true"),
+    reason="needs jq",
+)
 
 
 def github_answers(
