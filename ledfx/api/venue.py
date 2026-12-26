@@ -25,7 +25,7 @@ def _color_pads(sent: object, venue: Venue) -> VenueColorPads:
     they are reset to the rainbow: the UI resizes a grid by sending its old
     pads with the new size."""
     if not isinstance(sent, dict):
-        raise ValueError('"color_pads" must be an object')  # noqa: TRY004
+        raise TypeError('"color_pads" must be an object')
     grid = rainbow_pads(
         rows=sent.get("rows", venue.color_pads.rows),
         cols=sent.get("cols", venue.color_pads.cols),

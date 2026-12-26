@@ -250,7 +250,7 @@ class Melbank:
             (
                 melmat,
                 center_frequencies_hz,
-                freqs,
+                _freqs,
             ) = mel.compute_melmat(
                 num_mel_bands=self._config.samples,
                 freq_min=self._config.min_frequency,
@@ -320,7 +320,7 @@ class Melbank:
             (
                 melmat,
                 center_frequencies_hz,
-                freqs,
+                _freqs,
             ) = mel.compute_melmat_from_range(
                 lower_edges_hz=lower_edges_hz,
                 upper_edges_hz=upper_edges_hz,
@@ -346,7 +346,7 @@ class Melbank:
             (
                 melmat,
                 center_frequencies_hz,
-                freqs,  # noqa: RUF059
+                _freqs,
             ) = mel.compute_melmat_from_range(
                 lower_edges_hz=lower_edges_hz,
                 upper_edges_hz=upper_edges_hz,

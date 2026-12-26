@@ -5,12 +5,12 @@ from unittest.mock import MagicMock
 from ledfx.integrations.mqtt_hass import MQTT_HASS
 from tests.test_audio_input_choice import (
     plug_in,
-    stream_closed_after,  # noqa: F401
+    stream_closed_after,
     with_a_stand_in,
 )
 from tests.test_utilities.fake_portaudio import FakePortAudio, portaudio
 
-__all__ = ["portaudio"]  # a fixture
+__all__ = ["portaudio", "stream_closed_after"]  # fixtures
 
 
 def published_input(core: MagicMock) -> str:
