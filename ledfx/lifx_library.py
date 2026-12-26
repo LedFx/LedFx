@@ -10,7 +10,6 @@ wait for it.
 from __future__ import annotations
 
 import asyncio
-import sys
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
@@ -120,10 +119,9 @@ async def load_lifx() -> LifxLibrary:
     """The library, importing it off the event loop the first time."""
     if _loaded is not None:
         return _loaded
-    if "lifx" in sys.modules:
-        # Somebody else imported it already: gathering its parts does
-        # not wait for anything.
-        return _load()
+    # Always off the loop while unloaded: "lifx" in sys.modules does
+    # not mean its import finished, and waiting on that import lock
+    # here would stall the lights that are already running.
     return await asyncio.to_thread(_load)
 
 
