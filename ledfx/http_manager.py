@@ -2,6 +2,7 @@ import asyncio
 import errno
 import logging
 import os
+import socket
 import ssl
 import sys
 from pathlib import Path
@@ -159,10 +160,16 @@ class HttpServer:
                 f"This computer doesn't let LedFx use port {self.port}. Start LedFx "
                 "with another one, such as --port 9000."
             )
-        return (
-            f"LedFx can't listen on {self.host}. Start it with --host 0.0.0.0, then "
-            'change "Listen on" in the settings.'
-        )
+        # asyncio's own error for an address that isn't here has no number.
+        if isinstance(error, socket.gaierror) or error.errno in (
+            errno.EADDRNOTAVAIL,
+            None,
+        ):
+            return (
+                f"LedFx can't listen on {self.host}. Start it with --host 0.0.0.0, "
+                'then change "Listen on" in the settings.'
+            )
+        return f"LedFx can't listen on port {self.port}: {error}"
 
     async def handle_start_error(self, error: OSError) -> None:
         _LOGGER.error(

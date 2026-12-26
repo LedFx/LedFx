@@ -43,6 +43,12 @@ async def _told_when_it_cannot_listen(
     return core.icon.notify.call_args.args[0]
 
 
+def _refuse_to_listen(monkeypatch: pytest.MonkeyPatch, error: OSError) -> None:
+    site = MagicMock()
+    site.return_value.start = AsyncMock(side_effect=error)
+    monkeypatch.setattr("ledfx.http_manager.web.TCPSite", site)
+
+
 async def test_a_port_that_is_taken(
     monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:
@@ -59,9 +65,7 @@ async def test_a_port_that_the_system_refuses(
 ) -> None:
     """Nothing runs there: Windows keeps some ports for itself, and Linux those
     below 1024 for root."""
-    site = MagicMock()
-    site.return_value.start = AsyncMock(side_effect=PermissionError(errno.EACCES, "no"))
-    monkeypatch.setattr("ledfx.http_manager.web.TCPSite", site)
+    _refuse_to_listen(monkeypatch, PermissionError(errno.EACCES, "no"))
 
     told = await _told_when_it_cannot_listen(monkeypatch, "127.0.0.1", 80)
 
@@ -70,12 +74,37 @@ async def test_a_port_that_the_system_refuses(
     assert "running" not in told
 
 
+@pytest.mark.parametrize(
+    "error",
+    [
+        # What asyncio makes of EADDRNOTAVAIL, without its number.
+        OSError("could not bind on any address out of [('192.0.2.7', 8888)]"),
+        OSError(errno.EADDRNOTAVAIL, "Cannot assign requested address"),
+        socket.gaierror(socket.EAI_NONAME, "Name or service not known"),
+    ],
+)
 async def test_an_address_that_the_computer_does_not_have(
-    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture, error: OSError
 ) -> None:
     """The router gave it another one since somebody chose it under "Listen on"."""
-    told = await _told_when_it_cannot_listen(monkeypatch, "192.0.2.7", 0)
+    _refuse_to_listen(monkeypatch, error)
+
+    told = await _told_when_it_cannot_listen(monkeypatch, "192.0.2.7", 8888)
 
     assert "LedFx can't listen on 192.0.2.7." in told
     assert "LedFx can't listen on 192.0.2.7." in caplog.text
     assert "running" not in told
+
+
+async def test_any_other_reason_is_told_as_it_is(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    """Another address wouldn't help."""
+    _refuse_to_listen(monkeypatch, OSError(errno.EMFILE, "Too many open files"))
+
+    told = await _told_when_it_cannot_listen(monkeypatch, "127.0.0.1", 8888)
+
+    assert "LedFx can't listen on port 8888: [Errno" in told
+    assert "Too many open files" in told
+    assert "--host" not in told
+    assert "Too many open files" in caplog.text
