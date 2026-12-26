@@ -4,6 +4,7 @@ import asyncio
 import errno
 import socket
 from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager, suppress
 from functools import partial
 from ipaddress import IPv4Address, IPv4Interface
 from types import SimpleNamespace
@@ -19,6 +20,7 @@ from ledfx.udp_reading import read_packet
 from ledfx.udp_search import AnswersGoElsewhere, Question, ask_the_network
 from ledfx.utils import own_networks
 from tests.test_utilities.refusals import Refusals
+from tests.test_utilities.waiting import TIMEOUT_S, until
 
 LOOPBACK = IPv4Address("127.0.0.1")
 
@@ -57,29 +59,45 @@ async def lamp() -> AsyncIterator[Lamp]:
     transport.close()
 
 
-async def answers_to(
-    question: Question, seconds: float = 0.1, from_port: int | None = None
-) -> list[tuple[bytes, str]]:
+@asynccontextmanager
+async def searching(
+    question: Question, from_port: int | None = None
+) -> AsyncIterator[list[tuple[bytes, str]]]:
+    """The answers so far, of a search that lasts as long as the block: a search
+    of a fixed time may end before its first answer on a busy machine."""
     answers: list[tuple[bytes, str]] = []
 
     async def take(data: bytes, sender: str) -> bool:
         answers.append((data, sender))
         return data != b"noise"
 
-    await ask_the_network(question, seconds, take, from_port)
-    return answers
+    longer_than_a_test = 2 * TIMEOUT_S
+    search = asyncio.create_task(
+        ask_the_network(question, longer_than_a_test, take, from_port)
+    )
+    try:
+        yield answers
+    finally:
+        search.cancel()
+        with suppress(asyncio.CancelledError):
+            await search
 
 
 async def test_it_hands_over_each_packet_and_its_sender(lamp: Lamp) -> None:
-    assert await answers_to(lamp.question()) == [
-        (b"me", "127.0.0.1"),
-        (b"noise", "127.0.0.1"),
-    ]
+    async with searching(lamp.question()) as answers:
+        await until(lambda: len(answers) == 2)
+    assert answers == [(b"me", "127.0.0.1"), (b"noise", "127.0.0.1")]
 
 
 async def test_it_asks_again_after_each_pause(lamp: Lamp) -> None:
-    await answers_to(lamp.question(0.01, 0.01))
+    async with searching(lamp.question(0.01, 0.01)):
+        await until(lambda: len(lamp.questions) == 3)
     assert lamp.questions == [b"who?"] * 3
+
+
+async def test_it_ends_when_its_time_is_over(lamp: Lamp) -> None:
+    async with asyncio.timeout(TIMEOUT_S):
+        await ask_the_network(lamp.question(), 0.01, AsyncMock())
 
 
 async def test_it_takes_so_many_answers_and_noise_is_none(
@@ -87,9 +105,15 @@ async def test_it_takes_so_many_answers_and_noise_is_none(
 ) -> None:
     monkeypatch.setattr(udp_search, "MOST_ANSWERS", 2)
     lamp.answers = (b"noise", b"noise", b"noise", b"me", b"me", b"me")
-    async with asyncio.timeout(5):
-        answers = await answers_to(lamp.question(), seconds=60)
-    assert [data for data, _ in answers] == [b"noise"] * 3 + [b"me"] * 2
+    answers: list[bytes] = []
+
+    async def take(data: bytes, sender: str) -> bool:
+        answers.append(data)
+        return data != b"noise"
+
+    async with asyncio.timeout(TIMEOUT_S):
+        await ask_the_network(lamp.question(), 2 * TIMEOUT_S, take)
+    assert answers == [b"noise"] * 3 + [b"me"] * 2
 
 
 async def test_it_asks_from_a_port_that_ledfx_uses_already(lamp: Lamp) -> None:
@@ -99,11 +123,12 @@ async def test_it_asks_from_a_port_that_ledfx_uses_already(lamp: Lamp) -> None:
         port: int = probe.getsockname()[1]
     device = SharedUdpSocket.acquire(port)
     try:
-        async with device.turn:
-            search = asyncio.create_task(answers_to(lamp.question(), 0.1, port))
+        await device.turn.acquire()
+        async with searching(lamp.question(), port) as answers:
             await asyncio.sleep(0.02)
             assert lamp.questions == []
-        assert len(await search) == 2
+            device.turn.release()
+            await until(lambda: len(answers) == 2)
         assert lamp.asked_from == {port}
         assert device.shared.users == 1
     finally:
@@ -114,18 +139,15 @@ async def test_it_says_that_another_program_has_the_port(lamp: Lamp) -> None:
     with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as other:
         other.bind(("", 0))
         with pytest.raises(AnswersGoElsewhere, match="another program uses the port"):
-            await answers_to(lamp.question(), from_port=other.getsockname()[1])
+            await ask_the_network(
+                lamp.question(), 0.1, AsyncMock(), from_port=other.getsockname()[1]
+            )
 
 
 async def test_a_search_that_is_stopped_closes_its_socket(lamp: Lamp) -> None:
     lamp.answers = ()
-    search = asyncio.create_task(answers_to(lamp.question(60), seconds=60))
-    async with asyncio.timeout(5):
-        while not lamp.asked_from:
-            await asyncio.sleep(0.005)
-    search.cancel()
-    with pytest.raises(asyncio.CancelledError):
-        await search
+    async with searching(lamp.question(60)):
+        await until(lambda: lamp.asked_from)
     # Its port is free again.
     with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as next_one:
         next_one.bind(("", *lamp.asked_from))
@@ -171,7 +193,8 @@ async def test_one_network_that_fails_does_not_stop_the_others(
 
     monkeypatch.setattr(udp_search, "destinations", both)
     with refusals.expected("192.0.2.255"):
-        assert len(await answers_to(lamp.question())) == 2
+        async with searching(lamp.question()) as answers:
+            await until(lambda: len(answers) == 2)
 
 
 async def test_it_says_that_there_is_no_network(
@@ -179,7 +202,7 @@ async def test_it_says_that_there_is_no_network(
 ) -> None:
     monkeypatch.setattr(udp_search, "own_networks", list)
     with pytest.raises(Unavailable, match="this computer is on no network"):
-        await answers_to(Question(b"who?", 4001))
+        await ask_the_network(Question(b"who?", 4001), 0.1, AsyncMock())
 
 
 async def test_only_errors_in_a_row_make_a_port_lost(
@@ -236,7 +259,7 @@ async def test_it_says_that_it_lost_the_network_while_it_listened(
     lost = AsyncMock(side_effect=OSError(errno.ENETDOWN, "Network is down"))
     monkeypatch.setattr(udp_search, "read_packet", lost)
     with pytest.raises(Unavailable, match="Network is down"):
-        await answers_to(lamp.question())
+        await ask_the_network(lamp.question(), 0.1, AsyncMock())
 
 
 def test_the_networks_are_those_with_a_broadcast_address(
