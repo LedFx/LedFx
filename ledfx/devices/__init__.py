@@ -290,14 +290,11 @@ class Device(BaseRegistry, Generic[OutputT]):
     SUMMARY: ClassVar[str | None] = None
     # Settings that only find_sub_virtuals reads, so a later change does nothing.
     ONLY_COUNT_WHEN_ADDED: ClassVar[tuple[str, ...]] = ()
+    # Settings that such a device can't tell, and whose default is hardly ever right:
+    # v2 adds none without them.
+    NOT_TOLD: ClassVar[tuple[str, ...]] = ()
     # How LedFx finds such devices by itself, if it can.
     FINDER: ClassVar[Finder | None] = None
-
-    @classmethod
-    def not_told(cls) -> tuple[str, ...]:
-        """The settings that such a device can't tell, so that whoever adds one has
-        to fill them in, whatever their default is."""
-        return () if cls.FINDER is None else cls.FINDER.ask_for
 
     class Config(PluginConfig):
         name: Annotated[str, InForms(help="What you want to call it.")] = Field(

@@ -536,9 +536,9 @@ class DeviceSchema(_SettingsSchema):
             discoverable=type_id in discoverable_types(),
             found_by_itself=device.FINDER is not None,
             has_to_be_on=None if device.FINDER is None else device.FINDER.has_to_be_on,
-            ask_when_adding=[*device.ONLY_COUNT_WHEN_ADDED, *device.not_told()],
+            ask_when_adding=[*device.ONLY_COUNT_WHEN_ADDED, *device.NOT_TOLD],
             hub_type=_HUB_TYPES.get(type_id),
-            schema=_schema_of_settings("device", type_id, model, device.not_told()),
+            schema=_schema_of_settings("device", type_id, model, device.NOT_TOLD),
         ).from_origin(Origin.of(device, model))
 
 

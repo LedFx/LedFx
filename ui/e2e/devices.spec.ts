@@ -69,7 +69,11 @@ test('a new device that LedFx refuses says why, at the setting or at the button'
 	await page.getByRole('textbox', { name: 'Name' }).fill('Nowhere');
 	await page.getByRole('button', { name: 'Add', exact: true }).click();
 	await expect(page.locator('[data-field=ip_address]').getByRole('alert')).toBeVisible();
+	const count = page.getByRole('spinbutton', { name: 'Number of LEDs' });
+	await expect(count).toHaveValue('');
+	await expect(page.locator('[data-field=pixel_count]').getByRole('alert')).toBeVisible();
 
+	await count.fill('30');
 	await page.getByRole('textbox', { name: 'Address' }).fill('no-such-host.invalid');
 	await page.getByRole('button', { name: 'Add', exact: true }).click();
 	await expect(page.getByRole('form').getByRole('alert')).toContainText('no-such-host.invalid');

@@ -145,6 +145,7 @@ class OpenPixelControl(NetworkedDevice[OpcOutput]):
 
     NAME = "Open Pixel Control"
     SUMMARY = "LED controllers and programs that take Open Pixel Control."
+    NOT_TOLD = ("pixel_count",)
     # Over TCP. Over UDP they never do.
     SENDS_CAN_WAIT = True
 

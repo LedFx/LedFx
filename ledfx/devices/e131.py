@@ -119,6 +119,7 @@ class E131Device(AddressLookupDevice[ConnectionlessOutput[E131Output]]):
 
     NAME = "E1.31 (sACN)"
     SUMMARY = "Stage lights and LED controllers that take sACN."
+    NOT_TOLD = ("pixel_count",)
     # A UDP send never waits.
     SENDS_CAN_WAIT = False
 

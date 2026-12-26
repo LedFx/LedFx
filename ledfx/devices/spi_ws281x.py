@@ -176,6 +176,7 @@ class SPI_WS281X(Device[SpiStripOutput]):
 
     NAME = "Raspberry Pi SPI (WS281x)"
     SUMMARY = "An LED strip on a Raspberry Pi's SPI pin, for every model."
+    NOT_TOLD = ("pixel_count",)
     # An SPI write waits until the strip has its frame.
     SENDS_CAN_WAIT = True
 

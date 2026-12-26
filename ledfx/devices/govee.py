@@ -282,6 +282,7 @@ class Govee(NetworkedDevice[GoveeOutput]):
     NAME = "Govee"
     SUMMARY = "Govee lights that have LAN control turned on in the Govee app."
     FINDER = GOVEE_FINDER
+    NOT_TOLD = ("pixel_count",)
     # A UDP send never waits.
     SENDS_CAN_WAIT = False
 

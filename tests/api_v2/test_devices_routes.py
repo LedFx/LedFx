@@ -495,8 +495,11 @@ async def test_an_unused_device_says_whether_it_answered(
         ({"type": "nosuch", "config": {}}, ["body", "type"]),
         ({"type": "gone", "config": {}}, ["body", "type"]),
         ({"type": "dummy"}, ["body", "config"]),
-        ({"type": "dummy", "config": {}}, ["body", "config", "name"]),
-        ({"type": "dummy", "config": {"name": " "}}, ["body", "config", "name"]),
+        ({"type": "dummy", "config": {"pixel_count": 5}}, ["body", "config", "name"]),
+        (
+            {"type": "dummy", "config": {"name": " ", "pixel_count": 5}},
+            ["body", "config", "name"],
+        ),
         (
             {"type": "dummy", "config": {"name": "New", "pixel_count": "5"}},
             ["body", "config", "pixel_count"],
@@ -510,7 +513,7 @@ async def test_an_unused_device_says_whether_it_answered(
             ["body", "config", "nosuch"],
         ),
         (
-            {"type": "ddp", "config": {"name": "New"}},
+            {"type": "ddp", "config": {"name": "New", "pixel_count": 5}},
             ["body", "config", "ip_address"],
         ),
         (
@@ -519,7 +522,14 @@ async def test_an_unused_device_says_whether_it_answered(
         ),
         # Nobody knows the host.
         (
-            {"type": "ddp", "config": {"name": "New", "ip_address": "gone.invalid"}},
+            {
+                "type": "ddp",
+                "config": {
+                    "name": "New",
+                    "ip_address": "gone.invalid",
+                    "pixel_count": 5,
+                },
+            },
             ["body", "config", "ip_address"],
         ),
         ({"type": "wled", "config": {}}, ["body", "config", "ip_address"]),
@@ -543,7 +553,14 @@ async def test_an_unused_device_says_whether_it_answered(
         ),
         # Only multicast sends to this one.
         (
-            {"type": "e131", "config": {"name": "New", "ip_address": "239.255.0.1"}},
+            {
+                "type": "e131",
+                "config": {
+                    "name": "New",
+                    "ip_address": "239.255.0.1",
+                    "pixel_count": 5,
+                },
+            },
             ["body", "config", "ip_address"],
         ),
         # The universes end at 63999: a rule between two settings.
@@ -614,6 +631,32 @@ async def test_a_govee_is_not_added_without_its_number_of_segments(
     assert core.config.model_dump() == before
 
 
+@pytest.mark.parametrize(
+    ("type_id", "config"),
+    [
+        ("dummy", {}),
+        ("ddp", {"ip_address": "127.0.0.9"}),
+        ("udp", {"ip_address": "127.0.0.9"}),
+        ("open_pixel_control", {"ip_address": "127.0.0.9"}),
+        ("e131", {"ip_address": "127.0.0.9", "universe": 99}),
+        ("artnet", {"ip_address": "127.0.0.9"}),
+    ],
+)
+async def test_a_device_is_not_added_without_the_number_of_leds_it_does_not_tell(
+    v2_client: Client, type_id: str, config: dict[str, object]
+) -> None:
+    config = {"name": "New", **config}
+    resp = await v2_client.post(D, json={"type": type_id, "config": config})
+    problem = await expect_problem(resp, 422, "validation")
+    [error] = problem["errors"]
+    assert error["loc"] == ["body", "config", "pixel_count"]
+    assert error["msg"] == "Field required: the device doesn't tell it"
+
+    config["pixel_count"] = 1
+    resp = await v2_client.post(D, json={"type": type_id, "config": config})
+    assert resp.status == 201, await resp.text()
+
+
 @pytest.mark.parametrize("typed", [" 127.0.0.9 ", "http://127.0.0.9/"])
 async def test_an_address_is_taken_as_people_copy_it(
     v2_client: Client, typed: str
@@ -643,7 +686,13 @@ async def test_a_refused_address_has_no_login_in_the_answer(
 async def test_multicast_needs_no_address(
     v2_client: Client, address: dict[str, object]
 ) -> None:
-    config = {"name": "New", "transmission": "multicast", "universe": 99, **address}
+    config = {
+        "name": "New",
+        "transmission": "multicast",
+        "universe": 99,
+        "pixel_count": 5,
+        **address,
+    }
     resp = await v2_client.post(D, json={"type": "e131", "config": config})
     assert resp.status == 201, await resp.text()
     assert (await resp.json())["config"]["ip_address"] is None
@@ -681,6 +730,7 @@ async def test_what_another_has_is_a_conflict_that_names_it(
 ) -> None:
     core = core_of(v2_client)
     before = core.config.model_dump()
+    config = {**config, "pixel_count": 5}
     resp = await v2_client.post(D, json={"type": type_id, "config": config})
     problem = await expect_problem(resp, 409, "conflict")
     assert holder in problem["detail"]
@@ -731,7 +781,7 @@ async def test_a_device_that_can_not_be_set_up_now_is_a_503(
     before = core_of(v2_client).config.model_dump()
     with patch.object(DummyDevice, "find_sub_virtuals", AsyncMock(side_effect=raised)):
         resp = await v2_client.post(
-            D, json={"type": "dummy", "config": {"name": "Lamp"}}
+            D, json={"type": "dummy", "config": {"name": "Lamp", "pixel_count": 5}}
         )
     problem = await expect_problem(resp, 503, "unavailable")
     assert problem["detail"] == detail
@@ -744,7 +794,8 @@ async def test_a_device_that_can_not_be_set_up_now_is_a_503(
 
 async def test_a_new_device_has_its_own_virtual(v2_client: Client) -> None:
     """It is listed at once, though it isn't active yet."""
-    resp = await v2_client.post(D, json={"type": "dummy", "config": {"name": "Lamp"}})
+    config = {"name": "Lamp", "pixel_count": 5}
+    resp = await v2_client.post(D, json={"type": "dummy", "config": config})
     device: DeviceJson = await resp.json()
     assert device["virtual_ids"] == [device["own_virtual_id"]]
     assert device["active_virtual_ids"] == []

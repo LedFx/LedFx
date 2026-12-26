@@ -34,6 +34,8 @@ class ArtNetDevice(NativePacketDevice[ArtNetSender]):
     NAME = "Art-Net"
     SUMMARY = "Stage lights and LED controllers that take Art-Net."
     FINDER = ARTNET_FINDER
+    # A node knows its universes, not what is connected to it.
+    NOT_TOLD = ("pixel_count",)
 
     class Config(NativePacketDevice.Config):
         pixel_count: Annotated[int, OutputSetting(), LED_COUNT] = Field(

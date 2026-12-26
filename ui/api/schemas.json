@@ -13001,7 +13001,6 @@
           "title": "Number of LEDs",
           "description": "How many LEDs the device has. With too low a number, the last ones stay dark.",
           "type": "integer",
-          "default": 1,
           "minimum": 1
         },
         "color_order": {
@@ -13020,7 +13019,8 @@
         }
       },
       "required": [
-        "name"
+        "name",
+        "pixel_count"
       ],
       "additionalProperties": true
     },
@@ -13037,7 +13037,9 @@
     "discoverable": false,
     "found_by_itself": false,
     "has_to_be_on": null,
-    "ask_when_adding": [],
+    "ask_when_adding": [
+      "pixel_count"
+    ],
     "hub_type": null
   },
   {
@@ -13335,7 +13337,6 @@
           "title": "Number of LEDs",
           "description": "How many LEDs the device has. With too low a number, the last ones stay dark.",
           "type": "integer",
-          "default": 1,
           "minimum": 1
         },
         "port": {
@@ -13357,7 +13358,8 @@
       },
       "required": [
         "name",
-        "ip_address"
+        "ip_address",
+        "pixel_count"
       ],
       "additionalProperties": true
     },
@@ -13376,7 +13378,9 @@
     "discoverable": false,
     "found_by_itself": false,
     "has_to_be_on": null,
-    "ask_when_adding": [],
+    "ask_when_adding": [
+      "pixel_count"
+    ],
     "hub_type": null
   },
   {
@@ -13460,12 +13464,12 @@
           "title": "Number of LEDs",
           "description": "How many LEDs the device has. With too low a number, the last ones stay dark.",
           "type": "integer",
-          "default": 1,
           "minimum": 1
         }
       },
       "required": [
-        "name"
+        "name",
+        "pixel_count"
       ],
       "additionalProperties": true
     },
@@ -13482,7 +13486,9 @@
     "discoverable": false,
     "found_by_itself": false,
     "has_to_be_on": null,
-    "ask_when_adding": [],
+    "ask_when_adding": [
+      "pixel_count"
+    ],
     "hub_type": null
   },
   {
@@ -13593,7 +13599,6 @@
           "title": "Number of LEDs",
           "description": "How many LEDs the device has. With too low a number, the last ones stay dark.",
           "type": "integer",
-          "default": 1,
           "minimum": 1
         },
         "universe": {
@@ -13627,7 +13632,8 @@
         }
       },
       "required": [
-        "name"
+        "name",
+        "pixel_count"
       ],
       "if": {
         "properties": {
@@ -13665,7 +13671,9 @@
     "discoverable": false,
     "found_by_itself": false,
     "has_to_be_on": null,
-    "ask_when_adding": [],
+    "ask_when_adding": [
+      "pixel_count"
+    ],
     "hub_type": null
   },
   {
@@ -14479,7 +14487,6 @@
           "title": "Number of LEDs",
           "description": "How many LEDs the device has. With too low a number, the last ones stay dark.",
           "type": "integer",
-          "default": 1,
           "minimum": 1
         },
         "sync_mode": {
@@ -14515,7 +14522,8 @@
       },
       "required": [
         "name",
-        "ip_address"
+        "ip_address",
+        "pixel_count"
       ],
       "additionalProperties": true
     },
@@ -14534,7 +14542,9 @@
     "discoverable": false,
     "found_by_itself": false,
     "has_to_be_on": null,
-    "ask_when_adding": [],
+    "ask_when_adding": [
+      "pixel_count"
+    ],
     "hub_type": null
   },
   {
@@ -14897,7 +14907,6 @@
           "title": "Number of LEDs",
           "description": "How many LEDs the device has. With too low a number, the last ones stay dark.",
           "type": "integer",
-          "default": 1,
           "minimum": 1
         },
         "gpio_pin": {
@@ -14947,7 +14956,8 @@
         }
       },
       "required": [
-        "name"
+        "name",
+        "pixel_count"
       ],
       "additionalProperties": true
     },
@@ -14964,7 +14974,9 @@
     "discoverable": false,
     "found_by_itself": false,
     "has_to_be_on": null,
-    "ask_when_adding": [],
+    "ask_when_adding": [
+      "pixel_count"
+    ],
     "hub_type": null
   },
   {
@@ -15048,7 +15060,6 @@
           "title": "Number of LEDs",
           "description": "How many LEDs the device has. With too low a number, the last ones stay dark.",
           "type": "integer",
-          "default": 1,
           "minimum": 1
         },
         "spi_bus": {
@@ -15095,7 +15106,8 @@
         }
       },
       "required": [
-        "name"
+        "name",
+        "pixel_count"
       ],
       "additionalProperties": true
     },
@@ -15112,7 +15124,9 @@
     "discoverable": false,
     "found_by_itself": false,
     "has_to_be_on": null,
-    "ask_when_adding": [],
+    "ask_when_adding": [
+      "pixel_count"
+    ],
     "hub_type": null
   },
   {
@@ -15455,7 +15469,6 @@
           "title": "Number of LEDs",
           "description": "How many LEDs the device has. With too low a number, the last ones stay dark.",
           "type": "integer",
-          "default": 1,
           "minimum": 1
         },
         "port": {
@@ -15505,7 +15518,8 @@
       },
       "required": [
         "name",
-        "ip_address"
+        "ip_address",
+        "pixel_count"
       ],
       "additionalProperties": true
     },
@@ -15524,7 +15538,9 @@
     "discoverable": false,
     "found_by_itself": false,
     "has_to_be_on": null,
-    "ask_when_adding": [],
+    "ask_when_adding": [
+      "pixel_count"
+    ],
     "hub_type": null
   },
   {
