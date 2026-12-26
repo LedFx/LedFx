@@ -284,8 +284,11 @@ async def asset_usage(ledfx: "LedFxCore", path: str) -> UsedBy:
         )
 
     def is_image(image: str | None) -> bool:
-        """In scenes of v1 it can have "image: " before it (docs/apis/scenes.md)."""
-        return image is not None and is_it(image.removeprefix("image:"))
+        """In scenes of v1 it can have "image: " before it (docs/apis/scenes.md), and
+        the classic page writes "image:file:///"."""
+        if image is None:
+            return False
+        return is_it(image.removeprefix("image:").removeprefix("file:///"))
 
     def shows_it(effect_type: str, settings: Mapping[str, object]) -> bool:
         if not ledfx.effects.knows(effect_type):
