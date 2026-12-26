@@ -103,9 +103,9 @@ async def get_update(ledfx: LedFxDep) -> LedFxUpdate:
 async def check_for_update(ledfx: LedFxDep) -> LedFxUpdate:
     """Look for a newer LedFx now.
 
-    LedFx asks GitHub, unless it did so within the last minute. It asks nobody when
-    it runs with --offline, the setting check_for_updates is off, or it is not a
-    release itself.
+    LedFx asks GitHub, unless it got an answer within the last minute. It asks
+    nobody when it runs with --offline, the setting check_for_updates is off, or it
+    is not a release itself.
     """
     await ledfx.updates.look_for_client()
     return await _known_update(ledfx)

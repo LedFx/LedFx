@@ -2759,9 +2759,9 @@ export interface paths {
         put?: never;
         /**
          * Look for a newer LedFx now.
-         * @description LedFx asks GitHub, unless it did so within the last minute. It asks nobody when
-         *     it runs with --offline, the setting check_for_updates is off, or it is not a
-         *     release itself.
+         * @description LedFx asks GitHub, unless it got an answer within the last minute. It asks
+         *     nobody when it runs with --offline, the setting check_for_updates is off, or it
+         *     is not a release itself.
          */
         post: operations["check_for_update"];
         delete?: never;

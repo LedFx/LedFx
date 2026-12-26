@@ -12,7 +12,6 @@ from types import SimpleNamespace
 from unittest.mock import MagicMock
 
 import pytest
-import requests
 import serial.tools.list_ports
 
 from ledfx.api.websocket import WebsocketConnection
@@ -303,21 +302,20 @@ RELEASES = "https://github.com/LedFx/LedFx/releases"
 def github(monkeypatch: pytest.MonkeyPatch) -> MagicMock:
     """What GitHub answers: a release of three days ago, once with_latest() named it."""
     monkeypatch.setenv("IS_RELEASE", "true")
-    get = MagicMock(side_effect=requests.ConnectionError("no network"))
-    monkeypatch.setattr(requests, "get", get)
-    return get
+    download = MagicMock(side_effect=OSError("no network"))
+    monkeypatch.setattr("ledfx.updates._download", download)
+    return download
 
 
 def with_latest(github: MagicMock, version: str) -> None:
     published = datetime.datetime.now(UTC) - datetime.timedelta(days=3, hours=1)
-    release = MagicMock()
-    release.json.return_value = {
+    release = {
         "tag_name": f"v{version}",
         "published_at": published.strftime("%Y-%m-%dT%H:%M:%SZ"),
         "html_url": f"{RELEASES}/tag/v{version}",
         "body": "### Features\r\n\r\n* **page:** says it ([#1](https://example.com/1))",
     }
-    github.side_effect = [release]
+    github.side_effect = [json.dumps(release).encode()]
 
 
 @pytest.mark.parametrize(

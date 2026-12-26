@@ -59334,7 +59334,7 @@
     },
     "/api/v2/system/update/check": {
       "post": {
-        "description": "LedFx asks GitHub, unless it did so within the last minute. It asks nobody when\nit runs with --offline, the setting check_for_updates is off, or it is not a\nrelease itself.",
+        "description": "LedFx asks GitHub, unless it got an answer within the last minute. It asks\nnobody when it runs with --offline, the setting check_for_updates is off, or it\nis not a release itself.",
         "operationId": "check_for_update",
         "responses": {
           "200": {

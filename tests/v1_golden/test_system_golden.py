@@ -2,6 +2,7 @@
 log, clients and serial ports. Pausing is in the virtuals' goldens."""
 
 import datetime
+import json
 import sys
 from datetime import UTC
 from pathlib import Path
@@ -9,7 +10,6 @@ from types import SimpleNamespace
 from unittest.mock import MagicMock
 
 import pytest
-import requests
 import serial.tools.list_ports
 
 from ledfx.api import RestEndpoint
@@ -180,22 +180,21 @@ async def test_v1_notify_is_unchanged_without_a_tray_icon(ledfx: MagicMock) -> N
 # --- updates ------------------------------------------------------------------
 
 
-def release(tag: str) -> MagicMock:
+def release(tag: str) -> bytes:
     """GitHub's answer about a release of three days ago."""
     published = datetime.datetime.now(UTC) - datetime.timedelta(days=3, hours=1)
-    answer = MagicMock()
-    answer.json.return_value = {
+    answer = {
         "tag_name": tag,
         "published_at": published.strftime("%Y-%m-%dT%H:%M:%SZ"),
         "html_url": f"https://github.com/LedFx/LedFx/releases/tag/{tag}",
     }
-    return answer
+    return json.dumps(answer).encode()
 
 
-UPDATE_ANSWERS: dict[str, MagicMock | requests.RequestException] = {
+UPDATE_ANSWERS: dict[str, bytes | OSError] = {
     "updates_available": release("v99.0.0"),
     "updates_none": release(f"v{PROJECT_VERSION}"),
-    "updates_offline": requests.ConnectionError("no network"),
+    "updates_offline": OSError("no network"),
 }
 
 
@@ -204,17 +203,18 @@ async def test_v1_updates_are_unchanged(
     name: str, ledfx: MagicMock, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setenv("IS_RELEASE", "true")
-    monkeypatch.setattr(requests, "get", MagicMock(side_effect=[UPDATE_ANSWERS[name]]))
+    download = MagicMock(side_effect=[UPDATE_ANSWERS[name]])
+    monkeypatch.setattr("ledfx.updates._download", download)
     await check_scenario(ledfx, name, [("GET", UPDATES, None)])
 
 
 async def test_v1_updates_are_unchanged_in_a_build_that_is_no_release(
     ledfx: MagicMock, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    get = MagicMock()
-    monkeypatch.setattr(requests, "get", get)
+    download = MagicMock()
+    monkeypatch.setattr("ledfx.updates._download", download)
     await check_scenario(ledfx, "updates_no_release", [("GET", UPDATES, None)])
-    get.assert_not_called()
+    download.assert_not_called()
 
 
 def test_every_golden_has_a_scenario() -> None:

@@ -1,14 +1,18 @@
 """What LedFx knows about a newer release, and when it looks."""
 
 import asyncio
+import json
 import threading
-from collections.abc import AsyncGenerator, Callable
+import time
+from collections.abc import AsyncGenerator, Callable, Iterator
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from typing import ClassVar
 from unittest.mock import MagicMock
 
 import pytest
-import requests
+from typing_extensions import override
 
 from ledfx import updates
 from ledfx.events import Event, Events, Resource, ResourceChangedEvent
@@ -42,7 +46,7 @@ class GitHub:
     def __call__(self) -> Release:
         self.asked += 1
         if self.latest is None:
-            raise requests.ConnectionError("no network")
+            raise OSError("no network")
         return self.latest
 
 
@@ -106,13 +110,21 @@ ANSWER = {
 
 def with_answer(monkeypatch: pytest.MonkeyPatch, answer: object) -> None:
     monkeypatch.setenv("IS_RELEASE", "true")
-    response = MagicMock(**{"json.return_value": answer})
-    monkeypatch.setattr(requests, "get", MagicMock(return_value=response))
+    download = MagicMock(return_value=json.dumps(answer).encode())
+    monkeypatch.setattr(updates, "_download", download)
 
 
 @pytest.mark.parametrize(
     "answer",
-    [{}, [], None, {**ANSWER, "tag_name": "nightly"}, {**ANSWER, "published_at": ""}],
+    [
+        {},
+        [],
+        None,
+        {**ANSWER, "tag_name": "nightly"},
+        {**ANSWER, "tag_name": None},
+        {**ANSWER, "published_at": ""},
+        {**ANSWER, "html_url": 1},
+    ],
 )
 def test_an_answer_that_names_no_release_is_none(
     monkeypatch: pytest.MonkeyPatch, answer: object
@@ -173,6 +185,99 @@ def test_long_notes_end_with_a_whole_line(
     latest = check_for_update(offline=False, turned_on=True).latest
     assert latest is not None
     assert latest.notes == notes
+
+
+@pytest.mark.parametrize(
+    "markup", ["<!--", "[", "![", "**a", "`", "#", " ", "\n", "[a]("]
+)
+def test_notes_full_of_markup_take_no_time(
+    monkeypatch: pytest.MonkeyPatch, markup: str
+) -> None:
+    """The lights stand still while a regular expression runs."""
+    with_answer(monkeypatch, {**ANSWER, "body": markup * 120_000})
+    started = time.monotonic()
+    assert check_for_update(offline=False, turned_on=True).status == "available"
+    assert time.monotonic() - started < 1
+
+
+class _Answers(BaseHTTPRequestHandler):
+    """Answers as GitHub does, or as something that means no good."""
+
+    asked: ClassVar[int]
+
+    def do_GET(self) -> None:
+        _Answers.asked += 1
+        if self.path == "/redirects":
+            self.send_response(302)
+            self.send_header("Location", "/redirects")
+            self.end_headers()
+            return
+        self.send_response(200)
+        self.end_headers()
+        if self.path == "/release":
+            self.wfile.write(json.dumps({**ANSWER, "body": "é" * 125_000}).encode())
+            return
+        piece = b" " if self.path == "/drips" else bytes(1024 * 1024)
+        try:
+            while True:
+                self.wfile.write(piece)
+                time.sleep(0.05 if self.path == "/drips" else 0)
+        except OSError:
+            pass  # LedFx left
+
+    @override
+    def log_message(self, format: str, *args: object) -> None:
+        pass
+
+
+@pytest.fixture
+def server(monkeypatch: pytest.MonkeyPatch) -> Iterator[ThreadingHTTPServer]:
+    monkeypatch.setenv("IS_RELEASE", "true")
+    _Answers.asked = 0
+    server = ThreadingHTTPServer(("127.0.0.1", 0), _Answers)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    yield server
+    server.shutdown()
+    server.server_close()
+
+
+@pytest.mark.parametrize(
+    ("path", "status"),
+    [
+        ("release", "available"),
+        ("drips", "check_failed"),
+        ("floods", "check_failed"),
+        ("redirects", "check_failed"),
+    ],
+)
+def test_no_answer_holds_a_look_up(
+    server: ThreadingHTTPServer,
+    monkeypatch: pytest.MonkeyPatch,
+    path: str,
+    status: str,
+) -> None:
+    """The longest notes fit. What never ends has a limit in time and in size."""
+    monkeypatch.setattr(updates, "ANSWER_SECONDS", 1)
+    port = server.server_address[1]
+    monkeypatch.setattr(updates, "_LATEST_RELEASE", f"http://127.0.0.1:{port}/{path}")
+    started = time.monotonic()
+    assert check_for_update(offline=False, turned_on=True).status == status
+    assert time.monotonic() - started < 5
+    assert _Answers.asked <= 11
+
+
+@pytest.mark.parametrize(
+    ("built", "released"),
+    [("true", True), ("True", True), ("false", False), ("", False), (None, False)],
+)
+def test_a_build_that_doesnt_say_so_is_no_release(
+    monkeypatch: pytest.MonkeyPatch, built: str | None, released: bool
+) -> None:
+    """A Docker image that somebody builds has IS_RELEASE empty."""
+    monkeypatch.delenv("IS_RELEASE", raising=False)
+    if built is not None:
+        monkeypatch.setenv("IS_RELEASE", built)
+    assert updates.is_release() is released
 
 
 # --- what LedFx knows -------------------------------------------------------------
@@ -244,7 +349,7 @@ async def test_who_gives_up_later_leaves_the_answer_of_a_newer_look(
 
     def hang() -> Release:
         answers.wait(10)
-        raise requests.ConnectionError("no network")
+        raise OSError("no network")
 
     monkeypatch.setattr(updates, "_latest_release", hang)
     try:
@@ -262,6 +367,56 @@ async def test_who_gives_up_later_leaves_the_answer_of_a_newer_look(
         assert ledfx.updates.known().last_check_failed is False
     finally:
         answers.set()
+
+
+async def test_an_older_look_doesnt_write_over_a_newer_answer(
+    ledfx: MagicMock, github: GitHub, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The daily look hangs, a client gets an answer, and then the first fails."""
+    begun, answers = threading.Event(), threading.Event()
+
+    def hang() -> Release:
+        begun.set()
+        answers.wait(10)
+        raise OSError("no network")
+
+    monkeypatch.setattr(updates, "_latest_release", hang)
+    daily = asyncio.create_task(asyncio.to_thread(ledfx.updates.look))
+    try:
+        assert await asyncio.to_thread(begun.wait, 5)
+        monkeypatch.setattr(updates, "_latest_release", github)
+        assert (await ledfx.updates.look_for_client()).status == "available"
+    finally:
+        answers.set()
+    assert (await daily).status == "check_failed"
+    assert ledfx.updates.known().last_check_failed is False
+
+
+async def test_an_answer_that_comes_after_the_client_left_still_counts(
+    ledfx: MagicMock, github: GitHub, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """As on a slow line."""
+    answers, remembered = threading.Event(), threading.Event()
+
+    def slowly() -> Release:
+        answers.wait(10)
+        return github()
+
+    monkeypatch.setattr(updates, "_latest_release", slowly)
+    monkeypatch.setattr(updates, "LONGEST_CHECK_SECONDS", 0.05)
+    assert (await ledfx.updates.look_for_client()).status == "check_failed"
+    assert ledfx.updates.known().last_check_failed is True
+
+    def hear(_event: ResourceChangedEvent) -> None:
+        remembered.set()
+
+    ledfx.events.add_listener(hear, Event.RESOURCE_CHANGED)
+    answers.set()
+    async with asyncio.timeout(5):
+        while not remembered.is_set():
+            await asyncio.sleep(0.01)
+    assert ledfx.updates.known().status == "available"
+    assert ledfx.updates.known().last_check_failed is False
 
 
 async def notices(ledfx: MagicMock, act: Callable[[], object]) -> int:
@@ -389,7 +544,7 @@ async def test_turning_it_on_counts_also_when_another_look_ends_meanwhile(
     async with daily_looks(ledfx) as looks:
         assert await next_of(looks) == "turned_off"
         ledfx.config.check_for_updates = True
-        ledfx.updates._remember(UpdateCheck("turned_off", None))
+        ledfx.updates._remember(1, UpdateCheck("turned_off", None))
         ledfx.updates.setting_changed()
         assert await next_of(looks) == "available"
 

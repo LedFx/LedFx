@@ -8,13 +8,17 @@ import random
 import re
 import threading
 import time
+import urllib.request
 from collections.abc import Callable
 from contextlib import suppress
 from datetime import UTC
+from functools import partial
+from http.client import HTTPException
 from typing import TYPE_CHECKING, Literal, NamedTuple
+from urllib.parse import urlsplit
 
-import requests
 from packaging.version import Version
+from pydantic import AwareDatetime, BaseModel
 
 from ledfx.consts import PROJECT_VERSION
 from ledfx.events import Resource, ResourceChangedEvent
@@ -25,15 +29,23 @@ from ledfx.loop_thread import (
     start_on_a_daemon_thread,
 )
 from ledfx.messages import Message, Told
+from ledfx.utilities.security_utils import (
+    Server,
+    error_for_log,
+    safe_urlopen_within,
+)
 
 if TYPE_CHECKING:
     from ledfx.core import LedFxCore
 
 _LOGGER = logging.getLogger(__name__)
 
-# How long a client waits. The request to GitHub has shorter limits of its own,
-# but nothing can interrupt the lookup of its address before it.
+# How long a client waits. An answer that comes later still counts.
 LONGEST_CHECK_SECONDS = 3.0
+# How long GitHub's answer may take in all, on a slow line too, and how large it may
+# be. The notes of a release have 125,000 characters at most.
+ANSWER_SECONDS = 15.0
+MAX_ANSWER_BYTES = 1024 * 1024
 
 # The longest time to the next look, and to the next one after a look that failed:
 # LedFx often starts before the network is there.
@@ -49,6 +61,8 @@ FRESH_SECONDS = 60
 # The page reads the notes each time it opens, and those of a large release have
 # 60,000 characters. It links to all of them.
 LONGEST_NOTES = 4000
+# So much Markdown has enough text for that. More would only take time.
+LONGEST_MARKDOWN = 5 * LONGEST_NOTES
 
 _LATEST_RELEASE = "https://api.github.com/repos/LedFx/LedFx/releases/latest"
 
@@ -113,7 +127,7 @@ class KnownUpdate(NamedTuple):
 
 def is_release() -> bool:
     """Whether this LedFx was built as a release: its build sets IS_RELEASE."""
-    return os.getenv("IS_RELEASE", "false").lower() != "false"
+    return os.getenv("IS_RELEASE", "").lower() not in ("", "false")
 
 
 def why_not_to_install(kind: InstallationKind, *, offline: bool) -> Told | None:
@@ -147,8 +161,8 @@ _NOT_LOOKING: dict[UpdateStatus, str] = {
 
 def check_for_update(*, offline: bool, turned_on: bool) -> UpdateCheck:
     """Ask GitHub for the latest release, unless LedFx runs with --offline, is
-    not a release, or the setting check_for_updates is not turned_on. Blocks for
-    up to half a second: never on the loop."""
+    not a release, or the setting check_for_updates is not turned_on. Blocks for up
+    to ANSWER_SECONDS, and longer if no DNS server answers: never on the loop."""
     why_not = why_not_to_look(offline=offline, turned_on=turned_on)
     if why_not is not None:
         _LOGGER.info("Not checking for updates: %s.", _NOT_LOOKING[why_not])
@@ -156,9 +170,9 @@ def check_for_update(*, offline: bool, turned_on: bool) -> UpdateCheck:
     _LOGGER.info("Checking for updates...")
     try:
         latest = _latest_release()
-    # The last three: an answer that isn't GitHub's, as from a hotel's network.
-    except (requests.RequestException, LookupError, TypeError, ValueError) as error:
-        _LOGGER.warning("Unable to get update information: %r", error)
+    # A ValueError: an answer that isn't GitHub's, as from a hotel's network.
+    except (OSError, HTTPException, ValueError) as error:
+        _LOGGER.warning("Unable to get update information: %s", error_for_log(error))
         return UpdateCheck("check_failed", None)
     status = _status_with(latest)
     if status == "available":
@@ -177,26 +191,51 @@ def _status_with(latest: Release) -> UpdateStatus:
     return "available" if newer else "up_to_date"
 
 
+class _GitHubsRelease(BaseModel):
+    """What LedFx reads of GitHub's answer."""
+
+    tag_name: str
+    published_at: AwareDatetime
+    html_url: str
+    body: str | None = None
+
+
 def _latest_release() -> Release:
-    response = requests.get(_LATEST_RELEASE, timeout=0.5)
-    response.raise_for_status()
-    release = response.json()
-    published = datetime.datetime.strptime(
-        release["published_at"], "%Y-%m-%dT%H:%M:%SZ"
-    ).replace(tzinfo=UTC)
-    version = release["tag_name"].removeprefix("v")
+    release = _GitHubsRelease.model_validate_json(_download(_LATEST_RELEASE))
+    version = release.tag_name.removeprefix("v")
     Version(version)  # raises a ValueError if it is none
     return Release(
         version=version,
-        published_at=published,
-        url=release["html_url"],
-        notes=_beginning_of(_as_plain_text(release.get("body") or "")),
+        published_at=release.published_at,
+        url=release.html_url,
+        notes=_plain_beginning_of(release.body or ""),
     )
 
 
-# The Markdown that our release notes use, and what stays of it.
+def _download(address: str) -> bytes:
+    """GitHub's answer. One that is too large is cut, and then it is no JSON."""
+    # GitHub wants a name. Python's own would tell its version.
+    request = urllib.request.Request(address, headers={"User-Agent": "LedFx"})
+    with safe_urlopen_within(
+        ANSWER_SECONDS,
+        request,
+        max_bytes=MAX_ANSWER_BYTES,
+        allow_private=True,  # a proxy may answer for GitHub
+        # The address is LedFx's own, so it may be on this computer, as in a test.
+        own_server=_server_of(address),
+    ) as response:
+        return response.read(MAX_ANSWER_BYTES)
+
+
+def _server_of(address: str) -> Server:
+    parts = urlsplit(address)
+    default_port = 443 if parts.scheme == "https" else 80
+    return parts.hostname or "", parts.port or default_port
+
+
+# The Markdown that our release notes use, and what stays of it. Each pattern stops at
+# the next one of its kind: a text full of them takes no longer than another.
 _MARKDOWN = (
-    (re.compile(r"<!--.*?-->", re.DOTALL), ""),
     (re.compile(r"!?\[([^\[\]]*)\]\([^()\s]*\)"), r"\1"),  # links and pictures
     (re.compile(r"^#+ +", re.MULTILINE), ""),
     (re.compile(r"^( *)\* ", re.MULTILINE), r"\1- "),
@@ -206,19 +245,26 @@ _MARKDOWN = (
 )
 
 
-def _as_plain_text(markdown: str) -> str:
-    text = markdown.replace("\r\n", "\n")
+def _plain_beginning_of(markdown: str) -> str:
+    """The first whole lines of the notes, up to LONGEST_NOTES, as plain text."""
+    text = _first_lines(markdown.replace("\r\n", "\n"), LONGEST_MARKDOWN)
+    text = _without_comments(text)
     for markup, kept in _MARKDOWN:
         text = markup.sub(kept, text)
-    return text.strip()
+    return _first_lines(text.strip(), LONGEST_NOTES)
 
 
-def _beginning_of(text: str) -> str:
-    """The first whole lines of text, up to LONGEST_NOTES."""
-    if len(text) <= LONGEST_NOTES:
+def _first_lines(text: str, longest: int) -> str:
+    """The first whole lines of text, up to the longest number of characters."""
+    if len(text) <= longest:
         return text
-    lines, _, _ = text[: LONGEST_NOTES + 1].rpartition("\n")
-    return lines.rstrip() or text[:LONGEST_NOTES]
+    lines, _, _ = text[: longest + 1].rpartition("\n")
+    return lines.rstrip() or text[:longest]
+
+
+def _without_comments(markdown: str) -> str:
+    text, *others = markdown.split("<!--")
+    return text + "".join(other.partition("-->")[2] for other in others)
 
 
 class Updates:
@@ -235,14 +281,18 @@ class Updates:
         self._latest: Release | None = None
         self._checked_at: datetime.datetime | None = None
         self._last_check_failed = False
+        # Looks have numbers, and can end in another order than they began: an older
+        # one doesn't write over what a newer one found.
+        self._looks_begun = 0
+        self._known_by_look = 0
         # Until then nobody has to ask again, by the monotonic clock.
         self._fresh_until = 0.0
         self._told = self._known()
         # check_for_updates, as of its last change.
         self._was_on = ledfx.config.check_for_updates
         self._turned_on = asyncio.Event()
-        # The look that a client waits for.
-        self._looking: asyncio.Future[UpdateCheck] | None = None
+        # The look that clients wait for, with its number.
+        self._looking: tuple[int, asyncio.Future[UpdateCheck]] | None = None
 
     def known(self) -> KnownUpdate:
         """What LedFx knows. It asks nobody."""
@@ -268,6 +318,14 @@ class Updates:
         """Look now, and remember what came of it. Somebody who asks for it in the
         tray menu gets an answer with check_for_updates off too. Blocks: never on
         the loop."""
+        return self._look(self._begin_look(), asked_by_user=asked_by_user)
+
+    def _begin_look(self) -> int:
+        with self._lock:
+            self._looks_begun += 1
+            return self._looks_begun
+
+    def _look(self, number: int, *, asked_by_user: bool = False) -> UpdateCheck:
         offline = self._ledfx.offline_mode
         turned_on = asked_by_user or self._ledfx.config.check_for_updates
         if why_not_to_look(offline=offline, turned_on=turned_on) is None:
@@ -275,7 +333,7 @@ class Updates:
             if fresh is not None:
                 return fresh
         check = check_for_update(offline=offline, turned_on=turned_on)
-        self._remember(check)
+        self._remember(number, check)
         return check
 
     async def look_for_client(self) -> UpdateCheck:
@@ -283,22 +341,25 @@ class Updates:
         and which LedFx's exit doesn't wait for longer. Clients that ask at the
         same time share one look. Loop only."""
         assert_loop_thread(self._ledfx.loop)
-        if self._looking is None or self._looking.done():
-            self._looking = start_on_a_daemon_thread(
-                asyncio.get_running_loop(), self.look, "update check"
+        if self._looking is None or self._looking[1].done():
+            number = self._begin_look()
+            look = partial(self._look, number)
+            self._looking = (
+                number,
+                start_on_a_daemon_thread(
+                    asyncio.get_running_loop(), look, "update check"
+                ),
             )
-        looking = self._looking
+        number, looking = self._looking
         try:
             async with asyncio.timeout(LONGEST_CHECK_SECONDS):
                 return await asyncio.shield(looking)
         except TimeoutError:
             _LOGGER.warning("Unable to get update information: no answer in time")
+            if self._looking is not None and self._looking[0] == number:
+                self._looking = None  # the next client doesn't wait for this one
             failed = UpdateCheck("check_failed", None)
-            # Unless another client gave this look up already: by now a newer one
-            # can have its answer.
-            if self._looking is looking:
-                self._looking = None  # the next client doesn't wait for it
-                self._remember(failed)
+            self._remember(number, failed)
             return failed
 
     async def look_every_day(self, look: Callable[[], object]) -> None:
@@ -332,17 +393,28 @@ class Updates:
                 return None
             return UpdateCheck(_status_with(self._latest), self._latest)
 
-    def _remember(self, check: UpdateCheck) -> None:
+    def _remember(self, number: int, check: UpdateCheck) -> None:
+        """Keep what the look with this number found, unless a newer one ended
+        already. A client can give up a look that then has its answer after all."""
+        has_answer = check.latest is not None
         with self._lock:
-            if check.latest is not None:
-                self._latest = check.latest
-                self._checked_at = datetime.datetime.now(UTC)
-                self._last_check_failed = False
-                self._fresh_until = time.monotonic() + FRESH_SECONDS
-            elif check.status == "check_failed":
-                self._last_check_failed = True
-                self._fresh_until = 0.0
+            is_newer = number > self._known_by_look
+            is_late_answer = number == self._known_by_look and has_answer
+            asked = has_answer or check.status == "check_failed"
+            if asked and (is_newer or is_late_answer):
+                self._known_by_look = number
+                self._keep(check)
         self._tell()
+
+    def _keep(self, check: UpdateCheck) -> None:
+        if check.latest is None:
+            self._last_check_failed = True
+            self._fresh_until = 0.0
+        else:
+            self._latest = check.latest
+            self._checked_at = datetime.datetime.now(UTC)
+            self._last_check_failed = False
+            self._fresh_until = time.monotonic() + FRESH_SECONDS
 
     def _tell(self) -> None:
         """Tell who follows it, if what LedFx knows has changed."""
