@@ -24,9 +24,7 @@ from ledfx.color import coerce_color, parse_color
 from ledfx.configuration.fields import (
     HIDDEN,
     X_REQUIRED,
-    CoercedInt,
     InForms,
-    Secret,
     VirtualId,
 )
 from ledfx.configuration.models import replace_model
@@ -47,6 +45,11 @@ from ledfx.events import (
 from ledfx.integrations import Integration
 from ledfx.integrations.mqtt import (
     PUBLISH_CONNECT_TIMEOUT,
+    BrokerCaCertificate,
+    BrokerOverTls,
+    BrokerPassword,
+    BrokerPort,
+    BrokerUsername,
     Message,
     MqttClient,
     TlsSettings,
@@ -174,44 +177,19 @@ class MQTT_HASS(Integration):
             description="MQTT ip address",
             json_schema_extra={X_REQUIRED: True},
         )
-        port: Annotated[
-            CoercedInt,
-            InForms(
-                help="Where the broker listens. It is usually 1883, or 8883 over TLS.",
-                advanced=True,
-            ),
-        ] = Field(
+        port: BrokerPort = Field(
             1883,
             description="MQTT port",
             ge=1,
             le=65535,
             json_schema_extra={X_REQUIRED: True},
         )
-        username: Annotated[
-            str,
-            InForms(
-                title="Username", help="Leave it empty if the broker asks for none."
-            ),
-        ] = Field("", description="MQTT username")
-        password: Annotated[
-            str,
-            Secret(),
-            InForms(title="Password", help="The one that goes with the username."),
-        ] = Field("", description="MQTT password")
-        tls: Annotated[
-            bool,
-            InForms(
-                title="Connect over TLS",
-                help="The connection is encrypted, and the broker's certificate is checked. The port is then usually 8883.",
-            ),
-        ] = Field(False, description="Connect to the MQTT broker over TLS")
-        ca_certificate: Annotated[
-            str,
-            InForms(
-                title="Certificate authority",
-                help="Used only over TLS: the path of a PEM file, on the computer LedFx runs on, with the authority that signed the broker's certificate. Leave it empty to trust the authorities that computer trusts.",
-            ),
-        ] = Field(
+        username: BrokerUsername = Field("", description="MQTT username")
+        password: BrokerPassword = Field("", description="MQTT password")
+        tls: BrokerOverTls = Field(
+            False, description="Connect to the MQTT broker over TLS"
+        )
+        ca_certificate: BrokerCaCertificate = Field(
             "",
             description="Path to a PEM file with the certificate authority to trust",
         )
