@@ -14,6 +14,7 @@ from weakref import WeakKeyDictionary
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, model_validator
 from pydantic_core import PydanticKnownError
 
+from ledfx.api.v2.core.problem import LOC_WITHOUT_MODEL
 from ledfx.api.v2.models.images import OWN_PICTURE, OwnPicture
 from ledfx.api.v2.models.names import MAX_NAME_LENGTH, Name, trimmed
 from ledfx.api.v2.models.plugins import (
@@ -124,7 +125,9 @@ class SceneEffectBody(BaseModel):
 
 
 SceneEntry = Annotated[SceneEffect | SceneSwitch, Field(discriminator="action")]
-SceneEntryBody = Annotated[SceneEffectBody | SceneSwitch, Field(discriminator="action")]
+SceneEntryBody = Annotated[
+    SceneEffectBody | SceneSwitch, Field(discriminator="action"), LOC_WITHOUT_MODEL
+]
 SceneEntries = Annotated[list[SceneEntryBody], Field(max_length=MAX_TARGETS)]
 # LedFx stores the tags of a scene in one text, with commas between them.
 _NO_COMMA = "^[^,]+$"

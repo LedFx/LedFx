@@ -174,18 +174,18 @@ async def test_switching_silence_off_keeps_the_action(
 @pytest.mark.parametrize(
     ("changes", "loc"),
     [
-        ({"action": {"type": "scene"}}, ["action", "scene", "scene_id"]),
+        ({"action": {"type": "scene"}}, ["action", "scene_id"]),
         (
             {"action": {"type": "scene", "scene_id": "ghost"}},
-            ["action", "scene", "scene_id"],
+            ["action", "scene_id"],
         ),
         (
             {"action": {"type": "scene", "scene_id": ""}},
-            ["action", "scene", "scene_id"],
+            ["action", "scene_id"],
         ),
         (
             {"action": {"type": "dark", "scene_id": "quiet"}},
-            ["action", "dark", "scene_id"],
+            ["action", "scene_id"],
         ),
         ({"action": {"type": "other"}}, ["action"]),
         ({"action": None}, ["action"]),

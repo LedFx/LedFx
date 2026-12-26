@@ -158,6 +158,23 @@ async def test_body_is_strict(serve_routes: ServeRoutes) -> None:
     assert [e["type"] for e in (await response.json())["errors"]] == ["extra_forbidden"]
 
 
+async def test_a_parameter_can_be_called_as_the_value_of_another(
+    serve_routes: ServeRoutes,
+) -> None:
+    """Of /schemas/nosuch/kind, say: that is no type of a union."""
+    router = Router(tag="t")
+
+    @router.get("/schemas/{kind}/{type}")
+    async def get_schema(kind: Literal["effect"], type: str) -> str:
+        return kind + type
+
+    client = await serve_routes(router)
+    response = await client.get("/schemas/nosuch/kind")
+    assert response.status == 422
+    [error] = (await response.json())["errors"]
+    assert error["loc"] == ["path", "kind"]
+
+
 async def test_an_unknown_query_parameter_is_refused(
     serve_routes: ServeRoutes,
 ) -> None:

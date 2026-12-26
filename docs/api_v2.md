@@ -81,7 +81,8 @@ is a 404, as for one that names nothing.
 
 Request bodies are JSON and are checked strictly: unknown keys, wrong types
 (`"0.5"` for a number) and out-of-range values are refused with a 422 problem whose `errors` name each
-field, for example `["body", "config", "max_brightness"]`. While a `PATCH` has unknown
+field by its place in what you sent, for example `["body", "config", "max_brightness"]` or
+`["body", "virtuals", 0, "effect"]`. While a `PATCH` has unknown
 keys, `errors` names only those. A body that is not JSON is a 400, another
 `Content-Type` than `application/json` a 415, and more than 5 MB a 413.
 
