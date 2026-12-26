@@ -29,7 +29,8 @@ export async function restart(): Promise<void> {
 }
 
 /** LedFx asks GitHub, so only when somebody wants to know. */
-export const getUpdates = (): Promise<Updates> => answer(v2.GET('/api/v2/system/update'));
+export const checkForUpdate = (): Promise<Updates> =>
+	answer(v2.POST('/api/v2/system/update/check'));
 
 /** Null when nothing changed, and once someone has seen it. */
 export async function getUpdateReport(): Promise<UpdateReport | null> {

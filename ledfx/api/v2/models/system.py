@@ -13,11 +13,17 @@ from ledfx.api.websocket import ClientType, WebsocketConnection
 from ledfx.client_log import MAX_LINE_LENGTH
 from ledfx.consts import PROJECT_VERSION
 from ledfx.flac import FLAC_AVAILABLE
+from ledfx.installation import InstallationKind
 from ledfx.nowplaying.local_players import can_read_local_players
 from ledfx.power import MAX_STOP_DELAY_S
 from ledfx.sendspin import SENDSPIN_AVAILABLE
 from ledfx.silence_scene import SilenceSceneState
-from ledfx.updates import UpdateCheck, UpdateStatus, is_release
+from ledfx.updates import (
+    KnownUpdate,
+    UpdateStatus,
+    is_release,
+    why_not_to_install,
+)
 from ledfx.utils import currently_frozen, runs_in_container
 
 if TYPE_CHECKING:
@@ -217,28 +223,95 @@ class Release(BaseModel):
 
     version: str
     age_days: int
-    url: str
+    url: Annotated[str, Field(description="Its page, with the downloads")]
+    notes: Annotated[
+        str,
+        Field(
+            description="What is new in it, as plain text: the first lines, up to "
+            "4,000 characters. All of it is at url. Can be empty"
+        ),
+    ]
 
 
 class LedFxUpdate(BaseModel):
-    """Whether there is a newer LedFx."""
+    """Whether there is a newer LedFx, and how this one gets it."""
 
     model_config = _CLOSED
 
-    status: UpdateStatus
+    status: Annotated[
+        UpdateStatus,
+        Field(
+            description="available: latest is newer than this LedFx. up_to_date: it "
+            "isn't. not_checked: LedFx has no answer yet. check_failed: it got none, "
+            "and has none from before. LedFx doesn't look, and latest is null, with "
+            "offline (it runs with --offline), turned_off (the setting "
+            "check_for_updates) and not_a_release (this LedFx is none)"
+        ),
+    ]
     current_version: str
     latest: Annotated[
         Release | None,
-        Field(description="The latest release, or null when LedFx did not get one"),
+        Field(
+            description="The latest release that LedFx heard of. It can be older than "
+            "this LedFx. It stays when a later look fails"
+        ),
+    ]
+    checked_at: Annotated[
+        AwareDatetime | None, Field(description="When LedFx heard of latest")
+    ]
+    last_check_failed: Annotated[
+        bool,
+        Field(description="Whether the last look got no answer"),
+    ]
+    installation: Annotated[
+        InstallationKind,
+        Field(
+            description="How this LedFx was installed. windows_setup, windows_zip and "
+            "mac_app are our downloads. docker is our image, and home_assistant an app "
+            "of Home Assistant. uv_tool: with `uv tool install`. python_package: in "
+            "another way, such as with pip. source: it runs from its code, or somebody "
+            "built it"
+        ),
+    ]
+    can_install: Annotated[
+        bool,
+        Field(
+            description="Whether this LedFx can install a newer one itself. If not, "
+            "installation says how people get it"
+        ),
+    ]
+    cannot_install_reason: Annotated[
+        str | None,
+        Field(description="Why it can't, for people, or null when it can"),
+    ]
+    cannot_install_message: Annotated[
+        MessageKey | None,
+        Field(description=WHICH_SENTENCE.format("cannot_install_reason")),
     ]
 
     @classmethod
-    def of(cls, check: UpdateCheck) -> Self:
-        latest = check.latest
+    def of(
+        cls, known: KnownUpdate, installation: InstallationKind, *, offline: bool
+    ) -> Self:
+        latest = known.latest
+        why_not = why_not_to_install(installation, offline=offline)
         return cls(
-            status=check.status,
+            status=known.status,
             current_version=PROJECT_VERSION,
-            latest=None if latest is None else Release(**latest._asdict()),
+            latest=None
+            if latest is None
+            else Release(
+                version=latest.version,
+                age_days=latest.age_days,
+                url=latest.url,
+                notes=latest.notes,
+            ),
+            checked_at=known.checked_at,
+            last_check_failed=known.last_check_failed,
+            installation=installation,
+            can_install=why_not is None,
+            cannot_install_reason=None if why_not is None else str(why_not),
+            cannot_install_message=message_key(why_not),
         )
 
 

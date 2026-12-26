@@ -22,6 +22,7 @@ from ledfx.messages import Message
 from ledfx.nowplaying.local_players import can_read_local_players
 from ledfx.power import RESTART_EXIT_CODE, SHUTDOWN_EXIT_CODE
 from ledfx.silence_scene import ShownSilence, SilenceSceneController
+from ledfx.updates import INSTALLED_OTHERWISE
 from tests.api_v2.virtuals_client import Client, core_of, expect_problem
 from tests.test_utilities.fake_ledfx import fake_ledfx
 from tests.test_utilities.virtuals_core import enter_safe_mode, install_virtuals
@@ -42,6 +43,9 @@ def v2_ledfx(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> MagicMock:
     monkeypatch.setattr("ledfx.api.v2.models.system.SENDSPIN_AVAILABLE", True)
     monkeypatch.setattr("ledfx.api.v2.models.system.FLAC_AVAILABLE", True)
     monkeypatch.setattr("ledfx.api.v2.models.system.runs_in_container", lambda: False)
+    monkeypatch.setattr(
+        "ledfx.api.v2.routes.system.installation_kind", lambda: "source"
+    )
     core = install_virtuals(fake_ledfx())
     core.config_dir = str(tmp_path)
     core.config.instance_id = INSTANCE_ID
@@ -290,85 +294,128 @@ async def test_patch_refuses_anything_else(
 
 # --- a newer release ------------------------------------------------------------
 
+UPDATE = f"{SYSTEM}/update"
+CHECK = f"{UPDATE}/check"
+RELEASES = "https://github.com/LedFx/LedFx/releases"
 
-def github_answers(
-    monkeypatch: pytest.MonkeyPatch, answer: str | requests.RequestException
-) -> MagicMock:
-    """Answer the update check with a release of three days ago, or fail it."""
+
+@pytest.fixture
+def github(monkeypatch: pytest.MonkeyPatch) -> MagicMock:
+    """What GitHub answers: a release of three days ago, once with_latest() named it."""
     monkeypatch.setenv("IS_RELEASE", "true")
+    get = MagicMock(side_effect=requests.ConnectionError("no network"))
+    monkeypatch.setattr(requests, "get", get)
+    return get
+
+
+def with_latest(github: MagicMock, version: str) -> None:
     published = datetime.datetime.now(UTC) - datetime.timedelta(days=3, hours=1)
     release = MagicMock()
     release.json.return_value = {
-        "tag_name": f"v{answer}",
+        "tag_name": f"v{version}",
         "published_at": published.strftime("%Y-%m-%dT%H:%M:%SZ"),
-        "html_url": f"https://github.com/LedFx/LedFx/releases/tag/v{answer}",
+        "html_url": f"{RELEASES}/tag/v{version}",
+        "body": "### Features\r\n\r\n* **page:** says it ([#1](https://example.com/1))",
     }
-    get = MagicMock(side_effect=[release if isinstance(answer, str) else answer])
-    monkeypatch.setattr(requests, "get", get)
-    return get
+    github.side_effect = [release]
 
 
 @pytest.mark.parametrize(
     ("version", "status"), [("99.0.0", "available"), (PROJECT_VERSION, "up_to_date")]
 )
-async def test_update_names_the_latest_release(
-    v2_client: Client, monkeypatch: pytest.MonkeyPatch, version: str, status: str
+async def test_a_check_names_the_latest_release_and_ledfx_remembers_it(
+    v2_client: Client, github: MagicMock, version: str, status: str
 ) -> None:
-    github_answers(monkeypatch, version)
+    with_latest(github, version)
+    before = datetime.datetime.now(UTC)
 
-    resp = await v2_client.get(f"{SYSTEM}/update")
+    resp = await v2_client.post(CHECK)
 
     assert resp.status == 200
-    assert await resp.json() == {
+    body = await resp.json()
+    checked_at = datetime.datetime.fromisoformat(body.pop("checked_at"))
+    assert before <= checked_at <= datetime.datetime.now(UTC)
+    assert body == {
         "status": status,
         "current_version": PROJECT_VERSION,
         "latest": {
             "version": version,
             "age_days": 3,
-            "url": f"https://github.com/LedFx/LedFx/releases/tag/v{version}",
+            "url": f"{RELEASES}/tag/v{version}",
+            "notes": "Features\n\n- page: says it (#1)",
         },
+        "last_check_failed": False,
+        "installation": "source",
+        "can_install": False,
+        "cannot_install_reason": str(INSTALLED_OTHERWISE),
+        "cannot_install_message": {"key": INSTALLED_OTHERWISE.key, "params": {}},
     }
+    known = await (await v2_client.get(UPDATE)).json()
+    del known["checked_at"]
+    assert known == body
+    github.assert_called_once()
 
 
-async def test_update_says_when_the_check_failed(
-    v2_client: Client, monkeypatch: pytest.MonkeyPatch
+async def test_reading_what_ledfx_knows_asks_nobody(
+    v2_client: Client, github: MagicMock
 ) -> None:
-    github_answers(monkeypatch, requests.ConnectionError("no network"))
-    body = await (await v2_client.get(f"{SYSTEM}/update")).json()
+    body = await (await v2_client.get(UPDATE)).json()
+    assert (body["status"], body["latest"], body["checked_at"]) == (
+        "not_checked",
+        None,
+        None,
+    )
+    github.assert_not_called()
+
+
+async def test_a_check_that_fails_says_so(v2_client: Client, github: MagicMock) -> None:
+    body = await (await v2_client.post(CHECK)).json()
     assert (body["status"], body["latest"]) == ("check_failed", None)
+    assert body["last_check_failed"] is True
 
 
-async def test_update_asks_nobody_when_ledfx_is_no_release(
-    v2_client: Client, monkeypatch: pytest.MonkeyPatch
+async def test_a_release_that_could_update_itself_says_so(
+    v2_client: Client, github: MagicMock, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    get = github_answers(monkeypatch, "99.0.0")
+    monkeypatch.setattr("ledfx.updates.UPDATE_THEMSELVES", {"source"})
+    body = await (await v2_client.get(UPDATE)).json()
+    assert body["can_install"] is True
+    assert body["cannot_install_reason"] is body["cannot_install_message"] is None
+
+
+async def nobody_is_asked(client: Client, github: MagicMock, status: str) -> None:
+    with_latest(github, "99.0.0")
+    for resp in (await client.post(CHECK), await client.get(UPDATE)):
+        body = await resp.json()
+        assert (body["status"], body["latest"]) == (status, None)
+    github.assert_not_called()
+
+
+async def test_a_check_asks_nobody_when_ledfx_is_no_release(
+    v2_client: Client, github: MagicMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
     monkeypatch.delenv("IS_RELEASE")
-    body = await (await v2_client.get(f"{SYSTEM}/update")).json()
-    assert (body["status"], body["latest"]) == ("not_a_release", None)
-    get.assert_not_called()
+    await nobody_is_asked(v2_client, github, "not_a_release")
 
 
 @pytest.mark.parametrize("is_release", ["true", "false"])
-async def test_update_asks_nobody_with_offline(
-    v2_client: Client, monkeypatch: pytest.MonkeyPatch, is_release: str
+async def test_a_check_asks_nobody_with_offline(
+    v2_client: Client,
+    github: MagicMock,
+    monkeypatch: pytest.MonkeyPatch,
+    is_release: str,
 ) -> None:
-    get = github_answers(monkeypatch, "99.0.0")
     monkeypatch.setenv("IS_RELEASE", is_release)
     core_of(v2_client).offline_mode = True
-    body = await (await v2_client.get(f"{SYSTEM}/update")).json()
-    assert (body["status"], body["latest"]) == ("offline", None)
-    get.assert_not_called()
+    await nobody_is_asked(v2_client, github, "offline")
 
 
-async def test_update_asks_nobody_with_the_check_turned_off(
-    v2_client: Client, monkeypatch: pytest.MonkeyPatch
+async def test_a_check_asks_nobody_when_it_is_turned_off(
+    v2_client: Client, github: MagicMock
 ) -> None:
-    get = github_answers(monkeypatch, "99.0.0")
     resp = await v2_client.patch("/api/v2/config", json={"check_for_updates": False})
     assert resp.status == 200
-    body = await (await v2_client.get(f"{SYSTEM}/update")).json()
-    assert (body["status"], body["latest"]) == ("turned_off", None)
-    get.assert_not_called()
+    await nobody_is_asked(v2_client, github, "turned_off")
 
 
 # --- crash reports ------------------------------------------------------------

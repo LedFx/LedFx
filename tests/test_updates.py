@@ -1,0 +1,274 @@
+"""What LedFx knows about a newer release."""
+
+import asyncio
+from collections.abc import Callable
+from datetime import UTC, datetime
+from unittest.mock import MagicMock
+
+import pytest
+import requests
+
+from ledfx import updates
+from ledfx.events import Event, Events, Resource, ResourceChangedEvent
+from ledfx.updates import (
+    INSTALLED_OTHERWISE,
+    NOT_WHILE_OFFLINE,
+    ONLY_A_RELEASE,
+    Release,
+    Updates,
+    check_for_update,
+    why_not_to_install,
+)
+from tests.test_utilities.fake_ledfx import fake_ledfx
+
+
+def release(version: str) -> Release:
+    return Release(
+        version, datetime(2026, 12, 1, tzinfo=UTC), "https://example.com", ""
+    )
+
+
+class GitHub:
+    """Names the latest release, or doesn't answer."""
+
+    def __init__(self) -> None:
+        self.latest: Release | None = release("99.0.0")
+        self.asked = 0
+
+    def __call__(self) -> Release:
+        self.asked += 1
+        if self.latest is None:
+            raise requests.ConnectionError("no network")
+        return self.latest
+
+
+@pytest.fixture
+def github(monkeypatch: pytest.MonkeyPatch) -> GitHub:
+    monkeypatch.setenv("IS_RELEASE", "true")
+    monkeypatch.setattr(updates, "FRESH_SECONDS", 0)
+    github = GitHub()
+    monkeypatch.setattr(updates, "_latest_release", github)
+    return github
+
+
+@pytest.fixture
+async def ledfx() -> MagicMock:
+    ledfx = fake_ledfx()
+    ledfx.loop = asyncio.get_running_loop()
+    ledfx.events = Events(ledfx)
+    ledfx.updates = Updates(ledfx)
+    return ledfx
+
+
+# --- which release is newer -------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("running", "latest", "status"),
+    [
+        ("3.0.0", "3.0.1", "available"),
+        ("3.9.0", "3.10.0", "available"),
+        ("3.0.0", "3.0.0", "up_to_date"),
+        # We called 3.1.0 back: GitHub's latest is the one before it again.
+        ("3.1.0", "3.0.0", "up_to_date"),
+        ("3.0.0rc1", "2.2.1", "up_to_date"),
+        ("3.0.0rc1", "3.0.0rc2", "available"),
+        ("3.0.0rc2", "3.0.0", "available"),
+        ("3.0.0", "3.0.0rc2", "up_to_date"),
+    ],
+)
+def test_only_a_higher_version_is_an_update(
+    github: GitHub,
+    monkeypatch: pytest.MonkeyPatch,
+    running: str,
+    latest: str,
+    status: str,
+) -> None:
+    monkeypatch.setattr(updates, "PROJECT_VERSION", running)
+    github.latest = release(latest)
+    check = check_for_update(offline=False, turned_on=True)
+    assert check == (status, github.latest)
+
+
+# --- GitHub's answer --------------------------------------------------------------
+
+ANSWER = {
+    "tag_name": "v3.1.0",
+    "published_at": "2026-12-01T00:00:00Z",
+    "html_url": "https://example.com",
+    "body": None,
+}
+
+
+def with_answer(monkeypatch: pytest.MonkeyPatch, answer: object) -> None:
+    monkeypatch.setenv("IS_RELEASE", "true")
+    response = MagicMock(**{"json.return_value": answer})
+    monkeypatch.setattr(requests, "get", MagicMock(return_value=response))
+
+
+@pytest.mark.parametrize(
+    "answer",
+    [{}, [], None, {**ANSWER, "tag_name": "nightly"}, {**ANSWER, "published_at": ""}],
+)
+def test_an_answer_that_names_no_release_is_none(
+    monkeypatch: pytest.MonkeyPatch, answer: object
+) -> None:
+    """As from a hotel's network, which answers in the place of others."""
+    with_answer(monkeypatch, answer)
+    check = check_for_update(offline=False, turned_on=True)
+    assert check == ("check_failed", None)
+
+
+@pytest.mark.parametrize(
+    ("body", "notes"),
+    [
+        (None, ""),
+        (
+            """## [3.1.0](https://example.com/a...b) (2026-12-01)\r
+
+
+### Bug Fixes
+
+* **audio:** hear `ALSA` ([#12](https://example.com/12)) by @somebody
+  * also on a Pi
+""",
+            """3.1.0 (2026-12-01)
+
+Bug Fixes
+
+- audio: hear ALSA (#12) by @somebody
+  - also on a Pi""",
+        ),
+        ("<!-- for us -->\n1 * 2 is **not** [a link]", "1 * 2 is not [a link]"),
+        ("![the page](https://example.com/a.png) <b>bold</b>", "the page <b>bold</b>"),
+    ],
+)
+def test_the_notes_are_plain_text(
+    monkeypatch: pytest.MonkeyPatch, body: str | None, notes: str
+) -> None:
+    with_answer(monkeypatch, {**ANSWER, "body": body})
+    latest = check_for_update(offline=False, turned_on=True).latest
+    assert latest is not None
+    assert latest.notes == notes
+
+
+@pytest.mark.parametrize(
+    ("body", "notes"),
+    [
+        ("a" * 4000, "a" * 4000),
+        ("a" * 3000 + "\n" + "b" * 999, "a" * 3000 + "\n" + "b" * 999),
+        ("a" * 3000 + "\n\n" + "b" * 1000, "a" * 3000),
+        ("a" * 4000 + "\nb", "a" * 4000),
+        ("a" * 5000, "a" * 4000),
+    ],
+)
+def test_long_notes_end_with_a_whole_line(
+    monkeypatch: pytest.MonkeyPatch, body: str, notes: str
+) -> None:
+    with_answer(monkeypatch, {**ANSWER, "body": body})
+    latest = check_for_update(offline=False, turned_on=True).latest
+    assert latest is not None
+    assert latest.notes == notes
+
+
+# --- what LedFx knows -------------------------------------------------------------
+
+
+async def test_a_look_that_fails_leaves_what_ledfx_knew(
+    ledfx: MagicMock, github: GitHub
+) -> None:
+    ledfx.updates.look()
+    known = ledfx.updates.known()
+    github.latest = None
+
+    assert ledfx.updates.look().status == "check_failed"
+
+    assert ledfx.updates.known() == known._replace(last_check_failed=True)
+
+
+async def test_a_release_that_was_called_back_is_offered_no_longer(
+    ledfx: MagicMock, github: GitHub
+) -> None:
+    ledfx.updates.look()
+    github.latest = release(updates.PROJECT_VERSION)
+    ledfx.updates.look()
+    assert ledfx.updates.known().status == "up_to_date"
+
+
+async def test_what_the_tray_found_with_the_setting_off_shows_once_it_is_on(
+    ledfx: MagicMock, github: GitHub
+) -> None:
+    ledfx.config.check_for_updates = False
+    assert ledfx.updates.look().status == "turned_off"
+    assert github.asked == 0
+    assert ledfx.updates.look(asked_by_user=True).status == "available"
+    assert ledfx.updates.known() == ("turned_off", None, None, False)
+    ledfx.config.check_for_updates = True
+    assert ledfx.updates.known().status == "available"
+
+
+async def test_github_is_not_asked_again_within_a_minute(
+    ledfx: MagicMock, github: GitHub, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """It answers an address 60 times an hour."""
+    monkeypatch.setattr(updates, "FRESH_SECONDS", 60)
+    github.latest = None
+    ledfx.updates.look()  # no answer, so the next one asks
+    github.latest = release("99.0.0")
+    first = ledfx.updates.look()
+    assert first.status == "available"
+    assert await ledfx.updates.look_for_client() == first
+    assert github.asked == 2
+    ledfx.offline_mode = True
+    assert ledfx.updates.look().status == "offline"
+
+
+async def test_clients_that_ask_at_the_same_time_share_one_look(
+    ledfx: MagicMock, github: GitHub
+) -> None:
+    looks = [ledfx.updates.look_for_client() for _ in range(5)]
+    assert {check.status for check in await asyncio.gather(*looks)} == {"available"}
+    assert github.asked == 1
+
+
+async def notices(ledfx: MagicMock, act: Callable[[], object]) -> int:
+    """How many notices about the update act gives."""
+    heard: list[Event] = []
+
+    def hear(event: ResourceChangedEvent) -> None:
+        if event.resource == Resource.UPDATE:
+            heard.append(event)
+
+    stop = ledfx.events.add_listener(hear, Event.RESOURCE_CHANGED)
+    await asyncio.to_thread(act)  # LedFx looks on a thread
+    await asyncio.sleep(0)
+    stop()
+    return len(heard)
+
+
+async def test_a_new_answer_is_told_and_the_same_one_is_not(
+    ledfx: MagicMock, github: GitHub, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    look = ledfx.updates.look
+    assert await notices(ledfx, look) == 1
+    github.latest = None
+    assert await notices(ledfx, look) == 1  # the last look failed
+    assert await notices(ledfx, look) == 0
+    ledfx.config.check_for_updates = False
+    assert await notices(ledfx, ledfx.updates.setting_changed) == 1
+    assert await notices(ledfx, look) == 0
+
+
+# --- whether LedFx can install it -------------------------------------------------
+
+
+def test_only_some_installations_update_themselves(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(updates, "UPDATE_THEMSELVES", {"windows_setup"})
+    monkeypatch.setenv("IS_RELEASE", "true")
+    assert why_not_to_install("windows_setup", offline=False) is None
+    assert why_not_to_install("docker", offline=False) is INSTALLED_OTHERWISE
+    assert why_not_to_install("windows_setup", offline=True) is NOT_WHILE_OFFLINE
+    monkeypatch.setenv("IS_RELEASE", "false")
+    assert why_not_to_install("windows_setup", offline=False) is ONLY_A_RELEASE

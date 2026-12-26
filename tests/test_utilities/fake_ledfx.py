@@ -29,6 +29,7 @@ from ledfx.sendspin_servers import SendspinServers
 from ledfx.settings import Settings
 from ledfx.snapcast_servers import SnapcastServers
 from ledfx.song_moments import SongMoments
+from ledfx.updates import Updates
 from ledfx.wled_discovery import WLED_SERVICE
 
 MDNS_SERVICE_TYPES = (
@@ -137,6 +138,7 @@ def fake_ledfx(config: dict[str, object] | None = None) -> MagicMock:
     _load_no_servers(ledfx)
     ledfx.asset_work = AssetWork()
     ledfx.song_moments = SongMoments(ledfx)
+    ledfx.updates = Updates(ledfx)
     return ledfx
 
 

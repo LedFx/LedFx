@@ -82,7 +82,7 @@ from ledfx.snapcast_servers import SnapcastServers
 from ledfx.song_moments import SongMoments
 from ledfx.song_parts import SongParts
 from ledfx.spectrum import Spectrum
-from ledfx.updates import check_for_update
+from ledfx.updates import Updates
 from ledfx.utils import (
     currently_frozen,
     get_sorted_physical_ips,
@@ -187,6 +187,7 @@ class LedFxCore:
         self.port_s = port_s if port_s else self.config.port_s
         self.ci_testing = ci_testing
         self.offline_mode = offline_mode
+        self.updates = Updates(self)
         self.reconcile_crash_reports()
 
         self.loop: asyncio.AbstractEventLoop = LedFxLoop()
@@ -255,6 +256,8 @@ class LedFxCore:
             self.events.fire_event(ResourceChangedEvent(Resource.NOW_PLAYING, None))
         if "crash_reports" in event.config:
             self.reconcile_crash_reports()
+        if "check_for_updates" in event.config:
+            self.updates.setting_changed()
 
     def reconcile_crash_reports(self) -> None:
         """Send crash reports, or stop, as the user chose. No answer is a no,
@@ -445,10 +448,7 @@ class LedFxCore:
                 else "Checking for updates...",
                 "LedFx",
             )
-        status, latest = check_for_update(
-            offline=self.offline_mode,
-            turned_on=asked_by_user or self.config.check_for_updates,
-        )
+        status, latest = self.updates.look(asked_by_user=asked_by_user)
         nothing_new = {
             "check_failed": "Unable to get update information",
             "up_to_date": "LedFx is up to date",

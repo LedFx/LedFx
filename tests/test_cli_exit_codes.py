@@ -22,6 +22,7 @@ from ledfx.consts import PROJECT_VERSION
 from ledfx.core import LedFxCore
 from ledfx.drawing import Drawing
 from ledfx.log_queue import LogQueue
+from ledfx.updates import Updates
 
 if TYPE_CHECKING:
     import pystray
@@ -406,6 +407,7 @@ def _core_with_tray_menu(icon: FakeTrayIcon) -> LedFxCore:
     core.offline_mode = False
     # What core.config reads.
     core.config_store = MagicMock(data=LedFxConfig())
+    core.updates = Updates(core)
     # What async_stop shuts down: nothing is running, so stand-ins will do.
     core.audio_device_monitor = None
     core._local_players = []

@@ -10,13 +10,14 @@
 
 	let updates = $state.raw<Updates>();
 	const request = new Submission();
-	const check = () => request.run(async () => (updates = await ledfx.api.updates()));
+	const check = () => request.run(async () => (updates = await ledfx.api.checkForUpdate()));
 
 	const TEXTS: Record<Updates['status'], string> = {
 		available: '',
 		up_to_date: m.update_check_newest(),
 		offline: m.update_check_offline(),
 		turned_off: m.update_check_turned_off(),
+		not_checked: m.update_check_failed(),
 		check_failed: m.update_check_failed(),
 		not_a_release: m.update_check_no_release()
 	};
@@ -24,7 +25,8 @@
 	const page = $derived(
 		updates?.latest?.url.startsWith('https://') ? updates.latest.url : undefined
 	);
-	const text = $derived(request.problem ?? (updates && TEXTS[updates.status]));
+	const status = $derived(updates?.last_check_failed ? 'check_failed' : updates?.status);
+	const text = $derived(request.problem ?? (status && TEXTS[status]));
 </script>
 
 <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
