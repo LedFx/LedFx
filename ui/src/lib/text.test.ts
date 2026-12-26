@@ -1,6 +1,6 @@
 import { afterEach, expect, test, vi } from 'vitest';
 import type { VirtualId } from './api/types';
-import { byName, freeName, isFound, region, whyNot } from './text';
+import { byName, firstNames, freeName, isFound, optionsByName, region, whyNot } from './text';
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -34,6 +34,23 @@ test('dates are written as where the browser is, in the language of the page', (
 	expect(region()).toBe('en-AU');
 	asked('de-AT');
 	expect(region()).toBe('en-GB');
+});
+
+test('names the first ones and counts the rest', () => {
+	expect(firstNames(['Shelf'], 2)).toBe('“Shelf”');
+	expect(firstNames(['Shelf', 'Desk'], 2)).toBe('“Shelf” and “Desk”');
+	expect(firstNames(['Shelf', 'Desk', 'Bulb', 'Wall'], 2)).toBe('“Shelf”, “Desk” and 2 more');
+});
+
+test('a select offers the names in their order', () => {
+	const lights = [
+		{ id: 'vrt_a', name: 'Strip 10' },
+		{ id: 'vrt_b', name: 'Strip 2' }
+	];
+	expect(optionsByName(lights)).toEqual([
+		{ value: 'vrt_b', label: 'Strip 2' },
+		{ value: 'vrt_a', label: 'Strip 10' }
+	]);
 });
 
 test('a list goes by the numbers in its names', () => {

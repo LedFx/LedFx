@@ -8,7 +8,7 @@
 	import { Switch } from '$lib/components/ui/switch';
 	import { m } from '$lib/paraglide/messages.js';
 	import { useLedFx } from '$lib/state/ledfx.svelte';
-	import { byName } from '$lib/text';
+	import { optionsByName } from '$lib/text';
 	import ErrorText from './error-text.svelte';
 	import RowActions from './row-actions.svelte';
 	import NumberInput from './schema-form/number-input.svelte';
@@ -29,7 +29,7 @@
 	const uid = $props.id();
 
 	const choices = $derived([
-		...ledfx.devices.toSorted(byName).map(({ id, name }) => ({ value: id, label: name })),
+		...optionsByName(ledfx.devices),
 		{ value: GAP, label: m.light_part_gap() }
 	]);
 	const isGap = $derived(part.device_id === GAP);
