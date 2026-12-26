@@ -6,11 +6,12 @@ from collections.abc import AsyncGenerator, Awaitable, Callable
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import asynccontextmanager
 from ipaddress import IPv4Address
-from unittest.mock import AsyncMock, patch
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 import requests
 
+from ledfx.api.devices import DevicesEndpoint
 from ledfx.devices import DeviceManager
 from ledfx.devices.wled import WLEDDevice
 from ledfx.utils import WLED
@@ -18,6 +19,7 @@ from ledfx.wled_discovery import WLED_FINDER
 from tests.test_utilities.device_context import context_of_core, device_context
 from tests.test_utilities.fake_ledfx import fake_ledfx
 from tests.test_utilities.fake_wled_http import http_answered_by
+from tests.test_utilities.v1_requests import call_v1
 from tests.test_utilities.virtuals_core import install_virtuals, stop_virtuals
 
 # What a test's server does with a connection.
@@ -401,3 +403,32 @@ async def test_a_slow_wled_still_tells_its_segments() -> None:
 
     async with wled_that(slowly) as wled, asyncio.timeout(5):
         assert await wled.get_segments() == [{"id": 0}]
+
+
+@pytest.mark.parametrize(
+    ("delay", "body", "nodes"),
+    [(1, b'{"nodes": []}', []), (0, b"<html>", None)],
+)
+async def test_a_wled_is_added_however_it_answers_for_its_nodes(
+    delay: int, body: bytes, nodes: list[object] | None
+) -> None:
+    """The device is added before its nodes are asked for."""
+
+    async def answer(writer: asyncio.StreamWriter) -> None:
+        await asyncio.sleep(delay)
+        writer.write(HEAD + b"\r\n" + body)
+
+    async with wled_that(answer) as wled, asyncio.timeout(5):
+        device = MagicMock(type="wled", config={}, id="kitchen", virtuals=[])
+        device.name = "kitchen"
+        device.wled = wled
+        ledfx = fake_ledfx()
+        ledfx.devices.add_new_device = AsyncMock(return_value=device)
+        with patch.object(DevicesEndpoint, "_own_virtual_id", return_value=None):
+            status, reply = await call_v1(
+                DevicesEndpoint(ledfx), "POST", {"type": "wled", "config": {}}
+            )
+
+    assert status == 200
+    assert reply["status"] == "success"
+    assert reply.get("nodes") == nodes
