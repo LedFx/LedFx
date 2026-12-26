@@ -22,7 +22,7 @@ From nothing to a LedFx that runs your change. These steps were tried on a fresh
    $ uv sync --python 3.12 --all-extras --dev
    ```
 
-   LedFx runs on Python 3.11 to 3.14. To try another one, put its number in place of 3.12.
+   LedFx runs on Python 3.11 to 3.15. To try another one, put its number in place of 3.12.
 
 4. Build the web page. You need Node.js 24.2 or newer:
 
