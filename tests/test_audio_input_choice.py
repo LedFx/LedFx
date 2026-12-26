@@ -5,6 +5,7 @@ from collections.abc import Iterator, Mapping
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
+from typing_extensions import override
 
 from ledfx import audio_devices
 from ledfx.api import web_audio
@@ -259,6 +260,111 @@ def reason(core: MagicMock) -> str | None:
 
 
 REFUSED = "LedFx couldn't open mic, so it listens to line."
+
+
+WASAPI = 13
+IN_USE = (WASAPI, 0x8889000A - 2**32, b"AUDCLNT_E_DEVICE_IN_USE")
+GONE = (WASAPI, 0x8889000F - 2**32, b"AUDCLNT_E_ENDPOINT_CREATE_FAILED")
+
+
+def refused_by_windows(
+    portaudio: FakePortAudio,
+    monkeypatch: pytest.MonkeyPatch,
+    kept: tuple[int, int, bytes],
+    code: int = -9996,
+    host_api: str = "Windows WASAPI",
+) -> MagicMock:
+    """A core that listens to line. Mic was refused with this code, and PortAudio
+    keeps Windows' own error: the host API it is of, its number and its name."""
+    monkeypatch.setattr(portaudio, "query_hostapis", lambda: ({"name": host_api},))
+    core = listening_to(portaudio, 0, "line", "mic")
+
+    class Refused(portaudio.PortAudioError):
+        def __init__(self, *_: object) -> None:
+            super().__init__("Invalid device", code)
+
+        @override
+        def __str__(self) -> str:
+            return f"{self.args[0]} [PaErrorCode {code}]"
+
+    monkeypatch.setattr(portaudio, "PortAudioError", Refused)
+    lib = MagicMock(paWASAPI=WASAPI)
+    info = lib.Pa_GetLastHostErrorInfo.return_value
+    info.hostApiType, info.errorCode, info.errorText = kept
+    ffi = MagicMock(string=bytes)
+    monkeypatch.setattr(portaudio, "_lib", lib, raising=False)
+    monkeypatch.setattr(portaudio, "_ffi", ffi, raising=False)
+    portaudio.busy["mic"] = 2
+    core.audio_service.select_device(1)
+    assert open_devices(portaudio) == ["line"]
+    return core
+
+
+def test_an_input_that_another_program_has_to_itself(
+    portaudio: FakePortAudio,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    core = refused_by_windows(portaudio, monkeypatch, IN_USE)
+    assert "-9996] (Windows: 0x8889000a AUDCLNT_E_DEVICE_IN_USE)" in caplog.text
+    assert reason(core) == (
+        "Another program has mic to itself, so LedFx listens to line."
+    )
+
+    core.audio_service.select_device(1)
+
+    assert open_devices(portaudio) == ["mic"]
+    assert reason(core) is None
+
+
+def test_an_input_that_windows_refuses_for_another_reason(
+    portaudio: FakePortAudio,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    core = refused_by_windows(portaudio, monkeypatch, GONE, code=-9992)
+    assert "(Windows: 0x8889000f AUDCLNT_E_ENDPOINT_CREATE_FAILED)" in caplog.text
+    assert reason(core) == REFUSED
+
+
+@pytest.mark.parametrize(
+    ("kept", "code", "host_api"),
+    [
+        (IN_USE, -9997, "Windows WASAPI"),
+        (IN_USE, -9996, "MME"),
+        # Of WDM-KS, from when PortAudio listed the devices.
+        ((11, *IN_USE[1:]), -9996, "Windows WASAPI"),
+    ],
+)
+def test_an_error_of_windows_that_is_left_over_is_not_said(
+    portaudio: FakePortAudio,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+    kept: tuple[int, int, bytes],
+    code: int,
+    host_api: str,
+) -> None:
+    core = refused_by_windows(portaudio, monkeypatch, kept, code, host_api)
+    assert "[PaErrorCode" in caplog.text
+    assert "Windows:" not in caplog.text
+    assert reason(core) == REFUSED
+
+
+def test_a_sounddevice_that_does_not_give_windows_error(
+    portaudio: FakePortAudio,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    core = refused_by_windows(portaudio, monkeypatch, IN_USE)
+    monkeypatch.delattr(portaudio, "_lib")
+    caplog.clear()
+    portaudio.busy["mic"] = 2
+
+    core.audio_service.select_device(1)
+
+    assert open_devices(portaudio) == ["line"]
+    assert "Invalid device [PaErrorCode -9996]" in caplog.text
+    assert reason(core) == REFUSED
 
 
 def test_a_refused_input_is_said_until_it_opens(portaudio: FakePortAudio) -> None:
