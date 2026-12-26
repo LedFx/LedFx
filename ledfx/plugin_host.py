@@ -29,7 +29,9 @@ from ledfx.drawing import Drawn
 from ledfx.events import Events
 
 if TYPE_CHECKING:
-    from ledfx.audio_service import AudioCallback, Spectrum
+    import aubio
+
+    from ledfx.audio_service import AudioCallback
     from ledfx.devices import Device
     from ledfx.effects.audio import AudioAnalysisSource
     from ledfx.virtuals import Virtual
@@ -95,7 +97,7 @@ class AudioFeed(Protocol):
         """The volume below which audio counts as silence."""
         ...
 
-    def frequency_domain(self) -> Spectrum | None:
+    def frequency_domain(self) -> aubio.cvec | None:
         """The latest frame's spectrum, or None without a source."""
         ...
 

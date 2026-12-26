@@ -216,7 +216,8 @@ def test_band_powers_are_computed_only_while_read(player: Player) -> None:
 def test_pitch_runs_only_while_read(
     player: Player, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    detector = MagicMock(return_value=[60.0])
+    detector = MagicMock()
+    detector.get_pitch.return_value = 60.0
     monkeypatch.setattr(player.source, "_pitch", detector)
     player.play_noise(5)
     detector.assert_not_called()

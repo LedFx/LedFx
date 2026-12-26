@@ -22,10 +22,9 @@ import sys
 import threading
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Protocol
+from typing import TYPE_CHECKING
 
-import numpy as np
-from numpy.typing import NDArray
+import aubio
 
 from ledfx.audio_inputs import (
     WEB_AUDIO,
@@ -67,20 +66,6 @@ _LOGGER = logging.getLogger(__name__)
 # How long somebody who asks for the inputs waits for them. A Sendspin stream
 # takes up to 10 s to close before that.
 LOOK_LIMIT_SECONDS = 30.0
-
-
-class Spectrum(Protocol):
-    """One frame's spectrum, as aubio's cvec holds it (aubio has no stubs)."""
-
-    @property
-    def norm(self) -> NDArray[np.float32]:
-        """The magnitude of each frequency bin."""
-        ...
-
-    @property
-    def phas(self) -> NDArray[np.float32]:
-        """The phase of each frequency bin."""
-        ...
 
 
 AudioCallback = Callable[[], None]
@@ -671,7 +656,7 @@ class AudioService:
             return self._core.config.audio.min_volume
         return source.min_volume
 
-    def frequency_domain(self) -> Spectrum | None:
+    def frequency_domain(self) -> aubio.cvec | None:
         """The latest frame's spectrum, or None without a source."""
         source = self.source
         if source is None:
