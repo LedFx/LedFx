@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { GAP, type Segment, type Virtual } from '$lib/api/types';
+import ledfxTexts from '../../../../ledfx/translations/en.json';
 import { cut, evenBorders, moveBorder, partsOf, planOf, setLength } from './split';
 
 const part = (device: string, start: number, end: number, invert = false): Segment => ({
@@ -79,7 +80,7 @@ describe('planOf', () => {
 			'a matrix on each piece',
 			[part('a', 0, 63), part('b', 0, 63)],
 			{ rows: 8, mapping: 'copy' },
-			/Mapping/
+			ledfxTexts.schemas_mapping_title
 		]
 	])('says why not for %s', (_, segments, extra, reason) => {
 		const plan = planOf(light(segments, extra), ({ device_id }) => String(device_id) === 'gone');
