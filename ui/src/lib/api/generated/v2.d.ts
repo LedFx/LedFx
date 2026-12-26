@@ -20125,7 +20125,7 @@ export interface components {
             coeffs_type?: "matt_mel" | "triangle" | "bark" | "mel" | "htk" | "scott" | "scott_mel";
             /**
              * Highest frequencies (Hz)
-             * @description LedFx splits the sound once for each of these, so that an effect can follow only the bass, for example. It needs at least three.
+             * @description LedFx splits the sound once for each of these, so that an effect can follow only the bass, for example. It needs at least three. LedFx builds the melbanks from these once and keeps them in the melbank collection: a change after that does nothing.
              * @default [
              *       350,
              *       2000,
