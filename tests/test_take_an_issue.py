@@ -783,3 +783,14 @@ def test_the_workflow_gives_strangers_nothing_to_hold() -> None:
         "GH_TOKEN": "${{ github.token }}",
         "REPO": "${{ github.repository }}",
     }
+
+
+def test_contributing_says_what_the_script_does() -> None:
+    text = (ROOT / "CONTRIBUTING.md").read_text("utf-8")
+    desk = take_an_issue.Desk(REPO, START)
+    assert desk.free_ones in text
+    assert f"After {take_an_issue.REMIND_AFTER.days} days without a word" in text
+    assert f"After {take_an_issue.FREE_AFTER.days} days your name goes off" in text
+    assert "goes back to the list, and you can take it again any time" in text
+    assert take_an_issue.AT_MOST == 2
+    assert "You can have two at a time" in text
