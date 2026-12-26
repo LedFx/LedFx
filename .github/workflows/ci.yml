@@ -534,7 +534,13 @@ jobs:
       - name: Run tests
         # A process for each of the runner's cores, with a LedFx of its own.
         # loadfile: the tests of a file run in their order, in one process.
-        run: uv run pytest -v --timeout=120 -n 4 --dist loadfile --durations=25
+        # faulthandler_timeout: a test that hangs shows where, before --timeout ends
+        # its process, whose own report of that is lost.
+        # max-worker-restart=0: once a new process replaces a dead one, loadfile
+        # never ends.
+        run: >-
+          uv run pytest -v --timeout=120 -o faulthandler_timeout=110
+          -n 4 --dist loadfile --max-worker-restart=0 --durations=25
         timeout-minutes: 20
         env:
           LEDFX_TEST_CONFIG_DIR: ${{ runner.temp }}/ledfx-test
@@ -570,7 +576,13 @@ jobs:
       - name: Run tests # without a sound card: they hear fake inputs
         # A process for each of the runner's cores, with a LedFx of its own.
         # loadfile: the tests of a file run in their order, in one process.
-        run: uv run pytest -v --timeout=120 -n 4 --dist loadfile --durations=25
+        # faulthandler_timeout: a test that hangs shows where, before --timeout ends
+        # its process, whose own report of that is lost.
+        # max-worker-restart=0: once a new process replaces a dead one, loadfile
+        # never ends.
+        run: >-
+          uv run pytest -v --timeout=120 -o faulthandler_timeout=110
+          -n 4 --dist loadfile --max-worker-restart=0 --durations=25
         timeout-minutes: 20
         env:
           LEDFX_TEST_CONFIG_DIR: ${{ runner.temp }}/ledfx-test
