@@ -64,15 +64,17 @@ export async function getQlcEvents(id: IntegrationId): Promise<QlcEvent[]> {
 }
 
 export async function getQlcLinks(id: IntegrationId): Promise<QlcLink[]> {
-	return (await answer(v2.GET(LISTENERS, at(id)))).map(({ id, event_type, filters, active, values }) => ({
-		id,
-		when: {
-			event: event_type,
-			filter: Object.fromEntries(filters.map(({ name, value }) => [name, value]))
-		},
-		active,
-		values: valuesOf(values)
-	}));
+	return (await answer(v2.GET(LISTENERS, at(id)))).map(
+		({ id, event_type, filters, active, values }) => ({
+			id,
+			when: {
+				event: event_type,
+				filter: Object.fromEntries(filters.map(({ name, value }) => [name, value]))
+			},
+			active,
+			values: valuesOf(values)
+		})
+	);
 }
 
 type Sent = Pick<components['schemas']['ShownWidgetValue'], 'widget_id' | 'value' | 'action'>;

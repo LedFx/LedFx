@@ -40,19 +40,19 @@ export async function getVenues(): Promise<Venue[]> {
 			dmx_mapped,
 			dmx_paused
 		}) => ({
-		id: id as VenueId,
-		name,
-		lights: virtual_ids as VirtualId[],
-		rows,
-		columns,
-		pads: pads.map(({ color, gradient }) => (color ?? gradient)!), // always one of them
-		pressed: active_pad_index,
-		notShownOn: pad_not_shown_on.map(({ virtual_id, reason }) => ({
-			light: virtual_id as VirtualId,
-			reason
-		})),
-		desk: dmx_mapped ? { isPaused: dmx_paused } : undefined
-	})
+			id: id as VenueId,
+			name,
+			lights: virtual_ids as VirtualId[],
+			rows,
+			columns,
+			pads: pads.map(({ color, gradient }) => (color ?? gradient)!), // always one of them
+			pressed: active_pad_index,
+			notShownOn: pad_not_shown_on.map(({ virtual_id, reason }) => ({
+				light: virtual_id as VirtualId,
+				reason
+			})),
+			desk: dmx_mapped ? { isPaused: dmx_paused } : undefined
+		})
 	);
 }
 

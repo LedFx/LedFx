@@ -105,15 +105,20 @@ test('ignores what it does not know, and what was not asked for', () => {
 	server.latest.accept();
 	server.latest.receive({ type: 'of a later version', id: 1 });
 	say({ type: 'changes', id: 1, changes: [] });
-	server.latest.onmessage?.({ data: new Uint8Array([1, 0, 1, 0, 1, 0, 0, 0, 1, 0, 0, 0, 9, 9, 9]).buffer });
+	server.latest.onmessage?.({
+		data: new Uint8Array([1, 0, 1, 0, 1, 0, 0, 0, 1, 0, 0, 0, 9, 9, 9]).buffer
+	});
 	expect(listener).not.toHaveBeenCalled();
 });
 
 test('what comes has the type that the spec gives it', () => {
 	socket.open(rates, {
-		onMessage: (message) => expectTypeOf(message).toEqualTypeOf<Extract<ServerMessage, { type: 'virtual_diagnostics' }>>()
+		onMessage: (message) =>
+			expectTypeOf(message).toEqualTypeOf<Extract<ServerMessage, { type: 'virtual_diagnostics' }>>()
 	});
-	socket.open(preview, { onMessage: (message) => expectTypeOf(message).toEqualTypeOf<ArrayBuffer>() });
+	socket.open(preview, {
+		onMessage: (message) => expectTypeOf(message).toEqualTypeOf<ArrayBuffer>()
+	});
 	// @ts-expect-error: a preview is of a light
 	socket.open({ type: 'subscribe_virtual_preview' }, { onMessage });
 	// @ts-expect-error: that opens nothing
