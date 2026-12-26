@@ -147,17 +147,14 @@ def _operation(
         responses[str(code)] = entry
     if spec.etag:
         responses["304"] = {"description": HTTPStatus.NOT_MODIFIED.phrase}
-    json_body = route.body_param is not None
-    # 403: the origin policy answers before any route runs
-    problems = {403, 500} | {error.status for error in spec.errors}
-    if parameters or json_body:
-        problems.add(422)
+    # 403: the origin policy answers before any route runs. 422: also for a query
+    # parameter that the route doesn't have
+    problems = {403, 422, 500} | {error.status for error in spec.errors}
     if placeholders:
         problems.add(404)
     if spec.method.upper() in _MUTATING:
-        problems |= {409, 415}  # 415: any non-JSON body on an unsafe method
-    if json_body:
-        problems |= {400, 413}  # 413: the body is over the server's size limit
+        # 413: the body is over the server's size limit. 415: any non-JSON body
+        problems |= {400, 409, 413, 415}
     for code in problems:
         responses[str(code)] = {
             "description": HTTPStatus(code).phrase,

@@ -66,6 +66,14 @@ PictureSrc = Annotated[
     BeforeValidator(_with_plain_scheme),
     AfterValidator(_no_folder_above),
 ]
+PictureVersion = Annotated[
+    str,
+    Field(
+        max_length=128,
+        description="Ignored. Give another one when the picture has changed under the"
+        " same src, so that a browser asks again.",
+    ),
+]
 AssetPath = Annotated[
     str,
     Field(

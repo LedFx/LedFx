@@ -1211,12 +1211,13 @@ async def test_an_id_of_another_form_is_a_422(
 
 
 @pytest.mark.parametrize(
-    ("method", "path"), [("PATCH", ""), ("POST", "/activate"), ("POST", "/ping")]
+    ("method", "path", "body"),
+    [("PATCH", "", {"config": {}}), ("POST", "/activate", {}), ("POST", "/ping", {})],
 )
 async def test_a_device_that_did_not_load_can_not_be_used(
-    v2_client: Client, method: str, path: str
+    v2_client: Client, method: str, path: str, body: dict[str, object]
 ) -> None:
-    resp = await v2_client.request(method, f"{D}/{GONE}{path}", json={"config": {}})
+    resp = await v2_client.request(method, f"{D}/{GONE}{path}", json=body)
     problem = await expect_problem(resp, 409, "conflict")
     assert problem["detail"] == "The device could not be loaded"
 

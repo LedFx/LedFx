@@ -19,6 +19,7 @@ from ledfx.api.v2.core.problem import (
     ProblemDetailError,
     ProblemError,
     json_body,
+    not_permitted,
     validation_errors,
     validation_problem,
 )
@@ -310,13 +311,7 @@ def _walk(
         path = (*prefix, key)
         field = model.model_fields.get(key)
         if field is None:
-            errors.append(
-                ProblemDetailError(
-                    loc=["body", *path],
-                    msg="Extra inputs are not permitted",
-                    type="extra_forbidden",
-                )
-            )
+            errors.append(not_permitted("body", *path))
             continue
         nested = _model_of(field.annotation)
         if nested is not None and isinstance(value, dict):

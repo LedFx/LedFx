@@ -21,6 +21,7 @@ from ledfx.api.v2.models.images import (
     PictureFrames,
     PictureSrc,
     PictureUrl,
+    PictureVersion,
     RefreshPicture,
     SizePx,
 )
@@ -109,7 +110,9 @@ async def get_asset_usage(path: AssetPath, ledfx: LedFxDep) -> Usage:
     responses={200: Binary("image/*")},
     errors=[NotFound, NotReady],
 )
-async def get_image(src: PictureSrc, ledfx: LedFxDep) -> web.Response:
+async def get_image(
+    src: PictureSrc, ledfx: LedFxDep, version: PictureVersion | None = None
+) -> web.Response:
     """Get a picture as it is stored.
 
     Looking at a picture downloads nothing, here and in the other GET /images/…
@@ -130,6 +133,7 @@ async def get_image_thumbnail(
     size_px: SizePx = images.DEFAULT_THUMBNAIL_SIZE,
     dimension: Literal["max", "width", "height"] = "max",
     animated: bool = True,
+    version: PictureVersion | None = None,
 ) -> web.Response:
     """Get a small copy of a picture.
 

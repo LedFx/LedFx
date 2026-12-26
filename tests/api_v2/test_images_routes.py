@@ -228,6 +228,16 @@ async def test_an_upload_answers_with_the_listed_picture(
     assert (pictures / "new" / "deep" / "lime.png").read_bytes() == file
 
 
+@pytest.mark.parametrize("path", ["/images/content", "/images/thumbnail"])
+async def test_a_version_makes_an_address_that_a_browser_has_not_seen(
+    v2_client: Client, path: str
+) -> None:
+    query = {"src": "icons/led.png", "version": "2026-12-26T08:00:00Z"}
+    await picture_of(v2_client, path, **query)
+    too_long = await v2_client.get(V + path, params=query | {"version": "x" * 129})
+    assert too_long.status == 422
+
+
 async def test_a_free_name_has_no_thumbnail_of_an_earlier_picture(
     v2_client: Client, pictures: Path
 ) -> None:

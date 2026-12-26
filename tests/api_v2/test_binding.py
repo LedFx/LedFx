@@ -158,6 +158,71 @@ async def test_body_is_strict(serve_routes: ServeRoutes) -> None:
     assert [e["type"] for e in (await response.json())["errors"]] == ["extra_forbidden"]
 
 
+async def test_an_unknown_query_parameter_is_refused(
+    serve_routes: ServeRoutes,
+) -> None:
+    router = Router(tag="t")
+
+    @router.get("/export")
+    async def export(include_secrets: bool = False) -> bool:
+        return include_secrets
+
+    @router.get("/items")
+    async def list_items() -> list[str]:
+        return []
+
+    client = await serve_routes(router)
+    for path, unknown in (
+        ("/export?include_secret=true", ["include_secret"]),
+        ("/items?a=1&a=2&b=", ["a", "b"]),
+    ):
+        response = await client.get(path)
+        assert response.status == 422
+        errors = (await response.json())["errors"]
+        assert [e["loc"] for e in errors] == [["query", name] for name in unknown]
+        assert {e["type"] for e in errors} == {"extra_forbidden"}
+
+
+@pytest.mark.parametrize("method", ["POST", "DELETE"])
+@pytest.mark.parametrize(
+    ("body", "status", "locs"),
+    [
+        ("", 204, None),
+        ("{}", 204, None),
+        ('{"delay_s": 5, "x": 1}', 422, [["body", "delay_s"], ["body", "x"]]),
+        ("[]", 422, [["body"]]),
+        ("null", 422, [["body"]]),
+        ("{", 400, None),
+    ],
+)
+async def test_a_command_without_a_body_refuses_what_it_would_ignore(
+    serve_routes: ServeRoutes,
+    method: str,
+    body: str,
+    status: int,
+    locs: list[list[str]] | None,
+) -> None:
+    router = Router(tag="t")
+    done: list[str] = []
+
+    @router.post("/go", status=204)
+    async def go() -> None:
+        done.append("POST")
+
+    @router.delete("/go", status=204)
+    async def delete_go() -> None:
+        done.append("DELETE")
+
+    client = await serve_routes(router)
+    response = await client.request(
+        method, "/go", data=body, headers={"Content-Type": "application/json"}
+    )
+    assert response.status == status
+    assert done == ([method] if status == 204 else [])
+    if locs is not None:
+        assert [e["loc"] for e in (await response.json())["errors"]] == locs
+
+
 async def test_discriminated_union_body(
     serve_routes: ServeRoutes,
 ) -> None:

@@ -160,6 +160,13 @@ def _error_at(
     )
 
 
+def not_permitted(*loc: str) -> ProblemDetailError:
+    """A field, a part of a form or a query parameter that the route doesn't have."""
+    return ProblemDetailError(
+        loc=[*loc], msg="Extra inputs are not permitted", type="extra_forbidden"
+    )
+
+
 MAX_PROBLEM_ERRORS = 100  # a big body must not make a bigger response
 
 

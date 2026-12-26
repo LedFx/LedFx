@@ -8,8 +8,8 @@ from aiohttp.http_exceptions import HttpProcessingError
 from pydantic import BaseModel
 
 from ledfx.api.v2.core.problem import (
-    ProblemDetailError,
     ProblemError,
+    not_permitted,
     refused_at,
     validation_problem,
 )
@@ -59,15 +59,7 @@ async def read_form(
                 raise ValueError("a form in a form")  # noqa: TRY004 - the client's
             name = part.name or ""
             if name not in fields:
-                raise validation_problem(
-                    [
-                        ProblemDetailError(
-                            loc=["body", name],
-                            msg="Extra inputs are not permitted",
-                            type="extra_forbidden",
-                        )
-                    ]
-                )
+                raise validation_problem([not_permitted("body", name)])
             if name in parts:
                 raise refused_at(["body", name], _SENT_TWICE)
             # aiohttp refuses a part over client_max_size. It says that it returns
