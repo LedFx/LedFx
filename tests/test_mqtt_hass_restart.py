@@ -485,6 +485,21 @@ async def test_a_light_that_mixes_itself_stays() -> None:
     stop_virtuals(core)
 
 
+@pytest.mark.usefixtures("no_wait_for_helpers")
+async def test_a_helper_of_the_classic_page_has_no_light_without_a_blender() -> None:
+    core, integration, client = with_matrix()
+    helper = VirtualConfig(name="Matrix-mask", icon_name="mdi:guy-fawkes-mask")
+    core.virtuals.set_config(FIRST, helper)
+    assert (await changed_lights(integration, client))[FIRST] is False
+    core.virtuals.set_config(FIRST, replace_model(helper, icon_name="mdi:lamp"))
+    assert await changed_lights(integration, client) == {FIRST: True}
+    core.virtuals.set_config(FIRST, helper)
+    assert (await changed_lights(integration, client))[FIRST] is False
+    core.virtuals.rename(FIRST, "Lamp")
+    assert await changed_lights(integration, client) == {FIRST: True}
+    stop_virtuals(core)
+
+
 async def test_another_effect_for_a_moment_changes_no_light() -> None:
     core, integration, client = with_matrix(BLENDER)
     core.virtuals.set_effect(MATRIX, "rainbow", cfg({}))

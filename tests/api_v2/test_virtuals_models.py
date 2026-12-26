@@ -129,7 +129,13 @@ def _round_trip(value: Virtual) -> None:
 
 def test_virtual_of_a_running_virtual(ledfx: MagicMock) -> None:
     bird = ledfx.virtuals.get_or_raise(VirtualId(IDS.bird))
-    view = Virtual.of(bird, ledfx.effects, dmx_mapped=False, matching_preset_id=None)
+    view = Virtual.of(
+        bird,
+        ledfx.effects,
+        blender_helper=False,
+        dmx_mapped=False,
+        matching_preset_id=None,
+    )
     assert (view.id, view.name, view.effect, view.device_id) == (
         IDS.bird,
         "dj bird",
@@ -143,7 +149,13 @@ def test_virtual_of_a_running_virtual(ledfx: MagicMock) -> None:
     ledfx.virtuals.set_effect(
         VirtualId(IDS.bird), "rainbow", PluginConfig.model_validate({"speed": 2.0})
     )
-    view = Virtual.of(bird, ledfx.effects, dmx_mapped=False, matching_preset_id=None)
+    view = Virtual.of(
+        bird,
+        ledfx.effects,
+        blender_helper=False,
+        dmx_mapped=False,
+        matching_preset_id=None,
+    )
     assert type(view.effect).__name__ == "EffectState_rainbow"
     assert view.model_dump(mode="json")["effect"]["config"]["speed"] == 2.0
     assert view.last_effect_id == "rainbow"
@@ -152,6 +164,7 @@ def test_virtual_of_a_running_virtual(ledfx: MagicMock) -> None:
         Virtual.of(
             ledfx.virtuals.get_or_raise(VirtualId(IDS.matrix)),
             ledfx.effects,
+            blender_helper=False,
             dmx_mapped=False,
             matching_preset_id=None,
         ).device_id
@@ -164,7 +177,13 @@ def test_a_stored_unregistered_effect_shows_as_unknown(ledfx: MagicMock) -> None
     old = add_virtual(
         ledfx, "old", "Old", [], effect={"type": "gone", "config": {"x": 1}}
     )
-    view = Virtual.of(old, ledfx.effects, dmx_mapped=False, matching_preset_id=None)
+    view = Virtual.of(
+        old,
+        ledfx.effects,
+        blender_helper=False,
+        dmx_mapped=False,
+        matching_preset_id=None,
+    )
     assert view.effect == UnknownPlugin(type="gone", config={"x": 1})
     _round_trip(view)
 
@@ -187,7 +206,11 @@ def test_a_response_says_which_settings_are_always_there(ledfx: MagicMock) -> No
     assert (
         set(
             Virtual.of(
-                empty, ledfx.effects, dmx_mapped=False, matching_preset_id=None
+                empty,
+                ledfx.effects,
+                blender_helper=False,
+                dmx_mapped=False,
+                matching_preset_id=None,
             ).model_dump(mode="json")["config"]
         )
         == required
@@ -201,7 +224,13 @@ def test_a_stored_virtual_beyond_the_request_bounds_is_shown(
     old = add_virtual(ledfx, "big", "n" * 300, [])
     # what v1 or an old file may have stored
     old._config = old.config.model_copy(update={"grouping": 5000})
-    view = Virtual.of(old, ledfx.effects, dmx_mapped=False, matching_preset_id=None)
+    view = Virtual.of(
+        old,
+        ledfx.effects,
+        blender_helper=False,
+        dmx_mapped=False,
+        matching_preset_id=None,
+    )
     assert (view.config.name, view.config.grouping) == ("n" * 300, 5000)
     view.model_dump(mode="json")
     _round_trip(view)
@@ -216,7 +245,13 @@ def test_a_wrongly_typed_stored_effect_that_does_not_run(ledfx: MagicMock) -> No
         [],
         effect={"type": "rainbow", "config": {"speed": "fast"}},
     )
-    view = Virtual.of(old, ledfx.effects, dmx_mapped=False, matching_preset_id=None)
+    view = Virtual.of(
+        old,
+        ledfx.effects,
+        blender_helper=False,
+        dmx_mapped=False,
+        matching_preset_id=None,
+    )
     assert view.effect is None
     assert old.entry is not None
     assert view.last_effect_id == old.entry.last_effect
@@ -234,7 +269,13 @@ def test_a_wrongly_typed_stored_effect_that_runs_is_repaired(
         [[IDS.strip, 0, 9, False]],
         effect={"type": "rainbow", "config": {"speed": "fast"}},
     )
-    view = Virtual.of(old, ledfx.effects, dmx_mapped=False, matching_preset_id=None)
+    view = Virtual.of(
+        old,
+        ledfx.effects,
+        blender_helper=False,
+        dmx_mapped=False,
+        matching_preset_id=None,
+    )
     assert type(view.effect).__name__ == "EffectState_rainbow"
     assert view.model_dump(mode="json")["effect"]["config"]["speed"] == 1.0
     _round_trip(view)

@@ -624,6 +624,7 @@ class MQTT_HASS(Integration):
             Event.EFFECT_SET,
             Event.EFFECT_UPDATED,
             Event.EFFECT_CLEARED,
+            Event.VIRTUAL_CONFIG_UPDATE,
             Event.VIRTUAL_REMOVED,
             Event.RESOURCE_CHANGED,
         ):

@@ -160,6 +160,14 @@ AT_ONCE_BELOW_PIXELS_A_SEGMENT = 40
 # and then the API, which takes the same lock to add one (#2040).
 MAX_ONESHOTS_PER_VIRTUAL = 64
 
+# The settings of a Blender that name another virtual, and the icon that the classic
+# page gives the helper it makes for each. It calls that one "<light>-mask".
+_BLENDER_HELPER_ICONS = {
+    "mask": "mdi:guy-fawkes-mask",
+    "foreground": "mdi:star",
+    "background": "mdi:wallpaper",
+}
+
 
 class EffectRejected(Conflict):
     """The virtual cannot run an effect (no segments, a device error)."""
@@ -3755,20 +3763,37 @@ class VirtualManager:
         }
 
     def blender_helpers(self) -> set[str]:
-        """The ids of the virtuals without LEDs that the Blender of another one mixes:
-        its mask, foreground and background. The stored effects count: they stay
-        while a virtual is off and while a temporary effect or a silence scene runs."""
+        """The ids of the virtuals without LEDs that are there for the Blender of
+        another one: those that it mixes, and those that the classic page made for
+        it, also while no Blender uses them."""
         assert_loop_thread(self._ledfx.loop)
+        made_as_helpers = {
+            virtual.id for virtual in self.values() if self._is_made_as_helper(virtual)
+        }
+        return self._mixed_by_blenders() | made_as_helpers
+
+    def _mixed_by_blenders(self) -> set[str]:
+        """The mask, foreground and background of each Blender. The stored effects
+        count: they stay while a virtual is off and while a temporary effect or a
+        silence scene runs."""
         return {
             other.id
             for entry in self._ledfx.config.virtuals
             if entry.effect is not None and entry.effect.type == "blender"
             for other in self.values()
             if other.id != entry.id
-            and other.id
-            in map(entry.effect.config.get, ("mask", "foreground", "background"))
+            and other.id in map(entry.effect.config.get, _BLENDER_HELPER_ICONS)
             and not self._has_leds(other)
         }
+
+    def _is_made_as_helper(self, virtual: Virtual) -> bool:
+        """Whether it is as the classic page makes a helper: on one dummy device, with
+        the name and the icon of the same role."""
+        _light, dash, role = virtual.name.rpartition("-")
+        if not dash or _BLENDER_HELPER_ICONS.get(role) != virtual.config.icon_name:
+            return False
+        device_ids = {segment[0] for segment in virtual.segments}
+        return len(device_ids - {GAP}) == 1 and not self._has_leds(virtual)
 
     def _has_leds(self, virtual: Virtual) -> bool:
         """Whether it is on more than dummy devices. One that isn't loaded may have
