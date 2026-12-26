@@ -40,7 +40,7 @@ def running(effect_type: type[EffectT], **config: object) -> EffectT:
     core = fake_ledfx()
     core.audio_service = MagicMock()
     effect = effect_type(core, config)
-    effect.activate(MagicMock(effective_pixel_count=256))
+    effect.activate(MagicMock(pixel_count=256, effective_pixel_count=256))
     return effect
 
 

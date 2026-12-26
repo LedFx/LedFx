@@ -80,7 +80,7 @@ def number() -> Iterator[Number]:
     core = fake_ledfx()
     core.audio_service = MagicMock()
     effect = Number(core, {"gradient_roll": 5})
-    matrix = MagicMock(effective_pixel_count=64)
+    matrix = MagicMock(pixel_count=64, effective_pixel_count=64)
     matrix.config.rows = 8
     effect.activate(matrix)
     yield effect

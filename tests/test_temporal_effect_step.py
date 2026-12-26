@@ -18,8 +18,8 @@ from tests.test_utilities.fake_ledfx import fake_ledfx
 
 # How far Rainbow, Fade and a modulated Single Color move in a step.
 HUE, FADE, SINE = 0.01, 0.0015, 0.1 * 0.5 / 3.141592653589793
-# Half a place of the breath, and a tenth of a place of a gradient that rolls. On
-# 8 pixels the gradient has 256 places, 32 a pixel.
+# Half a place of the breath, and a tenth of a place of a gradient that rolls: it
+# has 256 places, and a light this small goes through them in 50 steps.
 BREATH, ROLL = 0.5, 0.1
 
 
@@ -40,7 +40,7 @@ def running(effect_type: type[TemporalEffect], **config: object) -> TemporalEffe
     core = fake_ledfx()
     core.drawing = MagicMock()  # only a test runs a step
     effect = effect_type(core, effect_type.Config.model_validate(config))
-    effect.activate(MagicMock(effective_pixel_count=8))
+    effect.activate(MagicMock(pixel_count=8, effective_pixel_count=8))
     return effect
 
 
@@ -63,7 +63,7 @@ def position(effect: TemporalEffect) -> float:
         (FadeEffect, {}, FADE),
         (SingleColorEffect, {"modulate": True}, SINE),
         (SingleColorEffect, {"modulate": True, "modulation_effect": "breath"}, BREATH),
-        (TemporalGradientEffect, {"gradient_roll": ROLL / 32}, ROLL),
+        (TemporalGradientEffect, {"gradient_roll": ROLL * 50 / 256}, ROLL),
     ],
 )
 def test_a_step_moves_by_the_time_since_the_last_one(
