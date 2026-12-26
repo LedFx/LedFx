@@ -31,6 +31,7 @@ from ledfx.configuration.models import (
 )
 from ledfx.configuration.permitted_keys import PERMITTED_KEYS
 from ledfx.configuration.store import new_config
+from ledfx.effects.melbank import built_by_ledfx
 from ledfx.errors import Invalid, LedFxError
 from ledfx.events import BaseConfigUpdateEvent, Resource, ResourceChangedEvent
 from ledfx.left_out_secrets import (
@@ -230,6 +231,7 @@ class Settings:
 
         config = self._ledfx.config
         candidate = config.model_copy(deep=True)
+        rebuild_melbanks = False
         for key, value in top_level.items():
             setattr(candidate, key, value)
         if audio:
@@ -260,6 +262,16 @@ class Settings:
             )
         if melbanks:
             candidate.melbanks = replace_model(config.melbanks, **melbanks)
+            # New highest frequencies: empty a collection that LedFx built, so
+            # that the melbanks are built from them again. One that was sent
+            # with them, or written by hand, stays.
+            rebuild_melbanks = (
+                candidate.melbanks.max_frequencies != config.melbanks.max_frequencies
+                and "melbank_collection" not in patch
+                and built_by_ledfx(config.melbank_collection)
+            )
+            if rebuild_melbanks:
+                candidate.melbank_collection = []
 
         changed = {
             name
@@ -308,6 +320,10 @@ class Settings:
             self._runs_with.pop("melbank_collection", None)
         # After the event: a listener that fails undoes the update.
         self._ledfx.config_store.request_save()
+        if rebuild_melbanks:
+            # Emptied here, not sent, and built again without a restart: v1
+            # must not restart LedFx for it.
+            changed.discard("melbank_collection")
         return changed
 
     def _device_name(self, device: object) -> str:

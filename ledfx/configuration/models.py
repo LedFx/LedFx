@@ -557,12 +557,13 @@ class MelbanksConfig(LedFxModel):
     ] = "matt_mel"
     # A tuple, so the frozen, shared model can't be changed in place either.
     # Read only while there is no melbank_collection: LedFx builds the melbanks
-    # from these once and keeps them there (Melbanks.update_config).
+    # from these and keeps them there (Melbanks.update_config). A change empties
+    # a collection that LedFx built, not one written by hand (Settings.update).
     max_frequencies: Annotated[
         tuple[Annotated[MelbankEnd, coerce(int)], ...],
         InForms(
             title="Highest frequencies (Hz)",
-            help="LedFx splits the sound once for each of these, so that an effect can follow only the bass, for example. It needs at least three. LedFx builds the melbanks from these once and keeps them in the melbank collection: a change after that does nothing.",
+            help="LedFx splits the sound once for each of these, so that an effect can follow only the bass, for example. It needs at least three.",
         ),
     ] = Field((350, 2000, 15000), min_length=MIN_MELBANKS)
     # Nothing reads it (Melbanks.update_config).
