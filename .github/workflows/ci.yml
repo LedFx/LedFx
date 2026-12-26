@@ -207,7 +207,7 @@ jobs:
               # Every change to the core could break the UI, but that would be
               # nearly every PR: here only what the UI is made from. The merge queue always.
               grep -qE '^((ui|openapi|ledfx/api|ledfx_assets)/|(ledfx/web_pages\.py|AUTHORS\.rst)$)' <<< "$files" || ui=false
-              packaging="$deps"'|^(hiddenimports\.py|[^/]+\.spec|\.dockerignore|ledfx/__main__\.py)$|^(installer|ledfx_docker)/|^\.github/scripts/check_install\.sh$'
+              packaging="$deps"'|^(hiddenimports\.py|[^/]+\.spec|\.dockerignore|ledfx/__main__\.py)$|^(installer|ledfx_docker|loopback)/|^\.github/scripts/check_install\.sh$'
               if [ -n "$all_files" ] && [[ "$BASE_REF" != release/* ]]; then
                 grep -qE "$packaging" <<< "$all_files" || build=false
                 if ! grep -qE "$deps" <<< "$all_files"; then
@@ -694,7 +694,7 @@ jobs:
         if: needs.plan.outputs.release != 'true'
         with:
           path: portaudio.dll
-          key: portaudio-${{ steps.image.outputs.os }}-${{ hashFiles('.github/workflows/ci.yml', '.github/scripts/check_loopback.py', 'loopback/libportaudio64bit.dll') }}
+          key: portaudio-${{ steps.image.outputs.os }}-${{ hashFiles('.github/workflows/ci.yml', '.github/scripts/check_loopback.py') }}
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         if: steps.portaudio.outputs.cache-hit != 'true'
         with:
@@ -816,11 +816,8 @@ jobs:
         with:
           persist-credentials: false
           path: source
-          sparse-checkout: |
-            .github/scripts
-            loopback
-      # The library of the build, and the one that developers install with
-      # ledfx-loopback-install. Not again if the build took a tested library.
+          sparse-checkout: .github/scripts
+      # Not again if the build took a tested library.
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         if: needs.frozen-windows.outputs.portaudio-tested != 'true'
         with:
@@ -828,13 +825,10 @@ jobs:
       - name: Record what the computer plays
         if: needs.frozen-windows.outputs.portaudio-tested != 'true'
         run: |
-          binaries="LedFx-$VERSION/_internal/_sounddevice_data/portaudio-binaries"
-          for library in "$binaries/libportaudio64bit.dll" source/loopback/libportaudio64bit.dll; do
-            echo "$library"
-            uv run --no-project --with sounddevice==0.5.6 --with numpy \
-              source/.github/scripts/check_loopback.py "$library"
-          done
-          cp "$binaries/libportaudio64bit.dll" portaudio.dll
+          library="LedFx-$VERSION/_internal/_sounddevice_data/portaudio-binaries/libportaudio64bit.dll"
+          uv run --no-project --with sounddevice==0.5.6 --with numpy \
+            source/.github/scripts/check_loopback.py "$library"
+          cp "$library" portaudio.dll
       - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         if: needs.frozen-windows.outputs.portaudio-tested != 'true' && needs.plan.outputs.release != 'true'
         with:
@@ -929,18 +923,26 @@ jobs:
           if-no-files-found: error
 
   smoke-package:
-    name: Smoke test Python package (${{ matrix.kind }})
+    name: Smoke test Python package (${{ matrix.kind }}, ${{ matrix.system }})
     needs: [plan, lint, package]
-    runs-on: ubuntu-latest
+    runs-on: ${{ matrix.system }}-latest
     timeout-minutes: 10
     strategy:
       fail-fast: false
       matrix:
         kind: [whl, tar.gz]
+        system: [ubuntu]
+        include:
+          - kind: whl
+            system: windows
     env:
       KIND: ${{ matrix.kind }}
+    defaults:
+      run:
+        shell: bash
     steps:
       - name: Install system dependencies
+        if: matrix.system == 'ubuntu'
         timeout-minutes: 10
         env:
           PACKAGES: portaudio19-dev
@@ -958,9 +960,18 @@ jobs:
         timeout-minutes: 5
       - name: Install and run LedFx
         run: |
-          uv venv
-          uv pip install ledfx-*."$KIND"
-          .venv/bin/ledfx -vv --ci-smoke-test --offline
+          uv tool install ledfx-*."$KIND"
+          "$(uv tool dir --bin)/ledfx" -vv --ci-smoke-test --offline
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        if: matrix.system == 'windows'
+        with:
+          persist-credentials: false
+          path: source
+          sparse-checkout: .github/scripts
+      - name: Record what the computer plays, with LedFx's own PortAudio
+        if: matrix.system == 'windows'
+        run: |
+          "$(uv tool dir)/ledfx/Scripts/python" source/.github/scripts/check_loopback.py
 
   # The script for Raspberry Pi OS, Debian and Ubuntu: a new installation of the
   # newest LedFx on PyPI, then the update to this run's wheel, with the service.

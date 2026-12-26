@@ -5,8 +5,12 @@ a common PortAudio doesn't have. This plays a tone on the default output, and
 fails unless the library records the same tone from that output's loopback.
 
     uv run --no-project --with sounddevice --with numpy check_loopback.py LIBRARY
+
+Without LIBRARY, and with the Python of an installed LedFx, it takes the library
+that this LedFx loads.
 """
 
+import importlib
 import os
 import shutil
 import sys
@@ -97,7 +101,10 @@ def check() -> str | None:
 
 def main() -> int:
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as directory:
-        use_library(sys.argv[1], directory)
+        if sys.argv[1:]:
+            use_library(sys.argv[1], directory)
+        else:
+            importlib.import_module("ledfx.effects.audio")
         fault = check()
     if fault:
         print(f"::error::{fault}")

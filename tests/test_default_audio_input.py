@@ -77,13 +77,15 @@ def test_or_none(monkeypatch: pytest.MonkeyPatch) -> None:
     assert default_of(monkeypatch, SPEAKERS, default_output=0) is None
 
 
-def test_the_input_is_added_before_portaudio_looks_for_devices() -> None:
+def test_sounddevice_comes_after_what_it_needs_to_find() -> None:
     code = """
 import sys
 import audio_hotplug
+import loopback
 
 steps = []
 audio_hotplug.add_loopback = lambda name: steps.append(name)
+loopback.use_own_portaudio = lambda: steps.append("own PortAudio")
 
 
 class Finder:
@@ -97,6 +99,6 @@ class Finder:
 sys.meta_path.insert(0, Finder)
 from ledfx.effects.audio import SYSTEM_AUDIO
 
-assert steps == [SYSTEM_AUDIO, "sounddevice"], steps
+assert steps == [SYSTEM_AUDIO, "own PortAudio", "sounddevice"], steps
 """
     subprocess.run([sys.executable, "-c", code], check=True, timeout=60)
