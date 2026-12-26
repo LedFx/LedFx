@@ -1,6 +1,6 @@
 import { beforeEach, expect, test, vi } from 'vitest';
 import { v2 } from '../http';
-import { addPicture, getPictures, namesakeOf, nameOfPicture, replacePicture } from './pictures';
+import { addPicture, getPictures, isCover, namesakeOf, nameOfPicture, replacePicture } from './pictures';
 
 vi.mock('../http');
 
@@ -66,4 +66,22 @@ test.each([
 	['https://example.org/', 'example.org']
 ])('%s is called "%s"', (path, name) => {
 	expect(nameOfPicture(path)).toBe(name);
+});
+
+test('the cover of the song is known by where LedFx keeps it', () => {
+	for (const path of [
+		'/config/assets/now_playing/now_playing.jpg',
+		'D:\\LedFx\\assets\\now_playing\\now_playing.webp',
+		'now_playing/now_playing.png'
+	]) {
+		expect(isCover(path), path).toBe(true);
+	}
+	for (const path of [
+		'now_playing.jpg',
+		'my_now_playing/now_playing.jpg',
+		'https://example.com/now_playing/now_playing.jpg',
+		''
+	]) {
+		expect(isCover(path), path).toBe(false);
+	}
 });

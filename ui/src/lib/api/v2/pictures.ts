@@ -30,6 +30,13 @@ export function nameOfPicture(path: string): string {
 /** A setting can hold the address of one instead: LedFx takes them, this page gives none. */
 export const isFromWeb = (path: string) => /^https?:\/\//i.test(path);
 
+/**
+ * The cover of the song that plays. An effect that shows it holds the path of the file on LedFx's
+ * computer, which LedFx gives nobody: its picture is that of what plays now.
+ */
+export const isCover = (path: string) =>
+	/(^|[\\/])now_playing[\\/]now_playing\.\w+$/i.test(path) && !isFromWeb(path);
+
 export async function getPictures(): Promise<Picture[]> {
 	const assets = await answer(v2.GET('/api/v2/assets'));
 	return assets.map(({ src, name, source, animated, modified_at }) => ({
