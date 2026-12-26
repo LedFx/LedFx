@@ -841,12 +841,13 @@ class AudioInputSource:
 
     @staticmethod
     def index_now(audio: AudioInputConfig) -> int | None:
-        """The index of the input that LedFx goes by, or None when that is a server
-        that isn't there. A server's index moves when one before it is removed, so
-        only its name says which one it is."""
-        if network_audio_source(audio.audio_device_name) is None:
+        """The index of the input that LedFx goes by, or None when that is a
+        server or browser that isn't there. Their indexes move when one before
+        them is removed, so only their names say which one is which."""
+        name = audio.audio_device_name
+        if network_audio_source(name) is None and not name.startswith(f"{WEB_AUDIO}: "):
             return audio.audio_device
-        index = AudioInputSource.get_device_index_by_name(audio.audio_device_name)
+        index = AudioInputSource.get_device_index_by_name(name)
         return None if index == -1 else index
 
     @staticmethod
