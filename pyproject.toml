@@ -12,6 +12,8 @@ dependencies = [
     "aiohttp>=3.14.1,<4.0.0",
     "aubio-ledfx>=1.0.0",
     "certifi>=2023.11.17",
+    # Checks the signature of an update (ledfx/signed_update.py).
+    "cryptography>=40.0.0",
     "multidict>=6.0.4",
     "openrgb-python>=0.2.15",
     "paho-mqtt>=2.1.0,<3.0.0",
