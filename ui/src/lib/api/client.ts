@@ -97,6 +97,7 @@ import {
 	removeScene,
 	renameScene,
 	retakeScene,
+	setScenePicture,
 	startScene
 } from './v2/scenes';
 import { getEffectType, getSchemas } from './v2/schemas';
@@ -227,6 +228,7 @@ export const api = {
 	retakeScene,
 	startScene,
 	renameScene,
+	setScenePicture,
 	removeScene,
 	sceneRemoval: getSceneRemoval,
 	playlists: getPlaylists,

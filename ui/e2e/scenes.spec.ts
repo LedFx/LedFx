@@ -1,4 +1,4 @@
-import { DESK, expect, PANEL, SHELF, test } from './fixtures/ledfx';
+import { DESK, expect, PANEL, read, SHELF, test } from './fixtures/ledfx';
 import { addScene, removeScene, startScene } from './fixtures/scenes';
 
 test('playlists show before there is a scene, and say that they need one', async ({ page }) => {
@@ -184,4 +184,59 @@ test('the picture of a scene has a stripe for a light that goes dark', async ({
 	const whole = await heightOf(lit.locator('..'));
 	expect((await heightOf(lit)) / whole).toBeLessThan(0.55);
 	await removeScene(request, (await made.json()).id);
+});
+
+test('a scene shows the picture that somebody chose for it, and it can be changed and taken away', async ({
+	page,
+	request
+}) => {
+	const id = await addScene(request, 'Skull party', PANEL, 'rainbow');
+	const image = async () => (await read(request, `/api/v2/scenes/${id}`)).image;
+	const give = (image: string) => request.patch(`/api/v2/scenes/${id}`, { data: { image } });
+	const card = page.getByRole('article').filter({ hasText: 'Skull party' });
+	const picture = card.locator('img');
+	const isShown = () =>
+		expect
+			.poll(() => picture.evaluate((img: HTMLImageElement) => img.naturalWidth).catch(() => 0))
+			.toBeGreaterThan(0);
+
+	// As the classic page writes it.
+	await give('image:builtin://skull.gif');
+	await page.goto('/#/scenes');
+	await isShown();
+	await expect(picture).toHaveAttribute('src', /skull\.gif/);
+	await page.goto('/#/live');
+	await expect(page.getByRole('button', { name: 'Skull party' }).locator('img')).toBeVisible();
+	await page.goto('/#/scenes');
+
+	const choose = async () => {
+		await card.getByRole('button', { name: 'More for “Skull party”' }).click();
+		await page.getByRole('menuitem', { name: 'Picture…' }).click();
+	};
+	await choose();
+	const dialog = page.getByRole('dialog', { name: 'Choose a picture' });
+	const theirs = dialog.getByRole('region', { name: 'From LedFx' });
+	await expect(theirs.getByRole('button', { name: 'Burning skull' })).toHaveAttribute(
+		'aria-pressed',
+		'true'
+	);
+	await theirs.getByRole('button', { pressed: false }).first().click();
+	await expect.poll(image).toMatch(/^image:builtin:/);
+	expect(await image()).not.toContain('skull');
+	await expect(theirs.getByRole('button', { name: 'Burning skull' })).toHaveAttribute(
+		'aria-pressed',
+		'false'
+	);
+	await dialog.getByRole('button', { name: 'What its lights show' }).click();
+	await expect.poll(image).toBe('Wallpaper');
+	await page.keyboard.press('Escape');
+	await expect(dialog).toBeHidden();
+	await expect(picture).toBeHidden();
+
+	// One that LedFx can't give leaves what the lights show.
+	const asked = page.waitForResponse(/thumbnail\?.*gone\.png/);
+	await give('image:file:///gone.png');
+	expect((await asked).ok()).toBe(false);
+	await expect(picture).toBeHidden();
+	await removeScene(request, id);
 });
