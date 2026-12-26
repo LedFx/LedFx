@@ -120,9 +120,36 @@ def test_another_melbank_setting_keeps_the_collection(core: MagicMock) -> None:
 
 
 def test_a_change_that_fails_keeps_the_collection(core: MagicMock) -> None:
-    settings, _ = listening(core)
+    settings, source = listening(core)
     before = built(core)
     core.events.fire_event = MagicMock(side_effect=RuntimeError("no"))
     with pytest.raises(RuntimeError):
         settings.update({"melbanks": {"max_frequencies": NEW}})
+    assert built(core) == before
+    # The source that already got the new ones goes back too.
+    assert maxima(source) == before
+
+
+def test_the_same_value_keeps_the_collection(core: MagicMock) -> None:
+    settings, _ = listening(core)
+    core.config.melbank_collection = [
+        entry.model_copy(
+            update={"config": entry.config.model_copy(update={"max_frequency": 900})}
+        )
+        for entry in core.config.melbank_collection
+    ]
+    settings.update(
+        {"melbanks": {"max_frequencies": list(core.config.melbanks.max_frequencies)}}
+    )
+    assert built(core) == [900, 900, 900]
+
+
+def test_starting_keeps_a_stored_collection(core: MagicMock) -> None:
+    """Nothing is built again only because LedFx started."""
+    playing_source(core)
+    core.config.melbanks = core.config.melbanks.model_copy(
+        update={"max_frequencies": NEW}
+    )
+    before = built(core)
+    assert maxima(playing_source(core)) == before
     assert built(core) == before
