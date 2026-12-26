@@ -446,14 +446,14 @@ async def test_wled_udp_uses_native_sender_and_full_static_refresh() -> None:
             {
                 "name": "test",
                 "ip_address": "127.0.0.1",
-                "pixel_count": 978,
+                "pixel_count": 970,
                 "sync_mode": "UDP",
             }
         ),
     )
     with (
         socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as receiver,
-        patch("ledfx.devices.wled.WLED", return_value=fake_wled(978)),
+        patch("ledfx.devices.wled.WLED", return_value=fake_wled(970)),
     ):
         receiver.bind(("127.0.0.1", 0))
         receiver.settimeout(1)
@@ -463,12 +463,14 @@ async def test_wled_udp_uses_native_sender_and_full_static_refresh() -> None:
         # Only around the sends: the patch replaces time.monotonic for every
         # module, the event loop's clock too.
         with patch("ledfx.devices.native_packet.time.monotonic", return_value=0):
-            d.flush(np.ones((978, 3)))
+            d.flush(np.ones((970, 3)))
         first = [receiver.recvfrom(65535)[0] for _ in range(2)]
         with patch("ledfx.devices.native_packet.time.monotonic", return_value=2):
-            d.flush(np.ones((978, 3)))
+            d.flush(np.ones((970, 3)))
         assert [receiver.recvfrom(65535)[0] for _ in range(2)] == first
-        assert [int.from_bytes(p[2:4], "big") for p in first] == [0, 489]
+        assert [int.from_bytes(p[2:4], "big") for p in first] == [0, 485]
+        # WLED on an ESP32 reads 1460 bytes of a packet and drops the rest.
+        assert max(len(p) for p in first) <= 1460
         d.deactivate()
         await settle(d)
 

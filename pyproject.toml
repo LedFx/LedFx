@@ -3,7 +3,7 @@ authors = [{ name = "LedFx Developers" }]
 license = { text = "GPL-3.0 License" }
 requires-python = ">=3.11,<3.16"
 dependencies = [
-    "ledfx-senders>=0.9.0,<0.10.0",
+    "ledfx-senders>=0.9.1,<0.10.0",
     "numpy>=2.0.0,<3.0.0",
     "cffi>=0.16.0",
     # 3.14.0 is the first to stop a multipart part.read() at client_max_size,
