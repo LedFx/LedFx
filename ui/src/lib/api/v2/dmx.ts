@@ -100,14 +100,15 @@ export async function saveDmxLink(
 	const settings = settingsOf(link);
 	// Not checked: which settings go with which type is known only as this runs.
 	const body = { type: TYPES[link.does], ...settings } as never;
-	if (link.id === undefined) await answer(v2.POST(LIST, { ...at(id), body }));
-	// It stays what it is, and keeps the settings that this app doesn't show.
-	else if (link.did === link.does) {
-		// The channels are a list here, and one setting.
-		const saved = answer(v2.PATCH(ONE, { ...atOne(id, link.id), body: settings as never }));
-		await renaming({ channels: 'channels' }, saved);
-	}
-	else await answer(v2.PUT(ONE, { ...atOne(id, link.id), body }));
+	const send = () => {
+		if (link.id === undefined) return answer(v2.POST(LIST, { ...at(id), body }));
+		const one = atOne(id, link.id);
+		// It stays what it is, and keeps the settings that this app doesn't show.
+		if (link.did === link.does) return answer(v2.PATCH(ONE, { ...one, body: settings as never }));
+		return answer(v2.PUT(ONE, { ...one, body }));
+	};
+	// The channels are a list here, and one setting.
+	await renaming({ channels: 'channels' }, send());
 }
 
 export async function setDmxLinkActive(
