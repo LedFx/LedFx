@@ -156,8 +156,8 @@ LedFx runs, nothing else changes the bands.
 :::{warning}
 `melbank_collection` goes before `melbanks.max_frequencies`. LedFx fills the
 collection in from `max_frequencies` when it first builds the melbanks, and stores it.
-From then on a change of `max_frequencies` does nothing, until the collection is
-emptied (`[]`).
+A change of `max_frequencies` builds a collection that LedFx filled in again. One
+written by hand stays, until it is emptied (`[]`).
 :::
 
 - A change of `melbank_collection` counts from the next start of LedFx, or from the

@@ -2,6 +2,7 @@ import logging
 
 # import time
 from collections import namedtuple
+from collections.abc import Sequence
 from math import log
 
 import aubio
@@ -505,6 +506,29 @@ class Melbank:
         )
 
 
+def _default_id(index: int) -> str:
+    """The id of a melbank that LedFx builds from max_frequencies."""
+    return f"melbank-{index}"
+
+
+def _default_name(index: int) -> str:
+    """The name of a melbank that LedFx builds from max_frequencies."""
+    return f"Melbank {index}"
+
+
+def built_by_ledfx(collection: Sequence[MelbankCollectionEntry]) -> bool:
+    """Whether LedFx filled in this collection from max_frequencies, so that
+    it can be built again. max_frequency isn't compared: the setting can have
+    changed since, from when a change did nothing."""
+    lowest = MelbankConfig().min_frequency
+    return bool(collection) and all(
+        entry.id == _default_id(index)
+        and entry.config.name == _default_name(index)
+        and entry.config.min_frequency == lowest
+        for index, entry in enumerate(collection)
+    )
+
+
 class Melbanks:
     """
     Creates a set of filterbanks to process FFT at different resolutions.
@@ -545,14 +569,14 @@ class Melbanks:
             for i, freq in enumerate(self.melbanks_config.max_frequencies):
                 melbank_config = {
                     **self.DEFAULT_MELBANK_CONFIG,
-                    "name": f"Melbank {i}",
+                    "name": _default_name(i),
                     "max_frequency": freq,
                     **global_settings,
                 }
                 melbank = Melbank(self._audio, melbank_config)
                 self.melbank_processors.append(melbank)
                 self.melbank_collection.append(
-                    {"id": f"melbank-{i}", "config": melbank_config}
+                    {"id": _default_id(i), "config": melbank_config}
                 )
                 _LOGGER.debug("Melbank %s created from default config.", i)
         else:
