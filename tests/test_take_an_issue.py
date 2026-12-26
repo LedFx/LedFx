@@ -694,6 +694,61 @@ def test_nobody_is_freed_without_time_to_answer(github: GitHub) -> None:
     assert github.has(1) == []
 
 
+def test_a_deleted_comment_does_not_stop_the_clock(github: GitHub) -> None:
+    github.comment(1, "ann", "/assign")
+    github.comments = [one for one in github.comments if one["user"]["login"] == BOT]
+    github.pass_days(4)
+    assert "are you still on this one?" in github.said(1)[-1]
+    github.pass_days(4)
+    assert github.has(1) == []
+
+
+def test_the_clock_runs_for_who_never_wrote_there(github: GitHub) -> None:
+    github.issue(2, "enhancement")
+    github.comment(2, "shaun", "/assign @ann")
+    github.pass_days(4)
+    assert "are you still on this one?" in github.said(2)[-1]
+    github.pass_days(4)
+    assert github.has(2) == []
+    assert "back in" not in github.said(2)[-1]  # it has no label for the list
+    assert "The issue stays open" in github.said(2)[-1]
+
+
+def test_one_issue_that_fails_never_holds_up_the_others(
+    github: GitHub,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    for number, login in ((2, "bob"), (3, "cy")):
+        github.issue(number, "help wanted")
+        github.comment(number, login, "/assign")
+    github.comment(1, "ann", "/assign")
+    github.now += timedelta(days=3)
+    github.write(1, "dee", "/unassign")
+    github.write(3, "eve", "/unassign")
+    # What nobody thought of, in both halves of the daily run.
+    github.timelines[1].append({"event": "assigned"})
+
+    assert not take_an_issue.Desk(REPO, github.now).look_after()
+
+    assert len(github.said(1)) == 1
+    assert "are you still on this one?" in github.said(2)[-1]
+    assert "isn't with you" in github.said(3)[-2]
+    assert "are you still on this one?" in github.said(3)[-1]
+    assert capsys.readouterr().out.count("::error::#1: KeyError") == 2
+    assert caplog.text.count("Traceback") == 2
+
+    # The run is red.
+    def went_wrong(_: object) -> bool:
+        return False
+
+    monkeypatch.setattr(take_an_issue.Desk, "look_after", went_wrong)
+    monkeypatch.setenv("REPO", REPO)
+    monkeypatch.setenv("GITHUB_EVENT_NAME", "schedule")
+    assert take_an_issue.main() == 1
+
+
 def test_a_daily_run_that_ended_halfway_frees_later(github: GitHub) -> None:
     github.issue(2, "help wanted")
     github.comment(1, "ann", "/assign")

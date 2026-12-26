@@ -16,6 +16,7 @@ commands of that issue. Otherwise it reminds, frees, and answers what was missed
 """
 
 import json
+import logging
 import os
 import re
 import subprocess
@@ -26,6 +27,8 @@ from functools import cache, cached_property
 from itertools import groupby
 from typing import Any
 from urllib.parse import quote_plus
+
+LOG = logging.getLogger("take-an-issue")
 
 BOT = "github-actions[bot]"
 LABELS = {"good first issue", "help wanted"}
@@ -507,8 +510,9 @@ class Desk:
             for number in numbers:
                 try:
                     work(number)
-                except (subprocess.CalledProcessError, RuntimeError) as error:
-                    print(f"::error::#{number}: {error}")
+                except Exception as error:
+                    LOG.exception("#%d", number)
+                    print(f"::error::#{number}: {type(error).__name__}: {error}")
                     well = False
         return well
 
@@ -545,11 +549,12 @@ class Desk:
         theirs = [one for one in history.pull_requests if same(one.login, login)]
         if any(one.closed_at is None for one in theirs):
             return  # it waits for our review
-        quiet_since = max(
-            changes[-1].at,
-            *(one.at for one in history.comments if same(one.login, login)),
-            *(one.closed_at for one in theirs if one.closed_at),
-        )
+        # Who has the issue may have no comment here: it was deleted, or a
+        # maintainer gave them the issue.
+        signs = [changes[-1].at]
+        signs += [one.at for one in history.comments if same(one.login, login)]
+        signs += [one.closed_at for one in theirs if one.closed_at]
+        quiet_since = max(signs)
         said = {
             one.step: one
             for one in history.said
