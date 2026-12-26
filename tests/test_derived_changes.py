@@ -392,5 +392,5 @@ def test_a_light_that_is_off_lights_a_wled_with_a_draft_or_a_pad(
 
 def test_other_resources_are_not_watched(lights: Lights) -> None:
     listeners = dict(lights.core.events._listeners)
-    lights.changes.watch([Resource.VIRTUAL, Resource.CONFIG])
+    lights.changes.watch([Resource.COLOR, Resource.CONFIG])
     assert lights.core.events._listeners == listeners

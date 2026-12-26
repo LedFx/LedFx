@@ -883,6 +883,9 @@ Behaviour worth knowing:
   (`urn:ledfx:problem:needs-pairing`) whose `detail` says what to do. Then send the
   same request again. Behind a Hue bridge that doesn't accept LedFx it is the same
   409: pair with the bridge first.
+- `blender_helper` of a virtual is true for one without LEDs that is only there for the
+  Blender of another one, so a page needn't list it among the lights. When that changes, the
+  websocket names the virtual, also when the change was made to the one with the Blender.
 - An effect setting that names a virtual (blender's `mask`, `foreground` and
   `background`, radial's `source_virtual`) takes the id of a virtual there is,
   or `""` for none. Any other id is a 422 at `body.config.<setting>`, but for

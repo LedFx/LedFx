@@ -40317,6 +40317,11 @@
             "title": "Auto generated",
             "type": "boolean"
           },
+          "blender_helper": {
+            "description": "Whether this virtual has no LEDs and is only there as the mask, foreground or background of a Blender. One that the classic page made for that stays a helper while no Blender uses it, until its name or icon changes",
+            "title": "Blender helper",
+            "type": "boolean"
+          },
           "color_override": {
             "anyOf": [
               {
@@ -40734,6 +40739,7 @@
           "device_id",
           "part_of",
           "auto_generated",
+          "blender_helper",
           "segments",
           "pixel_count",
           "led_count",
@@ -41708,6 +41714,11 @@
             "title": "Auto generated",
             "type": "boolean"
           },
+          "blender_helper": {
+            "description": "Whether this virtual has no LEDs and is only there as the mask, foreground or background of a Blender. One that the classic page made for that stays a helper while no Blender uses it, until its name or icon changes",
+            "title": "Blender helper",
+            "type": "boolean"
+          },
           "color_override": {
             "anyOf": [
               {
@@ -42132,6 +42143,7 @@
           "device_id",
           "part_of",
           "auto_generated",
+          "blender_helper",
           "segments",
           "pixel_count",
           "led_count",

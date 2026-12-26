@@ -51,7 +51,8 @@ Home Assistant has a device called **LedFx** now, with:
 
 Helpers aren't there: lights without LEDs, on a *Dummy* device, that the effect **Blender**
 of another light uses as its mask, foreground or background. Once no Blender uses one, it
-appears within half a minute.
+appears within half a minute. One that the [classic page](classic_page.md) made for a Blender
+stays away until you change its name or its icon.
 
 ## Start a scene from Home Assistant
 

@@ -356,6 +356,11 @@ class Virtual(BaseModel):
         description="The part of a device that this virtual was made for"
     )
     auto_generated: bool
+    blender_helper: bool = Field(
+        description="Whether this virtual has no LEDs and is only there as the mask, "
+        "foreground or background of a Blender. One that the classic page made for "
+        "that stays a helper while no Blender uses it, until its name or icon changes"
+    )
     segments: list[VirtualSegmentView]
     pixel_count: int = Field(
         description="How many pixels the effect draws: with the gaps, and with "
@@ -404,6 +409,7 @@ class Virtual(BaseModel):
         virtual: "VirtualObject",
         effects: "EffectRegistry",
         *,
+        blender_helper: bool,
         dmx_mapped: bool,
         matching_preset_id: str | None,
         draft: "Draft | None" = None,
@@ -416,6 +422,7 @@ class Virtual(BaseModel):
             device_id=virtual.is_device or None,
             part_of=_device_part(virtual),
             auto_generated=virtual.auto_generated,
+            blender_helper=blender_helper,
             segments=_segments(virtual),
             pixel_count=virtual.pixel_count,
             led_count=virtual.led_count,
