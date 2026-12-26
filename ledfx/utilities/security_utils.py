@@ -24,6 +24,7 @@ from functools import cache, partial
 from time import monotonic
 from typing import IO
 
+import certifi
 from PIL import Image
 from PIL.JpegImagePlugin import JpegImageFile
 from typing_extensions import Buffer, override
@@ -809,10 +810,12 @@ class _ValidatedHTTPConnection(http.client.HTTPConnection):
 
 @cache
 def tls_context() -> ssl.SSLContext:
-    """For every download, with the certificates that the system trusts. They are
-    loaded once, because nothing can interrupt that when a download's time is up.
-    A certificate that the system gets later counts after a restart."""
+    """For every download, with the certificates that the system trusts, and with
+    certifi's, as a system can have none where Python looks. They are loaded once,
+    because nothing can interrupt that when a download's time is up. A certificate
+    that the system gets later counts after a restart."""
     context = ssl.create_default_context()
+    context.load_verify_locations(certifi.where())
     context.set_alpn_protocols(["http/1.1"])  # as http.client's own context
     context.sslsocket_class = _DeadlineTLSSocket
     return context
