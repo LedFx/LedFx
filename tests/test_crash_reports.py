@@ -1,23 +1,29 @@
 """Crash reports: what is in one, and that none goes out without a yes."""
 
 import asyncio
+import gzip
 import json
 import logging
 import os
 import socket
 import threading
 from collections.abc import Callable, Iterator
+from dataclasses import dataclass
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from unittest.mock import MagicMock
 
 import pytest
 import requests
 import sentry_sdk
+import sentry_sdk.logger
 from aiohttp import web
 from aiohttp.test_utils import TestClient, TestServer
+from sentry_sdk.crons import capture_checkin
 from sentry_sdk.envelope import Envelope
 from sentry_sdk.spotlight import SpotlightClient
-from sentry_sdk.transport import HttpTransport, Transport
+from sentry_sdk.transport import HttpTransport
+from sentry_sdk.types import Event
 from typing_extensions import override
 
 from ledfx.api.config import ConfigEndpoint
@@ -26,6 +32,8 @@ from ledfx.configuration.models import RESTART_FIELDS, LedFxConfig
 from ledfx.configuration.schema import export_schema
 from ledfx.core import LedFxCore
 from ledfx.crash_reports import (
+    _ReportSender,
+    clean_report,
     example_report,
     start_crash_reports,
     stop_crash_reports,
@@ -39,16 +47,14 @@ _LOGGER = logging.getLogger("ledfx.test")
 
 @pytest.fixture
 def sent(monkeypatch: pytest.MonkeyPatch) -> Iterator[list[Envelope]]:
-    """Everything a release hands to Sentry's transport, in place of sending."""
+    """Everything a release would send."""
     envelopes: list[Envelope] = []
 
-    class Recorder(Transport):
-        @override
-        def capture_envelope(self, envelope: Envelope) -> None:
-            envelopes.append(envelope)
+    def keep(_sender: HttpTransport, envelope: Envelope) -> None:
+        envelopes.append(envelope)
 
     monkeypatch.setenv("IS_RELEASE", "true")
-    monkeypatch.setattr("ledfx.crash_reports._ReportSender", Recorder)
+    monkeypatch.setattr(HttpTransport, "capture_envelope", keep)
     # As LedFx sets the root logger.
     monkeypatch.setattr(_LOGGER, "level", logging.DEBUG)
     with sentry_sdk.isolation_scope():
@@ -60,6 +66,19 @@ def reports(sent: list[Envelope]) -> list[dict[str, object]]:
     """Each report as it goes out."""
     found = [envelope.get_event() for envelope in sent]
     return [json.loads(json.dumps(event)) for event in found if event is not None]
+
+
+def names_in(part: object, path: str = "") -> set[str]:
+    """The name of every entry in part, with the names that lead to it."""
+    if isinstance(part, dict):
+        return {
+            name
+            for key, value in part.items()
+            for name in names_in(value, f"{path}.{key}" if path else key)
+        }
+    if isinstance(part, list) and part:
+        return {name for value in part for name in names_in(value, path)}
+    return {path}
 
 
 def fail(error: Exception) -> None:
@@ -110,26 +129,49 @@ def test_a_report_holds_only_the_parts_that_are_named(sent: list[Envelope]) -> N
     scope.set_tag("room", "bedroom")
     scope.set_extra("more", "bedroom")
     scope.set_context("home", {"room": "bedroom"})
-    fail(RuntimeError("boom"))
+    failed = RuntimeError("boom")
+    failed.__cause__ = OSError(28, "No space left on device")
+    _LOGGER.info("Adding device %s", "Anna's lamp")
+    fail(ExceptionGroup("two", [failed, KeyError("a")]))
 
     [report] = reports(sent)
-    assert set(report) == {
+    error = "exception.values"
+    assert names_in(report) == {
         "event_id",
         "timestamp",
         "platform",
         "level",
         "release",
         "environment",
-        "sdk",
-        "contexts",
-        "logentry",
-        "exception",
-        "breadcrumbs",
+        "sdk.name",
+        "sdk.version",
+        "sdk.packages.name",
+        "sdk.packages.version",
+        "sdk.integrations",
+        "contexts.runtime.name",
+        "contexts.runtime.version",
+        "contexts.os.name",
+        "logentry.message",
+        f"{error}.type",
+        f"{error}.module",
+        f"{error}.value",
+        f"{error}.mechanism.type",
+        f"{error}.mechanism.handled",
+        f"{error}.mechanism.exception_id",
+        f"{error}.mechanism.parent_id",
+        f"{error}.mechanism.is_exception_group",
+        f"{error}.mechanism.source",
+        f"{error}.stacktrace.frames",  # of an error that nobody raised
+        f"{error}.stacktrace.frames.function",
+        f"{error}.stacktrace.frames.module",
+        f"{error}.stacktrace.frames.lineno",
+        f"{error}.stacktrace.frames.in_app",
+        f"{error}.stacktrace.frames.filename",
+        "breadcrumbs.values.type",
+        "breadcrumbs.values.level",
+        "breadcrumbs.values.timestamp",
+        "breadcrumbs.values.message",
     }
-    contexts = report["contexts"]
-    assert isinstance(contexts, dict)
-    assert set(contexts) == {"runtime", "os"}
-    assert set(contexts["os"]) == {"name"}
 
 
 def test_a_report_holds_nothing_about_the_user_or_the_computer(
@@ -168,12 +210,14 @@ def test_a_report_names_code_outside_of_a_package_without_its_folder(
     assert "anna" not in text
 
 
-def test_a_report_has_the_stack_of_an_error_without_an_exception(
+def test_a_report_has_the_stack_of_an_error_that_asks_for_it(
     sent: list[Envelope],
 ) -> None:
     start_crash_reports()
+    _LOGGER.error("Not good")
     _LOGGER.error("Not on the loop", stack_info=True)
-    [report] = reports(sent)
+    [without, report] = reports(sent)
+    assert "threads" not in without
     text = json.dumps(report)
     assert "test_a_report_has_the_stack_of_an_error" in json.dumps(report["threads"])
     assert os.path.dirname(__file__) not in text
@@ -268,8 +312,10 @@ async def test_nothing_but_reports_goes_out(sent: list[Envelope]) -> None:
     client_of_sentry = sentry_sdk.get_client()
     client_of_sentry.flush()
     assert client_of_sentry.options["auto_session_tracking"] is False
-    assert client_of_sentry.options["include_local_variables"] is False
     assert client_of_sentry.options["send_client_reports"] is False
+    collected = client_of_sentry.options["data_collection"]
+    assert collected["stack_frame_variables"] is False
+    assert collected["frame_context_lines"] == 0
     assert set(client_of_sentry.integrations) == {
         "atexit",
         "dedupe",
@@ -299,10 +345,181 @@ def test_the_example_is_what_a_real_report_looks_like(sent: list[Envelope]) -> N
         assert personal not in text
 
 
+def test_an_example_while_reports_are_on(sent: list[Envelope]) -> None:
+    start_crash_reports()
+    _LOGGER.info("Adding device %s", "Anna's lamp")
+    for _ in range(2):
+        text = json.dumps(example_report())
+        assert "ENOSPC" in text
+        assert "Adding device" not in text
+        assert "Anna" not in text
+    assert sent == []
+
+    fail(OSError(28, "No space left on device"))
+    assert len(reports(sent)) == 1
+
+
 def test_an_example_sends_nothing_later_either(sent: list[Envelope]) -> None:
     example_report()
     fail(RuntimeError("boom"))
     assert sent == []
+
+
+def test_a_report_leaves_out_the_settings_of_a_later_sdk() -> None:
+    settings = {"infer_ip": "auto"}  # Sentry may store the address of the sender
+    event: Event = {"sdk": {"name": "sentry.python", "settings": settings}}
+    assert clean_report(event, {})["sdk"] == {"name": "sentry.python"}
+
+
+def test_a_report_with_a_file_is_not_sent(sent: list[Envelope]) -> None:
+    start_crash_reports()
+    sentry_sdk.get_isolation_scope().add_attachment(bytes=b"Anna", filename="a.txt")
+    fail(RuntimeError("boom"))
+    assert sent == []
+
+
+# ---- what goes over the wire ----
+
+
+@dataclass
+class Request:
+    path: str
+    headers: set[str]
+    envelope: Envelope
+    body: str
+
+
+@pytest.fixture
+def our_sentry(monkeypatch: pytest.MonkeyPatch) -> Iterator[list[Request]]:
+    """Every request that a release sends, to a Sentry on this computer."""
+    received: list[Request] = []
+
+    class Sentry(BaseHTTPRequestHandler):
+        def do_POST(self) -> None:
+            body = self.rfile.read(int(self.headers["Content-Length"]))
+            if self.headers["Content-Encoding"] == "gzip":
+                body = gzip.decompress(body)
+            received.append(
+                Request(
+                    self.path,
+                    {name.lower() for name in self.headers},
+                    Envelope.deserialize(body),
+                    body.decode(),
+                )
+            )
+            self.send_response(200)
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+
+        @override
+        def log_message(self, format: str, *args: object) -> None:
+            pass
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), Sentry)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    address = f"127.0.0.1:{server.server_port}"
+    monkeypatch.setenv("IS_RELEASE", "true")
+    monkeypatch.setattr("ledfx.crash_reports._RELEASES_DSN", f"http://key@{address}/1")
+    monkeypatch.setenv("no_proxy", "127.0.0.1")
+    monkeypatch.setenv("SENTRY_SPOTLIGHT", f"http://{address}/spotlight")
+    monkeypatch.setenv("SENTRY_ENVIRONMENT", "Anna's")
+    monkeypatch.setattr(_LOGGER, "level", logging.DEBUG)
+    with sentry_sdk.isolation_scope():
+        yield received
+        stop_crash_reports()
+    server.shutdown()
+    server.server_close()
+
+
+def use_all_of_the_sdk() -> None:
+    """Make one of everything that the SDK can send apart from a report."""
+    scope = sentry_sdk.get_isolation_scope()
+    sentry_sdk.logger.error("Anna's log")
+    sentry_sdk.metrics.count("Anna's metric", 1)
+    with sentry_sdk.start_span(name="Anna's span"):
+        pass
+    scope.start_session()
+    scope.end_session()
+    capture_checkin(monitor_slug="annas-job", status="ok")
+    transport = sentry_sdk.get_client().transport
+    assert transport is not None
+    transport.record_lost_event("queue_overflow", "error")
+
+
+def test_one_report_is_all_that_goes_out(our_sentry: list[Request]) -> None:
+    start_crash_reports()
+    use_all_of_the_sdk()
+    _LOGGER.info("Adding device %s", "Anna's lamp")
+    fail(RuntimeError("Anna 1"))
+    sentry_sdk.flush(10)
+
+    [request] = our_sentry
+    assert request.path == "/api/1/envelope/"
+    assert request.headers == {
+        "host",
+        "user-agent",
+        "x-sentry-auth",
+        "accept-encoding",
+        "content-type",
+        "content-encoding",
+        "content-length",
+    }
+    assert set(request.envelope.headers) == {"event_id", "sent_at"}
+    [item] = request.envelope.items
+    assert item.type == "event"
+    assert set(item.headers) == {"type", "content_type", "length"}
+    assert "Anna" not in request.body
+
+
+def test_the_sdk_makes_nothing_but_reports(
+    our_sentry: list[Request], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """_ReportSender would keep the rest back, but it should not be there at all."""
+    made: list[str | None] = []
+
+    def keep(_sender: _ReportSender, envelope: Envelope) -> None:
+        made.extend(item.type for item in envelope.items)
+
+    monkeypatch.setattr(_ReportSender, "capture_envelope", keep)
+    start_crash_reports()
+    _LOGGER.info("Adding device %s", "Anna's lamp")
+    failing = threading.Thread(target=fail, args=(RuntimeError("boom"),))
+    failing.start()
+    failing.join()
+    _LOGGER.error("Could not reach %s", "Anna's lamp")
+    stop_crash_reports()
+    assert made == ["event", "event"]
+    assert our_sentry == []
+
+
+def test_starting_and_stopping_again_leaves_no_thread(
+    our_sentry: list[Request],
+) -> None:
+    before = set(threading.enumerate())
+    for turn in range(1, 4):
+        start_crash_reports()
+        fail(RuntimeError("boom"))
+        sentry_sdk.flush(10)
+        [sending] = [
+            thread
+            for thread in threading.enumerate()
+            if thread.name == "sentry-sdk.BackgroundWorker"
+        ]
+        sender = sentry_sdk.get_client().transport
+        assert sender is not None
+        stop_crash_reports()
+        sending.join(10)
+        fail(RuntimeError("after the stop"))
+        # A thread that was making a report when LedFx stopped.
+        sender.capture_envelope(our_sentry[0].envelope)
+        assert len(our_sentry) == turn
+    # The server has a thread for each connection until that is closed.
+    left = {
+        thread
+        for thread in set(threading.enumerate()) - before
+        if "process_request_thread" not in thread.name
+    }
+    assert left == set()
 
 
 # ---- variables of Sentry's on the computer ----

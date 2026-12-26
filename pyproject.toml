@@ -20,9 +20,9 @@ dependencies = [
     "pystray>=0.19.5",
     "supriya-midi>=26.10b4",
     "requests>=2.31.0",
-    # 3 has other settings for what a crash report may hold, and sends log lines
-    # apart from it: crash_reports.py has to be made for it first.
-    "sentry-sdk>=2.0.0,<3.0.0",
+    # Not 4 before somebody has read what it sends. 3 gave a setting that LedFx
+    # used another meaning, with which each line of the log goes out.
+    "sentry-sdk>=3.1.0,<4.0.0",
     "sounddevice>=0.4.6",
     "icmplib>=3.0.4",
     "pydantic>=2.14.2,<3",

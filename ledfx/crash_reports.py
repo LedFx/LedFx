@@ -3,10 +3,11 @@
 Nothing goes out before start_crash_reports, which LedFxCore calls once the user
 has agreed (the setting crash_reports), and nothing after stop_crash_reports.
 
-A report is made from a list of what may be in it (clean_report), so nothing
-that a new version of sentry_sdk adds gets out by itself. No text is on that
-list, neither an error's nor a log line's: any of them can hold a name, an
-address or a password, and no pattern finds them all.
+A report is made from a list of what may be in it (clean_report), and nothing
+but reports is sent (_ReportSender), so nothing that a new version of sentry_sdk
+adds gets out by itself. No text is on that list, neither an error's nor a log
+line's: any of them can hold a name, an address or a password, and no pattern
+finds them all.
 """
 
 import errno
@@ -19,13 +20,16 @@ import sys
 from typing import TYPE_CHECKING, cast
 
 import sentry_sdk
+from sentry_sdk.envelope import Envelope
 from sentry_sdk.integrations.atexit import AtexitIntegration
 from sentry_sdk.integrations.dedupe import DedupeIntegration
 from sentry_sdk.integrations.excepthook import ExcepthookIntegration
-from sentry_sdk.integrations.logging import LoggingIntegration, ignore_logger
+from sentry_sdk.integrations.logging import (
+    LoggingIntegration,
+    ignore_logger_for_events,
+)
 from sentry_sdk.integrations.threading import ThreadingIntegration
 from sentry_sdk.transport import HttpTransport, Transport
-from sentry_sdk.utils import event_from_exception
 from typing_extensions import override
 
 from ledfx.consts import PROJECT_VERSION
@@ -33,7 +37,6 @@ from ledfx.updates import is_release
 from ledfx.utils import currently_frozen
 
 if TYPE_CHECKING:
-    from sentry_sdk.envelope import Envelope
     from sentry_sdk.types import Breadcrumb, BreadcrumbHint, Event, Hint
 
 _LOGGER = logging.getLogger(__name__)
@@ -54,8 +57,10 @@ _REPORT = (
     "level",
     "release",
     "environment",
-    "sdk",
 )
+# Sentry's own. Its settings are left out: one of them lets Sentry store the address
+# that a report comes from.
+_SDK = ("name", "version", "packages", "integrations")
 _ERROR = ("type", "module")
 # The last four say which error of an exception group, or of a chain, it is.
 _MECHANISM = (
@@ -102,10 +107,14 @@ def _clean_frame(frame: dict[str, object]) -> dict[str, object]:
     }
 
 
+def _listed(part: object, name: str) -> list[dict[str, object]]:
+    """The entries that part has as a list under name."""
+    return (part.get(name) or []) if isinstance(part, dict) else []
+
+
 def _clean_stack(part: dict[str, object]) -> dict[str, object]:
-    stacktrace = part.get("stacktrace")
-    frames = stacktrace.get("frames") if isinstance(stacktrace, dict) else None
-    return {"frames": [_clean_frame(frame) for frame in frames or ()]}
+    frames = _listed(part.get("stacktrace"), "frames")
+    return {"frames": [_clean_frame(frame) for frame in frames]}
 
 
 def _clean_error(error: dict[str, object]) -> dict[str, object]:
@@ -121,6 +130,7 @@ def clean_report(event: "Event", hint: "Hint") -> "Event":
     """The report to send for event: only what is named here."""
     whole = cast("dict[str, object]", event)
     report = _only(whole, _REPORT)
+    report["sdk"] = _only(whole.get("sdk"), _SDK)
     report["contexts"] = {
         "runtime": {
             "name": platform.python_implementation(),
@@ -132,10 +142,9 @@ def clean_report(event: "Event", hint: "Hint") -> "Event":
         report["logentry"] = {"message": _where_it_was_logged(record)}
     if errors := event.get("exception", {}).get("values"):
         report["exception"] = {"values": [_clean_error(error) for error in errors]}
-    if threads := whole.get("threads"):  # an error logged with stack_info
-        values = threads.get("values") if isinstance(threads, dict) else None
+    if threads := _listed(whole.get("threads"), "values"):  # logged with stack_info
         report["threads"] = {
-            "values": [{"stacktrace": _clean_stack(thread)} for thread in values or ()]
+            "values": [{"stacktrace": _clean_stack(thread)} for thread in threads]
         }
     # They come from clean_log_line.
     report["breadcrumbs"] = whole.get("breadcrumbs", {"values": []})
@@ -187,9 +196,17 @@ def take_answer_of_setup(config_dir: str, can_be_stored: bool) -> bool | None:
 
 
 class _ReportSender(HttpTransport):
-    """Sends reports in a thread, and none that still waits once it is killed."""
+    """Sends reports in a thread, nothing but reports, and none that still waits
+    once it is killed."""
 
     stopped = False
+
+    @override
+    def capture_envelope(self, envelope: Envelope) -> None:
+        # The SDK's own lines of the log, times and counts didn't pass clean_report, nor
+        # did a file beside a report. Nothing in LedFx adds one.
+        if not self.stopped and [item.type for item in envelope.items] == ["event"]:
+            super().capture_envelope(envelope)
 
     @override
     def kill(self) -> None:
@@ -197,7 +214,7 @@ class _ReportSender(HttpTransport):
         super().kill()
 
     @override
-    def _send_envelope(self, envelope: "Envelope") -> None:
+    def _send_envelope(self, envelope: Envelope) -> None:
         if not self.stopped:
             super()._send_envelope(envelope)
 
@@ -224,7 +241,7 @@ def _reporter(transport: type[Transport] | Transport) -> sentry_sdk.Client:
     """A Sentry client that makes our reports, and hands them to transport."""
     # Its errors are the audio server's faults. One that is too old for LedFx
     # brings the same one again and again.
-    ignore_logger("aiosendspin.client.connection")
+    ignore_logger_for_events("aiosendspin.client.connection")
     released = is_release()
     return sentry_sdk.Client(
         _RELEASES_DSN if released else _DEVELOPMENT_DSN,
@@ -237,7 +254,11 @@ def _reporter(transport: type[Transport] | Transport) -> sentry_sdk.Client:
         default_integrations=False,
         auto_enabling_integrations=False,
         integrations=[
-            LoggingIntegration(level=logging.INFO, event_level=logging.ERROR),
+            LoggingIntegration(
+                level=None,  # of lines to send without any error
+                event_level=logging.ERROR,
+                breadcrumb_level=logging.INFO,
+            ),
             ExcepthookIntegration(),
             ThreadingIntegration(),
             AtexitIntegration(),
@@ -249,12 +270,14 @@ def _reporter(transport: type[Transport] | Transport) -> sentry_sdk.Client:
         # A copy of each report for a program on this computer. Without this, a
         # variable of the environment turns it on.
         spotlight=False,
+        # A line of the log has a stack only if it asks for one (stack_info).
+        attach_stacktrace=False,
         # A peer dropping its socket (a browser tab reloading, a script
         # exiting mid-request) is expected; Windows reports it as these.
         # Applies to captured exceptions and to error logs with exc_info.
         ignore_errors=[ConnectionResetError, ConnectionAbortedError],
-        include_local_variables=False,
-        include_source_context=False,
+        # The rest of data_collection is for integrations that LedFx doesn't use.
+        data_collection={"stack_frame_variables": False, "frame_context_lines": 0},
         before_breadcrumb=clean_log_line,
         before_send=clean_report,
     )
@@ -291,7 +314,7 @@ class _Kept(Transport):
         self.reports: list[Event] = []
 
     @override
-    def capture_envelope(self, envelope: "Envelope") -> None:
+    def capture_envelope(self, envelope: Envelope) -> None:
         if (event := envelope.get_event()) is not None:
             self.reports.append(event)
 
@@ -311,14 +334,6 @@ def example_report() -> dict[str, object]:
         None,
         "example_report",
     )
-    try:
-        raise OSError(28, "No space left on device", os.path.expanduser("~/a.png"))
-    except OSError as error:
-        event, hint = event_from_exception(
-            error,
-            client_options=client.options,
-            mechanism={"type": "example", "handled": True},
-        )
     with sentry_sdk.new_scope() as scope:
         scope.set_client(client)
         crumb: Breadcrumb = {
@@ -328,6 +343,9 @@ def example_report() -> dict[str, object]:
             "timestamp": line.created,
         }
         scope.add_breadcrumb(crumb, hint={"log_record": line})
-        client.capture_event(event, hint, scope)
+        try:
+            raise OSError(28, "No space left on device", os.path.expanduser("~/a.png"))
+        except OSError as error:
+            scope.capture_exception(error)
     client.close(timeout=0)
     return cast("dict[str, object]", kept.reports[0])
