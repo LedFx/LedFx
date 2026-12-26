@@ -279,6 +279,11 @@ export class LedFx {
 		return this.#live.onPicturesChanged(listener);
 	}
 
+	/** Calls the listener when this picture was replaced, removed or added again. */
+	onPictureChanged(path: string, listener: () => void): () => void {
+		return this.#live.onPictureChanged(path, listener);
+	}
+
 	/** Calls the listener when a moment in a song was added, changed or removed. */
 	onSongMomentsChanged(listener: () => void): () => void {
 		return this.#live.onSongMomentsChanged(listener);

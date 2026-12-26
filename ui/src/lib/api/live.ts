@@ -120,6 +120,13 @@ export class Live {
 		return this.#notices.on(['asset'], listener);
 	}
 
+	/** This one was replaced, removed or added again. */
+	onPictureChanged(path: string, listener: () => void): () => void {
+		return this.#notices.on(['asset'], (notices) => {
+			if (notices.some(({ id }) => id === null || id === path)) listener();
+		});
+	}
+
 	/** A moment in a song, at which a scene starts. */
 	onSongMomentsChanged(listener: () => void): () => void {
 		return this.#notices.on(['song_moment'], listener);

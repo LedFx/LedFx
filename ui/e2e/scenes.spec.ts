@@ -1,6 +1,8 @@
 import { DESK, expect, PANEL, read, SHELF, test } from './fixtures/ledfx';
 import { addScene, removeScene, startScene } from './fixtures/scenes';
 
+const PIXEL = Buffer.from('R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7', 'base64');
+
 test('playlists show before there is a scene, and say that they need one', async ({ page }) => {
 	await page.goto('/#/scenes');
 	const playlists = page.getByRole('region', { name: 'Playlists' });
@@ -221,8 +223,7 @@ test('a scene shows the picture that somebody chose for it, and it can be change
 		'true'
 	);
 	await theirs.getByRole('button', { pressed: false }).first().click();
-	await expect.poll(image).toMatch(/^image:builtin:/);
-	expect(await image()).not.toContain('skull');
+	await expect.poll(image).toMatch(/^image:builtin:(?!.*skull)/);
 	await expect(theirs.getByRole('button', { name: 'Burning skull' })).toHaveAttribute(
 		'aria-pressed',
 		'false'
@@ -232,6 +233,28 @@ test('a scene shows the picture that somebody chose for it, and it can be change
 	await page.keyboard.press('Escape');
 	await expect(dialog).toBeHidden();
 	await expect(picture).toBeHidden();
+
+	// Another picture takes the place of one, wherever the scene shows.
+	const upload = () => {
+		const multipart = {
+			path: 'party.gif',
+			overwrite: 'true',
+			file: { name: 'party.gif', mimeType: 'image/gif', buffer: PIXEL }
+		};
+		return request.post('/api/v2/assets', { multipart });
+	};
+	await upload();
+	await give('image:file:///party.gif');
+	await page.goto('/#/live');
+	const tile = page.getByRole('button', { name: 'Skull party' }).locator('img');
+	await expect(tile).toHaveAttribute('src', /party\.gif/);
+	const first = await tile.getAttribute('src');
+	await upload();
+	await expect(tile).not.toHaveAttribute('src', first!);
+	await expect(tile).toBeVisible();
+	await request.delete('/api/v2/assets?path=party.gif');
+	await expect(tile).toBeHidden();
+	await page.goto('/#/scenes');
 
 	// One that LedFx can't give leaves what the lights show.
 	const asked = page.waitForResponse(/thumbnail\?.*gone\.png/);

@@ -60,10 +60,7 @@
 		remove: () => (removing = true)
 	}}
 >
-	<ScenePicture
-		scene={{ ...scene, picture }}
-		version={pictures.all?.find(({ path }) => path === picture)?.version}
-	/>
+	<ScenePicture scene={{ ...scene, picture }} />
 </StartCard>
 
 <SaveScene bind:open={changing} {scene} />
