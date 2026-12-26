@@ -664,6 +664,20 @@ class TestSnapcastStream:
         assert event.device_name == "SNAPCAST: test-server"
         assert "opus" in event.message
 
+    def test_a_codec_name_is_cut_and_kept_on_one_line(self) -> None:
+        ledfx = SimpleNamespace(events=MagicMock())
+        with FakeSnapserver("opus\nForged" + "x" * 5000, b"OPUS", []) as server:
+            run_stream(
+                server,
+                20,
+                ledfx=ledfx,
+                until=lambda _: ledfx.events.fire_event.called,
+            )
+        event = ledfx.events.fire_event.call_args.args[0]
+        assert r" 'opus\nForgedxxxxxxxxx' " in event.message
+        assert event.message.isprintable()
+        assert len(event.message) < 200
+
     def test_a_rate_that_no_server_sends_is_refused(self) -> None:
         """At 50 Hz a block is a single sample, so each would wait on its own."""
         ledfx = SimpleNamespace(events=MagicMock())
@@ -966,6 +980,12 @@ class TestTiming:
         with pytest.raises(protocol.ProtocolError, match="faster than it is played"):
             stream._on_wire_chunk(10.0, chunk)
         assert not stream._pending
+
+    def test_text_in_the_settings_is_cut_in_the_error(self) -> None:
+        stream = self.make_stream()
+        with pytest.raises(protocol.ProtocolError) as error:
+            stream._on_server_settings({"bufferMs": "x" * 5000})
+        assert len(str(error.value)) < 200
 
     @pytest.mark.parametrize(
         "settings",
