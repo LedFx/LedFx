@@ -16,18 +16,22 @@ import os
 import subprocess
 import sys
 import tempfile
+import zipfile
 from pathlib import Path
+from xml.etree import ElementTree
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from ledfx.update_list import (
     MAX_LIST_BYTES,
+    PACKAGE_ID,
     Signature,
     UpdateRefused,
     list_name,
     package_in,
     signed_bytes,
     update_source,
+    velopack_version,
     write_list,
 )
 
@@ -60,6 +64,16 @@ def sign(feed: bytes, private_key: str) -> Signature:
         return Signature(names[0], signature.read_bytes())
 
 
+def inside(package: Path) -> tuple[str | None, str | None]:
+    """The id and the version that the package itself has, in its .nuspec."""
+    with zipfile.ZipFile(package) as files:
+        specs = [name for name in files.namelist() if name.endswith(".nuspec")]
+        if len(specs) != 1:
+            raise UpdateRefused(f"{package.name} has {len(specs)} .nuspec files")
+        spec = ElementTree.fromstring(files.read(specs[0]))
+    return spec.findtext("{*}metadata/{*}id"), spec.findtext("{*}metadata/{*}version")
+
+
 def write_signed_list(
     version: str, feed: bytes, folder: Path, private_key: str
 ) -> Path:
@@ -69,6 +83,9 @@ def write_signed_list(
     found = len(content), hashlib.sha256(content).hexdigest()
     if found != (package.size, package.sha256):
         raise UpdateRefused(f"{package.file_name} is not the package in the feed")
+    it_is = inside(folder / package.file_name)
+    if it_is != (PACKAGE_ID, velopack_version(version)):
+        raise UpdateRefused(f"{package.file_name} is {it_is} inside")
     signed_list = write_list(feed, [sign(feed, private_key)])
     if len(signed_list) > MAX_LIST_BYTES:
         raise UpdateRefused("The list is too long: shorten the release notes in it")

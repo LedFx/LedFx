@@ -3,7 +3,7 @@ comes from signed_package() alone."""
 
 import logging
 from collections.abc import Mapping
-from http.client import HTTPException
+from http.client import HTTPException, IncompleteRead
 from urllib.parse import urlsplit
 
 from cryptography.exceptions import InvalidSignature
@@ -107,9 +107,14 @@ def _download(address: str) -> bytes:
         LIST_SECONDS,
         address,
         max_bytes=MAX_LIST_BYTES,
-        # A cache in the home network may answer for GitHub: the signature decides.
+        # A proxy may answer for GitHub: the signature decides.
         allow_private=True,
         # The address is LedFx's own, so it may be on this computer, as in a test.
         own_server=server_of(address),
     ) as response:
-        return response.read(MAX_LIST_BYTES + 1)
+        answer = response.read(MAX_LIST_BYTES + 1)
+        # Python doesn't say itself that the connection ended too early.
+        length = int(response.headers.get("Content-Length") or 0)
+        if len(answer) < min(length, MAX_LIST_BYTES + 1):
+            raise IncompleteRead(answer, length - len(answer))
+        return answer

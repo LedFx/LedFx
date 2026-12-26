@@ -2,6 +2,7 @@
 
 import hashlib
 import importlib
+import io
 import json
 import os
 import shutil
@@ -9,6 +10,7 @@ import subprocess
 import sys
 import threading
 import time
+import zipfile
 from base64 import b64decode, b64encode
 from collections.abc import Callable, Iterator
 from functools import partial
@@ -36,6 +38,7 @@ from ledfx.update_list import (
     UpdateRefused,
     list_name,
     package_name,
+    read_list,
     signed_bytes,
     update_source,
     velopack_version,
@@ -52,7 +55,22 @@ KEYS = {
     "a": OURS.public_key().public_bytes_raw(),
     "b": SPARE.public_key().public_bytes_raw(),
 }
-PACKAGE = b"the new LedFx"
+
+
+def package_of(version: str, package_id: str = "LedFx") -> bytes:
+    """As little of Velopack's package as the release job reads."""
+    content = io.BytesIO()
+    with zipfile.ZipFile(content, "w") as files:
+        files.writestr(
+            f"{package_id}.nuspec",
+            '<?xml version="1.0" encoding="utf-8"?>\n<package xmlns='
+            '"http://schemas.microsoft.com/packaging/2010/07/nuspec.xsd"><metadata>'
+            f"<id>{package_id}</id><version>{version}</version></metadata></package>",
+        )
+    return content.getvalue()
+
+
+PACKAGE = package_of("3.1.0")
 SHA256 = hashlib.sha256(PACKAGE).hexdigest()
 
 
@@ -116,6 +134,36 @@ def test_one_known_key_is_enough() -> None:
 def test_a_feed_with_a_delta_beside_the_package_is_taken() -> None:
     delta = asset(Type="Delta", FileName="LedFx-3.1.0-delta.nupkg")
     assert check(signed(feed_of(asset(), delta))).file_name == package_name("3.1.0")
+
+
+# Made once with a key that nobody has any more. LedFx that people have installed reads
+# this format for ever: if this test fails, they would get no update again.
+FIXED_PUBLIC = bytes.fromhex(
+    "df0c77b39dc71ddc06f31dcde4a67bd86a91c430a0411128b64acb42c29feb6c"
+)
+FIXED_LIST = b"""\
+{
+  "feed": "eyJBc3NldHMiOlt7IlBhY2thZ2VJZCI6IkxlZEZ4IiwiVmVyc2lvbiI6IjMu\
+MS4wIiwiVHlwZSI6IkZ1bGwiLCJGaWxlTmFtZSI6IkxlZEZ4LTMuMS4wLWZ1\
+bGwubnVwa2ciLCJTSEEyNTYiOiJEMUM5NzlGNDE4QzlBN0M5NkYyRjgwNEFD\
+Qzg1NzBGMEZDMDAzQUNFMUEzQUQ3MUZDQzRGRTAwMzlCM0RDNDdBIiwiU2l6\
+ZSI6NX1dfQ==",
+  "signatures": [
+    {
+      "key": "a",
+      "signature": "HQuEbiG49X4Rbqo2af8ofPKlsF4K4GicfhtTCQdHsGc/b5+yFspkIHaXodQu\
+3GbxEoiiILx0ZxaRJGMAWc17Cw=="
+    }
+  ]
+}"""
+
+
+def test_the_format_stays_the_same() -> None:
+    package = check_update(
+        FIXED_LIST, {"a": FIXED_PUBLIC}, wanted="3.1.0", running="3.0.0"
+    )
+    assert (package.size, package.sha256) == (5, hashlib.sha256(b"LedFx").hexdigest())
+    assert write_list(*read_list(FIXED_LIST)) == FIXED_LIST
 
 
 NOT_SIGNED = "No key that LedFx knows has signed this"
@@ -280,6 +328,7 @@ NOT_A_LIST = "not a signed list"
         pytest.param(b"<html>Sign in</html>", NOT_A_LIST, id="a web page"),
         pytest.param(b"\xff\xfe", NOT_A_LIST, id="no text"),
         pytest.param(b"[]", NOT_A_LIST, id="another JSON"),
+        pytest.param(b"{}", NOT_A_LIST, id="an empty JSON"),
         pytest.param(b"[" * 500_000, NOT_A_LIST, id="very deep"),
         pytest.param(changed_list(feed="!" * 8), NOT_A_LIST, id="feed not base64"),
         pytest.param(changed_list(feed="abc"), NOT_A_LIST, id="base64 cut off"),
@@ -312,7 +361,8 @@ def test_ledfx_gets_its_updates_from_its_own_releases() -> None:
         assert address.startswith("https://")
         assert "/LedFx/LedFx/releases/" in urlsplit(address).path
     assert source.files.endswith("/v{version}/")
-    assert all(len(key) == 32 for key in source.keys.values())
+    # A weak key, such as one of zeros alone, has few different bytes.
+    assert all(len(key) == 32 and len(set(key)) > 16 for key in source.keys.values())
 
 
 Source = Callable[[str, dict[str, bytes]], None]
@@ -373,8 +423,8 @@ def test_the_list_is_downloaded_and_checked(site: Path) -> None:
     assert signed_package("3.1.0").sha256 == SHA256
 
 
-class CacheAtHome(QuietHandler):
-    """Sends LedFx on, as GitHub does, to a name that leads into the home network."""
+class ProxyHandler(QuietHandler):
+    """Sends LedFx on, as GitHub does, to a name that leads to a private address."""
 
     @override
     def do_GET(self) -> None:
@@ -387,13 +437,13 @@ class CacheAtHome(QuietHandler):
         self.end_headers()
 
 
-def test_a_cache_in_the_home_network_may_answer_for_github(
+def test_a_proxy_may_answer_for_github(
     tmp_path: Path, source: Source, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    # So this computer counts as another one in the home network.
+    # So this computer's address counts as private, and not as its own.
     monkeypatch.setattr(security_utils, "ALWAYS_BLOCKED_IP_NETWORKS", [])
     (tmp_path / list_name("3.1.0")).write_bytes(GOOD)
-    handler = partial(CacheAtHome, directory=str(tmp_path))
+    handler = partial(ProxyHandler, directory=str(tmp_path))
     with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server:
         threading.Thread(target=server.serve_forever, daemon=True).start()
         source(f"http://127.0.0.1:{server.server_port}/", KEYS)
@@ -441,8 +491,21 @@ def test_the_download_has_an_end(
     assert time.monotonic() - started < 10
 
 
-def test_nobody_there_is_no_update(source: Source) -> None:
-    with slow_server(b"", hangs_up=True) as port:
+@pytest.mark.parametrize(
+    "answer",
+    [
+        pytest.param(b"", id="none"),
+        pytest.param(b"nonsense\r\n\r\n", id="not HTTP"),
+        pytest.param(b"HTTP/1.1 200 OK\r\nContent-Length: 999\r\n\r\n{", id="cut off"),
+        pytest.param(
+            b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\nff\r\n{",
+            id="cut off in a chunk",
+        ),
+        pytest.param(b"HTTP/1.1 200 OK\r\nContent-Length: x\r\n\r\n{", id="no length"),
+    ],
+)
+def test_a_broken_answer_is_no_download(source: Source, answer: bytes) -> None:
+    with slow_server(answer, hangs_up=True) as port:
         source(f"http://127.0.0.1:{port}/", KEYS)
         assert refusal(NotReady) == "update_not_downloaded"
 
@@ -473,13 +536,13 @@ class ReleaseJob:
         )
 
     def sign(
-        self, version: str = "3.1.0", key: str = PRIVATE
+        self, version: str = "3.1.0", key: str = PRIVATE, path: str = os.environ["PATH"]
     ) -> subprocess.CompletedProcess[str]:
         return subprocess.run(
             # Without the packages of these tests
             [sys.executable, "-I", "-S", SCRIPT, version, self.feed, self.assets],
             cwd=self.checkout,
-            env=os.environ | {"UPDATE_SIGNING_KEY": key},
+            env=os.environ | {"UPDATE_SIGNING_KEY": key, "PATH": path},
             capture_output=True,
             text=True,
             check=False,
@@ -510,11 +573,50 @@ def test_ledfx_takes_what_the_release_job_signs(job: ReleaseJob, line_end: str) 
     assert signed_list == GOOD
 
 
+NOT_IN_THE_FEED = "is not the package in the feed"
+OLD = package_of("3.0.0")
+OTHER = package_of("3.1.0", "Other")
+
+
+def feed_with(package: bytes) -> bytes:
+    """A feed that calls this package LedFx 3.1.0."""
+    sha256 = hashlib.sha256(package).hexdigest()
+    return feed_of(asset(SHA256=sha256, Size=len(package)))
+
+
+@needs_openssl_3
+def test_a_wrong_signature_is_never_published(job: ReleaseJob, tmp_path: Path) -> None:
+    """The script checks what OpenSSL signed."""
+    real = shutil.which("openssl")
+    fake = tmp_path / "bin" / "openssl"
+    fake.parent.mkdir()
+    fake.write_text(
+        f'#!/bin/sh\ncase "$*" in\n*" -sign") head -c 64 /dev/zero ;;\n'
+        f'*) exec {real} "$@" ;;\nesac\n'
+    )
+    fake.chmod(0o755)
+    done = job.sign(path=f"{fake.parent}:{os.environ['PATH']}")
+    assert "'-verify'" in done.stderr
+    assert done.returncode != 0
+    assert not list(job.assets.glob("*.json"))
+
+
+@needs_openssl_3
+def test_a_secret_that_is_no_key_signs_nothing(job: ReleaseJob) -> None:
+    done = job.sign(key="not a key")
+    assert "'openssl', 'pkey'" in done.stderr
+    assert done.returncode != 0
+    assert not list(job.assets.glob("*.json"))
+
+
 @needs_openssl_3
 @pytest.mark.parametrize(
     ("version", "feed", "package", "key", "why"),
     [
-        ("3.1.0", FEED, b"another file", PRIVATE, "is not the package in the feed"),
+        ("3.1.0", FEED, b"another file", PRIVATE, NOT_IN_THE_FEED),
+        ("3.1.0", FEED, PACKAGE[:-1] + b"x", PRIVATE, NOT_IN_THE_FEED),
+        ("3.1.0", feed_with(OLD), OLD, PRIVATE, "is ('LedFx', '3.0.0') inside"),
+        ("3.1.0", feed_with(OTHER), OTHER, PRIVATE, "is ('Other', '3.1.0') inside"),
         ("3.2.0", FEED, PACKAGE, PRIVATE, "Version is '3.1.0' instead of '3.2.0'"),
         ("3.1.0", feed_of(asset(), asset()), PACKAGE, PRIVATE, "2 full packages"),
         (
@@ -547,18 +649,28 @@ def test_the_release_job_signs_nothing_that_ledfx_would_refuse(
     assert not any(line in done.stderr for line in key.splitlines()[1:-1])
 
 
-def test_ledfx_takes_what_a_new_key_signs(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
-) -> None:
+@pytest.fixture
+def new_key(monkeypatch: pytest.MonkeyPatch) -> Callable[..., None]:
     monkeypatch.syspath_prepend(str(ROOT / "tools"))
+    return importlib.import_module("new_update_key").new_key
+
+
+@pytest.mark.parametrize("spare", [False, True])
+def test_ledfx_takes_what_a_new_key_signs(
+    new_key: Callable[..., None],
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    spare: bool,
+) -> None:
     private = tmp_path / "key a.pem"
-    importlib.import_module("new_update_key").new_key("a", private)
+    new_key("a", private, spare=spare)
 
     told = capsys.readouterr().out
     line = next(line for line in told.splitlines() if line.startswith('"a": '))
     public = b64decode(json.loads(f"{{{line}}}")["a"])
     secret = private.read_text()
     assert not any(part in told for part in secret.splitlines()[1:-1])
+    assert ("gh secret set" in told) is not spare
     if sys.platform != "win32":  # there the folder has the rights
         assert private.stat().st_mode & 0o777 == 0o600
 
@@ -570,16 +682,17 @@ def test_ledfx_takes_what_a_new_key_signs(
     assert package.sha256 == SHA256
 
 
-def test_a_key_is_never_made_in_the_repository_or_over_another(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+def test_a_key_goes_only_to_a_good_place(
+    new_key: Callable[..., None], tmp_path: Path
 ) -> None:
-    monkeypatch.syspath_prepend(str(ROOT / "tools"))
-    new_key = importlib.import_module("new_update_key").new_key
+    in_repository = ROOT / "tests" / "key.pem"
     with pytest.raises(SystemExit, match="can't be in the repository"):
-        new_key("a", ROOT / "tests" / "key.pem")
-    assert not (ROOT / "tests" / "key.pem").exists()
+        new_key("a", in_repository, spare=False)
+    assert not in_repository.exists()
+    with pytest.raises(SystemExit, match="There is no folder"):
+        new_key("a", tmp_path / "missing" / "key.pem", spare=False)
     other = tmp_path / "key.pem"
     other.write_text("another key")
     with pytest.raises(SystemExit, match="is there already"):
-        new_key("a", other)
+        new_key("a", other, spare=False)
     assert other.read_text() == "another key"
