@@ -3228,8 +3228,6 @@ class VirtualManager:
         pixels_to_take = virtual.segments if active else []
         with self._making_way_for(virtual, pixels_to_take):
             virtual.active = active
-        if active:
-            self._store_those_off_for_good()
         return virtual
 
     def patch(self, virtual_id: VirtualId, changes: VirtualChanges) -> Virtual:
@@ -5305,6 +5303,14 @@ class VirtualManager:
             for start, end in ranges_of_one.get(device.id, [])
         )
 
+    def store_which_run(self) -> None:
+        """A silence has put back what was lit before it, one light after the
+        other: store which of them run after a restart."""
+        assert_loop_thread(self._ledfx.loop)
+        for virtual in self.values():
+            self._store_that_it_runs(virtual)
+        self._store_those_off_for_good()
+
     def _store_those_off_for_good(self) -> None:
         """Store the virtuals that are off for another one as off: at a restart
         they would start again, also if that one is off by then. Those that are off
@@ -5318,7 +5324,7 @@ class VirtualManager:
             if off_because is None or entry is None or entry.active is False:
                 continue
             shown_instead = self.lasting_effect(VirtualId(off_because.by_virtual_id))
-            if shown_instead is None or not shown_instead.runs_unstored:
+            if shown_instead is not None and not shown_instead.runs_unstored:
                 entry.active = False
                 self._ledfx.config_store.request_save()
 
@@ -5330,10 +5336,12 @@ class VirtualManager:
             virtual.off_because = self._why_off(virtual, in_the_way[0])
 
     def _store_that_it_runs(self, virtual: Virtual) -> None:
-        """It runs again by itself, and can be stored as off for another virtual
-        (_store_those_off_for_good)."""
-        entry = virtual.entry
-        if virtual.active and entry is not None and entry.active is False:
+        """If it does. It can run again by itself, and still be stored as off for
+        another virtual (_store_those_off_for_good)."""
+        effect, entry = virtual.running_effect, virtual.entry
+        if not virtual.active or effect is None or effect.runs_unstored:
+            return
+        if entry is not None and entry.active is False:
             entry.active = True
             self._ledfx.config_store.request_save()
 
@@ -5423,8 +5431,7 @@ class VirtualManager:
         except RuntimeError:
             _LOGGER.exception("Could not run virtual %s again", virtual.log_name)
             return
-        if not virtual.running_effect.runs_unstored:
-            self._store_that_it_runs(virtual)
+        self._store_that_it_runs(virtual)
 
     def _pause_virtuals_in_the_way(
         self, virtual: Virtual, segments: Sequence[Segment]

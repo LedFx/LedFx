@@ -160,6 +160,9 @@ class _VirtualManager:
     def lasting_off_because(self, _virtual_id: str) -> None:
         return None
 
+    def store_which_run(self) -> None:
+        pass
+
     def set_runtime_active(
         self, virtual_id: str, active: bool, *, off_because: OffBecause | None = None
     ) -> None:

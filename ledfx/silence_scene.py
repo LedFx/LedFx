@@ -646,6 +646,7 @@ class SilenceSceneController:
             for virtual in changed_since:
                 if not virtual.active:  # one that came back took its pixels
                     self._ledfx.virtuals.set_runtime_active(virtual.id, True)
+        self._ledfx.virtuals.store_which_run()
         return complete
 
     def _restore_effect(

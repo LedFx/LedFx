@@ -1,17 +1,25 @@
 """What a restart shows is what was lit before: of lights that share LEDs, one
 that is off because another took its place stays off."""
 
+import asyncio
 from collections.abc import Iterator
+from pathlib import Path
 from unittest.mock import MagicMock
 
 import pytest
 
 from ledfx.configuration.fields import VirtualId
-from ledfx.configuration.models import Scene, Segment
+from ledfx.configuration.models import Scene, Segment, SilenceSceneConfig
+from ledfx.playlists import PlaylistManager
 from ledfx.scenes import SceneManager
+from ledfx.silence_scene import SilenceSceneController
 from ledfx.virtuals import OffBecause, VirtualChanges
 from tests.api_v2.virtuals_client import IDS
-from tests.test_utilities.virtuals_core import add_virtual, running_core
+from tests.test_utilities.virtuals_core import (
+    add_virtual,
+    deliver_events,
+    running_core,
+)
 
 # Two parts of the strip and the whole of it, as a group has the LEDs of others.
 # The first group comes before its parts in the config, the last one after them.
@@ -163,20 +171,126 @@ def test_a_restart_in_a_pause(ledfx: MagicMock) -> None:
     assert lit(ledfx) == set()
 
 
-def test_a_light_started_in_a_silence_gets_its_place_back(ledfx: MagicMock) -> None:
-    """As SilenceSceneManager puts back what was there before, and then the light
-    that somebody started since."""
-    start(ledfx, LAST_GROUP)
-    before = ledfx.virtuals.lasting_effect(LAST_GROUP)
-    ledfx.virtuals.clear_effect(LAST_GROUP, store=False)
+# ---- a silence ----
+
+
+async def settle() -> None:
+    """What was started runs, and its events are delivered."""
+    for _ in range(8):
+        await asyncio.sleep(0)
+
+
+async def the_music_stops(
+    ledfx: MagicMock, tmp_path: Path, *, scene: VirtualId | None = None
+) -> SilenceSceneController:
+    """The timeout is over too. scene is the light that the silence scene starts;
+    without one all goes dark."""
+    on = {"action": "activate", "type": "single_color", "config": {"color": "red"}}
+    if scene is not None:
+        ledfx.config.scenes = {
+            "scn_n1ght00000": Scene.model_validate(
+                {"name": "Night", "virtuals": {scene: on}}
+            )
+        }
+    ledfx.config.silence_scene = SilenceSceneConfig.model_validate(
+        {
+            "enabled": True,
+            "scene_id": None if scene is None else "scn_n1ght00000",
+            "timeout_seconds": 60,
+        }
+    )
+    ledfx.config_dir = str(tmp_path)
+    ledfx.audio_service = MagicMock()
+    ledfx.audio_service.measured_volume.return_value = None
+    ledfx.scenes = SceneManager(ledfx)
+    ledfx.playlists = PlaylistManager(ledfx)
+    deliver_events(ledfx)
+    controller = SilenceSceneController(ledfx)
+    ledfx.silence_scene = controller
+    controller.start_monitoring()
+    controller.report_volume(0.0)
+    await settle()
+    controller._cancel_timer()
+    controller._timeout_elapsed()
+    await finished(controller)
+    assert controller.state == "silence_active"
+    return controller
+
+
+async def the_music_plays_again(controller: SilenceSceneController) -> None:
+    controller.report_volume(1.0)
+    await settle()
+    await finished(controller)
+    assert controller.state == "normal"
+    controller.stop_monitoring()
+
+
+async def finished(controller: SilenceSceneController) -> None:
+    if controller._operation is not None:
+        await controller._operation
+    await settle()
+
+
+async def test_lights_that_a_silence_scene_put_out(
+    ledfx: MagicMock, tmp_path: Path
+) -> None:
+    """They come back one after the other, from under one that has all their LEDs."""
+    start(ledfx, LEFT, RIGHT)
+    controller = await the_music_stops(ledfx, tmp_path, scene=FIRST_GROUP)
+    assert lit(ledfx) == {FIRST_GROUP}
+    await the_music_plays_again(controller)
+    assert lit(ledfx) == {LEFT, RIGHT}
+
+    restart(ledfx)
+
+    assert lit(ledfx) == {LEFT, RIGHT}
+
+
+@pytest.mark.parametrize("group", [FIRST_GROUP, LAST_GROUP])
+async def test_a_light_that_somebody_started_in_a_silence(
+    ledfx: MagicMock, tmp_path: Path, group: VirtualId
+) -> None:
+    """It takes the place of the one that was lit before."""
+    start(ledfx, group)
+    controller = await the_music_stops(ledfx, tmp_path)
     start(ledfx, LEFT)
-    ledfx.virtuals.bring_back_effect(LAST_GROUP, before, run=True)
-    ledfx.virtuals.set_runtime_active(LEFT, True)
+    await settle()
+    await the_music_plays_again(controller)
     assert lit(ledfx) == {LEFT}
 
     restart(ledfx)
 
     assert lit(ledfx) == {LEFT}
+
+
+async def test_the_cover_of_a_song_comes_back_after_a_silence(
+    ledfx: MagicMock, tmp_path: Path
+) -> None:
+    """A restart forgets the cover, also when another light came back before it."""
+    start(ledfx, FIRST_GROUP, MATRIX)
+    ledfx.virtuals.set_effect(RIGHT, "rainbow", None, store=False)
+    controller = await the_music_stops(ledfx, tmp_path)
+    await the_music_plays_again(controller)
+    assert lit(ledfx) == {RIGHT, MATRIX}
+
+    restart(ledfx)
+
+    assert lit(ledfx) == {FIRST_GROUP, MATRIX}
+
+
+async def test_a_light_switched_off_in_a_silence_that_comes_back(
+    ledfx: MagicMock, tmp_path: Path
+) -> None:
+    start(ledfx, LEFT)
+    controller = await the_music_stops(ledfx, tmp_path, scene=MATRIX)
+    ledfx.virtuals.set_active(LEFT, False)
+    await settle()
+    await the_music_plays_again(controller)
+    assert ledfx.virtuals.get_or_raise(LEFT).active
+
+    restart(ledfx)
+
+    assert ledfx.virtuals.get_or_raise(LEFT).active
 
 
 # ---- what is only for a while ----
