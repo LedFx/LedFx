@@ -65,6 +65,59 @@ def test_an_equalizer_bar_is_as_tall_as_its_volume(
     assert lit.tolist() == [False] * (8 - lit_rows) + [True] * lit_rows
 
 
+@pytest.mark.parametrize("center", [False, True])
+@pytest.mark.parametrize("power_gradient", POWER_GRADIENTS)
+def test_an_equalizer_bar_on_a_strip_is_as_bright_as_its_volume(
+    effects: MatrixEffects, power_gradient: str, center: bool
+) -> None:
+    effect = effects.start(
+        Equalizer2d,
+        1,
+        32,
+        power_gradient=power_gradient,
+        center=center,
+        gradient="#ffffff",
+        bands=4,
+    )
+    effect.r = np.repeat([0.0, 0.2, 0.6, 1.0], 8)
+
+    (row,) = drawn(effect)
+
+    np.testing.assert_allclose(row[:, 0], np.repeat([0, 51, 153, 255], 8), atol=1)
+
+
+def test_an_equalizer_bar_on_a_strip_grows_out_of_the_background(
+    effects: MatrixEffects,
+) -> None:
+    effect = effects.start(
+        Equalizer2d,
+        1,
+        32,
+        gradient="#ff0000",
+        background_color="#0000ff",
+        background_mode="overwrite",
+        bands=4,
+    )
+    effect.r = np.repeat([0.0, 0.2, 0.6, 1.0], 8)
+
+    (row,) = drawn(effect)
+
+    np.testing.assert_allclose(
+        row[::8], [[0, 0, 255], [51, 0, 204], [153, 0, 102], [255, 0, 0]], atol=1
+    )
+
+
+def test_a_silent_equalizer_on_a_strip_leaves_the_test_pattern(
+    effects: MatrixEffects,
+) -> None:
+    effect = effects.start(Equalizer2d, 1, 32, test=True)
+    effect.r = np.zeros(32)
+
+    (row,) = drawn(effect)
+
+    assert len(np.unique(row, axis=0)) > 1
+
+
 @pytest.mark.parametrize(("volume", "bar"), [(0.25, 2), (0.5, 4), (1.0, 8)])
 def test_stretch_puts_the_whole_gradient_on_each_equalizer_bar(
     effects: MatrixEffects, volume: float, bar: int

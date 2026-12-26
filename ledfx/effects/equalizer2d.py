@@ -492,6 +492,21 @@ class Equalizer2d(Twod, GradientEffect):
 
         self._draw_normal_peaks()
 
+    def draw_one_row(self):
+        """On a strip a bar has no room to grow, so it gets brighter instead."""
+        if self.power_gradient in ("Progressive", "Stretch"):
+            colors = [self.get_gradient_color(0)] * self.bands  # a bar's lowest row
+        else:
+            colors = self.bar_colors
+        row = np.array(self.matrix, dtype=float)
+        for (start, end), color, volume in zip(
+            self.bandsx, colors, self.volumes[: self.bands], strict=True
+        ):
+            leds = row[0, start : end + 1]
+            leds += (np.array(color) - leds) * volume
+        self.matrix.paste(Image.fromarray(row.astype(np.uint8)))
+        self._draw_normal_peaks()
+
     def draw(self):
         # note we are leaving all math in float space until it gets clipped
         # down to int by Image draw functions
@@ -506,6 +521,8 @@ class Equalizer2d(Twod, GradientEffect):
                 self.draw_ring_progressive()
             else:
                 self.draw_ring()
+        elif self.r_height == 1:
+            self.draw_one_row()
         elif self.power_gradient in ("Progressive", "Stretch"):
             self.draw_normal_progressive()
         else:
