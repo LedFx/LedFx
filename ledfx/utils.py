@@ -1921,10 +1921,10 @@ def log_packages():
         python_implementation(),
     )
     _LOGGER.debug("Packages")
-    dists = list(metadata.distributions())
-    dists.sort(key=lambda x: x.metadata["name"])
-    for dist in dists:
-        _LOGGER.debug("%s : %s", dist.metadata["name"], dist.version)
+    # One that pip left half removed has no name.
+    named = [dist for dist in metadata.distributions() if "Name" in dist.metadata]
+    for dist in sorted(named, key=lambda dist: dist.name):
+        _LOGGER.debug("%s : %s", dist.name, dist.version)
 
 
 # pre stuff this to prevent per frame
