@@ -1,17 +1,9 @@
-import type { APIRequestContext, Page } from '@playwright/test';
+import type { APIRequestContext } from '@playwright/test';
 import { pasted } from './fixtures/clipboard';
 import { faults } from './fixtures/faults';
 import { expect, read, test } from './fixtures/ledfx';
+import { online } from './fixtures/online';
 
-// The tests run LedFx with --offline, where it sends nothing and the page doesn't ask.
-async function online(page: Page, request: APIRequestContext) {
-	const system = await read(request, '/api/v2/system');
-	await page.route('**/api/v2/system', (route) =>
-		route.request().method() === 'GET'
-			? route.fulfill({ json: { ...system, offline: false } })
-			: route.continue()
-	);
-}
 const stored = async (request: APIRequestContext) =>
 	(await read(request, '/api/v2/config')).crash_reports;
 
