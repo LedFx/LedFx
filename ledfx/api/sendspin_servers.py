@@ -70,10 +70,8 @@ class SendspinServersEndpoint(RestEndpoint):
                 data.get("client_name", DEFAULT_CLIENT_NAME),
             )
         except Invalid as err:
-            _LOGGER.warning(
-                "POST /api/sendspin/servers: invalid server_url: %s", err.detail
-            )
-            return await self.invalid_request(err.detail)
+            _LOGGER.warning("POST /api/sendspin/servers: invalid server_url: %s", err)
+            return await self.invalid_request(str(err))
         except Conflict:
             _LOGGER.warning(
                 "POST /api/sendspin/servers: server '%s' already exists",

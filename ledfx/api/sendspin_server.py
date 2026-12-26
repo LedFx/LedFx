@@ -45,9 +45,9 @@ class SendspinServerEndpoint(RestEndpoint):
             _LOGGER.warning(
                 "PUT /api/sendspin/servers/%s: invalid server_url: %s",
                 server_id,
-                err.detail,
+                err,
             )
-            return await self.invalid_request(err.detail)
+            return await self.invalid_request(str(err))
         except ValidationError as err:
             return await self.validation_error(err)
 

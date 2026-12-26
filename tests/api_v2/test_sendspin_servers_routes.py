@@ -68,7 +68,7 @@ async def test_add(v2_client: Client) -> None:
 
 @pytest.mark.parametrize(
     "url",
-    ["", "http://192.0.2.7/", "ws:///sendspin", "ws://192.0.2.7:99999/", f" {URL}", 5],
+    ["", "http://192.0.2.7/", "ws:///sendspin", "ws://192.0.2.7:99999/", f"{URL} x", 5],
 )
 async def test_a_bad_url_is_a_422(v2_client: Client, url: object) -> None:
     before = core_of(v2_client).config.model_dump()
@@ -80,6 +80,25 @@ async def test_a_bad_url_is_a_422(v2_client: Client, url: object) -> None:
         assert [e["loc"] for e in problem["errors"]] == [["body", "server_url"]]
     assert core_of(v2_client).config.model_dump() == before
     assert told(v2_client) == []
+
+
+async def test_spaces_around_a_url_are_left_out(v2_client: Client) -> None:
+    typed = f" {URL}\n"
+    added = await v2_client.post(SERVERS, json={"name": "Den", "server_url": typed})
+    assert (added.status, (await added.json()).get("server_url")) == (201, URL)
+    changed = await v2_client.patch(KITCHEN, json={"server_url": typed})
+    assert (changed.status, (await changed.json()).get("server_url")) == (200, URL)
+
+
+@pytest.mark.parametrize("url", ["192.0.2.7", "192.0.2.7:8927", "http://192.0.2.7/"])
+async def test_a_url_without_ws_is_told_what_it_looks_like(
+    v2_client: Client, url: str
+) -> None:
+    resp = await v2_client.post(SERVERS, json={"name": "Office", "server_url": url})
+    problem = await expect_problem(resp, 422, "validation")
+    assert problem["errors"][0]["msg"] == (
+        "The address starts with ws:// or wss://, as in ws://music.local:8927/sendspin."
+    )
 
 
 async def test_a_refused_url_is_not_repeated(
