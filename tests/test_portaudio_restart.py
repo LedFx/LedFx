@@ -5,8 +5,11 @@ only a core that runs may restart it, nothing opens a stream meanwhile, and
 the device list can be read all the time.
 """
 
+import ctypes
+import sys
 import threading
 from collections.abc import Callable
+from types import SimpleNamespace
 from unittest.mock import MagicMock
 
 import pytest
@@ -52,6 +55,62 @@ def on_a_thread(work: Callable[[], object]) -> threading.Thread:
     thread = threading.Thread(target=work, daemon=True)
     thread.start()
     return thread
+
+
+class FakeCom:
+    """Windows' COM, which a thread has once it asked for it."""
+
+    def __init__(self) -> None:
+        self.asked_by: list[int] = []
+
+    def CoInitializeEx(self, _reserved: None, _kind: int) -> int:
+        is_first = threading.get_ident() not in self.asked_by
+        self.asked_by.append(threading.get_ident())
+        return 0 if is_first else 1
+
+    def CoUninitialize(self) -> None:
+        self.asked_by.remove(threading.get_ident())
+
+
+def test_an_input_opens_at_the_first_try_on_any_thread(
+    portaudio: FakePortAudio, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """On Windows, PortAudio starts a stream only on a thread that has COM."""
+    com = FakeCom()
+    monkeypatch.setattr(sys, "platform", "win32")
+    monkeypatch.setattr(ctypes, "windll", SimpleNamespace(ole32=com), raising=False)
+
+    def start(_: FakeStream) -> None:
+        if threading.get_ident() not in com.asked_by:
+            raise portaudio.PortAudioError("Unanticipated host error")
+
+    monkeypatch.setattr(FakeStream, "start", start)
+    core = a_core(always_on=False, audio=MICROPHONE)
+
+    on_a_thread(lambda: listen(core)).join(timeout=10)
+
+    assert open_devices(portaudio) == ["mic"]
+    assert len(portaudio.streams) == 1
+    assert com.asked_by == []
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="COM is Windows'")
+def test_windows_gives_com_to_the_thread() -> None:
+    ole32 = ctypes.windll.ole32 if sys.platform == "win32" else FakeCom()
+    already_there: list[bool] = []
+
+    def ask() -> None:
+        already_there.append(ole32.CoInitializeEx(None, 2) == 1)
+        ole32.CoUninitialize()
+
+    def work() -> None:
+        ask()
+        with audio_module.com_on_this_thread():
+            ask()
+        ask()
+
+    on_a_thread(work).join(timeout=10)
+    assert already_there == [False, True, False]
 
 
 def test_the_devices_can_be_read_while_portaudio_restarts(

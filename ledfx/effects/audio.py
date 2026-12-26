@@ -1,7 +1,9 @@
 import asyncio
+import ctypes
 import logging
 import math
 import queue
+import sys
 import threading
 import time
 import timeit
@@ -158,6 +160,22 @@ def _logged_at_debug(*levels: int) -> Generator[None, None, None]:
         yield
     finally:
         _LOGGER.removeFilter(lower)
+
+
+@contextmanager
+def com_on_this_thread() -> Generator[None, None, None]:
+    """Let PortAudio start a stream on this thread, on Windows. It can start a WASAPI
+    one only on a thread that has COM, and gives it only to the one that started
+    PortAudio itself. LedFx opens each stream on another."""
+    ole32 = ctypes.windll.ole32 if sys.platform == "win32" else None
+    apartment_threaded = 2  # as PortAudio asks for it
+    # Negative: the thread has it already, of another kind.
+    is_given = ole32 and ole32.CoInitializeEx(None, apartment_threaded) >= 0
+    try:
+        yield
+    finally:
+        if ole32 and is_given:
+            ole32.CoUninitialize()
 
 
 # The shelf's corners in pre_emphasis_filter.
@@ -1375,7 +1393,8 @@ class AudioInputSource:
             if dev_idx is None or self._ledfx.stopping:
                 return False
             try:
-                open_audio_stream(dev_idx)
+                with com_on_this_thread():
+                    open_audio_stream(dev_idx)
                 if not self._ledfx.stopping:
                     update_device_tracking(dev_idx)
                 return True
