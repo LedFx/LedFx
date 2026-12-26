@@ -112,6 +112,13 @@ class TestHeader:
         with pytest.raises(ProtocolError):
             protocol.decode_header(raw)
 
+    def test_takes_the_largest_message_that_snapcast_allows(self) -> None:
+        raw = protocol.HEADER.pack(2, 0, 0, 0, 0, 0, 0, 1_000_000)
+        assert protocol.decode_header(raw).size == 1_000_000
+        raw = protocol.HEADER.pack(2, 0, 0, 0, 0, 0, 0, 1_000_001)
+        with pytest.raises(ProtocolError):
+            protocol.decode_header(raw)
+
 
 class TestPayloads:
     def test_hello(self):
@@ -184,7 +191,15 @@ class TestFormats:
         fmt = protocol.parse_wav_header(_wav_header(44100, 24, 2))
         assert fmt == protocol.PcmFormat(44100, 24, 2)
 
-    @pytest.mark.parametrize(("rate", "channels"), [(0, 2), (48000, 0), (500_000, 2)])
+    @pytest.mark.parametrize("rate", [8000, 44100, 192_000, 384_000])
+    def test_rates_that_are_read(self, rate: int) -> None:
+        fmt = protocol.PcmFormat(rate, 16, 2)
+        assert protocol.parse_wav_header(_wav_header(rate, 16, 2)) == fmt
+        assert protocol.parse_flac_header(_flac_header(rate, 16, 2)) == fmt
+
+    @pytest.mark.parametrize(
+        ("rate", "channels"), [(0, 2), (50, 2), (7999, 2), (48000, 0), (500_000, 2)]
+    )
     def test_wav_header_that_cannot_be(self, rate: int, channels: int) -> None:
         with pytest.raises(protocol.ProtocolError):
             protocol.parse_wav_header(_wav_header(rate, 16, channels))

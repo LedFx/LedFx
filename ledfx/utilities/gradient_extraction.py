@@ -88,11 +88,6 @@ WHITE_REPLACE_MIN_V = (
 # === Background cluster detection (minimal additions) =========================
 # Detect any dominant background color (>50% frequency) to trigger interleaved banding
 BACKGROUND_CLUSTER_THRESHOLD = 0.50
-# Legacy thresholds kept for accent masking (only works for dark backgrounds)
-BG_DARK_V = (
-    0.16  # Value below which colors are considered "dark" enough to be background
-)
-BG_LOW_S = 0.18  # Saturation below which colors are "background-ish" if also dark
 
 # === Accent masking (minimal additions) =======================================
 # When a background cluster exists, remove “background-ish” pixels before quantize

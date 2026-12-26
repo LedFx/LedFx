@@ -3,7 +3,7 @@ them, and takes them back later. What runs goes on meanwhile, with its previews.
 
 import asyncio
 import time
-from collections.abc import Callable, Coroutine, Iterator, Mapping
+from collections.abc import Coroutine, Iterator, Mapping
 from unittest.mock import MagicMock
 
 import numpy as np
@@ -23,6 +23,7 @@ from tests.test_utilities.device_output import settle, wait_for_sends
 from tests.test_utilities.virtuals_core import (
     add_virtual,
 )
+from tests.test_utilities.waiting import until
 
 SOLID: Mapping[str, object] = {"type": "single_color", "config": {}}
 
@@ -50,12 +51,6 @@ async def open_strip(kind: type[SerialStrip]) -> SerialStrip:
     device.activate()
     await settle(device)
     return device
-
-
-async def until(condition: Callable[[], bool]) -> None:
-    async with asyncio.timeout(5):
-        while not condition():
-            await asyncio.sleep(0.005)
 
 
 def frame(number: float) -> NDArray[np.float64]:

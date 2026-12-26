@@ -5,6 +5,14 @@ import { getLocale } from './paraglide/runtime.js';
 /** "A, B and C", as the language does it. */
 export const inWords = (names: string[]) => new Intl.ListFormat(written()).format(names);
 
+/** The first names, in quotation marks, and how many more there are: “A”, “B” and 2 more. */
+export function firstNames(names: readonly string[], most: number): string {
+	const shown = names.slice(0, most).map((name) => m.shared_quoted({ name }));
+	const rest = names.length - shown.length;
+	if (rest > 0) shown.push(m.shared_and_more({ count: rest }));
+	return inWords(shown);
+}
+
 /** Our English is British: no comma before "and". */
 const written = () => (getLocale() === 'en' ? 'en-GB' : getLocale());
 
@@ -26,6 +34,10 @@ export const listed = (names: string[]) => names.join(', ');
 /** For lists that people read: "Strip 2" comes before "Strip 10". */
 export const byName = (a: { name: string }, b: { name: string }) =>
 	a.name.localeCompare(b.name, undefined, { numeric: true });
+
+/** What a select offers: each by its name, in that order, for its id. */
+export const optionsByName = <Id extends string>(items: readonly { id: Id; name: string }[]) =>
+	items.toSorted(byName).map(({ id, name }) => ({ value: id, label: name }));
 
 /** LedFx sees "Calm" and "calm " as one name. */
 export const isSameName = (a: string, b: string) =>

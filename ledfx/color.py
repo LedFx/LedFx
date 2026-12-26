@@ -12,7 +12,6 @@ from ledfx.fsutil import escape_half_an_emoji
 from ledfx.messages import BadValue, Message
 
 _LOGGER = logging.getLogger(__name__)
-RGBA = namedtuple("RGBA", ("red", "green", "blue", "alpha"), defaults=(255,))
 RGB = namedtuple("RGB", ("red", "green", "blue"))
 
 

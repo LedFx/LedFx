@@ -371,8 +371,6 @@ class Device(BaseRegistry, Generic[OutputT]):
         self._was_sent_a_frame = False
         # The next try of a take_back that a send held up. Loop only.
         self._taking_back: asyncio.TimerHandle | None = None
-        self._silence_start = None
-        self._device_type = ""
         # How many times turn_unused_pixels_black blacked out lit pixels, and
         # how many of those the last frame sent by update_pixels included.
         self._blackouts = 0
@@ -394,7 +392,6 @@ class Device(BaseRegistry, Generic[OutputT]):
         self._deleted = False  # see mark_deleted
         # Nobody knows it yet, and nobody will if adding it fails.
         self.is_being_added = False
-        # Whether _prepare succeeded, so _connect may run.
         # Advanced by _prepare_again: what _prepare found out is out of
         # date (a new address).
         self._probe_generation = Generation()
@@ -2285,12 +2282,6 @@ class DeviceManager(RegistryLoader[Device]):
         self._black_frames.stop()
         for device in self.values():
             device.deactivate()
-
-    def get_device(self, device_id):
-        for device in self.values():
-            if device_id == device.id:
-                return device
-        return None
 
     def get_or_raise(self, device_id: DeviceId) -> Device:
         """The device; NotFound when there is none, and Conflict when it is

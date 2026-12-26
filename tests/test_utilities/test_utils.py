@@ -105,7 +105,7 @@ class HTTPSession:
         ),
     ):
         """
-        Initialize the RetrySession object.
+        Initialize the HTTPSession object.
 
         Args:
             retries (int): The maximum number of retries for a request. Default is 5.

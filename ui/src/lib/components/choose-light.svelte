@@ -5,7 +5,7 @@
 	import { Label } from '$lib/components/ui/label';
 	import { m } from '$lib/paraglide/messages.js';
 	import { useLedFx } from '$lib/state/ledfx.svelte';
-	import { byName } from '$lib/text';
+	import { optionsByName } from '$lib/text';
 	import ConfirmDialog from './confirm-dialog.svelte';
 
 	interface Props {
@@ -25,9 +25,7 @@
 
 	let chosen = $state<VirtualId>();
 	const id = $derived(chosen ?? (light && ledfx.virtual(light)?.id));
-	const options = $derived(
-		ledfx.virtuals.toSorted(byName).map(({ id, name }) => ({ value: id, label: name }))
-	);
+	const options = $derived(optionsByName(ledfx.virtuals));
 </script>
 
 <ConfirmDialog

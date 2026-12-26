@@ -939,7 +939,7 @@ class TestRegressionGuards:
     )
     @patch.object(AudioInputSource, "default_device_index", return_value=0)
     def test_schema_allows_extra_keys(self, mock_default, mock_valid, mock_devices):
-        """#32: ALLOW_EXTRA still works — other audio config fields not lost."""
+        """#32: other audio config fields are not lost."""
         config = validate_dict(
             AudioInputConfig,
             {"audio_device": 17, "custom_field": "preserved"},

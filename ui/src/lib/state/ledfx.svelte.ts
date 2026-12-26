@@ -54,7 +54,7 @@ import type { Available } from '$lib/layout/change';
 import type { Sources } from '$lib/components/schema-form/sources';
 import { Previews } from '$lib/preview/previews';
 import { parseFields, type Field } from '$lib/schema/fields';
-import { byName } from '$lib/text';
+import { optionsByName } from '$lib/text';
 import { Presets } from './presets.svelte';
 import { CHANGES, readingAfter } from './changes';
 import { connection } from './connection.svelte';
@@ -431,12 +431,10 @@ export class LedFx {
 
 	/** What a setting can refer to, by name. */
 	get sources(): Sources {
-		const named = (items: { id: string; name: string }[]) =>
-			items.toSorted(byName).map(({ id, name }) => ({ value: id, label: name }));
 		return {
-			virtuals: named(this.virtuals),
-			scenes: named(this.scenes),
-			playlists: named(this.playlists)
+			virtuals: optionsByName(this.virtuals),
+			scenes: optionsByName(this.scenes),
+			playlists: optionsByName(this.playlists)
 		};
 	}
 

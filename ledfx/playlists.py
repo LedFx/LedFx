@@ -15,9 +15,10 @@ import time
 from collections.abc import Callable
 from contextlib import nullcontext
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, TypedDict
+from typing import TYPE_CHECKING, Annotated
 
-from pydantic import JsonValue, ValidationError
+from pydantic import Field, JsonValue, SkipValidation, ValidationError
+from typing_extensions import TypedDict
 
 from ledfx.configuration.fields import EnumSource, LiveIds, PlaylistId, SceneId
 from ledfx.configuration.models import (
@@ -53,18 +54,22 @@ _LOGGER = logging.getLogger(__name__)
 
 
 class PlaylistRecoveryCheckpoint(TypedDict, total=False):
+    """A playlist that plays, as the silence scene's journal keeps it. Read back,
+    it is checked against these types; SkipValidation marks what is not checked."""
+
     active: bool
-    paused: JsonValue  # not checked when a journal is read
+    paused: Annotated[JsonValue, SkipValidation]
     playlist_id: str
-    index: int
-    order: list[int]
-    runtime_items: list[dict[str, object]]
-    mode_override: PlaylistMode | None
-    timing_override: dict[str, object] | None
-    effective_duration_ms: JsonValue  # not checked when a journal is read
-    remaining_ms: int | None
-    remaining_for_order_pos: int
-    playlist: dict[str, object]
+    index: Annotated[int, Field(ge=0)]
+    order: list[Annotated[int, Field(ge=0)]]
+    runtime_items: Annotated[list[dict[str, object]], Field(min_length=1)]
+    mode_override: Annotated[PlaylistMode | None, SkipValidation]
+    timing_override: Annotated[dict[str, object] | None, SkipValidation]
+    effective_duration_ms: Annotated[JsonValue, SkipValidation]
+    remaining_ms: Annotated[int, Field(ge=0)] | None
+    remaining_for_order_pos: Annotated[int, SkipValidation]
+    # restore_checkpoint checks it, with the items.
+    playlist: Annotated[dict[str, object], SkipValidation]
 
 
 @dataclass(frozen=True)

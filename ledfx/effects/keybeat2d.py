@@ -474,8 +474,8 @@ class Keybeat2d(Twod, GifBase):
         # Teleplot.send(f"min_found:{1 if self.min_vol_found_in_last_beat else 0}")
 
     def overlay(self, beat_kick, skip_beat):
-        # add beat timestamps to the rolling window beat_list
-        # use len of beat_list as bpm
+        # add beat timestamps to the rolling window beat_times
+        # use len of beat_times as bpm
         if beat_kick:
             self.beat_times.append(self.now)
             color = (255, 255, 255)
@@ -492,7 +492,7 @@ class Keybeat2d(Twod, GifBase):
         ]
 
         # lets graph directly into the draw space
-        # loop through beat_list and draw a dot for each beat
+        # loop through beat_f_times and draw a dot for each beat
         # start at the last entry and work backwards
         graph_s = 9
         graph_h = min(self.r_height - 9, 32)

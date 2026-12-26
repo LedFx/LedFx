@@ -298,26 +298,10 @@ class GameOfLifeVisualiser(Twod):
 
 class GameOfLife:
     """
-    Represents the Game of Life simulation.
+    The cells of the Game of Life, and the last boards.
 
-    Attributes:
-        board_history (list): A list to store the history of the game boards.
-        board_size (array): the board height and width
-        board (np array): the matrix that stores cell values
-        last_history_clear (time): the time of the last history clear
-
-    Methods:
-        initialize_board(): Initializes the game board with random cell states.
-        step_board(board): Performs one step of the game simulation.
-        board_is_dead(): Checks if the game board has reached a dead state.
-        board_is_oscillating(lookback_generations): Checks if the game board is oscillating.
-        update_image_with_board(image, board): Updates the image with the current game board.
-        cleanup_board_history(): Clears the history of the game boards.
-        add_glider(board): Generates a glider somewhere on the board.
-        add_blinker(board): Generates a blinker somewhere on the board.
-        add_toad(board): Generates a toad somewhere on the board.
-        add_beacon(board): Generates a beacon somewhere on the board.
-        add_random_entity(board): Generates a random entity on the board.
+    The boards in board_history tell when the game came to a stop:
+    check_board_life and check_board_oscillating then begin with a new one.
     """
 
     def __init__(self, height, width, depth):

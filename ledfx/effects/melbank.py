@@ -370,7 +370,7 @@ class Melbank:
         peaks = np.max(coeffs, axis=-1)
         changed = False
         # Normalize the filterbank triangles to a consistent height, the
-        # default coeffs (for types other than legacy) will be normalized
+        # default coeffs (for types other than these three) will be normalized
         # by the triangles area which results in an uneven melbank.
         # An empty band has a peak of 0 and is left alone, not divided into NaN.
         if self._config.coeffs_type not in (
@@ -394,16 +394,6 @@ class Melbank:
             changed = True
         if changed:
             self.filterbank.set_coeffs(coeffs)
-
-        # Find the indexes for each of the frequency ranges
-        self.lows_index = self.mids_index = self.highs_index = 1
-        for i in range(len(self.melbank_frequencies)):
-            if self.melbank_frequencies[i] < FREQUENCY_RANGES_SIMPLE[LOWS_RANGE].max:
-                self.lows_index = i + 1
-            elif self.melbank_frequencies[i] < FREQUENCY_RANGES_SIMPLE[MIDS_RANGE].max:
-                self.mids_index = i + 1
-            elif self.melbank_frequencies[i] < FREQUENCY_RANGES_SIMPLE[HIGH_RANGE].max:
-                self.highs_index = i + 1
 
         # Build up some of the common filters
         self.mel_gain = ExpFilter(alpha_decay=0.01, alpha_rise=0.99)
@@ -551,7 +541,7 @@ class Melbanks:
         # set up the melbanks
         self.melbank_processors = []
 
-        if not self.melbank_collection:  # if melbank_configs is empty
+        if not self.melbank_collection:
             for i, freq in enumerate(self.melbanks_config.max_frequencies):
                 melbank_config = {
                     **self.DEFAULT_MELBANK_CONFIG,
@@ -565,7 +555,7 @@ class Melbanks:
                     {"id": f"melbank-{i}", "config": melbank_config}
                 )
                 _LOGGER.debug("Melbank %s created from default config.", i)
-        else:  # if melbank_configs is not empty
+        else:
             for melbank in self.melbank_collection:
                 melbank_id = melbank["id"]
                 # Load the individual melbank config
