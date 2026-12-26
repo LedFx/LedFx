@@ -217,6 +217,9 @@ class LedFxCore:
         self.client_log = ClientLog()
         self.events = Events(self)
         self.setup_visualisation_events()
+        self.config_store.when_not_saved_changes(
+            lambda: self.events.fire_event(ResourceChangedEvent(Resource.SYSTEM, None))
+        )
         self.events.add_listener(
             self.handle_base_configuration_update, Event.BASE_CONFIG_UPDATE
         )

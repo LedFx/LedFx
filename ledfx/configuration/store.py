@@ -3,6 +3,7 @@
 import asyncio
 import contextlib
 import datetime
+import errno
 import glob
 import json
 import logging
@@ -11,7 +12,7 @@ import shutil
 import stat
 import tempfile
 import threading
-from collections.abc import Collection, Generator, Iterable, Mapping
+from collections.abc import Callable, Collection, Generator, Iterable, Mapping
 from pathlib import Path
 
 from ledfx.configuration.half_emoji import json_dump
@@ -45,10 +46,10 @@ _NOT_OF_LEDFX = Message(
 )
 QUARANTINE_FILE_NAME = "config.quarantine.jsonl"
 SAVE_DELAY_SECONDS = 1.0
-# The least time from one save to the next. While somebody moves a fader, a change
-# is saved this late at most. Each save writes the whole file, which can be hundreds
-# of KB: once a second, an automation that never rests would wear out a Raspberry
-# Pi's SD card.
+# The least time from one save to the next, or to the next try after one that
+# failed. While somebody moves a fader, a change is saved this late at most. Each
+# save writes the whole file, which can be hundreds of KB: once a second, an
+# automation that never rests would wear out a Raspberry Pi's SD card.
 SECONDS_BETWEEN_SAVES = 5.0
 
 BACKUP_REASONS = {
@@ -220,8 +221,11 @@ class ConfigStore:
         self.replaced = False
         self.quarantined = 0  # records written; load() saves the repaired data
         self.quarantine_failed = False  # a dropped value has no record on disk
+        # Why the last save failed, or None. Unlike in safe mode, LedFx still takes
+        # changes, and tries again until a save works.
+        self.not_saved: Message | None = None
+        self._tell_not_saved: Callable[[], None] | None = None
         self._blocked_logged = False
-        self._save_failure_logged = False
         self._write_lock = threading.Lock()
         self._lock = asyncio.Lock()  # replace(); binds a loop on first wait
         self._seq = 0
@@ -523,7 +527,7 @@ class ConfigStore:
             # Persist the rename itself; a failure here doesn't undo the write.
             fsync_directory(self.config_dir)
             self._written_seq = seq
-            self._save_failure_logged = False
+            self._set_not_saved(None)
 
     def save_now(self) -> bool:
         """Write synchronously. Returns False if blocked by safe mode or on error."""
@@ -534,7 +538,7 @@ class ConfigStore:
         try:
             self._write(*self._next_text())
         except (OSError, TypeError, ValueError) as err:
-            self._log_save_failure(err)
+            self._save_failed(err)
             return False
         return True
 
@@ -560,9 +564,22 @@ class ConfigStore:
         """Save again, and what was asked for meanwhile. Loop only."""
         assert_loop_thread(self._loop)
         self._held = False
-        if self._asked_while_held:
+        if self._asked_while_held or self.not_saved is not None:
             self._asked_while_held = False
             self.request_save()
+
+    def when_not_saved_changes(self, listener: Callable[[], None]) -> None:
+        """Call listener when not_saved is another. This is loop only, but listener is
+        called from any thread."""
+        assert_loop_thread(self._loop)
+        self._tell_not_saved = listener
+
+    def _set_not_saved(self, not_saved: Message | None) -> None:
+        if not_saved == self.not_saved:
+            return
+        self.not_saved = not_saved
+        if self._tell_not_saved is not None:
+            self._tell_not_saved()
 
     def request_save(self) -> None:
         """Save soon, together with the changes until then. Safe to call from any
@@ -612,21 +629,41 @@ class ConfigStore:
         try:
             seq, text = self._next_text()  # serialise on the loop: data is consistent
         except (TypeError, ValueError) as err:
-            self._log_save_failure(err)
+            self._save_failed(err)
+            self._start_save_timer(loop)
             return
         future = loop.run_in_executor(None, self._write, seq, text)
-        future.add_done_callback(self._log_write_failure)
+        future.add_done_callback(self._try_again_if_it_failed)
 
-    def _log_write_failure(self, future: "asyncio.Future[None]") -> None:
-        if not future.cancelled() and future.exception() is not None:
-            self._log_save_failure(future.exception())
+    def _try_again_if_it_failed(self, write: "asyncio.Future[None]") -> None:
+        if write.cancelled():
+            return
+        error = write.exception()
+        if error is not None:
+            self._save_failed(error)
+            self._start_save_timer(write.get_loop())
 
-    def _log_save_failure(self, err: BaseException | None) -> None:
+    def _save_failed(self, err: BaseException) -> None:
         # A read-only config dir fails every save; log it once at error, then
         # at debug until a save succeeds.
-        level = logging.DEBUG if self._save_failure_logged else logging.ERROR
-        self._save_failure_logged = True
+        level = logging.ERROR if self.not_saved is None else logging.DEBUG
         _LOGGER.log(level, "Failed to save config.json: %s", err)
+        if isinstance(err, OSError) and err.errno == errno.ENOSPC:
+            self._set_not_saved(
+                Message(
+                    "changes_not_saved_disk_full",
+                    "The disk is full, so LedFx can't save your changes. It saves "
+                    "them once there is room.",
+                )
+            )
+        else:
+            self._set_not_saved(
+                Message(
+                    "changes_not_saved",
+                    "LedFx can't save your changes to config.json. It keeps trying, "
+                    "and the log says why.",
+                )
+            )
 
     async def flush(self) -> bool:
         """Write any pending change now and wait for it. False if blocked or failed."""
@@ -638,7 +675,8 @@ class ConfigStore:
             seq, text = self._next_text()
             await loop.run_in_executor(None, self._write, seq, text)
         except (OSError, TypeError, ValueError) as err:
-            self._log_save_failure(err)
+            self._save_failed(err)
+            self._start_save_timer(loop)
             return False
         return True
 

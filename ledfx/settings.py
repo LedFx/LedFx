@@ -189,6 +189,12 @@ class Settings:
         return store.told or store.error
 
     @property
+    def why_nothing_is_saved(self) -> Told | None:
+        """The safe mode, or a save that failed, for people. None when changes are
+        saved."""
+        return self.safe_mode_reason or self._ledfx.config_store.not_saved
+
+    @property
     def restart_required(self) -> bool:
         """Whether a setting differs from what LedFx runs with until it is
         restarted."""

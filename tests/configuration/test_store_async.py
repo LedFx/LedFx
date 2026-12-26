@@ -1,6 +1,8 @@
 import asyncio
+import errno
 import json
 import logging
+import tempfile
 import threading
 from collections.abc import Callable
 from pathlib import Path
@@ -11,6 +13,7 @@ import pytest
 from ledfx.configuration import store as store_module
 from ledfx.configuration.models import DeviceEntry, LedFxConfig
 from ledfx.configuration.store import ConfigStore
+from ledfx.messages import Message
 
 
 async def _until(check: Callable[[], bool], timeout: float = 5.0) -> None:
@@ -237,6 +240,36 @@ async def test_changes_that_keep_coming_are_saved_meanwhile(
     assert store._save_handle is not None
     wait = store._save_handle.when() - loop.time()
     assert 1 < wait <= store_module.SECONDS_BETWEEN_SAVES
+
+
+async def test_a_save_that_failed_is_tried_again(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(store_module, "SAVE_DELAY_SECONDS", 0.01)
+    monkeypatch.setattr(store_module, "SECONDS_BETWEEN_SAVES", 0.01)
+    store = ConfigStore.load(str(tmp_path))
+    store.attach_loop(asyncio.get_running_loop())
+    told: list[Message | None] = []
+    store.when_not_saved_changes(lambda: told.append(store.not_saved))
+    saved = _ports_saved(store, monkeypatch)
+    room_on_the_disk = tempfile.mkstemp
+
+    def full_disk(**_kwargs: str) -> tuple[int, str]:
+        raise OSError(errno.ENOSPC, "No space left on device")
+
+    monkeypatch.setattr(tempfile, "mkstemp", full_disk)
+    store.data.port = 4242
+    store.request_save()
+    await _until(lambda: len(told) > 0)
+    assert store.not_saved is not None
+    assert store.not_saved.key == "changes_not_saved_disk_full"
+    assert not store.read_only  # changes are still taken
+
+    monkeypatch.setattr(tempfile, "mkstemp", room_on_the_disk)
+    await _until(lambda: len(saved) > 0)
+
+    assert _disk(tmp_path)["port"] == 4242
+    assert [message is None for message in told] == [False, True]
 
 
 async def test_nothing_is_written_while_saves_are_held(

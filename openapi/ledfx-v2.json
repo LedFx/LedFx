@@ -39529,7 +39529,7 @@
                 "type": "null"
               }
             ],
-            "description": "Why LedFx is in safe mode, or null when it is not",
+            "description": "Why LedFx saves no changes, or null when it does. It is in safe mode, or could not write config.json: it then still takes changes, and tries again until they are saved",
             "title": "Config error"
           },
           "config_error_message": {

@@ -150,7 +150,11 @@ class SystemInfo(BaseModel):
     ]
     config_error: Annotated[
         str | None,
-        Field(description="Why LedFx is in safe mode, or null when it is not"),
+        Field(
+            description="Why LedFx saves no changes, or null when it does. It is in "
+            "safe mode, or could not write config.json: it then still takes changes, "
+            "and tries again until they are saved"
+        ),
     ]
     config_error_message: Annotated[
         MessageKey | None, Field(description=WHICH_SENTENCE.format("config_error"))
@@ -168,10 +172,12 @@ class SystemInfo(BaseModel):
     @classmethod
     def of(cls, ledfx: "LedFxCore", platform: str) -> Self:
         silence_scene = ledfx.silence_scene
-        safe_mode_reason = ledfx.settings.safe_mode_reason
+        settings = ledfx.settings
+        in_safe_mode = settings.safe_mode_reason is not None
+        config_error = settings.why_nothing_is_saved
         return cls(
             # Without its config LedFx makes one up, for this run only.
-            id=ledfx.settings.stored.instance_id if safe_mode_reason is None else None,
+            id=None if in_safe_mode else settings.stored.instance_id,
             name="LedFx Controller",
             version=PROJECT_VERSION,
             api_versions=["v1", "v2"],
@@ -185,8 +191,8 @@ class SystemInfo(BaseModel):
             container=runs_in_container(),
             url=ledfx.http.base_url,
             hosts=ledfx.hosts,
-            config_error=None if safe_mode_reason is None else str(safe_mode_reason),
-            config_error_message=message_key(safe_mode_reason),
+            config_error=None if config_error is None else str(config_error),
+            config_error_message=message_key(config_error),
             restart_required=ledfx.settings.restart_required,
             lights_off=ledfx.devices.lights_off,
             sending_paused=ledfx.virtuals.paused,

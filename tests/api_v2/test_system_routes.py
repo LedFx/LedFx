@@ -139,6 +139,16 @@ async def test_get_of_a_release_in_safe_mode_that_is_still_starting(
     assert body["silence_scene"] is None
 
 
+async def test_get_says_that_a_save_failed(v2_client: Client) -> None:
+    """LedFx is not in safe mode: it keeps its id, and tries again."""
+    core = core_of(v2_client)
+    core.config_store.not_saved = Message("changes_not_saved_disk_full", "It is full.")
+    body = await (await v2_client.get(SYSTEM)).json()
+    assert body["config_error"] == "It is full."
+    assert body["config_error_message"]["key"] == "changes_not_saved_disk_full"
+    assert body["id"] == INSTANCE_ID
+
+
 async def test_get_says_why_nothing_is_saved_in_a_sentence_for_people(
     v2_client: Client,
 ) -> None:

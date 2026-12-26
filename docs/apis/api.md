@@ -56,6 +56,8 @@ LedFx makes the ids of what it stores: `vrt_7k2m9x4qwe` is a virtual,
 
 If LedFx can't read its `config.json`, it runs in safe mode. `config_error` in
 [/api/info](#apiinfo) then says why, and every change that would be saved fails.
+`config_error` also says it when LedFx can't write `config.json`. Changes work on then, and LedFx
+tries again every few seconds until they are saved.
 
 ## All routes
 

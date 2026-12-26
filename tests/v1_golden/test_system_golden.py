@@ -23,8 +23,10 @@ from ledfx.api.power import InfoEndpoint as PowerEndpoint
 from ledfx.api.websocket import WebsocketConnection
 from ledfx.consts import PROJECT_VERSION
 from ledfx.events import ClientSyncEvent
+from ledfx.messages import Message
 from ledfx.silence_scene import SilenceSceneController
 from tests.test_utilities.fake_ledfx import fake_ledfx
+from tests.test_utilities.v1_requests import call_v1
 from tests.v1_golden.harness import (
     Raw,
     Step,
@@ -165,6 +167,12 @@ async def test_v1_info_is_unchanged_in_a_release_in_safe_mode(
     ledfx.config.dev_mode = True
     ledfx.silence_scene = None  # not created yet
     await check_scenario(ledfx, "info_release", SCENARIOS["info"])
+
+
+async def test_v1_info_says_that_a_save_failed(ledfx: MagicMock) -> None:
+    ledfx.config_store.not_saved = Message("changes_not_saved_disk_full", "It is full.")
+    _, body = await call_v1(InfoEndpoint(ledfx), "GET")
+    assert body["config_error"] == "It is full."
 
 
 async def test_v1_notify_is_unchanged_without_a_tray_icon(ledfx: MagicMock) -> None:
