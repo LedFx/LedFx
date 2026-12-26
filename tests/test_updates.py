@@ -1,6 +1,7 @@
 """What LedFx knows about a newer release, and when it looks."""
 
 import asyncio
+import threading
 from collections.abc import AsyncGenerator, Callable
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
@@ -17,6 +18,7 @@ from ledfx.updates import (
     NOT_WHILE_OFFLINE,
     ONLY_A_RELEASE,
     Release,
+    UpdateCheck,
     Updates,
     check_for_update,
     why_not_to_install,
@@ -233,6 +235,35 @@ async def test_clients_that_ask_at_the_same_time_share_one_look(
     assert github.asked == 1
 
 
+async def test_who_gives_up_later_leaves_the_answer_of_a_newer_look(
+    ledfx: MagicMock, github: GitHub, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Two clients wait for a look that hangs. The first gives up, and a third
+    starts a new look, which has its answer before the second gives up."""
+    answers = threading.Event()
+
+    def hang() -> Release:
+        answers.wait(10)
+        raise requests.ConnectionError("no network")
+
+    monkeypatch.setattr(updates, "_latest_release", hang)
+    try:
+        monkeypatch.setattr(updates, "LONGEST_CHECK_SECONDS", 0.05)
+        first = asyncio.create_task(ledfx.updates.look_for_client())
+        await asyncio.sleep(0)  # its time runs
+        monkeypatch.setattr(updates, "LONGEST_CHECK_SECONDS", 0.5)
+        second = asyncio.create_task(ledfx.updates.look_for_client())
+        assert (await first).status == "check_failed"
+
+        monkeypatch.setattr(updates, "_latest_release", github)
+        assert (await ledfx.updates.look_for_client()).status == "available"
+        assert not second.done()
+        assert (await second).status == "check_failed"
+        assert ledfx.updates.known().last_check_failed is False
+    finally:
+        answers.set()
+
+
 async def notices(ledfx: MagicMock, act: Callable[[], object]) -> int:
     """How many notices about the update act gives."""
     heard: list[Event] = []
@@ -348,6 +379,19 @@ async def test_ledfx_looks_when_somebody_turns_it_on(
 
         ledfx.updates.setting_changed()  # it was on already
         assert await none_comes(looks)
+
+
+async def test_turning_it_on_counts_also_when_another_look_ends_meanwhile(
+    ledfx: MagicMock, github: GitHub
+) -> None:
+    ledfx.config.check_for_updates = False
+    ledfx.updates.setting_changed()
+    async with daily_looks(ledfx) as looks:
+        assert await next_of(looks) == "turned_off"
+        ledfx.config.check_for_updates = True
+        ledfx.updates._remember(UpdateCheck("turned_off", None))
+        ledfx.updates.setting_changed()
+        assert await next_of(looks) == "available"
 
 
 def test_ledfx_that_started_together_look_at_different_times(github: GitHub) -> None:

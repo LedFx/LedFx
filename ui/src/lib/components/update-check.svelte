@@ -37,8 +37,7 @@
 		{#if updates?.status === 'available' && updates.latest}
 			{@const version = m.update_check_latest({ version: updates.latest.version })}
 			{#if page}<OutsideLink href={page}>{version}</OutsideLink>{:else}{version}{/if}
-		{:else}
-			{text}
 		{/if}
+		{text}
 	</p>
 </div>

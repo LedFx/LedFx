@@ -38,6 +38,7 @@ test('copies on an address without https too', async ({ page }) => {
 
 test('links to a newer LedFx only where a page is', async ({ page }) => {
 	let url = 'https://github.com/LedFx/LedFx/releases/tag/v99.0.0';
+	let last_check_failed = false;
 	await page.route('**/api/v2/system/update/check', (route) =>
 		route.fulfill({
 			json: {
@@ -45,7 +46,7 @@ test('links to a newer LedFx only where a page is', async ({ page }) => {
 				current_version: '2.2.0',
 				latest: { version: '99.0.0', url, age_days: 3, notes: '' },
 				checked_at: '2026-12-26T12:00:00Z',
-				last_check_failed: false,
+				last_check_failed,
 				installation: 'source',
 				can_install: false,
 				cannot_install_reason: null,
@@ -58,6 +59,10 @@ test('links to a newer LedFx only where a page is', async ({ page }) => {
 	const newer = page.getByRole('status').filter({ hasText: '99.0.0' });
 	await check.click();
 	await expect(newer.getByRole('link')).toHaveAttribute('href', url);
+	last_check_failed = true;
+	await check.click();
+	await expect(newer).toContainText('reach GitHub');
+	await expect(newer.getByRole('link')).toBeVisible();
 	url = 'javascript:alert(1)';
 	await check.click();
 	await expect(newer).toBeVisible();

@@ -238,6 +238,8 @@ class Updates:
         # Until then nobody has to ask again, by the monotonic clock.
         self._fresh_until = 0.0
         self._told = self._known()
+        # check_for_updates, as of its last change.
+        self._was_on = ledfx.config.check_for_updates
         self._turned_on = asyncio.Event()
         # The look that a client waits for.
         self._looking: asyncio.Future[UpdateCheck] | None = None
@@ -285,14 +287,18 @@ class Updates:
             self._looking = start_on_a_daemon_thread(
                 asyncio.get_running_loop(), self.look, "update check"
             )
+        looking = self._looking
         try:
             async with asyncio.timeout(LONGEST_CHECK_SECONDS):
-                return await asyncio.shield(self._looking)
+                return await asyncio.shield(looking)
         except TimeoutError:
             _LOGGER.warning("Unable to get update information: no answer in time")
-            self._looking = None  # the next client doesn't wait for this one
             failed = UpdateCheck("check_failed", None)
-            self._remember(failed)
+            # Unless another client gave this look up already: by now a newer one
+            # can have its answer.
+            if self._looking is looking:
+                self._looking = None  # the next client doesn't wait for it
+                self._remember(failed)
             return failed
 
     async def look_every_day(self, look: Callable[[], object]) -> None:
@@ -315,9 +321,9 @@ class Updates:
 
     def setting_changed(self) -> None:
         """Somebody set check_for_updates. Loop only."""
-        was_off = self._told.status == "turned_off"
+        was_on, self._was_on = self._was_on, self._ledfx.config.check_for_updates
         self._tell()
-        if was_off and self._told.status != "turned_off":
+        if self._was_on and not was_on:
             self._turned_on.set()
 
     def _fresh_answer(self) -> UpdateCheck | None:
