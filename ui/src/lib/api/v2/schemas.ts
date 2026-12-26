@@ -111,13 +111,7 @@ const withStarts = (schema: ObjectSchema, starts: Settings = {}): ObjectSchema =
 });
 
 /** Of LedFx's own settings, those that have a page or a place of their own. */
-const ELSEWHERE = [
-	'audio',
-	'melbanks',
-	'melbank_collection',
-	'silence_scene',
-	'global_brightness'
-];
+const ELSEWHERE = ['audio', 'melbanks', 'melbank_collection', 'silence_scene', 'global_brightness'];
 /** Who may reach LedFx through a browser. A mistake there locks people out, or lets others in. */
 const ACCESS = ['allowed_origins', 'allowed_hosts', 'allow_null_origin'];
 
@@ -147,8 +141,7 @@ type Schema = Answer[
 	| 'HubSchema'
 	| 'AudioServerSchema'
 	| 'ConfigSchema'
-	| 'NowPlayingSchema'
-];
+	| 'NowPlayingSchema'];
 type Kind = Schema['kind'];
 
 const effectTypeOf = ({
@@ -169,7 +162,9 @@ const effectTypeOf = ({
 export async function getEffectType(type: string) {
 	const path = { kind: 'effect' as const, type };
 	try {
-		const schema = await answer(v2.GET('/api/v2/schemas/{kind}/{type}', { params: { path, query: inPageLanguage() } }));
+		const schema = await answer(
+			v2.GET('/api/v2/schemas/{kind}/{type}', { params: { path, query: inPageLanguage() } })
+		);
 		return effectTypeOf(schema as Answer['EffectSchema']);
 	} catch (error) {
 		if (error instanceof ApiError && error.status === 404) return undefined;
@@ -178,7 +173,9 @@ export async function getEffectType(type: string) {
 }
 
 export async function getSchemas(): Promise<Schemas> {
-	const all: Schema[] = await answer(v2.GET('/api/v2/schemas', { params: { query: inPageLanguage() } }));
+	const all: Schema[] = await answer(
+		v2.GET('/api/v2/schemas', { params: { query: inPageLanguage() } })
+	);
 	const of = <K extends Kind>(kind: K) =>
 		all.filter((each): each is Extract<Schema, { kind: K }> => each.kind === kind);
 	const section = (type: Answer['ConfigSchema']['type']): Section =>
@@ -194,15 +191,7 @@ export async function getSchemas(): Promise<Schemas> {
 	return {
 		effectTypes: of('effect').map(effectTypeOf),
 		deviceTypes: of('device').map(
-			({
-				type,
-				hidden,
-				ask_when_adding,
-				found_by_itself,
-				has_to_be_on,
-				hub_type,
-				...rest
-			}) => ({
+			({ type, hidden, ask_when_adding, found_by_itself, has_to_be_on, hub_type, ...rest }) => ({
 				id: type,
 				...rest,
 				hidden: [...hidden, ...ICONS],

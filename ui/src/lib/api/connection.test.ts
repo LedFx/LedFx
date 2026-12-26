@@ -5,7 +5,13 @@ import { FakeSockets } from './fake-sockets';
 let server: FakeSockets;
 const [onOpen, onMessage, onLost] = [vi.fn(), vi.fn(), vi.fn()];
 const connect = () => {
-	const connection = new Connection<{ id: number }>({ url: server.url, open: server.open, onOpen, onMessage, onLost });
+	const connection = new Connection<{ id: number }>({
+		url: server.url,
+		open: server.open,
+		onOpen,
+		onMessage,
+		onLost
+	});
 	connection.connect();
 	return connection;
 };

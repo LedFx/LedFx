@@ -47,10 +47,12 @@ test('nothing waits for sentences that don’t come', async () => {
 	const patience = new AbortController();
 	vi.spyOn(AbortSignal, 'timeout').mockReturnValue(patience.signal);
 	const { ask, why } = await page();
-	ask.mockImplementationOnce(((_: string, { signal }: { signal: AbortSignal }) =>
-		new Promise((_, fail) =>
-			signal.addEventListener('abort', () => fail(new Error('too late')))
-		)) as never);
+	ask.mockImplementationOnce(
+		((_: string, { signal }: { signal: AbortSignal }) =>
+			new Promise((_, fail) =>
+				signal.addEventListener('abort', () => fail(new Error('too late')))
+			)) as never
+	);
 	const first = why();
 	await vi.waitFor(() => expect(ask).toHaveBeenCalled());
 	patience.abort();

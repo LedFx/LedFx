@@ -5,13 +5,19 @@ const GERMAN: Sentences = {
 	light_not_active: '„{name}“ ist nicht an',
 	greater_than: 'Nimm mehr als {gt}.',
 	config_unreadable: 'Die Einstellungen sind nicht lesbar.',
-	leds_missing: { value: 'count', forms: { one: '{count} LED fehlt', other: '{count} LEDs fehlen' } }
+	leds_missing: {
+		value: 'count',
+		forms: { one: '{count} LED fehlt', other: '{count} LEDs fehlen' }
+	}
 };
 const said = <Data>(data: Data) => inLanguage(data, GERMAN, 'de');
 const key = (key: string, params = {}) => ({ key, params });
 
 test('each sentence is in the language of the page, wherever it is in the answer', () => {
-	const trouble = { reason: '"Sofa" is not active', message: key('light_not_active', { name: 'Sofa' }) };
+	const trouble = {
+		reason: '"Sofa" is not active',
+		message: key('light_not_active', { name: 'Sofa' })
+	};
 	expect(said([{ name: 'Lamp', trouble }])).toMatchObject([
 		{ name: 'Lamp', trouble: { reason: '„Sofa“ ist nicht an' } }
 	]);
@@ -20,7 +26,9 @@ test('each sentence is in the language of the page, wherever it is in the answer
 });
 
 test('a refused setting has its key as its type', () => {
-	const errors = [{ loc: ['body', 'speed'], msg: 'Too low', type: 'greater_than', params: { gt: 0 } }];
+	const errors = [
+		{ loc: ['body', 'speed'], msg: 'Too low', type: 'greater_than', params: { gt: 0 } }
+	];
 	expect(said({ detail: 'No', errors }).errors[0]!.msg).toBe('Nimm mehr als 0.');
 });
 

@@ -35,7 +35,9 @@ const pause = (signal: AbortSignal, wakeBy: (go: () => void) => void = () => {})
 export async function readJob(job_id: string, signal: AbortSignal): Promise<Job> {
 	for (;;) {
 		try {
-			return await answer(v2.GET('/api/v2/jobs/{job_id}', { params: { path: { job_id } }, signal }));
+			return await answer(
+				v2.GET('/api/v2/jobs/{job_id}', { params: { path: { job_id } }, signal })
+			);
 		} catch (error) {
 			if (!canPass(error) || signal.aborted) throw error;
 			await pause(signal);

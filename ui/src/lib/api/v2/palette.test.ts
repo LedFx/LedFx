@@ -23,7 +23,12 @@ test('sends only the name, or only the look, of what changes', async () => {
 });
 
 test('LedFx’s own colors show a translated name, and keep theirs', async () => {
-	const color = (id: string, name: string, builtin: boolean) => ({ id, name, value: '#f00', builtin });
+	const color = (id: string, name: string, builtin: boolean) => ({
+		id,
+		name,
+		value: '#f00',
+		builtin
+	});
 	vi.mocked(v2.GET)
 		.mockResolvedValueOnce([
 			color('col_1', 'blue-aqua', true),

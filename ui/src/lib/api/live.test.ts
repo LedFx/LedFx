@@ -105,7 +105,8 @@ test('gives the part of the song', () => {
 	const came = vi.fn();
 	const stop = live.onSongPart(came);
 	const id = opened();
-	for (const part of ['normal', 'drop', null]) server.latest.receive({ type: 'song_part', id, part });
+	for (const part of ['normal', 'drop', null])
+		server.latest.receive({ type: 'song_part', id, part });
 	expect(came.mock.calls).toEqual([['normal'], ['drop'], [null]]);
 	stop();
 	expect(server.latest.sent.at(-1)).toEqual({ id, type: 'close' });

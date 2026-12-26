@@ -43,10 +43,7 @@ export type Virtual = Omit<
 };
 
 /** A light that LedFx switched off, as another took its place. It keeps its effect. */
-export type SwitchedOff = Omit<
-	V2['schemas']['SwitchedOff'],
-	'virtual_id' | 'by_virtual_id'
-> & {
+export type SwitchedOff = Omit<V2['schemas']['SwitchedOff'], 'virtual_id' | 'by_virtual_id'> & {
 	virtual_id: VirtualId;
 	by_virtual_id: VirtualId;
 };

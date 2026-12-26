@@ -79,7 +79,14 @@ export class Live {
 		});
 		this.#notices = new Notices(this.#socket, {
 			resources: [
-				...new Set<Resource>([...Object.values(TOPIC_OF).flat(), 'job', 'schema', 'asset', 'effect_draft', 'song_moment'])
+				...new Set<Resource>([
+					...Object.values(TOPIC_OF).flat(),
+					'job',
+					'schema',
+					'asset',
+					'effect_draft',
+					'song_moment'
+				])
 			],
 			onReady: () => {
 				onStatus('ready');
