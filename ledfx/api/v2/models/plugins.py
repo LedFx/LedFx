@@ -76,7 +76,7 @@ from ledfx.configuration.fields import (
 )
 from ledfx.configuration.models import HUB_SETTINGS
 from ledfx.configuration.plugin import PluginConfig
-from ledfx.devices.addresses import empty_text_as_no_host
+from ledfx.devices.addresses import empty_text_as_no_host, host_as_typed
 from ledfx.errors import Invalid, unknown_type
 from ledfx.ids import IdKind, id_pattern
 from ledfx.left_out_secrets import secrets_to_send_again
@@ -119,7 +119,7 @@ _PORT = (Ge(1), Le(65535))
 # wide as what any device can use; the device's own model may be stricter.
 _DEVICE_LIMITS: Mapping[str, Sequence[object]] = {
     "name": NAME_RULES,
-    "ip_address": (MaxLen(253),),
+    "ip_address": (MaxLen(253), BeforeValidator(host_as_typed)),
     "port": _PORT,
     "udp_port": _PORT,
     "baudrate": (Le(10_000_000),),

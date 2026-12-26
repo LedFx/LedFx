@@ -5,14 +5,14 @@ from dataclasses import asdict
 from typing import Annotated, Literal, Self
 
 from annotated_types import MaxLen, MinLen
-from pydantic import AfterValidator, BaseModel, ConfigDict, Field
+from pydantic import AfterValidator, BaseModel, BeforeValidator, ConfigDict, Field
 from pydantic.json_schema import JsonSchemaValue, SkipJsonSchema
 
 from ledfx.api.v2.core.message import WHICH_SENTENCE, MessageKey, message_key
 from ledfx.api.v2.models.trouble import Trouble
 from ledfx.behind_hubs import BehindHub as KnownBehindHub
 from ledfx.configuration.models import HubEntry, HubType
-from ledfx.devices.addresses import normalise_host
+from ledfx.devices.addresses import host_as_typed, normalise_host
 from ledfx.trouble import Trouble as KnownTrouble
 from ledfx.trouble import TroubleCode
 from ledfx.utilities.security_utils import host_for_people
@@ -30,6 +30,7 @@ HubAddress = Annotated[
         description="Its IPv4 address or host name, without a port.",
         examples=["192.0.2.20"],
     ),
+    BeforeValidator(host_as_typed),
     AfterValidator(normalise_host),
 ]
 HubPort = Annotated[int, Field(ge=1, le=65535, title="Port")]
@@ -168,7 +169,7 @@ class HubUpdateView(HubUpdate):
     settings it does not change."""
 
     name: str
-    address: str
+    address: Annotated[str, BeforeValidator(host_as_typed)]
     port: int
 
 

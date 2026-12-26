@@ -484,7 +484,7 @@ async def test_an_openrgb_server_needs_no_pairing(v2_client: Client) -> None:
     [
         {"type": "wled", "address": NEW},
         {"type": "hue"},
-        {"type": "hue", "address": "https://192.0.2.9"},
+        {"type": "hue", "address": "https://192.0.2.9:443"},
         {"type": "hue", "address": NEW, "port": 80},
         {"type": "nanoleaf", "address": NEW, "port": 0},
     ],

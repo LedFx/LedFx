@@ -78,6 +78,18 @@ def is_ipv6_address(text: str) -> bool:
     return True
 
 
+_BROWSER_SCHEME = re.compile("^https?://", re.IGNORECASE)
+
+
+def host_as_typed(typed: object) -> object:
+    """typed without what is copied along with an address: spaces around it, and the
+    "http://" and "/" of a browser. One with a login stays as it is, for
+    normalise_host to refuse without repeating the login."""
+    if not isinstance(typed, str) or "@" in typed:
+        return typed
+    return _BROWSER_SCHEME.sub("", typed.strip(), count=1).removesuffix("/")
+
+
 # A host as the user configures it, normalised by normalise_host. In the
 # stored config and the JSON schema it is a plain string, which in v2's schema
 # is not empty.
