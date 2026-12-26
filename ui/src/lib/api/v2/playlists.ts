@@ -17,6 +17,7 @@ export const SECONDS_LIMITS = {
 /** LedFx's names for what `write` sends under another, for its refusals. */
 const NAMES = {
 	default_duration_ms: 'seconds',
+	image: 'picture',
 	'items.*': 'items.*',
 	every_scene: 'every',
 	mode: 'shuffle',
@@ -33,6 +34,8 @@ export interface PlaylistItem {
 export interface Playlist {
 	id: PlaylistId;
 	name: string;
+	/** Its own, by its path or its address on the web. Empty: its scenes side by side. */
+	picture: string;
 	/** Every scene there is when it starts. It has no items then. */
 	every: boolean;
 	items: PlaylistItem[];
@@ -68,6 +71,7 @@ function read(playlist: Shown): Playlist {
 	return {
 		id: playlist.id as PlaylistId,
 		name: playlist.name,
+		picture: playlist.image ?? '',
 		every: playlist.every_scene,
 		items: playlist.items.map(({ scene_id, duration_ms }) => ({
 			scene: scene_id as SceneId,
@@ -82,9 +86,19 @@ function read(playlist: Shown): Playlist {
 }
 
 /** What LedFx is sent for some of the settings. */
-function write({ name, every, items, seconds, shuffle, shortest, longest }: Changes) {
+function write({
+	name,
+	picture,
+	every,
+	items,
+	seconds,
+	shuffle,
+	shortest,
+	longest
+}: Changes) {
 	return {
 		...(name !== undefined && { name }),
+		...(picture !== undefined && { image: picture || null }),
 		...(every !== undefined && { every_scene: every }),
 		...(items && {
 			items: items.map(({ scene, seconds }) => ({

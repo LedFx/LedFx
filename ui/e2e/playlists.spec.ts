@@ -235,3 +235,47 @@ test('the time of a scene goes on where it was when you change pages', async ({
 	await request.delete(`/api/v2/playlists/${(await made.json()).id}`);
 	await removeScene(request, scene);
 });
+
+test('a playlist shows the picture that somebody chose for it, and it can be changed and taken away', async ({
+	page,
+	request
+}) => {
+	const scene = await addScene(request, 'Calm', SHELF, 'rainbow');
+	const made = await request.post('/api/v2/playlists', {
+		data: { name: 'Skull night', items: [{ scene_id: scene }], image: 'builtin://skull.gif' }
+	});
+	const { id } = await made.json();
+	const image = async () => (await read(request, `/api/v2/playlists/${id}`)).image;
+	const card = page.getByRole('article').filter({ hasText: 'Skull night' });
+	const picture = card.locator('img');
+
+	await page.goto('/#/scenes');
+	await expect
+		.poll(() => picture.evaluate((img: HTMLImageElement) => img.naturalWidth).catch(() => 0))
+		.toBeGreaterThan(0);
+	await expect(picture).toHaveAttribute('src', /skull\.gif/);
+
+	await card.getByRole('button', { name: 'More for “Skull night”' }).click();
+	await page.getByRole('menuitem', { name: 'Picture…' }).click();
+	const dialog = page.getByRole('dialog', { name: 'Choose a picture' });
+	const theirs = dialog.getByRole('region', { name: 'From LedFx' });
+	const skull = theirs.getByRole('button', { name: 'Burning skull' });
+	await expect(skull).toHaveAttribute('aria-pressed', 'true');
+	await theirs.getByRole('button', { pressed: false }).first().click();
+	await expect.poll(image).toMatch(/^builtin:(?!.*skull)/);
+	await expect(skull).toHaveAttribute('aria-pressed', 'false');
+	await expect(picture).not.toHaveAttribute('src', /skull\.gif/);
+	await dialog.getByRole('button', { name: 'Its scenes side by side' }).click();
+	await expect.poll(image).toBeNull();
+	await page.keyboard.press('Escape');
+	await expect(dialog).toBeHidden();
+	await expect(picture).toBeHidden();
+
+	// One that LedFx can't give leaves the scenes.
+	const asked = page.waitForResponse(/thumbnail\?.*gone\.png/);
+	await request.patch(`/api/v2/playlists/${id}`, { data: { image: 'gone.png' } });
+	expect((await asked).ok()).toBe(false);
+	await expect(picture).toBeHidden();
+	await request.delete(`/api/v2/playlists/${id}`);
+	await removeScene(request, scene);
+});
