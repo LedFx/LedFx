@@ -350,6 +350,8 @@ class AudioInputSource:
     # Whether it can be well and send nothing: a WASAPI loopback while the computer
     # plays nothing, or one that may come through PipeWire (is_stalled_when_quiet).
     _may_pause = False
+    # The id of an input that didn't open, while the stream is on another one instead.
+    refused_input_id: str | None = None
     # Whether the input stalled and has not opened again since. LedFx then waits
     # for it: each open lists the devices again, and takes no stand-in. For stream
     # changes only.
@@ -1344,6 +1346,10 @@ class AudioInputSource:
                 stream.close()
                 return
             self._problem = None
+            # A stand-in can open again without a new try of the chosen one.
+            chosen_idx = self._index_of_chosen(self._config.audio_device_name)
+            if chosen_idx in (-1, device_idx):
+                self.refused_input_id = None
             self._input_away = False
             call_on_loop(self._ledfx.loop, self._stall_watch.start)
 
@@ -1420,6 +1426,7 @@ class AudioInputSource:
             fallback_device = self._stand_in_index()
             _LOGGER.info("Falling back to default device [%s]...", fallback_device)
             if try_open_device(fallback_device):
+                self.refused_input_id = None if tried is None else tried.id
                 self._persist_active_device_config()
                 return
 
@@ -1617,10 +1624,15 @@ class AudioInputSource:
                     ResourceChangedEvent(Resource.AUDIO_DEVICE, None)
                 )
 
-    def _input_state(self) -> tuple[bool, str | None, Told | None]:
+    def _input_state(self) -> tuple[bool, str | None, str | None, Told | None]:
         """What clients see of the stream: whether it is open, on which input,
-        and what is wrong."""
-        return self.stream_active(), self.active_device_name(), self.input_problem()
+        in place of which one, and what is wrong."""
+        return (
+            self.stream_active(),
+            self.active_device_name(),
+            self.refused_input_id,
+            self.input_problem(),
+        )
 
     def _open_if_wanted(self) -> None:
         """A stream change: open the stream if it is closed and something

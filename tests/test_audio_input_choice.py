@@ -12,6 +12,7 @@ from ledfx.api.audio_devices import AudioDevicesEndpoint
 from ledfx.api.config import ConfigEndpoint
 from ledfx.audio_inputs import AudioInput, input_id
 from ledfx.configuration.models import AudioConfig
+from ledfx.effects import audio as audio_module
 from ledfx.effects.audio import (
     AudioAnalysisSource,
     AudioInputSource,
@@ -19,8 +20,17 @@ from ledfx.effects.audio import (
     PortAudioDevices,
 )
 from ledfx.errors import Invalid
-from ledfx.events import BaseConfigUpdateEvent, Resource, ResourceChangedEvent
-from tests.test_utilities.audio_core import a_core
+from ledfx.events import (
+    BaseConfigUpdateEvent,
+    Event,
+    Resource,
+    ResourceChangedEvent,
+)
+from tests.test_utilities.audio_core import (
+    a_core,
+    an_effect_callback,
+    wait_out_the_idle_window,
+)
 from tests.test_utilities.fake_ledfx import fake_ledfx
 from tests.test_utilities.fake_portaudio import (
     FakePortAudio,
@@ -239,6 +249,100 @@ def test_choosing_the_wanted_input_again_leaves_the_stand_in(
 
     assert open_devices(portaudio) == ["mic"]
     assert core.config.audio.audio_device == 1
+
+
+def reason(core: MagicMock) -> str | None:
+    """What the page says of the chosen input."""
+    status = core.audio_service.input_status()
+    assert status.state != "failed"  # there is sound, of another input
+    return None if status.reason is None else str(status.reason)
+
+
+REFUSED = "LedFx couldn't open mic, so it listens to line."
+
+
+def test_a_refused_input_is_said_until_it_opens(portaudio: FakePortAudio) -> None:
+    core = with_a_stand_in(portaudio)
+    assert reason(core) == REFUSED
+
+    core.audio_service.select_device(1)
+
+    assert open_devices(portaudio) == ["mic"]
+    assert reason(core) is None
+
+
+def test_a_refused_input_is_said_when_the_stand_in_opens_again(
+    portaudio: FakePortAudio,
+) -> None:
+    """An effect stops, and a later one opens the stream without a new try."""
+    core = with_a_stand_in(portaudio)
+    core.audio_service.unsubscribe(an_effect_callback)
+    wait_out_the_idle_window(core)
+    assert open_devices(portaudio) == []
+
+    listen(core)
+
+    assert open_devices(portaudio) == ["line"]
+    assert reason(core) == REFUSED
+
+
+def test_a_refused_input_is_said_until_another_is_chosen(
+    portaudio: FakePortAudio,
+) -> None:
+    core = with_a_stand_in(portaudio)
+    core.audio_service.select_device(0)
+    assert reason(core) is None
+
+
+def test_clients_hear_that_an_input_was_refused(portaudio: FakePortAudio) -> None:
+    """The input that is open is the same one before and after."""
+    core = listening_to(portaudio, 0, "line", "mic")
+    core.loop.run_ready()
+    said: list[Event] = []
+    core.events.add_listener(said.append, Event.RESOURCE_CHANGED)
+    portaudio.busy["mic"] = 2
+
+    core.audio_service.source.update_config_in_turn(
+        {"audio_device": 1, "audio_device_name": "ALSA: mic"}
+    )
+    core.loop.run_ready()
+
+    assert open_devices(portaudio) == ["line"]
+    assert said
+
+
+def test_an_input_that_came_back_was_not_refused(
+    portaudio: FakePortAudio, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    core = with_a_stand_in(portaudio)
+    plug_in(portaudio, core, "line")
+    assert reason(core) == "mic isn't available, so LedFx listens to line."
+
+    # It is listed again, and LedFx hasn't tried it yet.
+    portaudio.listed = ["line", "mic"]
+    monkeypatch.setattr(
+        audio_devices, "_portaudio_devices", audio_module._list_portaudio_devices()
+    )
+    assert reason(core) == "mic is available, but LedFx listens to line."
+
+
+@pytest.mark.parametrize(
+    ("audio", "refused"),
+    [(AudioConfig(), "line"), (AudioConfig(audio_device=1), "mic")],
+)
+def test_without_a_chosen_name_nothing_is_said_of_a_stand_in(
+    portaudio: FakePortAudio, audio: AudioConfig, refused: str
+) -> None:
+    """A new install, or a config from before the names."""
+    portaudio.plugged_in = ["line", "mic"]
+    core = a_core(always_on=False, audio=audio)
+    assert AudioInputSource.restart_portaudio(core)
+    portaudio.busy[refused] = 2
+
+    listen(core)
+
+    assert open_devices(portaudio) == ["line"]
+    assert reason(core) is None
 
 
 def test_a_new_min_volume_leaves_the_stand_in_open_and_shown(
