@@ -1346,7 +1346,10 @@ class AudioInputSource:
                 stream.close()
                 return
             self._problem = None
-            self.refused_input_id = None
+            # A stand-in can open again without a new try of the chosen one.
+            chosen_idx = self._index_of_chosen(self._config.audio_device_name)
+            if chosen_idx in (-1, device_idx):
+                self.refused_input_id = None
             self._input_away = False
             call_on_loop(self._ledfx.loop, self._stall_watch.start)
 

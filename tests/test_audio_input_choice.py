@@ -26,7 +26,11 @@ from ledfx.events import (
     Resource,
     ResourceChangedEvent,
 )
-from tests.test_utilities.audio_core import a_core
+from tests.test_utilities.audio_core import (
+    a_core,
+    an_effect_callback,
+    wait_out_the_idle_window,
+)
 from tests.test_utilities.fake_ledfx import fake_ledfx
 from tests.test_utilities.fake_portaudio import (
     FakePortAudio,
@@ -265,6 +269,21 @@ def test_a_refused_input_is_said_until_it_opens(portaudio: FakePortAudio) -> Non
 
     assert open_devices(portaudio) == ["mic"]
     assert reason(core) is None
+
+
+def test_a_refused_input_is_said_when_the_stand_in_opens_again(
+    portaudio: FakePortAudio,
+) -> None:
+    """An effect stops, and a later one opens the stream without a new try."""
+    core = with_a_stand_in(portaudio)
+    core.audio_service.unsubscribe(an_effect_callback)
+    wait_out_the_idle_window(core)
+    assert open_devices(portaudio) == []
+
+    listen(core)
+
+    assert open_devices(portaudio) == ["line"]
+    assert reason(core) == REFUSED
 
 
 def test_a_refused_input_is_said_until_another_is_chosen(
