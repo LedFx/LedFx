@@ -1,10 +1,13 @@
-"""LedFx stops when its port is taken, after two seconds in which a tray icon
-can show why. The loop goes on running meanwhile."""
+"""LedFx stops when it can't listen, after two seconds in which a tray icon can
+show why. The loop goes on running meanwhile."""
 
 import asyncio
 import contextlib
+import errno
 import socket
-from unittest.mock import MagicMock
+from unittest.mock import AsyncMock, MagicMock
+
+import pytest
 
 from ledfx.http_manager import HttpServer
 
@@ -24,3 +27,84 @@ async def test_the_loop_runs_on_while_the_reason_shows() -> None:
         core.stop.assert_called_once_with(1)
         with contextlib.suppress(asyncio.CancelledError):
             await server.stop()
+
+
+async def _told_when_it_cannot_listen(
+    monkeypatch: pytest.MonkeyPatch, host: str, port: int
+) -> str:
+    """What the tray icon shows."""
+    monkeypatch.setattr("ledfx.http_manager.asyncio.sleep", AsyncMock())
+    core = MagicMock(loop=asyncio.get_running_loop())
+    server = HttpServer(core, host, port, 0)
+    await server.start()
+    core.stop.assert_called_once_with(1)
+    await server.stop()
+    core.icon.notify.assert_called_once()
+    return core.icon.notify.call_args.args[0]
+
+
+def _refuse_to_listen(monkeypatch: pytest.MonkeyPatch, error: OSError) -> None:
+    site = MagicMock()
+    site.return_value.start = AsyncMock(side_effect=error)
+    monkeypatch.setattr("ledfx.http_manager.web.TCPSite", site)
+
+
+async def test_a_port_that_is_taken(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    with socket.create_server(("127.0.0.1", 0)) as other_program:
+        port = other_program.getsockname()[1]
+        told = await _told_when_it_cannot_listen(monkeypatch, "127.0.0.1", port)
+
+    assert f"Something is running on port {port}. Is LedFx already running?" in told
+    assert "Is LedFx already running?" in caplog.text
+
+
+async def test_a_port_that_the_system_refuses(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    """Nothing runs there: Windows keeps some ports for itself, and Linux those
+    below 1024 for root."""
+    _refuse_to_listen(monkeypatch, PermissionError(errno.EACCES, "no"))
+
+    told = await _told_when_it_cannot_listen(monkeypatch, "127.0.0.1", 80)
+
+    assert "This computer doesn't let LedFx use port 80." in told
+    assert "This computer doesn't let LedFx use port 80." in caplog.text
+    assert "running" not in told
+
+
+@pytest.mark.parametrize(
+    "error",
+    [
+        # What asyncio makes of EADDRNOTAVAIL, without its number.
+        OSError("could not bind on any address out of [('192.0.2.7', 8888)]"),
+        OSError(errno.EADDRNOTAVAIL, "Cannot assign requested address"),
+        socket.gaierror(socket.EAI_NONAME, "Name or service not known"),
+    ],
+)
+async def test_an_address_that_the_computer_does_not_have(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture, error: OSError
+) -> None:
+    """The router gave it another one since somebody chose it under "Listen on"."""
+    _refuse_to_listen(monkeypatch, error)
+
+    told = await _told_when_it_cannot_listen(monkeypatch, "192.0.2.7", 8888)
+
+    assert "LedFx can't listen on 192.0.2.7." in told
+    assert "LedFx can't listen on 192.0.2.7." in caplog.text
+    assert "running" not in told
+
+
+async def test_any_other_reason_is_told_as_it_is(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    """Another address wouldn't help."""
+    _refuse_to_listen(monkeypatch, OSError(errno.EMFILE, "Too many open files"))
+
+    told = await _told_when_it_cannot_listen(monkeypatch, "127.0.0.1", 8888)
+
+    assert "LedFx can't listen on port 8888: [Errno" in told
+    assert "Too many open files" in told
+    assert "--host" not in told
+    assert "Too many open files" in caplog.text

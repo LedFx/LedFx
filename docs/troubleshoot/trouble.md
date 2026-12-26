@@ -23,10 +23,16 @@ ask, and what others need to know.
 1. Is LedFx running? The apps for Windows and Mac show LedFx's icon beside the clock. Its menu
    has **Open**.
 2. Type the whole address: <http://localhost:8888>. It begins with `http`, not `https`.
-3. Does LedFx stop right after its start? Something else may use port 8888, or a second LedFx.
-   `ledfx.log` then says "Is LedFx Already Running?". It is in
-   [LedFx's folder](#where-ledfx-keeps-its-files). Stop the other one, or start LedFx
-   with `-p 8889` and open <http://localhost:8889>: see [Command line options](../launch.md).
+3. Does LedFx stop right after its start? Then `ledfx.log`, in
+   [LedFx's folder](#where-ledfx-keeps-its-files), says why:
+   - "Is LedFx already running?": a second LedFx, or something else, uses port 8888. Stop the other
+     one, or start LedFx with `--port 9000` and open <http://localhost:9000>: see
+     [Command line options](../launch.md).
+   - "This computer doesn't let LedFx use port 8888": Windows can keep a port for itself, also when
+     nothing runs there. Start LedFx with `--port 9000` too.
+   - "LedFx can't listen on" an address: the computer has another one now than the one under
+     **Listen on**. Start LedFx with `--host 0.0.0.0`, and change **Listen on** in the
+     [settings](../settings/general.md).
 
 ### From a phone or another computer
 
