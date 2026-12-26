@@ -15,8 +15,9 @@ from ledfx.devices.e131 import E131Device
 from ledfx.devices.output_supervisor import OutputNotReady
 from tests.native_sender_helpers import CapturedE131Senders, sender_that_receives
 from tests.test_utilities.device_context import device_context, device_context_parts
-from tests.test_utilities.device_output import reason_offline, settle, wait_until
+from tests.test_utilities.device_output import reason_offline, settle
 from tests.test_utilities.fake_ledfx import core_device_frames
+from tests.test_utilities.waiting import until
 
 
 def device(context: DeviceContext | None = None) -> E131Device:
@@ -214,7 +215,7 @@ async def test_a_replaced_sender_stops_being_serviced_and_its_replacement_starts
             patch.object(current, "service") as new_service,
         ):
             # Twice: a whole period, in which the old one would be serviced too.
-            await wait_until(lambda: new_service.call_count >= 2)
+            await until(lambda: new_service.call_count >= 2)
         old_service.assert_not_called()
         d.deactivate()
         await settle(d)
@@ -847,9 +848,9 @@ async def test_failing_maintenance_warns_once_until_it_works_again(
     output = start_e131_output(sender, device_context(), "strip")
     try:
         with caplog.at_level(logging.DEBUG, logger="ledfx.devices.e131"):
-            await wait_until(lambda: len(levels()) >= 3)
+            await until(lambda: len(levels()) >= 3)
             monkeypatch.setattr(sender, "service", working_service)
-            await wait_until(lambda: logging.INFO in levels())
+            await until(lambda: logging.INFO in levels())
     finally:
         await output.stop_service()
         output.close()

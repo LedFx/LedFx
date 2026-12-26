@@ -8,7 +8,7 @@ import asyncio
 import gc
 import threading
 import time
-from collections.abc import AsyncIterator, Callable, Iterable, Iterator
+from collections.abc import AsyncIterator, Iterable, Iterator
 from unittest.mock import MagicMock
 
 import numpy as np
@@ -34,6 +34,7 @@ from tests.test_utilities.virtuals_core import (
     stop_virtuals,
     temporary_effects_of,
 )
+from tests.test_utilities.waiting import until
 
 RED, GREEN = [255.0, 0.0, 0.0], [0.0, 255.0, 0.0]
 HALF_RED = [127.5, 0.0, 0.0]
@@ -142,14 +143,6 @@ def strip_of(
 
 def start(core: MagicMock, color: str, **how: float) -> None:
     core.virtuals.set_effect(STRIP, "single_color", cfg({"color": color}), **how)
-
-
-async def until(done: Callable[[], object]) -> None:
-    for _ in range(300):
-        if done():
-            return
-        await asyncio.sleep(0.01)
-    raise AssertionError("it did not come")
 
 
 async def hangs(hang: Hang, *, for_long: bool = True) -> None:

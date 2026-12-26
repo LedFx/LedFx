@@ -36,7 +36,6 @@ from tests.test_utilities.device_output import (
     reason_offline,
     settle,
     use_fast_retries,
-    wait_until,
 )
 from tests.test_utilities.fake_ledfx import fake_ledfx
 from tests.test_utilities.virtuals_core import (
@@ -45,6 +44,7 @@ from tests.test_utilities.virtuals_core import (
     no_render,
     stop_virtuals,
 )
+from tests.test_utilities.waiting import until
 
 ZONE = "12345678-1234-1234-1234-123456789abc"
 OTHER_ZONE = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"
@@ -891,9 +891,9 @@ async def test_a_lost_stream_reopens_with_backoff(
     senders.queued.extend([first, second])
     device.activate()
     await settle(device)
-    await wait_until(lambda: bool(first.service_threads))
+    await until(lambda: bool(first.service_threads))
     first.failure = ConnectionError("idle transport loss")
-    await wait_until(lambda: bridge.actions() == ["start", "stop"])
+    await until(lambda: bridge.actions() == ["start", "stop"])
     await settle(device)
     # Lost and stopped, and not reopened at once.
     assert first.closed
@@ -910,7 +910,7 @@ async def test_the_keepalive_runs_off_the_loop(
     device.activate()
     await settle(device)
     [sender] = senders.built
-    await wait_until(lambda: bool(sender.service_threads))
+    await until(lambda: bool(sender.service_threads))
     assert threading.get_ident() not in sender.service_threads
 
 
@@ -928,7 +928,7 @@ async def test_a_failed_send_reopens_without_stopping_the_new_keepalive(
     assert first.closed and not second.closed
     calls = len(second.service_threads)
     # The old stream must not stop it.
-    await wait_until(lambda: len(second.service_threads) > calls)
+    await until(lambda: len(second.service_threads) > calls)
 
 
 async def test_deactivating_twice_stops_the_zone_once(

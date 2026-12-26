@@ -11,7 +11,7 @@ from ledfx.drawing import Standing
 from ledfx.events import LedFxShutdownEvent
 from ledfx.frame_times import FrameTimer
 from ledfx.utils import WLED, WLEDNoAnswer
-from tests.api_v2.live_client import Json, LiveClient, greeted, until
+from tests.api_v2.live_client import Json, LiveClient, greeted
 from tests.api_v2.virtuals_client import IDS, NO_VIRTUAL, Client
 from tests.test_utilities.device_context import device_context
 from tests.test_utilities.virtuals_core import (
@@ -19,6 +19,7 @@ from tests.test_utilities.virtuals_core import (
     deliver_events,
     running_core,
 )
+from tests.test_utilities.waiting import until
 
 PATH = "/api/v2/websocket"
 ROOM = "vrt_r00m000000"

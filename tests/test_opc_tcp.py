@@ -27,9 +27,9 @@ from tests.test_utilities.device_output import (
     settle,
     udp_receiver,
     use_fast_retries,
-    wait_until,
 )
 from tests.test_utilities.ports import port_of_its_own
+from tests.test_utilities.waiting import until
 
 # Seconds between the frames of a stream.
 FRAME_S = 0.005
@@ -170,7 +170,7 @@ async def test_a_new_device_sends_its_frames_over_tcp() -> None:
             assert device.config.sync_mode == "TCP" and device.online
             flush_and_wait(device, np.array([[1, 2.9, 300], [-4, 5, 255]]))
             flush_and_wait(device, np.array([[9, 8, 7], [6, 5, 4]]))
-            await wait_until(lambda: len(server.messages) == 2)
+            await until(lambda: len(server.messages) == 2)
         assert server.messages == [
             (5, bytes([1, 2, 255, 0, 5, 255])),
             (5, bytes([9, 8, 7, 6, 5, 4])),
@@ -182,7 +182,7 @@ async def test_the_most_pixels_a_message_can_hold_arrive() -> None:
     with opc_server(port) as server:
         async with opc_device(port, pixel_count=21845) as device:
             flush_and_wait(device, np.full((21845, 3), 9.0))
-            await wait_until(lambda: len(server.messages) == 1)
+            await until(lambda: len(server.messages) == 1)
             assert server.messages == [(0, bytes([9]) * 65535)]
 
 
@@ -194,7 +194,7 @@ async def test_the_black_frame_arrives_before_the_connection_closes() -> None:
             device.flush(np.zeros((2, 3)))
             device.deactivate()
             await settle(device)
-            await wait_until(lambda: (0, bytes(6)) in server.messages)
+            await until(lambda: (0, bytes(6)) in server.messages)
             assert server.messages[-1] == (0, bytes(6))
 
 
@@ -205,7 +205,7 @@ async def test_a_color_that_is_no_number_is_not_sent(value: float) -> None:
         async with opc_device(port) as device:
             flush_and_wait(device, np.full((2, 3), value))
             flush_and_wait(device, np.ones((2, 3)))
-            await wait_until(lambda: len(server.messages) > 0)
+            await until(lambda: len(server.messages) > 0)
             assert server.messages == [(0, bytes([1]) * 6)]
 
 
@@ -217,9 +217,9 @@ async def test_a_device_without_a_server_is_offline_until_there_is_one(
     async with opc_device(port) as device:
         assert told(device) == NO_ANSWER
         with opc_server(port) as server:
-            await wait_until(lambda: device.online)
+            await until(lambda: device.online)
             flush_and_wait(device, np.ones((2, 3)))
-            await wait_until(lambda: len(server.messages) == 1)
+            await until(lambda: len(server.messages) == 1)
 
 
 async def test_a_server_that_restarts_gets_frames_again(
@@ -229,7 +229,7 @@ async def test_a_server_that_restarts_gets_frames_again(
     port = port_of_its_own()
     async with opc_device(port) as device:
         with opc_server(port):
-            await wait_until(lambda: device.online)
+            await until(lambda: device.online)
             assert all(await stream(device, 0.1))
         await stream_until(device, lambda: told(device) == NO_ANSWER)
         with opc_server(port) as server:
@@ -265,7 +265,7 @@ async def test_a_server_that_hung_and_was_started_again_is_online_at_once(
     port = port_of_its_own()
     async with opc_device(port, pixel_count=20000) as device:
         with opc_server(port, reads=False):
-            await wait_until(lambda: device.online)
+            await until(lambda: device.online)
             await stream_until(device, lambda: told(device) == HANGS)
         # Nobody listens: no connection can be to the server that hung.
         await stream_until(device, lambda: told(device) == NO_ANSWER)
@@ -304,7 +304,7 @@ async def test_a_change_of_sync_mode_opens_the_other_output() -> None:
             device.update_config({"sync_mode": "TCP"})
             await settle(device)
             flush_and_wait(device, np.full((2, 3), 2.0))
-            await wait_until(lambda: len(server.messages) == 1)
+            await until(lambda: len(server.messages) == 1)
             assert server.messages == [(0, bytes([2]) * 6)]
 
 
