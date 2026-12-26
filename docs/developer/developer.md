@@ -154,9 +154,11 @@ $ npm ci
 $ npm run api:pull
 ```
 
-Changes within v2 must be additive: new routes, new optional request fields,
-new response fields. CI runs `oasdiff breaking` against the base branch's copy,
-and only a PR labelled `api-break` skips that check.
+Changes within v2 must be [additive](api_design.md#after-300): new routes, new optional
+request fields, new response fields and values. CI runs `oasdiff breaking` against the base
+branch's copy, and only a PR labelled `api-break` skips that check. A changed setting of an
+effect, a device or an integration is no break of the API, but the check can't tell: it needs
+the label too.
 
 Request schemas are closed (unknown fields are a 422). Response schemas are
 open, and the spec says so: clients must ignore unknown response fields, which
@@ -169,8 +171,8 @@ LedFx's own config. The defaults of a command, such as a one-shot's `ramp_ms`,
 are in its request model in `ledfx/api/v2/models/`.
 
 New branches in a response union (for example a new effect or device type) are
-additive: `.oasdiff.yaml` and `openapi/oasdiff-levels.txt` lower those four
-oasdiff checks to INFO. Clients must handle plugin types they do not know; every
+additive, and so are new values of an enum in a response: `.oasdiff.yaml` and
+`openapi/oasdiff-levels.txt` lower those five oasdiff checks to INFO. Clients must handle plugin types they do not know; every
 response union has an `UnknownPlugin` branch for them.
 
 `info.version` is the contract version, `API_VERSION` in

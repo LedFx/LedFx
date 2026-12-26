@@ -123,9 +123,22 @@ A kind of thing has one of the two.
 
 ## After 3.0.0
 
-A new path, a new optional field in a request and a new field in an answer are additions. Renaming
-or removing one is a break and needs an API v3. Where v2 has a bad name by then, the good one is
-added beside it, and the old one is marked `deprecated`.
+These are additions:
+
+- a new path, a new optional field in a request and a new field in an answer
+- a new value where an answer has one of several, such as a state or a reason, and a new
+  message on the websocket. Clients are told to expect them
+- a new value that a request may have, and a wider limit
+
+Renaming or removing a path, a field or a value is a break and needs an API v3. Where v2 has a bad
+name by then, the good one is added beside it, and the old one is marked `deprecated`.
+
+Refusing a value that never worked, such as a host that can't be one, is a fix and no break.
+
+The settings in a `config` belong to the type of the effect, the device or the integration. They
+aren't part of this promise: a release can add, rename or remove some, or change their limits. It
+carries over what is stored, by a migration if it has to, and `GET /schemas` says what holds. The
+names around them stay: `type`, `config`, and the fields beside them.
 
 ## Where the rules come from
 

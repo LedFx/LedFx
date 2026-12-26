@@ -140,7 +140,9 @@ def test_document_header() -> None:
     assert SPEC["openapi"] == "3.2.1"
     info = as_dict(SPEC["info"])
     assert (info["title"], info["version"]) == ("LedFx API", "9.9.9")
-    assert "ignore unknown fields in responses" in str(info["description"])
+    promises = str(info["description"])
+    assert "ignore fields of a response that they do not know" in promises
+    assert "expect values that are not in an enum of a response" in promises
     assert SPEC["tags"] == [{"name": "toys"}]
 
 
