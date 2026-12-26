@@ -373,16 +373,17 @@ async def test_a_form_chooses_the_audio_input_as_patch_config_takes_it(
 
 async def test_v2s_forms_leave_out_what_only_v1_heeds(v2_client: Client) -> None:
     core = await _get_one(v2_client, "config/core")
-    preview = {
+    v1s = {
         "transmission_mode",
         "visualisation_fps",
         "visualisation_maxlen",
         "ui_brightness_boost",
+        "lifx_discovery_timeout",
     }
     settings = as_dict(as_dict(core["schema"])["properties"])
-    assert not preview & set(settings)
+    assert not v1s & set(settings)
     for names in ("advanced", "hidden", "changeable"):
-        assert not preview & set(as_list(core[names]))
+        assert not v1s & set(as_list(core[names]))
     assert "preview_max_fps" in settings
 
 

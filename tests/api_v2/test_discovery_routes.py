@@ -136,7 +136,8 @@ def go_on_until_cancelled(client: Client, monkeypatch: pytest.MonkeyPatch) -> No
     monkeypatch.setattr("ledfx.api.v2.routes.discovery.SENDSPIN_SEARCH_S", 60)
     monkeypatch.setattr("ledfx.api.v2.routes.discovery.MQTT_SEARCH_S", 60)
     monkeypatch.setattr("ledfx.api.v2.routes.discovery.MUSIC_ASSISTANT_SEARCH_S", 60)
-    core_of(client).config.lifx_discovery_timeout = 60
+    monkeypatch.setattr(lifx_discovery, "BROADCAST_SEARCH_S", 60)
+    monkeypatch.setattr(lifx_discovery, "LIFX_MDNS_SEARCH_S", 60)
 
 
 async def cancel(client: Client, job: dict[str, object]) -> None:
@@ -190,7 +191,7 @@ async def test_searching_works_in_safe_mode(
 async def test_it_lists_the_lifx_devices_it_finds_and_adds_none(
     v2_client: Client, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    core_of(v2_client).config.lifx_discovery_timeout = 1
+    monkeypatch.setattr(lifx_discovery, "BROADCAST_SEARCH_S", 1)
     lamp = Light("d073d5000001", "127.0.0.2", "Lamp")
     FakeLifxNetwork(by_broadcast=[lamp]).install(monkeypatch, lifx_discovery)
     started = await start(v2_client, "/api/v2/discovery/lifx")

@@ -576,8 +576,8 @@ export interface paths {
         put?: never;
         /**
          * Search the network for LIFX devices.
-         * @description Answers at once with a job, which runs for as long as the setting
-         *     lifx_discovery_timeout says; read it with GET /jobs/{job_id}. It searches
+         * @description Answers at once with a job, which runs for about 5 seconds, and for 10 at
+         *     most when a device is slow to answer; read it with GET /jobs/{job_id}. It searches
          *     by broadcast (to the setting lifx_broadcast_address) and by mDNS. Its
          *     result grows as devices answer. The search adds no device: to add one,
          *     create a device with its type and config. device_id names the device that
@@ -4242,11 +4242,6 @@ export interface components {
              * @description Where LedFx asks for LIFX lights. 255.255.255.255 is the network that LedFx is in.
              */
             lifx_broadcast_address?: string;
-            /**
-             * LIFX search (seconds)
-             * @description How long LedFx waits for LIFX lights to answer.
-             */
-            lifx_discovery_timeout?: number;
             /** Melbank collection */
             melbank_collection?: components["schemas"]["MelbankEntry"][];
             melbanks?: components["schemas"]["MelbanksSettings"];
@@ -4439,12 +4434,6 @@ export interface components {
              * @default 255.255.255.255
              */
             lifx_broadcast_address?: string;
-            /**
-             * LIFX search (seconds)
-             * @description How long LedFx waits for LIFX lights to answer.
-             * @default 30
-             */
-            lifx_discovery_timeout?: number;
             /** Melbank collection */
             melbank_collection: components["schemas"]["MelbankEntryUpdate"][];
             melbanks: components["schemas"]["MelbanksSettingsUpdate"];
@@ -4576,11 +4565,6 @@ export interface components {
              * @description Where LedFx asks for LIFX lights. 255.255.255.255 is the network that LedFx is in.
              */
             lifx_broadcast_address?: string;
-            /**
-             * LIFX search (seconds)
-             * @description How long LedFx waits for LIFX lights to answer.
-             */
-            lifx_discovery_timeout?: number;
             /** Melbank collection */
             melbank_collection?: components["schemas"]["MelbankEntryUpdate"][];
             melbanks?: components["schemas"]["MelbanksSettingsUpdatePartial"];
@@ -24488,7 +24472,7 @@ export interface operations {
     get_config: {
         parameters: {
             query?: {
-                key?: ("host" | "port" | "port_s" | "dev_mode" | "melbank_collection" | "preview_max_fps" | "global_transitions" | "scan_on_startup" | "find_devices" | "create_segments" | "openrgb_create_segments" | "flush_on_deactivate" | "global_brightness" | "startup_scene_id" | "startup_playlist_id" | "lifx_broadcast_address" | "lifx_discovery_timeout" | "sendspin_always_on" | "snapcast_always_on" | "crash_reports" | "check_for_updates" | "allowed_origins" | "allowed_hosts" | "allow_null_origin" | "audio" | "melbanks" | "silence_scene")[] | null;
+                key?: ("host" | "port" | "port_s" | "dev_mode" | "melbank_collection" | "preview_max_fps" | "global_transitions" | "scan_on_startup" | "find_devices" | "create_segments" | "openrgb_create_segments" | "flush_on_deactivate" | "global_brightness" | "startup_scene_id" | "startup_playlist_id" | "lifx_broadcast_address" | "sendspin_always_on" | "snapcast_always_on" | "crash_reports" | "check_for_updates" | "allowed_origins" | "allowed_hosts" | "allow_null_origin" | "audio" | "melbanks" | "silence_scene")[] | null;
             };
             header?: never;
             path?: never;

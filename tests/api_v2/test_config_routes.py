@@ -29,15 +29,16 @@ SECTIONS = {"audio", "melbanks", "silence_scene"}
 # v2 chooses the audio input by its id, where v1 takes its index.
 AUDIO_SETTINGS = {*PERMITTED_KEYS["audio"], "audio_device_id"} - {"audio_device"}
 # Nothing in v2 heeds them.
-V1_PREVIEW_SETTINGS = {
+ONLY_V1_HEEDS = {
     "transmission_mode": "uncompressed",
     "visualisation_fps": 20,
     "visualisation_maxlen": 50,
     "ui_brightness_boost": 0.5,
+    "lifx_discovery_timeout": 20,
 }
 # Whether LedFx reads the players of this computer is a setting of /now-playing.
 CORE_SETTINGS = (
-    set(PERMITTED_KEYS["core"]) - set(V1_PREVIEW_SETTINGS) - {"now_playing_enabled"}
+    set(PERMITTED_KEYS["core"]) - set(ONLY_V1_HEEDS) - {"now_playing_enabled"}
 )
 MIC, MONITOR = "ALSA: mic", "ALSA: monitor"
 
@@ -374,11 +375,9 @@ async def test_patch_refuses_a_bad_change_whole(
     assert core_of(v2_client).config.model_dump() == before
 
 
-@pytest.mark.parametrize("name", V1_PREVIEW_SETTINGS)
-async def test_the_settings_of_v1s_previews_are_v1s_alone(
-    v2_client: Client, name: str
-) -> None:
-    value = V1_PREVIEW_SETTINGS[name]
+@pytest.mark.parametrize("name", ONLY_V1_HEEDS)
+async def test_what_only_v1_heeds_is_v1s_alone(v2_client: Client, name: str) -> None:
+    value = ONLY_V1_HEEDS[name]
     core_of(v2_client).settings.update({name: value})  # as v1 does
 
     read = await v2_client.get(f"{CONFIG}?key={name}")
