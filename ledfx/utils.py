@@ -1652,94 +1652,11 @@ def open_gif(
         "subfolder/animation.gif" -> User asset from config_dir/assets/subfolder/animation.gif
     """
     gif_path = gif_path.strip()
-
-    try:
-        # Handle legacy ledfx_assets paths (e.g., "./ledfx_assets/gifs/skull.gif")
-        # Convert to builtin:// format for consistent handling
-        if gif_path.startswith("./ledfx_assets/gifs/"):
-            # Strip "./ledfx_assets/gifs/" prefix, keep filename
-            actual_path = gif_path[20:]  # Remove "./ledfx_assets/gifs/"
-            gif_path = f"builtin://{actual_path}"
-        elif gif_path.startswith("ledfx_assets/gifs/"):
-            # Strip "ledfx_assets/gifs/" prefix, keep filename
-            actual_path = gif_path[18:]  # Remove "ledfx_assets/gifs/"
-            gif_path = f"builtin://{actual_path}"
-
-        # Handle builtin:// prefix
-        if gif_path.startswith("builtin://"):
-            actual_path = gif_path[10:]  # Remove "builtin://" prefix
-            gifs_root = os.path.join(LEDFX_ASSETS_PATH, "gifs")
-
-            # Resolve and validate path
-            is_valid, resolved_path, error = resolve_safe_path_in_directory(
-                gifs_root,
-                actual_path,
-                create_dirs=False,
-                directory_name="built-in assets",
-            )
-            if not is_valid:
-                _LOGGER.warning("Built-in asset path validation failed: %s", error)
-                return None
-
-            # Validate and open the image
-            return _validate_and_open_image(resolved_path, gif_path, check_size=False)
-
-        if gif_path.startswith(("http://", "https://")):
-            return image_from_url(gif_path, force_refresh=force_refresh)
-        else:
-            # Local file or user asset
-            # Reject any URL schemes (file://, ftp://, etc.)
-            # Note: http/https and builtin:// are handled in the if branches above
-            parsed = urllib.parse.urlparse(gif_path)
-            # Allow single-letter schemes (Windows drive letters like C:)
-            if parsed.scheme and len(parsed.scheme) > 1:
-                _LOGGER.warning(
-                    "Invalid URL scheme for local file: %s", url_for_log(gif_path)
-                )
-                return None
-
-            # If config_dir is provided and path is relative, treat as user asset
-            if config_dir and not os.path.isabs(gif_path):
-                # User asset - resolve to config_dir/assets/
-                assets_root = os.path.join(config_dir, "assets")
-
-                # Resolve and validate path
-                is_valid, resolved_path, error = resolve_safe_path_in_directory(
-                    assets_root,
-                    gif_path,
-                    create_dirs=False,
-                    directory_name="user assets",
-                )
-                if not is_valid:
-                    _LOGGER.warning("User asset path validation failed: %s", error)
-                    return None
-
-                # Validate and open the image
-                gif = _validate_and_open_image(resolved_path, gif_path, check_size=True)
-                return gif if gif else None
-            else:
-                # Legacy: absolute path or no config_dir - use existing validation
-                is_valid, validated_path = validate_local_image_path(gif_path)
-                if not is_valid:
-                    _LOGGER.warning(
-                        "Path traversal blocked or path outside config directory: %s",
-                        url_for_log(gif_path),
-                    )
-                    return None
-
-                # Validate and open the image
-                gif = _validate_and_open_image(
-                    validated_path, gif_path, check_size=True
-                )
-                return gif if gif else None
-
-    except LedFxError:  # from image_from_url, which logged it
-        return None
-    except Exception as e:  # noqa: BLE001
-        _LOGGER.warning(
-            "Failed to open gif: %s : %s", url_for_log(gif_path), error_for_log(e)
-        )
-        return None
+    # Old configs have paths such as "./ledfx_assets/gifs/skull.gif".
+    path_in_ledfx = gif_path.removeprefix("./")
+    if path_in_ledfx.startswith("ledfx_assets/gifs/"):
+        gif_path = "builtin://" + path_in_ledfx.removeprefix("ledfx_assets/gifs/")
+    return _open_picture(gif_path, "gifs", force_refresh, config_dir)
 
 
 def on_black(picture: Image.Image) -> Image.Image:
@@ -1778,13 +1695,19 @@ def open_image(image_path, force_refresh=False, config_dir=None):
         "my_image.png" -> User asset from config_dir/assets/my_image.png (when config_dir provided)
         "subfolder/image.png" -> User asset from config_dir/assets/subfolder/image.png
     """
-    image_path = image_path.strip()
+    return _open_picture(image_path.strip(), "test_images", force_refresh, config_dir)
 
+
+def _open_picture(
+    image_path: str, builtin_folder: str, force_refresh: bool, config_dir: str | None
+) -> ImageFile.ImageFile | None:
+    """For open_gif and open_image. LedFx's own pictures (builtin://) are in
+    builtin_folder of LEDFX_ASSETS_PATH, a folder for each of the two."""
     try:
         # Handle builtin:// prefix
         if image_path.startswith("builtin://"):
             actual_path = image_path[10:]  # Remove "builtin://" prefix
-            images_root = os.path.join(LEDFX_ASSETS_PATH, "test_images")
+            images_root = os.path.join(LEDFX_ASSETS_PATH, builtin_folder)
 
             # Resolve and validate path
             is_valid, resolved_path, error = resolve_safe_path_in_directory(
