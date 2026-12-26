@@ -1912,6 +1912,14 @@ def generate_default_config(ledfx_effects, effect_id):
     return ledfx_effects.get_class(effect_id).get_combined_default_schema()
 
 
+def _package_name(dist: metadata.Distribution) -> str | None:
+    """None for a package that pip left half removed."""
+    try:
+        return dist.metadata.get("Name")
+    except FileNotFoundError:  # from Python 3.15 on, without the file that has it
+        return None
+
+
 def log_packages():
     _LOGGER.debug("%s : %s : %s", system(), release(), processor())
     _LOGGER.debug(
@@ -1921,8 +1929,7 @@ def log_packages():
         python_implementation(),
     )
     _LOGGER.debug("Packages")
-    # One that pip left half removed has no name.
-    named = [dist for dist in metadata.distributions() if "Name" in dist.metadata]
+    named = [dist for dist in metadata.distributions() if _package_name(dist)]
     for dist in sorted(named, key=lambda dist: dist.name):
         _LOGGER.debug("%s : %s", dist.name, dist.version)
 
