@@ -47,7 +47,7 @@ class TriggerChannelsBody(BaseModel):
 
     model_config = _CLOSED
 
-    button: Channel = 1
+    button: Channel
 
 
 class ColorChannelsBody(BaseModel):
@@ -55,9 +55,9 @@ class ColorChannelsBody(BaseModel):
 
     model_config = _CLOSED
 
-    r: Channel = 1
-    g: Channel = 2
-    b: Channel = 3
+    r: Channel
+    g: Channel
+    b: Channel
 
 
 class FixtureChannelsBody(BaseModel):
@@ -65,10 +65,10 @@ class FixtureChannelsBody(BaseModel):
 
     model_config = _CLOSED
 
-    dimmer: Channel = 1
-    r: Channel = 2
-    g: Channel = 3
-    b: Channel = 4
+    dimmer: Channel
+    r: Channel
+    g: Channel
+    b: Channel
 
 
 class TriggerMappingBody(BaseModel):
@@ -81,7 +81,7 @@ class TriggerMappingBody(BaseModel):
     name: Label = None
     active: bool = True
     universe: _UniverseNumber = 0
-    channels: TriggerChannelsBody = TriggerChannelsBody()
+    channels: TriggerChannelsBody
     pad_set_id: _Id | None = None
     pad_index: _PadIndex | None = None
     on_threshold: DmxValue = 128
@@ -103,7 +103,7 @@ class ColorMappingBody(BaseModel):
     name: Label = None
     active: bool = True
     universe: _UniverseNumber = 0
-    channels: ColorChannelsBody = ColorChannelsBody()
+    channels: ColorChannelsBody
     pad_set_id: _Id | None = None
     virtual_id: _Id | None = None
 
@@ -118,7 +118,7 @@ class FixtureMappingBody(BaseModel):
     name: Label = None
     active: bool = True
     universe: _UniverseNumber = 0
-    channels: FixtureChannelsBody = FixtureChannelsBody()
+    channels: FixtureChannelsBody
     pad_set_id: _Id | None = None
     virtual_id: _Id | None = None
     strobe_probability: _Probability = 1.0

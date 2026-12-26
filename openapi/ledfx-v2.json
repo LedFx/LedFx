@@ -1793,6 +1793,11 @@
             "type": "integer"
           }
         },
+        "required": [
+          "r",
+          "g",
+          "b"
+        ],
         "title": "ColorChannelsBody",
         "type": "object"
       },
@@ -1952,7 +1957,8 @@
           }
         },
         "required": [
-          "type"
+          "type",
+          "channels"
         ],
         "title": "ColorMappingBody",
         "type": "object"
@@ -27310,6 +27316,12 @@
             "type": "integer"
           }
         },
+        "required": [
+          "dimmer",
+          "r",
+          "g",
+          "b"
+        ],
         "title": "FixtureChannelsBody",
         "type": "object"
       },
@@ -27456,7 +27468,8 @@
           }
         },
         "required": [
-          "type"
+          "type",
+          "channels"
         ],
         "title": "FixtureMappingBody",
         "type": "object"
@@ -39883,6 +39896,9 @@
             "type": "integer"
           }
         },
+        "required": [
+          "button"
+        ],
         "title": "TriggerChannelsBody",
         "type": "object"
       },
@@ -40040,7 +40056,8 @@
           }
         },
         "required": [
-          "type"
+          "type",
+          "channels"
         ],
         "title": "TriggerMappingBody",
         "type": "object"
