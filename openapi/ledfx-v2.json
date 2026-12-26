@@ -9815,7 +9815,7 @@
             "title": "Advanced"
           },
           "background": {
-            "description": "The light that you see where the mask is dark.",
+            "description": "The light that you see where the mask is dark. Until you choose one, this light stays dark.",
             "maxLength": 8192,
             "title": "Background",
             "type": "string",
@@ -9874,7 +9874,7 @@
             "type": "boolean"
           },
           "foreground": {
-            "description": "The light that you see where the mask is bright.",
+            "description": "The light that you see where the mask is bright. Until you choose one, this light stays dark.",
             "maxLength": 8192,
             "title": "Foreground",
             "type": "string",
@@ -9899,7 +9899,7 @@
             "type": "boolean"
           },
           "mask": {
-            "description": "The light that decides what you see: the foreground where it is bright, the background where it is dark.",
+            "description": "The light that decides what you see: the foreground where it is bright, the background where it is dark. Until you choose one, this light stays dark.",
             "maxLength": 8192,
             "title": "Mask",
             "type": "string",
@@ -15542,7 +15542,7 @@
             "type": "number"
           },
           "source_virtual": {
-            "description": "The light whose picture it bends into the shape.",
+            "description": "The light whose picture it bends into the shape. Until you choose one, this light stays dark.",
             "maxLength": 8192,
             "title": "Source light",
             "type": "string",

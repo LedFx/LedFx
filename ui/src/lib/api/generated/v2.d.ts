@@ -9679,7 +9679,7 @@ export interface components {
             advanced?: boolean | null;
             /**
              * Background
-             * @description The light that you see where the mask is dark.
+             * @description The light that you see where the mask is dark. Until you choose one, this light stays dark.
              */
             background?: string;
             /**
@@ -9721,7 +9721,7 @@ export interface components {
             flip?: boolean;
             /**
              * Foreground
-             * @description The light that you see where the mask is bright.
+             * @description The light that you see where the mask is bright. Until you choose one, this light stays dark.
              */
             foreground?: string;
             /**
@@ -9737,7 +9737,7 @@ export interface components {
             invert_mask?: boolean;
             /**
              * Mask
-             * @description The light that decides what you see: the foreground where it is bright, the background where it is dark.
+             * @description The light that decides what you see: the foreground where it is bright, the background where it is dark. Until you choose one, this light stays dark.
              */
             mask?: string;
             /**
@@ -13586,7 +13586,7 @@ export interface components {
             rotation?: number;
             /**
              * Source light
-             * @description The light whose picture it bends into the shape.
+             * @description The light whose picture it bends into the shape. Until you choose one, this light stays dark.
              */
             source_virtual?: string;
             /**

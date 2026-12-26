@@ -163,7 +163,8 @@ class Blender(AudioReactiveEffect):
             VirtualIdSetting,
             InForms(
                 help="The light that decides what you see: the foreground where it is "
-                "bright, the background where it is dark."
+                "bright, the background where it is dark. Until you choose one, "
+                "this light stays dark."
             ),
         ] = Field(
             VirtualId(""),
@@ -171,14 +172,20 @@ class Blender(AudioReactiveEffect):
         )
         foreground: Annotated[
             VirtualIdSetting,
-            InForms(help="The light that you see where the mask is bright."),
+            InForms(
+                help="The light that you see where the mask is bright. Until you "
+                "choose one, this light stays dark."
+            ),
         ] = Field(
             VirtualId(""),
             description="The virtual from which to source the foreground",
         )
         background: Annotated[
             VirtualIdSetting,
-            InForms(help="The light that you see where the mask is dark."),
+            InForms(
+                help="The light that you see where the mask is dark. Until you "
+                "choose one, this light stays dark."
+            ),
         ] = Field(
             VirtualId(""),
             description="The virtual from which to source the background",

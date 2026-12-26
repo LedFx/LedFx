@@ -1269,7 +1269,7 @@
     "type": "string",
     "x-ledfx-enum-source": "virtuals",
     "x-ledfx-v2": {
-     "description": "The light that decides what you see: the foreground where it is bright, the background where it is dark."
+     "description": "The light that decides what you see: the foreground where it is bright, the background where it is dark. Until you choose one, this light stays dark."
     }
    },
    "foreground": {
@@ -1279,7 +1279,7 @@
     "type": "string",
     "x-ledfx-enum-source": "virtuals",
     "x-ledfx-v2": {
-     "description": "The light that you see where the mask is bright."
+     "description": "The light that you see where the mask is bright. Until you choose one, this light stays dark."
     }
    },
    "background": {
@@ -1289,7 +1289,7 @@
     "type": "string",
     "x-ledfx-enum-source": "virtuals",
     "x-ledfx-v2": {
-     "description": "The light that you see where the mask is dark."
+     "description": "The light that you see where the mask is dark. Until you choose one, this light stays dark."
     }
    },
    "invert_mask": {
@@ -9976,7 +9976,7 @@
     "x-ledfx-enum-source": "virtuals",
     "x-ledfx-legacy-source": "virtuals",
     "x-ledfx-v2": {
-     "description": "The light whose picture it bends into the shape.",
+     "description": "The light whose picture it bends into the shape. Until you choose one, this light stays dark.",
      "title": "Source light"
     }
    },

@@ -490,6 +490,23 @@ async def test_a_kind_and_a_type_are_parts_of_the_whole_list(
         assert await response.json() == item
 
 
+@pytest.mark.parametrize(
+    ("effect", "setting"),
+    [
+        ("radial", "source_virtual"),
+        ("blender", "mask"),
+        ("blender", "foreground"),
+        ("blender", "background"),
+    ],
+)
+async def test_an_effect_that_needs_another_light_says_it_is_dark_without_it(
+    v2_client: Client, effect: str, setting: str
+) -> None:
+    schema = as_dict((await _get_one(v2_client, f"effect/{effect}"))["schema"])
+    help_text = as_dict(as_dict(schema["properties"])[setting])["description"]
+    assert "this light stays dark" in str(help_text)
+
+
 async def test_an_effect_says_what_its_form_shows(v2_client: Client) -> None:
     effects = {e["type"]: e for e in await _get(v2_client, f"{SCHEMAS}/effect")}
     blender = {k: v for k, v in effects["blender"].items() if k != "schema"}
