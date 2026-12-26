@@ -1,7 +1,7 @@
 // What goes with a removal, as sentences for its dialog.
 import type { Removal, SceneRemoval } from './api/types';
 import { m } from './paraglide/messages.js';
-import { inWords } from './text';
+import { firstNames } from './text';
 
 type NameOf = (id: string) => string | undefined;
 type Sentence = (inputs: { count: number; names: string }) => string;
@@ -14,10 +14,7 @@ function about(ids: string[], nameOf: NameOf, sentence: Sentence): string[] {
 	// A device and its light usually have one name.
 	const names = [...new Set(ids.map((id) => nameOf(id) ?? m.shared_no_name()))];
 	if (names.length === 0) return [];
-	const shown = names.slice(0, MOST).map((name) => m.shared_quoted({ name }));
-	const rest = names.length - shown.length;
-	if (rest > 0) shown.push(m.shared_and_more({ count: rest }));
-	return [sentence({ count: names.length, names: inWords(shown) })];
+	return [sentence({ count: names.length, names: firstNames(names, MOST) })];
 }
 
 const NOW_PLAYING: Record<Removal['nowPlaying'][number], () => string> = {
