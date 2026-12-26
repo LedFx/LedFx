@@ -2699,17 +2699,6 @@
             ],
             "title": "Connected at"
           },
-          "device_id": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Device"
-          },
           "id": {
             "title": "ID",
             "type": "string"
@@ -2741,7 +2730,6 @@
           "id",
           "name",
           "client_type",
-          "device_id",
           "ip",
           "connected_at"
         ],
@@ -39786,17 +39774,6 @@
             ],
             "title": "Title"
           },
-          "track_id": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Track"
-          },
           "url": {
             "anyOf": [
               {
@@ -39817,7 +39794,6 @@
           "title",
           "artist",
           "album",
-          "track_id",
           "song_id",
           "url",
           "position_ms",

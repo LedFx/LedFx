@@ -284,7 +284,6 @@ class ConnectedClient(BaseModel):
     id: str
     name: str | None
     client_type: ClientType
-    device_id: str | None
     ip: str | None
     connected_at: AwareDatetime | None
 
@@ -295,7 +294,6 @@ class ConnectedClient(BaseModel):
                 id=client_id,
                 name=as_text(client["name"]),
                 client_type=client["type"],
-                device_id=as_text(client["device_id"]),
                 ip=client["ip"],
                 connected_at=None
                 if client["connected_at"] is None

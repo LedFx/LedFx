@@ -4,7 +4,6 @@ const TRACK = {
 	title: 'Steady Beat',
 	artist: 'Test Bed',
 	album: 'Generated',
-	track_id: null,
 	song_id: null,
 	url: null,
 	position_ms: null,

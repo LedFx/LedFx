@@ -513,7 +513,6 @@ async def test_clients_lists_who_is_connected(
             "id": "c1",
             "name": "Phone",
             "client_type": "controller",
-            "device_id": "d1",
             "ip": "10.0.0.7",
             "connected_at": "1970-01-01T00:16:40.500000Z",
         },
@@ -521,7 +520,6 @@ async def test_clients_lists_who_is_connected(
             "id": "c2",
             "name": None,
             "client_type": "unknown",
-            "device_id": None,
             "ip": None,
             "connected_at": None,
         },
@@ -541,7 +539,7 @@ async def test_clients_lists_who_is_connected(
 async def test_clients_shows_whatever_a_client_says_it_is(
     v2_client: Client, monkeypatch: pytest.MonkeyPatch, said: object, shown: str
 ) -> None:
-    """The websocket takes any JSON for these two."""
+    """The websocket takes any JSON for the name."""
     monkeypatch.setattr(WebsocketConnection, "client_metadata", {})
     socket = WebsocketConnection(core_of(v2_client))
     socket.uid = "c1"
@@ -552,7 +550,7 @@ async def test_clients_shows_whatever_a_client_says_it_is(
 
     assert resp.status == 200
     [client] = await resp.json()
-    assert (client["name"], client["device_id"]) == (shown, shown)
+    assert client["name"] == shown
 
 
 async def test_serial_ports_lists_the_ports_present_now(

@@ -117,7 +117,6 @@ async def test_read_a_track_and_its_cover(v2_client: Client) -> None:
             "title": "Song",
             "artist": "Artist",
             "album": None,
-            "track_id": None,
             "song_id": None,
             "url": None,
             "position_ms": None,
@@ -185,7 +184,7 @@ async def test_a_song_of_spotify_has_its_id_and_a_link(
     body = await (await v2_client.get(NOW_PLAYING)).json()
     track = body["track"]
     assert body["source"] == "mpris"  # the same for all players
-    assert (track["track_id"], track["song_id"]) == (track_id, song_id)
+    assert track["song_id"] == song_id
     link = f"https://open.spotify.com/track/{song_id}" if song_id else None
     assert track["url"] == link
 

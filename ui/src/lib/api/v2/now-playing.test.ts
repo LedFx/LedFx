@@ -19,7 +19,6 @@ const track = {
 	title: 'Steady Beat',
 	artist: 'Test Bed',
 	album: null,
-	track_id: null,
 	song_id: null,
 	url: null,
 	position_ms: null,
