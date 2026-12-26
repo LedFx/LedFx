@@ -306,7 +306,15 @@ async def test_tags_that_api_v1_took_stay_when_something_else_changes(
     assert _stored(v2_client, PARTY).scene_tags == text
 
 
-@pytest.mark.parametrize("tag", ["", "  ", "a,b", "a\nb", "x" * 129, None])
+async def test_tags_are_trimmed_beside_a_setting_that_v2_would_refuse(
+    v2_client: Client,
+) -> None:
+    _stored(v2_client, PARTY).scene_image = "x" * 100_000
+    await _change(v2_client, PARTY, tags=[" late night "])
+    assert _stored(v2_client, PARTY).scene_tags == "late night"
+
+
+@pytest.mark.parametrize("tag", ["", "  ", "a,b", "a\nb", "a\u2028b", "x" * 129, None])
 async def test_a_tag_that_the_list_cannot_hold_is_refused(
     v2_client: Client, tag: str | None
 ) -> None:

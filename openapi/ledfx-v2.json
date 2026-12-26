@@ -37179,7 +37179,7 @@
             "items": {
               "maxLength": 128,
               "minLength": 1,
-              "pattern": "^[^,\\x00-\\x1f\\x7f-\\x9f]+$",
+              "pattern": "^[^,]+$",
               "type": "string"
             },
             "maxItems": 100,
@@ -37786,7 +37786,7 @@
             "items": {
               "maxLength": 128,
               "minLength": 1,
-              "pattern": "^[^,\\x00-\\x1f\\x7f-\\x9f]+$",
+              "pattern": "^[^,]+$",
               "type": "string"
             },
             "maxItems": 100,
@@ -37859,7 +37859,7 @@
             "items": {
               "maxLength": 128,
               "minLength": 1,
-              "pattern": "^[^,\\x00-\\x1f\\x7f-\\x9f]+$",
+              "pattern": "^[^,]+$",
               "type": "string"
             },
             "maxItems": 100,

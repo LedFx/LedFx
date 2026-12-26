@@ -12,7 +12,7 @@ from ledfx.names import is_control_character, shows_nothing
 MAX_NAME_LENGTH = 128
 
 
-def _trimmed(name: str) -> str:
+def trimmed(name: str) -> str:
     """name without the spaces around it, or "" when nothing of it can be seen.
     Raises what pydantic does for one that is too long, and BadValue
     for one with a control character."""
@@ -44,13 +44,13 @@ def _name(name: str, info: ValidationInfo) -> str:
     sent back."""
     if not _is_changed(info) or not name.strip():
         return name
-    return _trimmed(name)
+    return trimmed(name)
 
 
 def _label(name: str | None, info: ValidationInfo) -> str | None:
     if name is None or not _is_changed(info):
         return name
-    return _trimmed(name) or None
+    return trimmed(name) or None
 
 
 # The validators check the length: it counts without the spaces around the name.

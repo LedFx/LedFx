@@ -11,15 +11,10 @@ from functools import cache
 from typing import TYPE_CHECKING, Annotated, Literal, Self
 from weakref import WeakKeyDictionary
 
-from pydantic import (
-    BaseModel,
-    ConfigDict,
-    Field,
-    StringConstraints,
-    model_validator,
-)
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, model_validator
+from pydantic_core import PydanticKnownError
 
-from ledfx.api.v2.models.names import MAX_NAME_LENGTH, Name
+from ledfx.api.v2.models.names import MAX_NAME_LENGTH, Name, trimmed
 from ledfx.api.v2.models.plugins import (
     MAX_TEXT,
     EffectConfigBody,
@@ -34,7 +29,7 @@ from ledfx.api.v2.models.virtuals import (
     VirtualIds,
     VirtualNotSet,
 )
-from ledfx.configuration.fields import VirtualId
+from ledfx.configuration.fields import JsonExtra, VirtualId
 from ledfx.configuration.models import Scene as StoredScene
 from ledfx.configuration.models import SceneVirtual
 from ledfx.errors import Invalid, NotFound, UnknownId
@@ -129,15 +124,24 @@ class SceneEffectBody(BaseModel):
 SceneEntry = Annotated[SceneEffect | SceneSwitch, Field(discriminator="action")]
 SceneEntryBody = Annotated[SceneEffectBody | SceneSwitch, Field(discriminator="action")]
 SceneEntries = Annotated[list[SceneEntryBody], Field(max_length=MAX_TARGETS)]
+# LedFx stores the tags of a scene in one text, with commas between them.
+_NO_COMMA = "^[^,]+$"
+
+
+def _tag(tag: str) -> str:
+    """As a name, but not blank and without a comma."""
+    tag = trimmed(tag)
+    if not tag:
+        raise PydanticKnownError("string_too_short", {"min_length": 1})
+    if "," in tag:
+        raise PydanticKnownError("string_pattern_mismatch", {"pattern": _NO_COMMA})
+    return tag
+
+
 Tag = Annotated[
     str,
-    StringConstraints(
-        strip_whitespace=True,
-        min_length=1,
-        max_length=MAX_NAME_LENGTH,
-        # LedFx stores the tags of a scene in one text, with commas between them.
-        pattern=r"^[^,\x00-\x1f\x7f-\x9f]+$",
-    ),
+    JsonExtra({"minLength": 1, "maxLength": MAX_NAME_LENGTH, "pattern": _NO_COMMA}),
+    AfterValidator(_tag),
 ]
 Tags = Annotated[list[Tag], Field(max_length=100)]
 
@@ -147,7 +151,7 @@ def _shown_tags(stored: str | None) -> list[str]:
 
 
 def stored_tags(tags: list[str]) -> str | None:
-    return ",".join(tags) or None
+    return ",".join(tag.strip() for tag in tags) or None
 
 
 # A StartedEffect is one entry's, and a new one when anything in it changes.
