@@ -29,6 +29,7 @@ from ledfx.utilities.gradient_extraction import (
     extract_gradient_metadata,
 )
 from ledfx.utilities.security_utils import (
+    ALLOWED_IMAGE_EXTENSIONS,
     TooManyScans,
     error_for_log,
     refuse_too_many_scans,
@@ -57,9 +58,36 @@ MIN_THUMBNAIL_SIZE = 16
 MAX_THUMBNAIL_SIZE = 512
 
 
+# The image of a scene or a playlist without a picture: an icon of the classic page.
+_NO_PICTURE = "Wallpaper"
+
+
 def is_url(src: str) -> bool:
     """Is it a picture on the web, and not in one of LedFx's folders?"""
     return src.startswith(("http://", "https://"))
+
+
+def picture_of(image: str | None) -> str | None:
+    """The src of the picture that a scene or a playlist has as its image. None for
+    the name of an icon, which only the classic page has.
+
+    That page writes "image:file:///" before a path, and docs/apis/scenes.md has
+    "image: "."""
+    if image is None:
+        return None
+    src = image.removeprefix("image:").strip().removeprefix("file:///")
+    is_picture = (
+        image.startswith(("image:", "file:///"))
+        or is_url(src)
+        or src.startswith(assets.BUILTIN_PREFIX)
+        or os.path.splitext(src)[1].lower() in ALLOWED_IMAGE_EXTENSIONS
+    )
+    return src if src and is_picture else None
+
+
+def image_of(picture: str | None) -> str:
+    """How that picture is stored: as the classic page shows it too."""
+    return _NO_PICTURE if picture is None else f"image:{picture}"
 
 
 def find_picture(config_dir: str, src: str) -> str:
@@ -283,13 +311,6 @@ async def asset_usage(ledfx: "LedFxCore", path: str) -> UsedBy:
             ledfx.config_dir, src, path
         )
 
-    def is_image(image: str | None) -> bool:
-        """In scenes of v1 it can have "image: " before it (docs/apis/scenes.md), and
-        the classic page writes "image:file:///"."""
-        if image is None:
-            return False
-        return is_it(image.removeprefix("image:").removeprefix("file:///"))
-
     def shows_it(effect_type: str, settings: Mapping[str, object]) -> bool:
         if not ledfx.effects.knows(effect_type):
             return False
@@ -302,14 +323,14 @@ async def asset_usage(ledfx: "LedFxCore", path: str) -> UsedBy:
         scenes={
             scene_id: scene.name
             for scene_id, scene in ledfx.config.scenes.items()
-            if scene_id in in_effects or is_image(scene.scene_image)
+            if scene_id in in_effects or is_it(picture_of(scene.scene_image))
         },
         presets=ledfx.presets.using(shows_it),
         effects=ledfx.saved_effects.drawing_picture(is_it),
         playlists={
             playlist_id: playlist.name
             for playlist_id, playlist in ledfx.config.playlists.items()
-            if is_image(playlist.image)
+            if is_it(picture_of(playlist.image))
         },
     )
 

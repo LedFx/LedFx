@@ -12,7 +12,7 @@ const at = { params: { path: { playlist_id: id } } };
 const stored = {
 	id,
 	name: 'Friday',
-	image: 'Wallpaper',
+	image: null,
 	every_scene: false,
 	items: [
 		{ scene_id: scene, duration_ms: 90_000 },
