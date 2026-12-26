@@ -2,12 +2,12 @@
 <script lang="ts">
 	import type { Venue } from '$lib/api/types';
 	import { useLedFx } from '$lib/state/ledfx.svelte';
-	import { togglePad } from '$lib/state/toggle-pad';
+	import { PadPresses } from '$lib/state/pad-presses';
 	import PadGrid from './pad-grid.svelte';
 	import PadsNotShown from './pads-not-shown.svelte';
 
 	let { venue }: { venue: Venue } = $props();
-	const ledfx = useLedFx();
+	const presses = new PadPresses(useLedFx(), () => venue);
 </script>
 
 <section class="mt-6 grid grid-cols-1 gap-3">
@@ -15,8 +15,8 @@
 	<PadGrid
 		grid={venue}
 		label={venue.name}
-		pressed={venue.pressed}
-		onpress={(pad) => togglePad(ledfx, venue, pad)}
+		pressed={presses.pressed}
+		onpress={(pad) => presses.toggle(pad)}
 	/>
 	<PadsNotShown {venue} />
 </section>

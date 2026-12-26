@@ -6,7 +6,7 @@
 	import { isGradient } from '$lib/schema/gradient';
 	import { Draft } from '$lib/state/draft.svelte';
 	import { useLedFx } from '$lib/state/ledfx.svelte';
-	import { togglePad } from '$lib/state/toggle-pad';
+	import { PadPresses } from '$lib/state/pad-presses';
 	import ErrorText from './error-text.svelte';
 	import PadGrid from './pad-grid.svelte';
 	import PadsNotShown from './pads-not-shown.svelte';
@@ -16,6 +16,7 @@
 
 	let { venue }: { venue: Venue } = $props();
 	const ledfx = useLedFx();
+	const presses = new PadPresses(ledfx, () => venue);
 
 	const fieldFor = (format: string, title: string) =>
 		parseFields({ properties: { pad: { type: 'string', format, title } } });
@@ -62,20 +63,20 @@
 
 	function press(i: number) {
 		if (mode === 'change') selected = i;
-		else void togglePad(ledfx, venue, i);
+		else presses.toggle(i);
 	}
 </script>
 
 <div class="grid gap-4 panel p-4 md:p-5">
 	<div class="flex flex-wrap items-center justify-between gap-3">
 		<Switcher bind:value={mode} label={m.venue_pads_mode()} options={MODES} />
-		{#if mode === 'use' && venue.pressed !== null}
+		{#if mode === 'use' && presses.pressed !== null}
 			<p class="text-sm text-muted-foreground">{m.venue_pads_release()}</p>
 		{/if}
 	</div>
 	<PadGrid
 		grid={{ ...venue, pads }}
-		pressed={mode === 'change' ? place : venue.pressed}
+		pressed={mode === 'change' ? place : presses.pressed}
 		onpress={press}
 	/>
 	<PadsNotShown {venue} />
