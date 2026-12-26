@@ -30,9 +30,20 @@
 		list: PictureList;
 		/** It can also be none, which the empty path stands for. */
 		canBeNone?: boolean;
+		/** What shows then. */
+		none?: string;
+		about?: string;
 		onchange: (path: string) => void;
 	}
-	let { open = $bindable(), path, list, canBeNone = true, onchange }: Props = $props();
+	let {
+		open = $bindable(),
+		path,
+		list,
+		canBeNone = true,
+		none = m.shared_effects_own(),
+		about = m.picture_dialog_about(),
+		onchange
+	}: Props = $props();
 	const pictures = $derived(list.all ?? []);
 	const read = () => list.read();
 	const ledfx = useLedFx();
@@ -145,7 +156,7 @@
 		<Dialog.Header>
 			<Dialog.Title>{m.picture_dialog_title()}</Dialog.Title>
 			<Dialog.Description>
-				{m.picture_dialog_about()}
+				{about}
 				{#if accepted}{m.picture_dialog_limit({ megabytes: accepted.megabytes })}{/if}
 			</Dialog.Description>
 		</Dialog.Header>
@@ -160,7 +171,7 @@
 			</Button>
 			{#if canBeNone}
 				<Button variant="ghost" disabled={path === ''} onclick={() => onchange('')}>
-					{m.shared_effects_own()}
+					{none}
 				</Button>
 			{/if}
 			{#if chosen?.isMine}

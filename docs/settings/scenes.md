@@ -33,3 +33,6 @@ These can start your scenes too:
 Start the scene and change your lights. Then open the menu of the scene (**⋯**) and choose
 **Change to what's on now…**. The menu also has **Rename…** and **Remove…**. If you
 remove a scene, your lights stay as they are.
+
+Its card shows what its lights will do. **Picture…** in the same menu puts a picture there
+instead: one of LedFx's, or your own.

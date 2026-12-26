@@ -64,6 +64,7 @@ export const CHANGES = {
 	setLightsOff: ['lights'],
 	setPaused: ['lights'],
 	setPlayersAsked: ['nowPlaying'],
+	setScenePicture: ['scenes'],
 	setVenueDeskPaused: ['venues'],
 	setVenueLights: ['venues'],
 	startEffect: ['lights'],

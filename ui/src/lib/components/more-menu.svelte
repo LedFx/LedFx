@@ -14,6 +14,8 @@
 		/** It can't be changed now. */
 		cantChange?: boolean;
 		rename?: () => void;
+		/** Chooses a picture for it. */
+		picture?: () => void;
 		duplicate?: () => void;
 		remove?: () => void;
 		class?: string;
@@ -24,6 +26,7 @@
 		changeLabel = m.action_change_more(),
 		cantChange,
 		rename,
+		picture,
 		duplicate,
 		remove,
 		class: className
@@ -50,6 +53,9 @@
 		{/if}
 		{#if rename}
 			<DropdownMenu.Item onSelect={rename}>{m.action_rename_more()}</DropdownMenu.Item>
+		{/if}
+		{#if picture}
+			<DropdownMenu.Item onSelect={picture}>{m.action_picture_more()}</DropdownMenu.Item>
 		{/if}
 		{#if duplicate}
 			<DropdownMenu.Item onSelect={duplicate}>{m.action_duplicate_more()}</DropdownMenu.Item>
