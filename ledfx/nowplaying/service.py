@@ -226,6 +226,7 @@ class NowPlayingService:
             providers=[MusicBrainzArtProvider()],
             service=self,
             loop=ledfx.loop,
+            asset_work=ledfx.asset_work,
         )
 
         _LOGGER.info("Now Playing Service initialized")

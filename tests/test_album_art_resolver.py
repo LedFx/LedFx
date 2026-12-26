@@ -7,11 +7,12 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
-from ledfx.assets import StagedAsset
+from ledfx.assets import AssetWork, StagedAsset
 from ledfx.nowplaying.album_art.base import AlbumArtProvider, SearchFailed
 from ledfx.nowplaying.album_art.resolver import AlbumArtResolver
 from ledfx.nowplaying.models import ArtworkReference, NowPlayingState, TrackMetadata
 from ledfx.nowplaying.service import NowPlayingService, PreparedArtwork
+from tests.test_utilities.fake_ledfx import fake_ledfx
 from tests.test_utilities.loop_in_thread import loop_running_in_another_thread
 
 
@@ -51,7 +52,9 @@ def provider() -> SlowProvider:
 
 @pytest.fixture
 async def resolver(service: MagicMock, provider: SlowProvider) -> AlbumArtResolver:
-    return AlbumArtResolver([provider], service, asyncio.get_running_loop())
+    return AlbumArtResolver(
+        [provider], service, asyncio.get_running_loop(), AssetWork()
+    )
 
 
 async def test_a_cancelled_lookup_does_not_forget_the_one_after_it(
@@ -97,7 +100,9 @@ async def test_only_a_search_with_an_answer_is_remembered(
     """Without one, the same song can ask again."""
     provider = MagicMock(spec=AlbumArtProvider)
     provider.resolve = AsyncMock(return_value=None, side_effect=failure)
-    resolver = AlbumArtResolver([provider], service, asyncio.get_running_loop())
+    resolver = AlbumArtResolver(
+        [provider], service, asyncio.get_running_loop(), AssetWork()
+    )
     for _ in range(2):
         resolver.on_track_changed(_track("A"))
         await _let_tasks_run()
@@ -131,6 +136,32 @@ async def test_a_cover_is_prepared_off_the_loop_and_published_on_it(
 
     assert ran_on["prepare"] != threading.get_ident()
     assert ran_on["publish"] == threading.get_ident()
+
+
+async def test_a_cover_is_read_on_one_of_the_two_picture_threads(
+    provider: SlowProvider, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Each thread that reads covers keeps the memory of its largest one."""
+    core = fake_ledfx()
+    core.loop = asyncio.get_running_loop()
+    core.config_dir = str(tmp_path)
+    monkeypatch.setattr(
+        "ledfx.nowplaying.service.MusicBrainzArtProvider", lambda: provider
+    )
+    core.now_playing = service = NowPlayingService(core)
+    read_on = asyncio.get_running_loop().create_future()
+
+    def prepare(source_id: str, data: bytes, content_type: str) -> None:
+        core.loop.call_soon_threadsafe(
+            read_on.set_result, threading.current_thread().name
+        )
+
+    monkeypatch.setattr(service, "prepare_artwork", prepare)
+    provider.may_answer.set()
+    service.set_metadata("smtc", _track("A"))
+    service.request_album_art_lookup("smtc")
+
+    assert (await asyncio.wait_for(read_on, 5)).startswith("pictures")
 
 
 async def test_a_cover_whose_track_is_over_leaves_nothing_behind(
@@ -170,6 +201,6 @@ def test_a_track_change_on_another_thread_is_refused(
     service: MagicMock, provider: SlowProvider
 ) -> None:
     with loop_running_in_another_thread() as running:
-        resolver = AlbumArtResolver([provider], service, running.loop)
+        resolver = AlbumArtResolver([provider], service, running.loop, AssetWork())
         with pytest.raises(RuntimeError, match="event loop thread"):
             resolver.on_track_changed(_track("A"))

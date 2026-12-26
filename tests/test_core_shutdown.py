@@ -241,7 +241,10 @@ async def test_a_stop_waits_for_the_picture_threads() -> None:
         time.sleep(0.1)
         decoded.set()
 
-    request = asyncio.create_task(core.asset_work.decode(decode_slowly))
+    async def ask() -> None:
+        await core.asset_work.decode(decode_slowly)
+
+    request = asyncio.create_task(ask())
     # Work that no thread has begun is cancelled with its request.
     async with asyncio.timeout(5):
         while not decoding.is_set():

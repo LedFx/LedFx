@@ -21,6 +21,7 @@ from ledfx.nowplaying.sources import Source, add_source
 from ledfx.utils import download_picture
 
 if TYPE_CHECKING:
+    from ledfx.assets import AssetWork
     from ledfx.nowplaying.service import NowPlayingService
 
 _LOGGER = logging.getLogger(__name__)
@@ -92,6 +93,9 @@ class Player(BaseModel):
 class LedFxNowPlaying(Protocol):
     @property
     def now_playing(self) -> "NowPlayingService": ...
+
+    @property
+    def asset_work(self) -> "AssetWork": ...
 
 
 class MusicAssistantProvider:
@@ -293,7 +297,9 @@ class MusicAssistantProvider:
                 service.clear_artwork(SOURCE_ID)  # it is the last song's
                 await asyncio.sleep(self._downloads.seconds_to_wait(url))
             self._downloads.worked(url)
-            prepared = await prepare_off_the_loop(service, SOURCE_ID, *cover)
+            prepared = await prepare_off_the_loop(
+                service, self._ledfx.asset_work, SOURCE_ID, *cover
+            )
             if prepared is not None:
                 service.publish_artwork(prepared)
         finally:

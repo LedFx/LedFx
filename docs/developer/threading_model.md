@@ -452,7 +452,8 @@ for a step of an effect to end.
   `ledfx/api/cache_images*.py` in v1, `ledfx/images.py` for v2): each hands its
   file work to `asyncio.to_thread`, and what decodes pictures (a thumbnail, a
   list, an upload) to the two threads of `core.asset_work` (`AssetWork`), as
-  decoded pictures take much memory. Requests can then overlap, so
+  decoded pictures take much memory. The covers of songs
+  (`ledfx/nowplaying/`) are decoded there too. Requests can then overlap, so
   `ledfx/assets.py` holds a lock while one of the user's files is read, written
   or removed, or a folder made or removed, and another while a metadata cache is
   read and written back. v1's lists and all deletes wait for their turn on the

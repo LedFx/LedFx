@@ -174,7 +174,7 @@ _R = TypeVar("_R")
 
 
 class AssetWork:
-    """Decodes pictures for the asset routes, off the loop. The core has one
+    """Decodes pictures, song covers too, off the loop. The core has one
     (core.asset_work), and a new one after an in-place restart: a lock
     belongs to the loop that first waits for it."""
 
@@ -191,11 +191,11 @@ class AssetWork:
         # the others wait here, and not in a thread.
         self.metadata = asyncio.Lock()
 
-    async def decode(
+    def decode(
         self, work: Callable[_P, _R], *args: _P.args, **kwargs: _P.kwargs
-    ) -> _R:
-        """Run work, which decodes pictures, on one of the two threads."""
-        return await asyncio.get_running_loop().run_in_executor(
+    ) -> asyncio.Future[_R]:
+        """Run work, which decodes pictures, on one of the two threads. Loop only."""
+        return asyncio.get_running_loop().run_in_executor(
             self._threads, functools.partial(work, *args, **kwargs)
         )
 

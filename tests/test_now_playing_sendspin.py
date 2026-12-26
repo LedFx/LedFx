@@ -72,6 +72,7 @@ class _DummyLedFx:
         self.config = fake.config
         self.config_store = fake.config_store
         self.audio_service = fake.audio_service
+        self.asset_work = fake.asset_work
         self.config_dir: str | None = None
         self.events = _DummyEvents()
         self.assets = Assets(cast(LedFxCore, self))
@@ -473,6 +474,24 @@ async def test_a_frame_over_the_size_limit_is_dropped(
     await covers_are_done(provider)
 
     assert (ledfx.now_playing.get_current().artwork is None) == too_long
+
+
+async def test_a_cover_is_read_on_one_of_the_two_picture_threads(
+    provider: SendspinNowPlayingProvider,
+    ledfx: _DummyLedFx,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Each thread that reads covers keeps the memory of its largest one."""
+    read_on: list[str] = []
+
+    def prepare(source_id: str, data: bytes, content_type: str) -> None:
+        read_on.append(threading.current_thread().name)
+
+    monkeypatch.setattr(ledfx.now_playing, "prepare_artwork", prepare)
+    provider.on_artwork(0, encoded("JPEG"))
+    await covers_are_done(provider)
+
+    assert [name.partition("_")[0] for name in read_on] == ["pictures"]
 
 
 async def test_a_stop_does_not_wait_for_a_cover_server(

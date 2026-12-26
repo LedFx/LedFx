@@ -115,6 +115,7 @@ class _DummyLedFx:
         self.config = fake.config
         self.config_store = fake.config_store
         self.audio_service = fake.audio_service
+        self.asset_work = fake.asset_work
         self.events = _DummyEvents()
         self.assets = Assets(cast(LedFxCore, self))
         self.now_playing = NowPlayingService(self)
