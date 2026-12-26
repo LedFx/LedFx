@@ -2,6 +2,7 @@
 
 import logging
 import typing
+from types import SimpleNamespace
 
 import aubio
 import numpy as np
@@ -106,7 +107,8 @@ def test_short_window_reports_onsets_sooner() -> None:
             onset.set_threshold(threshold)
         found = []
         for frame in range(signal.size // HOP):
-            if onset(signal[frame * HOP : (frame + 1) * HOP])[0]:
+            onset(signal[frame * HOP : (frame + 1) * HOP])
+            if onset.is_onset():
                 found.append((frame + 1) * HOP / MIC_RATE)
         return [min(f - s for f in found if f >= s) for s in starts]
 
@@ -248,3 +250,21 @@ def test_every_new_option_runs_through_the_installed_aubio(
         assert bank.shape == (samples,)
         assert np.isfinite(bank).all()
     assert source.freq_power_raw.shape == (len(source.freq_max_mels),)
+
+
+def test_pitch_and_onset_are_read_by_name() -> None:
+    class Detector:
+        def __call__(self, sample: object) -> list[float]:
+            return [999.0]
+
+        def get_pitch(self) -> float:
+            return 60.0
+
+        def is_onset(self) -> bool:
+            return False
+
+    source = SimpleNamespace(
+        _pitch=Detector(), _onset=Detector(), audio_sample=lambda raw: np.zeros(1)
+    )
+    assert AudioAnalysisSource._pitch_compute.__wrapped__(source) == 60.0
+    assert AudioAnalysisSource.onset.__wrapped__(source) is False

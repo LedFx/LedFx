@@ -43,6 +43,9 @@ class _RecordingTempo:
         self.heard.append(np.array(sample, copy=True))
         return [0.0]
 
+    def is_beat(self) -> bool:
+        return False
+
     def set_prior(self, centre_bpm: float, width: float) -> int:
         return 0
 
