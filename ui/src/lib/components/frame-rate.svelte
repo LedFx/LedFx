@@ -46,9 +46,13 @@
 	const signal = $derived(lowest('signal'));
 
 	const ADVICE: Record<Cause, { text: () => string; page: string }> = {
-		computer: {
-			text: m.frame_rate_advice_computer,
+		effect: {
+			text: m.frame_rate_advice_effect,
 			page: 'troubleshoot/network.html#underpowered-host'
+		},
+		others: {
+			text: m.frame_rate_advice_others,
+			page: 'troubleshoot/network.html#busy-with-others'
 		},
 		wifi: {
 			text: m.frame_rate_advice_wifi,
