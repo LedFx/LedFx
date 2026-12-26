@@ -171,8 +171,8 @@ LedFx's own config. The defaults of a command, such as a one-shot's `ramp_ms`,
 are in its request model in `ledfx/api/v2/models/`.
 
 New branches in a response union (for example a new effect or device type) are
-additive: `.oasdiff.yaml` and `openapi/oasdiff-levels.txt` lower those four
-oasdiff checks to INFO. Clients must handle plugin types they do not know; every
+additive, and so are new values of an enum in a response: `.oasdiff.yaml` and
+`openapi/oasdiff-levels.txt` lower those five oasdiff checks to INFO. Clients must handle plugin types they do not know; every
 response union has an `UnknownPlugin` branch for them.
 
 `info.version` is the contract version, `API_VERSION` in
