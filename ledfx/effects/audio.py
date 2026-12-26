@@ -2124,8 +2124,12 @@ class AudioInputSource:
             if device_name == value:
                 return key
 
-        if SENDSPIN_ONLY or network_audio_source(device_name) is not None:
-            # Server IDs are exact; a similarly named server is a different input.
+        if (
+            SENDSPIN_ONLY
+            or network_audio_source(device_name) is not None
+            or device_name.startswith(f"{WEB_AUDIO}:")
+        ):
+            # Server and browser names are exact; a similar name is another input.
             return -1
 
         # Fallback to partial match (device names can be truncated)
