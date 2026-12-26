@@ -4,7 +4,7 @@ import logging
 import urllib.parse
 from collections.abc import Callable, Mapping, Sequence
 
-from ledfx.messages import Message
+from ledfx.messages import BadValue, Message
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -21,8 +21,9 @@ MANUFACTURER = "LedFx Developers"
 BUFFER_CAPACITY = 384000
 
 
-def wrong_with_server_url(url: object) -> Message | None:
+def wrong_with_server_url(url: object) -> BadValue | None:
     """Why url can't be the WebSocket URL of a Sendspin server, or None if it can.
+    str() of it is what API v1 answers.
 
     Checks:
     - Input must be a string
@@ -36,49 +37,65 @@ def wrong_with_server_url(url: object) -> Message | None:
       looks like the host is the user name
     """
     if not isinstance(url, str):
-        return Message("sendspin_url_not_a_text", "server_url must be a string")
+        return BadValue(
+            Message("sendspin_url_not_a_text", "server_url must be a string")
+        )
 
     try:
         parsed = urllib.parse.urlparse(url)
         hostname = parsed.hostname
         port = parsed.port
     except Exception:  # noqa: BLE001
-        return Message("sendspin_url_not_readable", "server_url could not be parsed")
+        return BadValue(
+            Message("sendspin_url_not_readable", "server_url could not be parsed")
+        )
 
     if parsed.scheme not in ("ws", "wss"):
-        return Message(
-            "sendspin_url_scheme_not_allowed",
-            "server_url scheme '{scheme}' is not allowed; must be ws or wss",
-            scheme=parsed.scheme,
+        return BadValue(
+            Message(
+                "sendspin_url_scheme_not_allowed",
+                "The address starts with ws:// or wss://, as in "
+                "ws://music.local:8927/sendspin.",
+            ),
+            v1_text=f"server_url scheme '{parsed.scheme}' is not allowed; must be ws or wss",
         )
 
     if not hostname:
-        return Message(
-            "sendspin_url_host_missing", "server_url must contain a non-empty hostname"
+        return BadValue(
+            Message(
+                "sendspin_url_host_missing",
+                "server_url must contain a non-empty hostname",
+            )
         )
 
     if port is not None and not (0 <= port <= 65535):
-        return Message(
-            "sendspin_url_port_out_of_range",
-            "server_url port {port} is out of range (0-65535)",
-            port=port,
+        return BadValue(
+            Message(
+                "sendspin_url_port_out_of_range",
+                "server_url port {port} is out of range (0-65535)",
+                port=port,
+            )
         )
 
     path = parsed.path
     if "\x00" in path:
-        return Message(
-            "sendspin_url_path_has_nul", "server_url path contains null bytes"
+        return BadValue(
+            Message("sendspin_url_path_has_nul", "server_url path contains null bytes")
         )
     if ".." in path.split("/"):
-        return Message(
-            "sendspin_url_path_leaves_folder",
-            "server_url path contains path-traversal sequence",
+        return BadValue(
+            Message(
+                "sendspin_url_path_leaves_folder",
+                "server_url path contains path-traversal sequence",
+            )
         )
     if "@" in parsed.path + parsed.query + parsed.fragment:
-        return Message(
-            "sendspin_url_login_not_escaped",
-            "server_url has an @ after its host. In a user name or password, write"
-            " / as %2F, ? as %3F, # as %23 and @ as %40",
+        return BadValue(
+            Message(
+                "sendspin_url_login_not_escaped",
+                "server_url has an @ after its host. In a user name or password, write"
+                " / as %2F, ? as %3F, # as %23 and @ as %40",
+            )
         )
 
     return None

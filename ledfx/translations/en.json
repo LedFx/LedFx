@@ -2093,7 +2093,7 @@
 	"sendspin_url_path_has_nul": "server_url path contains null bytes",
 	"sendspin_url_path_leaves_folder": "server_url path contains path-traversal sequence",
 	"sendspin_url_port_out_of_range": "server_url port {port} is out of range (0-65535)",
-	"sendspin_url_scheme_not_allowed": "server_url scheme '{scheme}' is not allowed; must be ws or wss",
+	"sendspin_url_scheme_not_allowed": "The address starts with ws:// or wss://, as in ws://music.local:8927/sendspin.",
 	"serial_port_missing": "No serial port is chosen.",
 	"serial_port_not_available": "'{port}' is not an available serial port",
 	"serial_port_not_opened": "The serial port could not be opened. Is the device plugged in?",

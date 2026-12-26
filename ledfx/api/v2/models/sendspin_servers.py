@@ -3,7 +3,7 @@
 import urllib.parse
 from typing import Annotated, Literal, Self
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
 from ledfx.api.v2.models.network_audio_servers import (
     ClientName,
@@ -23,6 +23,7 @@ _CLOSED = ConfigDict(extra="forbid", frozen=True)
 
 ServerUrl = Annotated[
     str,
+    StringConstraints(strip_whitespace=True),
     Field(
         min_length=1,
         max_length=2048,
@@ -40,6 +41,7 @@ ServerUrl = Annotated[
 # secret from.
 ShownServerUrl = Annotated[
     str,
+    StringConstraints(strip_whitespace=True),
     Field(
         max_length=2048,
         pattern=r"^\S*$",

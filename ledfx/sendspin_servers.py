@@ -94,6 +94,6 @@ def _checked_url(server_url: object, *, stored: str | None = None) -> str:
         return url
     wrong = wrong_with_server_url(url)
     if wrong is not None:
-        raise Invalid(wrong, loc=("body", "server_url"))
+        raise Invalid(wrong.told, loc=("body", "server_url"), with_ids=str(wrong))
     assert isinstance(url, str)
     return url
