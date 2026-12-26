@@ -2608,7 +2608,7 @@
     ],
     "category": "Classic",
     "category_name": "Classic",
-    "uses_melbank_range": false,
+    "uses_melbank_range": true,
     "uses_rows": false,
     "advanced": [
       "diag"
