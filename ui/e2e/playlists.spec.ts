@@ -248,12 +248,17 @@ test('a playlist shows the picture that somebody chose for it, and it can be cha
 	const image = async () => (await read(request, `/api/v2/playlists/${id}`)).image;
 	const card = page.getByRole('article').filter({ hasText: 'Skull night' });
 	const picture = card.locator('img');
+	const sceneByScene = card.locator('[style*="background"]');
+	const tile = page.getByRole('button', { name: 'Skull night' });
 
+	await page.goto('/#/live');
+	await expect(tile.locator('img')).toHaveAttribute('src', /skull\.gif/);
 	await page.goto('/#/scenes');
 	await expect
 		.poll(() => picture.evaluate((img: HTMLImageElement) => img.naturalWidth).catch(() => 0))
 		.toBeGreaterThan(0);
 	await expect(picture).toHaveAttribute('src', /skull\.gif/);
+	await expect(sceneByScene).toHaveCount(0);
 
 	await card.getByRole('button', { name: 'More for “Skull night”' }).click();
 	await page.getByRole('menuitem', { name: 'Picture…' }).click();
@@ -270,12 +275,17 @@ test('a playlist shows the picture that somebody chose for it, and it can be cha
 	await page.keyboard.press('Escape');
 	await expect(dialog).toBeHidden();
 	await expect(picture).toBeHidden();
+	await expect(sceneByScene).toBeVisible();
 
 	// One that LedFx can't give leaves the scenes.
 	const asked = page.waitForResponse(/thumbnail\?.*gone\.png/);
 	await request.patch(`/api/v2/playlists/${id}`, { data: { image: 'gone.png' } });
 	expect((await asked).ok()).toBe(false);
 	await expect(picture).toBeHidden();
+	await expect(sceneByScene).toBeVisible();
+	await page.goto('/#/live');
+	await expect(tile.locator('svg')).toBeVisible();
+	await expect(tile.locator('img')).toBeHidden();
 	await request.delete(`/api/v2/playlists/${id}`);
 	await removeScene(request, scene);
 });

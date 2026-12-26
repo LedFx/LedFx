@@ -28,4 +28,4 @@ Open its menu (**⋯**) and choose **Change…** (the menu also has **Rename…*
 If the playlist is playing, the changes count at once.
 
 Its card shows its scenes side by side. **Picture…** in the same menu puts a picture there
-instead: one of LedFx's, or your own.
+instead: one of LedFx's, or your own. [Play live](../guide/play_live.md) shows it too.
