@@ -291,6 +291,21 @@ async def test_tags_are_a_list(
     assert _stored(v2_client, PARTY).scene_tags == "loud,late night"
 
 
+@pytest.mark.parametrize(
+    "tags", [["x" * 200], ["a\tb"], [f"tag {number}" for number in range(101)]]
+)
+async def test_tags_that_api_v1_took_stay_when_something_else_changes(
+    v2_client: Client, tags: list[str]
+) -> None:
+    text = ",".join(tags)
+    _stored(v2_client, PARTY).scene_tags = text
+    assert (await _get(v2_client, PARTY))["tags"] == tags
+
+    changed = await _change(v2_client, PARTY, name="Ball")
+    assert (changed["name"], changed["tags"]) == ("Ball", tags)
+    assert _stored(v2_client, PARTY).scene_tags == text
+
+
 @pytest.mark.parametrize("tag", ["", "  ", "a,b", "a\nb", "x" * 129, None])
 async def test_a_tag_that_the_list_cannot_hold_is_refused(
     v2_client: Client, tag: str | None
