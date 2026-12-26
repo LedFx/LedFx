@@ -12,12 +12,11 @@ from ledfx import audio_devices
 from ledfx.configuration.models import AudioConfig
 from ledfx.effects import audio as audio_module
 from ledfx.effects.audio import HostApi, PortAudioDevice
+from ledfx.effects.melbank import MIC_RATE
 from tests.test_utilities.audio_core import a_core, no_stream_is_open
 from tests.test_utilities.fake_portaudio import FakePortAudio, FakeStream, listen
 
 WASAPI = "Windows WASAPI"
-RATE = 48000
-BLOCK = RATE // 60
 
 
 class OneInput(FakePortAudio):
@@ -25,8 +24,11 @@ class OneInput(FakePortAudio):
     that has from its last start, and WASAPI opens it with all of them, or with
     the left one of two."""
 
-    def __init__(self, host_api: str, name: str, channels: int) -> None:
+    def __init__(
+        self, host_api: str, name: str, channels: int, rate: int = 48000
+    ) -> None:
         super().__init__()
+        self.rate = rate
         self.host_api = host_api
         self.plugged_in = self.listed = [name]
         self.channels = self.listed_channels = channels
@@ -39,7 +41,13 @@ class OneInput(FakePortAudio):
     @override
     def query_devices(self) -> tuple[PortAudioDevice, ...]:
         [device] = super().query_devices()
-        return ({**device, "max_input_channels": self.listed_channels},)
+        return (
+            {
+                **device,
+                "max_input_channels": self.listed_channels,
+                "default_samplerate": float(self.rate),
+            },
+        )
 
     @override
     def _initialize(self) -> None:
@@ -66,10 +74,11 @@ class OneInput(FakePortAudio):
         """Send the sound, which has a column for each channel."""
         send = self.streams[-1].callback
         assert send is not None
-        for block in sound[:, : self.opened_with[-1]].reshape(
-            -1, BLOCK, self.opened_with[-1]
-        ):
-            send(block.copy(), BLOCK, None, None)
+        size = self.rate // 60
+        channels = self.opened_with[-1]
+        for start in range(0, len(sound) - size + 1, size):
+            block = sound[start : start + size, :channels].copy()
+            send(block, size, None, None)
 
 
 def listening(monkeypatch: pytest.MonkeyPatch, portaudio: OneInput) -> MagicMock:
@@ -120,6 +129,20 @@ def test_only_wasapi_inputs_open_with_all_their_channels(
     assert portaudio.opened_with == [opened_with]
 
 
+def heard(
+    monkeypatch: pytest.MonkeyPatch, frequency: int, channels: list[int], rate: int
+) -> NDArray[np.float32]:
+    """What LedFx analyses of half a second of a tone on a WASAPI input. channels
+    has a 1 for each channel with the tone, and a 0 for the others."""
+    portaudio = OneInput(WASAPI, "Line in", len(channels), rate)
+    source = listening(monkeypatch, portaudio).audio_service.source
+    blocks: list[NDArray[np.float32]] = []
+    source.subscribe(lambda: blocks.append(source.audio_sample(raw=True).copy()))
+    tone = np.sin(2 * np.pi * frequency * np.arange(rate // 2) / rate)
+    portaudio.play(np.outer(tone, channels).astype(np.float32))
+    return np.concatenate(blocks[10:])  # the first ones hold the filter's start
+
+
 @pytest.mark.parametrize(
     ("channels", "level"),
     [
@@ -134,18 +157,21 @@ def test_only_wasapi_inputs_open_with_all_their_channels(
 def test_a_tone_counts_by_the_channels_that_have_it(
     monkeypatch: pytest.MonkeyPatch, channels: list[int], level: float
 ) -> None:
-    """channels has a 1 for each channel with the tone, and a 0 for the others."""
-    portaudio = OneInput(WASAPI, "Line in", len(channels))
-    source = listening(monkeypatch, portaudio).audio_service.source
-    heard: list[NDArray[np.float32]] = []
-    source.subscribe(lambda: heard.append(source.audio_sample(raw=True).copy()))
+    sound = heard(monkeypatch, 480, channels, 48000)
+    assert np.sqrt(2 * np.mean(sound**2)) == pytest.approx(level, rel=0.02)
 
-    tone = np.sin(2 * np.pi * 480 * np.arange(30 * BLOCK) / RATE)
-    portaudio.play(np.outer(tone, channels).astype(np.float32))
 
-    # The first blocks hold the filter's start.
-    rms = np.sqrt(np.mean(np.concatenate(heard[10:]) ** 2))
-    assert rms * np.sqrt(2) == pytest.approx(level, rel=0.02)
+@pytest.mark.parametrize("rate", [15000, 16000, 48000])
+def test_a_tone_on_one_of_two_channels_brings_no_other_tone(
+    monkeypatch: pytest.MonkeyPatch, rate: int
+) -> None:
+    """At a low rate, channels that go one after the other through the resampler
+    leave a second tone that LedFx hears."""
+    sound = heard(monkeypatch, 4200, [1, 0], rate)
+    spectrum = np.abs(np.fft.rfft(sound * np.hanning(len(sound))))
+    pitches = np.fft.rfftfreq(len(sound), 1 / MIC_RATE)
+    others = spectrum[np.abs(pitches - 4200) > 300]
+    assert others.max() < 0.01 * spectrum.max()
 
 
 @pytest.mark.parametrize("name", ["Line in", "Speakers [Loopback]"])
