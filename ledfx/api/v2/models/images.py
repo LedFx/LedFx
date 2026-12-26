@@ -22,6 +22,7 @@ from ledfx.images import (
     MAX_THUMBNAIL_SIZE,
     MIN_THUMBNAIL_SIZE,
     is_url,
+    picture_of,
 )
 from ledfx.libraries.cache import CachedImage
 from ledfx.messages import BadValue, Message
@@ -74,6 +75,24 @@ PictureVersion = Annotated[
         " same src, so that a browser asks again.",
     ),
 ]
+
+
+def _named_plainly(src: str) -> str:
+    if picture_of(src) != src:
+        raise BadValue(
+            Message(
+                "image_not_a_picture",
+                "Give the src of a picture, such as icons/led.png, or null for none",
+            )
+        )
+    return src
+
+
+# The image of a scene or a playlist
+OwnPicture = Annotated[PictureSrc, AfterValidator(_named_plainly)] | None
+OWN_PICTURE = (
+    "Its picture, as the routes of images take it in src; null when it has none"
+)
 AssetPath = Annotated[
     str,
     Field(

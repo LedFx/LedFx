@@ -30,7 +30,7 @@ STEADY = {"jitter": {"enabled": False, "factor_min": 1.0, "factor_max": 1.0}}
 EVENING_JSON = {
     "id": "pls_ev3n1ng000",
     "name": "Evening",
-    "image": "moon",
+    "image": "moon.png",
     "every_scene": False,
     "items": [
         {"scene_id": "scn_warm000000", "duration_ms": MINUTE},
@@ -164,12 +164,13 @@ async def test_create(v2_client: Client) -> None:
         **EVENING_JSON,
         "id": made["id"],
         "name": "Evening!",
-        "image": "Wallpaper",
+        "image": None,
         "items": [{"scene_id": "scn_ca1m000000", "duration_ms": None}],
         "default_duration_ms": 30_000,
         "mode": "shuffle",
     }
     assert await get(v2_client, f"{A}/{made['id']}") == made
+    assert stored(v2_client, str(made["id"])).image == "Wallpaper"
     core_of(v2_client).config_store.request_save.assert_called_once()
 
 
@@ -248,6 +249,21 @@ async def test_a_patch_changes_only_what_it_sends(v2_client: Client) -> None:
     assert stored(v2_client).tags == ["kept"]
     assert stored(v2_client).model_extra == {"extra": 1}
     core_of(v2_client).config_store.request_save.assert_called_once()
+
+
+async def test_the_image_is_a_picture_or_null(v2_client: Client) -> None:
+    """As that of a scene, in test_scenes_routes.py."""
+    for image in ("mdi:moon", None):  # one from the classic page, and none
+        stored(v2_client).image = image
+        shown = await send(v2_client, "PATCH", EVENING, {"image": None, "name": "Late"})
+        assert (shown["image"], stored(v2_client).image) == (None, image)
+
+    shown = await send(v2_client, "PATCH", EVENING, {"image": "sun.png"})
+    assert (shown["image"], stored(v2_client).image) == ("sun.png", "image:sun.png")
+    await send(v2_client, "PATCH", EVENING, {"image": None})
+    assert stored(v2_client).image == "Wallpaper"
+    icon = {"image": "Wallpaper"}
+    assert await refused(v2_client, "PATCH", EVENING, icon) == ["body", "image"]
 
 
 async def test_what_is_read_can_be_sent_back(v2_client: Client) -> None:

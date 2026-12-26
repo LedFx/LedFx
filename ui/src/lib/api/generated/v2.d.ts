@@ -20984,7 +20984,7 @@ export interface components {
             id: string;
             /**
              * Image
-             * @description An icon's name, or an image's path or URL
+             * @description Its picture, as the routes of images take it in src; null when it has none
              */
             image: string | null;
             /** Items */
@@ -21021,7 +21021,7 @@ export interface components {
             every_scene?: boolean | null;
             /**
              * Image
-             * @description An icon's name, or an image's path or URL. Left out: Wallpaper
+             * @description Its picture, as the routes of images take it in src; null when it has none
              */
             image?: string | null;
             /** Items */
@@ -21583,9 +21583,9 @@ export interface components {
             id: string;
             /**
              * Image
-             * @description An icon's name, or an image's path or URL
+             * @description Its picture, as the routes of images take it in src; null when it has none
              */
-            image: string;
+            image: string | null;
             /** Name */
             name: string;
             /**
@@ -21613,7 +21613,7 @@ export interface components {
          */
         SceneCreate: {
             /** Image */
-            image?: string;
+            image?: string | null;
             /** Name */
             name: string;
             /** Tags */
@@ -21752,7 +21752,7 @@ export interface components {
          */
         SceneUpdate: {
             /** Image */
-            image: string;
+            image: string | null;
             /** Name */
             name: string;
             /** Tags */
@@ -21767,7 +21767,7 @@ export interface components {
          */
         SceneUpdatePartial: {
             /** Image */
-            image?: string;
+            image?: string | null;
             /** Name */
             name?: string;
             /** Tags */

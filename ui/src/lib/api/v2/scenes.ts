@@ -29,16 +29,6 @@ export interface Started {
 	switchedOff: SwitchedOff[];
 }
 
-/** What LedFx has where a scene has no picture of its own: the name of an icon, for the classic page. */
-const NO_PICTURE = 'Wallpaper';
-
-/** The classic page writes "image:" before a picture, and "file:///" before one of your own. */
-export function pictureOf(image: string): string {
-	const path = image.replace(/^image:/, '').replace(/^file:\/\/\//, '');
-	const isPicture = path !== image || /^\w+:\/\/|\.(png|jpe?g|gif|webp|bmp|tiff?|ico)$/i.test(path);
-	return isPicture ? path : '';
-}
-
 const at = (id: SceneId) => ({ params: { path: { scene_id: id } } });
 
 export async function getScenes(): Promise<Scene[]> {
@@ -46,7 +36,7 @@ export async function getScenes(): Promise<Scene[]> {
 	return scenes.map(({ image, ...scene }) => ({
 		...scene,
 		id: scene.id as SceneId,
-		picture: pictureOf(image),
+		picture: image ?? '',
 		virtuals: scene.virtuals.filter(({ action }) => action !== 'ignore') as SceneEntry[]
 	}));
 }
@@ -85,8 +75,8 @@ export async function renameScene(id: SceneId, name: string): Promise<void> {
 
 /** An empty path: what its lights show. */
 export async function setScenePicture(id: SceneId, path: string): Promise<void> {
-	const image = path ? `image:${path}` : NO_PICTURE;
-	await answer(v2.PATCH('/api/v2/scenes/{scene_id}', { ...at(id), body: { image } }));
+	const body = { image: path || null };
+	await answer(v2.PATCH('/api/v2/scenes/{scene_id}', { ...at(id), body }));
 }
 
 /** A playlist that has no other scene goes with it. */

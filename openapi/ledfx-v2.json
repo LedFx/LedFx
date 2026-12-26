@@ -33079,7 +33079,7 @@
                 "type": "null"
               }
             ],
-            "description": "An icon's name, or an image's path or URL",
+            "description": "Its picture, as the routes of images take it in src; null when it has none",
             "title": "Image"
           },
           "items": {
@@ -33158,14 +33158,16 @@
           "image": {
             "anyOf": [
               {
-                "maxLength": 8192,
+                "description": "A picture: `icons/led.png` in the user's assets, `builtin://skull.gif`, or the http(s) URL of one that LedFx has a copy of.",
+                "maxLength": 2048,
+                "minLength": 1,
                 "type": "string"
               },
               {
                 "type": "null"
               }
             ],
-            "description": "An icon's name, or an image's path or URL. Left out: Wallpaper",
+            "description": "Its picture, as the routes of images take it in src; null when it has none",
             "title": "Image"
           },
           "items": {
@@ -33544,7 +33546,9 @@
           "image": {
             "anyOf": [
               {
-                "maxLength": 8192,
+                "description": "A picture: `icons/led.png` in the user's assets, `builtin://skull.gif`, or the http(s) URL of one that LedFx has a copy of.",
+                "maxLength": 2048,
+                "minLength": 1,
                 "type": "string"
               },
               {
@@ -33629,7 +33633,9 @@
           "image": {
             "anyOf": [
               {
-                "maxLength": 8192,
+                "description": "A picture: `icons/led.png` in the user's assets, `builtin://skull.gif`, or the http(s) URL of one that LedFx has a copy of.",
+                "maxLength": 2048,
+                "minLength": 1,
                 "type": "string"
               },
               {
@@ -37085,9 +37091,16 @@
             "type": "string"
           },
           "image": {
-            "description": "An icon's name, or an image's path or URL",
-            "title": "Image",
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its picture, as the routes of images take it in src; null when it has none",
+            "title": "Image"
           },
           "name": {
             "title": "Name",
@@ -37166,9 +37179,18 @@
         "description": "POST /scenes. virtuals says what each virtual gets. Without it the scene\ntakes what the virtuals of virtual_ids (default: all) run now.",
         "properties": {
           "image": {
-            "maxLength": 8192,
-            "title": "Image",
-            "type": "string"
+            "anyOf": [
+              {
+                "description": "A picture: `icons/led.png` in the user's assets, `builtin://skull.gif`, or the http(s) URL of one that LedFx has a copy of.",
+                "maxLength": 2048,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Image"
           },
           "name": {
             "maxLength": 128,
@@ -37773,9 +37795,18 @@
         "description": "PATCH /scenes/{scene_id} (as Partial[SceneUpdate]): any of these.\nvirtuals replaces the whole list.",
         "properties": {
           "image": {
-            "maxLength": 8192,
-            "title": "Image",
-            "type": "string"
+            "anyOf": [
+              {
+                "description": "A picture: `icons/led.png` in the user's assets, `builtin://skull.gif`, or the http(s) URL of one that LedFx has a copy of.",
+                "maxLength": 2048,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Image"
           },
           "name": {
             "maxLength": 128,
@@ -37846,9 +37877,18 @@
         "description": "PATCH /scenes/{scene_id} (as Partial[SceneUpdate]): any of these.\nvirtuals replaces the whole list.",
         "properties": {
           "image": {
-            "maxLength": 8192,
-            "title": "Image",
-            "type": "string"
+            "anyOf": [
+              {
+                "description": "A picture: `icons/led.png` in the user's assets, `builtin://skull.gif`, or the http(s) URL of one that LedFx has a copy of.",
+                "maxLength": 2048,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Image"
           },
           "name": {
             "maxLength": 128,
