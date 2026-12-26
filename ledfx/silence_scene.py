@@ -10,9 +10,10 @@ from collections.abc import Awaitable, Callable
 from concurrent.futures import Future, ThreadPoolExecutor
 from enum import Enum
 from functools import partial
-from typing import TYPE_CHECKING, Literal, NamedTuple, NotRequired, TypedDict, TypeGuard
+from typing import TYPE_CHECKING, Annotated, Literal, NamedTuple, NotRequired, TypeGuard
 
-from pydantic import ValidationError
+from pydantic import SkipValidation, TypeAdapter, ValidationError
+from typing_extensions import TypedDict
 
 from ledfx.configuration.fields import SceneId, VirtualId
 from ledfx.consts import SILENCE_RECOVERY_FILE_NAME
@@ -93,12 +94,14 @@ class SavedOffBecause(TypedDict):
 
 class VirtualRecoverySnapshot(TypedDict):
     active: bool
-    effect_type: str | None
-    effect_config: dict[str, object] | None
+    # Read with get: a journal may leave them out.
+    effect_type: NotRequired[str | None]
+    effect_config: NotRequired[dict[str, object] | None]
     # Whether the effect ran without being stored. Older journals lack it.
     runs_unstored: NotRequired[bool]
-    # For which other virtual it was off. Older journals lack it.
-    off_because: NotRequired[SavedOffBecause | None]
+    # For which other virtual it was off. Older journals lack it, and one that
+    # this version can't read still counts (_read_off_because).
+    off_because: NotRequired[Annotated[SavedOffBecause | None, SkipValidation]]
 
 
 class SilenceRecoverySnapshot(TypedDict, total=False):
@@ -107,6 +110,12 @@ class SilenceRecoverySnapshot(TypedDict, total=False):
     silence_scene_id: str | None
     virtuals: dict[str, VirtualRecoverySnapshot]
     playlist: PlaylistRecoveryCheckpoint
+
+
+# What _valid_snapshot checks a journal against, strictly: 1 is no bool, and "5"
+# no int.
+_SAVED_VIRTUALS = TypeAdapter(dict[str, VirtualRecoverySnapshot])
+_PLAYING = TypeAdapter(PlaylistRecoveryCheckpoint)
 
 
 def _read_off_because(virtual_id: str, saved: object) -> OffBecause | None:
@@ -741,56 +750,26 @@ class SilenceSceneController:
             return False
         if snapshot.get("phase") == "cancelled":
             return True
-        virtuals = snapshot.get("virtuals")
+        # Otherwise virtuals and playlist have to be there, though the type lets
+        # them be left out. A playlist that doesn't play is only checked for that.
         playlist = snapshot.get("playlist")
-        if not isinstance(virtuals, dict) or not isinstance(playlist, dict):
+        if not isinstance(playlist, dict) or not isinstance(
+            playlist.get("active"), bool
+        ):
             return False
-        for virtual_id, saved in virtuals.items():
-            if not isinstance(virtual_id, str) or not isinstance(saved, dict):
-                return False
-            if not isinstance(saved.get("active"), bool):
-                return False
-            effect_type = saved.get("effect_type")
-            effect_config = saved.get("effect_config")
-            if effect_type is not None and not isinstance(effect_type, str):
-                return False
-            if effect_config is not None and not isinstance(effect_config, dict):
-                return False
-            if not isinstance(saved.get("runs_unstored", False), bool):
-                return False
-        if not isinstance(playlist.get("active"), bool):
+        try:
+            _SAVED_VIRTUALS.validate_python(snapshot.get("virtuals"), strict=True)
+            if not playlist["active"]:
+                return True
+            _PLAYING.validate_python(playlist, strict=True)
+        except ValidationError:
             return False
-        if playlist["active"]:
-            if not isinstance(playlist.get("playlist_id"), str):
-                return False
-            items = playlist.get("runtime_items")
-            if (
-                not isinstance(items, list)
-                or not items
-                or any(not isinstance(item, dict) for item in items)
-            ):
-                return False
-            index = playlist.get("index")
-            if not isinstance(index, int) or isinstance(index, bool) or index < 0:
-                return False
-            order = playlist.get("order")
-            if not isinstance(order, list) or any(
-                not isinstance(item_index, int)
-                or isinstance(item_index, bool)
-                or not 0 <= item_index < len(items)
-                for item_index in order
-            ):
-                return False
-            if order and index >= len(order):
-                return False
-            remaining = playlist.get("remaining_ms")
-            if remaining is not None and (
-                not isinstance(remaining, int)
-                or isinstance(remaining, bool)
-                or remaining < 0
-            ):
-                return False
-        return True
+        if not {"playlist_id", "runtime_items", "index", "order"} <= playlist.keys():
+            return False
+        order = playlist["order"]
+        if any(position >= len(playlist["runtime_items"]) for position in order):
+            return False
+        return not order or playlist["index"] < len(order)
 
     async def _write_journal(self, snapshot: SilenceRecoverySnapshot) -> bool:
         return await asyncio.wrap_future(self._start_writing(snapshot))
