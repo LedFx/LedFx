@@ -55,13 +55,6 @@
       "enabled": false
     },
     {
-      "description": "sphinx-toolbox (docs/conf.py uses sphinx_toolbox.collapse) requires sphinx-autodoc-typehints<3.6.0, up to 4.3.1 at least. Lift this when sphinx-toolbox does.",
-      "matchPackageNames": [
-        "sphinx-autodoc-typehints"
-      ],
-      "allowedVersions": "<3.6.0"
-    },
-    {
       "description": "Our own packages: released by us, so each release gets a PR at once, ahead of the others, and a person looks at it. bump: by default Renovate only acts on a version outside the range in pyproject.toml, so uv.lock kept audio-hotplug 0.1.0, which can't start on macOS, for months after 0.2.0 mended it. Keep the list the same as exclude-newer-package in pyproject.toml.",
       "matchPackageNames": [
         "aubio-ledfx",
