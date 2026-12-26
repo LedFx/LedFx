@@ -16,6 +16,8 @@
 		rename?: () => void;
 		/** Chooses a picture for it. */
 		picture?: () => void;
+		/** Copies the link to nothing but its picture. */
+		copyLink?: () => void;
 		duplicate?: () => void;
 		remove?: () => void;
 		class?: string;
@@ -27,6 +29,7 @@
 		cantChange,
 		rename,
 		picture,
+		copyLink,
 		duplicate,
 		remove,
 		class: className
@@ -56,6 +59,9 @@
 		{/if}
 		{#if picture}
 			<DropdownMenu.Item onSelect={picture}>{m.action_picture_more()}</DropdownMenu.Item>
+		{/if}
+		{#if copyLink}
+			<DropdownMenu.Item onSelect={copyLink}>{m.more_menu_copy_link()}</DropdownMenu.Item>
 		{/if}
 		{#if duplicate}
 			<DropdownMenu.Item onSelect={duplicate}>{m.action_duplicate_more()}</DropdownMenu.Item>

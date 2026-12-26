@@ -1,6 +1,7 @@
 // LedFx goes away for an update, and comes back as another version.
 import type { Page, WebSocketRoute } from '@playwright/test';
 import { expect, SHELF, test } from './fixtures/ledfx';
+import { isLit } from './fixtures/pixels';
 
 /** Lets a test cut the connection, and say which LedFx is there afterwards. */
 async function updatable(page: Page) {
@@ -53,6 +54,25 @@ test('the page loads itself again when LedFx comes back as another version, once
 	await page.waitForTimeout(500);
 	expect(loads()).toBe(2);
 	await expect(banner(page)).toBeHidden();
+});
+
+test('a light on the whole screen loads itself again too, and stays there', async ({ page }) => {
+	const { loads, comesBack } = await updatable(page);
+	const address = `/#/full-screen/${SHELF}`;
+	await page.goto(address);
+	await expect.poll(() => isLit(page.getByTestId('preview'))).toBe(true);
+	await comesBack('new');
+	await expect.poll(loads).toBe(2);
+	await expect.poll(() => isLit(page.getByTestId('preview'))).toBe(true);
+	await expect(page).toHaveURL(address);
+	await expect(page.locator('body')).toHaveText(/^\s*Shelf strip\s*$/); // for screen readers
+
+	await comesBack();
+	await page.keyboard.press('Escape');
+	await expect(page.getByRole('navigation', { name: 'Main' })).toBeVisible();
+	expect(loads()).toBe(2);
+	await comesBack('newer');
+	await expect.poll(loads).toBe(3);
 });
 
 test('it asks when something is unsaved, and loads once that is saved or left', async ({

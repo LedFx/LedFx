@@ -7,7 +7,7 @@
 	import { useLedFx } from '$lib/state/ledfx.svelte';
 	import LivePicture from './live-picture.svelte';
 
-	interface Props extends Pick<ComponentProps<typeof LivePicture>, 'large' | 'low'> {
+	interface Props extends Pick<ComponentProps<typeof LivePicture>, 'large' | 'low' | 'full'> {
 		light: Virtual;
 	}
 	let { light, ...size }: Props = $props();

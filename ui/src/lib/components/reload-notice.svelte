@@ -2,6 +2,14 @@
 	When LedFx comes back as another version than the page was loaded with, the page loads itself again.
 	Where that would lose something, it asks.
 -->
+<script module lang="ts">
+	/**
+	 * LedFx's own word when the page began, not what the page was made for: a page that a server in
+	 * between keeps would load itself for ever. It stays when this notice goes and comes with the menu.
+	 */
+	let loadedWith = $state<string>();
+</script>
+
 <script lang="ts">
 	import { tick } from 'svelte';
 	import { m } from '$lib/paraglide/messages.js';
@@ -13,11 +21,6 @@
 	const ledfx = useLedFx();
 
 	const running = $derived(ledfx.system && `${ledfx.system.version} ${ledfx.system.github_sha}`);
-	/**
-	 * LedFx's own word when the page began, not what the page was made for: a page that a server in
-	 * between keeps would load itself for ever.
-	 */
-	let loadedWith = $state<string>();
 	const isOther = $derived(running !== loadedWith && connection.times > 1);
 	let asks = $state(false);
 
