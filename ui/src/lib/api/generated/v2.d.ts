@@ -2735,7 +2735,8 @@ export interface paths {
         };
         /**
          * Get what LedFx knows of a newer one.
-         * @description LedFx asks nobody for this answer. It looks when it starts, unless it runs with --offline, the setting check_for_updates is off, or
+         * @description LedFx asks nobody for this answer. It looks when it starts and then about once
+         *     a day, unless it runs with --offline, the setting check_for_updates is off, or
          *     it is not a release itself.
          */
         get: operations["get_update"];
@@ -4215,7 +4216,7 @@ export interface components {
             audio?: components["schemas"]["AudioSettings"];
             /**
              * Check for updates
-             * @description LedFx asks GitHub for its newest release when it starts, and when a page looks for updates.
+             * @description LedFx asks GitHub for its newest release when it starts, about once a day while it runs, and when a page looks for updates.
              */
             check_for_updates?: boolean;
             /**
@@ -4397,7 +4398,7 @@ export interface components {
             audio: components["schemas"]["AudioSettingsUpdate"];
             /**
              * Check for updates
-             * @description LedFx asks GitHub for its newest release when it starts, and when a page looks for updates.
+             * @description LedFx asks GitHub for its newest release when it starts, about once a day while it runs, and when a page looks for updates.
              * @default true
              */
             check_for_updates?: boolean;
@@ -4538,7 +4539,7 @@ export interface components {
             audio?: components["schemas"]["AudioSettingsUpdatePartial"];
             /**
              * Check for updates
-             * @description LedFx asks GitHub for its newest release when it starts, and when a page looks for updates.
+             * @description LedFx asks GitHub for its newest release when it starts, about once a day while it runs, and when a page looks for updates.
              */
             check_for_updates?: boolean;
             /**

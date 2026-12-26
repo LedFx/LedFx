@@ -2034,7 +2034,7 @@
             "$ref": "#/components/schemas/AudioSettings"
           },
           "check_for_updates": {
-            "description": "LedFx asks GitHub for its newest release when it starts, and when a page looks for updates.",
+            "description": "LedFx asks GitHub for its newest release when it starts, about once a day while it runs, and when a page looks for updates.",
             "title": "Check for updates",
             "type": "boolean"
           },
@@ -2305,7 +2305,7 @@
           },
           "check_for_updates": {
             "default": true,
-            "description": "LedFx asks GitHub for its newest release when it starts, and when a page looks for updates.",
+            "description": "LedFx asks GitHub for its newest release when it starts, about once a day while it runs, and when a page looks for updates.",
             "title": "Check for updates",
             "type": "boolean"
           },
@@ -2501,7 +2501,7 @@
             "$ref": "#/components/schemas/AudioSettingsUpdatePartial"
           },
           "check_for_updates": {
-            "description": "LedFx asks GitHub for its newest release when it starts, and when a page looks for updates.",
+            "description": "LedFx asks GitHub for its newest release when it starts, about once a day while it runs, and when a page looks for updates.",
             "title": "Check for updates",
             "type": "boolean"
           },
@@ -59282,7 +59282,7 @@
     },
     "/api/v2/system/update": {
       "get": {
-        "description": "LedFx asks nobody for this answer. It looks when it starts, unless it runs with --offline, the setting check_for_updates is off, or\nit is not a release itself.",
+        "description": "LedFx asks nobody for this answer. It looks when it starts and then about once\na day, unless it runs with --offline, the setting check_for_updates is off, or\nit is not a release itself.",
         "operationId": "get_update",
         "responses": {
           "200": {

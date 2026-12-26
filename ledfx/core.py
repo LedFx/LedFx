@@ -54,7 +54,6 @@ from ledfx.hubs import HubManager
 from ledfx.integrations import IntegrationManager
 from ledfx.log_queue import LogQueue
 from ledfx.loop_thread import (
-    on_a_daemon_thread,
     raise_off_the_loop_in_dev_mode,
     start_on_loop,
 )
@@ -131,6 +130,8 @@ class LedFxCore:
     }
     # Set once async_stop starts, so a second stop request is ignored.
     _stopping = False
+    # The newer LedFx that the tray has told of, since the start.
+    _version_told: str | None = None
 
     def __init__(
         self,
@@ -432,7 +433,8 @@ class LedFxCore:
             asked_by_user (bool): Also show tray notifications that a check
                 is under way, and when it fails, and open the page of a newer
                 release. It checks also with check_for_updates off. The tray
-                menu sets it; the check at startup does not.
+                menu sets it; the checks at startup and once a day do not,
+                and they tell of a new version only once.
 
         Returns:
             None
@@ -463,7 +465,9 @@ class LedFxCore:
             and latest is not None
             and self.icon
             and self.icon.HAS_NOTIFICATION
+            and (asked_by_user or latest.version != self._version_told)
         ):
+            self._version_told = latest.version
             self.icon.notify(
                 f"New version of LedFx available: {latest.version}",
                 "LedFx",
@@ -765,7 +769,7 @@ class LedFxCore:
             # Beside the start: the lights don't wait for GitHub's answer.
             start_on_loop(
                 self.loop,
-                on_a_daemon_thread(self.check_and_notify_updates, "update check"),
+                self.updates.look_every_day(self.check_and_notify_updates),
             )
 
         await self._start_output(pause_all)

@@ -92,7 +92,8 @@ async def update_system(body: Partial[SystemUpdate], ledfx: LedFxDep) -> SystemI
 async def get_update(ledfx: LedFxDep) -> LedFxUpdate:
     """Get what LedFx knows of a newer one.
 
-    LedFx asks nobody for this answer. It looks when it starts, unless it runs with --offline, the setting check_for_updates is off, or
+    LedFx asks nobody for this answer. It looks when it starts and then about once
+    a day, unless it runs with --offline, the setting check_for_updates is off, or
     it is not a release itself.
     """
     return await _known_update(ledfx)

@@ -1,7 +1,8 @@
-"""What LedFx knows about a newer release."""
+"""What LedFx knows about a newer release, and when it looks."""
 
 import asyncio
-from collections.abc import Callable
+from collections.abc import AsyncGenerator, Callable
+from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 from unittest.mock import MagicMock
 
@@ -10,6 +11,7 @@ import requests
 
 from ledfx import updates
 from ledfx.events import Event, Events, Resource, ResourceChangedEvent
+from ledfx.loop_thread import on_loop_thread
 from ledfx.updates import (
     INSTALLED_OTHERWISE,
     NOT_WHILE_OFFLINE,
@@ -257,6 +259,104 @@ async def test_a_new_answer_is_told_and_the_same_one_is_not(
     ledfx.config.check_for_updates = False
     assert await notices(ledfx, ledfx.updates.setting_changed) == 1
     assert await notices(ledfx, look) == 0
+
+
+# --- once a day -------------------------------------------------------------------
+
+
+@asynccontextmanager
+async def daily_looks(ledfx: MagicMock) -> AsyncGenerator[asyncio.Queue[str]]:
+    """LedFx looks by itself. What came of each look."""
+    looks: asyncio.Queue[str] = asyncio.Queue()
+    loop = asyncio.get_running_loop()
+
+    def look() -> None:
+        assert not on_loop_thread(loop)
+        loop.call_soon_threadsafe(looks.put_nowait, ledfx.updates.look().status)
+
+    looking = asyncio.create_task(ledfx.updates.look_every_day(look))
+    try:
+        yield looks
+    finally:
+        looking.cancel()
+
+
+async def next_of(looks: asyncio.Queue[str]) -> str:
+    async with asyncio.timeout(5):
+        return await looks.get()
+
+
+async def none_comes(looks: asyncio.Queue[str]) -> bool:
+    await asyncio.sleep(0.05)
+    return looks.empty()
+
+
+async def test_ledfx_looks_at_the_start_and_then_waits(
+    ledfx: MagicMock, github: GitHub
+) -> None:
+    async with daily_looks(ledfx) as looks:
+        assert await next_of(looks) == "available"
+        assert await none_comes(looks)
+
+
+async def test_ledfx_looks_again_after_a_day(
+    ledfx: MagicMock, github: GitHub, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(updates, "DAY_SECONDS", 0.01)
+    async with daily_looks(ledfx) as looks:
+        for _ in range(3):
+            assert await next_of(looks) == "available"
+
+
+async def test_after_a_look_that_failed_ledfx_doesnt_wait_for_a_day(
+    ledfx: MagicMock, github: GitHub, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """LedFx often starts before the network is there."""
+    monkeypatch.setattr(updates, "RETRY_SECONDS", 0.01)
+    github.latest = None
+    async with daily_looks(ledfx) as looks:
+        assert await next_of(looks) == "check_failed"
+        github.latest = release("99.0.0")
+        while await next_of(looks) != "available":
+            pass
+        assert await none_comes(looks)
+
+
+async def test_a_look_that_breaks_is_not_the_last_one(
+    ledfx: MagicMock, github: GitHub, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """As when the tray can't show what came of it."""
+    monkeypatch.setattr(updates, "DAY_SECONDS", 0.01)
+    look = MagicMock(side_effect=[OSError("no tray"), ledfx.updates.known()])
+    monkeypatch.setattr(ledfx.updates, "look", look)
+    async with daily_looks(ledfx) as looks:
+        assert await next_of(looks) == "not_checked"
+
+
+async def test_ledfx_looks_when_somebody_turns_it_on(
+    ledfx: MagicMock, github: GitHub
+) -> None:
+    ledfx.config.check_for_updates = False
+    ledfx.updates.setting_changed()
+    async with daily_looks(ledfx) as looks:
+        assert await next_of(looks) == "turned_off"
+        assert github.asked == 0
+
+        ledfx.config.check_for_updates = True
+        ledfx.updates.setting_changed()
+        assert await next_of(looks) == "available"
+
+        ledfx.updates.setting_changed()  # it was on already
+        assert await none_comes(looks)
+
+
+def test_ledfx_that_started_together_look_at_different_times(github: GitHub) -> None:
+    known = Updates(fake_ledfx())
+    waits = {known._seconds_to_the_next_look() for _ in range(100)}
+    assert len(waits) > 90
+    assert 0.9 * updates.DAY_SECONDS <= min(waits)
+    assert max(waits) <= updates.DAY_SECONDS
+    assert max(waits) - min(waits) > 60 * 60
 
 
 # --- whether LedFx can install it -------------------------------------------------

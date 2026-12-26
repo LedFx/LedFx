@@ -538,6 +538,42 @@ def test_an_update_shows_in_the_tray_and_the_rest_only_on_request(
     assert opened_now == (opened if from_tray else [])
 
 
+def test_the_tray_tells_of_a_version_once_however_often_ledfx_looks(
+    monkeypatch: pytest.MonkeyPatch, tray_without_display: FakeTrayIcon
+) -> None:
+    """LedFx looks once a day. Whoever asks in the menu is told again."""
+    monkeypatch.setenv("IS_RELEASE", "true")
+    monkeypatch.setattr("ledfx.updates.FRESH_SECONDS", 0)
+    versions = ["98.0.0", "98.0.0", "99.0.0", "99.0.0"]
+    answers = [
+        Mock(
+            **{
+                "json.return_value": {
+                    "tag_name": f"v{version}",
+                    "published_at": "2026-01-02T03:04:05Z",
+                    "html_url": "https://github.com/LedFx/LedFx/releases",
+                }
+            }
+        )
+        for version in versions
+    ]
+    monkeypatch.setattr(requests, "get", Mock(side_effect=answers))
+    monkeypatch.setattr(webbrowser, "get", Mock())
+    core = _core_with_tray_menu(tray_without_display)
+    try:
+        for _ in range(3):
+            core.check_and_notify_updates()
+        core.check_and_notify_updates(asked_by_user=True)
+    finally:
+        core.loop.close()
+    assert tray_without_display.notifications == [
+        "New version of LedFx available: 98.0.0",
+        "New version of LedFx available: 99.0.0",
+        "Checking for updates...",
+        "New version of LedFx available: 99.0.0",
+    ]
+
+
 def test_with_offline_the_tray_asks_nobody_and_opens_nothing(
     monkeypatch: pytest.MonkeyPatch, tray_without_display: FakeTrayIcon
 ) -> None:

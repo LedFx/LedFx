@@ -4,9 +4,12 @@ import asyncio
 import datetime
 import logging
 import os
+import random
 import re
 import threading
 import time
+from collections.abc import Callable
+from contextlib import suppress
 from datetime import UTC
 from typing import TYPE_CHECKING, Literal, NamedTuple
 
@@ -16,7 +19,11 @@ from packaging.version import Version
 from ledfx.consts import PROJECT_VERSION
 from ledfx.events import Resource, ResourceChangedEvent
 from ledfx.installation import InstallationKind
-from ledfx.loop_thread import assert_loop_thread, start_on_a_daemon_thread
+from ledfx.loop_thread import (
+    assert_loop_thread,
+    on_a_daemon_thread,
+    start_on_a_daemon_thread,
+)
 from ledfx.messages import Message, Told
 
 if TYPE_CHECKING:
@@ -27,6 +34,14 @@ _LOGGER = logging.getLogger(__name__)
 # How long a client waits. The request to GitHub has shorter limits of its own,
 # but nothing can interrupt the lookup of its address before it.
 LONGEST_CHECK_SECONDS = 3.0
+
+# The longest time to the next look, and to the next one after a look that failed:
+# LedFx often starts before the network is there.
+DAY_SECONDS = 24 * 60 * 60
+RETRY_SECONDS = 60 * 60
+# Each time is up to a tenth shorter, by chance: LedFx that started together, as
+# after a power cut, don't all ask in the same minute.
+SHORTEST_PART = 0.9
 
 # GitHub answers an address 60 times an hour. An answer this young is given again.
 FRESH_SECONDS = 60
@@ -207,7 +222,7 @@ def _beginning_of(text: str) -> str:
 
 
 class Updates:
-    """What LedFx knows about its newest release.
+    """What LedFx knows about its newest release, and when it looks again.
 
     Safe from any thread, as the tray looks from its own, except where it says
     loop only.
@@ -223,6 +238,7 @@ class Updates:
         # Until then nobody has to ask again, by the monotonic clock.
         self._fresh_until = 0.0
         self._told = self._known()
+        self._turned_on = asyncio.Event()
         # The look that a client waits for.
         self._looking: asyncio.Future[UpdateCheck] | None = None
 
@@ -279,9 +295,30 @@ class Updates:
             self._remember(failed)
             return failed
 
+    async def look_every_day(self, look: Callable[[], object]) -> None:
+        """Call look now, then about once a day, and when somebody turns
+        check_for_updates on. After a look that failed, again within the hour.
+        look runs on a thread of its own. Never ends by itself. Loop only."""
+        while True:
+            try:
+                await on_a_daemon_thread(look, "update check")
+            except Exception:
+                _LOGGER.exception("The look for updates failed")
+            with suppress(TimeoutError):
+                async with asyncio.timeout(self._seconds_to_the_next_look()):
+                    await self._turned_on.wait()
+            self._turned_on.clear()
+
+    def _seconds_to_the_next_look(self) -> float:
+        longest = RETRY_SECONDS if self.known().last_check_failed else DAY_SECONDS
+        return longest * random.uniform(SHORTEST_PART, 1)
+
     def setting_changed(self) -> None:
         """Somebody set check_for_updates. Loop only."""
+        was_off = self._told.status == "turned_off"
         self._tell()
+        if was_off and self._told.status != "turned_off":
+            self._turned_on.set()
 
     def _fresh_answer(self) -> UpdateCheck | None:
         with self._lock:
