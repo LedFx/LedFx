@@ -17,6 +17,13 @@ Only the classic page has:
 - the BG Visualiser, whose picture the [Frontend](../effects/matrix/frontend.md) effect shows
 - the frame picker of the [Keybeat](../howto/keybeat.md) effect
 
+## Your browser is too old for the new page
+
+The new page needs Chrome or Edge 111, Firefox 128, Safari 16.4, or a newer version of them.
+On an iPhone or iPad, that is iOS 16.4 or iPadOS 16.4. In an older browser that can't show it, you
+find a link to the classic page, which works there. On an old tablet on the wall, keep `/classic/` as its
+start page.
+
 ## Colors look pale on the classic page
 
 Its **Frontend Brightness Boost** makes dark colors brighter in the previews, and paler

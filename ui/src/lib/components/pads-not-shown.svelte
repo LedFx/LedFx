@@ -11,6 +11,7 @@
 	const quoted = (name: string | undefined) =>
 		name === undefined ? m.shared_removed_light() : m.shared_quoted({ name });
 
+	type Reason = Venue['notShownOn'][number]['reason'];
 	const WHY_NOT = {
 		switched_off: m.venue_pads_switched_off,
 		pixels_in_use: m.venue_pads_in_use,
@@ -19,15 +20,19 @@
 		silence: m.venue_pads_silence,
 		dmx_color: m.venue_pads_desk_color,
 		draft: m.venue_pads_draft
-	} satisfies Record<Venue['notShownOn'][number]['reason'], unknown>;
+	} satisfies Record<Reason, unknown>;
 	const missing = $derived(
-		Object.entries(Object.groupBy(venue.notShownOn, ({ reason }) => reason)).map(
-			([reason, lights]) => ({
-				reason: reason as keyof typeof WHY_NOT,
+		(Object.keys(WHY_NOT) as Reason[])
+			.map((reason) => ({
+				reason,
+				lights: venue.notShownOn.filter((each) => each.reason === reason)
+			}))
+			.filter(({ lights }) => lights.length > 0)
+			.map(({ reason, lights }) => ({
+				reason,
 				count: lights.length,
 				names: inWords(lights.map(({ light }) => quoted(ledfx.nameOf(light))))
-			})
-		)
+			}))
 	);
 </script>
 

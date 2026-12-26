@@ -1,8 +1,9 @@
 {
 	"extends": "@tsconfig/svelte/tsconfig.json",
 	"compilerOptions": {
-		"target": "ES2024",
-		"lib": ["ES2024", "ESNext.TypedArrays", "DOM", "DOM.Iterable"],
+		// What the oldest browsers have that src/main.ts lets in.
+		"target": "ES2023",
+		"lib": ["ES2023", "DOM", "DOM.Iterable"],
 		"module": "ESNext",
 		"moduleResolution": "bundler",
 		"strict": true,
