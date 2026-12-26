@@ -14,6 +14,9 @@ from ledfx.configuration.migrations.dmx_mapping_ids import give_dmx_mappings_ids
 from ledfx.configuration.migrations.effect_type_names import rename_effect_types
 from ledfx.configuration.migrations.govee_segments import fit_govee_segments
 from ledfx.configuration.migrations.hubs import give_devices_hubs
+from ledfx.configuration.migrations.hyperhdr_limit import (
+    give_long_hyperhdr_lights_dnrgb,
+)
 from ledfx.configuration.migrations.legacy import legacy_to_v1
 from ledfx.configuration.migrations.new_ids import give_new_ids
 from ledfx.configuration.migrations.opc_sync_mode import keep_opc_on_udp
@@ -69,6 +72,7 @@ MIGRATIONS: list[Step | ReportingStep] = [
     ReportingStep(13, give_devices_hubs),
     Step(14, keep_opc_on_udp),
     ReportingStep(15, give_ledfx_the_song_moments),
+    ReportingStep(16, give_long_hyperhdr_lights_dnrgb),
 ]
 CURRENT_SCHEMA_VERSION = MIGRATIONS[-1].to
 

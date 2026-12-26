@@ -29,9 +29,15 @@ from ledfx.devices.native_packet import (
 from ledfx.devices.open_pixel_control import OpenPixelControl
 from ledfx.devices.osc import OSCServerDevice
 from ledfx.devices.output_supervisor import OutputNotReady
-from ledfx.devices.udp import UDPRealtimeDevice, keepalive_interval
+from ledfx.devices.udp import (
+    MOST_HYPERHDR_PIXELS,
+    UDPRealtimeDevice,
+    check_udp_realtime_config,
+    keepalive_interval,
+)
 from ledfx.devices.wled import WLEDDevice
 from ledfx.events import Event
+from ledfx.messages import BadValue, message_in
 from tests.native_sender_helpers import (
     NativeSender,
     native_sender,
@@ -219,6 +225,58 @@ async def test_a_stored_config_that_cannot_build_a_sender_waits_for_a_change(
     [warning] = caplog.records
     assert "unsupported until its config changes" in warning.getMessage()
     assert warning.exc_info is None
+    d.deactivate()
+    await settle(d)
+
+
+def hyperhdr_config(**changes: object) -> UDPRealtimeDevice.Config:
+    return UDPRealtimeDevice.Config.model_validate(
+        {
+            "name": "test",
+            "ip_address": "127.0.0.1",
+            "pixel_count": MOST_HYPERHDR_PIXELS,
+            "udp_packet_type": "RGB (HyperHDR)",
+            **changes,
+        }
+    )
+
+
+def test_every_frame_for_hyperhdr_is_one_that_it_reads() -> None:
+    # HyperHDR drops a datagram that is longer than 1500 bytes or not whole RGB
+    # values, and takes each other one for a whole frame.
+    check_udp_realtime_config(hyperhdr_config())
+    with pytest.raises(BadValue):
+        check_udp_realtime_config(hyperhdr_config(pixel_count=MOST_HYPERHDR_PIXELS + 1))
+    sender = UDPRealtimeSender._test_sender(
+        destination="127.0.0.1",
+        pixel_count=MOST_HYPERHDR_PIXELS,
+        packet_type="RGB (HyperHDR)",
+        timeout=1,
+        minimise_traffic=False,
+        mode="capture",
+    )
+    frame = np.arange(MOST_HYPERHDR_PIXELS * 3).reshape(-1, 3) % 256
+    sender.send(frame, now=0)
+    [(packet, _)] = sender._engine.captures()
+    assert packet == frame.astype(np.uint8).tobytes()
+    assert len(packet) <= 1500
+
+
+async def test_the_limit_of_hyperhdr_holds_for_its_format_only() -> None:
+    d = UDPRealtimeDevice(
+        device_context(), hyperhdr_config(pixel_count=600, udp_packet_type="DRGB")
+    )
+    d._virtuals_objs = []
+    d.activate()
+    await settle(d)
+    with pytest.raises(BadValue) as refused:
+        d.update_config({"udp_packet_type": "RGB (HyperHDR)"})
+    message = message_in(refused.value.told)
+    assert message is not None
+    assert message.key == "hyperhdr_too_many_pixels"
+    assert d.config.udp_packet_type == "DRGB"
+    d.update_config({"udp_packet_type": "RGB (HyperHDR)", "pixel_count": 500})
+    assert d.config.udp_packet_type == "RGB (HyperHDR)"
     d.deactivate()
     await settle(d)
 
