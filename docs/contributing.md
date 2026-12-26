@@ -32,7 +32,8 @@ want to mend it yourself? [Report it](howto/report.md), or, if somebody could do
    - how somebody else can see it,
    - why the change is needed or better.
 
-On a pull request from a fork, a bot may push a commit that puts the formatting right. When all is well,
+On a pull request from a fork, a bot may push a commit that puts the formatting right and renews the files
+that are [made from the code](developer/developer.md#check-your-change). When all is well,
 a maintainer puts it into [the merge queue](developer/developer.md#the-merge-queue).
 
 ## Small changes, and AI
