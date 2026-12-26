@@ -77,6 +77,10 @@ field, for example `["body", "config", "max_brightness"]`. While a `PATCH` has u
 keys, `errors` names only those. A body that is not JSON is a 400, another
 `Content-Type` than `application/json` a 415, and more than 5 MB a 413.
 
+The same holds for what comes after the `?` of an address: a parameter that the route doesn't
+have is a 422 at `["query", "include_secret"]`. An action that takes no body refuses one with
+keys in it. An empty one and `{}` are fine.
+
 A web page of an origin that LedFx doesn't allow gets a 403
 (`urn:ledfx:problem:forbidden`). The setting `allowed_origins` adds one.
 
@@ -347,7 +351,7 @@ Pictures:
 | `POST /assets` | Store a picture: a form (`multipart/form-data`) with the parts `path` (`icons/led.png`) and `file`, up to 10 MB. When the path is taken it gets a free one, such as `icons/led (2).png`: use the `src` of the answer. The part `overwrite=true` replaces the picture instead |
 | `DELETE /assets?path=` | Delete a picture of the user's, also one that is used. Effects keep its path in their settings, and show their default picture when they start again |
 | `GET /assets/usage?path=` | What uses a picture of the user's, as for a color, and the playlists that have it as their image |
-| `GET /images/content?src=` | The picture as it is stored |
+| `GET /images/content?src=` | The picture as it is stored. When a picture changes under the same `src`, as a cover does, put a `version` of your own beside it, here and for a thumbnail: LedFx ignores it, and a browser asks again |
 | `GET /images/thumbnail?src=` | A small copy, `size_px` (128) at its longer side; `dimension` and `animated` change that |
 | `GET /images/frames?src=` | The frames of an animated picture as JPEGs in base64, at most `max_frames`, made smaller than `size_px` (128) |
 | `GET /images/gradients?src=` | Gradients made of the picture's colors |

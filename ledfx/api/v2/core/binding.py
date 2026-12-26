@@ -47,6 +47,7 @@ from ledfx.api.v2.core.problem import (
     ProblemDetailError,
     ProblemError,
     json_body,
+    not_permitted,
     validation_errors,
     validation_problem,
 )
@@ -62,6 +63,11 @@ _UNSAFE_METHODS = frozenset({"POST", "PUT", "PATCH", "DELETE"})
 _NO_BODY_METHODS = frozenset({"GET", "HEAD", "DELETE"})
 _PLACEHOLDER = re.compile(r"\{([^}]*)\}")
 _SCALARS = (str, int, float, bool)
+
+
+class _NoBody(BaseModel):
+    """What a command without a body takes: nothing, or an empty object, which many
+    clients send."""
 
 
 class BuildError(Exception):
@@ -113,9 +119,12 @@ class BoundRoute:
     async def __call__(self, request: web.Request) -> web.StreamResponse:
         self._check_media_type(request)
         kwargs: dict[str, object] = {}
-        errors = self._bind_params(request, kwargs)
+        errors = self._unknown_params(request)
+        errors += self._bind_params(request, kwargs)
         if self.body_param is not None:
             errors += await self._bind_body(request, self.body_param, kwargs)
+        elif request.method in _UNSAFE_METHODS and (raw := await request.read()):
+            Patch.parse(_NoBody, raw)
         if errors:
             raise validation_problem(errors)
         for name, dep in self.dep_params.items():
@@ -146,6 +155,15 @@ class BoundRoute:
                     media_type=self.body_media_type,
                 ),
             )
+
+    def _unknown_params(self, request: web.Request) -> list[ProblemDetailError]:
+        if not self.spec.in_schema:  # such as ?v= at the script of the docs page
+            return []
+        return [
+            not_permitted("query", name)
+            for name in dict.fromkeys(request.query)
+            if name not in self.query_params
+        ]
 
     def _bind_params(
         self, request: web.Request, kwargs: dict[str, object]
