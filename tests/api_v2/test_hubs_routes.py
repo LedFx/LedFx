@@ -819,7 +819,7 @@ async def test_a_name_in_use_is_refused(v2_client: Client, name: str) -> None:
     "changed",
     [
         {"type": "hue"},
-        {"address": "http://192.0.2.9"},
+        {"address": "http://192.0.2.9:6742"},
         {"address": ""},
         {"port": 0},
         {"name": ""},
@@ -930,9 +930,10 @@ async def test_a_new_address_is_stored_in_one_spelling(v2_client: Client) -> Non
     """Also when the hub has a name that no request could give it."""
     core = core_of(v2_client)
     core.hubs.get_or_raise("hub_server0000").name = "x" * 200
-    changed = await v2_client.patch(SERVER, json={"address": "Tower.Test."})
-    assert (await changed.json())["address"] == "tower.test"
-    refused = await v2_client.patch(SERVER, json={"address": "http://tower.test"})
+    for typed in ("Tower.Test.", " tower.test ", "http://tower.test/"):
+        changed = await v2_client.patch(SERVER, json={"address": typed})
+        assert (await changed.json())["address"] == "tower.test"
+    refused = await v2_client.patch(SERVER, json={"address": "tower.test:6742"})
     assert refused.status == 422
 
 

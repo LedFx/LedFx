@@ -614,6 +614,31 @@ async def test_a_govee_is_not_added_without_its_number_of_segments(
     assert core.config.model_dump() == before
 
 
+@pytest.mark.parametrize("typed", [" 127.0.0.9 ", "http://127.0.0.9/"])
+async def test_an_address_is_taken_as_people_copy_it(
+    v2_client: Client, typed: str
+) -> None:
+    config = {"name": "New", "ip_address": typed, "pixel_count": 5}
+    resp = await v2_client.post(D, json={"type": "ddp", "config": config})
+    assert resp.status == 201, await resp.text()
+    assert (await resp.json())["config"]["ip_address"] == "127.0.0.9"
+    resp = await v2_client.patch(
+        f"{D}/{STRIP}", json={"config": {"ip_address": typed.replace(".9", ".10")}}
+    )
+    assert resp.status == 200, await resp.text()
+    assert (await resp.json())["config"]["ip_address"] == "127.0.0.10"
+
+
+@pytest.mark.parametrize("login", ["me:s3cret", "s3cret"])
+async def test_a_refused_address_has_no_login_in_the_answer(
+    v2_client: Client, login: str
+) -> None:
+    config = {"name": "New", "ip_address": f"http://{login}@127.0.0.9/"}
+    resp = await v2_client.post(D, json={"type": "ddp", "config": config})
+    await expect_problem(resp, 422, "validation")
+    assert "s3cret" not in await resp.text()
+
+
 @pytest.mark.parametrize("address", [{}, {"ip_address": None}, {"ip_address": ""}])
 async def test_multicast_needs_no_address(
     v2_client: Client, address: dict[str, object]

@@ -16,6 +16,7 @@ from ledfx.devices.addresses import (
     ADDRESS_NOT_FOUND,
     ADDRESS_NOT_USABLE,
     Host,
+    host_as_typed,
     look_up,
     normalise_host,
 )
@@ -113,6 +114,30 @@ def test_a_refused_host_has_no_login_in_v2_and_v1s_old_text(
     assert told is not None
     assert (told.key, told.values) == (key, {"address": address})
     assert str(refused.value) == of_v1
+
+
+@pytest.mark.parametrize(
+    ("typed", "address"),
+    [
+        ("192.0.2.20", "192.0.2.20"),
+        (" 192.0.2.20\n", "192.0.2.20"),
+        ("http://192.0.2.20/", "192.0.2.20"),
+        (" HTTPS://wled.local", "wled.local"),
+        ("wled.local/", "wled.local"),
+        # Not an address alone: normalise_host refuses these, and says why.
+        ("http://192.0.2.20/settings", "192.0.2.20/settings"),
+        ("http://192.0.2.20:80/", "192.0.2.20:80"),
+        # A login is told from a host by what stands before it.
+        ("http://token@wled.local/", "http://token@wled.local/"),
+        ("", ""),
+        (None, None),
+        (5, 5),
+    ],
+)
+def test_what_is_copied_along_with_an_address_is_left_out(
+    typed: object, address: object
+) -> None:
+    assert host_as_typed(typed) == address
 
 
 def test_a_host_is_a_string_in_the_schema_and_the_stored_config() -> None:
