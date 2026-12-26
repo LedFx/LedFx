@@ -318,7 +318,12 @@ def test_the_web_page_is_built_for_whoever_needs_it() -> None:
 
 
 on_linux = pytest.mark.skipif(sys.platform != "linux", reason="runs on Linux in CI")
-needs_jq = pytest.mark.skipif(shutil.which("jq") is None, reason="needs jq")
+# In CI on Linux they fail without jq: skipped, nobody would notice.
+needs_jq = pytest.mark.skipif(
+    shutil.which("jq") is None
+    and not (sys.platform == "linux" and os.environ.get("CI") == "true"),
+    reason="needs jq",
+)
 
 
 def github_answers(
@@ -932,6 +937,33 @@ def ci_passed(
         check=False,
     )
     return done.returncode == 0, done.stdout + done.stderr
+
+
+@pytest.mark.parametrize(
+    ("release_pr", "draft", "runs"),
+    [
+        (True, True, False),
+        (True, False, True),
+        (False, True, True),
+        (False, False, True),
+    ],
+)
+def test_only_the_release_pr_waits_until_it_is_ready(
+    release_pr: bool, draft: bool, runs: bool
+) -> None:
+    """Whatever the event is. GitHub looks for a required check only in the newest run
+    on a commit, so marking another PR ready has to run "CI passed" again."""
+    config = workflow("ci.yml")
+    condition = text(path(config, "jobs", "plan", "if"))
+    values = {
+        "!startsWith(github.head_ref, 'release-please--')": not release_pr,
+        "!github.event.pull_request.draft": not draft,
+    }
+    either = condition.split("||")
+    assert {part.strip() for part in either} == set(values)
+    assert any(values[part.strip()] for part in either) is runs
+    assert "ready_for_review" in str(path(config, "on", "pull_request", "types"))
+    assert "github.event.action" not in str(config)
 
 
 MACOS_JOBS = {"test-macos", "frozen-macos", "smoke-macos"}
