@@ -7,10 +7,10 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
+from ledfx import audio_devices
 from ledfx.configuration.models import Scene
 from ledfx.configuration.plugin import PluginConfig
 from ledfx.devices import Device
-from ledfx.effects.audio import AudioInputSource
 from ledfx.events import Events, SceneActivatedEvent
 from ledfx.integrations.mqtt_hass import MQTT_HASS
 from ledfx.playlists import PlaylistManager
@@ -38,7 +38,7 @@ def connected_core(scenes: dict[str, str]) -> tuple[MagicMock, MQTT_HASS, MagicM
     assert isinstance(config, PluginConfig)
     integration = MQTT_HASS(core, config, False, None)
     client = MagicMock()
-    with patch.object(AudioInputSource, "input_devices", return_value={}):
+    with patch.object(audio_devices, "input_devices", return_value={}):
         integration._handle_connect(client)
     return core, integration, client
 
@@ -163,7 +163,7 @@ async def test_a_reconnect_publishes_the_active_scenes_name_again() -> None:
     await asyncio.sleep(0)
 
     client.reset_mock()
-    with patch.object(AudioInputSource, "input_devices", return_value={}):
+    with patch.object(audio_devices, "input_devices", return_value={}):
         integration._handle_connect(client)
     assert selector_messages(client) == [("config", ["Party"]), ("state", "Party")]
 
@@ -185,7 +185,7 @@ async def test_a_scene_activated_while_disconnected_is_the_state_afterwards() ->
     await asyncio.sleep(0)
 
     client.reset_mock()
-    with patch.object(AudioInputSource, "input_devices", return_value={}):
+    with patch.object(audio_devices, "input_devices", return_value={}):
         integration._handle_connect(client)
     assert published(client, f"{SELECTOR}/state") == ["Movie Night"]
 

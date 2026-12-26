@@ -8,8 +8,9 @@ from unittest.mock import MagicMock
 import numpy as np
 import pytest
 
+from ledfx import audio_devices
 from ledfx.effects import audio as audio_module
-from ledfx.effects.audio import AudioInputSource, HostApi, PortAudioDevice
+from ledfx.effects.audio import HostApi, PortAudioDevice
 from tests.test_utilities.audio_core import an_effect_callback, no_stream_is_open
 
 
@@ -127,7 +128,7 @@ def portaudio(monkeypatch: pytest.MonkeyPatch) -> FakePortAudio:
     fake = FakePortAudio()
     monkeypatch.setattr(audio_module, "sd", fake)
     monkeypatch.setattr(
-        AudioInputSource, "_portaudio_devices", audio_module._list_portaudio_devices()
+        audio_devices, "_portaudio_devices", audio_module._list_portaudio_devices()
     )
     no_stream_is_open(monkeypatch)
     return fake

@@ -80,8 +80,8 @@ def test_no_input_at_all(
     core = a_core(always_on=False, audio=AudioConfig())
     portaudio.plugged_in = []
     assert AudioInputSource.restart_portaudio(core)
-    monkeypatch.setattr("ledfx.effects.audio.WEB_AUDIO_CLIENTS", {})
-    monkeypatch.setattr("ledfx.effects.audio.SENDSPIN_SERVERS", {})
+    monkeypatch.setattr("ledfx.audio_devices.WEB_AUDIO_CLIENTS", {})
+    monkeypatch.setattr("ledfx.audio_devices.SENDSPIN_SERVERS", {})
     listen(core)
     assert core.audio_service.input_problem() == Message(
         "audio_inputs_missing", "LedFx found no audio input."
@@ -92,7 +92,7 @@ def test_no_input_at_all(
 def test_a_sendspin_server_that_is_gone(
     monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:
-    monkeypatch.setattr("ledfx.effects.audio.SENDSPIN_SERVERS", {})
+    monkeypatch.setattr("ledfx.audio_devices.SENDSPIN_SERVERS", {})
     core = a_core(always_on=False, audio=KITCHEN)
     heard = Heard(core, Event.AUDIO_SOURCE_ERROR)
     listen(core)
@@ -118,7 +118,7 @@ def test_a_server_that_does_not_open_is_called_by_its_name(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     server = {"host": "192.0.2.7", "server_name": "Bath Room"}
-    monkeypatch.setattr("ledfx.effects.audio.SNAPCAST_SERVERS", {"kitchen": server})
+    monkeypatch.setattr("ledfx.audio_devices.SNAPCAST_SERVERS", {"kitchen": server})
     monkeypatch.setattr(
         "ledfx.effects.audio.SnapcastAudioStream", MagicMock(side_effect=OSError)
     )

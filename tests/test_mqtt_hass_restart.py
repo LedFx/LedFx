@@ -11,6 +11,7 @@ from unittest.mock import MagicMock, patch
 import pytest
 
 import ledfx.integrations.mqtt_hass as hass_module
+from ledfx import audio_devices
 from ledfx.audio_inputs import AudioInput
 from ledfx.configuration.fields import VirtualId
 from ledfx.configuration.models import (
@@ -22,7 +23,6 @@ from ledfx.configuration.models import (
 from ledfx.configuration.plugin import PluginConfig
 from ledfx.devices import SubVirtual
 from ledfx.effect_builder.description import read_description
-from ledfx.effects.audio import AudioInputSource
 from ledfx.events import (
     AudioDeviceChangeEvent,
     AudioDeviceListChangedEvent,
@@ -51,7 +51,7 @@ def no_audio_devices(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     monkeypatch.setattr(Virtual, "draw_frame", no_render)
     # Answer Home Assistant's "online" without a wait.
     monkeypatch.setattr(hass_module, "answer_delay", lambda: 0.0)
-    with patch.object(AudioInputSource, "input_devices", return_value={}):
+    with patch.object(audio_devices, "input_devices", return_value={}):
         yield
 
 
@@ -69,7 +69,7 @@ def connected(
 
     # The stub finds the chosen input as a real source does when none is open.
     def find_chosen(audio: AudioInputConfig) -> AudioInput | None:
-        return AudioInputSource.find_stored_input(
+        return audio_devices.find_stored_input(
             audio.audio_device_name, audio.audio_device_id, audio.audio_device
         )
 
@@ -746,7 +746,7 @@ async def test_a_new_list_of_inputs_is_published() -> None:
     client.reset_mock()
 
     inputs = {0: "ALSA: mic", 1: "SENDSPIN: den"}
-    with patch.object(AudioInputSource, "input_devices", return_value=inputs):
+    with patch.object(audio_devices, "input_devices", return_value=inputs):
         core.events.fire_event(AudioDeviceListChangedEvent())
         await asyncio.sleep(0.001)
 
@@ -762,7 +762,7 @@ async def test_a_choice_that_keeps_the_index_is_published() -> None:
     client.reset_mock()
 
     inputs = {0: "ALSA: mic", 1: "SENDSPIN: attic"}
-    with patch.object(AudioInputSource, "input_devices", return_value=inputs):
+    with patch.object(audio_devices, "input_devices", return_value=inputs):
         core.events.fire_event(ResourceChangedEvent(Resource.AUDIO_DEVICE, None))
         await asyncio.sleep(0.001)
 
@@ -778,7 +778,7 @@ async def test_a_local_input_is_found_by_name_after_its_index_moved() -> None:
     client.reset_mock()
 
     inputs = {0: "ALSA: mic", 1: "ALSA: line"}
-    with patch.object(AudioInputSource, "input_devices", return_value=inputs):
+    with patch.object(audio_devices, "input_devices", return_value=inputs):
         core.events.fire_event(AudioDeviceListChangedEvent())
         await asyncio.sleep(0.001)
 
@@ -794,7 +794,7 @@ async def test_a_device_change_event_publishes_the_chosen_input() -> None:
     client.reset_mock()
 
     inputs = {0: "ALSA: mic", 1: "ALSA: line"}
-    with patch.object(AudioInputSource, "input_devices", return_value=inputs):
+    with patch.object(audio_devices, "input_devices", return_value=inputs):
         core.events.fire_event(AudioDeviceChangeEvent("ALSA: line"))
         await asyncio.sleep(0.001)
 
@@ -813,7 +813,7 @@ async def test_a_browser_that_left_is_not_published_as_another_input(
     client.reset_mock()
 
     inputs = {0: "ALSA: mic", 1: other}
-    with patch.object(AudioInputSource, "input_devices", return_value=inputs):
+    with patch.object(audio_devices, "input_devices", return_value=inputs):
         core.events.fire_event(AudioDeviceListChangedEvent())
         await asyncio.sleep(0.001)
 

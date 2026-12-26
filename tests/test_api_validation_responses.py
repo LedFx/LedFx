@@ -1036,7 +1036,7 @@ async def test_wrong_typed_fields_are_named(
 
 async def test_audio_device_index_cannot_be_a_bool() -> None:
     with patch(
-        "ledfx.api.audio_devices.AudioInputSource.valid_device_indexes",
+        "ledfx.api.audio_devices.audio_devices.valid_device_indexes",
         return_value=[0, 1],
     ):
         _, response = await call_v1(

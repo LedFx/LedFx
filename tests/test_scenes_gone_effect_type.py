@@ -8,11 +8,11 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
+from ledfx import audio_devices
 from ledfx.api.scenes import ScenesEndpoint
 from ledfx.api.scenes_id import SceneEndpoint
 from ledfx.configuration.models import Playlist, Preset, Scene
 from ledfx.configuration.plugin import PluginConfig
-from ledfx.effects.audio import AudioInputSource
 from ledfx.integrations.mqtt_hass import MQTT_HASS
 from ledfx.playlists import PlaylistManager
 from ledfx.scenes import SceneManager
@@ -117,7 +117,7 @@ async def test_home_assistant_still_gets_every_scene(core: MagicMock) -> None:
     config = MQTT_HASS.config_model().model_validate({"name": "HA", "topic": "ha"})
     assert isinstance(config, PluginConfig)
     client = MagicMock()
-    with patch.object(AudioInputSource, "input_devices", return_value={}):
+    with patch.object(audio_devices, "input_devices", return_value={}):
         MQTT_HASS(core, config, False, None)._handle_connect(client)
 
     (selector,) = [

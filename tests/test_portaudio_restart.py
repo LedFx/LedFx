@@ -11,6 +11,7 @@ from unittest.mock import MagicMock
 
 import pytest
 
+from ledfx import audio_devices
 from ledfx.audio_inputs import input_id
 from ledfx.configuration.models import AudioConfig
 from ledfx.effects import audio as audio_module
@@ -66,11 +67,11 @@ def test_the_devices_can_be_read_while_portaudio_restarts(
     restarting.start()
     assert hold.began.wait(timeout=5)
 
-    assert AudioInputSource.input_devices() == {0: "ALSA: mic"}
-    assert AudioInputSource.default_device_index() == 0
+    assert audio_devices.input_devices() == {0: "ALSA: mic"}
+    assert audio_devices.default_device_index() == 0
     hold.let_go.set()
     restarting.join(timeout=5)
-    assert AudioInputSource.input_devices() == {0: "ALSA: usb", 1: "ALSA: mic"}
+    assert audio_devices.input_devices() == {0: "ALSA: usb", 1: "ALSA: mic"}
 
 
 def test_a_device_that_cannot_be_described_does_not_stop_ledfx(

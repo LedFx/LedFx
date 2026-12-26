@@ -14,8 +14,8 @@ import pytest
 import requests
 from numpy.typing import NDArray
 
+from ledfx import audio_devices
 from ledfx.effects import audio
-from ledfx.effects.audio import AudioInputSource
 from tests.test_definitions.audio_configs import get_ledfx_audio_configs
 from tests.test_utilities import fake_sounddevice
 from tests.test_utilities.audio_input_guard import (
@@ -54,8 +54,8 @@ def test_ledfx_adds_no_input_to_a_mac() -> None:
 
 
 def test_ledfx_lists_the_fake_inputs_and_no_other() -> None:
-    assert AudioInputSource.input_devices() == FAKE_INPUTS
-    assert AudioInputSource.default_device_index() == 4
+    assert audio_devices.input_devices() == FAKE_INPUTS
+    assert audio_devices.default_device_index() == 4
 
 
 def test_the_live_ledfx_lists_the_fake_inputs_and_no_other() -> None:

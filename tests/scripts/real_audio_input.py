@@ -17,6 +17,7 @@ import sys
 import time
 from typing import Protocol
 
+from ledfx import audio_devices
 from ledfx.effects.audio import AudioInputSource
 from ledfx.events import AudioDeviceListChangedEvent, Event, Events
 from tests.test_utilities.fake_ledfx import fake_ledfx
@@ -70,7 +71,7 @@ def open_driver_stream() -> DriverStream:
 
 
 async def check(name: str) -> None:
-    inputs = AudioInputSource.input_devices()
+    inputs = audio_devices.input_devices()
     print("inputs:", inputs)
     # LedFx would fall back to the default input.
     if name not in inputs.values():
@@ -88,13 +89,13 @@ async def check(name: str) -> None:
     print("opened, and heard audio")
 
     before_the_rescan = open_driver_stream()
-    old_list = AudioInputSource._portaudio_devices
+    old_list = audio_devices._portaudio_devices
     rescan = Rescan()
     ledfx.events.add_listener(rescan.heard, Event.AUDIO_DEVICE_LIST_CHANGED)
     audio.handle_device_list_change()
     await asyncio.wait_for(rescan.done.wait(), TIMEOUT)
     # The event comes after a failed refresh too, which keeps the old list.
-    assert AudioInputSource._portaudio_devices is not old_list, "the refresh failed"
+    assert audio_devices._portaudio_devices is not old_list, "the refresh failed"
     assert before_the_rescan.closed
     await blocks.wait_for_more()
     assert audio.active_device_name == name
