@@ -270,8 +270,8 @@ async def test_an_address_with_a_login_shows_its_host_alone(
         f"me:{SECRET}",
         "broker:1883",
         "mqtt://broker",
+        "http://broker:8095/",
         "[::1]",
-        " broker ",
         "broker..local",
         f"fe80::1%eth0?token={SECRET}",
         "b" * 64 + ".local",
@@ -289,6 +289,7 @@ async def test_an_address_is_a_host_alone(v2_client: Client, refused: str) -> No
         assert [error["loc"] for error in problem["errors"]] == [
             ["body", "config", "ip_address"]
         ]
+        assert "the port has a setting of its own" in problem["errors"][0]["msg"]
         assert SECRET not in await resp.text()
     assert "ip_address" not in stored(v2_client, "int_br0ker0000").config
 
@@ -311,6 +312,20 @@ async def test_an_address_without_a_login_is_shown_as_it_is(
     config = {"name": "Typed", "topic": "ledfx", "ip_address": address}
     added = core_of(v2_client).integrations.add("mqtt", config)
     assert (await get(v2_client, added.id))["config"]["ip_address"] == shown
+
+
+@pytest.mark.parametrize("typed", [" broker.local ", "http://broker.local/"])
+async def test_an_address_can_be_copied_from_a_browser(
+    v2_client: Client, typed: str
+) -> None:
+    config = {"ip_address": typed, "password": SECRET}
+    await patch(v2_client, "int_br0ker0000", {"config": config})
+    assert stored(v2_client, "int_br0ker0000").config["ip_address"] == "broker.local"
+    # It is the same address then, so no password is asked for again.
+    changed = await patch(
+        v2_client, "int_br0ker0000", {"config": {"ip_address": typed}}
+    )
+    assert changed["secrets_set"] == ["password"]
 
 
 @pytest.mark.parametrize("host", ["küche_1.local", "192.0.2.7", "::1", "fe80::1%eth0"])

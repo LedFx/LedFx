@@ -109,7 +109,9 @@ def _host_alone(address: str) -> str:
     works."""
     if not is_host(address):
         raise PydanticCustomError(
-            "not_a_host", "must be a host name or an IP address, and nothing else"
+            "not_a_host",
+            "must be a host name or an IP address, and nothing else: the port has a "
+            "setting of its own",
         )
     return address
 
@@ -139,7 +141,11 @@ _DEVICE_LIMITS: Mapping[str, Sequence[object]] = {
 }
 _INTEGRATION_LIMITS: Mapping[str, Sequence[object]] = {
     "name": NAME_RULES,
-    "ip_address": (MaxLen(253), AfterValidator(_host_alone)),
+    "ip_address": (
+        MaxLen(253),
+        BeforeValidator(host_as_typed),
+        AfterValidator(_host_alone),
+    ),
     "port": _PORT,
     # The first part of every MQTT topic. A stored one may be empty (it is by
     # default in v1), and is kept until it is changed.
