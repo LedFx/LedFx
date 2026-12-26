@@ -10,9 +10,10 @@ the top: what is quickest to rule out comes first.
    - **LedFx draws** far fewer than you set, and **Each takes** long, such as 20 ms: the
      computer is too slow for this effect at this size. Try another effect, and see
      [The computer is too slow](#underpowered-host).
-   - **LedFx draws** far fewer than you set, but **Each takes** little, such as 0.2 ms:
-     something else keeps LedFx from it. See
-     [LedFx is busy with something else](#busy-with-others).
+   - **LedFx draws** far fewer than you set, **Each takes** little, such as 0.2 ms, and the
+     page says that LedFx gets to this effect late: something else keeps the computer busy. See
+     [LedFx is busy with something else](#busy-with-others). If the page doesn't say so, these
+     numbers don't tell why.
    - **LedFx draws** enough, but **The light shows** far fewer: it is the Wi-Fi or the light.
      Go on with step 2. Only a WLED tells how many it shows. For another light, compare it
      with the preview on the page: does that run smoothly?
