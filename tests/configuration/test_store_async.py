@@ -197,3 +197,43 @@ def test_request_save_writes_at_once_when_the_loop_closes(tmp_path: Path) -> Non
     store.request_save()
 
     assert _disk(tmp_path)["port"] == 4242
+
+
+def _ports_saved(store: ConfigStore, monkeypatch: pytest.MonkeyPatch) -> list[int]:
+    """The port in each config.json that store writes from now on."""
+    saved: list[int] = []
+    real_write = store._write
+
+    def recording_write(seq: int, text: str) -> None:
+        real_write(seq, text)
+        saved.append(json.loads(text)["port"])
+
+    monkeypatch.setattr(store, "_write", recording_write)
+    return saved
+
+
+async def test_changes_that_keep_coming_are_saved_meanwhile(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Somebody moves a fader for minutes, and the power fails."""
+    monkeypatch.setattr(store_module, "SAVE_DELAY_SECONDS", 0.2)
+    store = ConfigStore.load(str(tmp_path))
+    loop = asyncio.get_running_loop()
+    store.attach_loop(loop)
+    saved = _ports_saved(store, monkeypatch)
+
+    def move_the_fader() -> None:
+        store.data.port += 1
+        store.request_save()
+
+    def move_the_fader_until_it_is_saved() -> bool:
+        move_the_fader()
+        return len(saved) > 0
+
+    await _until(move_the_fader_until_it_is_saved)
+
+    # The next save waits longer: each writes the whole file.
+    move_the_fader()
+    assert store._save_handle is not None
+    wait = store._save_handle.when() - loop.time()
+    assert 1 < wait <= store_module.SECONDS_BETWEEN_SAVES

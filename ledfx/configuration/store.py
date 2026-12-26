@@ -45,6 +45,11 @@ _NOT_OF_LEDFX = Message(
 )
 QUARANTINE_FILE_NAME = "config.quarantine.jsonl"
 SAVE_DELAY_SECONDS = 1.0
+# The least time from one save to the next. While somebody moves a fader, a change
+# is saved this late at most. Each save writes the whole file, which can be hundreds
+# of KB: once a second, an automation that never rests would wear out a Raspberry
+# Pi's SD card.
+SECONDS_BETWEEN_SAVES = 5.0
 
 BACKUP_REASONS = {
     "DECODE": "config.json is not valid JSON.",
@@ -223,6 +228,7 @@ class ConfigStore:
         self._written_seq = 0
         self._loop: asyncio.AbstractEventLoop | None = None
         self._save_handle: asyncio.TimerHandle | None = None
+        self._last_save_began = float("-inf")  # in the loop's time
         self._open_transaction: _OpenTransaction | None = None
 
     @property
@@ -540,7 +546,8 @@ class ConfigStore:
         self._loop = loop
 
     def request_save(self) -> None:
-        """Schedule a debounced save. Safe to call from any thread.
+        """Save soon, together with the changes until then. Safe to call from any
+        thread.
 
         Inside a transaction, a request from its own thread waits for the
         transaction's end, which saves once (or, on a failure, not at all).
@@ -551,8 +558,6 @@ class ConfigStore:
             and open_transaction.thread_id == threading.get_ident()
         ):
             return
-        if self._blocked():
-            return
         loop = self._loop
         if loop is None or not loop.is_running():
             self.save_now()
@@ -561,19 +566,33 @@ class ConfigStore:
             if not call_on_loop(loop, self.request_save):
                 self.save_now()  # LedFx stopped just now
             return
-        self._cancel_pending()
-        self._save_handle = loop.call_later(SAVE_DELAY_SECONDS, self._save_later)
+        if not self._blocked():
+            self._start_save_timer(loop)
 
-    def _save_later(self) -> None:
+    def _start_save_timer(self, loop: asyncio.AbstractEventLoop) -> None:
+        """A timer that runs already stays as it is: started again with each change,
+        it would never end while changes keep coming."""
+        if self._save_handle is None:
+            self._save_handle = loop.call_at(
+                max(
+                    loop.time() + SAVE_DELAY_SECONDS,
+                    self._last_save_began + SECONDS_BETWEEN_SAVES,
+                ),
+                self._save_later,
+                loop,
+            )
+
+    def _save_later(self, loop: asyncio.AbstractEventLoop) -> None:
         self._save_handle = None
-        if self._blocked() or self._loop is None:
+        if self._blocked():
             return
+        self._last_save_began = loop.time()
         try:
             seq, text = self._next_text()  # serialise on the loop: data is consistent
         except (TypeError, ValueError) as err:
             self._log_save_failure(err)
             return
-        future = self._loop.run_in_executor(None, self._write, seq, text)
+        future = loop.run_in_executor(None, self._write, seq, text)
         future.add_done_callback(self._log_write_failure)
 
     def _log_write_failure(self, future: "asyncio.Future[None]") -> None:
