@@ -1,0 +1,5 @@
+{
+  "latest": "https://api.github.com/repos/LedFx/LedFx/releases/latest",
+  "files": "https://github.com/LedFx/LedFx/releases/download/v{version}/",
+  "keys": {}
+}

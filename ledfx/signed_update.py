@@ -1,0 +1,115 @@
+"""Proves that an update is ours, before Velopack gets anything of it. What it gets then
+comes from signed_package() alone."""
+
+import logging
+from collections.abc import Mapping
+from http.client import HTTPException
+from urllib.parse import urlsplit
+
+from cryptography.exceptions import InvalidSignature
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
+from packaging.version import Version
+
+from ledfx.consts import PROJECT_VERSION
+from ledfx.errors import Conflict, NotReady
+from ledfx.messages import Message, Sentence
+from ledfx.update_list import (
+    MAX_LIST_BYTES,
+    SignedPackage,
+    UpdateRefused,
+    checked_version,
+    list_name,
+    package_in,
+    read_list,
+    signed_bytes,
+    update_source,
+)
+from ledfx.utilities.security_utils import (
+    Server,
+    error_for_log,
+    safe_urlopen_within,
+)
+
+_LOGGER = logging.getLogger(__name__)
+
+LIST_SECONDS = 15.0
+
+NOT_ACCEPTED = Sentence(
+    "update_not_accepted",
+    "The update to LedFx {version} didn't pass LedFx's check, so LedFx doesn't install "
+    "it.",
+)
+NOT_DOWNLOADED = Sentence(
+    "update_not_downloaded", "LedFx couldn't download the update to {version}."
+)
+
+
+def signed_package(version: str) -> SignedPackage:
+    """The package that updates this LedFx to the version, as the signed list of that
+    release describes it. Raises Conflict or NotReady with a sentence for people. Blocks
+    for LIST_SECONDS, and longer if no DNS server answers: never on the loop."""
+    source = update_source()
+    if not source.keys:
+        raise Conflict(
+            Message(
+                "update_without_key",
+                "This LedFx can't update itself: it has no key to check updates with.",
+            )
+        )
+    try:
+        answer = _download(source.address_of(version, list_name(version)))
+        return check_update(
+            answer, source.keys, wanted=version, running=PROJECT_VERSION
+        )
+    except UpdateRefused as error:
+        _LOGGER.warning("Refused the update to %r: %s", version, error)
+        raise NotReady(NOT_ACCEPTED(version=version)) from error
+    except (OSError, HTTPException, ValueError) as error:
+        _LOGGER.warning("No signed list of %r: %s", version, error_for_log(error))
+        raise NotReady(NOT_DOWNLOADED(version=version)) from error
+
+
+def check_update(
+    answer: bytes, keys: Mapping[str, bytes], *, wanted: str, running: str
+) -> SignedPackage:
+    """The package in a signed list that somebody answered with. Raises UpdateRefused
+    unless one of the keys signed it, and it is the wanted version and above the running
+    one."""
+    if Version(checked_version(wanted)) <= Version(running):
+        raise UpdateRefused(f"{wanted} is not newer than {running}")
+    feed, signatures = read_list(answer)
+    # Nothing reads the feed before this.
+    if not any(
+        name in keys and _is_valid(signature, feed, keys[name])
+        for name, signature in signatures
+    ):
+        raise UpdateRefused("No key that LedFx knows has signed this")
+    return package_in(feed, wanted)
+
+
+def _is_valid(signature: bytes, feed: bytes, key: bytes) -> bool:
+    try:
+        Ed25519PublicKey.from_public_bytes(key).verify(signature, signed_bytes(feed))
+    except InvalidSignature:
+        return False
+    return True
+
+
+def server_of(address: str) -> Server:
+    parts = urlsplit(address)
+    default_port = 443 if parts.scheme == "https" else 80
+    return parts.hostname or "", parts.port or default_port
+
+
+def _download(address: str) -> bytes:
+    """What is there, up to one byte more than a list may have."""
+    with safe_urlopen_within(
+        LIST_SECONDS,
+        address,
+        max_bytes=MAX_LIST_BYTES,
+        # A cache in the home network may answer for GitHub: the signature decides.
+        allow_private=True,
+        # The address is LedFx's own, so it may be on this computer, as in a test.
+        own_server=server_of(address),
+    ) as response:
+        return response.read(MAX_LIST_BYTES + 1)
