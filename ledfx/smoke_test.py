@@ -24,6 +24,9 @@ RASPBERRY_PI_MACHINES = ("aarch64", "armv8l", "armv7l", "armv6l")
 
 
 def _optional_modules() -> Iterator[str]:
+    # Loaded only when a LIFX light is used, so no plugin module
+    # imports it at the start any more.
+    yield "lifx"
     yield "psutil"
     yield "soundfile"
     if not SENDSPIN_ONLY:

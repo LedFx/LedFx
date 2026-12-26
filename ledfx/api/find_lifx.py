@@ -3,10 +3,10 @@ import logging
 from json import JSONDecodeError
 
 from aiohttp import web
-from lifx import LifxError, find_by_ip
 
 from ledfx.api import RestEndpoint
 from ledfx.lifx_discovery import LifxSearch, Method, SeenLifx, lifx_with_serial
+from ledfx.lifx_library import load_lifx
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -63,6 +63,7 @@ class FindLifxEndpoint(RestEndpoint):
 
     async def _add(self, seen: SeenLifx) -> bool:
         """Add a found device. False if that failed."""
+        library = await load_lifx()
         try:
             # The label is the bulb's, not the user's choice: a name in use is
             # numbered rather than refused.
@@ -72,7 +73,7 @@ class FindLifxEndpoint(RestEndpoint):
                 "serial": seen.serial,
             }
             await self._ledfx.devices.add_new_device("lifx", device_config)
-        except (LifxError, OSError, ValueError) as error:
+        except (library.LifxError, OSError, ValueError) as error:
             _LOGGER.warning("LIFX add failed for %s: %s", seen.label, error)
             return False
         _LOGGER.info("LIFX added: %s (%s) at %s", seen.label, seen.serial, seen.ip)
@@ -219,8 +220,9 @@ class FindLifxEndpoint(RestEndpoint):
                 "Invalid ip_address: must be a valid IPv4 address"
             )
 
+        library = await load_lifx()
         try:
-            device = await find_by_ip(ip=ip_address)
+            device = await library.find_by_ip(ip=ip_address)
 
             if device is None:
                 _LOGGER.warning("No LIFX device found at %s", ip_address)
@@ -255,7 +257,7 @@ class FindLifxEndpoint(RestEndpoint):
 
             return await self.bare_request_success(response)
 
-        except (LifxError, OSError) as e:
+        except (library.LifxError, OSError) as e:
             _LOGGER.warning(
                 "LIFX discovery failed for %s: %s",
                 ip_address,

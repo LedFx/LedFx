@@ -6,34 +6,10 @@ from collections.abc import Callable
 from dataclasses import dataclass, replace
 from ipaddress import IPv4Address
 from itertools import combinations
-from typing import Annotated, Protocol
+from typing import TYPE_CHECKING, Annotated, Protocol
 
 import numpy as np
 from ledfx_senders import LifxSender
-from lifx import (
-    HSBK,
-    CeilingLight,
-    HevLight,
-    InfraredLight,
-    LifxError,
-    Light,
-    MatrixLight,
-    MirrorLight,
-    MultiZoneLight,
-    TileInfo,
-    find_by_ip,
-)
-from lifx import Device as LifxApiDevice
-from lifx.animation import FrameBuffer
-from lifx.const import LIFX_UDP_PORT
-from lifx.devices.base import DeviceState
-from lifx.exceptions import (
-    LifxConnectionError,
-    LifxNetworkError,
-    LifxTimeoutError,
-)
-from lifx.products import MirrorComponentLayout
-from lifx.protocol import packets
 from numpy.typing import NDArray
 from pydantic import Field
 from pydantic.json_schema import JsonDict
@@ -64,11 +40,32 @@ from ledfx.devices.output_supervisor import (
 )
 from ledfx.events import DeviceGeometryChangedEvent
 from ledfx.lifx_discovery import LIFX_FINDER
+from ledfx.lifx_library import LifxLibrary, load_lifx, loaded_lifx
 from ledfx.loop_thread import start_on_loop
 from ledfx.messages import Message
 from ledfx.utils import AVAILABLE_FPS
 
+if TYPE_CHECKING:
+    from lifx import Device as LifxApiDevice
+    from lifx import Light, MatrixLight, MultiZoneLight, TileInfo
+    from lifx.devices.base import DeviceState
+    from lifx.products import MirrorComponentLayout
+    from lifx.protocol import packets
+
 _LOGGER = logging.getLogger(__name__)
+
+# The port a LIFX device listens on. Kept here, not read from the
+# library, so that knowing the type does not load it; a test sets it to
+# reach an emulator on a port of its own.
+LIFX_UDP_PORT = 56700
+
+
+async def find_by_ip(ip: str, port: int) -> "LifxApiDevice[DeviceState] | None":
+    """The LIFX device at ip, as lifx-async finds it, loading the
+    library first. A test puts its own network here instead."""
+    library = await load_lifx()
+    return await library.find_by_ip(ip=ip, port=port)
+
 
 # A config value the device detects: shown read-only, left out of the saved
 # config until detected, and not in the legacy schema.
@@ -93,23 +90,26 @@ LIFX_TYPE_MAP = {
     "Device": "light",  # Fallback
 }
 
-# Map class names to lifx-async device classes for direct instantiation
-LIFX_CLASS_MAP: dict[str, type[Light]] = {
-    "MatrixLight": MatrixLight,
-    "CeilingLight": CeilingLight,
-    "MirrorLight": MirrorLight,
-    "MultiZoneLight": MultiZoneLight,
-    "Light": Light,
-    "HevLight": HevLight,
-    "InfraredLight": InfraredLight,
+# The lifx-async class a device is driven as, by the class name it was
+# found as. Names, not the classes: those are in the library, which is
+# not loaded until a light is used. A test may put a class of its own
+# here instead of a name.
+LIFX_CLASS_MAP: dict[str, "str | type[Light]"] = {
+    "MatrixLight": "MatrixLight",
+    "CeilingLight": "CeilingLight",
+    "MirrorLight": "MirrorLight",
+    "MultiZoneLight": "MultiZoneLight",
+    "Light": "Light",
+    "HevLight": "HevLight",
+    "InfraredLight": "InfraredLight",
 }
 # The class a device of each type is driven as when its own class is not
 # in LIFX_CLASS_MAP.
-LIFX_CLASS_BY_TYPE: dict[str, type[Light]] = {
-    "light": Light,
-    "strip": MultiZoneLight,
-    "matrix": MatrixLight,
-    "mirror": MirrorLight,
+LIFX_CLASS_BY_TYPE: dict[str, "str | type[Light]"] = {
+    "light": "Light",
+    "strip": "MultiZoneLight",
+    "matrix": "MatrixLight",
+    "mirror": "MirrorLight",
 }
 
 
@@ -118,7 +118,7 @@ LIFX_CLASS_BY_TYPE: dict[str, type[Light]] = {
 MOST_TILE_WIDTHS = 16
 
 
-def are_arranged(tiles: list[TileInfo]) -> bool:
+def are_arranged(tiles: list["TileInfo"]) -> bool:
     """Whether the places of a chain's tiles can be where they hang. Not if one
     lies on another by more than a fifth: nobody has arranged them in the LIFX
     app. Less is only an arrangement by hand, and leaves a chain of 5 so many
@@ -133,7 +133,7 @@ def are_arranged(tiles: list[TileInfo]) -> bool:
     return all(0.8 <= distance <= MOST_TILE_WIDTHS - 1 for distance in distances)
 
 
-def put_in_a_row_unless_arranged(tiles: list[TileInfo]) -> bool:
+def put_in_a_row_unless_arranged(tiles: list["TileInfo"]) -> bool:
     """Give the tiles of a chain that nobody has arranged places side by side,
     in the chain's order. lifx-async lays a frame out by this very list, if it is
     a device's own. Returns whether they needed it."""
@@ -146,7 +146,7 @@ def put_in_a_row_unless_arranged(tiles: list[TileInfo]) -> bool:
     return True
 
 
-def mirror_positions(layout: MirrorComponentLayout) -> NDArray[np.intp]:
+def mirror_positions(layout: "MirrorComponentLayout") -> NDArray[np.intp]:
     """The buffer position of each pixel LedFx drives a Mirror with: the
     front ring, then the back ring reversed. The back ring runs the
     opposite way to the front, so pixel k of each ring then sits in the
@@ -186,16 +186,18 @@ class LifxDetection:
     size: LifxSize
 
 
-def identify(device: LifxApiDevice[DeviceState]) -> tuple[str, str]:
+def identify(
+    device: "LifxApiDevice[DeviceState]", library: LifxLibrary
+) -> tuple[str, str]:
     """The type a LIFX device runs as, and the name it is shown as."""
     # CeilingLight and MirrorLight are subclasses of MatrixLight
-    if isinstance(device, MirrorLight):
+    if isinstance(device, library.MirrorLight):
         return "mirror", "LIFX Mirror"
-    if isinstance(device, MatrixLight):
+    if isinstance(device, library.MatrixLight):
         return "matrix", "LIFX Matrix"
-    if isinstance(device, MultiZoneLight):
+    if isinstance(device, library.MultiZoneLight):
         return "strip", "LIFX Strip"
-    if isinstance(device, (Light, HevLight, InfraredLight)):
+    if isinstance(device, (library.Light, library.HevLight, library.InfraredLight)):
         return "light", "LIFX Light"
     return LIFX_TYPE_MAP.get(type(device).__name__, "light"), "LIFX"
 
@@ -204,25 +206,35 @@ class NoLifxThere(OutputNotReady):
     """No LIFX device was found at the address."""
 
 
-# What a question to a LIFX device raises when it does not answer.
-NO_LIFX_ANSWERED = (
-    NoLifxThere,
-    LifxTimeoutError,
-    LifxConnectionError,
-    LifxNetworkError,
-    OSError,
-)
+def no_lifx_answered(
+    library: LifxLibrary,
+) -> tuple[type[Exception], ...]:
+    """What a question to a LIFX device raises when it does not answer.
+    Built from the loaded library: its error classes are not known
+    before then."""
+    return (
+        NoLifxThere,
+        library.LifxTimeoutError,
+        library.LifxConnectionError,
+        library.LifxNetworkError,
+        OSError,
+    )
 
 
-class NoTilesYet(LifxError):
-    """A matrix answered, but has not found its tiles yet."""
+class NoTilesYet(Exception):
+    """A matrix answered, but has not found its tiles yet. LedFx's own
+    error, not the library's: it is raised and caught by name, and the
+    class must be the same one before the library is loaded as after."""
 
 
-async def read_size(device: LifxApiDevice[DeviceState], name: str) -> LifxSize:
+async def read_size(
+    device: "LifxApiDevice[DeviceState]", name: str, library: LifxLibrary
+) -> LifxSize:
     """Ask a connected device how big it is: zones, tiles or one pixel. A
-    matrix and a strip are asked over the network. Raises LifxError if one
-    does not answer, or a matrix has not found its tiles yet."""
-    if isinstance(device, MirrorLight):
+    matrix and a strip are asked over the network. Raises the library's
+    LifxError if one does not answer, or NoTilesYet if a matrix has not
+    found its tiles yet."""
+    if isinstance(device, library.MirrorLight):
         layout = device.layout
         _LOGGER.info(
             "LIFX %s: Mirror with %d zones (front %d, back %d)",
@@ -236,7 +248,7 @@ async def read_size(device: LifxApiDevice[DeviceState], name: str) -> LifxSize:
             zone_count=layout.zone_count,
             front_zone_count=device.front_zone_count,
         )
-    if isinstance(device, MatrixLight):
+    if isinstance(device, library.MatrixLight):
         tiles = await device.get_device_chain()
         if not tiles:
             raise NoTilesYet("the matrix reported no tiles")
@@ -247,7 +259,7 @@ async def read_size(device: LifxApiDevice[DeviceState], name: str) -> LifxSize:
                 name,
             )
         # What the Animator cuts each tile's part of a frame out of.
-        canvas = await FrameBuffer.for_matrix(device)
+        canvas = await library.FrameBuffer.for_matrix(device)
         _LOGGER.info(
             "LIFX %s: Matrix %dx%d (%d pixels)",
             name,
@@ -260,7 +272,7 @@ async def read_size(device: LifxApiDevice[DeviceState], name: str) -> LifxSize:
             matrix_width=canvas.canvas_width,
             matrix_height=canvas.canvas_height,
         )
-    if isinstance(device, MultiZoneLight):
+    if isinstance(device, library.MultiZoneLight):
         zone_count = await device.get_zone_count()
         if not device.capabilities:
             await device.ensure_capabilities()
@@ -275,7 +287,7 @@ async def read_size(device: LifxApiDevice[DeviceState], name: str) -> LifxSize:
             zone_count=zone_count,
             extended_multizone=extended,
         )
-    if isinstance(device, (Light, HevLight, InfraredLight)):
+    if isinstance(device, (library.Light, library.HevLight, library.InfraredLight)):
         _LOGGER.info("LIFX %s: Single bulb", name)
         return LifxSize(pixel_count=1)
     return LifxSize()
@@ -283,8 +295,9 @@ async def read_size(device: LifxApiDevice[DeviceState], name: str) -> LifxSize:
 
 async def detect_lifx_device(ip: str, port: int, name: str) -> LifxDetection | None:
     """Ask the LIFX device at ip what it is and how big it is, or None if
-    none answers. Raises LifxError if it does not say how big it is: it is
-    not driven at a size it did not report."""
+    none answers. Raises the library's LifxError if it does not say how
+    big it is: it is not driven at a size it did not report."""
+    library = await load_lifx()
     try:
         device = await find_by_ip(ip=ip, port=port)
         if device is None:
@@ -300,8 +313,8 @@ async def detect_lifx_device(ip: str, port: int, name: str) -> LifxDetection | N
                 saved_type,
                 device.serial,
             )
-            lifx_type, device_type = identify(device)
-            size = await read_size(device, name)
+            lifx_type, device_type = identify(device, library)
+            size = await read_size(device, name, library)
             return LifxDetection(
                 serial=device.serial,
                 lifx_class=lifx_class,
@@ -312,15 +325,16 @@ async def detect_lifx_device(ip: str, port: int, name: str) -> LifxDetection | N
             )
     except OSError as error:
         # A socket error here is a LIFX network error.
-        raise LifxNetworkError(str(error)) from error
+        raise library.LifxNetworkError(str(error)) from error
 
 
-def class_to_connect(detection: LifxDetection) -> type[Light]:
+def class_to_connect(detection: LifxDetection, library: LifxLibrary) -> "type[Light]":
     """The lifx-async class to drive a detected device as: the one it was
     found as, or the usual one for its type."""
-    return LIFX_CLASS_MAP.get(
+    chosen = LIFX_CLASS_MAP.get(
         detection.lifx_class, LIFX_CLASS_BY_TYPE[detection.lifx_type]
     )
+    return chosen if isinstance(chosen, type) else library.device_class(chosen)
 
 
 @dataclass(frozen=True)
@@ -338,7 +352,7 @@ class LedOrder:
         canvas's first place. LEDs beyond the frame stay dark."""
         return tuple(place if place < pixel_count else None for place in self.places)
 
-    def mirror_pixels(self, layout: MirrorComponentLayout) -> tuple[int | None, ...]:
+    def mirror_pixels(self, layout: "MirrorComponentLayout") -> tuple[int | None, ...]:
         """For each buffer position of a Mirror, its pixel in the frame (front
         ring, then back ring). The unused ones stay dark."""
         positions = mirror_positions(layout).tolist()
@@ -346,10 +360,13 @@ class LedOrder:
         return tuple(pixel_at.get(place) for place in self.places)
 
 
-async def read_led_order(device: MatrixLight | MultiZoneLight) -> LedOrder:
+async def read_led_order(
+    device: "MatrixLight | MultiZoneLight",
+) -> LedOrder:
     """Ask a connected light for the order of its LEDs, as lifx-async has it."""
+    library = await load_lifx()
     tile_size = None
-    if isinstance(device, MatrixLight):
+    if isinstance(device, library.MatrixLight):
         tiles = await device.get_device_chain()
         if not tiles:
             raise NoTilesYet("the matrix reported no tiles")
@@ -365,10 +382,12 @@ async def read_led_order(device: MatrixLight | MultiZoneLight) -> LedOrder:
             )
     # Also tells lifx-async that frames go to the light without it.
     await device.animator.prepare()
-    if isinstance(device, MultiZoneLight):
-        canvas = await FrameBuffer.for_multizone(device)
+    if isinstance(device, library.MultiZoneLight):
+        canvas = await library.FrameBuffer.for_multizone(device)
+    elif isinstance(device, library.MatrixLight):
+        canvas = await library.FrameBuffer.for_matrix(device)
     else:
-        canvas = await FrameBuffer.for_matrix(device)
+        raise OutputUnsupported(f"{type(device).__name__} takes no frames")
     # apply puts the colors of a canvas in the light's order. Each place's
     # number, sent through it as a color, tells that order.
     numbered = [(place, 0, 0, 0) for place in range(canvas.canvas_size)]
@@ -380,7 +399,7 @@ class LifxFrames:
     """The frames of a matrix, strip or Mirror. lifx-async holds the
     connection for everything else."""
 
-    def __init__(self, device: Light, sender: LifxSender, pixel_count: int) -> None:
+    def __init__(self, device: "Light", sender: LifxSender, pixel_count: int) -> None:
         self.device = device
         self._sender = sender
         self._pixel_count = pixel_count
@@ -409,13 +428,20 @@ class LifxLightOutput:
 
     def __init__(
         self,
-        device: Light,
+        device: "Light",
         loop: asyncio.AbstractEventLoop,
         name: str,
         fade_ms: Callable[[], int],
         losses: LossReports,
+        library: LifxLibrary,
     ) -> None:
         self.device = device
+        self._library = library
+        # The packet a color is sent as. The library is loaded already:
+        # a bulb is only opened with it.
+        from lifx.protocol import packets
+
+        self._set_color = packets.Light.SetColor
         self.loop = loop
         self.name = name
         # How long the bulb fades to each color, read for each frame.
@@ -431,11 +457,13 @@ class LifxLightOutput:
         if len(pixels) == 0:
             return
         red, green, blue = pixels[0]
-        color = HSBK.from_rgb(red / 255.0, green / 255.0, blue / 255.0).to_protocol()
-        packet = packets.Light.SetColor(color=color, duration=self.fade_ms())
+        color = self._library.HSBK.from_rgb(
+            red / 255.0, green / 255.0, blue / 255.0
+        ).to_protocol()
+        packet = self._set_color(color=color, duration=self.fade_ms())
         start_on_loop(self.loop, self._send_packet(packet))
 
-    async def _send_packet(self, packet: packets.Light.SetColor) -> None:
+    async def _send_packet(self, packet: "packets.Light.SetColor") -> None:
         if self._closed:
             return
         this_send = asyncio.current_task()
@@ -443,7 +471,7 @@ class LifxLightOutput:
             self._sending.add(this_send)
         try:
             await self.device.connection.send_packet(packet)
-        except (LifxError, OSError) as error:
+        except (self._library.LifxError, OSError) as error:
             self.losses.report_lost(self, f"cannot send to it: {error}")
         finally:
             if this_send is not None:
@@ -601,8 +629,9 @@ class LifxDevice(NetworkedDevice[LifxOutput]):
     ) -> None:
         """Detect what the device is, and store it, unless the config
         changed meanwhile."""
+        library = await load_lifx()
         try:
-            with self._asking(destination, no_answer=NO_LIFX_ANSWERED):
+            with self._asking(destination, no_answer=no_lifx_answered(library)):
                 detection = await detect_lifx_device(
                     str(destination), self._port, self.name
                 )
@@ -616,7 +645,7 @@ class LifxDevice(NetworkedDevice[LifxOutput]):
                     "The LIFX device has not found its tiles yet.",
                 ),
             ) from error
-        except LifxError as error:
+        except library.LifxError as error:
             raise OutputNotReady(str(error)) from error
         with self.device_lock:
             if not preparation.is_current():
@@ -785,7 +814,8 @@ class LifxDevice(NetworkedDevice[LifxOutput]):
                     "This LIFX strip has no extended multizone mode, which LedFx needs.",
                 ),
             )
-        device_class = class_to_connect(detection)
+        library = await load_lifx()
+        device_class = class_to_connect(detection, library)
         device = device_class(
             serial=detection.serial, ip=str(destination), port=self._port
         )
@@ -802,30 +832,37 @@ class LifxDevice(NetworkedDevice[LifxOutput]):
         return output
 
     async def _open_light(
-        self, device: Light, destination: IPv4Address
+        self, device: "Light", destination: IPv4Address
     ) -> LifxLightOutput:
         """Power a single bulb on. It not answering is expected: no
         traceback."""
+        library = await load_lifx()
         try:
-            with self._asking(destination, no_answer=NO_LIFX_ANSWERED):
+            with self._asking(destination, no_answer=no_lifx_answered(library)):
                 await device.ensure_capabilities()
                 _LOGGER.info("LIFX %s: Configured as single bulb", self.name)
                 await device.set_power(True)
-        except (LifxError, OSError) as error:
+        except (library.LifxError, OSError) as error:
             raise OutputNotReady(f"Connection failed: {error}") from error
         return LifxLightOutput(
-            device, self._context.loop, self.name, self._fade_ms, self._supervisor
+            device,
+            self._context.loop,
+            self.name,
+            self._fade_ms,
+            self._supervisor,
+            library,
         )
 
     async def _open_stream(
-        self, device: Light, destination: IPv4Address, pixel_count: int
+        self, device: "Light", destination: IPv4Address, pixel_count: int
     ) -> ConnectionlessOutput[LifxFrames]:
         """Power a matrix, Mirror or strip on, and open its stream. A device
         that does not answer is expected (no traceback); another failure keeps
         its traceback."""
+        library = await load_lifx()
         try:
-            with self._asking(destination, no_answer=NO_LIFX_ANSWERED):
-                if isinstance(device, CeilingLight):
+            with self._asking(destination, no_answer=no_lifx_answered(library)):
+                if isinstance(device, library.CeilingLight):
                     # Usually done by entering CeilingLight as an async context
                     # manager; built directly for speed, its state is read here,
                     # before set_power.
@@ -834,7 +871,7 @@ class LifxDevice(NetworkedDevice[LifxOutput]):
                 # its component layout.
                 await device.set_power(True)
             try:
-                with self._asking(destination, no_answer=NO_LIFX_ANSWERED):
+                with self._asking(destination, no_answer=no_lifx_answered(library)):
                     sender = await self._make_sender(device, destination, pixel_count)
             except BaseException:
                 # No output is published, so _disconnect won't do it.
@@ -847,18 +884,19 @@ class LifxDevice(NetworkedDevice[LifxOutput]):
             raise OutputNotReady(
                 f"could not read its layout: {error}", told=told
             ) from error
-        except LifxTimeoutError as error:
+        except library.LifxTimeoutError as error:
             raise OutputNotReady(f"could not read its layout: {error}") from error
         frames = LifxFrames(device, sender, pixel_count)
         return ConnectionlessOutput(frames, self._supervisor, self.name)
 
     async def _make_sender(
-        self, device: Light, destination: IPv4Address, pixel_count: int
+        self, device: "Light", destination: IPv4Address, pixel_count: int
     ) -> LifxSender:
-        if not isinstance(device, (MatrixLight, MultiZoneLight)):
+        library = await load_lifx()
+        if not isinstance(device, (library.MatrixLight, library.MultiZoneLight)):
             raise OutputUnsupported(f"{type(device).__name__} takes no frames")
         order = await read_led_order(device)
-        if isinstance(device, MirrorLight):
+        if isinstance(device, library.MirrorLight):
             source_pixels = order.mirror_pixels(device.layout)
         else:
             source_pixels = order.source_pixels(pixel_count)
@@ -879,19 +917,19 @@ class LifxDevice(NetworkedDevice[LifxOutput]):
             source_pixels=source_pixels,
         )
 
-    async def _power_off(self, device: Light) -> None:
+    async def _power_off(self, device: "Light") -> None:
         """Power the device off; a failure is only logged."""
         try:
             await device.set_power(False)
         except TimeoutError:
             _LOGGER.warning("LIFX %s: Power off timed out", self.name)
-        except (LifxError, OSError) as e:
+        except (loaded_lifx().LifxError, OSError) as e:
             _LOGGER.warning("LIFX %s: Power off error: %s", self.name, e)
 
-    async def _close_after_failure(self, device: Light) -> None:
+    async def _close_after_failure(self, device: "Light") -> None:
         try:
             await device.close()
-        except (LifxError, OSError):
+        except (loaded_lifx().LifxError, OSError):
             _LOGGER.debug("LIFX %s: Device close failed after an error", self.name)
 
     @override
@@ -908,7 +946,7 @@ class LifxDevice(NetworkedDevice[LifxOutput]):
         finally:
             try:
                 await device.close()
-            except (LifxError, OSError) as e:
+            except (loaded_lifx().LifxError, OSError) as e:
                 _LOGGER.warning("LIFX %s: Close error: %s", self.name, e)
 
     @property
