@@ -789,7 +789,6 @@ class MQTT(Integration):
             wanted = payload_text(msg)
             if wanted is None:
                 return
-            # SET SCENE not_matt plz do a callable function like set_scene(scene_id)
             try:
                 scene_id = self._ledfx.scenes.id_of_typed(wanted)
             except Conflict as exc:
@@ -807,7 +806,6 @@ class MQTT(Integration):
                     self._ledfx.scenes.log_name(scene_id),
                     exc,
                 )
-            # SET SCENE END
 
     @property
     @override

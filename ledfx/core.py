@@ -692,7 +692,6 @@ class LedFxCore:
             self._local_players = local_players(self)
         self.reconcile_now_playing_runtime("startup")
 
-        # TODO: Deferr
         # What the devices themselves say may differ: Twinkly Squares correct their
         # count as they are created.
         pixel_counts_before = stored_pixel_counts(self.config.devices)

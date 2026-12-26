@@ -26,7 +26,7 @@ class FindDevicesEndpoint(RestEndpoint):
         except JSONDecodeError:
             return await self.json_decode_error()
 
-        # TODO: Pull this out of find_devices - not sure why it's here or what's using it.
+        # The classic page sends its icons with every search.
         name_to_icon = data.get("name_to_icon")
 
         if name_to_icon is None:

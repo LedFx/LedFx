@@ -101,7 +101,8 @@ async def core(hang: Hang) -> MagicMock:
 @pytest.fixture(autouse=True)
 async def stopped(core: MagicMock, hang: Hang) -> AsyncIterator[None]:
     # So that a test of code that waits for the frame fails, and does not hang. Only
-    # once the core is there: the first one loads every effect, which can take 6 s.
+    # once the core is there: a garbage collection in its setup once took 6 s, and
+    # the hang was over before the test began.
     release = threading.Timer(5, hang.let_go.set)
     release.start()
     yield
