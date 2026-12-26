@@ -39,7 +39,8 @@ the heading with the version: that text becomes the release. The next merge to m
 and what you changed in `CHANGELOG.md` too, so do this last.
 
 To put the release off, convert the PR back to a draft. Other pull requests run
-CI as drafts too, and marking one ready starts nothing.
+CI as drafts too, and once more when they are marked ready: GitHub looks for
+`CI passed` only in the newest run on the commit.
 
 Pull requests run the macOS jobs only when they change macOS packaging,
 macOS-only code, `ci.yml` or a dependency with a macOS wheel or macOS code,

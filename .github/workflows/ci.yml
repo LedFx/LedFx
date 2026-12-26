@@ -2,7 +2,8 @@ name: CI
 
 on:
   pull_request:
-    # The default ones, and ready_for_review for the release PR (see plan).
+    # The default ones, and ready_for_review, with which the release PR's run
+    # starts (see plan).
     types: [opened, synchronize, reopened, ready_for_review]
   merge_group: # an entry of main's merge queue (see plan)
   push:
@@ -18,14 +19,11 @@ concurrency:
   # A new run takes the place of one that waits in its group. Each entry of the
   # merge queue has a branch, and so a group, of its own. The nightly run
   # and a manual run have groups of their own, so merges to main leave them
-  # alone. So does a PR other than the release PR that is marked ready for
-  # review: it runs nothing (see plan), and must not cancel its CI run.
+  # alone.
   group: >-
     ${{ github.workflow }}-${{ github.ref }}${{
     (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
-    && format('-{0}', github.event_name)
-    || github.event.action == 'ready_for_review'
-    && !startsWith(github.head_ref, 'release-please--') && '-ready' || '' }}
+    && format('-{0}', github.event_name) || '' }}
   # Never cancel main or tag runs: they publish.
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
@@ -72,14 +70,14 @@ jobs:
   # release-please pushes to its release PR after every merge too. While that
   # PR is a draft, nothing runs for it, and "CI passed" isn't reported (see
   # ci-passed). Marking it ready for review starts the whole run. Other PRs
-  # run as drafts too, and marking one ready starts nothing.
+  # run as drafts too, and again when they are marked ready. GitHub looks for a
+  # required check only in the newest run of a workflow on the commit, so a run
+  # that left "CI passed" out for them would block a PR that is all green.
   plan:
     name: Plan
     if: >-
-      startsWith(github.head_ref, 'release-please--')
-      && !github.event.pull_request.draft
-      || !startsWith(github.head_ref, 'release-please--')
-      && github.event.action != 'ready_for_review'
+      !startsWith(github.head_ref, 'release-please--')
+      || !github.event.pull_request.draft
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
