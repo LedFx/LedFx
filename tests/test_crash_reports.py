@@ -139,7 +139,7 @@ def test_a_report_holds_nothing_about_the_user_or_the_computer(
     in_her_bedroom = "192.0.2.50"
     start_crash_reports()
     _LOGGER.info("Adding device %s at %s", "Anna's lamp", in_her_bedroom)
-    _LOGGER.warning(f"Device Anna's lamp at {in_her_bedroom} is slow")  # noqa: G004
+    _LOGGER.warning(f"Device Anna's lamp at {in_her_bedroom} is slow")  # noqa: G004 - a message already filled in
     logging.getLogger("a.library").warning("Slow", extra={"peer": "Anna's lamp"})
     _LOGGER.error("Could not reach %s at %s", "Anna's lamp", in_her_bedroom)
     fail(FileNotFoundError(2, "No such file or directory", song))

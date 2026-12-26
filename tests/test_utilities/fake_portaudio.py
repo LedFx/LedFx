@@ -2,6 +2,7 @@
 import, see fake_sounddevice.py."""
 
 from collections.abc import Callable
+from typing import ClassVar
 from unittest.mock import MagicMock
 
 import numpy as np
@@ -55,7 +56,7 @@ class FakePortAudio:
         pass
 
     class default:
-        device = {"input": 0, "output": -1}  # noqa: RUF012
+        device: ClassVar[dict[str, int]] = {"input": 0, "output": -1}
 
     def __init__(self) -> None:
         self.plugged_in = ["mic"]

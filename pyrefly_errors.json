@@ -7558,11 +7558,6 @@
     {
       "path": "ledfx/transitions.py",
       "name": "implicit-any-parameter",
-      "concise_description": "`__setitem__` is missing an annotation for parameter `mode`"
-    },
-    {
-      "path": "ledfx/transitions.py",
-      "name": "implicit-any-parameter",
       "concise_description": "`_validate` is missing an annotation for parameter `x2`"
     },
     {

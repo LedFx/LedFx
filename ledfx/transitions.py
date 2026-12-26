@@ -28,9 +28,6 @@ class Transitions(metaclass=IterClass):
     def __getitem__(cls, mode):
         return cls.NAMED_FUNCTIONS[mode]
 
-    def __setitem__(cls, mode):
-        raise Exception("Don't you be setting these values cheeky ;)")  # noqa: TRY002
-
     def _validate(x1, x2, weight):
         assert np.shape(x1) == np.shape(x2)
         assert 0 <= weight <= 1
