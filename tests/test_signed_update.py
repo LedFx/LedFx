@@ -22,6 +22,7 @@ from cryptography.hazmat.primitives.serialization import (
     Encoding,
     NoEncryption,
     PrivateFormat,
+    load_pem_private_key,
 )
 from typing_extensions import override
 
@@ -494,8 +495,12 @@ def job(tmp_path: Path) -> ReleaseJob:
 
 
 @needs_openssl_3
-def test_ledfx_takes_what_the_release_job_signs(job: ReleaseJob) -> None:
-    done = job.sign()
+@pytest.mark.parametrize(
+    "line_end", [pytest.param("\n", id="Linux"), pytest.param("\r\n", id="PowerShell")]
+)
+def test_ledfx_takes_what_the_release_job_signs(job: ReleaseJob, line_end: str) -> None:
+    """Also with a key that came from a Windows computer through a pipe."""
+    done = job.sign(key=PRIVATE.replace("\n", line_end))
     assert done.returncode == 0, done.stderr
     signed_list = (job.assets / "LedFx-3.1.0-update.json").read_bytes()
     assert check(signed_list).sha256 == SHA256
@@ -542,8 +547,7 @@ def test_the_release_job_signs_nothing_that_ledfx_would_refuse(
     assert not any(line in done.stderr for line in key.splitlines()[1:-1])
 
 
-@needs_openssl_3
-def test_a_new_key_signs(
+def test_ledfx_takes_what_a_new_key_signs(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     monkeypatch.syspath_prepend(str(ROOT / "tools"))
@@ -553,17 +557,16 @@ def test_a_new_key_signs(
     told = capsys.readouterr().out
     line = next(line for line in told.splitlines() if line.startswith('"a": '))
     public = b64decode(json.loads(f"{{{line}}}")["a"])
-    assert private.stat().st_mode & 0o777 == 0o600
     secret = private.read_text()
     assert not any(part in told for part in secret.splitlines()[1:-1])
+    if sys.platform != "win32":  # there the folder has the rights
+        assert private.stat().st_mode & 0o777 == 0o600
 
-    job = ReleaseJob(tmp_path / "checkout", {"a": public})
-    job.feed.write_bytes(FEED)
-    (job.assets / package_name("3.1.0")).write_bytes(PACKAGE)
-    done = job.sign(key=secret)
-    assert done.returncode == 0, done.stderr
-    answer = (job.assets / list_name("3.1.0")).read_bytes()
-    package = check_update(answer, {"a": public}, wanted="3.1.0", running="3.0.0")
+    made = load_pem_private_key(secret.encode(), password=None)
+    assert isinstance(made, Ed25519PrivateKey)
+    package = check_update(
+        signed(FEED, made), {"a": public}, wanted="3.1.0", running="3.0.0"
+    )
     assert package.sha256 == SHA256
 
 

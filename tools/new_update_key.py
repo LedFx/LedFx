@@ -2,7 +2,9 @@
 
     uv run python tools/new_update_key.py NAME FILE
 
-It writes the private half to FILE, and says where each half goes.
+It writes the private half to FILE, and says where each half goes. FILE has to be in a
+folder that only you can read, such as your user folder: on Windows it gets the rights of
+that folder.
 """
 
 import sys
@@ -40,7 +42,8 @@ The private half is in {file}. Whoever has it can sign updates as LedFx.
 Show it to nobody, and never put it into the repository.
 
 - The key that signs the releases: give it to the release job, then delete the file.
-  gh secret set UPDATE_SIGNING_KEY --repo LedFx/LedFx --env production < {file}
+  This works in PowerShell too:
+  cat "{file}" | gh secret set UPDATE_SIGNING_KEY --repo LedFx/LedFx --env production
 - The spare key: keep the file offline. It never goes to GitHub.""")
 
 
