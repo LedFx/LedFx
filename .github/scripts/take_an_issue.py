@@ -217,6 +217,12 @@ class History:
             for change in self.changes
         )
 
+    def changed_by_hand(self, login: str, since: datetime) -> bool:
+        return any(
+            same(change.login, login) and change.by != BOT and change.at > since
+            for change in self.changes
+        )
+
 
 def read_pull_request(data: dict[str, Any]) -> PullRequest:
     closed_at = data["closed_at"]
@@ -373,6 +379,9 @@ class Desk:
         if too_many and not self.is_maintainer(asker):
             print(f"#{number}: too many commands of one person today, left alone")
             return
+        if history.changed_by_hand(command.login or asker, comment.at):
+            print(f"#{number}: a maintainer took care of it, left alone")
+            return
         carry_out = self.take if command.verb == "assign" else self.give_back
         answer = carry_out(issue, history, comment, command.login or asker)
         before = history.last_answer_to(asker)
@@ -493,18 +502,18 @@ class Desk:
     def look_after(self) -> bool:
         """Answer what was missed, then remind and free. One issue that fails doesn't
         keep the others waiting. True when all went well."""
-        missed = {
+        missed = [
             int(data["issue_url"].rsplit("/", 1)[1])
-            for data in self.recent_comments
+            for data in sorted(self.recent_comments, key=lambda data: data["id"])
             if "/pull/" not in data["html_url"] and command_in(data["body"] or "")
-        }
+        ]
         path = f"repos/{self.repo}/issues?state=open&assignee=*&per_page=100"
         assigned = [
             item["number"] for item in gh("GET", path) if "pull_request" not in item
         ]
         well = True
         for work, numbers in (
-            (self.answer_commands, sorted(missed)),
+            (self.answer_commands, dict.fromkeys(missed)),  # each issue once
             (self.remind_or_free, sorted(assigned)),
         ):
             for number in numbers:
@@ -517,13 +526,17 @@ class Desk:
         return well
 
     @cached_property
-    def open_pull_requests(self) -> list[tuple[PullRequest, str]]:
-        """Each with its title and text. The issue's own history has those that
-        name it in their text, but not in the title alone."""
-        path = f"repos/{self.repo}/pulls?state=open&per_page=100"
+    def pull_requests(self) -> list[tuple[PullRequest, str]]:
+        """Those that are open, or were until a moment that still counts, each with its
+        title and text. The issue's own history has those that name it in their text,
+        but not in the title alone."""
+        since = (self.now - FREE_AFTER).strftime("%Y-%m-%dT%H:%M:%SZ")
+        closed = f"repos/{self.repo}/issues?state=closed&since={since}&per_page=100"
+        found = gh("GET", f"repos/{self.repo}/pulls?state=open&per_page=100")
+        found += [data for data in gh("GET", closed) if "pull_request" in data]
         return [
             (read_pull_request(data), f"{data['title']}\n{data['body'] or ''}")
-            for data in gh("GET", path)
+            for data in found
         ]
 
     def remind_or_free(self, number: int) -> None:
@@ -534,7 +547,7 @@ class Desk:
         names_it = re.compile(rf"(?:#|/issues/){number}(?!\d)")
         history.pull_requests += [
             pull_request
-            for pull_request, text in self.open_pull_requests
+            for pull_request, text in self.pull_requests
             if names_it.search(text)
         ]
         for login in issue.assignees:
