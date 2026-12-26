@@ -1323,7 +1323,7 @@
 	"schemas_max_active_spots_title": "Most spots",
 	"schemas_max_brightness_help": "At 50%, all that it shows is half as bright.",
 	"schemas_max_brightness_title": "Brightness of this light",
-	"schemas_max_frequencies_help": "LedFx splits the sound once for each of these, so that an effect can follow only the bass, for example. It needs at least three.",
+	"schemas_max_frequencies_help": "LedFx splits the sound once for each of these, so that an effect can follow only the bass, for example. It needs at least three. LedFx builds the melbanks from these once and keeps them in the melbank collection: a change after that does nothing.",
 	"schemas_max_frequencies_title": "Highest frequencies (Hz)",
 	"schemas_max_frequency_help": "The highest sound in this range. It has to be above the lowest.",
 	"schemas_max_frequency_title": "Highest frequency (Hz)",
