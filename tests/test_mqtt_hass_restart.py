@@ -24,6 +24,7 @@ from ledfx.devices import SubVirtual
 from ledfx.effect_builder.description import read_description
 from ledfx.effects.audio import AudioInputSource
 from ledfx.events import (
+    AudioDeviceChangeEvent,
     AudioDeviceListChangedEvent,
     Resource,
     ResourceChangedEvent,
@@ -782,6 +783,22 @@ async def test_a_local_input_is_found_by_name_after_its_index_moved() -> None:
         await asyncio.sleep(0.001)
 
     assert audio_select(client) == (["ALSA: mic", "ALSA: line"], "ALSA: mic")
+
+
+async def test_a_device_change_event_publishes_the_chosen_input() -> None:
+    """Choosing a busy sound card again names the stand-in in the event."""
+    core, _integration, client = connected("ha")
+    core.config.audio = core.config.audio.model_copy(
+        update={"audio_device": 0, "audio_device_name": "ALSA: mic"}
+    )
+    client.reset_mock()
+
+    inputs = {0: "ALSA: mic", 1: "ALSA: line"}
+    with patch.object(AudioInputSource, "input_devices", return_value=inputs):
+        core.events.fire_event(AudioDeviceChangeEvent("ALSA: line"))
+        await asyncio.sleep(0.001)
+
+    assert audio_select(client) == (None, "ALSA: mic")
 
 
 @pytest.mark.parametrize("other", ["WEB AUDIO: tablet", "WEB AUDIO: phone2"])
