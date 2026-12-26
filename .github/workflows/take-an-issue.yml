@@ -1,0 +1,59 @@
+# Lets people take an issue by themselves: /assign and /unassign in a comment, with
+# a reminder after 3 quiet days and the issue back in the list after 7. What it
+# does exactly is in .github/scripts/take_an_issue.py, and for contributors in
+# CONTRIBUTING.md.
+#
+# Its token can write, and it runs on what strangers write. So it checks out only
+# the default branch, whose version of this file GitHub runs for a comment, and
+# nothing of a comment stands in a `run:`. The script reads the comment from the file
+# that GITHUB_EVENT_PATH names: a long one doesn't fit into a variable.
+
+name: Take an issue
+
+on:
+  issue_comment:
+    types: [created] # an edited comment is no command
+  schedule:
+    - cron: "41 7 * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  take-an-issue:
+    name: Answer, remind and free
+    # Most comments are no command and take no runner. The script looks closer.
+    # startsWith ignores capitals.
+    if: >-
+      github.event_name != 'issue_comment' ||
+      (!github.event.issue.pull_request &&
+       github.event.issue.state == 'open' &&
+       github.event.comment.user.type != 'Bot' &&
+       (startsWith(github.event.comment.body, '/assign') ||
+        startsWith(github.event.comment.body, '/unassign')))
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # One run after the other in the whole repository: two people can want the same
+    # issue, and one person several. queue: max keeps 100 runs waiting instead of
+    # one. What GitHub drops beyond that, the next run on the issue answers, or
+    # the daily one.
+    concurrency:
+      group: take-an-issue
+      cancel-in-progress: false
+      queue: max
+    permissions:
+      issues: write # assigns and comments
+      pull-requests: read # finds the pull requests that name an issue
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+          sparse-checkout: .github/scripts/take_an_issue.py
+          sparse-checkout-cone-mode: false
+
+      - name: Answer, remind and free
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: python3 .github/scripts/take_an_issue.py
