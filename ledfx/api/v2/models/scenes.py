@@ -11,9 +11,15 @@ from functools import cache
 from typing import TYPE_CHECKING, Annotated, Literal, Self
 from weakref import WeakKeyDictionary
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    StringConstraints,
+    model_validator,
+)
 
-from ledfx.api.v2.models.names import Name
+from ledfx.api.v2.models.names import MAX_NAME_LENGTH, Name
 from ledfx.api.v2.models.plugins import (
     MAX_TEXT,
     EffectConfigBody,
@@ -123,6 +129,25 @@ class SceneEffectBody(BaseModel):
 SceneEntry = Annotated[SceneEffect | SceneSwitch, Field(discriminator="action")]
 SceneEntryBody = Annotated[SceneEffectBody | SceneSwitch, Field(discriminator="action")]
 SceneEntries = Annotated[list[SceneEntryBody], Field(max_length=MAX_TARGETS)]
+Tag = Annotated[
+    str,
+    StringConstraints(
+        strip_whitespace=True,
+        min_length=1,
+        max_length=MAX_NAME_LENGTH,
+        # LedFx stores the tags of a scene in one text, with commas between them.
+        pattern=r"^[^,\x00-\x1f\x7f-\x9f]+$",
+    ),
+]
+Tags = Annotated[list[Tag], Field(max_length=100)]
+
+
+def _shown_tags(stored: str | None) -> list[str]:
+    return [tag for part in (stored or "").split(",") if (tag := part.strip())]
+
+
+def stored_tags(tags: list[str]) -> str | None:
+    return ",".join(tags) or None
 
 
 # A StartedEffect is one entry's, and a new one when anything in it changes.
@@ -294,7 +319,7 @@ class Scene(BaseModel):
     id: str
     name: str
     image: str = Field(description="An icon's name, or an image's path or URL")
-    tags: str | None = Field(description="Comma-separated")
+    tags: list[str] = Field(description="Words to sort and find scenes by")
     active: bool = Field(
         description="Whether its virtuals show what it gives them. Virtuals that "
         "are gone don't count, and with none left it is not active"
@@ -310,7 +335,7 @@ class Scene(BaseModel):
             id=scene_id,
             name=scene.name,
             image=scene.scene_image,
-            tags=scene.scene_tags,
+            tags=_shown_tags(scene.scene_tags),
             active=active,
             virtuals=[
                 _shown_entry(
@@ -332,7 +357,7 @@ class SceneCreate(BaseModel):
 
     name: Name
     image: Text = "Wallpaper"
-    tags: Text | None = None
+    tags: Tags = Field(default_factory=list)
     virtuals: SceneEntries | None = None
     virtual_ids: VirtualIds | None = None
 
@@ -355,7 +380,7 @@ class SceneUpdate(BaseModel):
 
     name: Name
     image: Text
-    tags: Text | None
+    tags: Tags
     virtuals: SceneEntries
 
 
@@ -367,7 +392,7 @@ class SceneUpdateView(BaseModel):
 
     name: str
     image: str
-    tags: str | None
+    tags: list[str]
     virtuals: list[SceneEntryBody]
 
     @classmethod

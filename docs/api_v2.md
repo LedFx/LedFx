@@ -192,7 +192,7 @@ Scenes:
 |---|---|
 | `GET /scenes`, `GET /scenes/{scene_id}` | List the scenes, or read one: what each of its virtuals gets, and whether it is `active` |
 | `POST /scenes` | Create a scene from what the virtuals run now (`{"name": "Party"}`; `virtual_ids` for some of them), or from `virtuals` |
-| `PATCH /scenes/{scene_id}` | Change only what you send: `name`, `image`, `tags`, `virtuals` |
+| `PATCH /scenes/{scene_id}` | Change only what you send: `name`, `image`, `tags` (the whole list, such as `["calm", "evening"]`; a tag has no comma in it), `virtuals` |
 | `GET /scenes/{scene_id}/removal` | What deleting the scene would delete and change |
 | `DELETE /scenes/{scene_id}` | Delete a scene, and what refers to it |
 | `POST /scenes/{scene_id}/snapshot` | Give a scene what its virtuals run now, or those of `virtual_ids`. With `name` it is renamed in the same step |

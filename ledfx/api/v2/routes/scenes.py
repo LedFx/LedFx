@@ -17,6 +17,7 @@ from ledfx.api.v2.models.scenes import (
     SceneUpdate,
     SceneUpdateView,
     stored_entries,
+    stored_tags,
 )
 from ledfx.api.v2.models.virtuals import SwitchedOff, VirtualNotSet
 from ledfx.configuration.models import Scene as StoredScene
@@ -83,7 +84,7 @@ async def create_scene(body: SceneCreate, ledfx: LedFxDep) -> Scene:
         StoredScene(
             name=body.name,
             scene_image=body.image,
-            scene_tags=body.tags,
+            scene_tags=stored_tags(body.tags),
             virtuals=virtuals,
         )
     )
@@ -120,7 +121,9 @@ async def update_scene(
         scene,
         name=update.name,
         scene_image=update.image,
-        scene_tags=update.tags,
+        scene_tags=(
+            stored_tags(update.tags) if ("tags",) in body.changed else scene.scene_tags
+        ),
         virtuals=virtuals,
     )
     ledfx.scenes.replace(scene_id, changed)

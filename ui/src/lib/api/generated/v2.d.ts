@@ -21592,9 +21592,9 @@ export interface components {
             name: string;
             /**
              * Tags
-             * @description Comma-separated
+             * @description Words to sort and find scenes by
              */
-            tags: string | null;
+            tags: string[];
             /** Lights */
             virtuals: (components["schemas"]["SceneEffect"] | components["schemas"]["SceneSwitch"])[];
         };
@@ -21619,7 +21619,7 @@ export interface components {
             /** Name */
             name: string;
             /** Tags */
-            tags?: string | null;
+            tags?: string[];
             /** Lights */
             virtual_ids?: string[] | null;
             /** Lights */
@@ -21758,7 +21758,7 @@ export interface components {
             /** Name */
             name: string;
             /** Tags */
-            tags: string | null;
+            tags: string[];
             /** Lights */
             virtuals: (components["schemas"]["SceneEffectBody"] | components["schemas"]["SceneSwitch"])[];
         };
@@ -21773,7 +21773,7 @@ export interface components {
             /** Name */
             name?: string;
             /** Tags */
-            tags?: string | null;
+            tags?: string[];
             /** Lights */
             virtuals?: (components["schemas"]["SceneEffectBody"] | components["schemas"]["SceneSwitch"])[];
         };
