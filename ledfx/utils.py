@@ -447,7 +447,7 @@ class WLED:
             nodes: dict, with all wled nodes info
         """
         _LOGGER.info("WLED %s: Attempting to get nodes...", self.ip_address)
-        wled_nodes = await self._read_json("json/nodes")
+        wled_nodes = await self._read_json("json/nodes", WLED_INFO_TIMEOUT_S)
 
         _LOGGER.debug("WLED %s: Received config %s", self.ip_address, wled_nodes)
 

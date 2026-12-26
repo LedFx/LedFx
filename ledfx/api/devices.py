@@ -1,3 +1,4 @@
+import contextlib
 import logging
 from json import JSONDecodeError
 
@@ -105,8 +106,11 @@ class DevicesEndpoint(RestEndpoint):
         }
 
         if device.type == "wled":
-            nodes = await device.wled.get_nodes()
-            if "nodes" in nodes:
-                response["nodes"] = nodes["nodes"]
+            # The device is added by now: a WLED that does not list the others
+            # it knows must not turn that into an error.
+            with contextlib.suppress(ValueError):
+                nodes = await device.wled.get_nodes()
+                if "nodes" in nodes:
+                    response["nodes"] = nodes["nodes"]
 
         return await self.bare_request_success(response)
