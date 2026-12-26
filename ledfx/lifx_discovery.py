@@ -55,7 +55,8 @@ LIFX_SERVICE = "_lifx._udp.local."
 # How long a search listens for mDNS at most: devices answer within a second or
 # so, and those that are slower still answer the broadcast.
 LIFX_MDNS_SEARCH_S = 5.0
-# How long LedFx's own searches listen for answers to a broadcast.
+# How long a search listens for answers to a broadcast. v1's find_lifx listens for
+# as long as it is told.
 BROADCAST_SEARCH_S = 5.0
 # Extra seconds a scan may run past its timeout (questions to the devices, and
 # what on_seen does, after the last reply) before it is cancelled.
@@ -162,7 +163,8 @@ class LifxSearch(Generic[FoundT]):
     async def _scan_udp(
         self, found: list[FoundT], timeout: float, broadcast_address: str
     ) -> None:
-        """Ask every device to answer, then listen for timeout seconds."""
+        """Ask every device to answer, and listen for timeout seconds. Each that
+        answered is then asked who it is, also when that takes longer."""
         # Loaded by run(); imported here so that loading this module
         # does not load the library.
         from lifx.network import create_message, parse_message
@@ -179,21 +181,34 @@ class LifxSearch(Generic[FoundT]):
             message, LIFX_UDP_PORT, IPv4Address(broadcast_address), PAUSES_S
         )
 
-        async def ask_who(answer: bytes, ip: str) -> bool:
+        # Their serials and addresses, and None after the last one.
+        answered = asyncio.Queue[tuple[str, str] | None]()
+
+        async def note(answer: bytes, ip: str) -> bool:
             try:
                 header, _ = parse_message(answer)
             except library.LifxError:
                 return False
             # The target is 8 bytes, and a serial its first 6.
-            serial = header.target[:6].hex()
-            key = self._key(serial, ip)
-            if key not in self._silent and not await self._ask_who(
-                serial, ip, LIFX_UDP_PORT, "udp", found
-            ):
-                self._silent.add(key)
+            answered.put_nowait((header.target[:6].hex(), ip))
             return True
 
-        await ask_the_network(question, timeout, ask_who)
+        async def ask_each() -> None:
+            while (device := await answered.get()) is not None:
+                key = self._key(*device)
+                if key not in self._silent and not await self._ask_who(
+                    *device, LIFX_UDP_PORT, "udp", found
+                ):
+                    self._silent.add(key)
+
+        asking = asyncio.create_task(ask_each())
+        try:
+            await ask_the_network(question, timeout, note)
+            answered.put_nowait(None)
+            await asking
+        finally:
+            asking.cancel()
+            await asyncio.wait([asking])  # until it has closed its device
 
     async def _scan_mdns(self, found: list[FoundT], timeout: float) -> None:
         async def ask(info: AsyncServiceInfo) -> None:
@@ -399,9 +414,9 @@ LIFX_FINDER = Finder(
 
 
 async def find_lifx_devices(ledfx: "LedFxCore", found: list[FoundLIFX]) -> None:
-    """Search by broadcast and mDNS for as long as the settings say, and append
-    each device to found as soon as it has answered. Adds no device. Raises
-    Unavailable when neither can search the network."""
+    """Search by broadcast and mDNS, and append each device to found as soon as it
+    has answered. Adds no device. Raises Unavailable when neither can search the
+    network."""
 
     async def report(seen: SeenLifx) -> None:
         existing = lifx_with_serial(ledfx.devices, seen.serial)
@@ -425,7 +440,7 @@ async def find_lifx_devices(ledfx: "LedFxCore", found: list[FoundLIFX]) -> None:
 
     scans = await LifxSearch(ledfx.mdns, report, ipv4_only=True).run(
         ("mdns", "udp"),
-        ledfx.config.lifx_discovery_timeout,
+        BROADCAST_SEARCH_S,
         ledfx.config.lifx_broadcast_address,
     )
     errors = [scan.error for scan in scans if scan.error is not None]
