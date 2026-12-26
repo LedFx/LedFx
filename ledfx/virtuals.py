@@ -5555,7 +5555,8 @@ class VirtualManager:
     def turning_devices_off_afterwards(self) -> Generator[None, None, None]:
         """Around steps that pause a virtual and run another on its pixels:
         the devices that no running virtual uses turn off after the last step,
-        so one that changes hands stays on, and keeps its connection."""
+        so one that changes hands stays on, and keeps its connection. With
+        flush_on_deactivate, pixels that no virtual has turn black then too."""
         assert_loop_thread(self._ledfx.loop)
         kept_on_before = self._keeps_devices_on
         self._keeps_devices_on = True
@@ -5568,7 +5569,8 @@ class VirtualManager:
     def check_and_deactivate_devices(self):
         """
         Checks all active virtuals and segments to compile a list of active devices,
-        then deactivates any active devices not in that list.
+        then deactivates any active devices not in that list. Pixels that no virtual
+        has turn black if flush_on_deactivate is on, also on a device that stays on.
 
         This process ensures that devices are only deactivated if no virtual or segment
         is using them, which is especially relevant during virtual or segment deactivation
@@ -5595,6 +5597,7 @@ class VirtualManager:
                         active_devices.add(device_id)
 
         for device in self._ledfx.devices.values():
+            device.turn_unused_pixels_black()
             in_use = (
                 device.id in active_devices
                 or device.shows_pattern

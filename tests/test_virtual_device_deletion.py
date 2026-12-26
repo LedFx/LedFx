@@ -114,6 +114,9 @@ class _DummyDevice:
         self._active = True
         self._pixels = np.zeros((self.pixel_count, 3))
 
+    def turn_unused_pixels_black(self) -> None:
+        """No test here looks at the pixels of a device."""
+
     def flush_cleared_frame(self) -> None:
         """Segment clears here never zero the buffer: nothing to send."""
 

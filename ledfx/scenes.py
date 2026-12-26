@@ -2,6 +2,7 @@ import asyncio
 import logging
 import unicodedata
 from collections.abc import Callable, Collection, Mapping, Sequence
+from contextlib import nullcontext
 from dataclasses import dataclass
 from functools import cache, cached_property
 from typing import TYPE_CHECKING
@@ -399,6 +400,28 @@ class SceneManager:
         scene = self.get_or_raise(scene_id)
         self.cancel_pending(scene_id)
 
+        # Without flush_on_deactivate, a device that nothing uses for a moment has to
+        # start anew: LEDs that the scene leaves unlit would keep their picture.
+        one_handover = (
+            self._ledfx.virtuals.turning_devices_off_afterwards()
+            if self._ledfx.config.flush_on_deactivate
+            else nullcontext()
+        )
+        with one_handover:
+            not_set = self._apply_all(scene_id, scene, persist=persist)
+
+        self._last_activated_id = scene_id
+        self._ledfx.events.fire_event(SceneActivatedEvent(scene_id))
+
+        if save_config_after and persist:
+            self.save_to_config()
+
+        return not_set
+
+    def _apply_all(
+        self, scene_id: str, scene: Scene, *, persist: bool
+    ) -> dict[str, Told]:
+        """Apply every entry, and return why for each virtual that refused its."""
         not_set: dict[str, Told] = {}
         for virtual_id, virtual_config in scene.virtuals.items():
             if self._ledfx.virtuals.get(virtual_id) is None:
@@ -429,13 +452,6 @@ class SceneManager:
                     self.log_name(scene_id),
                     self._ledfx.virtuals.log_name(virtual_id),
                 )
-
-        self._last_activated_id = scene_id
-        self._ledfx.events.fire_event(SceneActivatedEvent(scene_id))
-
-        if save_config_after and persist:
-            self.save_to_config()
-
         return not_set
 
     def _apply(

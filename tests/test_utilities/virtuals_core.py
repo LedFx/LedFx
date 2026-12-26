@@ -80,6 +80,9 @@ class FakeDevice:
     def activate(self) -> None:
         self._active = True
 
+    def turn_unused_pixels_black(self) -> None:
+        """No pixel buffer, so nothing to turn black."""
+
     def flush_cleared_frame(self) -> None:
         """No pixel buffer, so nothing cleared to send."""
 
