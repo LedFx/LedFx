@@ -35,7 +35,7 @@
 	description={m.save_scene_about()}
 	initial={scene?.name}
 	taken={ledfx.scenes.filter(({ id }) => id !== scene?.id).map(({ name }) => name)}
-	canSave={lights.length > 0}
+	missing={lights.length > 0 ? undefined : m.save_scene_none()}
 	{save}
 	onclosed={() => {
 		picked = {};

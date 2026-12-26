@@ -57,7 +57,7 @@
 	title={m.shared_new_light()}
 	description={m.new_light_about()}
 	taken={ledfx.namesOfLights}
-	canSave={chosen.length > 0}
+	missing={chosen.length > 0 ? undefined : m.new_light_none()}
 	{save}
 	onclosed={() => {
 		picked = {};

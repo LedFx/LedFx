@@ -10,6 +10,8 @@ test('make a light of two devices, trim it, show its parts, rename it, remove it
 	await page.getByRole('button', { name: 'New light' }).click();
 	const dialog = page.getByRole('dialog', { name: 'New light' });
 	const make = dialog.getByRole('button', { name: 'Save' });
+	await dialog.getByRole('textbox', { name: 'Name' }).fill('Window');
+	await expect(dialog.getByText('A light needs at least one device.')).toBeVisible();
 	await dialog.getByRole('textbox', { name: 'Name' }).fill('desk ');
 	await dialog.getByRole('checkbox', { name: 'Shelf strip' }).check();
 	await dialog.getByRole('checkbox', { name: 'Desk' }).check();

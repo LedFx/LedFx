@@ -26,5 +26,6 @@
 	legend={m.shared_scenes()}
 	items={ledfx.scenes.toSorted(byName)}
 	noteOn={({ virtuals: { length } }) => m.new_playlist_lights({ count: length })}
+	none={m.new_playlist_none()}
 	{save}
 />

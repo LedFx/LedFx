@@ -12,6 +12,8 @@
 		legend: string;
 		items: Item[];
 		noteOn: (item: Item) => string;
+		/** What it says while none is picked. */
+		none: string;
 		save: (name: string, picked: Item[]) => Promise<void>;
 	}
 	let {
@@ -22,6 +24,7 @@
 		legend,
 		items,
 		noteOn,
+		none,
 		save
 	}: Props = $props();
 
@@ -34,7 +37,7 @@
 	{title}
 	{description}
 	{taken}
-	canSave={chosen.length > 0}
+	missing={chosen.length > 0 ? undefined : none}
 	save={(name) => save(name, chosen)}
 	onclosed={() => (picked = {})}
 >
