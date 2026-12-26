@@ -68,6 +68,7 @@ test('the first steps tick themselves off as they are done', async ({ page, ledf
 	await steps.getByRole('link', { name: 'Add a device' }).click();
 	await page.getByRole('link', { name: /^Dummy/ }).click();
 	await page.getByRole('textbox', { name: 'Name' }).fill('Shelf');
+	await page.getByRole('spinbutton', { name: 'Number of LEDs' }).fill('30');
 	await page.getByRole('button', { name: 'Add', exact: true }).click();
 	await expect(page.getByRole('heading', { name: 'Shelf', level: 1 })).toBeVisible();
 	await back();

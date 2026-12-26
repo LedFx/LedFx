@@ -132,6 +132,4 @@ ARTNET_FINDER = Finder(
     next_step="add",
     is_in_use=lambda ledfx, seen: has_device(ledfx, TYPE_ID, seen),
     search=_search,
-    # A node knows its universes, not what is connected to it.
-    ask_for=("pixel_count",),
 )

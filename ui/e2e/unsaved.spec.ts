@@ -114,6 +114,7 @@ test('a device that is added at last leaves somebody on the page they went to', 
 	});
 	await page.goto('/#/add-device/dummy');
 	await page.getByRole('textbox', { name: 'Name' }).fill('Slow strip');
+	await page.getByRole('spinbutton', { name: 'Number of LEDs' }).fill('30');
 	await page.getByRole('button', { name: 'Add', exact: true }).click();
 	await page
 		.getByRole('navigation', { name: 'Main' })

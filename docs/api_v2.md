@@ -565,8 +565,9 @@ Settings schemas, for making forms (`?language=` for [their texts](#texts-for-pe
   a device that a search found: its `config` leaves them out. `create_segments`
   makes a virtual for each part of a WLED, an OpenRGB device or a Launchpad. One
   that is also in the `required` of the `schema` has to be filled in: `POST /devices`
-  answers 422 without it. That is the `pixel_count` of an Art-Net node, and of a Govee,
-  whose `pixel_count` is its number of segments.
+  answers 422 without it. That is the `pixel_count` of a device that can't tell it:
+  Adalight, Art-Net, DDP, Dummy, E1.31, Open Pixel Control, UDP Realtime, a strip on a
+  Raspberry Pi's pins, and a Govee, whose `pixel_count` is its number of segments.
 - `now_playing` has a schema for each part of `config` in `PATCH /now-playing`:
   `gradient`, `track_text` and `album_art`. `effect_id` is the effect that LedFx
   starts to show the text or the cover, whose presets `preset_id` takes.

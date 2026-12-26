@@ -80,6 +80,4 @@ GOVEE_FINDER = Finder(
     search=_search,
     is_followed=True,
     has_to_be_on="Turn on LAN Control for the light in the Govee app",
-    # Its number of segments, which it doesn't tell.
-    ask_for=("pixel_count",),
 )

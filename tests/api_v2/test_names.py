@@ -29,13 +29,16 @@ class Named:
     path: str
     rest: Mapping[str, object] = field(default_factory=dict[str, object])
     in_config: bool = False
+    # What else the config needs.
+    settings: Mapping[str, object] = field(default_factory=dict[str, object])
 
     @property
     def loc(self) -> list[str]:
         return ["body", "config", "name"] if self.in_config else ["body", "name"]
 
     async def send(self, client: Client, name: str) -> tuple[int, dict[str, object]]:
-        named = {"config": {"name": name}} if self.in_config else {"name": name}
+        config = {"name": name, **self.settings}
+        named = {"config": config} if self.in_config else {"name": name}
         resp = await client.request(
             self.method, f"/api/v2{self.path}", json={**self.rest, **named}
         )
@@ -63,7 +66,14 @@ NAMED = [
     Named("light", "POST", f"{BIRD}/duplicate"),
     Named("light", "POST", "/virtuals", in_config=True),
     Named("light", "PATCH", BIRD, in_config=True),
-    Named("device", "POST", "/devices", {"type": "dummy"}, in_config=True),
+    Named(
+        "device",
+        "POST",
+        "/devices",
+        {"type": "dummy"},
+        in_config=True,
+        settings={"pixel_count": 5},
+    ),
     Named("device", "PATCH", f"/devices/{IDS.strip}", in_config=True),
     Named("integration", "POST", "/integrations", {"type": "spotify"}, in_config=True),
     Named("integration", "PATCH", DESK, in_config=True),

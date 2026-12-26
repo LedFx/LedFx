@@ -30,6 +30,7 @@ class DummyDevice(Device[NoOutput]):
 
     NAME = "Dummy"
     SUMMARY = "No real lights: you see the effects on the screen only."
+    NOT_TOLD = ("pixel_count",)
     # It sends nothing.
     SENDS_CAN_WAIT = False
 

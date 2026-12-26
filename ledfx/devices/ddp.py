@@ -21,6 +21,7 @@ class DDPDevice(NativePacketDevice[DDPSender]):
 
     NAME = "DDP"
     SUMMARY = "LED controllers that take DDP."
+    NOT_TOLD = ("pixel_count",)
 
     class Config(NetworkedDevice.Config):
         pixel_count: Annotated[int, OutputSetting(), LED_COUNT] = Field(

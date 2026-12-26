@@ -402,8 +402,10 @@ export interface paths {
          *     that is a 409 of the type needs-pairing, whose detail says what to do before
          *     trying again.
          *
-         *     A Govee doesn't tell how many segments it has, nor an Art-Net node how many
-         *     pixels, so without its pixel_count the answer is a 422, not a device with one.
+         *     Many devices can't tell how many pixels they have, such as one that takes
+         *     Art-Net, DDP or E1.31. Their type's schema requires pixel_count, and without it
+         *     the answer is a 422, not a device with one pixel. For a Govee it is the number of
+         *     segments.
          *
          *     A device behind a bridge or a server needs its hub_id, and has no address of
          *     its own: add in GET /hubs/{hub_id}/available-devices is the body to send. A Hue bridge

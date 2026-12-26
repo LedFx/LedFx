@@ -270,7 +270,7 @@ def _with_the_address_required(type_id: str, schema: dict[str, object]) -> objec
 def _with_what_is_not_told_required(type_id: str, schema: dict[str, object]) -> object:
     """A device's schema as v2 has it: without a default for what such a device
     can't tell."""
-    not_told = registered(Device)[type_id].not_told()
+    not_told = registered(Device)[type_id].NOT_TOLD
     if not not_told:
         return schema
     settings = {
@@ -1087,14 +1087,28 @@ async def test_making_lights_of_the_parts_is_asked_in_a_persons_words(
     }
 
 
+# LedFx can't ask such a device how many LEDs or segments it has.
+TELL_NO_LED_COUNT = (
+    "adalight",
+    "artnet",
+    "ddp",
+    "dummy",
+    "e131",
+    "govee",
+    "open_pixel_control",
+    "rpi_ws281x",
+    "spi_ws281x",
+    "udp",
+)
+
+
 async def test_a_device_type_says_what_to_ask_when_adding_one(
     v2_client: Client,
 ) -> None:
     devices = await _get(v2_client, f"{SCHEMAS}/device")
     asks = {d["type"]: d["ask_when_adding"] for d in devices if d["ask_when_adding"]}
     assert asks == {
-        "artnet": ["pixel_count"],
-        "govee": ["pixel_count"],
+        **{type_id: ["pixel_count"] for type_id in TELL_NO_LED_COUNT},
         "launchpad": ["create_segments"],
         "openrgb": ["create_segments"],
         "wled": ["create_segments"],
@@ -1110,12 +1124,12 @@ async def test_what_a_device_does_not_tell_has_to_be_filled_in(
     for item in await _get(v2_client, f"{SCHEMAS}/device"):
         type_id = str(item["type"])
         schema = as_dict(item["schema"])
-        for name in registered(Device)[type_id].not_told():
+        for name in registered(Device)[type_id].NOT_TOLD:
             asked[type_id] = (*asked.get(type_id, ()), name)
             assert name in as_list(schema["required"]), type_id
             assert "default" not in as_dict(as_dict(schema["properties"])[name])
             assert name in as_list(item["ask_when_adding"]), type_id
-    assert asked == {"artnet": ("pixel_count",), "govee": ("pixel_count",)}
+    assert asked == dict.fromkeys(TELL_NO_LED_COUNT, ("pixel_count",))
 
 
 def test_what_only_counts_when_a_device_is_added_is_a_setting_it_has() -> None:
@@ -1151,7 +1165,7 @@ async def test_other_kinds_say_what_a_form_needs(v2_client: Client) -> None:
         "discoverable": False,
         "found_by_itself": False,
         "has_to_be_on": None,
-        "ask_when_adding": [],
+        "ask_when_adding": ["pixel_count"],
         "hub_type": None,
     }
     assert {t: d["hub_type"] for t, d in devices.items() if d["hub_type"]} == {

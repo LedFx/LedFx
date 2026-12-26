@@ -54,6 +54,7 @@ class AdalightDevice(SerialDevice[AdalightOutput]):
 
     NAME = "Adalight"
     SUMMARY = "An LED strip on an Arduino or a similar board, over USB."
+    NOT_TOLD = ("pixel_count",)
 
     @property
     @override
