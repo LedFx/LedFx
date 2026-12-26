@@ -1,10 +1,12 @@
 <script lang="ts">
 	import PaletteIcon from '@lucide/svelte/icons/palette';
 	import PlusIcon from '@lucide/svelte/icons/plus';
+	import type { Virtual } from '$lib/api/types';
 	import AllLights from '$lib/components/all-lights.svelte';
 	import CrashReportQuestion from '$lib/components/crash-report-question.svelte';
 	import EmptyState from '$lib/components/empty-state.svelte';
 	import FirstSteps from '$lib/components/first-steps.svelte';
+	import Fold from '$lib/components/fold.svelte';
 	import LightCard from '$lib/components/light-card.svelte';
 	import NewLight from '$lib/components/new-light.svelte';
 	import PageHeader from '$lib/components/page-header.svelte';
@@ -22,14 +24,24 @@
 	const ledfx = useLedFx();
 	let saving = $state(false);
 	let making = $state(false);
-	const on = $derived(ledfx.virtuals.filter((light) => light.active).length);
+	const lights = $derived(ledfx.lights.toSorted(byName));
+	const helpers = $derived(
+		ledfx.virtuals.filter(({ blender_helper }) => blender_helper).toSorted(byName)
+	);
+	const on = $derived(lights.filter((light) => light.active).length);
 </script>
+
+{#snippet cards(some: Virtual[])}
+	<ul class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+		{#each some as light (light.id)}
+			<li><LightCard {light} /></li>
+		{/each}
+	</ul>
+{/snippet}
 
 <PageHeader
 	title={m.page_lights()}
-	summary={ledfx.virtuals.length > 0
-		? m.lights_on({ on, total: ledfx.virtuals.length })
-		: undefined}
+	summary={lights.length > 0 ? m.lights_on({ on, total: lights.length }) : undefined}
 >
 	<Button variant="ghost" size="lg" class="text-muted-foreground" href={href({ name: 'colors' })}>
 		<PaletteIcon />{m.page_colors()}
@@ -63,11 +75,18 @@
 		<p role="status" class="mb-4 text-sm text-muted-foreground">{m.lights_silence()}</p>
 	{/if}
 	<AllLights />
-	<ul class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
-		{#each ledfx.virtuals.toSorted(byName) as light (light.id)}
-			<li><LightCard {light} /></li>
-		{/each}
-	</ul>
+	{@render cards(lights)}
+	{#if helpers.length > 0}
+		<Fold
+			title={m.lights_helpers({ count: helpers.length })}
+			class="mt-6"
+			titleClass="min-h-10 font-medium text-muted-foreground hover:text-foreground"
+			contentClass="pt-2"
+		>
+			<p class="mb-4 text-sm text-muted-foreground">{m.lights_helpers_about()}</p>
+			{@render cards(helpers)}
+		</Fold>
+	{/if}
 {:else if preferences.firstStepsClosed}
 	<EmptyState title={m.lights_none()}>
 		{m.lights_none_about()}

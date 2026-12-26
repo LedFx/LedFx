@@ -112,6 +112,7 @@ The same action is the same control, at the same place, with the same word, icon
 | Say what an integration gives and needs | A guide beside the form, and its own part on its page | `integration-guides.ts` |
 | Filter a list | “Search 12 types”. With no match it says so and has *Show all*, which clears the filter and goes back to the search | `search-field.svelte`, `no-match.svelte` |
 | Fill the screen with a light’s picture | A button on it, or a double click with a mouse. Both open a page of its own (`#/full-screen/<light>`) with nothing but the pixels, which OBS can show too: no message, and *Pause previews* doesn’t stop it. Escape, the button or a double click leads back | `full-screen-page.svelte` |
+| Keep what few need out of the way | A title with an arrow, closed until somebody opens it, as *Advanced* in a form | `fold.svelte` |
 | Say how something is | A dot in its color, and a word | `status-text.svelte` |
 | Say what is wrong with a thing | A box with a red border above what is on its page | `trouble-box.svelte` |
 | Head a part of a page | A heading in medium weight above its box, and what acts on all of it at its right | `page-section.svelte` |

@@ -9,7 +9,7 @@
 	let { of: integration }: { of: Integration } = $props();
 	const ledfx = useLedFx();
 	const isConnected = $derived(integration.state === 'connected');
-	const count = $derived(ledfx.virtuals.length);
+	const count = $derived(ledfx.lights.length);
 
 	/** By the names they have there. */
 	const entities = $derived([

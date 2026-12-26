@@ -25,7 +25,7 @@
 
 	let chosen = $state<VirtualId>();
 	const id = $derived(chosen ?? (light && ledfx.virtual(light)?.id));
-	const options = $derived(optionsByName(ledfx.virtuals));
+	const options = $derived(optionsByName(ledfx.lights));
 </script>
 
 <ConfirmDialog

@@ -59,7 +59,7 @@
 		copying = true;
 		await attempt(m.own_effects_not_saved({ name }), async () => {
 			const effect = await ledfx.api.addSavedEffect(name, definition);
-			if (ledfx.virtuals.length > 0) {
+			if (ledfx.lights.length > 0) {
 				askToRun(effect, m.own_effects_saved({ name }), m.own_effects_run_about_saved());
 			}
 		});
@@ -105,7 +105,7 @@
 			recipes={ready}
 			disabled={copying || !ledfx.loaded}
 			onchoose={choose}
-			onblank={ledfx.virtuals.length > 0
+			onblank={ledfx.lights.length > 0
 				? () => edit(undefined, m.own_effects_blank_title(), m.own_effects_blank_action())
 				: undefined}
 		/>

@@ -324,6 +324,11 @@ export class LedFx {
 		return this.#live.onFrameRate(id, listener);
 	}
 
+	/** What a person sees as a light: all but those that are only there for a Blender. */
+	get lights(): Virtual[] {
+		return this.virtuals.filter(({ blender_helper }) => !blender_helper);
+	}
+
 	/** What a new light can't be called: LedFx keeps the names of devices for their own lights. */
 	get namesOfLights(): string[] {
 		return [...this.virtuals, ...this.devices].map(({ name }) => name);
