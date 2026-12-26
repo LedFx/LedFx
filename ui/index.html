@@ -12,6 +12,31 @@
 	<body>
 		<div id="app"></div>
 		<noscript>LedFx needs JavaScript.</noscript>
+		<template id="not-started">
+			<main style="max-width: 36rem; margin: 15vh auto; padding: 0 1rem; font: 1rem/1.5 sans-serif">
+				<h1 style="font-size: 1.5rem; font-weight: bold">
+					LedFx’s page can’t start in this browser
+				</h1>
+				<p style="margin: 1em 0">
+					Reload the page. If that doesn’t help, the browser is too old: the page needs Chrome 111,
+					Edge 111, Firefox 128, Safari 16.4, or a newer version of them.
+				</p>
+				<p id="classic">
+					The <a href="classic/" style="text-decoration: underline">classic page</a> works in older
+					browsers too.
+				</p>
+			</main>
+		</template>
+		<script>
+			// Written for old browsers. src/main.ts takes the text away as it starts.
+			addEventListener('load', function () {
+				var text = document.getElementById('not-started');
+				if (!text) return;
+				document.body.appendChild(text.content);
+				// In a folder of another server, as in Home Assistant, the classic page is blank.
+				if (location.pathname !== '/') document.getElementById('classic').remove();
+			});
+		</script>
 		<script type="module" src="/src/main.ts"></script>
 	</body>
 </html>
