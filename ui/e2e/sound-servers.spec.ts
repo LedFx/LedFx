@@ -3,6 +3,11 @@ import { answerSearches, type Search } from './fixtures/searches';
 
 test('add a Snapcast server, listen to it, move it, remove it', async ({ page, request }) => {
 	const server = async () => (await request.get('/api/v2/snapcast-servers')).json();
+	/** No server is there. What says so comes at the top, and moves what a click is meant for. */
+	const isMissed = (address: string) =>
+		expect(
+			page.getByRole('status').filter({ hasText: `${address} can't be reached` })
+		).toBeVisible();
 	await page.goto('/#/audio');
 	await page.getByRole('link', { name: 'Add a sound server' }).click();
 	await page.getByRole('link', { name: /^Snapcast/ }).click();
@@ -15,6 +20,7 @@ test('add a Snapcast server, listen to it, move it, remove it', async ({ page, r
 
 	const input = page.getByRole('radio', { name: 'Living Room' });
 	await expect(input).toBeChecked();
+	await isMissed('127.0.0.1:1704');
 	await page.getByRole('link', { name: 'Settings of “Living Room”' }).click();
 	await expect(page.getByRole('heading', { name: 'Living Room', level: 1 })).toBeVisible();
 	await form.getByRole('textbox', { name: 'Name', exact: true }).fill('Lounge');
@@ -33,6 +39,7 @@ test('add a Snapcast server, listen to it, move it, remove it', async ({ page, r
 		}
 	]);
 	await expect(page.getByRole('heading', { name: 'Lounge', level: 1 })).toBeVisible();
+	await isMissed('127.0.0.1:1');
 
 	await removeAndConfirm(page);
 	await expect(page.getByRole('heading', { name: 'Audio', level: 1 })).toBeVisible();
