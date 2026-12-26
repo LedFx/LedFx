@@ -482,7 +482,7 @@ class WLED:
         Returns:
             dict: array of segments
         """
-        res = await self.get_state()
+        res = await self._read_json("json/state", WLED_INFO_TIMEOUT_S)
         return res["seg"]
 
 
