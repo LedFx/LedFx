@@ -2,6 +2,7 @@
 	import PaletteIcon from '@lucide/svelte/icons/palette';
 	import PlusIcon from '@lucide/svelte/icons/plus';
 	import AllLights from '$lib/components/all-lights.svelte';
+	import CrashReportQuestion from '$lib/components/crash-report-question.svelte';
 	import EmptyState from '$lib/components/empty-state.svelte';
 	import FirstSteps from '$lib/components/first-steps.svelte';
 	import LightCard from '$lib/components/light-card.svelte';
@@ -44,6 +45,8 @@
 </PageHeader>
 
 <FirstSteps save={() => (saving = true)} make={() => (making = true)} />
+<!-- Where LedFx opens. On the way to something else it would be in the way. -->
+<CrashReportQuestion />
 
 {#if ledfx.virtuals.length > 0}
 	<Player />
