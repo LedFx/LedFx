@@ -12,7 +12,7 @@ from collections.abc import Callable, Mapping
 from typing import TYPE_CHECKING, Protocol
 
 import numpy as np
-from aiohttp import ClientConnectorCertificateError
+from aiohttp import ClientConnectorCertificateError, ClientError
 from aiosendspin.client import SendspinClient
 from aiosendspin.client.models import AudioFormat
 from aiosendspin.models import AudioCodec
@@ -53,6 +53,7 @@ from ledfx.sendspin.playback import (
     PlaybackState,
     SourceSilenceObserver,
 )
+from ledfx.trouble import ATTEMPTS_BEFORE_NOT_REACHED, SOUND_SERVER_NOT_REACHED
 from ledfx.utilities.security_utils import url_for_log
 
 if TYPE_CHECKING:
@@ -176,6 +177,7 @@ class SendspinAudioStream:
         self._state = PlaybackState(silence_observer)
         self._version = ServerVersionCheck()
         self._problem_told = False
+        self._not_reached = 0  # attempts in a row
         self._unusable_told = False
 
         # When the scheduler last handed LedFx audio (time.monotonic()), or
@@ -633,6 +635,22 @@ class SendspinAudioStream:
         if self._on_problem is not None:
             self._on_problem(problem)
 
+    def _note_whether_reached(self, error: Exception, server_url: str) -> None:
+        """Tell that the server can't be reached, after some attempts that ended so in
+        a row. What was told of a server that answered says more, and stays."""
+        if (
+            self._connected_at is None
+            and isinstance(error, OSError | ClientError)
+            and not isinstance(error, ServerTooOldError)
+        ):
+            self._not_reached += 1
+        else:
+            self._not_reached = 0
+        if self._not_reached >= ATTEMPTS_BEFORE_NOT_REACHED and not self._problem_told:
+            self._tell_problem(
+                SOUND_SERVER_NOT_REACHED(address=url_for_log(server_url))
+            )
+
     def _tell_too_old(self) -> None:
         _LOGGER.warning("Sendspin: %s", _SERVER_TOO_OLD)
         self._tell_problem(_SERVER_TOO_OLD)
@@ -709,6 +727,7 @@ class SendspinAudioStream:
             # logs what it gets. This is the same address without a space in it.
             await connection.open(str(URL(server_url)))
             self._connected_at = asyncio.get_running_loop().time()
+            self._not_reached = 0
             self._state.connected()
             server_info = client.server_info
             _LOGGER.info(
@@ -733,6 +752,7 @@ class SendspinAudioStream:
                 self._tell_too_old()
             if isinstance(e, ClientConnectorCertificateError):
                 self._tell_problem(_certificate_refused(e.certificate_error))
+            self._note_whether_reached(e, server_url)
             if not isinstance(e, ServerTooOldError):
                 _LOGGER.warning(
                     "Sendspin connection attempt failed (id=%s, exc_type=%s): %s",

@@ -23,10 +23,12 @@ from ledfx import flac
 from ledfx.consts import PROJECT_VERSION
 from ledfx.events import AudioSourceErrorEvent, Events
 from ledfx.loop_thread import call_on_loop, log_failure_of
+from ledfx.messages import Message, Told
 from ledfx.name_lookup import LedFxLoop
 from ledfx.snapcast import protocol
 from ledfx.snapcast.config import DEFAULT_CLIENT_NAME, DEFAULT_PORT
 from ledfx.snapcast.protocol import MessageType
+from ledfx.trouble import ATTEMPTS_BEFORE_NOT_REACHED, SOUND_SERVER_NOT_REACHED
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -85,9 +87,10 @@ class SnapcastAudioStream:
             group, volume and latency across restarts.
         ledfx: LedFx core instance, used to report errors to the frontend.
         name: Server id, used to name this source in error reports.
-        on_format: Called from the stream's thread for each format the server
-            announces: with None, or with why LedFx can't read it. The stream
-            stays connected, so it hears when the server changes its format.
+        on_problem: Called from the stream's thread with why the server can't be
+            heard, in a sentence for people: LedFx can't reach it, or can't read
+            its format. With None once it can. The stream goes on trying, and
+            hears when the server changes its format.
     """
 
     CONNECT_TIMEOUT = 5.0
@@ -122,10 +125,10 @@ class SnapcastAudioStream:
         instance_id: str = "",
         ledfx: _LedFx | None = None,
         name: str = "",
-        on_format: Callable[[str | None], None] | None = None,
+        on_problem: Callable[[Told | None], None] | None = None,
     ) -> None:
         self.config = config
-        self._on_format = on_format
+        self._on_problem = on_problem
         self._device_name = f"SNAPCAST: {name}" if name else "SNAPCAST"
         self.callback = callback
         self._ledfx = ledfx
@@ -136,6 +139,7 @@ class SnapcastAudioStream:
         self._loop: asyncio.AbstractEventLoop | None = None
         self._main_task: asyncio.Task[None] | None = None
         self._writer: asyncio.StreamWriter | None = None
+        self._not_reached = 0  # attempts to connect in a row
         self._msg_id = 0
 
         # Server settings (updated by ServerSettings messages)
@@ -297,8 +301,17 @@ class SnapcastAudioStream:
             self.config.get("client_name", DEFAULT_CLIENT_NAME),
             self._client_id,
         )
-        async with asyncio.timeout(self.CONNECT_TIMEOUT):
-            reader, writer = await asyncio.open_connection(host, port)
+        try:
+            async with asyncio.timeout(self.CONNECT_TIMEOUT):
+                reader, writer = await asyncio.open_connection(host, port)
+        except OSError:
+            self._not_reached += 1
+            if self._not_reached == ATTEMPTS_BEFORE_NOT_REACHED:
+                self._tell_problem(SOUND_SERVER_NOT_REACHED(address=f"{host}:{port}"))
+            raise
+        if self._not_reached >= ATTEMPTS_BEFORE_NOT_REACHED:
+            self._tell_problem(None)
+        self._not_reached = 0
         self._writer = writer
         self._reset_stream_state()
         own_tasks: list[asyncio.Task[None]] = []
@@ -491,8 +504,7 @@ class SnapcastAudioStream:
             self._format.bit_depth,
             self._format.channels,
         )
-        if self._on_format is not None:
-            self._on_format(None)
+        self._tell_problem(None)
 
     def _on_wire_chunk(self, timestamp: float, data: bytes) -> None:
         if self._format is None or self._muted:
@@ -630,10 +642,14 @@ class SnapcastAudioStream:
         except Exception:
             _LOGGER.exception("Error in LedFx audio callback")
 
+    def _tell_problem(self, problem: Message | None) -> None:
+        if self._on_problem is not None:
+            self._on_problem(problem)
+
     def _report_error(self, error_type: str, message: str) -> None:
         _LOGGER.warning("Snapcast: %s", message)
-        if self._on_format is not None:
-            self._on_format(message)
+        if self._on_problem is not None:
+            self._on_problem(message)
         if self._ledfx is not None:
             self._ledfx.events.fire_event(
                 AudioSourceErrorEvent(

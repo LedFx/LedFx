@@ -266,6 +266,55 @@ async def test_an_updated_server_is_no_problem_any_more(
     assert len(listener.problems) == 2
 
 
+async def test_a_server_that_is_not_there_is_the_inputs_problem_until_it_is(
+    listener: Listener, host: Host, caplog: pytest.LogCaptureFixture
+) -> None:
+    listener.listen_to(host)
+    await happens(lambda: "Sendspin connection lost (attempt=3)" in caplog.text)
+
+    (problem,) = listener.problems  # told once
+    assert isinstance(problem, Message)
+    assert problem.key == "sound_server_not_reached"
+    assert problem.values == {"address": f"ws://127.0.0.1:{host.port}/sendspin"}
+    assert listener.error_events() == []  # API v1 says nothing new
+
+    await host.start()
+    await happens(lambda: listener.problems[-1] is None)
+    assert len(listener.problems) == 2
+
+
+async def test_failed_tries_count_anew_after_a_connection(
+    listener: Listener, host: Host, caplog: pytest.LogCaptureFixture
+) -> None:
+    caplog.set_level(logging.INFO, logger=STREAM_LOGGER)
+    listener.listen_to(host)
+    await happens(lambda: "Sendspin connection lost (attempt=1)" in caplog.text)
+    await host.start()
+    await happens(lambda: "Connected to Sendspin server" in caplog.text)
+
+    # As the watchdog does.
+    loop, connecting = listener.stream._loop, listener.stream._reconnect_task
+    assert loop is not None and connecting is not None
+    loop.call_soon_threadsafe(connecting.cancel)
+    await happens(lambda: "cancelled by watchdog" in caplog.text)
+    await host.stop()
+    await happens(lambda: "Sendspin connection lost (attempt=3)" in caplog.text)
+
+    assert not any(listener.problems)
+
+
+async def test_the_address_that_is_not_reached_is_told_without_its_login(
+    listener: Listener, host: Host
+) -> None:
+    listener.stream.config = {
+        "server_url": f"ws://me:s3cret@127.0.0.1:{host.port}/my-key/sendspin"
+    }
+    listener.stream.start()
+    await happens(lambda: bool(listener.problems))
+    assert "s3cret" not in str(listener.problems[0])
+    assert "my-key" not in str(listener.problems[0])
+
+
 async def test_one_failed_try_does_not_make_a_server_too_old(
     listener: Listener,
     host: Host,

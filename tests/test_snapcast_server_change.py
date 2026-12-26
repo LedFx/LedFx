@@ -453,20 +453,20 @@ def test_a_format_ledfx_cannot_read_is_the_inputs_problem(
     assert audio.input_status().state == "silent"
     told = core.events.fire_event
     told.reset_mock()
-    on_format = streams.call_args.kwargs["on_format"]
+    on_problem = streams.call_args.kwargs["on_problem"]
 
-    on_format("It is opus.")
-    on_format("It is opus.")
+    on_problem("It is opus.")
+    on_problem("It is opus.")
     assert [call.args[0].resource for call in told.call_args_list] == ["audio_device"]
     audio.apply_audio_config(core.config.audio)  # another audio setting changed
     status = audio.input_status()
     assert (status.state, status.reason) == ("failed", "It is opus.")
 
-    on_format(None)
+    on_problem(None)
     status = audio.input_status()
     assert (status.state, status.reason) == ("silent", None)
 
-    on_format("It is opus.")
+    on_problem("It is opus.")
     core.config.snapcast_always_on = False
     audio.source.close_stream("SNAPCAST: living-room")
     status = audio.input_status()
@@ -498,7 +498,7 @@ def test_a_new_stream_starts_without_the_last_ones_problem(
     """Its server may not answer, and then nothing else would clear it."""
     core = make_core(always_on=True)
     audio = core.audio_service
-    streams.call_args.kwargs["on_format"]("It is opus.")
+    streams.call_args.kwargs["on_problem"]("It is opus.")
     told = core.events.fire_event
     told.reset_mock()
 
@@ -516,7 +516,7 @@ def test_a_new_stream_starts_without_the_last_ones_problem(
 
 def test_a_problem_found_while_the_stream_starts_is_kept(streams: MagicMock) -> None:
     streams.return_value.start.side_effect = lambda: streams.call_args.kwargs[
-        "on_format"
+        "on_problem"
     ]("It is opus.")
     core = make_core(always_on=True)
     assert core.audio_service.input_status().reason == "It is opus."

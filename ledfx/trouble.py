@@ -15,6 +15,15 @@ NO_ANSWER = Sentence("address_not_answering", "No answer from {address}.")
 CONNECTION_LOST = Sentence("connection_lost", "The connection to {address} was lost.")
 NOT_CONNECTED = Sentence("connection_not_made", "LedFx could not connect to {address}.")
 
+# Of a Sendspin or Snapcast server.
+SOUND_SERVER_NOT_REACHED = Sentence(
+    "sound_server_not_reached",
+    "The sound server at {address} can't be reached. Check that it is on, and that "
+    "its address is right.",
+)
+# One that restarts can miss an attempt to connect, but hardly two in a row.
+ATTEMPTS_BEFORE_NOT_REACHED = 2
+
 
 # What came of the last question that LedFx asked a device: unknown if it asked
 # none, as a device is only asked when it is set up and when it connects, and
