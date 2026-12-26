@@ -142,6 +142,21 @@ async def test_too_many_pixels_for_the_protocol_are_named(
     assert await reason_after_opening(device) == reason
 
 
+async def test_a_stored_light_with_too_many_leds_for_hyperhdr_says_so() -> None:
+    config = {
+        "name": "Wall",
+        "ip_address": "127.0.0.1",
+        "pixel_count": 501,
+        "udp_packet_type": "RGB (HyperHDR)",
+    }
+    device = UDPRealtimeDevice(
+        device_context(), UDPRealtimeDevice.Config.model_validate(config)
+    )
+    assert await reason_after_opening(device) == (
+        "HyperHDR takes 500 LEDs at most. For another receiver, choose another format."
+    )
+
+
 def _is_written_out(told: ast.expr) -> bool:
     """A plain text, a Message, or one that is written out elsewhere, by its name.
     tests/test_messages.py checks what stands in a Message or a Sentence."""
