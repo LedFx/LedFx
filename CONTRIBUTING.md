@@ -20,14 +20,16 @@ Issues that a maintainer assigned by hand have no such clock.
 
 ## Files that a tool writes
 
-These are easy to miss. If one is out of date, a check on your pull request goes red. Run the command on Linux or in WSL, and commit what it changes:
+These are easy to miss. If one is out of date, a check on your pull request goes red. Run the commands on Linux or in WSL, from top to bottom, and commit what they change. Those in `ui/` need `npm ci` there once.
 
 | You changed | Run | Red without it |
 |---|---|---|
-| A route, a model or a setting | `uv run ledfx --dump-openapi openapi/ledfx-v2.json` | OpenAPI spec |
-| Something in `openapi/`, also with the command above | `npm run api:types` in `ui/` | Web UI |
-| A text that people read | `uv run --isolated --locked --python 3.12 --all-extras --dev python -m tests.catalogue` | OpenAPI spec |
+| A setting, its text or its limits | `uv run ledfx --dump-openapi openapi/ledfx-v2.json`<br>`npm run api:pull` in `ui/`<br>`uv run --isolated --locked --python 3.12 --all-extras --dev python -m tests.catalogue`<br>`uv run python -c "from tests.configuration.model_schema import write_model_snapshot as w; w()"` | OpenAPI spec, Web UI, Test |
+| Only a route or a model of API v2 | `uv run ledfx --dump-openapi openapi/ledfx-v2.json`<br>`npm run api:types` in `ui/` | OpenAPI spec, Web UI |
+| Another text that people read | `uv run --isolated --locked --python 3.12 --all-extras --dev python -m tests.catalogue` | OpenAPI spec, Test |
 | Code with a type error that is gone now | `uv run --python 3.12 --group dev python tools/pyrefly_check.py --prune-baseline` | Lint (prek) |
+
+Did you change the limits, the default or the name of a setting? Then `test_schemas_golden.py` and `test_legacy_schema_snapshot.py` fail too. They hold what other programs get from API v1. Say in the pull request why that has to change, and a maintainer helps you to renew them.
 
 More about them is in [the developer docs](docs/developer/developer.md#the-v2-openapi-spec) and in [LedFx in other languages](docs/developer/translations.md#the-catalogue).
 
