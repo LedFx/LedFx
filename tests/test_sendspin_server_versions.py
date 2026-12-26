@@ -311,6 +311,69 @@ async def test_failed_tries_count_anew_after_a_connection(
     assert not any(listener.problems)
 
 
+async def test_a_server_that_never_answers_is_tried_again(
+    listener: Listener, host: Host, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """LedFx waited 5 minutes for one that took the connection and said nothing."""
+    monkeypatch.setattr("ledfx.sendspin.connection._CONNECT_TIMEOUT_SECONDS", 0.2)
+    taken: list[asyncio.StreamWriter] = []
+    ended: list[asyncio.StreamWriter] = []
+
+    async def say_nothing(
+        reader: asyncio.StreamReader, writer: asyncio.StreamWriter
+    ) -> None:
+        taken.append(writer)
+        await reader.read()  # until LedFx closes the connection
+        ended.append(writer)
+        writer.close()
+
+    async def tasks_of_the_stream() -> set[str]:
+        others = asyncio.all_tasks() - {asyncio.current_task()}
+        return {str(getattr(task.get_coro(), "__name__", task)) for task in others}
+
+    silent = await asyncio.start_server(say_nothing, "127.0.0.1", host.port)
+    listener.listen_to(host)
+    await happens(lambda: bool(listener.problems))
+    await happens(lambda: len(ended) == 2)
+    # LedFx waits 2 seconds now, until its third try.
+    assert listener.stream._loop is not None
+    left = asyncio.run_coroutine_threadsafe(
+        tasks_of_the_stream(), listener.stream._loop
+    )
+    assert await asyncio.wrap_future(left) == {
+        "_reconnect_loop",
+        "_watchdog",
+        "_feed_silence",
+    }
+    silent.close()
+
+    assert len(taken) == 2
+    (problem,) = listener.problems
+    assert isinstance(problem, Message)
+    assert problem.key == "sound_server_not_reached"
+
+
+async def test_a_connection_without_sound_lasts_longer_than_a_try_to_connect(
+    listener: Listener,
+    host: Host,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """Here Music Assistant's user has yet to let LedFx play."""
+    monkeypatch.setattr("ledfx.sendspin.connection._CONNECT_TIMEOUT_SECONDS", 1.0)
+    caplog.set_level(logging.INFO, logger=STREAM_LOGGER)
+    await host.start()
+    listener.listen_to(host)
+    await happens(lambda: "Connected to Sendspin server" in caplog.text)
+    connection = listener.stream._client
+
+    await asyncio.sleep(1.5)
+    await host.accept_the_player()
+
+    assert listener.stream._client is connection
+    assert caplog.text.count("Connected to Sendspin server") == 1
+
+
 async def test_the_address_that_is_not_reached_is_told_without_its_login(
     listener: Listener, host: Host
 ) -> None:
