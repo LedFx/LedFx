@@ -164,7 +164,7 @@ To have it start with the computer, see
 This is for LedFx 3.0.0 and newer. LedFx 2.2.1 needs a C compiler as well, also on Windows and a Mac:
 on Debian and Ubuntu that is the package `build-essential`, on Fedora and Arch `gcc`.
 
-If you manage Python yourself, `pip install ledfx` works too, with Python 3.12, 3.13 or 3.14. With 3.11, LedFx
+If you manage Python yourself, `pip install ledfx` works too, with Python 3.12 to 3.15. With 3.11, LedFx
 can't get the sound from Music Assistant.
 
 ### Change from pip to uv
