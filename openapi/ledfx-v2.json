@@ -40691,7 +40691,7 @@
                 "type": "null"
               }
             ],
-            "description": "Why it is off, if LedFx switched it off for another light. Null while it is on, when somebody switched it off, and once the other light is deleted"
+            "description": "Why it is off, if LedFx switched it off for another light. Null while it is on, when somebody switched it off, and once the other light is deleted. After a restart it names the light that has its place, whoever switched it off"
           },
           "part_of": {
             "anyOf": [
@@ -42082,7 +42082,7 @@
                 "type": "null"
               }
             ],
-            "description": "Why it is off, if LedFx switched it off for another light. Null while it is on, when somebody switched it off, and once the other light is deleted"
+            "description": "Why it is off, if LedFx switched it off for another light. Null while it is on, when somebody switched it off, and once the other light is deleted. After a restart it names the light that has its place, whoever switched it off"
           },
           "part_of": {
             "anyOf": [

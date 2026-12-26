@@ -369,7 +369,8 @@ class Virtual(BaseModel):
     off_because: SwitchedOff | None = Field(
         description="Why it is off, if LedFx switched it off for another light. Null "
         "while it is on, when somebody switched it off, and once the other light is "
-        "deleted"
+        "deleted. After a restart it names the light that has its place, whoever "
+        "switched it off"
     )
     streaming: bool
     last_effect_id: str | None
