@@ -62,7 +62,6 @@ class Fire(AudioReactiveEffect, HSVEffect):
         super().config_updated(config)
         self.speed = self.config.speed
         self.cooling = 0.95
-        self.accel = 0.03
         self.fade_chance = self.config.fade_chance / 10
         self._lows_filter = self.create_filter(alpha_decay=0.05, alpha_rise=0.99)
 
@@ -74,7 +73,6 @@ class Fire(AudioReactiveEffect, HSVEffect):
     def audio_data_updated(self, data):
         _lows_power = self._lows_filter.update(np.mean(data.lows_power(filtered=False)))
         self.cooling = 0.75 + _lows_power * 0.25
-        self.accel = 0.02 + _lows_power * 0.1
         self.speed = self.config.speed + _lows_power * 0.01
 
     def _burn(self) -> None:

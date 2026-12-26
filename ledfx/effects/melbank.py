@@ -395,16 +395,6 @@ class Melbank:
         if changed:
             self.filterbank.set_coeffs(coeffs)
 
-        # Find the indexes for each of the frequency ranges
-        self.lows_index = self.mids_index = self.highs_index = 1
-        for i in range(len(self.melbank_frequencies)):
-            if self.melbank_frequencies[i] < FREQUENCY_RANGES_SIMPLE[LOWS_RANGE].max:
-                self.lows_index = i + 1
-            elif self.melbank_frequencies[i] < FREQUENCY_RANGES_SIMPLE[MIDS_RANGE].max:
-                self.mids_index = i + 1
-            elif self.melbank_frequencies[i] < FREQUENCY_RANGES_SIMPLE[HIGH_RANGE].max:
-                self.highs_index = i + 1
-
         # Build up some of the common filters
         self.mel_gain = ExpFilter(alpha_decay=0.01, alpha_rise=0.99)
         self.mel_smoothing = ExpFilter(alpha_decay=0.7, alpha_rise=0.99)

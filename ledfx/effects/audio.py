@@ -1413,8 +1413,6 @@ class AudioInputSource:
 
         self.pre_emphasis = pre_emphasis_filter(self._ledfx.config.melbanks.coeffs_type)
 
-        freq_domain_length = (self._config.fft_size // 2) + 1
-
         self._raw_audio_sample = np.zeros(
             MIC_RATE // self._config.sample_rate,
             dtype=np.float32,
@@ -1427,11 +1425,6 @@ class AudioInputSource:
         )
         self._frequency_domain_null = aubio.cvec(self._config.fft_size)
         self._frequency_domain = self._frequency_domain_null
-        self._frequency_domain_x = np.linspace(
-            0,
-            MIC_RATE,
-            freq_domain_length,
-        )
 
         samples_to_delay = int(0.001 * self._config.delay_ms * self._config.sample_rate)
         if samples_to_delay:

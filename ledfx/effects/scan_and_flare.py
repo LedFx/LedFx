@@ -132,7 +132,6 @@ class ScanAndFlareAudioEffect(AudioReactiveEffect, GradientEffect):
         self.bar = 0
         self.power = 0
         self.sparkles = []
-        self.last_sparkle = 0
 
     def config_updated(self, config):
         super().config_updated(config)
@@ -204,7 +203,6 @@ class ScanAndFlareAudioEffect(AudioReactiveEffect, GradientEffect):
             # apart, as if each had started in a frame of its own.
             sparkle.age(self.now, earlier / USUAL_FRAME_RATE, self.pixel_count)
             self.sparkles.append(sparkle)
-            self.last_sparkle = self.now
 
         # this is the real render pass
         self.pixels[0 : self.pixel_count] = 0  # get_pixels adds the background

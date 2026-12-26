@@ -135,7 +135,6 @@ class MeltSparkle(AudioReactiveEffect, HSVEffect):
         super().config_updated(config)
         # lows power seems to be on a 0-1 scale
         self._lows_power = 0
-        self._last_lows_power = 0
         self._lows_filter = self.create_filter(alpha_decay=0.1, alpha_rise=0.1)
         self._direction = 1.0
 
@@ -152,7 +151,6 @@ class MeltSparkle(AudioReactiveEffect, HSVEffect):
         self.strobe_blur = self.config.strobe_blur
 
     def audio_data_updated(self, data):
-        self._last_lows_power = self._lows_power
         self._lows_power = self._lows_filter.update(data.lows_power(filtered=False))
         self.lows_clock = data.slow_lows_clock()
         # self._lows_power = 0

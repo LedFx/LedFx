@@ -162,8 +162,6 @@ class Flame2d(Twod):
         """
         super().config_updated(config)
         self.spawn_rate = self.config.spawn_rate
-        self.min_lifespan = MIN_LIFESPAN
-        self.max_lifespan = MAX_LIFESPAN
         self.velocity = self.config.velocity
         self.blur_amount = self.config.blur_amount
         self.low_color = np.array(parse_color(self.config.low_band), dtype=float)
