@@ -572,7 +572,11 @@ class SMTCNowPlayingProvider:
         cover = None
         if art_bytes and art_content_type:
             cover = await prepare_off_the_loop(
-                now_playing, SOURCE_ID, art_bytes, art_content_type
+                now_playing,
+                self._ledfx.asset_work,
+                SOURCE_ID,
+                art_bytes,
+                art_content_type,
             )
         if cover is not None and not _looks_like_a_cover(cover.reference):
             _LOGGER.debug("SMTC: the player sent a video thumbnail, not a cover")

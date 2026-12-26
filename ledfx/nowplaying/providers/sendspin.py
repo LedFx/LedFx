@@ -28,6 +28,7 @@ from ledfx.utilities.security_utils import (
 )
 
 if TYPE_CHECKING:
+    from ledfx.assets import AssetWork
     from ledfx.nowplaying.service import NowPlayingService, PreparedArtwork
 
 _LOGGER = logging.getLogger(__name__)
@@ -100,6 +101,9 @@ class LedFxNowPlaying(Protocol):
 
     @property
     def loop(self) -> asyncio.AbstractEventLoop: ...
+
+    @property
+    def asset_work(self) -> "AssetWork": ...
 
 
 class _ServerState(Protocol):
@@ -439,7 +443,7 @@ class SendspinNowPlayingProvider:
             else:
                 break
             try:
-                cover = await asyncio.to_thread(
+                cover = await self._ledfx.asset_work.decode(
                     self._prepare, service, payload, mime, url
                 )
                 if (url and request is not self._fallback) or (

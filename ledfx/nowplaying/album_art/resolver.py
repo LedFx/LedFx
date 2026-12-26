@@ -8,7 +8,6 @@ avoid duplicate lookups for the same track.
 from __future__ import annotations
 
 import asyncio
-import functools
 import logging
 from typing import TYPE_CHECKING
 
@@ -17,6 +16,7 @@ from ledfx.nowplaying.album_art.base import AlbumArtProvider, SearchFailed
 from ledfx.nowplaying.models import TrackMetadata
 
 if TYPE_CHECKING:
+    from ledfx.assets import AssetWork
     from ledfx.nowplaying.service import NowPlayingService, PreparedArtwork
 
 _LOGGER = logging.getLogger(__name__)
@@ -48,6 +48,7 @@ class AlbumArtResolver:
         service: The :class:`~ledfx.nowplaying.service.NowPlayingService`
             instance to deliver resolved artwork to.
         loop: The core's event loop, which runs the lookups.
+        asset_work: The core's, which decodes the covers.
     """
 
     def __init__(
@@ -55,9 +56,11 @@ class AlbumArtResolver:
         providers: list[AlbumArtProvider],
         service: NowPlayingService,
         loop: asyncio.AbstractEventLoop,
+        asset_work: AssetWork,
     ) -> None:
         self._providers = providers
         self._service = service
+        self._asset_work = asset_work
         self._loop = loop
         self._last_key: tuple[str, ...] | None = None
         # The last search found nothing as nobody answered: another one may help.
@@ -173,7 +176,11 @@ class AlbumArtResolver:
         if source_id is None:
             return
         cover = await prepare_off_the_loop(
-            self._service, source_id, data, _detect_content_type(data)
+            self._service,
+            self._asset_work,
+            source_id,
+            data,
+            _detect_content_type(data),
         )
         if cover is None:
             return
@@ -181,12 +188,17 @@ class AlbumArtResolver:
 
 
 async def prepare_off_the_loop(
-    service: NowPlayingService, source_id: str, data: bytes, content_type: str
+    service: NowPlayingService,
+    asset_work: AssetWork,
+    source_id: str,
+    data: bytes,
+    content_type: str,
 ) -> PreparedArtwork | None:
     """NowPlayingService.prepare_artwork in a thread. Cancelled, it leaves no
     file behind. Loop only."""
-    prepare = functools.partial(service.prepare_artwork, source_id, data, content_type)
-    preparing = asyncio.get_running_loop().run_in_executor(None, prepare)
+    preparing = asset_work.decode(
+        service.prepare_artwork, source_id, data, content_type
+    )
     try:
         return await asyncio.shield(preparing)
     except asyncio.CancelledError:
