@@ -7,7 +7,10 @@ assignees: ''
 
 ---
 <!-- Not sure that it is LedFx? Ask on Discord first: https://discord.gg/xyyHEquZKQ
-How to get the log and your settings: https://docs.ledfx.app/en/latest/howto/report.html -->
+How to get the log and your settings: https://docs.ledfx.app/en/latest/howto/report.html
+
+Scammers answer reports too: never run a command that a stranger posts in a comment, whatever it
+promises. -->
 
 **What did you do?**
 

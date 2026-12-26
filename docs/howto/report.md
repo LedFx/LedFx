@@ -7,6 +7,11 @@ find it.
 If you found a mistake in LedFx, open an
 [issue on GitHub](https://github.com/LedFx/LedFx/issues). It asks you for what is below.
 
+:::{warning}
+Scammers answer reports too, and sound helpful. Never run a command that a stranger posts, whatever it
+promises.
+:::
+
 If you found a way to break into LedFx, don't post it: [tell the developers in
 private](https://github.com/LedFx/LedFx/security/advisories/new).
 
