@@ -46,7 +46,8 @@ class Radial2d(Twod):
             FromSource("virtuals", legacy=True, former_unset="unknown"),
             InForms(
                 title="Source light",
-                help="The light whose picture it bends into the shape.",
+                help="The light whose picture it bends into the shape. Until you "
+                "choose one, this light stays dark.",
             ),
         ] = Field("", description="The virtual from which to source the 1d pixels")
         edges: Annotated[
