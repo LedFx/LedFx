@@ -11,7 +11,6 @@ from typing_extensions import override
 from ledfx.configuration.fields import X_REQUIRED, InForms
 from ledfx.configuration.plugin import TypedConfig
 from ledfx.devices import NetworkedDevice
-from ledfx.devices.context import DeviceContext
 from ledfx.devices.output_supervisor import OpenAttempt, OutputLost, OutputNotReady
 from ledfx.zengge_discovery import ZENGGE_FINDER
 
@@ -115,10 +114,6 @@ class ZenggeDevice(NetworkedDevice[ZenggeOutput]):
     def keeps_last_frame(self) -> bool:
         # Closing turns it off.
         return False
-
-    def __init__(self, context: DeviceContext, config: Config) -> None:
-        super().__init__(context, config)
-        self._device_type = "Zengge/MagicHome/FluxLED"
 
     @override
     async def _connect_to(

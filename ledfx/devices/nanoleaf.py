@@ -475,7 +475,6 @@ class NanoleafDevice(NetworkedDevice[NanoleafOutput]):
 
     def __init__(self, context: DeviceContext, config: Config) -> None:
         super().__init__(context, config)
-        self._device_type = "Nanoleaf"
         # Opened with the first request to the panel; loop only.
         self._session: aiohttp.ClientSession | None = None
         # Watches the panel of the UDP output, while there is one; loop only.

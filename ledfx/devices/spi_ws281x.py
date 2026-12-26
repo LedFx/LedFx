@@ -23,7 +23,6 @@ from typing_extensions import override
 from ledfx.configuration.fields import X_REQUIRED, InForms, OneOf, OutputSetting
 from ledfx.configuration.plugin import TypedConfig
 from ledfx.devices import LED_COUNT, Device
-from ledfx.devices.context import DeviceContext
 from ledfx.devices.output_supervisor import (
     OpenAttempt,
     OutputLost,
@@ -228,10 +227,6 @@ class SPI_WS281X(Device[SpiStripOutput]):
         )
 
     config = TypedConfig(Config)
-
-    def __init__(self, context: DeviceContext, config: Config) -> None:
-        super().__init__(context, config)
-        self._device_type = "SPI_WS281X"
 
     @property
     @override
