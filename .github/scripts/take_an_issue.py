@@ -343,7 +343,7 @@ class Desk:
         waiting = [
             (one, command)
             for _, one in sorted(comments.items())
-            if (command := command_in(one.body)) and self.waits(one, history)
+            if (command := command_in(one.body)) and self.waits(one, command, history)
         ]
         # The same command many times in a row is one command.
         for _, run in groupby(waiting, lambda it: (it[0].login.lower(), it[1])):
@@ -353,7 +353,8 @@ class Desk:
             self.answer(number, history, comment, command, up_to=last.id)
             history = self.history(number)
 
-    def waits(self, comment: Comment, history: History) -> bool:
+    def waits(self, comment: Comment, command: Command, history: History) -> bool:
+        """Nobody answered it, and nobody has settled it by hand."""
         return (
             not comment.is_bot
             and comment.at >= self.now - CATCH_UP
@@ -361,6 +362,7 @@ class Desk:
                 same(said.asked_by, comment.login) and said.up_to >= comment.id
                 for said in history.said
             )
+            and not history.changed_by_hand(command.login or comment.login, comment.at)
         )
 
     def answer(
@@ -378,9 +380,6 @@ class Desk:
         too_many = self.answered_today.count(asker.lower()) >= ANSWERS_A_DAY
         if too_many and not self.is_maintainer(asker):
             print(f"#{number}: too many commands of one person today, left alone")
-            return
-        if history.changed_by_hand(command.login or asker, comment.at):
-            print(f"#{number}: a maintainer took care of it, left alone")
             return
         carry_out = self.take if command.verb == "assign" else self.give_back
         answer = carry_out(issue, history, comment, command.login or asker)

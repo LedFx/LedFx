@@ -514,6 +514,17 @@ def test_missed_commands_are_answered_in_the_order_they_were_written(
     assert github.has(6) == []
 
 
+def test_a_command_written_after_a_change_by_hand_counts(github: GitHub) -> None:
+    github.write(1, "ann", "/assign")  # no run answers it
+    github.now += timedelta(minutes=1)
+    github.change("assigned", 1, "ann", by="shaun")
+    github.change("unassigned", 1, "ann", by="shaun")
+    github.now += timedelta(minutes=1)
+    [answer] = github.comment(1, "ann", "/assign")
+    assert "It's yours" in answer
+    assert github.has(1) == ["ann"]
+
+
 @pytest.mark.parametrize("command", ["/assign", "/unassign"])
 def test_what_a_maintainer_did_by_hand_since_then_stays(
     github: GitHub, command: str
