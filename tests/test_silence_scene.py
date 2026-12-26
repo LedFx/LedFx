@@ -1333,6 +1333,264 @@ async def test_a_journal_counts_whatever_it_says_of_why_a_light_was_off(
     assert read_off_because("bird", off_because) == expected
 
 
+def _a_journal() -> dict[str, object]:
+    """A journal as this version writes it, with a playlist that plays."""
+    return {
+        "version": 1,
+        "phase": "active",
+        "silence_scene_id": "quiet",
+        "virtuals": {
+            "bird": {
+                "active": True,
+                "effect_type": "rainbow",
+                "effect_config": {"speed": 2},
+                "runs_unstored": False,
+                "off_because": None,
+            },
+        },
+        "playlist": {
+            "active": True,
+            "paused": False,
+            "playlist_id": "party",
+            "index": 1,
+            "order": [1, 0],
+            "runtime_items": [
+                {"scene_id": "dance", "duration_ms": 1000},
+                {"scene_id": "chill", "duration_ms": 1000},
+            ],
+            "mode_override": None,
+            "timing_override": None,
+            "effective_duration_ms": 1000,
+            "remaining_ms": 400,
+            "remaining_for_order_pos": 1,
+            "playlist": {},
+        },
+    }
+
+
+_GONE = object()
+"""In _journal_with: the key is taken out."""
+
+
+def _journal_with(*changes: tuple[str, object]) -> dict[str, object]:
+    """_a_journal, with a value put at each dotted path ("playlist.index")."""
+    journal = _a_journal()
+    for path, value in changes:
+        *parents, key = path.split(".")
+        part: dict[str, object] = journal
+        for name in parents:
+            part = cast(dict[str, object], part[name])
+        if value is _GONE:
+            del part[key]
+        else:
+            part[key] = value
+    return journal
+
+
+_NOT_PLAYING = ("playlist", {"active": False})
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "journal",
+    [
+        pytest.param(_a_journal(), id="as this version writes it"),
+        pytest.param(_journal_with(_NOT_PLAYING), id="no playlist plays"),
+        pytest.param(
+            _journal_with(
+                ("virtuals.bird.runs_unstored", _GONE),
+                ("virtuals.bird.off_because", _GONE),
+            ),
+            id="older: no runs_unstored or off_because",
+        ),
+        pytest.param(
+            _journal_with(_NOT_PLAYING, ("virtuals", {})), id="no virtuals saved"
+        ),
+        pytest.param({"version": 1, "phase": "cancelled"}, id="cancelled, alone"),
+        pytest.param(
+            {"version": 1, "phase": "cancelled", "virtuals": 5, "playlist": None},
+            id="cancelled: the rest is not looked at",
+        ),
+        pytest.param(
+            _journal_with(
+                ("virtuals.bird.effect_type", None),
+                ("virtuals.bird.effect_config", None),
+                ("virtuals.bird.active", False),
+            ),
+            id="a virtual without an effect",
+        ),
+        pytest.param(
+            _journal_with(
+                ("virtuals.bird.effect_type", _GONE),
+                ("virtuals.bird.effect_config", _GONE),
+            ),
+            id="effect_type and effect_config left out",
+        ),
+        pytest.param(
+            _journal_with(("playlist.remaining_ms", None)), id="remaining_ms None"
+        ),
+        pytest.param(
+            _journal_with(("playlist.remaining_ms", _GONE)),
+            id="remaining_ms left out",
+        ),
+        pytest.param(
+            _journal_with(("playlist.order", []), ("playlist.index", 7)),
+            id="no order: index is not held to it",
+        ),
+        # Not checked: a value that this version can't read still counts.
+        pytest.param(
+            _journal_with(
+                ("phase", 3),
+                ("silence_scene_id", ["quiet"]),
+                ("since", "yesterday"),
+                ("virtuals.bird.off_because", "mirror"),
+                ("virtuals.bird.mood", "sunny"),
+                ("playlist.paused", "maybe"),
+                ("playlist.mode_override", "backwards"),
+                ("playlist.timing_override", 3),
+                ("playlist.effective_duration_ms", "long"),
+                ("playlist.remaining_for_order_pos", "x"),
+                ("playlist.playlist", "party"),
+                ("playlist.shuffled_by", "nobody"),
+            ),
+            id="fields that are not checked",
+        ),
+        pytest.param(
+            _journal_with(
+                (
+                    "playlist",
+                    {"active": False, "playlist_id": 5, "index": -1, "order": "x"},
+                )
+            ),
+            id="no playlist plays: its other fields are not checked",
+        ),
+    ],
+)
+async def test_a_journal_that_counts(
+    controller_core: tuple[SimpleNamespace, Path], journal: object
+) -> None:
+    core, _ = controller_core
+    controller = SilenceSceneController(cast(LedFxCore, core))
+    assert controller._valid_snapshot(journal)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "journal",
+    [
+        pytest.param([], id="not an object"),
+        pytest.param(_journal_with(("version", 2)), id="another version"),
+        pytest.param(_journal_with(("version", "1")), id="version as text"),
+        pytest.param(_journal_with(("version", _GONE)), id="no version"),
+        pytest.param({"version": 2, "phase": "cancelled"}, id="cancelled, version 2"),
+        pytest.param(_journal_with(("virtuals", _GONE)), id="no virtuals"),
+        pytest.param(_journal_with(("playlist", _GONE)), id="no playlist"),
+        pytest.param(_journal_with(("virtuals", [])), id="virtuals: a list"),
+        pytest.param(_journal_with(("playlist", [])), id="playlist: a list"),
+        # A virtual
+        pytest.param(
+            _journal_with(("virtuals.bird", True)), id="virtual: not an object"
+        ),
+        pytest.param(
+            _journal_with(("virtuals.bird.active", _GONE)), id="virtual: no active"
+        ),
+        pytest.param(
+            _journal_with(("virtuals.bird.active", 1)), id="virtual: active as 1"
+        ),
+        pytest.param(
+            _journal_with(("virtuals.bird.effect_type", 3)),
+            id="virtual: effect_type a number",
+        ),
+        pytest.param(
+            _journal_with(("virtuals.bird.effect_config", [])),
+            id="virtual: effect_config a list",
+        ),
+        pytest.param(
+            _journal_with(("virtuals.bird.runs_unstored", "no")),
+            id="virtual: runs_unstored as text",
+        ),
+        pytest.param(
+            _journal_with(("virtuals.bird.runs_unstored", None)),
+            id="virtual: runs_unstored None",
+        ),
+        # The playlist, playing or not
+        pytest.param(
+            _journal_with(("playlist.active", _GONE)), id="playlist: no active"
+        ),
+        pytest.param(
+            _journal_with(("playlist.active", "yes")), id="playlist: active as text"
+        ),
+        pytest.param(_journal_with(("playlist.active", 0)), id="playlist: active as 0"),
+        # A playlist that plays
+        pytest.param(
+            _journal_with(("playlist.playlist_id", _GONE)), id="playing: no playlist_id"
+        ),
+        pytest.param(
+            _journal_with(("playlist.playlist_id", 5)), id="playing: playlist_id 5"
+        ),
+        pytest.param(
+            _journal_with(("playlist.runtime_items", _GONE)), id="playing: no items"
+        ),
+        pytest.param(
+            _journal_with(("playlist.runtime_items", []), ("playlist.order", [])),
+            id="playing: empty items",
+        ),
+        pytest.param(
+            _journal_with(("playlist.runtime_items", ["dance", "chill"])),
+            id="playing: an item not an object",
+        ),
+        pytest.param(
+            _journal_with(("playlist.runtime_items", {"a": {}})),
+            id="playing: items an object",
+        ),
+        pytest.param(_journal_with(("playlist.index", _GONE)), id="playing: no index"),
+        pytest.param(_journal_with(("playlist.index", -1)), id="playing: index -1"),
+        pytest.param(_journal_with(("playlist.index", True)), id="playing: index True"),
+        pytest.param(_journal_with(("playlist.index", 1.0)), id="playing: index 1.0"),
+        pytest.param(_journal_with(("playlist.index", "1")), id="playing: index text"),
+        pytest.param(
+            _journal_with(("playlist.index", 2)), id="playing: index past the order"
+        ),
+        pytest.param(_journal_with(("playlist.order", _GONE)), id="playing: no order"),
+        pytest.param(_journal_with(("playlist.order", "10")), id="playing: order text"),
+        pytest.param(
+            _journal_with(("playlist.order", [1, 2])),
+            id="playing: order names a missing item",
+        ),
+        pytest.param(
+            _journal_with(("playlist.order", [1, -1])), id="playing: order has -1"
+        ),
+        pytest.param(
+            _journal_with(("playlist.order", [True, 0])), id="playing: order has True"
+        ),
+        pytest.param(
+            _journal_with(("playlist.order", [1.0, 0])), id="playing: order has 1.0"
+        ),
+        pytest.param(
+            _journal_with(("playlist.remaining_ms", -1)), id="playing: remaining_ms -1"
+        ),
+        pytest.param(
+            _journal_with(("playlist.remaining_ms", True)),
+            id="playing: remaining_ms True",
+        ),
+        pytest.param(
+            _journal_with(("playlist.remaining_ms", 0.5)),
+            id="playing: remaining_ms 0.5",
+        ),
+        pytest.param(
+            _journal_with(("playlist.remaining_ms", "400")),
+            id="playing: remaining_ms text",
+        ),
+    ],
+)
+async def test_a_journal_that_does_not_count(
+    controller_core: tuple[SimpleNamespace, Path], journal: object
+) -> None:
+    core, _ = controller_core
+    controller = SilenceSceneController(cast(LedFxCore, core))
+    assert not controller._valid_snapshot(journal)
+
+
 @pytest.mark.asyncio
 async def test_startup_recovery_waits_when_a_stop_began_during_the_read(
     controller_core: tuple[SimpleNamespace, Path],
