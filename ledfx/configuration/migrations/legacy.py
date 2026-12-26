@@ -152,7 +152,7 @@ def legacy_to_v1(raw: dict[str, object]) -> dict[str, object]:
     old = copy.deepcopy(raw)
     new = copy.deepcopy(raw)
 
-    if not _obj(old.get("audio")).get("audio_device"):
+    if _obj(old.get("audio")).get("audio_device") is None:
         new.pop("audio", None)
     new.pop("crossfade", None)
     new.pop("fade", None)
@@ -300,7 +300,8 @@ def legacy_to_v1(raw: dict[str, object]) -> dict[str, object]:
                 }
             else:
                 new_virtuals[virtual_id] = {}
-        new_scenes[scene_id] = {"virtuals": new_virtuals, "name": scene.get("name")}
+        # A scene also has its picture, its tags and its songs.
+        new_scenes[scene_id] = {**scene, "virtuals": new_virtuals}
     new["scenes"] = new_scenes
 
     audio = _obj(new.get("audio"))

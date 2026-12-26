@@ -31,6 +31,7 @@
     "scenes": {
         "party": {
             "name": "Party",
+            "scene_image": "Wallpaper",
             "virtuals": {
                 "ghost": {},
                 "strip": {
