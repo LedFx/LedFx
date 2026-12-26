@@ -6708,16 +6708,6 @@
     {
       "path": "ledfx/integrations/mqtt_hass.py",
       "name": "implicit-any-parameter",
-      "concise_description": "`publish_audio_input_changed` is missing an annotation for parameter `client`"
-    },
-    {
-      "path": "ledfx/integrations/mqtt_hass.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`publish_audio_input_changed` is missing an annotation for parameter `event`"
-    },
-    {
-      "path": "ledfx/integrations/mqtt_hass.py",
-      "name": "implicit-any-parameter",
       "concise_description": "`publish_scene_actived` is missing an annotation for parameter `event`"
     },
     {

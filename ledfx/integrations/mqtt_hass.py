@@ -383,13 +383,6 @@ class MQTT_HASS(Integration):
             state["color"] = [rgb.red, rgb.green, rgb.blue]
         self._publish_virtual_state(client, virtual_id, "state", json.dumps(state))
 
-    def publish_audio_input_changed(self, client, event):
-        self._publish_state(
-            client,
-            "select/ledfxaudio/state",
-            event.audio_input_device_name,
-        )
-
     def _publish_audio_selector(
         self, client: mqtt.Client, hass_device: _HassDevice
     ) -> None:
@@ -616,7 +609,7 @@ class MQTT_HASS(Integration):
 
         self._listeners.append(
             self._ledfx.events.add_listener(
-                lambda event: self.publish_audio_input_changed(client, event),
+                lambda event: self._publish_audio_input(client),
                 Event.AUDIO_INPUT_DEVICE_CHANGED,
             )
         )
