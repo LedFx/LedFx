@@ -1239,27 +1239,24 @@ class AudioInputSource:
             - Detects if the device is a Windows WASAPI Loopback device and logs its name and channel count.
             - If the device is a WEB AUDIO device, initializes a WebAudioStream and sets it as the active audio stream.
             - For other devices, initializes an InputStream with the device's default sample rate and other parameters.
-            - Initializes a resampler with the "sinc_medium" algorithm that downmixes the source to a single-channel.
+            - Initializes a resampler with the "sinc_medium" algorithm, for the mix of the channels.
             - Logs the name of the opened audio source.
             - Starts the audio stream and sets the audio stream active flag to True.
             """
 
             device = input_devices[device_idx]
-            channels = None
-            if (
-                hostapis[device["hostapi"]]["name"] == "Windows WASAPI"
-                and "Loopback" in device["name"]
-            ):
+            is_wasapi = hostapis[device["hostapi"]]["name"] == "Windows WASAPI"
+            is_loopback = is_wasapi and "Loopback" in device["name"]
+            # None is all channels: _take_block mixes them. Asked for one of a
+            # WASAPI input, PortAudio takes the left one of two, and refuses more.
+            # On Mac and Linux, more than one behaved poorly.
+            channels = None if is_wasapi else 1
+            if is_loopback:
                 _LOGGER.info(
                     "Loopback device detected: %s with %s channels",
                     device["name"],
                     device["max_input_channels"],
                 )
-            else:
-                # if are not a windows loopback device, we will downmix to mono
-                # issue seen with poor audio behaviour on Mac and Linux
-                # this is similar to the long standing prior implementation
-                channels = 1
 
             if hostapis[device["hostapi"]]["name"] == WEB_AUDIO:
                 stream = ledfx.api.websocket.ACTIVE_AUDIO_STREAM = WebAudioStream(
@@ -1313,7 +1310,7 @@ class AudioInputSource:
                 self._portaudio_stream = stream
                 # Until now the answer for the last stream stood here, but the stall
                 # watch reopens nothing during a stream change.
-                self._may_pause = channels is None or not is_stalled_when_quiet(
+                self._may_pause = is_loopback or not is_stalled_when_quiet(
                     hostapis[device["hostapi"]]["name"], device["name"]
                 )
 
@@ -1894,6 +1891,9 @@ class AudioInputSource:
         if status and status.input_overflow:
             self._input_overflows.count_one()
 
+        if isinstance(in_data, np.ndarray) and in_data.ndim == 2:
+            # PortAudio's: a row for each moment, with a column for each channel.
+            in_data = in_data.mean(axis=1)
         raw_sample = np.frombuffer(in_data, dtype=np.float32)
 
         in_sample_len = len(raw_sample)
