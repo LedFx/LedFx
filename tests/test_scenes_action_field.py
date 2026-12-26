@@ -9,6 +9,7 @@ test_scenes_manager.py.
 from __future__ import annotations
 
 from collections.abc import Mapping
+from contextlib import AbstractContextManager, nullcontext
 from unittest.mock import patch
 
 import pytest
@@ -108,6 +109,10 @@ class _DummyVirtualManager:
 
     def log_name(self, virtual_id: str) -> str:
         return virtual_id
+
+    def turning_devices_off_afterwards(self) -> AbstractContextManager[None]:
+        """No virtual here has a device."""
+        return nullcontext()
 
     def set_effect(
         self,

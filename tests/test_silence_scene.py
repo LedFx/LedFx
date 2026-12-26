@@ -5,7 +5,7 @@ import errno
 import json
 import threading
 from collections.abc import Callable, Iterable, Iterator
-from contextlib import contextmanager
+from contextlib import AbstractContextManager, contextmanager, nullcontext
 from operator import methodcaller
 from pathlib import Path
 from types import SimpleNamespace
@@ -156,6 +156,9 @@ class _VirtualManager:
 
     def check_and_deactivate_devices(self) -> None:
         pass
+
+    def turning_devices_off_afterwards(self) -> AbstractContextManager[None]:
+        return nullcontext()
 
     def lasting_off_because(self, _virtual_id: str) -> None:
         return None

@@ -30,6 +30,7 @@ from ledfx.configuration.models import (
     replace_model,
 )
 from ledfx.configuration.permitted_keys import PERMITTED_KEYS
+from ledfx.configuration.store import new_config
 from ledfx.errors import Invalid, LedFxError
 from ledfx.events import BaseConfigUpdateEvent, Resource, ResourceChangedEvent
 from ledfx.left_out_secrets import (
@@ -432,12 +433,12 @@ class Settings:
         return config
 
     async def reset(self) -> None:
-        """Bring every setting back to its default, without any device,
-        virtual or scene, and restart LedFx. It keeps its instance_id: whoever
+        """Bring every setting back to what a new installation has, without any
+        device, virtual or scene, and restart LedFx. It keeps its instance_id: whoever
         knows it by that finds it again. Leaves safe mode. Raises
         ConfigNotWritten."""
         await asyncio.to_thread(self._back_up, "DELETE")
-        await self._replace(LedFxConfig(instance_id=self._ledfx.config.instance_id))
+        await self._replace(new_config(self._ledfx.config.instance_id))
 
     def _back_up(self, reason: str) -> str | None:
         """Copy config.json, and return the path of the copy, or None when

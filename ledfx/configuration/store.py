@@ -57,6 +57,13 @@ BACKUP_REASONS = {
 }
 
 
+def new_config(instance_id: str = "") -> LedFxConfig:
+    """What LedFx starts with when it has no config, or loses it. A default that is
+    better for whoever is new here, and would surprise whoever updates, differs from
+    the model's: that fills in what a config.json doesn't name."""
+    return LedFxConfig(instance_id=instance_id, flush_on_deactivate=True)
+
+
 def _newest_backup_if_same(config_dir: str, reason: str) -> str | None:
     """The newest backup made for reason, if it holds what config.json does."""
     # The names hold the time, so they sort from old to new.
@@ -231,7 +238,7 @@ class ConfigStore:
     @classmethod
     def load(cls, config_dir: str) -> "ConfigStore":
         os.makedirs(config_dir, exist_ok=True)
-        store = cls(config_dir, LedFxConfig())
+        store = cls(config_dir, new_config())
         if not os.path.isfile(store.path):
             store.save_now()
             return store
@@ -351,7 +358,7 @@ class ConfigStore:
     def _enter_safe_mode(self, reason: str | None, message: str, told: Message) -> None:
         if reason is not None:
             self.backup(reason)
-        self.data = LedFxConfig()
+        self.data = new_config()
         self.on_defaults = True
         self.error, self.told = message, told
         _LOGGER.error(

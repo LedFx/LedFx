@@ -352,6 +352,20 @@ async def test_reset_brings_the_defaults_back_and_restarts(core: MagicMock) -> N
     core.loop.call_soon_threadsafe.assert_called_once_with(core.stop, 4)
 
 
+async def test_lights_go_dark_when_they_stop_after_a_reset_but_not_after_an_import(
+    core: MagicMock,
+) -> None:
+    """A reset starts anew. A file from before the setting was on keeps it off."""
+    folder = core.config_store.config_dir
+
+    await core.settings.reset()
+    assert ConfigStore.load(folder).data.flush_on_deactivate is True
+
+    file: dict[str, object] = {"schema_version": 1, "devices": [], "virtuals": []}
+    await core.settings.import_config(file, take_access_settings=False)
+    assert ConfigStore.load(folder).data.flush_on_deactivate is False
+
+
 @pytest.mark.parametrize("broken", ["backup", "_write"])
 @pytest.mark.parametrize("action", ["import", "reset"])
 async def test_nothing_changes_when_the_disk_refuses(

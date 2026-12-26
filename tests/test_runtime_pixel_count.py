@@ -116,7 +116,9 @@ def test_shrinking_an_active_device_clears_its_old_segment(
     Device.activate(device)  # the buffer only; no sACN sender
     device._segments = [["v", 0, 3]]
     device.update_config({"pixel_count": 2})
+    device.turn_unused_pixels_black()
     device.clear_virtual_segments("v")
+    device.turn_unused_pixels_black()
 
     assert device._pixels is not None
     assert device._pixels.shape == (2, 3)

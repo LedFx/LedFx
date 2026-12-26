@@ -373,7 +373,7 @@ class Device(BaseRegistry, Generic[OutputT]):
         self._taking_back: asyncio.TimerHandle | None = None
         self._silence_start = None
         self._device_type = ""
-        # How many times clear_virtual_segments blacked out lit pixels, and
+        # How many times turn_unused_pixels_black blacked out lit pixels, and
         # how many of those the last frame sent by update_pixels included.
         self._blackouts = 0
         self._blackouts_sent = 0
@@ -1318,35 +1318,37 @@ class Device(BaseRegistry, Generic[OutputT]):
             self.invalidate_cached_props()
 
     def clear_virtual_segments(self, virtual_id):
-        new_segments = []
-        for segment in self._segments:
-            if segment[0] != virtual_id:
-                new_segments.append(segment)
-            else:
-                if (
-                    self._pixels is not None
-                    and self._context.settings.flush_on_deactivate
-                ):
-                    was_lit = self._pixels[segment[1] : segment[2] + 1].any()
-                    # A scalar fill: the buffer may already be resized to a
-                    # pixel count the old segment no longer fits.
-                    self._pixels[segment[1] : segment[2] + 1] = 0
-                    if was_lit:
-                        # Counted after the zero fill, so a frame that reads
-                        # this count already holds the black pixels.
-                        self._blackouts += 1
-        self._segments = new_segments
+        """Its pixels stay as they are until turn_unused_pixels_black: another
+        virtual may be about to take them."""
+        self._segments = [
+            segment for segment in self._segments if segment[0] != virtual_id
+        ]
 
         if self.priority_virtual and virtual_id == self.priority_virtual.id:
             self.invalidate_cached_props()
 
-    def flush_cleared_frame(self) -> None:
-        """Send one black frame for segments cleared since the last flush.
+    def turn_unused_pixels_black(self) -> None:
+        """With flush_on_deactivate, turn the pixels black that no virtual has.
+        The next frame shows it, or flush_cleared_frame when none follows."""
+        pixels = self._pixels
+        if pixels is None or not self._context.settings.flush_on_deactivate:
+            return
+        is_unused = np.ones(len(pixels), dtype=bool)
+        for _virtual_id, start, end in self._segments:
+            is_unused[start : end + 1] = False
+        if pixels[is_unused].any():
+            pixels[is_unused] = 0
+            # Counted after the zero fill, so a frame that reads this count
+            # already holds the black pixels.
+            self._blackouts += 1
 
-        Call before deactivating a device no active virtual uses: with
-        flush_on_deactivate, clear_virtual_segments only zeroes the buffer,
-        and no renderer is left to send it. A virtual whose clear_frame
-        already flushed black leaves nothing unsent.
+    def flush_cleared_frame(self) -> None:
+        """Send one black frame for pixels turned black since the last flush.
+
+        Call before deactivating a device no active virtual uses:
+        turn_unused_pixels_black only zeroes the buffer, and no renderer is
+        left to send it. A virtual whose clear_frame already flushed black
+        leaves nothing unsent.
         """
         if self._blackouts_sent == self._blackouts:
             return

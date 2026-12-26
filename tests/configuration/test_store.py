@@ -50,6 +50,30 @@ def test_missing_file_creates_defaults(tmp_path: Path) -> None:
     assert on_disk["configuration_version"] == "2.3.6"
 
 
+def test_lights_go_dark_when_they_stop_on_a_new_installation(tmp_path: Path) -> None:
+    assert ConfigStore.load(str(tmp_path)).data.flush_on_deactivate is True
+    # And after a restart.
+    assert ConfigStore.load(str(tmp_path)).data.flush_on_deactivate is True
+
+
+@pytest.mark.parametrize("version", [{}, {"schema_version": CURRENT_SCHEMA_VERSION}])
+@pytest.mark.parametrize("setting", [{}, {"flush_on_deactivate": False}])
+def test_who_updates_keeps_what_the_lights_do_when_they_stop(
+    tmp_path: Path, version: dict[str, object], setting: dict[str, object]
+) -> None:
+    _write(tmp_path, {"port": 1234, **version, **setting})
+    store = ConfigStore.load(str(tmp_path))
+    assert store.error is None and store.data.port == 1234
+    assert store.data.flush_on_deactivate is False
+
+
+def test_without_a_readable_config_ledfx_runs_as_a_new_installation(
+    tmp_path: Path,
+) -> None:
+    _write(tmp_path, "{not json")
+    assert ConfigStore.load(str(tmp_path)).data.flush_on_deactivate is True
+
+
 def test_saved_file_keeps_legacy_version_marker_for_downgrades(tmp_path: Path) -> None:
     # Pre-overhaul builds must see configuration_version 2.3.6.
     _write(tmp_path, {"schema_version": CURRENT_SCHEMA_VERSION, "port": 1})
