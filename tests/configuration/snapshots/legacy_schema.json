@@ -4041,7 +4041,7 @@
    "id": "drop_pulse",
    "name": "Drop Pulse",
    "category": "Classic",
-   "uses_melbank_range": false,
+   "uses_melbank_range": true,
    "advanced_keys": [
     "diag"
    ]
