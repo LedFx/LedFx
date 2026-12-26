@@ -37094,16 +37094,12 @@
             "type": "string"
           },
           "tags": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Comma-separated",
-            "title": "Tags"
+            "description": "Words to sort and find scenes by",
+            "items": {
+              "type": "string"
+            },
+            "title": "Tags",
+            "type": "array"
           },
           "virtuals": {
             "items": {
@@ -37181,16 +37177,15 @@
             "type": "string"
           },
           "tags": {
-            "anyOf": [
-              {
-                "maxLength": 8192,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Tags"
+            "items": {
+              "maxLength": 128,
+              "minLength": 1,
+              "pattern": "^[^,]+$",
+              "type": "string"
+            },
+            "maxItems": 100,
+            "title": "Tags",
+            "type": "array"
           },
           "virtual_ids": {
             "anyOf": [
@@ -37789,16 +37784,15 @@
             "type": "string"
           },
           "tags": {
-            "anyOf": [
-              {
-                "maxLength": 8192,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Tags"
+            "items": {
+              "maxLength": 128,
+              "minLength": 1,
+              "pattern": "^[^,]+$",
+              "type": "string"
+            },
+            "maxItems": 100,
+            "title": "Tags",
+            "type": "array"
           },
           "virtuals": {
             "items": {
@@ -37863,16 +37857,15 @@
             "type": "string"
           },
           "tags": {
-            "anyOf": [
-              {
-                "maxLength": 8192,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Tags"
+            "items": {
+              "maxLength": 128,
+              "minLength": 1,
+              "pattern": "^[^,]+$",
+              "type": "string"
+            },
+            "maxItems": 100,
+            "title": "Tags",
+            "type": "array"
           },
           "virtuals": {
             "items": {

@@ -171,7 +171,7 @@ async def test_an_invisible_character_inside_a_name_stays(
 @pytest.mark.parametrize(
     ("path", "change"),
     [
-        ("/scenes/scn_party00000", {"tags": "loud"}),
+        ("/scenes/scn_party00000", {"tags": ["loud"]}),
         ("/playlists/pls_n1ght00000", {"mode": "shuffle"}),
         ("/pad-sets/ven_stage00000", {"dmx_paused": True}),
         ("/effects/rainbow/presets/slow", {"config": {"speed": 1.0}}),

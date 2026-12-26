@@ -54,7 +54,7 @@ class SceneJson(TypedDict):
     id: str
     name: str
     image: str
-    tags: str | None
+    tags: list[str]
     active: bool
     virtuals: list[EntryJson]
 
@@ -153,7 +153,7 @@ async def test_a_scene_shows_what_each_light_gets(v2_client: Client) -> None:
     assert (scene["name"], scene["image"], scene["tags"]) == (
         "Party",
         "cake.png",
-        "a,b",
+        ["a", "b"],
     )
     [entry] = scene["virtuals"]
     assert (entry["virtual_id"], entry["action"]) == (IDS.bird, "activate")
@@ -255,7 +255,12 @@ async def test_a_change_keeps_what_v2_does_not_show(v2_client: Client) -> None:
     await _change(v2_client, PARTY, name="Ball")
     await _change(v2_client, PARTY, virtuals=NO_ENTRIES)
     await _change(
-        v2_client, PARTY, name="Gala", image="x.png", tags=None, virtuals=NO_ENTRIES
+        v2_client,
+        PARTY,
+        name="Gala",
+        image="x.png",
+        tags=[],
+        virtuals=NO_ENTRIES,
     )
     resp = await v2_client.post(f"{S}/{PARTY}/snapshot", json={})
     assert resp.status == 200, await resp.text()
@@ -265,6 +270,58 @@ async def test_a_change_keeps_what_v2_does_not_show(v2_client: Client) -> None:
     assert scene.scene_midiactivate == "note 60"
     assert scene.scene_puturl == "http://example.invalid/hook"
     assert scene.scene_payload == "{}"
+
+
+@pytest.mark.parametrize(
+    ("stored", "shown"),
+    [(None, []), ("", []), (" a, b c,,\u00e9 ", ["a", "b c", "\u00e9"])],
+)
+async def test_tags_are_a_list(
+    v2_client: Client, stored: str | None, shown: list[str]
+) -> None:
+    """v1 and the classic page have them in one text, with commas."""
+    _stored(v2_client, PARTY).scene_tags = stored
+    assert (await _get(v2_client, PARTY))["tags"] == shown
+
+    await _change(v2_client, PARTY, name="Ball")
+    assert _stored(v2_client, PARTY).scene_tags == stored
+
+    changed = await _change(v2_client, PARTY, tags=["loud", " late night "])
+    assert changed["tags"] == ["loud", "late night"]
+    assert _stored(v2_client, PARTY).scene_tags == "loud,late night"
+
+
+@pytest.mark.parametrize(
+    "tags", [["x" * 200], ["a\tb"], [f"tag {number}" for number in range(101)]]
+)
+async def test_tags_that_api_v1_took_stay_when_something_else_changes(
+    v2_client: Client, tags: list[str]
+) -> None:
+    text = ",".join(tags)
+    _stored(v2_client, PARTY).scene_tags = text
+    assert (await _get(v2_client, PARTY))["tags"] == tags
+
+    changed = await _change(v2_client, PARTY, name="Ball")
+    assert (changed["name"], changed["tags"]) == ("Ball", tags)
+    assert _stored(v2_client, PARTY).scene_tags == text
+
+
+async def test_tags_are_trimmed_beside_a_setting_that_v2_would_refuse(
+    v2_client: Client,
+) -> None:
+    _stored(v2_client, PARTY).scene_image = "x" * 100_000
+    await _change(v2_client, PARTY, tags=[" late night "])
+    assert _stored(v2_client, PARTY).scene_tags == "late night"
+
+
+@pytest.mark.parametrize("tag", ["", "  ", "a,b", "a\nb", "a\u2028b", "x" * 129, None])
+async def test_a_tag_that_the_list_cannot_hold_is_refused(
+    v2_client: Client, tag: str | None
+) -> None:
+    resp = await v2_client.patch(f"{S}/{PARTY}", json={"tags": ["ok", tag]})
+    problem = await expect_problem(resp, 422, "validation")
+    assert problem["errors"][0]["loc"] == ["body", "tags", 1]
+    assert _stored(v2_client, PARTY).scene_tags == "a,b"
 
 
 async def test_a_name_in_use_is_a_conflict(v2_client: Client) -> None:
@@ -375,7 +432,7 @@ async def test_create_saves_the_current_look(v2_client: Client) -> None:
     assert resp.headers["Location"] == f"{S}/{created['id']}"
     assert (created["image"], created["tags"], created["active"]) == (
         "Wallpaper",
-        None,
+        [],
         True,
     )
     actions = {entry["virtual_id"]: entry["action"] for entry in created["virtuals"]}
@@ -512,11 +569,11 @@ async def test_create_can_save_the_look_of_some_lights(v2_client: Client) -> Non
 
 async def test_create_can_say_what_each_light_gets(v2_client: Client) -> None:
     entry = {"virtual_id": IDS.matrix, "action": "forceblack"}
-    body = {"name": "Dark", "image": "moon.png", "tags": "night", "virtuals": [entry]}
+    body = {"name": "Dark", "image": "moon.png", "tags": ["night"], "virtuals": [entry]}
     resp = await v2_client.post(S, json=body)
     created: SceneJson = await resp.json()
     assert created["virtuals"] == [entry]
-    assert (created["image"], created["tags"]) == ("moon.png", "night")
+    assert (created["image"], created["tags"]) == ("moon.png", ["night"])
 
 
 async def test_create_takes_one_way_to_name_the_lights(v2_client: Client) -> None:
