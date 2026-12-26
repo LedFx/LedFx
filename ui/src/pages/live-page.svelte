@@ -9,6 +9,7 @@
 	import LightsOffButton from '$lib/components/lights-off-button.svelte';
 	import LivePads from '$lib/components/live-pads.svelte';
 	import LiveTile from '$lib/components/live-tile.svelte';
+	import OwnPicture from '$lib/components/own-picture.svelte';
 	import Player from '$lib/components/player.svelte';
 	import ScenePicture from '$lib/components/scene-picture.svelte';
 	import SliderControl from '$lib/components/schema-form/slider-control.svelte';
@@ -73,9 +74,13 @@
 								start={() => togglePlaylist(ledfx, playlist.id)}
 								failure={m.player_failed()}
 							>
-								<span class="grid h-full place-content-center">
-									<ListMusicIcon class="size-8 text-muted-foreground" aria-hidden="true" />
-								</span>
+								<OwnPicture path={playlist.picture}>
+									{#snippet instead()}
+										<span class="grid h-full place-content-center">
+											<ListMusicIcon class="size-8 text-muted-foreground" aria-hidden="true" />
+										</span>
+									{/snippet}
+								</OwnPicture>
 							</LiveTile>
 						</li>
 					{/each}

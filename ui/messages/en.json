@@ -1161,7 +1161,7 @@
 	"player_stop": "Stop the playlist",
 	"playlist_card_every": "Every scene",
 	"playlist_card_every_shuffled": "Every scene, shuffled",
-	"playlist_card_picture_about": "It shows on the card of this playlist. The lights stay as they are.",
+	"playlist_card_picture_about": "It shows wherever this playlist does. The lights stay as they are.",
 	"playlist_card_picture_none": "Its scenes side by side",
 	"playlist_card_scenes": [
 		{
