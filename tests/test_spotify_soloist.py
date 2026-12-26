@@ -1,7 +1,7 @@
 """The Spotify integration follows Soloist, Spotify's speaker program (#3138)."""
 
 import asyncio
-from collections.abc import AsyncIterator, Callable
+from collections.abc import AsyncIterator
 from pathlib import Path
 from unittest.mock import MagicMock
 
@@ -28,6 +28,7 @@ from tests.test_utilities.fake_soloist import (
 )
 from tests.test_utilities.fake_web import png_bytes
 from tests.test_utilities.ports import port_of_its_own
+from tests.test_utilities.waiting import until
 
 # As older versions stored it: without a port.
 STORED: dict[str, object] = {
@@ -64,12 +65,6 @@ async def switched_on(core: MagicMock, port: int) -> Spotify:
     await core.integrations.update("spotify", {"name": "Spotify", "port": port})
     await core.integrations.set_active("spotify", True)
     return core.integrations.get_of_type("spotify", Spotify)
-
-
-async def until(condition: Callable[[], bool]) -> None:
-    async with asyncio.timeout(10):
-        while not condition():
-            await asyncio.sleep(0.005)
 
 
 def shown(core: MagicMock) -> TrackMetadata | None:

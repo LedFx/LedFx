@@ -15,9 +15,10 @@ from ledfx.effect_builder.screen import Shape
 from ledfx.events import LedFxShutdownEvent
 from ledfx.preview import PreviewKind, PreviewSampler
 from ledfx.virtuals import Virtual
-from tests.api_v2.live_client import LiveClient, greeted, until
+from tests.api_v2.live_client import LiveClient, greeted
 from tests.api_v2.virtuals_client import IDS, NO_DEVICE, NO_VIRTUAL, Client
 from tests.test_utilities.virtuals_core import deliver_events, running_core
+from tests.test_utilities.waiting import until
 
 PATH = "/api/v2/websocket"
 HEADER = struct.Struct("<BBHHHI")

@@ -1,7 +1,7 @@
 """A source that plays comes before one that is paused, whatever their ranks."""
 
 import asyncio
-from collections.abc import AsyncIterator, Callable
+from collections.abc import AsyncIterator
 from pathlib import Path
 from unittest.mock import MagicMock
 
@@ -11,6 +11,7 @@ from ledfx.nowplaying.models import TrackMetadata
 from ledfx.nowplaying.service import NowPlayingService
 from tests.test_utilities.fake_ledfx import fake_ledfx
 from tests.test_utilities.fake_web import png_bytes
+from tests.test_utilities.waiting import until
 
 PAUSE_COUNTS_AFTER_S = "ledfx.nowplaying.service.PAUSE_COUNTS_AFTER_S"
 
@@ -36,12 +37,6 @@ def tell(service: NowPlayingService, source: str, title: str, *, playing: bool) 
 def shown(service: NowPlayingService) -> str | None:
     metadata = service.get_current().metadata
     return None if metadata is None else metadata.title
-
-
-async def until(condition: Callable[[], bool]) -> None:
-    async with asyncio.timeout(5):
-        while not condition():
-            await asyncio.sleep(0.005)
 
 
 async def test_what_plays_shows_once_the_other_is_paused(

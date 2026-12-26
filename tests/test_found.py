@@ -55,6 +55,7 @@ from tests.test_utilities.fake_mdns import Advertised, FakeMdns, resolve_only
 from tests.test_utilities.fake_midi import midi_ports
 from tests.test_utilities.fake_openrgb import FakeOpenRGB, ServerDevice
 from tests.test_utilities.fake_udp_network import FakeUdpNetwork
+from tests.test_utilities.waiting import until
 from tests.v1_golden.harness import build_app
 
 # Every address is loopback: no test here may reach a device.
@@ -143,12 +144,6 @@ async def core(
         yield core
         core.found.stop()
         await network.mdns.until_closed()
-
-
-async def until(happened: Callable[[], object]) -> None:
-    async with asyncio.timeout(5):
-        while not happened():
-            await asyncio.sleep(0.005)
 
 
 async def searched(core: MagicMock) -> dict[str, FoundDevice]:

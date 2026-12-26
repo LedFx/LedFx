@@ -24,8 +24,8 @@ from tests.test_utilities.device_output import (
     reason_offline,
     settle,
     use_fast_retries,
-    wait_until,
 )
+from tests.test_utilities.waiting import until
 
 
 class FakeBulb:
@@ -188,7 +188,7 @@ async def test_a_bulb_is_not_asked_to_store_the_color_of_a_frame() -> None:
         # 0x41 shows a color, 0x31 also stores it. Then red, green, blue, two
         # whites, 0xF0 for the colors alone, and the end.
         show_color = with_checksum(bytes([0x41, 10, 20, 30, 0, 0, 0xF0, 0x0F]))
-        await wait_until(lambda: show_color in bulb.messages)
+        await until(lambda: show_color in bulb.messages)
         await device.async_shutdown()
     server.close()
     assert not [message for message in bulb.messages if message[0] == 0x31]
@@ -285,14 +285,14 @@ async def test_zengge_does_not_send_to_the_bulb_of_another_device(
         assert device.online  # LedFx doesn't know which one its own is
         device.hardware_id = "dc4f22e6462e"
         device.leave_anothers_light()
-        await wait_until(lambda: bulbs.bulbs[0].calls == ["on", "close"])
+        await until(lambda: bulbs.bulbs[0].calls == ["on", "close"])
         assert reason_offline(device) == (
             "The light of another device answers at this address."
         )
         await asyncio.sleep(0.2)
         assert len(bulbs.bulbs) == 1
         lights.is_the_light_of_another = False
-        await wait_until(lambda: len(bulbs.bulbs) == 2)
+        await until(lambda: len(bulbs.bulbs) == 2)
         await settle(device)
     await device.async_shutdown()
 

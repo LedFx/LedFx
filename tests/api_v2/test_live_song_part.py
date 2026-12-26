@@ -10,7 +10,8 @@ import pytest
 from ledfx.api.v2.live import close, song_part
 from ledfx.effects.audio import SECTION_BUILDUP, SECTION_DROP, SongSection
 from ledfx.song_parts import SongParts
-from tests.api_v2.live_client import Json, LiveServer, serve_live, until
+from tests.api_v2.live_client import Json, LiveServer, serve_live
+from tests.test_utilities.waiting import until
 from tests.test_utilities.websocket_server import make_core
 
 
