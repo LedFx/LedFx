@@ -141,9 +141,10 @@
 		</p>
 	{/if}
 
+	<!-- When what stays at the top grows, the browser would scroll along, and so put it over the rest. -->
 	<div
 		bind:this={panels}
-		class="grid gap-2 lg:grid-cols-[minmax(0,1fr)_22rem] lg:gap-6 xl:grid-cols-[minmax(0,1fr)_25rem]"
+		class="grid gap-2 max-lg:[overflow-anchor:none] lg:grid-cols-[minmax(0,1fr)_22rem] lg:gap-6 xl:grid-cols-[minmax(0,1fr)_25rem]"
 	>
 		<div class="contents lg:block">
 			<!-- The preview stays in sight while you scroll through the settings on a phone. -->
