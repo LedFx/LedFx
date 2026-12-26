@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { tick } from 'svelte';
+	import { MediaQuery } from 'svelte/reactivity';
 	import SlidersIcon from '@lucide/svelte/icons/sliders-horizontal';
 	import WandIcon from '@lucide/svelte/icons/wand-sparkles';
 	import { type VirtualId } from '$lib/api/types';
@@ -52,13 +53,28 @@
 		{ key: 'effects', label: m.shared_effects() },
 		{ key: 'settings', label: m.light_page_settings() }
 	] as const;
-	let panel = $state<(typeof PANELS)[number]['key']>('effects');
+	type Panel = (typeof PANELS)[number]['key'];
+	let panel = $state<Panel>('effects');
+	const oneAtATime = new MediaQuery('width < 64rem');
+	let panels = $state<HTMLElement>();
+	/** How far the page was scrolled in the effects, for whoever comes back to try the next one. */
+	let placeInEffects = 0;
+
+	async function show(next: Panel) {
+		if (next === panel) return;
+		if (next === 'settings') placeInEffects = window.scrollY;
+		panel = next;
+		await tick();
+		if (!oneAtATime.current || !panels) return;
+		const start = window.scrollY + panels.getBoundingClientRect().top;
+		// Never further down than it was: the page's header stays in sight if it was.
+		window.scrollTo(0, next === 'effects' ? placeInEffects : Math.min(window.scrollY, start));
+	}
 
 	let settings = $state<HTMLElement>();
 	async function goToSettings() {
-		panel = 'settings';
-		await tick();
-		settings?.focus();
+		await show('settings');
+		settings?.focus({ preventScroll: oneAtATime.current });
 	}
 
 	async function start(type: string) {
@@ -68,7 +84,7 @@
 			async () => tellSwitchedOff(ledfx, await ledfx.api.startEffect(id, type))
 		);
 		starting = undefined;
-		if (started) panel = 'settings';
+		if (started) await show('settings');
 	}
 </script>
 
@@ -126,6 +142,7 @@
 	{/if}
 
 	<div
+		bind:this={panels}
 		class="grid gap-2 lg:grid-cols-[minmax(0,1fr)_22rem] lg:gap-6 xl:grid-cols-[minmax(0,1fr)_25rem]"
 	>
 		<div class="contents lg:block">
@@ -137,7 +154,7 @@
 				<DraftNote {light} />
 				<FrameRate light={id} />
 				<Switcher
-					bind:value={panel}
+					bind:value={() => panel, show}
 					label={m.light_page_show()}
 					options={PANELS}
 					class="mt-3 lg:hidden"

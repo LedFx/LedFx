@@ -1,4 +1,5 @@
 // A page wider than the screen has its navigation out of sight.
+import type { Locator } from '@playwright/test';
 import { expect, lights, read, SHELF, test } from './fixtures/ledfx';
 import { play } from './fixtures/now-playing';
 import { everyPage, wider } from './fixtures/pages';
@@ -21,6 +22,36 @@ test('every entry of the menu fits, with its name in full', async ({ page }) => 
 		).toBeLessThanOrEqual(0);
 	}
 	expect(right).toBeLessThanOrEqual(320);
+});
+
+test('the settings open at their start, and the effects where you left them', async ({
+	page,
+	request
+}) => {
+	await page.goto(`/#/lights/${SHELF}`);
+	const show = page.getByRole('group', { name: 'Show' });
+	const effect = page.getByRole('button', { name: 'Water', exact: true });
+	const settings = page.getByRole('region', { name: 'Settings' });
+	const title = settings.getByRole('heading', { name: 'Water' });
+	/** The preview and the switcher stay at the top, over what is scrolled under them. */
+	const underSwitcher = async (what: Locator) => {
+		const { y, height } = (await show.boundingBox())!;
+		return (await what.boundingBox())!.y - y - height;
+	};
+
+	await effect.click();
+	await expect(title).toBeInViewport();
+	expect(await underSwitcher(title)).toBeGreaterThan(0);
+
+	await page.evaluate(() => scrollBy(0, 300));
+	await show.getByRole('button', { name: 'Effects' }).click();
+	await expect(effect).toBeInViewport();
+	expect(await underSwitcher(effect)).toBeGreaterThan(0);
+
+	await show.getByRole('button', { name: 'Settings' }).click();
+	await expect(title).toBeInViewport();
+	expect(await underSwitcher(title)).toBeGreaterThan(0);
+	await request.put(`/api/v2/virtuals/${SHELF}/effect`, { data: { type: 'rainbow' } });
 });
 
 test('no page is wider than a phone, whatever things are called', async ({ page, request }) => {
