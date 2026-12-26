@@ -14,9 +14,7 @@ import sys
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-# If extensions (or modules to document with autodoc) are in another directory,
-# add these directories to sys.path here. If the directory is relative to the
-# documentation root, use os.path.abspath to make it absolute, like shown here.
+# For the name and version in ledfx/consts.py: LedFx itself isn't installed.
 
 sys.path.insert(0, os.path.abspath(".."))
 
@@ -27,21 +25,9 @@ if TYPE_CHECKING:
 
 # -- Project information -----------------------------------------------------
 
-PROJECT_PACKAGE_NAME = PROJECT_NAME
 PROJECT_COPYRIGHT = (
     f" 2018-{datetime.datetime.now().astimezone().year}, {PROJECT_AUTHOR}"
 )
-PROJECT_SHORT_DESCRIPTION = "LedFx is an open-source effect controller"
-PROJECT_LONG_DESCRIPTION = (
-    "LedFx is an open-source effect controller "
-    "designed to synchronize reactive effects across "
-    "various networked devices."
-)
-PROJECT_GITHUB_USERNAME = "LedFx"
-PROJECT_GITHUB_REPOSITORY = "LedFx"
-PROJECT_GITHUB_BRANCH = "main"
-PROJECT_GITHUB_PATH = f"{PROJECT_GITHUB_USERNAME}/{PROJECT_GITHUB_REPOSITORY}"
-PROJECT_GITHUB_URL = f"https://github.com/{PROJECT_GITHUB_PATH}"
 
 project = f"{PROJECT_NAME}"
 author = f"{PROJECT_AUTHOR}"
@@ -59,10 +45,7 @@ version = PROJECT_VERSION
 # extensions coming with Sphinx (named 'sphinx.ext.*') or your custom
 # ones.
 extensions = [
-    "sphinx.ext.autodoc",
     "sphinx.ext.githubpages",
-    "sphinxcontrib.httpdomain",
-    "sphinx_toolbox.collapse",
     "sphinx_copybutton",
     "sphinx_design",
     "myst_parser",
@@ -186,76 +169,6 @@ html_extra_path = ["../installer/install.sh"]
 
 html_show_sourcelink = False
 
-# -- Options for HTMLHelp output ---------------------------------------------
-
-# Output file base name for HTML help builder.
-htmlhelp_basename = f"{PROJECT_PACKAGE_NAME}doc"
-
-
-# -- Options for LaTeX output ------------------------------------------------
-
-latex_elements = {
-    # The paper size ('letterpaper' or 'a4paper').
-    #
-    # 'papersize': 'letterpaper',
-    # The font size ('10pt', '11pt' or '12pt').
-    #
-    # 'pointsize': '10pt',
-    # Additional stuff for the LaTeX preamble.
-    #
-    # 'preamble': '',
-    # Latex figure (float) alignment
-    #
-    # 'figure_align': 'htbp',
-}
-
-# Grouping the document tree into LaTeX files. List of tuples
-# (source start file, target name, title,
-#  author, LaTeX theme [manual, howto]).
-latex_documents = [
-    (
-        master_doc,
-        f"{PROJECT_PACKAGE_NAME}.tex",
-        f"{PROJECT_NAME} Documentation",
-        PROJECT_AUTHOR,
-        "manual",
-    ),
-]
-
-
-# -- Options for manual page output ------------------------------------------
-
-# One entry per manual page. List of tuples
-# (source start file, name, description, authors, manual section).
-man_pages = [
-    (
-        master_doc,
-        PROJECT_PACKAGE_NAME.lower(),
-        f"{PROJECT_NAME} Documentation",
-        [PROJECT_AUTHOR],
-        1,
-    )
-]
-
-
-# -- Options for Texinfo output ----------------------------------------------
-
-# Grouping the document tree into Texinfo files. List of tuples
-# (source start file, target name, title, author,
-#  dir menu entry, description, category)
-texinfo_documents = [
-    (
-        master_doc,
-        PROJECT_PACKAGE_NAME,
-        f"{PROJECT_NAME} Documentation",
-        PROJECT_AUTHOR,
-        PROJECT_NAME,
-        PROJECT_SHORT_DESCRIPTION,
-        "Miscellaneous",
-    ),
-]
-
-
 # -- Extension configuration -------------------------------------------------
 
 # -- Options for myst_parser -------------------------------------------------
@@ -272,7 +185,6 @@ myst_enable_extensions = [
     "linkify",
     "substitution",
     "tasklist",
-    "colon_fence",
 ]
 
 myst_heading_anchors = 3
