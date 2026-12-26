@@ -13,6 +13,7 @@ test('make a set of pads, color its lights, change its pads, size and lights, an
 	await page.getByRole('button', { name: 'New set of pads' }).click();
 	const dialog = page.getByRole('dialog');
 	await dialog.getByRole('textbox', { name: 'Name' }).fill('Stage');
+	await expect(dialog).toContainText('A set of pads needs at least one light.');
 	const offered = await dialog.locator('fieldset label span.truncate').allTextContents();
 	expect(offered).toEqual(offered.toSorted((a, b) => a.localeCompare(b)));
 	await dialog.getByRole('checkbox', { name: 'Shelf strip' }).click();

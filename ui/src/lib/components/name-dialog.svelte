@@ -18,7 +18,8 @@
 		noteOn?: (name: string) => string | undefined;
 		/** Names that can't be used again. */
 		taken?: string[];
-		canSave?: boolean;
+		/** Why it can't be saved yet, once it has a name. */
+		missing?: string;
 		/** An empty name means something too, such as "as it was". */
 		optional?: boolean;
 		maxlength?: number;
@@ -37,7 +38,7 @@
 		initial = '',
 		noteOn,
 		taken = [],
-		canSave = true,
+		missing,
 		optional = false,
 		maxlength,
 		action = m.action_save(),
@@ -56,7 +57,11 @@
 	/** From "Save" until it has faded: what is saved meanwhile has this very name. */
 	let saved = $state<string>();
 	const isTaken = $derived(name !== saved && taken.some((each) => isSameName(each, name)));
-	const note = $derived(isTaken ? m.shared_name_taken() : noteOn?.(name.trim()));
+	const note = $derived.by(() => {
+		if (isTaken) return m.shared_name_taken();
+		if (missing && name.trim()) return missing;
+		return noteOn?.(name.trim());
+	});
 
 	async function submit(event: SubmitEvent) {
 		event.preventDefault();
@@ -105,7 +110,10 @@
 				<Button
 					type="submit"
 					size="lg"
-					disabled={submission.busy || !canSave || isTaken || (!optional && name.trim() === '')}
+					disabled={submission.busy ||
+						Boolean(missing) ||
+						isTaken ||
+						(!optional && name.trim() === '')}
 				>
 					{submission.busy
 						? m.action_saving()

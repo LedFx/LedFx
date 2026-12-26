@@ -17,7 +17,9 @@ test('make a playlist, set its times, play it, skip, pause and remove it', async
 	const dialog = page.getByRole('dialog');
 	await dialog.getByRole('textbox', { name: 'Name' }).fill('Friday');
 	await expect(dialog.getByRole('button', { name: 'Save' })).toBeDisabled();
+	await expect(dialog.getByRole('status')).toHaveText('A playlist needs at least one scene.');
 	await dialog.getByRole('checkbox', { name: 'Calm' }).click();
+	await expect(dialog.getByRole('status')).toBeEmpty();
 	await dialog.getByRole('checkbox', { name: 'Party' }).click();
 	await dialog.getByRole('button', { name: 'Save' }).click();
 	await expect(page.getByRole('heading', { name: 'Friday', level: 1 })).toBeVisible();

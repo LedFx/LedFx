@@ -27,5 +27,6 @@
 	legend={m.shared_lights()}
 	items={ledfx.virtuals}
 	noteOn={({ id }) => ledfx.venueOf(id)?.name ?? ''}
+	none={m.new_venue_none()}
 	{save}
 />

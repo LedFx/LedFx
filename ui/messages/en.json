@@ -1025,6 +1025,7 @@
 	"new_light_how": "How should they play?",
 	"new_light_line": "As one long strip",
 	"new_light_line_about": "The effect runs on from one device to the next.",
+	"new_light_none": "A light needs at least one device.",
 	"new_light_picture": "As one picture",
 	"new_light_picture_about": "For a matrix, or strips side by side. Next, you show LedFx where the LEDs are.",
 	"new_playlist_about": "Plays scenes one after another, 30 seconds each until you change it.",
@@ -1038,7 +1039,9 @@
 			}
 		}
 	],
+	"new_playlist_none": "A playlist needs at least one scene.",
 	"new_venue_about": "Lights that you give a color together. A light is in one set of pads at most, and leaves the one it is in.",
+	"new_venue_none": "A set of pads needs at least one light.",
 	"not_found_about": "What was here may have been removed, or the link may be from an older LedFx.",
 	"not_found_heading": "There is nothing here",
 	"not_found_title": "Not found",
@@ -1373,6 +1376,7 @@
 	"save_form_discard": "Discard",
 	"save_scene_about": "Keeps what these lights do now. Starting the scene leaves the other lights alone.",
 	"save_scene_change": "Change “{name}”",
+	"save_scene_none": "A scene needs at least one light.",
 	"save_scene_saved": "“{name}” is saved",
 	"scene_card_change_more": "Change to what’s on now…",
 	"scene_card_missed": "“{name}” started, but not everywhere",
