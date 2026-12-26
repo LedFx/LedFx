@@ -613,13 +613,21 @@ class AudioService:
                 name=name_for_people(chosen.full_name),
                 other=name_for_people(active.full_name),
             )
-        # It didn't open, or it came back and LedFx hasn't tried it yet.
         if active is None:
             return Message(
                 "audio_input_not_used",
                 "{name} is available, but LedFx doesn't listen to it.",
                 name=name_for_people(chosen.full_name),
             )
+        source = self._source
+        if source is not None and source.refused_input_id == chosen.id:
+            return Message(
+                "audio_input_refused_uses_another",
+                "LedFx couldn't open {name}, so it listens to {other}.",
+                name=name_for_people(chosen.full_name),
+                other=name_for_people(active.full_name),
+            )
+        # It came back, and LedFx hasn't tried it yet.
         return Message(
             "audio_input_not_used_uses_another",
             "{name} is available, but LedFx listens to {other}.",

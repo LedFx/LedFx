@@ -19,6 +19,7 @@
 	"audio_input_not_sendspin": "LedFx uses only Sendspin inputs here. Choose one of them.",
 	"audio_input_not_used": "{name} is available, but LedFx doesn't listen to it.",
 	"audio_input_not_used_uses_another": "{name} is available, but LedFx listens to {other}.",
+	"audio_input_refused_uses_another": "LedFx couldn't open {name}, so it listens to {other}.",
 	"audio_inputs_missing": "LedFx found no audio input.",
 	"audio_inputs_not_listed": "LedFx could not list the sound inputs.",
 	"audio_server_exists": "{kind} server '{id}' already exists",
