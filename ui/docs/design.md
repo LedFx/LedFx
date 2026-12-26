@@ -193,6 +193,7 @@ v2 websocket ──► notices ──► which part of the store is stale → re
 - **After each connect:** subscribe to the changes, wait for LedFx's `ok`, then read everything. Nothing can fall between (`docs/api_v2.md`,
   "The websocket"). It is the same after a restart (1012) and an overflow (1013).
 - **A connection that died without a close**, as when a phone slept, is noticed: after 30 s without a message, and at once when the page shows again or the browser says it is online, `live-socket.ts` asks for something, and drops the connection without an answer in 5 s. A hidden page runs no timer for it.
+- **After an update of LedFx** the page is still the one of the old version. When LedFx comes back with another version or commit than it had when the page began, the page loads itself again, once. With something unsaved, a banner asks for it instead (`reload-notice.svelte`).
 - **Reconnect** after 0.5 s, doubling to 10 s, without end. The UI stays, marked *Reconnecting*, with its controls off.
 - **Edits** go into a draft at once, so a slider never jumps back. One request runs at a time; changes made meanwhile merge into the next.
   Only changed keys are sent (`PATCH`), because v2 refuses a whole config with an old out-of-range value in it. When a request is
