@@ -122,3 +122,23 @@ test('no page is wider than a phone, whatever song plays', async ({ page, reques
 	await request.delete(`/api/v2/integrations/${id}`);
 	await removeScene(request, scene_id);
 });
+
+test('a long name in the title of a dialog leaves the button to close it free', async ({
+	page,
+	request
+}) => {
+	const name = `Freitagabend mit allen Lichtern und ${'x'.repeat(40)}`;
+	const id = await addScene(request, name, SHELF, 'rainbow');
+	await page.goto('/#/scenes');
+	await page.getByRole('button', { name: `More for “${name}”` }).tap();
+	await page.getByRole('menuitem', { name: 'Remove…' }).tap();
+	const dialog = page.getByRole('dialog');
+	const words = await dialog.getByRole('heading').evaluate((title) => {
+		const range = document.createRange();
+		range.selectNodeContents(title);
+		return Math.max(...[...range.getClientRects()].map(({ right }) => right));
+	});
+	const close = (await dialog.getByRole('button', { name: 'Close' }).boundingBox())!;
+	expect(words).toBeLessThanOrEqual(close.x);
+	await removeScene(request, id);
+});

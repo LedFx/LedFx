@@ -1,12 +1,15 @@
 <!-- The settings of a light's running effect. Make a new one ({#key}) for another effect. -->
 <script lang="ts">
 	import { untrack } from 'svelte';
+	import { ParaglideMessage } from '@inlang/paraglide-js-svelte';
 	import CopyIcon from '@lucide/svelte/icons/copy';
 	import { toast } from 'svelte-sonner';
 	import { ApiError } from '$lib/api/errors';
 	import type { Effect, Virtual } from '$lib/api/types';
 	import { Button } from '$lib/components/ui/button';
+	import { rowsOf } from '$lib/layout/layout';
 	import { m } from '$lib/paraglide/messages.js';
+	import { href } from '$lib/router.svelte';
 	import { Draft } from '$lib/state/draft.svelte';
 	import { useLedFx } from '$lib/state/ledfx.svelte';
 	import CopyEffect from './copy-effect.svelte';
@@ -41,6 +44,11 @@
 		}
 	});
 	const values = $derived(draft.over(effect.config));
+
+	/** A matrix that somebody added by hand is a strip to LedFx until its LEDs are placed. */
+	const lacksRows = $derived(
+		info?.usesRows && rowsOf(light) === 1 && light.config.mapping !== 'copy'
+	);
 </script>
 
 <div class="mb-1 flex items-center justify-between gap-2">
@@ -62,6 +70,17 @@
 {/if}
 {#if info}
 	{#if info.summary}<p class="mb-3 text-sm text-muted-foreground">{info.summary}</p>{/if}
+	{#if lacksRows}
+		<p class="mb-3 text-sm">
+			<ParaglideMessage message={m.effect_settings_one_row}>
+				{#snippet link({ children })}
+					<a href={href({ name: 'light-layout', id: light.id })} class="text-link">
+						{@render children?.()}
+					</a>
+				{/snippet}
+			</ParaglideMessage>
+		</p>
+	{/if}
 	<div class="mb-4 border-b pb-4">
 		<PresetPicker
 			light={light.id}
