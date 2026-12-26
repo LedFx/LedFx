@@ -77,6 +77,7 @@ A device opens an output, an object with `send()` and `close()`. LedFx decides w
 
 - `NativePacketDevice` (UDP packets from ledfx-senders): `_make_sender()`
 - `NetworkedDevice` (anything else with an address): `_connect_to()`
+- `AddressLookupDevice` (one that may do without an address, such as E1.31 with multicast): `_address()`, `_address_settings()`, `_connect_to()` and `_connect_without_address()`
 - `SerialDevice`: `_make_output()`
 - `Device`: `_connect()`
 
