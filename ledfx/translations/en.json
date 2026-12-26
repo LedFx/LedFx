@@ -2132,6 +2132,7 @@
 	"sound_port_used_by_device": "{address} sends sound to WLEDs on port {port} too, so the lights jump between the two.",
 	"sound_port_used_by_integration": "\"{name}\" sends sound to WLEDs on port {port} too, so the lights jump between the two.",
 	"sound_port_used_on_computer": "Something else on this computer sends sound to WLEDs on port {port} too, so the lights jump between the two.",
+	"sound_server_not_reached": "The sound server at {address} can't be reached. Check that it is on, and that its address is right.",
 	"sound_system_not_answering": "This computer's sound system doesn't answer, so LedFx can't list the sound inputs.",
 	"sound_too_fast": "Sound comes faster than it is played: LedFx leaves some out",
 	"spi_bus_1_turned_off": "SPI bus 1 is turned off. On a Raspberry Pi, add dtoverlay=spi1-1cs to /boot/firmware/config.txt and restart it.",

@@ -19,9 +19,10 @@ from unittest.mock import MagicMock, patch
 import numpy as np
 import pytest
 
+from ledfx.messages import Message, Told
 from ledfx.snapcast import protocol
 from ledfx.snapcast.protocol import MessageType
-from ledfx.snapcast.stream import SnapcastAudioStream, _LedFx
+from ledfx.snapcast.stream import SnapcastAudioStream, SnapcastServerDict, _LedFx
 from tests.test_utilities.flac_streams import BLOCK, flac_stream
 
 RATE = 48000
@@ -615,16 +616,39 @@ class TestSnapcastStream:
 
     def test_each_format_is_told(self) -> None:
         """What LedFx can't read, and that it can again."""
-        told: list[str | None] = []
+        told: list[Told | None] = []
         stream = SnapcastAudioStream(
-            {"host": "x"}, lambda *a: None, on_format=told.append
+            {"host": "x"}, lambda *a: None, on_problem=told.append
         )
         stream._on_codec_header("opus", b"OPUS")
         stream._on_codec_header("pcm", b"no wav")
         stream._on_codec_header("pcm", wav_header())
-        assert "opus" in (told[0] or "")
-        assert "header" in (told[1] or "")
+        assert "opus" in str(told[0])
+        assert "header" in str(told[1])
         assert told[2:] == [None]
+
+    def test_a_server_that_is_not_there_is_told_until_it_is(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.setattr(SnapcastAudioStream, "MAX_BACKOFF", 0.05)
+        told: list[Told | None] = []
+        with FakeSnapserver("pcm", wav_header(), []) as gone:
+            port = gone.port
+        config: SnapcastServerDict = {"host": "127.0.0.1", "port": port}
+        stream = SnapcastAudioStream(config, lambda *a: None, on_problem=told.append)
+        stream.start()
+        try:
+            wait_until(lambda: bool(told))
+            (problem,) = told
+            assert isinstance(problem, Message)
+            assert problem.key == "sound_server_not_reached"
+            assert problem.values == {"address": f"127.0.0.1:{port}"}
+            with FakeSnapserver("pcm", wav_header(), []) as server:
+                config["port"] = server.port
+                assert wait_until(lambda: told[-1] is None)
+                assert told.count(problem) == 1
+        finally:
+            stream.close()
 
     def test_unsupported_codec_reports_error(self):
         ledfx = SimpleNamespace(events=MagicMock())

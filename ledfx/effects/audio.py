@@ -1517,7 +1517,7 @@ class AudioInputSource:
                     instance_id=self._ledfx.config.instance_id,
                     ledfx=self._ledfx,
                     name=device["name"],
-                    on_format=self._note_stream_problem,
+                    on_problem=self._note_stream_problem,
                 )
                 # A missing server counts as silence until told otherwise.
                 self._silence_observer.report_source_unknown("snapcast_opened")
