@@ -93,6 +93,40 @@ test('one effect can keep its gradient, or always take the colors of the cover',
 	await request.put(effect, { data: { type: before.type, config: before.config } });
 });
 
+test('a light that shows the cover says so, and shows it in its settings', async ({
+	page,
+	request
+}) => {
+	const src = 'now_playing/now_playing.jpg';
+	const artwork = { src, hash: 'a1', gradients: {} };
+	await play(page, () => ({ track: {}, artwork }));
+	const image = await (
+		await request.get('/api/v2/images/thumbnail?src=builtin://skull.gif')
+	).body();
+	await page.route(/thumbnail\?.*now_playing/, (route) =>
+		route.fulfill({ body: image, contentType: 'image/webp' })
+	);
+	// LedFx gives the effect the file itself, which it shows nobody.
+	const effect = `/api/v2/virtuals/${PANEL}/effect`;
+	const before = await read(request, effect);
+	await request.put(effect, { data: { type: 'imagespin' } });
+	await page.route('**/api/v2/virtuals', async (route) => {
+		const answer = await route.fetch();
+		const lights = await answer.json();
+		const { config } = lights.find(({ id }: { id: string }) => id === PANEL).effect;
+		config.image_source = `/config/assets/${src}`;
+		await route.fulfill({ json: lights });
+	});
+	await page.goto(`/#/lights/${PANEL}`);
+	const picture = page.getByRole('button', { name: /^Picture/ });
+	await expect(picture).toHaveText('Cover of the song');
+	await expect
+		.poll(() => picture.locator('img').evaluate((img: HTMLImageElement) => img.naturalWidth))
+		.toBeGreaterThan(0);
+	await page.unrouteAll({ behavior: 'ignoreErrors' });
+	await request.put(effect, { data: { type: before.type, config: before.config } });
+});
+
 test('says where in the track the player is, without asking again', async ({ page, request }) => {
 	let track: object = { position_ms: 65_000, duration_ms: 225_000, is_playing: true };
 	let asked = 0;
