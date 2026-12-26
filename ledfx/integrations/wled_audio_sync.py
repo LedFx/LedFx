@@ -72,7 +72,6 @@ from ledfx.wled_sound import (
     WLED_SOUND_GROUP,
     WLED_SOUND_PORT,
     WledSound,
-    is_loud,
     is_wled_sound,
 )
 
@@ -941,7 +940,7 @@ class WledAudioSync(Integration):
         audio = self._audio
         if audio is None:
             return  # it is still subscribing
-        if is_loud(audio):
+        if audio.is_loud():
             self._sound.heard(self._ledfx.loop)
         packet = self._wled_sound.next_packet(audio)
         if packet is not None and self._may_send():

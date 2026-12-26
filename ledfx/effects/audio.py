@@ -2244,9 +2244,8 @@ class AudioInputSource:
 
         # Calculate the frequency domain from the filtered data and
         # force all zeros when below the volume threshold
-        volume = self._volume_filter.value
-        self._silence_observer.report_volume(volume)
-        if volume is not None and volume > self._config.min_volume:
+        self._silence_observer.report_volume(self._volume_filter.value)
+        if self.is_loud():
             self._processed_audio_sample = self._raw_audio_sample
 
             # Perform a pre-emphasis to balance the highs and lows
@@ -2316,6 +2315,11 @@ class AudioInputSource:
         if filtered:
             return self._volume_filter.value
         return self._volume
+
+    def is_loud(self) -> bool:
+        """Whether this block counts as sound: it is louder than min_volume."""
+        volume = self.volume()
+        return volume is not None and volume > self.min_volume
 
 
 # Centre of aubio's tempo prior for each tempo_range choice, in bpm. "auto"
@@ -2929,7 +2933,9 @@ class AudioAnalysisSource(AudioInputSource):
     @cache  # noqa: B019
     def onset(self):
         try:
-            return bool(self._onset(self.audio_sample(raw=True))[0])
+            # It hears the quiet blocks too, to know the music when it is back.
+            hit = bool(self._onset(self.audio_sample(raw=True))[0])
+            return hit and self.is_loud()
         except ValueError as e:
             _LOGGER.warning("%s", e)
             return 0
@@ -2996,15 +3002,17 @@ class AudioAnalysisSource(AudioInputSource):
 
     def _read_drums(self) -> aubio.drums | None:
         """The drums detector after this frame's step, or None if the step
-        failed. The first read starts the detector."""
+        failed or the frame counts as silence, which the detector hears too.
+        The first read starts the detector."""
         if self._drums is None:
             self._build_drums()
         self._drums_idle_frames = 0
-        return self._drums if self._drums_step() else None
+        return self._drums if self._drums_step() and self.is_loud() else None
 
     def drums(self) -> np.ndarray:
         """This frame's kick, snare and hi-hat hit strengths (0 for no hit),
-        then the three bands' continuous levels (about 1 when steady)."""
+        then the three bands' continuous levels (about 1 when steady). All 0
+        in silence."""
         drums = self._read_drums()
         if drums is None:
             return np.zeros(DRUMS_OUTPUTS, dtype=np.float32)
@@ -3062,8 +3070,7 @@ class AudioAnalysisSource(AudioInputSource):
         TEMPO_RESTART_SILENCE_S of silence the tracker is replaced by a new
         one. A shorter gap, a break in a song, keeps the beat it has found.
         """
-        volume = self._volume_filter.value
-        if volume is not None and volume > self._config.min_volume:
+        if self.is_loud():
             self._silent_frames = 0
             self._tempo_waiting = False
         else:
