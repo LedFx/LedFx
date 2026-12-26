@@ -48,8 +48,6 @@ def main() -> int:
     failed: list[str] = []
     for command, folder in STEPS:
         name = " ".join(command).replace(PYTHON, "python")
-        if command[:2] == ["npm", "ci"] and (UI / "node_modules").exists():
-            continue
         print(f"> {name}", flush=True)
         started = time.monotonic()
         try:

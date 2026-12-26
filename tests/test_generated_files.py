@@ -93,6 +93,16 @@ def test_a_forks_code_gets_nothing_to_take() -> None:
     assert steps["astral-sh/setup-uv"]["with"]["enable-cache"] == "false"
     assert "autofix-ci/action" in steps
 
+    # The token is gone by the time that the PR's own code runs.
+    with_token = [at for at, step in enumerate(job["steps"]) if "GH_TOKEN" in str(step)]
+    runs_the_prs = [
+        at
+        for at, step in enumerate(job["steps"])
+        if re.search("prek run|generated_files", step.get("run", ""))
+    ]
+    assert len(runs_the_prs) == 3
+    assert max(with_token) < min(runs_the_prs)
+
 
 @pytest.mark.parametrize(
     ("name", "touched"),

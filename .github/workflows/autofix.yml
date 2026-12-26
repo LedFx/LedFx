@@ -44,13 +44,13 @@ jobs:
       - uses: j178/prek-action@ffc18817213fd6a7359ef0c4a8f3bcbc1590bee2 # v3.1.2
         with:
           install-only: true
-      # Fixers modify files and exit non-zero; autofix.ci picks up the changes.
-      - run: prek run --all-files
-        continue-on-error: true
 
+      # Before anything of the PR runs: a hook of it could put another gh in the place
+      # of this one, which gets the token.
       - name: Does the PR touch what the generated files come from?
         id: sources
         if: github.event.pull_request.head.repo.full_name != github.repository
+        continue-on-error: true # the formatting goes on without it
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
@@ -67,6 +67,7 @@ jobs:
           package-manager-cache: false
       - name: Install system dependencies
         if: steps.sources.outputs.touched == 'true'
+        continue-on-error: true
         timeout-minutes: 5
         run: |
           # packages.microsoft.com answers 403 at times, failing apt-get update; nothing here installs from it.
@@ -75,6 +76,12 @@ jobs:
           sudo apt-get install -y gcc libatlas3-base portaudio19-dev
           # api:pull runs without a network, in a user namespace, which Ubuntu's AppArmor refuses by default.
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+
+      # From here on the PR's own code runs.
+      # Fixers modify files and exit non-zero; autofix.ci picks up the changes.
+      - run: prek run --all-files
+        continue-on-error: true
+
       # What can't be written, because the code has a mistake, stays as it is. CI's own
       # jobs say what is wrong.
       - name: Write the generated files
