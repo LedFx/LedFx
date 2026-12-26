@@ -4090,11 +4090,11 @@ export interface components {
          */
         ColorChannelsBody: {
             /** B */
-            b?: number;
+            b: number;
             /** G */
-            g?: number;
+            g: number;
             /** R */
-            r?: number;
+            r: number;
         };
         /**
          * ColorCreate
@@ -4138,7 +4138,7 @@ export interface components {
         ColorMappingBody: {
             /** Active */
             active?: boolean;
-            channels?: components["schemas"]["ColorChannelsBody"];
+            channels: components["schemas"]["ColorChannelsBody"];
             /** Name */
             name?: string | null;
             /** Pad set */
@@ -18106,13 +18106,13 @@ export interface components {
          */
         FixtureChannelsBody: {
             /** B */
-            b?: number;
+            b: number;
             /** Dimmer */
-            dimmer?: number;
+            dimmer: number;
             /** G */
-            g?: number;
+            g: number;
             /** R */
-            r?: number;
+            r: number;
         };
         /**
          * FixtureMapping
@@ -18148,7 +18148,7 @@ export interface components {
         FixtureMappingBody: {
             /** Active */
             active?: boolean;
-            channels?: components["schemas"]["FixtureChannelsBody"];
+            channels: components["schemas"]["FixtureChannelsBody"];
             /** Name */
             name?: string | null;
             /** Pad set */
@@ -22626,7 +22626,7 @@ export interface components {
          */
         TriggerChannelsBody: {
             /** Button */
-            button?: number;
+            button: number;
         };
         /**
          * TriggerMapping
@@ -22664,7 +22664,7 @@ export interface components {
         TriggerMappingBody: {
             /** Active */
             active?: boolean;
-            channels?: components["schemas"]["TriggerChannelsBody"];
+            channels: components["schemas"]["TriggerChannelsBody"];
             /** Name */
             name?: string | null;
             /** Off threshold */

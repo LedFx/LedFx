@@ -224,7 +224,10 @@ async def test_create(v2_client: Client) -> None:
     [
         ({"type": "laser"}, ["body"]),
         ({"channels": {"button": 513}}, ["body", "trigger", "channels", "button"]),
-        ({"channels": {"r": 1}}, ["body", "trigger", "channels", "r"]),
+        (
+            {"channels": {"button": 5, "r": 1}},
+            ["body", "trigger", "channels", "r"],
+        ),
         ({"channels": [1]}, ["body", "trigger", "channels"]),
         ({"pad_index": 256}, ["body", "trigger", "pad_index"]),
         ({"on_threshold": 90}, ["body", "trigger"]),
@@ -275,6 +278,31 @@ def test_patch_takes_every_setting_of_every_type_but_the_type() -> None:
     assert set(MappingChannelsUpdate.model_fields) == {
         name for body in channels for name in body.model_fields
     }
+
+
+@pytest.mark.parametrize(
+    ("body", "missing"),
+    [
+        ({"type": "trigger"}, [["channels"]]),
+        (
+            {"type": "color", "channels": {"r": 7}},
+            [["channels", "g"], ["channels", "b"]],
+        ),
+        (
+            {"type": "fixture", "channels": {"dimmer": 5}},
+            [["channels", "r"], ["channels", "g"], ["channels", "b"]],
+        ),
+    ],
+)
+async def test_every_channel_has_to_be_named(
+    v2_client: Client, body: dict[str, object], missing: list[list[str]]
+) -> None:
+    """A default would be another light's channel."""
+    resp = await v2_client.post(URL, json={**body, "virtual_id": IDS.bird})
+    problem = await expect_problem(resp, 422, "validation")
+    locs = [e["loc"] for e in problem["errors"] if e["type"] == "missing"]
+    found = [loc[loc.index("channels") :] for loc in locs]
+    assert found == missing
 
 
 async def test_every_type_names_its_channels(v2_client: Client) -> None:
@@ -473,7 +501,12 @@ async def test_a_stored_name_stays_when_something_else_changes(
 
 
 @pytest.mark.parametrize(
-    "mapping", [BUTTON, WASH, {"type": "color", "virtual_id": IDS.bird}]
+    "mapping",
+    [
+        BUTTON,
+        WASH,
+        {"type": "color", "channels": {"r": 1, "g": 2, "b": 3}, "virtual_id": IDS.bird},
+    ],
 )
 async def test_a_blank_name_is_none(
     v2_client: Client, mapping: dict[str, object]

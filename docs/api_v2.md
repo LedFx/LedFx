@@ -748,7 +748,7 @@ Behaviour worth knowing:
   whether a pause does anything.
 - A DMX input's mapping has an id that stays when it is replaced. Its `channels` have
   names: `button` for a `trigger`, `r`, `g` and `b` for a `color`, and `dimmer` too for a
-  `fixture`. A `PATCH` takes the settings that the mapping's type has. For another type,
+  `fixture`. A new one needs all of them. A `PATCH` takes the settings that the mapping's type has. For another type,
   `PUT` a mapping in its place.
 - A mapping that LedFx can't use, which v1 may have stored, shows as
   `{"type": "unusable", "id": "…", "stored": {…}, "errors": […]}`, with the refused
