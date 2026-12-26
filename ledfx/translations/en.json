@@ -51,6 +51,8 @@
 	"certificate_not_trusted_by_computer": "The MQTT broker at {address} presented a certificate that is not trusted by this computer.",
 	"certificate_not_yet_valid": "The MQTT broker at {address} presented a certificate that is not valid yet.",
 	"certificate_signed_by_itself": "The MQTT broker at {address} presented a certificate signed by itself.",
+	"changes_not_saved": "LedFx can't save your changes to config.json. It keeps trying, and the log says why.",
+	"changes_not_saved_disk_full": "The disk is full, so LedFx can't save your changes. It saves them once there is room.",
 	"client_joined_already": "This client has joined already, with the id {id}",
 	"client_message_too_large": "A message to other clients can have {most_bytes} bytes, and this one has {bytes}",
 	"client_name_in_use": "Another client is called '{name}'",

@@ -74,7 +74,8 @@ class HttpServer:
         self.api.register_routes(self.app)
         add_web_pages(self.app)
 
-    async def start(self, ssl_certs=None):
+    async def start(self, ssl_certs: tuple[str, str] | None = None) -> bool:
+        """Returns whether LedFx has its port. Without it, LedFx stops."""
         # v2 binds its routes here, not in __init__: the plugin registries
         # load after this server is built (core.py), and the app freezes in
         # AppRunner.setup().
@@ -87,9 +88,10 @@ class HttpServer:
             await self.start_tcpsite(runner)
         except OSError as error:
             await self.handle_start_error(error)
-            return
+            return False
         if ssl_certs and not self._stopped:
             await self._start_https(runner, *ssl_certs)
+        return True
 
     async def _start_https(self, runner: web.AppRunner, chain: str, key: str) -> None:
         """Listen for HTTPS too. LedFx goes on without it if that fails: it is

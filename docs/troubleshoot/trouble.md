@@ -115,6 +115,16 @@ If you have an export, or a [copy that LedFx made](#copies-that-ledfx-makes):
 If you have none, stop LedFx, and open `config.json` in a text editor. The page names the line with
 the mistake. If you can't mend it, press **Start over…** under **Backup**.
 
+### "LedFx can't save your changes"
+
+LedFx's page says this at the top while LedFx can't write its file `config.json`. The lights work on, but
+what you change now is lost if LedFx stops. LedFx tries again every few seconds, and the message goes
+away once your changes are saved.
+
+- If the disk is full, make some room.
+- If not, look in the [log](#where-ledfx-keeps-its-files) for `Failed to save config.json`: the reason
+  is behind it. After `Permission denied`, allow LedFx to write in its folder.
+
 ### LedFx stops as soon as an effect starts
 
 Start LedFx once with this option. It switches off the effects of all lights, and keeps their settings:

@@ -22434,7 +22434,7 @@ export interface components {
             api_versions: ("v1" | "v2")[];
             /**
              * Config error
-             * @description Why LedFx is in safe mode, or null when it is not
+             * @description Why LedFx saves no changes, or null when it does. It is in safe mode, or could not write config.json: it then still takes changes, and tries again until they are saved
              */
             config_error: string | null;
             /** @description Which sentence config_error is, for a client in another language. Null when there is none, or when it has no key yet: show the English */

@@ -3,6 +3,7 @@
 import asyncio
 import contextlib
 import datetime
+import errno
 import glob
 import json
 import logging
@@ -11,7 +12,7 @@ import shutil
 import stat
 import tempfile
 import threading
-from collections.abc import Collection, Generator, Iterable, Mapping
+from collections.abc import Callable, Collection, Generator, Iterable, Mapping
 from pathlib import Path
 
 from ledfx.configuration.half_emoji import json_dump
@@ -45,6 +46,11 @@ _NOT_OF_LEDFX = Message(
 )
 QUARANTINE_FILE_NAME = "config.quarantine.jsonl"
 SAVE_DELAY_SECONDS = 1.0
+# The least time from one save to the next, or to the next try after one that
+# failed. While somebody moves a fader, a change is saved this late at most. Each
+# save writes the whole file, which can be hundreds of KB: once a second, an
+# automation that never rests would wear out a Raspberry Pi's SD card.
+SECONDS_BETWEEN_SAVES = 5.0
 
 BACKUP_REASONS = {
     "DECODE": "config.json is not valid JSON.",
@@ -215,14 +221,20 @@ class ConfigStore:
         self.replaced = False
         self.quarantined = 0  # records written; load() saves the repaired data
         self.quarantine_failed = False  # a dropped value has no record on disk
+        # Why the last save failed, or None. Unlike in safe mode, LedFx still takes
+        # changes, and tries again until a save works.
+        self.not_saved: Message | None = None
+        self._tell_not_saved: Callable[[], None] | None = None
         self._blocked_logged = False
-        self._save_failure_logged = False
         self._write_lock = threading.Lock()
         self._lock = asyncio.Lock()  # replace(); binds a loop on first wait
         self._seq = 0
         self._written_seq = 0
         self._loop: asyncio.AbstractEventLoop | None = None
         self._save_handle: asyncio.TimerHandle | None = None
+        self._last_save_began = float("-inf")  # in the loop's time
+        self._held = False  # see hold_saves
+        self._asked_while_held = False
         self._open_transaction: _OpenTransaction | None = None
 
     @property
@@ -515,18 +527,18 @@ class ConfigStore:
             # Persist the rename itself; a failure here doesn't undo the write.
             fsync_directory(self.config_dir)
             self._written_seq = seq
-            self._save_failure_logged = False
+            self._set_not_saved(None)
 
     def save_now(self) -> bool:
         """Write synchronously. Returns False if blocked by safe mode or on error."""
         assert_loop_thread(self._loop)
-        if self._blocked():
+        if self._held or self._blocked():
             return False
         self._cancel_pending()
         try:
             self._write(*self._next_text())
         except (OSError, TypeError, ValueError) as err:
-            self._log_save_failure(err)
+            self._save_failed(err)
             return False
         return True
 
@@ -539,8 +551,39 @@ class ConfigStore:
     def attach_loop(self, loop: asyncio.AbstractEventLoop) -> None:
         self._loop = loop
 
+    def hold_saves(self) -> None:
+        """Write nothing until release_saves. Another LedFx may run with this
+        folder, and have saved changes since this one read config.json. Loop only.
+
+        Only request_save is remembered meanwhile. save_now and flush refuse: LedFx
+        calls them when it stops, and for an import or a reset, which says so."""
+        assert_loop_thread(self._loop)
+        self._held = True
+
+    def release_saves(self) -> None:
+        """Save again, and what was asked for meanwhile. Loop only."""
+        assert_loop_thread(self._loop)
+        self._held = False
+        if self._asked_while_held or self.not_saved is not None:
+            self._asked_while_held = False
+            self.request_save()
+
+    def when_not_saved_changes(self, listener: Callable[[], None]) -> None:
+        """Call listener when not_saved is another. This is loop only, but listener is
+        called from any thread."""
+        assert_loop_thread(self._loop)
+        self._tell_not_saved = listener
+
+    def _set_not_saved(self, not_saved: Message | None) -> None:
+        if not_saved == self.not_saved:
+            return
+        self.not_saved = not_saved
+        if self._tell_not_saved is not None:
+            self._tell_not_saved()
+
     def request_save(self) -> None:
-        """Schedule a debounced save. Safe to call from any thread.
+        """Save soon, together with the changes until then. Safe to call from any
+        thread.
 
         Inside a transaction, a request from its own thread waits for the
         transaction's end, which saves once (or, on a failure, not at all).
@@ -551,8 +594,6 @@ class ConfigStore:
             and open_transaction.thread_id == threading.get_ident()
         ):
             return
-        if self._blocked():
-            return
         loop = self._loop
         if loop is None or not loop.is_running():
             self.save_now()
@@ -561,35 +602,72 @@ class ConfigStore:
             if not call_on_loop(loop, self.request_save):
                 self.save_now()  # LedFx stopped just now
             return
-        self._cancel_pending()
-        self._save_handle = loop.call_later(SAVE_DELAY_SECONDS, self._save_later)
+        if not self._blocked():
+            self._start_save_timer(loop)
 
-    def _save_later(self) -> None:
+    def _start_save_timer(self, loop: asyncio.AbstractEventLoop) -> None:
+        """A timer that runs already stays as it is: started again with each change,
+        it would never end while changes keep coming."""
+        if self._save_handle is None:
+            self._save_handle = loop.call_at(
+                max(
+                    loop.time() + SAVE_DELAY_SECONDS,
+                    self._last_save_began + SECONDS_BETWEEN_SAVES,
+                ),
+                self._save_later,
+                loop,
+            )
+
+    def _save_later(self, loop: asyncio.AbstractEventLoop) -> None:
         self._save_handle = None
-        if self._blocked() or self._loop is None:
+        if self._held:
+            self._asked_while_held = True
             return
+        if self._blocked():
+            return
+        self._last_save_began = loop.time()
         try:
             seq, text = self._next_text()  # serialise on the loop: data is consistent
         except (TypeError, ValueError) as err:
-            self._log_save_failure(err)
+            self._save_failed(err)
+            self._start_save_timer(loop)
             return
-        future = self._loop.run_in_executor(None, self._write, seq, text)
-        future.add_done_callback(self._log_write_failure)
+        future = loop.run_in_executor(None, self._write, seq, text)
+        future.add_done_callback(self._try_again_if_it_failed)
 
-    def _log_write_failure(self, future: "asyncio.Future[None]") -> None:
-        if not future.cancelled() and future.exception() is not None:
-            self._log_save_failure(future.exception())
+    def _try_again_if_it_failed(self, write: "asyncio.Future[None]") -> None:
+        if write.cancelled():
+            return
+        error = write.exception()
+        if error is not None:
+            self._save_failed(error)
+            self._start_save_timer(write.get_loop())
 
-    def _log_save_failure(self, err: BaseException | None) -> None:
+    def _save_failed(self, err: BaseException) -> None:
         # A read-only config dir fails every save; log it once at error, then
         # at debug until a save succeeds.
-        level = logging.DEBUG if self._save_failure_logged else logging.ERROR
-        self._save_failure_logged = True
+        level = logging.ERROR if self.not_saved is None else logging.DEBUG
         _LOGGER.log(level, "Failed to save config.json: %s", err)
+        if isinstance(err, OSError) and err.errno == errno.ENOSPC:
+            self._set_not_saved(
+                Message(
+                    "changes_not_saved_disk_full",
+                    "The disk is full, so LedFx can't save your changes. It saves "
+                    "them once there is room.",
+                )
+            )
+        else:
+            self._set_not_saved(
+                Message(
+                    "changes_not_saved",
+                    "LedFx can't save your changes to config.json. It keeps trying, "
+                    "and the log says why.",
+                )
+            )
 
     async def flush(self) -> bool:
         """Write any pending change now and wait for it. False if blocked or failed."""
-        if self._blocked():
+        if self._held or self._blocked():
             return False
         self._cancel_pending()
         loop = asyncio.get_running_loop()
@@ -597,7 +675,8 @@ class ConfigStore:
             seq, text = self._next_text()
             await loop.run_in_executor(None, self._write, seq, text)
         except (OSError, TypeError, ValueError) as err:
-            self._log_save_failure(err)
+            self._save_failed(err)
+            self._start_save_timer(loop)
             return False
         return True
 
