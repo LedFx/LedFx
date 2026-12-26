@@ -390,3 +390,14 @@ async def test_nobody_is_at_an_address_where_something_else_answers(
     assert who_is_at is not None
     async with wled_that(answer) as wled:
         assert await who_is_at(fake_ledfx(), wled.ip_address) is None
+
+
+async def test_a_slow_wled_still_tells_its_segments() -> None:
+    """An ESP8266 can take over a second to answer."""
+
+    async def slowly(writer: asyncio.StreamWriter) -> None:
+        await asyncio.sleep(1)
+        writer.write(HEAD + b'\r\n{"seg": [{"id": 0}]}')
+
+    async with wled_that(slowly) as wled, asyncio.timeout(5):
+        assert await wled.get_segments() == [{"id": 0}]
