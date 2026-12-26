@@ -45,6 +45,9 @@ def stops_from_0_to_1(gradient: ParsedGradient) -> list[tuple[RGB, float]]:
 # about now.
 LOWS_VALID_SECONDS = 1.0
 
+# A light with fewer LEDs takes as long for the gradient as one with this many.
+FEWEST_LEDS_FOR_SPEED = 50
+
 
 @Effect.no_registration
 class GradientEffect(Effect):
@@ -220,13 +223,24 @@ class GradientEffect(Effect):
             speed *= 1 + self.config.gradient_roll_bass * self._gradient_roll_lows
         return speed
 
+    def _steps_per_gradient(self) -> int:
+        """How many steps at a speed of 1 take the gradient through: one for each
+        pixel. The light's own LEDs decide whether it is a small one, as grouping
+        can leave a long light with few pixels to draw."""
+        virtual = self._virtual
+        if virtual is not None and virtual.pixel_count < FEWEST_LEDS_FOR_SPEED:
+            return FEWEST_LEDS_FOR_SPEED
+        return self.pixel_count
+
     def roll_gradient(self):
         if self.config.gradient_roll == 0:
             return
 
         self._assert_gradient()
 
-        increment = self._roll_speed() / self.pixel_count * self.gradient_pixel_count
+        increment = (
+            self._roll_speed() / self._steps_per_gradient() * self.gradient_pixel_count
+        )
         increment *= self.steps_passed
         self._gradient_roll_counter += increment
 

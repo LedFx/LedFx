@@ -34,7 +34,7 @@ def playing(
     core = fake_ledfx()
     core.audio_service = MagicMock(subscribe=MagicMock(return_value=audio))
     effect = effect_type(core, config)
-    effect.activate(MagicMock(effective_pixel_count=PIXELS))
+    effect.activate(MagicMock(pixel_count=PIXELS, effective_pixel_count=PIXELS))
     effect.passed = 1 / USUAL_FRAME_RATE
     return effect, audio
 
