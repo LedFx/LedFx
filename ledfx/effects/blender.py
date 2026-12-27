@@ -1,9 +1,11 @@
 import logging
+from collections.abc import Callable
 from typing import TYPE_CHECKING, Annotated, ClassVar
 
 import numpy as np
 from PIL import Image, ImageOps
 from pydantic import Field
+from typing_extensions import override
 
 from ledfx.configuration.fields import (
     CoercedFloat,
@@ -13,7 +15,7 @@ from ledfx.configuration.fields import (
     VirtualIdSetting,
 )
 from ledfx.configuration.plugin import TypedConfig
-from ledfx.effects.audio import AudioReactiveEffect
+from ledfx.effects.parts import EffectWithParts, image_of
 from ledfx.errors import NotFound, Unavailable
 from ledfx.messages import Message
 
@@ -69,12 +71,7 @@ class BlendVirtual:
                 )
             # An effect draws one pixel for each group of the light's.
             pixels = np.repeat(frame, virtual.group_size, axis=0)
-            # Those that fill no group or no row are left over.
-            pixels = pixels[: self.rows * self.columns]
-            # Reshape the 1D pixel array into (height, width, 3) for RGB
-            reshaped_pixels = pixels.reshape((self.rows, self.columns, 3))
-            # Convert the numpy array back into a Pillow image
-            self.matrix = Image.fromarray(reshaped_pixels.astype(np.uint8), "RGB")
+            self.matrix = image_of(pixels, self.rows, self.columns)
 
 
 def stretch_2d_full(blend_virtual):
@@ -109,13 +106,14 @@ def stretch_2d_tile(blend_virtual):
     return target_image
 
 
-STRETCH_FUNCS_MAPPING = {
+Stretch = Callable[[BlendVirtual], Image.Image]
+STRETCH_FUNCS_MAPPING: dict[str, Stretch] = {
     "2d full": stretch_2d_full,
     "2d tile": stretch_2d_tile,
 }
 
 
-class Blender(AudioReactiveEffect):
+class Blender(EffectWithParts):
     NAME = "Blender"
     CATEGORY = "Matrix"
     SUMMARY = (
@@ -124,13 +122,14 @@ class Blender(AudioReactiveEffect):
     )
     SEARCH_WORDS = ("mask", "overlay", "layers", "combine")
     USES_ROWS = True
+    PARTS = ("mask", "foreground", "background")
     HIDDEN_KEYS: ClassVar[list[str]] = [
         "background_color",
         "background_brightness",
         "blur",
     ]
 
-    class Config(AudioReactiveEffect.Config):
+    class Config(EffectWithParts.Config):
         mask_stretch: Annotated[
             str,
             OneOf(list(STRETCH_FUNCS_MAPPING.keys())),
@@ -233,7 +232,17 @@ class Blender(AudioReactiveEffect):
     # Why the last frame was skipped, to log each reason once
     not_ready_reason: str | None = None
 
-    def on_activate(self, pixel_count):
+    @override
+    def on_activate(self, pixel_count: int) -> None:
+        self._take_shape()
+
+    @override
+    def set_init(self) -> None:
+        super().set_init()
+        if self._virtual is not None:
+            self._take_shape()
+
+    def _take_shape(self) -> None:
         # TODO: refactor to shape tuples instead of rows and columns
         self.rows = self._virtual.config.rows
         self.columns = int(self.pixel_count / self.rows)
@@ -256,43 +265,47 @@ class Blender(AudioReactiveEffect):
             self.config.background_stretch
         ]
 
-    def audio_data_updated(self, data):
-        pass
+    def _picture(
+        self, name: str, light_id: VirtualId, stretch: Stretch
+    ) -> Image.Image | None:
+        """What is to be seen for one of PARTS: what the chosen light shows, else the
+        part. None when neither is chosen. Raises when the light has shown nothing
+        yet."""
+        shape = (self.rows, self.columns)
+        if not light_id:
+            return self.picture_of_part(name, *shape)
+        return stretch(BlendVirtual(light_id, self._ledfx.virtuals, shape))
 
     def render(self):
-        try:
-            # if we are in race condition start up scenarios, all sorts of odd things can happen
-            # don't try to fake it, just skip this render frame until things settle down
-            blend_mask = BlendVirtual(
-                self.mask,
-                self._ledfx.virtuals,
-                (self.rows, self.columns),
-            )
-            blend_fore = BlendVirtual(
-                self.foreground,
-                self._ledfx.virtuals,
-                (self.rows, self.columns),
-            )
-            blend_back = BlendVirtual(
-                self.background,
-                self._ledfx.virtuals,
-                (self.rows, self.columns),
-            )
-        except Exception as e:  # noqa: BLE001
-            reason = str(e)
-            if reason != self.not_ready_reason:
+        pictures: list[Image.Image | None] = []
+        problems: list[str] = []
+        for name, light_id, stretch in (
+            ("mask", self.mask, self.mask_stretch_func),
+            ("foreground", self.foreground, self.foreground_stretch_func),
+            ("background", self.background, self.background_stretch_func),
+        ):
+            try:
+                pictures.append(self._picture(name, light_id, stretch))
+            except Exception as e:  # noqa: BLE001
+                # if we are in race condition start up scenarios, all sorts of odd things can happen
+                # don't try to fake it, just skip this render frame until things settle down
+                problems.append(str(e))
+        if problems:
+            if problems[0] != self.not_ready_reason:
                 _LOGGER.warning(
                     "Virtual %s Blender virtuals not ready: %s",
                     self._virtual.name,
-                    reason,
+                    problems[0],
                 )
-            self.not_ready_reason = reason
+            self.not_ready_reason = problems[0]
             return
         self.not_ready_reason = None
 
-        mask_image = self.mask_stretch_func(blend_mask).convert("L")
-        fore_image = self.foreground_stretch_func(blend_fore)
-        back_image = self.background_stretch_func(blend_back)
+        mask_image, fore_image, back_image = pictures
+        if mask_image is None or fore_image is None or back_image is None:
+            self.pixels[:] = 0  # there is nothing to mix
+            return
+        mask_image = mask_image.convert("L")
 
         if self.mask_cutoff < 1.0:
             cutoff = int(255 * (1 - self.mask_cutoff))

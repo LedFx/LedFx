@@ -412,8 +412,13 @@ Take locks in this order, and never the other way round:
 1. `Virtual.lock` (`ledfx/virtuals.py`)
 2. `AudioInputSource.block_lock` (`ledfx/effects/audio.py`). The audio thread holds
    it while it tells everybody about a block, so what subscribes must wait for no
-   other lock of this list. An effect only tries to take its own.
-3. `Effect.lock` (`ledfx/effects/__init__.py`)
+   other lock of this list. An effect only tries to take its own. A part of an effect
+   is drawn while the lock of that effect is held, and tries `block_lock` then: as
+   it never waits for it, the order holds.
+3. `Effect.lock` (`ledfx/effects/__init__.py`). An effect that runs others as its
+   parts (`ledfx/effects/parts.py`) takes its own first, then that of a part. The
+   audio thread tells the parts themselves, and never takes the lock of the effect
+   that has them
 4. `Device.lock` (`ledfx/devices/__init__.py`)
 5. a device's `device_lock`
 6. leaf locks, which call nothing that takes another lock: a device's
