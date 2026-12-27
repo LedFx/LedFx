@@ -888,6 +888,8 @@ class Virtual:
                     self._discard_effect(effect)
                     raise
 
+            if not (self._active or self.fades_out):
+                self.clear_active_effect()  # a light that is dark begins from black
             if transition and self._can_mix():
                 self._begin_transition(
                     self._active_effect or DummyEffect(self.effective_pixel_count),
