@@ -148,5 +148,5 @@ class Concentric(Twod, GradientEffect):
         ) % 1.0
 
         # Get colors from the gradient and reshape to the matrix dimensions
-        pixels = self.get_gradient_color_vectorized2d(color_points).astype(np.uint8)
+        pixels = self.get_gradient_rgb2d(color_points)
         self.matrix = Image.fromarray(pixels)

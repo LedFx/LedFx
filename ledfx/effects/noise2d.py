@@ -194,9 +194,7 @@ class Noise2d(Twod, GradientEffect):
         self.noise_normalised = (self.noise_stretched + 1) / 2
 
         # map from 0,1 space into the gradient color space via our nicely vecotrised function
-        self.color_array = self.get_gradient_color_vectorized2d(
-            self.noise_normalised
-        ).astype(np.uint8)
+        self.color_array = self.get_gradient_rgb2d(self.noise_normalised)
 
         # transform the numpy array into a PIL image in one easy step
         self.matrix = Image.fromarray(self.color_array, "RGB")
