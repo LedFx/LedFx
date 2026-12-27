@@ -17,6 +17,7 @@ from ledfx.effects.imagespin import Imagespin
 from ledfx.effects.plasmawled import Plasmawled
 from ledfx.effects.soap2d import MOST_SMEAR_SECONDS, Soap2D
 from ledfx.effects.texter2d import Texter2d
+from tests.test_utilities.matrix import MatrixEffects, matrix_effects, matrix_of
 from tests.test_utilities.virtuals_core import cfg, running_core
 
 MATRIX = VirtualId("matrix")
@@ -26,6 +27,11 @@ SLOW, USUAL, FAST = 31, 62, 124
 @pytest.fixture
 def ledfx(monkeypatch: pytest.MonkeyPatch) -> Iterator[MagicMock]:
     yield from running_core(monkeypatch)
+
+
+@pytest.fixture
+def matrix() -> Iterator[MatrixEffects]:
+    yield from matrix_effects()
 
 
 def _effect(ledfx: MagicMock, effect_type: str, **config: object) -> Effect:
@@ -128,6 +134,7 @@ def _smears_in_a_second(
 
     monkeypatch.setattr(timeit, "default_timer", lambda: now)
     monkeypatch.setattr(effect, "_smear_axis_signed_oob", counted)
+    monkeypatch.setattr(effect._virtual, "refresh_rate", frame_rate)
     # Not what the first frame took on this machine.
     effect._smear_seconds = seconds_each
     _draw_a_second(effect, frame_rate)
@@ -162,6 +169,110 @@ def test_soap_catches_up_only_as_far_as_it_has_time(
     assert smears == 5 * a_frame
 
 
+def _soaps_on_one_thread(
+    matrix: MatrixEffects,
+    monkeypatch: pytest.MonkeyPatch,
+    lights: int,
+    refresh_rate: int,
+    *,
+    smear: float,
+    rest: float,
+) -> tuple[float, float]:
+    """Frames and smears a second of each of the lights, which one thread draws in
+    turn. A frame takes rest seconds, and smear for each of its smears, on a clock
+    that only the drawing and its pauses move."""
+    now, smears = 1000.0, 0
+    monkeypatch.setattr(timeit, "default_timer", lambda: now)
+
+    def start() -> Soap2D:
+        effect = matrix.start(Soap2D, 8, 8)
+        matrix_of(effect).refresh_rate = refresh_rate
+        noise, smeared = effect._gen_noise_field01, effect._smear_axis_signed_oob
+
+        def slow_noise(freq: float) -> np.ndarray:
+            nonlocal now
+            now += rest
+            return noise(freq)
+
+        def slow_smear(*args: np.ndarray, axis: int) -> np.ndarray:
+            nonlocal now, smears
+            if axis == 1:
+                now += smear
+                smears += 1
+            return smeared(*args, axis=axis)
+
+        monkeypatch.setattr(effect, "_gen_noise_field01", slow_noise)
+        monkeypatch.setattr(effect, "_smear_axis_signed_oob", slow_smear)
+        return effect
+
+    effects = [start() for _ in range(lights)]
+    now += 0.2  # all begin late
+    began, rounds = now, 0
+    while now < began + 5:
+        next_round = now + 1 / refresh_rate
+        for effect in effects:
+            effect._render()
+        now = max(now + 0.001, next_round)
+        rounds += 1
+    return rounds / (now - began), smears / lights / (now - began)
+
+
+@pytest.mark.parametrize("refresh_rate", [USUAL, 125])
+def test_many_lights_with_soap_do_not_slow_each_other_down(
+    matrix: MatrixEffects, monkeypatch: pytest.MonkeyPatch, refresh_rate: int
+) -> None:
+    """Each made up for the time that the others took, which made all of them later
+    still: 20 lights of 128x128 got 3 frames a second."""
+    frames, _ = _soaps_on_one_thread(
+        matrix, monkeypatch, 20, refresh_rate, smear=0.0014, rest=0.0005
+    )
+    one_smear_a_frame = 1 / (20 * (0.0014 + 0.0005))
+    assert frames > 0.9 * one_smear_a_frame
+
+
+@pytest.mark.parametrize(
+    ("smear", "rest", "smears_a_second"),
+    [
+        # 77 frames a second at most, of the 125 it is to have.
+        pytest.param(0.008, 0.004, USUAL_FRAME_RATE, id="fast enough to flow"),
+        # A frame, and the pause of 1 ms after it.
+        pytest.param(0.015, 0.005, 1 / 0.021, id="too slow"),
+    ],
+)
+def test_one_slow_light_with_soap_flows_as_fast_as_it_can(
+    matrix: MatrixEffects,
+    monkeypatch: pytest.MonkeyPatch,
+    smear: float,
+    rest: float,
+    smears_a_second: float,
+) -> None:
+    _, smears = _soaps_on_one_thread(
+        matrix, monkeypatch, 1, 125, smear=smear, rest=rest
+    )
+    assert smears == pytest.approx(smears_a_second, rel=0.02)
+
+
+@pytest.mark.parametrize("refresh_rate", [10, SLOW, USUAL, 125])
+def test_soap_on_time_counts_all_the_time_that_passed(
+    matrix: MatrixEffects, monkeypatch: pytest.MonkeyPatch, refresh_rate: int
+) -> None:
+    """Frames that come a little early or late look as if nothing limited them."""
+    monkeypatch.setattr(timeit, "default_timer", lambda: 1000.0)  # no smear is slow
+    on_time, not_limited = (matrix.start(Soap2D, 8, 8) for _ in range(2))
+    matrix_of(on_time).refresh_rate = refresh_rate
+    matrix_of(not_limited).refresh_rate = 1
+    early_or_late = np.random.default_rng(1).uniform(0.92, 1.08, 2 * refresh_rate)
+    for effect in (on_time, not_limited):
+        effect.do_once()
+        effect._phase = np.zeros(2, dtype=np.float32)
+        effect.impulse = 1.0
+    for part in early_or_late:
+        for effect in (on_time, not_limited):
+            effect.passed = part / refresh_rate
+            effect.render()
+        np.testing.assert_array_equal(on_time._pixels_prev, not_limited._pixels_prev)
+
+
 def test_a_late_first_frame_of_soap_smears_once(
     ledfx: MagicMock, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -182,14 +293,14 @@ def test_soap_measures_how_long_a_smear_takes(
     assert isinstance(effect, Soap2D)
     # Each reading of the clock is 0.3 seconds after the one before.
     monkeypatch.setattr(timeit, "default_timer", MagicMock(side_effect=[1.0, 1.3]))
-    monkeypatch.setattr(effect, "whole_steps", lambda: 3)
+    monkeypatch.setattr(effect, "whole_steps", MagicMock(return_value=3))
     effect._smear_seconds = 0.0
     effect.render()
     assert effect._smear_seconds == pytest.approx(0.1)
 
     # A frame without a smear measures nothing.
     monkeypatch.setattr(timeit, "default_timer", lambda: 2.0)
-    monkeypatch.setattr(effect, "whole_steps", lambda: 0)
+    monkeypatch.setattr(effect, "whole_steps", MagicMock(return_value=0))
     effect.render()
     assert effect._smear_seconds == pytest.approx(0.1)
 
@@ -205,7 +316,8 @@ def test_the_noise_of_soap_follows_as_fast(
         effect, "_gen_noise_field01", MagicMock(return_value=np.ones(shape))
     )
     effect._noise = np.zeros(shape)
-    effect.passed = 2 / USUAL_FRAME_RATE
+    monkeypatch.setattr(effect._virtual, "refresh_rate", SLOW)
+    effect.passed = 1 / SLOW
     effect.render()
     np.testing.assert_allclose(effect._noise, 0.75)
 

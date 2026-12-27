@@ -179,3 +179,9 @@ def test_a_simulation_does_one_step_in_a_usual_frame_early_or_late() -> None:
         effect.passed = early_or_late / USUAL_FRAME_RATE
         steps.append(effect.whole_steps())
     assert steps == [1] * 7
+
+
+def test_a_late_frame_counts_for_no_more_steps_than_the_effect_allows() -> None:
+    effect = MagnitudeAudioEffect(fake_ledfx(), {})
+    effect.passed = 6 / USUAL_FRAME_RATE
+    assert [effect.whole_steps(at_most=1.5) for _ in range(4)] == [2, 1, 2, 1]
