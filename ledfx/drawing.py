@@ -10,7 +10,9 @@ waits for one.
 
 A slow light must not hold up the others. What takes QUICK_DRAW_S or longer to
 draw on average moves to a second lane, with one thread for late work, and is
-tried on the main lane again a while later. A draw may also not end at all: a
+tried on the main lane again a while later. Several lights that are quicker than
+that can still be too much for one thread together: then the costliest of them
+moves too. A draw may also not end at all: a
 watch notices one that has taken HANG_AFTER_S, and gives its lane a new thread,
 while the old one finishes that draw. So there are never more than two drawing
 threads, plus one for each draw that hangs at that moment. See
@@ -41,7 +43,7 @@ WATCH_EVERY_S = 0.02
 # others would wait this long for each frame.
 QUICK_DRAW_S = 0.025
 # It is the average that counts, as a computer has something else to do at times:
-# each draw on the main lane is this much of it, and one longer than
+# each draw is this much of it, and one longer than
 # HANG_AFTER_S counts as that long. So one draw alone never makes a quick light
 # late work, nor do a few slow ones in a row, and a light at 80 ms is late work
 # with its fourth. The price: a light that hangs now and then, but less often than
@@ -59,6 +61,17 @@ LATE_FOR_AT_MOST_S = 600.0
 # How long after one the next goes back: several slow frames in a row would hold
 # up the others for all of them.
 BACK_APART_S = 0.5
+# When the main lane has been behind for this long (see BEHIND_FOR_S), its
+# costliest light becomes late work too, and the next one this much later, if that
+# wasn't enough. But not a light that takes less than WORTH_MOVING_S on average, as
+# many small lights are quickest on one thread...
+MAKE_ROOM_AFTER_S = 0.5
+WORTH_MOVING_S = 0.004
+# ...nor while the frames begin less late than this on average, a quarter of the
+# time between two at 60 fps: that costs less than one more thread that computes.
+# Each draw is SHARE_OF_ONE_WAIT of the average.
+LATE_ENOUGH_S = 0.004
+SHARE_OF_ONE_WAIT = 0.02
 # The longest sleep while something is due later: a wait on a condition is
 # only good to about 16 ms on Windows, a sleep to about 1 ms.
 LONGEST_SLEEP_S = 0.02
@@ -130,7 +143,8 @@ class Drawn:
 class Standing:
     """How the drawing keeps up with a Drawn."""
 
-    # Whether it is on the lane for late work, as its draws are slow.
+    # Whether it is on the lane for late work, as its draws are slow or the main
+    # lane was behind.
     is_late_work: bool
     # How long after it was due the draw that runs now began; 0 while none runs.
     late_by_s: float
@@ -163,12 +177,17 @@ class _Entry:
     late_for: float = LATE_FOR_S
     # When it last came back.
     back_since: float = float("-inf")
-    # How long its draws on the main lane take on average, in seconds.
+    # How long its draws take on average, in seconds, wherever they run.
     average: float = 0.0
     # Whether it was added again after a remove, while its draw still runs.
     added_again: bool = False
     # When it last logged an error.
     error_logged_at: float = float("-inf")
+
+    @property
+    def is_slow(self) -> bool:
+        """By itself, and not only too much together with others."""
+        return self.average >= QUICK_DRAW_S
 
 
 @dataclass(eq=False)
@@ -183,6 +202,8 @@ class _Lane:
     # Since when it has been behind, and how long it has drawn since.
     behind_since: float | None = None
     drew_for: float = 0.0
+    # How late its draws begin, on average.
+    late_by: float = 0.0
     # When it last warned about that.
     behind_logged_at: float = float("-inf")
 
@@ -382,7 +403,10 @@ class Drawing:
             with self._changed:
                 if lane.thread is me:
                     self._warn_if_behind(lane, now, self._clock())
+                    lane.late_by += SHARE_OF_ONE_WAIT * (-wait - lane.late_by)
                 self._drawn(entry, now, due_in)
+                if lane.thread is me and lane.name is _LaneName.MAIN:
+                    self._make_room(lane)
 
     def _draw(self, entry: _Entry, began: float) -> float | None:
         try:
@@ -397,6 +421,8 @@ class Drawing:
         """entry's draw has ended: put it back on the list, or take it off. The
         caller holds the lock."""
         ended = self._clock()
+        took = min(ended - began, HANG_AFTER_S)
+        entry.average += SHARE_OF_ONE_DRAW * (took - entry.average)
         entry.drawing_since = entry.drawing_on = None
         self._changed.notify_all()
         if due_in is None and entry.added_again:
@@ -408,31 +434,59 @@ class Drawing:
             return
         entry.due = ended + due_in
         if entry.lane is _LaneName.LATE:
-            if (
-                ended - entry.late_since >= entry.late_for
-                and ended - self._last_back >= BACK_APART_S
-            ):
+            had_its_time = ended - entry.late_since >= entry.late_for
+            if had_its_time and ended - self._last_back >= BACK_APART_S:
                 entry.lane = _LaneName.MAIN
                 entry.back_since = self._last_back = ended
-                # On the edge: its first draw decides.
-                entry.average = QUICK_DRAW_S
-        else:
-            self._drawn_on_main(entry, began, ended)
+                # On the edge, if it was slow: its first draw decides.
+                entry.average = min(entry.average, QUICK_DRAW_S)
+        elif entry.is_slow:
+            # If this draw hung, the main lane went on without it already, on a new
+            # thread.
+            self._make_late(entry, began, ended)
         self._push(entry)
 
-    def _drawn_on_main(self, entry: _Entry, began: float, ended: float) -> None:
-        """Make entry late work if its draws are slow on average. If this one
-        hung, the main lane went on without it already, on a new thread. The
-        caller holds the lock."""
-        took = min(ended - began, HANG_AFTER_S)
-        entry.average += SHARE_OF_ONE_DRAW * (took - entry.average)
-        if entry.average < QUICK_DRAW_S:
-            return
-        still_slow = began - entry.back_since < STILL_SLOW_WITHIN_S
+    def _make_late(self, entry: _Entry, slow_at: float, now: float) -> None:
+        """The caller holds the lock, and pushes entry."""
+        still_slow = slow_at - entry.back_since < STILL_SLOW_WITHIN_S
         entry.late_for = (
             min(2 * entry.late_for, LATE_FOR_AT_MOST_S) if still_slow else LATE_FOR_S
         )
-        entry.lane, entry.late_since = _LaneName.LATE, ended
+        entry.lane, entry.late_since = _LaneName.LATE, now
+
+    def _make_room(self, lane: _Lane) -> None:
+        """Make the costliest light on lane late work if lane is behind, so that the
+        others get their frames. The caller holds the lock."""
+        now = self._clock()
+        if (
+            self._behind_for(lane, now) < MAKE_ROOM_AFTER_S
+            or lane.late_by < LATE_ENOUGH_S
+        ):
+            return
+        waiting = [
+            entry
+            for entry in self._entries.values()
+            if entry.lane is lane.name and entry.drawing_since is None
+        ]
+        if len(waiting) < 2:
+            return  # nobody waits for it
+        if any(entry.is_slow for entry in waiting):
+            return  # it is only tried here: its next draw decides
+        may_go = [entry for entry in waiting if entry.average >= WORTH_MOVING_S]
+        if not may_go:
+            return
+        costliest = max(may_go, key=lambda entry: entry.average)
+        self._make_late(costliest, now, now)
+        self._push(costliest)
+        lane.behind_since = None
+
+    def _behind_for(self, lane: _Lane, now: float) -> float:
+        """How long lane has been behind; 0 if it isn't. The caller holds the lock."""
+        if lane.behind_since is None:
+            return 0.0
+        behind_for = now - lane.behind_since
+        was_busy = lane.drew_for >= SHARE_DRAWING_BEHIND * behind_for
+        return behind_for if was_busy else 0.0
 
     def _warn_if_behind(self, lane: _Lane, began: float, ended: float) -> None:
         """Warn once lane has been behind for BEHIND_FOR_S; a draw on it went
@@ -440,10 +494,9 @@ class Drawing:
         if lane.behind_since is None:
             lane.behind_since, lane.drew_for = began, 0.0
         lane.drew_for += ended - began
-        behind_for = ended - lane.behind_since
+        behind_for = self._behind_for(lane, ended)
         if (
             behind_for < BEHIND_FOR_S
-            or lane.drew_for < SHARE_DRAWING_BEHIND * behind_for
             or ended - lane.behind_logged_at < BEHIND_LOG_INTERVAL_S
         ):
             return

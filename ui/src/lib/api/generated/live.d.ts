@@ -1012,7 +1012,7 @@ export interface components {
             sends_frames: boolean;
             /**
              * Slow lane
-             * @description True while it takes so long to draw (25 ms or more) that LedFx draws it on a second thread, so that the other lights don't wait for it
+             * @description True while LedFx draws it on a second thread, so that the other lights don't wait for it: it takes 25 ms or more, or it takes the longest when one thread was too slow for all of them
              */
             slow_lane: boolean;
             /**

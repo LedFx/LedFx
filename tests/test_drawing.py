@@ -16,6 +16,7 @@ from types import SimpleNamespace
 from unittest.mock import MagicMock
 
 import pytest
+from typing_extensions import override
 
 from ledfx import drawing
 from ledfx.core import LedFxCore
@@ -25,12 +26,14 @@ from ledfx.drawing import (
     ERROR_LOG_INTERVAL_S,
     HANG_AFTER_S,
     LOOK_AGAIN_AFTER_S,
+    MAKE_ROOM_AFTER_S,
     ON_TIME,
     QUICK_DRAW_S,
     SWITCH_INTERVAL_S,
     Drawing,
     Drawn,
     WhenItHangs,
+    _Lane,
 )
 from ledfx.log_queue import LogQueue
 
@@ -39,20 +42,29 @@ WAIT_S = 10.0
 
 
 class FakeClock:
-    """A clock that only the drawing thread's sleeps, and draws, move. It
-    stands until start: a test adds all that is drawn at the time 0."""
+    """A clock that only the drawing threads' sleeps, and draws, move. It stands
+    until start: a test adds all that is drawn at the time 0.
+
+    Each drawing thread has a time of its own, and only the one whose time is the
+    earliest goes on. So they draw side by side as on a computer with enough CPUs,
+    and in the same order however busy this one is."""
 
     def __init__(self) -> None:
         self._now = 0.0
-        self._lock = threading.Lock()
+        self._times: dict[threading.Thread, float] = {}
+        self._changed = threading.Condition()
         self._started = threading.Event()
 
     def start(self) -> None:
         self._started.set()
 
+    def begins(self, thread: threading.Thread, now: float) -> None:
+        with self._changed:
+            self._times[thread] = now
+
     def __call__(self) -> float:
-        with self._lock:
-            return self._now
+        with self._changed:
+            return self._times.get(threading.current_thread(), self._now)
 
     def sleep(self, seconds: float) -> None:
         if not self._started.is_set():
@@ -63,8 +75,37 @@ class FakeClock:
         self.move(seconds)
 
     def move(self, seconds: float) -> None:
-        with self._lock:
-            self._now += seconds
+        self._started.wait(WAIT_S)
+        me = threading.current_thread()
+        with self._changed:
+            self._times[me] = self._times.get(me, self._now) + seconds
+            self._changed.notify_all()
+            # A thread that ends tells nobody.
+            while not self._is_first(me):
+                self._changed.wait(0.001)
+            self._now = self._times[me]
+
+    def _is_first(self, me: threading.Thread) -> bool:
+        for thread in [t for t in self._times if not t.is_alive()]:
+            del self._times[thread]
+        first = min(self._times, key=lambda thread: (self._times[thread], thread.name))
+        return first is me
+
+
+class DrawingOnTheClock(Drawing):
+    """Its threads go by a FakeClock."""
+
+    def __init__(self, clock: FakeClock) -> None:
+        super().__init__(clock, clock.sleep)
+        self._fake_clock = clock
+
+    @override
+    def _start_thread(self, lane: _Lane) -> None:
+        now = self._fake_clock()
+        super()._start_thread(lane)
+        # It waits for the lock that this thread holds.
+        assert lane.thread is not None
+        self._fake_clock.begins(lane.thread, now)
 
 
 class Log:
@@ -117,7 +158,7 @@ def clock() -> FakeClock:
 
 @pytest.fixture
 def faked(clock: FakeClock) -> Iterator[Drawing]:
-    on_its_clock = Drawing(clock=clock, sleep=clock.sleep)
+    on_its_clock = DrawingOnTheClock(clock)
     yield on_its_clock
     clock.start()
     on_its_clock.stop(WAIT_S)
@@ -212,7 +253,7 @@ def test_one_that_keeps_raising_is_logged_now_and_then(
 
 
 def is_late(thread: str) -> bool:
-    return thread.startswith("Drawing late work")
+    return "late work" in thread
 
 
 @pytest.mark.parametrize(
@@ -299,6 +340,7 @@ def test_how_late_a_draw_began(clock: FakeClock, faked: Drawing) -> None:
     faked.add(first)
     faked.add(second)
     both_added.set()
+    clock.start()
     log.wait_for(lambda: bool(log.drawn))
 
     assert late_by == pytest.approx([0, 0.01])
@@ -325,6 +367,125 @@ def test_whether_a_light_is_late_work(clock: FakeClock, faked: Drawing) -> None:
 
 def test_one_that_is_not_drawn_is_neither_late_nor_late_work(faked: Drawing) -> None:
     assert faked.standing(Drawn("light", lambda: None)) == ON_TIME
+
+
+OVER = "over"
+
+
+def lights_of(
+    clock: FakeClock, log: Log, all_seconds: dict[str, float], *, until: float
+) -> list[Drawn]:
+    """Lights at 60 fps, by name, each of whose frames takes that many seconds.
+    Each notes OVER when it is done, once the clock shows until."""
+
+    def light(name: str, seconds: float) -> Drawn:
+        def draw() -> float | None:
+            log.note(name)
+            clock.move(seconds)
+            if clock() >= until:
+                log.note(OVER)
+                return None
+            return max(0.001, 1 / 60 - seconds)
+
+        return Drawn(name, draw)
+
+    return [light(name, seconds) for name, seconds in all_seconds.items()]
+
+
+def test_the_costliest_makes_room_when_all_are_behind(
+    clock: FakeClock, faked: Drawing
+) -> None:
+    """Each is quick enough to stay, but the small ones would wait for both."""
+    log = Log(clock)
+    seconds = {"small": 0.0001, "large": 0.012, "largest": 0.018}
+    assert max(seconds.values()) < QUICK_DRAW_S
+    for light in lights_of(clock, log, seconds, until=2.0):
+        faked.add(light)
+    clock.start()
+    log.wait_for(lambda: bool(log.times(OVER)))
+    log.wait_for(lambda: any(is_late(thread) for thread in log.threads))
+
+    drawn = list(zip(log.drawn, log.threads, strict=False))
+    first_late = next(name for (name, _), thread in drawn if is_late(thread))
+    assert first_late == "largest"
+    last_on_main = max(
+        when
+        for (name, when), thread in drawn
+        if name == "largest" and not is_late(thread)
+    )
+    assert last_on_main == pytest.approx(MAKE_ROOM_AFTER_S, abs=0.1)
+
+
+@pytest.mark.parametrize(
+    "seconds",
+    [
+        pytest.param({"large": 0.02}, id="nobody waits for it"),
+        # 20 ms of work every 17 ms.
+        pytest.param({f"small {i}": 0.002 for i in range(10)}, id="all are small"),
+        # 18 ms of work every 17 ms: each frame is about 1 ms late.
+        pytest.param({"small": 0.0001, "one": 0.008, "two": 0.0095}, id="nearly"),
+    ],
+)
+def test_nothing_makes_room_when_that_would_not_help(
+    clock: FakeClock, faked: Drawing, seconds: dict[str, float]
+) -> None:
+    log = Log(clock)
+    for light in lights_of(clock, log, seconds, until=5.0):
+        faked.add(light)
+    clock.start()
+    log.wait_for(lambda: bool(log.times(OVER)))
+
+    assert not any(is_late(thread) for thread in log.threads)
+
+
+def late_since(log: Log, name: str, when: float) -> set[bool]:
+    """Whether name was drawn on the late lane after when."""
+    return {
+        is_late(thread)
+        for (who, at), thread in zip(log.drawn, log.threads, strict=False)
+        if who == name and at > when
+    }
+
+
+def test_a_light_makes_room_beside_a_slow_one_too(
+    clock: FakeClock, faked: Drawing
+) -> None:
+    """It waits for the slow one there, but the others are quicker without it."""
+    log = Log(clock)
+    seconds = {"slow": QUICK_DRAW_S * 3, "small": 0.0001, "one": 0.012, "two": 0.013}
+    for light in lights_of(clock, log, seconds, until=10.0):
+        faked.add(light)
+    clock.start()
+    log.wait_for(lambda: bool(log.times(OVER)))
+
+    # By then the averages have settled.
+    assert True in late_since(log, "two", 3.0)
+    assert late_since(log, "small", 0) == {False}
+
+
+def test_a_light_that_is_quick_as_late_work_stays_when_it_is_back(
+    clock: FakeClock, faked: Drawing
+) -> None:
+    """One frame that takes long, right then, doesn't make it slow again."""
+    log = Log(clock)
+    came_back = False
+
+    def draw() -> float:
+        nonlocal came_back
+        log.note("light")
+        on_main = not is_late(threading.current_thread().name)
+        if clock() < 0.8 or (on_main and not came_back and clock() > 1.5):
+            came_back = clock() > 1.5
+            clock.move(QUICK_DRAW_S * 3)
+        return 0.1
+
+    faked.add(Drawn("light", draw))
+    clock.start()
+    log.wait_for(lambda: clock() > 10)
+
+    assert True in late_since(log, "light", 0.5)
+    assert came_back
+    assert late_since(log, "light", 3.5) == {False}
 
 
 def test_one_that_is_slow_only_as_late_work_comes_back(
@@ -583,7 +744,7 @@ def test_a_draw_that_hangs_holds_up_no_other(
 
     assert caplog.text.count("hangs has drawn for 0.1 s") == 1
     assert "in draw" in caplog.text, "the log shows the hanging draw's stack"
-    assert real.thread_count() <= 2
+    assert real.thread_count() <= 3
 
 
 def test_one_that_hangs_with_every_draw_is_logged_once(

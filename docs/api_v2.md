@@ -1157,7 +1157,8 @@ the virtual is drawn, for every effect, whatever its setting `diag` says. LedFx
 measures only while someone listens.
 A light is slow when `fps` stays below `target_fps`. If `render_ms_average` is high, its
 own effect is slow; from 25 ms, LedFx draws it on a second thread and
-`slow_lane` is true. If `late_ms_average` is high, its frames wait while LedFx
+`slow_lane` is true. So it does with the light that takes the longest when one
+thread is too slow for all of them. If `late_ms_average` is high, its frames wait while LedFx
 draws other lights. `sends_frames` is false while the virtual is drawn for its
 preview only. `devices` has each WLED that the virtual has a segment on, with what
 it says of itself. That is null while the WLED has not answered or no longer does.
