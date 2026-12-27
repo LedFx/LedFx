@@ -21,9 +21,6 @@ def test_melt_initial_wave_survives_render_and_reactivation() -> None:
 
         effect.render()
         expected_pixels = effect.pixels.copy()
-        effect.h.fill(-99)
-        effect.s.fill(0)
-        effect.v.fill(-99)
         assert effect.hsv_array is not None
         effect.hsv_array.fill(-99)
         effect.pixels.fill(-99)

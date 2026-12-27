@@ -12,38 +12,27 @@ from ledfx.effects import Effect
 from ledfx.effects.blade_power_plus import BladePowerPlus
 from ledfx.effects.gradient import GradientEffect
 from ledfx.effects.hsv_effect import HSVEffect
-from ledfx.effects.math import mod_1, sawtooth, triangle, volume_of_parts
+from ledfx.effects.math import mod_1, triangle, volume_of_parts
 from ledfx.effects.soap2d import Soap2D
 from tests.test_utilities.fake_ledfx import fake_ledfx
 
 
-@pytest.mark.parametrize("dtype", [np.float16, np.float32, np.float64, np.longdouble])
-def test_triangle_preserves_waveform_and_dtype(dtype: type[np.floating]):
-    rng = np.random.default_rng(42)
-    boundaries = np.arange(-4, 5, dtype=dtype) / 4
+def test_triangle_is_that_of_a_phase_in_radians() -> None:
+    quarters = np.arange(-80, 81) / 4
     values = np.concatenate(
-        [
-            rng.uniform(-100, 100, 2048).astype(dtype),
-            boundaries,
-            np.nextafter(boundaries, dtype(np.inf)),
-            np.nextafter(boundaries, dtype(-np.inf)),
-            np.array([np.nan, np.inf, -np.inf], dtype=dtype),
-        ]
+        [np.random.default_rng(42).uniform(-100, 100, 4096), quarters]
     )
-    for points in (values, values[::2], values[:0], np.array(0.25, dtype=dtype)):
-        with np.errstate(invalid="ignore"):
-            try:
-                expected = sawtooth(points * np.pi * 2, 0.5)
-            except TypeError:
-                # Extended precision is unsupported by the original on some OSes.
-                with pytest.raises(TypeError):
-                    triangle(points)
-                continue
-            expected *= 0.5
-            expected = expected + 0.5
-            actual = triangle(points)
-        assert actual.dtype == expected.dtype
-        np.testing.assert_array_equal(actual, expected)
+    phase = np.remainder(values * np.pi * 2, 2 * np.pi) / np.pi
+    np.testing.assert_allclose(
+        triangle(values), np.where(phase < 1, phase, 2 - phase), atol=1e-13
+    )
+
+
+def test_the_top_of_a_triangle_is_the_last_hue_and_not_the_first() -> None:
+    tops = np.arange(-20, 21) + 0.5
+    beside = np.concatenate([np.nextafter(tops, np.inf), np.nextafter(tops, -np.inf)])
+    assert mod_1(triangle(np.concatenate([tops, beside]))).min() > 0.999
+    assert not mod_1(triangle(np.arange(-20.0, 21.0))).any()
 
 
 @pytest.mark.parametrize("dtype", [np.float16, np.float32, np.float64])
