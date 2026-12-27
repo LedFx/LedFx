@@ -1128,6 +1128,176 @@ def test_a_core_has_threads_give_way_to_each_other_sooner(
     set_interval.assert_called_once_with(SWITCH_INTERVAL_S)
 
 
+# ---- a computer that has run out of resources
+
+
+class Refusing:
+    """Refuses the first calls with error, and passes on the others."""
+
+    def __init__(self, error: Exception, times: int = 1) -> None:
+        self.error = error
+        self.times = times
+        self.asked = 0
+        self.has_refused = threading.Event()
+
+    def __call__(self) -> None:
+        self.asked += 1
+        if self.asked <= self.times:
+            self.has_refused.set()
+            raise self.error
+
+
+ALWAYS = 1_000_000
+NO_RESOURCES = OSError(22, "Insufficient system resources")
+
+
+@pytest.mark.parametrize("times", [1, ALWAYS])
+def test_lights_go_on_when_a_sleep_fails(
+    times: int, caplog: pytest.LogCaptureFixture
+) -> None:
+    refuse = Refusing(NO_RESOURCES, times)
+
+    def sleep(seconds: float) -> None:
+        refuse()
+        time.sleep(seconds)
+
+    lights = Drawing(sleep=sleep)
+    log = Log(time.perf_counter)
+    with caplog.at_level(logging.WARNING, logger="ledfx.drawing"):
+        lights.add(scripted(log, "light", [0.02] * 10_000))
+        log.wait_for(lambda: len(log.drawn) >= 30)
+    asked = refuse.asked
+    lights.stop(WAIT_S)
+
+    assert log.drawn[-1][1] - log.drawn[0][1] < 5
+    assert asked < 5 * 30, "it waits, and doesn't ask again and again"
+    assert len(caplog.records) == 1
+
+
+@pytest.mark.parametrize("error", [NO_RESOURCES, RuntimeError("a bug")])
+def test_a_hang_is_noticed_after_an_error_on_the_watch(
+    real: Drawing, monkeypatch: pytest.MonkeyPatch, error: Exception
+) -> None:
+    refuse = Refusing(error)
+
+    def sleep(seconds: float) -> None:
+        refuse()
+        time.sleep(seconds)
+
+    monkeypatch.setattr(drawing, "time", SimpleNamespace(sleep=sleep))
+    log = Log(lambda: 0.0)
+    real.add(scripted(log, "light", [0.01] * 10_000))
+    assert refuse.has_refused.wait(WAIT_S)
+
+    hang = Hang(log, "hangs")
+    real.add(Drawn("hangs", hang.draw))
+    assert hang.hangs.wait(WAIT_S)
+    before = len(log.times("light"))
+    log.wait_for(lambda: len(log.times("light")) >= before + 20)
+    hang.let_go.set()
+
+
+def test_no_error_ends_a_drawing_thread(caplog: pytest.LogCaptureFixture) -> None:
+    refuse = Refusing(RuntimeError("a bug"), 3)
+
+    def sleep(seconds: float) -> None:
+        refuse()
+        time.sleep(seconds)
+
+    lights = Drawing(sleep=sleep)
+    log = Log(lambda: 0.0)
+    with caplog.at_level(logging.WARNING, logger="ledfx.drawing"):
+        lights.add(scripted(log, "light", [0.01] * 10_000))
+        log.wait_for(lambda: len(log.drawn) >= 20)
+    lights.stop(WAIT_S)
+
+    assert len(caplog.records) == 1
+
+
+def test_a_draw_that_would_end_its_thread_does_not(real: Drawing) -> None:
+    """As a library's panic, which is no Exception."""
+    log = Log(lambda: 0.0)
+
+    def draw() -> float:
+        log.note("light")
+        if len(log.times("light")) == 1:
+            raise SystemExit
+        return 0.01
+
+    real.add(Drawn("light", draw))
+    real.add(scripted(log, "other", [0.01] * 10_000))
+
+    log.wait_for(lambda: min(len(log.times(n)) for n in ("light", "other")) >= 5)
+
+
+@pytest.fixture
+def refused_threads(monkeypatch: pytest.MonkeyPatch) -> dict[str, Refusing]:
+    """What refuses to start a thread, by the name of the thread."""
+    refused: dict[str, Refusing] = {}
+    start = threading.Thread.start
+
+    def start_or_refuse(thread: threading.Thread) -> None:
+        if thread.name in refused:
+            refused[thread.name]()
+        start(thread)
+
+    monkeypatch.setattr(threading.Thread, "start", start_or_refuse)
+    return refused
+
+
+@pytest.mark.parametrize("name", ["Drawing", "Drawing watch"])
+def test_a_light_can_be_added_again_when_no_thread_would_start(
+    real: Drawing, refused_threads: dict[str, Refusing], name: str
+) -> None:
+    refused_threads[name] = Refusing(RuntimeError("can't start new thread"))
+    log = Log(lambda: 0.0)
+    light = scripted(log, "light", [0.01] * 10_000)
+    with pytest.raises(RuntimeError, match="can't start"):
+        real.add(light)
+
+    real.add(light)
+
+    log.wait_for(lambda: len(log.drawn) >= 5)
+
+
+def test_late_work_gets_its_thread_later_when_it_would_not_start(
+    real: Drawing, refused_threads: dict[str, Refusing]
+) -> None:
+    refuse = Refusing(RuntimeError("no thread"), 2)
+    for name in ("Drawing late work", "Drawing late work 2"):
+        refused_threads[name] = refuse
+    log = Log(lambda: 0.0)
+
+    def slow() -> float:
+        log.note("slow")
+        time.sleep(QUICK_DRAW_S * 3)
+        return 0.01
+
+    real.add(Drawn("slow", slow))
+    real.add(scripted(log, "light", [0.01] * 10_000))
+
+    log.wait_for(lambda: any(is_late(thread) for thread in log.threads))
+    before = len(log.times("light"))
+    log.wait_for(lambda: len(log.times("light")) >= before + 20)
+
+
+def test_the_others_go_on_when_the_thread_after_a_hang_starts_later(
+    real: Drawing, refused_threads: dict[str, Refusing]
+) -> None:
+    refuse = Refusing(RuntimeError("no thread"), 2)
+    for name in ("Drawing 2", "Drawing 3"):
+        refused_threads[name] = refuse
+    log = Log(lambda: 0.0)
+    hang = Hang(log, "hangs")
+    real.add(Drawn("hangs", hang.draw))
+    real.add(scripted(log, "light", [0.01] * 10_000))
+
+    assert hang.hangs.wait(WAIT_S)
+    before = len(log.times("light"))
+    log.wait_for(lambda: len(log.times("light")) >= before + 20)
+    hang.let_go.set()
+
+
 def test_the_threads_end_when_nothing_is_left(real: Drawing) -> None:
     log = Log(lambda: 0.0)
     real.add(scripted(log, "once", [None]))
