@@ -28,8 +28,9 @@ the three lights. The picture stays the same, but for two things:
 - A scene that has the Blender but not its three lights always shows the effects that these had when you
   updated. In LedFx 2 it showed what they had just then.
 
-Such a light stays if something else uses it, a set of pads for example, or if its settings differ from those
-of the Blender's light. A light that you made or renamed yourself stays as well. The Blender goes on showing
+Such a light stays if something else uses it, a set of pads for example, or if the picture would change
+without it: when it has another size or a brightness of its own, for example. A light that you made or renamed
+yourself stays as well. The Blender goes on showing
 the lights that stay, so nothing looks different.
 
 ## What the new page doesn't have

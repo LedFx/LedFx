@@ -27,7 +27,13 @@ from collections.abc import Collection, Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from typing import NamedTuple
 
-from ledfx.configuration.migrations.report import MigrationReport, where_it_failed
+from ledfx.configuration.migrations.new_ids import computed_id
+from ledfx.configuration.migrations.report import (
+    GoneLight,
+    MigrationReport,
+    where_it_failed,
+)
+from ledfx.ids import IdKind
 from ledfx.names import stored_name_and_id
 from ledfx.presets import ledfx_presets
 
@@ -37,6 +43,7 @@ RawEntry = dict[str, object]
 
 # The parts of a Blender, and the icon that the page of LedFx 2 (2.0.105 to 2.2.1) gave
 # the light that it made for each. It called that "<id of the Blender's light>-mask".
+# Since LedFx 3 that page takes the name of the Blender's light.
 _ICONS = {
     "mask": "mdi:guy-fawkes-mask",
     "foreground": "mdi:star",
@@ -47,6 +54,16 @@ _BLENDER = "blender"
 _ANOTHER_LIGHT = "another_light"
 _GAP = "gap"
 _RESET = "reset"  # the preset that is every effect's default settings
+# The settings of a light that say whether a Blender draws the same without it.
+_NUMBERS = (
+    "rows",
+    "grouping",
+    "rotate",
+    "center_offset",
+    "max_brightness",
+    "frequency_min",
+    "frequency_max",
+)
 
 # What the effects were like when this step was made. A light that runs another effect
 # than these stays.
@@ -156,16 +173,16 @@ def give_blenders_parts(raw: RawEntry, report: MigrationReport) -> RawEntry:
 
 
 def recovery_with_parts(
-    snapshot: object, gone: Mapping[str, int], turns: Mapping[str, int]
+    snapshot: object, gone: Mapping[str, GoneLight], turns: Mapping[str, int]
 ) -> object:
     """What the silence scene keeps in its own file, to put back when the sound
     returns (ledfx.silence_scene), changed as the step changed config.json. gone has
-    the "rotate" of each light that went, from its report, and turns that of each light
-    there is."""
+    the lights that went, from its report, and turns the "rotate" of each light there
+    is."""
     if not isinstance(snapshot, dict):
         return snapshot
     migrated = copy.deepcopy(snapshot)
-    # LedFx writes every light there is in it.
+    # It lacks a light that somebody changed in the silence: that stays as it is now.
     saved_lights = _dicts(migrated.get("virtuals"))
     for light_id, saved in saved_lights.items():
         config = saved.get("effect_config")
@@ -174,14 +191,19 @@ def recovery_with_parts(
         parts = {**_dicts(saved.get("effect_parts")), **_take_lights_out(config)}
         for name, part in list(parts.items()):
             other_id = _light_shown_by(part)
-            if other_id not in gone or other_id not in saved_lights:
+            if other_id not in gone:
                 continue
-            other = saved_lights[other_id]
-            look = _look(other.get("effect_type"), other.get("effect_config"))
-            if look is None or other.get("active") is False:
+            other = saved_lights.get(other_id)
+            if other is None:
+                look = _look_of(gone[other_id].effect)
+            elif other.get("active") is False:
+                look = None
+            else:
+                look = _look(other.get("effect_type"), other.get("effect_config"))
+            if look is None:
                 del parts[name]
             else:
-                parts[name] = _part(look, gone[other_id] - turns.get(light_id, 0))
+                parts[name] = _part(look, gone[other_id].turn - turns.get(light_id, 0))
         _store_parts(saved, "effect_parts", parts)
     if saved_lights:
         migrated["virtuals"] = {
@@ -332,8 +354,11 @@ class _IntoBlenders:
             _LOGGER.info("The effect of light %s is in its Blender now", move.light_id)
         for blender in self._by_preset_with_own_parts(moves):
             _leave_the_preset(blender)
+        for move in moves:
+            light = self._lights[move.light_id]
+            effect = None if _is_off(light) else _dicts(light).get("effect")
+            self._report.gone_lights[move.light_id] = GoneLight(move.turn, effect)
         self._remove({move.light_id for move in moves})
-        self._report.gone_lights = {move.light_id: move.turn for move in moves}
 
     # -- which lights --
 
@@ -352,13 +377,24 @@ class _IntoBlenders:
         return {light_id: found for light_id, found in users.items() if found}
 
     def _is_made_for_a_blender(self, light: RawEntry) -> bool:
-        """On one dummy device, with the name and the icon that the page gave it."""
+        """On one dummy device, with the icon and the end of the name that the page gave
+        it. _is_named_after looks at the rest of the name."""
         config = _config_of(light)
         _made_for, dash, name = str(config.get("name")).rpartition("-")
         if not dash or name not in _ICONS or config.get("icon_name") != _ICONS[name]:
             return False
         device_types = [self._device_types.get(each) for each in _device_ids(light)]
         return device_types == ["dummy"]
+
+    def _is_named_after(self, light_id: str, blender_id: str) -> bool:
+        """Whether the page gave it this name, for the Blender on that light. If not,
+        somebody named it, and it is theirs."""
+        name = str(_config_of(self._lights[light_id]).get("name"))
+        made_for = name.rpartition("-")[0]
+        if made_for in (blender_id, _config_of(self._lights[blender_id]).get("name")):
+            return True
+        # The id that it had in LedFx 2.
+        return computed_id(IdKind.VIRTUAL, made_for, set()) == blender_id
 
     def _by_preset(self) -> Iterator[_Blender]:
         """The Blenders of scenes that have the settings of a user's preset."""
@@ -436,18 +472,24 @@ class _IntoBlenders:
             return "no light has that Blender now"
         if light_id in users:
             return "that light has a Blender itself"
+        if not any(self._is_named_after(light_id, user_id) for user_id in users):
+            return "its name isn't the one that the page of LedFx 2 gave it"
         elsewhere = self._used_elsewhere(light_id)
         if elsewhere is not None:
             return elsewhere
         looks = [self._look_for(blender, light_id) for blender in blenders]
+        if any(
+            _cannot_be_read(_config_of(each), _NUMBERS)
+            for each in (light, *users.values())
+        ) or any(look and _cannot_be_read(look.config, ("rotate",)) for look in looks):
+            return "one of the settings can't be read"
         effect_types = {look.type for look in looks if look is not None}
         if not effect_types <= CAN_BE_PARTS:
             return "a Blender can't run its effect itself"
         if effect_types & self._effects_that_qlc_waits_for():
             return "QLC+ waits for its effect"
         now = self._look_now(light_id)
-        is_off = light.get("active") is False or _look_of(light.get("effect")) is None
-        if now and is_off and any(blender.is_now for blender in blenders):
+        if now and _is_off(light) and any(blender.is_now for blender in blenders):
             return "that light is switched off"
         shapes = {_shape(user) for user in users.values()}
         if len(shapes) > 1:
@@ -725,11 +767,25 @@ def _sets(entry: RawEntry) -> bool:
     return _action(entry) in ("activate", "stop", "forceblack")
 
 
+def _is_off(light: RawEntry) -> bool:
+    return light.get("active") is False or _look_of(light.get("effect")) is None
+
+
 def _number(config: RawEntry, setting: str, default: float) -> float:
     value = config.get(setting)
     if isinstance(value, int | float) and math.isfinite(value):
         return value
     return default
+
+
+def _cannot_be_read(config: RawEntry, settings: Collection[str]) -> bool:
+    """Whether one of these is there and is no number. LedFx never stored it so, but
+    LedFx can still take it for one, such as "1" for 1."""
+    return any(
+        config.get(setting) is not None
+        and math.isnan(_number(config, setting, math.nan))
+        for setting in settings
+    )
 
 
 def _segments(light: RawEntry) -> Iterator[tuple[str, int]]:

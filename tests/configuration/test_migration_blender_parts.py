@@ -20,17 +20,20 @@ from ledfx.configuration.migrations.blender_parts import (
     give_blenders_parts,
     recovery_with_parts,
 )
-from ledfx.configuration.migrations.report import MigrationReport
+from ledfx.configuration.migrations.new_ids import computed_id
+from ledfx.configuration.migrations.report import GoneLight, MigrationReport
 from ledfx.configuration.store import QUARANTINE_FILE_NAME, ConfigStore
 from ledfx.consts import SILENCE_RECOVERY_FILE_NAME
 from ledfx.effects import EffectRegistry
 from ledfx.effects.audio import AudioReactiveEffect
 from ledfx.effects.twod import Twod
+from ledfx.ids import IdKind
 from tests.test_utilities.fake_ledfx import fake_ledfx
 
 Raw = dict[str, object]
 
-WALL, STRIP = "vrt_wa110000", "vrt_str1p000"
+# The id that "wall" of LedFx 2 got (new_ids).
+WALL, STRIP = computed_id(IdKind.VIRTUAL, "wall", set()), "vrt_str1p000"
 MASK, FRONT, BACK = "vrt_mask0000", "vrt_fr0nt000", "vrt_back0000"
 RED: Raw = {"type": "single_color", "config": {"color": "#ff0000"}}
 BLACK: Raw = {"type": "single_color", "config": {"color": "#000000"}}
@@ -39,7 +42,7 @@ TEXT: Raw = {"type": "texter2d", "config": {"text": "LedFx", "brightness": 0.5}}
 RAINBOW: Raw = {"type": "rainbow", "config": {}}
 
 
-# As the page of LedFx 2 made them.
+# As the page of LedFx 2 made them. It called them "<id of the Blender's light>-mask".
 ICONS = {
     "mask": "mdi:guy-fawkes-mask",
     "foreground": "mdi:star",
@@ -57,6 +60,12 @@ def at(value: object, *path: str | int) -> object:
             assert isinstance(value, dict)
             value = value[step]
     return value
+
+
+def at_dict(value: object, *path: str | int) -> Raw:
+    found = at(value, *path)
+    assert isinstance(found, dict)
+    return found
 
 
 def another(light_id: str, fit: str = "stretch") -> Raw:
@@ -219,7 +228,7 @@ def test_the_three_lights_go_into_the_blender(setup: Setup) -> None:
     assert out.lights[WALL]["effect"] == effect
     assert out.lights[WALL]["effects"] == {"blender": effect}
     assert set(out.lights) == {WALL, STRIP}
-    assert out.devices == {"dev_wa110000", "dev_str1p000"}
+    assert out.devices == {f"dev_{WALL[4:]}", "dev_str1p000"}
 
 
 def test_nothing_is_to_do_then(setup: Setup) -> None:
@@ -526,19 +535,66 @@ def renamed_by_its_end(setup: Setup) -> None:
     setup.config_of(MASK)["name"] = "wall-mask 2"
 
 
+def renamed_like_another_one(setup: Setup) -> None:
+    """There is even a light of that name, with a Blender that shows other lights."""
+    setup.config_of(STRIP)["name"] = "kitchen"
+    setup.lights[STRIP]["effect"] = blender(mask=WALL, foreground="", background="")
+    setup.config_of(MASK)["name"] = "kitchen-mask"
+
+
 def another_icon(setup: Setup) -> None:
     setup.config_of(MASK)["icon_name"] = "mdi:star"
 
 
-@pytest.mark.parametrize("change", [renamed, renamed_by_its_end, another_icon])
+@pytest.mark.parametrize(
+    "change", [renamed, renamed_by_its_end, renamed_like_another_one, another_icon]
+)
 def test_a_light_that_somebody_made_or_renamed_stays(
     setup: Setup, change: Callable[[Setup], None]
 ) -> None:
     change(setup)
+    before = copy.deepcopy(setup.lights[MASK])
     out = setup.converted()
     assert out.parts()["mask"] == another(MASK)
-    assert MASK in out.lights
+    assert out.lights[MASK] == before
     assert setup.report.is_empty
+    assert out.parts()["background"] == RED  # the others went
+
+
+@pytest.mark.parametrize(
+    ("name", "was_made_for_it"),
+    [
+        ("wall", True),  # its id in LedFx 2
+        (WALL, True),  # its id now
+        ("Living room", True),  # its name: so the old page does it since LedFx 3
+        ("living room", False),
+        ("", False),
+        ("strip", False),
+    ],
+)
+def test_the_name_that_the_page_gave_it(
+    setup: Setup, name: str, was_made_for_it: bool
+) -> None:
+    setup.config_of(WALL)["name"] = "Living room"
+    setup.config_of(MASK)["name"] = f"{name}-mask"
+    out = setup.converted()
+    assert (MASK not in out.lights) == was_made_for_it
+    assert out.parts()["mask"] == (FIRE if was_made_for_it else another(MASK))
+
+
+def test_the_lights_of_an_old_file_go_too() -> None:
+    """From the ids of LedFx 2 on."""
+    raw = Setup().raw()
+    old = json.dumps(raw).replace(WALL, "wall")
+    for role, light_id in (("mask", MASK), ("foreground", FRONT), ("background", BACK)):
+        old = old.replace(light_id, f"wall-{role}")
+    out = Converted(run_migrations({**json.loads(old), "schema_version": 10}))
+    assert set(out.lights) == {WALL, computed_id(IdKind.VIRTUAL, STRIP, set())}
+    assert [at(part, "type") for part in out.parts().values()] == [
+        "fire",
+        "texter2d",
+        "single_color",
+    ]
 
 
 def test_blenders_of_different_sizes_share_one(
@@ -594,6 +650,43 @@ def test_a_damaged_setting_does_not_stop_the_update(
 ) -> None:
     setup.config_of(MASK)[setting] = damage
     assert setup.converted().parts()["foreground"] == TEXT
+
+
+@pytest.mark.parametrize("damage", ["1", float("nan")])
+@pytest.mark.parametrize(
+    "setting",
+    [
+        "rows",
+        "rotate",
+        "max_brightness",
+        "grouping",
+        "center_offset",
+        "frequency_min",
+        "frequency_max",
+    ],
+)
+@pytest.mark.parametrize("light_id", [WALL, MASK])
+def test_a_light_whose_settings_it_cannot_read_stays(
+    setup: Setup,
+    caplog: pytest.LogCaptureFixture,
+    light_id: str,
+    setting: str,
+    damage: object,
+) -> None:
+    setup.config_of(light_id)[setting] = damage
+    out = setup.converted()
+    assert MASK in out.lights
+    assert out.parts()["mask"] == another(MASK)
+    assert why_it_stays(caplog, MASK) == "one of the settings can't be read"
+
+
+def test_an_effect_whose_turn_it_cannot_read(
+    setup: Setup, caplog: pytest.LogCaptureFixture
+) -> None:
+    text: Raw = {"type": "texter2d", "config": {"text": "LedFx", "rotate": "1"}}
+    setup.lights[FRONT] = for_blender(FRONT, "foreground", text, rotate=1)
+    assert setup.converted().parts()["foreground"] == another(FRONT)
+    assert why_it_stays(caplog, FRONT) == "one of the settings can't be read"
 
 
 def test_what_does_not_matter_for_its_effect(setup: Setup) -> None:
@@ -747,6 +840,28 @@ def test_the_file_of_the_silence_scene(tmp_path: Path, setup: Setup) -> None:
     assert recovery(tmp_path) == migrated
 
 
+def test_a_light_that_the_file_of_the_silence_scene_lacks(
+    tmp_path: Path, setup: Setup
+) -> None:
+    """Somebody changed it in the silence, so it stays as it is now. LedFx leaves such
+    a light out of the file."""
+    lights = {WALL: saved(blender()), MASK: saved(RAINBOW), STRIP: saved(RAINBOW)}
+    setup.config_of(FRONT)["rotate"] = 1
+    setup.lights[BACK]["active"] = False
+    setup.lights[WALL] |= {"effect": RAINBOW, "effects": {"blender": blender()}}
+    snapshot = {"version": 1, "phase": "active", "virtuals": lights}
+    file = tmp_path / SILENCE_RECOVERY_FILE_NAME
+    file.write_text(json.dumps(snapshot), "utf-8")
+
+    assert {entry.id for entry in store(tmp_path, setup).data.virtuals} == {WALL, STRIP}
+
+    turned = {"type": "texter2d", "config": {**at_dict(TEXT, "config"), "rotate": 1}}
+    assert at(recovery(tmp_path), "virtuals", WALL, "effect_parts") == {
+        "mask": RAINBOW,
+        "foreground": turned,
+    }
+
+
 @pytest.mark.parametrize("damage", [None, [], "wide", {"a": 1}])
 @pytest.mark.parametrize("part", ["effect_type", "effect_config", "active"])
 def test_a_damaged_light_in_the_file_of_the_silence_scene(
@@ -754,7 +869,7 @@ def test_a_damaged_light_in_the_file_of_the_silence_scene(
 ) -> None:
     lights = {WALL: saved(blender()), MASK: saved(FIRE), FRONT: saved(TEXT)}
     lights[MASK][part] = damage
-    gone = {light_id: 0 for light_id in (MASK, FRONT)}
+    gone = {light_id: GoneLight(0, None) for light_id in (MASK, FRONT)}
     out = recovery_with_parts({"virtuals": lights}, gone, {})
     assert at(out, "virtuals", WALL, "effect_parts", "foreground") == TEXT
 

@@ -7,7 +7,7 @@ can have passwords in them.
 
 import traceback
 from dataclasses import dataclass, field
-from typing import Literal, NotRequired, TypedDict
+from typing import Literal, NamedTuple, NotRequired, TypedDict
 
 _LONGEST_ID = 100
 
@@ -111,6 +111,13 @@ class Kept(Removed):
     """Left out when it is too long for an id, so may be anything."""
 
 
+class GoneLight(NamedTuple):
+    """A light that went into a Blender."""
+
+    turn: int  # its "rotate"
+    effect: dict[str, object] | None  # the last that it showed
+
+
 @dataclass
 class MigrationReport:
     """Filled in by the steps. Paths are those of the old file."""
@@ -119,9 +126,9 @@ class MigrationReport:
     renamed: list[Renamed] = field(default_factory=list[Renamed])
     removed: list[Removed] = field(default_factory=list[Removed])
     kept: list[Kept] = field(default_factory=list[Kept])
-    # The "rotate" of each light that went into a Blender, by its id. Not in the report's
-    # file: it is for the silence scene's, which has to change too.
-    gone_lights: dict[str, int] = field(default_factory=dict[str, int])
+    # Those that went into a Blender, by id. Not in the report's file: they are for the
+    # silence scene's, which has to change too.
+    gone_lights: dict[str, GoneLight] = field(default_factory=dict[str, GoneLight])
 
     @property
     def is_empty(self) -> bool:

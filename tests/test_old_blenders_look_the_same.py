@@ -116,7 +116,7 @@ def stored(
             {
                 "id": HELPER,
                 "config": {
-                    "name": "matrix-foreground",
+                    "name": "Matrix-foreground",
                     "icon_name": "mdi:star",
                     **at_once,
                     **(helper or {}),
