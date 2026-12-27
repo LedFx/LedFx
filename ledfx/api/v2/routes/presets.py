@@ -26,6 +26,7 @@ from ledfx.api.v2.models.presets import (
 from ledfx.api.v2.models.virtuals import EffectStarted
 from ledfx.configuration.models import Preset as StoredPreset
 from ledfx.configuration.plugin import PluginConfig
+from ledfx.configuration.presets import look_of_running
 from ledfx.errors import Conflict, ensure_writable
 from ledfx.events import Resource
 from ledfx.virtuals import stale_stored
@@ -137,14 +138,15 @@ async def list_virtual_presets(
     """
     ledfx.derived_changes.look_at(Resource.PRESET)  # they show active
     try:
-        effect_id, running_config = ledfx.virtuals.running_effect(virtual_id)
+        effect_id, _ = ledfx.virtuals.running_effect(virtual_id)
     except Conflict:  # it runs none
         return []
+    look = look_of_running(ledfx.virtuals.get_or_raise(virtual_id).running_effect)
     return [
         VirtualPreset.of_running(
             preset,
             ledfx.effects,
-            active=ledfx.presets.is_shown_by(preset, running_config),
+            active=ledfx.presets.is_shown_by(preset, look),
         )
         for preset in ledfx.presets.presets_of(effect_id)
     ]

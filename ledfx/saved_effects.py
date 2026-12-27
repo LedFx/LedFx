@@ -40,7 +40,6 @@ from ledfx.names import (
     is_same_name,
     keeps_its_name,
 )
-from ledfx.preset_manager import PresetKey
 from ledfx.usage import UsedBy
 
 if TYPE_CHECKING:
@@ -160,19 +159,15 @@ class SavedEffects:
 
     def usage(self, effect_id: str) -> UsedBy:
         """What uses an effect, a built-in one too: the lights that run it or will,
-        the scenes that start it, and the user's presets of it. NotFound for an
-        unknown id."""
+        the scenes that start it, and the user's presets of it or with it as a part.
+        NotFound for an unknown id."""
         assert_loop_thread(self._ledfx.loop)
         if effect_id not in self._ledfx.effects.classes():
             self.get_or_raise(effect_id)
-        presets = self._ledfx.config.user_presets.get(effect_id, {})
         return UsedBy(
             virtuals=self._ledfx.virtuals.using_type(effect_id),
             scenes=self._ledfx.scenes.using_type(effect_id),
-            presets={
-                PresetKey(effect_id, preset_id): preset.name
-                for preset_id, preset in presets.items()
-            },
+            presets=self._ledfx.presets.using_type(effect_id),
         )
 
     # ---- changing
@@ -214,13 +209,19 @@ class SavedEffects:
         """Delete a saved effect with its presets. The lights that ran it before
         forget their settings for it.
 
-        Raises NotFound for an unknown id, and InUse while a light or a scene
-        uses it: the detail names each, and the error the first."""
+        Raises NotFound for an unknown id, and InUse while a light, a scene or the
+        preset of another effect uses it: the detail names each, and the error the first."""
         assert_loop_thread(self._ledfx.loop)
         ensure_writable(self._ledfx)
         name = self.own_or_raise(effect_id, _NOT_DELETABLE).name
         usage = self.usage(effect_id)
-        in_the_way = UsedBy(usage.virtuals, usage.scenes)  # its presets go with it
+        # Its own presets go with it.
+        others = {
+            key: preset_name
+            for key, preset_name in usage.presets.items()
+            if key.effect_type != effect_id
+        }
+        in_the_way = UsedBy(usage.virtuals, usage.scenes, others)
         if refusal := in_the_way.refusal(_IN_USE, name):
             raise refusal
         self._ledfx.virtuals.forget_type(effect_id)

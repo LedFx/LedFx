@@ -1123,6 +1123,7 @@ class SceneVirtual(LedFxModel):
     type: str | None = Field(None, json_schema_extra=_UNSET)
     # None (absent) differs from {}: a legacy entry without config is skipped.
     config: dict[str, object] | None = Field(None, json_schema_extra=_UNSET)
+    parts: EffectParts = {}
     action: str | None = Field(None, json_schema_extra=_UNSET)
     preset: str | None = Field(None, json_schema_extra=_UNSET)
 
@@ -1190,6 +1191,7 @@ class Playlist(LedFxModel):
 class Preset(LedFxModel):
     name: str
     config: dict[str, object] = {}
+    parts: EffectParts = {}
 
 
 class MelbankCollectionEntry(LedFxModel):

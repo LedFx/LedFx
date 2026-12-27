@@ -143,14 +143,18 @@ NOT_LOOP_ONLY: dict[type, set[str]] = {
         "ensure_effect_type",
         "ensure_not_builtin",
         "every_setting",
+        "find",
         "get_or_raise",
         "id_of_name",
+        "look",
         "matching",
         "matching_running_effect",
         "is_shown_by",
+        "parts_made_of",
         "presets_of",
         "resolve",
         "using",
+        "using_type",
     },
     RegistryLoader: {
         # While LedFx starts.

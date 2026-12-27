@@ -341,7 +341,7 @@ def test_what_no_longer_fits_is_shown_as_it_would_run(
     core.config.user_presets[effect_id][wide].config = dict(stale)
 
     shown = core.scenes.settings_started_by(entry)
-    assert (shown["count"], "fill" in shown) == (1, False)
+    assert (shown.config["count"], "fill" in shown.config) == (1, False)
     assert core.scenes.is_active(party)
     preset = core.presets.get_or_raise(effect_id, wide)
     assert (preset.config["count"], "fill" in preset.config) == (1, False)
