@@ -235,6 +235,31 @@ release, run the full CI on a branch:
 gh workflow run ci.yml --repo LedFx/LedFx --ref BRANCH
 ```
 
+### See whether the secret is the right key
+
+GitHub shows nobody a secret, so only a signature tells whether `UPDATE_SIGNING_KEY` belongs to a key in
+`ledfx/update_source.json`. The workflow **Check the signing key** makes one, before a release needs it. It
+signs a made-up update of version 0.0.1, which no LedFx takes, lets LedFx check it, and publishes nothing.
+
+`production` takes only `v*` tags, so an admin lets main in for this one run:
+
+1. Open **Settings > Environments > production**. Under **Deployment branches and tags**, add the branch
+   `main`.
+2. Start the workflow:
+
+   ```bash
+   gh workflow run check-signing-key.yml --repo LedFx/LedFx --ref main
+   ```
+
+3. Open the run under **Actions**, approve it, and wait until it has ended.
+4. Take `main` out of the list again, whatever came of the run. Only the `v*` tags may stay in it.
+
+With a release tag that has this workflow, only steps 2 and 3 are needed, with `--ref v3.0.0rc1` for example.
+
+The run's last step says which key signed. If it is the spare, that one isn't offline any more: replace it. If
+the step **Sign it** fails with "The signing key is not in ledfx/update_source.json", the secret is of
+another key.
+
 ### The keys
 
 There are two, and their public halves are in `ledfx/update_source.json`. LedFx takes an update that one of

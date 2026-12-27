@@ -8,6 +8,7 @@ import subprocess
 import sys
 import textwrap
 import tomllib
+import zipfile
 from datetime import UTC, datetime, timedelta
 from itertools import pairwise
 from pathlib import Path
@@ -15,6 +16,10 @@ from typing import cast
 
 import pytest
 import yaml
+from packaging.version import Version
+
+from ledfx.signed_update import check_update
+from ledfx.update_list import UpdateRefused, package_in
 
 ROOT = Path(__file__).parents[1]
 WORKFLOWS = ROOT / ".github" / "workflows"
@@ -148,6 +153,47 @@ def test_only_the_signing_step_gets_the_key_and_before_anybody_elses_action() ->
     # The checksums name the signed list too.
     checksums = next(step for step in steps if "SHA256SUMS" in str(step.get("env")))
     assert steps.index(sign) < steps.index(checksums)
+
+
+def test_the_check_of_the_real_key_signs_as_the_release_does() -> None:
+    raw = (ROOT / ".github" / "workflows" / "check-signing-key.yml").read_text()
+    assert raw.count("secrets.") == 1
+    config = workflow("check-signing-key.yml")
+    assert path(config, "on") == {"workflow_dispatch": ""}
+    job = mapping(path(config, "jobs", "check"))
+    release = mapping(path(workflow("ci.yml"), "jobs", "publish-release"))
+    for same in ("environment", "runs-on"):
+        assert job[same] == release[same]
+
+    def signing(steps: list[dict[str, object]]) -> dict[str, object]:
+        return next(step for step in steps if "sign_update.py" in str(step.get("run")))
+
+    steps = steps_for(job)
+    sign = signing(steps)
+    assert sign["run"] == signing(steps_for(release))["run"]
+    assert "UPDATE_SIGNING_KEY" in mapping(sign["env"])
+    before = [step for step in steps[: steps.index(sign)] if "uses" in step]
+    assert all(text(step["uses"]).startswith("actions/") for step in before)
+    # A list signed with the real key stays on that machine.
+    assert "upload-artifact" not in raw
+
+
+def test_no_ledfx_takes_the_made_up_update(tmp_path: Path) -> None:
+    """The real key signs it, so it must be of no use to anybody."""
+    script = ROOT / ".github" / "scripts" / "make_up_update.py"
+    folder = tmp_path / "windows-update"
+    subprocess.run([sys.executable, script, folder], check=True)
+    feed = (folder / "releases.win.json").read_bytes()
+    job = path(workflow("check-signing-key.yml"), "jobs", "check")
+    version = text(path(job, "env", "VERSION"))
+    assert package_in(feed, version).file_name in os.listdir(folder)
+    # Nothing in it could be installed.
+    with zipfile.ZipFile(folder / package_in(feed, version).file_name) as files:
+        assert files.namelist() == ["LedFx.nuspec"]
+    # The first LedFx that can update itself is 3.0.0rc1.
+    assert Version(version) < Version("3.0.0rc1")
+    with pytest.raises(UpdateRefused, match="is not newer than"):
+        check_update(b"", {}, wanted=version, running="3.0.0rc1")
 
 
 def test_the_trial_signs_as_the_release_does() -> None:

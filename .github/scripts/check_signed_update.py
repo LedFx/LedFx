@@ -10,7 +10,7 @@ import sys
 from pathlib import Path
 
 from ledfx.signed_update import check_update
-from ledfx.update_list import list_name, update_source
+from ledfx.update_list import list_name, read_list, update_source
 
 
 def main(version: str, folder: Path) -> None:
@@ -20,7 +20,8 @@ def main(version: str, folder: Path) -> None:
     found = len(package), hashlib.sha256(package).hexdigest()
     if found != (signed.size, signed.sha256):
         sys.exit(f"{signed.file_name} is not the package that was signed")
-    print(f"LedFx would install {signed}")
+    names = [signature.key for signature in read_list(answer)[1]]
+    print(f"Signed with the key {', '.join(names)}, and LedFx takes it: {signed}")
 
 
 if __name__ == "__main__":
