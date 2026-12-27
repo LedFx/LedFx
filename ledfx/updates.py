@@ -16,7 +16,7 @@ from http.client import HTTPException
 from typing import TYPE_CHECKING, Literal, NamedTuple
 
 from packaging.version import Version
-from pydantic import AwareDatetime, BaseModel
+from pydantic import AwareDatetime, BaseModel, TypeAdapter
 
 from ledfx.consts import PROJECT_VERSION
 from ledfx.errors import Conflict, LedFxError, NotReady
@@ -35,7 +35,7 @@ from ledfx.signed_update import (
     download_from_github,
     signed_package,
 )
-from ledfx.update_list import SignedPackage, update_source
+from ledfx.update_list import SignedPackage, list_name, update_source
 from ledfx.utilities.security_utils import error_for_log
 
 if TYPE_CHECKING:
@@ -186,14 +186,15 @@ _NOT_LOOKING: dict[UpdateStatus, str] = {
 def check_for_update(*, offline: bool, turned_on: bool) -> UpdateCheck:
     """Ask GitHub for the latest release, unless LedFx runs with --offline, is
     not a release, or the setting check_for_updates is not turned_on. Blocks for up
-    to LIST_SECONDS, and longer if no DNS server answers: never on the loop."""
+    to LIST_SECONDS, twice that in a candidate, and longer if no DNS server answers:
+    never on the loop."""
     why_not = why_not_to_look(offline=offline, turned_on=turned_on)
     if why_not is not None:
         _LOGGER.info("Not checking for updates: %s.", _NOT_LOOKING[why_not])
         return UpdateCheck(why_not, None)
     _LOGGER.info("Checking for updates...")
     try:
-        latest = _latest_release()
+        latest = _newest_release()
     # A ValueError: an answer that isn't GitHub's, as from a hotel's network.
     except (OSError, HTTPException, ValueError) as error:
         _LOGGER.warning("Unable to get update information: %s", error_for_log(error))
@@ -223,19 +224,63 @@ class _GitHubsRelease(BaseModel):
     html_url: str
     body: str | None = None
 
+    def read(self) -> Release:
+        version = self.tag_name.removeprefix("v")
+        Version(version)  # raises a ValueError if it is none
+        return Release(
+            version=version,
+            published_at=self.published_at,
+            url=self.html_url,
+            notes=_plain_beginning_of(self.body or ""),
+        )
+
+
+class _GitHubsFile(BaseModel):
+    name: str
+
+
+class _ListedRelease(_GitHubsRelease):
+    draft: bool
+    assets: list[_GitHubsFile]
+
+
+_RELEASES = TypeAdapter(list[_ListedRelease])
+
+
+def _newest_release() -> Release:
+    """GitHub's latest release, which is never a candidate. Only a LedFx that is a
+    candidate itself also finds the next one, and only until the final version is out."""
+    latest = _latest_release()
+    running = Version(PROJECT_VERSION)
+    if not running.is_prerelease or Version(latest.version) > running:
+        return latest
+    try:
+        return _next_candidate(running) or latest
+    except (OSError, HTTPException, ValueError) as error:
+        _LOGGER.warning("Unable to look for a candidate: %s", error_for_log(error))
+        return latest
+
 
 def _latest_release() -> Release:
     # An answer that is too large is cut, and then it is no JSON.
     answer = download_from_github(update_source().latest)
-    release = _GitHubsRelease.model_validate_json(answer)
-    version = release.tag_name.removeprefix("v")
-    Version(version)  # raises a ValueError if it is none
-    return Release(
-        version=version,
-        published_at=release.published_at,
-        url=release.html_url,
-        notes=_plain_beginning_of(release.body or ""),
-    )
+    return _GitHubsRelease.model_validate_json(answer).read()
+
+
+def _next_candidate(running: Version) -> Release | None:
+    """The newest candidate of the version that the running one is a candidate of, if it
+    is newer and has a signed list."""
+    own = re.compile(rf"v{re.escape(running.base_version)}rc[1-9][0-9]{{0,4}}")
+    newest: _ListedRelease | None = None
+    newest_version = running
+    for each in _RELEASES.validate_json(download_from_github(update_source().releases)):
+        if each.draft or not own.fullmatch(each.tag_name):
+            continue
+        version = each.tag_name.removeprefix("v")
+        has_list = any(file.name == list_name(version) for file in each.assets)
+        if has_list and Version(version) > newest_version:
+            newest, newest_version = each, Version(version)
+    return None if newest is None else newest.read()
 
 
 # The Markdown that our release notes use, and what stays of it. Each pattern stops at

@@ -8,6 +8,7 @@ import time
 from collections.abc import AsyncGenerator, Callable, Iterator
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
+from http.client import IncompleteRead
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import ClassVar
@@ -23,7 +24,12 @@ from ledfx.installation import InstallationKind
 from ledfx.loop_thread import on_loop_thread
 from ledfx.messages import Message, Told
 from ledfx.signed_update import NOT_ACCEPTED
-from ledfx.update_list import SignedPackage, UpdateSource, package_name
+from ledfx.update_list import (
+    SignedPackage,
+    UpdateSource,
+    package_name,
+    update_source,
+)
 from ledfx.updates import (
     BEING_CHECKED,
     INSTALLED_OTHERWISE,
@@ -68,6 +74,8 @@ def github(monkeypatch: pytest.MonkeyPatch) -> GitHub:
     monkeypatch.setattr(updates, "FRESH_SECONDS", 0)
     github = GitHub()
     monkeypatch.setattr(updates, "_latest_release", github)
+    # Only a candidate asks for more: see the tests of candidates.
+    monkeypatch.setattr(updates, "_next_candidate", MagicMock(return_value=None))
     return github
 
 
@@ -108,6 +116,112 @@ def test_only_a_higher_version_is_an_update(
     github.latest = release(latest)
     check = check_for_update(offline=False, turned_on=True)
     assert check == (status, github.latest)
+
+
+# --- candidates -------------------------------------------------------------------
+
+
+def listed(version: str, **changed: object) -> dict[str, object]:
+    """A release as GitHub lists it, with our signed list."""
+    return {
+        "tag_name": f"v{version}",
+        "published_at": "2026-12-01T00:00:00Z",
+        "html_url": "https://example.com",
+        "body": None,
+        "draft": False,
+        "assets": [{"name": f"LedFx-{version}-update.json"}],
+    } | changed
+
+
+def look(
+    monkeypatch: pytest.MonkeyPatch, running: str, latest: str, releases: object
+) -> tuple[tuple[str, str], list[str]]:
+    """What a LedFx of the running version finds, and which addresses it asked."""
+    source = update_source()
+    answers = {source.latest: listed(latest), source.releases: releases}
+    asked: list[str] = []
+
+    def answer(address: str) -> bytes:
+        asked.append(address)
+        known = answers[address]
+        if isinstance(known, Exception):
+            raise known
+        return json.dumps(known).encode()
+
+    monkeypatch.setenv("IS_RELEASE", "true")
+    monkeypatch.setattr(updates, "PROJECT_VERSION", running)
+    monkeypatch.setattr(updates, "download_from_github", answer)
+    check = check_for_update(offline=False, turned_on=True)
+    assert check.latest is not None
+    return (check.status, check.latest.version), asked
+
+
+@pytest.mark.parametrize(
+    ("running", "others", "offered"),
+    [
+        ("3.0.0rc1", ["3.0.0rc2"], "3.0.0rc2"),
+        ("3.0.0rc1", ["3.0.0rc2", "3.0.0rc10", "3.0.0rc9"], "3.0.0rc10"),
+        ("3.0.0rc2", ["3.1.0rc1", "3.0.0rc3", "3.0.1rc1"], "3.0.0rc3"),
+    ],
+)
+def test_a_candidate_finds_the_newest_of_its_own_version(
+    monkeypatch: pytest.MonkeyPatch, running: str, others: list[str], offered: str
+) -> None:
+    releases = [listed(version) for version in [*others, running, "2.2.1"]]
+    found, _ = look(monkeypatch, running, "2.2.1", releases)
+    assert found == ("available", offered)
+
+
+def test_a_candidate_takes_the_final_version_once_it_is_out(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """And not a later candidate, whichever GitHub lists first."""
+    releases = [listed(version) for version in ("3.1.0rc1", "3.0.0rc3", "3.0.0")]
+    found, asked = look(monkeypatch, "3.0.0rc1", "3.0.0", releases)
+    assert found == ("available", "3.0.0")
+    assert asked == [update_source().latest]
+
+
+@pytest.mark.parametrize("running", ["3.0.0", "3.0.1"])
+def test_a_final_version_never_looks_for_candidates(
+    monkeypatch: pytest.MonkeyPatch, running: str
+) -> None:
+    releases = [listed("3.1.0rc1"), listed(f"{running}rc9")]
+    found, asked = look(monkeypatch, running, "3.0.0", releases)
+    assert found == ("up_to_date", "3.0.0")
+    assert asked == [update_source().latest]
+
+
+@pytest.mark.parametrize(
+    "releases",
+    [
+        pytest.param(OSError("no network"), id="no answer"),
+        pytest.param(IncompleteRead(b""), id="cut off"),
+        pytest.param({"message": "API rate limit exceeded"}, id="refused"),
+        pytest.param([], id="empty"),
+        pytest.param([None, 1, "v3.0.0rc2"], id="no releases"),
+        pytest.param([listed("3.0.0rc2", draft=True)], id="a draft"),
+        pytest.param(
+            [listed("3.0.0rc2", draft=True, published_at=None)], id="GitHub's draft"
+        ),
+        pytest.param([listed("3.0.0rc2", assets=[])], id="without our signed list"),
+        pytest.param(
+            [listed("3.0.0rc2", assets=[{"name": "LedFx-3.0.0rc1-update.json"}])],
+            id="with the list of another",
+        ),
+        pytest.param([listed("3.0.0rc2", tag_name="nightly")], id="no version"),
+        pytest.param([listed("3.0.0rc2", tag_name="v3.0.0-rc.2")], id="another way"),
+        pytest.param([listed("3.0.0rc2", tag_name="v3.0.0rc2/../x")], id="a path"),
+        pytest.param([listed("3.0.0rc2", tag_name="v3.0.0rc999999")], id="too high"),
+        pytest.param([listed("3.0.0b9"), listed("3.0.0rc1")], id="none newer"),
+        pytest.param([listed("3.1.0rc1")], id="of another version"),
+    ],
+)
+def test_a_list_without_a_candidate_leaves_githubs_latest(
+    monkeypatch: pytest.MonkeyPatch, releases: object
+) -> None:
+    found, _ = look(monkeypatch, "3.0.0rc1", "2.2.1", releases)
+    assert found == ("up_to_date", "2.2.1")
 
 
 # --- GitHub's answer --------------------------------------------------------------
@@ -270,7 +384,7 @@ def test_no_answer_holds_a_look_up(
 ) -> None:
     """The longest notes fit. What never ends has a limit in time and in size."""
     monkeypatch.setattr(signed_update, "LIST_SECONDS", 1)
-    source = UpdateSource(f"http://127.0.0.1:{server.server_port}/{path}", "", {})
+    source = UpdateSource(f"http://127.0.0.1:{server.server_port}/{path}", "", "", {})
     monkeypatch.setattr(updates, "update_source", lambda: source)
     started = time.monotonic()
     assert check_for_update(offline=False, turned_on=True).status == status
