@@ -18867,6 +18867,14 @@
               "type": "object",
               "default": {},
               "additionalProperties": true
+            },
+            "parts": {
+              "title": "Parts",
+              "type": "object",
+              "default": {},
+              "additionalProperties": {
+                "$ref": "#/$defs/EffectPart"
+              }
             }
           },
           "required": [
@@ -19020,6 +19028,14 @@
                   "type": "null"
                 }
               ]
+            },
+            "parts": {
+              "title": "Parts",
+              "type": "object",
+              "default": {},
+              "additionalProperties": {
+                "$ref": "#/$defs/EffectPart"
+              }
             },
             "action": {
               "title": "Action",

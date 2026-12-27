@@ -197,12 +197,12 @@ def _shown_entry(
             preset=None,
             matching_preset_id=None,
         )
-    matching = ledfx.presets.matching(entry.type, settings)
+    matching = ledfx.presets.matching(entry.type, settings.config, settings.parts)
     return _with_effect(
         virtual_id,
         entry.type,
         entry.preset,
-        settings,
+        settings.config,
         matching.id if matching else None,
         ledfx,
     )
@@ -240,10 +240,14 @@ def _is_as_shown(
 
 
 def _new_entry(
-    sent: SceneEffectBody | SceneSwitch, at: tuple[str | int, ...], ledfx: "LedFxCore"
+    sent: SceneEffectBody | SceneSwitch,
+    kept: SceneVirtual | None,
+    at: tuple[str | int, ...],
+    ledfx: "LedFxCore",
 ) -> SceneVirtual:
-    """sent as it is stored; Invalid, at its place in the body, when it cannot
-    work."""
+    """sent as it is stored, in place of kept: a client that knows nothing of parts
+    leaves those of the effect as they are. Invalid, at its place in the body, when it
+    cannot work."""
     if ledfx.virtuals.get(sent.virtual_id) is None:
         raise UnknownId("virtual", sent.virtual_id, loc=(*at, "virtual_id"))
     if isinstance(sent, SceneSwitch):
@@ -262,7 +266,10 @@ def _new_entry(
     config = checked_config(
         variant, sent.effect.config, sent.effect.config, at=(*at, "effect", "config")
     )
-    return SceneVirtual(action="activate", type=sent.effect.type, config=config)
+    parts = kept.parts if kept and kept.type == sent.effect.type else {}
+    return SceneVirtual(
+        action="activate", type=sent.effect.type, config=config, parts=parts
+    )
 
 
 def _check_preset(
@@ -280,7 +287,7 @@ def _check_preset(
     if effect is None:
         return
     if effect.type != ref.type or not ledfx.presets.is_shown_by(
-        preset, ledfx.presets.every_setting(effect.type, effect.config)
+        preset, ledfx.presets.look(effect.type, effect.config, preset.parts)
     ):
         raise Invalid(
             Message(
@@ -316,7 +323,7 @@ def stored_entries(
         ):
             stored[virtual_id] = kept
         else:
-            stored[virtual_id] = _new_entry(entry, at, ledfx)
+            stored[virtual_id] = _new_entry(entry, kept, at, ledfx)
     return stored
 
 

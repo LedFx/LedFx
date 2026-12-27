@@ -20,10 +20,14 @@ MAX_SCENE_DELAY = 86400
 
 
 def plain_scene(ledfx: "LedFxCore", scene: Scene) -> Scene:
-    """scene as v1 shows it: with the value of each saved color and gradient."""
+    """scene as v1 shows it: with the value of each saved color and gradient, and
+    without the parts of an effect, of which v1 knows nothing."""
     virtuals = {
         virtual_id: effect.model_copy(
-            update={"config": ledfx.palette.plain_settings(effect.type, effect.config)}
+            update={
+                "config": ledfx.palette.plain_settings(effect.type, effect.config),
+                "parts": {},
+            }
         )
         if effect.type is not None and effect.config
         else effect
@@ -43,7 +47,11 @@ def scene_payload(
     for virtual_id, effect_data in shown.virtuals.items():
         virtual_payload = effect_data.model_dump()
         if effect_data.type is not None and effect_data.config:
-            preset = ledfx.presets.matching(effect_data.type, effect_data.config)
+            preset = ledfx.presets.matching(
+                effect_data.type,
+                effect_data.config,
+                scene.virtuals[virtual_id].parts,
+            )
             if preset is not None:
                 virtual_payload["preset"] = preset.id
                 virtual_payload["preset_category"] = v1_category(preset)
@@ -298,7 +306,7 @@ class ScenesEndpoint(RestEndpoint):
                             virtual_data["type"]
                         )
                     if "config" in virtual_data:
-                        virtual_config["config"] = self._with_ids_kept(
+                        virtual_config |= self._with_what_v1_lacks(
                             scene_id, virtualid, virtual_data
                         )
 
@@ -334,24 +342,24 @@ class ScenesEndpoint(RestEndpoint):
         }
         return await self.bare_request_success(response)
 
-    def _with_ids_kept(
+    def _with_what_v1_lacks(
         self, scene_id: str | None, virtual_id: str, sent: dict[str, object]
-    ) -> object:
-        """The settings a client sent for a virtual. One that has the value of
-        the saved color or gradient it had before stays linked to that: before
-        in this scene, or for a new entry in the effect that runs."""
+    ) -> dict[str, object]:
+        """The config a client sent for a virtual, with what v1 doesn't show of the
+        effect that it had before: before in this scene, or for a new entry in the
+        effect that runs. A setting that has the value of the saved color or gradient
+        from there stays linked to that, and the parts of the effect stay."""
         config = sent["config"]
         if not isinstance(config, dict):
-            return config
+            return {"config": config}
         scene = self._ledfx.scenes.get(scene_id) if scene_id else None
         before = scene.virtuals.get(virtual_id) if scene is not None else None
         virtual = self._ledfx.virtuals.get(virtual_id)
-        effect_type, stored = None, dict[str, object]()
-        if before is not None:
-            effect_type, stored = before.type, before.config or {}
-        elif virtual is not None and virtual.running_effect is not None:
-            effect_type = virtual.running_effect.type
-            stored = virtual.running_effect.stored_config.as_dict()
-        if effect_type != current_effect_type(sent.get("type")):
-            return config
-        return self._ledfx.palette.with_ids_kept(stored, config)
+        if before is None and virtual is not None and virtual.running_effect:
+            before = virtual.running_effect.to_store()
+        if before is None or before.type != current_effect_type(sent.get("type")):
+            return {"config": config}
+        return {
+            "config": self._ledfx.palette.with_ids_kept(before.config or {}, config),
+            "parts": before.parts,
+        }

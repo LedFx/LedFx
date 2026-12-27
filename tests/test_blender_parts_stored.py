@@ -1,22 +1,31 @@
 """The parts of a Blender are kept with it, wherever LedFx keeps an effect."""
 
+import copy
 from collections.abc import Callable, Iterator, Mapping
 from unittest.mock import MagicMock
 
 import pytest
 
+from ledfx.api.scenes import ScenesEndpoint
+from ledfx.api.virtual_effects import EffectsEndpoint
+from ledfx.api.virtual_presets import VirtualPresetsEndpoint
 from ledfx.configuration.fields import VirtualId
 from ledfx.configuration.models import (
     EffectEntry,
     EffectPart,
     GlobalEffectUpdate,
+    Scene,
+    SceneVirtual,
     VirtualEntry,
 )
+from ledfx.effect_builder.description import Description, read_description
 from ledfx.effects import Effect
 from ledfx.effects.blender import Blender
-from ledfx.errors import Invalid
+from ledfx.errors import Conflict, InUse, Invalid
 from ledfx.events import EffectUpdatedEvent
+from ledfx.scenes import SceneManager
 from ledfx.temporary_effects import PreviousEffect
+from tests.test_utilities.v1_requests import call_v1
 from tests.test_utilities.virtuals_core import (
     cfg,
     reload_virtual,
@@ -35,7 +44,9 @@ PARTS = {
 
 @pytest.fixture
 def ledfx(monkeypatch: pytest.MonkeyPatch) -> Iterator[MagicMock]:
-    yield from running_core(monkeypatch)
+    for core in running_core(monkeypatch):
+        core.scenes = SceneManager(core)
+        yield core
 
 
 def start(
@@ -173,11 +184,23 @@ def _copy_here(ledfx: MagicMock) -> None:
     ledfx.virtuals.copy_effect(BIRD, [MATRIX])
 
 
+def _apply_a_preset(ledfx: MagicMock) -> None:
+    preset_id = ledfx.presets.create("blender", "Two", {}, parts=TWO)
+    ledfx.presets.apply(MATRIX, "blender", preset_id)
+
+
+def _start_a_scene(ledfx: MagicMock) -> None:
+    scene_id = add_scene(ledfx, type="blender", config={}, parts=TWO)
+    assert ledfx.scenes.start(scene_id) == {}
+
+
 CHOICES = [
     pytest.param(_start_with(PARTS), ALL_THREE, id="three"),
     pytest.param(_start_with(TWO), types(TWO), id="two"),
     pytest.param(_start_with({}), {}, id="none"),
     pytest.param(_copy_here, types(TWO), id="a copy"),
+    pytest.param(_apply_a_preset, types(TWO), id="a preset"),
+    pytest.param(_start_a_scene, types(TWO), id="a scene"),
 ]
 
 
@@ -425,3 +448,295 @@ def test_what_comes_back_is_a_copy(ledfx: MagicMock) -> None:
     assert isinstance(previous, PreviousEffect)
     assert types(previous.parts) == ALL_THREE
     assert not temporary_effects_of(ledfx).is_running(ledfx.virtuals.get(MATRIX))
+
+
+# ---- presets
+
+
+def test_one_preset_holds_the_whole_look(ledfx: MagicMock) -> None:
+    start(ledfx)
+    preset_id = ledfx.presets.save_running_effect(MATRIX, "Mine")
+    stored = ledfx.config.user_presets["blender"][preset_id]
+    assert types(stored.parts) == ALL_THREE
+
+    start(ledfx, BIRD, parts={"mask": EffectPart(type="fire")})
+    ledfx.presets.apply(BIRD, "blender", preset_id)
+    assert types(blender_on(ledfx, BIRD).parts) == ALL_THREE
+    assert ledfx.presets.matching_running_effect(BIRD).id == preset_id
+
+
+def test_a_preset_is_shown_only_with_its_parts(ledfx: MagicMock) -> None:
+    start(ledfx)
+    preset_id = ledfx.presets.save_running_effect(MATRIX, "Mine")
+    shown = ledfx.presets.matching_running_effect
+
+    other = EffectPart(type="texter2d", config={"text": "Bye"})
+    start(ledfx, parts={**PARTS, "mask": other})
+    assert shown(MATRIX) is None
+    start(ledfx, parts={})
+    assert shown(MATRIX).id == "reset"
+    # What only a page uses doesn't count, as with the effect itself.
+    noted = EffectPart(type="texter2d", config={"text": "Hi", "diag": True})
+    start(ledfx, parts={**PARTS, "mask": noted})
+    assert shown(MATRIX).id == preset_id
+
+
+def test_a_built_in_preset_leaves_the_parts(ledfx: MagicMock) -> None:
+    start(ledfx, invert_mask=True)
+    ledfx.presets.apply(MATRIX, "blender", "reset")
+    assert blender_on(ledfx).config.as_dict()["invert_mask"] is False
+    assert types(blender_on(ledfx).parts) == ALL_THREE
+
+
+def test_other_settings_for_a_preset_keep_its_parts(ledfx: MagicMock) -> None:
+    preset_id = ledfx.presets.create("blender", "Mine", {}, parts=PARTS)
+    ledfx.presets.update("blender", preset_id, name="Ours", changes={"flip": True})
+    preset = ledfx.presets.get_or_raise("blender", preset_id)
+    assert (preset.name, preset.config["flip"]) == ("Ours", True)
+    assert types(preset.parts) == ALL_THREE
+    assert preset.parts["mask"].config.keys() > {"text", "font", "brightness"}
+
+
+def test_presets_are_compared_anew_when_a_part_of_one_changes(
+    ledfx: MagicMock,
+) -> None:
+    preset_id = ledfx.presets.create("blender", "Mine", {}, parts=PARTS)
+    before = ledfx.presets.drawn("blender")
+    assert ledfx.presets.drawn("blender") is before
+    ledfx.config.user_presets["blender"][preset_id].parts["mask"].config = {}
+    assert ledfx.presets.drawn("blender") is not before
+
+
+# ---- scenes
+
+
+def add_scene(ledfx: MagicMock, **entry: object) -> str:
+    virtuals = {MATRIX: SceneVirtual.model_validate(copy.deepcopy(entry))}
+    return ledfx.scenes.create(Scene(name="Party", virtuals=virtuals))
+
+
+def test_a_scene_brings_the_parts(ledfx: MagicMock) -> None:
+    start(ledfx)
+    look = ledfx.scenes.current_look([MATRIX])
+    assert types(look[MATRIX].parts) == ALL_THREE
+    scene_id = ledfx.scenes.create(Scene(name="Party", virtuals=look))
+    assert ledfx.scenes.is_active(scene_id)
+
+    start(ledfx, parts={"mask": PARTS["mask"]})
+    assert not ledfx.scenes.is_active(scene_id)
+
+    assert ledfx.scenes.start(scene_id) == {}
+    assert types(blender_on(ledfx).parts) == ALL_THREE
+    assert ledfx.scenes.is_active(scene_id)
+    assert ledfx.scenes.snapshot_virtuals()[MATRIX].parts == look[MATRIX].parts
+
+
+def test_a_scene_without_parts_takes_them_away(ledfx: MagicMock) -> None:
+    """As one from before there were any: it has lights in their place."""
+    scene_id = add_scene(
+        ledfx, action="activate", type="blender", config={"mask": BIRD}
+    )
+    start(ledfx, mask=BIRD)
+    assert not ledfx.scenes.is_active(scene_id)
+    ledfx.scenes.activate(scene_id)
+    assert blender_on(ledfx).parts == {}
+    assert ledfx.scenes.is_active(scene_id)
+
+
+def test_a_scene_follows_a_preset_with_parts(ledfx: MagicMock) -> None:
+    preset_id = ledfx.presets.create("blender", "Mine", {}, parts=PARTS)
+    scene_id = add_scene(ledfx, action="activate", type="blender", preset=preset_id)
+    ledfx.scenes.activate(scene_id)
+    assert types(blender_on(ledfx).parts) == ALL_THREE
+    assert ledfx.scenes.is_active(scene_id)
+    started = ledfx.scenes.started_effect(scene_id, MATRIX)
+    assert started.matching_preset_id == preset_id
+
+
+def test_a_scene_that_follows_a_built_in_preset(ledfx: MagicMock) -> None:
+    scene_id = add_scene(ledfx, action="activate", type="blender", preset="reset")
+    start(ledfx, invert_mask=True)
+    ledfx.scenes.activate(scene_id)
+    assert types(blender_on(ledfx).parts) == ALL_THREE
+    assert ledfx.scenes.is_active(scene_id)
+    assert ledfx.scenes.started_effect(scene_id, MATRIX).matching_preset_id == "reset"
+
+
+def test_a_scene_says_which_part_it_could_not_start(ledfx: MagicMock) -> None:
+    parts = {"mask": {"type": "gone"}}
+    scene_id = add_scene(
+        ledfx, action="activate", type="blender", config={}, parts=parts
+    )
+    assert "gone" in str(ledfx.scenes.start(scene_id)[MATRIX])
+
+
+def test_a_scene_forgets_a_deleted_light_in_a_part(ledfx: MagicMock) -> None:
+    radial = {"type": "radial", "config": {"source_virtual": MIRROR}}
+    scene_id = add_scene(
+        ledfx,
+        action="activate",
+        type="blender",
+        config={},
+        parts={"foreground": radial},
+    )
+    assert ledfx.scenes.naming([MIRROR]) == [scene_id]
+    ledfx.virtuals.remove(MIRROR)
+    entry = ledfx.scenes.get_or_raise(scene_id).virtuals[MATRIX]
+    assert entry.parts["foreground"].config["source_virtual"] == ""
+
+
+def test_a_color_in_a_part_of_a_preset_or_scene_is_in_use(ledfx: MagicMock) -> None:
+    color = ledfx.palette.colors.create("Mine", "#112233")
+    parts = {"mask": EffectPart(type="single_color", config={"color": color.id})}
+    scene_id = add_scene(
+        ledfx, action="activate", type="blender", config={}, parts=parts
+    )
+    preset_id = ledfx.presets.create("blender", "Mine", {}, parts=parts)
+    usage = ledfx.palette.colors.usage(color.id)
+    assert usage.scenes.keys() == {scene_id}
+    assert usage.presets.keys() == {("blender", preset_id)}
+    with pytest.raises(InUse):
+        ledfx.palette.colors.delete(color.id)
+
+
+# ---- effects that people made
+
+
+def test_a_dial_that_is_called_parts(ledfx: MagicMock) -> None:
+    node = {"id": "a", "type": "bars", "params": {"speed": 0}}
+    dial = {"id": "parts", "node": "a", "param": "count"}
+    document = {"version": 1, "nodes": [node], "output": "a", "dials": [dial]}
+    effect_id = ledfx.saved_effects.create("Bars", read_description(document)).id
+    for count in (3, 9):
+        ledfx.virtuals.set_effect(MATRIX, effect_id, cfg({"parts": count}))
+        preset_id = ledfx.presets.save_running_effect(MATRIX, f"With {count}")
+    assert ledfx.presets.matching_running_effect(MATRIX).id == preset_id
+
+
+def one_color(*, with_dial: bool) -> Description:
+    return read_description(
+        {
+            "version": 1,
+            "nodes": [
+                {"id": "a", "type": "solid", "params": {"color": "#ff0000"}},
+            ],
+            "output": "a",
+            "dials": [{"id": "color", "node": "a", "param": "color"}]
+            if with_dial
+            else [],
+        }
+    )
+
+
+def test_a_saved_effect_that_is_a_part(ledfx: MagicMock) -> None:
+    effect_id = ledfx.saved_effects.create("Mine", one_color(with_dial=True)).id
+    parts = {"mask": EffectPart(type=effect_id, config={"color": "#00ff00"})}
+    start(ledfx, parts=parts)
+    scene_id = add_scene(
+        ledfx, action="activate", type="blender", config={}, parts=parts
+    )
+    preset_id = ledfx.presets.create("blender", "Mine", {}, parts=parts)
+
+    usage = ledfx.saved_effects.usage(effect_id)
+    assert usage.virtuals.keys() == {MATRIX}
+    assert usage.scenes.keys() == {scene_id}
+    assert usage.presets.keys() == {("blender", preset_id)}
+    with pytest.raises(Conflict):
+        ledfx.saved_effects.delete(effect_id)
+
+    # It loses its setting: what is stored for it follows, wherever it is.
+    change = ledfx.saved_effects.update(
+        effect_id, description=one_color(with_dial=False)
+    )
+    assert {(holder.kind, holder.id) for holder in change.adjusted} == {
+        ("virtual", MATRIX),
+        ("scene", scene_id),
+        ("preset", preset_id),
+    }
+    scene = ledfx.scenes.get_or_raise(scene_id)
+    preset = ledfx.config.user_presets["blender"][preset_id]
+    for stored in (
+        stored_effect(ledfx).parts,
+        entry_of(ledfx).effects["blender"].parts,
+        scene.virtuals[MATRIX].parts,
+        preset.parts,
+    ):
+        assert "color" not in stored["mask"].config
+    assert ledfx.scenes.is_active(scene_id)
+
+
+def test_a_deleted_saved_effect_leaves_the_history(ledfx: MagicMock) -> None:
+    effect_id = ledfx.saved_effects.create("Mine", one_color(with_dial=True)).id
+    start(ledfx, parts={**PARTS, "mask": EffectPart(type=effect_id)})
+    ledfx.virtuals.set_effect(MATRIX, "rainbow", cfg({}))
+    ledfx.saved_effects.delete(effect_id)
+    left = entry_of(ledfx).effects["blender"].parts
+    assert set(left) == {"foreground", "background"}
+
+
+# ---- API v1, which knows nothing of parts
+
+
+@pytest.mark.asyncio
+async def test_v1_does_not_show_parts_and_leaves_them_alone(ledfx: MagicMock) -> None:
+    start(ledfx)
+    scene_id = ledfx.scenes.create(
+        Scene(name="Party", virtuals=ledfx.scenes.current_look([MATRIX]))
+    )
+    scenes, effects = ScenesEndpoint(ledfx), EffectsEndpoint(ledfx)
+    _, shown = await call_v1(scenes, "GET")
+    entry = shown["scenes"][scene_id]["virtuals"][MATRIX]
+    assert "parts" not in entry
+    _, answer = await call_v1(effects, "GET", virtual_id=MATRIX)
+    assert "parts" not in str(answer)
+
+    # A page sends back what it read, with other settings.
+    config = {**entry["config"], "invert_mask": True}
+    entry = {"type": "blender", "config": config}
+    body = {"id": scene_id, "name": "Party", "virtuals": {MATRIX: entry}}
+    _, answer = await call_v1(scenes, "POST", body)
+    assert answer["status"] == "success"
+    assert "parts" not in str(answer)
+    stored = ledfx.scenes.get_or_raise(scene_id).virtuals[MATRIX]
+    assert types(stored.parts) == ALL_THREE
+    assert stored.config["invert_mask"] is True
+
+    for method in ("PUT", "POST"):
+        _, answer = await call_v1(effects, method, entry, virtual_id=MATRIX)
+        assert answer["status"] == "success"
+        assert "parts" not in str(answer)
+        assert types(blender_on(ledfx).parts) == ALL_THREE
+
+
+@pytest.mark.asyncio
+async def test_a_new_scene_of_v1_takes_the_parts_of_the_light(
+    ledfx: MagicMock,
+) -> None:
+    start(ledfx)
+    entry = {"type": "blender", "config": blender_on(ledfx).config.as_dict()}
+    other = {"type": "rainbow", "config": {}}
+    body = {"name": "New", "virtuals": {MATRIX: entry, BIRD: other}}
+    _, answer = await call_v1(ScenesEndpoint(ledfx), "POST", body)
+    stored = ledfx.scenes.get_or_raise(answer["scene"]["id"]).virtuals
+    assert types(stored[MATRIX].parts) == ALL_THREE
+    assert stored[BIRD].parts == {}
+
+
+@pytest.mark.asyncio
+async def test_a_preset_through_v1_has_the_parts(ledfx: MagicMock) -> None:
+    start(ledfx, invert_mask=True)
+    presets = VirtualPresetsEndpoint(ledfx)
+    _, saved = await call_v1(presets, "POST", {"name": "Mine"}, virtual_id=MATRIX)
+    assert "parts" not in str(saved)
+    preset_id = saved["preset"]["id"]
+    ledfx.virtuals.set_effect(BIRD, "rainbow", cfg({}))
+    body = {
+        "category": "user_presets",
+        "effect_id": "blender",
+        "preset_id": preset_id,
+    }
+    await call_v1(presets, "PUT", body, virtual_id=BIRD)
+    assert types(blender_on(ledfx, BIRD).parts) == ALL_THREE
+    _, listed = await call_v1(presets, "GET", virtual_id=BIRD)
+    assert listed["user_presets"][preset_id]["active"] is True
+    assert "parts" not in str(listed)
