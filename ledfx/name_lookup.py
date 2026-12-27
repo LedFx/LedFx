@@ -8,6 +8,7 @@ itself, and whoever waits for the answer can stop waiting.
 
 import asyncio
 import functools
+import logging
 import socket
 import sys
 import threading
@@ -38,12 +39,45 @@ AddressInfo = (
     ]
 )
 
+_LOGGER = logging.getLogger(__name__)
+
 _THREAD_NAME = "name lookup"
 
-if sys.platform == "win32":
+if sys.platform != "win32":
+    _SystemLoop = asyncio.SelectorEventLoop
+elif sys.version_info >= (3, 15, 3) or (3, 14, 11) <= sys.version_info < (3, 15):
     _SystemLoop = asyncio.ProactorEventLoop
 else:
-    _SystemLoop = asyncio.SelectorEventLoop
+
+    class _Proactor(asyncio.IocpProactor):
+        """Goes on listening after a connection that ended before it was accepted.
+        These Pythons stop. This can go once LedFx takes none of them any more:
+        https://github.com/python/cpython/issues/93821"""
+
+        def accept(self, listener):
+            return self._loop.create_task(self._next_connection(listener))
+
+        async def _next_connection(self, listener):
+            while (connection := await super().accept(listener)) is None:
+                _LOGGER.debug("A connection ended before LedFx accepted it")
+                await asyncio.sleep(0.01)  # should they come without end
+            return connection
+
+        def _register(self, ov, obj, callback):
+            def finish_accept(*args, finish=callback):
+                try:
+                    return finish(*args)
+                except OSError as error:
+                    if error.winerror != 64:  # ERROR_NETNAME_DELETED
+                        raise
+
+            if getattr(callback, "__name__", "") == "finish_accept":
+                callback = finish_accept
+            return super()._register(ov, obj, callback)
+
+    class _SystemLoop(asyncio.ProactorEventLoop):
+        def __init__(self) -> None:
+            super().__init__(_Proactor())
 
 
 class _Question(NamedTuple):
