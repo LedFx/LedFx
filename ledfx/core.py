@@ -54,7 +54,6 @@ from ledfx.hubs import HubManager
 from ledfx.integrations import IntegrationManager
 from ledfx.log_queue import LogQueue
 from ledfx.loop_thread import (
-    off_the_loop,
     raise_off_the_loop_in_dev_mode,
     start_on_loop,
 )
@@ -198,6 +197,8 @@ class LedFxCore:
         self.offline_mode = offline_mode
         self.updates = Updates(self)
         self.updates.last_install = last_install(config_dir)
+        # Before anybody can ask for the next one.
+        clear_packages()
         self.reconcile_crash_reports()
 
         self.loop: asyncio.AbstractEventLoop = LedFxLoop()
@@ -795,7 +796,6 @@ class LedFxCore:
             )
 
         await self._start_output(pause_all)
-        off_the_loop(self.loop, clear_packages)
 
     async def _start_output(self, pause_all: bool) -> None:
         """Bring back the output: recovery, or the startup scene and playlist."""

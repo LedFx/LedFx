@@ -255,12 +255,17 @@ def test_a_ledfx_that_starts_after_an_update(
     monkeypatch.setenv("PYSTRAY_BACKEND", "dummy")
     monkeypatch.setattr("ledfx.core.freeze_what_stays", MagicMock())
     monkeypatch.setattr(LogQueue, "install", MagicMock())
-    http = MagicMock(start=AsyncMock(), stop=AsyncMock())
-    monkeypatch.setattr("ledfx.core.HttpServer", MagicMock(return_value=http))
     monkeypatch.setattr(self_update, "installation_kind", lambda: "windows_setup")
     program = tmp_path / "LedFx" / "current"
     monkeypatch.setattr(sys, "executable", str(program / "LedFx.exe"))
     package = program.parent / "packages" / package_name(PROJECT_VERSION)
+
+    async def take_requests(*_: object) -> None:
+        # From now on an install can have its package there.
+        assert not package.exists()
+
+    http = MagicMock(start=AsyncMock(side_effect=take_requests), stop=AsyncMock())
+    monkeypatch.setattr("ledfx.core.HttpServer", MagicMock(return_value=http))
     package.parent.mkdir(parents=True)
     package.touch()
     settings = tmp_path / "settings"
@@ -286,7 +291,7 @@ def test_a_ledfx_that_starts_after_an_update(
             assert f"Update:\nLedFx is {PROJECT_VERSION} now." in [
                 call.args[0] for call in icon.notify.call_args_list
             ]
-            await until(lambda: not package.exists())
+            http.start.assert_awaited_once()
 
             assert "Update to 99.0.0…" not in in_the_menu()
             icon.update_menu.reset_mock()

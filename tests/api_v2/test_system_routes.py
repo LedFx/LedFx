@@ -480,8 +480,13 @@ async def test_only_the_confirmed_version_is_installed(
     assert other.value.message is not None
     assert other.value.message.key == "update_is_another_now"
     assert not installing.packages
-    installing.goes_on.set()
     job = await start_install(core, jobs, confirmed="99.0.0")
+    # The one that runs isn't given for another version either.
+    with pytest.raises(Conflict):
+        await start_install(core, jobs, confirmed="98.0.0")
+    assert (await start_install(core, jobs, confirmed="99.0.0")).id == job.id
+    assert (await start_install(core, jobs)).id == job.id
+    installing.goes_on.set()
     await jobs.wait_for_end(job.id)
     assert installing.packages == [PACKAGE]
 

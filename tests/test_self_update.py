@@ -487,15 +487,25 @@ async def test_a_cancelled_download_ends_at_once(
     await goes_on(ledfx, installation)
 
 
+def somebodys_settings(installation: Path) -> Path:
+    """Beside LedFx's own downloads, where nobody should have them."""
+    settings = installation / "download" / "settings" / "config.json"
+    settings.parent.mkdir()
+    settings.write_text("{}", encoding="utf-8")
+    return settings
+
+
 async def test_the_next_download_clears_what_the_last_one_left(
     ledfx: MagicMock, server: Server, installation: Path, velopack: Velopack
 ) -> None:
     """As when LedFx was ended in the middle of it."""
-    left = installation / "download" / "before"
+    left = installation / "download" / "LedFx-update-1"
     left.mkdir(parents=True)
     (left / "part").write_bytes(b"half of it")
+    settings = somebodys_settings(installation)
     await install_update(ledfx, PACKAGE, ignore)
     assert not left.exists()
+    assert settings.exists()
 
 
 async def test_an_update_isnt_installed_when_ledfx_is_quit_meanwhile(
@@ -747,13 +757,14 @@ def test_a_started_ledfx_keeps_nothing_of_an_update(
     installation: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Its own package, one that wasn't installed, and halves of others."""
-    (installation / "download" / "before").mkdir(parents=True)
+    (installation / "download" / "LedFx-update-1").mkdir(parents=True)
+    settings = somebodys_settings(installation)
     other = installation / "packages" / "other.txt"
     left = [
         installation / "packages" / "LedFx-99.0.0-rc.1-full.nupkg",
         installation / "packages" / "LedFx-99.1.0-full.nupkg",
         installation / "packages" / "LedFx-99.1.0-full.partial",
-        installation / "download" / "before" / "LedFx-99.1.0-full.nupkg",
+        installation / "download" / "LedFx-update-1" / "LedFx-99.1.0-full.nupkg",
     ]
     for path in (*left, other):
         path.touch()
@@ -764,6 +775,7 @@ def test_a_started_ledfx_keeps_nothing_of_an_update(
     clear_packages()
     assert not any(path.exists() for path in left)
     assert other.exists()
+    assert settings.exists()
     clear_packages()  # there is none any more
 
 
@@ -776,6 +788,11 @@ def test_a_package_that_stays_doesnt_stop_ledfx(
     monkeypatch.setattr(Path, "unlink", held)
     clear_packages()
     held.assert_called()
+
+    broken = MagicMock(side_effect=OSError("the disk has a fault"))
+    monkeypatch.setattr(Path, "glob", broken)
+    clear_packages()
+    broken.assert_called()
 
 
 # --- the real Velopack -----------------------------------------------------------------
