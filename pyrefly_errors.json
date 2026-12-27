@@ -2177,33 +2177,8 @@
     },
     {
       "path": "ledfx/effects/blade_power_plus.py",
-      "name": "missing-override-decorator",
-      "concise_description": "Class member `BladePowerPlus.render_hsv` overrides a member in a parent class but is missing an `@override` decorator"
-    },
-    {
-      "path": "ledfx/effects/blade_power_plus.py",
-      "name": "unsupported-operation",
-      "concise_description": "Cannot set item in `None`"
-    },
-    {
-      "path": "ledfx/effects/blade_power_plus.py",
-      "name": "unsupported-operation",
-      "concise_description": "Cannot set item in `None`"
-    },
-    {
-      "path": "ledfx/effects/blade_power_plus.py",
       "name": "unsupported-operation",
       "concise_description": "`None` is not subscriptable"
-    },
-    {
-      "path": "ledfx/effects/blade_power_plus.py",
-      "name": "unsupported-operation",
-      "concise_description": "Cannot set item in `None`"
-    },
-    {
-      "path": "ledfx/effects/blade_power_plus.py",
-      "name": "unsupported-operation",
-      "concise_description": "Cannot set item in `None`"
     },
     {
       "path": "ledfx/effects/bleep.py",

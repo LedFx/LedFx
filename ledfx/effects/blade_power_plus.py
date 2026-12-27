@@ -2,7 +2,9 @@ import logging
 from typing import Annotated
 
 import numpy as np
+import numpy.typing as npt
 from pydantic import Field
+from typing_extensions import override
 
 from ledfx.configuration.fields import CoercedFloat, InForms
 from ledfx.configuration.plugin import TypedConfig
@@ -54,9 +56,15 @@ class BladePowerPlus(AudioReactiveEffect, HSVEffect):
         self.bar = 0
         # Whether a frame has shown the bar.
         self._bar_shown = True
+        # The color of each pixel at full brightness, the gradient it is from, and
+        # which color of the gradient it is.
+        self._colors: npt.NDArray[np.float64] | None = None
+        self._colors_of: npt.NDArray[np.float64] | None = None
+        self._places: npt.NDArray[np.intp] | None = None
 
     def config_updated(self, config):
         super().config_updated(config)
+        self._colors = self._places = None  # fix_hues may have changed
         self.power_func = self.POWER_FUNCS_MAPPING[self.config.frequency_range]
 
     def audio_data_updated(self, data):
@@ -67,11 +75,33 @@ class BladePowerPlus(AudioReactiveEffect, HSVEffect):
         self.bar = bar if self._bar_shown else max(self.bar, bar)
         self._bar_shown = False
 
-    def render_hsv(self):
-        self.hsv_array[:, 0] = np.linspace(0, 1, self.pixel_count)
-        self.hsv_array[:, 1] = 1
-        # Must be zeroed every cycle to clear the previous frame
+    @override
+    def render(self) -> None:
+        """What HSVEffect.render would draw. Here the hue of a pixel stays the same,
+        at full saturation, so its color is looked up when the gradient changes and
+        not in each frame."""
+        self._assert_gradient()
+        curve = self._gradient_curve
+        assert curve is not None
+        if self._places is None:
+            self._places = self._places_in_the_gradient()
+        if self._colors is None or self._colors_of is not curve:
+            self._colors = np.take(curve.T, self._places, axis=0)
+            self._colors_of = curve
+
         bar_idx = int(self.bar * self.pixel_count)
-        self.hsv_array[:, 2] *= self.still_there(self.config.decay / 2 + 0.45)
-        self.hsv_array[:bar_idx, 2] = 1
+        brightness = self.hsv_array[:, 2:]
+        brightness *= self.still_there(self.config.decay / 2 + 0.45)
+        brightness[:bar_idx] = 1
         self._bar_shown = True
+
+        np.multiply(self._colors, brightness, out=self.pixels)
+        self.roll_gradient()
+
+    def _places_in_the_gradient(self) -> npt.NDArray[np.intp]:
+        """Which of the gradient's colors each pixel has."""
+        hues = np.linspace(0, 1, self.pixel_count)
+        if self.config.fix_hues:
+            self.fix_hue_fast(hues)
+        np.mod(hues, 1, out=hues)
+        return np.floor(hues * (self.gradient_pixel_count - 1)).astype(np.intp)
