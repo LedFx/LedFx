@@ -800,9 +800,10 @@ jobs:
       - name: Package release archive
         run: |
           chmod +x dist/LedFx/Contents/MacOS/LedFx
-          mv dist/LedFx "dist/LedFx-$VERSION.app"
-          xattr -cr "dist/LedFx-$VERSION.app"
-          tar -C dist -czf "LedFx-$VERSION-$SUFFIX.tar.gz" "LedFx-$VERSION.app"
+          # Without the version, so that a new release takes the old one's place
+          mv dist/LedFx dist/LedFx.app
+          xattr -cr dist/LedFx.app
+          tar -C dist -czf "LedFx-$VERSION-$SUFFIX.tar.gz" LedFx.app
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: release-${{ matrix.suffix }}
@@ -911,7 +912,9 @@ jobs:
       - name: Run LedFx
         run: |
           tar -xzf "LedFx-$VERSION-$SUFFIX.tar.gz"
-          "./LedFx-$VERSION.app/Contents/MacOS/LedFx" -vv --ci-smoke-test --offline
+          # macOS calls a download "damaged" if this fails
+          codesign --verify --deep --strict LedFx.app
+          ./LedFx.app/Contents/MacOS/LedFx -vv --ci-smoke-test --offline
 
   package:
     name: Build Python package

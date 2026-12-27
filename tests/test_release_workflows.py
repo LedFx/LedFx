@@ -1179,6 +1179,14 @@ def test_a_job_without_a_runner_does_not_hide_one_that_failed(
     assert "macOS arm64" not in result.stdout
 
 
+def test_the_mac_app_has_the_same_name_in_every_release() -> None:
+    """A new one takes the old one's place, and login items go on finding it."""
+    jobs = path(workflow("ci.yml"), "jobs")
+    for job in ("frozen-macos", "smoke-macos"):
+        commands = " ".join(str(step.get("run")) for step in steps_for(path(jobs, job)))
+        assert set(re.findall(r"[^\s\"/]+\.app\b", commands)) == {"LedFx.app"}
+
+
 @on_linux
 def test_the_release_gets_checksums_of_every_archive_before_it_is_frozen(
     tmp_path: Path,
