@@ -36,7 +36,8 @@ the computer run the setup themselves. To remove LedFx, uninstall it in Windows'
 
 **Do you have a LedFx from before 3.0.0?** That one is there for all users, and the setup removes it.
 Windows asks for your permission once. If you say **No**, the old LedFx stays, and the new one isn't
-installed. When the new LedFx starts, Windows may ask again about the network. Allow it, so that
+installed. If the old one isn't in `C:\Program Files`, most of its files stay, and the setup says which
+ones you can delete. When the new LedFx starts, Windows may ask again about the network. Allow it, so that
 LedFx can find your lights.
 
 Would you rather not install anything? The file that ends in `win-x64.zip` only has to be unzipped.

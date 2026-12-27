@@ -40,7 +40,7 @@ function Get-WithFullPath([string]$options, [string]$folder) {
 
 # Also when another user has moved to the new LedFx, and the old one is gone.
 function Test-Old([string]$program) {
-  $program -eq $OldProgram -or ($program -like "?:\*\LedFx\LedFx.exe" -and
+  $program -eq $OldProgram -or ($program -like "?:\*\LedFx.exe" -and
     (Test-Path $program.Substring(0, 3)) -and -not (Test-Path -LiteralPath $program))
 }
 

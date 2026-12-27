@@ -22,8 +22,6 @@ Unicode true
 ; Of the old LedFx, in HKLM
 !define OLD_UNINST_KEY "${WINDOWS_KEY}\Uninstall\LedFx"
 !define OLD_APP_KEY "${WINDOWS_KEY}\App Paths\LedFx.exe"
-; This setup's own, in HKCU, only while it removes the old LedFx
-!define SETUP_KEY "Software\LedFx Setup"
 
 ; MUI 1.67 compatible ------
 !include "MUI.nsh"
@@ -171,7 +169,6 @@ FunctionEnd
 
 Var OldVersion ; from Windows' list of programs; empty when none is in it
 Var OldFolder
-Var OldFolderIs
 
 ; Its setups wrote these keys from the first one (2.1.0) on. They go last, after the
 ; files: when a move stops halfway, the next run finds them and finishes it.
@@ -208,23 +205,23 @@ Function ShowOldLedFx
   nsDialogs::Show
 FunctionEnd
 
-; Sets $OldFolderIs to "in Program Files", "elsewhere" or "behind a link".
-Function FindWhereItIs
-  StrCpy $OldFolderIs "elsewhere"
-  System::Call 'kernel32::GetFullPathNameW(w "$OldFolder", i ${NSIS_MAX_STRLEN}, w .r0, p 0)'
+; Sets $0 to "yes" when the old one is in Program Files, and no link leads there. Else "no"
+Function IsInProgramFiles
+  StrCpy $0 "no"
+  System::Call 'kernel32::GetFullPathNameW(w "$OldFolder", i ${NSIS_MAX_STRLEN}, w .r1, p 0)'
   ${Do}
-    System::Call 'kernel32::GetFileAttributesW(w r0) i .r1'
-    IntOp $1 $1 & 0x400 ; FILE_ATTRIBUTE_REPARSE_POINT
-    ${If} $1 <> 0
-      StrCpy $OldFolderIs "behind a link"
+    System::Call 'kernel32::GetFileAttributesW(w r1) i .r2'
+    IntOp $2 $2 & 0x400 ; FILE_ATTRIBUTE_REPARSE_POINT
+    ${If} $2 <> 0
+      StrCpy $0 "no"
       Return
     ${EndIf}
-    ${If} $0 == $PROGRAMFILES64
-      StrCpy $OldFolderIs "in Program Files"
+    ${If} $1 == $PROGRAMFILES64
+      StrCpy $0 "yes"
     ${EndIf}
-    ${GetParent} $0 $0
-    StrLen $1 $0
-  ${LoopUntil} $1 <= 2 ; C:
+    ${GetParent} $1 $1
+    StrLen $2 $1
+  ${LoopUntil} $2 <= 2 ; C:
 FunctionEnd
 
 ; Sets $0 to "yes" when the old one is in the folder of the new one, also by another
@@ -294,74 +291,43 @@ Function CloseOldLedFx
   System::Call 'kernel32::CloseHandle(p R4)'
 FunctionEnd
 
-; Opens a folder, or a link itself, so that nobody can rename or remove it meanwhile
-!macro HOLD_FOLDER PATH HANDLE
-  System::Call 'kernel32::CreateFileW(w "${PATH}", i 1, i 3, p 0, i 3, i 0x02200000, p 0) p .${HANDLE}'
-!macroend
-
-; Removes the folder that was pushed, and links in it as links. It keeps the folder open
-; while it empties it, and leaves alone what it can't open.
+; Removes the folder that was pushed, and links in it as links.
 Function RemoveFolder
   Exch $0
   Push $1
   Push $2
   Push $3
-  Push $4
-  !insertmacro HOLD_FOLDER "$0" r4
-  ${If} $4 <> -1
-    System::Call 'kernel32::GetFileInformationByHandle(p r4, @ r3)'
-    System::Call '*$3(i .r3)' ; its attributes come first
-    IntOp $3 $3 & 0x400 ; FILE_ATTRIBUTE_REPARSE_POINT
-    ${If} $3 = 0
-      FindFirst $1 $2 "$0\*.*"
-      ${DoWhile} $2 != ""
-        ${If} $2 != "."
-        ${AndIf} $2 != ".."
-          System::Call 'kernel32::GetFileAttributesW(w "$0\$2") i .r3'
-          IntOp $3 $3 & 0x10 ; FILE_ATTRIBUTE_DIRECTORY
-          ${If} $3 = 0
-            Delete "$0\$2"
-          ${Else}
-            Push "$0\$2"
-            Call RemoveFolder
-          ${EndIf}
+  System::Call 'kernel32::GetFileAttributesW(w r0) i .r3'
+  IntOp $3 $3 & 0x400 ; FILE_ATTRIBUTE_REPARSE_POINT
+  ${If} $3 = 0
+    FindFirst $1 $2 "$0\*.*"
+    ${DoWhile} $2 != ""
+      ${If} $2 != "."
+      ${AndIf} $2 != ".."
+        System::Call 'kernel32::GetFileAttributesW(w "$0\$2") i .r3'
+        IntOp $3 $3 & 0x10 ; FILE_ATTRIBUTE_DIRECTORY
+        ${If} $3 = 0
+          Delete "$0\$2"
+        ${Else}
+          Push "$0\$2"
+          Call RemoveFolder
         ${EndIf}
-        FindNext $1 $2
-      ${Loop}
-      FindClose $1
-    ${EndIf}
-    System::Call 'kernel32::CloseHandle(p r4)'
-    RMDir "$0"
+      ${EndIf}
+      FindNext $1 $2
+    ${Loop}
+    FindClose $1
   ${EndIf}
-  Pop $4
+  RMDir "$0"
   Pop $3
   Pop $2
   Pop $1
   Pop $0
 FunctionEnd
 
-; Keeps the old folder open while it empties it. Leaves it alone when a link leads there.
+; From Program Files: LedFx's own files, and nothing else that is in the folder. Windows
+; renames _internal only when no program uses a file in it. So LedFx goes, or stays as it
+; was.
 Function RemoveOldFiles
-  !insertmacro HOLD_FOLDER "$OldFolder" R1
-  ${If} $R1 = -1
-    Return
-  ${EndIf}
-  StrCpy $0 ""
-  System::Call 'kernel32::GetFinalPathNameByHandleW(p R1, w .r0, i ${NSIS_MAX_STRLEN}, i 0)'
-  StrCpy $0 $0 "" 4 ; without the prefix for long paths
-  System::Call 'kernel32::GetFullPathNameW(w "$OldFolder", i ${NSIS_MAX_STRLEN}, w .r1, p 0)'
-  ${If} $0 != $1
-    System::Call 'kernel32::CloseHandle(p R1)'
-    Return
-  ${EndIf}
-  Call RemoveOwnFiles
-  System::Call 'kernel32::CloseHandle(p R1)'
-  RMDir "$OldFolder"
-FunctionEnd
-
-; LedFx's own files, and nothing else that is in the folder. Windows renames _internal
-; only when no program uses a file in it. So LedFx goes, or stays as it was.
-Function RemoveOwnFiles
   Push "$OldFolder\_internal.old"
   Call RemoveFolder
   StrCpy $1 0
@@ -387,25 +353,57 @@ Function RemoveOwnFiles
   Push "$OldFolder\_internal.old"
   Call RemoveFolder
   Delete "$OldFolder\LedFx.url"
-  Delete "$OldFolder\uninst.exe" ; last: see .onInit
+  Delete "$OldFolder\uninst.exe"
+  RMDir "$OldFolder"
+FunctionEnd
+
+; From any other folder: the file that was pushed, if it is itself at that path, and no
+; link leads there.
+Function RemoveOldFile
+  Exch $0
+  System::Call 'kernel32::GetFullPathNameW(w "$OldFolder\$0", i ${NSIS_MAX_STRLEN}, w .r1, p 0)'
+  ${For} $2 1 20 ; Windows can hold it for a moment after LedFx is closed
+    ; To delete it; a link itself instead of what it leads to
+    System::Call 'kernel32::CreateFileW(w r1, i 0x10000, i 7, p 0, i 3, i 0x200000, p 0) p .r3'
+    ${If} $3 <> -1
+    ${OrIfNot} ${FileExists} $1
+      ${Break}
+    ${EndIf}
+    Sleep 200
+  ${Next}
+  ${If} $3 <> -1
+    StrCpy $0 ""
+    System::Call 'kernel32::GetFinalPathNameByHandleW(p r3, w .r0, i ${NSIS_MAX_STRLEN}, i 0)'
+    StrCpy $0 $0 "" 4 ; without the prefix for long paths
+    ${If} $0 == $1
+      System::Call 'kernel32::SetFileInformationByHandle(p r3, i 4, *i 1, i 1)' ; delete it
+    ${EndIf}
+    System::Call 'kernel32::CloseHandle(p r3)'
+  ${EndIf}
+  Pop $0
 FunctionEnd
 
 ; Runs in a second copy of this setup, as an administrator. It doesn't use the old
 ; uninstaller: up to 2.2.0 that one asks two questions, also when it should be silent.
-; When LedFx isn't in Program Files, its files are left to the first copy.
+; When LedFx isn't in Program Files, most of its files stay.
 Function RemoveOldLedFx
   Call FindOldLedFx
   ${If} $OldVersion == ""
     Return
   ${EndIf}
   ${If} $OldFolder != ""
-    Call FindWhereItIs
     Call CloseOldLedFx
-    ${If} $OldFolderIs == "in Program Files"
+    Call IsInProgramFiles
+    ${If} $0 == "yes"
       Call RemoveOldFiles
       ${If} ${FileExists} "$OldFolder\LedFx.exe"
         Return
       ${EndIf}
+    ${Else}
+      Push "LedFx.exe"
+      Call RemoveOldFile
+      Push "uninst.exe"
+      Call RemoveOldFile
     ${EndIf}
   ${EndIf}
   SetShellVarContext all
@@ -473,16 +471,11 @@ Section "LedFx" SEC01
 
   ${If} $OldVersion != ""
     DetailPrint "Removing LedFx $OldVersion. Windows asks for your permission."
-    ${If} $OldFolder != ""
-      ; For the next run, if this one stops before the files are gone
-      WriteRegStr HKCU "${SETUP_KEY}" "OldFolder" "$OldFolder"
-    ${EndIf}
     ExecShellWait "runas" "$EXEPATH" "/REMOVEOLD"
     ReadRegStr $1 HKLM "${OLD_UNINST_KEY}" "DisplayVersion"
     Call IsOldLedFxWhole
     ${If} $1 != ""
     ${AndIf} $0 == "yes"
-      DeleteRegKey HKCU "${SETUP_KEY}"
       ${If} $WasThere == ""
         DetailPrint "LedFx $OldVersion is still there: taking the new one away"
         ExecWait '"$INSTDIR\Update.exe" --uninstall --silent'
@@ -502,19 +495,13 @@ Section "LedFx" SEC01
   ${EndIf}
 
   ${If} $OldFolder != ""
-    Call FindWhereItIs
-    System::Call 'shell32::IsUserAnAdmin() i .r0'
-    ${If} $OldFolderIs == "elsewhere"
-    ${AndIf} $0 = 0
-      Call RemoveOldFiles
-    ${EndIf}
     ${If} ${FileExists} "$OldFolder\LedFx.exe"
+    ${OrIf} ${FileExists} "$OldFolder\_internal\*.*"
     ${OrIf} ${FileExists} "$OldFolder\_internal.old\*.*"
-      DetailPrint "The files of the old LedFx are still in $OldFolder"
-      MessageBox MB_ICONINFORMATION "LedFx ${PRODUCT_VERSION} is installed. The files of the old LedFx are still in $OldFolder. Nothing needs them any more, and you can delete them." /SD IDOK
+      DetailPrint "Files of the old LedFx are still in $OldFolder"
+      MessageBox MB_ICONINFORMATION "LedFx ${PRODUCT_VERSION} is installed. Files of the old LedFx are still in $OldFolder.$\r$\n$\r$\nIf they are there, you can delete the folders _internal and _internal.old, and the files LedFx.exe, LedFx.url and uninst.exe. Leave anything else: it isn't LedFx's own." /SD IDOK
     ${EndIf}
   ${EndIf}
-  DeleteRegKey HKCU "${SETUP_KEY}"
   ; Written below if "Start on login" is ticked
   DeleteRegValue HKCU "${RUN_KEY}" "LedFx"
   DeleteRegValue HKCU "${APPROVED_KEY}" "LedFx"
@@ -569,14 +556,6 @@ Function .onInit
   ${EndIf}
   StrCpy $INSTDIR "$LOCALAPPDATA\LedFx" ; also with /D=: Velopack has no other
   Call FindOldLedFx
-  ${If} $OldFolder == ""
-    ; Only while the old uninstaller is there: later, somebody can have put another
-    ; LedFx into that folder.
-    ReadRegStr $OldFolder HKCU "${SETUP_KEY}" "OldFolder"
-    ${IfNot} ${FileExists} "$OldFolder\uninst.exe"
-      StrCpy $OldFolder ""
-    ${EndIf}
-  ${EndIf}
   !insertmacro KEEP_LOGIN HKLM 0x80000002
   !insertmacro KEEP_LOGIN HKCU 0x80000001
 FunctionEnd
