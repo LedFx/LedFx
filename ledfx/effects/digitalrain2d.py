@@ -175,35 +175,45 @@ class DigitalRain2d(Twod, GradientEffect):
         self._leds = np.empty((self.r_height + 1, self.r_width), np.uint32)
 
     def _make_shapes(self) -> None:
-        """Work out once what a line looks like: that depends only on the row of its
-        head. From as many rows on as a line is long, it looks the same in each.
+        """Work out once what a line looks like. Only its top row depends on where its
+        head is: a step is cut towards 0 there, so one from above the matrix can still
+        reach it.
 
         _steps: which step of the tail is 0, 1, 2... LEDs above the head. The number
         after the last step stands for the head.
+        The others have a place for each row of the head. From as many rows on as a
+        line is long, all is as in the last place.
         _lengths: how many LEDs of the line are on the matrix.
+        _top_steps: the step in the top row, if the line reaches it.
         _dots: the step of the single LED in the top row of a wide line, or -1."""
         head = len(self.fade_multipliers)
         above_head = self.line_width - 1
         longest = above_head + int(np.ceil(self.segment * head)) + 2
-        y = np.arange(longest + 1)[:, None]  # the row of the head
-        row = y - np.arange(longest)
-        steps = np.full(row.shape, head)
-        lengths = np.minimum(y, above_head) + 1
-        dots = np.full(y.shape, -1)
-        if self.segment > 0:
-            for i in range(head):
-                # Cut towards 0: what is above the matrix can still reach its top row.
-                start = np.trunc(y - above_head - self.segment * i)
-                end = np.trunc(start - self.segment)
-                # A step without length is one LED, however wide the line is.
-                is_dot = (start == end) & (self.line_width > 1)
-                dots[is_dot & (start == 0)] = i
-                steps[~is_dot & (end <= row) & (row <= start)] = i
-                ends = np.where(is_dot | (start < 0), 0, y - np.maximum(end, 0) + 1)
-                lengths = np.maximum(lengths, ends.astype(int))
-        steps[row >= y - above_head] = head
-        dots[y <= above_head] = -1  # the head covers it
-        self._steps, self._lengths, self._dots = steps, lengths[:, 0], dots[:, 0]
+        y = np.arange(longest + 1)  # the row of the head
+        self._steps = np.full(longest, head)
+        self._lengths = np.minimum(y, above_head) + 1
+        self._top_steps = np.full(len(y), head)
+        self._dots = np.full(len(y), -1)
+        if self.segment == 0:
+            return
+        for i in range(head):
+            start = np.trunc(y - above_head - self.segment * i).astype(int)
+            end = np.trunc(start - self.segment).astype(int)
+            # A step without length is one LED, however wide the line is.
+            is_dot = (start == end) & (self.line_width > 1)
+            self._dots[is_dot & (start == 0)] = i
+            self._top_steps[~is_dot & (end <= 0) & (start >= 0)] = i
+            length = np.where(is_dot | (start < 0), 0, y - np.maximum(end, 0) + 1)
+            np.maximum(self._lengths, length, out=self._lengths)
+            if not is_dot[-1]:
+                self._steps[longest - start[-1] : longest - end[-1] + 1] = i
+        # The head covers the tail.
+        for table, covered in (
+            (self._steps, head),
+            (self._top_steps, head),
+            (self._dots, -1),
+        ):
+            table[: self.line_width] = covered
 
     def audio_data_updated(self, data):
         # Grab your audio input here, such as bar oscillator
@@ -268,9 +278,12 @@ class DigitalRain2d(Twod, GradientEffect):
 
         x = (self.lines[:, ACROSS] * width).astype(int)
         y = (self.lines[:, DOWN] * height).astype(int)
-        shapes = np.minimum(y, len(self._steps) - 1)
-        colors = self._colors_of(self._steps[shapes])
-        lengths = self._lengths[shapes]
+        colors_of = self._colors_of_steps()
+        colors = colors_of[:, self._steps]
+        place = np.minimum(y, len(self._lengths) - 1)
+        lengths = self._lengths[place]
+        at_top = np.flatnonzero(lengths > y)
+        colors[at_top, y[at_top]] = colors_of[at_top, self._top_steps[y[at_top]]]
         if self.line_width == 1:
             above = np.arange(colors.shape[1])
             rows = y[:, None] - above
@@ -281,28 +294,27 @@ class DigitalRain2d(Twod, GradientEffect):
         else:
             lefts = x - self.line_width // 2
             tops = y - lengths + 1
-            dots = self._dots[shapes]
-            dot_colors = self._colors_of(np.maximum(dots, 0)[:, None])
+            dots = self._dots[place]
             for i, (left, top) in enumerate(zip(lefts, tops, strict=True)):
                 part = leds[top : y[i] + 1, max(left, 0) : left + self.line_width]
                 part[:] = colors[i, lengths[i] - 1 :: -1, None][: len(part)]
                 if dots[i] >= 0:
-                    leds[0, x[i]] = dot_colors[i, 0]
+                    leds[0, x[i]] = colors_of[i, dots[i]]
 
         self.matrix = Image.frombytes(
             "RGB", (width, height), leds[:height], "raw", "RGBX"
         )
 
-    def _colors_of(self, steps: NDArray[np.intp]) -> NDArray[np.uint32]:
-        """The color of these steps of the tail, in a row for each line."""
+    def _colors_of_steps(self) -> NDArray[np.uint32]:
+        """The color of each step of the tail and then of the head, in a row for each
+        line."""
         beat = self.beat_osc + self.lines[:, OFFSET]
         beat -= np.floor(beat)
-        count, head = len(self.lines), len(self.fade_multipliers)
-        colors = np.zeros((count, head + 1, 4), np.uint8)
+        head = len(self.fade_multipliers)
+        colors = np.zeros((len(self.lines), head + 1, 4), np.uint8)
         colors[:, :head, :3] = (
             self.lines[:, None, COLOR] * self.fade_multipliers[:, None]
         )
         # The head is white, and brighter with the beat.
         colors[:, head, :3] = (255 * (0.5 + beat * 0.5))[:, None]
-        of_line = np.arange(count)[:, None]
-        return colors.view(np.uint32)[of_line, steps, 0]
+        return colors.view(np.uint32)[:, :, 0]

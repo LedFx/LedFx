@@ -56,7 +56,16 @@ def random_settings() -> dict[str, object]:
 
 @pytest.mark.parametrize(
     ("rows", "columns"),
-    [(1, 1), (1, 60), (60, 1), (7, 13), (16, 16), (33, 64), (128, 128)],
+    [
+        (1, 1),
+        (1, 60),
+        (60, 1),
+        (4000, 1),
+        (7, 13),
+        (16, 16),
+        (33, 64),
+        (128, 128),
+    ],
 )
 def test_the_lines_look_as_if_drawn_one_by_one(
     effects: MatrixEffects, rows: int, columns: int
@@ -112,3 +121,20 @@ def test_a_line_leaves_when_its_tail_is_off_the_matrix(effects: MatrixEffects) -
     effect.lines[0, DOWN] = 1.5
     assert not frame_after(effect, 0.01).any()
     assert len(effect.lines) == 0
+
+
+@pytest.mark.parametrize("rotate", [0, 1])
+@pytest.mark.parametrize("width", [1, 30])
+def test_a_long_strip_keeps_no_more_than_a_few_numbers_for_each_led(
+    effects: MatrixEffects, rotate: int, width: int
+) -> None:
+    """What the effect prepares when a setting changes once grew with the square of
+    the strip: 128 MB, and a second in which no light moved."""
+    effect = effects.start(
+        DigitalRain2d, 1, 4000, rotate=rotate, width=width, tail=100, tail_segments=30
+    )
+    frame_after(effect, 0.05)
+
+    kept = [value for value in vars(effect).values() if isinstance(value, np.ndarray)]
+
+    assert sum(array.size for array in kept) < 12 * 4000
