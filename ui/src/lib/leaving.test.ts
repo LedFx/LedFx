@@ -1,9 +1,11 @@
-import { expect, test, vi } from 'vitest';
+import { afterEach, expect, test, vi } from 'vitest';
 import { goTo, parseRoute, router } from './router.svelte';
 import { watchDialog } from './state/open-dialogs';
 import { watchUnsaved } from './state/unsaved';
 
 vi.stubGlobal('scrollTo', () => {}); // jsdom has none.
+
+afterEach(() => vi.useRealTimers());
 
 const shows = (name: string) => vi.waitFor(() => expect(router.current.name).toBe(name));
 const asks = () => vi.waitFor(() => expect(router.leaving).toBeDefined());
@@ -154,18 +156,22 @@ test('of two steps during a save the last one counts', async () => {
 });
 
 test('it asks after a while when LedFx doesn’t answer, and still goes on by itself', async () => {
+	vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
 	goTo({ name: 'devices' });
 	await shows('devices');
 	const { take, forget } = beginSave();
 	goTo({ name: 'audio' });
 	await at('#/audio');
 	await at('#/devices');
-	await vi.waitFor(() => expect(router.leaving).toBe(1), { timeout: 7000 });
+	await vi.advanceTimersByTimeAsync(4000);
+	expect(router.leaving).toBeUndefined();
+	await vi.advanceTimersByTimeAsync(1000);
+	expect(router.leaving).toBe(1);
 	take();
 	await shows('audio');
 	expect(router.leaving).toBeUndefined();
 	forget();
-}, 10_000);
+});
 
 test('a link to the page one is on changes nothing about the way back', async () => {
 	goTo({ name: 'devices' });
