@@ -49,8 +49,6 @@ X_WRITEONLY = "writeOnly"  # JSON Schema 2020-12: a secret; v2 takes it, never s
 X_RESTART = "x-ledfx-restart"  # changing this core field requires a restart
 X_LEGACY_SOURCE = "x-ledfx-legacy-source"  # legacy: list this EnumSource's options
 X_REQUIRED_WHEN = "x-ledfx-required-when"  # the settings that make this one required
-# a setting that names a virtual: the icon of one that is made for it
-X_MADE_FOR_IT_ICON = "x-ledfx-made-for-it-icon"
 X_LEADS = "x-ledfx-leads"  # a switch: the others only matter while it is on
 X_PERCENT_OF = "x-ledfx-percent-of"  # shown as a percentage: the value that is 100%
 X_LABELS = "x-ledfx-labels"  # what people call the values of a choice
@@ -138,10 +136,7 @@ class InForms:
     advanced: show it on request only. hidden: don't show it.
     leads: the other settings only matter while this one is on.
     percent_of: for a share of a whole, or a strength from nothing to full. People see
-    and type it as a percentage of this value. The setting itself stays as it is.
-    made_for_it_icon: for one that names a virtual. A client can offer to make one
-    without LEDs for it, on a dummy device of its own. With this icon, and called
-    "<light>-<setting>", LedFx knows it as a helper (Virtual.blender_helper)."""
+    and type it as a percentage of this value. The setting itself stays as it is."""
 
     title: str | None = None
     help: str | None = None
@@ -151,7 +146,6 @@ class InForms:
     hidden: bool = False
     leads: bool = False
     percent_of: float | None = None
-    made_for_it_icon: str | None = None
 
     def __get_pydantic_json_schema__(
         self, schema: core_schema.CoreSchema, handler: GetJsonSchemaHandler
@@ -169,8 +163,6 @@ class InForms:
             said[X_LEADS] = True
         if self.percent_of is not None:
             said[X_PERCENT_OF] = self.percent_of
-        if self.made_for_it_icon is not None:
-            said[X_MADE_FOR_IT_ICON] = self.made_for_it_icon
         json_schema = handler(schema)
         if not said:
             return json_schema

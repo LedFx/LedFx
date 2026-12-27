@@ -38,7 +38,7 @@
 			cancel: m.own_effects_not_now(),
 			choose: async (id) => {
 				const from = router.current;
-				tellSwitchedOff(ledfx, await ledfx.api.startEffect(id, effect));
+				tellSwitchedOff(ledfx, await ledfx.api.startEffect({ light: id }, effect));
 				goTo({ name: 'light', id }, { from });
 			}
 		};

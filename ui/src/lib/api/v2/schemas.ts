@@ -24,6 +24,12 @@ export interface EffectType extends PluginType {
 	searchWords: string[];
 	/** It is made for a matrix. */
 	usesRows: boolean;
+	/** The effects that it runs itself, such as the mask of a Blender, in the order to show them. */
+	parts: { key: string; label: string; help: string }[];
+	/** Another effect can run it as one of those. */
+	usableAsPart: boolean;
+	/** And no light can. It has no presets. */
+	onlyAsPart: boolean;
 }
 export interface DeviceType extends PluginType {
 	/** LedFx can search for them. */
@@ -149,13 +155,18 @@ const effectTypeOf = ({
 	search_words,
 	category_name,
 	uses_rows,
+	usable_as_part,
+	parts,
 	...rest
 }: Answer['EffectSchema']): EffectType => ({
 	id: type,
 	...rest,
 	category: category_name,
 	searchWords: search_words,
-	usesRows: uses_rows
+	usesRows: uses_rows,
+	parts: parts.map(({ key, title, description }) => ({ key, label: title, help: description })),
+	usableAsPart: usable_as_part,
+	onlyAsPart: false
 });
 
 /** One type of effect. None when there is no such effect (any more). */
@@ -189,7 +200,19 @@ export async function getSchemas(): Promise<Schemas> {
 	const audio = section('audio');
 	const elsewhere = [...ELSEWHERE, ...ACCESS];
 	return {
-		effectTypes: of('effect').map(effectTypeOf),
+		effectTypes: [
+			...of('effect').map(effectTypeOf),
+			...of('effect_part').map(({ type, search_words, ...rest }) => ({
+				id: type,
+				...rest,
+				category: m.schemas_from_lights(),
+				searchWords: search_words,
+				usesRows: false,
+				parts: [],
+				usableAsPart: true,
+				onlyAsPart: true
+			}))
+		],
 		deviceTypes: of('device').map(
 			({ type, hidden, ask_when_adding, found_by_itself, has_to_be_on, hub_type, ...rest }) => ({
 				id: type,

@@ -13,12 +13,18 @@
 
 <div class="mb-4 grid gap-3 border-b pb-4">
 	<div class="flex items-center gap-3">
-		<div class="w-28 shrink-0"><LightPreview light={part.light} small /></div>
+		{#if part.effect || !part.isOwn}
+			<div class="w-28 shrink-0">
+				<LightPreview light={part.light} part={part.isOwn ? part : undefined} small />
+			</div>
+		{/if}
 		<div class="min-w-0 flex-1">
 			<h2 bind:this={title} tabindex="-1" class="truncate font-semibold">{part.label}</h2>
-			<p class="truncate text-sm text-muted-foreground">{part.light.name}</p>
+			{#if !part.isOwn}
+				<p class="truncate text-sm text-muted-foreground">{part.light.name}</p>
+			{/if}
 		</div>
-		<LightSwitch light={part.light} />
+		{#if !part.isOwn}<LightSwitch light={part.light} />{/if}
 	</div>
 	{#if part.hasLeds}
 		<p class="text-sm">{m.part_head_leds({ name: part.light.name })}</p>

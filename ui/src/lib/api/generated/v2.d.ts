@@ -22193,11 +22193,6 @@ export interface components {
              */
             "x-ledfx-leads"?: boolean;
             /**
-             * X-ledfx-made-for-it-icon
-             * @description The setting names a virtual, and you can offer to make one for it: a dummy device with this icon as its icon_name, and with the name of the virtual that has the effect, a hyphen and the name of the setting. LedFx then knows it as a helper (blender_helper).
-             */
-            "x-ledfx-made-for-it-icon"?: string;
-            /**
              * X-ledfx-percent-of
              * @description Show the number as a percentage: this value is 100%. The value itself, and minimum, maximum and default, are not in percent.
              */

@@ -39305,11 +39305,6 @@
             "title": "X-ledfx-leads",
             "type": "boolean"
           },
-          "x-ledfx-made-for-it-icon": {
-            "description": "The setting names a virtual, and you can offer to make one for it: a dummy device with this icon as its icon_name, and with the name of the virtual that has the effect, a hyphen and the name of the setting. LedFx then knows it as a helper (blender_helper).",
-            "title": "X-ledfx-made-for-it-icon",
-            "type": "string"
-          },
           "x-ledfx-percent-of": {
             "anyOf": [
               {

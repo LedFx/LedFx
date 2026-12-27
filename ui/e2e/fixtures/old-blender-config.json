@@ -1,0 +1,126 @@
+{
+	"configuration_version": "2.3.6",
+	"scan_on_startup": false,
+	"sendspin_always_on": false,
+	"flush_on_deactivate": true,
+	"integrations": [],
+	"devices": [
+		{ "id": "wall", "type": "dummy", "config": { "name": "Wall", "pixel_count": 256, "rows": 16 } },
+		{
+			"id": "wall-mask",
+			"type": "dummy",
+			"config": {
+				"name": "Wall-mask",
+				"pixel_count": 256,
+				"rows": 16,
+				"icon_name": "mdi:guy-fawkes-mask"
+			}
+		},
+		{
+			"id": "wall-foreground",
+			"type": "dummy",
+			"config": {
+				"name": "Wall-foreground",
+				"pixel_count": 256,
+				"rows": 16,
+				"icon_name": "mdi:star"
+			}
+		},
+		{
+			"id": "wall-background",
+			"type": "dummy",
+			"config": {
+				"name": "Wall-background",
+				"pixel_count": 256,
+				"rows": 16,
+				"icon_name": "mdi:wallpaper"
+			}
+		},
+		{ "id": "shelf", "type": "dummy", "config": { "name": "Shelf", "pixel_count": 60 } },
+		{ "id": "desk", "type": "dummy", "config": { "name": "Desk", "pixel_count": 60 } }
+	],
+	"virtuals": [
+		{
+			"id": "wall",
+			"is_device": "wall",
+			"auto_generated": false,
+			"config": { "name": "Wall", "rows": 16 },
+			"segments": [["wall", 0, 255, false]],
+			"effect": {
+				"type": "blender",
+				"config": {
+					"mask": "wall-mask",
+					"foreground": "wall-foreground",
+					"background": "wall-background"
+				}
+			},
+			"active": true
+		},
+		{
+			"id": "wall-mask",
+			"is_device": "wall-mask",
+			"auto_generated": false,
+			"config": { "name": "Wall-mask", "rows": 16, "icon_name": "mdi:guy-fawkes-mask" },
+			"segments": [["wall-mask", 0, 255, false]],
+			"effect": { "type": "texter2d", "config": { "text": "LedFx" } },
+			"active": true
+		},
+		{
+			"id": "wall-foreground",
+			"is_device": "wall-foreground",
+			"auto_generated": false,
+			"config": { "name": "Wall-foreground", "rows": 16, "icon_name": "mdi:star" },
+			"segments": [["wall-foreground", 0, 255, false]],
+			"effect": { "type": "rainbow", "config": {} },
+			"active": true
+		},
+		{
+			"id": "wall-background",
+			"is_device": "wall-background",
+			"auto_generated": false,
+			"config": { "name": "Wall-background", "rows": 16, "icon_name": "mdi:wallpaper" },
+			"segments": [["wall-background", 0, 255, false]],
+			"effect": { "type": "plasma2d", "config": {} },
+			"active": true
+		},
+		{
+			"id": "shelf",
+			"is_device": "shelf",
+			"auto_generated": false,
+			"config": { "name": "Shelf" },
+			"segments": [["shelf", 0, 59, false]],
+			"effect": { "type": "rainbow", "config": {} },
+			"active": true
+		},
+		{
+			"id": "desk",
+			"is_device": "desk",
+			"auto_generated": false,
+			"config": { "name": "Desk" },
+			"segments": [["desk", 0, 59, false]],
+			"effect": {
+				"type": "blender",
+				"config": { "mask": "shelf", "foreground": "wall-foreground", "background": "shelf" }
+			},
+			"active": true
+		}
+	],
+	"scenes": {
+		"calm": {
+			"name": "Calm",
+			"virtuals": {
+				"wall": {
+					"type": "blender",
+					"config": {
+						"mask": "wall-mask",
+						"foreground": "wall-foreground",
+						"background": "wall-background"
+					}
+				},
+				"wall-mask": { "type": "gradient", "config": {} },
+				"wall-foreground": { "type": "rainbow", "config": {} },
+				"wall-background": { "type": "plasma2d", "config": {} }
+			}
+		}
+	}
+}

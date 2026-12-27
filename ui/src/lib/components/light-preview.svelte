@@ -1,9 +1,10 @@
-<!-- The live picture of a light. -->
+<!-- The live picture of a light, or of a part that its effect runs itself. -->
 <script lang="ts">
 	import type { ComponentProps } from 'svelte';
 	import { GAP, type Virtual } from '$lib/api/types';
 	import { lengthOf, pathOver, rowsOf } from '$lib/layout/layout';
 	import { m } from '$lib/paraglide/messages.js';
+	import type { Part } from '$lib/parts';
 	import { useLedFx } from '$lib/state/ledfx.svelte';
 	import LivePicture from './live-picture.svelte';
 
@@ -12,12 +13,14 @@
 		'large' | 'low' | 'full' | 'small'
 	> {
 		light: Virtual;
+		part?: Pick<Part, 'key' | 'label'>;
 	}
-	let { light, ...size }: Props = $props();
+	let { light, part, ...size }: Props = $props();
 	const ledfx = useLedFx();
 
 	const id = $derived(light.id);
-	const of = $derived({ light: id });
+	const key = $derived(part?.key);
+	const of = $derived({ light: id, part: key });
 	/** What somebody tries out, and a pad's color, show also on a light that has no effect. */
 	const isLit = $derived(
 		light.active || !!light.draft || (!light.effect && light.color_override !== null)
@@ -40,10 +43,10 @@
 	LedFx sends what a light shows also while it is paused, but not of one that hasn't shown anything yet.
 	Another light begins anew: while the previews are paused, the last picture would stay.
 -->
-{#key id}
+{#key of}
 	<LivePicture
 		{of}
-		label={m.light_preview_label({ name: light.name })}
+		label={m.light_preview_label({ name: part?.label ?? light.name })}
 		pixels={light.pixel_count}
 		rows={rowsOf(light)}
 		off={isLit ? undefined : m.shared_off()}

@@ -1,8 +1,9 @@
-<!-- A part of an effect that shows another light: its live picture, its effect, and a way to change it. -->
+<!-- A part of an effect that shows others: its live picture, its effect, and a way to change it. -->
 <script lang="ts">
 	import ChevronRightIcon from '@lucide/svelte/icons/chevron-right';
+	import PlusIcon from '@lucide/svelte/icons/plus';
 	import { m } from '$lib/paraglide/messages.js';
-	import type { Part } from '$lib/parts';
+	import { lightShownBy, type Part } from '$lib/parts';
 	import { href } from '$lib/router.svelte';
 	import { useLedFx } from '$lib/state/ledfx.svelte';
 	import { firstNames } from '$lib/text';
@@ -16,11 +17,19 @@
 	let { part, onopen }: Props = $props();
 	const ledfx = useLedFx();
 
-	const { light } = $derived(part);
-	const effect = $derived(
-		light.effect ? ledfx.effectName(light.effect.type) : m.shared_no_effect()
-	);
+	const { light, isOwn, label } = $derived(part);
+	const effect = $derived.by(() => {
+		if (part.effect) return ledfx.effectName(part.effect.type);
+		return isOwn ? m.part_row_choose() : m.shared_no_effect();
+	});
 	const note = $derived.by(() => {
+		if (isOwn) {
+			const other = part.effect ? lightShownBy(ledfx, part.effect) : undefined;
+			if (other === undefined) return '';
+			if (!other) return m.part_row_no_light();
+			if (!other.effect) return m.part_row_shows_nothing({ name: other.name });
+			return other.active ? other.name : m.part_row_shows_off({ name: other.name });
+		}
 		if (light.effect && !light.active) return m.part_row_off();
 		if (part.hasLeds) return m.part_row_leds();
 		const { alsoIn } = part;
@@ -36,16 +45,31 @@
 </script>
 
 {#snippet content()}
-	<span class="w-19 shrink-0" aria-hidden="true"><LightPreview {light} small /></span>
+	{#if isOwn && !part.effect}
+		<span class="grid aspect-[8/5] w-19 shrink-0 place-items-center rounded-sm bg-stage">
+			<PlusIcon class="size-4 text-stage-foreground" aria-hidden="true" />
+		</span>
+	{:else}
+		<span class="w-19 shrink-0" aria-hidden="true">
+			<LightPreview {light} part={isOwn ? part : undefined} small />
+		</span>
+	{/if}
 	<span class="min-w-0 flex-1">
-		<span class="sr-only">{m.part_row_from({ part: part.label, light: light.name })}</span>
+		<span class="sr-only">
+			{isOwn
+				? m.part_row_own({ part: label })
+				: m.part_row_from({ part: label, light: light.name })}
+		</span>
 		<span class="block truncate">{effect}</span>
 		{#if note}
 			<span class="block wrap-anywhere text-muted-foreground">{note}</span>
 		{/if}
 	</span>
 	<span class="flex shrink-0 items-center gap-1 text-muted-foreground">
-		{m.action_change()}<ChevronRightIcon class="size-4" aria-hidden="true" />
+		{#if part.effect || !isOwn}{m.action_change()}{/if}<ChevronRightIcon
+			class="size-4"
+			aria-hidden="true"
+		/>
 	</span>
 {/snippet}
 

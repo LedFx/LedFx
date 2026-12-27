@@ -20,7 +20,7 @@ days from what it kept. Reload the page (**F5**, or pull it down on a phone) and
 
 For each light with the effect **Blender**, the old page made three more, without LEDs: `wall-mask`,
 `wall-foreground` and `wall-background`, for example. The update puts their effects into
-[the Blender itself](effects.md#mix-lights-with-the-blender), also in your scenes and presets, and removes
+[the Blender itself](effects.md#mix-effects-with-the-blender), also in your scenes and presets, and removes
 the three lights. The picture stays the same, but for two things:
 
 - With the main brightness below 100%, a Blender can be brighter than before, and mix its lights in
