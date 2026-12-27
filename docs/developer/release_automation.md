@@ -106,6 +106,10 @@ that it needs. For a release the App needs these:
 | Issues | Read/write | release-please's labels |
 | Metadata | Read (automatic) | |
 
+What strangers can start acts as a second App, `ledfx-helper` (LedFx Helper): the answers to `/assign`
+and the reminders on issues. It can read and write Issues and Pull requests, nothing else, and is
+installed on `LedFx/LedFx` alone. So nobody gets near code or tags through a comment.
+
 The job `publish-release` also gives its workflow token `id-token: write`, for signing and for
 PyPI, and `packages: write`, for GHCR.
 
@@ -116,6 +120,9 @@ These are secrets of the organization:
   webhook of a forum or media channel. Both have to be on the same Discord server, as the
   announcement links to the thread (`<#thread-id>`)
 - `SHAUNS_OPENROUTER_KEY`, for the summary. Without it the announcement has a fixed text
+
+`HELPER_APP_CLIENT_ID` and `HELPER_APP_PRIVATE_KEY`, those of LedFx Helper, are in the repository's
+secrets.
 
 The repository variable `OPENROUTER_MODEL` chooses another model than `openrouter/auto`.
 Docker Hub's login, `DOCKERHUB_USERNAME` and `DOCKERHUB_TOKEN`, is in the repository's secrets.

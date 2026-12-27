@@ -34,9 +34,15 @@ rules:
     #   retries only, with code checked out from the default branch. It needs
     #   no second production approval. App contents-write persists delivery
     #   checkpoints; the sender cannot republish a release or run tag code.
+    # - take-an-issue.yml, unanswered-questions.yml: HELPER_APP_* is LedFx
+    #   Helper's, an app that can write only issues and pull requests, on this
+    #   repository alone. A reviewer for each answer would defeat its purpose.
+    #   The key goes only into the step that makes the token.
     ignore:
       - ci.yml
       - lint-notify.yml
       - pr-title.yml
+      - take-an-issue.yml
+      - unanswered-questions.yml
       - release-please.yml
       - release-notifications.yml

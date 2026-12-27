@@ -936,19 +936,30 @@ def test_the_workflow_gives_strangers_nothing_to_hold() -> None:
     assert config["permissions"] == {}
     assert config["on"]["issue_comment"] == {"types": ["created"]}
     [job] = config["jobs"].values()
-    assert job["permissions"] == {"issues": "write", "pull-requests": "read"}
+    # What the job itself has can only read. LedFx Helper's token writes.
+    assert job["permissions"] == {"issues": "read", "pull-requests": "read"}
     assert job["concurrency"] == {
         "group": "take-an-issue",
         "cancel-in-progress": "false",
         "queue": "max",
     }
-    checkout, run = job["steps"]
+    checkout, look, mint, run = job["steps"]
     assert checkout["uses"].startswith("actions/checkout@")
     assert checkout["with"]["persist-credentials"] == "false"
     assert checkout["with"]["ref"] == "${{ github.event.repository.default_branch }}"
+    assert look["run"] == "python3 .github/scripts/take_an_issue.py --look"
+    assert look["env"] == {
+        "GH_TOKEN": "${{ github.token }}",
+        "REPO": "${{ github.repository }}",
+    }
+    assert mint["if"] == run["if"] == f"steps.{look['id']}.outputs.found == 'true'"
+    assert {key: mint["with"][key] for key in mint["with"] if "permission" in key} == {
+        "permission-issues": "write",
+        "permission-pull-requests": "read",
+    }
     assert run["run"] == "python3 .github/scripts/take_an_issue.py"
     assert run["env"] == {
-        "GH_TOKEN": "${{ github.token }}",
+        "GH_TOKEN": f"${{{{ steps.{mint['id']}.outputs.token }}}}",
         "REPO": "${{ github.repository }}",
     }
 
