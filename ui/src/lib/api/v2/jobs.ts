@@ -4,7 +4,7 @@ import { ApiError, canPass, messageOf } from '../errors';
 import type { components } from '../generated/v2';
 import { answer, v2 } from '../http';
 
-type Job = components['schemas']['Job'];
+export type Job = components['schemas']['Job'];
 /** What any search finds. */
 export type Found = Extract<Job['result'], unknown[]>[number];
 
@@ -44,6 +44,10 @@ export async function readJob(job_id: string, signal: AbortSignal): Promise<Job>
 		}
 	}
 }
+
+/** Ends a job before its time. It may have ended by itself. */
+export const cancelJob = (job_id: string): Promise<unknown> =>
+	answer(v2.POST('/api/v2/jobs/{job_id}/cancel', { params: { path: { job_id } } })).catch(() => {});
 
 /**
  * Starts a job and reads it at each of its notices. Gives it once it has ended, or nothing when the

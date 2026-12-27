@@ -59,6 +59,7 @@ import { optionsByName } from '$lib/text';
 import { Presets } from './presets.svelte';
 import { CHANGES, readingAfter } from './changes';
 import { connection } from './connection.svelte';
+import { Install } from './install.svelte';
 import { latest } from './latest';
 
 /** Until what could not be read is read again. */
@@ -73,6 +74,7 @@ export class LedFx {
 	readonly api = readingAfter(api, CHANGES, (topics) =>
 		Promise.all(topics.map((topic) => this.refresh(topic)))
 	);
+	readonly install = new Install(this.api);
 	status = $state<ConnectionStatus>('connecting');
 	virtuals = $state.raw<Virtual[]>([]);
 	/** What LedFx is, and how it runs. */
@@ -134,6 +136,7 @@ export class LedFx {
 			onStatus: (status) => (this.status = status),
 			onReady: () => {
 				connection.times++;
+				this.install.isBack();
 				this.#readAll();
 			}
 		});
@@ -200,14 +203,22 @@ export class LedFx {
 		config: this.#reader('config', async () => {
 			this.config = await api.config();
 		}),
-		// Not worth an error: the app works without it.
-		report: this.#reader('report', async () => {
-			this.updateReport = await api.updateReport().catch(() => null);
-		}),
-		// Nor is this.
-		updates: this.#reader('updates', async () => {
-			this.updates = await api.updates().catch(() => this.updates);
-		})
+		report: this.#reader(
+			'report',
+			async () => {
+				this.updateReport = await api.updateReport();
+			},
+			false
+		),
+		updates: this.#reader(
+			'updates',
+			async () => {
+				this.updates = await api.updates();
+				const job = this.updates.install_job_id;
+				if (job) void this.install.follow(job);
+			},
+			false
+		)
 	};
 	/** What of the schemas is out of date: these types of effect, or everything (null). */
 	// eslint-disable-next-line svelte/prefer-svelte-reactivity -- nothing shows it
@@ -334,6 +345,16 @@ export class LedFx {
 	/** What a person sees as a light: all but those that are only there for a Blender. */
 	get lights(): Virtual[] {
 		return this.virtuals.filter(({ blender_helper }) => !blender_helper);
+	}
+
+	/** LedFx can't be reached, and that it installs an update is not why. */
+	get isLost(): boolean {
+		return this.status !== 'ready' && !this.install.mayBeAway;
+	}
+
+	/** Why the last update that LedFx installed itself didn't go. */
+	get failedInstall(): string | undefined {
+		return this.updates?.last_install?.failure_reason ?? undefined;
 	}
 
 	/** What a new light can't be called: LedFx keeps the names of devices for their own lights. */
@@ -487,17 +508,22 @@ export class LedFx {
 		for (const presets of this.#presets.values()) presets.readAgain();
 	}
 
-	#reader(name: string, read: () => Promise<void>): () => Promise<void> {
+	/** isNeeded: without it the app can't begin, and says why. It is read again in any case. */
+	#reader(name: string, read: () => Promise<void>, isNeeded = true): () => Promise<void> {
+		const isThere = () => {
+			delete this.#problems[name];
+			this.#missing = this.#missing.filter((each) => each !== name);
+			if (this.#missing.length === 0) this.loaded = true;
+		};
 		let retry: ReturnType<typeof setTimeout>;
 		const run = latest(async () => {
 			clearTimeout(retry);
 			try {
 				await read();
-				delete this.#problems[name];
-				this.#missing = this.#missing.filter((each) => each !== name);
-				if (this.#missing.length === 0) this.loaded = true;
+				isThere();
 			} catch (error) {
-				this.#problems[name] = messageOf(error);
+				if (isNeeded) this.#problems[name] = messageOf(error);
+				else isThere();
 				// Without a connection everything is read again once there is one.
 				retry = setTimeout(() => this.status === 'ready' && void run(), RETRY_MS);
 			}

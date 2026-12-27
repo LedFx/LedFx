@@ -5,6 +5,7 @@ const PAUSED = 'ledfx-ui:previews-paused';
 const CRASH_REPORTS_CLOSED = 'ledfx-ui:crash-reports-closed';
 const FIRST_STEPS_CLOSED = 'ledfx-ui:first-steps-closed';
 const CLOSED_UPDATE = 'ledfx-ui:closed-update';
+const READ_INSTALL = 'ledfx-ui:read-install';
 
 class Preferences {
 	/** Effects can flash. Whoever asked their system for less motion starts with still pictures. */
@@ -38,6 +39,14 @@ class Preferences {
 	closeUpdate(version: string): void {
 		this.closedUpdate = version;
 		store(CLOSED_UPDATE, version);
+	}
+
+	/** When the update began of which somebody has read how it went. */
+	readInstall = $state(readStored(READ_INSTALL));
+
+	markInstallRead(startedAt: string): void {
+		this.readInstall = startedAt;
+		store(READ_INSTALL, startedAt);
 	}
 }
 
