@@ -48,12 +48,15 @@
 	// Text only counts as changed when its field is left, which clicking Save does: too late for a
 	// button that is still disabled. So typing counts too.
 	let typed = $state(false);
+	/** The setting that somebody types in now: what it will be isn't known yet. */
+	let typedIn = $state<string>();
 	const isChanged = $derived(typed || Object.keys(changes).length > 0);
 	/** What was entered and can't be saved, said here because LedFx may count in another unit. */
 	const outside = $derived(
 		Object.fromEntries(
 			shown.flatMap((field) => {
 				if (field.kind !== 'number' && field.kind !== 'slider') return [];
+				if (field.key === typedIn) return [];
 				const reason = outsideLimits(changes[field.key], field);
 				return reason ? [[field.key, reason]] : [];
 			})
@@ -84,17 +87,22 @@
 	// pressing a button, which would then move away from under the pointer.
 	function typing({ target }: Event) {
 		typed = true;
-		const field = (target as Element).closest<HTMLElement>('[data-field]')?.dataset.field;
-		if (field) submission.forget(field);
+		typedIn = (target as Element).closest<HTMLElement>('[data-field]')?.dataset.field;
+		if (typedIn) submission.forget(typedIn);
+	}
+	function endTyping() {
+		typed = false;
+		typedIn = undefined;
 	}
 
 	function discard() {
 		changes = {};
-		typed = false;
+		endTyping();
 		submission.clear();
 	}
 
 	async function submit() {
+		typedIn = undefined; // Enter saves without leaving the field
 		if (Object.keys(outside).length > 0) return;
 		const nothing = config && Object.keys(changes).length === 0;
 		if (nothing) return discard();
@@ -106,7 +114,7 @@
 </script>
 
 <!-- A field that is left has told its value, if it is another: what was typed counts no more by itself. -->
-<div class="contents" oninput={typing} onfocusout={() => (typed = false)}>
+<div class="contents" oninput={typing} onfocusout={endTyping}>
 	<SaveForm
 		{label}
 		{action}

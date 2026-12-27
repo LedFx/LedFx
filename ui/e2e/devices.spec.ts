@@ -1,6 +1,15 @@
 import type { Page } from '@playwright/test';
 import { faults } from './fixtures/faults';
-import { DESK, expect, removeAndConfirm, ROOM, test, read, choose } from './fixtures/ledfx';
+import {
+	DESK,
+	expect,
+	lightNamed,
+	removeAndConfirm,
+	ROOM,
+	test,
+	read,
+	choose
+} from './fixtures/ledfx';
 import { wider } from './fixtures/pages';
 import { answerFound, answerSearches, foundEntry } from './fixtures/searches';
 
@@ -79,6 +88,35 @@ test('a new device that LedFx refuses says why, at the setting or at the button'
 	await expect(page.getByRole('form').getByRole('alert')).toContainText('no-such-host.invalid');
 	// What was typed is still there.
 	await expect(page.getByRole('textbox', { name: 'Name' })).toHaveValue('Nowhere');
+});
+
+test('one press adds or saves after a number was refused', async ({ page, request }) => {
+	await page.goto('/#/add-device/dummy');
+	const leds = page.getByRole('spinbutton', { name: 'Number of LEDs' });
+	const add = page.getByRole('button', { name: 'Add', exact: true });
+	const reason = page.getByText('Enter a number of at least 1.');
+	await page.getByRole('textbox', { name: 'Name' }).fill('Ledge');
+	await leds.fill('0');
+	await add.click();
+	await expect(reason).toBeVisible();
+	await leds.fill('-1');
+	await leds.press('Enter');
+	await expect(reason).toBeVisible();
+	await leds.fill('60');
+	await expect(reason).toBeHidden();
+	await add.click(); // it stays under the pointer
+	await expect(page.getByRole('heading', { name: 'Ledge', level: 1 })).toBeVisible();
+
+	const { device_id } = await lightNamed(request, 'Ledge');
+	await page.goto(`/#/devices/${device_id}`);
+	await leds.fill('0');
+	await leds.press('Tab');
+	await expect(reason).toBeVisible();
+	await leds.fill('45');
+	await page.getByRole('button', { name: 'Save' }).click();
+	await expect(page.getByText('Saved', { exact: true })).toBeVisible();
+	expect((await lightNamed(request, 'Ledge')).led_count).toBe(45);
+	await request.delete(`/api/v2/devices/${device_id}`);
 });
 
 test('an address is marked as needed only while the way of sending needs one', async ({ page }) => {
