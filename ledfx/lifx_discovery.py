@@ -6,7 +6,6 @@ import logging
 import random
 import re
 import struct
-import sys
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from ipaddress import IPv4Address, ip_address
@@ -26,7 +25,7 @@ from ledfx.finding import (
     announced_address,
     announced_addresses,
 )
-from ledfx.lifx_library import load_lifx
+from ledfx.lifx_library import lifx_is_loaded, load_lifx
 from ledfx.mdns import Mdns, address_of_service
 from ledfx.names import is_blank, reported_name
 from ledfx.udp_search import Question, ask_the_network
@@ -52,9 +51,11 @@ async def find_by_ip(ip: str, port: int) -> "LifxApiDevice[DeviceState] | None":
 
 def _network_errors() -> tuple[type[Exception], ...]:
     """What searching raises when the network can't be searched. The
-    library's error is among them only once it is loaded: a search
-    that found nothing never loaded it, and raised none of its errors."""
-    if "lifx" in sys.modules:
+    library's error is among them only once it has finished loading:
+    a search that found nothing never loaded it, and raised none of
+    its errors, and while it is still loading in its thread the
+    import here would make the event loop wait for it."""
+    if lifx_is_loaded():
         from lifx import LifxError
 
         return (LifxError, OSError, Unavailable)

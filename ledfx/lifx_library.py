@@ -14,6 +14,13 @@ import importlib
 _loaded = False
 
 
+def lifx_is_loaded() -> bool:
+    """Whether load_lifx has finished. While it is still loading in
+    its thread, "lifx" is already in sys.modules, and importing it
+    here would wait on that import lock, so ask this instead."""
+    return _loaded
+
+
 def _load() -> None:
     global _loaded
     if not _loaded:
