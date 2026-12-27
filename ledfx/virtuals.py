@@ -16,7 +16,7 @@ from contextvars import copy_context
 from dataclasses import dataclass, fields, replace
 from enum import StrEnum
 from functools import cached_property, partial
-from typing import TYPE_CHECKING, Literal
+from typing import TYPE_CHECKING, Literal, Protocol
 
 import numpy as np
 from numpy.typing import NDArray
@@ -46,6 +46,7 @@ from ledfx.configuration.models import (
     DeviceEntry,
     DevicePart,
     EffectEntry,
+    EffectPart,
     GlobalEffectUpdate,
     Highlight,
     OneshotParams,
@@ -53,6 +54,7 @@ from ledfx.configuration.models import (
     SetEffectAllResult,
     VirtualConfig,
     VirtualEntry,
+    effects_in,
     replace_model,
     segment_format_problem,
 )
@@ -72,6 +74,7 @@ from ledfx.effects.melbank import (
     FrequencyRange,
 )
 from ledfx.effects.oneshots.oneshot import Flash, Oneshot
+from ledfx.effects.parts import EffectWithParts
 from ledfx.errors import (
     Conflict,
     Invalid,
@@ -233,14 +236,16 @@ def new_flash(params: OneshotParams) -> Flash:
 def _settle(entry: VirtualEntry, type_id: str, change: "EffectChange") -> bool:
     """Settle what is stored on a virtual for a saved effect, its history too.
     Whether that changed anything."""
-    stored = [effect for effect in (entry.effect, entry.effects.get(type_id)) if effect]
     changed = False
-    for effect in stored:
-        if effect.type != type_id:
+    for stored in (entry.effect, *entry.effects.values()):
+        if stored is None:
             continue
-        settled = change.settled(effect.config)
-        changed |= settled != effect.config
-        effect.config = settled
+        for effect_type, effect in effects_in(stored.type, stored):
+            if effect_type != type_id:
+                continue
+            settled = change.settled(effect.config)
+            changed |= settled != effect.config
+            effect.config = settled
     return changed
 
 
@@ -2363,10 +2368,11 @@ class Virtual:
         # Store as both the active effect to protect existing code, and one of effects
         entry = self.entry
         if entry is not None:
-            self.remember_settings(effect)
-            entry.effect = EffectEntry(
-                type=effect.type, config=effect.stored_config.as_dict()
-            )
+            before = entry.effect
+            if before is None or before.type != effect.type:
+                before = entry.effects.get(effect.type)
+            entry.effect = self._to_store(effect, before)
+            entry.effects[effect.type] = entry.effect.model_copy(deep=True)
             entry.last_effect = effect.type
             effect.runs_unstored = False
             self._ledfx.config_store.request_save()
@@ -2377,9 +2383,20 @@ class Virtual:
         assert_loop_thread(self._ledfx.loop)
         entry = self.entry
         if entry is not None:
-            entry.effects[effect.type] = EffectEntry(
-                type=effect.type, config=effect.stored_config.as_dict()
-            )
+            before = entry.effects.get(effect.type)
+            entry.effects[effect.type] = self._to_store(effect, before)
+
+    def _to_store(self, effect: Effect, before: EffectEntry | None) -> EffectEntry:
+        """effect, for the place where before is stored. A part in that which LedFx
+        can't run now, such as one whose effect it doesn't know, stays unless somebody
+        has said what is to be there: its settings are nowhere else."""
+        stored = effect.to_store()
+        usable = self._ledfx.effects.is_usable_part
+        for name, part in ({} if before is None else before.parts).items():
+            said = name in stored.parts or name in effect.chosen_places
+            if not said and not usable(effect.type, name, part):
+                stored.parts[name] = part.model_copy(deep=True)
+        return stored
 
     def get_effects_config(self, effect_type):
         """
@@ -2395,6 +2412,13 @@ class Virtual:
         if entry is None or effect_type not in entry.effects:
             return {}
         return entry.effects[effect_type].config
+
+    def last_parts(self, effect_type: str) -> Mapping[str, EffectPart]:
+        """The parts that an effect of this type had here last."""
+        entry = self.entry
+        if entry is None or effect_type not in entry.effects:
+            return {}
+        return entry.effects[effect_type].parts
 
     @property
     def entry(self) -> VirtualEntry | None:
@@ -2651,7 +2675,7 @@ class VirtualManager:
             self._on_device_geometry_changed, Event.DEVICE_GEOMETRY_CHANGED
         )
         self._temporary_effects = TemporaryEffects(
-            self, self._ledfx.loop, self._ledfx.events
+            self, self._ledfx.effects, self._ledfx.loop, self._ledfx.events
         )
 
     def _on_device_geometry_changed(self, event: DeviceGeometryChangedEvent) -> None:
@@ -2833,6 +2857,8 @@ class VirtualManager:
                         lenient_path=f"virtuals.{entry.id}.effect.config",
                         lenient_entry=entry.effect,
                     )
+                    if isinstance(effect, EffectWithParts):
+                        self._load_parts(effect, entry)
                     if effect is not None and entry.active is False:
                         new_virtual.set_effect(effect, run=False)
                     elif effect is not None:
@@ -2859,6 +2885,39 @@ class VirtualManager:
         # Turn off the devices that no virtual started above uses.
         self.check_and_deactivate_devices()
 
+    def _load_parts(self, effect: EffectWithParts, entry: VirtualEntry) -> None:
+        """Startup: the parts of a virtual's stored effect, each as leniently as the
+        effect itself. One that can't be used is left out."""
+        assert entry.effect is not None
+        repaired = self._repair_parts(
+            entry.effect, entry.id, f"virtuals.{entry.id}.effect"
+        )
+        effects = self._ledfx.effects
+        for name, part in effects.usable_parts(effect.type, repaired).items():
+            effect.put_part(name, effects.new_part(part))
+
+    def _repair_parts(
+        self, stored: EffectEntry, virtual_id: str, path: str
+    ) -> dict[str, EffectPart]:
+        """The parts as they can start. stored gets the same settings, unless the
+        wrong values in it could not be noted elsewhere."""
+        effects = self._ledfx.effects
+        repaired = dict(stored.parts)
+        for name, part in stored.parts.items():
+            if effects.knows(part.type):
+                config = effects.validate_leniently(
+                    effects.get_class(part.type),
+                    part.type,
+                    virtual_id,
+                    dict(part.config),
+                    self._ledfx.config_store.quarantine,
+                    f"{path}.parts.{name}.config",
+                    part,
+                )
+                if config is not None:
+                    repaired[name] = EffectPart(type=part.type, config=config.as_dict())
+        return repaired
+
     def _repair_effect_history(self, entry: VirtualEntry) -> None:
         """Startup: validate each stored effect config leniently, as the active
         one is, so switching back to an effect never meets a bad value. A slot
@@ -2875,6 +2934,9 @@ class VirtualManager:
                 self._ledfx.config_store.quarantine,
                 f"virtuals.{entry.id}.effects.{effect_type}.config",
                 slot,
+            )
+            self._repair_parts(
+                slot, entry.id, f"virtuals.{entry.id}.effects.{effect_type}"
             )
 
     def create(
@@ -3940,16 +4002,29 @@ class VirtualManager:
     def _effects_in_use(
         self, virtual: Virtual
     ) -> Iterator[tuple[str, Mapping[str, object]]]:
-        """The type and settings of each."""
+        """The type and settings of each, and of each of its parts."""
         # The effect that fades out goes on with the values it draws.
         running = virtual.running_effect
         if running is not None:
-            yield running.type, running.stored_config.as_dict()
+            yield from self._settings_in(running.to_store())
+        yield from self._settings_in_use_later(virtual)
+
+    def _settings_in_use_later(
+        self, virtual: Virtual
+    ) -> Iterator[tuple[str, Mapping[str, object]]]:
+        """The same for the stored effect, and one that comes back."""
         if virtual.entry is not None and virtual.entry.effect is not None:
-            yield virtual.entry.effect.type, virtual.entry.effect.config
+            yield from self._settings_in(virtual.entry.effect)
         previous = self._temporary_effects.brings_back(virtual)
         if previous is not None:
-            yield previous.type, previous.config.as_dict()
+            yield from self._settings_in(previous.to_store())
+
+    @staticmethod
+    def _settings_in(
+        stored: EffectEntry,
+    ) -> Iterator[tuple[str, Mapping[str, object]]]:
+        for effect_type, effect in effects_in(stored.type, stored):
+            yield effect_type, effect.config
 
     def redraw_users_of(self, palette_id: str) -> None:
         """A color or gradient changed: the running effects that use it draw
@@ -4000,16 +4075,13 @@ class VirtualManager:
     ) -> Iterator[Mapping[str, object]]:
         """What a virtual has for the type now or will have, without its
         history."""
-        for effect in virtual.shown_effects():
-            if effect.type == type_id:
-                yield effect.stored_config.as_dict()
-        if virtual.entry is not None:
-            stored = virtual.entry.effect
-            if stored is not None and stored.type == type_id:
-                yield stored.config
-        previous = self._temporary_effects.brings_back(virtual)
-        if previous is not None and previous.type == type_id:
-            yield previous.config.as_dict()
+        for shown in virtual.shown_effects():
+            for _, effect in shown.with_parts():
+                if effect.type == type_id:
+                    yield effect.stored_config.as_dict()
+        for effect_type, settings in self._settings_in_use_later(virtual):
+            if effect_type == type_id:
+                yield settings
 
     def _redraw(
         self,
@@ -4017,15 +4089,22 @@ class VirtualManager:
         changes_of: Callable[[Effect], dict[str, object]] = lambda _effect: {},
     ) -> None:
         concerned = [
-            (virtual, effect)
+            (virtual, shown, part)
             for virtual in self.values()
-            for effect in virtual.shown_effects()
+            for shown in virtual.shown_effects()
+            for part, effect in shown.with_parts()
             if is_concerned(effect)
         ]
+        # What has started anew, as it hung, in place of what was shown.
+        now: dict[Effect, Effect] = {}
         with self._ledfx.events.automated():
-            for virtual, effect in concerned:
+            for virtual, shown, part in concerned:
+                effect = now.get(shown, shown)
+                changes = changes_of(effect if part is None else effect.parts[part])
                 try:
-                    self._change_settings(virtual, effect, changes_of(effect))
+                    now[shown] = self._change_settings(
+                        virtual, effect, changes, part=part
+                    )
                 except (ValueError, RuntimeError) as err:
                     _LOGGER.warning(
                         "The effect on %s refused a change of what it draws: %s",
@@ -4054,7 +4133,12 @@ class VirtualManager:
                 continue
             if entry.last_effect == type_id:
                 entry.last_effect = None
-            if entry.effects.pop(type_id, None) is not None:
+            forgotten = entry.effects.pop(type_id, None) is not None
+            for effect in entry.effects.values():
+                parts = {n: p for n, p in effect.parts.items() if p.type != type_id}
+                forgotten = forgotten or parts != effect.parts
+                effect.parts = parts
+            if forgotten:
                 self._ledfx.events.fire_event(
                     ResourceChangedEvent(Resource.VIRTUAL, virtual.id)
                 )
@@ -4067,11 +4151,12 @@ class VirtualManager:
             if virtual.entry is None:
                 continue
             changed = False
-            for effect in virtual.entry.effects.values():
-                for setting, stored_value in effect.config.items():
-                    if stored_value == palette_id:
-                        effect.config[setting] = value
-                        changed = True
+            for stored in virtual.entry.effects.values():
+                for _, effect in effects_in(stored.type, stored):
+                    for setting, stored_value in effect.config.items():
+                        if stored_value == palette_id:
+                            effect.config[setting] = value
+                            changed = True
             if changed:
                 self._ledfx.events.fire_event(
                     ResourceChangedEvent(Resource.VIRTUAL, virtual.id)
@@ -4099,26 +4184,28 @@ class VirtualManager:
         self, deleted_id: VirtualId, virtual: Virtual
     ) -> None:
         """In the running effect and in the one fading out. Stores nothing."""
-        for effect in virtual.shown_effects():
-            changes = settings_without_virtual(
-                effect.config_model(), effect.config.as_dict(), deleted_id
-            )
-            if changes:
-                self._change_settings(virtual, effect, changes)
+        for shown in virtual.shown_effects():
+            now = shown
+            for part, effect in list(shown.with_parts()):
+                changes = settings_without_virtual(
+                    effect.config_model(), effect.config.as_dict(), deleted_id
+                )
+                if changes:
+                    now = self._change_settings(virtual, now, changes, part=part)
 
     def _reset_stored_settings_naming(
         self, deleted_id: VirtualId, entry: VirtualEntry
     ) -> None:
-        stored = list(entry.effects.items())
-        if entry.effect is not None:
-            stored.append((entry.effect.type, entry.effect))
         changed = False
-        for effect_type, effect in stored:
-            changes = self._ledfx.effects.stored_settings_without_virtual(
-                effect_type, effect.config, deleted_id
-            )
-            effect.config.update(changes)
-            changed = changed or bool(changes)
+        for stored in (entry.effect, *entry.effects.values()):
+            if stored is None:
+                continue
+            for effect_type, effect in effects_in(stored.type, stored):
+                changes = self._ledfx.effects.stored_settings_without_virtual(
+                    effect_type, effect.config, deleted_id
+                )
+                effect.config.update(changes)
+                changed = changed or bool(changes)
         if changed:
             self._ledfx.events.fire_event(
                 ResourceChangedEvent(Resource.VIRTUAL, entry.id)
@@ -4347,6 +4434,8 @@ class VirtualManager:
                     )
                 except ValidationError as err:
                     raise stale_stored(err) from err
+                if effect is not None:
+                    self._give_parts(effect, self._parts_as_last(virtual, last_effect))
         # Activating takes the virtual's pixels; pausing takes none.
         pixels_to_take = virtual.segments if active else []
         try:
@@ -4423,11 +4512,15 @@ class VirtualManager:
         type_id: str,
         config: PluginConfig | None,
         *,
+        parts: Mapping[str, EffectPart] | None = None,
         fallback: float | None = None,
         store: bool = True,
         goes_on_from: "BuiltEffect | None" = None,
     ) -> Virtual:
         """Start an effect; config None restores the type's stored config.
+
+        parts are the effects that it runs itself. None, for a caller that knows
+        nothing of them: those that the type had last on this virtual.
 
         config is already checked by the caller; a config the type's model
         refuses is Invalid at body.config.<field>. With fallback (seconds) the
@@ -4445,11 +4538,18 @@ class VirtualManager:
         self._ensure_type(type_id)
         if config is not None:
             self._check_effect_config(type_id, config)
+        if parts is not None:
+            parts = self._ledfx.effects.checked_parts(type_id, parts)
         if fallback is not None and virtual.streaming:
             raise _streamed_to(virtual)
+        somebody_chose = parts is not None
+        if parts is None:
+            parts = self._parts_as_last(virtual, type_id)
         if config is None:
             config = self._stored_config(virtual, type_id)
-        effect = self._create_effect(type_id, config)
+        effect = self._create_effect(type_id, config, parts)
+        if somebody_chose:
+            effect.chosen_places = effect.PARTS
         if goes_on_from is not None and isinstance(effect, BuiltEffect):
             effect.go_on_from(goes_on_from)
         self._start_effect(virtual, effect, fallback, store=store)
@@ -4481,7 +4581,7 @@ class VirtualManager:
     ) -> Effect:
         """Give virtual the effect it had before. Paused, it takes no pixels:
         the virtuals running there run on. Raises EffectRejected."""
-        effect = self._create_effect(previous.type, previous.config)
+        effect = self._create_effect(previous.type, previous.config, previous.parts)
         try:
             if run:
                 self._swap_effect(virtual, effect, transition=transition)
@@ -4526,7 +4626,9 @@ class VirtualManager:
             except ValidationError as err:
                 raise RefusedSetting(err.errors()[0]) from err
             self._start_effect(
-                virtual, self._create_effect(effect.type, merged), keep_active=True
+                virtual,
+                self._create_effect(effect.type, merged, effect.to_store().parts),
+                keep_active=True,
             )
         else:
             try:
@@ -4544,23 +4646,33 @@ class VirtualManager:
         return virtual
 
     def _change_settings(
-        self, virtual: Virtual, effect: Effect, changes: Mapping[str, object]
+        self,
+        virtual: Virtual,
+        effect: Effect,
+        changes: Mapping[str, object],
+        *,
+        part: str | None = None,
     ) -> Effect:
-        """Change some settings of an effect that virtual shows, and return the
-        effect that has them now. One that hangs is started anew with them, on a
+        """Change some settings of an effect that virtual shows, or of one of its
+        parts, and return the effect that has them now. One that hangs is started anew with them, on a
         light that keeps its pause state and its temporary effect. Stores nothing.
         Raises as Effect.update_config."""
-        if virtual.try_to_change(effect, changes):
+        changing = effect if part is None else effect.parts[part]
+        if virtual.try_to_change(changing, changes):
+            if part is not None and not changing.is_active:  # it can't say so itself
+                self._ledfx.events.fire_event(EffectUpdatedEvent(effect.id, virtual.id))
             return effect
         if effect is not virtual.running_effect:
             return effect  # it hangs as it fades out: a new effect ends that
+        # Not with_values of its config: a saved effect that has just changed has
+        # another model now.
+        stored = effect.to_store()
+        changed = stored if part is None else stored.parts[part]
+        changed.config = {**changed.config, **changes}
         anew = self._ledfx.effects.create(
-            ledfx=self._ledfx,
-            type=effect.type,
-            # Not its with_values: a saved effect that has just changed has another
-            # model now.
-            config={**effect.stored_config.as_dict(), **changes},
+            ledfx=self._ledfx, type=stored.type, config=stored.config
         )
+        self._give_parts(anew, stored.parts)
         anew.runs_unstored = effect.runs_unstored
         try:
             virtual.set_effect(
@@ -4585,14 +4697,16 @@ class VirtualManager:
 
     def reset_effect(self, virtual_id: VirtualId) -> Virtual:
         """Restart the running effect with its default settings (a restart:
-        see _start_effect)."""
+        see _start_effect). Its parts go on as they are."""
         assert_loop_thread(self._ledfx.loop)
         ensure_writable(self._ledfx)
         virtual = self.get_or_raise(virtual_id)
         effect = self._running_effect(virtual)
         defaults = self._defaults(effect.type)
         self._start_effect(
-            virtual, self._create_effect(effect.type, defaults), keep_active=True
+            virtual,
+            self._create_effect(effect.type, defaults, effect.to_store().parts),
+            keep_active=True,
         )
         self._ledfx.config_store.request_save()
         return virtual
@@ -4622,13 +4736,39 @@ class VirtualManager:
         except ValidationError as err:
             raise RefusedSetting(err.errors()[0]) from err
 
-    def _create_effect(self, type_id: str, config: PluginConfig) -> Effect:
+    def _parts_as_last(
+        self, virtual: Virtual, type_id: str
+    ) -> Mapping[str, EffectPart]:
+        """Those that the type has on virtual, or had last, without any that can't be
+        used now."""
+        running = virtual.running_effect
+        if running is not None and running.type == type_id:
+            return running.to_store().parts
+        return self._ledfx.effects.usable_parts(type_id, virtual.last_parts(type_id))
+
+    def _create_effect(
+        self, type_id: str, config: PluginConfig, parts: Mapping[str, EffectPart]
+    ) -> Effect:
+        """parts are checked already (EffectRegistry.checked_parts)."""
         try:
-            return self._ledfx.effects.create(
+            effect = self._ledfx.effects.create(
                 ledfx=self._ledfx, type=type_id, config=config
             )
         except ValidationError as err:
             raise RefusedSetting(err.errors()[0]) from err
+        self._give_parts(effect, parts)
+        return effect
+
+    def _give_parts(self, effect: Effect, parts: Mapping[str, EffectPart]) -> None:
+        """Give a new effect its parts. When one can't be made, the effect goes."""
+        if not isinstance(effect, EffectWithParts):
+            return
+        try:
+            for name, part in parts.items():
+                effect.put_part(name, self._ledfx.effects.new_part(part))
+        except Exception:
+            self._ledfx.effects.destroy(effect.id)
+            raise
 
     def clear_effect(self, virtual_id: VirtualId, *, store: bool = True) -> Virtual:
         """Stop the running effect (it stays in the history)."""
@@ -5240,7 +5380,8 @@ class VirtualManager:
         fallback: float | None = None,
     ) -> SetEffectAllResult:
         """Start one effect on every virtual, or on those listed (config None:
-        the defaults; otherwise already validated by the type's model).
+        the defaults; otherwise already validated by the type's model). Each keeps the
+        parts that the type had there last.
 
         Raises Invalid for an unregistered type and NotFound for an unknown id,
         both before any virtual changes. A repeated id is applied once. With a
@@ -5267,8 +5408,9 @@ class VirtualManager:
                 blocked += 1
                 continue
             try:
+                parts = self._parts_as_last(virtual, type_id)
                 self._start_effect(
-                    virtual, self._create_effect(type_id, config), fallback
+                    virtual, self._create_effect(type_id, config, parts), fallback
                 )
                 applied += 1
             except EffectRejected as err:
@@ -5379,7 +5521,7 @@ class VirtualManager:
     def copy_effect(
         self, virtual_id: VirtualId, targets: Sequence[VirtualId]
     ) -> dict[str, Told]:
-        """Start the source's effect, with its settings, on each target.
+        """Start the source's effect, with its settings and parts, on each target.
         Answers why, by id, for each target that refused it; the others run it.
 
         Raises NotFound for an unknown target before anything starts, and
@@ -5396,9 +5538,10 @@ class VirtualManager:
         target_ids = list(dict.fromkeys(targets))  # a repeated target once
         for target_id in target_ids:
             try:
-                effect = self._ledfx.effects.create(
-                    ledfx=self._ledfx, type=source.type, config=source.stored_config
+                effect = self._create_effect(
+                    source.type, source.stored_config, source.to_store().parts
                 )
+                effect.chosen_places = effect.PARTS
                 self._start_effect(self._virtuals[target_id], effect)
             except EffectRejected as err:
                 _LOGGER.warning(
@@ -5842,10 +5985,44 @@ def _has_pixels(virtual: Virtual) -> bool:
     return virtual.pixel_count > 0 and bool(virtual._devices)
 
 
+class ChangeSettings(Protocol):
+    """VirtualManager._change_settings."""
+
+    def __call__(
+        self,
+        virtual: Virtual,
+        effect: Effect,
+        changes: Mapping[str, object],
+        *,
+        part: str | None,
+    ) -> Effect: ...
+
+
+def _settings_for_each(
+    effect: Effect, config_updates: Mapping[str, object], *, automatic: bool
+) -> dict[str | None, dict[str, object]]:
+    """What of config_updates goes to effect, under None, and to each of its parts.
+    What effect takes itself, such as the brightness, works on its parts already."""
+    left = dict(config_updates)
+    for_each: dict[str | None, dict[str, object]] = {}
+    for part, one in effect.with_parts():
+        if part is not None and part in effect.PARTS_WITHOUT_COLORS:
+            continue
+        hidden = one.HIDDEN_KEYS or ()
+        fields_shown = one.config_model().model_fields.keys() - set(hidden)
+        mine = {key: value for key, value in left.items() if key in fields_shown}
+        if part is None:
+            left = {key: value for key, value in left.items() if key not in mine}
+        picked = getattr(one.config, "gradient_source", "auto") != "auto"
+        if mine and not (automatic and picked):
+            for_each[part] = mine
+    return for_each
+
+
 def _apply_to_running_effects(
     virtuals,
     config_updates: dict,
-    change_settings: Callable[[Virtual, Effect, Mapping[str, object]], Effect],
+    change_settings: ChangeSettings,
     target_ids: Collection[str] | None = None,
     automatic: bool = False,
 ) -> ApplyConfigResult:
@@ -5854,8 +6031,8 @@ def _apply_to_running_effects(
     For each virtual the function:
     1. Skips virtuals not in *target_ids* (when provided).
     2. Skips virtuals that run no effect.
-    3. Filters *config_updates* against the effect's schema and
-       ``HIDDEN_KEYS``.
+    3. Filters *config_updates* against the schema and ``HIDDEN_KEYS`` of the
+       effect and of its parts.
     4. Calls ``change_settings``, and ``update_effect_config`` unless the
        effect runs unstored.
 
@@ -5888,27 +6065,16 @@ def _apply_to_running_effects(
         if eff is None:
             continue
 
-        normalized_keys = set(type(eff).config_model().model_fields)
-        hidden_keys = getattr(eff, "HIDDEN_KEYS", []) or []
-
-        # Build per-effect update
-        effect_config_update = {}
-        for key, value in config_updates.items():
-            if key not in normalized_keys:
-                continue
-            if key in hidden_keys:
-                continue
-            effect_config_update[key] = value
-
-        picked = getattr(eff.config, "gradient_source", "auto") != "auto"
-        if not effect_config_update or (automatic and picked):
+        for_each = _settings_for_each(eff, config_updates, automatic=automatic)
+        if not for_each:
             skipped += 1
             continue
 
+        changed = False
         try:
-            eff = change_settings(virtual, eff, effect_config_update)
-            if not eff.runs_unstored:
-                virtual.update_effect_config(eff)
+            for part, changes in for_each.items():
+                eff = change_settings(virtual, eff, changes, part=part)
+                changed = True
             updated += 1
         except (ValueError, RuntimeError) as exc:
             _LOGGER.warning(
@@ -5917,6 +6083,8 @@ def _apply_to_running_effects(
                 exc,
             )
             failed += 1
+        if changed and not eff.runs_unstored:
+            virtual.update_effect_config(eff)
 
     return ApplyConfigResult(updated, skipped, failed)
 

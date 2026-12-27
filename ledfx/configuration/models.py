@@ -1,9 +1,10 @@
 """pydantic models for LedFx configuration."""
 
 import logging
-from collections.abc import Mapping
+import operator
+from collections.abc import Iterator, Mapping
 from dataclasses import dataclass
-from typing import Annotated, Literal, NamedTuple, TypeVar
+from typing import Annotated, Literal, NamedTuple, Protocol, TypeVar
 
 from pydantic import (
     AfterValidator,
@@ -816,9 +817,45 @@ def _empty_to_none(value: object) -> object:
     return None if value == {} else value
 
 
-class EffectEntry(LedFxModel):
+class EffectPart(LedFxModel):
+    """An effect that another one runs itself (ledfx.effects.parts)."""
+
     type: str
     config: dict[str, object] = {}
+
+
+# By the setting in whose place each is. Not written when there are none.
+EffectParts = Annotated[dict[str, EffectPart], Field(exclude_if=operator.not_)]
+
+
+class EffectEntry(EffectPart):
+    parts: EffectParts = {}
+
+
+def copied_parts(parts: Mapping[str, EffectPart]) -> dict[str, EffectPart]:
+    """For something else that stores them: each is changed on its own."""
+    return {name: part.model_copy(deep=True) for name, part in parts.items()}
+
+
+class HasParts(Protocol):
+    """What stores an effect."""
+
+    @property
+    def parts(self) -> Mapping[str, EffectPart]: ...
+
+
+Stored = TypeVar("Stored", bound=HasParts)
+
+
+def effects_in(
+    effect_type: str, stored: Stored
+) -> Iterator[tuple[str, Stored | EffectPart]]:
+    """An effect that is stored, and the parts of it: the type of each, and what
+    holds its settings. Whoever looks through stored effects goes by this, so that
+    no part is left out."""
+    yield effect_type, stored
+    for part in stored.parts.values():
+        yield part.type, part
 
 
 class HoldsSecrets(LedFxModel):

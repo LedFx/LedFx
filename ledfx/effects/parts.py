@@ -8,7 +8,7 @@ and frame rate, and it is drawn in the same frame.
 
 import logging
 from collections.abc import Mapping, Sequence
-from typing import TYPE_CHECKING, ClassVar
+from typing import TYPE_CHECKING
 
 import numpy as np
 from numpy.typing import NDArray
@@ -47,9 +47,6 @@ class EffectWithParts(Effect):
     Derive from it directly: Effect.activate calls on_activate, which starts the parts,
     of the direct bases only."""
 
-    # The settings that each name a light, and in whose place there can be a part.
-    PARTS: ClassVar[tuple[str, ...]]
-
     def __init__(self, ledfx: "EffectHost", config: Mapping[str, object]) -> None:
         # Replaced, never changed in place: the drawing thread may read it.
         self._parts: Mapping[str, Effect] = {}
@@ -58,9 +55,9 @@ class EffectWithParts(Effect):
         super().__init__(ledfx, config)
 
     @property
+    @override
     def parts(self) -> Mapping[str, Effect]:
-        """The parts it has, by the setting whose place each takes. Also those that
-        don't run, as a light is chosen for them."""
+        """Also those that don't run, as a light is chosen in their place."""
         return self._parts
 
     def put_part(self, name: str, part: Effect | None, timeout: float = -1) -> bool:
@@ -72,7 +69,7 @@ class EffectWithParts(Effect):
         one before runs on then."""
         if name not in self.PARTS:
             raise ValueError(f"{self.NAME} has no part {name!r}")
-        if isinstance(part, EffectWithParts):
+        if part is not None and part.PARTS:
             raise TypeError(f"{part.NAME} can't be a part of another effect")
         if not self.lock.acquire(timeout=timeout):
             return False

@@ -17,6 +17,7 @@ import pytest_asyncio
 
 from ledfx.configuration.fields import SceneId, VirtualId
 from ledfx.configuration.models import (
+    EffectPart,
     GlobalEffectUpdate,
     LedFxConfig,
     Scene,
@@ -341,6 +342,37 @@ async def test_deleting_the_paused_playlists_only_scene_keeps_the_recovery(
     assert not (tmp_path / "silence_scene_recovery.json").exists()
     assert (await ledfx.playlists.get_state())["active_playlist"] is None
     controller.stop_monitoring()
+
+
+@pytest.mark.asyncio
+async def test_the_parts_of_a_blender_come_back_after_the_silence(
+    core_with_real_virtuals: MagicMock,
+) -> None:
+    ledfx = core_with_real_virtuals
+    ledfx.playlists = PlaylistManager(ledfx)
+    ledfx.scenes = SceneManager(ledfx)
+    parts = {
+        "mask": EffectPart(type="texter2d", config={"text": "Hi"}),
+        "foreground": EffectPart(type="radial", config={"source_virtual": "mirror"}),
+        "background": EffectPart(type="rainbow"),
+    }
+    ledfx.virtuals.set_effect(MATRIX, "blender", cfg({}), parts=parts)
+    controller = SilenceSceneController(ledfx)
+    journal = json.loads(json.dumps(controller._capture(None)))
+    ledfx.virtuals.clear_effect(MATRIX)
+    ledfx.virtuals.remove(VirtualId("mirror"))  # deleted meanwhile
+    journal["virtuals"][MATRIX]["effect_parts"]["background"]["type"] = "gone"
+
+    assert controller._valid_snapshot(journal)
+    assert await controller._restore_snapshot(journal)
+
+    back = ledfx.virtuals.get_or_raise(MATRIX).active_effect.parts
+    assert {name: part.type for name, part in back.items()} == {
+        "mask": "texter2d",
+        "foreground": "radial",
+    }
+    assert back["mask"].config.as_dict()["text"] == "Hi"
+    assert back["foreground"].config.as_dict()["source_virtual"] == ""
 
 
 async def _plays_party_then_dance(ledfx: MagicMock) -> None:

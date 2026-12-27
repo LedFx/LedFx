@@ -351,7 +351,14 @@ def test_apply_config_sets_flags_on_a_real_effect() -> None:
     virtual = MagicMock(id="v", running_effect=effect)
     updates: dict[str, object] = {"flip": False, "mirror": True}
 
-    def change(_: object, effect: Effect, changes: Mapping[str, object]) -> Effect:
+    def change(
+        virtual: object,
+        effect: Effect,
+        changes: Mapping[str, object],
+        *,
+        part: str | None,
+    ) -> Effect:
+        assert part is None
         effect.update_config(changes)
         return effect
 

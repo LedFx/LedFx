@@ -18163,6 +18163,35 @@
               "type": "object",
               "default": {},
               "additionalProperties": true
+            },
+            "parts": {
+              "title": "Parts",
+              "type": "object",
+              "default": {},
+              "additionalProperties": {
+                "$ref": "#/$defs/EffectPart"
+              }
+            }
+          },
+          "required": [
+            "type"
+          ]
+        },
+        "EffectPart": {
+          "title": "EffectPart",
+          "description": "An effect that another one runs itself (ledfx.effects.parts).",
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "type": {
+              "title": "Type",
+              "type": "string"
+            },
+            "config": {
+              "title": "Config",
+              "type": "object",
+              "default": {},
+              "additionalProperties": true
             }
           },
           "required": [
