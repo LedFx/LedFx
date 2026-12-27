@@ -11,8 +11,7 @@ GETs, so a page served from a name that resolves to LedFx cannot be told apart
 from a script.
 
 Requests that carry an Origin are accepted when the origin is the server
-itself, a host on the local network, one of the hosted LedFx frontends, or
-listed in the ``allowed_origins`` core config key. State-changing requests
+itself, a host on the local network, LedFx's desktop client, or listed in the ``allowed_origins`` core config key. State-changing requests
 (unsafe methods, WebSocket upgrades, and the GET routes in
 ``STATE_CHANGING_GETS``) from any other origin get a 403. Other GETs are still
 served, but without CORS headers, so the calling page cannot read them.
@@ -30,8 +29,6 @@ from aiohttp import hdrs, web
 from ledfx.messages import Message
 
 _LOGGER = logging.getLogger(__name__)
-
-HOSTED_ORIGINS = frozenset({"https://ledfx.stream", "https://yeonv.github.io"})
 
 # The Electron desktop client loads its UI from file:// and sends this Origin
 # on WebSocket handshakes (its fetch/XHR requests carry no Origin at all).
@@ -142,7 +139,7 @@ def is_origin_allowed(
         return True
     if origin == "null":
         return allow_null
-    if origin == ELECTRON_FILE_ORIGIN or origin in HOSTED_ORIGINS:
+    if origin == ELECTRON_FILE_ORIGIN:
         return True
     split = _split_origin(origin)
     if split is None:
