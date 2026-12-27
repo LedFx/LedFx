@@ -2,6 +2,7 @@
 hear every block, so that they know the music when it is loud again."""
 
 import copy
+import threading
 
 import aubio
 import numpy as np
@@ -44,6 +45,7 @@ def _hits(
     source.pre_emphasis = None
     source._phase_vocoder = aubio.pvoc(FFT_SIZE, HOP)
     source._frequency_domain_null = aubio.cvec(FFT_SIZE)
+    source.block_lock = threading.Lock()
     source._callbacks = ()
     source._failing_callbacks = set()
 

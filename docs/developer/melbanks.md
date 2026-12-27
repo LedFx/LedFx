@@ -103,7 +103,7 @@ break: `volume_beat_now()` reports no beat until it has 0.2 s of history, and
 A melbank that nothing reads can be 3 blocks old. So read it with `self.melbank()`,
 not from `self.audio.melbanks.melbanks`. Code that needs the arrays themselves calls
 `self.audio.melbanks.want(index)` before every read. All reads belong on
-the audio thread: an effect's in `audio_data_updated()`, which runs there for each block.
+the audio thread, or on a drawing thread that holds the `block_lock` of the audio: an effect's in `audio_data_updated()`, which runs for each block.
 
 ## Normalization
 
