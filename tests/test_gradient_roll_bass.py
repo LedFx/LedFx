@@ -28,6 +28,7 @@ def playing(
     """An effect running on a strip, and the audio it hears: its lows, and
     nothing else."""
     audio = MagicMock(
+        block_number=0,
         lows_power=MagicMock(return_value=lows),
         slow_lows_clock=MagicMock(return_value=LowsClock()),
     )

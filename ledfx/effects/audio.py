@@ -25,7 +25,7 @@ import aubio
 import numpy as np
 import samplerate
 from audio_hotplug import add_loopback
-from typing_extensions import Buffer
+from typing_extensions import Buffer, override
 
 from ledfx import audio_devices
 from ledfx.audio_devices import (
@@ -139,6 +139,11 @@ OVERFLOW_WARNING_SECONDS = 60.0
 # After this long without a block, the last volume says nothing about now: a web
 # audio client can stay connected and send nothing.
 VOLUME_VALID_SECONDS = 1.0
+
+# An effect that was drawing for long is told of a second's blocks at most.
+MOST_LATE_BLOCKS = 60
+# What a subscriber returns that hears the block later.
+PUT_OFF = object()
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -415,6 +420,8 @@ class AudioInputSource:
     # failed or were discarded, and whether it is at work on one.
     _blocks_done = 0
     _in_callback = False
+    # The number of the newest block. Read it with block_lock held.
+    block_number = 0
     _class_lock = threading.Lock()  # Class-level lock for shared state
     # Set when a stream starts; the analysis runs without one when it is None.
     pre_emphasis: aubio.digital_filter | None
@@ -840,6 +847,10 @@ class AudioInputSource:
         # replaces the tuple.
         self._callbacks: tuple[Callable[[], object], ...] = ()
         self._callbacks_lock = threading.Lock()  # held to replace it
+        # Held while a block is worked out and told to all. Who reads the analysis on
+        # another thread takes it, or finds some of it from the next block. A drawing
+        # thread only tries to.
+        self.block_lock = threading.Lock()
         self._input_overflows = InputOverflows(ledfx.loop)
         # The callbacks that failed on the last block.
         self._failing_callbacks: set[Callable[[], object]] = set()
@@ -2001,34 +2012,47 @@ class AudioInputSource:
             try:
                 self.delay_queue.put_nowait(delayed_sample)
             except queue.Full:
-                self._raw_audio_sample = self.delay_queue.get_nowait()
-                self.delay_queue.put_nowait(delayed_sample)
-                self.pre_process_audio()
-                self._invalidate_caches()
-                self._invoke_callbacks()
+                with self.block_lock:
+                    self._raw_audio_sample = self.delay_queue.get_nowait()
+                    self.delay_queue.put_nowait(delayed_sample)
+                    self._analyse()
         else:
-            self._raw_audio_sample = processed_audio_sample
-            self.pre_process_audio()
-            self._invalidate_caches()
-            self._invoke_callbacks()
+            with self.block_lock:
+                self._raw_audio_sample = processed_audio_sample
+                self._analyse()
         self._blocks_done += 1
 
+    def _analyse(self) -> None:
+        """Work out the new block and tell everybody. The caller holds block_lock."""
+        self.block_number += 1
+        self.pre_process_audio()
+        self._invalidate_caches()
+        self._invoke_callbacks()
+
     def _invoke_callbacks(self):
-        """Tell every subscriber about the new block.
+        """Tell every subscriber about the new block."""
+        put_off = [callback for callback in self._callbacks if not self.tell(callback)]
+        for callback in put_off:
+            self.tell(callback)  # its frame may have ended meanwhile
+
+    def tell(self, callback: Callable[[], object]) -> bool:
+        """Tell one subscriber about the new block. False if it puts it off. The
+        caller holds block_lock.
 
         One that fails is logged and skipped: PortAudio ends a stream whose
         callback raises. It is logged again only once it has worked since,
         or a broken effect would fill the log 60 times a second.
         """
-        for callback in self._callbacks:
-            try:
-                callback()
-            except Exception:
-                if callback not in self._failing_callbacks:
-                    self._failing_callbacks.add(callback)
-                    _LOGGER.exception("Audio subscriber %r failed", callback)
-            else:
-                self._failing_callbacks.discard(callback)
+        try:
+            has_heard = callback() is not PUT_OFF
+        except Exception:
+            if callback not in self._failing_callbacks:
+                self._failing_callbacks.add(callback)
+                _LOGGER.exception("Audio subscriber %r failed", callback)
+            return True
+        if has_heard:
+            self._failing_callbacks.discard(callback)
+        return has_heard
 
     def _invalidate_caches(self):
         """Invalidates the necessary cache"""
@@ -2418,6 +2442,7 @@ class AudioAnalysisSource(AudioInputSource):
 
     def __init__(self, ledfx, config, silence_observer: SilenceObserver):
         super().__init__(ledfx, config, silence_observer)
+        self._last_block_with: dict[str, int] = {}
         self.initialise_analysis()
 
         # Functions to be run on every frame of audio
@@ -2431,9 +2456,30 @@ class AudioAnalysisSource(AudioInputSource):
             self._held_notes_tick,
             self._sections_tick,
             self._drums_frame,
+            self._note_hits,
             self._tell_signals,
             self._tell_song_part,
         )
+
+    def _note_hits(self) -> None:
+        """Note which hits this block has, of those that are listened for: an effect
+        whose frames take longer than a block hears of several blocks at once."""
+        hits = {"onset": self.onset(), "bpm_beat_now": self.bpm_beat_now()}
+        if not self._volume_beat_demand.lapsed:
+            hits["volume_beat_now"] = self._volume_beat_compute()
+        drums = self._drums
+        if drums is not None and self._drums_step() and self.is_loud():
+            hits["kick_now"] = drums.get_kick() > 0
+            hits["kick_filtered_now"] = drums.get_filtered_kick() > 0
+            hits["snare_now"] = drums.get_snare() > 0
+            hits["hat_now"] = drums.get_hat() > 0
+        for name, came in hits.items():
+            if came:
+                self._last_block_with[name] = self.block_number
+
+    def had_hit_since(self, name: str, block_number: int) -> bool:
+        """Whether a block after that one had this hit ("onset", "kick_now", ...)."""
+        return self._last_block_with.get(name, 0) > block_number
 
     def _tell_signals(self) -> None:
         self._ledfx.signals.hear(self)
@@ -3139,6 +3185,46 @@ class AudioAnalysisSource(AudioInputSource):
         return self.bar_oscillator() % 1
 
 
+class LateBlock:
+    """The newest block of audio, for an effect that didn't hear those before it, as it
+    was drawing. It is told of each of them, as many filter and count from block to
+    block. All have the sound of the newest, but a hit comes only once: with the first."""
+
+    def __init__(self, audio: AudioAnalysisSource, heard: int, *, is_first: bool):
+        self._audio = audio
+        self._heard = heard  # the number of the last block that it heard
+        self._is_first = is_first
+
+    def __getattr__(self, name: str) -> object:
+        return getattr(self._audio, name)
+
+    def _hit(self, name: str) -> bool:
+        # Read in any case: the analysis looks only for what somebody reads.
+        now = bool(getattr(self._audio, name)())
+        return self._is_first and (now or self._audio.had_hit_since(name, self._heard))
+
+    def onset(self) -> bool:
+        return self._hit("onset")
+
+    def bpm_beat_now(self) -> bool:
+        return self._hit("bpm_beat_now")
+
+    def volume_beat_now(self) -> bool:
+        return self._hit("volume_beat_now")
+
+    def kick_now(self) -> bool:
+        return self._hit("kick_now")
+
+    def kick_filtered_now(self) -> bool:
+        return self._hit("kick_filtered_now")
+
+    def snare_now(self) -> bool:
+        return self._hit("snare_now")
+
+    def hat_now(self) -> bool:
+        return self._hit("hat_now")
+
+
 @Effect.no_registration
 class AudioReactiveEffect(Effect):
     """
@@ -3164,10 +3250,13 @@ class AudioReactiveEffect(Effect):
         # The melbanks the cached band indexes below were worked out for. None
         # to have them worked out again.
         self._indexed_melbanks: Melbanks | None = None
+        self._block_to_hear = False
+        self._block_heard: int | None = None  # its number
 
     def activate(self, channel):
         _LOGGER.info("Activating AudioReactiveEffect.")
         super().activate(channel)
+        self._block_to_hear, self._block_heard = False, None
         self.audio = self._ledfx.audio_service.subscribe(self._audio_data_updated)
 
     def deactivate(self):
@@ -3188,17 +3277,67 @@ class AudioReactiveEffect(Effect):
         # that those get added to the Melbank input source instead.
         return ExpFilter(alpha_decay=alpha_decay, alpha_rise=alpha_rise)
 
-    def _audio_data_updated(self):
+    def _audio_data_updated(self) -> object:
+        """A new block of audio. It doesn't wait for a frame that is being drawn: the
+        analysis, and with it every other light, would wait too. The drawing thread
+        then hands the block over when the frame has ended (_hear_what_came)."""
+        self._block_to_hear = True
         self.melbank.cache_clear()
-        with self.lock:
+        if not self.lock.acquire(blocking=False):
+            if self._block_heard is None and self.audio is not None:
+                # The first one since it was switched on: count from here.
+                self._block_heard = self.audio.block_number - 1
+            return PUT_OFF
+        try:
+            self._block_to_hear = False
             # A frame can arrive while activate is still subscribing: the
             # source is stored once subscribe returns it.
             if self.is_active and self.audio is not None:
-                if self._indexed_melbanks is not self.audio.melbanks:
-                    self._indexed_melbanks = self.audio.melbanks
-                    self.clear_melbank_freq_props()
-                self.follow_audio(self.audio)
-                self.audio_data_updated(self.audio)
+                self._hear(self.audio)
+        finally:
+            self.lock.release()
+        return None
+
+    def _hear_what_came(self) -> None:
+        """Hear the newest block, if one came while this thread held the lock. It
+        doesn't wait for the audio thread either, which may be at work on the next
+        one for long: the other lights would wait too."""
+        audio = self.audio
+        if (
+            self._block_to_hear
+            and audio is not None
+            and audio.block_lock.acquire(blocking=False)
+        ):
+            try:
+                if self._block_to_hear:  # the audio thread hasn't told of it by now
+                    audio.tell(self._audio_data_updated)
+            finally:
+                audio.block_lock.release()
+
+    def _hear(self, audio: AudioAnalysisSource) -> None:
+        if self._indexed_melbanks is not audio.melbanks:
+            self._indexed_melbanks = audio.melbanks
+            self.clear_melbank_freq_props()
+        self.follow_audio(audio)
+        heard, self._block_heard = self._block_heard, audio.block_number
+        passed = 1 if heard is None else audio.block_number - heard
+        if heard is None or passed <= 1:
+            self.audio_data_updated(audio)
+            return
+        for i in range(min(passed, MOST_LATE_BLOCKS)):
+            self.audio_data_updated(LateBlock(audio, heard, is_first=i == 0))
+
+    @override
+    def _render(self) -> None:
+        self._hear_what_came()  # nobody reads the picture of some drafts
+        super()._render()
+
+    @override
+    def get_pixels(self) -> np.ndarray | None:
+        pixels = super().get_pixels()
+        # Not sooner: some effects write what they hear into the picture itself.
+        self._hear_what_came()
+        return pixels
 
     def audio_data_updated(self, data):
         """
