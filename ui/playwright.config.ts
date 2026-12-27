@@ -9,7 +9,8 @@ export default defineConfig({
 	outputDir: 'test-results',
 	forbidOnly: !!process.env.CI,
 	fullyParallel: false,
-	workers: 4, // each has a LedFx of its own. GitHub's computers have four cores.
+	// Each has a LedFx of its own. GitHub's computers have four cores, but one WebKit alone keeps more than one busy.
+	workers: process.env.E2E_BROWSER ? 2 : 4,
 	reporter: [['list'], ['html', { open: 'never' }]],
 	timeout: process.env.E2E_BROWSER ? 90_000 : 30_000, // the others are slower. A long test takes a multiple.
 	use: {
