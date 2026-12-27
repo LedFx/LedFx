@@ -855,6 +855,9 @@ async def test_another_wled_at_its_address_is_left_alone(
         told = trouble(core)
         assert told is not None
         assert told.reason == 'LedFx can\'t find "Shelf".'
+        # With nobody to send to, LedFx lets go of the input: an effect needs it.
+        core.audio_service.subscribe(lambda: None)
+        await until(AudioInputSource.stream_active)  # a thread opens it
         await music(core)
         assert not hears_music(receiver)
 
@@ -890,7 +893,8 @@ async def test_what_the_old_address_answers_is_not_told_of_the_new_one(
     await until_state(core, "off")
     await until(lambda: "off" in states_when_told)
     assert states_when_told[0] == "not_checked"
-    assert running(core)._address_of(DeviceId("shelf")) == IPv4Address("127.0.0.9")
+    new = IPv4Address("127.0.0.9")
+    await until(lambda: running(core)._address_of(DeviceId("shelf")) == new)
 
 
 async def test_a_new_address_counts_while_the_old_one_is_asked_for_the_first_time(
