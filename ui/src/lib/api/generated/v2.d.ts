@@ -2734,13 +2734,36 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Look for a newer LedFx.
-         * @description LedFx asks GitHub each time, unless it runs with --offline, the setting
-         *     check_for_updates is off, or it is not a release itself.
+         * Get what LedFx knows of a newer one.
+         * @description LedFx asks nobody for this answer. It looks when it starts and then about once
+         *     a day, unless it runs with --offline, the setting check_for_updates is off, or
+         *     it is not a release itself.
          */
         get: operations["get_update"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/system/update/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Look for a newer LedFx now.
+         * @description LedFx asks GitHub, unless it got an answer within the last minute. It asks
+         *     nobody when it runs with --offline, the setting check_for_updates is off, or it
+         *     is not a release itself.
+         */
+        post: operations["check_for_update"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4193,7 +4216,7 @@ export interface components {
             audio?: components["schemas"]["AudioSettings"];
             /**
              * Check for updates
-             * @description LedFx asks GitHub for its newest release when it starts, and when a page looks for updates.
+             * @description LedFx asks GitHub for its newest release when it starts, about once a day while it runs, and when a page looks for updates.
              */
             check_for_updates?: boolean;
             /**
@@ -4375,7 +4398,7 @@ export interface components {
             audio: components["schemas"]["AudioSettingsUpdate"];
             /**
              * Check for updates
-             * @description LedFx asks GitHub for its newest release when it starts, and when a page looks for updates.
+             * @description LedFx asks GitHub for its newest release when it starts, about once a day while it runs, and when a page looks for updates.
              * @default true
              */
             check_for_updates?: boolean;
@@ -4516,7 +4539,7 @@ export interface components {
             audio?: components["schemas"]["AudioSettingsUpdatePartial"];
             /**
              * Check for updates
-             * @description LedFx asks GitHub for its newest release when it starts, and when a page looks for updates.
+             * @description LedFx asks GitHub for its newest release when it starts, about once a day while it runs, and when a page looks for updates.
              */
             check_for_updates?: boolean;
             /**
@@ -19692,18 +19715,47 @@ export interface components {
         };
         /**
          * LedFxUpdate
-         * @description Whether there is a newer LedFx.
+         * @description Whether there is a newer LedFx, and how this one gets it.
          */
         LedFxUpdate: {
+            /**
+             * Can install
+             * @description Whether this LedFx can install a newer one itself. If not, installation says how people get it
+             */
+            can_install: boolean;
+            /** @description Which sentence cannot_install_reason is, for a client in another language. Null when there is none, or when it has no key yet: show the English */
+            cannot_install_message: components["schemas"]["MessageKey"] | null;
+            /**
+             * Cannot install reason
+             * @description Why it can't, for people, or null when it can
+             */
+            cannot_install_reason: string | null;
+            /**
+             * Checked at
+             * @description When LedFx heard of latest
+             */
+            checked_at: string | null;
             /** Current version */
             current_version: string;
-            /** @description The latest release, or null when LedFx did not get one */
+            /**
+             * Installation
+             * @description How this LedFx was installed. windows_setup, windows_zip and mac_app are our downloads. docker is our image, and home_assistant an app of Home Assistant. uv_tool: with `uv tool install`. python_package: in another way, such as with pip. source: it runs from its code, or somebody built it
+             * @enum {string}
+             */
+            installation: "windows_setup" | "windows_zip" | "mac_app" | "docker" | "home_assistant" | "uv_tool" | "python_package" | "source";
+            /**
+             * Last check failed
+             * @description Whether the last look got no answer
+             */
+            last_check_failed: boolean;
+            /** @description The latest release that LedFx heard of. It can be older than this LedFx. It stays when a later look fails */
             latest: components["schemas"]["Release"] | null;
             /**
              * Status
+             * @description available: latest is newer than this LedFx. up_to_date: it isn't. not_checked: LedFx has no answer yet. check_failed: it got none, and has none from before. LedFx doesn't look, and latest is null, with offline (it runs with --offline), turned_off (the setting check_for_updates) and not_a_release (this LedFx is none)
              * @enum {string}
              */
-            status: "offline" | "turned_off" | "not_a_release" | "check_failed" | "up_to_date" | "available";
+            status: "offline" | "turned_off" | "not_a_release" | "not_checked" | "check_failed" | "up_to_date" | "available";
         };
         /**
          * LeftOutSecrets
@@ -21360,7 +21412,15 @@ export interface components {
         Release: {
             /** Age days */
             age_days: number;
-            /** URL */
+            /**
+             * Notes
+             * @description What is new in it, as plain text: the first lines, up to 4,000 characters. All of it is at url. Can be empty
+             */
+            notes: string;
+            /**
+             * URL
+             * @description Its page, with the downloads
+             */
             url: string;
             /** Version */
             version: string;
@@ -36581,6 +36641,89 @@ export interface operations {
             };
             /** @description Forbidden */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    check_for_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LedFxUpdate"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Request Entity Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unsupported Media Type */
+            415: {
                 headers: {
                     [name: string]: unknown;
                 };

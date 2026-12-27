@@ -2,6 +2,7 @@
 
 import argparse
 import asyncio
+import json
 import sys
 import threading
 import webbrowser
@@ -12,7 +13,6 @@ from typing import TYPE_CHECKING
 from unittest.mock import AsyncMock, MagicMock, Mock, call
 
 import pytest
-import requests
 
 from ledfx import __main__ as cli
 from ledfx.assets import AssetWork
@@ -22,6 +22,7 @@ from ledfx.consts import PROJECT_VERSION
 from ledfx.core import LedFxCore
 from ledfx.drawing import Drawing
 from ledfx.log_queue import LogQueue
+from ledfx.updates import Updates
 
 if TYPE_CHECKING:
     import pystray
@@ -406,6 +407,7 @@ def _core_with_tray_menu(icon: FakeTrayIcon) -> LedFxCore:
     core.offline_mode = False
     # What core.config reads.
     core.config_store = MagicMock(data=LedFxConfig())
+    core.updates = Updates(core)
     # What async_stop shuts down: nothing is running, so stand-ins will do.
     core.audio_device_monitor = None
     core._local_players = []
@@ -514,10 +516,9 @@ def test_an_update_shows_in_the_tray_and_the_rest_only_on_request(
     tray_without_display: FakeTrayIcon,
 ) -> None:
     monkeypatch.setenv("IS_RELEASE", "true")
-    response = Mock(**{"json.return_value": answer})
-    failure = requests.ConnectionError("no network")
+    response = json.dumps(answer).encode() if answer else OSError("no network")
     monkeypatch.setattr(
-        requests, "get", Mock(side_effect=[response if answer else failure])
+        "ledfx.updates.download_from_github", Mock(side_effect=[response])
     )
     browser = Mock()
     monkeypatch.setattr(webbrowser, "get", lambda: browser)
@@ -536,12 +537,46 @@ def test_an_update_shows_in_the_tray_and_the_rest_only_on_request(
     assert opened_now == (opened if from_tray else [])
 
 
+def test_the_tray_tells_of_a_version_once_however_often_ledfx_looks(
+    monkeypatch: pytest.MonkeyPatch, tray_without_display: FakeTrayIcon
+) -> None:
+    """LedFx looks once a day. Whoever asks in the menu is told again."""
+    monkeypatch.setenv("IS_RELEASE", "true")
+    monkeypatch.setattr("ledfx.updates.FRESH_SECONDS", 0)
+    versions = ["98.0.0", "98.0.0", "99.0.0", "99.0.0"]
+    answers = [
+        json.dumps(
+            {
+                "tag_name": f"v{version}",
+                "published_at": "2026-01-02T03:04:05Z",
+                "html_url": "https://github.com/LedFx/LedFx/releases",
+            }
+        ).encode()
+        for version in versions
+    ]
+    monkeypatch.setattr("ledfx.updates.download_from_github", Mock(side_effect=answers))
+    monkeypatch.setattr(webbrowser, "get", Mock())
+    core = _core_with_tray_menu(tray_without_display)
+    try:
+        for _ in range(3):
+            core.check_and_notify_updates()
+        core.check_and_notify_updates(asked_by_user=True)
+    finally:
+        core.loop.close()
+    assert tray_without_display.notifications == [
+        "New version of LedFx available: 98.0.0",
+        "New version of LedFx available: 99.0.0",
+        "Checking for updates...",
+        "New version of LedFx available: 99.0.0",
+    ]
+
+
 def test_with_offline_the_tray_asks_nobody_and_opens_nothing(
     monkeypatch: pytest.MonkeyPatch, tray_without_display: FakeTrayIcon
 ) -> None:
     monkeypatch.setenv("IS_RELEASE", "true")
-    get, browser = Mock(), Mock()
-    monkeypatch.setattr(requests, "get", get)
+    download, browser = Mock(), Mock()
+    monkeypatch.setattr("ledfx.updates.download_from_github", download)
     monkeypatch.setattr(webbrowser, "get", lambda: browser)
     icon = tray_without_display
     core = _core_with_tray_menu(icon)
@@ -550,7 +585,7 @@ def test_with_offline_the_tray_asks_nobody_and_opens_nothing(
         icon.click("Check for Update")
     finally:
         core.loop.close()
-    get.assert_not_called()
+    download.assert_not_called()
     browser.open.assert_not_called()
     assert icon.notifications == ["LedFx runs with --offline: it doesn't check"]
 
@@ -562,15 +597,15 @@ def test_with_the_check_turned_off_only_the_tray_menu_checks(
     from_tray: bool,
 ) -> None:
     monkeypatch.setenv("IS_RELEASE", "true")
-    get = Mock(side_effect=requests.ConnectionError("no network"))
-    monkeypatch.setattr(requests, "get", get)
+    download = Mock(side_effect=OSError("no network"))
+    monkeypatch.setattr("ledfx.updates.download_from_github", download)
     core = _core_with_tray_menu(tray_without_display)
     core.config.check_for_updates = False
     try:
         core.check_and_notify_updates(asked_by_user=from_tray)
     finally:
         core.loop.close()
-    assert get.call_count == from_tray
+    assert download.call_count == from_tray
 
 
 def test_tray_check_for_update_says_that_this_is_no_release(

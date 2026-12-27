@@ -1586,13 +1586,13 @@ class LedFxConfig(HoldsSecrets):
         bool,
         InForms(
             title="Check for updates",
-            help="LedFx asks GitHub for its newest release when it starts, and "
-            "when a page looks for updates.",
+            help="LedFx asks GitHub for its newest release when it starts, about "
+            "once a day while it runs, and when a page looks for updates.",
         ),
     ] = Field(
         True,
-        description="Ask GitHub for the newest release of LedFx when it starts and"
-        " when a client looks for updates",
+        description="Ask GitHub for the newest release of LedFx when it starts,"
+        " about once a day while it runs, and when a client looks for updates",
         json_schema_extra={X_LEGACY: {"omit": True}},
     )
     venues: dict[str, Venue] = Field(
