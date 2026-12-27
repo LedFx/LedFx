@@ -910,8 +910,9 @@ class LifxDevice(NetworkedDevice[LifxOutput]):
     def effective_refresh_rate(self):
         """Get refresh rate capped by device type."""
         # Use virtual's rate if available, otherwise device's configured rate
-        if self.priority_virtual:
-            rate = self.priority_virtual.refresh_rate
+        priority_virtual = self.priority_virtual
+        if priority_virtual:
+            rate = priority_virtual.refresh_rate
         else:
             rate = self.max_refresh_rate
 

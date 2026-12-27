@@ -9,6 +9,7 @@ and, on each device, the device's own virtual when another virtual streams
 to it, or every other virtual when the own virtual runs.
 """
 
+import threading
 from collections.abc import Iterator, Sequence
 from unittest.mock import MagicMock
 
@@ -22,7 +23,7 @@ from ledfx.effects.rainbow import RainbowEffect
 from ledfx.errors import Conflict, Invalid
 from ledfx.events import VirtualPauseEvent
 from ledfx.preview import PreviewSampler
-from ledfx.virtuals import EffectRejected, Virtual
+from ledfx.virtuals import EffectRejected, Virtual, VirtualManager
 from tests.test_utilities.device_core import (
     add_device,
     core_without_a_loop,
@@ -194,6 +195,40 @@ def test_a_device_skips_a_virtual_the_manager_no_longer_has(
     assert device.active_virtuals == ["left"]
     priority_virtual = device.priority_virtual
     assert priority_virtual is not None and priority_virtual.id == "left"
+
+
+def test_a_light_goes_on_when_another_on_its_device_stops_as_it_draws(
+    ledfx: MagicMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Bug fix: the drawing thread worked out whose frames the device sends, and
+    kept that. When left stopped meanwhile, it kept left, and right was drawn but
+    never sent."""
+    start(ledfx, "left")
+    start(ledfx, "right")
+    device = kitchen(ledfx)
+    looks_up, stopped = threading.Event(), threading.Event()
+    look_up = VirtualManager.get
+
+    def draw_right() -> np.ndarray | None:
+        black = [(np.zeros((25, 3)), 25, 49)]
+        return device.update_pixels("right", black, copy_sent_frame=True)
+
+    drawing = threading.Thread(target=draw_right)
+
+    def look_up_slowly(manager: VirtualManager, virtual_id: str) -> Virtual | None:
+        if threading.current_thread() is drawing and not looks_up.is_set():
+            looks_up.set()
+            stopped.wait(0.2)  # no longer: the stop may have to wait for this
+        return look_up(manager, virtual_id)
+
+    monkeypatch.setattr(VirtualManager, "get", look_up_slowly)
+    drawing.start()
+    assert looks_up.wait(5)
+    ledfx.virtuals.set_active(LEFT, False)
+    stopped.set()
+    drawing.join(5)
+
+    assert draw_right() is not None
 
 
 class RunningOnceRegistered:
