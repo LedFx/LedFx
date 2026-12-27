@@ -222,6 +222,8 @@ NOT_LOOP_ONLY: dict[type, set[str]] = {
         "shown_on",
     },
     Virtual: {
+        # The thread that draws sets it, whole.
+        "assembled_frame",
         # The render thread's: they draw and send a frame.
         "assemble_frame",
         "flush",

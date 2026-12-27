@@ -1,16 +1,20 @@
-// The parts of an effect that shows other lights, such as the mask of a Blender. Only this file knows
-// where a part comes from. Everybody else shows and changes it as the light that it gives.
-import type { Virtual, VirtualId } from './api/types';
-import { rowsOf } from './layout/layout';
+// The parts of an effect that shows others: those that it runs itself, such as the mask of a Blender,
+// and what a light shows that one of its settings names, as Radial has.
+import type { Effect, Place, Virtual, VirtualId } from './api/types';
 import { isReal } from './on-screen';
 import type { Field } from './schema/fields';
 import type { LedFx } from './state/ledfx.svelte';
-import { freeName } from './text';
 
 export interface Part {
 	key: string;
 	label: string;
+	help?: string;
+	/** The effect runs it itself. If not, it is what another light shows. */
+	isOwn: boolean;
+	/** The light that it runs on. */
 	light: Virtual;
+	place: Place;
+	effect: Effect | null;
 	/** What changes in the part shows on LEDs too. */
 	hasLeds: boolean;
 	/** The names of the other lights that show it. */
@@ -20,61 +24,67 @@ export interface Part {
 export const takesLight = (field: Field) =>
 	field.kind === 'reference' && field.source === 'virtuals';
 
-/** The lights whose effect shows this one. */
-const shownIn = (ledfx: Pick<LedFx, 'virtuals' | 'effectFields'>, id: VirtualId) =>
-	ledfx.virtuals.filter(
-		({ effect }) =>
-			!!effect &&
-			ledfx
-				.effectFields(effect.type)
-				.some((each) => takesLight(each) && effect.config[each.key] === id)
-	);
+type Known = Pick<LedFx, 'virtuals' | 'devicesOf' | 'effectFields' | 'effectType'>;
 
-/** Undefined for any other setting, and as long as it names no light. */
-export function partOf(
-	ledfx: Pick<LedFx, 'virtuals' | 'virtual' | 'devicesOf' | 'effectFields'>,
-	of: Virtual,
-	field: Field,
-	id: unknown = of.effect?.config[field.key]
-): Part | undefined {
+/** The lights that this effect shows, or one that it runs itself. */
+function lightsIn(ledfx: Pick<LedFx, 'effectFields'>, { type, config, parts }: Effect): unknown[] {
+	const named = ledfx
+		.effectFields(type)
+		.filter(takesLight)
+		.map(({ key }) => config[key]);
+	const own = Object.values(parts ?? {}).filter((part) => !!part);
+	return [...named, ...own.flatMap((part) => lightsIn(ledfx, part))];
+}
+
+/** The parts that the effect of this light runs itself. */
+export function ownParts(ledfx: Pick<LedFx, 'effectType'>, light: Virtual): Part[] {
+	const { effect } = light;
+	const parts = (effect && ledfx.effectType(effect.type)?.parts) ?? [];
+	return parts.map((part) => ({
+		...part,
+		isOwn: true,
+		light,
+		place: { light: light.id, part: part.key },
+		effect: effect?.parts?.[part.key] ?? null,
+		hasLeds: false,
+		alsoIn: []
+	}));
+}
+
+/** What the light shows that a setting names. Undefined for any other setting, and while it names none. */
+export function partFrom(ledfx: Known, of: Virtual, field: Field, id: unknown): Part | undefined {
 	const light = takesLight(field) && ledfx.virtuals.find((each) => each.id === id);
 	if (!light || light.id === of.id) return undefined;
+	const { key, label } = field;
 	return {
-		key: field.key,
-		label: field.label,
+		key,
+		label,
+		isOwn: false,
 		light,
+		place: { light: light.id },
+		effect: light.effect,
 		hasLeds: ledfx.devicesOf(light).some(isReal),
 		alsoIn: shownIn(ledfx, light.id)
 			.filter((each) => each.id !== of.id && each.id !== light.id)
 			.map(({ name }) => name)
 	};
 }
+const shownIn = (ledfx: Known, id: VirtualId) =>
+	ledfx.virtuals.filter(({ effect }) => effect && lightsIn(ledfx, effect).includes(id));
 
-/**
- * Makes a light without LEDs for a setting that has none, as large as the light that shows it.
- * LedFx knows it as a helper by its icon and the end of its name. One that a setting has left behind
- * is used again.
- */
-export async function makePart(
-	ledfx: Pick<LedFx, 'api' | 'virtuals' | 'effectFields' | 'namesOfLights'>,
-	of: Virtual,
-	{ key, madeForItIcon }: Field
-): Promise<VirtualId> {
-	const role = `-${key}`;
-	const left = ledfx.virtuals.filter(
-		(each) => each.blender_helper && each.device_id && !shownIn(ledfx, each.id).length
+/** The part of this name, whichever of the two it is. */
+export function partOf(ledfx: Known, light: Virtual, key: string): Part | undefined {
+	const { effect } = light;
+	if (!effect) return undefined;
+	const field = ledfx.effectFields(effect.type).find((each) => each.key === key);
+	return (
+		ownParts(ledfx, light).find((part) => part.key === key) ??
+		(field && partFrom(ledfx, light, field, effect.config[key]))
 	);
-	const taken = ledfx.namesOfLights
-		.filter((name) => name.endsWith(role) && !left.some((each) => each.name === name))
-		.map((name) => name.slice(0, -role.length));
-	const name = freeName(of.name, taken) + role;
-	const size = { pixel_count: of.pixel_count };
+}
 
-	const again = left.find((each) => each.name === name);
-	if (again) await ledfx.api.updateDevice(again.device_id!, size);
-	const made =
-		!again && (await ledfx.api.addDevice('dummy', { name, icon_name: madeForItIcon, ...size }));
-	const id = made ? made.light! : again!.id;
-	await ledfx.api.updateVirtual(id, { config: { rows: rowsOf(of) } });
-	return id;
+/** The light that an effect shows. null: none is chosen. Undefined: it shows none. */
+export function lightShownBy(ledfx: Known, { type, config }: Effect): Virtual | null | undefined {
+	const field = ledfx.effectFields(type).find(takesLight);
+	return field && (ledfx.virtuals.find(({ id }) => id === config[field.key]) ?? null);
 }

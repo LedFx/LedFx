@@ -24,6 +24,6 @@ export async function addOnScreen(ledfx: LedFx, hasSound: boolean): Promise<Virt
 		ledfx.devices.map(({ name }) => name)
 	);
 	const { light } = await ledfx.api.addDevice(TYPE, { name, pixel_count: LEDS });
-	await ledfx.api.startEffect(light!, hasSound ? 'energy' : 'rainbow');
+	await ledfx.api.startEffect({ light: light! }, hasSound ? 'energy' : 'rainbow');
 	return light!;
 }

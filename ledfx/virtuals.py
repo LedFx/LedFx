@@ -469,9 +469,9 @@ class Virtual:
     # The last frame that was shown. Not a copy: nothing writes to it any more,
     # as each frame is drawn in a new array.
     _shown_frame: NDArray[np.floating] | None = None
-    # The last two of assembled_frame that were multiplied by the main brightness, and
-    # that. Two, as a frame is noted here before others see it.
-    _dimmed_frames: tuple[tuple[NDArray[np.floating], float], ...] = ()
+    # assembled_frame, and the main brightness that is in it. One pair, as a Blender may
+    # read it on another thread. Not there before the first frame.
+    _assembled: tuple[NDArray[np.floating] | None, float]
     # The main brightness as the frame that is drawn now has it.
     _dimmed_by: float = 1.0
 
@@ -1432,7 +1432,10 @@ class Virtual:
 
     def _pixels_of_part(self, picture: "Image.Image") -> tuple[NDArray[np.uint8], int]:
         """Its pixels, row by row, as many as the light shows, and how many rows."""
-        pixels = np.array(picture.convert("RGB")).reshape(-1, 3)
+        drawn = np.array(picture.convert("RGB")).reshape(-1, 3)
+        # The last row can be missing, if it isn't whole. The light is black there.
+        missing = max(self.effective_pixel_count - len(drawn), 0)
+        pixels = np.pad(drawn, ((0, missing), (0, 0)))
         return self._effective_to_physical_pixels(pixels), picture.height
 
     def _pictures_of_parts(self) -> "Mapping[str, Image.Image]":
@@ -1752,13 +1755,8 @@ class Virtual:
                         # effect's brightness pattern (beats, pulses) is preserved.
                         luminance = np.max(frame, axis=1, keepdims=True) / 255.0
                         frame = self._color_override_frame * luminance
-                if frame is not None and wash is None:
-                    self._dimmed_frames = (
-                        *self._dimmed_frames[-1:],
-                        (frame, self._dimmed_by),
-                    )
                 # Only now, as it is: a Blender may read it on another thread.
-                self.assembled_frame = frame
+                self._assembled = (frame, self._dimmed_by if wash is None else 1)
                 if frame is not None and not self._paused:
                     if not self._config.preview_only:
                         self.flush()
@@ -1952,14 +1950,30 @@ class Virtual:
         return frame
 
     @property
+    def assembled_frame(self) -> NDArray[np.floating] | None:
+        """The last frame that was drawn. No such attribute before the first."""
+        return self._assembled[0]
+
+    @assembled_frame.setter
+    def assembled_frame(self, frame: NDArray[np.floating] | None) -> None:
+        self._assembled = (frame, 1)
+
+    @property
+    def is_recolored(self) -> bool:
+        """Whether a pad's color or a DMX wash lies over what the effect draws. Safe
+        from any thread."""
+        return (
+            self._dmx_wash is not None
+            or self._color_override_lut is not None
+            or self._color_override_frame is not None
+        )
+
+    @property
     def undimmed_frame(self) -> NDArray[np.floating] | None:
         """assembled_frame as it is before the main brightness, for another light that
         shows it: that dims it itself. None before the first frame. Safe from any
         thread."""
-        frame: NDArray[np.floating] | None = getattr(self, "assembled_frame", None)
-        brightness = next(
-            (by for dimmed, by in self._dimmed_frames if dimmed is frame), 1
-        )
+        frame, brightness = getattr(self, "_assembled", (None, 1))
         if frame is None or brightness in (0, 1):
             return frame
         # Rounded, or 200 * 0.3 / 0.3 is a little below 200, so 199 as a whole number.
@@ -4497,7 +4511,7 @@ class VirtualManager:
                 except ValidationError as err:
                     raise stale_stored(err) from err
                 if effect is not None:
-                    self._give_parts(effect, self._parts_as_last(virtual, last_effect))
+                    self._give_parts(effect, self.parts_as_last(virtual, last_effect))
         # Activating takes the virtual's pixels; pausing takes none.
         pixels_to_take = virtual.segments if active else []
         try:
@@ -4606,7 +4620,7 @@ class VirtualManager:
             raise _streamed_to(virtual)
         somebody_chose = parts is not None
         if parts is None:
-            parts = self._parts_as_last(virtual, type_id)
+            parts = self.parts_as_last(virtual, type_id)
         if config is None:
             config = self._stored_config(virtual, type_id)
         effect = self._create_effect(type_id, config, parts)
@@ -4754,8 +4768,7 @@ class VirtualManager:
         self, virtual_id: VirtualId, name: str, part: EffectPart | None
     ) -> Virtual:
         """Have the running effect run part itself in the place name, from its next
-        frame on. A light that is chosen there makes way, as it would be seen in place
-        of the part. None: have no part there; a light stays.
+        frame on. None: have no part there.
 
         Raises Conflict when no effect runs, NotFound for a name it doesn't have, and
         Invalid for a part that the effect can't have or that doesn't start. Nothing
@@ -4774,8 +4787,6 @@ class VirtualManager:
             part = self._ledfx.effects.checked_part(effect.type, name, part)
         try:
             now = self._put_part(virtual, effect, name, part)
-            if part is not None and effect.light_for(name):
-                now = self._change_settings(virtual, now, {name: ""})
         except (ValueError, RuntimeError) as err:
             raise Invalid(told_in(err), loc=("body",)) from err
         now.chosen_places = {*now.chosen_places, name}
@@ -4924,11 +4935,10 @@ class VirtualManager:
         except ValidationError as err:
             raise RefusedSetting(err.errors()[0]) from err
 
-    def _parts_as_last(
-        self, virtual: Virtual, type_id: str
-    ) -> Mapping[str, EffectPart]:
+    def parts_as_last(self, virtual: Virtual, type_id: str) -> Mapping[str, EffectPart]:
         """Those that the type has on virtual, or had last, without any that can't be
         used now."""
+        assert_loop_thread(self._ledfx.loop)
         running = virtual.running_effect
         if running is not None and running.type == type_id:
             return running.to_store().parts
@@ -5569,11 +5579,14 @@ class VirtualManager:
         config: PluginConfig | None,
         virtual_ids: Sequence[VirtualId] | None = None,
         *,
+        parts: Mapping[str, EffectPart] | None = None,
+        parts_on: Mapping[VirtualId, Mapping[str, EffectPart]] | None = None,
         fallback: float | None = None,
     ) -> SetEffectAllResult:
         """Start one effect on every virtual, or on those listed (config None:
-        the defaults; otherwise already validated by the type's model). Each keeps the
-        parts that the type had there last.
+        the defaults; otherwise already validated by the type's model). parts_on has
+        the parts for single virtuals, and parts those for the others. Without either,
+        a virtual keeps those that the type had there last.
 
         Raises Invalid for an unregistered type and NotFound for an unknown id,
         both before any virtual changes. A repeated id is applied once. With a
@@ -5589,6 +5602,13 @@ class VirtualManager:
         self._ensure_type(type_id)
         if config is None:
             config = self._defaults(type_id)
+        check = self._ledfx.effects.checked_parts
+        if parts is not None:
+            parts = check(type_id, parts)
+        checked_on = {
+            virtual_id: check(type_id, own)
+            for virtual_id, own in (parts_on or {}).items()
+        }
         applied = blocked = failed = 0
         for virtual_id in ids:
             virtual = self._virtuals[virtual_id]
@@ -5599,11 +5619,16 @@ class VirtualManager:
                 )
                 blocked += 1
                 continue
+            chosen = checked_on.get(virtual_id, parts)
             try:
-                parts = self._parts_as_last(virtual, type_id)
-                self._start_effect(
-                    virtual, self._create_effect(type_id, config, parts), fallback
+                effect = self._create_effect(
+                    type_id,
+                    config,
+                    self.parts_as_last(virtual, type_id) if chosen is None else chosen,
                 )
+                if chosen is not None:
+                    effect.chosen_places = effect.PARTS
+                self._start_effect(virtual, effect, fallback)
                 applied += 1
             except EffectRejected as err:
                 _LOGGER.warning(
@@ -6283,10 +6308,10 @@ def _apply_to_running_effects(
 
 def _lights_mixed_by(blender: EffectEntry) -> set[object]:
     """The ids of the lights that a stored Blender shows."""
-    shown = {blender.config.get(name) for name in HELPER_ICONS}
-    parts = blender.parts.values()
-    return shown | {
-        p.config.get("virtual_id") for p in parts if p.type == ANOTHER_LIGHT
+    return {
+        part.config.get("virtual_id")
+        for part in blender.parts.values()
+        if part.type == ANOTHER_LIGHT
     }
 
 

@@ -1,4 +1,4 @@
-import type { VirtualId } from '$lib/api/types';
+import type { Place } from '$lib/api/types';
 import type { Frame } from './frame';
 
 type Watcher = (frame: Frame) => void;
@@ -11,7 +11,7 @@ export interface Wanted {
 }
 
 /** An effect that somebody makes has a picture of its own, for when no light shows it. */
-export type Pictured = { light: VirtualId } | { draft: string };
+export type Pictured = Place | { draft: string };
 
 interface Source {
 	onFrame(of: Pictured, wanted: Wanted, listener: Watcher): () => void;

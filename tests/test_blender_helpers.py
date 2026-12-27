@@ -15,7 +15,12 @@ from ledfx.derived_changes import LOOK_EVERY_S, DerivedChanges
 from ledfx.events import Event, Events, Resource, ResourceChangedEvent
 from tests.test_utilities.device_core import core_on_a_fake_network
 from tests.test_utilities.fake_loop import FakeLoop
-from tests.test_utilities.virtuals_core import add_virtual, cfg, running_core
+from tests.test_utilities.virtuals_core import (
+    add_virtual,
+    another_light,
+    cfg,
+    running_core,
+)
 
 RELEASE_2_2_1 = Path(__file__).parent / "configs" / "release_2_2_1.json"
 # As the page of LedFx 2 has them, from 2.1.0 on.
@@ -116,15 +121,17 @@ def test_each_change_that_makes_or_ends_a_helper_is_said(ledfx: MagicMock) -> No
     assert helper_and_told() == (True, True)
     virtuals.rename(HELPER, "Mine")
     assert helper_and_told() == (False, True)
-    virtuals.set_effect(MATRIX, "blender", cfg({"mask": HELPER}))
+    virtuals.set_effect(
+        MATRIX, "blender", cfg({}), parts={"mask": another_light(HELPER)}
+    )
     assert helper_and_told() == (True, True)
     virtuals.set_segments(HELPER, [Segment("matrix", 0, 9, False)])
     assert helper_and_told() == (False, True)
     virtuals.set_segments(HELPER, [Segment("strip", 0, 9, False)])
     assert helper_and_told() == (True, True)
-    virtuals.patch_effect(MATRIX, cfg({"mask": ""}))
+    virtuals.patch_part(MATRIX, "mask", cfg({"virtual_id": ""}))
     assert helper_and_told() == (False, True)
-    virtuals.patch_effect(MATRIX, cfg({"mask": HELPER}))
+    virtuals.patch_part(MATRIX, "mask", cfg({"virtual_id": HELPER}))
     assert helper_and_told() == (True, True)
     virtuals.remove(MATRIX)
     assert helper_and_told() == (False, True)

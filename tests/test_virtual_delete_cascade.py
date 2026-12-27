@@ -11,6 +11,7 @@ import pytest
 
 from ledfx.configuration.fields import DeviceId, VirtualId
 from ledfx.configuration.models import (
+    EffectPart,
     NowPlayingConfig,
     Preset,
     Scene,
@@ -20,10 +21,20 @@ from ledfx.configuration.store import ConfigStore
 from ledfx.effects import Effect
 from ledfx.nowplaying.service import NowPlayingService
 from ledfx.scenes import SceneManager
-from tests.test_utilities.virtuals_core import cfg, running_core
+from tests.test_utilities.virtuals_core import (
+    another_light,
+    cfg,
+    lights_shown,
+    running_core,
+)
 
 MATRIX = VirtualId("matrix")
 MIRROR = VirtualId("mirror")
+ONLY_BIRD = {"mask": "", "foreground": "dj bird"}
+
+
+def mirror_and_bird() -> dict[str, EffectPart]:
+    return {"mask": another_light("mirror"), "foreground": another_light("dj bird")}
 
 
 @pytest.fixture
@@ -74,7 +85,7 @@ def test_scenes_forget_the_virtual_and_reset_settings_naming_it(
                 "mirror": {"action": "stop"},
                 "matrix": {
                     "type": "blender",
-                    "config": {"mask": "mirror", "foreground": "dj bird"},
+                    "parts": mirror_and_bird(),
                 },
                 "empty": {"type": "gone", "config": {"mask": "mirror"}},
             },
@@ -83,7 +94,7 @@ def test_scenes_forget_the_virtual_and_reset_settings_naming_it(
     ledfx.virtuals.remove(MIRROR)
     virtuals = ledfx.config.scenes["show"].virtuals
     assert list(virtuals) == ["matrix", "empty"]
-    assert virtuals["matrix"].config == {"mask": "", "foreground": "dj bird"}
+    assert lights_shown(virtuals["matrix"].parts) == ONLY_BIRD
     # No such effect type is registered: which settings name a virtual is
     # not known, so they stay.
     assert virtuals["empty"].config == {"mask": "mirror"}
@@ -96,21 +107,19 @@ def test_effects_naming_the_virtual_go_back_to_their_defaults(
     """The running effect keeps running, with its other settings; so does
     the stored one, and the history of the types it ran before."""
     ledfx.virtuals.set_effect(MATRIX, "radial", cfg({"source_virtual": "mirror"}))
-    ledfx.virtuals.set_effect(
-        MATRIX, "blender", cfg({"mask": "mirror", "foreground": "dj bird"})
-    )
+    ledfx.virtuals.set_effect(MATRIX, "blender", cfg({}), parts=mirror_and_bird())
     effect = running_effect(ledfx, MATRIX)
     saves.reset_mock()
 
     ledfx.virtuals.remove(MIRROR)
 
     assert running_effect(ledfx, MATRIX) is effect
-    settings = effect.config.as_dict()
-    assert (settings["mask"], settings["foreground"]) == ("", "dj bird")
+    parts = effect.to_store().parts
+    assert lights_shown(parts) == ONLY_BIRD
     entry = entry_of(ledfx, MATRIX)
     assert entry.effect is not None
-    assert entry.effect.config == settings
-    assert entry.effects["blender"].config == settings
+    assert entry.effect.parts == parts
+    assert entry.effects["blender"].parts == parts
     assert entry.effects["radial"].config["source_virtual"] == ""
     saves.assert_called_once_with()
 
@@ -119,37 +128,35 @@ def test_an_effect_fading_out_goes_back_to_its_defaults_too(
     ledfx: MagicMock,
 ) -> None:
     """It is drawn until the fade ends."""
-    ledfx.virtuals.set_effect(
-        MATRIX, "blender", cfg({"mask": "mirror", "foreground": "dj bird"})
-    )
+    ledfx.virtuals.set_effect(MATRIX, "blender", cfg({}), parts=mirror_and_bird())
     fading = running_effect(ledfx, MATRIX)
     ledfx.virtuals.set_effect(MATRIX, "rainbow", cfg({}))
     assert fading.is_active
 
     ledfx.virtuals.remove(MIRROR)
 
-    settings = fading.config.as_dict()
-    assert (settings["mask"], settings["foreground"]) == ("", "dj bird")
+    assert lights_shown(fading.to_store().parts) == ONLY_BIRD
 
 
 def test_an_effect_behind_a_temporary_one_comes_back_without_it(
     ledfx: MagicMock,
 ) -> None:
-    ledfx.virtuals.set_effect(MATRIX, "blender", cfg({"mask": "mirror"}))
+    ledfx.virtuals.set_effect(MATRIX, "blender", cfg({}), parts=mirror_and_bird())
     ledfx.virtuals.set_effect(MATRIX, "rainbow", cfg({}), fallback=60)
 
     ledfx.virtuals.remove(MIRROR)
     ledfx.virtuals.fire_fallback(MATRIX)
 
-    assert running_effect(ledfx, MATRIX).config.as_dict()["mask"] == ""
-    assert entry_of(ledfx, MATRIX).effects["blender"].config["mask"] == ""
+    assert lights_shown(running_effect(ledfx, MATRIX).to_store().parts) == ONLY_BIRD
+    stored = entry_of(ledfx, MATRIX).effects["blender"]
+    assert lights_shown(stored.parts) == ONLY_BIRD
 
 
 def test_user_presets_keep_naming_the_virtual(ledfx: MagicMock) -> None:
-    preset = Preset(name="Mine", config={"mask": "mirror"})
+    preset = Preset(name="Mine", config={}, parts=mirror_and_bird())
     ledfx.config.user_presets["blender"] = {"mine": preset}
     ledfx.virtuals.remove(MIRROR)
-    assert ledfx.config.user_presets["blender"]["mine"].config == {"mask": "mirror"}
+    assert ledfx.config.user_presets["blender"]["mine"].parts == mirror_and_bird()
 
 
 def test_now_playing_forgets_the_virtual(ledfx: MagicMock, saves: MagicMock) -> None:
@@ -195,15 +202,13 @@ def test_removing_a_device_takes_references_to_its_virtuals(
     ledfx.config.scenes["show"] = Scene.model_validate(
         {"name": "Show", "virtuals": {"dj bird": {"action": "stop"}}}
     )
-    ledfx.virtuals.set_effect(
-        MATRIX, "blender", cfg({"mask": "mirror", "foreground": "dj bird"})
-    )
+    ledfx.virtuals.set_effect(MATRIX, "blender", cfg({}), parts=mirror_and_bird())
     saves.reset_mock()
 
     ledfx.virtuals.remove_device(DeviceId("strip"))
 
-    settings = entry_of(ledfx, MATRIX).effects["blender"].config
-    assert (settings["mask"], settings["foreground"]) == ("", "")
+    parts = entry_of(ledfx, MATRIX).effects["blender"].parts
+    assert lights_shown(parts) == {"mask": "", "foreground": ""}
     assert ledfx.config.scenes["show"].virtuals == {}
     assert not ledfx.config.now_playing.gradient.enabled
     saves.assert_called_once_with()

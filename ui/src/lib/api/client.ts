@@ -8,8 +8,8 @@ import {
 	updateSoundServer
 } from './sound-servers';
 import type {
-	Effect,
 	NotSet,
+	Place,
 	Segment,
 	Settings,
 	Started,
@@ -31,6 +31,7 @@ import {
 	updateIntegration
 } from './v2/integrations';
 import { chooseWledEffect, getWledEffects } from './v2/wled-effects';
+import { startPart, updatePart } from './v2/parts';
 import { addVirtual, addVirtuals, removeVirtual } from './v2/virtuals';
 import {
 	addSavedEffect,
@@ -173,8 +174,9 @@ export const api = {
 		return switched_off as SwitchedOff[];
 	},
 
-	/** With the settings this virtual last used for it. Gives the lights that went off by it. */
-	startEffect: async (id: VirtualId, type: string): Promise<SwitchedOff[]> => {
+	/** On a light with the settings it last used for it. Gives the lights that went off by it. */
+	startEffect: async ({ light: id, part }: Place, type: string): Promise<SwitchedOff[]> => {
+		if (part !== undefined) return startPart(id, part, type);
 		const { switched_off } = await answer(
 			v2.PUT('/api/v2/virtuals/{virtual_id}/effect', { ...at(id), body: { type } })
 		);
@@ -182,14 +184,12 @@ export const api = {
 	},
 
 	/** Of this type of effect. LedFx refuses it (409) when another one, or none, runs by now. */
-	updateEffect: async (id: VirtualId, type: string, config: Settings) =>
-		(await answer(
-			v2.PATCH('/api/v2/virtuals/{virtual_id}/effect', {
-				...at(id),
-				// Which settings an effect takes is known at run time only, from its schema.
-				body: { type, config: config as never }
-			})
-		)) as Effect,
+	updateEffect: async ({ light: id, part }: Place, type: string, config: Settings) => {
+		// Which settings an effect takes is known at run time only, from its schema.
+		const body = { type, config: config as never };
+		if (part !== undefined) return updatePart(id, part, body);
+		await answer(v2.PATCH('/api/v2/virtuals/{virtual_id}/effect', { ...at(id), body }));
+	},
 
 	/** Starts what a virtual does on others too. Those that couldn't are passed over. */
 	copyEffect: async (id: VirtualId, targets: VirtualId[]): Promise<Started> => {

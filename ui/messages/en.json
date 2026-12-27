@@ -428,9 +428,6 @@
 		}
 	],
 	"effect_settings_copy_to": "Copy to…",
-	"effect_settings_make": "Make a light for it",
-	"effect_settings_make_failed": "The light couldn’t be set up",
-	"effect_settings_make_for": "({part})",
 	"effect_settings_not_made": "The change wasn’t made: “{light}” runs “{effect}” now",
 	"effect_settings_not_made_none": "The change wasn’t made: “{light}” runs no effect now",
 	"effect_settings_one_row": "It is made for a matrix, and this light is one long row. If yours is a matrix, {#link}place its LEDs on a picture{/link}.",
@@ -1157,9 +1154,12 @@
 			}
 		}
 	],
+	"part_row_choose": "Choose an effect",
 	"part_row_from": "{part}, from “{light}”:",
 	"part_row_leds": "Has LEDs of its own",
+	"part_row_no_light": "No light chosen",
 	"part_row_off": "Off: it stands still here",
+	"part_row_own": "{part}:",
 	"part_row_shared": [
 		{
 			"declarations": ["input count", "input names", "local many = count: plural"],
@@ -1170,6 +1170,8 @@
 			}
 		}
 	],
+	"part_row_shows_nothing": "“{name}” has no effect",
+	"part_row_shows_off": "“{name}” is off: it stands still here",
 	"picture_colors_choose": "Take the colors of a picture…",
 	"picture_control_cover": "Cover of the song",
 	"picture_control_from_web": "From the web. Choose another…",
@@ -1443,6 +1445,7 @@
 	"scenes_page_playlists_need_scene": "A playlist plays your scenes one after another. Save a scene first.",
 	"scenes_page_your": "Your scenes",
 	"schema_form_advanced": "Advanced",
+	"schemas_from_lights": "From your lights",
 	"secret_control_goes": "Goes when you save",
 	"secret_control_remove": "Remove the stored “{label}”",
 	"secret_control_remove_title": "Remove the stored one",

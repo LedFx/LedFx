@@ -35,6 +35,7 @@ from tests.test_utilities.fake_ledfx import fake_ledfx
 from tests.test_utilities.mqtt_message import mqtt_message
 from tests.test_utilities.virtuals_core import (
     add_virtual,
+    another_light,
     cfg,
     deliver_events,
     install_virtuals,
@@ -383,7 +384,8 @@ async def test_a_light_is_there_whatever_its_name_is(name: str) -> None:
 
 
 MATRIX = VirtualId("matrix")
-BLENDER = {"type": "blender", "config": {"mask": "first"}}
+MASK = {"mask": another_light("first")}
+BLENDER: dict[str, object] = {"type": "blender", "config": {}, "parts": MASK}
 
 
 def with_matrix(
@@ -427,14 +429,15 @@ async def test_the_helpers_of_a_blender_have_no_light() -> None:
     third = core.virtuals.add(VirtualConfig(name="Third")).id
     assert await changed_lights(integration, client) == {second: True, third: True}
 
-    sources = cfg({"mask": FIRST, "foreground": second, "background": third})
-    core.virtuals.set_effect(MATRIX, "blender", sources)
+    lights = {"mask": FIRST, "foreground": second, "background": third}
+    parts = {name: another_light(light) for name, light in lights.items()}
+    core.virtuals.set_effect(MATRIX, "blender", cfg({}), parts=parts)
     assert await changed_lights(integration, client) == {
         FIRST: False,
         second: False,
         third: False,
     }
-    core.virtuals.patch_effect(MATRIX, cfg({"mask": second}))
+    core.virtuals.patch_part(MATRIX, "mask", cfg({"virtual_id": second}))
     assert await changed_lights(integration, client) == {FIRST: True}
     await answer_online(integration, client)
     assert await changed_lights(integration, client) == {
@@ -463,7 +466,7 @@ async def test_a_light_with_leds_stays_while_a_blender_uses_it() -> None:
     core, integration, client = with_matrix(BLENDER)
     core.virtuals.set_segments(FIRST, [Segment("matrix", 0, 9, False)])
     assert await changed_lights(integration, client) == {FIRST: True}
-    core.virtuals.patch_effect(MATRIX, cfg({"background": FIRST}))
+    core.virtuals.set_part(MATRIX, "background", another_light(FIRST))
     assert await changed_lights(integration, client) == {}
     stop_virtuals(core)
 
@@ -480,7 +483,8 @@ async def test_a_temporary_effect_gives_helpers_no_light() -> None:
 async def test_a_light_that_mixes_itself_stays() -> None:
     core, integration, client = with_matrix()
     core.devices.get("matrix").type = "dummy"
-    core.virtuals.set_effect(MATRIX, "blender", cfg({"background": MATRIX}))
+    itself = {"background": another_light(MATRIX)}
+    core.virtuals.set_effect(MATRIX, "blender", cfg({}), parts=itself)
     assert await changed_lights(integration, client) == {}
     stop_virtuals(core)
 
@@ -505,7 +509,7 @@ async def test_another_effect_for_a_moment_changes_no_light() -> None:
     core.virtuals.set_effect(MATRIX, "rainbow", cfg({}))
     await asyncio.sleep(0)
     assert integration._waiting_change is not None
-    core.virtuals.set_effect(MATRIX, "blender", cfg({"mask": FIRST}))
+    core.virtuals.set_effect(MATRIX, "blender", cfg({}), parts=MASK)
     await asyncio.sleep(0)
     assert integration._waiting_change is None
     assert await changed_lights(integration, client) == {}
@@ -523,7 +527,7 @@ async def test_a_helper_with_a_light_from_before_loses_it_when_ledfx_starts() ->
 
 async def test_a_disconnect_ends_the_wait_for_helpers() -> None:
     core, integration, _client = with_matrix()
-    core.virtuals.set_effect(MATRIX, "blender", cfg({"mask": FIRST}))
+    core.virtuals.set_effect(MATRIX, "blender", cfg({}), parts=MASK)
     await asyncio.sleep(0)
     assert integration._waiting_change is not None
     await integration.disconnect()
@@ -568,7 +572,7 @@ async def test_a_virtual_deleted_while_the_broker_is_away_takes_its_light_along(
 async def test_a_helper_since_the_broker_went_has_no_light_when_it_is_back() -> None:
     core, integration, client = with_matrix()
     client.is_connected.return_value = False
-    core.virtuals.set_effect(MATRIX, "blender", cfg({"mask": FIRST}))
+    core.virtuals.set_effect(MATRIX, "blender", cfg({}), parts=MASK)
     await asyncio.sleep(0)
 
     client.reset_mock()

@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING
 from aiohttp import web
 
 from ledfx.api import RestEndpoint
+from ledfx.api.v1_blender import settings_in_v1
 from ledfx.configuration.presets import RESET_PRESET_ID, PresetCategory
 from ledfx.old_effect_types import current_effect_type
 from ledfx.preset_manager import ListedPreset
@@ -32,7 +33,11 @@ def v1_presets(
         "user_presets": {},
     }
     for preset in presets:
-        config = ledfx.palette.plain_settings(effect_type, preset.config)
+        config = settings_in_v1(
+            effect_type,
+            ledfx.palette.plain_settings(effect_type, preset.config),
+            preset.parts,
+        )
         # v1-compat: the order of the keys differs between the two.
         if preset.builtin:
             entry: dict[str, object] = {"config": config, "name": preset.name}

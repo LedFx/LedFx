@@ -468,7 +468,7 @@
         "summary": "Hear about once a second how fast a virtual is drawn."
       },
       "SubscribeVirtualPreview": {
-        "description": "The colors are those its lights get, or would get if the lights weren't off\n(lights_off of GET /system). The first frame comes at once: what the virtual\nshows now, unless it has shown nothing since LedFx started. A light that is\nnot being drawn, as while sending_paused is on, sends no more.\nOnly the newest frame waits for a slow client. When the virtual is deleted\nthe frames stop; they go on if one with its id is made.\n\nWith part, watch what the virtual's effect runs itself there, such as the mask of a\nBlender: as it hangs on the wall, before the brightness of the virtual, and whether\nor not it is to be seen in the whole. There are no frames while the effect has no\nsuch part, or shows another virtual in its place.",
+        "description": "The colors are those its lights get, or would get if the lights weren't off\n(lights_off of GET /system). The first frame comes at once: what the virtual\nshows now, unless it has shown nothing since LedFx started. A light that is\nnot being drawn, as while sending_paused is on, sends no more.\nOnly the newest frame waits for a slow client. When the virtual is deleted\nthe frames stop; they go on if one with its id is made.\n\nWith part, watch what the virtual's effect runs itself there, such as the mask of a\nBlender: as it hangs on the wall, before the brightness of the virtual, and whether\nor not it is to be seen in the whole. There are no frames while the effect has no\nsuch part.",
         "name": "subscribe_virtual_preview",
         "payload": {
           "$ref": "#/components/schemas/SubscribeVirtualPreview"
@@ -2086,7 +2086,7 @@
       },
       "SubscribeVirtualPreview": {
         "additionalProperties": false,
-        "description": "Watch what a virtual shows.\n\nThe colors are those its lights get, or would get if the lights weren't off\n(lights_off of GET /system). The first frame comes at once: what the virtual\nshows now, unless it has shown nothing since LedFx started. A light that is\nnot being drawn, as while sending_paused is on, sends no more.\nOnly the newest frame waits for a slow client. When the virtual is deleted\nthe frames stop; they go on if one with its id is made.\n\nWith part, watch what the virtual's effect runs itself there, such as the mask of a\nBlender: as it hangs on the wall, before the brightness of the virtual, and whether\nor not it is to be seen in the whole. There are no frames while the effect has no\nsuch part, or shows another virtual in its place.",
+        "description": "Watch what a virtual shows.\n\nThe colors are those its lights get, or would get if the lights weren't off\n(lights_off of GET /system). The first frame comes at once: what the virtual\nshows now, unless it has shown nothing since LedFx started. A light that is\nnot being drawn, as while sending_paused is on, sends no more.\nOnly the newest frame waits for a slow client. When the virtual is deleted\nthe frames stop; they go on if one with its id is made.\n\nWith part, watch what the virtual's effect runs itself there, such as the mask of a\nBlender: as it hangs on the wall, before the brightness of the virtual, and whether\nor not it is to be seen in the whole. There are no frames while the effect has no\nsuch part.",
         "properties": {
           "fps": {
             "default": 30,
@@ -2121,7 +2121,7 @@
           "part": {
             "anyOf": [
               {
-                "description": "The setting in whose place the part is, such as mask",
+                "description": "What the effect calls it, such as mask",
                 "maxLength": 64,
                 "minLength": 1,
                 "type": "string"

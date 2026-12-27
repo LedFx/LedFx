@@ -4,6 +4,7 @@ from json import JSONDecodeError
 from aiohttp import web
 
 from ledfx.api import RestEndpoint
+from ledfx.api.v1_blender import config_in_v1
 from ledfx.configuration.fields import VirtualId
 from ledfx.configuration.models import Segment
 from ledfx.errors import Conflict, Invalid
@@ -40,7 +41,7 @@ def make_virtual_response(
     effect = virtual.running_effect
     if effect is not None:
         virtual_response["effect"] = {
-            "config": effect.config,
+            "config": config_in_v1(effect),
             "name": effect.name,
             "type": effect.type,
         }

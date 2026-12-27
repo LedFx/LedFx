@@ -31,8 +31,10 @@ from tests.test_utilities.loop_in_thread import (
 )
 from tests.test_utilities.virtuals_core import (
     add_virtual,
+    another_light,
     cfg,
     install_virtuals,
+    lights_shown,
     no_render,
     running_core,
     seed_standard,
@@ -140,7 +142,10 @@ def test_a_renewal_keeps_what_the_first_brings_back(ledfx: MagicMock) -> None:
 
 def test_a_deleted_virtual_leaves_the_effect_to_bring_back(ledfx: MagicMock) -> None:
     ledfx.virtuals.set_effect(
-        MATRIX, "blender", cfg({"mask": BIRD, "foreground": MIRROR})
+        MATRIX,
+        "blender",
+        cfg({}),
+        parts={"mask": another_light(BIRD), "foreground": another_light(MIRROR)},
     )
     temporary = start_temporary(ledfx, MATRIX, "rainbow")
 
@@ -149,7 +154,8 @@ def test_a_deleted_virtual_leaves_the_effect_to_bring_back(ledfx: MagicMock) -> 
 
     blender = ledfx.virtuals.get_or_raise(MATRIX).active_effect
     assert blender.type == "blender"
-    assert (blender.config.mask, blender.config.foreground) == (BIRD, "")
+    shown = lights_shown(blender.to_store().parts)
+    assert shown == {"mask": BIRD, "foreground": ""}
 
 
 def test_a_resume_before_the_end_leaves_it_to_end(ledfx: MagicMock) -> None:

@@ -37,3 +37,16 @@ for (const colorScheme of ['dark', 'light'] as const) {
 		});
 	});
 }
+
+test('a screen reader hears that the page loads', async ({ page }) => {
+	const answer = Promise.withResolvers<void>();
+	await page.route('**/api/v2/**', async (route) => {
+		await answer.promise;
+		await route.continue();
+	});
+	await page.goto('/#/');
+	await expect(page.getByRole('main')).toMatchAriaSnapshot('- text: Loading');
+	answer.resolve();
+	await expect(page.getByRole('heading', { name: 'Lights', level: 1 })).toBeVisible();
+	await expect(page.getByText('Loading', { exact: true })).toHaveCount(0);
+});

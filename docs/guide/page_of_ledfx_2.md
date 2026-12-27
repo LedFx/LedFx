@@ -16,6 +16,23 @@ what they found out about how people use their lights. Thank you!
 LedFx 2 didn't say how long a browser may keep its page, so yours may show it for some
 days from what it kept. Reload the page (**F5**, or pull it down on a phone) and the new one is there.
 
+## Your Blenders
+
+For each light with the effect **Blender**, the old page made three more, without LEDs: `wall-mask`,
+`wall-foreground` and `wall-background`, for example. The update puts their effects into
+[the Blender itself](effects.md#mix-effects-with-the-blender), also in your scenes and presets, and removes
+the three lights. The picture stays the same, but for two things:
+
+- With the main brightness below 100%, a Blender can be brighter than before, and mix its lights in
+  another way. LedFx 2 dimmed some of them twice.
+- A scene that has the Blender but not its three lights always shows the effects that these had when you
+  updated. In LedFx 2 it showed what they had just then.
+
+Such a light stays if something else uses it, a set of pads for example, or if the picture would change
+without it: when it has another size or a brightness of its own, for example. A light that you made or renamed
+yourself stays as well. The Blender goes on showing
+the lights that stay, so nothing looks different.
+
 ## What the new page doesn't have
 
 | On the page of LedFx 2 | Now |

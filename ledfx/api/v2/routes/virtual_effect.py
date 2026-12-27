@@ -152,10 +152,10 @@ async def replace_virtual_effect_part(
 ) -> EffectPartState | None:
     """Have the virtual's effect run another one itself.
 
-    It takes the place of the part before it, and of a virtual that is chosen there:
-    that setting is empty then. The effect goes on, without a transition. Settings left
-    out take their defaults. 422 for an effect that can't be a part (usable_as_part of
-    GET /schemas/effect/{type}).
+    It takes the place of the part before it. The effect goes on, without a transition.
+    Settings left out take their defaults. 422 for an effect that can't be a part: any
+    with usable_as_part in GET /schemas/effect can, and those of
+    GET /schemas/effect_part.
     """
     ensure_writable(ledfx)  # safe mode answers before a 404 or a 422
     effect = ledfx.virtuals.effect_with_part(virtual_id, part)
@@ -189,7 +189,7 @@ async def delete_virtual_effect_part(
 ) -> None:
     """Take a part away.
 
-    A Blender without one, and without a virtual in its place, is dark.
+    A Blender without one of its parts is dark.
     """
     ledfx.virtuals.set_part(virtual_id, part, None)
 

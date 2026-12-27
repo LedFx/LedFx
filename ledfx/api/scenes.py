@@ -7,7 +7,9 @@ from pydantic import ValidationError
 
 from ledfx.api import RestEndpoint
 from ledfx.api.presets import v1_category
-from ledfx.configuration.models import Scene
+from ledfx.api.v1_blender import settings_in_v1, taken_from_v1
+from ledfx.configuration.fields import VirtualId
+from ledfx.configuration.models import Scene, SceneVirtual
 from ledfx.old_effect_types import current_effect_type
 
 if TYPE_CHECKING:
@@ -21,15 +23,19 @@ MAX_SCENE_DELAY = 86400
 
 def plain_scene(ledfx: "LedFxCore", scene: Scene) -> Scene:
     """scene as v1 shows it: with the value of each saved color and gradient, and
-    without the parts of an effect, of which v1 knows nothing."""
+    settings in place of the parts of an effect, of which v1 knows nothing."""
     virtuals = {
         virtual_id: effect.model_copy(
             update={
-                "config": ledfx.palette.plain_settings(effect.type, effect.config),
+                "config": settings_in_v1(
+                    effect.type,
+                    ledfx.palette.plain_settings(effect.type, effect.config or {}),
+                    effect.parts,
+                ),
                 "parts": {},
             }
         )
-        if effect.type is not None and effect.config
+        if effect.type is not None and (effect.config or effect.parts)
         else effect
         for virtual_id, effect in scene.virtuals.items()
     }
@@ -46,11 +52,10 @@ def scene_payload(
     virtuals_with_presets = {}
     for virtual_id, effect_data in shown.virtuals.items():
         virtual_payload = effect_data.model_dump()
-        if effect_data.type is not None and effect_data.config:
+        stored = scene.virtuals[virtual_id]
+        if stored.type is not None and (stored.config or stored.parts):
             preset = ledfx.presets.matching(
-                effect_data.type,
-                effect_data.config,
-                scene.virtuals[virtual_id].parts,
+                stored.type, stored.config or {}, stored.parts
             )
             if preset is not None:
                 virtual_payload["preset"] = preset.id
@@ -348,7 +353,8 @@ class ScenesEndpoint(RestEndpoint):
         """The config a client sent for a virtual, with what v1 doesn't show of the
         effect that it had before: before in this scene, or for a new entry in the
         effect that runs. A setting that has the value of the saved color or gradient
-        from there stays linked to that, and the parts of the effect stay."""
+        from there stays linked to that, and the parts of the effect stay but for those
+        that the client changed."""
         config = sent["config"]
         if not isinstance(config, dict):
             return {"config": config}
@@ -356,10 +362,18 @@ class ScenesEndpoint(RestEndpoint):
         before = scene.virtuals.get(virtual_id) if scene is not None else None
         virtual = self._ledfx.virtuals.get(virtual_id)
         if before is None and virtual is not None and virtual.running_effect:
-            before = virtual.running_effect.to_store()
-        if before is None or before.type != current_effect_type(sent.get("type")):
+            running = virtual.running_effect.to_store()
+            before = SceneVirtual.model_validate(running.model_dump())
+        effect_type = current_effect_type(sent.get("type"))
+        if not isinstance(effect_type, str):
             return {"config": config}
-        return {
-            "config": self._ledfx.palette.with_ids_kept(before.config or {}, config),
-            "parts": before.parts,
-        }
+        if before is None or before.type != effect_type:
+            before = SceneVirtual()
+        parts_before = before.parts
+        if not parts_before:  # then the scene started those of its preset
+            parts_before = self._ledfx.scenes.parts_started_by(
+                VirtualId(virtual_id), before
+            )
+        settings, parts = taken_from_v1(effect_type, config, parts_before)
+        settings = self._ledfx.palette.with_ids_kept(before.config or {}, settings)
+        return {"config": settings, "parts": parts}

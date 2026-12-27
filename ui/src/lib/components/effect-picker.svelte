@@ -1,4 +1,5 @@
 <script lang="ts">
+	import LightbulbIcon from '@lucide/svelte/icons/lightbulb';
 	import type { Snippet } from 'svelte';
 	import type { EffectType } from '$lib/api/types';
 	import { m } from '$lib/paraglide/messages.js';
@@ -78,7 +79,13 @@
 							starting={effect.id === starting}
 							onclick={() => onchoose(effect.id)}
 						>
-							<EffectPicture type={effect.id} />
+							{#if effect.onlyAsPart}
+								<span class="grid aspect-2/1 place-items-center bg-stage text-stage-foreground">
+									<LightbulbIcon class="size-6" aria-hidden="true" />
+								</span>
+							{:else}
+								<EffectPicture type={effect.id} />
+							{/if}
 						</PictureTile>
 						{#if effect.id === current}{@render next?.()}{/if}
 					</div>

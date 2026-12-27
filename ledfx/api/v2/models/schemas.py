@@ -193,15 +193,6 @@ SchemaNode = TypedDict(
                 description="The other settings only matter while this switch is on."
             ),
         ],
-        "x-ledfx-made-for-it-icon": Annotated[
-            str,
-            Field(
-                description="The setting names a virtual, and you can offer to make one "
-                "for it: a dummy device with this icon as its icon_name, and with the "
-                "name of the virtual that has the effect, a hyphen and the name of the "
-                "setting. LedFx then knows it as a helper (blender_helper)."
-            ),
-        ],
         "$ref": str,
         "anyOf": "list[SchemaNode]",
         "oneOf": "list[SchemaNode]",
@@ -423,6 +414,24 @@ def category_in_english(category: str) -> str:
     return "Your effects" if category == SavedEffect.CATEGORY else category
 
 
+class PartSchema(BaseModel):
+    """What an effect can run itself in one place, such as the mask of a Blender."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    key: str = Field(
+        description="Its name in the parts of an effect, and in PUT "
+        "/virtuals/{virtual_id}/effect/parts/{part}"
+    )
+    title: str = Field(description="What people call it")
+    description: str = Field(description="What it does in the effect, for people")
+
+    @classmethod
+    def of(cls, key: str, form: InForms) -> Self:
+        assert form.title is not None and form.help is not None  # PARTS says both
+        return cls(key=key, title=form.title, description=form.help)
+
+
 class EffectSchema(_SettingsSchema):
     kind: Literal["effect"]
     type: str
@@ -445,10 +454,9 @@ class EffectSchema(_SettingsSchema):
         description="Whether the effect draws on the virtual's rows, so is made for "
         "a matrix."
     )
-    parts: list[str] = Field(
-        description="The settings in whose place the effect can run another one itself: "
-        "PUT /virtuals/{virtual_id}/effect/parts/{part}. Each names a virtual, and that "
-        "one is shown while there is one."
+    parts: list[PartSchema] = Field(
+        description="What the effect can run itself, in the order to show them. Empty for "
+        "most effects."
     )
     usable_as_part: bool = Field(
         description="Whether another effect can run it itself, as one of its parts."
@@ -495,7 +503,7 @@ class EffectSchema(_SettingsSchema):
             category_name=category_in_english(effect.CATEGORY),
             uses_melbank_range=effect.USES_MELBANK_RANGE,
             uses_rows=effect.USES_ROWS,
-            parts=list(effect.PARTS),
+            parts=[PartSchema.of(name, form) for name, form in effect.PARTS.items()],
             usable_as_part=not effect.PARTS,
             advanced=[*effect.ADVANCED_KEYS, *_advanced(effect.config_model())],
             hidden=_hidden_in(effect),

@@ -412,11 +412,11 @@ def _union(members: Sequence[type[BaseModel]]) -> TypeForm[object]:
 
 @cache  # every answer with an effect asks, and _registry reads the disk
 def _parts_of(kind: PluginKind, type_id: str) -> Sequence[str]:
-    """The settings in whose place an effect of this type can run another itself."""
+    """The names of what an effect of this type can run itself."""
     from ledfx.effects import Effect
 
     plugin = _registry(kind)[type_id]
-    return plugin.PARTS if issubclass(plugin, Effect) else ()
+    return tuple(plugin.PARTS) if issubclass(plugin, Effect) else ()
 
 
 @cache
@@ -967,6 +967,6 @@ PartName = Annotated[
     Field(
         min_length=1,
         max_length=64,
-        description="The setting in whose place the part is, such as mask",
+        description="What the effect calls it, such as mask",
     ),
 ]

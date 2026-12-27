@@ -189,7 +189,8 @@
 					</p>
 				</div>
 			{:else}
-				<div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3" aria-label={m.shared_loading()}>
+				<div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+					<span class="sr-only">{m.shared_loading()}</span>
 					{#each { length: 3 }, i (i)}<Skeleton class="h-44 rounded-xl" />{/each}
 				</div>
 			{/if}

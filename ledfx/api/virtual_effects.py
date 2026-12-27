@@ -1,11 +1,20 @@
 import logging
+from collections.abc import Mapping
 from json import JSONDecodeError
 
 from aiohttp import web
 from pydantic import ValidationError
 
 from ledfx.api import RestEndpoint
+from ledfx.api.v1_blender import (
+    checked_in_v1,
+    config_in_v1,
+    model_in_v1,
+    settings_in_v1,
+    taken_from_v1,
+)
 from ledfx.configuration.fields import VirtualId
+from ledfx.configuration.models import EffectPart
 from ledfx.configuration.plugin import PluginConfig
 from ledfx.configuration.randomize import randomize_effect_config
 from ledfx.errors import Conflict, Invalid, ensure_writable
@@ -46,17 +55,23 @@ class EffectsEndpoint(RestEndpoint):
 
     def _checked_config(
         self, virtual: Virtual, effect_type: str, sent: dict[str, object]
-    ) -> PluginConfig:
-        """The settings a client sent for an effect. One that has the value of
-        the saved color or gradient the virtual last used there stays linked to
-        it. Raises ValidationError."""
-        checked = self._ledfx.effects.validate_plain_config(effect_type, sent)
+    ) -> tuple[PluginConfig, dict[str, EffectPart] | None]:
+        """The settings a client sent for an effect, and the parts that it gets: None
+        for those it had last, when the client changes none. A setting that has the
+        value of the saved color or gradient the virtual last used there stays linked
+        to it. Raises ValidationError."""
+        checked = checked_in_v1(self._ledfx.effects, effect_type, sent)
         values = checked.as_dict()
         kept = self._ledfx.palette.with_ids_kept(
             virtual.get_effects_config(effect_type),
             {name: values.get(name, value) for name, value in sent.items()},
         )
-        return checked.with_values(**kept)
+        before = self._ledfx.virtuals.parts_as_last(virtual, effect_type)
+        settings, parts = taken_from_v1(
+            effect_type, checked.with_values(**kept).as_dict(), before
+        )
+        changed = None if parts == before else parts
+        return PluginConfig.model_validate(settings), changed
 
     async def get(self, virtual_id: str) -> web.Response:
         """
@@ -78,7 +93,7 @@ class EffectsEndpoint(RestEndpoint):
         if effect is not None:
             response = {
                 "effect": {
-                    "config": effect.config,
+                    "config": config_in_v1(effect),
                     "name": effect.name,
                     "type": effect.type,
                 }
@@ -124,7 +139,7 @@ class EffectsEndpoint(RestEndpoint):
             effect_type = virtual.active_effect.type
             effect_class = self._ledfx.effects.get_class(effect_type)
             effect_config = randomize_effect_config(
-                effect_class.config_model(), ["brightness"]
+                model_in_v1(effect_class), ["brightness"]
             )
         if not isinstance(effect_config, dict):
             return await self.invalid_request("'config' must be an object")
@@ -150,16 +165,18 @@ class EffectsEndpoint(RestEndpoint):
             if running.type == effect_type:
                 # v1-compat: check the merged settings first, for pydantic's
                 # error list; the manager is handed typed values.
-                checked = self._ledfx.effects.validate_plain_config(
-                    effect_type,
-                    {**running.config.as_dict(), **effect_config},
+                stored, before = running.stored_config, running.to_store().parts
+                shown = settings_in_v1(effect_type, running.config.as_dict(), before)
+                checked = checked_in_v1(
+                    self._ledfx.effects, effect_type, {**shown, **effect_config}
                 ).as_dict()
-                stored = running.stored_config
+                settings, parts = taken_from_v1(effect_type, checked, before)
+                sent, _ = taken_from_v1(effect_type, effect_config, {})
                 # v1-compat: the patch holds the checked values of the keys sent.
                 patch = PluginConfig.model_validate(
                     self._ledfx.palette.with_ids_kept(
                         stored.as_dict(),
-                        {k: checked.get(k, v) for k, v in effect_config.items()},
+                        {k: settings.get(k, v) for k, v in sent.items()},
                     )
                 )
                 if fallback is not None and restarts_effect(running, patch):
@@ -169,18 +186,22 @@ class EffectsEndpoint(RestEndpoint):
                         vid,
                         effect_type,
                         stored.with_values(**patch.as_dict()),
+                        parts=parts,
                         fallback=fallback,
                     )
                 else:
                     # v1-compat: any fallback is dropped when nothing restarts.
                     virtual = virtuals.patch_effect(vid, patch)
+                    for name in before.keys() | parts.keys():
+                        if parts.get(name) != before.get(name):
+                            virtuals.set_part(vid, name, parts.get(name))
             else:
+                # v1-compat: check the raw settings for pydantic's error list.
+                config, parts = self._checked_config(
+                    virtual, effect_type, effect_config
+                )
                 virtual = virtuals.set_effect(
-                    vid,
-                    effect_type,
-                    # v1-compat: check the raw settings for pydantic's error list.
-                    self._checked_config(virtual, effect_type, effect_config),
-                    fallback=fallback,
+                    vid, effect_type, config, parts=parts, fallback=fallback
                 )
         except ValidationError as err:
             return await self.validation_error(err)
@@ -191,7 +212,7 @@ class EffectsEndpoint(RestEndpoint):
 
         effect = virtual.active_effect
         effect_response = {
-            "config": effect.config,
+            "config": config_in_v1(effect),
             "name": effect.name,
             "type": effect.type,
         }
@@ -229,7 +250,7 @@ class EffectsEndpoint(RestEndpoint):
         if effect_config == "RANDOMIZE":
             effect_class = self._ledfx.effects.get_class(effect_type)
             effect_config = randomize_effect_config(
-                effect_class.config_model(),
+                model_in_v1(effect_class),
                 ["brightness", "background_color", "background_brightness"],
             )
         elif effect_config is not None and not isinstance(effect_config, dict):
@@ -242,15 +263,17 @@ class EffectsEndpoint(RestEndpoint):
             # v1-compat: without a config the type's stored one applies; check
             # it here (a stale one answers 400) and hand the manager typed values.
             vid = VirtualId(virtual_id)
-            virtual = self._ledfx.virtuals.set_effect(
-                vid,
-                effect_type,
-                self._ledfx.effects.validate_config(
+            parts: Mapping[str, EffectPart] | None = None  # those it had last
+            if effect_config is None:
+                config = self._ledfx.effects.validate_config(
                     effect_type, virtual.get_effects_config(effect_type)
                 )
-                if effect_config is None
-                else self._checked_config(virtual, effect_type, effect_config),
-                fallback=fallback,
+            else:
+                config, parts = self._checked_config(
+                    virtual, effect_type, effect_config
+                )
+            virtual = self._ledfx.virtuals.set_effect(
+                vid, effect_type, config, parts=parts, fallback=fallback
             )
         except ValidationError as err:
             return await self.validation_error(err)
@@ -265,7 +288,7 @@ class EffectsEndpoint(RestEndpoint):
 
         effect = virtual.active_effect
         effect_response = {
-            "config": effect.config,
+            "config": config_in_v1(effect),
             "name": effect.name,
             "type": effect.type,
         }

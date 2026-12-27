@@ -7,6 +7,7 @@ from pydantic import BaseModel
 
 from ledfx.api import RestEndpoint
 from ledfx.api.jsonutil import dumps
+from ledfx.api.v1_blender import model_in_v1
 from ledfx.configuration.models import (
     AudioAnalysisConfig,
     AudioInputConfig,
@@ -54,7 +55,7 @@ def schema_models(ledfx: "LedFxCore") -> list[type[BaseModel]]:
     """Every settings model that GET /api/schema shows."""
     return [
         *(device.config_model() for device in ledfx.devices.classes().values()),
-        *(effect.config_model() for effect in ledfx.effects.classes().values()),
+        *(model_in_v1(effect) for effect in ledfx.effects.classes().values()),
         *(
             integration.config_model()
             for integration in ledfx.integrations.classes().values()
@@ -136,7 +137,7 @@ class SchemaEndpoint(RestEndpoint):
                     effect,
                 ) in self._ledfx.effects.classes().items():
                     response["effects"][effect_type] = {
-                        "schema": legacy_schema(effect.config_model()),
+                        "schema": legacy_schema(model_in_v1(effect)),
                         "id": effect_type,
                         "name": effect.NAME,
                         "category": effect.CATEGORY,

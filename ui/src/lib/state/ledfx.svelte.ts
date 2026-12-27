@@ -15,6 +15,7 @@ import {
 	type Device,
 	type DeviceId,
 	type DeviceType,
+	type Effect,
 	type EffectType,
 	type FrameRate,
 	type LogLine,
@@ -29,9 +30,11 @@ import {
 	type Offer,
 	type OnNetwork,
 	type Palette,
+	type Place,
 	type Player,
 	type Playlist,
 	type PlaylistId,
+	type PresetId,
 	type SavedEffect,
 	type Scene,
 	type SceneId,
@@ -235,7 +238,7 @@ export class LedFx {
 			throw error;
 		}
 		// Made here, outside any $derived, so that a page can look them up in one.
-		for (const { id } of this.effectTypes) this.presetsOf(id);
+		for (const { id, onlyAsPart } of this.effectTypes) if (!onlyAsPart) this.presetsOf(id);
 	});
 
 	async #readAllSchemas(): Promise<void> {
@@ -428,6 +431,18 @@ export class LedFx {
 		// A saved effect that no light can run has no schema, and still has a name.
 		const known = this.effectType(type) ?? this.savedEffects.find(({ id }) => id === type);
 		return known?.name ?? type;
+	}
+
+	/** What runs there now. */
+	effectAt({ light, part }: Place): Effect | null | undefined {
+		const effect = this.virtual(light)?.effect;
+		return part === undefined ? effect : effect?.parts?.[part];
+	}
+
+	/** The first preset with the settings that the effect there has now. */
+	matchingPreset({ light: id, part }: Place): PresetId | null | undefined {
+		const light = this.virtual(id);
+		return part === undefined ? light?.matching_preset_id : light?.matching_part_preset_ids[part];
 	}
 
 	/** What a light does now, in a word or two. */

@@ -55,18 +55,23 @@
 	let opened = $state.raw<{ type: string; key: string }>();
 	const part = $derived.by(() => {
 		if (!light?.effect || light.effect.type !== opened?.type) return;
-		const field = ledfx.effectFields(opened.type).find(({ key }) => key === opened?.key);
-		return field && partOf(ledfx, light, field);
+		return partOf(ledfx, light, opened.key);
 	});
 	const isOpen = $derived(!!part);
-	/** Whose effects and settings are shown. The large picture is always the light's own. */
+	/** What the effects and settings on this page are for. The large picture is always the light's own. */
+	const place = $derived(part?.place ?? { light: id });
+	const placeKey = $derived(JSON.stringify(place));
 	const shown = $derived(part?.light ?? light);
+	const running = $derived(part ? part.effect : light?.effect);
+	const effects = $derived(
+		ledfx.effectTypes.filter((type) => (part?.isOwn ? type.usableAsPart : !type.onlyAsPart))
+	);
 	$effect(() => {
 		// Another effect runs, or the part's light is gone: it doesn't come back by itself.
 		if (opened && !isOpen) opened = undefined;
 	});
 	$effect(() => {
-		if (isOpen) return watchDialog(() => void closePart());
+		if (isOpen) return watchDialog(() => void closePart({ byBack: true }));
 	});
 
 	let starting = $state<string>();
@@ -90,11 +95,11 @@
 		if (next === 'settings') placeInEffects = window.scrollY;
 		panel = next;
 		await tick();
-		if (next === 'settings') goToStart();
+		if (next === 'settings' && oneAtATime.current) goToStart();
 		else if (oneAtATime.current) window.scrollTo(0, placeInEffects);
 	}
 	function goToStart() {
-		if (!oneAtATime.current || !panels) return;
+		if (!panels) return;
 		const start = window.scrollY + panels.getBoundingClientRect().top;
 		// Never further down than it was: the page's header stays in sight if it was.
 		window.scrollTo(0, Math.min(window.scrollY, start));
@@ -107,15 +112,19 @@
 	}
 
 	let head = $state<PartHead>();
+	let effectsTitle = $state<HTMLElement>();
 	async function openPart(key: string) {
 		opened = { type: light!.effect!.type, key };
+		// One without an effect has no settings yet.
+		if (!running) panel = 'effects';
 		await tick();
 		placeInEffects = 0;
 		settings?.scrollTo(0, 0);
 		goToStart();
-		head?.focus();
+		if (running) head?.focus();
+		else effectsTitle?.focus({ preventScroll: oneAtATime.current });
 	}
-	async function closePart() {
+	async function closePart({ byBack = false } = {}) {
 		const key = opened!.key;
 		opened = undefined;
 		panel = 'settings';
@@ -124,7 +133,14 @@
 		const row = settings?.querySelector<HTMLElement>(`[data-part="${CSS.escape(key)}"]`);
 		row?.focus({ preventScroll: true });
 		// On a phone the picture covers the top of the page.
-		row?.scrollIntoView({ block: oneAtATime.current ? 'center' : 'nearest' });
+		const bringIntoView = () =>
+			row?.scrollIntoView({ block: oneAtATime.current ? 'center' : 'nearest' });
+		bringIntoView();
+		// The router takes the step back, and then the browser scrolls to where the page was before it.
+		if (byBack) {
+			const again = () => requestAnimationFrame(bringIntoView);
+			window.addEventListener('popstate', again, { once: true });
+		}
 	}
 
 	const hasMouse = new MediaQuery('pointer: fine');
@@ -140,7 +156,7 @@
 		starting = type;
 		const started = await attempt(
 			m.shared_not_started({ name: ledfx.effectName(type) }),
-			async () => tellSwitchedOff(ledfx, await ledfx.api.startEffect(shown!.id, type))
+			async () => tellSwitchedOff(ledfx, await ledfx.api.startEffect(place, type))
 		);
 		starting = undefined;
 		if (started) await show('settings');
@@ -149,7 +165,7 @@
 
 <!-- With a keyboard there are more effects before the settings than anybody wants to pass. -->
 {#snippet skip()}
-	{#if shown?.effect}
+	{#if running}
 		<Button size="sm" class="absolute top-1 left-1 z-10 not-focus:sr-only" onclick={goToSettings}>
 			{m.light_page_skip()}
 		</Button>
@@ -161,7 +177,7 @@
 		type="button"
 		class="-ml-1 inline-flex min-h-10 min-w-0 items-center gap-1 text-sm text-muted-foreground hover:text-foreground lg:min-h-0"
 		aria-label={m.light_page_back({ name: ledfx.effectName(light!.effect!.type) })}
-		onclick={closePart}
+		onclick={() => closePart()}
 	>
 		<ChevronLeftIcon class="size-4 shrink-0" aria-hidden="true" />
 		<span class="truncate">{ledfx.effectName(light!.effect!.type)}</span>
@@ -257,26 +273,28 @@
 				aria-label={m.shared_effects()}
 				class={['relative', panel !== 'effects' && 'max-lg:hidden']}
 			>
-				<h2 class={part ? 'mb-3 font-medium wrap-anywhere' : 'sr-only'}>
-					{part ? m.light_page_effects_for({ name: shown.name }) : m.shared_effects()}
+				<h2
+					bind:this={effectsTitle}
+					tabindex="-1"
+					class={part ? 'mb-3 font-medium wrap-anywhere' : 'sr-only'}
+				>
+					{part
+						? m.light_page_effects_for({ name: part.isOwn ? part.label : shown.name })
+						: m.shared_effects()}
 				</h2>
 				{@render skip()}
-				<Button
-					variant="outline"
-					size="lg"
-					class="mb-3"
-					href={href({ name: 'own-effects', id: shown.id })}
-				>
-					<WandIcon />{m.light_page_own_effect()}
-				</Button>
-				{#key shown.id}
-					<EffectPicker
-						effects={ledfx.effectTypes}
-						current={shown.effect?.type}
-						{starting}
-						onchoose={start}
-						next={skip}
-					/>
+				{#if !part?.isOwn}
+					<Button
+						variant="outline"
+						size="lg"
+						class="mb-3"
+						href={href({ name: 'own-effects', id: shown.id })}
+					>
+						<WandIcon />{m.light_page_own_effect()}
+					</Button>
+				{/if}
+				{#key placeKey}
+					<EffectPicker {effects} current={running?.type} {starting} onchoose={start} next={skip} />
 				{/key}
 			</section>
 		</div>
@@ -294,11 +312,12 @@
 				<div class="mb-3 max-lg:hidden">{@render back()}</div>
 				<PartHead bind:this={head} {part} />
 			{/if}
-			{#if shown.effect}
-				{#key `${shown.id} ${shown.effect.type}`}
+			{#if running}
+				{#key `${placeKey} ${running.type}`}
 					<EffectSettings
 						light={shown}
-						effect={shown.effect}
+						effect={running}
+						part={part?.isOwn ? part : undefined}
 						onopen={part ? undefined : openPart}
 					/>
 				{/key}

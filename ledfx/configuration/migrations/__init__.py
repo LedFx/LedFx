@@ -6,10 +6,10 @@ at load time and in tests alike.
 """
 
 import copy
-import traceback
 from collections.abc import Callable
 from dataclasses import dataclass
 
+from ledfx.configuration.migrations.blender_parts import give_blenders_parts
 from ledfx.configuration.migrations.dark_when_a_light_stops import (
     go_dark_when_a_light_stops,
 )
@@ -29,12 +29,21 @@ from ledfx.configuration.migrations.opc_sync_mode import keep_opc_on_udp
 from ledfx.configuration.migrations.palette import give_the_palette_ids
 from ledfx.configuration.migrations.qlc_effect_types import name_effects_by_type
 from ledfx.configuration.migrations.real_strobe import keep_real_strobe_trigger
-from ledfx.configuration.migrations.report import MigrationReport
+from ledfx.configuration.migrations.report import MigrationReport, where_it_failed
 from ledfx.configuration.migrations.song_moments import give_ledfx_the_song_moments
 from ledfx.configuration.migrations.v2 import v1_to_v2
 from ledfx.configuration.migrations.v3 import v2_to_v3
 from ledfx.configuration.migrations.v4 import v3_to_v4
 from ledfx.configuration.migrations.v5 import v4_to_v5
+
+__all__ = [
+    "CURRENT_SCHEMA_VERSION",
+    "MIGRATIONS",
+    "run_migrations",
+    "schema_version_of",
+    "schema_version_on_disk",
+    "where_it_failed",
+]
 
 RawConfig = dict[str, object]
 
@@ -81,6 +90,7 @@ MIGRATIONS: list[Step | ReportingStep] = [
     ReportingStep(16, give_long_hyperhdr_lights_dnrgb),
     ReportingStep(17, go_dark_when_a_light_stops),
     Step(18, forget_the_default_yes_to_updates),
+    ReportingStep(19, give_blenders_parts),
 ]
 CURRENT_SCHEMA_VERSION = MIGRATIONS[-1].to
 
@@ -119,10 +129,3 @@ def run_migrations(
             data = step.run(data, report)
             data["schema_version"] = step.to
     return data
-
-
-def where_it_failed(error: Exception) -> str:
-    """The type and place of an error of run_migrations. Not its text, which can
-    quote a value of the config: a password, say."""
-    place = traceback.extract_tb(error.__traceback__)[-1]
-    return f"{type(error).__name__} in {place.filename}, line {place.lineno}"

@@ -19,7 +19,17 @@ export type IntegrationId = Id<'integration'>;
 export type VenueId = Id<'venue'>;
 
 /** What a virtual runs. The settings are data for a form: their type depends on the effect. */
-export type Effect = Omit<V2['schemas']['UnknownPlugin'], 'available'> & { available?: boolean };
+export type Effect = Omit<V2['schemas']['UnknownPlugin'], 'available'> & {
+	available?: boolean;
+	/** The effects that it runs itself, such as the mask of a Blender. None of an effect without any. */
+	parts?: Record<string, Effect | null>;
+};
+
+/** Where an effect runs: on a light, or as a part of the effect that runs there. */
+export interface Place {
+	light: VirtualId;
+	part?: string;
+}
 
 /** Pixels of a device, or of the gaps in a matrix, which are no device's. */
 export type Segment = Omit<V2['schemas']['VirtualSegment'], 'device_id'> & {
@@ -29,11 +39,19 @@ export const GAP = 'gap';
 
 export type Virtual = Omit<
 	V2['schemas']['Virtual'],
-	'id' | 'device_id' | 'segments' | 'effect' | 'matching_preset_id' | 'off_because'
+	| 'id'
+	| 'device_id'
+	| 'segments'
+	| 'effect'
+	| 'matching_preset_id'
+	| 'matching_part_preset_ids'
+	| 'off_because'
 > & {
 	id: VirtualId;
 	/** The first preset with the settings that its effect has now. */
 	matching_preset_id: PresetId | null;
+	/** The same for each part that its effect runs itself. */
+	matching_part_preset_ids: Record<string, PresetId | null>;
 	/** The device whose own virtual this is. */
 	device_id: DeviceId | null;
 	segments: Segment[];

@@ -1,8 +1,8 @@
-<!-- The presets of a light's running effect. Make a new one ({#key}) for another effect. -->
+<!-- The presets of an effect that runs. Make a new one ({#key}) for another effect. -->
 <script lang="ts">
 	import { m } from '$lib/paraglide/messages.js';
 	import PlusIcon from '@lucide/svelte/icons/plus';
-	import type { Preset, PresetId, VirtualId } from '$lib/api/types';
+	import type { Place, Preset, PresetId } from '$lib/api/types';
 	import { Button } from '$lib/components/ui/button';
 	import { colorsOf } from '$lib/schema/look';
 	import { attempt } from '$lib/state/attempt';
@@ -16,7 +16,7 @@
 	import MoreMenu from './more-menu.svelte';
 
 	interface Props {
-		light: VirtualId;
+		place: Place;
 		/** The type of the effect. */
 		type: string;
 		/** Resolves when LedFx has every edit of the settings. */
@@ -24,7 +24,7 @@
 		/** A preset has set all settings. */
 		onapplied: () => void;
 	}
-	let { light, type, settled, onapplied }: Props = $props();
+	let { place, type, settled, onapplied }: Props = $props();
 	const ledfx = useLedFx();
 
 	/** Two rows. The settings below must stay in sight. */
@@ -45,7 +45,7 @@
 	let asked = $state.raw<Preset>();
 
 	const fields = $derived(ledfx.effectFields(type));
-	const matching = $derived(ledfx.virtual(light)?.matching_preset_id ?? undefined);
+	const matching = $derived(ledfx.matchingPreset(place) ?? undefined);
 	/** Of several that are alike, the one that was chosen. */
 	const now = $derived(matching && matching === lastAs ? last?.id : matching);
 	const current = $derived(presets.find(({ id }) => id === now));
@@ -61,7 +61,7 @@
 	async function apply(preset: Preset) {
 		starting = preset;
 		await attempt(m.shared_not_started({ name: preset.name }), async () => {
-			tellSwitchedOff(ledfx, await ledfx.api.applyPreset(light, type, preset.id));
+			tellSwitchedOff(ledfx, await ledfx.api.applyPreset(place, type, preset.id));
 			remember(preset);
 			onapplied();
 		});
@@ -76,7 +76,7 @@
 		// LedFx saves the settings it has.
 		await settled();
 		// LedFx would take the name as typed now; one that is replaced keeps its own.
-		const saved = await ledfx.api.savePreset(light, named(name)?.name ?? name);
+		const saved = await ledfx.api.savePreset(place, named(name)?.name ?? name);
 		await reader.read();
 		remember(saved);
 	}

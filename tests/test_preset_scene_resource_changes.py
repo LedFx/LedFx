@@ -11,7 +11,12 @@ from ledfx.configuration.models import Preset, Scene
 from ledfx.errors import Conflict, NotFound, SafeMode
 from ledfx.scenes import SceneManager
 from tests.test_utilities.resource_changes import resource_changes
-from tests.test_utilities.virtuals_core import enter_safe_mode, running_core
+from tests.test_utilities.virtuals_core import (
+    another_light,
+    enter_safe_mode,
+    lights_shown,
+    running_core,
+)
 
 RAINBOW_PRESETS = ("preset", "rainbow", "changed")
 
@@ -35,7 +40,12 @@ def core(monkeypatch: pytest.MonkeyPatch) -> Iterator[MagicMock]:
             ),
             "masked": scene(
                 "Masked",
-                {"matrix": {"type": "blender", "config": {"mask": "dj bird"}}},
+                {
+                    "matrix": {
+                        "type": "blender",
+                        "parts": {"mask": another_light("dj bird")},
+                    }
+                },
             ),
             "other": scene(
                 "Other", {"matrix": {"type": "rainbow", "config": {"speed": 2.0}}}
@@ -130,6 +140,7 @@ def test_deleting_a_virtual_names_the_scenes_that_had_it(core: MagicMock) -> Non
     core.virtuals.remove(VirtualId("dj bird"))
 
     assert "dj bird" not in core.config.scenes["bird"].virtuals
-    assert core.config.scenes["masked"].virtuals["matrix"].config["mask"] != "dj bird"
+    masked = core.config.scenes["masked"].virtuals["matrix"]
+    assert lights_shown(masked.parts) == {"mask": ""}
     scenes = [change for change in resource_changes(core) if change[0] == "scene"]
     assert scenes == [("scene", "bird", "changed"), ("scene", "masked", "changed")]

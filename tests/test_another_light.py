@@ -123,6 +123,48 @@ def test_a_matrix_effect_is_taken_before_its_light_dims_it(ledfx: MagicMock) -> 
     np.testing.assert_array_equal(shown[:2, :8], drawn)
 
 
+def test_a_matrix_effect_is_repeated_as_its_light_shows_it(ledfx: MagicMock) -> None:
+    """With groups of 4 it draws 2x2 for the 2 rows of 8 LEDs."""
+    other = ledfx.virtuals.get(OTHER)
+    ledfx.virtuals.set_config(OTHER, replace_model(other.config, grouping=4))
+    ledfx.virtuals.set_effect(OTHER, "texter2d", cfg({"test": True}))
+    draw(other)
+    drawn = np.asarray(other.active_effect.get_matrix())
+    assert drawn.shape == (2, 2, 3)
+    assert not np.array_equal(drawn[:, 0], drawn[:, 1])
+    shown = picture(blend(ledfx, foreground=shows_other(fit="tile")))
+    np.testing.assert_array_equal(shown[:2, :8], np.repeat(drawn, 4, axis=1))
+
+
+WHITE_BEHIND = {"background_color": "#ffffff", "background_mode": "overwrite"}
+
+
+def test_a_pads_color_over_a_matrix_effect_is_shown(ledfx: MagicMock) -> None:
+    """This effect has no gradient that could take it."""
+    other = ledfx.virtuals.get(OTHER)
+    ledfx.virtuals.set_effect(OTHER, "imagespin", cfg(WHITE_BEHIND))
+    draw(other)
+    blender = blend(ledfx, foreground=shows_other(fit="tile"))
+    assert picture(blender)[:2, :8, 1:].any()
+    other.set_color_override("#ff0000")
+    draw(other)
+    shown = picture(blender)[:2, :8]
+    assert shown[..., 0].any()
+    assert not shown[..., 1:].any()
+    other.clear_color_override()
+    draw(other)
+    assert picture(blender)[:2, :8, 1:].any()
+
+
+def test_a_dmx_wash_over_a_matrix_effect_is_shown(ledfx: MagicMock) -> None:
+    ledfx.config.global_brightness = 0.5
+    other = ledfx.virtuals.get(OTHER)
+    ledfx.virtuals.set_effect(OTHER, "texter2d", cfg({"test": True}))
+    other.set_dmx_wash([200, 100, 0])
+    draw(other)
+    assert np.all(picture(blend(ledfx, foreground=shows_other())) == [200, 100, 0])
+
+
 @pytest.mark.parametrize("brightness", [1.0, 0.5, 0.3])
 def test_the_main_brightness_counts_once(ledfx: MagicMock, brightness: float) -> None:
     ledfx.config.global_brightness = brightness
@@ -160,8 +202,9 @@ def test_nobody_sees_a_frame_before_it_has_its_color(
     class Watched(Virtual):
         @override
         def __setattr__(self, name: str, value: object) -> None:
-            if name == "assembled_frame":
-                seen.append(np.array(value))
+            if name == "_assembled":
+                assert isinstance(value, tuple)
+                seen.append(np.array(value[0]))
                 undimmed_until_then.append(np.array(self.undimmed_frame))
             super().__setattr__(name, value)
 

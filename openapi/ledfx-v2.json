@@ -9889,14 +9889,6 @@
             "description": "LedFx doesn't use it: a page can note here whether it shows the advanced settings.",
             "title": "Advanced"
           },
-          "background": {
-            "description": "The light that you see where the mask is dark. Until you choose one, this light stays dark.",
-            "maxLength": 8192,
-            "title": "Background",
-            "type": "string",
-            "x-ledfx-enum-source": "virtuals",
-            "x-ledfx-made-for-it-icon": "mdi:wallpaper"
-          },
           "background_brightness": {
             "description": "How bright the background color is. You see no change while that is black.",
             "maximum": 1.0,
@@ -9910,19 +9902,6 @@
             "format": "color",
             "title": "Background color",
             "type": "string"
-          },
-          "background_stretch": {
-            "description": "What to do when the light it comes from has more or fewer LEDs or rows than this one.",
-            "enum": [
-              "2d full",
-              "2d tile"
-            ],
-            "title": "Fit of the background",
-            "type": "string",
-            "x-ledfx-labels": {
-              "2d full": "Stretched to fit",
-              "2d tile": "Repeated as tiles"
-            }
           },
           "blur": {
             "description": "Lets LEDs beside each other run into one another, for soft edges. 0: sharp.",
@@ -9949,60 +9928,18 @@
             "title": "Turn around",
             "type": "boolean"
           },
-          "foreground": {
-            "description": "The light that you see where the mask is bright. Until you choose one, this light stays dark.",
-            "maxLength": 8192,
-            "title": "Foreground",
-            "type": "string",
-            "x-ledfx-enum-source": "virtuals",
-            "x-ledfx-made-for-it-icon": "mdi:star"
-          },
-          "foreground_stretch": {
-            "description": "What to do when the light it comes from has more or fewer LEDs or rows than this one.",
-            "enum": [
-              "2d full",
-              "2d tile"
-            ],
-            "title": "Fit of the foreground",
-            "type": "string",
-            "x-ledfx-labels": {
-              "2d full": "Stretched to fit",
-              "2d tile": "Repeated as tiles"
-            }
-          },
           "invert_mask": {
             "description": "You see the foreground where the mask is dark, and the background where it is bright.",
             "title": "Invert the mask",
             "type": "boolean"
           },
-          "mask": {
-            "description": "The light that decides what you see: the foreground where it is bright, the background where it is dark. Until you choose one, this light stays dark.",
-            "maxLength": 8192,
-            "title": "Mask",
-            "type": "string",
-            "x-ledfx-enum-source": "virtuals",
-            "x-ledfx-made-for-it-icon": "mdi:guy-fawkes-mask"
-          },
           "mask_cutoff": {
-            "description": "At 100% the two lights mix by how bright the mask is. Below that each place shows one of them, and the lower it is, the brighter the mask has to be for the foreground.",
+            "description": "At 100% the two mix by how bright the mask is. Below that each place shows one of them, and the lower it is, the brighter the mask has to be for the foreground.",
             "maximum": 1.0,
             "minimum": 0.01,
             "title": "Cut-off of the mask",
             "type": "number",
             "x-ledfx-percent-of": 1
-          },
-          "mask_stretch": {
-            "description": "What to do when the light it comes from has more or fewer LEDs or rows than this one.",
-            "enum": [
-              "2d full",
-              "2d tile"
-            ],
-            "title": "Fit of the mask",
-            "type": "string",
-            "x-ledfx-labels": {
-              "2d full": "Stretched to fit",
-              "2d tile": "Repeated as tiles"
-            }
           },
           "mirror": {
             "description": "Both halves of the light show the same, and what starts at one end of it starts in the middle.",
@@ -24567,9 +24504,9 @@
             "type": "string"
           },
           "parts": {
-            "description": "The settings in whose place the effect can run another one itself: PUT /virtuals/{virtual_id}/effect/parts/{part}. Each names a virtual, and that one is shown while there is one.",
+            "description": "What the effect can run itself, in the order to show them. Empty for most effects.",
             "items": {
-              "type": "string"
+              "$ref": "#/components/schemas/PartSchema"
             },
             "title": "Parts",
             "type": "array"
@@ -25511,12 +25448,6 @@
               "background_color",
               "background_brightness",
               "diag",
-              "mask_stretch",
-              "background_stretch",
-              "foreground_stretch",
-              "mask",
-              "foreground",
-              "background",
               "invert_mask",
               "mask_cutoff"
             ],
@@ -34033,6 +33964,33 @@
         "title": "Paired",
         "type": "object"
       },
+      "PartSchema": {
+        "description": "What an effect can run itself in one place, such as the mask of a Blender.",
+        "properties": {
+          "description": {
+            "description": "What it does in the effect, for people",
+            "title": "Description",
+            "type": "string"
+          },
+          "key": {
+            "description": "Its name in the parts of an effect, and in PUT /virtuals/{virtual_id}/effect/parts/{part}",
+            "title": "Key",
+            "type": "string"
+          },
+          "title": {
+            "description": "What people call it",
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "title",
+          "description"
+        ],
+        "title": "PartSchema",
+        "type": "object"
+      },
       "PictureColors": {
         "description": "Gradients made of a picture's colors, as CSS linear-gradients, which is\nwhat gradient settings take.",
         "properties": {
@@ -35456,7 +35414,7 @@
           "part": {
             "anyOf": [
               {
-                "description": "The setting in whose place the part is, such as mask",
+                "description": "What the effect calls it, such as mask",
                 "maxLength": 64,
                 "minLength": 1,
                 "type": "string"
@@ -35668,12 +35626,6 @@
                   "background_color",
                   "background_brightness",
                   "diag",
-                  "mask_stretch",
-                  "background_stretch",
-                  "foreground_stretch",
-                  "mask",
-                  "foreground",
-                  "background",
                   "invert_mask",
                   "mask_cutoff"
                 ],
@@ -38198,7 +38150,7 @@
           "part": {
             "anyOf": [
               {
-                "description": "The setting in whose place the part is, such as mask",
+                "description": "What the effect calls it, such as mask",
                 "maxLength": 64,
                 "minLength": 1,
                 "type": "string"
@@ -39352,11 +39304,6 @@
             "description": "The other settings only matter while this switch is on.",
             "title": "X-ledfx-leads",
             "type": "boolean"
-          },
-          "x-ledfx-made-for-it-icon": {
-            "description": "The setting names a virtual, and you can offer to make one for it: a dummy device with this icon as its icon_name, and with the name of the virtual that has the effect, a hyphen and the name of the setting. LedFx then knows it as a helper (blender_helper).",
-            "title": "X-ledfx-made-for-it-icon",
-            "type": "string"
           },
           "x-ledfx-percent-of": {
             "anyOf": [
@@ -63883,7 +63830,7 @@
     },
     "/api/v2/virtuals/{virtual_id}/effect/parts/{part}": {
       "delete": {
-        "description": "A Blender without one, and without a virtual in its place, is dark.",
+        "description": "A Blender without one of its parts is dark.",
         "operationId": "delete_virtual_effect_part",
         "parameters": [
           {
@@ -64236,7 +64183,7 @@
         ]
       },
       "put": {
-        "description": "It takes the place of the part before it, and of a virtual that is chosen there:\nthat setting is empty then. The effect goes on, without a transition. Settings left\nout take their defaults. 422 for an effect that can't be a part (usable_as_part of\nGET /schemas/effect/{type}).",
+        "description": "It takes the place of the part before it. The effect goes on, without a transition.\nSettings left out take their defaults. 422 for an effect that can't be a part: any\nwith usable_as_part in GET /schemas/effect can, and those of\nGET /schemas/effect_part.",
         "operationId": "replace_virtual_effect_part",
         "parameters": [
           {
@@ -65547,7 +65494,7 @@
             "schema": {
               "anyOf": [
                 {
-                  "description": "The setting in whose place the part is, such as mask",
+                  "description": "What the effect calls it, such as mask",
                   "maxLength": 64,
                   "minLength": 1,
                   "type": "string"

@@ -120,9 +120,8 @@ def test_unbounded_text_is_capped() -> None:
     texter = variants("effect")["texter2d"]
     assert MaxLen(MAX_TEXT) in texter.model_fields["text"].metadata
     # A typed id (a NewType of str) is text too.
-    assert (
-        MaxLen(MAX_TEXT) in variants("effect")["blender"].model_fields["mask"].metadata
-    )
+    radial = variants("effect")["radial"]
+    assert MaxLen(MAX_TEXT) in radial.model_fields["source_virtual"].metadata
     with pytest.raises(ValidationError) as caught:
         texter.model_validate_json(json.dumps({"text": "x" * (MAX_TEXT + 1)}))
     assert caught.value.errors()[0]["type"] == "string_too_long"

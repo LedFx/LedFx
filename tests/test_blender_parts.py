@@ -1,5 +1,4 @@
-"""A Blender that runs effects of its own, its parts, in place of what other lights
-show."""
+"""The effects that a Blender runs itself, its parts (ledfx/effects/parts.py)."""
 
 import logging
 from collections.abc import Iterator
@@ -94,23 +93,6 @@ def test_a_blender_mixes_its_parts_in_the_same_frame(ledfx: MagicMock) -> None:
     assert np.all(frame(blender) == GREEN)
 
 
-def test_a_part_beside_what_another_light_shows(ledfx: MagicMock) -> None:
-    blender = with_plain_parts(ledfx)
-    foreground = blender.parts["foreground"]
-    bird = ledfx.virtuals.get("dj bird")
-    bird.assembled_frame = np.full((bird.pixel_count, 3), WHITE, dtype=float)
-
-    # The light wins, and the part rests meanwhile, but isn't lost.
-    blender.update_config({"foreground": "dj bird"})
-    assert np.all(frame(blender)[0] == WHITE)
-    assert not foreground.is_active
-    assert blender.parts["foreground"] is foreground
-
-    blender.update_config({"foreground": ""})
-    assert foreground.is_active
-    assert np.all(frame(blender) == RED)
-
-
 @pytest.mark.parametrize("name", Blender.PARTS)
 def test_a_blender_that_has_lost_a_picture_is_black(
     ledfx: MagicMock, caplog: pytest.LogCaptureFixture, name: str
@@ -123,17 +105,6 @@ def test_a_blender_that_has_lost_a_picture_is_black(
     assert not caplog.records  # nothing is wrong
     blender.put_part(name, plain(ledfx, "white"))
     assert np.any(frame(blender) != BLACK)
-
-
-def test_a_blender_waits_for_a_light_that_has_shown_nothing(ledfx: MagicMock) -> None:
-    blender = with_plain_parts(ledfx)
-    assert np.all(frame(blender) == RED)
-    bird = ledfx.virtuals.get("dj bird")
-    bird.assembled_frame = None
-    blender.update_config({"foreground": "dj bird"})
-    assert np.all(frame(blender) == BLACK)
-    bird.assembled_frame = np.full((bird.pixel_count, 3), WHITE, dtype=float)
-    assert np.all(frame(blender) == WHITE)
 
 
 def test_what_can_be_a_part(ledfx: MagicMock) -> None:
@@ -423,7 +394,10 @@ def test_the_picture_is_that_of_three_lights(
         pixels = shown.get_pixels()
         assert pixels is not None
         helper.assembled_frame = np.clip(pixels, 0, 255)
-    of_lights = frame(blender_on(ledfx, **settings, **{n: n for n in chosen})).copy()
+    blender = blender_on(ledfx, **settings)
+    for name in chosen:
+        blender.put_part(name, part(ledfx, "another_light", virtual_id=name))
+    of_lights = frame(blender).copy()
 
     blender = blender_on(ledfx, **settings)
     for name, (effect_type, of_part) in chosen.items():

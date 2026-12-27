@@ -931,7 +931,7 @@ export interface components {
          *     With part, watch what the virtual's effect runs itself there, such as the mask of a
          *     Blender: as it hangs on the wall, before the brightness of the virtual, and whether
          *     or not it is to be seen in the whole. There are no frames while the effect has no
-         *     such part, or shows another virtual in its place.
+         *     such part.
          */
         SubscribeVirtualPreview: {
             /**

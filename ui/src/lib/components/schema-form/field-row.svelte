@@ -57,8 +57,16 @@
 		'aria-describedby':
 			[field.help && `${uid}-help`, error && `${uid}-error`].filter(Boolean).join(' ') || undefined
 	} as const);
+	/** What "None" sends, where there is one. */
+	const empty = $derived(
+		field.nullable ? null : field.kind === 'reference' && !field.required ? '' : undefined
+	);
 	const canReset = $derived(
-		!field.readOnly && field.default !== undefined && !sameValue(value, field.default)
+		!field.readOnly &&
+			field.default !== undefined &&
+			!sameValue(value, field.default) &&
+			// "None" is in its list.
+			!(field.kind === 'reference' && field.default === empty)
 	);
 	const options = $derived.by(() => {
 		if (field.kind === 'reference') return sources[field.source];
@@ -70,10 +78,6 @@
 			help: optionHelp[option]
 		}));
 	});
-	/** What "None" sends, where there is one. */
-	const empty = $derived(
-		field.nullable ? null : field.kind === 'reference' && !field.required ? '' : undefined
-	);
 	const suggestions = $derived((field.kind === 'text' && field.suggestions) || []);
 	const text = $derived(value === null || value === undefined ? '' : [value].flat().join(', '));
 

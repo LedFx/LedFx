@@ -5,6 +5,7 @@ from pydantic.json_schema import JsonSchemaValue
 
 from ledfx.api import RestEndpoint
 from ledfx.api.jsonutil import dumps
+from ledfx.api.v1_blender import model_in_v1
 from ledfx.configuration.schema import CONFIG_SECTIONS, export_schema, registered
 from ledfx.devices import Device
 from ledfx.effects import Effect
@@ -41,7 +42,7 @@ def build_schemas() -> dict[str, JsonSchemaValue]:
 
 def _effect_entry(type_id: str, effect: type[Effect]) -> JsonSchemaValue:
     entry: JsonSchemaValue = {
-        "schema": export_schema(effect.config_model()),
+        "schema": export_schema(model_in_v1(effect)),
         "id": type_id,
         "name": effect.NAME,
         "category": effect.CATEGORY,

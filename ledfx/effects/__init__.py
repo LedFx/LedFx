@@ -344,8 +344,9 @@ class Effect(BaseRegistry):
     USES_MELBANK_RANGE = False
     # Whether the effect draws on the virtual's rows, so is made for a matrix
     USES_ROWS = False
-    # The settings in whose place it can run another effect (ledfx.effects.parts)
-    PARTS: ClassVar[tuple[str, ...]] = ()
+    # The effects that it can run itself (ledfx.effects.parts), by name, and what
+    # people read of each
+    PARTS: ClassVar[Mapping[str, InForms]] = {}
     # Those whose colors nobody sees: new colors for all lights leave them alone
     PARTS_WITHOUT_COLORS: ClassVar[tuple[str, ...]] = ()
     # Whether only another effect can run it, as a part, and no light itself
@@ -419,7 +420,7 @@ class Effect(BaseRegistry):
 
     @property
     def parts(self) -> "Mapping[str, Effect]":
-        """The effects that it runs itself, by the setting in whose place each is."""
+        """The effects that it runs itself, by their names in PARTS."""
         return {}
 
     def with_parts(self) -> "Iterator[tuple[str | None, Effect]]":

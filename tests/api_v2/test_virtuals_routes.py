@@ -26,6 +26,7 @@ from tests.test_utilities.virtuals_core import (
     FakeDevice,
     add_venue,
     add_virtual,
+    another_light,
     cfg,
     enter_safe_mode,
     running_core,
@@ -342,7 +343,8 @@ async def test_a_list_looks_for_the_helpers_of_blenders_once(
 ) -> None:
     core = core_of(v2_client)
     core.devices.get(IDS.strip).type = "dummy"
-    core.virtuals.set_effect(IDS.matrix, "blender", cfg({"mask": IDS.mirror}))
+    mask = {"mask": another_light(IDS.mirror)}
+    core.virtuals.set_effect(IDS.matrix, "blender", cfg({}), parts=mask)
     look = MagicMock(wraps=core.virtuals.blender_helpers)
     monkeypatch.setattr(core.virtuals, "blender_helpers", look)
     listed = await (await v2_client.get(V)).json()

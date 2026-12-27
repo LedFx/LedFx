@@ -22,9 +22,13 @@ from pydantic import ValidationError
 from pydantic.json_schema import JsonSchemaValue
 
 import ledfx.utils
+from ledfx.api.v1_blender import model_in_v1, settings_in_v1
 from ledfx.configuration.hubs import all_settings
 from ledfx.configuration.models import LedFxConfig
+from ledfx.configuration.plugin import PluginConfig
 from ledfx.configuration.store import ConfigStore
+from ledfx.effects import Effect
+from ledfx.utils import BaseRegistry
 from tests.configuration.model_schema import _registry_by_kind
 
 HERE = os.path.dirname(__file__)
@@ -59,10 +63,16 @@ def _plugin_entries(data: LedFxConfig) -> list[tuple[str, str, dict[str, object]
     entries = [("devices", e.type, all_settings(e, data) or {}) for e in data.devices]
     entries += [("integrations", e.type, e.config) for e in data.integrations]
     for virtual in data.virtuals:
-        if virtual.effect is not None:
-            entries.append(("effects", virtual.effect.type, virtual.effect.config))
-        entries += [("effects", e.type, e.config) for e in virtual.effects.values()]
+        entries += [
+            ("effects", e.type, settings_in_v1(e.type, e.config, e.parts))
+            for e in (virtual.effect, *virtual.effects.values())
+            if e is not None
+        ]
     return entries
+
+
+def _model_in_v1(cls: type[BaseRegistry]) -> type[PluginConfig]:
+    return model_in_v1(cls) if issubclass(cls, Effect) else cls.config_model()
 
 
 def render_config_dumps() -> dict[str, dict[str, str]]:
@@ -85,7 +95,7 @@ def render_config_dumps() -> dict[str, dict[str, str]]:
                 if cls is None:
                     continue
                 try:
-                    model = cls.config_model().model_validate(config)
+                    model = _model_in_v1(cls).model_validate(config)
                 except ValidationError:
                     continue  # stored but invalid: v1 never dumps it either
                 dumps.setdefault(f"{kind}:{plugin_type}", []).append(

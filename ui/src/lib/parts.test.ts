@@ -1,88 +1,70 @@
-import { expect, test, vi } from 'vitest';
-import type { Virtual } from './api/types';
+import { expect, test } from 'vitest';
+import type { Effect, Virtual } from './api/types';
 import type { Field } from './schema/fields';
-import { makePart, partOf } from './parts';
+import { lightShownBy, ownParts, partFrom, partOf } from './parts';
 
-const mask = { key: 'mask', label: 'Mask', kind: 'reference', source: 'virtuals' } as Field;
+const source = { key: 'source', label: 'Light', kind: 'reference', source: 'virtuals' } as Field;
 const speed = { key: 'speed', label: 'Speed', kind: 'number' } as Field;
-const light = (id: string, config?: object) =>
-	({ id, name: id, effect: config ? { type: 'mix', config } : null }) as unknown as Virtual;
+const MASK = { key: 'mask', label: 'Mask', help: 'It decides.' };
 
+/** "mix" runs its mask itself, "copy" shows another light. */
 function ledfx(virtuals: Virtual[], realOnes: string[] = []) {
 	return {
 		virtuals,
-		virtual: (id: string) => virtuals.find((each) => each.id === id),
 		devicesOf: ({ id }: Virtual) => [{ type: realOnes.includes(id) ? 'wled' : 'dummy' }],
-		effectFields: () => [mask, speed]
+		effectFields: (type: string) => (type === 'copy' ? [speed, source] : [speed]),
+		effectType: (type: string) => ({ parts: type === 'mix' ? [MASK] : [] })
 	} as unknown as Parameters<typeof partOf>[0];
 }
-const wall = light('wall', { mask: 'clouds', speed: 'clouds' });
-const clouds = light('clouds');
+const light = (id: string, effect: Effect | null = null) =>
+	({ id, name: id, effect }) as unknown as Virtual;
+const copy = (id: unknown): Effect => ({ type: 'copy', config: { source: id, speed: 'clouds' } });
+const mix = (mask: Effect | null): Effect => ({ type: 'mix', config: {}, parts: { mask } });
+const fire: Effect = { type: 'fire', config: {} };
+const clouds = light('clouds', fire);
 
 test('a part is the light that a setting names, and nothing else', () => {
+	const wall = light('wall', copy('clouds'));
 	const all = ledfx([wall, clouds]);
-	expect(partOf(all, wall, mask)).toEqual({
-		key: 'mask',
-		label: 'Mask',
+	expect(partOf(all, wall, 'source')).toEqual({
+		key: 'source',
+		label: 'Light',
+		isOwn: false,
 		light: clouds,
+		place: { light: 'clouds' },
+		effect: fire,
 		hasLeds: false,
 		alsoIn: []
 	});
-	expect(partOf(all, wall, speed)).toBeUndefined();
+	expect(partOf(all, wall, 'speed')).toBeUndefined();
+	expect(partOf(all, clouds, 'source')).toBeUndefined();
 	for (const id of ['', 'gone', 'wall', undefined]) {
-		expect(partOf(all, light('wall', { mask: id }), mask)).toBeUndefined();
+		expect(partFrom(all, wall, source, id)).toBeUndefined(); // chosen, and not saved yet
 	}
-	expect(partOf(all, wall, mask, 'gone')).toBeUndefined(); // chosen, and not saved yet
 });
 
-test('it says where else a change of it shows', () => {
-	const others = [light('stage', { mask: 'clouds' }), light('desk', { mask: 'wall' })];
-	const part = partOf(ledfx([wall, clouds, ...others], ['clouds']), wall, mask);
+test('a part is what the effect runs itself, also while it has none', () => {
+	const wall = light('wall', mix(fire));
+	const all = ledfx([wall]);
+	const own = { ...MASK, isOwn: true, light: wall, place: { light: 'wall', part: 'mask' } };
+	expect(ownParts(all, wall)).toMatchObject([{ ...own, effect: fire }]);
+	expect(partOf(all, wall, 'mask')).toMatchObject({ ...own, effect: fire });
+	expect(partOf(all, light('wall', mix(null)), 'mask')).toMatchObject({ effect: null });
+	expect(ownParts(all, clouds)).toEqual([]);
+	expect(ownParts(all, light('dark'))).toEqual([]);
+});
+
+test('it says where else a change of it shows, also inside another effect', () => {
+	const wall = light('wall', copy('clouds'));
+	const others = [light('stage', mix(copy('clouds'))), light('desk', mix(copy('wall')))];
+	const part = partOf(ledfx([wall, clouds, ...others], ['clouds']), wall, 'source');
 	expect(part).toMatchObject({ hasLeds: true, alsoIn: ['stage'] });
 });
 
-/** A light of 64 LEDs in 8 rows that needs a mask, beside others. */
-async function make(...others: Virtual[]) {
-	const of = {
-		...light('wall', {}),
-		name: 'Wall',
-		pixel_count: 64,
-		config: { rows: 8 }
-	} as Virtual;
-	const api = {
-		addDevice: vi.fn(async () => ({ id: 'device', light: 'made' })),
-		updateDevice: vi.fn(async () => {}),
-		updateVirtual: vi.fn(async () => [])
-	};
-	const virtuals = [of, ...others];
-	const namesOfLights = virtuals.map(({ name }) => name);
-	const all = { ...ledfx(virtuals), api, namesOfLights } as unknown as Parameters<
-		typeof makePart
-	>[0];
-	const id = await makePart(all, of, { ...mask, madeForItIcon: 'an-icon' });
-	expect(api.updateVirtual).toHaveBeenCalledWith(id, { config: { rows: 8 } });
-	return { id, ...api };
-}
-const helper = (id: string, name: string) =>
-	({ ...light(id), name, device_id: `of-${id}`, blender_helper: true }) as Virtual;
-
-test('a light that is made for a part is as large, and has a name that LedFx knows', async () => {
-	const { id, addDevice } = await make();
-	expect(id).toBe('made');
-	const config = { name: 'Wall-mask', icon_name: 'an-icon', pixel_count: 64 };
-	expect(addDevice).toHaveBeenCalledWith('dummy', config);
-});
-
-test('one that was left behind is used again, in the right size', async () => {
-	const { id, addDevice, updateDevice } = await make(helper('old', 'Wall-mask'));
-	expect(id).toBe('old');
-	expect(addDevice).not.toHaveBeenCalled();
-	expect(updateDevice).toHaveBeenCalledWith('of-old', { pixel_count: 64 });
-});
-
-test('one that another light still shows stays as it is', async () => {
-	const stage = light('stage', { mask: 'old' });
-	const { id, addDevice } = await make(helper('old', 'Wall-mask'), stage);
-	expect(id).toBe('made');
-	expect(addDevice).toHaveBeenCalledWith('dummy', expect.objectContaining({ name: 'Wall 2-mask' }));
+test('an effect that shows a light says which', () => {
+	const all = ledfx([clouds]);
+	expect(lightShownBy(all, copy('clouds'))).toBe(clouds);
+	expect(lightShownBy(all, copy(''))).toBeNull();
+	expect(lightShownBy(all, copy('gone'))).toBeNull();
+	expect(lightShownBy(all, fire)).toBeUndefined();
 });

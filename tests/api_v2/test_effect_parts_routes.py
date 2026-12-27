@@ -246,13 +246,10 @@ async def test_a_part_is_chosen(v2_client: Client) -> None:
     assert entry.effect.parts["mask"].type == "gradient"
 
 
-async def test_a_part_takes_the_place_of_a_light(v2_client: Client) -> None:
-    core = core_of(v2_client)
-    core.virtuals.patch_effect(MATRIX, cfg({"mask": BIRD}))
-    await v2_client.put(MASK, json=TEXT)
-    effect = await blender(v2_client)
-    assert effect["config"]["mask"] == ""
-    assert types(effect) == ONLY_A_MASK
+async def test_no_setting_of_a_blender_names_a_light(v2_client: Client) -> None:
+    resp = await v2_client.patch(EFFECT, json={"config": {"mask": BIRD}})
+    problem = await expect_problem(resp, 422, "validation")
+    assert problem["errors"][0]["loc"] == ["body", "config", "mask"]
 
 
 async def test_a_part_changes_some_settings(v2_client: Client) -> None:
@@ -471,6 +468,39 @@ async def test_a_scene_has_the_parts(v2_client: Client) -> None:
     assert not blender_on(core_of(v2_client)).parts
 
 
+@pytest.mark.parametrize("preset", ["Mine", "reset"])
+async def test_a_scene_that_leaves_its_preset_keeps_the_parts(
+    v2_client: Client, preset: str
+) -> None:
+    """A client that knows no parts sends other settings, and preset null. The parts are
+    those that the scene started until then: with a built-in preset, which has none,
+    those that the light had last."""
+    preset_id = preset
+    if preset == "Mine":
+        body: dict[str, object] = {"name": preset, "config": {}}
+        body["parts"] = {"mask": TEXT}
+        preset_id = (await (await v2_client.post(P, json=body)).json())["id"]
+    entry: dict[str, object] = {
+        "virtual_id": MATRIX,
+        "action": "activate",
+        "preset": {"type": "blender", "preset_id": preset_id},
+    }
+    resp = await v2_client.post(S, json={"name": "Party", "virtuals": [entry]})
+    assert resp.status == 201, await resp.text()
+    path = f"{S}/{(await resp.json())['id']}"
+
+    effect = {"type": "blender", "config": {"mask_cutoff": 0.5}}
+    entry = {**entry, "preset": None, "effect": effect}
+    resp = await v2_client.patch(path, json={"virtuals": [entry]})
+    assert resp.status == 200, await resp.text()
+
+    [changed] = (await resp.json())["virtuals"]
+    assert types(changed["effect"]) == ONLY_A_MASK
+    assert changed["effect"]["config"]["mask_cutoff"] == 0.5
+    assert (await v2_client.post(f"{path}/activate")).status == 200
+    assert types(await blender(v2_client)) == ONLY_A_MASK
+
+
 async def test_a_part_of_a_scene_has_its_place(v2_client: Client) -> None:
     effect = {"type": "blender", "config": {}, "parts": {"mask": {"type": "ghost"}}}
     entry = {"virtual_id": MATRIX, "action": "activate", "effect": effect}
@@ -518,12 +548,14 @@ async def test_a_part_shows_what_nobody_sees_in_the_mix(
     assert {header[-1]: rgb for header, rgb in frames}[2] == bytes([0, 0, 255]) * 64
 
 
+@pytest.mark.parametrize("grouping", [2, 3])
 async def test_a_part_has_as_many_pixels_as_the_light(
-    live: LiveClient, v2_client: Client
+    live: LiveClient, v2_client: Client, grouping: int
 ) -> None:
+    """Also when a group of LEDs goes beyond the end of a row."""
     core = core_of(v2_client)
     virtual = core.virtuals.get_or_raise(MATRIX)
-    core.virtuals.set_config(MATRIX, replace_model(virtual.config, grouping=2))
+    core.virtuals.set_config(MATRIX, replace_model(virtual.config, grouping=grouping))
     draw(core)
     sizes = []
     for ask_id, part in enumerate((None, "mask"), 1):

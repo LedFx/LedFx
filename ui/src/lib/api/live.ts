@@ -261,7 +261,7 @@ export class Live {
 		};
 		return 'light' in of
 			? this.#socket.open(
-					{ type: 'subscribe_virtual_preview', virtual_id: of.light, ...size },
+					{ type: 'subscribe_virtual_preview', virtual_id: of.light, part: of.part, ...size },
 					{ onMessage }
 				)
 			: this.#socket.open(

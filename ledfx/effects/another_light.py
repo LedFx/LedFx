@@ -4,6 +4,7 @@ from collections.abc import Callable
 from typing import TYPE_CHECKING, Annotated, ClassVar
 
 import numpy as np
+from numpy.typing import NDArray
 from PIL import Image
 from pydantic import Field
 
@@ -23,18 +24,30 @@ def picture_of(light: "Virtual") -> Image.Image | None:
     LEDs. None if it has shown nothing yet."""
     # Taken once, as the light can get another effect at any time.
     effect = light.active_effect
-    if light.draft is None and effect is not None and hasattr(effect, "matrix"):
+    is_plain = light.draft is None and not light.is_recolored
+    if is_plain and effect is not None and hasattr(effect, "matrix"):
         return effect.get_matrix()
     frame = light.undimmed_frame
-    if frame is None:
-        return None
+    return None if frame is None else _on_leds_of(light, frame)
+
+
+def _on_leds_of(light: "Virtual", drawn: NDArray[np.floating]) -> Image.Image | None:
+    """The picture that light makes of the pixels of its effect, which draws one for
+    each group of LEDs. None if they are from before the light got its size."""
     rows = light.config.rows
     columns = light.pixel_count // rows
-    # An effect draws one pixel for each group of the light's.
-    pixels = np.repeat(frame, light.group_size, axis=0)
+    pixels = np.repeat(drawn, light.group_size, axis=0)
     if columns == 0 or len(pixels) < rows * columns:
-        return None  # the frame is from before the light got its size
+        return None
     return image_of(pixels, rows, columns)
+
+
+def with_every_led(light: "Virtual", picture: Image.Image) -> Image.Image:
+    """A picture of light, also if its effect drew it with one pixel for each group."""
+    if light.group_size == 1 or picture.width == light.pixel_count // light.config.rows:
+        return picture
+    drawn = np.asarray(picture.convert("RGB"), dtype=float).reshape(-1, 3)
+    return _on_leds_of(light, drawn) or picture
 
 
 def stretched(picture: Image.Image, size: tuple[int, int]) -> Image.Image:
@@ -109,6 +122,8 @@ class AnotherLight(Effect):
         config = self.config
         light = self._ledfx.virtuals.get(config.virtual_id)
         picture = None if light is None else picture_of(light)
-        if picture is None:
+        if light is None or picture is None:
             return None
+        if config.fit == "tile" and picture.size != (columns, rows):
+            picture = with_every_led(light, picture)
         return fitted(picture, config.fit, rows, columns)
