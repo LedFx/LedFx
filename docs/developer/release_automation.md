@@ -42,6 +42,44 @@ To put the release off, convert the PR back to a draft. Other pull requests run
 CI as drafts too, and once more when they are marked ready: GitHub looks for
 `CI passed` only in the newest run on the commit.
 
+## Release a candidate
+
+A candidate, such as `3.0.0rc1`, lets people try a version before it is final. release-please can't
+make one: it reads `3.0.0rc1` as `3.0.0`. So an admin makes it by hand, and the release PR
+stays as it is. Take a commit of main that has passed the full CI, and change nothing but the version:
+
+```bash
+git fetch origin
+git switch -c candidate/3.0.0rc1 origin/main
+uv version --no-sync 3.0.0rc1
+sed -i 's/^PROJECT_VERSION = "[^"]*"/PROJECT_VERSION = "3.0.0rc1"/' ledfx/consts.py
+git commit -am "chore: release 3.0.0rc1"
+git tag v3.0.0rc1
+python3 .github/scripts/release_commit.py v3.0.0rc1
+```
+
+The last command is the check that the tag run makes too. It refuses a tag whose commit is neither
+on main nor on a maintenance branch, `release/*`. Only a candidate may be beside main, with nothing
+changed but the version in `pyproject.toml`, `ledfx/consts.py` and `uv.lock`. It guards against
+mistakes, not against an admin: a tag brings its own copy of the workflow and of the check.
+
+Write the notes into a file, with what to try and what may go wrong. Then push the tag, and make the
+draft that release-please would make for a final release:
+
+```bash
+git push origin v3.0.0rc1
+gh release create v3.0.0rc1 --repo LedFx/LedFx --verify-tag --draft --prerelease \
+  --title v3.0.0rc1 --notes-file notes.md
+```
+
+The tag run then builds and tests everything, and waits for the approval, as for every release. The
+candidate goes to GitHub as a prerelease, to PyPI, and to both Docker registries, where `latest`
+stays. On Discord it gets one message in the thread for candidates.
+
+For the next candidate, start again from main. The branch isn't merged.
+
+## What CI runs
+
 Pull requests run the macOS jobs only when they change macOS packaging,
 macOS-only code, `ci.yml` or a dependency with a macOS wheel or macOS code,
 because GitHub's macOS runners are scarce. The merge queue and main leave jobs
@@ -125,6 +163,8 @@ These are secrets of the organization:
 secrets.
 
 The repository variable `OPENROUTER_MODEL` chooses another model than `openrouter/auto`.
+`DISCORD_CANDIDATES_THREAD` is the id of the Discord thread for candidates. Make that thread once, in
+the channel of `DISCORD_RELEASETHREAD_WEBHOOK`. To copy its id, turn on Discord's developer mode.
 Docker Hub's login, `DOCKERHUB_USERNAME` and `DOCKERHUB_TOKEN`, is in the repository's secrets.
 
 PyPI has no token: its Trusted Publishing trusts the workflow `ci.yml` of `LedFx/LedFx` in the
@@ -221,6 +261,10 @@ and at the [command](https://cli.github.com/manual/gh_attestation_verify).
 in several messages if it is long. Then it asks OpenRouter for the highlights, and posts them as the
 announcement with links to the release and the thread. If OpenRouter fails, the announcement has a
 fixed text. The messages can't ping anybody.
+
+A candidate gets one short message instead, in the thread that `DISCORD_CANDIDATES_THREAD` names: that
+it is for testing, to export the settings first, and where to download it and to report faults. If the
+variable is missing, the workflow fails and nothing is sent. Set it, and retry as below.
 
 What was delivered is kept on the branch `automation/release-notifications`, in
 `releases/<GitHub-release-id>.json`: ids, hashes, the text of the announcement and the progress, but
