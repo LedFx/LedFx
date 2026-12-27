@@ -968,7 +968,7 @@ class TestSchemaValidation:
             BroadcastData.model_validate(invalid_data)
 
     def test_broadcast_schema_prevents_extra_fields(self):
-        """Test BroadcastData rejects extra fields (PREVENT_EXTRA)"""
+        """Test BroadcastData rejects extra fields"""
         invalid_data = {
             "broadcast_type": "custom",
             "target": {"mode": "all"},

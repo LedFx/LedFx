@@ -30,6 +30,9 @@ Use bus 0 on every model before the Raspberry Pi 5. Bus 1 pauses after every
 
 ## Setup
 
+[LedFx as you install it on any Raspberry Pi](../installing.md#raspberry-pi-installation) has all it
+needs for this.
+
 1. Turn SPI on: run `sudo raspi-config`, then choose **Interface Options**
    and **SPI**. For bus 1, add `dtoverlay=spi1-1cs` to
    `/boot/firmware/config.txt` instead, and restart the Pi.
@@ -39,35 +42,19 @@ Use bus 0 on every model before the Raspberry Pi 5. Bus 1 pauses after every
    $ sudo usermod -aG spi $USER
    ```
 
-3. Install the [packages for a Raspberry Pi and uv](../installing.md#raspberry-pi-installation). Then
-   install LedFx with the `spi` extra. This also adds it to a LedFx that you
-   installed with uv before:
-
-   ``` console
-   $ uv tool install --python 3.12 'ledfx[spi]'
-   ```
-
-   Did you install LedFx with [our script](../installing.md#with-the-32-bit-raspberry-pi-os), as for the
-   32-bit Raspberry Pi OS? Then run this instead. The script's **Update** keeps it:
-
-   ``` console
-   $ ~/.ledfx/bin/python -m pip install 'ledfx[spi]'
-   ```
-
-4. On a Raspberry Pi 3 or Zero 2, add `core_freq=250` to
+3. On a Raspberry Pi 3 or Zero 2, add `core_freq=250` to
    `/boot/firmware/config.txt`. On a Raspberry Pi 4, add `core_freq=500` and
    `core_freq_min=500`. Then restart the Pi. Without these settings the SPI
    clock changes with the load on the Pi, and the strip shows wrong colors. A
    Raspberry Pi 5 needs nothing.
-5. In LedFx, add a device of the type **Raspberry Pi SPI (WS281x)**. Each SPI
+4. In LedFx, add a device of the type **Raspberry Pi SPI (WS281x)**. Each SPI
    bus drives one strip: a second device on the same bus stays offline.
 
 If the device stays offline, LedFx says which of these steps is missing. After
-steps 2 and 3, restart LedFx. SPI turned on later is found by itself, within a
+step 2, restart LedFx. SPI turned on later is found by itself, within a
 minute.
 
-In Docker the `spidev` package is already there. Give the container the bus
-and the group: `--device /dev/spidev0.0 --group-add $(getent group spi | cut -d: -f3)`.
+In Docker, give the container the bus and the group: `--device /dev/spidev0.0 --group-add $(getent group spi | cut -d: -f3)`.
 For bus 1, the device is `/dev/spidev1.0`.
 
 ## Settings
@@ -94,6 +81,7 @@ Linux sends at most 4096 bytes over SPI without a pause: 341 RGB LEDs, or 256
 RGBW LEDs. On a longer strip the LEDs after that can flicker, and LedFx warns
 about it in the log. To send up to 2730 RGB or 2048 RGBW LEDs, add
 `spidev.bufsiz=32768` to the end of the line in
-`/boot/firmware/cmdline.txt`, and restart the Pi. No setting helps a strip of
-more than 5461 RGB or 4095 RGBW LEDs: `spidev` never sends more than 65535
-bytes without a pause.
+`/boot/firmware/cmdline.txt`, and restart the Pi. For a longer strip,
+take a larger number: 12 bytes for each RGB LED, 16 for each RGBW LED. A
+Raspberry Pi before the 5 pauses after 65532 bytes all the same (5461 RGB or
+4095 RGBW LEDs), and LedFx doesn't warn about that.

@@ -53,7 +53,7 @@ class EntryJson(TypedDict):
 class SceneJson(TypedDict):
     id: str
     name: str
-    image: str
+    image: str | None
     tags: list[str]
     active: bool
     virtuals: list[EntryJson]
@@ -266,7 +266,11 @@ async def test_a_change_keeps_what_v2_does_not_show(v2_client: Client) -> None:
     assert resp.status == 200, await resp.text()
 
     scene = _stored(v2_client, PARTY)
-    assert (scene.name, scene.scene_image, scene.scene_tags) == ("Gala", "x.png", None)
+    assert (scene.name, scene.scene_image, scene.scene_tags) == (
+        "Gala",
+        "image:x.png",
+        None,
+    )
     assert scene.scene_midiactivate == "note 60"
     assert scene.scene_puturl == "http://example.invalid/hook"
     assert scene.scene_payload == "{}"
@@ -279,7 +283,7 @@ async def test_a_change_keeps_what_v2_does_not_show(v2_client: Client) -> None:
 async def test_tags_are_a_list(
     v2_client: Client, stored: str | None, shown: list[str]
 ) -> None:
-    """v1 and the classic page have them in one text, with commas."""
+    """v1 and the page of LedFx 2 have them in one text, with commas."""
     _stored(v2_client, PARTY).scene_tags = stored
     assert (await _get(v2_client, PARTY))["tags"] == shown
 
@@ -309,7 +313,7 @@ async def test_tags_that_api_v1_took_stay_when_something_else_changes(
 async def test_tags_are_trimmed_beside_a_setting_that_v2_would_refuse(
     v2_client: Client,
 ) -> None:
-    _stored(v2_client, PARTY).scene_image = "x" * 100_000
+    _stored(v2_client, PARTY).scene_image = f"image:{'x' * 3000}.png"
     await _change(v2_client, PARTY, tags=[" late night "])
     assert _stored(v2_client, PARTY).scene_tags == "late night"
 
@@ -324,6 +328,77 @@ async def test_a_tag_that_the_list_cannot_hold_is_refused(
     assert _stored(v2_client, PARTY).scene_tags == "a,b"
 
 
+@pytest.mark.parametrize(
+    ("stored", "shown"),
+    [
+        ("image:file:///my cat.png", "my cat.png"),
+        ("image: icons/led.png", "icons/led.png"),
+        ("image:builtin://skull.gif", "builtin://skull.gif"),
+        ("image:https://example.com/a?id=1", "https://example.com/a?id=1"),
+        ("parties/cat.webp", "parties/cat.webp"),
+        ("https://example.com/cat", "https://example.com/cat"),
+        # The names of icons
+        ("Wallpaper", None),
+        ("mdi:party-popper", None),
+        ("yz:logo2", None),
+        ("", None),
+    ],
+)
+async def test_the_image_is_a_picture_or_null(
+    v2_client: Client, stored: str, shown: str | None
+) -> None:
+    """The page of LedFx 2 can also show an icon, and writes a picture as image:…"""
+    _stored(v2_client, PARTY).scene_image = stored
+    assert (await _get(v2_client, PARTY))["image"] == shown
+
+    await _change(v2_client, PARTY, name="Ball")
+    await _change(v2_client, PARTY, image=shown)
+    assert _stored(v2_client, PARTY).scene_image == stored
+
+
+@pytest.mark.parametrize(
+    ("stored", "shown"),
+    [
+        ("image:../cat.png", "../cat.png"),
+        ("image:image:cat.png", "image:cat.png"),
+        (f"image:{'x' * 3000}.png", f"{'x' * 3000}.png"),
+    ],
+)
+async def test_an_image_that_api_v1_took_stays_when_something_else_changes(
+    v2_client: Client, stored: str, shown: str
+) -> None:
+    _stored(v2_client, PARTY).scene_image = stored
+    changed = await _change(v2_client, PARTY, name="Ball")
+    assert (changed["name"], changed["image"]) == ("Ball", shown)
+    assert _stored(v2_client, PARTY).scene_image == stored
+
+
+async def test_an_image_is_stored_as_ledfx_2s_page_reads_it(
+    v2_client: Client,
+) -> None:
+    for image, stored in (
+        ("my cat.png", "image:my cat.png"),
+        ("builtin://skull.gif", "image:builtin://skull.gif"),
+        ("https://example.com/cat", "image:https://example.com/cat"),
+        (None, "Wallpaper"),
+    ):
+        assert (await _change(v2_client, PARTY, image=image))["image"] == image
+        assert _stored(v2_client, PARTY).scene_image == stored
+
+
+@pytest.mark.parametrize(
+    "image",
+    ["Wallpaper", "mdi:party-popper", "", "image:x.png", "file:///x.png", "a/../x.png"],
+)
+async def test_an_image_that_is_no_picture_is_refused(
+    v2_client: Client, image: str
+) -> None:
+    resp = await v2_client.patch(f"{S}/{PARTY}", json={"image": image})
+    problem = await expect_problem(resp, 422, "validation")
+    assert problem["errors"][0]["loc"] == ["body", "image"]
+    assert _stored(v2_client, PARTY).scene_image == "cake.png"
+
+
 async def test_a_name_in_use_is_a_conflict(v2_client: Client) -> None:
     renamed = await v2_client.patch(f"{S}/{PARTY}", json={"name": "EVERY"})
     await expect_problem(renamed, 409, "conflict")
@@ -331,6 +406,42 @@ async def test_a_name_in_use_is_a_conflict(v2_client: Client) -> None:
     await expect_problem(created, 409, "conflict")
     assert _stored(v2_client, PARTY).name == "Party"
     assert len(core_of(v2_client).config.scenes) == 2
+
+
+@pytest.mark.parametrize(
+    ("change", "loc", "type_"),
+    [
+        *(
+            (
+                {"effect": {"type": "rainbow", "config": config}},
+                ["effect", "config"],
+                "model_type",
+            )
+            for config in (None, 5, "x", ["x"])
+        ),
+        ({"effect": {"config": {}}}, ["effect", "type"], "missing"),
+        ({"effect": 5}, ["effect"], "model_type"),
+        ({"preset": {"type": "rainbow"}}, ["preset", "preset_id"], "missing"),
+        ({"activate": 1}, ["activate"], "extra_forbidden"),
+        ({"virtual_id": 5}, ["virtual_id"], "string_type"),
+        ({"action": "stop", "effect": None}, ["effect"], "extra_forbidden"),
+        ({"action": "nosuch"}, [], "union_tag_invalid"),
+    ],
+)
+async def test_what_is_wrong_in_an_entry_has_its_place_in_it(
+    v2_client: Client, change: dict[str, object], loc: list[str], type_: str
+) -> None:
+    entry = {"virtual_id": IDS.bird, "action": "activate", "effect": RED, **change}
+    for method, path, body in (
+        ("POST", S, {"name": "New", "virtuals": [entry]}),
+        ("PATCH", f"{S}/{PARTY}", {"virtuals": [entry]}),
+    ):
+        resp = await v2_client.request(method, path, json=body)
+        problem = await expect_problem(resp, 422, "validation")
+        [error] = problem["errors"]
+        assert (error["loc"], error["type"]) == (["body", "virtuals", 0, *loc], type_)
+        if type_ == "model_type":
+            assert error["msg"] == "Input should be an object"
 
 
 async def test_an_entry_can_have_settings_of_its_own(v2_client: Client) -> None:
@@ -431,7 +542,7 @@ async def test_create_saves_the_current_look(v2_client: Client) -> None:
     created: SceneJson = await resp.json()
     assert resp.headers["Location"] == f"{S}/{created['id']}"
     assert (created["image"], created["tags"], created["active"]) == (
-        "Wallpaper",
+        None,
         [],
         True,
     )

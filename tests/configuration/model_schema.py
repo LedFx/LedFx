@@ -61,8 +61,41 @@ def render_model_schemas() -> dict[str, JsonSchemaValue]:
     }
 
 
-def write_model_snapshot() -> None:
+def write_model_snapshot(schemas: dict[str, JsonSchemaValue] | None = None) -> None:
     with open(MODEL_SNAPSHOT, "w", encoding="utf-8") as file:
         # No sort_keys: property order is part of what the snapshot pins.
-        json.dump(render_model_schemas(), file, indent=1)
+        json.dump(schemas or render_model_schemas(), file, indent=1)
         file.write("\n")
+
+
+def _without_v2(schema: object) -> object:
+    if isinstance(schema, dict):
+        return {
+            key: _without_v2(value)
+            for key, value in schema.items()
+            if key != "x-ledfx-v2"
+        }
+    if isinstance(schema, list):
+        return [_without_v2(value) for value in schema]
+    return schema
+
+
+def with_v2_renewed(
+    recorded: dict[str, JsonSchemaValue], current: dict[str, JsonSchemaValue]
+) -> dict[str, JsonSchemaValue]:
+    """recorded, with what only API v2 shows, such as titles and help, as it is now.
+    A plugin that also changed in what v1 shows stays as it is, for a person to look
+    at. json.dumps, because the order of the settings counts too."""
+    return {
+        key: current[key]
+        if key in current
+        and json.dumps(_without_v2(current[key])) == json.dumps(_without_v2(schema))
+        else schema
+        for key, schema in recorded.items()
+    }
+
+
+if __name__ == "__main__":
+    with open(MODEL_SNAPSHOT, encoding="utf-8") as snapshot:
+        recorded: dict[str, JsonSchemaValue] = json.load(snapshot)
+    write_model_snapshot(with_v2_renewed(recorded, render_model_schemas()))

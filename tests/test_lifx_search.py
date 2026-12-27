@@ -5,7 +5,8 @@ what a search asks and reports."""
 import asyncio
 import logging
 from collections.abc import AsyncIterator, Awaitable, Callable
-from dataclasses import replace
+from dataclasses import dataclass, field, replace
+from functools import partial
 from ipaddress import IPv6Address
 from unittest.mock import AsyncMock, MagicMock, patch
 
@@ -21,11 +22,11 @@ from ledfx.lifx_discovery import (
     FoundLIFX,
     LifxSearch,
     Method,
-    Scan,
     SeenLifx,
     find_lifx_devices,
 )
 from ledfx.mdns import Mdns
+from ledfx.udp_search import ask_through
 from tests import conftest
 from tests.test_utilities.device_context import context_of_core
 from tests.test_utilities.device_core import core_with_devices
@@ -35,7 +36,9 @@ from tests.test_utilities.fake_lifx_network import (
     Light,
     MatrixLight,
     announced,
+    service_reply,
 )
+from tests.test_utilities.skipping_loop import run_skipping
 
 # Every address is loopback: no test here may reach a device.
 LAMP = Light("d073d5000001", "127.0.0.2", "Lamp")
@@ -125,10 +128,8 @@ async def test_a_device_is_closed_when_its_scan_is_cancelled(cancelled_in: str) 
 
 @pytest.fixture
 async def core(monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[MagicMock]:
-    settings: dict[str, object] = {
-        "lifx_broadcast_address": "127.0.0.255",
-        "lifx_discovery_timeout": 1,
-    }
+    monkeypatch.setattr(lifx_discovery, "BROADCAST_SEARCH_S", 1)
+    settings: dict[str, object] = {"lifx_broadcast_address": "127.0.0.255"}
     async with core_with_devices(monkeypatch, settings) as fake:
         yield fake
 
@@ -309,7 +310,7 @@ async def test_a_device_is_asked_at_the_port_it_announces(
 async def test_mdns_listens_no_longer_than_it_has_to(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """The broadcast's half goes on for as long as the settings say."""
+    """The broadcast's half goes on for as long as v1 is told."""
     FakeLifxNetwork(by_broadcast=[]).install(monkeypatch, lifx_discovery)
     monkeypatch.setattr(lifx_discovery, "LIFX_MDNS_SEARCH_S", 0.01)
     search = LifxSearch(MDNS, serial_of).run(("mdns",), 60, "127.0.0.1")
@@ -388,11 +389,81 @@ async def test_each_found_device_can_be_added_by_the_name_it_comes_with(
     }
 
 
-async def test_a_search_takes_as_long_as_the_settings_say(core: MagicMock) -> None:
-    core.config.lifx_discovery_timeout = 7
-    with patch.object(LifxSearch, "run", AsyncMock(return_value=[Scan("udp")])) as run:
-        await find_lifx_devices(core, [])
-    run.assert_awaited_once_with(("mdns", "udp"), 7, "127.0.0.255")
+@dataclass
+class SearchInTime:
+    """What a search found, and the seconds that passed until each and until its end."""
+
+    found_after: dict[str, float] = field(default_factory=dict[str, float])
+    ended_after: float = 0
+
+
+def search_in_time(
+    monkeypatch: pytest.MonkeyPatch,
+    answers_after: dict[str, float],
+    asking_takes: float = 0,
+) -> SearchInTime:
+    """Search among lamps that answer the broadcast after so many seconds, by their
+    labels. Each then takes asking_takes seconds to say who it is."""
+    lamps = {
+        f"127.0.1.{n}": Light(f"d073d50001{n:02x}", f"127.0.1.{n}", label)
+        for n, label in enumerate(answers_after, start=1)
+    }
+    waiting = [
+        (after, service_reply(lamp), lamp.ip)
+        for after, lamp in zip(answers_after.values(), lamps.values(), strict=True)
+    ]
+
+    async def next_packet() -> tuple[bytes, str]:
+        await asyncio.sleep(0)  # as read_packet
+        if not waiting:
+            await asyncio.Event().wait()
+        after, packet, ip = waiting[0]
+        await asyncio.sleep(max(0, after - asyncio.get_running_loop().time()))
+        del waiting[0]
+        return packet, ip
+
+    async def find_by_ip(ip: str, port: int) -> FakeBulb:
+        await asyncio.sleep(asking_takes)
+        return lamps[ip]
+
+    FakeLifxNetwork(by_broadcast=[]).install(monkeypatch, lifx_discovery)
+    ask_here = partial(ask_through, MagicMock(), next_packet)
+    monkeypatch.setattr(lifx_discovery, "ask_the_network", ask_here)
+    monkeypatch.setattr(lifx_discovery, "find_by_ip", find_by_ip)
+    result = SearchInTime()
+
+    class Found(list[FoundLIFX]):
+        @override
+        def append(self, lamp: FoundLIFX) -> None:
+            super().append(lamp)
+            result.found_after[lamp.name] = asyncio.get_running_loop().time()
+
+    async def search() -> None:
+        # A new config has 30 seconds, which only v1 waits.
+        async with core_with_devices(monkeypatch) as core:
+            await find_lifx_devices(core, Found())
+            result.ended_after = asyncio.get_running_loop().time()
+
+    run_skipping(search())
+    return result
+
+
+@pytest.mark.parametrize("answers_after", [{}, {"At once": 0.0}, {"Slow": 3.0}])
+def test_a_search_shows_each_as_it_answers_and_ends_after_five_seconds(
+    monkeypatch: pytest.MonkeyPatch, answers_after: dict[str, float]
+) -> None:
+    search = search_in_time(monkeypatch, answers_after)
+    assert search.found_after == pytest.approx(answers_after, abs=0.01)
+    assert search.ended_after == pytest.approx(5, abs=0.01)
+
+
+def test_each_that_answered_is_asked_also_when_that_takes_longer_than_the_search(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    lamps = {f"Lamp {n}": 0.0 for n in range(20)}
+    search = search_in_time(monkeypatch, lamps, asking_takes=0.3)
+    assert search.found_after.keys() == lamps.keys()
+    assert search.ended_after == pytest.approx(20 * 0.3, abs=0.01)
 
 
 async def test_a_fault_of_ledfx_is_not_blamed_on_the_network(core: MagicMock) -> None:

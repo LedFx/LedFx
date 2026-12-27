@@ -19,7 +19,7 @@ def get_ledfx_audio_configs():
     except Exception:  # noqa: BLE001
         pytest.fail("Unable to get Schema from LedFx.")
     schema = response.json()
-    # drop any keys that are not in config_keys_to_test
+    # drop any keys that are not in CONFIG_KEYS_TO_TEST
     schema = {k: v for k, v in schema.items() if k in CONFIG_KEYS_TO_TEST}
 
     execution_order = 1  # Start execution order from 1

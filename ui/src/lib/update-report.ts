@@ -54,6 +54,8 @@ export function findingsOf(
 						? m.update_report_same_gradient({ subject, name: value })
 						: m.update_report_another_gradient({ subject })
 				};
+			case 'dark_when_a_light_stops':
+				return { text: m.update_report_dark_when_a_light_stops() };
 			default:
 				return { text: m.update_report_other({ subject, reason }), light };
 		}

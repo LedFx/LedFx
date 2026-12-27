@@ -29,6 +29,9 @@ from tests.test_utilities.consts import BASE_PORT
 
 HOST = "ledfx.example.com:8888"
 
+# Websites that LedFx 2 let in without an entry in allowed_origins.
+TRUSTED_BY_LEDFX_2 = ("https://ledfx.stream", "https://yeonv.github.io")
+
 Client = TestClient[web.Request, web.Application]
 
 
@@ -65,9 +68,6 @@ Client = TestClient[web.Request, web.Application]
         ("http://ledfx.fritz.box:8888", HOST),
         ("http://ledfx.internal", HOST),
         ("http://app.localhost:5173", HOST),
-        # hosted frontends
-        ("https://ledfx.stream", HOST),
-        ("https://yeonv.github.io", HOST),
         # Electron desktop client WebSocket
         ("file://", HOST),
     ],
@@ -91,10 +91,8 @@ def test_allowed(origin, host):
         "http://ledfx.lan.evil.example",
         "http://evil-fritz.box",
         "http://evil.box",
-        "http://ledfx.stream",
-        "https://ledfx.stream:8443",
         "https://my.ledfx.app",
-        "https://studio.ledfx.stream",
+        *TRUSTED_BY_LEDFX_2,
         "null",
         # malformed or not a serialized origin
         "",
@@ -238,15 +236,18 @@ async def client():
         yield test_client
 
 
+@pytest.mark.parametrize("origin", [EVIL, *TRUSTED_BY_LEDFX_2])
 @pytest.mark.parametrize("method", ["POST", "PUT", "DELETE", "PATCH"])
-async def test_unsafe_method_from_disallowed_origin_is_rejected(client, method):
-    resp = await client.request(method, "/api/thing", headers={"Origin": EVIL})
+async def test_unsafe_method_from_disallowed_origin_is_rejected(
+    client: Client, method: str, origin: str
+) -> None:
+    resp = await client.request(method, "/api/thing", headers={"Origin": origin})
     assert resp.status == 403
     assert await resp.json() == {
         "status": "failed",
         "payload": {
             "type": "error",
-            "reason": f"Origin not allowed: {EVIL}. "
+            "reason": f"Origin not allowed: {origin}. "
             "Add it to allowed_origins in the LedFx config.",
         },
     }
@@ -327,7 +328,7 @@ async def test_websocket_allowed(client, origin):
         assert await ws.receive_str() == "hello"
 
 
-@pytest.mark.parametrize("origin", [EVIL, "null"])
+@pytest.mark.parametrize("origin", [EVIL, "null", *TRUSTED_BY_LEDFX_2])
 async def test_websocket_from_disallowed_origin_is_rejected(client, origin):
     with pytest.raises(aiohttp.WSServerHandshakeError) as err:
         await client.ws_connect("/api/websocket", headers={"Origin": origin})

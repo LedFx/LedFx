@@ -24,6 +24,7 @@ from ledfx.configuration.models import Scene as StoredScene
 from ledfx.configuration.models import replace_model
 from ledfx.errors import NotFound, ensure_writable
 from ledfx.events import Resource
+from ledfx.images import image_of, picture_of
 
 if TYPE_CHECKING:
     from ledfx.core import LedFxCore
@@ -83,7 +84,7 @@ async def create_scene(body: SceneCreate, ledfx: LedFxDep) -> Scene:
     scene_id = ledfx.scenes.create(
         StoredScene(
             name=body.name,
-            scene_image=body.image,
+            scene_image=image_of(body.image),
             scene_tags=stored_tags(body.tags),
             virtuals=virtuals,
         )
@@ -120,7 +121,11 @@ async def update_scene(
     changed = replace_model(
         scene,
         name=update.name,
-        scene_image=update.image,
+        scene_image=(
+            scene.scene_image  # an icon stays when null is sent back
+            if update.image == picture_of(scene.scene_image)
+            else image_of(update.image)
+        ),
         scene_tags=(
             stored_tags(update.tags) if ("tags",) in body.changed else scene.scene_tags
         ),

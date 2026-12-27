@@ -230,7 +230,6 @@ class E131Device(AddressLookupDevice[ConnectionlessOutput[E131Output]]):
 
     def __init__(self, context: DeviceContext, config: Config) -> None:
         super().__init__(context, config)
-        self._device_type = "e131"
         self._set_channel_layout()
 
     def _set_channel_layout(self) -> None:

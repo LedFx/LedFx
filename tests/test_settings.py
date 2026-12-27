@@ -114,6 +114,17 @@ async def test_import_replaces_everything_and_restarts(core: MagicMock) -> None:
     core.loop.call_soon_threadsafe.assert_called_once_with(core.stop, 4)
 
 
+@pytest.mark.parametrize(("version", "is_on"), [(16, True), (17, False)])
+async def test_an_import_from_before_lights_went_dark_is_an_update(
+    core: MagicMock, version: int, is_on: bool
+) -> None:
+    await core.settings.import_config(
+        {"schema_version": version, "flush_on_deactivate": False},
+        take_access_settings=False,
+    )
+    assert core.config.flush_on_deactivate is is_on
+
+
 @pytest.mark.parametrize(
     ("raw", "why"),
     [
@@ -352,18 +363,10 @@ async def test_reset_brings_the_defaults_back_and_restarts(core: MagicMock) -> N
     core.loop.call_soon_threadsafe.assert_called_once_with(core.stop, 4)
 
 
-async def test_lights_go_dark_when_they_stop_after_a_reset_but_not_after_an_import(
-    core: MagicMock,
-) -> None:
-    """A reset starts anew. A file from before the setting was on keeps it off."""
-    folder = core.config_store.config_dir
-
+async def test_lights_go_dark_when_they_stop_after_a_reset(core: MagicMock) -> None:
+    core.settings.update({"flush_on_deactivate": False})
     await core.settings.reset()
-    assert ConfigStore.load(folder).data.flush_on_deactivate is True
-
-    file: dict[str, object] = {"schema_version": 1, "devices": [], "virtuals": []}
-    await core.settings.import_config(file, take_access_settings=False)
-    assert ConfigStore.load(folder).data.flush_on_deactivate is False
+    assert ConfigStore.load(core.config_store.config_dir).data.flush_on_deactivate
 
 
 @pytest.mark.parametrize("broken", ["backup", "_write"])

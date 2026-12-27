@@ -60,14 +60,16 @@ export function readIntegration(integration: Shown | NotLoaded): Integration {
 		config: { ...shown?.config },
 		secrets: shown?.secrets_set ?? [],
 		isDeskPaused: shown?.dmx_paused ?? undefined,
-		wleds: shown?.devices?.map(({ device_id, state, reason, changes, lit_by_ledfx, set_up_job_id }) => ({
-			id: device_id as DeviceId,
-			state,
-			reason,
-			changes,
-			isLit: lit_by_ledfx,
-			setUpJob: set_up_job_id ?? undefined
-		}))
+		wleds: shown?.devices?.map(
+			({ device_id, state, reason, changes, lit_by_ledfx, set_up_job_id }) => ({
+				id: device_id as DeviceId,
+				state,
+				reason,
+				changes,
+				isLit: lit_by_ledfx,
+				setUpJob: set_up_job_id ?? undefined
+			})
+		)
 	};
 }
 
@@ -79,9 +81,7 @@ export async function getIntegrations(): Promise<Integration[]> {
 }
 
 /** An MQTT broker, or a Home Assistant, which doesn't say which broker it uses. */
-export type FoundBroker = components['schemas'][
-	| 'FoundBroker'
-	| 'FoundHomeAssistant'];
+export type FoundBroker = components['schemas']['FoundBroker' | 'FoundHomeAssistant'];
 
 /** Searches the network, and adds nothing. tell: gets all that were found so far. */
 export async function findBrokers(
@@ -152,10 +152,7 @@ export const setDeskPaused = (id: IntegrationId, dmx_paused: boolean) => change(
  * Changes what a WLED needs to follow the sound, and restarts it. That goes on after this resolves,
  * for minutes with some: `setUpJob` says which job does it.
  */
-export async function setUpWled(
-	integration_id: IntegrationId,
-	device_id: DeviceId
-): Promise<void> {
+export async function setUpWled(integration_id: IntegrationId, device_id: DeviceId): Promise<void> {
 	const url = '/api/v2/integrations/{integration_id}/devices/{device_id}/set-up';
 	await answer(v2.POST(url, { params: { path: { integration_id, device_id } } }));
 }

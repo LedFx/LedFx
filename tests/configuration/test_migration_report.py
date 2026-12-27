@@ -25,6 +25,7 @@ from tests.test_utilities.fake_ledfx import fake_ledfx
 
 OLD: dict[str, object] = {
     "configuration_version": "2.3.6",
+    "flush_on_deactivate": True,  # or the report has more in it
     "virtuals": [{"id": "desk", "config": {"name": "Desk"}}],
     "scenes": {"party": {"name": "Party"}, "party-1": {"name": "Party"}},
 }
@@ -99,7 +100,7 @@ def test_the_next_start_keeps_the_report(tmp_path: Path) -> None:
 
 
 def test_a_config_with_nothing_to_report_gets_none(tmp_path: Path) -> None:
-    write_config(tmp_path, {"configuration_version": "2.3.6", "port": 1234})
+    write_config(tmp_path, {"port": 1234, "flush_on_deactivate": True})
     store = ConfigStore.load(str(tmp_path))
     assert store.data.migration_report is None
     assert reports_in(tmp_path) == []
@@ -293,7 +294,9 @@ async def test_a_step_before_the_new_ids_reports_a_thing_that_has_one_now(
         "type": "govee",
         "config": {"name": "Lamp", "ip_address": "127.0.0.1", "pixel_count": 300},
     }
-    write_config(tmp_path, {"schema_version": 6, "devices": [lamp]})
+    write_config(
+        tmp_path, {"schema_version": 6, "devices": [lamp], "flush_on_deactivate": True}
+    )
     core = core_with(ConfigStore.load(str(tmp_path)))
     (device,) = core.config.devices
     assert is_id(IdKind.DEVICE, device.id)
@@ -407,7 +410,7 @@ async def test_an_imported_config_brings_no_report_along(tmp_path: Path) -> None
     itself has nothing to report."""
     core = core_with(ConfigStore.load(str(tmp_path)))
     theirs = {"file": "theirs.json", "from_version": 0, "to_version": 6, "created": ""}
-    config = {"configuration_version": "2.3.6", "port": 1234}
+    config = {"port": 1234, "flush_on_deactivate": True}
     await body_of(
         await ConfigEndpoint(core).post(
             import_of({**config, "migration_report": theirs})

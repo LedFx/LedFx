@@ -1269,7 +1269,8 @@
     "type": "string",
     "x-ledfx-enum-source": "virtuals",
     "x-ledfx-v2": {
-     "description": "The light that decides what you see: the foreground where it is bright, the background where it is dark. Until you choose one, this light stays dark."
+     "description": "The light that decides what you see: the foreground where it is bright, the background where it is dark. Until you choose one, this light stays dark.",
+     "x-ledfx-made-for-it-icon": "mdi:guy-fawkes-mask"
     }
    },
    "foreground": {
@@ -1279,7 +1280,8 @@
     "type": "string",
     "x-ledfx-enum-source": "virtuals",
     "x-ledfx-v2": {
-     "description": "The light that you see where the mask is bright. Until you choose one, this light stays dark."
+     "description": "The light that you see where the mask is bright. Until you choose one, this light stays dark.",
+     "x-ledfx-made-for-it-icon": "mdi:star"
     }
    },
    "background": {
@@ -1289,7 +1291,8 @@
     "type": "string",
     "x-ledfx-enum-source": "virtuals",
     "x-ledfx-v2": {
-     "description": "The light that you see where the mask is dark. Until you choose one, this light stays dark."
+     "description": "The light that you see where the mask is dark. Until you choose one, this light stays dark.",
+     "x-ledfx-made-for-it-icon": "mdi:wallpaper"
     }
    },
    "invert_mask": {

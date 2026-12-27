@@ -67,10 +67,11 @@ from tests.test_utilities.device_context import (
     TestDeviceContext,
     device_context_parts,
 )
-from tests.test_utilities.device_output import settle, use_fast_retries, wait_until
+from tests.test_utilities.device_output import settle, use_fast_retries
 from tests.test_utilities.fake_nanoleaf import TOKEN, FakeNanoleaf, running_nanoleaf
 from tests.test_utilities.fake_wled import wled_info
 from tests.test_utilities.ports import port_of_its_own
+from tests.test_utilities.waiting import until
 from tests.test_zengge_lifecycle import FakeBulb
 
 HERE = IPv4Address("127.0.0.1")
@@ -180,7 +181,7 @@ async def test_a_wled_that_answers_again_says_so(
     wled_answers(monkeypatch, wled_info(4))
     device.activate()
     await settle(device)
-    await wait_until(lambda: device.contact == "answered")
+    await until(lambda: device.contact == "answered")
     await device.async_shutdown()
     # Once for each change, and to v2 only: v1 has no such event.
     assert len(changes_told(parts)) == 2

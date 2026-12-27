@@ -47,7 +47,13 @@ def test_a_stored_light_with_more_segments_loads_with_the_most(
     """Such a light never streamed. The most a frame holds keeps more of the
     effect than the default of 1, one color on the whole lamp."""
     (tmp_path / "config.json").write_text(
-        json.dumps({"schema_version": 6, "devices": [_govee(segments)]})
+        json.dumps(
+            {
+                "schema_version": 6,
+                "devices": [_govee(segments)],
+                "flush_on_deactivate": True,
+            }
+        )
     )
     config = ConfigStore.load(str(tmp_path)).data
     (device,) = config.devices

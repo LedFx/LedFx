@@ -202,8 +202,7 @@ test('a scene shows the picture that somebody chose for it, and it can be change
 			.poll(() => picture.evaluate((img: HTMLImageElement) => img.naturalWidth).catch(() => 0))
 			.toBeGreaterThan(0);
 
-	// As the classic page writes it.
-	await give('image:builtin://skull.gif');
+	await give('builtin://skull.gif');
 	await page.goto('/#/scenes');
 	await isShown();
 	await expect(picture).toHaveAttribute('src', /skull\.gif/);
@@ -223,13 +222,13 @@ test('a scene shows the picture that somebody chose for it, and it can be change
 		'true'
 	);
 	await theirs.getByRole('button', { pressed: false }).first().click();
-	await expect.poll(image).toMatch(/^image:builtin:(?!.*skull)/);
+	await expect.poll(image).toMatch(/^builtin:(?!.*skull)/);
 	await expect(theirs.getByRole('button', { name: 'Burning skull' })).toHaveAttribute(
 		'aria-pressed',
 		'false'
 	);
 	await dialog.getByRole('button', { name: 'What its lights show' }).click();
-	await expect.poll(image).toBe('Wallpaper');
+	await expect.poll(image).toBeNull();
 	await page.keyboard.press('Escape');
 	await expect(dialog).toBeHidden();
 	await expect(picture).toBeHidden();
@@ -244,7 +243,7 @@ test('a scene shows the picture that somebody chose for it, and it can be change
 		return request.post('/api/v2/assets', { multipart });
 	};
 	await upload();
-	await give('image:file:///party.gif');
+	await give('party.gif');
 	await page.goto('/#/live');
 	const tile = page.getByRole('button', { name: 'Skull party' }).locator('img');
 	await expect(tile).toHaveAttribute('src', /party\.gif/);
@@ -258,7 +257,7 @@ test('a scene shows the picture that somebody chose for it, and it can be change
 
 	// One that LedFx can't give leaves what the lights show.
 	const asked = page.waitForResponse(/thumbnail\?.*gone\.png/);
-	await give('image:file:///gone.png');
+	await give('gone.png');
 	expect((await asked).ok()).toBe(false);
 	await expect(picture).toBeHidden();
 	await removeScene(request, id);

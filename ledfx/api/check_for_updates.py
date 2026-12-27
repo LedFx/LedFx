@@ -1,7 +1,6 @@
 from aiohttp import web
 
 from ledfx.api import RestEndpoint
-from ledfx.updates import look_for_update
 
 
 class CheckLedFxUpdatesEndPoint(RestEndpoint):
@@ -14,10 +13,8 @@ class CheckLedFxUpdatesEndPoint(RestEndpoint):
         Returns:
             web.Response: The response containing update information.
         """
-        status, latest = await look_for_update(
-            offline=self._ledfx.offline_mode,
-            turned_on=self._ledfx.settings.stored.check_for_updates,
-        )
+        # The classic page asks by itself when it opens, so it needs the user's yes.
+        status, latest = await self._ledfx.updates.look_for_client(asked_by_user=False)
         if status == "offline":
             return await self.request_success(
                 type="info",

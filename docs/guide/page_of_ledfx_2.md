@@ -1,0 +1,67 @@
+# The page of LedFx 2
+
+LedFx 3.0.0 has a new web page, and it is the only one. YeonV made the page before it and looked after
+it for years, with bigredfrog and others. For most people that page was LedFx, and the new one builds on
+what they found out about how people use their lights. Thank you!
+
+- **You updated from LedFx 2**: your lights, scenes, presets and playlists are in LedFx, not in the page,
+  so you find them on the new one. Only [a playlist that the browser kept](#what-the-new-page-doesnt-have)
+  isn't there. A bookmark of the old page leads to the part that has the same, or to
+  your lights.
+- **You have a release of LedFx 2**: this guide is about another page than yours. Yours has the
+  [guide of LedFx 2.2.1](https://docs.ledfx.app/en/v2.2.1/).
+
+## You still see the old page after the update
+
+LedFx 2 didn't say how long a browser may keep its page, so yours may show it for some
+days from what it kept. Reload the page (**F5**, or pull it down on a phone) and the new one is there.
+
+## What the new page doesn't have
+
+| On the page of LedFx 2 | Now |
+|---|---|
+| MIDI controllers and gamepads | Not in LedFx 3.0.0. [Keep your mappings](#keep-your-midi-and-gamepad-mappings) for a later version. Until then, [Play live](play_live.md) has your scenes as big buttons, for a phone or a tablet |
+| The sound of another device's browser (web audio) | A [sound server, a cable or a microphone](where_is_your_music.md) |
+| An address that a scene calls | LedFx keeps the address, but nothing calls it any more: the old page did that itself. [Home Assistant](home_assistant.md#do-something-else-when-a-scene-starts) can do something when a scene starts |
+| The Spotify player | Spotify's own app. LedFx [follows the songs](spotify.md) with Soloist, Spotify's speaker program |
+| The BG Visualiser | Nothing like it. The effect [Frontend](../effects/matrix/frontend.md), which showed its picture, is there for other programs |
+| The frame picker of Keybeat2d | You [type the numbers of the frames](../howto/keybeat.md#put-its-frames-on-the-beat) |
+| A playlist of scenes that the browser kept | [Playlists](../settings/playlists.md) in LedFx, which go on without a browser. Make yours again there |
+| The tags of scenes | LedFx keeps them, but the page doesn't show them |
+| One page for several LedFx | Open each LedFx at its own address |
+| LedFx Cloud | A [backup](../settings/general.md#backup) in a file. See [below](#did-you-use-ledfx-cloud) |
+| The flow page, lyrics, finding LEDs with a camera, the guest mode, the buttons of a Fire TV remote, keeping the screen on | Nothing like it |
+
+Do you need one of these? Then stay with LedFx 2.2.1 for now, and
+[tell us what you do with it](https://github.com/LedFx/LedFx/issues/2735). That helps to decide what comes
+first.
+
+## Keep your MIDI and gamepad mappings
+
+They are in the browser where you made them, not in LedFx. Nothing in LedFx deletes them, but clearing the
+browser's data does. So save them to a file:
+
+1. Open LedFx in that browser, at the same address as before.
+2. Open **Settings**. Under **Backup**, press **Save** beside **MIDI and gamepad mappings**. If it isn't
+   there, this browser has none for this address.
+
+LedFx 3.0.0 can't use the file yet. Keep it for a version that has controllers.
+
+## Your browser is too old for the new page
+
+The new page needs Chrome or Edge 111, Firefox 128, Safari 16.4, or a newer version of them.
+On an iPhone or iPad, that is iOS 16.4 or iPadOS 16.4. An older browser says that the page can't start.
+
+- **Update the browser.** On an iPhone or iPad, that means iOS or iPadOS.
+- **On a computer or an Android tablet that gets no updates**, try another browser. Some still have new
+  versions for old systems.
+- **Use another device.** Everything you set up is in LedFx, so each device shows the same.
+- **For a tablet on the wall**, [Home Assistant](home_assistant.md) can start your scenes and switch your
+  lights, if its own page works there.
+
+## Did you use LedFx Cloud?
+
+LedFx Cloud was an experiment on the old page. It kept presets, playlists and configs on a server that the
+LedFx project doesn't run, so we can't get anything back from it or delete it there. A config has the
+passwords and keys of your devices and services, such as an MQTT broker. **If you uploaded one, change those
+passwords and keys.**

@@ -18,10 +18,7 @@
         "**/.git/objects/**": true,
         "**/.git/subtree-cache/**": true,
         "**/docs/build": true,
-        "**/*.egg-info": true,
-        "**/frontend/build": true,
-        "**/frontend/dist": true,
-        "**/frontend/node_modules": true
+        "**/*.egg-info": true
     },
     "files.watcherExclude": {
         "**/__pycache__/**": true,

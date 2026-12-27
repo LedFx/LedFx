@@ -142,6 +142,11 @@ class UDPRealtimeDevice(NativePacketDevice[PacedOutput[UDPRealtimeSender]]):
 # A packet numbers its pixels with 16 bits.
 MOST_REALTIME_PIXELS = 65536
 
+HYPERHDR_PACKET: UDPPacketType = "RGB (HyperHDR)"
+# HyperHDR takes a frame as one datagram of plain RGB. It drops any that is longer
+# than 1500 bytes, and WLED's packets with an index, as it knows no other format.
+MOST_HYPERHDR_PIXELS = 500
+
 
 def check_udp_realtime_config(config: UDPRealtimeDevice.Config) -> None:
     """Raise ValueError if no UDP realtime sender can be built from config."""
@@ -153,6 +158,18 @@ def check_udp_realtime_config(config: UDPRealtimeDevice.Config) -> None:
                 most=MOST_REALTIME_PIXELS,
             ),
             v1_text="Realtime pixel count exceeds 16-bit pixel index range",
+        )
+    if (
+        config.udp_packet_type == HYPERHDR_PACKET
+        and config.pixel_count > MOST_HYPERHDR_PIXELS
+    ):
+        raise BadValue(
+            Message(
+                "hyperhdr_too_many_pixels",
+                "HyperHDR takes {most} LEDs at most. For another receiver, "
+                "choose another format.",
+                most=MOST_HYPERHDR_PIXELS,
+            )
         )
 
 

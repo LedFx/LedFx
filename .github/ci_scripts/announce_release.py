@@ -5,6 +5,8 @@ RELEASE_JSON is `gh api repos/REPO/releases/tags/TAG`. PYPROJECT is the
 pyproject.toml of that tag: its [tool.release-ci] names the files that the
 release has to have, as it does for the publisher. Production requires
 GITHUB_REPOSITORY, RELEASE_STATE_TOKEN and both Discord webhook secrets.
+A candidate, such as v3.0.0rc1, gets one short message in the lasting thread
+DISCORD_CANDIDATES_THREAD instead, through the release thread's webhook.
 SHAUNS_OPENROUTER_KEY is optional; OPENROUTER_MODEL defaults to openrouter/auto.
 Dry runs preview the full notes and announcement without state or Discord writes.
 An ambiguous Discord write stops for manual reconciliation; it is never replayed.
@@ -37,6 +39,7 @@ from release_state import (
 OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions"
 DISCORD_LIMIT = 2000
 VERSION = re.compile(r"v(\d+\.\d+\.\d+(?:[ab]\d+|rc\d+|-(?:alpha|beta|rc)\.\d+)?)\Z")
+FINAL_VERSION = re.compile(r"v\d+\.\d+\.\d+\Z")
 SNOWFLAKE = re.compile(r"[1-9][0-9]{0,19}\Z")
 FALLBACK = (
     "- Release archives are available for Windows and macOS.\n"
@@ -216,6 +219,21 @@ def announcement(tag: str, url: str, summary: str, thread_id: str) -> str:
     if len(summary) > budget:
         summary = summary[: budget - 1].rstrip() + "…"
     return heading + summary + footer
+
+
+def is_candidate(source: Source) -> bool:
+    return not FINAL_VERSION.fullmatch(source["tag"])
+
+
+def candidate_message(source: Source) -> str:
+    repository = f"https://github.com/{source['repository']}"
+    return (
+        f"**LedFx {source['tag']} is there for testing**\n\n"
+        "It is not the finished release, and something may still go wrong. Export your "
+        "settings under Settings > Backup first, and keep that file.\n\n"
+        f"What is new, and the downloads: {source['url']}\n"
+        f"Tell us what doesn't work: <{repository}/issues/new/choose>"
+    )
 
 
 def webhook_url(webhook: str, thread_id: str | None = None) -> str:
@@ -404,7 +422,7 @@ def confirmed_post(
     payload: dict[str, object],
     pending: ChunkPending | AnnouncementPending,
     *,
-    new_thread: bool = False,
+    first_in_thread: bool = False,
 ) -> tuple[str, str | None]:
     state["pending"] = pending
     store.save(state)  # A failed pre-send save prevents any Discord write.
@@ -418,11 +436,11 @@ def confirmed_post(
             store.save(state)
         raise
     if not valid_id(result.get("id")) or (
-        new_thread and not valid_id(result.get("channel_id"))
+        first_in_thread and not valid_id(result.get("channel_id"))
     ):
         raise DeliveryError("Discord returned no valid message or release thread ID")
     if (
-        not new_thread
+        not first_in_thread
         and result.get("channel_id") is not None
         and pending["kind"] == "chunk"
         and result["channel_id"] != state["thread_id"]
@@ -431,10 +449,9 @@ def confirmed_post(
     return cast(str, result["id"]), cast(str | None, result.get("channel_id"))
 
 
-def deliver(source: Source, webhook: str, thread_webhook: str, token: str) -> None:
-    chunks = split_changelog(
-        source["body"] + "\n\nRelease and downloads: " + source["url"]
-    )
+def load_state(
+    source: Source, chunks: list[str], token: str
+) -> tuple[ReleaseStateStore, State]:
     expected = initial_state(source, chunks)
     store = ReleaseStateStore(source["repository"], source["release_id"], token)
     loaded = store.load()
@@ -447,6 +464,39 @@ def deliver(source: Source, webhook: str, thread_webhook: str, token: str) -> No
             f"Pending Discord delivery requires manual reconciliation of {BRANCH}:{store.path}. "
             "Inspect Discord and reconcile the confirmed IDs/progress or clear pending only after verifying no message was delivered; then retry."
         )
+    return store, state
+
+
+def deliver_candidate(
+    source: Source, thread_webhook: str, thread_id: str, token: str
+) -> None:
+    content = candidate_message(source)
+    store, state = load_state(source, [content], token)
+    if state["message_ids"]:
+        print("Discord candidate notification already completed; skipping.")
+        return
+    message_id, channel_id = confirmed_post(
+        store,
+        state,
+        webhook_url(thread_webhook, thread_id),
+        {"content": content},
+        {"kind": "chunk", "index": 0, "sha256": digest(content)},
+        first_in_thread=True,
+    )
+    if channel_id != thread_id:
+        raise DeliveryError("Discord returned an unexpected candidates thread ID")
+    state["thread_id"] = channel_id
+    state["message_ids"].append(message_id)
+    state["pending"] = None
+    store.save(state)
+    print("Discord candidate notification confirmed.")
+
+
+def deliver(source: Source, webhook: str, thread_webhook: str, token: str) -> None:
+    chunks = split_changelog(
+        source["body"] + "\n\nRelease and downloads: " + source["url"]
+    )
+    store, state = load_state(source, chunks, token)
     for index in range(len(state["message_ids"]), len(chunks)):
         new_thread = index == 0
         payload: dict[str, object] = {"content": chunks[index]}
@@ -458,7 +508,7 @@ def deliver(source: Source, webhook: str, thread_webhook: str, token: str) -> No
             webhook_url(thread_webhook, "" if new_thread else state["thread_id"]),
             payload,
             {"kind": "chunk", "index": index, "sha256": state["chunk_sha256"][index]},
-            new_thread=new_thread,
+            first_in_thread=new_thread,
         )
         if new_thread:
             state["thread_id"] = channel_id
@@ -506,7 +556,9 @@ def main() -> int:
         source = validate_release(
             release, os.environ.get("GITHUB_REPOSITORY", ""), args.pyproject
         )
-        if args.dry_run:
+        if args.dry_run and is_candidate(source):
+            print(candidate_message(source))
+        elif args.dry_run:
             print(
                 f"Release thread: LedFx {source['tag']}\n\n{source['body']}\n\nRelease and downloads: {source['url']}"
             )
@@ -521,6 +573,18 @@ def main() -> int:
                     "THREAD_ID",
                 )
             )
+        elif is_candidate(source):
+            required = ("DISCORD_RELEASETHREAD_WEBHOOK", "RELEASE_STATE_TOKEN")
+            webhook, token = (os.environ.get(key, "").strip() for key in required)
+            if not webhook or not token:
+                raise RuntimeError(" and ".join(required) + " must be configured")
+            thread_id = os.environ.get("DISCORD_CANDIDATES_THREAD", "").strip()
+            if not valid_id(thread_id):
+                raise RuntimeError(
+                    "The variable DISCORD_CANDIDATES_THREAD must be the ID of the "
+                    "Discord thread for candidates; set it, then retry."
+                )
+            deliver_candidate(source, webhook, thread_id, token)
         else:
             required = (
                 "DISCORD_ANNOUNCEMENTS_WEBHOOK",

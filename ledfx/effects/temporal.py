@@ -14,9 +14,8 @@ from ledfx.effects import LONGEST_STEP_SECONDS, Effect
 
 _LOGGER = logging.getLogger(__name__)
 
-# use 10 frames per second as default rate at 1x multiplier
-# windows pre 3.11 will cap at 64Hz max for now,
-# other OS at 100Hz with speed slider ot 10
+# Seconds from one step to the next at speed 1: 10 steps a second, and 100 at the
+# highest speed, 10.
 DEFAULT_RATE = 1.0 / 10.0
 
 # How long a step may have run when deactivate no longer waits for it.

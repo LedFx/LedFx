@@ -4,6 +4,7 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from ledfx.api.v2.core.problem import LOC_WITHOUT_MODEL
 from ledfx.api.v2.models.hubs import HubAddress, HubName, HubPort
 
 _CLOSED = ConfigDict(extra="forbid", frozen=True)
@@ -32,4 +33,6 @@ class NanoleafPairing(BaseModel):
     name: HubName | None = Field(None, description="Left out, LedFx picks one.")
 
 
-PairingCreate = Annotated[HuePairing | NanoleafPairing, Field(discriminator="type")]
+PairingCreate = Annotated[
+    HuePairing | NanoleafPairing, Field(discriminator="type"), LOC_WITHOUT_MODEL
+]

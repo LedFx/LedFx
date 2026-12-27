@@ -17,13 +17,10 @@ check `CI passed` is then missing, and GitHub doesn't merge a draft.
 To release:
 
 1. Run the full CI on main, as described below.
-2. Look at `label` in `ledfx_frontend/BUILD_INFO.json`. If it is below the new version, the classic
-   page will offer this release as an update: raise it first, with
-   `tools/bump_frontend_version.py` or the workflow **Frontend update**.
-3. Mark the PR ready for review. That starts the full CI on its newest commit,
+2. Mark the PR ready for review. That starts the full CI on its newest commit,
    with the macOS jobs. A merge to main pushes to the PR again, and CI then
    starts again too, so hold other merges back until the release PR is merged.
-4. Once `CI passed` is green on its newest commit, and nothing else waits in the
+3. Once `CI passed` is green on its newest commit, and nothing else waits in the
    merge queue, choose **Merge when ready**. The queue tests the PR on top of
    main and merges it. release-please then makes the tag, and the tag run tests
    and builds everything again.
@@ -39,7 +36,49 @@ the heading with the version: that text becomes the release. The next merge to m
 and what you changed in `CHANGELOG.md` too, so do this last.
 
 To put the release off, convert the PR back to a draft. Other pull requests run
-CI as drafts too, and marking one ready starts nothing.
+CI as drafts too, and once more when they are marked ready: GitHub looks for
+`CI passed` only in the newest run on the commit.
+
+## Release a candidate
+
+A candidate, such as `3.0.0rc1`, lets people try a version before it is final. release-please can't
+make one: it reads `3.0.0rc1` as `3.0.0`. So an admin makes it by hand, and the release PR
+stays as it is. Take a commit of main that has passed the full CI, and change nothing but the version:
+
+```bash
+git fetch origin
+git switch -c candidate/3.0.0rc1 origin/main
+uv version --no-sync 3.0.0rc1
+sed -i 's/^PROJECT_VERSION = "[^"]*"/PROJECT_VERSION = "3.0.0rc1"/' ledfx/consts.py
+git commit -am "chore: release 3.0.0rc1"
+git tag v3.0.0rc1
+python3 .github/scripts/release_commit.py v3.0.0rc1
+```
+
+The last command is the check that the tag run makes too. It refuses a tag whose commit is neither
+on main nor on a maintenance branch, `release/*`. Only a candidate may be beside main, with nothing
+changed but the version in `pyproject.toml`, `ledfx/consts.py` and `uv.lock`. It guards against
+mistakes, not against an admin: a tag brings its own copy of the workflow and of the check.
+
+Write the notes into a file, with what to try and what may go wrong. Then push the tag, and make the
+draft that release-please would make for a final release:
+
+```bash
+git push origin v3.0.0rc1
+gh release create v3.0.0rc1 --repo LedFx/LedFx --verify-tag --draft --prerelease \
+  --title v3.0.0rc1 --notes-file notes.md
+```
+
+The tag run then builds and tests everything, and waits for the approval, as for every release. The
+candidate goes to GitHub as a prerelease, to PyPI, and to both Docker registries, where `latest`
+stays. On Discord it gets one message in the thread for candidates.
+
+For the next candidate, start again from main. The branch isn't merged.
+
+A LedFx that is a candidate finds the next candidate of the same version by itself, and the final
+version once it is out. All others hear only of final versions.
+
+## What CI runs
 
 Pull requests run the macOS jobs only when they change macOS packaging,
 macOS-only code, `ci.yml` or a dependency with a macOS wheel or macOS code,
@@ -48,7 +87,7 @@ out as well:
 
 | Run | Jobs |
 | --- | --- |
-| [Merge queue](developer.md#the-merge-queue) | Lint, OpenAPI spec, the web UI's tests, tests on Ubuntu (Python 3.11 and 3.15) and Windows (3.14), and a Docker build that publishes nothing |
+| [Merge queue](developer.md#the-merge-queue) | Lint, OpenAPI spec, the web UI's tests, Home Assistant's, tests on Ubuntu (Python 3.11 and 3.15) and Windows (3.14), and a Docker build that publishes nothing |
 | Merge to main | Docker, which publishes `edge`. The queue's other jobs run too if the queue hasn't tested that very commit |
 | Once a night, if main has changed | Lint, all macOS jobs, tests on Ubuntu (3.12, 3.13 and 3.14) and Windows (3.11 and 3.15), the web UI's browser tests in Firefox and WebKit (Safari's engine), the Windows build, the Python package and the install script |
 | Tag, manual run, release PR marked ready | Everything |
@@ -105,19 +144,31 @@ that it needs. For a release the App needs these:
 | Issues | Read/write | release-please's labels |
 | Metadata | Read (automatic) | |
 
+What strangers can start acts as a second App, `ledfx-helper` (LedFx Helper): the answers to `/assign`
+and the reminders on issues. It can read and write Issues and Pull requests, nothing else. It is
+installed on all repositories of the organization. Each token that these workflows make is for
+`LedFx/LedFx` alone.
+
 The job `publish-release` also gives its workflow token `id-token: write`, for signing and for
 PyPI, and `packages: write`, for GHCR.
 
 These are secrets of the organization:
 
-- `AUTOMATION_APP_CLIENT_ID` and `AUTOMATION_APP_PRIVATE_KEY`, the App's
+- `AUTOMATION_APP_CLIENT_ID` and `AUTOMATION_APP_PRIVATE_KEY`, those of `ledfx-automation`
+- `HELPER_APP_CLIENT_ID` and `HELPER_APP_PRIVATE_KEY`, those of `ledfx-helper`
 - `DISCORD_ANNOUNCEMENTS_WEBHOOK` and `DISCORD_RELEASETHREAD_WEBHOOK`. The second has to be the
   webhook of a forum or media channel. Both have to be on the same Discord server, as the
   announcement links to the thread (`<#thread-id>`)
 - `SHAUNS_OPENROUTER_KEY`, for the summary. Without it the announcement has a fixed text
 
 The repository variable `OPENROUTER_MODEL` chooses another model than `openrouter/auto`.
+`DISCORD_CANDIDATES_THREAD` is the id of the Discord thread for candidates. Make that thread once, in
+the channel of `DISCORD_RELEASETHREAD_WEBHOOK`. To copy its id, turn on Discord's developer mode.
 Docker Hub's login, `DOCKERHUB_USERNAME` and `DOCKERHUB_TOKEN`, is in the repository's secrets.
+
+`UPDATE_SIGNING_KEY` signs updates: [see below](#the-signature-of-an-update). It is a secret of the
+environment `production`, so no job gets it before the approval, and only one step of
+`publish-release` sees it.
 
 PyPI has no token: its Trusted Publishing trusts the workflow `ci.yml` of `LedFx/LedFx` in the
 environment `production`. It doesn't take a reusable workflow, so the upload has to stay in
@@ -130,9 +181,9 @@ ruleset keeps everyone but admins from moving or deleting a `v*` tag.
 
 The action [LedFx/release-ci](https://github.com/LedFx/release-ci) checks identity, checksums and
 provenance, and what a retry finds. `[tool.release-ci]` in
-[`pyproject.toml`](../../pyproject.toml) names the four archives, the file with their checksums, and
-the Docker images. The builds, the approval, the tokens, the upload to PyPI and the signing stay in
-`ci.yml`. `ci.yml` uses the action four times, by commit: `tests/test_release_workflows.py` holds
+[`pyproject.toml`](../../pyproject.toml) names the four archives, the update for the Windows app with its signed list, the file with the
+checksums, and the Docker images. The builds, the approval, the tokens, the upload to PyPI and the
+signing stay in `ci.yml`. `ci.yml` uses the action four times, by commit: `tests/test_release_workflows.py` holds
 that it is the same one each time.
 
 Its phases are `prepare`, `check-upload`, `promote` and `finalize`. They share a snapshot of the
@@ -162,15 +213,77 @@ become "latest", and don't hold it back.
 Don't edit the draft, move the tag or push these Docker tags while a publication runs. The action
 checks again before each step, but neither GitHub nor the registries can check and write in one.
 
+## The signature of an update
+
+LedFx for Windows updates itself only with what we signed. A release has two files for that:
+
+- `LedFx-<version>-full.nupkg`, the package that LedFx installs. The Windows build makes it.
+- `LedFx-<version>-update.json`, the list that names it: version, size and SHA-256, with two
+  signatures, ECDSA with P-384 and ML-DSA-87. LedFx asks for both to be valid.
+  `ledfx/update_list.py` describes the format.
+
+After the approval, `publish-release` signs with `.github/ci_scripts/sign_update.py`, before any action
+that isn't GitHub's own runs in that job. The script installs nothing: Python and OpenSSL of Ubuntu 26.04
+are enough. Without a valid signature by a key that LedFx knows, the job stops, and nothing is published.
+A rerun signs again and gives the same file.
+
+Every build of the Windows app tries that in the job `try-signing`: the same steps on the same kind of
+machine, with a key that is made there and thrown away, and then LedFx's own check. To try it without a
+release, run the full CI on a branch:
+
+```bash
+gh workflow run ci.yml --repo LedFx/LedFx --ref BRANCH
+```
+
+### See whether the secret is the right key
+
+GitHub shows nobody a secret, so only a signature tells whether `UPDATE_SIGNING_KEY` belongs to a key in
+`ledfx/update_source.json`. The workflow **Check the signing key** makes one, before a release needs it. It
+signs a made-up update of version 0.0.1, which no LedFx takes, lets LedFx check it, and publishes nothing.
+
+`production` takes only `v*` tags, so an admin lets main in for this one run:
+
+1. Open **Settings > Environments > production**. Under **Deployment branches and tags**, add the branch
+   `main`.
+2. Start the workflow:
+
+   ```bash
+   gh workflow run check-signing-key.yml --repo LedFx/LedFx --ref main
+   ```
+
+3. Open the run under **Actions**, approve it, and wait until it has ended.
+4. Take `main` out of the list again, whatever came of the run. Only the `v*` tags may stay in it.
+
+With a release tag that has this workflow, only steps 2 and 3 are needed, with `--ref v3.0.0rc1` for example.
+
+The run's last step says which key signed. If it is the spare, that one isn't offline any more: replace it. If
+the step **Sign it** fails with "The signing key is not in ledfx/update_source.json", the secret is of
+another key.
+
+### The keys
+
+There are two, and their public halves are in `ledfx/update_source.json`. LedFx takes an update that one of
+them signed. The first signs the releases. The second is the spare: it stays offline, with whoever
+publishes LedFx, for the day when the first is lost or stolen.
+
+`tools/new_update_key.py` makes a key and says where each half goes. It needs only uv, not a checkout. Do
+that on your own computer, never in a workflow. `--check` says whether a copy of a key is whole: do that
+with the spare now and then.
+
+- **The first key is lost.** Put the spare into `UPDATE_SIGNING_KEY`: it signs from then on, and every LedFx
+  knows it. Make a new key, which is the next spare, and put its public half in the place of the lost one's.
+- **The first key is stolen.** Do the same at once. LedFx from before that release still trusts the stolen
+  key, so say in the notes that people should update soon.
+- **Both are lost.** No LedFx out there can update itself any more. Everybody needs a new setup.
+
 ## Verify provenance
 
-The job `publish-release` signs the provenance of the four archives and the file with their
-checksums, the wheel, the sdist, and the image in both registries. Before Docker's `latest` moves and
+The job `publish-release` signs the provenance of every file of the release, the wheel, the sdist, and the image in both registries. Before Docker's `latest` moves and
 the GitHub release goes public, it verifies for each of them the repository, the workflow, the tag,
 the commit, and that a machine of GitHub's signed it. PyPI has attestations of its own too. Releases
 up to 2.2.1 have neither provenance nor the file with the checksums.
 
-`LedFx-<version>-SHA256SUMS.txt` has the SHA-256 of each archive. It shows that a
+`LedFx-<version>-SHA256SUMS.txt` has the SHA-256 of each file. It shows that a
 download is complete and unchanged; who built it is what the provenance shows. On
 Linux or in Git Bash, next to the downloaded file:
 
@@ -213,6 +326,10 @@ and at the [command](https://cli.github.com/manual/gh_attestation_verify).
 in several messages if it is long. Then it asks OpenRouter for the highlights, and posts them as the
 announcement with links to the release and the thread. If OpenRouter fails, the announcement has a
 fixed text. The messages can't ping anybody.
+
+A candidate gets one short message instead, in the thread that `DISCORD_CANDIDATES_THREAD` names: that
+it is for testing, to export the settings first, and where to download it and to report faults. If the
+variable is missing, the workflow fails and nothing is sent. Set it, and retry as below.
 
 What was delivered is kept on the branch `automation/release-notifications`, in
 `releases/<GitHub-release-id>.json`: ids, hashes, the text of the announcement and the progress, but

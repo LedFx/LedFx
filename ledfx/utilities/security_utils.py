@@ -24,6 +24,7 @@ from functools import cache, partial
 from time import monotonic
 from typing import IO
 
+import certifi
 from PIL import Image
 from PIL.JpegImagePlugin import JpegImageFile
 from typing_extensions import Buffer, override
@@ -675,10 +676,14 @@ class DownloadTooLarge(OSError):
 class _DownloadLimits:
     """When a whole download must be done, and how much it may read. The socket
     keeps both, so they hold for headers and redirects as well. Its own timeout
-    does not limit the whole: it starts again with every byte."""
+    does not limit the whole: it starts again with every byte. longest_silence is
+    how long one read may wait at most."""
 
-    def __init__(self, seconds: float, max_bytes: int) -> None:
+    def __init__(
+        self, seconds: float, max_bytes: int, longest_silence: float | None = None
+    ) -> None:
         self._end = monotonic() + seconds
+        self._longest_silence = longest_silence
         self._max_bytes = max_bytes
         self._bytes_left = max_bytes + DOWNLOAD_OVERHEAD_BYTES
 
@@ -699,6 +704,14 @@ class _DownloadLimits:
             raise TimeoutError("The download's time is up")
         return left
 
+    def time_for_a_read(self) -> float:
+        """time_left(), or less for a server that has gone silent. Also for the
+        connection and the TLS handshake before the first one."""
+        left = self.time_left()
+        if self._longest_silence is None:
+            return left
+        return min(left, self._longest_silence)
+
 
 # How long to wait for one address of a name while there are others to try.
 ADDRESS_SECONDS = 3.0
@@ -714,7 +727,7 @@ class _DeadlineSocket(socket.socket):
     def recv_into(self, buffer: Buffer, nbytes: int = 0, flags: int = 0) -> int:
         if self.limits is None:
             return super().recv_into(buffer, nbytes, flags)
-        self.settimeout(self.limits.time_left())
+        self.settimeout(self.limits.time_for_a_read())
         received = super().recv_into(buffer, nbytes, flags)
         self.limits.count(received)
         return received
@@ -729,7 +742,7 @@ class _DeadlineTLSSocket(ssl.SSLSocket):
     ) -> int:
         if self.limits is None:
             return super().recv_into(buffer, nbytes, flags)
-        self.settimeout(self.limits.time_left())
+        self.settimeout(self.limits.time_for_a_read())
         received = super().recv_into(buffer, nbytes, flags)
         self.limits.count(received)
         return received
@@ -768,7 +781,7 @@ def _create_validated_connection(
         sock.limits = limits
         try:
             if limits is not None:
-                timeout = limits.time_left()
+                timeout = limits.time_for_a_read()
                 if number < len(addr_info):  # leave the others half of it or more
                     timeout = min(ADDRESS_SECONDS, timeout / 2)
             if timeout is not None:
@@ -777,7 +790,7 @@ def _create_validated_connection(
                 sock.bind(source_address)
             sock.connect(sockaddr)
             if limits is not None:  # for a TLS handshake
-                sock.settimeout(limits.time_left())
+                sock.settimeout(limits.time_for_a_read())
             return sock
         except OSError as exc:
             error = exc
@@ -809,10 +822,12 @@ class _ValidatedHTTPConnection(http.client.HTTPConnection):
 
 @cache
 def tls_context() -> ssl.SSLContext:
-    """For every download, with the certificates that the system trusts. They are
-    loaded once, because nothing can interrupt that when a download's time is up.
-    A certificate that the system gets later counts after a restart."""
+    """For every download, with the certificates that the system trusts, and with
+    certifi's, as a system can have none where Python looks. They are loaded once,
+    because nothing can interrupt that when a download's time is up. A certificate
+    that the system gets later counts after a restart."""
     context = ssl.create_default_context()
+    context.load_verify_locations(certifi.where())
     context.set_alpn_protocols(["http/1.1"])  # as http.client's own context
     context.sslsocket_class = _DeadlineTLSSocket
     return context
@@ -967,11 +982,14 @@ def safe_urlopen_within(
     allow_private: bool = False,
     max_bytes: int = MAX_IMAGE_SIZE_BYTES,
     own_server: Server | None = None,
+    longest_silence: float | None = None,
 ) -> Generator[http.client.HTTPResponse, None, None]:
     """safe_urlopen for a response that must be read within seconds in all,
     however slowly the server sends. TimeoutError when it is not.
     DownloadTooLarge when the server sends more than max_bytes and
-    DOWNLOAD_OVERHEAD_BYTES, redirects included.
+    DOWNLOAD_OVERHEAD_BYTES, redirects included. For a download that may take many
+    minutes, longest_silence ends it sooner when the server sends nothing for so many
+    seconds: a TimeoutError too.
 
     Two steps are not under the limit, for nothing can interrupt them: the look-up
     of the address, for which the system can wait for a DNS server for ten seconds
@@ -979,7 +997,7 @@ def safe_urlopen_within(
     The time they take counts, so the download ends after them when none is left."""
     # Each read waits for the time that is left, so the socket's own timeout means
     # the same, even if the clock, which is coarse on Windows, shows time left.
-    limits = _DownloadLimits(seconds, max_bytes)
+    limits = _DownloadLimits(seconds, max_bytes, longest_silence)
     try:
         with safe_urlopen(
             request, seconds, allow_private, limits, own_server
@@ -988,6 +1006,8 @@ def safe_urlopen_within(
     except Exception as exc:
         cause = exc.reason if isinstance(exc, urllib.error.URLError) else exc
         if limits.time_is_up or isinstance(cause, TimeoutError):
+            if longest_silence is not None and not limits.time_is_up:
+                raise TimeoutError(f"Nothing came for {longest_silence} s") from exc
             raise TimeoutError(f"Not done within {seconds} s") from exc
         raise
 

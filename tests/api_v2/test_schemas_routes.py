@@ -53,6 +53,7 @@ from ledfx.configuration.fields import (
     X_CHOICE_HELP,
     X_LABELS,
     X_LEADS,
+    X_MADE_FOR_IT_ICON,
     X_PERCENT_OF,
     X_REQUIRED_WHEN,
     in_forms,
@@ -220,6 +221,7 @@ def _as_v2_says(v1_schema: object, model: type[BaseModel]) -> dict[str, object]:
             X_CHOICE_HELP: shown.choice_help,
             X_LEADS: shown.leads or None,
             X_PERCENT_OF: shown.percent_of,
+            X_MADE_FOR_IT_ICON: shown.made_for_it_icon,
         }
         settings[name] = {
             **as_dict(settings[name]),
@@ -373,16 +375,17 @@ async def test_a_form_chooses_the_audio_input_as_patch_config_takes_it(
 
 async def test_v2s_forms_leave_out_what_only_v1_heeds(v2_client: Client) -> None:
     core = await _get_one(v2_client, "config/core")
-    preview = {
+    v1s = {
         "transmission_mode",
         "visualisation_fps",
         "visualisation_maxlen",
         "ui_brightness_boost",
+        "lifx_discovery_timeout",
     }
     settings = as_dict(as_dict(core["schema"])["properties"])
-    assert not preview & set(settings)
+    assert not v1s & set(settings)
     for names in ("advanced", "hidden", "changeable"):
-        assert not preview & set(as_list(core[names]))
+        assert not v1s & set(as_list(core[names]))
     assert "preview_max_fps" in settings
 
 
@@ -521,7 +524,12 @@ async def test_an_effect_says_what_its_form_shows(v2_client: Client) -> None:
         "category_name": "Matrix",
         "uses_melbank_range": False,
         "uses_rows": True,
-        "advanced": ["diag"],
+        "advanced": [
+            "diag",
+            "mask_stretch",
+            "background_stretch",
+            "foreground_stretch",
+        ],
         # "advanced" is the UI's own state, not a setting.
         "hidden": ["background_color", "background_brightness", "blur", "advanced"],
     }

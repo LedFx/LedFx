@@ -12,6 +12,7 @@ import sys
 from collections.abc import Iterator
 
 from ledfx.effects.audio import SENDSPIN_ONLY
+from ledfx.utils import currently_frozen
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -35,8 +36,12 @@ def _optional_modules() -> Iterator[str]:
         if platform.machine() in RASPBERRY_PI_MACHINES:
             yield "rpi_ws281x"
     if sys.platform == "win32":
+        # Checks updates, and only the installed LedFx for Windows gets any.
+        yield "cryptography.hazmat.primitives.asymmetric.mldsa"
         yield "winrt.windows.media.control"
         yield "winrt.windows.storage.streams"
+        if currently_frozen():
+            yield "velopack"
 
 
 def _plugin_modules() -> Iterator[str]:

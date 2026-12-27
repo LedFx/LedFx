@@ -2,13 +2,18 @@
 
 import json
 from collections.abc import Iterator, Mapping
-from unittest.mock import AsyncMock, MagicMock
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
+from typing_extensions import override
 
+from ledfx import audio_devices
+from ledfx.api import web_audio
+from ledfx.api.audio_devices import AudioDevicesEndpoint
 from ledfx.api.config import ConfigEndpoint
 from ledfx.audio_inputs import AudioInput, input_id
 from ledfx.configuration.models import AudioConfig
+from ledfx.effects import audio as audio_module
 from ledfx.effects.audio import (
     AudioAnalysisSource,
     AudioInputSource,
@@ -16,8 +21,17 @@ from ledfx.effects.audio import (
     PortAudioDevices,
 )
 from ledfx.errors import Invalid
-from ledfx.events import BaseConfigUpdateEvent, Resource, ResourceChangedEvent
-from tests.test_utilities.audio_core import a_core
+from ledfx.events import (
+    BaseConfigUpdateEvent,
+    Event,
+    Resource,
+    ResourceChangedEvent,
+)
+from tests.test_utilities.audio_core import (
+    a_core,
+    an_effect_callback,
+    wait_out_the_idle_window,
+)
 from tests.test_utilities.fake_ledfx import fake_ledfx
 from tests.test_utilities.fake_portaudio import (
     FakePortAudio,
@@ -45,7 +59,7 @@ def list_devices(monkeypatch: pytest.MonkeyPatch, names: Mapping[int, str]) -> N
     def input_devices() -> dict[int, str]:
         return dict(names)
 
-    monkeypatch.setattr(AudioInputSource, "input_devices", staticmethod(input_devices))
+    monkeypatch.setattr(audio_devices, "input_devices", staticmethod(input_devices))
 
 
 def first() -> int:
@@ -238,6 +252,205 @@ def test_choosing_the_wanted_input_again_leaves_the_stand_in(
     assert core.config.audio.audio_device == 1
 
 
+def reason(core: MagicMock) -> str | None:
+    """What the page says of the chosen input."""
+    status = core.audio_service.input_status()
+    assert status.state != "failed"  # there is sound, of another input
+    return None if status.reason is None else str(status.reason)
+
+
+REFUSED = "LedFx couldn't open mic, so it listens to line."
+
+
+WASAPI = 13
+IN_USE = (WASAPI, 0x8889000A - 2**32, b"AUDCLNT_E_DEVICE_IN_USE")
+GONE = (WASAPI, 0x8889000F - 2**32, b"AUDCLNT_E_ENDPOINT_CREATE_FAILED")
+
+
+def refused_by_windows(
+    portaudio: FakePortAudio,
+    monkeypatch: pytest.MonkeyPatch,
+    kept: tuple[int, int, bytes],
+    code: int = -9996,
+    host_api: str = "Windows WASAPI",
+) -> MagicMock:
+    """A core that listens to line. Mic was refused with this code, and PortAudio
+    keeps Windows' own error: the host API it is of, its number and its name."""
+    monkeypatch.setattr(portaudio, "query_hostapis", lambda: ({"name": host_api},))
+    core = listening_to(portaudio, 0, "line", "mic")
+
+    class Refused(portaudio.PortAudioError):
+        def __init__(self, *_: object) -> None:
+            super().__init__("Invalid device", code)
+
+        @override
+        def __str__(self) -> str:
+            return f"{self.args[0]} [PaErrorCode {code}]"
+
+    monkeypatch.setattr(portaudio, "PortAudioError", Refused)
+    lib = MagicMock(paWASAPI=WASAPI)
+    info = lib.Pa_GetLastHostErrorInfo.return_value
+    info.hostApiType, info.errorCode, info.errorText = kept
+    ffi = MagicMock(string=bytes)
+    monkeypatch.setattr(portaudio, "_lib", lib, raising=False)
+    monkeypatch.setattr(portaudio, "_ffi", ffi, raising=False)
+    portaudio.busy["mic"] = 2
+    core.audio_service.select_device(1)
+    assert open_devices(portaudio) == ["line"]
+    return core
+
+
+def test_an_input_that_another_program_has_to_itself(
+    portaudio: FakePortAudio,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    core = refused_by_windows(portaudio, monkeypatch, IN_USE)
+    assert "-9996] (Windows: 0x8889000a AUDCLNT_E_DEVICE_IN_USE)" in caplog.text
+    assert reason(core) == (
+        "Another program has mic to itself, so LedFx listens to line."
+    )
+
+    core.audio_service.select_device(1)
+
+    assert open_devices(portaudio) == ["mic"]
+    assert reason(core) is None
+
+
+def test_an_input_that_windows_refuses_for_another_reason(
+    portaudio: FakePortAudio,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    core = refused_by_windows(portaudio, monkeypatch, GONE, code=-9992)
+    assert "(Windows: 0x8889000f AUDCLNT_E_ENDPOINT_CREATE_FAILED)" in caplog.text
+    assert reason(core) == REFUSED
+
+
+@pytest.mark.parametrize(
+    ("kept", "code", "host_api"),
+    [
+        (IN_USE, -9997, "Windows WASAPI"),
+        (IN_USE, -9996, "MME"),
+        # Of WDM-KS, from when PortAudio listed the devices.
+        ((11, *IN_USE[1:]), -9996, "Windows WASAPI"),
+    ],
+)
+def test_an_error_of_windows_that_is_left_over_is_not_said(
+    portaudio: FakePortAudio,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+    kept: tuple[int, int, bytes],
+    code: int,
+    host_api: str,
+) -> None:
+    core = refused_by_windows(portaudio, monkeypatch, kept, code, host_api)
+    assert "[PaErrorCode" in caplog.text
+    assert "Windows:" not in caplog.text
+    assert reason(core) == REFUSED
+
+
+def test_a_sounddevice_that_does_not_give_windows_error(
+    portaudio: FakePortAudio,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    core = refused_by_windows(portaudio, monkeypatch, IN_USE)
+    monkeypatch.delattr(portaudio, "_lib")
+    caplog.clear()
+    portaudio.busy["mic"] = 2
+
+    core.audio_service.select_device(1)
+
+    assert open_devices(portaudio) == ["line"]
+    assert "Invalid device [PaErrorCode -9996]" in caplog.text
+    assert reason(core) == REFUSED
+
+
+def test_a_refused_input_is_said_until_it_opens(portaudio: FakePortAudio) -> None:
+    core = with_a_stand_in(portaudio)
+    assert reason(core) == REFUSED
+
+    core.audio_service.select_device(1)
+
+    assert open_devices(portaudio) == ["mic"]
+    assert reason(core) is None
+
+
+def test_a_refused_input_is_said_when_the_stand_in_opens_again(
+    portaudio: FakePortAudio,
+) -> None:
+    """An effect stops, and a later one opens the stream without a new try."""
+    core = with_a_stand_in(portaudio)
+    core.audio_service.unsubscribe(an_effect_callback)
+    wait_out_the_idle_window(core)
+    assert open_devices(portaudio) == []
+
+    listen(core)
+
+    assert open_devices(portaudio) == ["line"]
+    assert reason(core) == REFUSED
+
+
+def test_a_refused_input_is_said_until_another_is_chosen(
+    portaudio: FakePortAudio,
+) -> None:
+    core = with_a_stand_in(portaudio)
+    core.audio_service.select_device(0)
+    assert reason(core) is None
+
+
+def test_clients_hear_that_an_input_was_refused(portaudio: FakePortAudio) -> None:
+    """The input that is open is the same one before and after."""
+    core = listening_to(portaudio, 0, "line", "mic")
+    core.loop.run_ready()
+    said: list[Event] = []
+    core.events.add_listener(said.append, Event.RESOURCE_CHANGED)
+    portaudio.busy["mic"] = 2
+
+    core.audio_service.source.update_config_in_turn(
+        {"audio_device": 1, "audio_device_name": "ALSA: mic"}
+    )
+    core.loop.run_ready()
+
+    assert open_devices(portaudio) == ["line"]
+    assert said
+
+
+def test_an_input_that_came_back_was_not_refused(
+    portaudio: FakePortAudio, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    core = with_a_stand_in(portaudio)
+    plug_in(portaudio, core, "line")
+    assert reason(core) == "mic isn't available, so LedFx listens to line."
+
+    # It is listed again, and LedFx hasn't tried it yet.
+    portaudio.listed = ["line", "mic"]
+    monkeypatch.setattr(
+        audio_devices, "_portaudio_devices", audio_module._list_portaudio_devices()
+    )
+    assert reason(core) == "mic is available, but LedFx listens to line."
+
+
+@pytest.mark.parametrize(
+    ("audio", "refused"),
+    [(AudioConfig(), "line"), (AudioConfig(audio_device=1), "mic")],
+)
+def test_without_a_chosen_name_nothing_is_said_of_a_stand_in(
+    portaudio: FakePortAudio, audio: AudioConfig, refused: str
+) -> None:
+    """A new install, or a config from before the names."""
+    portaudio.plugged_in = ["line", "mic"]
+    core = a_core(always_on=False, audio=audio)
+    assert AudioInputSource.restart_portaudio(core)
+    portaudio.busy[refused] = 2
+
+    listen(core)
+
+    assert open_devices(portaudio) == ["line"]
+    assert reason(core) is None
+
+
 def test_a_new_min_volume_leaves_the_stand_in_open_and_shown(
     portaudio: FakePortAudio,
 ) -> None:
@@ -367,7 +580,7 @@ def test_a_substitute_does_not_replace_the_choice(
     core = core_with({})
     core.audio_service.select_device(1)
     list_devices(monkeypatch, {0: LINE})
-    monkeypatch.setattr(AudioInputSource, "default_device_index", staticmethod(first))
+    monkeypatch.setattr(audio_devices, "default_device_index", staticmethod(first))
     source = started_source(core)
     assert source._config.audio_device == 0
     assert core.config.audio.audio_device_name == MIC
@@ -387,9 +600,9 @@ def test_a_new_sendspin_server_does_not_replace_the_chosen_one(
     list_devices(monkeypatch, {0: LINE, 2: new})
     assert core.audio_service.chosen_input_id() == input_id(chosen)
 
-    source = started_source(core)
+    started_source(core)
 
-    assert source.get_device_index_by_name(chosen) == -1
+    assert audio_devices.get_device_index_by_name(chosen) == -1
     assert core.config.audio.audio_device_name == chosen
     assert core.config.audio.audio_device_id == input_id(chosen)
     assert core.audio_service.chosen_input_id() == input_id(chosen)
@@ -406,7 +619,7 @@ def test_an_index_alone_chooses_nothing_with_only_sendspin(
 def test_nothing_chosen(monkeypatch: pytest.MonkeyPatch) -> None:
     list_devices(monkeypatch, {0: MIC})
     assert core_with({}).audio_service.chosen_input_id() is None
-    assert AudioInputSource.find_stored_input("", None, 0) is None
+    assert audio_devices.find_stored_input("", None, 0) is None
 
 
 def test_an_input_by_its_id(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -439,7 +652,7 @@ class _ReplacedAfterTheFirstRead:
     def __init__(self, first: PortAudioDevices, then: PortAudioDevices) -> None:
         self._lists = [first, then]
 
-    def __get__(self, instance: object, owner: type) -> PortAudioDevices:
+    def __call__(self) -> PortAudioDevices:
         return self._lists.pop(0) if len(self._lists) > 1 else self._lists[0]
 
 
@@ -453,14 +666,14 @@ def test_the_inputs_come_from_one_device_list(monkeypatch: pytest.MonkeyPatch) -
     }
     before = PortAudioDevices(({"name": "ALSA"}, {"name": "JACK"}), (mic,))
     after = PortAudioDevices(({"name": "ALSA"},), ())
-    monkeypatch.setattr(AudioInputSource, "_portaudio_devices", before)
-    expected = AudioInputSource.input_devices()
+    monkeypatch.setattr(audio_devices, "_portaudio_devices", before)
+    expected = audio_devices.input_devices()
     monkeypatch.setattr(
-        AudioInputSource,
-        "_portaudio_devices",
+        audio_devices,
+        "portaudio_devices",
         _ReplacedAfterTheFirstRead(before, after),
     )
-    assert AudioInputSource.input_devices() == expected
+    assert audio_devices.input_devices() == expected
     assert expected[0] == "JACK: Mic"
 
 
@@ -482,11 +695,11 @@ def test_the_default_input_comes_from_one_device_list(
     }
     before = PortAudioDevices(({"name": "ALSA"},), (speakers, mic), 1, 0)
     monkeypatch.setattr(
-        AudioInputSource,
-        "_portaudio_devices",
+        audio_devices,
+        "portaudio_devices",
         _ReplacedAfterTheFirstRead(before, PortAudioDevices()),
     )
-    assert AudioInputSource.default_device_index() == 1
+    assert audio_devices.default_device_index() == 1
 
 
 class _ReplacedAtEveryRead:
@@ -496,7 +709,7 @@ class _ReplacedAtEveryRead:
     def __init__(self, *lists: PortAudioDevices) -> None:
         self._lists = list(lists)
 
-    def __get__(self, instance: object, owner: type) -> PortAudioDevices:
+    def __call__(self) -> PortAudioDevices:
         current = self._lists[0]
         self._lists.reverse()
         return current
@@ -514,8 +727,8 @@ def test_an_activation_reads_one_device_list(
         "default_samplerate": 48000.0,
     }
     monkeypatch.setattr(
-        AudioInputSource,
-        "_portaudio_devices",
+        audio_devices,
+        "portaudio_devices",
         _ReplacedAtEveryRead(
             PortAudioDevices(({"name": "ALSA"}, {"name": "JACK"}), (mic,)),
             PortAudioDevices(({"name": "JACK"},), ({**mic, "hostapi": 0},)),
@@ -530,3 +743,93 @@ def test_an_activation_reads_one_device_list(
     listen(core)
     assert open_devices(portaudio) == ["mic"]
     assert AudioInputSource.active_device_name() == "JACK: mic"
+
+
+async def _v1_devices_shown(core: MagicMock) -> tuple[int | None, str, dict[str, str]]:
+    response = await AudioDevicesEndpoint(core).get()
+    assert response.text is not None
+    shown = json.loads(response.text)
+    return shown["active_device_index"], shown["active_device_name"], shown["devices"]
+
+
+async def _v1_config_audio(core: MagicMock) -> dict[str, object]:
+    request = MagicMock(json=AsyncMock(return_value="audio"))
+    response = await ConfigEndpoint(core).get(request)
+    assert response.text is not None
+    return json.loads(response.text)["audio"]
+
+
+async def test_v1_shows_the_chosen_browser_after_another_stops(
+    portaudio: FakePortAudio,
+) -> None:
+    """When an earlier browser stops, the chosen one moves up in the list."""
+    with patch.dict(
+        web_audio.WEB_AUDIO_CLIENTS,
+        {"phone": 48000, "tablet": 48000, "third": 48000},
+        clear=True,
+    ):
+        core = a_core(always_on=False, audio=AudioConfig())
+        core.audio_service.select_device(2)
+        listen(core)
+
+        index, name, devices = await _v1_devices_shown(core)
+        assert (index, name) == (2, "WEB AUDIO: tablet")
+        assert devices["2"] == "WEB AUDIO: tablet"
+        audio = await _v1_config_audio(core)
+        assert (audio["audio_device"], audio["audio_device_name"]) == (
+            2,
+            "WEB AUDIO: tablet",
+        )
+
+        web_audio.unlist_web_audio(core.events, "phone")
+
+        index, name, devices = await _v1_devices_shown(core)
+        assert (index, name) == (1, "WEB AUDIO: tablet")
+        assert devices["1"] == "WEB AUDIO: tablet"
+        assert devices["2"] == "WEB AUDIO: third"
+        audio = await _v1_config_audio(core)
+        assert (audio["audio_device"], audio["audio_device_name"]) == (
+            1,
+            "WEB AUDIO: tablet",
+        )
+        assert AudioInputSource.stream_active()
+        assert AudioInputSource.active_device_name() == "WEB AUDIO: tablet"
+
+
+async def test_v1_shows_the_default_input_when_the_chosen_browser_stops(
+    portaudio: FakePortAudio,
+) -> None:
+    """A chosen browser that is gone is answered as a server that is gone,
+    even when another browser with a similar name takes its old index."""
+    with patch.dict(
+        web_audio.WEB_AUDIO_CLIENTS,
+        {"tablet": 48000, "tablet2": 48000},
+        clear=True,
+    ):
+        core = a_core(always_on=False, audio=AudioConfig())
+        core.audio_service.select_device(1)
+
+        web_audio.unlist_web_audio(core.events, "tablet")
+
+        default = audio_devices.default_device_index()
+        assert audio_devices.index_now(core.config.audio) is None
+        index, name, _devices = await _v1_devices_shown(core)
+        assert (index, name) == (default, "WEB AUDIO: tablet")
+        audio = await _v1_config_audio(core)
+        assert (audio["audio_device"], audio["audio_device_name"]) == (
+            default,
+            "WEB AUDIO: tablet",
+        )
+
+
+async def test_v1_keeps_a_sound_cards_stored_index_when_a_stand_in_is_open(
+    portaudio: FakePortAudio,
+) -> None:
+    """A sound card keeps its stored index (here the stand-in's), as before."""
+    core = with_a_stand_in(portaudio)
+
+    assert audio_devices.index_now(core.config.audio) == 0
+    index, name, _devices = await _v1_devices_shown(core)
+    assert (index, name) == (0, "ALSA: mic")
+    audio = await _v1_config_audio(core)
+    assert (audio["audio_device"], audio["audio_device_name"]) == (0, "ALSA: mic")

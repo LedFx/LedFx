@@ -7,6 +7,11 @@ find it.
 If you found a mistake in LedFx, open an
 [issue on GitHub](https://github.com/LedFx/LedFx/issues). It asks you for what is below.
 
+:::{warning}
+Scammers answer reports too, and sound helpful. Never run a command that a stranger posts, whatever it
+promises.
+:::
+
 If you found a way to break into LedFx, don't post it: [tell the developers in
 private](https://github.com/LedFx/LedFx/security/advisories/new).
 
@@ -52,7 +57,7 @@ Send an export, not the file `config.json`.
 :::{warning}
 Don't post `config.json`, or a file that starts with `config_backup_`. Passwords and keys are
 in there as plain text: those of your MQTT broker, Music Assistant, Hue bridge and Nanoleaf, for
-example. An export from the classic page, or from LedFx 2, has them too.
+example. An export from LedFx 2 has them too.
 :::
 
 An export without passwords still has the names and IP addresses of your lights and servers, your

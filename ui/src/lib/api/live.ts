@@ -29,7 +29,8 @@ const TOPIC_OF = {
 	audio: ['audio_device', 'sendspin_server', 'snapcast_server'],
 	nowPlaying: ['now_playing'],
 	config: ['config'],
-	report: ['migration_report']
+	report: ['migration_report'],
+	updates: ['update']
 } satisfies Record<string, Resource[]>;
 
 export type Topic = keyof typeof TOPIC_OF;
@@ -41,6 +42,8 @@ export interface FrameRate {
 	targetFps: number;
 	/** How long it takes for one, on average. */
 	drawMs: number;
+	/** How long after it was due LedFx began one, on average. */
+	lateMs: number;
 	/** What the light's devices say of themselves. Only WLED does. */
 	devices: {
 		/** What it is sent in a second, and what it shows. */
@@ -79,7 +82,14 @@ export class Live {
 		});
 		this.#notices = new Notices(this.#socket, {
 			resources: [
-				...new Set<Resource>([...Object.values(TOPIC_OF).flat(), 'job', 'schema', 'asset', 'effect_draft', 'song_moment'])
+				...new Set<Resource>([
+					...Object.values(TOPIC_OF).flat(),
+					'job',
+					'schema',
+					'asset',
+					'effect_draft',
+					'song_moment'
+				])
 			],
 			onReady: () => {
 				onStatus('ready');
@@ -224,11 +234,12 @@ export class Live {
 		return this.#socket.open(
 			{ type: 'subscribe_virtual_diagnostics', virtual_id: id },
 			{
-				onMessage: ({ fps, target_fps, render_ms_average, devices }) =>
+				onMessage: ({ fps, target_fps, render_ms_average, late_ms_average, devices }) =>
 					listener({
 						fps,
 						targetFps: target_fps,
 						drawMs: render_ms_average,
+						lateMs: late_ms_average,
 						devices: devices.map(({ sent_fps, fps, signal_percent, rssi_dbm }) => ({
 							sentFps: sent_fps,
 							fps,

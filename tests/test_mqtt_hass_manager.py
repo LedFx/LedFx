@@ -820,7 +820,7 @@ def test_connecting_with_no_virtuals(
 ) -> None:
     monkeypatch.setattr(ledfx.virtuals, "_virtuals", {})
     monkeypatch.setattr(
-        hass_module.AudioInputSource, "input_devices", MagicMock(return_value={})
+        hass_module.audio_devices, "input_devices", MagicMock(return_value={})
     )
     ledfx.scenes.names.return_value = list[str]()  # published as JSON
     client = MagicMock()
@@ -836,7 +836,7 @@ def test_the_scene_selector_offers_every_scene(
     ledfx: MagicMock, integration: MQTT_HASS, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(
-        hass_module.AudioInputSource, "input_devices", MagicMock(return_value={})
+        hass_module.audio_devices, "input_devices", MagicMock(return_value={})
     )
     ledfx.scenes = SceneManager(ledfx)
     ledfx.config.scenes["party"] = Scene(name="Party")

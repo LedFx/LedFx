@@ -38,7 +38,7 @@ import ast
 import sys
 from pathlib import Path
 
-SKIP_PARTS = {".venv", ".git", "__pycache__", "ledfx_frontend", "build", "dist"}
+SKIP_PARTS = {".venv", ".git", "__pycache__", "build", "dist"}
 
 SCALARS = {"str", "int", "float", "bool", "bytes"}
 

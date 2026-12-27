@@ -7,6 +7,7 @@ scored a beat F-measure from 0.04 to 0.84 depending on that count alone.
 """
 
 import copy
+import threading
 from typing import ClassVar
 
 import aubio
@@ -82,6 +83,7 @@ def source(monkeypatch: pytest.MonkeyPatch) -> AudioAnalysisSource:
     # the bar phase, which the source drops.
     s._callbacks = (s.bar_oscillator,)
     s._failing_callbacks = set()
+    s.block_lock = threading.Lock()
     return s
 
 

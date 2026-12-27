@@ -443,7 +443,6 @@ class HueDevice(NetworkedDevice[HueOutput]):
 
     def __init__(self, context: DeviceContext, config: PluginConfig) -> None:
         super().__init__(context, config)
-        self._device_type = "Hue"
         # Zones whose stop failed: stopped before the next one starts, and
         # at shutdown. Loop only.
         self._failed_leases: list[HueZoneLease] = []

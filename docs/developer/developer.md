@@ -33,8 +33,7 @@ From nothing to a LedFx that runs your change. These steps were tried on a fresh
    $ cd ..
    ```
 
-   Without this step LedFx runs too, but `/` only says how to build the page. The
-   [classic page](#the-classic-page) at `/classic/` works.
+   Without this step LedFx runs too, but `/` only says how to build the page.
 
 5. Start LedFx, and open <http://localhost:8888>:
 
@@ -67,6 +66,17 @@ before each commit.
 The tests stay on your machine and off its audio devices: LedFx hears fake inputs, and a test that
 tries to reach another machine or a real audio device fails.
 
+Some files are made from the code: the API's documents, the catalogue of texts, the web page's types and
+schemas, and pyrefly's list of old errors. After you change a setting, a text or a route, write them all, on
+Linux (WSL works) and with Node.js:
+
+```console
+$ uv run --locked --python 3.12 --all-extras --dev python tools/generated_files.py
+```
+
+On a pull request from a fork, a bot does that and commits the result. The sections below say what each file
+is for. What `tests/` records of API v1 has no part in it: a change there is for a person to look at.
+
 Then [open a pull request](../contributing.md#open-a-pull-request).
 
 ## The merge queue
@@ -90,9 +100,8 @@ What runs where is in [the release docs](release_automation.md#before-merging-th
 
 ## The web page
 
-LedFx serves two web pages: the one from `ui/` at `/`, and the one before it, from `ledfx_frontend/`, at
-`/classic/`. `npm run build` in `ui/` writes the first to `ledfx/web/`, which is not in the repository.
-Build it before `docker build` or `uv build` too: they take what is there.
+LedFx serves its web page, from `ui/`, at `/`. `npm run build` in `ui/` writes it to `ledfx/web/`, which is
+not in the repository. Build it before `docker build` or `uv build` too: they take what is there.
 `pip install git+https://…` comes without it.
 
 To work on the page, run `npm run dev` in `ui/`. It starts a LedFx of its own with dummy lights, and
@@ -104,26 +113,6 @@ Two environment variables are for tests:
 - `LEDFX_TRANSLATIONS` names a folder with more languages. LedFx reads its `*.json` files beside
   [its own](translations.md) when a client first asks for a language. One that LedFx has too comes from
   that folder, but English is always LedFx's.
-
-### The classic page
-
-It comes from another repository, [LedFx-Frontend-v2](https://github.com/YeonV/LedFx-Frontend-v2), and
-`ledfx_frontend/` has it built. Change it there, with Node.js 20 or newer and
-[yarn](https://classic.yarnpkg.com/):
-
-```console
-$ git clone https://github.com/YeonV/LedFx-Frontend-v2.git
-$ cd LedFx-Frontend-v2
-$ yarn install
-$ yarn start
-```
-
-This shows the page at <http://localhost:3000>. It works with the LedFx whose address it is given, such
-as `http://localhost:8888`.
-
-The submodule `frontend/` only records the commit that `ledfx_frontend/` was built from: LedFx doesn't
-read it. Maintainers renew both with the
-[Frontend update](https://github.com/LedFx/LedFx/actions/workflows/frontend-update.yml) workflow.
 
 ## The v2 OpenAPI spec
 
@@ -206,6 +195,24 @@ verifies the download against the npm registry's `dist.integrity`. Renovate
 does not automerge Scalar bumps, because the bundle runs on the LedFx origin,
 and each bump adds about 1.4 MB of compressed git history (the bundle is
 4.8 MB), so bump when you need something, not weekly.
+
+## Home Assistant
+
+LedFx has [an integration for Home Assistant](https://github.com/LedFx/home-assistant-integration), which
+uses API v2. On Linux, this says whether your branch breaks it, in about a minute:
+
+```console
+$ git clone https://github.com/LedFx/home-assistant-integration ../home-assistant-integration
+$ ../home-assistant-integration/scripts/try-ledfx .
+```
+
+Home Assistant's test kit then controls lights, scenes and presets of your LedFx, starts every effect, and
+follows what changes. That LedFx runs without a network, so it reaches none of your lights, and it hears no
+microphone. With `-k preset` after it, only the tests with that word in their name run.
+
+CI does the same when a pull request changes API v2 or what lights do, and before each merge. It takes the
+newest release of the integration, so when CI fails, people's Home Assistant would too. Until the first
+release it takes one commit of its `main`.
 
 ## Other repositories
 

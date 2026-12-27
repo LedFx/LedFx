@@ -8,6 +8,7 @@ import warnings
 import webbrowser
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
+from functools import partial
 from types import FrameType
 from typing import ClassVar
 
@@ -24,11 +25,7 @@ from ledfx.configuration.paths import get_ssl_certs
 from ledfx.configuration.schema import generate_schemas
 from ledfx.configuration.store import ConfigStore, backup_config_file
 from ledfx.consts import PROJECT_VERSION
-from ledfx.crash_reports import (
-    start_crash_reports,
-    stop_crash_reports,
-    take_answer_of_setup,
-)
+from ledfx.crash_reports import start_crash_reports, stop_crash_reports
 from ledfx.derived_changes import DerivedChanges
 from ledfx.devices import DeviceManager
 from ledfx.devices.context import CoreSettings, DeviceContext
@@ -54,7 +51,6 @@ from ledfx.hubs import HubManager
 from ledfx.integrations import IntegrationManager
 from ledfx.log_queue import LogQueue
 from ledfx.loop_thread import (
-    on_a_daemon_thread,
     raise_off_the_loop_in_dev_mode,
     start_on_loop,
 )
@@ -66,14 +62,21 @@ from ledfx.nowplaying import NowPlayingService
 from ledfx.nowplaying.providers import LocalPlayers, local_players
 from ledfx.palette import Palette
 from ledfx.playlists import PlaylistManager
-from ledfx.power import SHUTDOWN_EXIT_CODE
+from ledfx.power import SHUTDOWN_EXIT_CODE, UPDATE_EXIT_CODE
 from ledfx.preset_manager import PresetManager
 from ledfx.preview import CoreDeviceFrames, PreviewSampler
 from ledfx.saved_effects import SavedEffects
 from ledfx.scenes import SceneManager
+from ledfx.self_update import ReadyUpdate, clear_packages, last_install
 from ledfx.sendspin.discovery import SENDSPIN_SERVICE
 from ledfx.sendspin_servers import SendspinServers
 from ledfx.settings import Settings
+from ledfx.setup_answers import (
+    CHECK_FOR_UPDATES_FILE,
+    CRASH_REPORTS_FILE,
+    delete_answers_of_setup,
+    take_answer_of_setup,
+)
 from ledfx.signal_handlers import InstalledSignalHandler, RunOnLoop, restore_all
 from ledfx.signals import SignalWatchers
 from ledfx.silence_scene import SilenceSceneController, StartupRecoveryOutcome
@@ -82,7 +85,8 @@ from ledfx.snapcast_servers import SnapcastServers
 from ledfx.song_moments import SongMoments
 from ledfx.song_parts import SongParts
 from ledfx.spectrum import Spectrum
-from ledfx.updates import check_for_update
+from ledfx.tray_update import TrayUpdate
+from ledfx.updates import Updates
 from ledfx.utils import (
     currently_frozen,
     get_sorted_physical_ips,
@@ -90,7 +94,7 @@ from ledfx.utils import (
 )
 from ledfx.venues import VenueManager
 from ledfx.virtuals import VirtualManager, stored_pixel_counts
-from ledfx.web_pages import check_web_pages
+from ledfx.web_page import check_web_page
 from ledfx.wled_discovery import WLEDDiscovery
 
 _LOGGER = logging.getLogger(__name__)
@@ -128,9 +132,16 @@ class LedFxCore:
         4: "Restart request via API - Restarting.",
         5: "Shutdown request via CI testing flag - Shutting down.",
         6: "Termination signal (SIGTERM) - Shutting down.",
+        UPDATE_EXIT_CODE: "Update - Shutting down for the new LedFx.",
     }
     # Set once async_stop starts, so a second stop request is ignored.
     _stopping = False
+    # With an icon in the tray.
+    tray_update: TrayUpdate | None = None
+    # What is installed once LedFx has stopped.
+    ready_update: ReadyUpdate | None = None
+    # The newer LedFx that the tray has told of, since the start.
+    _version_told: str | None = None
 
     def __init__(
         self,
@@ -144,9 +155,10 @@ class LedFxCore:
         clear_effects=False,
         offline_mode=False,
         crash_reports: bool | None = None,
+        check_for_updates: bool | None = None,
     ):
-        """crash_reports is the answer of --crash-reports, which is stored; None
-        leaves the stored one."""
+        """crash_reports and check_for_updates are the answers of --crash-reports
+        and --check-for-updates, which are stored; None leaves the stored one."""
 
         self.audio_service = AudioService(self)
         self.silence_scene: SilenceSceneController | None = None
@@ -166,14 +178,7 @@ class LedFxCore:
             self.config.instance_id = str(uuid.uuid4())
             if not self.config_store.read_only:
                 self.config_store.request_save()  # or the next start has another
-        in_the_setup = take_answer_of_setup(
-            config_dir, can_be_stored=self.config_store.error is None
-        )
-        if crash_reports is None:
-            crash_reports = in_the_setup
-        if crash_reports is not None:
-            self.config.crash_reports = crash_reports
-            self.config_store.request_save()
+        self._take_answers(crash_reports, check_for_updates)
         self.settings = Settings(self)
         self.sendspin_servers = SendspinServers(self)
         self.snapcast_servers = SnapcastServers(self)
@@ -187,6 +192,10 @@ class LedFxCore:
         self.port_s = port_s if port_s else self.config.port_s
         self.ci_testing = ci_testing
         self.offline_mode = offline_mode
+        self.updates = Updates(self)
+        self.updates.last_install = last_install(config_dir)
+        # Before anybody can ask for the next one.
+        clear_packages()
         self.reconcile_crash_reports()
 
         self.loop: asyncio.AbstractEventLoop = LedFxLoop()
@@ -216,7 +225,12 @@ class LedFxCore:
         self.log_queue.install()
         self.client_log = ClientLog()
         self.events = Events(self)
+        if self.tray_update is not None:
+            self.tray_update.follow()
         self.setup_visualisation_events()
+        self.config_store.when_not_saved_changes(
+            lambda: self.events.fire_event(ResourceChangedEvent(Resource.SYSTEM, None))
+        )
         self.events.add_listener(
             self.handle_base_configuration_update, Event.BASE_CONFIG_UPDATE
         )
@@ -232,6 +246,31 @@ class LedFxCore:
     def config(self) -> LedFxConfig:
         """The live configuration (owned by config_store)."""
         return self.config_store.data
+
+    def _take_answers(
+        self, crash_reports: bool | None, check_for_updates: bool | None
+    ) -> None:
+        """Store what the user answered on the command line, or else in the setup."""
+        answer_of_setup = partial(
+            take_answer_of_setup,
+            self.config_dir,
+            can_be_stored=self.config_store.error is None,
+        )
+        # Both files are read in any case, so that neither counts at a later start.
+        about_reports = answer_of_setup(CRASH_REPORTS_FILE)
+        about_updates = answer_of_setup(CHECK_FOR_UPDATES_FILE)
+        if crash_reports is None:
+            crash_reports = about_reports
+        if check_for_updates is None:
+            check_for_updates = about_updates
+        if crash_reports is None and check_for_updates is None:
+            return
+        if crash_reports is not None:
+            self.config.crash_reports = crash_reports
+        if check_for_updates is not None:
+            self.config.check_for_updates = check_for_updates
+        if self.config_store.save_now():
+            delete_answers_of_setup(self.config_dir)
 
     def handle_base_configuration_update(self, event):
         """
@@ -255,6 +294,8 @@ class LedFxCore:
             self.events.fire_event(ResourceChangedEvent(Resource.NOW_PLAYING, None))
         if "crash_reports" in event.config:
             self.reconcile_crash_reports()
+        if "check_for_updates" in event.config:
+            self.updates.setting_changed()
 
     def reconcile_crash_reports(self) -> None:
         """Send crash reports, or stop, as the user chose. No answer is a no,
@@ -381,11 +422,13 @@ class LedFxCore:
     def setup_icon_menu(self):
         import pystray
 
+        self.tray_update = TrayUpdate(self, self.icon)
         self.icon.menu = pystray.Menu(
             pystray.MenuItem(f"LedFx - {PROJECT_VERSION}", None, enabled=False),
             pystray.Menu.SEPARATOR,
             pystray.MenuItem("Open", self.open_ui, default=True),
             pystray.MenuItem("Check for Update", self.check_for_updates_from_tray),
+            self.tray_update.menu_item(),
             pystray.MenuItem("Quit LedFx", self.quit_from_tray),
         )
 
@@ -428,8 +471,9 @@ class LedFxCore:
         Args:
             asked_by_user (bool): Also show tray notifications that a check
                 is under way, and when it fails, and open the page of a newer
-                release. It checks also with check_for_updates off. The tray
-                menu sets it; the check at startup does not.
+                release. It checks also without a yes in check_for_updates. The
+                tray menu sets it; the checks at startup and once a day do not,
+                and they tell of a new version only once.
 
         Returns:
             None
@@ -445,10 +489,7 @@ class LedFxCore:
                 else "Checking for updates...",
                 "LedFx",
             )
-        status, latest = check_for_update(
-            offline=self.offline_mode,
-            turned_on=asked_by_user or self.config.check_for_updates,
-        )
+        status, latest = self.updates.look(asked_by_user=asked_by_user)
         nothing_new = {
             "check_failed": "Unable to get update information",
             "up_to_date": "LedFx is up to date",
@@ -463,7 +504,9 @@ class LedFxCore:
             and latest is not None
             and self.icon
             and self.icon.HAS_NOTIFICATION
+            and (asked_by_user or latest.version != self._version_told)
         ):
+            self._version_told = latest.version
             self.icon.notify(
                 f"New version of LedFx available: {latest.version}",
                 "LedFx",
@@ -493,7 +536,8 @@ class LedFxCore:
     @property
     def quitting(self) -> bool:
         """True once somebody has asked LedFx itself to stop for good. A SIGTERM
-        doesn't tell: Docker and Home Assistant also restart LedFx with it."""
+        doesn't tell: Docker and Home Assistant also restart LedFx with it. Neither
+        does the end for an update, as LedFx is back soon."""
         return self.exit_code in (2, SHUTDOWN_EXIT_CODE)  # 2 is Ctrl-C
 
     def _on_sigterm(self) -> None:
@@ -606,6 +650,7 @@ class LedFxCore:
 
     async def async_start(self, open_ui=False, pause_all=False):
         _LOGGER.info("Starting LedFx, listening on %s:%s", self.host, self.port)
+        self.config_store.hold_saves()
 
         if (
             self.icon is not None
@@ -692,7 +737,6 @@ class LedFxCore:
             self._local_players = local_players(self)
         self.reconcile_now_playing_runtime("startup")
 
-        # TODO: Deferr
         # What the devices themselves say may differ: Twinkly Squares correct their
         # count as they are created.
         pixel_counts_before = stored_pixel_counts(self.config.devices)
@@ -713,7 +757,8 @@ class LedFxCore:
 
         # Start the HTTP server once internal registries are initialized so
         # websockets and REST endpoints are fully ready before the UI opens.
-        await self.http.start(get_ssl_certs(config_dir=self.config_dir))
+        if await self.http.start(get_ssl_certs(config_dir=self.config_dir)):
+            self.config_store.release_saves()
 
         # Start audio device monitor for OS-level device change notifications
         if not SENDSPIN_ONLY:
@@ -723,6 +768,9 @@ class LedFxCore:
         # Only open the UI once devices and virtuals have been initialized
         if open_ui:
             self.open_ui()
+
+        if self.tray_update is not None:
+            self.tray_update.tell_of_last_install()
 
         self.found.start()
         if self.config.scan_on_startup and not self.offline_mode:
@@ -758,7 +806,7 @@ class LedFxCore:
             finally:
                 sender.close(False)
             _LOGGER.info("Native E1.31 capture smoke passed")
-            await check_web_pages(self.http.base_url)
+            await check_web_page(self.http.base_url)
             _LOGGER.info("Web pages smoke passed")
             await asyncio.sleep(5)
             self.stop(5)
@@ -766,7 +814,7 @@ class LedFxCore:
             # Beside the start: the lights don't wait for GitHub's answer.
             start_on_loop(
                 self.loop,
-                on_a_daemon_thread(self.check_and_notify_updates, "update check"),
+                self.updates.look_every_day(self.check_and_notify_updates),
             )
 
         await self._start_output(pause_all)

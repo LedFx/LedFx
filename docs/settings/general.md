@@ -31,7 +31,7 @@ one of them an identity of its own, stop LedFx there, take the line `instance_id
 | **Scene at the start**, **Playlist at the start** | What LedFx starts with |
 | **Look for WLEDs at the start** | LedFx adds each WLED it finds |
 | **Look for devices** | LedFx looks for devices on your network, and lists them under **Add a device**. It adds none by itself |
-| **Crash reports**, **Check for updates** | What LedFx sends to the internet: see [Privacy](../privacy.md) |
+| **Crash reports**, **Check for updates** | What LedFx may send to the internet by itself. Both are off until you choose: see [Privacy](../privacy.md) |
 
 Some of those under **Advanced**:
 
@@ -40,7 +40,7 @@ Some of those under **Advanced**:
 | **Listen on** | `0.0.0.0` lets other devices at home open the page. With `127.0.0.1` only the computer that LedFx runs on can |
 | **Port** | Where LedFx and its page are reached, usually 8888 |
 | **One transition for all lights** | A change to one light's transition changes that of every other light too |
-| **Dark when a light stops** | The LEDs of a light that stops go black. Otherwise they can keep the last picture. A WLED goes back to its own effect a few seconds later either way. On if you began with LedFx 3.0.0 or newer. If you updated from an older one, it stays as it was: off, unless you switched it on |
+| **Dark when a light stops** | The LEDs of a light that stops go black. Otherwise they can keep the last picture. A WLED goes back to its own effect a few seconds later either way. It is on, unless you switched it off: the update from an older LedFx to 3.0.0 switches it on once. While **Send to the lights** is off, LedFx goes on sending black with it, so switch it off if another program is to have the lights |
 
 The language of the page isn't among these. LedFx speaks English only for now. Once it has
 been translated, **Language** lets you choose, for each browser by itself.

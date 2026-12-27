@@ -2,7 +2,7 @@
 
 import asyncio
 import threading
-from collections.abc import AsyncIterator, Callable
+from collections.abc import AsyncIterator
 from pathlib import Path
 from unittest.mock import AsyncMock, MagicMock
 
@@ -22,6 +22,7 @@ from tests.test_utilities.fake_ledfx import fake_ledfx
 from tests.test_utilities.fake_soloist import CHOSEN, SONG, entity, playback_state
 from tests.test_utilities.fake_soloist import position as at
 from tests.test_utilities.fake_web import png_bytes
+from tests.test_utilities.waiting import until
 
 
 @pytest.fixture
@@ -42,12 +43,6 @@ async def core(
     core.now_playing = NowPlayingService(core)
     yield core
     core.now_playing.cancel_album_art_lookup()
-
-
-async def until(condition: Callable[[], bool]) -> None:
-    async with asyncio.timeout(10):
-        while not condition():
-            await asyncio.sleep(0.005)
 
 
 def has_cover(core: MagicMock) -> bool:

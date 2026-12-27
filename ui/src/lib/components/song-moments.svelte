@@ -11,7 +11,7 @@
 	import { href } from '$lib/router.svelte';
 	import { connection } from '$lib/state/connection.svelte';
 	import { useLedFx } from '$lib/state/ledfx.svelte';
-	import { byName } from '$lib/text';
+	import { optionsByName } from '$lib/text';
 	import ConfirmDialog from './confirm-dialog.svelte';
 	import ErrorText from './error-text.svelte';
 	import LinkList from './link-list.svelte';
@@ -130,7 +130,7 @@
 		<OptionControl
 			id="{uid}-scene"
 			placeholder={m.song_moments_choose()}
-			options={ledfx.scenes.toSorted(byName).map(({ id, name }) => ({ value: id, label: name }))}
+			options={optionsByName(ledfx.scenes)}
 			value={scene}
 			onchange={(value) => (scene = value as SceneId)}
 		/>

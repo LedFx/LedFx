@@ -349,7 +349,6 @@ class Govee(NetworkedDevice[GoveeOutput]):
 
     def __init__(self, context: DeviceContext, config: Config) -> None:
         super().__init__(context, config)
-        self._device_type = "Govee"
         # Watches the device of the output, while there is one; loop only.
         self._watch: SessionWatch | None = None
 
@@ -381,8 +380,7 @@ class Govee(NetworkedDevice[GoveeOutput]):
         try:
             if not ignore_status:
                 _LOGGER.info("Fetching govee %s device info...", self.name)
-                # TODO(track A): a blocking receive, in the executor until
-                # Govee's I/O moves to asyncio.
+                # The receive blocks, so it runs in the executor.
                 with self._asking(destination, no_answer=(OSError, OutputNotReady)):
                     async with udp.turn:
                         reply = await self._run_blocking(output.status_reply)

@@ -12,7 +12,7 @@ it names are in `ledfx/loop_thread.py`.
 | Main loop | `LedFxCore.loop` (`ledfx/core.py`): the API, WebSocket clients, integrations' handlers, timers | The registries (virtuals, devices, effects, scenes, integrations), `ConfigStore.data`, the Virtual and Device lifecycle (create, activate, update, delete), every asyncio object, and the now-playing state. |
 | Drawing thread | One for each core: `LedFxCore.drawing` (`ledfx/drawing.py`), thread `Drawing`. It runs while something is drawn: see [Drawing](#drawing) | Produces frames only: runs the steps of time-based effects, assembles each virtual's frame, flushes it to the devices, submits previews. |
 | Sender threads | One per active device whose sends can wait (`Device.SENDS_CAN_WAIT`): `FrameSender` in `ledfx/devices/frame_sender.py`, thread `Sender: <device name>` | Send the newest frame through the device's output, so that a serial line, a TCP connection or a DTLS stream doesn't hold up the drawing. |
-| Audio producers | Whoever has a block of sound calls `AudioInputSource._audio_sample_callback` (`ledfx/effects/audio.py`): PortAudio's thread, or the thread of the Sendspin or Snapcast stream, which has a loop of its own (`ledfx/sendspin/stream.py`, `ledfx/snapcast/stream.py`). Sound from a browser comes on the main loop (`ledfx/api/web_audio.py`) | Analyse audio and notify subscribers (`_invoke_callbacks`), so an effect's `audio_data_updated` can run on any of these. They report to the loop through a crossing, such as `SilenceSceneController.report_volume`. |
+| Audio producers | Whoever has a block of sound calls `AudioInputSource._audio_sample_callback` (`ledfx/effects/audio.py`): PortAudio's thread, or the thread of the Sendspin or Snapcast stream, which has a loop of its own (`ledfx/sendspin/stream.py`, `ledfx/snapcast/stream.py`). Sound from a browser comes on the main loop (`ledfx/api/web_audio.py`) | Analyse audio and notify subscribers (`_invoke_callbacks`), so an effect's `audio_data_updated` can run on any of these, or on the drawing thread: see [Sound and frames](#sound-and-frames). They report to the loop through a crossing, such as `SilenceSceneController.report_volume`. |
 | Foreign library threads | paho (`MqttClient` in `ledfx/integrations/mqtt.py`, used by the MQTT and MQTT_HASS integrations), WinRT events (`ledfx/nowplaying/providers/smtc.py`), pystray and Cocoa (`ledfx/__main__.py`, `ledfx/mac_tray.py`) | Adapters: copy the library's data and hand it to the loop. audio-hotplug is created with `loop=` (`LedFxCore._start_audio_device_monitor`), so its callback already runs on the loop. |
 | Executor | `LedFxCore.thread_executor`, also the loop's default executor (`run_in_executor`, `asyncio.to_thread`) | Blocking I/O: files, sockets, HTTP. The loop applies the result, after checking it is still current (a generation check): see [Blocking I/O off the loop](#blocking-io-off-the-loop). |
 | Small pools | `AssetWork` in `ledfx/assets.py` (two threads, `pictures`), `PreviewSampler` in `ledfx/preview.py` (one, `preview`), the silence scene's journal in `ledfx/silence_scene.py` (one, `silence-journal`) | Work that would fill the executor or slow the drawing down, or whose writes must stay in order. |
@@ -198,6 +198,26 @@ and with many lights that costs more than the drawing.
   hears the sound (`audio_data_updated`), not as it is drawn: no frame holds its lock
   then, and stopping it waits for that.
 
+### Sound and frames
+
+The analysis never waits for a frame: one slow light would delay the sound for all
+of them, and the sound card would lose blocks. `Effect.lock` is held while a frame
+is drawn. If the audio thread finds it taken, it notes that there is a block to hear,
+and goes on. The thread that drew hands the newest block to the effect as soon as the
+frame has ended (`AudioReactiveEffect._hear_what_came`).
+
+- **A frame that takes less than a block** (17 ms) misses nothing by that.
+- **After a longer frame** `audio_data_updated` is called once for each block that
+  came, as many effects filter and count from block to block, but at most
+  `MOST_LATE_BLOCKS` times. All calls get the newest sound. A beat, an onset or a drum
+  that one of the blocks had comes with the first call only (`LateBlock`).
+- **`AudioInputSource.block_lock`** is held while a block is worked out and told to all,
+  and while the drawing thread hands one over. Without it an effect could read a part
+  of one block and a part of the next, or have a detector hear a block twice. The
+  drawing thread only tries to take it, as the audio thread may hold it for long: all
+  lights on that thread would wait. If it is taken, the block comes at the end of the
+  audio thread's round, or before or after the next frame.
+
 ## Device output
 
 Every `Device` (`ledfx/devices/__init__.py`) has an `OutputSupervisor`
@@ -354,7 +374,8 @@ lights the devices again. Once the devices are shut down, `async_stop` stops the
 
 Once `LedFxCore.start` has returned, the entry point (`ledfx/__main__.py`)
 closes the loop. After an in-place restart (exit code 4) it makes a new core
-with a loop of its own. A thread that outlives the stop, such as one a driver
+with a loop of its own. When an update is ready, it has the updater install that instead
+(`self_update.hand_over`), the last thing that this LedFx does. A thread that outlives the stop, such as one a driver
 hangs in, must not raise when it posts to the closed loop: use
 `call_on_loop`.
 
@@ -389,10 +410,13 @@ order holds for every device.
 Take locks in this order, and never the other way round:
 
 1. `Virtual.lock` (`ledfx/virtuals.py`)
-2. `Effect.lock` (`ledfx/effects/__init__.py`)
-3. `Device.lock` (`ledfx/devices/__init__.py`)
-4. a device's `device_lock`
-5. leaf locks, which call nothing that takes another lock: a device's
+2. `AudioInputSource.block_lock` (`ledfx/effects/audio.py`). The audio thread holds
+   it while it tells everybody about a block, so what subscribes must wait for no
+   other lock of this list. An effect only tries to take its own.
+3. `Effect.lock` (`ledfx/effects/__init__.py`)
+4. `Device.lock` (`ledfx/devices/__init__.py`)
+5. a device's `device_lock`
+6. leaf locks, which call nothing that takes another lock: a device's
    `OutputSupervisor` lock, its `FrameSender`'s condition, `Drawing`'s
    condition, `Events._lock`, `PreviewSampler._lock`,
    `ConfigStore._write_lock`, `rpi_ws281x._LIBRARY_LOCK` and the like.
@@ -539,7 +563,7 @@ for a step of an effect to end.
   only place that restarts it, off the loop, under a lock that an open takes
   first, and never for a core that is stopping: a restart ends every open
   stream, which may be the next core's. Each start leaves its device list in
-  `AudioInputSource._portaudio_devices`, and every reader of the devices
+  `ledfx.audio_devices._portaudio_devices`, and every reader of the devices
   reads that, on any thread, never PortAudio itself. If PortAudio did not
   start, an open tries it again after 5 seconds, and then after twice as long
   each time, up to an hour (`PortAudioRetry`), as each failed import of

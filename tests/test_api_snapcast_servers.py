@@ -8,11 +8,11 @@ import pytest
 from aiohttp import web
 from aiohttp.test_utils import TestClient, TestServer
 
+from ledfx import audio_devices
 from ledfx.api.snapcast_server import SnapcastServerEndpoint
 from ledfx.api.snapcast_servers import SnapcastServersEndpoint
 from ledfx.effects.audio import (
     SNAPCAST_SERVERS,
-    AudioInputSource,
     network_audio_source,
 )
 from tests.test_utilities.fake_ledfx import fake_ledfx
@@ -276,12 +276,12 @@ class TestDeviceListing:
         SNAPCAST_SERVERS.update(saved)
 
     def test_configured_server_is_an_input_device(self):
-        devices = AudioInputSource.input_devices()
+        devices = audio_devices.input_devices()
         matches = [
             idx for idx, name in devices.items() if name == "SNAPCAST: living-room"
         ]
         assert len(matches) == 1
-        device = AudioInputSource.query_devices()[matches[0]]
+        device = audio_devices.query_devices()[matches[0]]
         assert device["snapcast_config"] == LIVING_ROOM
 
     @pytest.mark.parametrize(

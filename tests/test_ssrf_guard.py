@@ -208,6 +208,28 @@ def test_safe_urlopen_within_says_the_limit_when_the_socket_notices_first(
         resp.read()
 
 
+@pytest.mark.parametrize(
+    ("scheme", "first"),
+    [
+        pytest.param("http", HEADERS + b"x", id="body"),
+        pytest.param("https", b"", id="handshake"),
+    ],
+)
+@pytest.mark.usefixtures("public_port")
+def test_safe_urlopen_within_gives_up_a_server_that_has_gone_silent(
+    scheme: str, first: bytes
+) -> None:
+    """Long before the time of a large download is up."""
+    with (
+        slow_server(first, b"") as port,
+        pytest.raises(TimeoutError, match=r"Nothing came for 0\.3 s"),
+        safe_urlopen_within(
+            5, f"{scheme}://127.0.0.1:{port}/a.png", longest_silence=0.3
+        ) as resp,
+    ):
+        resp.read()
+
+
 # Newer versions of Python refuse this answer themselves.
 NEGATIVE_CHUNK = (
     b"HTTP/1.1 200 OK\r\nContent-Type: image/png\r\n"
@@ -423,6 +445,19 @@ def test_safe_urlopen_within_limits_a_body_over_tls(
         assert resp.read(1) == b"x"  # the certificate was accepted
         resp.read()
     assert time.monotonic() - started < 4
+
+
+def test_a_system_without_certificates_has_those_of_certifi(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """As a Mac can be, where Python looks for them."""
+    monkeypatch.setenv("SSL_CERT_FILE", str(tmp_path / "none"))
+    monkeypatch.setenv("SSL_CERT_DIR", str(tmp_path))
+    security_utils.tls_context.cache_clear()
+    try:
+        assert security_utils.tls_context().cert_store_stats()["x509_ca"] > 100
+    finally:
+        security_utils.tls_context.cache_clear()
 
 
 @pytest.mark.parametrize("trusted", [True, False])

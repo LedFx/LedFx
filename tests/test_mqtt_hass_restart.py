@@ -11,6 +11,7 @@ from unittest.mock import MagicMock, patch
 import pytest
 
 import ledfx.integrations.mqtt_hass as hass_module
+from ledfx import audio_devices
 from ledfx.audio_inputs import AudioInput
 from ledfx.configuration.fields import VirtualId
 from ledfx.configuration.models import (
@@ -22,8 +23,8 @@ from ledfx.configuration.models import (
 from ledfx.configuration.plugin import PluginConfig
 from ledfx.devices import SubVirtual
 from ledfx.effect_builder.description import read_description
-from ledfx.effects.audio import AudioInputSource
 from ledfx.events import (
+    AudioDeviceChangeEvent,
     AudioDeviceListChangedEvent,
     Resource,
     ResourceChangedEvent,
@@ -50,7 +51,7 @@ def no_audio_devices(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     monkeypatch.setattr(Virtual, "draw_frame", no_render)
     # Answer Home Assistant's "online" without a wait.
     monkeypatch.setattr(hass_module, "answer_delay", lambda: 0.0)
-    with patch.object(AudioInputSource, "input_devices", return_value={}):
+    with patch.object(audio_devices, "input_devices", return_value={}):
         yield
 
 
@@ -68,7 +69,7 @@ def connected(
 
     # The stub finds the chosen input as a real source does when none is open.
     def find_chosen(audio: AudioInputConfig) -> AudioInput | None:
-        return AudioInputSource.find_stored_input(
+        return audio_devices.find_stored_input(
             audio.audio_device_name, audio.audio_device_id, audio.audio_device
         )
 
@@ -388,7 +389,7 @@ BLENDER = {"type": "blender", "config": {"mask": "first"}}
 def with_matrix(
     effect: Mapping[str, object] | None = None,
 ) -> tuple[MagicMock, MQTT_HASS, MagicMock]:
-    """As connected(), but "First" is on a dummy device, as the classic page makes
+    """As connected(), but "First" is on a dummy device, as the page of LedFx 2 makes
     helpers, and there is a second virtual with this stored effect."""
     core, integration, client = connected("homeassistant")
     core.devices.get("strip").type = "dummy"
@@ -481,6 +482,21 @@ async def test_a_light_that_mixes_itself_stays() -> None:
     core.devices.get("matrix").type = "dummy"
     core.virtuals.set_effect(MATRIX, "blender", cfg({"background": MATRIX}))
     assert await changed_lights(integration, client) == {}
+    stop_virtuals(core)
+
+
+@pytest.mark.usefixtures("no_wait_for_helpers")
+async def test_a_helper_of_ledfx_2s_page_has_no_light_without_a_blender() -> None:
+    core, integration, client = with_matrix()
+    helper = VirtualConfig(name="Matrix-mask", icon_name="mdi:guy-fawkes-mask")
+    core.virtuals.set_config(FIRST, helper)
+    assert (await changed_lights(integration, client))[FIRST] is False
+    core.virtuals.set_config(FIRST, replace_model(helper, icon_name="mdi:lamp"))
+    assert await changed_lights(integration, client) == {FIRST: True}
+    core.virtuals.set_config(FIRST, helper)
+    assert (await changed_lights(integration, client))[FIRST] is False
+    core.virtuals.rename(FIRST, "Lamp")
+    assert await changed_lights(integration, client) == {FIRST: True}
     stop_virtuals(core)
 
 
@@ -745,7 +761,7 @@ async def test_a_new_list_of_inputs_is_published() -> None:
     client.reset_mock()
 
     inputs = {0: "ALSA: mic", 1: "SENDSPIN: den"}
-    with patch.object(AudioInputSource, "input_devices", return_value=inputs):
+    with patch.object(audio_devices, "input_devices", return_value=inputs):
         core.events.fire_event(AudioDeviceListChangedEvent())
         await asyncio.sleep(0.001)
 
@@ -761,7 +777,7 @@ async def test_a_choice_that_keeps_the_index_is_published() -> None:
     client.reset_mock()
 
     inputs = {0: "ALSA: mic", 1: "SENDSPIN: attic"}
-    with patch.object(AudioInputSource, "input_devices", return_value=inputs):
+    with patch.object(audio_devices, "input_devices", return_value=inputs):
         core.events.fire_event(ResourceChangedEvent(Resource.AUDIO_DEVICE, None))
         await asyncio.sleep(0.001)
 
@@ -777,11 +793,27 @@ async def test_a_local_input_is_found_by_name_after_its_index_moved() -> None:
     client.reset_mock()
 
     inputs = {0: "ALSA: mic", 1: "ALSA: line"}
-    with patch.object(AudioInputSource, "input_devices", return_value=inputs):
+    with patch.object(audio_devices, "input_devices", return_value=inputs):
         core.events.fire_event(AudioDeviceListChangedEvent())
         await asyncio.sleep(0.001)
 
     assert audio_select(client) == (["ALSA: mic", "ALSA: line"], "ALSA: mic")
+
+
+async def test_a_device_change_event_publishes_the_chosen_input() -> None:
+    """Choosing a busy sound card again names the stand-in in the event."""
+    core, _integration, client = connected("ha")
+    core.config.audio = core.config.audio.model_copy(
+        update={"audio_device": 0, "audio_device_name": "ALSA: mic"}
+    )
+    client.reset_mock()
+
+    inputs = {0: "ALSA: mic", 1: "ALSA: line"}
+    with patch.object(audio_devices, "input_devices", return_value=inputs):
+        core.events.fire_event(AudioDeviceChangeEvent("ALSA: line"))
+        await asyncio.sleep(0.001)
+
+    assert audio_select(client) == (None, "ALSA: mic")
 
 
 @pytest.mark.parametrize("other", ["WEB AUDIO: tablet", "WEB AUDIO: phone2"])
@@ -796,7 +828,7 @@ async def test_a_browser_that_left_is_not_published_as_another_input(
     client.reset_mock()
 
     inputs = {0: "ALSA: mic", 1: other}
-    with patch.object(AudioInputSource, "input_devices", return_value=inputs):
+    with patch.object(audio_devices, "input_devices", return_value=inputs):
         core.events.fire_event(AudioDeviceListChangedEvent())
         await asyncio.sleep(0.001)
 

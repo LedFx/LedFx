@@ -7,6 +7,7 @@ from typing import Annotated, Literal
 import pytest
 from pydantic import BaseModel, Field
 
+from ledfx import audio_devices
 from ledfx.configuration import fields
 from ledfx.configuration.fields import (
     X_ENUM_SOURCE,
@@ -203,12 +204,9 @@ def test_legacy_multi_type_union_raises() -> None:
 
 @pytest.fixture
 def fake_audio(monkeypatch: pytest.MonkeyPatch):
-    from ledfx.effects.audio import AudioInputSource
 
     devices = {3: "WASAPI: Mic", 4: "MME: Line"}
-    monkeypatch.setattr(
-        AudioInputSource, "input_devices", staticmethod(lambda: devices)
-    )
+    monkeypatch.setattr(audio_devices, "input_devices", staticmethod(lambda: devices))
     return devices
 
 

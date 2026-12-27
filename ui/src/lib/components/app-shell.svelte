@@ -8,6 +8,7 @@
 	import { Button } from '$lib/components/ui/button';
 	import { Skeleton } from '$lib/components/ui/skeleton';
 	import { keepFocus } from '$lib/focus';
+	import { newsOf } from '$lib/newer';
 	import { m } from '$lib/paraglide/messages.js';
 	import { href, router } from '$lib/router.svelte';
 	import { SECTIONS } from '$lib/sections';
@@ -15,8 +16,10 @@
 	import { preferences } from '$lib/state/preferences.svelte';
 
 	import BrandMark from './brand-mark.svelte';
-	import CrashReportQuestion from './crash-report-question.svelte';
 	import LightsOffButton from './lights-off-button.svelte';
+	import ReloadNotice from './reload-notice.svelte';
+	import UpdateAway from './update-away.svelte';
+	import UpdateDone from './update-done.svelte';
 	import UpdateNotice from './update-notice.svelte';
 
 	let { children }: { children: Snippet } = $props();
@@ -41,6 +44,7 @@
 	]);
 
 	const connected = $derived(ledfx.status === 'ready');
+	const newer = $derived(newsOf(ledfx.updates));
 
 	/** A LedFx that hangs takes the request, and never answers. */
 	const PATIENCE_MS = 10_000;
@@ -106,6 +110,11 @@
 					class="mt-1 hidden rounded-md px-3 py-1 text-xs text-muted-foreground tabular-nums hover:text-foreground md:block"
 				>
 					{m.shared_ledfx_version({ version: ledfx.system.version })}
+					{#if newer}
+						<span class="block text-primary-strong">
+							{m.app_shell_newer({ version: newer.version })}
+						</span>
+					{/if}
 				</a>
 			{/if}
 		</div>
@@ -123,14 +132,19 @@
 		<div role="status" class="contents">
 			{#if ledfx.loaded && !connected}
 				<p class="sticky top-0 z-10 bg-primary banner text-primary-foreground">
-					{m.app_shell_connection_lost()}
+					<UpdateAway />
 				</p>
 			{:else if ledfx.system?.config_error}
 				<p class="bg-destructive/15 banner text-destructive">
-					{m.app_shell_config_error({ reason: ledfx.system.config_error })}
-					<a href={href({ name: 'settings' })} class="underline underline-offset-4">
-						{m.app_shell_config_error_link()}
-					</a>
+					{#if ledfx.system.id === null}
+						{m.app_shell_config_error({ reason: ledfx.system.config_error })}
+						<a href={href({ name: 'settings' })} class="underline underline-offset-4">
+							{m.app_shell_config_error_link()}
+						</a>
+					{:else}
+						<!-- It has its config, and only can't write it now. -->
+						{ledfx.system.config_error}
+					{/if}
 				</p>
 			{:else if ledfx.loaded && (ledfx.audio.state === 'failed' || ledfx.error)}
 				<p class="bg-destructive/15 banner text-destructive">
@@ -157,11 +171,11 @@
 				</div>
 			{/if}
 		</div>
+		<ReloadNotice />
 		{#if ledfx.loaded && !isLive}<UpdateNotice />{/if}
+		<UpdateDone />
 		<div class={['mx-auto max-w-[96rem] px-4', !isLive && 'py-4 md:p-6 lg:p-8']}>
 			{#if ledfx.loaded}
-				<!-- Where LedFx opens. On the way to something else it would be in the way. -->
-				{#if connected && router.current.name === 'lights'}<CrashReportQuestion />{/if}
 				<!-- Without a connection a control would do nothing, so none can be used. -->
 				<div inert={!connected} class={[!connected && 'opacity-60']}>
 					{@render children()}

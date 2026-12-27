@@ -1,6 +1,7 @@
-# Click through LedFx's setup as a person would, and check that the answer about
-# crash reports is the one that LedFx then uses. It deletes LedFx's config folder.
-param([Parameter(Mandatory)][string]$Setup)
+# Click through LedFx's setup as a person would, and check that the answers about
+# crash reports and new versions are the ones that LedFx then uses. It deletes LedFx's config folder.
+# With the setup of an old LedFx, that one is there at first.
+param([Parameter(Mandatory)][string]$Setup, [string]$Old)
 $ErrorActionPreference = "Stop"
 if (-not $env:CI) { throw "Only for CI: this deletes LedFx's config folder" }
 $Setup = Resolve-Path $Setup
@@ -90,7 +91,7 @@ public class NormalUser { // starts a program with the rights that Windows gives
 
 $none = [IntPtr]::Zero
 $config = "$env:APPDATA\.ledfx"
-$answer = "$config\crash-reports-answer.txt"
+$answers = "$config\crash-reports-answer.txt", "$config\check-for-updates-answer.txt"
 
 function Click($control) {
   [Ui]::PostMessage($control, 0xF5, $none, $none) | Out-Null # BM_CLICK
@@ -105,17 +106,20 @@ function Stop-Setup($process, $why) {
   throw "$why. LedFx runs $running times. The setup showed:`n$seen"
 }
 
-# Go through the setup. $tick: $true or $false sets the box for crash reports,
-# $null leaves it alone. Returns whether the box was ticked when it was shown.
+# Go through the setup. For each of the two boxes, $true or $false sets it, and $null
+# leaves it alone. Returns whether they were ticked when they were shown.
 #
 # Next is clicked once on each page, and never on the one that installs. The setup
 # leaves that one by itself, but shows it, with Next enabled, until the last page
 # is ready: a click then counts for the last page, whose boxes are still ticked,
 # and starts LedFx.
-function Install($tick) {
+function Install($crashReports, $newVersions) {
+  $boxes = @(
+    @{ text = "&Send crash reports"; tick = $crashReports; shown = $null }
+    @{ text = "&Look for new versions"; tick = $newVersions; shown = $null }
+  )
   $process = Start-Process $Setup -PassThru
   $end = (Get-Date).AddSeconds(90)
-  $shown = $null
   $done = $none # the page that Next was clicked on
   while (-not $process.HasExited) {
     if ((Get-Date) -gt $end) { Stop-Setup $process "The setup is stuck" }
@@ -129,11 +133,14 @@ function Install($tick) {
 
     $accept = [Ui]::Find($page, "I &accept")
     if ($accept -ne $none -and -not (IsTicked $accept)) { Click $accept }
-    $box = [Ui]::Find($page, "&Send crash reports")
-    if ($box -ne $none) {
-      if ($null -eq $shown) { $shown = IsTicked $box }
-      if ($null -ne $tick -and $tick -ne (IsTicked $box)) { Click $box; continue }
+    $clicked = $false
+    foreach ($each in $boxes) {
+      $box = [Ui]::Find($page, $each.text)
+      if ($box -eq $none) { continue }
+      if ($null -eq $each.shown) { $each.shown = IsTicked $box }
+      if ($null -ne $each.tick -and $each.tick -ne (IsTicked $box)) { Click $box; $clicked = $true }
     }
+    if ($clicked) { continue }
     $next = [Ui]::GetDlgItem($window, 1)
     if (-not [Ui]::IsWindowEnabled($next)) { continue }
     if ([Ui]::Page($window) -ne $page) { continue } # it went meanwhile
@@ -149,40 +156,59 @@ function Install($tick) {
     [Ui]::PostMessage($window, 0x111, [IntPtr]1, $next) | Out-Null
     $done = $page
   }
-  if ($null -eq $shown) { throw "The setup didn't show the box for crash reports" }
-  $shown
+  foreach ($each in $boxes) {
+    if ($null -eq $each.shown) { throw "The setup didn't show the box '$($each.text)'" }
+  }
+  $boxes.shown -join ", "
 }
 
 function Start-LedFx {
-  $code = [NormalUser]::Run('"C:\Program Files\LedFx\LedFx.exe" -vv --ci-smoke-test --offline', 60000)
+  $code = [NormalUser]::Run("`"$env:LOCALAPPDATA\LedFx\current\LedFx.exe`" -vv --ci-smoke-test --offline", 60000)
   if ($code -ne 0) { throw "LedFx ended with $code" }
 }
-function Get-Answer { if (Test-Path $answer) { (Get-Content $answer -Raw).Trim() } else { "none" } }
-function Get-Stored { (Get-Content "$config\config.json" -Raw | ConvertFrom-Json).crash_reports }
+function Get-Answers {
+  $said = foreach ($file in $answers) { if (Test-Path $file) { (Get-Content $file -Raw).Trim() } else { "none" } }
+  $said -join ", "
+}
+function Get-Stored {
+  $stored = Get-Content "$config\config.json" -Raw | ConvertFrom-Json
+  "$($stored.crash_reports), $($stored.check_for_updates)"
+}
 function Expect($what, $is, $wanted) {
   if ($is -ne $wanted) { throw "$($what): $is instead of $wanted" }
   "ok: $($what): $is"
 }
 
 Remove-Item $config -Recurse -Force -ErrorAction SilentlyContinue
-Expect "first setup, ticked" (Install $true) $false
-Expect "answer waiting" (Get-Answer) "yes"
-Expect "setup again before LedFx starts, ticked" (Install $null) $true
-Expect "answer waiting, box left alone" (Get-Answer) "yes"
+if ($Old) {
+  Start-Process -Wait $Old -ArgumentList "/S"
+  Expect "the old LedFx" (Test-Path "C:\Program Files\LedFx\LedFx.exe") $true
+}
+# The answers are about crash reports, and then about new versions.
+Expect "first setup, ticked" (Install $true $null) "False, False"
+Expect "the old LedFx" (Test-Path "C:\Program Files\LedFx") $false
+Expect "answers waiting" (Get-Answers) "yes, none"
+Expect "setup again before LedFx starts, ticked" (Install $null $true) "True, False"
+Expect "answers waiting, one box left alone" (Get-Answers) "yes, yes"
 Start-LedFx
-Expect "answer waiting, LedFx took it" (Get-Answer) "none"
-Expect "stored" (Get-Stored) $true
+Expect "answers waiting, LedFx took them" (Get-Answers) "none, none"
+Expect "stored" (Get-Stored) "True, True"
 
-Expect "setup after a stored yes, ticked" (Install $null) $true
-Expect "answer waiting, box left alone" (Get-Answer) "none"
+Expect "setup after a stored yes, ticked" (Install $null $null) "True, True"
+Expect "answers waiting, boxes left alone" (Get-Answers) "none, none"
 
-[IO.File]::WriteAllText($answer, "yes")
-Expect "setup with a yes waiting, ticked" (Install $false) $true
-Expect "answer waiting, box unticked" (Get-Answer) "no"
+[IO.File]::WriteAllText($answers[0], "yes")
+Expect "setup with a yes waiting, ticked" (Install $false $null) "True, True"
+Expect "answers waiting, one box unticked" (Get-Answers) "no, none"
 Start-LedFx
-Expect "answer waiting, LedFx took it" (Get-Answer) "none"
-Expect "stored" (Get-Stored) $false
+Expect "answers waiting, LedFx took them" (Get-Answers) "none, none"
+Expect "stored" (Get-Stored) "False, True"
+
+Expect "setup after a no, ticked" (Install $null $false) "False, True"
+Expect "answers waiting, the other box unticked" (Get-Answers) "none, no"
+Start-LedFx
+Expect "stored" (Get-Stored) "False, False"
 
 Start-Process -Wait $Setup -ArgumentList "/S"
-Expect "answer waiting after a silent setup" (Get-Answer) "none"
-Expect "stored" (Get-Stored) $false
+Expect "answers waiting after a silent setup" (Get-Answers) "none, none"
+Expect "stored" (Get-Stored) "False, False"

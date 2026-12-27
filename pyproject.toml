@@ -3,7 +3,7 @@ authors = [{ name = "LedFx Developers" }]
 license = { text = "GPL-3.0 License" }
 requires-python = ">=3.11,<3.16"
 dependencies = [
-    "ledfx-senders>=0.9.0,<0.10.0",
+    "ledfx-senders>=0.9.1,<0.10.0",
     "numpy>=2.0.0,<3.0.0",
     "cffi>=0.16.0",
     # 3.14.0 is the first to stop a multipart part.read() at client_max_size,
@@ -12,6 +12,8 @@ dependencies = [
     "aiohttp>=3.14.1,<4.0.0",
     "aubio-ledfx>=1.0.0",
     "certifi>=2023.11.17",
+    # Checks the signature of an update (ledfx/signed_update.py).
+    "cryptography>=40.0.0",
     "multidict>=6.0.4",
     "openrgb-python>=0.2.15",
     "paho-mqtt>=2.1.0,<3.0.0",
@@ -57,6 +59,7 @@ readme = "README.md"
 
 [dependency-groups]
 dev = [
+    { include-group = "updater" },
     "python-osc>=1.8.3",  # Independent OSC wire oracle for adapter tests
     "rpi-ws281x>=4.3.0; sys_platform == \"linux\"",  # Its tests run on a PC too
     "bokeh<4.0.0,>=3.3.3",
@@ -80,16 +83,14 @@ dev = [
     "types-pyserial",
     "types-pyyaml",
 ]
-build = ["pyinstaller<7.0.0,>=6.3.0"]
+# LedFx in the Windows setup updates itself with it. ci.yml takes vpk, which packs that
+# setup, in the same version.
+updater = ["velopack==1.2.161"]
+build = ["pyinstaller<7.0.0,>=6.3.0", { include-group = "updater" }]
 docs = [
     "sphinx<9.2.1",
-    "sphinxcontrib-httpdomain==2.0.0",
-    "sphinx-autodoc-typehints==3.5.2",
-    "sphinx-autobuild",
     "furo==2025.12.19",
     "sphinx-design==0.8.0",
-    "sphinx-toolbox==4.3.1",
-    "rstcheck==6.3.1",
     "sphinx-copybutton==0.5.2",
     "myst-parser>=3.0.1",
     "linkify-it-py>=2.0.3",
@@ -100,7 +101,6 @@ docs = [
 excludes = ["**/.pdm-build/**", "**/__pycache__/**", "**/.pytest_cache/**"]
 includes = [
     "ledfx",
-    "ledfx_frontend",
     "ledfx_assets",
     "loopback",
     "README.md",
@@ -116,7 +116,6 @@ build-backend = "pdm.backend"
 
 [project.optional-dependencies]
 hue = []
-spi = ["spidev>=3.5; sys_platform == \"linux\""]
 
 [project.scripts]
 ledfx = "ledfx.__main__:main"
@@ -142,7 +141,7 @@ exclude-newer = "14 days"
 # Our own packages: released and reviewed by us, so no wait. renovate.json has
 # the same list. A date lets in one younger release, such as a security fix, and no
 # newer one. security-fixes.yml adds these and takes them out after 14 days.
-exclude-newer-package = { ledfx-senders = false, aubio-ledfx = false, audio-hotplug = false, pyfastnoiselite-ledfx = false, samplerate-ledfx = false, aiosendspin = "2026-12-14T17:05:00Z", urllib3 = "2026-12-15T06:59:00Z", linkify-it-py = "2026-12-19T07:02:00Z", soupsieve = "2026-12-19T16:48:00Z", starlette = "2026-12-19T14:20:00Z" }
+exclude-newer-package = { ledfx-senders = false, aubio-ledfx = false, audio-hotplug = false, pyfastnoiselite-ledfx = false, samplerate-ledfx = false, aiosendspin = "2026-12-14T17:05:00Z", urllib3 = "2026-12-15T06:59:00Z", linkify-it-py = "2026-12-19T07:02:00Z", soupsieve = "2026-12-19T16:48:00Z", starlette = "2026-12-19T14:20:00Z", python-dotenv = "2026-12-26T03:56:00Z" }
 default-groups = []
 # The sender is distributed separately; never bootstrap Rust in the application.
 no-build-package = ["ledfx-senders"]
@@ -176,6 +175,7 @@ extend-select = [
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["ASYNC240"] # nothing waits for a test's own loop
+"ledfx/__main__.py" = ["E402"] # it answers Velopack before the other imports
 
 [tool.pyrefly]
 # Require complete annotations and reject unsafe uses of Any.
@@ -188,9 +188,6 @@ project-includes = [
     "ledfx",
     "tests",
     "docs",
-]
-project-excludes = [
-    "ledfx_frontend",
 ]
 
 # Type-coverage ratchet: existing errors live in pyrefly_errors.json, checked
@@ -226,6 +223,8 @@ assets = [
     "LedFx-{tag_version}-win-x64-setup.zip",
     "LedFx-{tag_version}-osx-arm64.tar.gz",
     "LedFx-{tag_version}-osx-intel.tar.gz",
+    "LedFx-{tag_version}-full.nupkg",
+    "LedFx-{tag_version}-update.json",
     "LedFx-{tag_version}-SHA256SUMS.txt",
 ]
 

@@ -8,8 +8,9 @@ import pytest
 
 from ledfx.api.v2.live.log import MAX_LINES, live
 from ledfx.log_queue import LogQueue
-from tests.api_v2.live_client import Json, LiveServer, serve_live, until
+from tests.api_v2.live_client import Json, LiveServer, serve_live
 from tests.api_v2.test_live_connection import drained, stalled
+from tests.test_utilities.waiting import until
 from tests.test_utilities.websocket_server import make_core
 
 ROUTERS = [live]

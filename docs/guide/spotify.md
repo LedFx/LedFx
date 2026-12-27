@@ -21,7 +21,7 @@ A radio station doesn't tell how long a song is, so its songs start nothing.
 3. Under **Scenes in songs**, press **Start a scene here** at the right moment. LedFx keeps that
    moment, so take your time to choose the scene.
 
-You can choose another scene for each moment, or remove it. Moments from the classic page are
+You can choose another scene for each moment, or remove it. Moments from LedFx 2 are
 there too. The same list is on the page of the Spotify integration.
 
 - **You pressed too late?** Remove it, go back in the song and press again.

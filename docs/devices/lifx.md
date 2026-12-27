@@ -12,8 +12,7 @@ It isn't listed? Then choose **LIFX** under **Choose a type**, type a name and i
 **Add**. Your router shows the address. Let it always give the light the same one.
 
 Are your lights in another network, such as a VLAN? Then change **LIFX broadcast address**
-under **Settings**, **Advanced**, to the broadcast address of that network. **LIFX search
-(seconds)** says how long LedFx waits for an answer.
+under **Settings**, **Advanced**, to the broadcast address of that network.
 
 ## What each kind shows
 

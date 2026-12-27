@@ -6,9 +6,10 @@ from unittest.mock import MagicMock
 
 import pytest
 
+from ledfx import audio_devices
 from ledfx.audio_inputs import AudioInput, input_id
 from ledfx.configuration.models import AudioConfig
-from ledfx.effects.audio import AudioInputSource
+from ledfx.effects.audio import AudioInputSource, RefusedInput
 from tests.api_v2.virtuals_client import Client, core_of
 from tests.test_audio_input_choice import list_devices
 
@@ -52,12 +53,13 @@ class FakeSource:
 
     def __init__(self) -> None:
         self.problem: str | None = None
+        self.refused_input: RefusedInput | None = None
 
     def input_problem(self) -> str | None:
         return self.problem
 
     def find_chosen_by(self, audio: AudioConfig) -> AudioInput | None:
-        return AudioInputSource.find_stored_input(
+        return audio_devices.find_stored_input(
             audio.audio_device_name, audio.audio_device_id, audio.audio_device
         )
 
@@ -213,18 +215,39 @@ async def test_a_substitute_for_an_unplugged_input(
     )
 
 
-@pytest.mark.usefixtures("source")
+@pytest.mark.parametrize(
+    ("refused", "reason"),
+    [
+        (
+            RefusedInput(input_id(MIC), in_use=False),
+            "LedFx couldn't open USB Microphone, so it listens to Line in.",
+        ),
+        (
+            RefusedInput(input_id(MIC), in_use=True),
+            "Another program has USB Microphone to itself, so LedFx listens to Line in.",
+        ),
+        # It came back, and LedFx hasn't tried it yet.
+        (None, "USB Microphone is available, but LedFx listens to Line in."),
+        (
+            RefusedInput(input_id(PHONE), in_use=True),
+            "USB Microphone is available, but LedFx listens to Line in.",
+        ),
+    ],
+)
 async def test_a_substitute_for_an_input_that_is_there(
-    v2_client: Client, monkeypatch: pytest.MonkeyPatch
+    v2_client: Client,
+    monkeypatch: pytest.MonkeyPatch,
+    source: FakeSource,
+    refused: RefusedInput | None,
+    reason: str,
 ) -> None:
-    """It didn't open, or it came back and LedFx hasn't tried it yet."""
+    source.refused_input = refused
     list_devices(monkeypatch, {0: LINE, 1: MIC})
     choose(core_of(v2_client), {"audio_device": 0, "audio_device_name": MIC})
     open_on(monkeypatch, 0, LINE)
     body = await read(v2_client)
-    assert body["reason"] == (
-        "USB Microphone is available, but LedFx listens to Line in."
-    )
+    assert body["reason"] == reason
+    assert body["state"] == "silent"
 
 
 @pytest.mark.usefixtures("source")

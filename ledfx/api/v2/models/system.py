@@ -11,13 +11,17 @@ from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
 from ledfx.api.v2.core.message import WHICH_SENTENCE, MessageKey, message_key
 from ledfx.api.websocket import ClientType, WebsocketConnection
 from ledfx.client_log import MAX_LINE_LENGTH
+from ledfx.configuration.fields import JobId
 from ledfx.consts import PROJECT_VERSION
 from ledfx.flac import FLAC_AVAILABLE
+from ledfx.installation import InstallationKind
+from ledfx.messages import Told
 from ledfx.nowplaying.local_players import can_read_local_players
 from ledfx.power import MAX_STOP_DELAY_S
+from ledfx.self_update import LastInstall as KnownLastInstall
 from ledfx.sendspin import SENDSPIN_AVAILABLE
 from ledfx.silence_scene import SilenceSceneState
-from ledfx.updates import UpdateCheck, UpdateStatus, is_release
+from ledfx.updates import KnownUpdate, UpdateStatus, is_release
 from ledfx.utils import currently_frozen, runs_in_container
 
 if TYPE_CHECKING:
@@ -150,7 +154,11 @@ class SystemInfo(BaseModel):
     ]
     config_error: Annotated[
         str | None,
-        Field(description="Why LedFx is in safe mode, or null when it is not"),
+        Field(
+            description="Why LedFx saves no changes, or null when it does. It is in "
+            "safe mode, or could not write config.json: it then still takes changes, "
+            "and tries again until they are saved"
+        ),
     ]
     config_error_message: Annotated[
         MessageKey | None, Field(description=WHICH_SENTENCE.format("config_error"))
@@ -168,10 +176,12 @@ class SystemInfo(BaseModel):
     @classmethod
     def of(cls, ledfx: "LedFxCore", platform: str) -> Self:
         silence_scene = ledfx.silence_scene
-        safe_mode_reason = ledfx.settings.safe_mode_reason
+        settings = ledfx.settings
+        in_safe_mode = settings.safe_mode_reason is not None
+        config_error = settings.why_nothing_is_saved
         return cls(
             # Without its config LedFx makes one up, for this run only.
-            id=ledfx.settings.stored.instance_id if safe_mode_reason is None else None,
+            id=None if in_safe_mode else settings.stored.instance_id,
             name="LedFx Controller",
             version=PROJECT_VERSION,
             api_versions=["v1", "v2"],
@@ -185,8 +195,8 @@ class SystemInfo(BaseModel):
             container=runs_in_container(),
             url=ledfx.http.base_url,
             hosts=ledfx.hosts,
-            config_error=None if safe_mode_reason is None else str(safe_mode_reason),
-            config_error_message=message_key(safe_mode_reason),
+            config_error=None if config_error is None else str(config_error),
+            config_error_message=message_key(config_error),
             restart_required=ledfx.settings.restart_required,
             lights_off=ledfx.devices.lights_off,
             sending_paused=ledfx.virtuals.paused,
@@ -217,28 +227,157 @@ class Release(BaseModel):
 
     version: str
     age_days: int
-    url: str
+    url: Annotated[str, Field(description="Its page, with the downloads")]
+    notes: Annotated[
+        str,
+        Field(
+            description="What is new in it, as plain text: the first lines, up to "
+            "4,000 characters. All of it is at url. Can be empty"
+        ),
+    ]
 
 
-class LedFxUpdate(BaseModel):
-    """Whether there is a newer LedFx."""
+class LastInstall(BaseModel):
+    """What came of the last update that LedFx installed itself."""
 
     model_config = _CLOSED
 
-    status: UpdateStatus
-    current_version: str
-    latest: Annotated[
-        Release | None,
-        Field(description="The latest release, or null when LedFx did not get one"),
+    from_version: str
+    to_version: str
+    started_at: Annotated[
+        AwareDatetime,
+        Field(description="When. It tells one install from the next"),
+    ]
+    succeeded: Annotated[
+        bool,
+        Field(
+            description="Whether the new LedFx runs now. If not, the one before it goes "
+            "on"
+        ),
+    ]
+    failure_reason: Annotated[
+        str | None,
+        Field(description="Why it did not succeed, for people, or null when it did"),
+    ]
+    failure_message: Annotated[
+        MessageKey | None, Field(description=WHICH_SENTENCE.format("failure_reason"))
     ]
 
     @classmethod
-    def of(cls, check: UpdateCheck) -> Self:
-        latest = check.latest
+    def of(cls, last: KnownLastInstall) -> Self:
         return cls(
-            status=check.status,
+            from_version=last.install.from_version,
+            to_version=last.install.to_version,
+            started_at=last.install.started_at,
+            succeeded=last.failure is None,
+            failure_reason=None if last.failure is None else str(last.failure),
+            failure_message=message_key(last.failure),
+        )
+
+
+class LedFxUpdate(BaseModel):
+    """Whether there is a newer LedFx, and how this one gets it."""
+
+    model_config = _CLOSED
+
+    status: Annotated[
+        UpdateStatus,
+        Field(
+            description="available: latest is newer than this LedFx. up_to_date: it "
+            "isn't. not_checked: LedFx has no answer yet. check_failed: it got none, "
+            "and has none from before. Without a look latest is null: offline (LedFx "
+            "runs with --offline) and not_a_release (this LedFx is none), where it "
+            "never looks, and turned_off (nobody said yes in the setting "
+            "check_for_updates, or LedFx is an app of Home Assistant, and nobody has "
+            "looked themselves)"
+        ),
+    ]
+    current_version: str
+    latest: Annotated[
+        Release | None,
+        Field(
+            description="The latest release that LedFx heard of. It can be older than "
+            "this LedFx. It stays when a later look fails"
+        ),
+    ]
+    checked_at: Annotated[
+        AwareDatetime | None, Field(description="When LedFx heard of latest")
+    ]
+    last_check_failed: Annotated[
+        bool,
+        Field(description="Whether the last look got no answer"),
+    ]
+    installation: Annotated[
+        InstallationKind,
+        Field(
+            description="How this LedFx was installed. windows_setup, windows_zip and "
+            "mac_app are our downloads. docker is our image, and home_assistant an app "
+            "of Home Assistant. uv_tool: with `uv tool install`. python_package: in "
+            "another way, such as with pip. source: it runs from its code, or somebody "
+            "built it"
+        ),
+    ]
+    can_install: Annotated[
+        bool,
+        Field(
+            description="Whether this LedFx can install latest itself now, with "
+            "POST /system/update/install. It can some seconds after it has heard of a "
+            "newer one, once it has checked that one. If not, "
+            "cannot_install_reason says why, and installation how people get it"
+        ),
+    ]
+    cannot_install_reason: Annotated[
+        str | None,
+        Field(description="Why it can't, for people, or null when it can"),
+    ]
+    cannot_install_message: Annotated[
+        MessageKey | None,
+        Field(description=WHICH_SENTENCE.format("cannot_install_reason")),
+    ]
+    install_job_id: Annotated[
+        JobId | None,
+        Field(description="The job that installs an update now, or null"),
+    ]
+    last_install: Annotated[
+        LastInstall | None,
+        Field(
+            description="What came of the last update that LedFx installed itself. Null "
+            "when there was none, or when somebody has installed another version since"
+        ),
+    ]
+
+    @classmethod
+    def of(
+        cls,
+        known: KnownUpdate,
+        installation: InstallationKind,
+        *,
+        why_no_update: Told | None,
+        install_job_id: JobId | None,
+        last_install: KnownLastInstall | None,
+    ) -> Self:
+        """why_no_update: why this LedFx can't install any update itself."""
+        latest = known.latest
+        why_not = why_no_update or known.no_package
+        return cls(
+            status=known.status,
             current_version=PROJECT_VERSION,
-            latest=None if latest is None else Release(**latest._asdict()),
+            latest=None
+            if latest is None
+            else Release(
+                version=latest.version,
+                age_days=latest.age_days,
+                url=latest.url,
+                notes=latest.notes,
+            ),
+            checked_at=known.checked_at,
+            last_check_failed=known.last_check_failed,
+            installation=installation,
+            can_install=why_not is None,
+            cannot_install_reason=None if why_not is None else str(why_not),
+            cannot_install_message=message_key(why_not),
+            install_job_id=install_job_id,
+            last_install=None if last_install is None else LastInstall.of(last_install),
         )
 
 

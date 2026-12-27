@@ -8,10 +8,14 @@ Once the releases are signed: Free code signing provided by [SignPath.io](https:
 
 ## What will be signed
 
-- `LedFx.exe`, its setup and its uninstaller, for each release.
+- `LedFx.exe` and its setup, for each release.
 - Only files that [GitHub Actions](https://github.com/LedFx/LedFx/actions/workflows/ci.yml) builds from a version tag of [LedFx's repository](https://github.com/LedFx/LedFx), on GitHub's own computers. Nobody will be able to hand in a file from their own computer.
 - Not the builds of pull requests and of the main branch. Their properties in Windows say "test build".
 - Not the libraries of other projects that LedFx needs. They keep the signature of their makers, if they have one.
+
+## Updates
+
+LedFx for Windows can [update itself](installing.md#update-ledfx-on-windows). From 3.0.0 on, each release has a list that names its update, signed with our own keys. LedFx knows the public halves of these keys, and installs only what the list names. This doesn't depend on the signature that Windows looks at.
 
 ## Who does what
 

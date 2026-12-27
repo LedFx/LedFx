@@ -97,6 +97,7 @@ class DropPulse(AudioReactiveEffect):
         f"{FLASHING_NOTE}"
     )
     SEARCH_WORDS = ("beat", "edm", "dance", "techno", "club", "explosion")
+    USES_MELBANK_RANGE = True
 
     class Config(AudioReactiveEffect.Config):
         riser_floor: Annotated[

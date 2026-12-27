@@ -43,17 +43,17 @@ Leave `draft: true`, `force-tag-creation: true` and the token of the GitHub App 
 
 Leave the version alone in the backport pull request: release-please writes it, into `pyproject.toml`, `ledfx/consts.py`, `uv.lock` and `.release-please-manifest.json`. Change dependencies only if a fix needs it, then check with `uv lock --check`.
 
-The page in `ledfx_frontend/`, the classic one from 3.0.0 on, has a version of its own, which release-please doesn't touch. If it stays behind, the page shows the old version and offers the patch as an update. When nothing else in the page changes, relabel it in the backport pull request:
+The page of LedFx 2, in `ledfx_frontend/`, has a version of its own, which release-please doesn't touch. If it stays behind, the page shows the old version and offers the patch as an update. When nothing else in the page changes, relabel it in the backport pull request:
 
 ```bash
 python3 tools/bump_frontend_version.py 2.2.1 2.2.2
 ```
 
-The tool changes the checkout it lies in, or the one that `--root` names. It also gives the main script a new name and puts that into `index.html`, `asset-manifest.json` and `service-worker.js`. That is needed: `service-worker.js` lists the script without a revision, so a browser that had the page before would keep the old script under the old name. From 3.0.0 on it also sets `label` in `BUILD_INFO.json`, and `tools/update_frontend.py check` fails when the two differ. If the tool doesn't find the version in the script, look at how the new bundle has it.
+The tool is in `release/2.2`, and changes the checkout it lies in. It also gives the main script a new name and puts that into `index.html`, `asset-manifest.json` and `service-worker.js`. That is needed: `service-worker.js` lists the script without a revision, so a browser that had the page before would keep the old script under the old name. If the tool doesn't find the version in the script, look at how the new bundle has it.
 
 Afterwards the old name must be nowhere in `ledfx_frontend/`. Open the page in a browser that had the old one, and look at the version in its header.
 
-If the page has other changes, and the branch has the workflow **Frontend update** (from 3.0.0 on): push the patch branch, run the workflow from it, and give its `label` input the new version. It opens a pull request into the branch that it ran from. Merge that one first, and get it with `git pull --ff-only`.
+From 3.0.0 on none of this is needed: the page is in `ui/`, and has the version of LedFx.
 
 ## Validate the maintenance branch
 
@@ -104,6 +104,6 @@ What is published in which order, what becomes "latest" and how to retry is in [
 
 - The GitHub release is public. It has the portable Windows version, the Windows setup, macOS for ARM64 and for Intel, and the file with their checksums.
 - PyPI has the version, and both registries have its image for AMD64 and ARM64.
-- The page from `ledfx_frontend/` in the packaged LedFx shows the version.
+- The page in the packaged LedFx shows the version.
 
 If a job failed, rerun the failed jobs of the same tag run, so that they use the tested files. Never move a tag to other code.

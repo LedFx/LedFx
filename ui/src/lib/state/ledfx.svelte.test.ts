@@ -29,7 +29,8 @@ vi.mock('$lib/api/client', () => {
 		settings: {},
 		nowPlayingEffects: {}
 	}));
-	const reads = { schemas, updateReport: vi.fn(async () => null), presets: vi.fn(async () => []) };
+	const none = vi.fn(async () => null);
+	const reads = { schemas, updateReport: none, updates: none, presets: vi.fn(async () => []) };
 	const names = ['virtuals', 'devices', 'system', 'scenes', 'playlists', 'player', 'venues'];
 	names.push('integrations', 'palette', 'audio', 'soundServers', 'nowPlaying', 'config');
 	names.push('savedEffects', 'effectType', 'onNetwork', 'hubs');

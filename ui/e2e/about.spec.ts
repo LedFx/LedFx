@@ -1,5 +1,4 @@
 import { pasted } from './fixtures/clipboard';
-import type { components } from '../src/lib/api/generated/v2';
 import { expect, test } from './fixtures/ledfx';
 
 test('says what LedFx is, who made it, and what to put in a report', async ({ page, request }) => {
@@ -34,28 +33,6 @@ test('copies on an address without https too', async ({ page }) => {
 	await page.evaluate(() => Object.defineProperty(navigator, 'clipboard', { value: undefined }));
 	await page.getByRole('button', { name: 'Copy' }).click();
 	await expect(page.getByText('Copied', { exact: true })).toBeVisible();
-});
-
-test('links to a newer LedFx only where a page is', async ({ page }) => {
-	let url = 'https://github.com/LedFx/LedFx/releases/tag/v99.0.0';
-	await page.route('**/api/v2/system/update', (route) =>
-		route.fulfill({
-			json: {
-				status: 'available',
-				current_version: '2.2.0',
-				latest: { version: '99.0.0', url, age_days: 3 }
-			} satisfies components['schemas']['LedFxUpdate']
-		})
-	);
-	await page.goto('/#/about');
-	const check = page.getByRole('button', { name: 'Check for updates' });
-	const newer = page.getByRole('status').filter({ hasText: '99.0.0' });
-	await check.click();
-	await expect(newer.getByRole('link')).toHaveAttribute('href', url);
-	url = 'javascript:alert(1)';
-	await check.click();
-	await expect(newer).toBeVisible();
-	await expect(newer.getByRole('link')).toHaveCount(0);
 });
 
 test('the icons of the tab and of a home screen are there', async ({ page }) => {

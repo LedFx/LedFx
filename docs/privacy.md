@@ -5,11 +5,13 @@ LedFx runs on your computer and talks to the lights and devices in your network.
 | What | To whom | When | What is in it | How to turn it off |
 |---|---|---|---|---|
 | **Crash reports** | LedFx's developers, at [Sentry](https://sentry.io/privacy/) | Only after you agreed, when something goes wrong in LedFx | The version of LedFx and Python, the kind of system, the kind of error, where in the code it happened, and which steps in the code came before it | Off until you turn it on: **Crash reports** under **Settings** (`crash_reports`) |
-| **The look for a new version** | [GitHub](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement) | When LedFx starts, and when you or a page looks for updates | The question which release is the newest | **Check for updates** under **Settings** (`check_for_updates`) |
+| **The look for a new version** | [GitHub](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement) | Only after you agreed: at once, when LedFx starts, and about once a day while it runs. If one of its own questions gets no answer, LedFx asks again within the hour. And when you look for updates yourself | The question which release is the newest. A release candidate also asks for the last ten releases | Off until you turn it on: **Check for updates** under **Settings** (`check_for_updates`) |
 | **The search for album covers** | [MusicBrainz](https://metabrainz.org/privacy) and the [Cover Art Archive](https://coverartarchive.org/) at the [Internet Archive](https://archive.org/about/terms) | Only with [Now Playing](settings/now_playing.md) on, when a player on this computer starts a track and gives no cover, or a song starts on Spotify's Soloist | The artist, the title and the album | Off until you turn it on: **Players on LedFx's computer** under **Audio**, **Show it on your lights** (`now_playing_enabled`) |
 | **Pictures from the web** | The website with the picture | When an effect, a scene or a cover uses a web address. Music Assistant and Sendspin servers can name such an address for a cover. LedFx keeps a copy, so not each time | The address of the picture | Use pictures from your computer. For covers, switch off or remove Music Assistant, or choose another input than the Sendspin server |
 | **Services you connect** | The address you enter: an MQTT broker, Home Assistant, QLC+, Music Assistant, a Sendspin or Snapcast server | While you use them | What the service is for, such as the names of your scenes. For Music Assistant: the access token that you made there, which goes to no other address, and play, pause and skip when you press them. It tells LedFx what plays, and gives the covers | Remove them from LedFx. Most run in your own network |
-| **LedFx's web page, in your browser** | GitHub, and the services you use on the page | When you open it, and when you use a part that needs a service: [Spotify](https://www.spotify.com/legal/privacy-policy/), for example | The question which release is the newest; for the others, what they need | Your browser sends these, not LedFx, so LedFx's settings don't change them |
+
+LedFx's web page, in your browser, asks nobody but LedFx. A link to another website opens it only when you
+press the link.
 
 As with every request on the internet, the other side sees your IP address.
 
@@ -21,14 +23,14 @@ Looking for devices, and sending to them, stays in your own network, unless you 
 
 ## Nothing at all: `--offline`
 
-With the [command line option](launch.md) `--offline`, LedFx sends no crash reports, doesn't look for new versions and doesn't look for devices by itself, whatever the settings say. Pictures, covers and services that you turned on or entered yourself go on working.
+With the [command line option](launch.md) `--offline`, LedFx sends no crash reports, doesn't look for new versions, not even if you press the button, and doesn't look for devices by itself, whatever the settings say. Pictures, covers and services that you turned on or entered yourself go on working.
 
 ## Crash reports
 
 LedFx sends none until somebody agrees, and no answer is a no. You can answer in several ways, and change it at any time:
 
 - in LedFx's setup for Windows
-- on LedFx's page, under **Lights**, where it asks "May LedFx report its faults?": press **Send reports** or **Don't send any**
+- on LedFx's page, under **Lights**, in the box with the questions before you start: check **Send crash reports**, or leave it empty, and press **Save**
 - later with **Crash reports** under **Settings**: choose, and press **Save**. It holds at once. Another client can show the setting too
 - start LedFx once with `--crash-reports yes`, or `no`. LedFx stores the answer
 - write `"crash_reports": true`, or `false`, into `config.json` while LedFx is not running
@@ -38,6 +40,20 @@ No messages are in a report, neither an error's nor the log's, as they can hold 
 Sentry stores the reports in the United States. It keeps them for [at most 30 days](https://docs.sentry.io/security-legal-pii/security/data-retention-periods/), and its [backups](https://sentry.io/security/) of them for at most 14 days more.
 
 An imported config never turns crash reports on.
+
+## The look for a new version
+
+LedFx doesn't look by itself until somebody agrees, and no answer is a no. You can answer in several ways, and change it at any time:
+
+- in LedFx's setup for Windows
+- on LedFx's page, under **Lights**, in the same box: check **Look for new versions**, or leave it empty
+- later with **Check for updates** under **Settings**: choose, and press **Save**. It holds at once. Another client can show the setting too
+- start LedFx once with `--check-for-updates yes`, or `no`. LedFx stores the answer
+- write `"check_for_updates": true`, or `false`, into `config.json` while LedFx is not running
+
+If you want to know yourself, you always get an answer, whatever the setting says: **Check for updates** on the page, under **About**, and **Check for Update** in the menu of LedFx's icon ask GitHub once.
+
+LedFx 2 looked at every start without asking you. So LedFx also asks you if you update from it. An imported config never turns the look on. As an app in Home Assistant, LedFx never looks by itself, whatever the setting says: Home Assistant updates it.
 
 ## For the signing of LedFx
 

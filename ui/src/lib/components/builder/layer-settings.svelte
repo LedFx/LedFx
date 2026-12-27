@@ -1,12 +1,11 @@
 <!-- Everything about one layer: its own settings, and how it mixes with what is below. -->
 <script lang="ts">
 	import ErrorText from '../error-text.svelte';
-	import ChevronRightIcon from '@lucide/svelte/icons/chevron-right';
 	import { untrack } from 'svelte';
 	import type { Layer, Param, Place } from '$lib/builder/look';
 	import type { Reason } from '$lib/builder/wire';
 	import OptionControl from '$lib/components/schema-form/option-control.svelte';
-	import * as Collapsible from '$lib/components/ui/collapsible';
+	import Fold from '$lib/components/fold.svelte';
 	import { Label } from '$lib/components/ui/label';
 	import { Switch } from '$lib/components/ui/switch';
 	import { m } from '$lib/paraglide/messages.js';
@@ -87,58 +86,53 @@
 		</p>
 	{/if}
 
-	<Collapsible.Root
+	<Fold
+		title={m.layer_settings_mixing()}
 		bind:open={() => open || mixRefused, (value) => (open = value)}
 		class="border-t pt-2"
+		titleClass="min-h-10 font-semibold"
+		contentClass="grid gap-4 pt-2"
 	>
-		<Collapsible.Trigger
-			class="flex min-h-10 w-full items-center gap-1.5 text-sm font-semibold [&[data-state=open]_svg]:rotate-90"
-		>
-			<ChevronRightIcon class="size-4 transition-transform" aria-hidden="true" />
-			{m.layer_settings_mixing()}
-		</Collapsible.Trigger>
-		<Collapsible.Content class="grid gap-4 pt-2">
-			<LayerForm
-				{...shared}
-				fields={mixFields}
-				values={mixValues}
-				errors={errorsOf('layer')}
-				onchange={(field, value) => onset('layer', field, value)}
-				onstop={(field) => onstop('layer', field)}
+		<LayerForm
+			{...shared}
+			fields={mixFields}
+			values={mixValues}
+			errors={errorsOf('layer')}
+			onchange={(field, value) => onset('layer', field, value)}
+			onstop={(field) => onstop('layer', field)}
+		/>
+		<div class="grid gap-1.5">
+			<label for="{uid}-mask" class="text-sm">{m.layer_settings_mask()}</label>
+			<OptionControl
+				id="{uid}-mask"
+				options={masks.map(({ id, name }) => ({ value: id, label: name }))}
+				value={layer.mask?.type ?? ''}
+				empty=""
+				onchange={(value) => onmask((value as string) || undefined)}
 			/>
-			<div class="grid gap-1.5">
-				<label for="{uid}-mask" class="text-sm">{m.layer_settings_mask()}</label>
-				<OptionControl
-					id="{uid}-mask"
-					options={masks.map(({ id, name }) => ({ value: id, label: name }))}
-					value={layer.mask?.type ?? ''}
-					empty=""
-					onchange={(value) => onmask((value as string) || undefined)}
+		</div>
+		{#if layer.mask}
+			<div class="flex min-h-10 items-center justify-between gap-3">
+				<Label for="{uid}-invert" class="font-normal">{m.layer_settings_invert()}</Label>
+				<Switch
+					id="{uid}-invert"
+					aria-describedby={invertError ? `${uid}-invert-error` : undefined}
+					bind:checked={() => mixValues.invert_mask, oninvert}
 				/>
 			</div>
-			{#if layer.mask}
-				<div class="flex min-h-10 items-center justify-between gap-3">
-					<Label for="{uid}-invert" class="font-normal">{m.layer_settings_invert()}</Label>
-					<Switch
-						id="{uid}-invert"
-						aria-describedby={invertError ? `${uid}-invert-error` : undefined}
-						bind:checked={() => mixValues.invert_mask, oninvert}
-					/>
-				</div>
-				<ErrorText id="{uid}-invert-error" message={invertError} />
-			{/if}
-			{#if mask}
-				<div class="border-l pl-3">
-					<LayerForm
-						{...shared}
-						fields={maskFields}
-						values={layer.mask!.params}
-						errors={errorsOf('mask')}
-						onchange={(field, value) => onset('mask', field, value)}
-						onstop={(field) => onstop('mask', field)}
-					/>
-				</div>
-			{/if}
-		</Collapsible.Content>
-	</Collapsible.Root>
+			<ErrorText id="{uid}-invert-error" message={invertError} />
+		{/if}
+		{#if mask}
+			<div class="border-l pl-3">
+				<LayerForm
+					{...shared}
+					fields={maskFields}
+					values={layer.mask!.params}
+					errors={errorsOf('mask')}
+					onchange={(field, value) => onset('mask', field, value)}
+					onstop={(field) => onstop('mask', field)}
+				/>
+			</div>
+		{/if}
+	</Fold>
 </div>

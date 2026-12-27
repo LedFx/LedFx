@@ -81,7 +81,8 @@ is a 404, as for one that names nothing.
 
 Request bodies are JSON and are checked strictly: unknown keys, wrong types
 (`"0.5"` for a number) and out-of-range values are refused with a 422 problem whose `errors` name each
-field, for example `["body", "config", "max_brightness"]`. While a `PATCH` has unknown
+field by its place in what you sent, for example `["body", "config", "max_brightness"]` or
+`["body", "virtuals", 0, "effect"]`. While a `PATCH` has unknown
 keys, `errors` names only those. A body that is not JSON is a 400, another
 `Content-Type` than `application/json` a 415, and more than 5 MB a 413.
 
@@ -204,7 +205,7 @@ Scenes:
 |---|---|
 | `GET /scenes`, `GET /scenes/{scene_id}` | List the scenes, or read one: what each of its virtuals gets, and whether it is `active` |
 | `POST /scenes` | Create a scene from what the virtuals run now (`{"name": "Party"}`; `virtual_ids` for some of them), or from `virtuals` |
-| `PATCH /scenes/{scene_id}` | Change only what you send: `name`, `image`, `tags` (the whole list, such as `["calm", "evening"]`; a tag has no comma in it), `virtuals` |
+| `PATCH /scenes/{scene_id}` | Change only what you send: `name`, `image` (a picture's `src`, as `GET /assets` has it, or `null`; an icon that the page of LedFx 2 gave the scene is `null` too, and stays until you send a picture), `tags` (the whole list, such as `["calm", "evening"]`; a tag has no comma in it), `virtuals` |
 | `GET /scenes/{scene_id}/removal` | What deleting the scene would delete and change |
 | `DELETE /scenes/{scene_id}` | Delete a scene, and what refers to it |
 | `POST /scenes/{scene_id}/snapshot` | Give a scene what its virtuals run now, or those of `virtual_ids`. With `name` it is renamed in the same step |
@@ -403,7 +404,9 @@ LedFx itself:
 | `PATCH /system` | Turn the lights off or on: `{"lights_off": true}`. Pause the sending to them, or go on: `{"sending_paused": true}`. LedFx saves neither |
 | `GET /system/migration-report` | What the last update of LedFx changed in the config: new ids by old id, new names, and references it removed or kept, each with a code, the kind of thing that is missing, and the current id and name of the thing that has it. `null` when it changed nothing |
 | `PATCH /system/migration-report` | `{"acknowledged": true}`: the user has seen it, so clients show no message about it. The report stays, for clients that store ids |
-| `GET /system/update` | Whether there is a newer release. `status` is `turned_off` when the setting `check_for_updates` is off |
+| `GET /system/update` | Whether there is a newer LedFx, as far as LedFx knows (`status`, `latest` with its version and notes), how this one was installed (`installation`), and whether it can install the newer one itself (`can_install`). `last_install` says what came of the last update |
+| `POST /system/update/check` | Look now, because the user wants to know, and answer the same. Never send it by itself: LedFx asks GitHub then, whatever the setting `check_for_updates` says. Not with `--offline`, nor when this LedFx is no release |
+| `POST /system/update/install` | Update LedFx to its newest release; answers 202 with a job. LedFx ends when it is done, and the new one starts. Only when a person asks for it |
 | `GET /system/crash-report-example` | A crash report as LedFx would send it, for an error that did not happen, to show before you ask |
 | `POST /system/shutdown`, `/system/restart` | Stop or restart, at once or after `{"delay_s": 5}` |
 | `GET /clients` | The clients that said who they are over the websocket, of v2 or of v1 |
@@ -411,11 +414,31 @@ LedFx itself:
 | `POST /notifications` | Show a notification in the tray: `{"title": "Hello", "text": "world"}` |
 | `POST /logs` | Write a line to LedFx's log: `{"text": "…"}`, one a second for each address |
 
+While LedFx installs an update:
+
+- `can_install` can turn true some seconds after `status` is `available`, as LedFx checks the
+  new version first. `cannot_install_reason` says so until then, and else why not.
+- The job's `progress` has what LedFx is `doing`: `downloading` with a `percent`, `checking`,
+  then `installing`. `can_cancel` turns false after the download. A second request gets the
+  same job, whose id is also `install_job_id` in `GET /system/update`.
+- When the job has `failed`, its `problem` says why, and LedFx goes on as before.
+- When it has `succeeded`, LedFx ends about a second later. The websocket closes, and the
+  lights go dark until the new LedFx is there, for some seconds. That one doesn't know the
+  job. Read `last_install` then: `succeeded`, or why the LedFx before it goes on.
+- A restart in that second installs the update too. A shutdown before or in that second
+  doesn't, and LedFx stays off.
+
 LedFx sends crash reports to its developers only when the user agrees. The
 setting `crash_reports` in `GET /config` is `null` until somebody chooses: ask
 then, once, and store the answer with `PATCH /config`, as `true` or `false`. It
 holds at once. While `offline` in `GET /system` is true, LedFx sends none
 whatever the setting says, so asking can wait.
+
+It is the same with `check_for_updates`: LedFx looks for a new version by itself, when
+it starts and about once a day, only when the setting is `true`. While it is `null`,
+ask. There is nothing to ask when `offline` is true, when `is_release` in `GET /system`
+is false, or when `installation` in `GET /system/update` is `home_assistant`, as Home
+Assistant updates LedFx there. One `PATCH /config` can store both answers.
 
 Now playing:
 
@@ -518,6 +541,11 @@ that would be saved, the start of an effect too, answers 409
 `clear-effects`, `restore-effect`, flashes, `force-color`, calibration, `highlight`,
 drafts, `PATCH /system`, a search, and activating or pinging a device or showing a test
 pattern on it. Shutdown and restart work too, and import and reset end the safe mode.
+
+`config_error` also says it when LedFx could not write `config.json`, for instance on a full
+disk. That is no safe mode: changes work on, and LedFx tries again every few seconds. Once a save
+works, `config_error` is null, and a `changed` notice about `system` says so. What isn't saved when
+LedFx stops is lost.
 
 A shutdown or restart that waits for its `delay_s` can't be called off. A restart
 in the meantime, also that of an import or a reset, drops it.
@@ -679,9 +707,9 @@ Behaviour worth knowing:
   answered or run out of time (14 seconds in all at most). Its `result` grows
   meanwhile, so a client can show what is there before the search ends. While
   one runs, another `POST` returns the same job.
-- A search for LIFX devices runs for as long as the `lifx_discovery_timeout`
-  setting says (30 seconds by default). It searches by broadcast and by mDNS,
-  and fails only if neither can search the network. `device_id` goes by the
+- A search for LIFX devices listens for 5 seconds, and takes 10 at most when a
+  device is slow to say who it is. It searches by broadcast and by mDNS, and
+  fails only if neither can search the network. `device_id` goes by the
   serial number, so it is also there for a device whose address has changed.
 - A search for MQTT finds only the brokers that announce themselves, and many
   don't. Home Assistant does announce itself, but not which broker it uses: that
@@ -882,6 +910,9 @@ Behaviour worth knowing:
   (`urn:ledfx:problem:needs-pairing`) whose `detail` says what to do. Then send the
   same request again. Behind a Hue bridge that doesn't accept LedFx it is the same
   409: pair with the bridge first.
+- `blender_helper` of a virtual is true for one without LEDs that is only there for the
+  Blender of another one, so a page needn't list it among the lights. When that changes, the
+  websocket names the virtual, also when the change was made to the one with the Blender.
 - An effect setting that names a virtual (blender's `mask`, `foreground` and
   `background`, radial's `source_virtual`) takes the id of a virtual there is,
   or `""` for none. Any other id is a 422 at `body.config.<setting>`, but for
@@ -1031,7 +1062,7 @@ Behaviour worth knowing:
   them. When `config.json` did not load, LedFx's own `host` is the default, which
   the whole network can reach. So it then takes the file's `host` if that is a
   loopback address, such as `127.0.0.1`. An import also keeps LedFx's own
-  `crash_reports`, and doesn't name it.
+  `crash_reports` and `check_for_updates`, and doesn't name them.
 - An import brings the file's integrations, with the servers they connect to, such
   as an MQTT broker. LedFx connects to the enabled ones when it restarts, so a
   client should warn the user about a file from someone else.
@@ -1390,8 +1421,8 @@ than one call. The options of a call can differ.
 | `POST /api/colors` | `POST /colors`, `PATCH /colors/{color_id}`, `POST /gradients`, `PATCH /gradients/{gradient_id}` |
 | `DELETE /api/colors` | `DELETE /colors/{color_id}`, `DELETE /gradients/{gradient_id}` |
 | `DELETE /api/colors/{color_id}` | `DELETE /colors/{color_id}`, `DELETE /gradients/{gradient_id}` |
-| `GET /api/config` | `GET /config`, `GET /now-playing`, `GET /config/export`. Not carried over: `wled_preferences`, which LedFx stores and nothing reads, and the settings of v1's previews: `transmission_mode`, `visualisation_fps`, `visualisation_maxlen` and `ui_brightness_boost` |
-| `PUT /api/config` | `PATCH /config`, `PATCH /now-playing`, `POST /system/restart`. Not carried over: `wled_preferences`, which LedFx stores and nothing reads, and the settings of v1's previews: `transmission_mode`, `visualisation_fps`, `visualisation_maxlen` and `ui_brightness_boost` |
+| `GET /api/config` | `GET /config`, `GET /now-playing`, `GET /config/export`. Not carried over: `wled_preferences`, which LedFx stores and nothing reads, and the settings of v1's previews: `transmission_mode`, `visualisation_fps`, `visualisation_maxlen` and `ui_brightness_boost`. Nor `lifx_discovery_timeout`, which only `/api/find_lifx` waits for |
+| `PUT /api/config` | `PATCH /config`, `PATCH /now-playing`, `POST /system/restart`. Not carried over: `wled_preferences`, which LedFx stores and nothing reads, and the settings of v1's previews: `transmission_mode`, `visualisation_fps`, `visualisation_maxlen` and `ui_brightness_boost`. Nor `lifx_discovery_timeout`, which only `/api/find_lifx` waits for |
 | `POST /api/config` | `POST /config/import` |
 | `DELETE /api/config` | `POST /config/reset` |
 | `GET /api/audio/devices` | `GET /audio/devices` |
@@ -1436,7 +1467,7 @@ than one call. The options of a call can differ.
 | `GET /api/info` | `GET /system` |
 | `GET /api/migration_report` | `GET /system/migration-report` |
 | `POST /api/migration_report/ack` | `PATCH /system/migration-report` |
-| `GET /api/check_for_updates` | `GET /system/update` |
+| `GET /api/check_for_updates` | `POST /system/update/check` |
 | `POST /api/power` | `POST /system/shutdown`, `POST /system/restart` |
 | `PUT /api/notify` | `POST /notifications` |
 | `POST /api/log` | `POST /logs` |

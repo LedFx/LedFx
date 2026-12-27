@@ -9,17 +9,22 @@ LedFx needs no options. With them, you can change how it starts.
 | `-p_s`, `--port_secure` | The same for HTTPS: 8443. LedFx listens there only with a certificate: see [LedFx over HTTPS](howto/https.md) |
 | `--host` | The address of this computer that LedFx listens on. Without it, **Listen on** in the settings: `0.0.0.0`, which is all of them. With `127.0.0.1`, no other computer or phone reaches LedFx |
 | `-c`, `--config` | Another folder for the settings |
-| `--offline` | Sends no crash reports, doesn't check for updates and doesn't look for devices, whatever the settings say. A search that you start yourself still works |
-| `--pause-all` | Sends nothing to the lights until you switch on **Send to the lights** in the settings. If **Dark when a light stops** is on, the lights are dark meanwhile |
+| `--offline` | Sends no crash reports, never checks for updates and doesn't look for devices, whatever the settings say. A search that you start yourself still works |
+| `--pause-all` | Sends no effects to the lights until you switch on **Send to the lights** in the settings. LedFx sends black meanwhile, or nothing at all if you switched **Dark when a light stops** off |
 | `--clear-effects` | Turns off the effects that ran before. A **Scene at the start**, if you chose one, still starts |
 | `--clear-config` | Starts with new, empty settings. The old ones stay in the same folder, in a file that begins with `config_backup_DELETE`. |
 | `--crash-reports yes`, or `no` | Whether LedFx sends [crash reports](privacy.md#crash-reports) to its developers. LedFx remembers the answer. In a shortcut, it counts again at each start |
+| `--check-for-updates yes`, or `no` | Whether LedFx [looks for a new version](privacy.md#the-look-for-a-new-version) by itself, when it starts and about once a day. The same goes for this answer |
 | `--tray`, `--no-tray` | With or without the icon beside the clock, or in the menu bar of a Mac. The downloads for Windows and Mac have it by themselves |
 | `-v`, `-vv` | Writes more into the log, or everything |
 | `--version` | Says which version this is, and stops |
 
 Use `--clear-config` and `--clear-effects` for one start only. In a shortcut, a service or the command of a
 container they count each time that starts, so take them out again afterwards.
+
+When LedFx for Windows has updated itself, it starts again with the same options, but without
+`--clear-config`, `--clear-effects`, `--crash-reports`, `--check-for-updates` and `--open-ui`. If you run
+two LedFx from the same installation, the update ends both of them, and starts only the one in which you asked for it.
 
 `ledfx --help` lists all of them, also those for LedFx's developers.
 
@@ -29,13 +34,13 @@ container they count each time that starts, so take them out again afterwards.
 end of **Target**, after the quotation mark, type a space and the option:
 
 ``` text
-"C:\Program Files\LedFx\LedFx.exe" --port 9000
+"C:\Users\You\AppData\Local\LedFx\current\LedFx.exe" --port 9000
 ```
 
-**Mac, with the app:** the program is inside the app. In a terminal, with the version that you have:
+**Mac, with the app:** the program is inside the app. In a terminal:
 
 ``` console
-$ /Applications/LedFx-3.0.0.app/Contents/MacOS/LedFx --port 9000
+$ /Applications/LedFx.app/Contents/MacOS/LedFx --port 9000
 ```
 
 **Installed with uv:** type it after `ledfx`:
@@ -51,8 +56,9 @@ $ ledfx --port 9000
 **Windows, installed with uv, or with an option:** press the Windows key and R, type `shell:startup`, and
 press Enter. In the folder that opens, make a shortcut to
 `%USERPROFILE%\.local\bin\ledfx.exe`, or put a copy of LedFx's icon from the desktop there. **Start on login** has
-to be off in the setup then, or LedFx starts twice. An update makes the icon on the desktop anew, without your
-option. The copy keeps it.
+to be off in the setup then, or LedFx starts twice.
+
+An update keeps the options in LedFx's icons.
 
 **Mac, with the app:** open **System Settings > General > Login Items & Extensions**, press the button
 to add one under the login items, and choose LedFx.

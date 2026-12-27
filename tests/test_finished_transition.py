@@ -28,7 +28,9 @@ def set_effect(ledfx: MagicMock, effect_type: str) -> Effect:
 
 def draw_the_transition(virtual: Virtual) -> None:
     """What the render thread does, frame by frame."""
-    while virtual._transition_effect is not None:
+    transition = virtual._transition
+    assert transition is not None
+    while not transition.is_drawn:
         with virtual.lock:
             virtual.assemble_frame()
 

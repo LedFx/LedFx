@@ -4,6 +4,7 @@ change notice. Otherwise an open page shows the old state until a reload."""
 import asyncio
 from collections.abc import AsyncIterator, Callable, Mapping
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import cast
 from unittest.mock import MagicMock, patch
@@ -31,6 +32,7 @@ from ledfx.nowplaying.service import NowPlayingService
 from ledfx.playlists import PlaylistManager
 from ledfx.scenes import SceneManager
 from ledfx.silence_scene import SilenceSceneController
+from ledfx.updates import Release
 from ledfx.venues import VenueManager
 from tests.api_v2.live_client import Json
 from tests.api_v2.test_images_routes import png, upload
@@ -82,6 +84,7 @@ SHOWS: Mapping[str, Resource] = {
     "/snapcast-servers/{server_id}": Resource.SNAPCAST_SERVER,
     "/system": Resource.SYSTEM,
     "/system/migration-report": Resource.MIGRATION_REPORT,
+    "/system/update": Resource.UPDATE,
     "/pad-sets": Resource.PAD_SET,
     "/pad-sets/{pad_set_id}": Resource.PAD_SET,
     "/virtuals": Resource.VIRTUAL,
@@ -132,7 +135,6 @@ NO_NOTICE = frozenset(
         "/integrations/{integration_id}/widgets",  # LedFx asks QLC+ each time
         "/scenes/{scene_id}/removal",  # it follows what uses the scene
         "/serial-ports",  # LedFx looks when it is asked
-        "/system/update",  # LedFx asks GitHub each time
         "/virtuals/{virtual_id}/removal",  # it follows what uses the virtual
         "/virtuals/{virtual_id}/presets",  # it follows the virtual and the presets
     }
@@ -177,6 +179,7 @@ WAVE = "eff_0000000001"
 DRAFT = "drf_0000000001"
 FLASH = "fls_0000000001"
 SERVER = "hub_server0000"
+NEW_RELEASE = Release("99.0.0", datetime.now(UTC), "https://example.com", "")
 NOTHING: Json = {"version": 1, "nodes": [], "output": None}
 
 # One for each route that is not a GET.
@@ -333,6 +336,7 @@ CALLS: Mapping[str, Call] = {
     ),
     "DELETE /snapcast-servers/{server_id}": Call("/snapcast-servers/kitchen"),
     "PATCH /system": Call("/system", {"lights_off": True}),
+    "POST /system/update/check": Call("/system/update/check"),
     "POST /pad-sets": Call(
         "/pad-sets", {"name": "New", "virtual_ids": [IDS.bird], "move": True}
     ),
@@ -450,6 +454,7 @@ NOT_CALLED = frozenset(
         "POST /now-playing/previous",
         "POST /system/restart",  # every websocket ends
         "POST /system/shutdown",  # the same
+        "POST /system/update/install",  # test_system_routes.py has its notices
     }
 )
 
@@ -610,6 +615,8 @@ async def v2_ledfx(
     (pictures / "bird.png").write_bytes(png())
     monkeypatch.setattr("ledfx.assets.BUILTIN_ASSETS_DIRECTORY", str(built_in))
     monkeypatch.setattr("ledfx.sendspin.SENDSPIN_AVAILABLE", True)
+    monkeypatch.setenv("IS_RELEASE", "true")
+    monkeypatch.setattr("ledfx.updates._latest_release", lambda: NEW_RELEASE)
     list_devices(monkeypatch, {0: "ALSA: Mic", 1: "ALSA: Line"})
     async with core_on_a_fake_network(monkeypatch, CONFIG) as core:
         core.config_dir = str(tmp_path)
@@ -755,6 +762,8 @@ async def test_a_change_is_said(v2_client: Client, operation: str) -> None:
     [
         ("/scenes", Resource.SCENE),
         ("/scenes/scn_party00000", Resource.SCENE),
+        ("/virtuals", Resource.VIRTUAL),
+        (f"/virtuals/{IDS.bird}", Resource.VIRTUAL),
         ("/devices", Resource.DEVICE),
         (f"/devices/{IDS.strip}", Resource.DEVICE),
         ("/pad-sets", Resource.PAD_SET),

@@ -47,11 +47,12 @@ Home Assistant has a device called **LedFx** now, with:
 | **Lights** | Turns off the lights that LedFx lights, and on again with what runs then |
 | **Scene Selector** | Starts one of your scenes |
 | **Audio Selector** | Chooses what LedFx listens to |
-| **Send to the lights** | Off, LedFx sends no more pictures: a WLED shows its own effect, others keep their last picture. With **Dark when a light stops** on, all of them stay dark |
+| **Send to the lights** | Off, LedFx sends no more pictures, and all lights stay dark. With **Dark when a light stops** off in LedFx, a WLED shows its own effect, and others keep their last picture |
 
 Helpers aren't there: lights without LEDs, on a *Dummy* device, that the effect **Blender**
 of another light uses as its mask, foreground or background. Once no Blender uses one, it
-appears within half a minute.
+appears within half a minute. One that the page of LedFx 2 made for a Blender
+stays away until you change its name or its icon.
 
 ## Start a scene from Home Assistant
 
@@ -82,6 +83,16 @@ tap_action:
 
 If nothing happens, look up the entity ID of your **Scene Selector** in Home Assistant: it can be
 another one. When you rename a scene in LedFx, change its name here too.
+
+## Do something else when a scene starts
+
+Home Assistant knows which scene started last. So an automation can switch on something that LedFx doesn't
+control, such as a lamp or a fan:
+
+1. Under **When**, choose LedFx's **Scene Selector**, and that its state changes **to** the name of your scene.
+2. Under **Then do**, choose what is to happen.
+
+It happens when another scene ran before. Starting the same scene again is no change.
 
 ## It doesn't connect
 

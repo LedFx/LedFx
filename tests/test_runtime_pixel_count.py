@@ -12,6 +12,7 @@ from ledfx.configuration.fields import VirtualId
 from ledfx.configuration.models import VirtualConfig
 from ledfx.devices import Device
 from ledfx.devices.e131 import E131Device
+from ledfx.effect_transition import Transition
 from ledfx.events import DeviceGeometryChangedEvent, Event
 from ledfx.transitions import Transitions
 from ledfx.virtuals import Virtual
@@ -97,12 +98,10 @@ def test_transition_follows_effective_pixel_count() -> None:
     virtual._paused = False
     virtual._active_effect = MagicMock()
     virtual._active_effect.get_pixels.return_value = np.zeros((1, 3))
-    virtual._transition_effect = MagicMock(is_active=True)
-    virtual._transition_effect.get_pixels.return_value = np.zeros((1, 3))
+    leaving = MagicMock(is_active=True)
+    leaving.get_pixels.return_value = np.zeros((1, 3))
+    virtual._transition = Transition(leaving, 1, first_step_s=0.1)
     virtual.transitions = Transitions(2)
-    virtual.frame_transitions = virtual.transitions["Dissolve"]
-    virtual.transition_frame_counter = 0
-    virtual.transition_frame_total = 10
 
     virtual.assemble_frame()
     assert virtual.transitions.pixel_count == 1

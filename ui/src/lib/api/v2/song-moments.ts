@@ -23,7 +23,7 @@ const LIST = '/api/v2/song-moments';
 const ONE = '/api/v2/song-moments/{song_moment_id}';
 const at = (song_moment_id: string) => ({ params: { path: { song_moment_id } } });
 
-/** One made on the classic page can have no artist. */
+/** One made on the page of LedFx 2 can have no artist. */
 export const nameOfSong = ({ title, artist }: Pick<Song, 'title' | 'artist'>) =>
 	artist ? `${title} - ${artist}` : title;
 

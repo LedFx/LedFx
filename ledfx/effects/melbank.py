@@ -2,6 +2,7 @@ import logging
 
 # import time
 from collections import namedtuple
+from collections.abc import Sequence
 from math import log
 
 import aubio
@@ -250,7 +251,7 @@ class Melbank:
             (
                 melmat,
                 center_frequencies_hz,
-                freqs,
+                _freqs,
             ) = mel.compute_melmat(
                 num_mel_bands=self._config.samples,
                 freq_min=self._config.min_frequency,
@@ -320,7 +321,7 @@ class Melbank:
             (
                 melmat,
                 center_frequencies_hz,
-                freqs,
+                _freqs,
             ) = mel.compute_melmat_from_range(
                 lower_edges_hz=lower_edges_hz,
                 upper_edges_hz=upper_edges_hz,
@@ -346,7 +347,7 @@ class Melbank:
             (
                 melmat,
                 center_frequencies_hz,
-                freqs,  # noqa: RUF059
+                _freqs,
             ) = mel.compute_melmat_from_range(
                 lower_edges_hz=lower_edges_hz,
                 upper_edges_hz=upper_edges_hz,
@@ -370,7 +371,7 @@ class Melbank:
         peaks = np.max(coeffs, axis=-1)
         changed = False
         # Normalize the filterbank triangles to a consistent height, the
-        # default coeffs (for types other than legacy) will be normalized
+        # default coeffs (for types other than these three) will be normalized
         # by the triangles area which results in an uneven melbank.
         # An empty band has a peak of 0 and is left alone, not divided into NaN.
         if self._config.coeffs_type not in (
@@ -394,16 +395,6 @@ class Melbank:
             changed = True
         if changed:
             self.filterbank.set_coeffs(coeffs)
-
-        # Find the indexes for each of the frequency ranges
-        self.lows_index = self.mids_index = self.highs_index = 1
-        for i in range(len(self.melbank_frequencies)):
-            if self.melbank_frequencies[i] < FREQUENCY_RANGES_SIMPLE[LOWS_RANGE].max:
-                self.lows_index = i + 1
-            elif self.melbank_frequencies[i] < FREQUENCY_RANGES_SIMPLE[MIDS_RANGE].max:
-                self.mids_index = i + 1
-            elif self.melbank_frequencies[i] < FREQUENCY_RANGES_SIMPLE[HIGH_RANGE].max:
-                self.highs_index = i + 1
 
         # Build up some of the common filters
         self.mel_gain = ExpFilter(alpha_decay=0.01, alpha_rise=0.99)
@@ -515,6 +506,29 @@ class Melbank:
         )
 
 
+def _default_id(index: int) -> str:
+    """The id of a melbank that LedFx builds from max_frequencies."""
+    return f"melbank-{index}"
+
+
+def _default_name(index: int) -> str:
+    """The name of a melbank that LedFx builds from max_frequencies."""
+    return f"Melbank {index}"
+
+
+def built_by_ledfx(collection: Sequence[MelbankCollectionEntry]) -> bool:
+    """Whether LedFx filled in this collection from max_frequencies, so that
+    it can be built again. max_frequency isn't compared: the setting can have
+    changed since, from when a change did nothing."""
+    lowest = MelbankConfig().min_frequency
+    return bool(collection) and all(
+        entry.id == _default_id(index)
+        and entry.config.name == _default_name(index)
+        and entry.config.min_frequency == lowest
+        for index, entry in enumerate(collection)
+    )
+
+
 class Melbanks:
     """
     Creates a set of filterbanks to process FFT at different resolutions.
@@ -551,21 +565,21 @@ class Melbanks:
         # set up the melbanks
         self.melbank_processors = []
 
-        if not self.melbank_collection:  # if melbank_configs is empty
+        if not self.melbank_collection:
             for i, freq in enumerate(self.melbanks_config.max_frequencies):
                 melbank_config = {
                     **self.DEFAULT_MELBANK_CONFIG,
-                    "name": f"Melbank {i}",
+                    "name": _default_name(i),
                     "max_frequency": freq,
                     **global_settings,
                 }
                 melbank = Melbank(self._audio, melbank_config)
                 self.melbank_processors.append(melbank)
                 self.melbank_collection.append(
-                    {"id": f"melbank-{i}", "config": melbank_config}
+                    {"id": _default_id(i), "config": melbank_config}
                 )
                 _LOGGER.debug("Melbank %s created from default config.", i)
-        else:  # if melbank_configs is not empty
+        else:
             for melbank in self.melbank_collection:
                 melbank_id = melbank["id"]
                 # Load the individual melbank config

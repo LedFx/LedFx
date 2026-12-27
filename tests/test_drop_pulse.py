@@ -45,6 +45,11 @@ from tests.test_utilities.fake_ledfx import fake_ledfx
 HOP = MIC_RATE // 60
 
 
+def test_drop_pulse_declares_melbank_range():
+    """Drop Pulse reads the melbank, so it must declare the range."""
+    assert DropPulse.USES_MELBANK_RANGE is True
+
+
 class _FakeSections:
     """Stands in for aubio.sections: counts its calls, reports a breakdown."""
 

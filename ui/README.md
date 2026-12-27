@@ -1,6 +1,6 @@
 # The new web UI
 
-Svelte 5, TypeScript, Tailwind CSS 4 and shadcn-svelte. LedFx serves it at `/`. The one before it, in `ledfx_frontend/`, is at `/classic/`.
+Svelte 5, TypeScript, Tailwind CSS 4 and shadcn-svelte. LedFx serves it at `/`.
 
 It has lights, effects, presets, scenes, playlists, color pads, sound, devices, integrations, settings and the log. It speaks API v2 only.
 
@@ -8,7 +8,7 @@ It has lights, effects, presets, scenes, playlists, color pads, sound, devices, 
 
 ## Run it
 
-You need Node.js 24.2 or newer, and LedFx's own packages in `.venv` in the folder above: see [Development setup](https://docs.ledfx.app/en/latest/developer/developer.html). On Windows, do it in WSL: the scripts here look for Python where Linux and macOS have it.
+You need Node.js 24.2 or newer, and LedFx's own packages in `.venv` in the folder above: see [Development setup](https://docs.ledfx.app/en/latest/developer/developer.html).
 
 ```sh
 npm ci

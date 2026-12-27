@@ -9,7 +9,6 @@
 	import SparklesIcon from '@lucide/svelte/icons/sparkles';
 	import { AUTHORS, type Author } from '$lib/authors';
 	import BrandMark from '$lib/components/brand-mark.svelte';
-	import ClassicLink from '$lib/components/classic-link.svelte';
 	import CopyButton from '$lib/components/copy-button.svelte';
 	import OutsideLink from '$lib/components/outside-link.svelte';
 	import PageHeader from '$lib/components/page-header.svelte';
@@ -45,7 +44,7 @@
 		},
 		{
 			icon: SparklesIcon,
-			name: m.about_link_news(),
+			name: m.shared_whats_new(),
 			about: system.is_release
 				? m.about_link_news_about({ version: system.version })
 				: m.about_link_news_about_unreleased(),
@@ -176,19 +175,10 @@
 					{/snippet}
 				</ParaglideMessage>
 			</p>
-			<p class="text-sm">
-				<ParaglideMessage message={m.about_earlier_page}>
-					{#snippet link({ children })}
-						<OutsideLink href="https://github.com/YeonV/LedFx-Frontend-v2/graphs/contributors">
-							{@render children?.()}
-						</OutsideLink>
-					{/snippet}
-				</ParaglideMessage>
-			</p>
+			<p class="text-sm">{m.about_earlier_page()}</p>
 		</div>
 	</PageSection>
 
-	<ClassicLink />
 	<p class="flex items-start gap-2 text-sm text-muted-foreground">
 		<ScaleIcon class="mt-0.5 size-4 shrink-0" aria-hidden="true" />
 		<span>

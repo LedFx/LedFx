@@ -8,7 +8,7 @@ import asyncio
 import gc
 import threading
 import time
-from collections.abc import AsyncIterator, Callable, Iterable, Iterator
+from collections.abc import AsyncIterator, Iterable, Iterator
 from unittest.mock import MagicMock
 
 import numpy as np
@@ -34,6 +34,7 @@ from tests.test_utilities.virtuals_core import (
     stop_virtuals,
     temporary_effects_of,
 )
+from tests.test_utilities.waiting import until
 
 RED, GREEN = [255.0, 0.0, 0.0], [0.0, 255.0, 0.0]
 HALF_RED = [127.5, 0.0, 0.0]
@@ -101,7 +102,8 @@ async def core(hang: Hang) -> MagicMock:
 @pytest.fixture(autouse=True)
 async def stopped(core: MagicMock, hang: Hang) -> AsyncIterator[None]:
     # So that a test of code that waits for the frame fails, and does not hang. Only
-    # once the core is there: the first one loads every effect, which can take 6 s.
+    # once the core is there: a garbage collection in its setup once took 6 s, and
+    # the hang was over before the test began.
     release = threading.Timer(5, hang.let_go.set)
     release.start()
     yield
@@ -142,14 +144,6 @@ def strip_of(
 
 def start(core: MagicMock, color: str, **how: float) -> None:
     core.virtuals.set_effect(STRIP, "single_color", cfg({"color": color}), **how)
-
-
-async def until(done: Callable[[], object]) -> None:
-    for _ in range(300):
-        if done():
-            return
-        await asyncio.sleep(0.01)
-    raise AssertionError("it did not come")
 
 
 async def hangs(hang: Hang, *, for_long: bool = True) -> None:
@@ -273,9 +267,7 @@ async def test_one_that_hangs_while_it_fades_out_makes_way_too(
     start(core, "#0000ff")
     effect.activate(light)
     with light.lock:
-        light.clear_transition_effect()
-        light._transition_effect = effect
-        light.transition_frame_total, light.transition_frame_counter = 300, 0
+        light._begin_transition(effect, 5.0)
     await hangs(hang)
 
     asked_at = time.perf_counter()
@@ -300,7 +292,7 @@ async def test_an_effect_that_hangs_can_be_cleared(
     asked_at = time.perf_counter()
     core.virtuals.clear_effect(STRIP)
     assert time.perf_counter() - asked_at < AT_ONCE_S
-    assert light._transition_effect is None  # it would hang as it fades out
+    assert light.leaving_effect is None  # it would hang as it fades out
 
     await until(lambda: not light.active)
     assert shows(sent, [0.0, 0.0, 0.0])
@@ -799,9 +791,7 @@ async def test_one_that_hangs_as_it_fades_out_is_left_as_it_is(
     )
     fading.activate(light)
     with light.lock:
-        light.clear_transition_effect()
-        light._transition_effect = fading
-        light.transition_frame_total, light.transition_frame_counter = 300, 0
+        light._begin_transition(fading, 5.0)
     running = light.active_effect
     await hangs(hang)
     assert core.virtuals._change_settings(light, fading, {"speed": 2.0}) is fading

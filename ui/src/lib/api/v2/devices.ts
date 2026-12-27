@@ -114,5 +114,9 @@ export async function endPattern(id: DeviceId): Promise<void> {
 export async function searchDevices(type: string, signal: AbortSignal): Promise<void> {
 	// LedFx's schemas say which types can be searched for: the generated paths are those of this version.
 	const path = `/api/v2/discovery/${type}` as '/api/v2/discovery/wled';
-	await followJob((signal) => answer(v2.POST(path, { signal })), () => {}, signal);
+	await followJob(
+		(signal) => answer(v2.POST(path, { signal })),
+		() => {},
+		signal
+	);
 }

@@ -8,6 +8,8 @@ if TYPE_CHECKING:
 # What LedFx exits with. __main__ starts it again after RESTART_EXIT_CODE.
 SHUTDOWN_EXIT_CODE = 3
 RESTART_EXIT_CODE = 4
+# LedFx ends so that an update can take its place, and is back soon after.
+UPDATE_EXIT_CODE = 7
 
 # The longest a shutdown or restart can be put off, in seconds.
 MAX_STOP_DELAY_S = 3600

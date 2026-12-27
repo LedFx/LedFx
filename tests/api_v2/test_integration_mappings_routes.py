@@ -160,8 +160,8 @@ async def test_an_unusable_one_says_why_as_the_refusal_of_a_put_does(
         "validation",
     )
     assert [error["loc"] for error in errors] == [
-        ["stored", "trigger", "universe"],
-        ["stored", "trigger", "off_threshold"],
+        ["stored", "universe"],
+        ["stored", "off_threshold"],
     ]
     assert errors == [
         {**error, "loc": ["stored", *error["loc"][1:]]} for error in refusal["errors"]
@@ -223,17 +223,15 @@ async def test_create(v2_client: Client) -> None:
     ("change", "loc"),
     [
         ({"type": "laser"}, ["body"]),
-        ({"channels": {"button": 513}}, ["body", "trigger", "channels", "button"]),
-        (
-            {"channels": {"button": 5, "r": 1}},
-            ["body", "trigger", "channels", "r"],
-        ),
-        ({"channels": [1]}, ["body", "trigger", "channels"]),
-        ({"pad_index": 256}, ["body", "trigger", "pad_index"]),
-        ({"on_threshold": 90}, ["body", "trigger"]),
-        ({"name": "x" * 129}, ["body", "trigger", "name"]),
-        ({"nosuch": 1}, ["body", "trigger", "nosuch"]),
-        ({"id": UNKNOWN}, ["body", "trigger", "id"]),
+        ({"channels": {"button": 513}}, ["body", "channels", "button"]),
+        ({"channels": {"button": 5, "r": 1}}, ["body", "channels", "r"]),
+        ({"channels": [1]}, ["body", "channels"]),
+        ({"pad_index": 256}, ["body", "pad_index"]),
+        ({"on_threshold": 90}, ["body"]),
+        ({"name": "x" * 129}, ["body", "name"]),
+        ({"nosuch": 1}, ["body", "nosuch"]),
+        ({"trigger": 1}, ["body", "trigger"]),
+        ({"id": UNKNOWN}, ["body", "id"]),
         ({"pad_set_id": "nowhere"}, ["body", "pad_set_id"]),
         ({"pad_index": 2}, ["body", "pad_index"]),
         ({"pad_set_id": None}, ["body", "pad_index"]),
@@ -280,6 +278,12 @@ def test_patch_takes_every_setting_of_every_type_but_the_type() -> None:
     }
 
 
+async def test_a_msg_names_no_class_of_ledfx(v2_client: Client) -> None:
+    resp = await v2_client.post(URL, json={**BUTTON, "channels": None})
+    problem = await expect_problem(resp, 422, "validation")
+    assert problem["errors"][0]["msg"] == "Input should be an object"
+
+
 @pytest.mark.parametrize(
     ("body", "missing"),
     [
@@ -300,8 +304,7 @@ async def test_every_channel_has_to_be_named(
     """A default would be another light's channel."""
     resp = await v2_client.post(URL, json={**body, "virtual_id": IDS.bird})
     problem = await expect_problem(resp, 422, "validation")
-    locs = [e["loc"] for e in problem["errors"] if e["type"] == "missing"]
-    found = [loc[loc.index("channels") :] for loc in locs]
+    found = [e["loc"][1:] for e in problem["errors"] if e["type"] == "missing"]
     assert found == missing
 
 
@@ -486,7 +489,7 @@ async def test_a_fixture_has_only_its_four_channels(v2_client: Client) -> None:
     channels = {"dimmer": 1, "r": 2, "g": 3, "b": 4, "w": 5}
     resp = await v2_client.post(URL, json={**WASH, "channels": channels})
     problem = await expect_problem(resp, 422, "validation")
-    assert problem["errors"][0]["loc"] == ["body", "fixture", "channels", "w"]
+    assert problem["errors"][0]["loc"] == ["body", "channels", "w"]
 
 
 @pytest.mark.parametrize("stored", ["  Old ", "  ", "a\nb"])

@@ -1,5 +1,10 @@
-import { expect, test } from 'vitest';
-import { linkOf, settingsOf, type DmxLink, type StoredMapping } from './dmx';
+import { expect, test, vi } from 'vitest';
+import { ApiError } from '../errors';
+import { v2 } from '../http';
+import type { IntegrationId } from '../types';
+import { linkOf, saveDmxLink, settingsOf, type DmxLink, type StoredMapping } from './dmx';
+
+vi.mock('../http');
 
 const wash = {
 	id: 'map_a',
@@ -61,4 +66,16 @@ test('one that LedFx cannot use says why', () => {
 		isBroken: true,
 		reasons: ['Type must be trigger, color or fixture']
 	});
+});
+
+test('a channel that LedFx refuses is one of the channels, also of a new link or another kind', async () => {
+	const errors = [{ loc: ['body', 'channels', 'dimmer'], msg: 'Too high', type: 'validation' }];
+	const body = { title: 'Invalid', detail: 'Too high', errors };
+	const refuse = () => Promise.reject(ApiError.fromAnswer(422, body)) as never;
+	for (const call of [v2.POST, v2.PATCH, v2.PUT]) vi.mocked(call).mockImplementation(refuse);
+	const link = linkOf(wash) as DmxLink;
+	for (const each of [{ ...link, id: undefined }, link, { ...link, did: 'press' as const }]) {
+		const saved = saveDmxLink('int_a' as IntegrationId, each);
+		await expect(saved).rejects.toMatchObject({ fields: { channels: 'Too high' } });
+	}
 });

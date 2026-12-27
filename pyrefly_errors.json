@@ -683,11 +683,6 @@
     {
       "path": "ledfx/devices/__init__.py",
       "name": "implicit-any-parameter",
-      "concise_description": "`get_device` is missing an annotation for parameter `device_id`"
-    },
-    {
-      "path": "ledfx/devices/__init__.py",
-      "name": "implicit-any-parameter",
       "concise_description": "`add_new_device` is missing an annotation for parameter `device_type`"
     },
     {
@@ -1767,16 +1762,6 @@
     },
     {
       "path": "ledfx/effects/audio.py",
-      "name": "implicit-any-empty-container",
-      "concise_description": "Cannot infer type of empty container; it will be treated as containing `Any`"
-    },
-    {
-      "path": "ledfx/effects/audio.py",
-      "name": "implicit-any-empty-container",
-      "concise_description": "Cannot infer type of empty container; it will be treated as containing `Any`"
-    },
-    {
-      "path": "ledfx/effects/audio.py",
       "name": "implicit-any-attribute",
       "concise_description": "This expression is implicitly inferred to be `Any | None`. Please provide an explicit type annotation."
     },
@@ -1814,11 +1799,6 @@
       "path": "ledfx/effects/audio.py",
       "name": "implicit-any-parameter",
       "concise_description": "`device_index_validator` is missing an annotation for parameter `val`"
-    },
-    {
-      "path": "ledfx/effects/audio.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`get_index_name` is missing an annotation for parameter `index`"
     },
     {
       "path": "ledfx/effects/audio.py",
@@ -2374,11 +2354,6 @@
       "path": "ledfx/effects/blender.py",
       "name": "missing-attribute",
       "concise_description": "Object of class `NoneType` has no attribute `config`"
-    },
-    {
-      "path": "ledfx/effects/blender.py",
-      "name": "no-matching-overload",
-      "concise_description": "No matching overload found for function `numpy._core.fromnumeric.shape` called with arguments: (ndarray | Unknown | None)"
     },
     {
       "path": "ledfx/effects/blender.py",
@@ -6092,11 +6067,6 @@
     },
     {
       "path": "ledfx/effects/utils/words.py",
-      "name": "implicit-any-attribute",
-      "concise_description": "This expression is implicitly inferred to be `Any | None`. Please provide an explicit type annotation."
-    },
-    {
-      "path": "ledfx/effects/utils/words.py",
       "name": "implicit-any-parameter",
       "concise_description": "`update` is missing an annotation for parameter `dt`"
     },
@@ -6591,11 +6561,6 @@
       "concise_description": "`__init__` is missing an annotation for parameter `port_s`"
     },
     {
-      "path": "ledfx/http_manager.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`start` is missing an annotation for parameter `ssl_certs`"
-    },
-    {
       "path": "ledfx/integrations/__init__.py",
       "name": "implicit-any-parameter",
       "concise_description": "`__init__` is missing an annotation for parameter `ledfx`"
@@ -6704,16 +6669,6 @@
       "path": "ledfx/integrations/mqtt_hass.py",
       "name": "implicit-any-parameter",
       "concise_description": "`publish_virtual_config` is missing an annotation for parameter `client`"
-    },
-    {
-      "path": "ledfx/integrations/mqtt_hass.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`publish_audio_input_changed` is missing an annotation for parameter `client`"
-    },
-    {
-      "path": "ledfx/integrations/mqtt_hass.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`publish_audio_input_changed` is missing an annotation for parameter `event`"
     },
     {
       "path": "ledfx/integrations/mqtt_hass.py",
@@ -7554,11 +7509,6 @@
       "path": "ledfx/transitions.py",
       "name": "implicit-any-parameter",
       "concise_description": "`__getitem__` is missing an annotation for parameter `mode`"
-    },
-    {
-      "path": "ledfx/transitions.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`__setitem__` is missing an annotation for parameter `mode`"
     },
     {
       "path": "ledfx/transitions.py",
@@ -12004,16 +11954,6 @@
       "path": "tests/test_origin_policy.py",
       "name": "missing-attribute",
       "concise_description": "Object of class `TestClient` has no attribute `ledfx`"
-    },
-    {
-      "path": "tests/test_origin_policy.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`test_unsafe_method_from_disallowed_origin_is_rejected` is missing an annotation for parameter `client`"
-    },
-    {
-      "path": "tests/test_origin_policy.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`test_unsafe_method_from_disallowed_origin_is_rejected` is missing an annotation for parameter `method`"
     },
     {
       "path": "tests/test_origin_policy.py",

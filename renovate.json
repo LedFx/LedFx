@@ -17,26 +17,6 @@
       ],
       "depNameTemplate": "@scalar/api-reference",
       "datasourceTemplate": "npm"
-    },
-    {
-      "customType": "regex",
-      "description": "The audio visualiser module tools/update_frontend.py adds to every UI build. Renovate moves VISUALISER_TAG only: VISUALISER_SHA256 is filled in by hand from the release's asset digest, so the build refuses the new module until a person has looked at it.",
-      "managerFilePatterns": [
-        "/^tools/update_frontend\\.py$/"
-      ],
-      "matchStrings": [
-        "# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)\\s+VISUALISER_TAG = \"(?<currentValue>[^\"]+)\""
-      ]
-    },
-    {
-      "customType": "regex",
-      "description": "The Node version frontend-update.yml builds the UI with.",
-      "managerFilePatterns": [
-        "/^\\.github/workflows/frontend-update\\.yml$/"
-      ],
-      "matchStrings": [
-        "# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)\\s+NODE_VERSION: \"(?<currentValue>[^\"]+)\""
-      ]
     }
   ],
   "packageRules": [
@@ -53,13 +33,6 @@
         "ledfx_docker/docker-compose-example.yml"
       ],
       "enabled": false
-    },
-    {
-      "description": "sphinx-toolbox (docs/conf.py uses sphinx_toolbox.collapse) requires sphinx-autodoc-typehints<3.6.0, up to 4.3.1 at least. Lift this when sphinx-toolbox does.",
-      "matchPackageNames": [
-        "sphinx-autodoc-typehints"
-      ],
-      "allowedVersions": "<3.6.0"
     },
     {
       "description": "Our own packages: released by us, so each release gets a PR at once, ahead of the others, and a person looks at it. bump: by default Renovate only acts on a version outside the range in pyproject.toml, so uv.lock kept audio-hotplug 0.1.0, which can't start on macOS, for months after 0.2.0 mended it. Keep the list the same as exclude-newer-package in pyproject.toml.",
@@ -84,23 +57,6 @@
         "ledfx-senders"
       ],
       "rangeStrategy": "update-lockfile"
-    },
-    {
-      "description": "A visualiser bump needs VISUALISER_SHA256 from `gh release view <tag> -R YeonV/audio-visualiser --json assets` before its build passes. Never automerge.",
-      "matchPackageNames": [
-        "YeonV/audio-visualiser"
-      ],
-      "automerge": false
-    },
-    {
-      "description": "Build the UI with the Node major upstream's release workflow uses (24).",
-      "matchFileNames": [
-        ".github/workflows/frontend-update.yml"
-      ],
-      "matchDepNames": [
-        "node"
-      ],
-      "allowedVersions": "<25"
     }
   ]
 }

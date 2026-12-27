@@ -1,6 +1,6 @@
 dist/
 package-lock.json
-api/
+/api/
 src/lib/api/generated/
 src/lib/components/ui/
 playwright-report/

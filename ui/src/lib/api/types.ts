@@ -43,10 +43,7 @@ export type Virtual = Omit<
 };
 
 /** A light that LedFx switched off, as another took its place. It keeps its effect. */
-export type SwitchedOff = Omit<
-	V2['schemas']['SwitchedOff'],
-	'virtual_id' | 'by_virtual_id'
-> & {
+export type SwitchedOff = Omit<V2['schemas']['SwitchedOff'], 'virtual_id' | 'by_virtual_id'> & {
 	virtual_id: VirtualId;
 	by_virtual_id: VirtualId;
 };
@@ -84,7 +81,8 @@ export type {
 } from './v2/schemas';
 export type { Imported } from './v2/config';
 export type { Venue } from './v2/venues';
-export type { System, UpdateReport, Updates } from './v2/system';
+export type { InstallStep } from './v2/install';
+export type { Release, System, UpdateReport, Updates } from './v2/system';
 export type { FrameRate } from './live';
 export type LogLine = Live['schemas']['LogLine'];
 

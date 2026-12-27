@@ -14,6 +14,8 @@ from weakref import WeakKeyDictionary
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, model_validator
 from pydantic_core import PydanticKnownError
 
+from ledfx.api.v2.core.problem import LOC_WITHOUT_MODEL
+from ledfx.api.v2.models.images import OWN_PICTURE, OwnPicture
 from ledfx.api.v2.models.names import MAX_NAME_LENGTH, Name, trimmed
 from ledfx.api.v2.models.plugins import (
     MAX_TEXT,
@@ -33,6 +35,7 @@ from ledfx.configuration.fields import JsonExtra, VirtualId
 from ledfx.configuration.models import Scene as StoredScene
 from ledfx.configuration.models import SceneVirtual
 from ledfx.errors import Invalid, NotFound, UnknownId
+from ledfx.images import picture_of
 from ledfx.messages import BadValue, Message
 from ledfx.scenes import StartedEffect, scene_action
 
@@ -122,7 +125,9 @@ class SceneEffectBody(BaseModel):
 
 
 SceneEntry = Annotated[SceneEffect | SceneSwitch, Field(discriminator="action")]
-SceneEntryBody = Annotated[SceneEffectBody | SceneSwitch, Field(discriminator="action")]
+SceneEntryBody = Annotated[
+    SceneEffectBody | SceneSwitch, Field(discriminator="action"), LOC_WITHOUT_MODEL
+]
 SceneEntries = Annotated[list[SceneEntryBody], Field(max_length=MAX_TARGETS)]
 # LedFx stores the tags of a scene in one text, with commas between them.
 _NO_COMMA = "^[^,]+$"
@@ -322,7 +327,7 @@ class Scene(BaseModel):
 
     id: str
     name: str
-    image: str = Field(description="An icon's name, or an image's path or URL")
+    image: str | None = Field(description=OWN_PICTURE)
     tags: list[str] = Field(description="Words to sort and find scenes by")
     active: bool = Field(
         description="Whether its virtuals show what it gives them. Virtuals that "
@@ -338,7 +343,7 @@ class Scene(BaseModel):
         return cls.model_construct(
             id=scene_id,
             name=scene.name,
-            image=scene.scene_image,
+            image=picture_of(scene.scene_image),
             tags=_shown_tags(scene.scene_tags),
             active=active,
             virtuals=[
@@ -360,7 +365,7 @@ class SceneCreate(BaseModel):
     model_config = _LAZY
 
     name: Name
-    image: Text = "Wallpaper"
+    image: OwnPicture = None
     tags: Tags = Field(default_factory=list)
     virtuals: SceneEntries | None = None
     virtual_ids: VirtualIds | None = None
@@ -383,7 +388,7 @@ class SceneUpdate(BaseModel):
     model_config = _LAZY
 
     name: Name
-    image: Text
+    image: OwnPicture
     tags: Tags
     virtuals: SceneEntries
 
@@ -395,7 +400,7 @@ class SceneUpdateView(BaseModel):
     model_config = _LAZY
 
     name: str
-    image: str
+    image: str | None
     tags: list[str]
     virtuals: list[SceneEntryBody]
 

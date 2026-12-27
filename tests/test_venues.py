@@ -375,7 +375,7 @@ def test_solid_override_matches_the_grouped_frame_size(
         virtual._config = replace_model(virtual._config, grouping=2)
         for prop in ("group_size", "effective_pixel_count"):
             virtual.__dict__.pop(prop)
-        monkeypatch.setattr(virtual, "clear_transition_effect", MagicMock())
+        monkeypatch.setattr(virtual, "_cut_transition", MagicMock())
         with patch("ledfx.virtuals.Transitions"):
             virtual._reactivate_effect()
         assert virtual._color_override_frame is not None

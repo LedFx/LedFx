@@ -14,6 +14,7 @@ from typing import Annotated, Literal, Self
 from pydantic import BaseModel, ConfigDict, Field
 
 from ledfx.api.v2.core.partial import Patch
+from ledfx.api.v2.models.images import OWN_PICTURE, OwnPicture
 from ledfx.api.v2.models.names import Name
 from ledfx.api.v2.models.plugins import MAX_TEXT
 from ledfx.configuration.fields import X_ENUM_SOURCE, JsonExtra, SceneId
@@ -22,6 +23,7 @@ from ledfx.configuration.models import Playlist as StoredPlaylist
 from ledfx.configuration.models import PlaylistItem as StoredItem
 from ledfx.configuration.models import PlaylistTiming as StoredTiming
 from ledfx.errors import Invalid, UnknownId
+from ledfx.images import image_of, picture_of
 from ledfx.messages import Message
 
 _CLOSED = ConfigDict(extra="forbid", frozen=True)
@@ -32,7 +34,6 @@ MAX_ITEMS = 1000
 MAX_FACTOR = 100
 
 PlaylistMode = Literal["sequence", "shuffle"]
-Text = Annotated[str, Field(max_length=MAX_TEXT)]
 DurationMs = Annotated[int, Field(ge=MIN_DURATION_MS, le=MAX_DURATION_MS)]
 Factor = Annotated[float, Field(ge=0, le=MAX_FACTOR)]
 # Not SceneIdParam: a stored item can name a scene that is gone, whose id is too
@@ -137,10 +138,7 @@ class PlaylistCreate(BaseModel):
     model_config = _CLOSED
 
     name: Name
-    image: Text | None = Field(
-        "Wallpaper",
-        description="An icon's name, or an image's path or URL. Left out: Wallpaper",
-    )
+    image: OwnPicture = Field(None, description=OWN_PICTURE)
     every_scene: bool | None = Field(
         None,
         description="Play every scene there is when it starts. Without it, a "
@@ -161,7 +159,7 @@ class PlaylistCreate(BaseModel):
         items = _items(self.every_scene, self.items, [], scene_ids)
         return {
             "name": self.name,
-            "image": self.image,
+            "image": image_of(self.image),
             "items": items,
             "default_duration_ms": self.default_duration_ms,
             "mode": self.mode,
@@ -176,7 +174,7 @@ class PlaylistUpdate(BaseModel):
     model_config = _CLOSED
 
     name: Name
-    image: Text | None
+    image: OwnPicture
     every_scene: bool
     items: Annotated[list[PlaylistItemPut], Field(max_length=MAX_ITEMS)]
     default_duration_ms: DurationMs
@@ -202,7 +200,7 @@ class PlaylistUpdateView(BaseModel):
     def of(cls, playlist: StoredPlaylist) -> Self:
         return cls.model_construct(
             name=playlist.name,
-            image=playlist.image,
+            image=picture_of(playlist.image),
             every_scene=not playlist.items,
             items=[PlaylistItemView.of(item) for item in playlist.items],
             default_duration_ms=playlist.default_duration_ms,
@@ -221,8 +219,11 @@ def changed_playlist(
     sent = {path[0] for path in patch.changed}
     changes: dict[str, object] = {
         key: getattr(update, key)
-        for key in sent & {"name", "image", "default_duration_ms", "mode"}
+        for key in sent & {"name", "default_duration_ms", "mode"}
     }
+    # An icon stays when null is sent back.
+    if update.image != picture_of(playlist.image):
+        changes["image"] = image_of(update.image)
     if "timing" in sent:
         # Not update.timing.stored(): beside an unchanged value that breaks a
         # bound, apply gives the view's timing.
@@ -294,7 +295,7 @@ class Playlist(BaseModel):
 
     id: str
     name: str
-    image: str | None = Field(description="An icon's name, or an image's path or URL")
+    image: str | None = Field(description=OWN_PICTURE)
     every_scene: bool = Field(
         description="Whether it plays every scene there is when it starts. It has "
         "no items then"

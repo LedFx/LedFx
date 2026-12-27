@@ -26,18 +26,12 @@ async function search(ledfx: LedFx, type: string) {
 }
 
 test('LedFx finds a LIFX by asking everyone', async ({ ledfx }) => {
-	// It waits 30 seconds for answers otherwise.
-	await ledfx.call('PATCH', '/api/v2/config', { lifx_discovery_timeout: 3 });
-	try {
-		const lifx = await search(ledfx, 'lifx');
-		expect(lifx).toMatchObject([{ device_id: null }]);
-		// The search doesn't say what kind it is: the device that is made of its answer does.
-		const [{ type, config }] = lifx;
-		const { config: added } = await ledfx.call('POST', '/api/v2/devices', { type, config });
-		expect(added.lifx_type).toBe('strip');
-	} finally {
-		await ledfx.call('PATCH', '/api/v2/config', { lifx_discovery_timeout: 30 });
-	}
+	const lifx = await search(ledfx, 'lifx');
+	expect(lifx).toMatchObject([{ device_id: null }]);
+	// The search doesn't say what kind it is: the device that is made of its answer does.
+	const [{ type, config }] = lifx;
+	const { config: added } = await ledfx.call('POST', '/api/v2/devices', { type, config });
+	expect(added.lifx_type).toBe('strip');
 });
 
 test('a Nanoleaf gives its token, and takes colors with it', async ({ ledfx, wall }) => {
