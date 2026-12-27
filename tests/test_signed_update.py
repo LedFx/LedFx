@@ -472,6 +472,12 @@ def changed_list(**changed: object) -> bytes:
     return json.dumps(json.loads(GOOD) | changed).encode()
 
 
+def signature_without(field: str) -> dict[str, object]:
+    (signature,) = json.loads(GOOD)["signatures"]
+    del signature[field]
+    return signature
+
+
 NOT_A_LIST = "not a signed list"
 
 
@@ -493,6 +499,14 @@ NOT_A_LIST = "not a signed list"
             changed_list(signatures=[{"key": "a", "ecdsa_p384": "é", "ml_dsa_87": ""}]),
             NOT_A_LIST,
             id="signature not base64",
+        ),
+        *(
+            pytest.param(
+                changed_list(signatures=[signature_without(field)]),
+                NOT_A_LIST,
+                id=f"a signature without {field}",
+            )
+            for field in ("key", "ecdsa_p384", "ml_dsa_87")
         ),
         pytest.param(changed_list(signatures="a"), NOT_A_LIST, id="signatures a text"),
         pytest.param(
