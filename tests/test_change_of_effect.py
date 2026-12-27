@@ -424,3 +424,47 @@ def test_a_light_that_is_switched_off_during_a_change(
     last = frames(room, strip, 3 * FRAMES)[-1]
     assert_mixes([last], BLUE, BLUE)
     assert effects_of(room) == [strip.active_effect]
+
+
+# ---- the time that it takes
+
+
+def test_a_change_takes_as_long_as_it_says_on_a_slow_light(
+    room: DrawnRoom, strip: Virtual
+) -> None:
+    strip.take_transition("Add", 1)
+    change_to(room, BLUE)
+    room.take_frames()
+    room.draw(0.5, fps=10)
+    halfway = room.take_frames()[-1]
+    assert 0.4 * 255 < halfway[0, 2] < 0.6 * 255
+    room.draw(0.6, fps=10)
+    assert_mixes(room.take_frames()[-1:], BLUE, BLUE)
+    assert effects_of(room) == [strip.active_effect]
+
+
+def test_a_stopped_effect_gets_dark_step_by_step_on_a_slow_light(
+    room: DrawnRoom, strip: Virtual
+) -> None:
+    strip.take_transition("Add", 1)
+    room.core.virtuals.clear_effect(STRIP)
+    room.take_frames()
+    room.draw(1.3, fps=10)
+    levels = [float(frame.max()) / 255 for frame in room.take_frames()]
+    steps = -np.diff([1, *levels])
+    assert levels[-1] == 0 and steps.max() < 0.11
+    assert_is_off(room, strip)
+
+
+def test_another_frame_rate_during_a_change_makes_no_jump(
+    room: DrawnRoom, strip: Virtual
+) -> None:
+    strip.take_transition("Add", 1)
+    change_to(room, BLUE)
+    room.take_frames()
+    room.draw(0.5)
+    room.core.devices.get("lamp").update_config({"refresh_rate": 20})
+    strip.invalidate_cached_props()
+    room.draw(0.6, fps=20)
+    levels = [float(frame[0, 2]) / 255 for frame in room.take_frames()]
+    assert np.diff([0, *levels]).max() < 0.06 and levels[-1] == 1

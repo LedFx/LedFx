@@ -101,7 +101,7 @@ def test_a_change_acts_as_a_restart_does(
     bands_after_the_change = bands_read(source, effect)
 
     restarted = playing_source(core)
-    core.virtuals.get_or_raise(BIRD).clear_effect()
+    core.virtuals.clear_effect(BIRD)
     effect = listening_effect(core, restarted)
     play_a_block(restarted)
     assert bands_after_the_change == bands_read(restarted, effect)

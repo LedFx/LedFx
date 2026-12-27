@@ -1203,15 +1203,11 @@ async def test_no_selected_scene_deactivates_then_restores_virtuals(
     core.virtuals = _VirtualManager([virtual])
     clear_frames: list[str] = []
 
-    def flush_pending_clear_frame() -> None:
-        pass
-
     def clear_frame() -> None:
         assert virtual.active is True
         clear_frames.append(virtual.id)
         virtual.active = False
 
-    virtual.flush_pending_clear_frame = flush_pending_clear_frame
     virtual.clear_frame = clear_frame
 
     def validate_config(_effect_type: str, settings: dict[str, object]) -> PluginConfig:

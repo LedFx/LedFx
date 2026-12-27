@@ -463,7 +463,6 @@ class SilenceSceneController:
                         self._ledfx.virtuals.clear_effect(virtual_id, store=False)
                         # Flush the final zero frame while the virtual is still
                         # active; deactivation first would suppress its update.
-                        virtual.flush_pending_clear_frame()
                         virtual.clear_frame()
                     self._ledfx.devices.keep_dark()
                     # Then turn off the other devices that nothing uses now.

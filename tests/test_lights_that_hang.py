@@ -267,9 +267,7 @@ async def test_one_that_hangs_while_it_fades_out_makes_way_too(
     start(core, "#0000ff")
     effect.activate(light)
     with light.lock:
-        light.clear_transition_effect()
-        light._transition_effect = effect
-        light.transition_frame_total, light.transition_frame_counter = 300, 0
+        light._begin_transition(effect, 5.0)
     await hangs(hang)
 
     asked_at = time.perf_counter()
@@ -294,7 +292,7 @@ async def test_an_effect_that_hangs_can_be_cleared(
     asked_at = time.perf_counter()
     core.virtuals.clear_effect(STRIP)
     assert time.perf_counter() - asked_at < AT_ONCE_S
-    assert light._transition_effect is None  # it would hang as it fades out
+    assert light.leaving_effect is None  # it would hang as it fades out
 
     await until(lambda: not light.active)
     assert shows(sent, [0.0, 0.0, 0.0])
@@ -793,9 +791,7 @@ async def test_one_that_hangs_as_it_fades_out_is_left_as_it_is(
     )
     fading.activate(light)
     with light.lock:
-        light.clear_transition_effect()
-        light._transition_effect = fading
-        light.transition_frame_total, light.transition_frame_counter = 300, 0
+        light._begin_transition(fading, 5.0)
     running = light.active_effect
     await hangs(hang)
     assert core.virtuals._change_settings(light, fading, {"speed": 2.0}) is fading

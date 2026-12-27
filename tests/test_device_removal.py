@@ -265,7 +265,7 @@ async def test_a_removed_virtual_has_no_clear_frame_left_to_run(
     ]
     await remove_strip(ledfx)
     for virtual in removed:
-        assert virtual.clear_handle is None, virtual.id
+        assert virtual._transition is None, virtual.id
 
 
 @remove_strip_ways
