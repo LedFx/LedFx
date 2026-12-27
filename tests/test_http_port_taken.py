@@ -5,6 +5,7 @@ import asyncio
 import contextlib
 import errno
 import json
+import logging
 import socket
 import time
 from pathlib import Path
@@ -62,6 +63,21 @@ async def test_a_port_that_is_taken(
 
     assert f"Something is running on port {port}. Is LedFx already running?" in told
     assert "Is LedFx already running?" in caplog.text
+    # No fault of LedFx: an error would send a crash report.
+    assert {r.levelno for r in caplog.records} == {logging.WARNING}
+
+
+async def test_ledfx_stops_also_when_the_reason_cannot_be_shown(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr("ledfx.http_manager.asyncio.sleep", AsyncMock())
+    core = MagicMock(loop=asyncio.get_running_loop())
+    core.icon.notify.side_effect = OSError("no notifications here")
+    with socket.create_server(("127.0.0.1", 0)) as other_program:
+        server = HttpServer(core, "127.0.0.1", other_program.getsockname()[1], 0)
+        assert not await server.start()
+        await server.stop()
+    core.stop.assert_called_once_with(1)
 
 
 async def test_a_port_that_the_system_refuses(

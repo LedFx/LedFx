@@ -781,7 +781,9 @@ async def test_a_notification_shows_in_the_tray(v2_client: Client) -> None:
         "/api/v2/notifications", json={"title": "Hello", "text": "world"}
     )
     assert resp.status == 204
-    core_of(v2_client).icon.notify.assert_called_once_with("Hello:\nworld")
+    core_of(v2_client).icon.notify.assert_called_once_with(
+        "Hello:\nworld", title="LedFx"
+    )
 
 
 @pytest.mark.parametrize(
