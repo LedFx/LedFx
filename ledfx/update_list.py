@@ -54,6 +54,7 @@ class PublicKeys(NamedTuple):
 
 class UpdateSource(NamedTuple):
     latest: str  # GitHub's answer about the newest release
+    releases: str  # and about the last ones, for whoever runs a candidate
     files: str  # the folder with the files of a release, for its {version}
     keys: Mapping[str, PublicKeys]
 
@@ -92,7 +93,7 @@ def update_source() -> UpdateSource:
         raise UpdateRefused(
             f"A key in {SOURCE_FILE.name} is not whole: {error!r}"
         ) from error
-    return UpdateSource(source["latest"], source["files"], keys)
+    return UpdateSource(source["latest"], source["releases"], source["files"], keys)
 
 
 def checked_version(version: str) -> str:

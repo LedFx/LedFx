@@ -102,7 +102,7 @@ def server(monkeypatch: pytest.MonkeyPatch) -> Iterator[Server]:
     with Server() as server:
         threading.Thread(target=server.serve_forever, args=(0.01,), daemon=True).start()
         files = f"http://127.0.0.1:{server.server_port}/v{{version}}/"
-        source = UpdateSource(latest="", files=files, keys={})
+        source = UpdateSource(latest="", releases="", files=files, keys={})
         monkeypatch.setattr(self_update, "update_source", lambda: source)
         yield server
         if server.go_on is not None:

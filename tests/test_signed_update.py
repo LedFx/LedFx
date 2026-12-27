@@ -518,9 +518,9 @@ def test_an_answer_that_is_no_list_is_refused(answer: bytes, why: str) -> None:
 
 def test_ledfx_gets_its_updates_from_its_own_releases() -> None:
     source = update_source()
-    for address in (source.latest, source.files):
+    for address in (source.latest, source.releases, source.files):
         assert address.startswith("https://")
-        assert "/LedFx/LedFx/releases/" in urlsplit(address).path
+        assert "/LedFx/LedFx/releases" in urlsplit(address).path
     assert source.files.endswith("/v{version}/")
     for key in source.keys.values():
         assert (len(key.ecdsa_p384), len(key.ml_dsa_87)) == (97, 2592)
@@ -546,7 +546,9 @@ def source(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Source:
     def put(files: str, keys: dict[str, PublicKeys]) -> None:
         path = tmp_path / "update_source.json"
         path.write_text(
-            json.dumps({"latest": "", "files": files, "keys": written(keys)})
+            json.dumps(
+                {"latest": "", "releases": "", "files": files, "keys": written(keys)}
+            )
         )
         monkeypatch.setattr(update_list, "SOURCE_FILE", path)
 
@@ -754,7 +756,9 @@ class ReleaseJob:
             (checkout / path).parent.mkdir(parents=True, exist_ok=True)
             shutil.copy(ROOT / path, checkout / path)
         (checkout / "ledfx" / "update_source.json").write_text(
-            json.dumps({"latest": "", "files": "", "keys": written(keys)})
+            json.dumps(
+                {"latest": "", "releases": "", "files": "", "keys": written(keys)}
+            )
         )
 
     def sign(
@@ -968,7 +972,9 @@ def test_ledfx_takes_what_a_new_key_signs(
 
     # As somebody puts the line into LedFx's file
     in_ledfx = tmp_path / "update_source.json"
-    in_ledfx.write_text(f'{{"latest": "", "files": "", "keys": {{{line}}}}}')
+    in_ledfx.write_text(
+        f'{{"latest": "", "releases": "", "files": "", "keys": {{{line}}}}}'
+    )
     monkeypatch.setattr(update_list, "SOURCE_FILE", in_ledfx)
 
     ecdsa_p384, ml_dsa_87 = (

@@ -78,6 +78,9 @@ stays. On Discord it gets one message in the thread for candidates.
 
 For the next candidate, start again from main. The branch isn't merged.
 
+A LedFx that is a candidate finds the next candidate of the same version by itself, and the final
+version once it is out. All others hear only of final versions.
+
 ## What CI runs
 
 Pull requests run the macOS jobs only when they change macOS packaging,
