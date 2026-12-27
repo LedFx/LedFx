@@ -486,3 +486,31 @@ def test_a_light_switched_off_by_hand_is_left_alone(ledfx: MagicMock) -> None:
     assert ledfx.virtuals.get_or_raise(LAST_GROUP).entry.active is False
     restart(ledfx)
     assert lit(ledfx) == {FIRST_GROUP}
+
+
+def test_a_cover_that_was_put_out_stays_off_after_a_change(ledfx: MagicMock) -> None:
+    """The light has no effect of its own: the change stores the cover as that."""
+    ledfx.virtuals.set_effect(LEFT, "single_color", None, store=False)
+    start(ledfx, LAST_GROUP)
+    ledfx.virtuals.clear_effect(LAST_GROUP)
+    ledfx.virtuals.reset_effect(LEFT)
+    assert not ledfx.virtuals.get_or_raise(LEFT).active
+
+    restart(ledfx)
+
+    assert lit(ledfx) == set()
+
+
+def test_a_renewed_temporary_effect_leaves_the_stored_light_lit(
+    ledfx: MagicMock,
+) -> None:
+    """The temporary effect is on a light that another one put out for good."""
+    start(ledfx, LAST_GROUP)
+    ledfx.virtuals.set_effect(LAST_GROUP, "rainbow", None, fallback=60)
+    start(ledfx, FIRST_GROUP)
+    ledfx.virtuals.set_effect(LAST_GROUP, "rainbow", None, fallback=60)
+    start(ledfx, MATRIX)
+
+    restart(ledfx)
+
+    assert lit(ledfx) == {FIRST_GROUP, MATRIX}

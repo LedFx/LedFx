@@ -5866,12 +5866,7 @@ class VirtualManager:
             if virtual.off_because is None:
                 continue
             entry = virtual.entry
-            if (
-                virtual.active
-                or entry is None
-                or entry.effect is None
-                or entry.active is False
-            ):
+            if virtual.active or entry is None or entry.active is False:
                 continue
             if self._off_for_a_stored_light(virtual):
                 entry.active = False
@@ -5892,6 +5887,9 @@ class VirtualManager:
     def _runs_stored(self, virtual: Virtual) -> bool:
         """Whether virtual runs a stored effect for good (not only a temporary
         effect, a draft, or an unstored effect)."""
+        entry = virtual.entry
+        if entry is None or entry.active is False:
+            return False  # a restart doesn't start it
         if not self._temporary_effects.will_run(virtual):
             return False
         shown = self.lasting_effect(virtual.id)
