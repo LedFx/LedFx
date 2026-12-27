@@ -3,8 +3,8 @@
 	import PlusIcon from '@lucide/svelte/icons/plus';
 	import type { Virtual } from '$lib/api/types';
 	import AllLights from '$lib/components/all-lights.svelte';
-	import CrashReportQuestion from '$lib/components/crash-report-question.svelte';
 	import EmptyState from '$lib/components/empty-state.svelte';
+	import FirstQuestions from '$lib/components/first-questions.svelte';
 	import FirstSteps from '$lib/components/first-steps.svelte';
 	import Fold from '$lib/components/fold.svelte';
 	import LightCard from '$lib/components/light-card.svelte';
@@ -61,7 +61,7 @@
 <FirstSteps save={() => (saving = true)} make={() => (making = true)} />
 <UpdateAvailable />
 <!-- Where LedFx opens. On the way to something else it would be in the way. -->
-<CrashReportQuestion />
+<FirstQuestions />
 
 {#if ledfx.virtuals.length > 0}
 	<Player />

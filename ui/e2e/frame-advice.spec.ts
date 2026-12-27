@@ -45,3 +45,16 @@ test('says that it isn’t the light’s own effect when LedFx is busy with some
 	await expect(advice).not.toContainText('too slow for this effect');
 	await expect(advice.getByRole('link')).toHaveAttribute('href', /network\.html#busy-with-others$/);
 });
+
+test('while all is well the numbers show only for whoever asked for them', async ({ page }) => {
+	await measure(page, () => ({}));
+	await page.goto(`/#/lights/${SHELF}`);
+	const settings = page.getByRole('region', { name: 'Settings' });
+	await settings.getByRole('button', { name: 'Advanced' }).click();
+	const asked = settings.getByRole('switch', { name: 'Show the frame rate' });
+	const rate = page.getByLabel('Frames per second', { exact: true });
+	await asked.click();
+	await expect(rate).toContainText('61 a second');
+	await asked.click();
+	await expect(rate).toBeHidden();
+});

@@ -33,8 +33,7 @@ export class Install {
 
 	async start(): Promise<void> {
 		if (this.isUnderWay) return;
-		this.problem = undefined;
-		this.step = { doing: 'downloading' };
+		this.#begin();
 		// Before the answer comes, this one can end and another page begin the next, which counts then.
 		try {
 			const job = await this.#calls.startInstall();
@@ -46,9 +45,17 @@ export class Install {
 		}
 	}
 
+	#begin(): void {
+		this.problem = undefined;
+		this.step = { doing: 'downloading' };
+		this.canCancel = false;
+	}
+
 	/** Resolves when nothing more is heard of this job. */
 	async follow(job: string): Promise<void> {
 		if (job === this.#job) return;
+		// What the last one did, and its Cancel, aren't for this one.
+		if (this.#job) this.#begin();
 		this.#job = job;
 		this.problem = undefined;
 		/** Another page can cancel this one and begin the next, before this one hears of it. */

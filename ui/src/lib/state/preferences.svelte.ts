@@ -2,7 +2,7 @@
 import { readStored, store } from '$lib/stored';
 
 const PAUSED = 'ledfx-ui:previews-paused';
-const CRASH_REPORTS_CLOSED = 'ledfx-ui:crash-reports-closed';
+const QUESTIONS_CLOSED = 'ledfx-ui:questions-closed';
 const FIRST_STEPS_CLOSED = 'ledfx-ui:first-steps-closed';
 const CLOSED_UPDATE = 'ledfx-ui:closed-update';
 const READ_INSTALL = 'ledfx-ui:read-install';
@@ -18,12 +18,12 @@ class Preferences {
 		write(PAUSED, this.previewsPaused);
 	}
 
-	/** The question about crash reports was closed without an answer. */
-	crashReportsClosed = $state(read(CRASH_REPORTS_CLOSED) ?? false);
+	/** The first questions were closed without an answer. */
+	questionsClosed = $state(read(QUESTIONS_CLOSED) ?? false);
 
-	closeCrashReports(): void {
-		this.crashReportsClosed = true;
-		write(CRASH_REPORTS_CLOSED, true);
+	closeQuestions(): void {
+		this.questionsClosed = true;
+		write(QUESTIONS_CLOSED, true);
 	}
 
 	firstStepsClosed = $state(read(FIRST_STEPS_CLOSED) ?? false);
