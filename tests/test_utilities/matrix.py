@@ -21,6 +21,7 @@ class MatrixVirtual:
         self.id = "matrix"
         self.name = "matrix"
         self.is_device = False
+        self.refresh_rate = 62
         self.config = VirtualConfig.model_validate({"name": "matrix", "rows": rows})
         self.pixel_count = self.effective_pixel_count = rows * columns
 

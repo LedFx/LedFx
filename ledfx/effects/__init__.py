@@ -1,5 +1,6 @@
 import itertools
 import logging
+import math
 import threading
 import timeit
 from collections.abc import Collection, Iterator, Mapping, Sequence
@@ -648,11 +649,14 @@ class Effect(BaseRegistry):
         after_one_frame (0 to 1) of it is left after each usual frame."""
         return after_one_frame**self.steps_passed
 
-    def whole_steps(self) -> int:
+    def whole_steps(self, at_most: float = math.inf) -> int:
         """How many steps an effect does in this frame that can only do whole ones,
         such as a simulation tuned per frame. What is over counts in the next
-        frame. Call it once a frame."""
-        self._steps_due += self.steps_passed
+        frame. Call it once a frame.
+
+        at_most is how many steps the time since the last frame counts for at
+        most, for an effect whose steps are too dear to make up for all of it."""
+        self._steps_due += min(self.steps_passed, at_most)
         whole = int(self._steps_due)
         self._steps_due -= whole
         return whole

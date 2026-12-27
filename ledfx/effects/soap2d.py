@@ -16,9 +16,14 @@ from ledfx.effects.twod import Twod
 
 _LOGGER = logging.getLogger(__name__)
 
-# How long a frame may smear to catch up. The smear is most of the work: a light
-# that is late because the machine is busy must not ask for more and more of it.
+# How long a frame may smear, when it is due several smears. The smear is most of
+# the work: a slow light must not get slower by it.
 MOST_SMEAR_SECONDS = 1 / USUAL_FRAME_RATE
+
+# Up to this many times the usual pause after the last one, a frame is on time. One
+# that is later doesn't make up for the rest: one thread draws all lights, and with
+# many of them, each would make the others later still.
+STILL_ON_TIME = 1.1
 
 
 class Soap2D(Twod, GradientEffect):
@@ -348,7 +353,10 @@ class Soap2D(Twod, GradientEffect):
 
         # noise + EMA smoothing
         new_field = self._gen_noise_field01(self._freq)
-        steps = self.whole_steps()
+        assert self._virtual is not None  # it draws only while it is on a light
+        refresh_rate = self._virtual.refresh_rate or USUAL_FRAME_RATE
+        steps_on_time = USUAL_FRAME_RATE / refresh_rate
+        steps = self.whole_steps(at_most=max(1, steps_on_time * STILL_ON_TIME))
         if steps * self._smear_seconds > MOST_SMEAR_SECONDS:
             steps = max(1, int(MOST_SMEAR_SECONDS / self._smear_seconds))
         smooth = self.smooth**steps

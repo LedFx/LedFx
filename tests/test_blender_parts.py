@@ -1,6 +1,7 @@
 """The effects that a Blender runs itself, its parts (ledfx/effects/parts.py)."""
 
 import logging
+import timeit
 from collections.abc import Iterator
 from unittest.mock import MagicMock
 
@@ -15,6 +16,7 @@ from ledfx.effects import Effect, EffectRegistry, parts
 from ledfx.effects.audio import AudioReactiveEffect
 from ledfx.effects.blender import Blender
 from ledfx.effects.parts import EffectWithParts
+from ledfx.effects.soap2d import Soap2D
 from ledfx.effects.temporal import TemporalEffect
 from ledfx.virtuals import Virtual
 from tests.test_on_demand_analysis import HOP, Player
@@ -209,6 +211,35 @@ def test_a_part_waits_no_longer_than_asked_for_a_frame_that_hangs(
     assert blender.parts["foreground"] is foreground
     assert foreground.is_active
     assert not new.is_active
+
+
+@pytest.mark.parametrize("name", ["mask", "background"])
+def test_a_late_frame_of_soap_as_a_part_counts_as_one_on_time(
+    ledfx: MagicMock, monkeypatch: pytest.MonkeyPatch, name: str
+) -> None:
+    """A part goes by the frame rate of the Blender's light."""
+    now = 1000.0
+    monkeypatch.setattr(timeit, "default_timer", lambda: now)
+    monkeypatch.setattr(light(ledfx), "refresh_rate", 31)  # two smears a frame
+    blender = with_plain_parts(ledfx)
+    soap = part(ledfx, "soap2d")
+    assert isinstance(soap, Soap2D)
+    smear = MagicMock(side_effect=soap._smear_axis_signed_oob)
+    monkeypatch.setattr(soap, "_smear_axis_signed_oob", smear)
+    blender.put_part(name, soap)
+
+    def smears_in_ten_frames(pause: float) -> int:
+        nonlocal now
+        smear.reset_mock()
+        for _ in range(10):
+            now += pause
+            blender._render()
+        return smear.call_count // 2  # along the rows, then the columns
+
+    # The first frame does one: how long a smear takes is not known yet.
+    smears_in_ten_frames(1 / 31)
+    assert smears_in_ten_frames(1 / 31) == 20
+    assert smears_in_ten_frames(0.2) == 22  # a tenth over is still on time
 
 
 def test_parts_stop_with_their_blender(ledfx: MagicMock) -> None:
