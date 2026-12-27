@@ -456,7 +456,7 @@ async def test_a_look_that_a_client_began_itself_counts_no_more_once_it_is_turne
     assert ledfx.updates.known().status == "turned_off"
 
 
-async def test_a_person_who_joins_such_a_look_gets_the_answer(
+async def test_a_person_gets_an_answer_beside_such_a_look(
     ledfx: MagicMock, slow_github: SlowGitHub
 ) -> None:
     of_client = asyncio.create_task(ledfx.updates.look_for_client(asked_by_user=False))
@@ -468,7 +468,8 @@ async def test_a_person_who_joins_such_a_look_gets_the_answer(
     slow_github.may_answer.set()
     assert (await of_person).status == (await of_client).status == "available"
     assert ledfx.updates.known().status == "available"
-    assert slow_github.github.asked == 1
+    # The other one can have ended without an answer by then, so it isn't shared.
+    assert slow_github.github.asked == 2
 
 
 async def test_a_build_that_is_no_release_says_so_first(
@@ -718,7 +719,9 @@ async def test_turning_it_on_counts_also_when_another_look_ends_meanwhile(
     async with daily_looks(ledfx) as looks:
         assert await next_of(looks) == "turned_off"
         ledfx.config.check_for_updates = True
-        ledfx.updates._remember(1, UpdateCheck("turned_off", None))
+        ledfx.updates._remember(
+            updates._Look(1, asked_by_user=False), UpdateCheck("turned_off", None)
+        )
         ledfx.updates.setting_changed()
         assert await next_of(looks) == "available"
 

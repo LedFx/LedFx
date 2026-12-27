@@ -10,7 +10,6 @@ import threading
 import time
 from collections.abc import Callable
 from contextlib import suppress
-from dataclasses import dataclass
 from datetime import UTC
 from functools import partial
 from http.client import HTTPException
@@ -150,12 +149,9 @@ class _CheckedList(NamedTuple):
     refused: Told | None
 
 
-@dataclass
-class _Look:
+class _Look(NamedTuple):
     number: int
-    # Somebody waits for the answer, so it counts without a yes too. A person can join
-    # a look that a client began by itself.
-    asked_by_user: bool
+    asked_by_user: bool  # so it counts without a yes too
 
 
 def is_release() -> bool:
@@ -403,8 +399,7 @@ class Updates:
             if fresh is not None:
                 return fresh
         check = check_for_update(offline=offline, turned_on=turned_on)
-        if self._is_wanted(look):
-            self._remember(look.number, check)
+        self._remember(look, check)
         return check
 
     async def look_for_client(
@@ -414,7 +409,8 @@ class Updates:
         LONGEST_CHECK_SECONDS, and which LedFx's exit doesn't wait for longer. A
         client that may ask by itself, without a user (not asked_by_user), needs
         the yes in check_for_updates. Clients that ask at the same time share one
-        look. Loop only."""
+        look, but a person doesn't wait for one that nobody asked for: it ends without
+        an answer when somebody turns it off. Loop only."""
         longest = LONGEST_CHECK_SECONDS if longest is None else longest
         assert_loop_thread(self._ledfx.loop)
         why_not = why_not_to_look(
@@ -423,7 +419,11 @@ class Updates:
         )
         if why_not is not None:
             return UpdateCheck(why_not, None)
-        if self._looking is None or self._looking[1].done():
+        if (
+            self._looking is None
+            or self._looking[1].done()
+            or (asked_by_user and not self._looking[0].asked_by_user)
+        ):
             look = self._begin_look(asked_by_user)
             self._looking = (
                 look,
@@ -434,8 +434,6 @@ class Updates:
                 ),
             )
         look, looking = self._looking
-        if asked_by_user:
-            look.asked_by_user = True
         try:
             async with asyncio.timeout(longest):
                 return await asyncio.shield(looking)
@@ -444,8 +442,7 @@ class Updates:
             if self._looking is not None and self._looking[0] is look:
                 self._looking = None  # the next client doesn't wait for this one
             failed = UpdateCheck("check_failed", None)
-            if self._is_wanted(look):
-                self._remember(look.number, failed)
+            self._remember(look, failed)
             return failed
 
     def why_not_to_install(self) -> Told | None:
@@ -550,16 +547,17 @@ class Updates:
                 return None
             return UpdateCheck(_status_with(self._latest), self._latest)
 
-    def _remember(self, number: int, check: UpdateCheck) -> None:
-        """Keep what the look with this number found, unless a newer one ended
+    def _remember(self, look: _Look, check: UpdateCheck) -> None:
+        """Keep what this look found, if it is wanted still and no newer one has ended
         already. A client can give up a look that then has its answer after all."""
         has_answer = check.latest is not None
+        # With the lock, so that _forget comes before all of this, or after it.
         with self._lock:
-            is_newer = number > self._known_by_look
-            is_late_answer = number == self._known_by_look and has_answer
+            is_newer = look.number > self._known_by_look
+            is_late_answer = look.number == self._known_by_look and has_answer
             asked = has_answer or check.status == "check_failed"
-            if asked and (is_newer or is_late_answer):
-                self._known_by_look = number
+            if asked and (is_newer or is_late_answer) and self._is_wanted(look):
+                self._known_by_look = look.number
                 self._keep(check)
         self._tell()
 
