@@ -23,7 +23,12 @@ from ledfx.effects import Effect, clone
 from ledfx.effects.audio import AudioReactiveEffect
 from ledfx.effects.frontend import FrontendEffect
 from ledfx.effects.temporal import TemporalEffect
-from ledfx.effects.utils.image_asset import FrameRecipe, ImageAsset, load_image
+from ledfx.effects.utils.image_asset import (
+    FrameRecipe,
+    ImageAsset,
+    ImageAssetOwner,
+    load_image,
+)
 from ledfx.virtuals import Virtual
 from tests.test_every_effect_at_two_frame_rates import Clock, SameEachTime, music
 from tests.test_on_demand_analysis import Player
@@ -58,14 +63,17 @@ def ledfx(monkeypatch: pytest.MonkeyPatch) -> Iterator[MagicMock]:
 
 
 def load_at_once(
-    asset: ImageAsset, location: str, frame_recipe: FrameRecipe | None = None
+    asset: ImageAsset,
+    owner: ImageAssetOwner,
+    location: str,
+    frame_recipe: FrameRecipe | None = None,
 ) -> None:
     if asset._held is None:
         config_dir = asset._ledfx.config_dir
         asset._held = load_image(
             location, asset._fallback_path, config_dir, frame_recipe
         )
-        asset._owner.image_loaded(asset._held)
+        owner.image_loaded(asset._held)
 
 
 def picture(number: int, rows: int, columns: int, channels: int) -> NDArray[np.uint8]:

@@ -78,7 +78,7 @@ class GifPlayer(Twod, GifBase):
 
     def __init__(self, ledfx, config):
         # Before super().__init__, whose first config_updated uses it.
-        self.image = ImageAsset(ledfx, self, self.DEFAULT_GIF_PATH)
+        self.image = ImageAsset(ledfx, self.DEFAULT_GIF_PATH)
         self.loaded: LoadedImage | None = None
         self.frames: list[Image.Image] = []  # none until the GIF arrives
         self.steps_played = 0
@@ -110,6 +110,7 @@ class GifPlayer(Twod, GifBase):
         super().do_once()
         # Blank or empty: the animated LedFx logo.
         self.image.request(
+            self,
             self.config.image_location,
             FramesOfMatrixSize(self.r_width, self.r_height, self.resize_method),
         )

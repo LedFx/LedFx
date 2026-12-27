@@ -118,7 +118,7 @@ class Imagespin(Twod):
 
     def __init__(self, ledfx, config):
         # Before super().__init__, whose first config_updated uses it.
-        self.image = ImageAsset(ledfx, self, get_icon_path("tray.png"))
+        self.image = ImageAsset(ledfx, get_icon_path("tray.png"))
         self.loaded: LoadedImage | None = None
         self.bass_image: Image.Image | None = None
         super().__init__(ledfx, config)
@@ -162,7 +162,9 @@ class Imagespin(Twod):
             # Blank or empty: the LedFx tray icon.
             location = self.config.image_source
         # preserve image resolution for manipulation, but don't expand it
-        self.image.request(location, ShrunkToFit(self.r_width * 4, self.r_height * 4))
+        self.image.request(
+            self, location, ShrunkToFit(self.r_width * 4, self.r_height * 4)
+        )
 
     def draw(self):
         if self.bass_image is None:
