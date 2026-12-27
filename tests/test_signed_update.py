@@ -897,22 +897,40 @@ def test_the_release_job_signs_nothing_that_ledfx_would_refuse(
     assert not any(line in done.stderr for line in key.splitlines()[1:-1])
 
 
+KEY_TOOL = ROOT / "tools" / "new_update_key.py"
+
+
 @pytest.fixture
 def key_tool(monkeypatch: pytest.MonkeyPatch) -> ModuleType:
-    monkeypatch.syspath_prepend(str(ROOT / "tools"))
+    monkeypatch.syspath_prepend(str(KEY_TOOL.parent))
     return importlib.import_module("new_update_key")
 
 
-def shown_key(told: str, start: str) -> PublicKeys:
-    line = next(line for line in told.splitlines() if line.startswith(start))
-    key = json.loads(line.removeprefix(start))
-    return PublicKeys(**{kind: b64decode(half) for kind, half in key.items()})
+def test_the_key_tool_needs_only_itself(tmp_path: Path) -> None:
+    """uv fetches it alone, by its address, on a computer without LedFx."""
+    alone = tmp_path / "somewhere" / "new_update_key.py"
+    alone.parent.mkdir()
+    shutil.copy(KEY_TOOL, alone)
+    without_ledfx = (
+        "import runpy, sys; sys.modules['ledfx'] = None; "
+        "sys.argv = sys.argv[1:]; runpy.run_path(sys.argv[0], run_name='__main__')"
+    )
+    done = subprocess.run(
+        [sys.executable, "-c", without_ledfx, alone, "a", tmp_path / "ledfx-a.pem"],
+        cwd=tmp_path,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert done.returncode == 0, done.stderr
+    assert (tmp_path / "ledfx-a.public.txt").exists()
 
 
 @pytest.mark.parametrize("spare", [False, True])
 def test_ledfx_takes_what_a_new_key_signs(
     key_tool: ModuleType,
     tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
     spare: bool,
 ) -> None:
@@ -920,12 +938,18 @@ def test_ledfx_takes_what_a_new_key_signs(
     key_tool.new_key("a", private, spare=spare)
 
     told = capsys.readouterr().out
-    public = shown_key(told, '"a": ')
+    line = (tmp_path / "key a.public.txt").read_text()
     secret = private.read_text()
-    assert not any(part in told for part in secret.splitlines() if "-----" not in part)
+    letters = [part for part in secret.splitlines() if "-----" not in part]
+    assert not any(part in told + line for part in letters)
     assert ("gh secret set" in told) is not spare
     if sys.platform != "win32":  # there the folder has the rights
         assert private.stat().st_mode & 0o777 == 0o600
+
+    # As somebody puts the line into LedFx's file
+    in_ledfx = tmp_path / "update_source.json"
+    in_ledfx.write_text(f'{{"latest": "", "files": "", "keys": {{{line}}}}}')
+    monkeypatch.setattr(update_list, "SOURCE_FILE", in_ledfx)
 
     ecdsa_p384, ml_dsa_87 = (
         load_pem_private_key(half.encode(), password=None)
@@ -936,41 +960,50 @@ def test_ledfx_takes_what_a_new_key_signs(
     signer = Signer()
     signer.ecdsa_p384, signer.ml_dsa_87 = ecdsa_p384, ml_dsa_87
     package = check_update(
-        signed(FEED, signer), {"a": public}, wanted="3.1.0", running="3.0.0"
+        signed(FEED, signer), update_source().keys, wanted="3.1.0", running="3.0.0"
     )
     assert package.sha256 == SHA256
 
 
 def test_a_copy_of_a_key_can_be_checked(
-    key_tool: ModuleType,
-    tmp_path: Path,
-    capsys: pytest.CaptureFixture[str],
-    source: Source,
+    key_tool: ModuleType, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     copy = tmp_path / "copy.pem"
     # As Notepad may have saved it
     copy.write_bytes(b"\xef\xbb\xbf" + OURS.key_file.replace("\n", "\r\n").encode())
     key_tool.check_key(copy)
-    told = capsys.readouterr().out
-    line = next(line for line in told.splitlines() if line.startswith("{"))
+    line = capsys.readouterr().out.splitlines()[-1]
     assert json.loads(line) == written({"a": OURS.public})["a"]
-    assert "It is not in ledfx/update_source.json" in told
-    source("", KEYS)
+
+    beside = tmp_path / "copy.public.txt"
+    beside.write_text(f'"a": {line}\n')
     key_tool.check_key(copy)
-    assert "It is the key 'a' in ledfx/update_source.json" in capsys.readouterr().out
+    assert f"the one in {beside}" in capsys.readouterr().out
+    beside.write_text(f'"b": {json.dumps(written({"b": SPARE.public})["b"])}\n')
+    with pytest.raises(SystemExit, match="of another key"):
+        key_tool.check_key(copy)
 
 
 @pytest.mark.parametrize(
     ("content", "why"),
     [
         (OURS.key_file.replace("M", "", 1), "is damaged"),
-        (OURS.key_file[:-40], "but has 1"),
+        (OURS.key_file[:-40], "it has 1 keys"),
+        (OURS.key_file + SPARE.key_file, "it has 4 keys"),
         (pem(OURS.ml_dsa_87, OURS.ecdsa_p384), "doesn't have a P-384 key and then"),
         (pem(P_256, OURS.ml_dsa_87), "doesn't have a P-384 key and then"),
         (pem(OURS.ecdsa_p384, SPARE.ecdsa_p384), "doesn't have a P-384 key and then"),
-        ("", "but has 0"),
+        ("", "it has 0 keys"),
     ],
-    ids=["a letter less", "cut off", "turned round", "P-256", "two of P-384", "empty"],
+    ids=[
+        "a letter less",
+        "cut off",
+        "two in one",
+        "turned round",
+        "P-256",
+        "two of P-384",
+        "empty",
+    ],
 )
 def test_a_copy_with_a_fault_is_told(
     key_tool: ModuleType, tmp_path: Path, content: str, why: str
@@ -979,19 +1012,25 @@ def test_a_copy_with_a_fault_is_told(
     copy.write_text(content)
     with pytest.raises(SystemExit, match=why):
         key_tool.check_key(copy)
-    with pytest.raises(SystemExit, match="is no key"):
+    with pytest.raises(SystemExit, match="can't be read"):
         key_tool.check_key(tmp_path / "missing.pem")
 
 
 def test_a_key_goes_only_to_a_good_place(key_tool: ModuleType, tmp_path: Path) -> None:
-    in_repository = ROOT / "tests" / "key.pem"
-    with pytest.raises(SystemExit, match="can't be in the repository"):
+    repository = tmp_path / "repository"
+    (repository / ".git").mkdir(parents=True)
+    (repository / "folder").mkdir()
+    in_repository = repository / "folder" / "key.pem"
+    with pytest.raises(SystemExit, match="can't be in a repository"):
         key_tool.new_key("a", in_repository, spare=False)
     assert not in_repository.exists()
     with pytest.raises(SystemExit, match="There is no folder"):
         key_tool.new_key("a", tmp_path / "missing" / "key.pem", spare=False)
-    other = tmp_path / "key.pem"
-    other.write_text("another key")
-    with pytest.raises(SystemExit, match="is there already"):
-        key_tool.new_key("a", other, spare=False)
-    assert other.read_text() == "another key"
+    for taken in ("key.pem", "key.public.txt"):
+        other = tmp_path / taken
+        other.write_text("another key")
+        with pytest.raises(SystemExit, match="is there already"):
+            key_tool.new_key("a", tmp_path / "key.pem", spare=False)
+        assert other.read_text() == "another key"
+        other.unlink()
+    assert not list(tmp_path.glob("key*"))
