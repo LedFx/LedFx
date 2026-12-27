@@ -8,6 +8,7 @@ from ledfx.configuration.plugin import TypedConfig
 from ledfx.effects import USUAL_FRAME_RATE
 from ledfx.effects.audio import AudioReactiveEffect
 from ledfx.effects.hsv_effect import HSVEffect
+from ledfx.effects.math import mod_1
 
 
 class Glitch(AudioReactiveEffect, HSVEffect):
@@ -78,11 +79,11 @@ class Glitch(AudioReactiveEffect, HSVEffect):
         np.mod(h, m, out=h)
         np.add(h, np.sin(t1), out=h)
         np.add(t5, s1, out=s1)
-        np.mod(s1, 1, out=s1)
+        mod_1(s1, out=s1)
         self.array_triangle(s1)
         np.power(s1, 2, out=s1)
         np.subtract(t6, s2, out=s2)
-        np.mod(s2, 1, out=s2)
+        mod_1(s2, out=s2)
         self.array_triangle(s2)
         np.power(s2, 4, out=s2)
         np.multiply(s1, s2, out=s1)

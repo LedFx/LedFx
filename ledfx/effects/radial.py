@@ -14,6 +14,7 @@ from ledfx.configuration.fields import (
 )
 from ledfx.configuration.plugin import TypedConfig
 from ledfx.effects.audio import AudioReactiveEffect
+from ledfx.effects.math import mod_1
 from ledfx.effects.twod import Twod
 from ledfx.utils import nonlinear_log
 
@@ -220,7 +221,7 @@ class Radial2d(Twod):
 
             # Normalize and apply twist
             norm_radius = radius / self.max_radius
-            twist_index = (norm_radius + self.twist * angle_norm) % 1.0
+            twist_index = mod_1(norm_radius + self.twist * angle_norm)
 
             # Map to strip
             strip = pixels_in.clip(0, 255).astype(np.uint8)

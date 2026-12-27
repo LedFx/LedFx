@@ -7,6 +7,7 @@ from ledfx.configuration.fields import CoercedFloat, InForms
 from ledfx.configuration.plugin import TypedConfig
 from ledfx.effects.audio import AudioReactiveEffect
 from ledfx.effects.hsv_effect import HSVEffect
+from ledfx.effects.math import mod_1
 
 
 class Energy2(AudioReactiveEffect, HSVEffect):
@@ -56,7 +57,7 @@ class Energy2(AudioReactiveEffect, HSVEffect):
             self.v,
             out=self.v,
         )
-        np.mod(self.v, 1, out=self.v)
+        mod_1(self.v, out=self.v)
         self.array_triangle(self.v)
         np.power(self.v, 2, out=self.v)
         s = self.v < (0.9 - (self.config.reactivity + 0.3) * self._lows_power)

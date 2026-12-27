@@ -13,6 +13,7 @@ from ledfx.color import (
 )
 from ledfx.configuration.fields import CoercedFloat, CoercedInt, InForms
 from ledfx.configuration.plugin import TypedConfig
+from ledfx.effects.math import mod_1
 from ledfx.effects.settings import BassColor, HighsColor, MidsColor
 from ledfx.effects.twod import Twod
 
@@ -422,7 +423,7 @@ class Flame2d(Twod):
 
                 # Lifetime color ramp (HSV)
                 t = age / life
-                hues = (h_base * (1.0 - t)) % 1.0
+                hues = mod_1(h_base * (1.0 - t))
                 sats = s_base * (1.0 - 0.5 * t)
                 vals = v_base * (1.0 - t * t)
 

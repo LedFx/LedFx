@@ -7,6 +7,7 @@ from ledfx.configuration.fields import CoercedFloat, InForms
 from ledfx.configuration.plugin import TypedConfig
 from ledfx.effects.audio import AudioReactiveEffect
 from ledfx.effects.hsv_effect import HSVEffect
+from ledfx.effects.math import mod_1
 
 
 class Lavalamp(AudioReactiveEffect, HSVEffect):
@@ -62,7 +63,7 @@ class Lavalamp(AudioReactiveEffect, HSVEffect):
 
         w3 = np.add(il, w1)
         np.add(w3, w2, out=w3)
-        np.mod(w3, 1, out=w3)
+        mod_1(w3, out=w3)
         self.array_sin(w3)
         h = np.add(t1, il)
 

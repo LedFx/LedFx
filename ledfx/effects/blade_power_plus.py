@@ -11,6 +11,7 @@ from ledfx.configuration.plugin import TypedConfig
 from ledfx.effects import Mirror
 from ledfx.effects.audio import AudioReactiveEffect, FrequencyRange
 from ledfx.effects.hsv_effect import HSVEffect
+from ledfx.effects.math import mod_1
 from ledfx.effects.settings import BackgroundColor, Blur
 
 _LOGGER = logging.getLogger(__name__)
@@ -103,5 +104,5 @@ class BladePowerPlus(AudioReactiveEffect, HSVEffect):
         hues = np.linspace(0, 1, self.pixel_count)
         if self.config.fix_hues:
             self.fix_hue_fast(hues)
-        np.mod(hues, 1, out=hues)
+        mod_1(hues, out=hues)
         return np.floor(hues * (self.gradient_pixel_count - 1)).astype(np.intp)

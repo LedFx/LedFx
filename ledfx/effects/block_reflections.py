@@ -7,6 +7,7 @@ from ledfx.configuration.fields import CoercedFloat, InForms
 from ledfx.configuration.plugin import TypedConfig
 from ledfx.effects.audio import AudioReactiveEffect
 from ledfx.effects.hsv_effect import HSVEffect
+from ledfx.effects.math import mod_1
 
 
 class BlockReflections(AudioReactiveEffect, HSVEffect):
@@ -59,7 +60,7 @@ class BlockReflections(AudioReactiveEffect, HSVEffect):
 
         v = np.abs(h)
         np.add(v, abs(m) + t1, out=v)
-        np.mod(v, 1, out=v)
+        mod_1(v, out=v)
         np.power(v, 2, out=v)
 
         self.hsv_array[:, 0] = h
