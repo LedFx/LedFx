@@ -90,7 +90,7 @@ def panel_port(request: pytest.FixtureRequest) -> Iterator[int]:
     """The port of a Panel, or of the class a test names as its parameter."""
     panel: type[Panel] = getattr(request, "param", Panel)
     server = ThreadingHTTPServer(("127.0.0.1", 0), panel)
-    threading.Thread(target=server.serve_forever, daemon=True).start()
+    threading.Thread(target=server.serve_forever, args=(0.01,), daemon=True).start()
     yield server.server_port
     server.shutdown()
     server.server_close()

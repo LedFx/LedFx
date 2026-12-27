@@ -77,3 +77,4 @@ async def serve_live(
             yield LiveServer(served, connections)
         finally:
             stop(core)  # else the server waits for clients that are still there
+            await served.let_go()

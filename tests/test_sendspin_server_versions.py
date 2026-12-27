@@ -146,7 +146,10 @@ class Host:
             "test server",
             pairing_store=InMemoryServerPairingStore(),
         )
-        await self.server.start_server(self.port, "127.0.0.1", discover_clients=False)
+        # Nobody looks for it, and to announce itself would take it two seconds.
+        await self.server.start_server(
+            self.port, "127.0.0.1", advertise_addresses=[], discover_clients=False
+        )
         return self.server
 
     async def stop(self) -> None:
