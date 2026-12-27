@@ -1,6 +1,7 @@
 import { pasted } from './fixtures/clipboard';
 import { faults } from './fixtures/faults';
 import { expect, test } from './fixtures/ledfx';
+import { noticesOf } from './fixtures/searches';
 import { newer, type Updates } from './fixtures/newer';
 
 test('tells of a newer LedFx once, and what is new in it', async ({ page }) => {
@@ -80,4 +81,24 @@ test('leaves the telling to Home Assistant, but says it on About', async ({ page
 	await page.getByRole('link', { name: 'Lights', exact: true }).click();
 	await expect(page.getByRole('heading', { name: 'Lights', level: 1 })).toBeVisible();
 	await expect(page.getByText('99.0.0')).toBeHidden();
+});
+
+test('the dialog does not open again by itself, once there was nothing to show', async ({
+	page
+}) => {
+	const tell = await noticesOf(page);
+	const change = await newer(page, 'docker');
+	await page.goto('/#/');
+	const whatsNew = page.getByRole('button', { name: 'What’s new' });
+	await whatsNew.click();
+	const dialog = page.getByRole('dialog');
+	await expect(dialog).toBeVisible();
+	change({ status: 'not_checked' }); // as after a restart, until LedFx has asked GitHub
+	tell('update', null);
+	await expect(dialog).toBeHidden();
+	change({ status: 'available' });
+	tell('update', null);
+	await expect(whatsNew).toBeVisible();
+	await page.waitForTimeout(300); // for a dialog that must not come
+	await expect(dialog).toBeHidden();
 });

@@ -15,6 +15,10 @@
 	const updates = $derived(ledfx.updates);
 	const release = $derived(newerOf(updates));
 	const page = $derived(release && pageOf(release));
+	// It would open again by itself with the next one, an hour later maybe.
+	$effect(() => {
+		if (!release) open = false;
+	});
 
 	/** As docs/installing.md has it. */
 	const HOW: Partial<
