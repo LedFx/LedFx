@@ -42,7 +42,7 @@ from dotenv import load_dotenv
 from PIL import Image, ImageFile, ImageFont
 
 from ledfx.consts import LEDFX_ASSETS_PATH
-from ledfx.errors import Invalid, LedFxError, NotReady, RefusedConfig
+from ledfx.errors import Invalid, LedFxError, NotFound, NotReady, RefusedConfig
 from ledfx.libraries.cache import ImageCache
 from ledfx.loop_thread import assert_loop_thread
 from ledfx.messages import Message, Sentence
@@ -57,7 +57,6 @@ from ledfx.utilities.security_utils import (
     error_for_log,
     is_allowed_image_extension,
     refuse_too_many_scans,
-    resolve_safe_path_in_directory,
     safe_urlopen_within,
     url_for_log,
     validate_image_mime_type,
@@ -1704,27 +1703,16 @@ def _open_picture(
     """For open_gif and open_image. LedFx's own pictures (builtin://) are in
     builtin_folder of LEDFX_ASSETS_PATH, a folder for each of the two."""
     try:
-        # Handle builtin:// prefix
-        if image_path.startswith("builtin://"):
-            actual_path = image_path[10:]  # Remove "builtin://" prefix
-            images_root = os.path.join(LEDFX_ASSETS_PATH, builtin_folder)
-
-            # Resolve and validate path
-            is_valid, resolved_path, error = resolve_safe_path_in_directory(
-                images_root,
-                actual_path,
-                create_dirs=False,
-                directory_name="built-in images",
-            )
-            if not is_valid:
-                _LOGGER.warning("Built-in image path validation failed: %s", error)
-                return None
-
-            # Validate and open the image
-            return _validate_and_open_image(resolved_path, image_path, check_size=False)
-
         if image_path.startswith(("http://", "https://")):
             return image_from_url(image_path, force_refresh=force_refresh)
+
+        from ledfx.assets import BUILTIN_PREFIX, find_builtin_asset, find_user_asset
+
+        is_builtin = image_path.startswith(BUILTIN_PREFIX)
+        if is_builtin:
+            resolved_path = find_builtin_asset(
+                image_path.removeprefix(BUILTIN_PREFIX), folder=builtin_folder
+            )
         else:
             # Local file or user asset
             # Reject any URL schemes (file://, ftp://, etc.)
@@ -1739,41 +1727,33 @@ def _open_picture(
 
             # If config_dir is provided and path is relative, treat as user asset
             if config_dir and not os.path.isabs(image_path):
-                # User asset - resolve to config_dir/assets/
-                assets_root = os.path.join(config_dir, "assets")
-
-                # Resolve and validate path
-                is_valid, resolved_path, error = resolve_safe_path_in_directory(
-                    assets_root,
-                    image_path,
-                    create_dirs=False,
-                    directory_name="user assets",
-                )
-                if not is_valid:
-                    _LOGGER.warning("User asset path validation failed: %s", error)
-                    return None
-
-                # Validate and open the image
-                image = _validate_and_open_image(
-                    resolved_path, image_path, check_size=True
-                )
-                return image if image else None
+                resolved_path = find_user_asset(config_dir, image_path)
             else:
                 # Legacy: absolute path or no config_dir - use existing validation
-                is_valid, validated_path = validate_local_image_path(image_path)
-                if not is_valid:
+                is_valid, resolved_path = validate_local_image_path(image_path)
+                if not is_valid or resolved_path is None:
                     _LOGGER.warning(
                         "Path traversal blocked or path outside config directory: %s",
                         url_for_log(image_path),
                     )
                     return None
 
-                # Validate and open the image
-                image = _validate_and_open_image(
-                    validated_path, image_path, check_size=True
-                )
-                return image if image else None
+        return _validate_and_open_image(
+            resolved_path, image_path, check_size=not is_builtin
+        )
 
+    except NotFound:
+        _LOGGER.warning("File not found: %s", url_for_log(image_path))
+        return None
+    except Invalid as e:
+        if not image_path.startswith(("http://", "https://")):
+            if e.message is not None and e.message.key == "picture_path_not_a_file":
+                _LOGGER.warning("Path is not a file: %s", url_for_log(image_path))
+            else:
+                _LOGGER.warning(
+                    "Image path validation failed: %s", url_for_log(image_path)
+                )
+        return None
     except LedFxError:  # from image_from_url, which logged it
         return None
     except Exception as e:  # noqa: BLE001
