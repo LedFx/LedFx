@@ -25,7 +25,8 @@ sys.modules["take_an_issue"] = take_an_issue  # its dataclasses look there
 _spec.loader.exec_module(take_an_issue)
 
 REPO = "LedFx/LedFx"
-BOT = "github-actions[bot]"
+BOT = "ledfx-helper[bot]"
+BOT_UNTIL_2026 = "github-actions[bot]"
 START = datetime(2026, 12, 26, 12, tzinfo=UTC)
 FREE_LIST = "no%3Aassignee"
 
@@ -79,6 +80,7 @@ class GitHub:
 
     def __init__(self) -> None:
         self.now = START
+        self.bot = BOT
         self.issues: dict[int, IssueData] = {}
         self.comments: list[CommentData] = []
         self.pulls: list[PullData] = []
@@ -225,7 +227,7 @@ class GitHub:
                 ]
                 return self.timelines[int(number)] + written
             case "POST", ["issues", number, "comments"]:
-                return self.write(int(number), BOT, str(fields["body"]))
+                return self.write(int(number), self.bot, str(fields["body"]))
             case "PATCH", ["issues", "comments", id_]:
                 comment = next(one for one in self.comments if one["id"] == int(id_))
                 comment["body"] = str(fields["body"])
@@ -237,9 +239,9 @@ class GitHub:
                     self.change("assigned", int(number), self.hand_too, by="shaun")
                     self.hand_too = None
                 if method == "DELETE":
-                    self.change("unassigned", int(number), login, by=BOT)
+                    self.change("unassigned", int(number), login, by=self.bot)
                 elif login not in self.not_assignable:
-                    self.change("assigned", int(number), login, by=BOT)
+                    self.change("assigned", int(number), login, by=self.bot)
                 return self.issues[int(number)]
             case _:
                 raise AssertionError(f"the script may not ask for {method} {place}")
@@ -247,8 +249,20 @@ class GitHub:
     # What the tests look at
 
     def run(self, comment: CommentData | None = None) -> None:
-        """A run of the workflow: for a new comment, or the daily one."""
-        desk = take_an_issue.Desk(REPO, self.now)
+        """A run of the workflow: for a new comment, or the daily one. It only
+        looks at first, and that has to find out whether the run will write."""
+        before = len(self.writes)
+        try:
+            self.work(comment, only_look=True)
+            found = False
+        except take_an_issue.SomethingToDo:
+            found = True
+        assert len(self.writes) == before
+        self.work(comment, only_look=False)
+        assert (len(self.writes) > before) is found
+
+    def work(self, comment: CommentData | None, *, only_look: bool) -> None:
+        desk = take_an_issue.Desk(REPO, self.now, only_look=only_look)
         if comment is None:
             assert desk.look_after()
         else:
@@ -657,9 +671,41 @@ def test_a_freed_issue_stays_open_with_its_labels(github: GitHub) -> None:
     assert {" ".join(write) for write in github.writes}
     for method, path in github.writes:
         assert re.fullmatch(allowed, f"{method} {path}")
-    writers = re.findall(r'gh\(\s*"(\w+)"', SCRIPT.read_text("utf-8"))
+    writers = re.findall(r'(?:gh|write)\(\s*"(\w+)"', SCRIPT.read_text("utf-8"))
     assert sorted(set(writers)) == ["DELETE", "GET", "PATCH", "POST"]
     assert "gh issue" not in WORKFLOW.read_text("utf-8")
+
+
+@pytest.mark.parametrize("days_before", [0, 4, 7])
+def test_what_the_bot_did_under_its_first_name_counts(
+    github: GitHub, days_before: int
+) -> None:
+    """The issue was taken, and its reminder written, before LedFx Helper came."""
+    github.bot = BOT_UNTIL_2026
+    github.comment(1, "ann", "/assign")
+    github.pass_days(days_before)
+    github.bot = BOT
+    github.pass_days(8 - days_before)
+    [_, reminder, freed] = github.said(1)
+    assert "are you still on this one?" in reminder
+    assert "I took your name off" in freed
+    assert github.has(1) == []
+
+
+def test_an_answer_under_its_first_name_is_not_given_again(github: GitHub) -> None:
+    github.comment(1, "ann", "/assign")
+    github.bot = BOT_UNTIL_2026
+    comment = github.write(1, "bob", "/assign")
+    github.run(comment)
+    github.bot = BOT
+    before = len(github.writes)
+    github.run(comment)
+    github.run()
+    assert len(github.writes) == before
+    # The assignment is the bot's own too: nobody settled this by hand.
+    github.now += timedelta(minutes=1)
+    [answer] = github.comment(1, "ann", "/unassign")
+    assert "Thank you for saying so" in answer
 
 
 def test_a_comment_starts_the_clock_anew(github: GitHub) -> None:
@@ -851,18 +897,23 @@ def test_it_asks_gh_and_reads_the_event_from_its_file(tmp_path: Path) -> None:
         "updated_at": at,
     }
     event.write_text(json.dumps({"issue": {"number": 7}, "comment": comment}))
-    subprocess.run(
-        [sys.executable, SCRIPT],
-        cwd=tmp_path,
-        env=os.environ
-        | {
-            "PATH": f"{tmp_path}{os.pathsep}{os.environ['PATH']}",
-            "REPO": REPO,
-            "GITHUB_EVENT_NAME": "issue_comment",
-            "GITHUB_EVENT_PATH": str(event),
-        },
-        check=True,
-    )
+    output = tmp_path / "output"
+    env = os.environ | {
+        "PATH": f"{tmp_path}{os.pathsep}{os.environ['PATH']}",
+        "REPO": REPO,
+        "GITHUB_EVENT_NAME": "issue_comment",
+        "GITHUB_EVENT_PATH": str(event),
+        "GITHUB_OUTPUT": str(output),
+    }
+    look = [sys.executable, SCRIPT, "--look"]
+    subprocess.run(look, cwd=tmp_path, env=env, check=True)
+    assert output.read_text() == "found=true\n"
+    asked = log.read_text().splitlines()
+    assert asked
+    assert all(line.startswith("api|--method|GET|") for line in asked)
+
+    subprocess.run([sys.executable, SCRIPT], cwd=tmp_path, env=env, check=True)
+    assert output.read_text() == "found=true\n"
     asked = log.read_text().splitlines()
     assign = f'api|--method|POST|repos/{REPO}/issues/7/assignees|--input|-|{{"assignees": ["ann"]}}'
     assert assign in asked
@@ -871,6 +922,13 @@ def test_it_asks_gh_and_reads_the_event_from_its_file(tmp_path: Path) -> None:
     )
     assert "It's yours, @ann" in "\n".join(asked)
 
+    # Nothing to answer: no token is made.
+    output.unlink()
+    comment["body"] = "/assign please"
+    event.write_text(json.dumps({"issue": {"number": 7}, "comment": comment}))
+    subprocess.run(look, cwd=tmp_path, env=env, check=True)
+    assert not output.exists()
+
 
 def test_the_workflow_gives_strangers_nothing_to_hold() -> None:
     text = WORKFLOW.read_text("utf-8")
@@ -878,19 +936,30 @@ def test_the_workflow_gives_strangers_nothing_to_hold() -> None:
     assert config["permissions"] == {}
     assert config["on"]["issue_comment"] == {"types": ["created"]}
     [job] = config["jobs"].values()
-    assert job["permissions"] == {"issues": "write", "pull-requests": "read"}
+    # What the job itself has can only read. LedFx Helper's token writes.
+    assert job["permissions"] == {"issues": "read", "pull-requests": "read"}
     assert job["concurrency"] == {
         "group": "take-an-issue",
         "cancel-in-progress": "false",
         "queue": "max",
     }
-    checkout, run = job["steps"]
+    checkout, look, mint, run = job["steps"]
     assert checkout["uses"].startswith("actions/checkout@")
     assert checkout["with"]["persist-credentials"] == "false"
     assert checkout["with"]["ref"] == "${{ github.event.repository.default_branch }}"
+    assert look["run"] == "python3 .github/scripts/take_an_issue.py --look"
+    assert look["env"] == {
+        "GH_TOKEN": "${{ github.token }}",
+        "REPO": "${{ github.repository }}",
+    }
+    assert mint["if"] == run["if"] == f"steps.{look['id']}.outputs.found == 'true'"
+    assert {key: mint["with"][key] for key in mint["with"] if "permission" in key} == {
+        "permission-issues": "write",
+        "permission-pull-requests": "read",
+    }
     assert run["run"] == "python3 .github/scripts/take_an_issue.py"
     assert run["env"] == {
-        "GH_TOKEN": "${{ github.token }}",
+        "GH_TOKEN": f"${{{{ steps.{mint['id']}.outputs.token }}}}",
         "REPO": "${{ github.repository }}",
     }
 

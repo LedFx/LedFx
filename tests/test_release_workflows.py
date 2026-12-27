@@ -8,6 +8,8 @@ import subprocess
 import sys
 import textwrap
 import tomllib
+from datetime import UTC, datetime, timedelta
+from itertools import pairwise
 from pathlib import Path
 from typing import cast
 
@@ -15,6 +17,7 @@ import pytest
 import yaml
 
 ROOT = Path(__file__).parents[1]
+WORKFLOWS = ROOT / ".github" / "workflows"
 ATTEST = "actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6"
 
 
@@ -46,11 +49,7 @@ def steps_for(job: object) -> list[dict[str, object]]:
 
 def workflow(name: str) -> dict[str, object]:
     # BaseLoader keeps the Actions `on` key and all permission values as strings.
-    return mapping(
-        yaml.load(
-            (ROOT / ".github" / "workflows" / name).read_text(), Loader=yaml.BaseLoader
-        )
-    )
+    return mapping(yaml.load((WORKFLOWS / name).read_text(), Loader=yaml.BaseLoader))
 
 
 def test_release_has_one_distribution_publisher_and_no_softprops() -> None:
@@ -327,7 +326,8 @@ needs_jq = pytest.mark.skipif(
 
 
 def github_answers(
-    tmp_path: Path, answer: dict[str, object] | list[dict[str, str]]
+    tmp_path: Path,
+    answer: dict[str, object] | list[dict[str, str]] | list[dict[str, object]],
 ) -> dict[str, str]:
     """The environment of a step whose `gh api ... --jq <filter>` gets answer.
     Other gh commands are written to gh.log."""
@@ -836,6 +836,93 @@ def test_a_nightly_run_that_fails_has_one_issue(
     if conclusion == "failure":
         assert "- Smoke test (macOS arm64, py3.14): cancelled" in said
         assert "Lint" not in said and "CI passed" not in said
+
+
+HELPERS_WORKFLOWS = ["take-an-issue.yml", "unanswered-questions.yml"]
+
+
+@pytest.mark.parametrize("name", HELPERS_WORKFLOWS)
+def test_the_helpers_key_makes_a_token_just_before_it_is_used(name: str) -> None:
+    makers = 0
+    for job in mapping(workflow(name)["jobs"]).values():
+        steps = steps_for(job)
+        assert "write" not in mapping(mapping(job)["permissions"]).values()
+        for step, following in pairwise(steps):
+            if "secrets." not in json.dumps(step):
+                continue
+            makers += 1
+            assert text(step["uses"]).startswith("actions/create-github-app-token@")
+            assert "env" not in step
+            given = mapping(step["with"])
+            assert given.pop("client-id") == "${{ secrets.HELPER_APP_CLIENT_ID }}"
+            assert given.pop("private-key") == "${{ secrets.HELPER_APP_PRIVATE_KEY }}"
+            assert given.pop("permission-issues") == "write"
+            assert given in ({}, {"permission-pull-requests": "read"})
+            assert f"steps.{step['id']}.outputs.token" in json.dumps(following)
+            assert following.get("if") == step.get("if")
+        assert "secrets." not in json.dumps(steps[-1])
+    source = (WORKFLOWS / name).read_text("utf-8")
+    assert source.count("secrets.") == 2 * makers > 0
+    assert "HELPER_APP" in (WORKFLOWS.parent / "zizmor.yml").read_text("utf-8")
+
+
+def test_a_comment_of_a_bot_takes_no_runner() -> None:
+    """What an app writes starts workflows, unlike what github.token writes. So two
+    of them could go on answering each other."""
+    listeners = 0
+    for file in WORKFLOWS.glob("*.yml"):
+        config = workflow(file.name)
+        if "issue_comment" not in mapping(config["on"]):
+            continue
+        listeners += 1
+        for job in mapping(config["jobs"]).values():
+            condition = text(mapping(job)["if"])
+            assert (
+                "github.event.comment.user.type != 'Bot'" in condition
+                or condition == "github.event_name != 'issue_comment'"
+            ), file.name
+    assert listeners >= 2
+
+
+@needs_jq
+@on_linux
+@pytest.mark.parametrize(
+    ("days", "labels", "found"),
+    [
+        (22, ["info-required"], False),
+        (24, ["info-required"], True),
+        (1, ["info-required", "stale"], True),
+    ],
+)
+def test_no_token_until_a_question_has_waited(
+    tmp_path: Path, days: int, labels: list[str], found: bool
+) -> None:
+    job = path(workflow("unanswered-questions.yml"), "jobs", "unanswered")
+    look, mint, stale = steps_for(job)
+    updated = datetime.now(UTC) - timedelta(days=days)
+    issue: dict[str, object] = {
+        "number": 7,
+        "updated_at": updated.strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "labels": [{"name": label} for label in labels],
+    }
+    old = {"updated_at": "2026-01-01T00:00:00Z", "pull_request": {"url": "https://…"}}
+    output = tmp_path / "output"
+    subprocess.run(
+        ["bash", "-e", "-c", text(look["run"])],
+        env=github_answers(tmp_path, [issue, issue | old])
+        | {key: text(value) for key, value in mapping(path(job, "env")).items()}
+        | {"REPO": "LedFx/LedFx", "GITHUB_OUTPUT": str(output)},
+        check=True,
+    )
+    assert output.exists() is found
+    if found:
+        assert output.read_text() == "found=true\n"
+    condition = f"steps.{look['id']}.outputs.found == 'true'"
+    assert mint["if"] == stale["if"] == condition
+    given = mapping(stale["with"])
+    assert given["repo-token"] == f"${{{{ steps.{mint['id']}.outputs.token }}}}"
+    # Both count the same days.
+    assert given["days-before-issue-stale"] == "${{ env.DAYS_UNTIL_REMINDER }}"
 
 
 @on_linux
