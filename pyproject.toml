@@ -10,7 +10,7 @@ dependencies = [
     # which keeps /api/assets uploads within their limit. v2's websocket needs
     # 3.14.1.
     "aiohttp>=3.14.1,<4.0.0",
-    "aubio-ledfx>=1.0.0",
+    "aubio-ledfx>=1.1.0",
     "certifi>=2023.11.17",
     # Checks the signature of an update (ledfx/signed_update.py).
     "cryptography>=40.0.0",
@@ -40,11 +40,11 @@ dependencies = [
     # LedFx would need a C compiler for nothing.
     "rpi-ws281x>=4.3.0; sys_platform == \"linux\" and (platform_machine == \"aarch64\" or platform_machine == \"armv8l\" or platform_machine == \"armv7l\" or platform_machine == \"armv6l\")",
     "python-dotenv>=1.0.0,<2.0.0",
-    "pyfastnoiselite-ledfx>=0.0.10",
+    "pyfastnoiselite-ledfx>=0.1.0",
     "packaging>=21.0",
     "xled>=0.7.0",
-    "samplerate-ledfx>=0.5.1",
-    "audio-hotplug>=0.3.0", # add_loopback
+    "samplerate-ledfx>=0.6.0",
+    "audio-hotplug>=0.4.0",
     "aiosendspin>=14.0.0,<14.1.0; python_version >= '3.12'",
     "soundfile>=0.13.1",
     "winrt-Windows.Foundation>=3.2.1; sys_platform == \"win32\"",
