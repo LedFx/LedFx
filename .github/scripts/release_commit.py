@@ -56,6 +56,9 @@ def main(tag: str) -> None:
         sys.exit(
             f"{tag} may change only {', '.join(VERSION_IN)}, but changes {changed}"
         )
+    # What isn't in the content: a file that is executable now, or a link
+    if modes := git("diff", "--summary", base, commit):
+        sys.exit(f"{tag} may change only the version, but there is a{modes}")
     for path, line in VERSION_IN.items():
         before, after = git("show", f"{base}:{path}"), git("show", f"{commit}:{path}")
         old, new = line.format(version_of(base)), line.format(candidate[1])

@@ -125,6 +125,14 @@ def test_a_candidate_with_another_change_is_refused(
     assert f"changes more in {path}" in candidate.check("v3.0.0rc1")
 
 
+def test_a_candidate_with_another_file_mode_is_refused(candidate: Repository) -> None:
+    candidate.git("add", "-A")
+    # Not with chmod, which Windows doesn't have
+    candidate.git("update-index", "--chmod=+x", "pyproject.toml")
+    candidate.git("commit", "-q", "-m", "candidate")
+    assert "mode change 100644 => 100755" in candidate.check("v3.0.0rc1")
+
+
 @pytest.mark.parametrize("path", FILES)
 def test_a_candidate_has_its_version_everywhere(
     candidate: Repository, path: str
