@@ -19,7 +19,8 @@ export default defineConfig({
 			device.defaultBrowserType === 'chromium' ? ['clipboard-read', 'clipboard-write'] : [],
 		viewport: { width: 1440, height: 900 },
 		colorScheme: 'dark',
-		// Every step with its page. A picture of each frame too would cost a quarter of the computing time.
+		// Every step with its page, but what a canvas showed is missing. A picture of each
+		// frame would have it, and cost a quarter of the computing time: true to look closer.
 		trace: { mode: 'retain-on-failure', screenshots: false },
 		screenshot: 'only-on-failure'
 	}
