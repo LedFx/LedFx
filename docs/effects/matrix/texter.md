@@ -15,7 +15,7 @@ Shows a text on a matrix. **Text effect** chooses how it moves:
 
 ## The Song That Plays
 
-Write `{title}`, `{artist}` or `{album}` in **Text**, and the Texter shows those of the [song that plays](../../settings/now_playing.md), also as the mask of a [Blender](../../guide/effects.md#mix-effects-with-the-blender): `{artist} - {title}`. When nobody says the artist, the dash goes too, and when nothing plays, nothing of it shows. Words that you write yourself always stay.
+Write `{title}`, `{artist}` or `{album}` in **Text**, and the Texter shows those of the [song that plays](../../settings/now_playing.md), also as the mask of a [Blender](../../guide/effects.md#mix-effects-with-the-blender): `{artist} - {title}`. When nobody says the artist, the dash goes too, as do the brackets of `({album})` without an album, and when nothing plays, nothing of it shows. Words that you write yourself always stay.
 
 ## Words That Take Turns
 
