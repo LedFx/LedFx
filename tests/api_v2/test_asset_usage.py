@@ -65,7 +65,7 @@ async def test_what_uses_a_picture(v2_client: Client) -> None:
             "shows": scene("Shows it", shows=LED),
             "looks": scene("Has it as its image", image=LED),
             "v1": scene("Has it as v1 writes it", image=f"image: {LED}"),
-            "classic": scene("From the classic page", image=f"image:file:///{LED}"),
+            "ledfx_2": scene("From the page of LedFx 2", image=f"image:file:///{LED}"),
             "neither": scene("Neither", shows="other.png"),
         }
     )
@@ -82,7 +82,7 @@ async def test_what_uses_a_picture(v2_client: Client) -> None:
 
     assert await usage_of(v2_client, LED) == {
         "virtual_ids": ["mirror"],
-        "scene_ids": ["shows", "looks", "v1", "classic"],
+        "scene_ids": ["shows", "looks", "v1", "ledfx_2"],
         "presets": [{"effect_id": "keybeat2d", "preset_id": "beat", "name": "Beat"}],
         "effect_ids": [],
         "playlist_ids": ["ply_0000000001"],

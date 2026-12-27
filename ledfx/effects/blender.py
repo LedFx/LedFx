@@ -22,7 +22,7 @@ if TYPE_CHECKING:
 
 _LOGGER = logging.getLogger(__name__)
 
-# The settings that name another virtual, and the icon that the classic page gives the
+# The settings that name another virtual, and the icon that the page of LedFx 2 gives the
 # helper it makes for each. It calls that one "<light>-mask".
 HELPER_ICONS = {
     "mask": "mdi:guy-fawkes-mask",

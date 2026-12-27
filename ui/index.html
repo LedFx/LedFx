@@ -21,9 +21,9 @@
 					Reload the page. If that doesn’t help, the browser is too old: the page needs Chrome 111,
 					Edge 111, Firefox 128, Safari 16.4, or a newer version of them.
 				</p>
-				<p id="classic">
-					The <a href="classic/" style="text-decoration: underline">classic page</a> works in older
-					browsers too.
+				<p>
+					Update the browser, or open LedFx on another phone, tablet or computer. Your lights and
+					scenes are in LedFx, not in the browser, so they are there too.
 				</p>
 			</main>
 		</template>
@@ -33,8 +33,6 @@
 				var text = document.getElementById('not-started');
 				if (!text) return;
 				document.body.appendChild(text.content);
-				// In a folder of another server, as in Home Assistant, the classic page is blank.
-				if (location.pathname !== '/') document.getElementById('classic').remove();
 			});
 		</script>
 		<script type="module" src="/src/main.ts"></script>

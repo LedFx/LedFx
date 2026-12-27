@@ -1,7 +1,7 @@
 # The web UI: design
 
-LedFx's web page, in Svelte 5, Vite, TypeScript, Tailwind CSS 4 and shadcn-svelte, in the folder `ui/`. The page of LedFx 2, from the
-repository LedFx-Frontend-v2, is now the *classic page*: see [How it ships](#9-how-it-ships).
+LedFx's web page, in Svelte 5, Vite, TypeScript, Tailwind CSS 4 and shadcn-svelte, in the folder `ui/`. It took the place of the page
+of LedFx 2: see [How it ships](#9-how-it-ships).
 
 ## 1. Why, and what for
 
@@ -254,12 +254,13 @@ Generated, never written by hand. API v2 comes from the spec beside this folder;
 ## 9. How it ships
 
 **LedFx serves the build at `/`.** `npm run build` writes `ledfx/web/`, which is not committed: CI builds it once, for the wheel, the frozen builds and Docker. LedFx serves
-fixed paths only, so it has `index.html`, `static/` (with its icons in `static/icons/`), `manifest.json`, `frontend_config.json` and both service worker files, and routing uses the
+fixed paths only, so it has `index.html`, `static/` (with its icons in `static/icons/`), `manifest.json` and both service worker files, and routing uses the
 part after `#`. The two service workers only remove themselves and their caches: browsers that used the UI before this one have one that would go
 on serving it.
 
-**The classic page is at `/classic/`**, from `ledfx_frontend/`, for what this one doesn't have yet. Its scripts, styles, fonts and icons keep their addresses at the root (`ledfx/web_pages.py`).
-Its old links lead here (`router.svelte.ts`), or to `classic/` for what only it has (`classic.ts`). A Spotify login begins and ends there.
+**Browsers that still have the page of LedFx 2 come here by themselves**, or after a reload. A script of that page that LedFx no longer has reloads it, and its bookmarks lead to the part that has
+the same, or to the lights: `/classic/` and `/callback/` in `ledfx/web_page.py`, what is after the `#` in `router.svelte.ts`. What that page kept in the browser stays there, as its MIDI and gamepad
+mappings can still be saved to a file (`old-mappings.ts`).
 
 **The source lives in LedFx, in `ui/`.** An API change and its UI change are then one pull request, and LedFx's CI runs the checks of this folder (the job "Web UI"). Two repositories need a UI release, a
 bundling PR and a backend PR, in that order. The [test bed](../../testbed/README.md) is beside it in `testbed/`, not in here: most of it tests LedFx.

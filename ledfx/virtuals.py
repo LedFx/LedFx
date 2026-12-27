@@ -3769,7 +3769,7 @@ class VirtualManager:
 
     def blender_helpers(self) -> set[str]:
         """The ids of the virtuals without LEDs that are there for the Blender of
-        another one: those that it mixes, and those that the classic page made for
+        another one: those that it mixes, and those that the page of LedFx 2 made for
         it, also while no Blender uses them."""
         assert_loop_thread(self._ledfx.loop)
         made_as_helpers = {
@@ -3792,7 +3792,7 @@ class VirtualManager:
         }
 
     def _is_made_as_helper(self, virtual: Virtual) -> bool:
-        """Whether it is as the classic page makes a helper: on one dummy device, with
+        """Whether it is as the page of LedFx 2 makes a helper: on one dummy device, with
         the name and the icon of the same role."""
         _light, dash, role = virtual.name.rpartition("-")
         if not dash or HELPER_ICONS.get(role) != virtual.config.icon_name:

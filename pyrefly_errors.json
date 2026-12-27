@@ -11958,16 +11958,6 @@
     {
       "path": "tests/test_origin_policy.py",
       "name": "implicit-any-parameter",
-      "concise_description": "`test_unsafe_method_from_disallowed_origin_is_rejected` is missing an annotation for parameter `client`"
-    },
-    {
-      "path": "tests/test_origin_policy.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`test_unsafe_method_from_disallowed_origin_is_rejected` is missing an annotation for parameter `method`"
-    },
-    {
-      "path": "tests/test_origin_policy.py",
-      "name": "implicit-any-parameter",
       "concise_description": "`test_unsafe_method_without_origin_is_allowed` is missing an annotation for parameter `client`"
     },
     {

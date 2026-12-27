@@ -21,7 +21,7 @@ async function run(request: APIRequestContext, light: string, type: string, conf
 	expect(await request.put(url, { data: { type, config } })).toBeOK();
 }
 
-/** A Blender on the panel, with the three lights that the classic page would make for it. */
+/** A Blender on the panel, with the three lights that the page of LedFx 2 would make for it. */
 async function blend(request: APIRequestContext) {
 	const parts: Record<string, string> = {};
 	for (const [role, effect] of Object.entries(ROLES)) {

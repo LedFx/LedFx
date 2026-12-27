@@ -101,7 +101,6 @@ docs = [
 excludes = ["**/.pdm-build/**", "**/__pycache__/**", "**/.pytest_cache/**"]
 includes = [
     "ledfx",
-    "ledfx_frontend",
     "ledfx_assets",
     "loopback",
     "README.md",
@@ -189,9 +188,6 @@ project-includes = [
     "ledfx",
     "tests",
     "docs",
-]
-project-excludes = [
-    "ledfx_frontend",
 ]
 
 # Type-coverage ratchet: existing errors live in pyrefly_errors.json, checked

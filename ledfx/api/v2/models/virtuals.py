@@ -358,7 +358,7 @@ class Virtual(BaseModel):
     auto_generated: bool
     blender_helper: bool = Field(
         description="Whether this virtual has no LEDs and is only there as the mask, "
-        "foreground or background of a Blender. One that the classic page made for "
+        "foreground or background of a Blender. One that the page of LedFx 2 made for "
         "that stays a helper while no Blender uses it, until its name or icon changes"
     )
     segments: list[VirtualSegmentView]

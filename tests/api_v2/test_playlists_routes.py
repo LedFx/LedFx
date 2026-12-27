@@ -253,7 +253,7 @@ async def test_a_patch_changes_only_what_it_sends(v2_client: Client) -> None:
 
 async def test_the_image_is_a_picture_or_null(v2_client: Client) -> None:
     """As that of a scene, in test_scenes_routes.py."""
-    for image in ("mdi:moon", None):  # one from the classic page, and none
+    for image in ("mdi:moon", None):  # one from the page of LedFx 2, and none
         stored(v2_client).image = image
         shown = await send(v2_client, "PATCH", EVENING, {"image": None, "name": "Late"})
         assert (shown["image"], stored(v2_client).image) == (None, image)

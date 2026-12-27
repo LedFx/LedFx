@@ -51,7 +51,7 @@ Home Assistant has a device called **LedFx** now, with:
 
 Helpers aren't there: lights without LEDs, on a *Dummy* device, that the effect **Blender**
 of another light uses as its mask, foreground or background. Once no Blender uses one, it
-appears within half a minute. One that the [classic page](classic_page.md) made for a Blender
+appears within half a minute. One that the page of LedFx 2 made for a Blender
 stays away until you change its name or its icon.
 
 ## Start a scene from Home Assistant
@@ -83,6 +83,16 @@ tap_action:
 
 If nothing happens, look up the entity ID of your **Scene Selector** in Home Assistant: it can be
 another one. When you rename a scene in LedFx, change its name here too.
+
+## Do something else when a scene starts
+
+Home Assistant knows which scene started last. So an automation can switch on something that LedFx doesn't
+control, such as a lamp or a fan:
+
+1. Under **When**, choose LedFx's **Scene Selector**, and that its state changes **to** the name of your scene.
+2. Under **Then do**, choose what is to happen.
+
+It happens when another scene ran before. Starting the same scene again is no change.
 
 ## It doesn't connect
 

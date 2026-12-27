@@ -451,15 +451,15 @@ test('Spotify: scenes start at moments of songs', async ({ page, request }) => {
 			song_id: string | null;
 			position_ms: number;
 		}[];
-	// As the classic page makes it.
+	// As the page of LedFx 2 makes it.
 	const old = {
 		scene_id: calm,
 		song_id: 'x',
 		song_name: 'Another - Band',
 		song_position: 3_725_000
 	};
-	const byClassic = await request.post(`/api/integrations/spotify/${id}`, { data: old });
-	expect(byClassic).toBeOK();
+	const byOldPage = await request.post(`/api/integrations/spotify/${id}`, { data: old });
+	expect(byOldPage).toBeOK();
 
 	await page.goto(`/#/integrations/${id}`);
 	const moments = page.getByRole('region', { name: 'Scenes in songs' });

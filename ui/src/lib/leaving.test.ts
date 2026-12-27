@@ -224,7 +224,7 @@ test('what takes a while opens its page only for who is still there', async () =
 	goTo({ name: 'log' }, { replace: true, from: router.current });
 	expect(router.current.name).toBe('log');
 
-	// An address of the classic page is no exception.
+	// An address of LedFx 2's page is no exception.
 	expect(parseRoute('#/home')).not.toBe(parseRoute('#/home'));
 });
 
@@ -305,21 +305,4 @@ test('closing the tab asks while something is unsaved', () => {
 	expect(closes()).toBe(false);
 	forget();
 	expect(closes()).toBe(true);
-});
-
-test('a page that the browser brings back asks again', async () => {
-	const closes = () => window.dispatchEvent(new Event('beforeunload', { cancelable: true }));
-	goTo({ name: 'devices' });
-	await shows('devices');
-	const forget = watchUnsaved(() => true);
-	location.hash = '#/visualiser'; // Only the classic page has it.
-	await asks();
-	await at('#/devices');
-	router.leave();
-	await at('#/visualiser');
-	expect(closes()).toBe(true);
-
-	window.dispatchEvent(Object.assign(new Event('pageshow'), { persisted: true }));
-	expect(closes()).toBe(false);
-	forget();
 });

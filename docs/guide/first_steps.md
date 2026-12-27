@@ -5,7 +5,7 @@ computer it runs on, the address is <http://localhost:8888>. From a phone or ano
 computer, put the IP address of that computer in place of `localhost`.
 
 This guide is about the page that comes with LedFx 3.0.0. If yours looks different, see
-[The classic page](classic_page.md).
+[The page of LedFx 2](page_of_ledfx_2.md).
 
 The **Lights** page starts with four steps, and ticks each one when it is done:
 

@@ -44,8 +44,18 @@ test.each([
 	['#/playlists', 'scenes'],
 	['#/integrations', 'settings'],
 	['#/home', 'lights'],
-	['#/Settings?devices', 'settings']
-])("the classic page's address %s leads to %s in any spelling", (hash, name) => {
+	['#/Settings?devices', 'settings'],
+	['#/graph/wled-shelf', 'lights'],
+	['#/visualiser?fullscreen', 'lights'],
+	['#/YZflow', 'lights'],
+	['#/reactflow', 'lights'],
+	['#/User', 'lights'],
+	['#/connect/github/redirect', 'settings'],
+	['#/callback', 'lights'],
+	['#/Scenes/', 'scenes'],
+	['#/settings/', 'settings'],
+	['#/visualiser/', 'lights']
+])("the address %s of LedFx 2's page leads to %s in any spelling", (hash, name) => {
 	expect(parseRoute(hash)).toEqual({ name });
 });
 
@@ -61,7 +71,7 @@ test.each<[string, Route]>([
 	['#/Playlists', { name: 'scenes' }],
 	['#/Integrations', { name: 'settings' }],
 	['#/Settings', { name: 'settings' }]
-])('%s, a link of the classic page, leads to $name', (hash, route) => {
+])("%s, a link of LedFx 2's page, leads to $name", (hash, route) => {
 	expect(parseRoute(hash)).toEqual(route);
 });
 
