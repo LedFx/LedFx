@@ -22,15 +22,16 @@ holds the two together.
 """
 
 import argparse
+import hashlib
 import json
 import re
 import sys
 from base64 import b64encode
 from pathlib import Path
 
+from cryptography.exceptions import UnsupportedAlgorithm
 from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.hazmat.primitives.asymmetric.mldsa import MLDSA87PrivateKey
-from cryptography.hazmat.primitives.hashes import SHA384
 from cryptography.hazmat.primitives.serialization import (
     Encoding,
     NoEncryption,
@@ -42,38 +43,41 @@ from cryptography.hazmat.primitives.serialization import (
 PRIVATE_HALF = re.compile(
     "-----BEGIN PRIVATE KEY-----.+?-----END PRIVATE KEY-----", re.DOTALL
 )
-# Not the text that signs an update
-TRIED_WITH = b"Is this key whole?"
+# Starts the first line of the file. The ML-DSA key there is only a seed, and with a wrong
+# letter it is another key, as good as the right one. Only this can tell.
+CHECKSUM = "SHA-256 of the two keys: "
+
+
+def checksum_line(halves: list[str]) -> str:
+    return CHECKSUM + hashlib.sha256("\n".join(halves).encode()).hexdigest()
 
 
 def public_half(file: Path) -> str:
     """What belongs to the private half in the file, as ledfx/update_source.json has it,
-    once both keys in the file have signed something."""
+    if the file is still as new_key() wrote it."""
     try:
-        halves = PRIVATE_HALF.findall(
-            file.read_text(encoding="utf-8", errors="replace")
-        )
+        text = file.read_text(encoding="utf-8", errors="replace")
     except OSError as error:
         sys.exit(f"{file} can't be read: {error.strerror}.")
+    halves = PRIVATE_HALF.findall(text)
     if len(halves) != 2:
         sys.exit(f"{file} is no key for updates: it has {len(halves)} keys, not two.")
+    if CHECKSUM not in text:
+        sys.exit(f"Can't tell whether {file} is whole: it has no checksum.")
+    if checksum_line(halves) not in text.splitlines()[0]:
+        sys.exit(f"{file} is damaged: its checksum is not that of the keys in it.")
     try:
         ecdsa_p384, ml_dsa_87 = (
             load_pem_private_key(half.encode(), password=None) for half in halves
         )
-    except ValueError:
-        sys.exit(f"{file} is damaged: it can't sign.")
+    except (ValueError, UnsupportedAlgorithm) as error:
+        sys.exit(f"{file} can't sign: {error}.")
     if not (
         isinstance(ecdsa_p384, ec.EllipticCurvePrivateKey)
         and isinstance(ecdsa_p384.curve, ec.SECP384R1)
         and isinstance(ml_dsa_87, MLDSA87PrivateKey)
     ):
         sys.exit(f"{file} doesn't have a P-384 key and then an ML-DSA-87 key.")
-    ecdsa = ec.ECDSA(SHA384())
-    ecdsa_p384.public_key().verify(
-        ecdsa_p384.sign(TRIED_WITH, ecdsa), TRIED_WITH, ecdsa
-    )
-    ml_dsa_87.public_key().verify(ml_dsa_87.sign(TRIED_WITH), TRIED_WITH)
     point = ecdsa_p384.public_key().public_bytes(
         Encoding.X962, PublicFormat.UncompressedPoint
     )
@@ -100,15 +104,16 @@ def new_key(name: str, file: Path, *, spare: bool) -> None:
         if each.exists():
             sys.exit(f"{each} is there already: choose another name.")
     file.touch(mode=0o600, exist_ok=False)
-    file.write_bytes(
-        b"".join(
-            key.private_bytes(Encoding.PEM, PrivateFormat.PKCS8, NoEncryption())
-            for key in (
-                ec.generate_private_key(ec.SECP384R1()),
-                MLDSA87PrivateKey.generate(),
-            )
+    halves = [
+        key.private_bytes(Encoding.PEM, PrivateFormat.PKCS8, NoEncryption())
+        .decode()
+        .strip()
+        for key in (
+            ec.generate_private_key(ec.SECP384R1()),
+            MLDSA87PrivateKey.generate(),
         )
-    )
+    ]
+    file.write_bytes("\n".join([checksum_line(halves), *halves, ""]).encode())
     # Read again from the file, so it is there and whole.
     public = public_half(file)
     public_file(file).write_text(f'"{name}": {public}\n', encoding="ascii")
@@ -133,7 +138,7 @@ cat "{file}" | gh secret set UPDATE_SIGNING_KEY --repo LedFx/LedFx --env product
 
 def check_key(file: Path) -> None:
     public = public_half(file)
-    print(f"{file} is whole: both keys in it can sign.")
+    print(f"{file} is whole: it is as it was written.")
     beside = public_file(file)
     if not beside.exists():
         print(f"Its public half, which anybody may see:\n\n{public}")

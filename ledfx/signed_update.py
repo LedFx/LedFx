@@ -51,15 +51,15 @@ def signed_package(version: str) -> SignedPackage:
     """The package that updates this LedFx to the version, as the signed list of that
     release describes it. Raises Conflict or NotReady with a sentence for people. Blocks
     for LIST_SECONDS, and longer if no DNS server answers: never on the loop."""
-    source = update_source()
-    if not source.keys:
-        raise Conflict(
-            Message(
-                "update_without_key",
-                "This LedFx can't update itself: it has no key to check updates with.",
-            )
-        )
     try:
+        source = update_source()
+        if not source.keys:
+            raise Conflict(
+                Message(
+                    "update_without_key",
+                    "This LedFx can't update itself: it has no key to check updates with.",
+                )
+            )
         answer = _download(source.address_of(version, list_name(version)))
         return check_update(
             answer, source.keys, wanted=version, running=PROJECT_VERSION

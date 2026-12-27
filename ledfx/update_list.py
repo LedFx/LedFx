@@ -27,6 +27,9 @@ PACKAGE_ID = "LedFx"
 # The feed has the release notes in it, twice.
 MAX_LIST_BYTES = 1024 * 1024
 
+# One is enough. Without a limit, a list full of false ones takes seconds to refuse.
+MAX_SIGNATURES = 8
+
 # It stands before the feed in what is signed. So a signature for another platform, or
 # for another format, is not valid here.
 _SIGNED_FOR = b"LedFx update win-x64 v2\n"
@@ -77,13 +80,18 @@ class SignedPackage(NamedTuple):
 
 def update_source() -> UpdateSource:
     source = json.loads(SOURCE_FILE.read_text(encoding="utf-8"))
-    keys = {
-        name: PublicKeys(
-            ecdsa_p384=b64decode(key["ecdsa_p384"], validate=True),
-            ml_dsa_87=b64decode(key["ml_dsa_87"], validate=True),
-        )
-        for name, key in source["keys"].items()
-    }
+    try:
+        keys = {
+            name: PublicKeys(
+                ecdsa_p384=b64decode(key["ecdsa_p384"], validate=True),
+                ml_dsa_87=b64decode(key["ml_dsa_87"], validate=True),
+            )
+            for name, key in source["keys"].items()
+        }
+    except (KeyError, TypeError, ValueError) as error:
+        raise UpdateRefused(
+            f"A key in {SOURCE_FILE.name} is not whole: {error!r}"
+        ) from error
     return UpdateSource(source["latest"], source["files"], keys)
 
 
@@ -147,6 +155,8 @@ def read_list(answer: bytes) -> tuple[bytes, list[Signature]]:
         raise UpdateRefused("The list is too long")
     try:
         content = json.loads(answer)
+        if len(content["signatures"]) > MAX_SIGNATURES:
+            raise UpdateRefused("The list has too many signatures")
         feed = b64decode(content["feed"], validate=True)
         signatures = [
             Signature(

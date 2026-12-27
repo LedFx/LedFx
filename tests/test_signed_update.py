@@ -501,6 +501,11 @@ NOT_A_LIST = "not a signed list"
             id="the key's name no text",
         ),
         pytest.param(GOOD + b" " * MAX_LIST_BYTES, "too long", id="huge"),
+        pytest.param(
+            with_signatures(*[OTHER_SIGNATURE] * 8, GOOD_SIGNATURE),
+            "too many signatures",
+            id="nine signatures",
+        ),
     ],
 )
 def test_an_answer_that_is_no_list_is_refused(answer: bytes, why: str) -> None:
@@ -561,6 +566,19 @@ def test_without_a_key_ledfx_says_that_it_cannot_update_itself(source: Source) -
     """And asks nobody: the tests' guard would notice."""
     source("https://github.com/LedFx/LedFx/releases/download/v{version}/", {})
     assert refusal(Conflict) == "update_without_key"
+
+
+@pytest.mark.parametrize("kind", ["ecdsa_p384", "ml_dsa_87"])
+def test_a_key_of_ledfx_without_one_half_is_refused(site: Path, kind: str) -> None:
+    """Not left out, also when the other key has signed the list."""
+    (site / "LedFx-3.1.0-update.json").write_bytes(GOOD)
+    path = update_list.SOURCE_FILE
+    content = json.loads(path.read_text())
+    del content["keys"]["b"][kind]
+    path.write_text(json.dumps(content))
+    assert refusal(NotReady) == "update_not_accepted"
+    with pytest.raises(UpdateRefused, match=f"is not whole: KeyError\\('{kind}'\\)"):
+        update_source()
 
 
 # The download
@@ -703,7 +721,8 @@ def test_a_broken_answer_is_no_download(source: Source, answer: bytes) -> None:
 # The script that signs, and the one that makes a key
 
 SCRIPT = Path(".github", "ci_scripts", "sign_update.py")
-PRIVATE = OURS.key_file
+# With a line before the keys, as tools/new_update_key.py writes one
+PRIVATE = f"SHA-256 of the two keys: {'0' * 64}\n{OURS.key_file}"
 
 
 def openssl_signs_with_ml_dsa() -> bool:
@@ -876,6 +895,7 @@ def test_an_openssl_without_ml_dsa_is_told(job: ReleaseJob, tmp_path: Path) -> N
         ),
         ("3.1.0", FEED, PACKAGE, pem(OURS.ecdsa_p384), "ML-DSA-87, but has 1."),
         ("3.1.0", FEED, PACKAGE, "not a key", "ML-DSA-87, but has 0."),
+        ("3.1.0", FEED, PACKAGE, PRIVATE + pem(SPARE.ml_dsa_87), "but has 3."),
         (
             "3.1.0",
             feed_of(asset(NotesMarkdown="x" * MAX_LIST_BYTES)),
@@ -965,18 +985,31 @@ def test_ledfx_takes_what_a_new_key_signs(
     assert package.sha256 == SHA256
 
 
+@pytest.fixture
+def key_file(key_tool: ModuleType, tmp_path: Path) -> Path:
+    file = tmp_path / "ledfx-a.pem"
+    key_tool.new_key("a", file, spare=True)
+    return file
+
+
 def test_a_copy_of_a_key_can_be_checked(
-    key_tool: ModuleType, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    key_tool: ModuleType,
+    key_file: Path,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
 ) -> None:
     copy = tmp_path / "copy.pem"
     # As Notepad may have saved it
-    copy.write_bytes(b"\xef\xbb\xbf" + OURS.key_file.replace("\n", "\r\n").encode())
+    copy.write_bytes(b"\xef\xbb\xbf" + key_file.read_bytes().replace(b"\n", b"\r\n"))
+    capsys.readouterr()
     key_tool.check_key(copy)
-    line = capsys.readouterr().out.splitlines()[-1]
-    assert json.loads(line) == written({"a": OURS.public})["a"]
+    told = capsys.readouterr().out
+    assert "copy.pem is whole" in told
+    public = (tmp_path / "ledfx-a.public.txt").read_text()
+    assert public == f'"a": {told.splitlines()[-1]}\n'
 
     beside = tmp_path / "copy.public.txt"
-    beside.write_text(f'"a": {line}\n')
+    beside.write_text(public)
     key_tool.check_key(copy)
     assert f"the one in {beside}" in capsys.readouterr().out
     beside.write_text(f'"b": {json.dumps(written({"b": SPARE.public})["b"])}\n')
@@ -984,34 +1017,64 @@ def test_a_copy_of_a_key_can_be_checked(
         key_tool.check_key(copy)
 
 
+def test_each_wrong_letter_in_a_key_is_found(
+    key_tool: ModuleType, key_file: Path, tmp_path: Path
+) -> None:
+    """An ML-DSA key is only a seed there. With a wrong letter it is another key, and a
+    valid one."""
+    text = key_file.read_text()
+    copy = tmp_path / "copy.pem"
+    for place, letter in enumerate(text):
+        if letter == "\n":  # one between the keys changes nothing in them
+            continue
+        copy.write_text(
+            text[:place] + ("B" if letter == "A" else "A") + text[place + 1 :]
+        )
+        with pytest.raises(SystemExit):
+            key_tool.check_key(copy)
+
+
+def with_checksum(tool: ModuleType, key_file: str) -> str:
+    return f"{tool.checksum_line(tool.PRIVATE_HALF.findall(key_file))}\n{key_file}"
+
+
 @pytest.mark.parametrize(
     ("content", "why"),
     [
-        (OURS.key_file.replace("M", "", 1), "is damaged"),
-        (OURS.key_file[:-40], "it has 1 keys"),
-        (OURS.key_file + SPARE.key_file, "it has 4 keys"),
         (pem(OURS.ml_dsa_87, OURS.ecdsa_p384), "doesn't have a P-384 key and then"),
         (pem(P_256, OURS.ml_dsa_87), "doesn't have a P-384 key and then"),
         (pem(OURS.ecdsa_p384, SPARE.ecdsa_p384), "doesn't have a P-384 key and then"),
+        (OURS.key_file.replace("MI", "AA"), "can't sign"),
+        (OURS.key_file[:-40], "it has 1 keys"),
+        (OURS.key_file + pem(SPARE.ml_dsa_87), "it has 3 keys"),
         ("", "it has 0 keys"),
     ],
     ids=[
-        "a letter less",
-        "cut off",
-        "two in one",
         "turned round",
         "P-256",
         "two of P-384",
+        "no key",
+        "cut off",
+        "three",
         "empty",
     ],
 )
-def test_a_copy_with_a_fault_is_told(
+def test_a_file_with_other_keys_is_refused(
     key_tool: ModuleType, tmp_path: Path, content: str, why: str
 ) -> None:
-    copy = tmp_path / "copy.pem"
-    copy.write_text(content)
+    file = tmp_path / "copy.pem"
+    file.write_text(with_checksum(key_tool, content))
     with pytest.raises(SystemExit, match=why):
-        key_tool.check_key(copy)
+        key_tool.check_key(file)
+
+
+def test_a_key_without_a_checksum_is_not_called_whole(
+    key_tool: ModuleType, tmp_path: Path
+) -> None:
+    file = tmp_path / "copy.pem"
+    file.write_text(OURS.key_file)
+    with pytest.raises(SystemExit, match="Can't tell whether"):
+        key_tool.check_key(file)
     with pytest.raises(SystemExit, match="can't be read"):
         key_tool.check_key(tmp_path / "missing.pem")
 
