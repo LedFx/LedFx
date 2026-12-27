@@ -44,6 +44,7 @@ An imported config never turns crash reports on.
 
 LedFx doesn't look by itself until somebody agrees, and no answer is a no. You can answer in several ways, and change it at any time:
 
+- in LedFx's setup for Windows
 - on LedFx's page, where it asks
 - later with **Check for updates** under **Settings**: choose, and press **Save**. It holds at once. Another client can show the setting too
 - start LedFx once with `--check-for-updates yes`, or `no`. LedFx stores the answer

@@ -73,55 +73,74 @@ ShowInstDetails show
 ; A file that can't be written stops the setup instead of being skipped.
 AllowSkipFiles off
 
-; The page about privacy. It leaves the answer about crash reports in a file,
-; which LedFx takes over when it starts.
+; The page about privacy. It leaves each answer in a file of its own, which LedFx takes
+; over when it starts (ledfx/setup_answers.py).
 ${Using:StrFunc} StrStr
-Var CrashReportsBox
-Var CrashReports ; ${BST_CHECKED} or ${BST_UNCHECKED}; empty when the page was not shown
+; ${BST_CHECKED} or ${BST_UNCHECKED}; empty when the page was not shown
+Var CrashReports
 Var CrashReportsBefore
+Var CrashReportsBox
+Var LookForUpdates
+Var LookForUpdatesBefore
+Var LookForUpdatesBox
 
-Function ReadCrashReports
-  StrCpy $CrashReportsBefore ${BST_UNCHECKED}
+; What was answered before. Pushed: the name of the file, and the text in config.json
+; that is a yes. Returns ${BST_CHECKED} or ${BST_UNCHECKED}.
+Function ReadAnswer
+  Exch $3
+  Exch
+  Exch $0
+  StrCpy $4 ${BST_UNCHECKED}
   ; An answer that LedFx hasn't taken over yet counts before the config's.
   ClearErrors
-  FileOpen $0 "$APPDATA\.ledfx\crash-reports-answer.txt" r
+  FileOpen $0 "$APPDATA\.ledfx\$0" r
   ${IfNot} ${Errors}
     FileRead $0 $1
     FileClose $0
     ${If} $1 == "yes"
-      StrCpy $CrashReportsBefore ${BST_CHECKED}
+      StrCpy $4 ${BST_CHECKED}
     ${EndIf}
-    Return
-  ${EndIf}
-  ClearErrors
-  FileOpen $0 "$APPDATA\.ledfx\config.json" r
-  ${If} ${Errors}
-    Return
-  ${EndIf}
-  ${Do}
+  ${Else}
     ClearErrors
-    FileRead $0 $1
-    ${If} ${Errors}
-      ${Break}
+    FileOpen $0 "$APPDATA\.ledfx\config.json" r
+    ${IfNot} ${Errors}
+      ${Do}
+        ClearErrors
+        FileRead $0 $1
+        ${If} ${Errors}
+          ${Break}
+        ${EndIf}
+        ${StrStr} $2 $1 $3
+        ${If} $2 != ""
+          StrCpy $4 ${BST_CHECKED}
+          ${Break}
+        ${EndIf}
+      ${Loop}
+      FileClose $0
     ${EndIf}
-    ${StrStr} $2 $1 '"crash_reports": true'
-    ${If} $2 != ""
-      StrCpy $CrashReportsBefore ${BST_CHECKED}
-      ${Break}
-    ${EndIf}
-  ${Loop}
-  FileClose $0
+  ${EndIf}
+  Pop $0
+  Pop $3
+  Push $4
 FunctionEnd
 
 Function ShowPrivacy
   ${If} $CrashReports == ""
-    Call ReadCrashReports
+    Push "crash-reports-answer.txt"
+    Push '"crash_reports": true'
+    Call ReadAnswer
+    Pop $CrashReportsBefore
     StrCpy $CrashReports $CrashReportsBefore
+    Push "check-for-updates-answer.txt"
+    Push '"check_for_updates": true'
+    Call ReadAnswer
+    Pop $LookForUpdatesBefore
+    StrCpy $LookForUpdates $LookForUpdatesBefore
   ${EndIf}
   !insertmacro MUI_HEADER_TEXT "Your privacy" "What LedFx sends over the internet, and your choice about it."
   nsDialogs::Create 1018
   Pop $0
-  nsDialogs::CreateControl EDIT "${DEFAULT_STYLES}|${WS_TABSTOP}|${WS_VSCROLL}|${ES_MULTILINE}|${ES_READONLY}" "${WS_EX_CLIENTEDGE}" 0 0 100% 100u ""
+  nsDialogs::CreateControl EDIT "${DEFAULT_STYLES}|${WS_TABSTOP}|${WS_VSCROLL}|${ES_MULTILINE}|${ES_READONLY}" "${WS_EX_CLIENTEDGE}" 0 0 100% 86u ""
   Pop $1
   ; Line by line, as a string in NSIS holds only 1024 characters.
   InitPluginsDir
@@ -139,16 +158,20 @@ Function ShowPrivacy
   FileClose $2
   SendMessage $1 ${EM_SETSEL} 0 0
   SendMessage $1 ${EM_SCROLLCARET} 0 0
-  ${NSD_CreateCheckbox} 0 106u 100% 12u "&Send crash reports to LedFx's developers"
+  ${NSD_CreateCheckbox} 0 92u 100% 12u "&Send crash reports to LedFx's developers"
   Pop $CrashReportsBox
   ${NSD_SetState} $CrashReportsBox $CrashReports
-  ${NSD_CreateLabel} 12u 120u 100% 12u "You can change this later: see docs.ledfx.app/en/latest/privacy.html"
+  ${NSD_CreateCheckbox} 0 106u 100% 12u "&Look for new versions of LedFx about once a day"
+  Pop $LookForUpdatesBox
+  ${NSD_SetState} $LookForUpdatesBox $LookForUpdates
+  ${NSD_CreateLabel} 12u 122u 100% 12u "You can change both later: see docs.ledfx.app/en/latest/privacy.html"
   Pop $0
   nsDialogs::Show
 FunctionEnd
 
 Function LeavePrivacy
   ${NSD_GetState} $CrashReportsBox $CrashReports
+  ${NSD_GetState} $LookForUpdatesBox $LookForUpdates
 FunctionEnd
 
 ; The 64-bit one: a 32-bit one takes Program Files in a shortcut for Program Files (x86).
@@ -512,20 +535,23 @@ Section /o "Start on login" SEC02
   WriteRegStr HKCU "${RUN_KEY}" "LedFx" '"$INSTDIR\current\LedFx.exe"'
 SectionEnd
 
-; Only a changed answer: LedFx still asks somebody who left the box alone, and an
+; Only a changed answer: LedFx still asks somebody who left a box alone, and an
 ; update takes back nothing. A silent install shows no page and writes nothing.
-Section -CrashReports
-  ${If} $CrashReports == $CrashReportsBefore
-    Return
+!macro LEAVE_ANSWER NAME ANSWER BEFORE
+  ${If} ${ANSWER} != ${BEFORE}
+    CreateDirectory "$APPDATA\.ledfx"
+    FileOpen $0 "$APPDATA\.ledfx\${NAME}" w
+    ${If} ${ANSWER} == ${BST_CHECKED}
+      FileWrite $0 "yes"
+    ${Else}
+      FileWrite $0 "no"
+    ${EndIf}
+    FileClose $0
   ${EndIf}
-  CreateDirectory "$APPDATA\.ledfx"
-  FileOpen $0 "$APPDATA\.ledfx\crash-reports-answer.txt" w
-  ${If} $CrashReports == ${BST_CHECKED}
-    FileWrite $0 "yes"
-  ${Else}
-    FileWrite $0 "no"
-  ${EndIf}
-  FileClose $0
+!macroend
+Section -Answers
+  !insertmacro LEAVE_ANSWER "crash-reports-answer.txt" $CrashReports $CrashReportsBefore
+  !insertmacro LEAVE_ANSWER "check-for-updates-answer.txt" $LookForUpdates $LookForUpdatesBefore
 SectionEnd
 
 ; Ticks "Start on login" if it is on, unless somebody turned it off in Windows: then the
