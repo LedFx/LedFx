@@ -1333,13 +1333,13 @@ def test_a_failed_activation_restores_the_stored_entry_when_its_runtime_undo_fai
     def store_then_fail(effect: Effect) -> None:
         entry.last_effect = "single_color"
         entry.effects.pop("rainbow")
+        monkeypatch.setattr(virtual, "clear_active_effect", cannot_stop)  # the undo
         raise TypeError("bug while storing")
 
     def cannot_stop() -> None:
         raise RuntimeError("the effect cannot be stopped")
 
     monkeypatch.setattr(virtual, "update_effect_config", store_then_fail)
-    monkeypatch.setattr(virtual, "clear_active_effect", cannot_stop)
     ledfx.config_store.request_save.reset_mock()
     with pytest.raises(TypeError, match="bug while storing"):
         ledfx.virtuals.set_active(BIRD, True)
