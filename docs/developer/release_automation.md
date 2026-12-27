@@ -327,7 +327,7 @@ and at the [command](https://cli.github.com/manual/gh_attestation_verify).
 ## Notification delivery
 
 `release-notifications.yml` reads the published release and runs
-`.github/ci_scripts/announce_release.py` from main. That posts the whole changelog to a new thread,
+`.github/ci_scripts/announce_release.py` from main. That posts the release notes to a new thread,
 in several messages if it is long. Then it asks OpenRouter for the highlights, and posts them as the
 announcement with links to the release and the thread. If OpenRouter fails, the announcement has a
 fixed text. The messages can't ping anybody.

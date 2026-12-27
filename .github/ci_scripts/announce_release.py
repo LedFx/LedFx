@@ -43,7 +43,7 @@ FINAL_VERSION = re.compile(r"v\d+\.\d+\.\d+\Z")
 SNOWFLAKE = re.compile(r"[1-9][0-9]{0,19}\Z")
 FALLBACK = (
     "- Release archives are available for Windows and macOS.\n"
-    "- See the full changelog thread for release details."
+    "- See the release notes thread for what is new."
 )
 
 
@@ -212,7 +212,7 @@ def summary_or_fallback(changelog: str) -> str:
 
 def announcement(tag: str, url: str, summary: str, thread_id: str) -> str:
     heading = f"**LedFx {tag} is out!**\n\n"
-    footer = f"\n\nFull changelog: <#{thread_id}>\nRelease and downloads: {url}"
+    footer = f"\n\nRelease notes: <#{thread_id}>\nRelease and downloads: {url}"
     budget = DISCORD_LIMIT - len(heading) - len(footer)
     if budget < 100:
         raise ValueError("Release metadata is too long for a Discord announcement")
@@ -542,7 +542,7 @@ def deliver(source: Source, webhook: str, thread_webhook: str, token: str) -> No
     state["announcement"]["id"] = message_id
     state["pending"] = None
     store.save(state)
-    print("Discord full changelog thread and release announcement confirmed.")
+    print("Discord release notes thread and release announcement confirmed.")
 
 
 def main() -> int:
