@@ -1,5 +1,6 @@
 """The blur of a light, for many LEDs much faster than np.convolve."""
 
+import platform
 from functools import lru_cache
 
 import numpy as np
@@ -15,6 +16,11 @@ MOST_MULTIPLICATIONS = 100_000
 # A row of a product is this many LEDs.
 LEDS_A_ROW = 16
 
+# On ARM, products of matrices were faster than np.convolve on one computer, and took up
+# to twice as long on another with the same processor. The cause isn't known. With
+# OpenBLAS's code for older ARM processors they were slower too, for a small blur.
+MATRICES_ARE_FASTER = platform.machine().lower() in ("x86_64", "amd64")
+
 # np.convolve is faster for few LEDs, and for a narrow kernel.
 FEW_LEDS = 1000
 NARROW = 11
@@ -24,7 +30,8 @@ def blur(pixels: NDArray[np.floating], kernel: NDArray[np.float64]) -> None:
     """Change each color to np.convolve(color, kernel, mode="same"). For many LEDs
     the last digits can differ, as the same products are added up in another order.
     The kernel is of an odd length, and not longer than pixels."""
-    if len(pixels) < FEW_LEDS or len(kernel) <= NARROW:
+    many = len(pixels) >= FEW_LEDS and len(kernel) > NARROW
+    if not (many and MATRICES_ARE_FASTER):
         for color in pixels.T:
             color[:] = np.convolve(color, kernel, mode="same")
         return

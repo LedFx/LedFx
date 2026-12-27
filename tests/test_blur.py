@@ -22,6 +22,13 @@ def convolved(
     return np.stack(colors, axis=1).astype(pixels.dtype)
 
 
+@pytest.fixture
+def with_matrices(monkeypatch: pytest.MonkeyPatch) -> None:
+    """On every processor, also where LedFx doesn't use them."""
+    monkeypatch.setattr(module, "MATRICES_ARE_FASTER", True)
+
+
+@pytest.mark.usefixtures("with_matrices")
 @pytest.mark.parametrize("sigma", BLURS)
 @pytest.mark.parametrize("leds", MANY_LEDS)
 def test_many_leds_are_blurred_as_by_numpy(leds: int, sigma: float) -> None:
@@ -43,6 +50,19 @@ def test_few_leds_are_blurred_by_numpy(leds: int, sigma: float) -> None:
     np.testing.assert_array_equal(pixels, expected)
 
 
+@pytest.mark.parametrize("sigma", BLURS)
+def test_numpy_blurs_where_matrices_are_slower(
+    monkeypatch: pytest.MonkeyPatch, sigma: float
+) -> None:
+    monkeypatch.setattr(module, "MATRICES_ARE_FASTER", False)
+    kernel = _gaussian_kernel1d(sigma, 0, 4096)
+    pixels = np.random.default_rng(1).uniform(0, 255, (4096, 3))
+    expected = convolved(pixels, kernel)
+    blur(pixels, kernel)
+    np.testing.assert_array_equal(pixels, expected)
+
+
+@pytest.mark.usefixtures("with_matrices")
 @pytest.mark.parametrize("sigma", BLURS)
 def test_no_product_is_large_enough_for_threads(
     monkeypatch: pytest.MonkeyPatch, sigma: float
