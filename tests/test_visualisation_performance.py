@@ -59,7 +59,7 @@ def make_device(ledfx: MagicMock) -> tuple[DeviceManager, Device]:
     )
     assert isinstance(device, Device)
     # No public way to elect a priority virtual without starting a renderer.
-    device.__dict__["priority_virtual"] = MagicMock(id="strip")
+    device._virtuals_objs = [MagicMock(id="strip", refresh_rate=60)]
     device.activate()
     return devices, device
 
