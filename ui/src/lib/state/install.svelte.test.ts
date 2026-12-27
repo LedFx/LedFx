@@ -65,3 +65,13 @@ test('what is heard late of a cancelled job leaves the next one alone', async ()
 	expect(install.canCancel).toBe(true);
 	expect(install.problem).toBeUndefined();
 });
+
+test('a second press can get the same job, and does not wait for ever', async () => {
+	calls.followInstall.mockRejectedValueOnce(new ApiError(0, 'LedFx doesn’t answer.'));
+	await install.start();
+	expect(install.problem).toBe('LedFx doesn’t answer.');
+	calls.followInstall.mockRejectedValueOnce(new ApiError(404, 'No such job.'));
+	await install.start();
+	expect(calls.followInstall).toHaveBeenCalledTimes(2);
+	expect(install.isUnderWay).toBe(false);
+});

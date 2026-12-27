@@ -165,3 +165,18 @@ test('says why it can’t now, and how to get it otherwise', async ({ page }) =>
 	await expect(dialog.getByRole('button', { name: 'Update now' })).toBeHidden();
 	await expect(dialog.getByRole('link', { name: 'Go to the download' })).toBeVisible();
 });
+
+test('a LedFx that goes away while it downloads is just gone', async ({ page }) => {
+	await updatable(page);
+	await page.goto('/#/');
+	await page.getByRole('button', { name: 'Update…' }).click();
+	const dialog = page.getByRole('dialog');
+	await dialog.getByRole('button', { name: 'Update now' }).click();
+	await expect(dialog).toContainText('Downloading…');
+	await page.keyboard.press('Escape');
+	await expect(dialog).toBeHidden();
+	const isBack = await goAway(page);
+	await expect(page.getByText('Connection to LedFx lost')).toBeVisible();
+	await expect(page.getByText('This page comes back when it is done.')).toBeHidden();
+	isBack();
+});

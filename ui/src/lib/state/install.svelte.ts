@@ -26,6 +26,11 @@ export class Install {
 		return !!this.step || this.isHandedOver;
 	}
 
+	/** While LedFx installs it, that it can't be reached is part of it. Before that it is a fault. */
+	get mayBeAway(): boolean {
+		return this.isHandedOver || this.step?.doing === 'installing';
+	}
+
 	async start(): Promise<void> {
 		if (this.isUnderWay) return;
 		this.problem = undefined;
@@ -63,6 +68,7 @@ export class Install {
 			if (isCurrent()) {
 				this.step = undefined;
 				this.canCancel = false;
+				this.#job = undefined; // whoever presses again can get the same one
 			}
 		}
 	}

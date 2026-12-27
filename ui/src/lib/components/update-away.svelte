@@ -13,7 +13,7 @@
 	});
 </script>
 
-{#if !ledfx.install.isUnderWay}
+{#if !ledfx.install.mayBeAway}
 	{m.app_shell_connection_lost()}
 {:else}
 	{isLate ? m.update_away_late() : m.update_now_away()}

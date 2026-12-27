@@ -18,7 +18,7 @@
 		checking: m.update_now_checking(),
 		installing: m.update_now_installing()
 	};
-	const isAway = $derived(install.isHandedOver || (install.isUnderWay && ledfx.status !== 'ready'));
+	const isAway = $derived(install.isHandedOver || (install.mayBeAway && ledfx.status !== 'ready'));
 	const percent = $derived(install.step?.percent ?? undefined);
 </script>
 
