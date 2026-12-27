@@ -3,6 +3,7 @@ tests look at every frame that is sent."""
 
 from collections.abc import Iterator, Mapping
 from contextvars import Context
+from unittest.mock import MagicMock
 
 import numpy as np
 import pytest
@@ -119,6 +120,39 @@ def test_the_old_effect_is_gone_from_the_picture_when_the_loop_is_late(
         room.loop.advance(1 / strip.refresh_rate)
         strip.draw_frame()
     assert_mixes(room.take_frames()[-3:], BLUE, BLUE)
+
+
+@pytest.mark.parametrize("method", ["_render", "get_pixels"])
+def test_an_effect_that_fails_as_it_leaves_makes_way_at_once(
+    room: DrawnRoom,
+    strip: Virtual,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+    method: str,
+) -> None:
+    old = strip.active_effect
+    assert old is not None
+    monkeypatch.setattr(old, method, MagicMock(side_effect=ValueError("broken")))
+    frames(room, strip, FRAMES)
+    caplog.clear()
+    change_to(room, BLUE)
+    sent = frames(room, strip, FRAMES)
+    assert len(sent) == FRAMES  # also in the frame that failed
+    assert_mixes(sent, BLUE, BLUE)
+    assert not old.is_active and effects_of(room) == [strip.active_effect]
+    assert len([r for r in caplog.records if r.levelname == "ERROR"]) == 1
+
+
+def test_an_effect_without_a_picture_as_it_leaves_makes_way_at_once(
+    room: DrawnRoom, strip: Virtual, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    old = strip.active_effect
+    assert old is not None
+    monkeypatch.setattr(old, "get_pixels", MagicMock(return_value=None))
+    change_to(room, BLUE)
+    sent = frames(room, strip, FRAMES)
+    assert len(sent) == FRAMES  # also in the frame that failed
+    assert_mixes(sent, BLUE, BLUE)
 
 
 def test_a_change_during_a_change_leaves_from_the_newer_effect(

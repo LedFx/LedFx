@@ -1818,6 +1818,30 @@ class Virtual:
         )
         return pixels
 
+    def _draw_leaving(
+        self, leaving: Effect | DummyEffect
+    ) -> NDArray[np.floating] | None:
+        """The next pixels of the effect that leaves. None if it fails: that must not
+        keep the light from the effect that comes. The caller holds self.lock."""
+        try:
+            leaving._render()
+            # Once it hung and is gone, nobody asks it for more.
+            return leaving.get_pixels() if self.leaving_effect is leaving else None
+        except Exception:
+            if self.leaving_effect is leaving:
+                _LOGGER.exception(
+                    "Virtual %s: the effect that leaves failed; the new one shows at "
+                    "once",
+                    self.log_name,
+                )
+            return None
+
+    def _transition_is_drawn(self, transition: Transition) -> None:
+        """No more frames of transition. This is the drawing thread: the loop stops
+        the effect that faded out, and takes it out of its registry."""
+        transition.is_drawn = True
+        call_on_loop(self._ledfx.loop, self._transition_is_over, transition)
+
     def assemble_frame(self):
         """
         Assembles the frame to be flushed.
@@ -1834,6 +1858,7 @@ class Virtual:
             # This part handles blending two effects together
             transition = self._transition
             leaving = None if transition is None else transition.leaving
+            transition_frame = None
             if (
                 transition is not None
                 and not transition.is_drawn
@@ -1841,12 +1866,12 @@ class Virtual:
                 and leaving.is_active
                 and hasattr(leaving, "pixels")
             ):
-                # Get and process transition effect frame
-                leaving._render()
+                transition_frame = self._draw_leaving(leaving)
                 if transition.leaving is not leaving:
                     return None  # it hung, and is gone
-                transition_frame = leaving.get_pixels()
-                assert transition_frame is not None  # it is active
+                if transition_frame is None:
+                    self._transition_is_drawn(transition)
+            if transition is not None and transition_frame is not None:
                 transition_frame[transition_frame > 255] = 255
                 transition_frame[transition_frame < 0] = 0
 
@@ -1871,10 +1896,7 @@ class Virtual:
                     mix = self.transitions[self._config.transition_mode]
                     mix(self.transitions, frame, transition_frame, weight)
                 if weight == 1:
-                    # This is the drawing thread: the loop stops the effect that
-                    # faded out, and takes it out of its registry.
-                    transition.is_drawn = True
-                    call_on_loop(self._ledfx.loop, self._transition_is_over, transition)
+                    self._transition_is_drawn(transition)
 
             np.multiply(frame, self._config.max_brightness, frame)
             np.multiply(frame, self._ledfx.config.global_brightness, frame)
