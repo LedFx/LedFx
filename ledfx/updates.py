@@ -8,14 +8,12 @@ import random
 import re
 import threading
 import time
-import urllib.request
 from collections.abc import Callable
 from contextlib import suppress
 from datetime import UTC
 from functools import partial
 from http.client import HTTPException
 from typing import TYPE_CHECKING, Literal, NamedTuple
-from urllib.parse import urlsplit
 
 from packaging.version import Version
 from pydantic import AwareDatetime, BaseModel
@@ -29,11 +27,9 @@ from ledfx.loop_thread import (
     start_on_a_daemon_thread,
 )
 from ledfx.messages import Message, Told
-from ledfx.utilities.security_utils import (
-    Server,
-    error_for_log,
-    safe_urlopen_within,
-)
+from ledfx.signed_update import download_from_github
+from ledfx.update_list import update_source
+from ledfx.utilities.security_utils import error_for_log
 
 if TYPE_CHECKING:
     from ledfx.core import LedFxCore
@@ -42,10 +38,6 @@ _LOGGER = logging.getLogger(__name__)
 
 # How long a client waits. An answer that comes later still counts.
 LONGEST_CHECK_SECONDS = 3.0
-# How long GitHub's answer may take in all, on a slow line too, and how large it may
-# be. The notes of a release have 125,000 characters at most.
-ANSWER_SECONDS = 15.0
-MAX_ANSWER_BYTES = 1024 * 1024
 
 # The longest time to the next look, and to the next one after a look that failed:
 # LedFx often starts before the network is there.
@@ -63,8 +55,6 @@ FRESH_SECONDS = 60
 LONGEST_NOTES = 4000
 # So much Markdown has enough text for that. More would only take time.
 LONGEST_MARKDOWN = 5 * LONGEST_NOTES
-
-_LATEST_RELEASE = "https://api.github.com/repos/LedFx/LedFx/releases/latest"
 
 UpdateStatus = Literal[
     "offline",
@@ -162,7 +152,7 @@ _NOT_LOOKING: dict[UpdateStatus, str] = {
 def check_for_update(*, offline: bool, turned_on: bool) -> UpdateCheck:
     """Ask GitHub for the latest release, unless LedFx runs with --offline, is
     not a release, or the setting check_for_updates is not turned_on. Blocks for up
-    to ANSWER_SECONDS, and longer if no DNS server answers: never on the loop."""
+    to LIST_SECONDS, and longer if no DNS server answers: never on the loop."""
     why_not = why_not_to_look(offline=offline, turned_on=turned_on)
     if why_not is not None:
         _LOGGER.info("Not checking for updates: %s.", _NOT_LOOKING[why_not])
@@ -201,7 +191,9 @@ class _GitHubsRelease(BaseModel):
 
 
 def _latest_release() -> Release:
-    release = _GitHubsRelease.model_validate_json(_download(_LATEST_RELEASE))
+    # An answer that is too large is cut, and then it is no JSON.
+    answer = download_from_github(update_source().latest)
+    release = _GitHubsRelease.model_validate_json(answer)
     version = release.tag_name.removeprefix("v")
     Version(version)  # raises a ValueError if it is none
     return Release(
@@ -210,27 +202,6 @@ def _latest_release() -> Release:
         url=release.html_url,
         notes=_plain_beginning_of(release.body or ""),
     )
-
-
-def _download(address: str) -> bytes:
-    """GitHub's answer. One that is too large is cut, and then it is no JSON."""
-    # GitHub wants a name. Python's own would tell its version.
-    request = urllib.request.Request(address, headers={"User-Agent": "LedFx"})
-    with safe_urlopen_within(
-        ANSWER_SECONDS,
-        request,
-        max_bytes=MAX_ANSWER_BYTES,
-        allow_private=True,  # a proxy may answer for GitHub
-        # The address is LedFx's own, so it may be on this computer, as in a test.
-        own_server=_server_of(address),
-    ) as response:
-        return response.read(MAX_ANSWER_BYTES)
-
-
-def _server_of(address: str) -> Server:
-    parts = urlsplit(address)
-    default_port = 443 if parts.scheme == "https" else 80
-    return parts.hostname or "", parts.port or default_port
 
 
 # The Markdown that our release notes use, and what stays of it. Each pattern stops at

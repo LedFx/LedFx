@@ -517,7 +517,9 @@ def test_an_update_shows_in_the_tray_and_the_rest_only_on_request(
 ) -> None:
     monkeypatch.setenv("IS_RELEASE", "true")
     response = json.dumps(answer).encode() if answer else OSError("no network")
-    monkeypatch.setattr("ledfx.updates._download", Mock(side_effect=[response]))
+    monkeypatch.setattr(
+        "ledfx.updates.download_from_github", Mock(side_effect=[response])
+    )
     browser = Mock()
     monkeypatch.setattr(webbrowser, "get", lambda: browser)
     core = _core_with_tray_menu(tray_without_display)
@@ -552,7 +554,7 @@ def test_the_tray_tells_of_a_version_once_however_often_ledfx_looks(
         ).encode()
         for version in versions
     ]
-    monkeypatch.setattr("ledfx.updates._download", Mock(side_effect=answers))
+    monkeypatch.setattr("ledfx.updates.download_from_github", Mock(side_effect=answers))
     monkeypatch.setattr(webbrowser, "get", Mock())
     core = _core_with_tray_menu(tray_without_display)
     try:
@@ -574,7 +576,7 @@ def test_with_offline_the_tray_asks_nobody_and_opens_nothing(
 ) -> None:
     monkeypatch.setenv("IS_RELEASE", "true")
     download, browser = Mock(), Mock()
-    monkeypatch.setattr("ledfx.updates._download", download)
+    monkeypatch.setattr("ledfx.updates.download_from_github", download)
     monkeypatch.setattr(webbrowser, "get", lambda: browser)
     icon = tray_without_display
     core = _core_with_tray_menu(icon)
@@ -596,7 +598,7 @@ def test_with_the_check_turned_off_only_the_tray_menu_checks(
 ) -> None:
     monkeypatch.setenv("IS_RELEASE", "true")
     download = Mock(side_effect=OSError("no network"))
-    monkeypatch.setattr("ledfx.updates._download", download)
+    monkeypatch.setattr("ledfx.updates.download_from_github", download)
     core = _core_with_tray_menu(tray_without_display)
     core.config.check_for_updates = False
     try:

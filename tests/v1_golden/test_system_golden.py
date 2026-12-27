@@ -212,7 +212,7 @@ async def test_v1_updates_are_unchanged(
 ) -> None:
     monkeypatch.setenv("IS_RELEASE", "true")
     download = MagicMock(side_effect=[UPDATE_ANSWERS[name]])
-    monkeypatch.setattr("ledfx.updates._download", download)
+    monkeypatch.setattr("ledfx.updates.download_from_github", download)
     await check_scenario(ledfx, name, [("GET", UPDATES, None)])
 
 
@@ -220,7 +220,7 @@ async def test_v1_updates_are_unchanged_in_a_build_that_is_no_release(
     ledfx: MagicMock, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     download = MagicMock()
-    monkeypatch.setattr("ledfx.updates._download", download)
+    monkeypatch.setattr("ledfx.updates.download_from_github", download)
     await check_scenario(ledfx, "updates_no_release", [("GET", UPDATES, None)])
     download.assert_not_called()
 

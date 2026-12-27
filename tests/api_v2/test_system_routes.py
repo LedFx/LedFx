@@ -313,7 +313,7 @@ def github(monkeypatch: pytest.MonkeyPatch) -> MagicMock:
     """What GitHub answers: a release of three days ago, once with_latest() named it."""
     monkeypatch.setenv("IS_RELEASE", "true")
     download = MagicMock(side_effect=OSError("no network"))
-    monkeypatch.setattr("ledfx.updates._download", download)
+    monkeypatch.setattr("ledfx.updates.download_from_github", download)
     return download
 
 

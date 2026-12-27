@@ -490,7 +490,7 @@ async def test_with_offline_a_client_that_looks_for_updates_asks_nobody(
     """The UI asks when it opens (#1738)."""
     monkeypatch.setenv("IS_RELEASE", "true")
     download = MagicMock()
-    monkeypatch.setattr("ledfx.updates._download", download)
+    monkeypatch.setattr("ledfx.updates.download_from_github", download)
     core = fake_ledfx()
     core.offline_mode = True
     _, reply = await call_v1(CheckLedFxUpdatesEndPoint(core), "GET", None)
@@ -503,7 +503,7 @@ async def test_with_the_check_turned_off_a_client_that_looks_for_updates_asks_no
 ) -> None:
     monkeypatch.setenv("IS_RELEASE", "true")
     download = MagicMock()
-    monkeypatch.setattr("ledfx.updates._download", download)
+    monkeypatch.setattr("ledfx.updates.download_from_github", download)
     core = fake_ledfx({"check_for_updates": False})
     _, reply = await call_v1(CheckLedFxUpdatesEndPoint(core), "GET", None)
     assert v1_reason(reply) == (

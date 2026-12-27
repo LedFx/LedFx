@@ -14,9 +14,10 @@ from unittest.mock import MagicMock
 import pytest
 from typing_extensions import override
 
-from ledfx import updates
+from ledfx import signed_update, updates
 from ledfx.events import Event, Events, Resource, ResourceChangedEvent
 from ledfx.loop_thread import on_loop_thread
+from ledfx.update_list import UpdateSource
 from ledfx.updates import (
     INSTALLED_OTHERWISE,
     NOT_WHILE_OFFLINE,
@@ -111,7 +112,7 @@ ANSWER = {
 def with_answer(monkeypatch: pytest.MonkeyPatch, answer: object) -> None:
     monkeypatch.setenv("IS_RELEASE", "true")
     download = MagicMock(return_value=json.dumps(answer).encode())
-    monkeypatch.setattr(updates, "_download", download)
+    monkeypatch.setattr(updates, "download_from_github", download)
 
 
 @pytest.mark.parametrize(
@@ -257,9 +258,9 @@ def test_no_answer_holds_a_look_up(
     status: str,
 ) -> None:
     """The longest notes fit. What never ends has a limit in time and in size."""
-    monkeypatch.setattr(updates, "ANSWER_SECONDS", 1)
-    port = server.server_address[1]
-    monkeypatch.setattr(updates, "_LATEST_RELEASE", f"http://127.0.0.1:{port}/{path}")
+    monkeypatch.setattr(signed_update, "LIST_SECONDS", 1)
+    source = UpdateSource(f"http://127.0.0.1:{server.server_port}/{path}", "", {})
+    monkeypatch.setattr(updates, "update_source", lambda: source)
     started = time.monotonic()
     assert check_for_update(offline=False, turned_on=True).status == status
     assert time.monotonic() - started < 5
