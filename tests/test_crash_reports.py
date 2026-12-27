@@ -26,6 +26,7 @@ from ledfx.api.schema import SchemaEndpoint
 from ledfx.configuration.migrations import CURRENT_SCHEMA_VERSION
 from ledfx.configuration.models import RESTART_FIELDS, LedFxConfig
 from ledfx.configuration.schema import export_schema
+from ledfx.configuration.store import ConfigStore
 from ledfx.core import LedFxCore
 from ledfx.crash_reports import (
     example_report,
@@ -516,6 +517,30 @@ def test_only_a_no_counts_when_the_config_can_not_be_saved(
     assert left_by_the_setup.exists() is stays
     fail(RuntimeError("boom"))
     assert sent == []
+
+
+def test_a_no_waits_until_it_is_written(
+    make_core: Callable[..., LedFxCore],
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """As on a full disk: config.json still says yes, and the next start reads it."""
+    files = [
+        tmp_path / "crash-reports-answer.txt",
+        tmp_path / "check-for-updates-answer.txt",
+    ]
+    for left_by_the_setup in files:
+        left_by_the_setup.write_text("no")
+    yes = {"crash_reports": True, "check_for_updates": True}
+    with monkeypatch.context() as full_disk:
+        full_disk.setattr(ConfigStore, "_write", MagicMock(side_effect=OSError))
+        core = make_core({"schema_version": CURRENT_SCHEMA_VERSION, **yes})
+    assert core.config.crash_reports is core.config.check_for_updates is False
+    assert all(left_by_the_setup.exists() for left_by_the_setup in files)
+
+    core = make_core()
+    assert core.config.crash_reports is core.config.check_for_updates is False
+    assert not any(left_by_the_setup.exists() for left_by_the_setup in files)
 
 
 def test_the_command_line_has_the_last_word_over_the_setup(

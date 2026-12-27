@@ -75,6 +75,7 @@ from ledfx.settings import Settings
 from ledfx.setup_answers import (
     CHECK_FOR_UPDATES_FILE,
     CRASH_REPORTS_FILE,
+    delete_answers_of_setup,
     take_answer_of_setup,
 )
 from ledfx.signal_handlers import InstalledSignalHandler, RunOnLoop, restore_all
@@ -254,19 +255,21 @@ class LedFxCore:
             self.config_dir,
             can_be_stored=self.config_store.error is None,
         )
-        # Both files are taken in any case, so that neither counts at a later start.
+        # Both files are read in any case, so that neither counts at a later start.
         about_reports = answer_of_setup(CRASH_REPORTS_FILE)
         about_updates = answer_of_setup(CHECK_FOR_UPDATES_FILE)
         if crash_reports is None:
             crash_reports = about_reports
         if check_for_updates is None:
             check_for_updates = about_updates
+        if crash_reports is None and check_for_updates is None:
+            return
         if crash_reports is not None:
             self.config.crash_reports = crash_reports
-            self.config_store.request_save()
         if check_for_updates is not None:
             self.config.check_for_updates = check_for_updates
-            self.config_store.request_save()
+        if self.config_store.save_now():
+            delete_answers_of_setup(self.config_dir)
 
     def handle_base_configuration_update(self, event):
         """

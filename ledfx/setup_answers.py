@@ -15,9 +15,10 @@ def take_answer_of_setup(
 ) -> bool | None:
     """The "yes" or "no" in this file of the setup. None without an answer.
 
-    It counts once: the file is deleted. A yes that can't be deleted, or can't be
-    stored (can_be_stored), is no answer, as it could undo a later no. A no counts
-    in any case, and its file stays until the no can be stored."""
+    It counts once. The file of a yes is deleted here: a yes that can't be deleted,
+    or can't be stored (can_be_stored), is no answer, as it could undo a later no. A
+    no counts in any case. Its file stays, for delete_answers_of_setup once the no
+    is stored."""
     path = os.path.join(config_dir, file_name)
     try:
         with open(path, encoding="ascii", errors="replace") as file:
@@ -27,13 +28,24 @@ def take_answer_of_setup(
     except OSError as error:
         _LOGGER.warning("Could not read the setup's answer: %s", error)
         return None
-    if said == "no" and not can_be_stored:
+    if said == "no":
         return False
+    is_deleted = _delete(path)
+    return True if said == "yes" and is_deleted and can_be_stored else None
+
+
+def delete_answers_of_setup(config_dir: str) -> None:
+    """Now that config.json has them."""
+    for file_name in (CRASH_REPORTS_FILE, CHECK_FOR_UPDATES_FILE):
+        _delete(os.path.join(config_dir, file_name))
+
+
+def _delete(path: str) -> bool:
     try:
         os.remove(path)
+    except FileNotFoundError:
+        pass
     except OSError as error:
         _LOGGER.warning("Could not delete the setup's answer: %s", error)
-        can_be_stored = False
-    if said == "yes" and can_be_stored:
-        return True
-    return False if said == "no" else None
+        return False
+    return True
