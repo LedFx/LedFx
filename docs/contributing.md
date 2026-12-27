@@ -15,6 +15,8 @@ want to mend it yourself? [Report it](howto/report.md), or, if somebody could do
 - Open an issue first, unless the change is small and plainly right. You can also ask in
   [#dev_chat on Discord](https://discord.com/channels/469985374052286474/469985374601084958).
 - Put fixes that belong together in one pull request, rather than many tiny ones.
+- You can have two pull requests open at a time, drafts included. GitHub refuses a third until one is merged
+  or closed. Regular contributors have no such limit.
 - Leave out changes of whitespace or looks alone, unless they are part of something larger.
 - Never bring in hidden or bidirectional Unicode characters.
 
