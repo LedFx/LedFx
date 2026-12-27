@@ -515,12 +515,14 @@ async def test_a_part_shows_what_nobody_sees_in_the_mix(
     assert {header[-1]: rgb for header, rgb in frames}[2] == bytes([0, 0, 255]) * 64
 
 
+@pytest.mark.parametrize("grouping", [2, 3])
 async def test_a_part_has_as_many_pixels_as_the_light(
-    live: LiveClient, v2_client: Client
+    live: LiveClient, v2_client: Client, grouping: int
 ) -> None:
+    """Also when a group of LEDs goes beyond the end of a row."""
     core = core_of(v2_client)
     virtual = core.virtuals.get_or_raise(MATRIX)
-    core.virtuals.set_config(MATRIX, replace_model(virtual.config, grouping=2))
+    core.virtuals.set_config(MATRIX, replace_model(virtual.config, grouping=grouping))
     draw(core)
     sizes = []
     for ask_id, part in enumerate((None, "mask"), 1):

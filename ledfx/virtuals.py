@@ -1432,7 +1432,10 @@ class Virtual:
 
     def _pixels_of_part(self, picture: "Image.Image") -> tuple[NDArray[np.uint8], int]:
         """Its pixels, row by row, as many as the light shows, and how many rows."""
-        pixels = np.array(picture.convert("RGB")).reshape(-1, 3)
+        drawn = np.array(picture.convert("RGB")).reshape(-1, 3)
+        # The last row can be missing, if it isn't whole. The light is black there.
+        missing = max(self.effective_pixel_count - len(drawn), 0)
+        pixels = np.pad(drawn, ((0, missing), (0, 0)))
         return self._effective_to_physical_pixels(pixels), picture.height
 
     def _pictures_of_parts(self) -> "Mapping[str, Image.Image]":
