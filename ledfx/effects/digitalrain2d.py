@@ -3,6 +3,8 @@ import random
 from typing import Annotated
 
 import numpy as np
+from numpy.typing import NDArray
+from PIL import Image
 from pydantic import Field
 
 from ledfx.configuration.fields import CoercedFloat, CoercedInt, Gradient, InForms
@@ -14,100 +16,12 @@ from ledfx.effects.twod import Twod
 _LOGGER = logging.getLogger(__name__)
 
 
-class Line:
-    """
-    The Line class represents a line in the digital rain effect.
-
-    Attributes:
-        nx (float): The normalized x-coordinate of the line.
-        ny (float): The normalized y-coordinate of the line.
-        color (nparray): The color of the line in RGB format
-        speed (float): speed modifier from normal
-        tail (float): The length of the line's tail.
-        offset (float): The offset of the beat pulse
-        impulse_index (int): The index into the bass, mid, high array.
-
-    Methods:
-        update(run_seconds: float, passed: float, tail: float, impulse: list): Updates the line's position.
-        draw(draw, image, width, beat_osc): Draws the line on the image.
-    """
-
-    def __init__(self, nx, color, offset, speed, fade_multipliers, line_width, segment):
-        self.nx = nx
-        self.ny = 0
-        self.color = color
-        # per line modifyer on speed, norm 1.0
-        self.speed = speed
-        self.tail = 0.5
-        self.offset = offset
-        self.impulse_index = int(offset * 3)
-        self.fade_multipliers = fade_multipliers
-        self.num_segments = len(fade_multipliers)
-        self.line_width = line_width
-        self.segment = segment
-
-    def update(self, run_seconds, passed, tail, impulse):
-        ###
-        # Update the line's position
-        #
-        # Args:
-        #   run_seconds (float): The number of seconds for a line to run from top to bottom.
-        #   passed (float): The number of seconds since the last update.
-        #   tail (float): The length of the line's tail.
-        #   impulse (list): The impulse array from the audio data.
-        #
-        # Returns:
-        #   bool: True if the line is still visible, False otherwise.
-        ###
-
-        # calculate how much to move
-        movement = passed / run_seconds * (1 + impulse[self.impulse_index])
-        self.tail = tail
-        # adjust for the code lines own speed
-        self.ny += movement * self.speed
-        return self.ny <= (1 + self.tail)
-
-    def draw(self, draw, image, beat_osc):
-        ###
-        # Draw the line on the image
-        #
-        # Args:
-        #   draw: The ImageDraw object to draw on.
-        #   image: The image to draw on.
-        #   beat_osc: The beat oscillator value.
-        ###
-
-        x = int(self.nx * image.width)
-        y = int(self.ny * image.height)
-
-        # Only render tail if segment > 0 (guards against degenerate geometry)
-        if self.segment > 0:
-            for i in range(self.num_segments):
-                y_start = int(y - (self.line_width - 1) - self.segment * i)
-                y_end = int(y_start - self.segment)
-
-                # Use pre-calculated fade and convert once
-                faded_color = (self.color * self.fade_multipliers[i]).astype(np.uint8)
-
-                draw.line(
-                    (x, y_start, x, y_end),
-                    width=self.line_width,
-                    fill=tuple(faded_color),
-                )
-
-        beat_roll = beat_osc + self.offset
-        beat_roll = beat_roll - np.floor(beat_roll)
-
-        # Pre-calculate white color with beat
-        head_color = (
-            np.array([255, 255, 255], dtype=np.float32) * (0.5 + beat_roll * 0.5)
-        ).astype(np.uint8)
-
-        draw.line(
-            (x, y, x, int(y - (self.line_width - 1))),
-            width=self.line_width,
-            fill=tuple(head_color),
-        )
+# The columns of DigitalRain2d.lines, a row for each line: how far across and down the
+# matrix its head is (0 to 1), its speed (1 is the fastest), a number of its own from 0
+# to 1 (for when in the beat its head is bright, and which sound pushes it), and the
+# red, green and blue of its tail.
+ACROSS, DOWN, SPEED, OFFSET = range(4)
+COLOR = slice(4, 7)
 
 
 class DigitalRain2d(Twod, GradientEffect):
@@ -209,9 +123,9 @@ class DigitalRain2d(Twod, GradientEffect):
     def __init__(self, ledfx, config):
         super().__init__(ledfx, config)
         self.bar = 0
-        self.lines = []
+        self.lines = np.empty((0, 7))
         self.beat_osc = 0.0
-        self.impulse = [0, 0, 0]
+        self.impulse = [0.0, 0.0, 0.0]
 
     def config_updated(self, config):
         super().config_updated(config)
@@ -254,10 +168,42 @@ class DigitalRain2d(Twod, GradientEffect):
         self.tail_pixels = tail_length - self.line_width
 
         # Calculate segment size for tail rendering (guard against degenerate geometry)
-        if self.tail_pixels > 0:
-            self.segment = self.tail_pixels / num_segments
-        else:
-            self.segment = 0  # Skip tail rendering when tail is too short
+        self.segment = max(0, self.tail_pixels) / num_segments
+        self._make_shapes()
+        # The picture, each LED as one number of 32 bits. LEDs beside the matrix go
+        # into the row after the last.
+        self._leds = np.empty((self.r_height + 1, self.r_width), np.uint32)
+
+    def _make_shapes(self) -> None:
+        """Work out once what a line looks like: that depends only on the row of its
+        head. From as many rows on as a line is long, it looks the same in each.
+
+        _steps: which step of the tail is 0, 1, 2... LEDs above the head. The number
+        after the last step stands for the head.
+        _lengths: how many LEDs of the line are on the matrix.
+        _dots: the step of the single LED in the top row of a wide line, or -1."""
+        head = len(self.fade_multipliers)
+        above_head = self.line_width - 1
+        longest = above_head + int(np.ceil(self.segment * head)) + 2
+        y = np.arange(longest + 1)[:, None]  # the row of the head
+        row = y - np.arange(longest)
+        steps = np.full(row.shape, head)
+        lengths = np.minimum(y, above_head) + 1
+        dots = np.full(y.shape, -1)
+        if self.segment > 0:
+            for i in range(head):
+                # Cut towards 0: what is above the matrix can still reach its top row.
+                start = np.trunc(y - above_head - self.segment * i)
+                end = np.trunc(start - self.segment)
+                # A step without length is one LED, however wide the line is.
+                is_dot = (start == end) & (self.line_width > 1)
+                dots[is_dot & (start == 0)] = i
+                steps[~is_dot & (end <= row) & (row <= start)] = i
+                ends = np.where(is_dot | (start < 0), 0, y - np.maximum(end, 0) + 1)
+                lengths = np.maximum(lengths, ends.astype(int))
+        steps[row >= y - above_head] = head
+        dots[y <= above_head] = -1  # the head covers it
+        self._steps, self._lengths, self._dots = steps, lengths[:, 0], dots[:, 0]
 
     def audio_data_updated(self, data):
         # Grab your audio input here, such as bar oscillator
@@ -285,19 +231,10 @@ class DigitalRain2d(Twod, GradientEffect):
         ###
 
         if len(self.lines) < self.count:
-            line_random = random.random()
-            color = self.get_gradient_color(line_random)
-            self.lines.append(
-                Line(
-                    random.random(),
-                    color,
-                    line_random,
-                    0.1 + line_random * 0.9,
-                    self.fade_multipliers,
-                    self.line_width,
-                    self.segment,
-                )
-            )
+            offset = random.random()
+            color = self.get_gradient_color(offset)
+            line = [random.random(), 0.0, 0.1 + offset * 0.9, offset, *color]
+            self.lines = np.vstack([self.lines, line])
 
     def draw(self):
         if self.test:
@@ -308,13 +245,64 @@ class DigitalRain2d(Twod, GradientEffect):
             self.last_added -= 1.0 / self.add_speed
             self.add_line()
 
-        # Filter out dead lines in one pass instead of removing during iteration
-        self.lines = [
-            line
-            for line in self.lines
-            if line.update(self.run_seconds, self.passed, self.tail, self.impulse)
-        ]
+        # Move the lines, and drop those that have left the matrix with their tail
+        lines = self.lines
+        impulse = np.array(self.impulse)[(lines[:, OFFSET] * 3).astype(int)]
+        lines[:, DOWN] += (
+            self.passed / self.run_seconds * (1 + impulse) * lines[:, SPEED]
+        )
+        self.lines = lines[lines[:, DOWN] <= 1 + self.tail]
 
-        # Draw all remaining lines
-        for line in self.lines:
-            line.draw(self.m_draw, self.matrix, self.beat_osc)
+        if len(self.lines):
+            self._draw_lines()
+
+    def _draw_lines(self) -> None:
+        """All lines in a few calls: Pillow would need one for each step of each tail,
+        some 2,000 on a matrix of 128x128."""
+        width, height = self.matrix.size
+        leds = self._leds
+        leds.fill(0)
+        if self.matrix.getbbox():  # a background color, or the test picture
+            shown = np.asarray(self.matrix.convert("RGBX"))
+            leds[:height] = shown.view(np.uint32)[:, :, 0]
+
+        x = (self.lines[:, ACROSS] * width).astype(int)
+        y = (self.lines[:, DOWN] * height).astype(int)
+        shapes = np.minimum(y, len(self._steps) - 1)
+        colors = self._colors_of(self._steps[shapes])
+        lengths = self._lengths[shapes]
+        if self.line_width == 1:
+            above = np.arange(colors.shape[1])
+            rows = y[:, None] - above
+            outside = (above >= lengths[:, None]) | (rows >= height)
+            places = np.where(outside, height * width, rows * width + x[:, None])
+            # Of several lines on an LED, the last one stays.
+            leds.reshape(-1)[places.reshape(-1)] = colors.reshape(-1)
+        else:
+            lefts = x - self.line_width // 2
+            tops = y - lengths + 1
+            dots = self._dots[shapes]
+            dot_colors = self._colors_of(np.maximum(dots, 0)[:, None])
+            for i, (left, top) in enumerate(zip(lefts, tops, strict=True)):
+                part = leds[top : y[i] + 1, max(left, 0) : left + self.line_width]
+                part[:] = colors[i, lengths[i] - 1 :: -1, None][: len(part)]
+                if dots[i] >= 0:
+                    leds[0, x[i]] = dot_colors[i, 0]
+
+        self.matrix = Image.frombytes(
+            "RGB", (width, height), leds[:height], "raw", "RGBX"
+        )
+
+    def _colors_of(self, steps: NDArray[np.intp]) -> NDArray[np.uint32]:
+        """The color of these steps of the tail, in a row for each line."""
+        beat = self.beat_osc + self.lines[:, OFFSET]
+        beat -= np.floor(beat)
+        count, head = len(self.lines), len(self.fade_multipliers)
+        colors = np.zeros((count, head + 1, 4), np.uint8)
+        colors[:, :head, :3] = (
+            self.lines[:, None, COLOR] * self.fade_multipliers[:, None]
+        )
+        # The head is white, and brighter with the beat.
+        colors[:, head, :3] = (255 * (0.5 + beat * 0.5))[:, None]
+        of_line = np.arange(count)[:, None]
+        return colors.view(np.uint32)[of_line, steps, 0]
