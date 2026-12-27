@@ -30,6 +30,8 @@ Functions
 ---------
 """
 
+from collections.abc import Sequence
+
 import numpy as np
 
 
@@ -114,6 +116,35 @@ def melfrequencies_mel_filterbank(num_bands, freq_min, freq_max, num_fft_bands):
     return center_frequencies_mel, lower_edges_mel, upper_edges_mel
 
 
+def _build_triangular_melmat(
+    lower_edges_hz: np.ndarray | Sequence[float],
+    center_frequencies_hz: np.ndarray,
+    upper_edges_hz: np.ndarray | Sequence[float],
+    num_fft_bands: int,
+    sample_rate: float,
+) -> tuple[np.ndarray, np.ndarray]:
+    """Build a triangular filterbank matrix and its FFT frequency bins."""
+    # Compute the array of FFT frequency bins
+    freqs = np.linspace(0.0, sample_rate / 2.0, num_fft_bands)
+
+    # Initialize the Mel filterbank matrix with zeros
+    melmat = np.zeros((len(center_frequencies_hz), num_fft_bands))
+
+    # Iterate through each Mel band and compute the corresponding filter coefficients
+    for imelband, (lower, center, upper) in enumerate(
+        zip(lower_edges_hz, center_frequencies_hz, upper_edges_hz)
+    ):
+        # Compute the left slope of the triangular filter for this Mel band
+        left_slope = (freqs >= lower) & (freqs <= center)
+        melmat[imelband, left_slope] = (freqs[left_slope] - lower) / (center - lower)
+
+        # Compute the right slope of the triangular filter for this Mel band
+        right_slope = (freqs >= center) & (freqs <= upper)
+        melmat[imelband, right_slope] = (upper - freqs[right_slope]) / (upper - center)
+
+    return melmat, freqs
+
+
 def compute_melmat(
     num_mel_bands=12,
     freq_min=64,
@@ -160,24 +191,13 @@ def compute_melmat(
     lower_edges_hz = mel_to_hertz(lower_edges_mel)
     upper_edges_hz = mel_to_hertz(upper_edges_mel)
 
-    # Compute the array of FFT frequency bins
-    freqs = np.linspace(0.0, sample_rate / 2.0, num_fft_bands)
-
-    # Initialize the Mel filterbank matrix with zeros
-    melmat = np.zeros((num_mel_bands, num_fft_bands))
-
-    # Iterate through each Mel band and compute the corresponding filter coefficients
-    for imelband, (center, lower, upper) in enumerate(
-        zip(center_frequencies_hz, lower_edges_hz, upper_edges_hz)
-    ):
-        # Compute the left slope of the triangular filter for this Mel band
-        left_slope = (freqs >= lower) & (freqs <= center)
-        melmat[imelband, left_slope] = (freqs[left_slope] - lower) / (center - lower)
-
-        # Compute the right slope of the triangular filter for this Mel band
-        right_slope = (freqs >= center) & (freqs <= upper)
-        melmat[imelband, right_slope] = (upper - freqs[right_slope]) / (upper - center)
-
+    melmat, freqs = _build_triangular_melmat(
+        lower_edges_hz,
+        center_frequencies_hz,
+        upper_edges_hz,
+        num_fft_bands,
+        sample_rate,
+    )
     return (melmat, center_frequencies_hz, freqs)
 
 
@@ -197,25 +217,14 @@ def compute_melmat_from_range(
         tuple: A tuple containing the Mel filterbank matrix, center frequencies, and FFT frequencies.
     """
 
-    # Initialize the Mel filterbank matrix with zeros
-    melmat = np.zeros((len(lower_edges_hz), num_fft_bands))
-
-    # Compute the array of FFT frequency bins
-    freqs = np.linspace(0.0, sample_rate / 2.0, num_fft_bands)
-
     # Compute the center frequencies for each Mel band
     center_frequencies_hz = np.mean([lower_edges_hz, upper_edges_hz], axis=0)
 
-    # Iterate through each Mel band and compute the corresponding filter coefficients
-    for imelband, (lower, center, upper) in enumerate(
-        zip(lower_edges_hz, center_frequencies_hz, upper_edges_hz)
-    ):
-        # Compute the left slope of the triangular filter for this Mel band
-        left_slope = (freqs >= lower) & (freqs <= center)
-        melmat[imelband, left_slope] = (freqs[left_slope] - lower) / (center - lower)
-
-        # Compute the right slope of the triangular filter for this Mel band
-        right_slope = (freqs >= center) & (freqs <= upper)
-        melmat[imelband, right_slope] = (upper - freqs[right_slope]) / (upper - center)
-
+    melmat, freqs = _build_triangular_melmat(
+        lower_edges_hz,
+        center_frequencies_hz,
+        upper_edges_hz,
+        num_fft_bands,
+        sample_rate,
+    )
     return (melmat, center_frequencies_hz, freqs)

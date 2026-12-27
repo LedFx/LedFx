@@ -560,3 +560,27 @@ def test_an_opaque_alpha_channel_changes_nothing() -> None:
     assert with_alpha["led_safe"] == without["led_safe"]
     assert with_alpha["led_punchy"] == without["led_punchy"]
     assert with_alpha["led_max"] == without["led_max"]
+
+
+def test_punchy_and_max_variants_apply_expected_led_correction() -> None:
+    """Punchy and max variants transform both background and accent colors via
+    apply_led_correction while preserving the stop structure."""
+    # 70% dark navy background, 30% muted coral accent -> interleaved pattern
+    img = Image.new("RGB", (100, 100), color=(20, 30, 80))
+    img.paste((200, 100, 60), (0, 70, 100, 100))
+
+    result = extract_gradient_metadata(img)
+    assert result["metadata"]["pattern"] == "interleaved"
+
+    for variant_key, mode in (("led_punchy", "punchy"), ("led_max", "max")):
+        expected_bg = ",".join(
+            str(v) for v in apply_led_correction([20, 30, 80], mode=mode)
+        )
+        expected_accent = ",".join(
+            str(v) for v in apply_led_correction([200, 100, 60], mode=mode)
+        )
+        assert css_colors(result[variant_key]["gradient"]) == {
+            expected_bg,
+            expected_accent,
+        }
+    assert result["led_punchy"]["gradient"] != result["led_max"]["gradient"]
