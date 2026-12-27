@@ -5863,6 +5863,8 @@ class VirtualManager:
         only for a while, or for an effect that a restart forgets, stay as they
         are."""
         for virtual in self.values():
+            if virtual.off_because is None:
+                continue
             entry = virtual.entry
             if (
                 virtual.active
@@ -5878,14 +5880,11 @@ class VirtualManager:
     def _off_for_a_stored_light(self, virtual: Virtual) -> bool:
         """Whether another light with a stored effect has virtual's place: either
         the one that put it out, or one that took those pixels since."""
-        if virtual.off_because is not None:
-            off_because = self.lasting_off_because(virtual.id)
-            if off_because is not None:
-                shown_instead = self.lasting_effect(
-                    VirtualId(off_because.by_virtual_id)
-                )
-                if shown_instead is not None and not shown_instead.runs_unstored:
-                    return True
+        off_because = self.lasting_off_because(virtual.id)
+        if off_because is not None:
+            shown_instead = self.lasting_effect(VirtualId(off_because.by_virtual_id))
+            if shown_instead is not None and not shown_instead.runs_unstored:
+                return True
         return any(
             self._runs_stored(other) for other in self.running_in_the_way_of(virtual)
         )

@@ -472,3 +472,17 @@ def test_another_part_starts_after_a_cover_put_out_the_group(
     restart(ledfx)
 
     assert lit(ledfx) == {RIGHT}
+
+
+def test_a_light_switched_off_by_hand_is_left_alone(ledfx: MagicMock) -> None:
+    """Starting another light on its LEDs does not alter a light already off by hand."""
+    start(ledfx, LAST_GROUP)
+    ledfx.virtuals.set_active(LAST_GROUP, False)
+    assert ledfx.virtuals.get_or_raise(LAST_GROUP).off_because is None
+
+    start(ledfx, FIRST_GROUP)
+
+    assert ledfx.virtuals.get_or_raise(LAST_GROUP).off_because is None
+    assert ledfx.virtuals.get_or_raise(LAST_GROUP).entry.active is False
+    restart(ledfx)
+    assert lit(ledfx) == {FIRST_GROUP}
