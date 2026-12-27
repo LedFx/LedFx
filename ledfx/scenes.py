@@ -10,10 +10,19 @@ from typing import TYPE_CHECKING
 from pydantic import ValidationError
 
 from ledfx.configuration.fields import EnumSource, LiveIds, SceneId, VirtualId
-from ledfx.configuration.models import Scene, SceneVirtual, replace_model
+from ledfx.configuration.models import (
+    EffectPart,
+    Scene,
+    SceneVirtual,
+    effects_in,
+    replace_model,
+)
 from ledfx.configuration.presets import (
-    filter_config_for_comparison,
-    resolve_preset,
+    Look,
+    PresetSettings,
+    find_preset,
+    look_of_running,
+    looks_as,
 )
 from ledfx.errors import (
     Conflict,
@@ -46,7 +55,7 @@ from ledfx.utils import generate_default_config
 if TYPE_CHECKING:
     from ledfx.core import LedFxCore
     from ledfx.effect_builder.saved_type import EffectChange
-    from ledfx.preset_manager import DrawnPresets
+    from ledfx.preset_manager import DrawnPresets, PartsMadeOf
     from ledfx.usage import UsesIt
     from ledfx.virtuals import Virtual
 
@@ -145,17 +154,18 @@ class StartedEffect:
     somebody works out with it holds that long."""
 
     # What it follows from: the entry's own, and its effect type's presets.
-    stored: tuple[str | None, dict[str, object] | None]
+    stored: tuple[str | None, dict[str, object] | None, "PartsMadeOf"]
     presets: "DrawnPresets"
 
     settings: Mapping[str, object]
-    # Every setting that counts, as it is drawn, for a comparison.
-    drawn: dict[str, object]
+    # None: those that the light has. See PresetSettings.
+    parts: Mapping[str, EffectPart] | None
+    look: Look
 
     @cached_property
     def matching_preset_id(self) -> str | None:
         """The first preset with these settings."""
-        shown = self.presets.shown_by(self.drawn)
+        shown = self.presets.shown_by(self.look)
         return shown[0].id if shown else None
 
 
@@ -167,16 +177,14 @@ class _Now:
         self.presets_of = cache(ledfx.presets.drawn)
         # It looks at the pixels of every virtual.
         self.paused_by = cache(ledfx.virtuals.paused_by)
-        self._settings_on: dict[str, dict[str, object]] = {}
+        self._look_of: dict[str, Look] = {}
 
-    def settings_on(self, virtual: "Virtual") -> dict[str, object]:
-        """Those of the effect that runs, for a comparison."""
-        settings = self._settings_on.get(virtual.id)
-        if settings is None:
-            config = getattr(virtual.active_effect, "config", None)
-            settings = filter_config_for_comparison(config)
-            self._settings_on[virtual.id] = settings
-        return settings
+    def look_of(self, virtual: "Virtual") -> Look:
+        """What its effect looks like, for a comparison."""
+        look = self._look_of.get(virtual.id)
+        if look is None:
+            look = self._look_of[virtual.id] = look_of_running(virtual.active_effect)
+        return look
 
 
 class SceneManager:
@@ -271,7 +279,7 @@ class SceneManager:
 
     def snapshot_virtuals(self) -> dict[str, SceneVirtual]:
         """What every virtual runs now, as scene entries by virtual id: the
-        effect's type and config, or an empty entry when nothing runs.
+        effect's type, config and parts, or an empty entry when nothing runs.
 
         v1-compat: v2 saves current_look."""
         return {
@@ -299,8 +307,12 @@ class SceneManager:
         effect = self._ledfx.virtuals.lasting_effect(virtual_id)
         if effect is None:
             return SceneVirtual(action="stop")
+        stored = effect.to_store()
         return SceneVirtual(
-            action="activate", type=effect.type, config=effect.config.as_dict()
+            action="activate",
+            type=stored.type,
+            config=stored.config,
+            parts=stored.parts,
         )
 
     def take_snapshot(
@@ -336,7 +348,8 @@ class SceneManager:
         effect = virtual.running_effect
         if effect is None:
             return SceneVirtual()
-        return SceneVirtual(type=effect.type, config=effect.stored_config.as_dict())
+        stored = effect.to_store()
+        return SceneVirtual(type=stored.type, config=stored.config, parts=stored.parts)
 
     def activate_in(self, scene_id: str, delay: float) -> None:
         """Activate a scene after delay seconds, replacing any pending one."""
@@ -472,9 +485,8 @@ class SceneManager:
             virtuals.clear_effect(virtual_id, store=persist)
 
         elif action == "forceblack":
-            self._start(
-                virtual_id, "single_color", {"color": "#000000"}, persist=persist
-            )
+            black = PresetSettings({"color": "#000000"}, None)
+            self._start(virtual_id, "single_color", black, persist=persist)
 
         elif action == "activate":
             # The type is required for both preset and explicit config
@@ -489,17 +501,17 @@ class SceneManager:
             if not self._ledfx.effects.knows(effect_type):
                 raise Invalid(unknown_type("effect", effect_type))
 
-            effect_config = self._activate_settings(
+            settings = self._activate_settings(
                 effect_type, virtual_config, warn_if_preset_is_gone=True
             )
-            if effect_config is None:
+            if settings is None:
                 raise Invalid(
                     Message(
                         "scene_entry_without_settings",
                         "The scene has neither settings nor a preset for this light.",
                     )
                 )
-            self._start(virtual_id, effect_type, effect_config, persist=persist)
+            self._start(virtual_id, effect_type, settings, persist=persist)
 
         # "ignore" and unknown actions leave the virtual unchanged
 
@@ -507,32 +519,38 @@ class SceneManager:
         self,
         virtual_id: VirtualId,
         effect_type: str,
-        effect_config: Mapping[str, object],
+        settings: PresetSettings,
         *,
         persist: bool = True,
     ) -> None:
         try:
-            config = self._ledfx.effects.validate_config(effect_type, effect_config)
+            config = self._ledfx.effects.validate_config(effect_type, settings.config)
         except ValidationError as err:
             raise Invalid(_refused_settings(err)) from err
         self._ledfx.virtuals.set_effect(
-            virtual_id, effect_type, config, fallback=None, store=persist
+            virtual_id,
+            effect_type,
+            config,
+            parts=settings.parts,
+            fallback=None,
+            store=persist,
         )
 
-    def settings_started_by(self, entry: SceneVirtual) -> Mapping[str, object] | None:
-        """The settings that activating the scene gives entry's effect. None
+    def settings_started_by(self, entry: SceneVirtual) -> PresetSettings | None:
+        """The settings and parts that activating the scene gives entry's effect. None
         when entry starts nothing. An effect type that is gone keeps those
         stored."""
         if entry.type is None or scene_action(entry) != "activate":
             return None
         if not self._ledfx.effects.knows(entry.type):
-            return entry.config or {}
+            return PresetSettings(entry.config or {}, entry.parts)
         settings = self._activate_settings(
             entry.type, entry, warn_if_preset_is_gone=False
         )
         if settings is None:
             return None
-        return self._ledfx.effects.fitting(entry.type, settings)
+        fitting = self._ledfx.effects.fitting(entry.type, settings.config)
+        return PresetSettings(dict(fitting), settings.parts)
 
     def started_effect(
         self,
@@ -552,21 +570,26 @@ class SceneManager:
         presets = (presets_of or self._ledfx.presets.drawn)(entry.type)
         started = self._started.setdefault(scene_id, {})
         known = started.get(virtual_id)
+        parts_made_of = self._ledfx.presets.parts_made_of(entry.parts)
         if (
             known is not None
             and known.presets is presets
-            and known.stored == (entry.preset, entry.config)
+            and known.stored == (entry.preset, entry.config, parts_made_of)
         ):
             return known
         settings = self.settings_started_by(entry)
         if settings is None:
             return None
-        drawn = self._ledfx.presets.every_setting(entry.type, settings)
         now = started[virtual_id] = StartedEffect(
-            stored=(entry.preset, None if entry.config is None else dict(entry.config)),
+            stored=(
+                entry.preset,
+                None if entry.config is None else dict(entry.config),
+                parts_made_of,
+            ),
             presets=presets,
-            settings=settings,
-            drawn=filter_config_for_comparison(drawn),
+            settings=settings.config,
+            parts=settings.parts,
+            look=self._ledfx.presets.look(entry.type, settings.config, settings.parts),
         )
         return now
 
@@ -576,15 +599,17 @@ class SceneManager:
         virtual_config: SceneVirtual,
         *,
         warn_if_preset_is_gone: bool,
-    ) -> Mapping[str, object] | None:
-        """The settings an activate entry gives its effect: its preset's when
-        it names one, else its own config (None when it has none). A preset
+    ) -> PresetSettings | None:
+        """What an activate entry gives its effect: what its preset has when
+        it names one, else its own config and parts (None when it has no config). A preset
         that is gone gives the effect's defaults, the "reset" preset; the
         warning about it is for applying the entry, not for comparing it."""
         preset_name = virtual_config.preset
         if not preset_name:
-            return virtual_config.config
-        settings = resolve_preset(
+            if virtual_config.config is None:
+                return None
+            return PresetSettings(virtual_config.config, virtual_config.parts)
+        settings = find_preset(
             effect_type,
             preset_name,
             user_presets=self._ledfx.config.user_presets,
@@ -598,7 +623,8 @@ class SceneManager:
                 preset_name,
                 effect_type,
             )
-        return generate_default_config(self._ledfx.effects, effect_type)
+        defaults = generate_default_config(self._ledfx.effects, effect_type)
+        return PresetSettings(defaults, None)
 
     def deactivate(self, scene_id: str) -> bool:
         """Clear the effect of each virtual that the scene sets."""
@@ -700,16 +726,21 @@ class SceneManager:
             )
         await self._ledfx.playlists.follow_deletion()
 
-    def _settings_without(
+    def _to_forget(
         self, entry: SceneVirtual, virtual_id: VirtualId
-    ) -> dict[str, object]:
-        """What to change in entry's effect settings so that none names
-        virtual_id."""
-        if entry.type is None or entry.config is None:
-            return {}
-        return self._ledfx.effects.stored_settings_without_virtual(
-            entry.type, entry.config, virtual_id
-        )
+    ) -> list[tuple[dict[str, object], dict[str, object]]]:
+        """The settings in entry that name virtual_id, those of parts too: what holds
+        them, and what to change in it."""
+        found: list[tuple[dict[str, object], dict[str, object]]] = []
+        for effect_type, effect in effects_in(entry.type or "", entry):
+            if effect.config is None:
+                continue
+            changes = self._ledfx.effects.stored_settings_without_virtual(
+                effect_type, effect.config, virtual_id
+            )
+            if changes:
+                found.append((effect.config, changes))
+        return found
 
     def naming(self, virtual_ids: Collection[VirtualId]) -> list[str]:
         """The ids of the scenes that forget_virtual changes for one of these
@@ -720,7 +751,7 @@ class SceneManager:
             if any(
                 virtual_id in scene.virtuals
                 or any(
-                    self._settings_without(entry, virtual_id)
+                    self._to_forget(entry, virtual_id)
                     for entry in scene.virtuals.values()
                 )
                 for virtual_id in virtual_ids
@@ -736,9 +767,8 @@ class SceneManager:
         for scene_id, scene in self._scenes.items():
             changed = scene.virtuals.pop(virtual_id, None) is not None
             for scene_virtual in scene.virtuals.values():
-                changes = self._settings_without(scene_virtual, virtual_id)
-                if changes and scene_virtual.config is not None:
-                    scene_virtual.config.update(changes)
+                for settings, changes in self._to_forget(scene_virtual, virtual_id):
+                    settings.update(changes)
                     changed = True
             if changed:
                 self._tell_changed(scene_id)
@@ -806,7 +836,7 @@ class SceneManager:
         if action == "forceblack":
             return (
                 getattr(virtual.active_effect, "type", None) == "single_color"
-                and now.settings_on(virtual).get("color") == "#000000"
+                and now.look_of(virtual).settings.get("color") == "#000000"
             )
         if action != "activate":
             return True
@@ -816,7 +846,7 @@ class SceneManager:
         # out counts as its default, and a saved color or gradient is compared
         # by its value.
         started = self.started_effect(scene_id, virtual.id, now.presets_of)
-        return started is not None and started.drawn == now.settings_on(virtual)
+        return started is not None and looks_as(now.look_of(virtual), started.look)
 
     def using(self, uses_it: "UsesIt") -> dict[str, str]:
         """The names, by id, of the scenes with an effect that uses something,
@@ -825,8 +855,9 @@ class SceneManager:
             scene_id: scene.name
             for scene_id, scene in self._scenes.items()
             if any(
-                uses_it(effect.type or "", effect.config or {})
-                for effect in scene.virtuals.values()
+                uses_it(effect_type, effect.config or {})
+                for entry in scene.virtuals.values()
+                for effect_type, effect in effects_in(entry.type or "", entry)
             )
         }
 
@@ -838,9 +869,10 @@ class SceneManager:
         losing: list[str] = []
         for scene_id, scene in self._scenes.items():
             entries = [
-                (entry, entry.config)
+                (effect, effect.config)
                 for entry in scene.virtuals.values()
-                if entry.type == type_id and entry.config
+                for effect_type, effect in effects_in(entry.type or "", entry)
+                if effect_type == type_id and effect.config
             ]
             if any(change.loses_something_of(config) for _entry, config in entries):
                 losing.append(scene_id)
@@ -859,8 +891,9 @@ class SceneManager:
             scene_id: scene.name
             for scene_id, scene in self._scenes.items()
             if any(
-                effect.type == type_id and scene_action(effect) == "activate"
-                for effect in scene.virtuals.values()
+                effect_type == type_id and scene_action(entry) == "activate"
+                for entry in scene.virtuals.values()
+                for effect_type, _ in effects_in(entry.type or "", entry)
             )
         }
 

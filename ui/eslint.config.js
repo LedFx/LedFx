@@ -72,7 +72,12 @@ export default defineConfig(
 	{
 		files: ['**/*.svelte', '**/*.svelte.ts'],
 		languageOptions: {
-			parserOptions: { parser: ts.parser, extraFileExtensions: ['.svelte'], svelteConfig }
+			parserOptions: {
+				parser: ts.parser,
+				extraFileExtensions: ['.svelte'],
+				// ESLint's cache notes the settings it belongs to, and can't write down a function.
+				svelteConfig: { ...svelteConfig, toJSON: () => String(svelteConfig.compilerOptions.runes) }
+			}
 		}
 	}
 );

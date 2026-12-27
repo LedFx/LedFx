@@ -8,14 +8,16 @@ from weakref import ref
 from pydantic import BaseModel
 
 from ledfx.configuration.fields import VirtualId
-from ledfx.configuration.models import Preset
-from ledfx.configuration.plugin import PluginConfig
+from ledfx.configuration.models import EffectPart, Preset, copied_parts, effects_in
 from ledfx.configuration.presets import (
     RESET_PRESET_ID,
+    Look,
     PresetCategory,
-    configs_match,
-    filter_config_for_comparison,
-    resolve_preset,
+    PresetSettings,
+    find_preset,
+    look_of,
+    look_of_running,
+    looks_as,
 )
 from ledfx.errors import Conflict, NotFound, ensure_writable
 from ledfx.events import Resource, ResourceChangedEvent
@@ -30,6 +32,7 @@ from ledfx.utils import generate_default_config
 if TYPE_CHECKING:
     from ledfx.core import LedFxCore
     from ledfx.effect_builder.saved_type import EffectChange
+    from ledfx.effects import Effect
     from ledfx.usage import UsesIt
     from ledfx.virtuals import Virtual
 
@@ -52,6 +55,20 @@ class ListedPreset:
     name: str
     builtin: bool
     config: dict[str, object]
+    # The same for its parts. None: a built-in one says nothing of them.
+    parts: Mapping[str, EffectPart] | None = None
+
+
+class PartMadeOf(NamedTuple):
+    """All that a part, as it is drawn, follows from, besides the palette. See
+    _MadeOf."""
+
+    effect_type: str
+    model: ref[type[BaseModel]] | None  # None: the type is gone
+    settings: dict[str, object]
+
+
+PartsMadeOf = Mapping[str, PartMadeOf]
 
 
 class _MadeOf(NamedTuple):
@@ -63,6 +80,7 @@ class _MadeOf(NamedTuple):
     # A saved effect gets a new one with each change, and the old one is to go.
     model: ref[type[BaseModel]]
     users: dict[str, tuple[str, dict[str, object]]]  # name and settings, by id
+    parts: dict[str, "PartsMadeOf"]  # those of each preset, by its id
     palette: dict[str, str]
 
 
@@ -74,13 +92,11 @@ class DrawnPresets:
 
     effect_type: str
     made_of: _MadeOf
-    # Each with its settings, for a comparison.
-    presets: Sequence[tuple[ListedPreset, dict[str, object]]]
+    presets: Sequence[tuple[ListedPreset, Look]]
 
-    def shown_by(self, drawn: Mapping[str, object]) -> list[ListedPreset]:
-        """Those that look as an effect with these settings, as drawn. drawn has
-        every setting that counts (filter_config_for_comparison)."""
-        return [preset for preset, settings in self.presets if settings == drawn]
+    def shown_by(self, look: Look) -> list[ListedPreset]:
+        """Those that look as an effect does."""
+        return [preset for preset, own in self.presets if looks_as(own, look)]
 
 
 def _with_defaults(
@@ -89,6 +105,14 @@ def _with_defaults(
     """settings, then the defaults of those it leaves out."""
     left_out = {key: value for key, value in defaults.items() if key not in settings}
     return {**settings, **left_out}
+
+
+def _new_preset(
+    name: str,
+    settings: Mapping[str, object],
+    parts: Mapping[str, EffectPart] | None,
+) -> Preset:
+    return Preset(name=name, config=dict(settings), parts=copied_parts(parts or {}))
 
 
 class PresetManager:
@@ -112,8 +136,18 @@ class PresetManager:
         category: PresetCategory | None = None,
     ) -> dict[str, object] | None:
         """The settings a preset gives an effect of effect_type, or None when
-        there is no such preset. See resolve_preset for the order searched."""
-        return resolve_preset(
+        there is no such preset. See find_preset for the order searched."""
+        found = self.find(effect_type, preset_id, category)
+        return None if found is None else found.config
+
+    def find(
+        self,
+        effect_type: str,
+        preset_id: str,
+        category: PresetCategory | None = None,
+    ) -> PresetSettings | None:
+        """resolve, with the parts that the preset has."""
+        return find_preset(
             effect_type,
             preset_id,
             user_presets=self._user_presets,
@@ -127,15 +161,26 @@ class PresetManager:
             PresetKey(effect_type, preset_id): preset.name
             for effect_type, presets in self._user_presets.items()
             for preset_id, preset in presets.items()
-            if uses_it(effect_type, preset.config)
+            if any(
+                uses_it(used_type, effect.config)
+                for used_type, effect in effects_in(effect_type, preset)
+            )
         }
+
+    def using_type(self, effect_type: str) -> dict[PresetKey, str]:
+        """The names of the user's presets of this type, and of those of another one
+        that have it as a part."""
+        return self.using(lambda used_type, _settings: used_type == effect_type)
 
     def presets_of(self, effect_type: str) -> list[ListedPreset]:
         """Every preset of a registered effect type: the built-in ones, of which
-        "reset" (the type's defaults) is the first, then the user's.
+        "reset" (the type's defaults) is the first, then the user's. None for one that
+        only another effect can run, as a part.
 
         Raises NotFound for a type that isn't registered."""
         self.ensure_effect_type(effect_type)
+        if not self._ledfx.effects.lights_can_run(effect_type):
+            return []
         defaults = generate_default_config(self._ledfx.effects, effect_type)
         reset = ListedPreset(
             effect_type, RESET_PRESET_ID, RESET_PRESET_ID, True, defaults
@@ -159,10 +204,30 @@ class PresetManager:
                 _with_defaults(
                     self._ledfx.effects.fitting(effect_type, preset.config), defaults
                 ),
+                self._parts_with_defaults(preset.parts),
             )
             for preset_id, preset in self._user_presets.get(effect_type, {}).items()
         ]
         return [reset, *builtin, *users]
+
+    def _parts_with_defaults(
+        self, parts: Mapping[str, EffectPart]
+    ) -> dict[str, EffectPart]:
+        """Each as presets_of has the effect itself. One whose type is gone stays as
+        it is stored."""
+        effects = self._ledfx.effects
+        return {
+            name: EffectPart(
+                type=part.type,
+                config=_with_defaults(
+                    effects.fitting(part.type, part.config),
+                    generate_default_config(effects, part.type),
+                ),
+            )
+            if effects.knows(part.type)
+            else part
+            for name, part in parts.items()
+        }
 
     def get_or_raise(self, effect_type: str, preset_id: str) -> ListedPreset:
         """One of presets_of(effect_type). Raises NotFound when there is no
@@ -183,6 +248,11 @@ class PresetManager:
                 for preset_id, preset in self._user_presets.get(effect_type, {}).items()
             },
             {
+                preset_id: self.parts_made_of(preset.parts)
+                for preset_id, preset in self._user_presets.get(effect_type, {}).items()
+                if preset.parts
+            },
+            {
                 entry_id: entry.value
                 for entries in (config.user_colors, config.user_gradients)
                 for entry_id, entry in entries.items()
@@ -191,35 +261,80 @@ class PresetManager:
         known = self._drawn.get(effect_type)
         if known is not None and known.made_of == made_of:
             return known
-        plain_settings = self._ledfx.palette.plain_settings
         now = self._drawn[effect_type] = DrawnPresets(
             effect_type,
             made_of,
             [
-                (
-                    preset,
-                    filter_config_for_comparison(
-                        plain_settings(effect_type, preset.config)
-                    ),
-                )
+                (preset, self._look_of_preset(preset))
                 for preset in self.presets_of(effect_type)
             ],
         )
         return now
 
-    def is_shown_by(
-        self, preset: ListedPreset, settings: Mapping[str, object] | PluginConfig
-    ) -> bool:
-        """Whether an effect of the preset's type with these settings, as drawn,
-        looks as the preset does. A saved color or gradient is compared by its
-        value, and the settings that only the UI uses don't count."""
-        drawn = self._ledfx.palette.plain_settings(preset.effect_type, preset.config)
-        return configs_match(drawn, settings)
+    def parts_made_of(self, parts: Mapping[str, EffectPart]) -> PartsMadeOf:
+        """Equal to an earlier answer while the parts are the same, and are drawn the
+        same as long as no saved color or gradient changes."""
+        effects = self._ledfx.effects
+        return {
+            name: PartMadeOf(
+                part.type,
+                ref(effects.get_class(part.type).config_model())
+                if effects.knows(part.type)
+                else None,
+                dict(part.config),
+            )
+            for name, part in parts.items()
+        }
+
+    def is_shown_by(self, preset: ListedPreset, look: Look) -> bool:
+        """Whether an effect of the preset's type that has this look (look, or
+        look_of_running) looks as the preset does. A saved color or gradient is
+        compared by its value, and the settings that only the UI uses don't count."""
+        return looks_as(self._look_of_preset(preset), look)
+
+    def _look_of_preset(self, preset: ListedPreset) -> Look:
+        """An effect with parts never looks as a built-in one does: whoever chose
+        them has made something of their own."""
+        return self.look(preset.effect_type, preset.config, preset.parts or {})
+
+    def look(
+        self,
+        effect_type: str,
+        settings: Mapping[str, object],
+        parts: Mapping[str, EffectPart] | None,
+    ) -> Look:
+        """What an effect with these stored settings and parts looks like, for a
+        comparison (looks_as). A setting left out counts as its default."""
+        drawn_parts = None
+        if parts is not None:
+            drawn_parts = {
+                name: (part.type, self._settings_of_part(part))
+                for name, part in parts.items()
+            }
+        return look_of(self.every_setting(effect_type, settings), drawn_parts)
+
+    def _settings_of_part(self, part: EffectPart) -> dict[str, object]:
+        if not self._ledfx.effects.knows(part.type):
+            return part.config
+        fitting = self._ledfx.effects.fitting(part.type, part.config)
+        return self.every_setting(part.type, fitting)
 
     def ensure_effect_type(self, effect_type: str) -> None:
         """Raise NotFound for an effect type that isn't registered."""
         if not self._ledfx.effects.knows(effect_type):
             raise NotFound("Effect type", effect_type)
+
+    def _ensure_has_presets(self, effect_type: str) -> None:
+        """Raise Conflict for one that only another effect can run, as a part."""
+        effects = self._ledfx.effects
+        if effects.knows(effect_type) and not effects.lights_can_run(effect_type):
+            raise Conflict(
+                Message(
+                    "effect_has_no_presets",
+                    "The effect {effect} has no presets",
+                    effect=effects.get_class(effect_type).NAME,
+                )
+            )
 
     def every_setting(
         self, effect_type: str, settings: Mapping[str, object]
@@ -232,26 +347,44 @@ class PresetManager:
         return _with_defaults(drawn, defaults)
 
     def matching(
-        self, effect_type: str, settings: Mapping[str, object]
+        self,
+        effect_type: str,
+        settings: Mapping[str, object],
+        parts: Mapping[str, EffectPart] | None = None,
     ) -> ListedPreset | None:
-        """The first preset of effect_type that has these settings, or None.
+        """The first preset of effect_type that has these settings and parts, or None.
         A setting left out counts as its default. No preset matches a type that
         isn't registered: a stored scene can name one that is gone."""
         if not self._ledfx.effects.knows(effect_type):
             return None
         shown = self.drawn(effect_type).shown_by(
-            filter_config_for_comparison(self.every_setting(effect_type, settings))
+            self.look(effect_type, settings, parts or {})
         )
         return shown[0] if shown else None
 
     def matching_running_effect(self, virtual_id: VirtualId) -> ListedPreset | None:
         """The first preset with the settings of the effect the virtual runs, or
         None: also when it runs none."""
-        try:
-            effect_type, config = self._ledfx.virtuals.running_effect(virtual_id)
-        except Conflict:  # it runs none
+        effect = self._ledfx.virtuals.get_or_raise(virtual_id).running_effect
+        return None if effect is None else self._matching_effect(effect)
+
+    def matching_parts(self, virtual_id: VirtualId) -> dict[str, ListedPreset | None]:
+        """matching_running_effect of each effect that the running one can run itself,
+        by its place. Empty when that can run none."""
+        effect = self._ledfx.virtuals.get_or_raise(virtual_id).running_effect
+        if effect is None:
+            return {}
+        parts = effect.parts
+        return {
+            name: self._matching_effect(parts[name]) if name in parts else None
+            for name in effect.PARTS
+        }
+
+    def _matching_effect(self, effect: "Effect") -> ListedPreset | None:
+        if not self._ledfx.effects.knows(effect.type):
             return None
-        return self.matching(effect_type, config.as_dict())
+        shown = self.drawn(effect.type).shown_by(look_of_running(effect))
+        return shown[0] if shown else None
 
     def apply(
         self,
@@ -260,57 +393,90 @@ class PresetManager:
         preset_id: str,
         category: PresetCategory | None = None,
     ) -> "Virtual":
-        """Start an effect on a virtual with a preset's settings.
+        """Start an effect on a virtual with a preset's settings and parts. A built-in
+        one has no parts: those that the virtual had last stay.
 
         Raises NotFound when there is no such preset (see resolve),
         ValidationError when effect_type refuses its settings, and what
         VirtualManager.set_effect raises. Nothing starts then."""
         assert_loop_thread(self._ledfx.loop)
-        settings = self.resolve(effect_type, preset_id, category)
-        if settings is None:
+        found = self.find(effect_type, preset_id, category)
+        if found is None:
             raise NotFound("Preset", preset_id)
         return self._ledfx.virtuals.set_effect(
             virtual_id,
             effect_type,
-            self._ledfx.effects.validate_config(effect_type, settings),
+            self._ledfx.effects.validate_config(effect_type, found.config),
+            parts=found.parts,
         )
 
-    def save_running_effect(self, virtual_id: VirtualId, name: str) -> str:
-        """Store the settings of a virtual's running effect as the user preset
-        called name, as create_or_replace does. Returns the id.
+    def apply_to_part(
+        self, virtual_id: VirtualId, part: str, effect_type: str, preset_id: str
+    ) -> "Virtual":
+        """apply, for a part of the effect that a virtual runs. Raises NotFound when there
+        is no such preset, ValidationError when effect_type refuses its settings, and
+        what VirtualManager.set_part raises."""
+        assert_loop_thread(self._ledfx.loop)
+        found = self.find(effect_type, preset_id)
+        if found is None:
+            raise NotFound("Preset", preset_id)
+        config = self._ledfx.effects.validate_config(effect_type, found.config)
+        effect = EffectPart(type=effect_type, config=config.as_dict())
+        return self._ledfx.virtuals.set_part(virtual_id, part, effect)
+
+    def save_running_effect(
+        self, virtual_id: VirtualId, name: str, *, part: str | None = None
+    ) -> str:
+        """Store the settings of a virtual's running effect, or of a part of it, as the
+        user preset called name, as create_or_replace does. Returns the id.
 
         Raises Conflict when no effect runs."""
         assert_loop_thread(self._ledfx.loop)
-        effect_type, config = self._ledfx.virtuals.running_effect_as_stored(virtual_id)
-        return self.create_or_replace(effect_type, name, config.as_dict())
+        stored = self._ledfx.virtuals.running(virtual_id, part).to_store()
+        return self.create_or_replace(
+            stored.type, name, stored.config, parts=stored.parts
+        )
 
     def create(
-        self, effect_type: str, name: str, settings: Mapping[str, object]
+        self,
+        effect_type: str,
+        name: str,
+        settings: Mapping[str, object],
+        *,
+        parts: Mapping[str, EffectPart] | None = None,
     ) -> str:
         """Store settings as a new user preset for effect_type, and save.
         Returns its id.
 
         Raises NotFound for an effect type that isn't registered, Invalid when
-        the name is blank, Conflict when a user preset of effect_type has it,
-        and ValidationError for a name the Preset model refuses. Nothing is
+        the name is blank, Conflict when a user preset of effect_type has it or that
+        type has no presets, and ValidationError for a name the Preset model refuses. Nothing is
         stored then."""
         assert_loop_thread(self._ledfx.loop)
         ensure_writable(self._ledfx)
         self.ensure_effect_type(effect_type)
-        return self._store_new(effect_type, Preset(name=name, config=dict(settings)))
+        self._ensure_has_presets(effect_type)
+        return self._store_new(effect_type, _new_preset(name, settings, parts))
 
     def create_or_replace(
-        self, effect_type: str, name: str, settings: Mapping[str, object]
+        self,
+        effect_type: str,
+        name: str,
+        settings: Mapping[str, object],
+        *,
+        parts: Mapping[str, EffectPart] | None = None,
     ) -> str:
         """Store settings as the user preset called name for effect_type, and
         save. It replaces the one that is called name already, ignoring case
         and surrounding spaces, or gets a new id. Returns the id.
 
-        Raises Invalid when the name is blank, and ValidationError for a
-        name the Preset model refuses. Nothing is stored then."""
+        Raises Invalid when the name is blank, Conflict when effect_type has no
+        presets, and ValidationError for a name the Preset model refuses. Nothing is
+        stored then."""
         assert_loop_thread(self._ledfx.loop)
         ensure_writable(self._ledfx)
-        preset = Preset(name=name, config=dict(settings))
+        self._ensure_has_presets(effect_type)
+        preset = _new_preset(name, settings, parts)
         preset_id = self.id_of_name(effect_type, name)
         if preset_id is None:
             return self._store_new(effect_type, preset)
@@ -345,10 +511,11 @@ class PresetManager:
         *,
         name: str | None = None,
         changes: Mapping[str, object] | None = None,
+        parts: Mapping[str, EffectPart] | None = None,
     ) -> None:
         """Give a user preset a new name, new values for some settings, or
-        both, and save. Its id stays the same. changes holds only the settings
-        to change, already checked.
+        other parts, and save. Its id stays the same. changes holds only the settings
+        to change, already checked, and parts all that it is to have.
 
         Raises NotFound when there is no such preset, Invalid when the name
         is blank, Conflict for a built-in preset or when another user preset
@@ -367,7 +534,10 @@ class PresetManager:
                 loc=NAME_IN_BODY,
             )
         config = preset.config if changes is None else {**preset.config, **changes}
-        changed = Preset(name=preset.name if name is None else name, config=config)
+        new_name = preset.name if name is None else name
+        changed = _new_preset(
+            new_name, config, preset.parts if parts is None else parts
+        )
         if changed == preset:
             return
         self._user_presets[effect_type][preset_id] = changed
@@ -399,23 +569,31 @@ class PresetManager:
         return None
 
     def follow_change(self, effect_type: str, change: "EffectChange") -> list[str]:
-        """A saved effect changed: take what no longer fits out of its presets.
+        """A saved effect changed: take what no longer fits out of its presets, and out
+        of those that have it as a part.
         Their other values stay, since a preset is there to keep them. The caller
         saves. Returns the ids of the presets that changed."""
         assert_loop_thread(self._ledfx.loop)
         losing: list[str] = []
-        for preset_id, preset in self._user_presets.get(effect_type, {}).items():
-            fitting = change.fitting(preset.config)
-            if fitting != preset.config:
-                preset.config = fitting
-                losing.append(preset_id)
-        if losing:
-            self._tell_presets_changed(effect_type)
+        for owner_type, presets in self._user_presets.items():
+            changed = False
+            for preset_id, preset in presets.items():
+                for used_type, effect in effects_in(owner_type, preset):
+                    if used_type != effect_type:
+                        continue
+                    fitting = change.fitting(effect.config)
+                    if fitting != effect.config:
+                        effect.config = fitting
+                        changed = True
+                        if preset_id not in losing:
+                            losing.append(preset_id)
+            if changed:
+                self._tell_presets_changed(owner_type)
         return losing
 
     def forget_type(self, effect_type: str) -> None:
-        """A saved effect is about to be deleted: its presets go with it. The
-        caller saves."""
+        """A saved effect is about to be deleted, and is no part of another preset: its
+        own presets go with it. The caller saves."""
         assert_loop_thread(self._ledfx.loop)
         if self._user_presets.pop(effect_type, None):
             self._tell_presets_changed(effect_type)

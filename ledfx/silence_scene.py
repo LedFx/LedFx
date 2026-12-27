@@ -16,6 +16,7 @@ from pydantic import SkipValidation, TypeAdapter, ValidationError
 from typing_extensions import TypedDict
 
 from ledfx.configuration.fields import SceneId, VirtualId
+from ledfx.configuration.models import EffectPart
 from ledfx.consts import SILENCE_RECOVERY_FILE_NAME
 from ledfx.effects import without_missing_virtuals
 from ledfx.events import (
@@ -92,11 +93,18 @@ class SavedOffBecause(TypedDict):
     reason: Literal["same_leds", "same_device"]
 
 
+class SavedPart(TypedDict):
+    type: str
+    config: dict[str, object]
+
+
 class VirtualRecoverySnapshot(TypedDict):
     active: bool
     # Read with get: a journal may leave them out.
     effect_type: NotRequired[str | None]
     effect_config: NotRequired[dict[str, object] | None]
+    # Left out when the effect has none.
+    effect_parts: NotRequired[dict[str, SavedPart]]
     # Whether the effect ran without being stored. Older journals lack it.
     runs_unstored: NotRequired[bool]
     # For which other virtual it was off. Older journals lack it, and one that
@@ -557,6 +565,11 @@ class SilenceSceneController:
                 if off_because is not None
                 else None,
             }
+            if effect is not None and effect.parts:
+                captured[virtual_id]["effect_parts"] = {
+                    name: {"type": part.type, "config": part.config}
+                    for name, part in effect.parts.items()
+                }
         return captured
 
     async def _restore_snapshot(
@@ -681,15 +694,35 @@ class SilenceSceneController:
             return
         # A virtual it names may have been deleted meanwhile.
         config = without_missing_virtuals(config, self._ledfx.virtuals.ids())
+        parts = self._saved_parts(effect_type, saved)
         self._ledfx.virtuals.bring_back_effect(
             virtual_id,
             PreviousEffect(
                 type=effect_type,
                 config=config,
                 runs_unstored=saved.get("runs_unstored", False),
+                parts=parts,
             ),
             run=saved.get("active", True),
         )
+
+    def _saved_parts(
+        self, effect_type: str, saved: VirtualRecoverySnapshot
+    ) -> dict[str, EffectPart]:
+        """The parts of the effect from before the silence, without those that this
+        version refuses."""
+        stored = {
+            name: EffectPart(type=part["type"], config=part["config"])
+            for name, part in saved.get("effect_parts", {}).items()
+        }
+        if not stored:
+            return stored
+        effects, virtual_ids = self._ledfx.effects, self._ledfx.virtuals.ids()
+        parts = effects.usable_parts(effect_type, stored)
+        for part in parts.values():
+            config = effects.validate_config(part.type, part.config)
+            part.config = without_missing_virtuals(config, virtual_ids).as_dict()
+        return parts
 
     async def recover_startup(self) -> StartupRecoveryOutcome:
         """Restore any durable snapshot before configured startup scene/playlist."""

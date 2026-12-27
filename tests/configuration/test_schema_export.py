@@ -26,6 +26,7 @@ from ledfx.configuration.fields import (
 )
 from ledfx.configuration.models import LedFxConfig, LedFxModel
 from ledfx.configuration.schema import export_schema, legacy_schema
+from tests.test_utilities.what_stays import freeze_modules_and_tests
 
 
 class Inner(LedFxModel):
@@ -589,5 +590,5 @@ def test_a_second_legacy_schema_leaves_no_reference_cycles() -> None:
         assert legacy_schema(Demo) == first
         assert gc.collect() == 0
     finally:
-        gc.unfreeze()
         gc.enable()
+        freeze_modules_and_tests()  # as they were before

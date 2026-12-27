@@ -514,6 +514,8 @@ async def test_event_types(v2_client: Client) -> None:
     assert list(choices) == ["effect_set", "effect_cleared", "scene_activated"]
     effects = choices["effect_set"]["effect_type"]
     assert {"value": "rainbow", "label": "Rainbow"} in effects
+    # No light can start this one, as it is only a part of another.
+    assert "another_light" not in {effect["value"] for effect in effects}
     labels = [effect["label"] for effect in effects]
     assert labels == sorted(labels, key=str.casefold)
     assert choices["effect_cleared"] == {}

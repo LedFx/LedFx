@@ -927,6 +927,11 @@ export interface components {
          *     not being drawn, as while sending_paused is on, sends no more.
          *     Only the newest frame waits for a slow client. When the virtual is deleted
          *     the frames stop; they go on if one with its id is made.
+         *
+         *     With part, watch what the virtual's effect runs itself there, such as the mask of a
+         *     Blender: as it hangs on the wall, before the brightness of the virtual, and whether
+         *     or not it is to be seen in the whole. There are no frames while the effect has no
+         *     such part, or shows another virtual in its place.
          */
         SubscribeVirtualPreview: {
             /**
@@ -946,6 +951,11 @@ export interface components {
              * @default null
              */
             max_pixels?: number | null;
+            /**
+             * Part
+             * @default null
+             */
+            part?: string | null;
             /**
              * Type
              * @constant
@@ -1012,7 +1022,7 @@ export interface components {
             sends_frames: boolean;
             /**
              * Slow lane
-             * @description True while it takes so long to draw (25 ms or more) that LedFx draws it on a second thread, so that the other lights don't wait for it
+             * @description True while LedFx draws it on a second thread, so that the other lights don't wait for it: it takes 25 ms or more, or it takes the longest when one thread was too slow for all of them
              */
             slow_lane: boolean;
             /**

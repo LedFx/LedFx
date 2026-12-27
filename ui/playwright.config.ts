@@ -9,7 +9,8 @@ export default defineConfig({
 	outputDir: 'test-results',
 	forbidOnly: !!process.env.CI,
 	fullyParallel: false,
-	workers: 2, // each has a LedFx of its own
+	// Each has a LedFx of its own. GitHub's computers have four cores, but one WebKit alone keeps more than one busy.
+	workers: process.env.E2E_BROWSER ? 2 : 4,
 	reporter: [['list'], ['html', { open: 'never' }]],
 	timeout: process.env.E2E_BROWSER ? 90_000 : 30_000, // the others are slower. A long test takes a multiple.
 	use: {
@@ -19,6 +20,9 @@ export default defineConfig({
 			device.defaultBrowserType === 'chromium' ? ['clipboard-read', 'clipboard-write'] : [],
 		viewport: { width: 1440, height: 900 },
 		colorScheme: 'dark',
-		trace: 'retain-on-failure'
+		// Every step with its page, but what a canvas showed is missing. A picture of each
+		// frame would have it, and cost a quarter of the computing time: true to look closer.
+		trace: { mode: 'retain-on-failure', screenshots: false },
+		screenshot: 'only-on-failure'
 	}
 });

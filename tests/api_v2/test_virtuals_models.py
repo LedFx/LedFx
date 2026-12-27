@@ -135,6 +135,7 @@ def test_virtual_of_a_running_virtual(ledfx: MagicMock) -> None:
         blender_helper=False,
         dmx_mapped=False,
         matching_preset_id=None,
+        matching_part_preset_ids={},
     )
     assert (view.id, view.name, view.effect, view.device_id) == (
         IDS.bird,
@@ -155,6 +156,7 @@ def test_virtual_of_a_running_virtual(ledfx: MagicMock) -> None:
         blender_helper=False,
         dmx_mapped=False,
         matching_preset_id=None,
+        matching_part_preset_ids={},
     )
     assert type(view.effect).__name__ == "EffectState_rainbow"
     assert view.model_dump(mode="json")["effect"]["config"]["speed"] == 2.0
@@ -167,6 +169,7 @@ def test_virtual_of_a_running_virtual(ledfx: MagicMock) -> None:
             blender_helper=False,
             dmx_mapped=False,
             matching_preset_id=None,
+            matching_part_preset_ids={},
         ).device_id
         == IDS.matrix_device
     )
@@ -183,6 +186,7 @@ def test_a_stored_unregistered_effect_shows_as_unknown(ledfx: MagicMock) -> None
         blender_helper=False,
         dmx_mapped=False,
         matching_preset_id=None,
+        matching_part_preset_ids={},
     )
     assert view.effect == UnknownPlugin(type="gone", config={"x": 1})
     _round_trip(view)
@@ -211,6 +215,7 @@ def test_a_response_says_which_settings_are_always_there(ledfx: MagicMock) -> No
                 blender_helper=False,
                 dmx_mapped=False,
                 matching_preset_id=None,
+                matching_part_preset_ids={},
             ).model_dump(mode="json")["config"]
         )
         == required
@@ -230,6 +235,7 @@ def test_a_stored_virtual_beyond_the_request_bounds_is_shown(
         blender_helper=False,
         dmx_mapped=False,
         matching_preset_id=None,
+        matching_part_preset_ids={},
     )
     assert (view.config.name, view.config.grouping) == ("n" * 300, 5000)
     view.model_dump(mode="json")
@@ -251,6 +257,7 @@ def test_a_wrongly_typed_stored_effect_that_does_not_run(ledfx: MagicMock) -> No
         blender_helper=False,
         dmx_mapped=False,
         matching_preset_id=None,
+        matching_part_preset_ids={},
     )
     assert view.effect is None
     assert old.entry is not None
@@ -275,6 +282,7 @@ def test_a_wrongly_typed_stored_effect_that_runs_is_repaired(
         blender_helper=False,
         dmx_mapped=False,
         matching_preset_id=None,
+        matching_part_preset_ids={},
     )
     assert type(view.effect).__name__ == "EffectState_rainbow"
     assert view.model_dump(mode="json")["effect"]["config"]["speed"] == 1.0

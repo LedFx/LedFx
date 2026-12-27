@@ -496,7 +496,16 @@ def planned(
     return dict(line.split("=", 1) for line in output.read_text().splitlines())
 
 
-KINDS = ("code", "tests", "platform", "build", "windows_build", "docker", "macos")
+KINDS = (
+    "code",
+    "tests",
+    "platform",
+    "build",
+    "windows_build",
+    "windows_update",
+    "docker",
+    "macos",
+)
 
 
 @on_linux
@@ -549,7 +558,7 @@ def test_a_check_of_the_windows_app_is_tried_on_the_windows_app(
         assert kinds_for(tmp_path, script, head_repo="LedFx/LedFx") == {"code"}
     assert kinds_for(tmp_path, ".github/scripts/pr_title.py") == {"code"}
     installer = kinds_for(tmp_path, "installer/ledfx.nsi")
-    assert installer == set(KINDS) - {"macos"}
+    assert installer == set(KINDS) - {"macos", "windows_update"}
 
 
 @on_linux
@@ -582,6 +591,7 @@ def test_the_package_for_updates_is_kept_apart_from_the_release() -> None:
     assert uploads == {
         "release-win-x64": "LedFx-${{ env.VERSION }}-win-x64*.zip",
         "windows-update": "windows-update/",
+        "older-windows-setup": "installer/ledfx-setup-win-0.0.1.exe",
     }
 
 
@@ -620,6 +630,17 @@ def test_home_assistant_is_tried_before_each_merge(tmp_path: Path) -> None:
     # Not once more when nothing is new.
     assert planned(tmp_path, "push", queue="success")["home_assistant"] == "false"
     assert planned(tmp_path, "schedule")["home_assistant"] == "false"
+
+
+@needs_jq
+@on_linux
+def test_an_update_is_tried_only_before_a_release(tmp_path: Path) -> None:
+    """And in its pull request and manual runs: see test_a_release_runs_everything."""
+    queue = planned(tmp_path, "merge_group", "refs/heads/gh-readonly-queue/main/pr-1")
+    for plan in (queue, planned(tmp_path, "push"), planned(tmp_path, "schedule")):
+        assert plan["windows_update"] == "false"
+    # Nor in another pull request, whatever it changes.
+    assert "windows_update" not in kinds_for(tmp_path, ".github/workflows/ci.yml")
 
 
 def test_a_change_in_the_integration_fails_nothing_here() -> None:

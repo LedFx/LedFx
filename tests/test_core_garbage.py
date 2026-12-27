@@ -10,12 +10,13 @@ import pytest
 
 from ledfx.core import LedFxCore, freeze_what_stays
 from ledfx.log_queue import LogQueue
+from tests.test_utilities.what_stays import freeze_modules_and_tests
 
 
-@pytest.fixture(autouse=True)
-def nothing_stays_frozen() -> Iterator[None]:
+@pytest.fixture(autouse=True, scope="module")
+def nothing_of_these_tests_stays_frozen() -> Iterator[None]:
     yield
-    gc.unfreeze()
+    freeze_modules_and_tests()  # as they were before
 
 
 class Part:

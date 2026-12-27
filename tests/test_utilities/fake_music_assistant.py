@@ -1,6 +1,8 @@
 """A Music Assistant on loopback, for tests of its integration. What it says was
 recorded from the real 2.11.0, whose API is at /api-docs of every server."""
 
+import asyncio
+import threading
 import time
 from email.utils import formatdate
 from types import TracebackType
@@ -11,6 +13,7 @@ from aiohttp.test_utils import TestServer
 from pydantic import JsonValue
 
 from tests.test_utilities.fake_web import png_bytes
+from tests.test_utilities.waiting import TIMEOUT_S
 
 TOKEN = "eyJhbGciOiJIUzI1NiJ9.made-up.token"
 # Where the server says it is: LedFx can't reach it there.
@@ -214,6 +217,20 @@ def player(
     }
 
 
+async def no_cover_is_fetched() -> None:
+    """LedFx fetches a cover on a thread that nothing waits for, neither the end of a
+    connection nor that of LedFx. Left behind by a test, it logs in a later one that
+    there is no server any more: on Windows two seconds later."""
+    # Looked at three times: one that was asked for just now has no thread yet, nor
+    # has one that waited for another to end.
+    quiet = 0
+    async with asyncio.timeout(TIMEOUT_S):
+        while quiet < 3:
+            await asyncio.sleep(0.01)
+            names = {thread.name for thread in threading.enumerate()}
+            quiet = 0 if "CoverDownload" in names else quiet + 1
+
+
 class FakeMusicAssistant:
     """Use it in an `async with`: it stops at the end."""
 
@@ -263,9 +280,14 @@ class FakeMusicAssistant:
         exc: BaseException | None,
         traceback: TracebackType | None,
     ) -> None:
-        for socket in self.clients:
-            await socket.close()
-        await self._server.close()
+        # A cover still gets its answer. Not after the sockets are closed: LedFx
+        # would connect again, and ask for the next.
+        try:
+            await no_cover_is_fetched()
+        finally:
+            for socket in self.clients:
+                await socket.close()
+            await self._server.close()
 
     async def say(self, *messages: JsonValue) -> None:
         for socket in self.clients:

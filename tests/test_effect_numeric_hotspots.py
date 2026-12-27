@@ -2,13 +2,19 @@
 
 from types import SimpleNamespace
 from typing import Literal, cast
+from unittest.mock import MagicMock
 
 import numpy as np
 import pytest
+from typing_extensions import override
 
+from ledfx.effects import Effect
+from ledfx.effects.blade_power_plus import BladePowerPlus
 from ledfx.effects.gradient import GradientEffect
+from ledfx.effects.hsv_effect import HSVEffect
 from ledfx.effects.math import sawtooth, triangle
 from ledfx.effects.soap2d import Soap2D
+from tests.test_utilities.fake_ledfx import fake_ledfx
 
 
 @pytest.mark.parametrize("dtype", [np.float16, np.float32, np.float64, np.longdouble])
@@ -114,3 +120,64 @@ def test_soap_smear_preserves_taps_edges_and_inputs(
     assert actual.dtype == np.float32
     np.testing.assert_array_equal(actual, expected)
     np.testing.assert_array_equal(pixels, original)
+
+
+@Effect.no_registration
+class BladeThroughHSV(BladePowerPlus):
+    """Looks each pixel's hue up in each frame, as any other HSV effect does."""
+
+    @override
+    def on_activate(self, pixel_count: int) -> None:
+        # Effect.activate calls that of the class right below only.
+        HSVEffect.on_activate(self, pixel_count)
+
+    @override
+    def render(self) -> None:
+        HSVEffect.render(self)
+
+    @override
+    def render_hsv(self) -> None:
+        assert self.hsv_array is not None
+        self.hsv_array[:, 0] = np.linspace(0, 1, self.pixel_count)
+        self.hsv_array[:, 1] = 1
+        bar_idx = int(self.bar * self.pixel_count)
+        self.hsv_array[:, 2] *= self.still_there(self.config.decay / 2 + 0.45)
+        self.hsv_array[:bar_idx, 2] = 1
+        self._bar_shown = True
+
+
+@pytest.mark.parametrize("pixels", [1, 2, 100, 256, 5000])
+@pytest.mark.parametrize("fix_hues", [True, False])
+@pytest.mark.parametrize("gradient_roll", [0, 3])
+def test_blade_power_plus_draws_as_through_hsv(
+    pixels: int, fix_hues: bool, gradient_roll: float
+) -> None:
+    """It keeps the color of each pixel until something changes it."""
+    core = fake_ledfx()
+    core.audio_service = MagicMock()
+    pair = [
+        effect_type(core, {"fix_hues": fix_hues, "gradient_roll": gradient_roll})
+        for effect_type in (BladePowerPlus, BladeThroughHSV)
+    ]
+    for effect in pair:
+        effect.activate(MagicMock(effective_pixel_count=pixels, pixel_count=pixels))
+
+    def change(effect: BladePowerPlus, frame: int) -> None:
+        if frame == 8:
+            effect.update_config({"gradient": "#ff8000"})
+        elif frame == 12:
+            effect.update_config({"fix_hues": not fix_hues})
+        elif frame == 16:
+            effect.set_gradient_override("linear-gradient(90deg, #0f0 0%, #00f 100%)")
+        elif frame == 20:
+            effect.clear_gradient_override()
+
+    for frame in range(24):
+        for effect in pair:
+            change(effect, frame)
+            effect.bar = (frame * 7 % 10) / 9
+            effect.passed = 1 / 62
+            effect.render()
+        ours, through_hsv = pair
+        assert ours.pixels is not None
+        np.testing.assert_array_equal(ours.pixels, through_hsv.pixels)

@@ -7,6 +7,7 @@ import pytest
 
 from ledfx.configuration.fields import DeviceId, VirtualId
 from ledfx.configuration.models import (
+    EffectPart,
     IntegrationEntry,
     Scene,
     Segment,
@@ -127,6 +128,16 @@ def test_a_preset_is_shown_by_a_light(lights: Lights) -> None:
     lights.speed(9.0)
     assert lights.said(after=LOOK_EVERY_S) == [("preset", "rainbow")]
     lights.speed(8.0)
+    assert lights.said(after=LOOK_EVERY_S) == [("preset", "rainbow")]
+
+
+def test_a_preset_is_shown_by_a_part(lights: Lights) -> None:
+    virtuals = lights.core.virtuals
+    mask = EffectPart(type="rainbow")
+    virtuals.set_effect(VirtualId("matrix"), "blender", cfg({}), parts={"mask": mask})
+    lights.changes.watch([Resource.PRESET])
+    lights.said()
+    virtuals.patch_part(VirtualId("matrix"), "mask", cfg({"speed": 7.0}))
     assert lights.said(after=LOOK_EVERY_S) == [("preset", "rainbow")]
 
 

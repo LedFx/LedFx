@@ -13,9 +13,7 @@ from __future__ import annotations
 from collections.abc import Callable, Collection, Mapping
 from typing import TYPE_CHECKING
 
-from ledfx.configuration.fields import VirtualId
-from ledfx.configuration.presets import filter_config_for_comparison
-from ledfx.errors import Conflict
+from ledfx.configuration.presets import look_of_running
 from ledfx.events import Event, Resource, ResourceChangedEvent
 from ledfx.integrations.wled_audio_sync import WledAudioSync
 from ledfx.loop_thread import assert_loop_thread
@@ -169,25 +167,25 @@ class DerivedChanges:
         return {id: id in active_ids for id in self._ledfx.scenes.ids()}
 
     def _presets(self) -> _Values:
-        """Which presets of each effect type the lights show, and which light."""
+        """Which presets of each effect type the lights show, and which light or which
+        part of its effect."""
         effects = self._ledfx.effects
-        shown: dict[str, set[tuple[str, str]]] = {
+        shown: dict[str, set[tuple[str, str | None, str]]] = {
             effect_type: set()
             for effect_type in (*effects.types(), *effects.saved_types())
         }
         for virtual in self._ledfx.virtuals.values():
-            try:
-                effect_type, config = self._ledfx.virtuals.running_effect(
-                    VirtualId(virtual.id)
-                )
-            except Conflict:  # it runs none
+            effect = virtual.running_effect
+            if effect is None:
                 continue
-            shown[effect_type].update(
-                (virtual.id, preset.id)
-                for preset in self._ledfx.presets.drawn(effect_type).shown_by(
-                    filter_config_for_comparison(config)
+            for part, each in effect.with_parts():
+                if each.type not in shown:  # only a part, which has no presets
+                    continue
+                presets = self._ledfx.presets.drawn(each.type)
+                shown[each.type].update(
+                    (virtual.id, part, preset.id)
+                    for preset in presets.shown_by(look_of_running(each))
                 )
-            )
         return shown
 
     def _devices(self) -> _Values:

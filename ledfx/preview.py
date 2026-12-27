@@ -43,12 +43,18 @@ class PreviewKind(Enum):
     VIRTUAL = auto()
     DEVICE = auto()  # the frames that it sent
     DRAFT = auto()  # an effect that is being made, before it is on a light
+    PART = auto()  # an effect that another one runs itself: see id_of_part
+
+
+def id_of_part(virtual_id: str, part: str) -> str:
+    """The source_id of a part of the effect that a virtual runs."""
+    return f"{virtual_id}/{part}"
 
 
 @dataclass(frozen=True)
 class PreviewStream:
-    """The frames of a virtual or a draft, or those a device sent, at one size
-    and rate."""
+    """The frames of a virtual, of a part of its effect or of a draft, or those a
+    device sent, at one size and rate."""
 
     kind: PreviewKind
     source_id: str
@@ -95,7 +101,7 @@ class PreviewSampler:
     """Turn producer frames into previews: ``visualisation_update`` events, and
     the frames of each PreviewStream that is watched.
 
-    Producers ask ``wants_virtual``, ``wants_device`` or ``wants_draft``
+    Producers ask ``wants_virtual``, ``wants_device``, ``wants_draft`` or ``wants_part``
     before copying a frame and hand the copy to ``submit`` from any thread. Only the newest
     frame per stream is kept. One tick of the loop takes the due frames, each
     stream at its own rate, reading the preview config live. Timer handles are
@@ -172,6 +178,10 @@ class PreviewSampler:
         """Whether anyone watches this draft."""
         return self._wants((PreviewKind.DRAFT, draft_id))
 
+    def wants_part(self, virtual_id: str, part: str) -> bool:
+        """Whether anyone watches this part of the effect that a virtual runs."""
+        return self._wants((PreviewKind.PART, id_of_part(virtual_id, part)))
+
     def fps_wanted(self, kind: PreviewKind, source_id: str) -> int | None:
         """The most frames a second that any PreviewStream of this source gets,
         so that a draft is not drawn more often. None when nobody watches."""
@@ -187,7 +197,8 @@ class PreviewSampler:
     def _wants_events(self, source: _Source) -> bool:
         """Whether a ``visualisation_update`` subscriber could match this source."""
         kind, source_id = source
-        if kind is PreviewKind.DRAFT:  # the event can only name a virtual or a device
+        # The event can only name a virtual or a device.
+        if kind in (PreviewKind.DRAFT, PreviewKind.PART):
             return False
         return self._ledfx.events.may_have_listeners(
             Event.VISUALISATION_UPDATE,

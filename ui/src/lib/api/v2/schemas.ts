@@ -135,9 +135,9 @@ const pick = ({ schema }: Section, keys: string[]): ObjectSchema => ({
 type Answer = components['schemas'];
 type Schema = Answer[
 	| 'EffectSchema'
+	| 'EffectPartSchema'
 	| 'DeviceSchema'
 	| 'IntegrationSchema'
-	| 'HubSchema'
 	| 'HubSchema'
 	| 'AudioServerSchema'
 	| 'ConfigSchema'

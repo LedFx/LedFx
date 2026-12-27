@@ -468,7 +468,7 @@
         "summary": "Hear about once a second how fast a virtual is drawn."
       },
       "SubscribeVirtualPreview": {
-        "description": "The colors are those its lights get, or would get if the lights weren't off\n(lights_off of GET /system). The first frame comes at once: what the virtual\nshows now, unless it has shown nothing since LedFx started. A light that is\nnot being drawn, as while sending_paused is on, sends no more.\nOnly the newest frame waits for a slow client. When the virtual is deleted\nthe frames stop; they go on if one with its id is made.",
+        "description": "The colors are those its lights get, or would get if the lights weren't off\n(lights_off of GET /system). The first frame comes at once: what the virtual\nshows now, unless it has shown nothing since LedFx started. A light that is\nnot being drawn, as while sending_paused is on, sends no more.\nOnly the newest frame waits for a slow client. When the virtual is deleted\nthe frames stop; they go on if one with its id is made.\n\nWith part, watch what the virtual's effect runs itself there, such as the mask of a\nBlender: as it hangs on the wall, before the brightness of the virtual, and whether\nor not it is to be seen in the whole. There are no frames while the effect has no\nsuch part, or shows another virtual in its place.",
         "name": "subscribe_virtual_preview",
         "payload": {
           "$ref": "#/components/schemas/SubscribeVirtualPreview"
@@ -2086,7 +2086,7 @@
       },
       "SubscribeVirtualPreview": {
         "additionalProperties": false,
-        "description": "Watch what a virtual shows.\n\nThe colors are those its lights get, or would get if the lights weren't off\n(lights_off of GET /system). The first frame comes at once: what the virtual\nshows now, unless it has shown nothing since LedFx started. A light that is\nnot being drawn, as while sending_paused is on, sends no more.\nOnly the newest frame waits for a slow client. When the virtual is deleted\nthe frames stop; they go on if one with its id is made.",
+        "description": "Watch what a virtual shows.\n\nThe colors are those its lights get, or would get if the lights weren't off\n(lights_off of GET /system). The first frame comes at once: what the virtual\nshows now, unless it has shown nothing since LedFx started. A light that is\nnot being drawn, as while sending_paused is on, sends no more.\nOnly the newest frame waits for a slow client. When the virtual is deleted\nthe frames stop; they go on if one with its id is made.\n\nWith part, watch what the virtual's effect runs itself there, such as the mask of a\nBlender: as it hangs on the wall, before the brightness of the virtual, and whether\nor not it is to be seen in the whole. There are no frames while the effect has no\nsuch part, or shows another virtual in its place.",
         "properties": {
           "fps": {
             "default": 30,
@@ -2117,6 +2117,21 @@
             "default": null,
             "description": "The most pixels in a frame. A larger light is scaled down in its own proportions; a smaller one is never enlarged. Null for as many as the light has.",
             "title": "Max pixels"
+          },
+          "part": {
+            "anyOf": [
+              {
+                "description": "The setting in whose place the part is, such as mask",
+                "maxLength": 64,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Part"
           },
           "type": {
             "const": "subscribe_virtual_preview",
@@ -2217,7 +2232,7 @@
             "type": "boolean"
           },
           "slow_lane": {
-            "description": "True while it takes so long to draw (25 ms or more) that LedFx draws it on a second thread, so that the other lights don't wait for it",
+            "description": "True while LedFx draws it on a second thread, so that the other lights don't wait for it: it takes 25 ms or more, or it takes the longest when one thread was too slow for all of them",
             "title": "Slow lane",
             "type": "boolean"
           },

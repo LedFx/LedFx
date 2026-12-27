@@ -90,6 +90,7 @@ jobs:
       platform: ${{ steps.plan.outputs.platform }} # Windows tests, macOS smoke
       build: ${{ steps.plan.outputs.build }} # package, frozen builds
       windows_build: ${{ steps.plan.outputs.windows_build }} # the frozen build for Windows
+      windows_update: ${{ steps.plan.outputs.windows_update }} # an update of an installed LedFx to it
       docker: ${{ steps.plan.outputs.docker }} # Docker images
       macos: ${{ steps.plan.outputs.macos }} # macOS smoke and frozen builds too
       ui: ${{ steps.plan.outputs.ui }} # the web UI in ui/
@@ -141,7 +142,7 @@ jobs:
           fi
           # Everything, unless one of the cases below says less.
           code=true tests=true platform=true build=true docker=true macos=true ui=true
-          home_assistant=true
+          home_assistant=true windows_update=true
           windows_checks=false
           # 3.11.1 is the oldest that uv has. The newest 3.11 lets things pass that
           # older ones refuse, such as Debian 12's 3.11.2.
@@ -150,7 +151,7 @@ jobs:
           browsers='["chromium", "firefox", "webkit"]' # webkit is Safari's engine
           # previous_filename: moving code out of ledfx/ into docs/ is still a code change
           if [[ "$EVENT" == merge_group || "$EVENT" == push && "$REF" == refs/heads/main ]]; then
-            build=false macos=false
+            build=false macos=false windows_update=false
             pythons='["3.11.1", "3.15"]' windows_pythons='["3.14"]' browsers='["chromium"]'
             # The queue's run on this very commit. Its "CI passed", not the
             # run's conclusion: the queue merges as soon as that check is green.
@@ -165,7 +166,7 @@ jobs:
             fi
           elif [ "$EVENT" = schedule ]; then
             # What a merge to main leaves out.
-            docker=false home_assistant=false
+            docker=false home_assistant=false windows_update=false
             pythons='["3.12", "3.13", "3.14"]' windows_pythons='["3.11", "3.15"]' browsers='["firefox", "webkit"]'
             complete=$(gh api -X GET "repos/$REPO/actions/workflows/ci.yml/runs" -f head_sha="$GITHUB_SHA" -f status=success \
               --jq '[.workflow_runs[] | select(.event | IN("schedule", "workflow_dispatch"))] | length') || complete=0
@@ -178,7 +179,7 @@ jobs:
           elif [ -n "$PR" ] && ! files=$(gh api "repos/$REPO/pulls/$PR/files" --paginate --jq '.[] | .filename, (.previous_filename // empty)'); then
             echo "::warning::Could not read the pull request's changed files: running every job"
           elif [ -n "$PR" ]; then
-            browsers='["chromium"]'
+            browsers='["chromium"]' windows_update=false
             # What the PR changes against main. For a PR on another PR's branch
             # that is the whole stack; empty means unreadable, or at compare's
             # 300-file limit.
@@ -282,6 +283,7 @@ jobs:
             echo "platform=$platform"
             echo "build=$build"
             echo "windows_build=$windows_build"
+            echo "windows_update=$windows_update"
             echo "docker=$docker"
             echo "macos=$macos"
             echo "ui=$ui"
@@ -785,11 +787,13 @@ jobs:
           binaries=dist/LedFx/_internal/_sounddevice_data/portaudio-binaries
           test -f "$binaries/libportaudio64bit.dll"
           cp portaudio.dll "$binaries/libportaudio64bit.dll"
-      # vpk is the part of Velopack that packs. The setup goes into ours.
-      - name: Pack LedFx with Velopack
+      - name: Install vpk, the part of Velopack that packs
         run: |
           velopack=$(uv pip show --python .venv velopack 2>/dev/null | sed -n 's/^Version: //p')
           dotnet tool install vpk --version "$velopack" --tool-path "$RUNNER_TEMP/vpk"
+      # Its setup goes into ours.
+      - name: Pack LedFx with Velopack
+        run: &pack-windows |
           packed=$(uv run --no-sync python -c "from ledfx.update_list import velopack_version; print(velopack_version('$VERSION'), end='')")
           echo "VELOPACK_VERSION=$packed" >> "$GITHUB_ENV"
           "$RUNNER_TEMP/vpk/vpk" pack --runtime win-x64 --packId LedFx --packTitle LedFx --packAuthors LedFx \
@@ -805,7 +809,7 @@ jobs:
           sed "s/$packed/$ours/g" dist/velopack/releases.win.json > windows-update/releases.win.json
           uv run --no-sync python -c "from ledfx.update_list import package_in; print(package_in(open('windows-update/releases.win.json', 'rb').read(), '$VERSION'))"
       - name: Build installer
-        run: cd installer && makensis ledfx.nsi
+        run: &build-installer cd installer && makensis ledfx.nsi
       - name: Package release archives
         run: |
           mv dist/LedFx "dist/LedFx-$VERSION"
@@ -823,6 +827,30 @@ jobs:
         with:
           name: windows-update
           path: windows-update/
+          if-no-files-found: error
+          compression-level: 0
+      # update-windows starts from a published release. Until one can update itself, it
+      # needs this LedFx: the same but for its version, which is in LedFx.exe. These
+      # steps, and the last argument of check_update.py, can go once 3.0.0 is out.
+      - name: Build an older LedFx
+        if: needs.plan.outputs.windows_update == 'true'
+        run: |
+          sed -i 's/^PROJECT_VERSION = "[^"]*"/PROJECT_VERSION = "0.0.1"/' ledfx/consts.py
+          rm -r dist
+          GITHUB_REF='' uv run --no-sync pyinstaller windows-binary.spec # it is no release
+      - name: Pack the older LedFx
+        if: needs.plan.outputs.windows_update == 'true'
+        env:
+          VERSION: 0.0.1
+        run: *pack-windows
+      - name: Build the installer of the older LedFx
+        if: needs.plan.outputs.windows_update == 'true'
+        run: *build-installer
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: needs.plan.outputs.windows_update == 'true'
+        with:
+          name: older-windows-setup
+          path: installer/ledfx-setup-win-0.0.1.exe
           if-no-files-found: error
           compression-level: 0
 
@@ -1299,6 +1327,36 @@ jobs:
               "$image:edge-amd64-$GITHUB_SHA" "$image:edge-arm64-$GITHUB_SHA"
           done
 
+  # An installed LedFx updates itself to the new one, as with the button on its page.
+  # Only before a release, in its PR and in manual runs.
+  update-windows:
+    name: Update an installed LedFx (Windows)
+    needs: [plan, lint, frozen-windows]
+    if: needs.plan.outputs.windows_update == 'true'
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: windows-update
+          path: windows-update/
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: older-windows-setup
+          path: older/
+      - name: Update an installed LedFx
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }} # reads the published releases
+          VERSION: ${{ needs.plan.outputs.version }}
+        run: uv run --locked python .github/scripts/check_update.py "$VERSION" windows-update older
+
   # What publish-release does with the update of the Windows app, on the same kind of
   # machine, but with a key that is made here and thrown away. Then LedFx checks it.
   try-signing:
@@ -1372,6 +1430,7 @@ jobs:
       - test-macos
       - frozen-windows
       - try-signing
+      - update-windows
       - frozen-macos
       - smoke-windows
       - smoke-macos
@@ -1414,6 +1473,7 @@ jobs:
               "test-macos": (on("platform") and on("macos")),
               "frozen-windows": on("windows_build"),
               "try-signing": on("windows_build"),
+              "update-windows": on("windows_update"),
               "smoke-windows": on("windows_build"),
               "frozen-macos": (on("build") and on("macos")),
               "smoke-macos": (on("build") and on("macos")),

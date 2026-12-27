@@ -65,6 +65,9 @@ V2_ONLY_SETTINGS = (
     "let_go",
     "effect_definitions",
     "EffectDefinition",
+    # v1 knows a Blender by the lights that it mixes.
+    "parts",
+    "EffectPart",
     # v1 shows a device with the settings that its hub has.
     "hubs",
     "hub_id",

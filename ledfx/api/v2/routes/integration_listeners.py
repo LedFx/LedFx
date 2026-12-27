@@ -37,6 +37,7 @@ def _event_types(ledfx: "LedFxCore") -> list[ListenerEventType]:
         (
             FilterChoice(value=effect_type, label=effect.NAME)
             for effect_type, effect in Effect.registry().items()
+            if not effect.ONLY_AS_PART
         ),
         key=lambda choice: choice.label.casefold(),
     )

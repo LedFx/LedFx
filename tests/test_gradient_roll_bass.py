@@ -1,6 +1,6 @@
 """gradient_roll_bass: the gradient rolls faster while the bass is loud."""
 
-from types import SimpleNamespace
+from types import FunctionType, SimpleNamespace
 from unittest.mock import MagicMock
 
 import numpy as np
@@ -140,3 +140,29 @@ def test_it_shows_only_where_the_gradient_rolls_and_the_effect_hears_audio() -> 
             shown.add(type_id)
             assert effect_type.follow_audio is GradientEffect.follow_audio, type_id
     assert {"magnitude", "melt", "bands", "waterfall2d"} <= shown
+
+
+def moves_its_gradient(effect_type: type[GradientEffect]) -> bool:
+    """Whether one of the effect's own methods, or of those it inherits, rolls the
+    gradient. An effect that draws with render_hsv has HSVEffect's render."""
+    return any(
+        not {"roll_gradient", "apply_gradient"}.isdisjoint(method.__code__.co_names)
+        for name in dir(effect_type)
+        if name not in ("roll_gradient", "apply_gradient")
+        and isinstance(method := getattr(effect_type, name), FunctionType)
+        and method.__module__.startswith("ledfx.effects")
+    )
+
+
+def test_an_effect_rolls_its_gradient_or_hides_the_setting() -> None:
+    """Color speed would do nothing otherwise."""
+    rolls: dict[bool, set[str]] = {True: set(), False: set()}
+    for type_id in variants("effect"):
+        effect_type = Effect.registry()[type_id]
+        if not issubclass(effect_type, GradientEffect):
+            continue
+        shows = "gradient_roll" not in (effect_type.HIDDEN_KEYS or ())
+        assert moves_its_gradient(effect_type) == shows, type_id
+        rolls[shows].add(type_id)
+    assert {"equalizer2d", "blade_power_plus", "melt"} <= rolls[True]
+    assert {"plasma2d", "noise2d", "concentric"} <= rolls[False]

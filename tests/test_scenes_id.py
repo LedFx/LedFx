@@ -34,6 +34,9 @@ class _DummyEffectRegistry:
     def knows(self, type_id: str) -> bool:
         return type_id in self.types()
 
+    def lights_can_run(self, type_id: str) -> bool:
+        return self.knows(type_id)
+
     def fitting(
         self, _type_id: str, settings: Mapping[str, object]
     ) -> Mapping[str, object]:

@@ -14,6 +14,7 @@ from typing import (
 )
 
 from pydantic import BaseModel, ValidationError
+from pydantic.fields import FieldInfo
 
 from ledfx.api.v2.core.problem import (
     ProblemDetailError,
@@ -36,6 +37,12 @@ class _PartialOf:
     """Annotated metadata: this parameter is a PATCH body for model."""
 
     model: type[BaseModel]
+
+
+@dataclass(frozen=True)
+class SentWhole:
+    """Annotated metadata of a field of M: what a PATCH sends for it takes the place of
+    what is stored, and merges into nothing."""
 
 
 class PatchValidationError(ProblemError):
@@ -187,12 +194,17 @@ def _with_mapping(
 
 def partial_schema(model: type[BaseModel]) -> dict[str, object]:
     """M's validation schema with "required" removed from every object that
-    merges, so any subset of fields is a valid body. Array items, and one of a
-    union with a discriminator, replace wholesale (_merge), so each keeps
-    "required"; a $def used both ways gets a second, complete copy named
-    <name>__item."""
+    merges, so any subset of fields is a valid body. Array items, one of a
+    union with a discriminator, and a field of M that is SentWhole replace
+    wholesale (_merge), so each keeps "required"; a $def used both ways gets a
+    second, complete copy named <name>__item."""
     schema = model.model_json_schema(schema_generator=MarksMadeTitles)
     defs = schema.pop("$defs", {})
+    sent_whole = {
+        name: schema["properties"].pop(name)
+        for name, field in model.model_fields.items()
+        if _is_sent_whole(field)
+    }
     needed: dict[tuple[str, bool], object] = {}
     todo: list[tuple[str, bool]] = []
 
@@ -231,6 +243,8 @@ def partial_schema(model: type[BaseModel]) -> dict[str, object]:
 
     result = walk(schema, False)
     assert isinstance(result, dict)
+    for name, node in sent_whole.items():
+        result["properties"][name] = walk(node, True)
     while todo:
         name, whole = todo.pop()
         needed[(name, whole)] = walk(defs[name], whole)
@@ -267,6 +281,10 @@ def partial_schema(model: type[BaseModel]) -> dict[str, object]:
     renamed_result = rename(result)
     assert isinstance(renamed_result, dict)
     return renamed_result
+
+
+def _is_sent_whole(field: FieldInfo) -> bool:
+    return any(isinstance(meta, SentWhole) for meta in field.metadata)
 
 
 def aliased_field(model: type[BaseModel]) -> str | None:
@@ -332,15 +350,19 @@ def _merge(
 ) -> dict[str, object]:
     """Objects merge recursively; arrays, scalars and null replace, and so does
     one of a union with a discriminator: the fields of another don't fit it. An
-    object landing on a non-object is recorded in replaced. model is that of base,
-    or None for an object without one."""
+    object landing on a non-object, or on a field that is SentWhole, is recorded in
+    replaced. model is that of base, or None for an object without one."""
     merged = dict(base)
     for key, value in patch.items():
         old = merged.get(key)
         field = model.model_fields.get(key) if model is not None else None
         if field is not None and field.discriminator is not None:
             merged[key] = value
-        elif isinstance(value, dict) and isinstance(old, dict):
+        elif (
+            isinstance(value, dict)
+            and isinstance(old, dict)
+            and not (field is not None and _is_sent_whole(field))
+        ):
             nested = _model_of(field.annotation) if field is not None else None
             merged[key] = _merge(nested, old, value, (*prefix, key), replaced)
         else:

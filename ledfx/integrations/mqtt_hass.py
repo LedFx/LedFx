@@ -29,6 +29,7 @@ from ledfx.configuration.fields import (
 )
 from ledfx.configuration.models import replace_model
 from ledfx.configuration.plugin import PluginConfig, TypedConfig
+from ledfx.configuration.presets import PresetSettings
 from ledfx.consts import PROJECT_VERSION
 from ledfx.effects.single_color import SingleColorEffect
 from ledfx.errors import Conflict, Invalid, NotFound, SafeMode
@@ -424,17 +425,17 @@ class MQTT_HASS(Integration):
             "None" if selected is None else selected.name,
         )
 
-    def _chosen_preset(self, effect_type: str, choice: str) -> dict[str, object] | None:
-        """The settings of the preset chosen for a light: the one with that id,
+    def _chosen_preset(self, effect_type: str, choice: str) -> PresetSettings | None:
+        """What is in the preset chosen for a light: the one with that id,
         else the user's with that name. Home Assistant is offered the id of a
         built-in one, and _offered_user_presets."""
         presets = self._ledfx.presets
-        settings = presets.resolve(effect_type, choice)
-        if settings is not None:
-            return settings
+        found = presets.find(effect_type, choice)
+        if found is not None:
+            return found
         offered = self._offered_user_presets(effect_type)
         preset_id = offered.get(choice) or presets.id_of_name(effect_type, choice)
-        return None if preset_id is None else presets.resolve(effect_type, preset_id)
+        return None if preset_id is None else presets.find(effect_type, preset_id)
 
     def _offered_user_presets(self, effect_type: str) -> dict[str, str]:
         """What a light offers for each of the user's presets, with its id: the
@@ -1140,16 +1141,19 @@ class MQTT_HASS(Integration):
                         effect_type = type_of_preset or getattr(
                             virtual.active_effect, "type", ""
                         )
-                        preset_config = self._chosen_preset(
+                        chosen = self._chosen_preset(
                             effect_type, selected_effect_or_preset
                         )
-                        if preset_config is not None:
+                        if chosen is not None:
                             what = f"preset of virtual {virtualid}"
-                            settings = self._settings(what, lambda: preset_config)
+                            settings = self._settings(what, lambda: chosen.config)
                             if settings is not None:
                                 with self._refusals(what):
                                     self._ledfx.virtuals.set_effect(
-                                        virtualid, effect_type, settings
+                                        virtualid,
+                                        effect_type,
+                                        settings,
+                                        parts=chosen.parts,
                                     )
 
                 # SET VIRTUAL ACTIVE. Only a command with a state changes it,

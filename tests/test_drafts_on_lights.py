@@ -15,6 +15,7 @@ from ledfx.effect_builder.description import Description, read_description
 from ledfx.effect_builder.effect import BuiltEffect
 from ledfx.effect_builder.version import version_of
 from ledfx.effects import Effect
+from ledfx.effects.another_light import picture_of
 from ledfx.errors import Conflict, NotFound
 from ledfx.events import EffectSetEvent, Events, VirtualPauseEvent
 from ledfx.virtuals import OffBecause, Virtual, VirtualChanges, VirtualManager
@@ -762,8 +763,6 @@ def test_nothing_shows_after_the_stop(core: MagicMock) -> None:
 def test_the_blender_takes_the_picture_of_the_draft(
     core: MagicMock, rows: int, grouping: int
 ) -> None:
-    from ledfx.effects.blender import BlendVirtual
-
     virtual = core.virtuals.get_or_raise(MATRIX)
     core.virtuals.set_effect(MATRIX, "plasma2d", cfg({}))
     config = replace_model(virtual.config, rows=rows, grouping=grouping)
@@ -772,5 +771,6 @@ def test_the_blender_takes_the_picture_of_the_draft(
     own.matrix = np.zeros((1, 64, 3))  # as after its first frame
     light = _Light(core, MATRIX)
     draw_frame(light.virtual)
-    picture = np.asarray(BlendVirtual(MATRIX, core.virtuals, (1, 64)).matrix)
-    assert picture[0, 0].tolist() == RED
+    picture = picture_of(light.virtual)
+    assert picture is not None
+    assert np.asarray(picture)[0, 0].tolist() == RED

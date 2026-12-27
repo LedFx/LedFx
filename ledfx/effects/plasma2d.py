@@ -13,6 +13,10 @@ from ledfx.effects.twod import Twod
 
 _LOGGER = logging.getLogger(__name__)
 
+# float32 does twice as many pixels at a time as float64. But in silence the waves of
+# a small light are nearly even: spread over the whole gradient, its rounding shows.
+LEDS_FOR_FLOAT32 = 64 * 64
+
 
 class Plasma2d(Twod, GradientEffect):
     NAME = "Plasma2d"
@@ -104,18 +108,23 @@ class Plasma2d(Twod, GradientEffect):
         # Calculate the scale
         scale = self.lower + (power * self.density)
 
-        # Create coordinate grids with a limited number of steps
-        y, x = np.ogrid[
-            0 : min(height, height * scale) : complex(height),
-            0 : min(width, width * scale) : complex(width),
-        ]
+        precision = np.float64 if width * height < LEDS_FOR_FLOAT32 else np.float32
+        x = np.linspace(0, min(width, width * scale), width, dtype=precision)
+        y = np.linspace(0, min(height, height * scale), height, dtype=precision)
+        y = y[:, None]
+        # The waves repeat after 4 pi, and float32 is too coarse for a long time.
+        t = precision(time % (4 * np.pi))
 
-        # Calculate the plasma values
+        # sin(a + b) is sin(a) cos(b) + cos(a) sin(b): so the slanted wave needs the
+        # sines of one row and one column only.
+        a = (x * self.density_vertical + t) * 2.5
+        b = y * self.twist * 2.5
         plasma = (
-            np.sin(x * 0.1 + time) * np.cos(y * 0.1 - time)
-            + np.sin((x * self.density_vertical + y * self.twist + time) * 2.5)
-            + np.sin(np.sqrt(x**2 + y**2) * self.radius - time)
-        ) * 128 + 128
+            np.sin(x * 0.1 + t) * np.cos(y * 0.1 - t)
+            + np.sin(a) * np.cos(b)
+            + np.cos(a) * np.sin(b)
+            + np.sin(np.sqrt(x**2 + y**2) * self.radius - t)
+        )
 
         # Normalize the plasma values to the range [0, 1]
         plasma_range = np.max(plasma) - np.min(plasma)
@@ -133,8 +142,6 @@ class Plasma2d(Twod, GradientEffect):
             self.r_width, self.r_height, self.now, self.bar
         )
 
-        color_mapped_plasma = self.get_gradient_color_vectorized2d(plasma_array).astype(
-            np.uint8
-        )
+        color_mapped_plasma = self.get_gradient_rgb2d(plasma_array)
 
         self.matrix = Image.fromarray(color_mapped_plasma, "RGB")

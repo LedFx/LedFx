@@ -1,15 +1,15 @@
 """Preset lookup and effect-config comparison (ignoring UI-only keys)."""
 
 from collections.abc import Mapping
-from typing import TYPE_CHECKING, Literal
+from typing import TYPE_CHECKING, Literal, NamedTuple
 
-from ledfx.configuration.models import Preset
+from ledfx.configuration.models import EffectPart, Preset
 from ledfx.configuration.plugin import PluginConfig
 from ledfx.presets import ledfx_presets
 from ledfx.utils import generate_default_config
 
 if TYPE_CHECKING:
-    from ledfx.effects import EffectRegistry
+    from ledfx.effects import DummyEffect, Effect, EffectRegistry
 
 RESET_PRESET_ID = "reset"
 """The built-in preset every effect has: its default settings."""
@@ -69,16 +69,65 @@ def preset_category(
     return user_presets if category == "user_presets" else ledfx_presets
 
 
-def resolve_preset(
+class Look(NamedTuple):
+    """What an effect looks like, as one value, for looks_as."""
+
+    settings: dict[str, object]  # every one that counts
+    # The type and the settings of each. None: nothing is said of them.
+    parts: dict[str, tuple[str, dict[str, object]]] | None
+
+
+def look_of(
+    config: PluginConfig | dict[str, object],
+    parts: Mapping[str, tuple[str, PluginConfig | dict[str, object]]] | None,
+) -> Look:
+    """What an effect with these settings looks like. parts has the type and the
+    settings of each; None, for a built-in preset, says nothing of them."""
+    if parts is None:
+        return Look(filter_config_for_comparison(config), None)
+    return Look(
+        filter_config_for_comparison(config),
+        {
+            name: (effect_type, filter_config_for_comparison(settings))
+            for name, (effect_type, settings) in parts.items()
+        },
+    )
+
+
+def look_of_running(effect: "Effect | DummyEffect | None") -> Look:
+    if effect is None:
+        return Look({}, {})
+    parts = getattr(effect, "parts", {})
+    return look_of(
+        effect.config, {name: (part.type, part.config) for name, part in parts.items()}
+    )
+
+
+def looks_as(one: Look, wanted: Look) -> bool:
+    """Whether one look is the wanted one. Where that says nothing of parts, those of
+    the other don't count."""
+    if wanted.parts is None:
+        return one.settings == wanted.settings
+    return one == wanted
+
+
+class PresetSettings(NamedTuple):
+    """What a preset gives an effect."""
+
+    config: dict[str, object]
+    # None: a built-in one, which says nothing of them.
+    parts: Mapping[str, EffectPart] | None
+
+
+def find_preset(
     effect_type: str,
     preset_id: str,
     *,
     user_presets: Mapping[str, Mapping[str, Preset]],
     effects: "EffectRegistry",
     category: PresetCategory | None = None,
-) -> dict[str, object] | None:
-    """The settings a preset gives an effect, or None when there is no such
-    preset. Every preset lookup goes through here.
+) -> PresetSettings | None:
+    """What a preset gives an effect, or None when there is no such preset. Every preset lookup goes through here.
 
     The built-in presets come first, then the user's, so a user preset with a
     built-in's id is found only by asking for category "user_presets". The
@@ -93,14 +142,33 @@ def resolve_preset(
         if preset_id == RESET_PRESET_ID:
             if not effects.knows(effect_type):
                 return None
-            return generate_default_config(effects, effect_type)
+            return PresetSettings(generate_default_config(effects, effect_type), None)
         builtin = ledfx_presets.get(effect_type, {}).get(preset_id)
         if builtin is not None:
-            return dict(builtin["config"])
+            return PresetSettings(dict(builtin["config"]), None)
 
     if search_user:
         user = user_presets.get(effect_type, {}).get(preset_id)
         if user is not None:
-            return dict(user.config)
+            return PresetSettings(dict(user.config), user.parts)
 
     return None
+
+
+def resolve_preset(
+    effect_type: str,
+    preset_id: str,
+    *,
+    user_presets: Mapping[str, Mapping[str, Preset]],
+    effects: "EffectRegistry",
+    category: PresetCategory | None = None,
+) -> dict[str, object] | None:
+    """The settings alone of find_preset, for an effect that has no parts."""
+    found = find_preset(
+        effect_type,
+        preset_id,
+        user_presets=user_presets,
+        effects=effects,
+        category=category,
+    )
+    return None if found is None else found.config

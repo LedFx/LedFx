@@ -9,6 +9,7 @@ from ledfx.configuration.fields import VirtualId
 from ledfx.configuration.models import Preset
 from ledfx.configuration.presets import (
     PresetCategory,
+    look_of_running,
     preset_category,
 )
 from ledfx.errors import Conflict, NotFound
@@ -50,14 +51,13 @@ class VirtualPresetsEndpoint(RestEndpoint):
         if virtual is None:
             return await self.invalid_request(f"Virtual with ID {virtual_id} not found")
 
-        effect_id, running_config = self._ledfx.virtuals.running_effect(
-            VirtualId(virtual_id)
-        )
+        effect_id, _ = self._ledfx.virtuals.running_effect(VirtualId(virtual_id))
+        look = look_of_running(virtual.running_effect)
         presets = self._ledfx.presets.presets_of(effect_id)
         shown = v1_presets(self._ledfx, effect_id, presets)
         for preset in presets:
             shown[v1_category(preset)][preset.id]["active"] = (
-                self._ledfx.presets.is_shown_by(preset, running_config)
+                self._ledfx.presets.is_shown_by(preset, look)
             )
 
         response = {

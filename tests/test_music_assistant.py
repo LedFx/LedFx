@@ -24,6 +24,7 @@ from tests.test_utilities.fake_music_assistant import (
     TOKEN,
     FakeMusicAssistant,
     media,
+    no_cover_is_fetched,
     player,
 )
 from tests.test_utilities.ports import port_of_its_own
@@ -52,6 +53,7 @@ async def core(
     core.integrations.create_from_config(core.config.integrations)
     yield core
     await core.integrations.close_all_connections()
+    await no_cover_is_fetched()
 
 
 async def switched_on(

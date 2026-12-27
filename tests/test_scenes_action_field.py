@@ -15,6 +15,7 @@ from unittest.mock import patch
 import pytest
 
 import ledfx.presets as presets_module
+from ledfx.configuration.models import EffectPart
 from ledfx.configuration.plugin import PluginConfig
 from ledfx.scenes import SceneManager
 from tests.test_utilities.fake_ledfx import fake_ledfx
@@ -120,6 +121,7 @@ class _DummyVirtualManager:
         type_id: str,
         config: PluginConfig,
         *,
+        parts: Mapping[str, EffectPart] | None = None,
         fallback: float | None = None,
         store: bool = True,
     ) -> None:

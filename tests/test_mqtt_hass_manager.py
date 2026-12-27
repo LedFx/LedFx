@@ -11,8 +11,9 @@ import pytest
 
 import ledfx.integrations.mqtt_hass as hass_module
 from ledfx.configuration.fields import VirtualId
-from ledfx.configuration.models import Preset, Scene
+from ledfx.configuration.models import EffectPart, Preset, Scene
 from ledfx.effect_builder.description import read_description
+from ledfx.effects import Effect
 from ledfx.integrations.mqtt_hass import MQTT_HASS
 from ledfx.scenes import SceneManager
 from ledfx.virtuals import Virtual
@@ -330,7 +331,7 @@ def test_a_refused_color_does_not_skip_the_state(
     if restore:
         ledfx.virtuals.clear_effect(BIRD, store=False)
     # The real manager refuses this color without replacing the old effect.
-    monkeypatch.delitem(ledfx.effects.classes(), "single_color")
+    monkeypatch.delitem(Effect.registry(), "single_color")
     ledfx.config_store.request_save.reset_mock()
     payload: dict[str, object] = {"color": [255, 0, 0]}
     if state is not None:
@@ -443,6 +444,19 @@ def test_a_user_preset_is_applied(
     bird = ledfx.virtuals.get_or_raise(BIRD)
     assert bird.active_effect.config.blur == 3.3
     assert bird.active_effect.config.speed == 2.2
+
+
+def test_a_preset_brings_the_parts_of_a_blender(
+    ledfx: MagicMock, integration: MQTT_HASS
+) -> None:
+    parts = {"mask": EffectPart(type="fire")}
+    ledfx.presets.create("blender", "Mine", {}, parts=parts)
+    send(integration, "matrix", {"state": "on", "effect": "blender"})
+
+    send(integration, "matrix", {"state": "on", "effect": "Mine"})
+
+    blender = ledfx.virtuals.get_or_raise(VirtualId("matrix")).active_effect
+    assert blender.parts["mask"].type == "fire"
 
 
 def test_home_assistant_offers_user_presets_by_name(

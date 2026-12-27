@@ -4,13 +4,19 @@ happens to its clients."""
 import asyncio
 import struct
 from collections.abc import AsyncGenerator, Awaitable, Callable
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, suppress
 from socket import SO_RCVBUF, SO_SNDBUF, SOL_SOCKET, create_server
 from types import SimpleNamespace
 from typing import cast
 
 import pytest
-from aiohttp import ClientSession, ClientWebSocketResponse, web
+from aiohttp import (
+    ClientConnectionError,
+    ClientSession,
+    ClientWebSocketResponse,
+    WSMsgType,
+    web,
+)
 
 from ledfx.api.v2.core.binding import LEDFX_KEY
 from ledfx.core import LedFxCore
@@ -46,6 +52,17 @@ class Served:
         socket.setsockopt(SOL_SOCKET, SO_RCVBUF, SOCKET_BUFFER_BYTES)
         self._websockets.append(websocket)
         return websocket
+
+    async def let_go(self) -> None:
+        """Have each client answer the close of LedFx, which has begun to stop, as a
+        browser does. LedFx waits a second for one that doesn't."""
+        for websocket in self._websockets:
+            with suppress(ClientConnectionError):  # it has gone already
+                while (await websocket.receive()).type in (
+                    WSMsgType.TEXT,
+                    WSMsgType.BINARY,
+                ):
+                    pass
 
     async def handle(self, request: web.Request) -> web.StreamResponse:
         self.transport = request.transport

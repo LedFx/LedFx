@@ -1,4 +1,132 @@
 {
+ "ledfx.effects.another_light:another_light": {
+  "additionalProperties": true,
+  "properties": {
+   "blur": {
+    "default": 0.0,
+    "description": "Amount to blur the effect",
+    "maximum": 10,
+    "minimum": 0.0,
+    "title": "Blur",
+    "type": "number",
+    "x-ledfx-v2": {
+     "description": "Lets LEDs beside each other run into one another, for soft edges. 0: sharp."
+    }
+   },
+   "flip": {
+    "default": false,
+    "description": "Flip the effect",
+    "title": "Flip",
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "The effect starts at the other end of the light.",
+     "title": "Turn around"
+    }
+   },
+   "mirror": {
+    "default": false,
+    "description": "Mirror the effect",
+    "title": "Mirror",
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "Both halves of the light show the same, and what starts at one end of it starts in the middle."
+    }
+   },
+   "brightness": {
+    "default": 1.0,
+    "description": "Brightness of strip",
+    "maximum": 1.0,
+    "minimum": 0.0,
+    "title": "Brightness",
+    "type": "number",
+    "x-ledfx-v2": {
+     "description": "At 50%, all that the effect shows is half as bright.",
+     "x-ledfx-percent-of": 1
+    }
+   },
+   "background_color": {
+    "default": "#000000",
+    "description": "Apply a background color",
+    "format": "color",
+    "title": "Background Color",
+    "type": "string",
+    "x-ledfx-v2": {
+     "description": "Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.",
+     "title": "Background color"
+    }
+   },
+   "background_brightness": {
+    "default": 1.0,
+    "description": "Brightness of the background color",
+    "maximum": 1.0,
+    "minimum": 0.0,
+    "title": "Background Brightness",
+    "type": "number",
+    "x-ledfx-v2": {
+     "description": "How bright the background color is. You see no change while that is black.",
+     "x-ledfx-percent-of": 1
+    }
+   },
+   "diag": {
+    "default": false,
+    "description": "Enable diagnostic logging",
+    "title": "Diag",
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "And how long LedFx takes to draw. It writes them to its log, too.",
+     "title": "Show the frame rate"
+    }
+   },
+   "advanced": {
+    "anyOf": [
+     {
+      "type": "boolean"
+     },
+     {
+      "type": "null"
+     }
+    ],
+    "default": null,
+    "title": "Advanced",
+    "x-ledfx-legacy": {
+     "description": false
+    },
+    "x-ledfx-omit-default": true,
+    "x-ledfx-v2": {
+     "description": "LedFx doesn't use it: a page can note here whether it shows the advanced settings."
+    }
+   },
+   "virtual_id": {
+    "default": "",
+    "description": "The virtual to show",
+    "title": "Virtual Id",
+    "type": "string",
+    "x-ledfx-enum-source": "virtuals",
+    "x-ledfx-v2": {
+     "description": "The light whose picture you see here. Until you choose one, all of the effect stays dark.",
+     "title": "Light"
+    }
+   },
+   "fit": {
+    "default": "stretch",
+    "description": "How to fit its picture to this virtual",
+    "enum": [
+     "stretch",
+     "tile"
+    ],
+    "title": "Fit",
+    "type": "string",
+    "x-ledfx-v2": {
+     "description": "What to do when that light has more or fewer LEDs or rows than this one.",
+     "x-ledfx-labels": {
+      "stretch": "Stretch",
+      "tile": "Repeat"
+     }
+    }
+   }
+  },
+  "type": "object"
+ },
  "ledfx.effects.bands:bands": {
   "additionalProperties": true,
   "properties": {

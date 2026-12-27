@@ -1,9 +1,9 @@
-import logging
-from typing import TYPE_CHECKING, Annotated, ClassVar
+from typing import Annotated, ClassVar
 
 import numpy as np
 from PIL import Image, ImageOps
 from pydantic import Field
+from typing_extensions import override
 
 from ledfx.configuration.fields import (
     CoercedFloat,
@@ -13,14 +13,8 @@ from ledfx.configuration.fields import (
     VirtualIdSetting,
 )
 from ledfx.configuration.plugin import TypedConfig
-from ledfx.effects.audio import AudioReactiveEffect
-from ledfx.errors import NotFound, Unavailable
-from ledfx.messages import Message
-
-if TYPE_CHECKING:
-    from ledfx.virtuals import VirtualManager
-
-_LOGGER = logging.getLogger(__name__)
+from ledfx.effects.another_light import fitted, picture_of
+from ledfx.effects.parts import EffectWithParts
 
 # The settings that name another virtual, and the icon that the page of LedFx 2 gives the
 # helper it makes for each. It calls that one "<light>-mask".
@@ -31,91 +25,11 @@ HELPER_ICONS = {
 }
 
 
-class BlendVirtual:
-    def __init__(
-        self,
-        virtual_id: VirtualId,
-        virtuals: "VirtualManager",
-        fallback_shape: tuple[int, int],
-    ):
-        self.target_rows = fallback_shape[0]
-        self.target_columns = fallback_shape[1]
-        # A missing source virtual raises NotFound: render skips the frame.
-        virtual = virtuals.get(virtual_id)
-        if virtual is None:
-            raise NotFound("Virtual", virtual_id)
-        self.rows = virtual.config.rows
-        self.columns = int(virtual.pixel_count / self.rows)
-        self.matching = (
-            self.rows == fallback_shape[0] and self.columns == fallback_shape[1]
-        )
-        # Store reference to active_effect to avoid race condition where effect
-        # is deactivated between hasattr check and get_matrix() call
-        active_effect = virtual.active_effect
-        shows_it = virtual.draft is None
-        if shows_it and active_effect and hasattr(active_effect, "matrix"):
-            self.matrix = active_effect.get_matrix()
-        else:
-            # A virtual has no such attribute before its first frame.
-            frame = getattr(virtual, "assembled_frame", None)
-            if frame is None:
-                raise Unavailable(
-                    f"A frame of virtual '{virtual_id}'",
-                    told=Message(
-                        "light_shown_nothing_yet",
-                        "Light '{id}' has shown nothing yet.",
-                        id=virtual_id,
-                    ),
-                )
-            # An effect draws one pixel for each group of the light's.
-            pixels = np.repeat(frame, virtual.group_size, axis=0)
-            # Those that fill no group or no row are left over.
-            pixels = pixels[: self.rows * self.columns]
-            # Reshape the 1D pixel array into (height, width, 3) for RGB
-            reshaped_pixels = pixels.reshape((self.rows, self.columns, 3))
-            # Convert the numpy array back into a Pillow image
-            self.matrix = Image.fromarray(reshaped_pixels.astype(np.uint8), "RGB")
+# The fit of a setting, as another_light.FITS calls it.
+FIT_OF = {"2d full": "stretch", "2d tile": "tile"}
 
 
-def stretch_2d_full(blend_virtual):
-    if blend_virtual.matching:
-        return blend_virtual.matrix
-
-    # use pillow to strect blend_virtual.matrix to blend_virtual.target_rows, blend_virtual.target_columns
-    resized = blend_virtual.matrix.resize(
-        (blend_virtual.target_columns, blend_virtual.target_rows)
-    )
-    return resized
-
-
-def stretch_2d_tile(blend_virtual):
-    if blend_virtual.matching:
-        return blend_virtual.matrix
-
-    # Get the source image dimensions
-    src_width, src_height = blend_virtual.matrix.size
-
-    # Create a new image with the target dimensions
-    target_image = Image.new(
-        "RGB", (blend_virtual.target_columns, blend_virtual.target_rows)
-    )
-
-    # Tile the source image to fill the new image
-    for i in range(0, blend_virtual.target_columns, src_width):
-        for j in range(0, blend_virtual.target_rows, src_height):
-            # Paste the source image at the current position
-            target_image.paste(blend_virtual.matrix, (i, j))
-
-    return target_image
-
-
-STRETCH_FUNCS_MAPPING = {
-    "2d full": stretch_2d_full,
-    "2d tile": stretch_2d_tile,
-}
-
-
-class Blender(AudioReactiveEffect):
+class Blender(EffectWithParts):
     NAME = "Blender"
     CATEGORY = "Matrix"
     SUMMARY = (
@@ -124,16 +38,19 @@ class Blender(AudioReactiveEffect):
     )
     SEARCH_WORDS = ("mask", "overlay", "layers", "combine")
     USES_ROWS = True
+    PARTS = ("mask", "foreground", "background")
+    # Only its brightness counts.
+    PARTS_WITHOUT_COLORS = ("mask",)
     HIDDEN_KEYS: ClassVar[list[str]] = [
         "background_color",
         "background_brightness",
         "blur",
     ]
 
-    class Config(AudioReactiveEffect.Config):
+    class Config(EffectWithParts.Config):
         mask_stretch: Annotated[
             str,
-            OneOf(list(STRETCH_FUNCS_MAPPING.keys())),
+            OneOf(list(FIT_OF)),
             InForms(
                 title="Fit of the mask",
                 help="What to do when the light it comes from has more or fewer LEDs or "
@@ -146,7 +63,7 @@ class Blender(AudioReactiveEffect):
         )
         background_stretch: Annotated[
             str,
-            OneOf(list(STRETCH_FUNCS_MAPPING.keys())),
+            OneOf(list(FIT_OF)),
             InForms(
                 title="Fit of the background",
                 help="What to do when the light it comes from has more or fewer LEDs or "
@@ -159,7 +76,7 @@ class Blender(AudioReactiveEffect):
         )
         foreground_stretch: Annotated[
             str,
-            OneOf(list(STRETCH_FUNCS_MAPPING.keys())),
+            OneOf(list(FIT_OF)),
             InForms(
                 title="Fit of the foreground",
                 help="What to do when the light it comes from has more or fewer LEDs or "
@@ -230,10 +147,17 @@ class Blender(AudioReactiveEffect):
 
     config = TypedConfig(Config)
 
-    # Why the last frame was skipped, to log each reason once
-    not_ready_reason: str | None = None
+    @override
+    def on_activate(self, pixel_count: int) -> None:
+        self._take_shape()
 
-    def on_activate(self, pixel_count):
+    @override
+    def set_init(self) -> None:
+        super().set_init()
+        if self._virtual is not None:
+            self._take_shape()
+
+    def _take_shape(self) -> None:
         # TODO: refactor to shape tuples instead of rows and columns
         self.rows = self._virtual.config.rows
         self.columns = int(self.pixel_count / self.rows)
@@ -248,51 +172,26 @@ class Blender(AudioReactiveEffect):
         self.invert_mask = self.config.invert_mask
         self.mask_cutoff = self.config.mask_cutoff
 
-        self.mask_stretch_func = STRETCH_FUNCS_MAPPING[self.config.mask_stretch]
-        self.foreground_stretch_func = STRETCH_FUNCS_MAPPING[
-            self.config.foreground_stretch
-        ]
-        self.background_stretch_func = STRETCH_FUNCS_MAPPING[
-            self.config.background_stretch
-        ]
-
-    def audio_data_updated(self, data):
-        pass
+    def _picture(self, name: str, fit: str) -> Image.Image | None:
+        """What is to be seen for one of PARTS: what the chosen light shows, else the
+        part. None when there is neither."""
+        light_id = self.light_for(name)
+        if not light_id:
+            return self.picture_of_part(name, self.rows, self.columns)
+        light = self._ledfx.virtuals.get(light_id)
+        picture = None if light is None else picture_of(light)
+        if picture is None:
+            return None
+        return fitted(picture, FIT_OF[fit], self.rows, self.columns)
 
     def render(self):
-        try:
-            # if we are in race condition start up scenarios, all sorts of odd things can happen
-            # don't try to fake it, just skip this render frame until things settle down
-            blend_mask = BlendVirtual(
-                self.mask,
-                self._ledfx.virtuals,
-                (self.rows, self.columns),
-            )
-            blend_fore = BlendVirtual(
-                self.foreground,
-                self._ledfx.virtuals,
-                (self.rows, self.columns),
-            )
-            blend_back = BlendVirtual(
-                self.background,
-                self._ledfx.virtuals,
-                (self.rows, self.columns),
-            )
-        except Exception as e:  # noqa: BLE001
-            reason = str(e)
-            if reason != self.not_ready_reason:
-                _LOGGER.warning(
-                    "Virtual %s Blender virtuals not ready: %s",
-                    self._virtual.name,
-                    reason,
-                )
-            self.not_ready_reason = reason
+        mask_image = self._picture("mask", self.config.mask_stretch)
+        fore_image = self._picture("foreground", self.config.foreground_stretch)
+        back_image = self._picture("background", self.config.background_stretch)
+        if mask_image is None or fore_image is None or back_image is None:
+            self.pixels[:] = 0  # there is nothing to mix
             return
-        self.not_ready_reason = None
-
-        mask_image = self.mask_stretch_func(blend_mask).convert("L")
-        fore_image = self.foreground_stretch_func(blend_fore)
-        back_image = self.background_stretch_func(blend_back)
+        mask_image = mask_image.convert("L")
 
         if self.mask_cutoff < 1.0:
             cutoff = int(255 * (1 - self.mask_cutoff))

@@ -472,6 +472,12 @@ def changed_list(**changed: object) -> bytes:
     return json.dumps(json.loads(GOOD) | changed).encode()
 
 
+def signature_without(field: str) -> dict[str, object]:
+    (signature,) = json.loads(GOOD)["signatures"]
+    del signature[field]
+    return signature
+
+
 NOT_A_LIST = "not a signed list"
 
 
@@ -493,6 +499,14 @@ NOT_A_LIST = "not a signed list"
             changed_list(signatures=[{"key": "a", "ecdsa_p384": "é", "ml_dsa_87": ""}]),
             NOT_A_LIST,
             id="signature not base64",
+        ),
+        *(
+            pytest.param(
+                changed_list(signatures=[signature_without(field)]),
+                NOT_A_LIST,
+                id=f"a signature without {field}",
+            )
+            for field in ("key", "ecdsa_p384", "ml_dsa_87")
         ),
         pytest.param(changed_list(signatures="a"), NOT_A_LIST, id="signatures a text"),
         pytest.param(
@@ -599,7 +613,7 @@ def site(tmp_path: Path, source: Source) -> Iterator[Path]:
     folder.mkdir(parents=True)
     handler = partial(QuietHandler, directory=str(folder.parent))
     with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server:
-        threading.Thread(target=server.serve_forever, daemon=True).start()
+        threading.Thread(target=server.serve_forever, args=(0.01,), daemon=True).start()
         source(f"http://127.0.0.1:{server.server_port}/v{{version}}/", KEYS)
         yield folder
         server.shutdown()
@@ -655,7 +669,7 @@ def test_a_proxy_may_answer_for_github(
     (tmp_path / list_name("3.1.0")).write_bytes(GOOD)
     handler = partial(ProxyHandler, directory=str(tmp_path))
     with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server:
-        threading.Thread(target=server.serve_forever, daemon=True).start()
+        threading.Thread(target=server.serve_forever, args=(0.01,), daemon=True).start()
         source(f"http://127.0.0.1:{server.server_port}/", KEYS)
         assert signed_package("3.1.0").sha256 == SHA256
         server.shutdown()

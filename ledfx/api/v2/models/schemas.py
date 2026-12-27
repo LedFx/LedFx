@@ -91,7 +91,9 @@ from ledfx.utils import BaseRegistry, RegistryObject
 
 _LOGGER = logging.getLogger(__name__)
 
-SchemaKind = Literal[PluginKind, "hub", "audio_server", "now_playing", "config"]
+SchemaKind = Literal[
+    PluginKind, "effect_part", "hub", "audio_server", "now_playing", "config"
+]
 
 # An effect stores in "advanced" whether the UI showed its advanced settings.
 _UI_STATE_KEYS = ("advanced",)
@@ -388,6 +390,13 @@ _AdvancedSettings = Annotated[
     list[str], Field(description="Settings to show only on request.")
 ]
 _HiddenSettings = Annotated[list[str], Field(description="Settings not to show.")]
+_SearchWords = Annotated[
+    list[str],
+    Field(
+        description="Other words that people may search for, in English. None of "
+        "them is in the name or the summary, so search those too."
+    ),
+]
 
 
 def _in_v2_forms(model: type[BaseModel]) -> dict[str, InForms]:
@@ -423,10 +432,7 @@ class EffectSchema(_SettingsSchema):
         "sentence. Null for a saved effect, and for a type of an extension that "
         "doesn't say."
     )
-    search_words: list[str] = Field(
-        description="Other words that people may search for, in English. None of "
-        "them is in the name or the summary, so search those too."
-    )
+    search_words: _SearchWords
     category: str = Field(
         description="The group it is in, in English, whatever language was asked for: "
         "group by this"
@@ -438,6 +444,14 @@ class EffectSchema(_SettingsSchema):
     uses_rows: bool = Field(
         description="Whether the effect draws on the virtual's rows, so is made for "
         "a matrix."
+    )
+    parts: list[str] = Field(
+        description="The settings in whose place the effect can run another one itself: "
+        "PUT /virtuals/{virtual_id}/effect/parts/{part}. Each names a virtual, and that "
+        "one is shown while there is one."
+    )
+    usable_as_part: bool = Field(
+        description="Whether another effect can run it itself, as one of its parts."
     )
     advanced: list[str] = Field(
         description="Settings to show only on request. Ignore a name the effect "
@@ -481,18 +495,45 @@ class EffectSchema(_SettingsSchema):
             category_name=category_in_english(effect.CATEGORY),
             uses_melbank_range=effect.USES_MELBANK_RANGE,
             uses_rows=effect.USES_ROWS,
+            parts=list(effect.PARTS),
+            usable_as_part=not effect.PARTS,
             advanced=[*effect.ADVANCED_KEYS, *_advanced(effect.config_model())],
-            hidden=list(
-                dict.fromkeys(
-                    (
-                        *(effect.HIDDEN_KEYS or ()),
-                        *_hidden(effect.config_model()),
-                        *_UI_STATE_KEYS,
-                    )
-                )
-            ),
+            hidden=_hidden_in(effect),
             schema=schema,
         )
+
+
+def _hidden_in(effect: type[Effect]) -> list[str]:
+    names = (*(effect.HIDDEN_KEYS or ()), *_hidden(effect.config_model()))
+    return list(dict.fromkeys((*names, *_UI_STATE_KEYS)))
+
+
+class EffectPartSchema(_SettingsSchema):
+    """An effect that no virtual can run: only another effect can, as one of its parts
+    (PUT /virtuals/{virtual_id}/effect/parts/{part}). It takes any effect with
+    usable_as_part there too."""
+
+    kind: Literal["effect_part"]
+    type: str
+    name: str
+    summary: str | None = Field(description="What it shows, in one sentence")
+    search_words: _SearchWords
+    advanced: _AdvancedSettings
+    hidden: _HiddenSettings
+
+    @classmethod
+    def of(cls, type_id: str, effect: type[Effect]) -> "EffectPartSchema":
+        model = effect.config_model()
+        return cls(
+            kind="effect_part",
+            type=type_id,
+            name=effect.NAME,
+            summary=effect.SUMMARY,
+            search_words=list(effect.SEARCH_WORDS),
+            advanced=_advanced(model),
+            hidden=_hidden_in(effect),
+            schema=_schema_of_settings("effect", type_id, model),
+        ).from_origin(Origin.of(effect, model))
 
 
 class DeviceSchema(_SettingsSchema):
@@ -723,6 +764,7 @@ class ConfigSchema(_SettingsSchema):
 
 SettingsSchema = Annotated[
     EffectSchema
+    | EffectPartSchema
     | DeviceSchema
     | IntegrationSchema
     | HubSchema
@@ -797,15 +839,24 @@ def _tell_left_out(plugin: type[BaseRegistry], type_id: str, reason: str) -> Non
     )
 
 
+def _effects(*, only_as_part: bool) -> dict[str, type[Effect]]:
+    return {
+        type_id: effect
+        for type_id, effect in registered(Effect).items()
+        if effect.ONLY_AS_PART == only_as_part
+    }
+
+
 def _plugin_schemas(
     plugin: type[RegistryObject],
+    types: Mapping[str, type[RegistryObject]],
     schema_of: Callable[[str, type[RegistryObject]], SettingsSchema],
 ) -> list[SettingsSchema]:
-    """The schemas of plugin's types, without those whose own schema can't be made or
+    """The schemas of these types of plugin, without those whose own schema can't be made or
     has a keyword that SchemaNode lacks: one such type must not cost a client every
     form."""
     schemas: list[SettingsSchema] = []
-    for type_id, registered_type in registered(plugin).items():
+    for type_id, registered_type in types.items():
         try:
             schemas.append(schema_of(type_id, registered_type))
         except ValidationError as err:
@@ -825,16 +876,20 @@ def schemas_of(kind: SchemaKind, effects: EffectRegistry) -> list[SettingsSchema
     match kind:
         case "effect":
             return [
-                *_plugin_schemas(Effect, EffectSchema.of),
+                *_plugin_schemas(Effect, _effects(only_as_part=False), EffectSchema.of),
                 *(
                     EffectSchema.of_saved(type_id, effect)
                     for type_id, effect in effects.saved_types().items()
                 ),
             ]
+        case "effect_part":
+            parts = _effects(only_as_part=True)
+            return _plugin_schemas(Effect, parts, EffectPartSchema.of)
         case "device":
-            return _plugin_schemas(Device, DeviceSchema.of)
+            return _plugin_schemas(Device, registered(Device), DeviceSchema.of)
         case "integration":
-            return _plugin_schemas(Integration, IntegrationSchema.of)
+            integrations = registered(Integration)
+            return _plugin_schemas(Integration, integrations, IntegrationSchema.of)
         case "hub":
             return [HubSchema.of(type_id) for type_id in _HUB_SETTINGS]
         case "audio_server":
@@ -850,6 +905,7 @@ def all_schemas(effects: EffectRegistry) -> list[SettingsSchema]:
         *schemas_of("effect", effects),
         *schemas_of("device", effects),
         *schemas_of("integration", effects),
+        *schemas_of("effect_part", effects),
         *schemas_of("hub", effects),
         *schemas_of("audio_server", effects),
         *schemas_of("now_playing", effects),

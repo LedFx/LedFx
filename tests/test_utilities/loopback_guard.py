@@ -13,8 +13,10 @@ It sees what goes through Python's socket module and asyncio. Extension
 modules that open their own sockets (ledfx_senders) are not covered.
 """
 
+import ctypes
 import errno
 import socket
+import struct
 import sys
 from collections.abc import Callable, Iterable
 from ipaddress import IPv4Address, IPv6Address, ip_address
@@ -183,11 +185,13 @@ def _checked_bind(sock: socket.socket, address: Address) -> None:
 
 def _checked_connect(sock: socket.socket, address: Address) -> None:
     _check_for_a_name(sock, address)
+    _have_it_refused_at_once(sock, address)
     _connect(sock, address)
 
 
 def _checked_connect_ex(sock: socket.socket, address: Address) -> int:
     _check_for_a_name(sock, address)
+    _have_it_refused_at_once(sock, address)
     return _connect_ex(sock, address)
 
 
@@ -239,6 +243,29 @@ def _checked_setsockopt(
 
 
 if sys.platform == "win32":
+    # Of mstcpip.h, for the option of a socket that libuv sets for the same reason.
+    _SIO_TCP_INITIAL_RTO = 0x98000011
+    _NO_SYN_RETRANSMISSIONS = struct.pack("<HBx", 0, 0xFE)
+
+    def _have_it_refused_at_once(sock: socket.socket, address: object) -> None:
+        """Where nothing listens on this machine, Windows tries again for two
+        seconds before it says so. In some 50 tests nothing does."""
+        if sock.family not in _INTERNET or sock.type != socket.SOCK_STREAM:
+            return
+        if not isinstance(address, tuple) or not _is_here(address[0]):
+            return
+        # If it fails, the test only takes longer.
+        ctypes.windll.ws2_32.WSAIoctl(
+            ctypes.c_size_t(sock.fileno()),
+            ctypes.c_uint32(_SIO_TCP_INITIAL_RTO),
+            _NO_SYN_RETRANSMISSIONS,
+            ctypes.c_uint32(len(_NO_SYN_RETRANSMISSIONS)),
+            None,
+            ctypes.c_uint32(0),
+            ctypes.byref(ctypes.c_uint32()),
+            None,
+            None,
+        )
 
     def _check_the_proactor() -> None:
         """asyncio's loop on Windows sends and connects without the socket
@@ -254,6 +281,7 @@ if sys.platform == "win32":
         def checked_connect(proactor, sock, address):
             if sock.type != socket.SOCK_DGRAM:
                 _check_destination(sock, address)
+            _have_it_refused_at_once(sock, address)
             return connect(proactor, sock, address)
 
         def checked_send(proactor, sock, data, flags=0):
@@ -270,6 +298,10 @@ if sys.platform == "win32":
         IocpProactor.sendto = checked_sendto
 
 else:
+
+    def _have_it_refused_at_once(sock: socket.socket, address: object) -> None:
+        """It is anyway."""
+
     _sendmsg = socket.socket.sendmsg
 
     def _checked_sendmsg(

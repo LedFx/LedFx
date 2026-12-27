@@ -286,14 +286,14 @@ def _with_what_is_not_told_required(type_id: str, schema: dict[str, object]) -> 
 
 
 async def test_every_schema_says_what_v1_says(v2_client: Client) -> None:
-    """But for MQTT's topic (test_mqtt_needs_a_topic), and hubs, audio servers and now
-    playing, which v1 has no schemas for. A keyword that SchemaNode doesn't have is a
+    """But for MQTT's topic (test_mqtt_needs_a_topic), and hubs, audio servers, now
+    playing and what is only a part of an effect, which v1 has no schemas for. A keyword that SchemaNode doesn't have is a
     500 here: add it."""
     v1 = build_schemas()
     listed = [
         item
         for item in await _get(v2_client, SCHEMAS)
-        if item["kind"] not in ("hub", "audio_server", "now_playing")
+        if item["kind"] not in ("effect_part", "hub", "audio_server", "now_playing")
     ]
     expected = {
         (kind, type_id): _as_v2_says(as_dict(entry)["schema"], _model(kind, type_id))
@@ -524,6 +524,8 @@ async def test_an_effect_says_what_its_form_shows(v2_client: Client) -> None:
         "category_name": "Matrix",
         "uses_melbank_range": False,
         "uses_rows": True,
+        "parts": ["mask", "foreground", "background"],
+        "usable_as_part": False,
         "advanced": [
             "diag",
             "mask_stretch",
@@ -583,6 +585,8 @@ def _request_for(item: dict[str, object]) -> type[BaseModel]:
             "virtuals": VirtualConfig,
             "core": ConfigUpdate,
         }[type_id]
+    if kind == "effect_part":
+        return plugin_variant("effect", type_id, _model("effect", type_id))
     plugin_kind = TypeAdapter[PluginKind](PluginKind).validate_python(kind)
     return plugin_variant(plugin_kind, type_id, _model(plugin_kind, type_id))
 
@@ -1577,6 +1581,8 @@ def test_every_effect_type_says_what_it_shows_and_follows() -> None:
         if not issubclass(effect, AudioReactiveEffect)
     }
     assert hear_nothing == {
+        "another_light",
+        "blender",
         "fade",
         "gradient",
         "pixels",
@@ -1584,8 +1590,27 @@ def test_every_effect_type_says_what_it_shows_and_follows() -> None:
         "random_flash",
         "single_color",
     }
-    # These are told of the sound, and do nothing with it.
-    assert follows_nothing == hear_nothing | {"clone", "gifplayer", "metro"}
+    # These hear nothing themselves, but show what does.
+    show_others = {"another_light", "blender"}
+    # Told of the sound, and do nothing with it.
+    others = {"clone", "gifplayer", "metro"}
+    assert follows_nothing == hear_nothing - show_others | others
+
+
+async def test_another_light_is_only_a_part(v2_client: Client) -> None:
+    """Whoever offers the effects for a light, as Home Assistant's integration does,
+    has them from GET /schemas/effect."""
+    assert "another_light" not in {
+        effect["type"] for effect in await _get(v2_client, f"{SCHEMAS}/effect")
+    }
+    [schema] = await _get(v2_client, f"{SCHEMAS}/effect_part")
+    assert schema["type"] == "another_light"
+    assert schema["search_words"] == ["copy", "mirror", "strip", "virtual"]
+    settings = as_dict(as_dict(schema["schema"])["properties"])
+    hidden = schema["hidden"]
+    assert isinstance(hidden, list)
+    assert settings.keys() - set(hidden) == {"virtual_id", "fit"}
+    assert "another_light" not in as_dict(build_schemas()["effects"])
 
 
 def test_every_effect_type_has_other_words_to_find_it_by() -> None:

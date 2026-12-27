@@ -91,6 +91,7 @@ SHOWS: Mapping[str, Resource] = {
     "/virtuals/{virtual_id}": Resource.VIRTUAL,
     "/virtuals/{virtual_id}/effect": Resource.VIRTUAL,
     "/virtuals/{virtual_id}/effect-history": Resource.VIRTUAL,
+    "/virtuals/{virtual_id}/effect/parts/{part}": Resource.VIRTUAL,
 }
 # These show nothing that changes while LedFx runs.
 NEVER_CHANGES = frozenset(
@@ -166,6 +167,7 @@ class Call:
 
 
 BIRD = f"/virtuals/{IDS.bird}"
+WALL_PARTS = "/virtuals/vrt_wa11000000/effect/parts"
 CORAL = color_id(0)
 DAWN = gradient_id(0)
 DAWN_VALUE = "linear-gradient(90deg, #ff0000 0%, #ffff00 100%)"
@@ -366,6 +368,13 @@ CALLS: Mapping[str, Call] = {
         f"{BIRD}/effect", {"config": {"speed": 2.5}}
     ),
     "DELETE /virtuals/{virtual_id}/effect": Call(f"{BIRD}/effect"),
+    "PUT /virtuals/{virtual_id}/effect/parts/{part}": Call(
+        f"{WALL_PARTS}/background", {"type": "rainbow"}
+    ),
+    "PATCH /virtuals/{virtual_id}/effect/parts/{part}": Call(
+        f"{WALL_PARTS}/mask", {"config": {"color": "red"}}
+    ),
+    "DELETE /virtuals/{virtual_id}/effect/parts/{part}": Call(f"{WALL_PARTS}/mask"),
     "POST /virtuals/{virtual_id}/effect/randomize": Call(f"{BIRD}/effect/randomize"),
     "POST /virtuals/{virtual_id}/effect/reset": Call(f"{BIRD}/effect/reset"),
     "DELETE /virtuals/{virtual_id}/effect-history/{effect_id}": Call(
@@ -495,6 +504,11 @@ CONFIG: dict[str, object] = {
             "type": "dummy",
             "config": {"name": "Matrix", "pixel_count": 64},
         },
+        {
+            "id": "dev_wa11000000",
+            "type": "dummy",
+            "config": {"name": "Wall", "pixel_count": 64},
+        },
     ],
     "virtuals": [
         {
@@ -515,6 +529,17 @@ CONFIG: dict[str, object] = {
             "is_device": IDS.matrix_device,
             "config": {"name": "Matrix"},
             "segments": [[IDS.matrix_device, 0, 63, False]],
+        },
+        {
+            "id": "vrt_wa11000000",
+            "is_device": "dev_wa11000000",
+            "config": {"name": "Wall"},
+            "segments": [["dev_wa11000000", 0, 63, False]],
+            "effect": {
+                "type": "blender",
+                "config": {},
+                "parts": {"mask": {"type": "single_color", "config": {}}},
+            },
         },
     ],
     "user_presets": {
@@ -703,13 +728,25 @@ async def _shown(client: Client) -> Shown:
         parameter, all_ids = ids[resource]
         if parameter in path:
             for id in all_ids:
-                answer = await _answer(client, path.replace(parameter, quote(id)))
-                _drop_what_has_no_notice(resource, answer)
-                shown.setdefault((resource, id), []).append(answer)
+                of_this_one = path.replace(parameter, quote(id))
+                for each in _of_each_part(core, id, of_this_one):
+                    answer = await _answer(client, each)
+                    _drop_what_has_no_notice(resource, answer)
+                    shown.setdefault((resource, id), []).append(answer)
     return shown
 
 
+def _of_each_part(core: MagicMock, virtual_id: str, path: str) -> list[str]:
+    """path, or if it is that of a part, those of all that the running effect can
+    have."""
+    if "{part}" not in path:
+        return [path]
+    effect = core.virtuals.get_or_raise(VirtualId(virtual_id)).running_effect
+    return [path.replace("{part}", name) for name in (effect.PARTS if effect else ())]
+
+
 async def _answer(client: Client, path: str) -> Json:
+    assert "{" not in path, "nothing is read there"
     response = await client.get(f"/api/v2{path}")
     if response.status == 404:  # its problem names the request
         return {"status": 404}
