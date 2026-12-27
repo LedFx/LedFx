@@ -47,7 +47,7 @@ Home Assistant has a device called **LedFx** now, with:
 | **Lights** | Turns off the lights that LedFx lights, and on again with what runs then |
 | **Scene Selector** | Starts one of your scenes |
 | **Audio Selector** | Chooses what LedFx listens to |
-| **Send to the lights** | Off, LedFx sends no more pictures: a WLED shows its own effect, others keep their last picture. With **Dark when a light stops** on, all of them stay dark |
+| **Send to the lights** | Off, LedFx sends no more pictures, and all lights stay dark. With **Dark when a light stops** off in LedFx, a WLED shows its own effect, and others keep their last picture |
 
 Helpers aren't there: lights without LEDs, on a *Dummy* device, that the effect **Blender**
 of another light uses as its mask, foreground or background. Once no Blender uses one, it

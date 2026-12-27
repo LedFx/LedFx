@@ -134,8 +134,8 @@ A WLED shows whatever arrives, and doesn't ask who sent it. When LedFx and a des
 same time, it flickers between the two. So let only one of them send:
 
 - **The desk's turn:** switch the light off in LedFx, on its card. To give away all lights at once,
-  switch **Send to the lights** off under **Settings**. If **Dark when a light stops** is on there,
-  switch that off first, or LedFx goes on sending black.
+  switch **Send to the lights** off under **Settings**. Switch **Dark when a light stops** off there
+  first, under **Advanced**: it is on unless you changed it, and LedFx then goes on sending black.
 - **LedFx's turn:** stop the desk from sending first, and then switch the light, or **Send to the
   lights**, on again. A desk at zero still sends: black. QLC+ stops when you take the output away
   from its universe, or close it.

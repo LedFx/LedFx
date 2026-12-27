@@ -149,7 +149,12 @@ async def test_post_import_is_lenient_and_replaces() -> None:
     response = await endpoint.post(
         _request(
             "POST",
-            {"configuration_version": "2.3.6", "port": 1, "visualisation_fps": 999},
+            {
+                "configuration_version": "2.3.6",
+                "port": 1,
+                "visualisation_fps": 999,
+                "flush_on_deactivate": True,
+            },
         )
     )
     assert response.status == 200
@@ -332,7 +337,11 @@ async def test_put_refuses_melbank_settings_that_would_stop_the_audio(
 
 async def test_an_import_takes_the_defaults_for_such_melbank_settings() -> None:
     endpoint, ledfx = _endpoint()
-    raw = {"melbanks": {"max_frequencies": [500]}, "global_brightness": 0.5}
+    raw = {
+        "melbanks": {"max_frequencies": [500]},
+        "global_brightness": 0.5,
+        "flush_on_deactivate": True,
+    }
 
     response = await endpoint.post(_request("POST", raw))
 
