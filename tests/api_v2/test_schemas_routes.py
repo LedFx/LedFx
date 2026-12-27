@@ -524,6 +524,8 @@ async def test_an_effect_says_what_its_form_shows(v2_client: Client) -> None:
         "category_name": "Matrix",
         "uses_melbank_range": False,
         "uses_rows": True,
+        "parts": ["mask", "foreground", "background"],
+        "usable_as_part": False,
         "advanced": [
             "diag",
             "mask_stretch",

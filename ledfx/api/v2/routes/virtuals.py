@@ -44,6 +44,10 @@ def _with_helpers_known(
         ledfx.effects,
         blender_helper=virtual.id in blender_helpers,
         matching_preset_id=preset.id if preset else None,
+        matching_part_preset_ids={
+            name: preset.id if preset else None
+            for name, preset in ledfx.presets.matching_parts(virtual.id).items()
+        },
         dmx_mapped=virtual.id in mapped_virtuals,
         draft=ledfx.drafts.on_light(virtual.id),
     )

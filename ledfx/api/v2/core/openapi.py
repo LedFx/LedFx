@@ -296,7 +296,9 @@ def _refs(schema: object) -> set[str]:
 def _request_component(name: str, components: dict[str, JsonSchemaValue]) -> str | None:
     """The component of a request's def named name: name itself, or name-Input
     when pydantic split the model because a response serializes it
-    differently. None when there is neither."""
+    differently. None when there is neither. The complete copy that partial_schema
+    calls <name>__item may be the same as name."""
+    name = name.removesuffix("__item")
     for component in (name, f"{name}-Input"):
         if component in components:
             return component

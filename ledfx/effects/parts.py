@@ -15,6 +15,7 @@ from numpy.typing import NDArray
 from PIL import Image
 from typing_extensions import override
 
+from ledfx.configuration.fields import VirtualId
 from ledfx.configuration.plugin import PluginConfig
 from ledfx.drawing import Drawn
 from ledfx.effects import Effect
@@ -52,6 +53,8 @@ class EffectWithParts(Effect):
         self._parts: Mapping[str, Effect] = {}
         # The settings with which each part failed last, so that it is logged once.
         self._failed_with: dict[str, PluginConfig] = {}
+        # What each part showed last, for its preview. Replaced, as _parts is.
+        self._shown: Mapping[str, Image.Image] = {}
         super().__init__(ledfx, config)
 
     @property
@@ -83,6 +86,9 @@ class EffectWithParts(Effect):
             before = self._parts.get(name)
             others = {key: value for key, value in self._parts.items() if key != name}
             self._parts = others if part is None else {**others, name: part}
+            self._shown = {
+                key: self._shown[key] for key in others if key in self._shown
+            }
             self._failed_with.pop(name, None)
         finally:
             self.lock.release()
@@ -127,9 +133,13 @@ class EffectWithParts(Effect):
             if isinstance(part, Twod):
                 part.set_init()
 
+    def light_for(self, name: str) -> VirtualId:
+        """The light that is chosen in the place of a part. Empty for none."""
+        return getattr(self.config, name)
+
     def _is_seen(self, name: str) -> bool:
         """Whether a part of this name is, as no light is chosen in its place."""
-        return not getattr(self.config, name)
+        return not self.light_for(name)
 
     def _run_those_seen(self, light: "Virtual") -> None:
         """Start and stop the parts that a change has brought into sight, or out of it.
@@ -138,6 +148,7 @@ class EffectWithParts(Effect):
             if not self._is_seen(name):
                 if part.is_active:
                     self._stop(name, part)
+                    self._shown = {k: v for k, v in self._shown.items() if k != name}
             elif not part.is_active:
                 try:
                     part.activate(light)
@@ -161,6 +172,12 @@ class EffectWithParts(Effect):
 
     # ---- its pictures
 
+    @property
+    def shown_parts(self) -> Mapping[str, Image.Image]:
+        """The last picture of each part that runs, as it hangs on the wall. Safe from
+        any thread."""
+        return self._shown
+
     def picture_of_part(self, name: str, rows: int, columns: int) -> Image.Image | None:
         """The next frame of a part, as it hangs on the wall. None if there is no such
         part. One that fails is black, and the log says so once until it gets other
@@ -168,6 +185,13 @@ class EffectWithParts(Effect):
         part = self._parts.get(name)
         if part is None:
             return None
+        picture = self._next_picture(name, part, rows, columns)
+        self._shown = {**self._shown, name: picture}
+        return picture
+
+    def _next_picture(
+        self, name: str, part: Effect, rows: int, columns: int
+    ) -> Image.Image:
         black = Image.new("RGB", (columns, rows))
         if not part.is_active:
             return black  # it didn't start

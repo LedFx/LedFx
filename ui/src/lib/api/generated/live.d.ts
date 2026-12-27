@@ -927,6 +927,11 @@ export interface components {
          *     not being drawn, as while sending_paused is on, sends no more.
          *     Only the newest frame waits for a slow client. When the virtual is deleted
          *     the frames stop; they go on if one with its id is made.
+         *
+         *     With part, watch what the virtual's effect runs itself there, such as the mask of a
+         *     Blender: as it hangs on the wall, before the brightness of the virtual, and whether
+         *     or not it is to be seen in the whole. There are no frames while the effect has no
+         *     such part, or shows another virtual in its place.
          */
         SubscribeVirtualPreview: {
             /**
@@ -946,6 +951,11 @@ export interface components {
              * @default null
              */
             max_pixels?: number | null;
+            /**
+             * Part
+             * @default null
+             */
+            part?: string | null;
             /**
              * Type
              * @constant

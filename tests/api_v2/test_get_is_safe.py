@@ -56,7 +56,12 @@ from ledfx.venues import VenueManager
 from ledfx.virtuals import Virtual
 from ledfx.wled_effects import WledEffects
 from tests.test_utilities.device_context import context_of_core
-from tests.test_utilities.virtuals_core import add_virtual, install_virtuals, no_render
+from tests.test_utilities.virtuals_core import (
+    add_virtual,
+    install_virtuals,
+    no_render,
+    stop_virtuals,
+)
 
 load_plugin_registries()
 
@@ -82,6 +87,7 @@ PATH_PARAM_FIXTURES: dict[str, str] = {
     "mapping_id": "dmx_0123456789",
     "effect_id": "eff_0000000001",
     "draft_id": "drf_0000000001",
+    "part": "mask",
 }
 # Routes that only one type of integration has, and the id of one.
 _INTEGRATION_WITH: dict[str, str] = {
@@ -93,6 +99,10 @@ _INTEGRATION_WITH: dict[str, str] = {
     "/integrations/{integration_id}/mappings/{mapping_id}": "int_11ghts0000",
     "/integrations/{integration_id}/dmx": "int_11ghts0000",
     "/integrations/{integration_id}/devices/{device_id}/wled-effect": "int_s0vnd00000",
+}
+# Only an effect with parts has these.
+_VIRTUAL_WITH: dict[str, str] = {
+    "/virtuals/{virtual_id}/effect/parts/{part}": "vrt_b1ender000",
 }
 
 # The value of each query parameter that a route can't do without.
@@ -153,6 +163,8 @@ def _fill_path(path: str) -> str:
     ids = dict(PATH_PARAM_FIXTURES)
     if path in _INTEGRATION_WITH:
         ids["integration_id"] = _INTEGRATION_WITH[path]
+    if path in _VIRTUAL_WITH:
+        ids["virtual_id"] = _VIRTUAL_WITH[path]
     return re.sub(
         r"\{([^}:]+)(?::[^}]*)?\}", lambda m: quote(ids[m.group(1)], safe=""), path
     )
@@ -234,6 +246,14 @@ async def _seed(app: web.Application, monkeypatch: pytest.MonkeyPatch) -> None:
             "rainbow": {"type": "rainbow", "config": {"speed": 2.0}},
             "gone": {"type": "gone", "config": {"x": 1}},
         },
+    )
+    mask = {"type": "single_color", "config": {"color": "red"}}
+    add_virtual(
+        core,
+        "vrt_b1ender000",
+        "Wall",
+        [["dev_str1p00000", 0, 49, False]],
+        effect={"type": "blender", "config": {}, "parts": {"mask": mask}},
     )
     server = HubEntry(
         id="hub_server0000", type="openrgb", name="PC", address="192.0.2.9", port=6742
@@ -395,6 +415,9 @@ async def test_get_is_safe(
     config_before = core.config.model_dump()
 
     resp = await v2_client.get(V2_PREFIX + path, params=query)
+    calls = core.mock_calls[before:]
+    stop_virtuals(core)
+    assert core.drawing.stop(5)
 
     assert not blocked, f"GET {spec.path} reached the network: {blocked}"
     assert resp.status == 200, await resp.text()
@@ -403,7 +426,7 @@ async def test_get_is_safe(
     )
     writes = [
         name
-        for name, _args, _kwargs in core.mock_calls[before:]
+        for name, _args, _kwargs in calls
         if name.rsplit(".", 1)[-1] not in READ_CALLS
     ]
     assert not writes, f"GET {spec.path} called non-read methods: {writes}"

@@ -754,14 +754,14 @@ class EffectRegistry(RegistryLoader[Effect]):
         """parts for an effect of a registered type, each with every setting. Raises
         Invalid for one that it can't have, and for a setting that is refused."""
         return {
-            name: self._checked_part(type_id, name, part)
+            name: self.checked_part(type_id, name, part, at=("body", "parts", name))
             for name, part in parts.items()
         }
 
     def is_usable_part(self, type_id: str, name: str, part: EffectPart) -> bool:
         """Whether an effect of a registered type can run this stored part."""
         try:
-            self._checked_part(type_id, name, part)
+            self.checked_part(type_id, name, part)
         except Invalid:
             return False
         return True
@@ -774,13 +774,20 @@ class EffectRegistry(RegistryLoader[Effect]):
         usable: dict[str, EffectPart] = {}
         for name, part in parts.items():
             try:
-                usable[name] = self._checked_part(type_id, name, part)
+                usable[name] = self.checked_part(type_id, name, part)
             except Invalid as err:
                 _LOGGER.warning("The %s of %s is left out: %s", name, type_id, err)
         return usable
 
-    def _checked_part(self, type_id: str, name: str, part: EffectPart) -> EffectPart:
-        at = ("body", "parts", name)
+    def checked_part(
+        self,
+        type_id: str,
+        name: str,
+        part: EffectPart,
+        *,
+        at: tuple[str | int, ...] = ("body",),
+    ) -> EffectPart:
+        """checked_parts for one of them, which the request has at at."""
         owner = self.get_class(type_id)
         if name not in owner.PARTS:
             raise Invalid(

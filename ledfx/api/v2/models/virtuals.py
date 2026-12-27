@@ -32,6 +32,7 @@ from ledfx.api.v2.models.plugins import (
     MAX_ROWS,
     EffectConfigBody,
     EffectConfigPatchBody,
+    EffectPartsBody,
     EffectState,
     TypeId,
     UnknownPlugin,
@@ -312,7 +313,10 @@ def current_effect(
     effect = virtual.running_effect
     if effect is not None:
         return effect_state(
-            effect.type, effect.stored_config.as_dict(mode="json"), effects
+            effect.type,
+            effect.stored_config.as_dict(mode="json"),
+            effects,
+            effect.to_store().parts,
         )
     entry = virtual.entry
     if entry is not None and entry.effect is not None:
@@ -384,6 +388,10 @@ class Virtual(BaseModel):
         description="The first preset of the effect's type with the settings of "
         "effect, or null"
     )
+    matching_part_preset_ids: dict[str, str | None] = Field(
+        description="The same for each effect that effect runs itself: the names in its "
+        "parts. Empty when it can't run any"
+    )
     color_override: str | None = Field(
         description="The color or gradient that recolors this virtual, from a color "
         "pad or a DMX mapping, or null. A virtual without an effect shows a pad's as "
@@ -412,6 +420,7 @@ class Virtual(BaseModel):
         blender_helper: bool,
         dmx_mapped: bool,
         matching_preset_id: str | None,
+        matching_part_preset_ids: dict[str, str | None],
         draft: "Draft | None" = None,
     ) -> Self:
         entry = virtual.entry
@@ -434,6 +443,7 @@ class Virtual(BaseModel):
             last_effect_id=entry.last_effect if entry is not None else None,
             effect=current_effect(virtual, effects),
             matching_preset_id=matching_preset_id,
+            matching_part_preset_ids=matching_part_preset_ids,
             color_override=virtual.color_override,
             dmx_mapped=dmx_mapped,
             draft=DraftOnLight.model_construct(id=draft.id, name=draft.name)
@@ -481,13 +491,14 @@ class EffectPut(BaseModel):
     """PUT /virtuals/{virtual_id}/effect: start an effect.
 
     config is checked against the type's settings; without it the type's
-    stored settings are used. With restore_after_s the current effect comes back
-    after that many seconds."""
+    stored settings are used, and without parts the stored parts. With restore_after_s
+    the current effect comes back after that many seconds."""
 
     model_config = _LAZY
 
     type: TypeId
     config: EffectConfigBody | None = None
+    parts: EffectPartsBody | None = None
     restore_after_s: Seconds | None = None
 
 

@@ -1,12 +1,21 @@
 """v2: a virtual's running effect and its effect history."""
 
+from typing import TYPE_CHECKING
+
+from pydantic import BaseModel
+
 from ledfx.api.v2.core.binding import LedFxDep
 from ledfx.api.v2.core.router import Router
 from ledfx.api.v2.models.ids import VirtualIdParam
 from ledfx.api.v2.models.plugins import (
+    EffectPartBody,
+    EffectPartState,
+    PartName,
     TypeId,
     checked_change,
     checked_config,
+    checked_part,
+    checked_parts,
     effect_state,
     effect_variant,
 )
@@ -18,8 +27,12 @@ from ledfx.api.v2.models.virtuals import (
     current_effect,
     shown_effect,
 )
+from ledfx.configuration.fields import VirtualId
 from ledfx.configuration.plugin import PluginConfig
-from ledfx.errors import ensure_writable
+from ledfx.errors import Conflict, ensure_writable
+
+if TYPE_CHECKING:
+    from ledfx.core import LedFxCore
 
 router = Router(tag="virtuals")
 
@@ -44,8 +57,8 @@ async def replace_virtual_effect(
 
     config is checked against the type's settings; without it the settings
     this virtual last used for the type apply (409 if they no longer pass
-    the type's checks). With restore_after_s the current effect comes back after
-    that many seconds (409 if the virtual is being streamed to), and so do the
+    the type's checks). Without parts, it has those that it had last here: send {} for
+    none. With restore_after_s the current effect comes back after that many seconds (409 if the virtual is being streamed to), and so do the
     virtuals that it paused to get their pixels: those in switched_off. Starting an
     effect makes the virtual active.
     """
@@ -57,9 +70,12 @@ async def replace_virtual_effect(
         config = PluginConfig.model_validate(
             checked_config(variant, body.config, body.config)
         )
+    parts = None
+    if body.parts is not None:
+        parts = checked_parts(body.parts, body.type, ledfx.effects)
     with ledfx.virtuals.noting_switched_off() as switched_off:
         virtual = ledfx.virtuals.set_effect(
-            virtual_id, body.type, config, fallback=body.restore_after_s
+            virtual_id, body.type, config, parts=parts, fallback=body.restore_after_s
         )
     return EffectStarted.on(virtual, ledfx.effects, switched_off)
 
@@ -113,9 +129,76 @@ async def reset_effect(
 ) -> EffectHistoryItem:
     """Restart the running effect with its default settings.
 
-    The virtual keeps its pause state.
+    The virtual keeps its pause state, and the effect its parts.
     """
     return shown_effect(ledfx.virtuals.reset_effect(virtual_id), ledfx.effects)
+
+
+@router.get("/virtuals/{virtual_id}/effect/parts/{part}", errors=(Conflict,))
+async def get_virtual_effect_part(
+    virtual_id: VirtualIdParam, part: PartName, ledfx: LedFxDep
+) -> EffectPartState | None:
+    """Get an effect that the virtual's effect runs itself, or null.
+
+    A Blender can run its mask, foreground and background itself. 404 when the effect
+    has no such part, 409 when the virtual runs none.
+    """
+    return _shown_part(ledfx, virtual_id, part)
+
+
+@router.put("/virtuals/{virtual_id}/effect/parts/{part}")
+async def replace_virtual_effect_part(
+    virtual_id: VirtualIdParam, part: PartName, body: EffectPartBody, ledfx: LedFxDep
+) -> EffectPartState | None:
+    """Have the virtual's effect run another one itself.
+
+    It takes the place of the part before it, and of a virtual that is chosen there:
+    that setting is empty then. The effect goes on, without a transition. Settings left
+    out take their defaults. 422 for an effect that can't be a part (usable_as_part of
+    GET /schemas/effect/{type}).
+    """
+    ensure_writable(ledfx)  # safe mode answers before a 404 or a 422
+    effect = ledfx.virtuals.effect_with_part(virtual_id, part)
+    chosen = checked_part(body, part, effect.type, ledfx.effects)
+    ledfx.virtuals.set_part(virtual_id, part, chosen)
+    return _shown_part(ledfx, virtual_id, part)
+
+
+@router.patch("/virtuals/{virtual_id}/effect/parts/{part}")
+async def update_virtual_effect_part(
+    virtual_id: VirtualIdParam, part: PartName, body: EffectPatch, ledfx: LedFxDep
+) -> EffectPartState | None:
+    """Change some settings of an effect that the virtual's effect runs itself.
+
+    As for the effect itself: with type, it is a 409 when the part is another effect.
+    A change of color doesn't fade.
+    """
+    ensure_writable(ledfx)  # safe mode answers before a 404, a 409 or a 422
+    running = ledfx.virtuals.running(virtual_id, part, of_type=body.type)
+    variant = effect_variant(running.type, ledfx.effects)
+    patch = checked_change(variant, running.stored_config, body.config)
+    ledfx.virtuals.patch_part(
+        virtual_id, part, PluginConfig.model_validate(patch), type_id=running.type
+    )
+    return _shown_part(ledfx, virtual_id, part)
+
+
+@router.delete("/virtuals/{virtual_id}/effect/parts/{part}", status=204)
+async def delete_virtual_effect_part(
+    virtual_id: VirtualIdParam, part: PartName, ledfx: LedFxDep
+) -> None:
+    """Take a part away.
+
+    A Blender without one, and without a virtual in its place, is dark.
+    """
+    ledfx.virtuals.set_part(virtual_id, part, None)
+
+
+def _shown_part(
+    ledfx: "LedFxCore", virtual_id: VirtualId, name: str
+) -> BaseModel | None:
+    part = ledfx.virtuals.effect_with_part(virtual_id, name).to_store().parts.get(name)
+    return part and effect_state(part.type, part.config, ledfx.effects)
 
 
 @router.get("/virtuals/{virtual_id}/effect-history")
@@ -124,8 +207,8 @@ async def list_effect_history(
 ) -> list[EffectHistoryItem]:
     """List the settings the virtual last used for each effect type."""
     return [
-        effect_state(type_id, config.as_dict(mode="json"), ledfx.effects)
-        for type_id, config in ledfx.virtuals.effect_history(virtual_id)
+        effect_state(type_id, stored.config, ledfx.effects, stored.parts)
+        for type_id, stored in ledfx.virtuals.effect_history(virtual_id)
     ]
 
 

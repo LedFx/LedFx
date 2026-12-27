@@ -113,7 +113,7 @@ from ledfx.names import (
     name_and_id,
 )
 from ledfx.now_playing_references import NowPlayingPart
-from ledfx.preview import DeviceFrames, PreviewKind
+from ledfx.preview import DeviceFrames, PreviewKind, id_of_part
 from ledfx.temporary_effects import (
     PreviousEffect,
     TemporaryEffects,
@@ -130,6 +130,8 @@ from ledfx.utils import (
 )
 
 if TYPE_CHECKING:
+    from PIL import Image
+
     from ledfx.core import LedFxCore
     from ledfx.effect_builder.saved_type import EffectChange
     from ledfx.usage import UsesIt
@@ -1071,10 +1073,24 @@ class Virtual:
         hangs, and then nothing is changed: a frame that hangs holds its lock.
         Raises as Effect.update_config."""
         assert_loop_thread(self._ledfx.loop)
-        has_run_for = self._ledfx.drawing.has_run_for
-        if any(has_run_for(d) >= FRAME_STOP_SECONDS for d in effect.own_draws):
-            return False  # its step holds no lock, but goes on hanging
+        if self._has_hanging_step(effect):
+            return False
         return effect.update_config(changes, timeout=self._longest_wait())
+
+    def try_to_put_part(
+        self, effect: EffectWithParts, name: str, part: Effect | None
+    ) -> bool:
+        """EffectWithParts.put_part for an effect that this light shows. False if it
+        hangs, as with try_to_change."""
+        assert_loop_thread(self._ledfx.loop)
+        if self._has_hanging_step(effect):
+            return False
+        return effect.put_part(name, part, timeout=self._longest_wait())
+
+    def _has_hanging_step(self, effect: Effect) -> bool:
+        """A step holds no lock, but goes on hanging."""
+        has_run_for = self._ledfx.drawing.has_run_for
+        return any(has_run_for(d) >= FRAME_STOP_SECONDS for d in effect.own_draws)
 
     def _leave_frame_behind(self) -> threading.Lock:
         """Draw this light anew, while a frame of it hangs. Returns the new
@@ -1403,6 +1419,21 @@ class Virtual:
             return np.zeros_like(frame)  # its lights went dark when it stopped
         return frame.copy()
 
+    def shown_part(self, name: str) -> tuple[NDArray[np.uint8], int] | None:
+        """What a part of the effect showed last, for a preview that starts: its pixels
+        and rows. None when it has not shown anything."""
+        picture = self._pictures_of_parts().get(name)
+        return None if picture is None else self._pixels_of_part(picture)
+
+    def _pixels_of_part(self, picture: "Image.Image") -> tuple[NDArray[np.uint8], int]:
+        """Its pixels, row by row, as many as the light shows, and how many rows."""
+        pixels = np.array(picture.convert("RGB")).reshape(-1, 3)
+        return self._effective_to_physical_pixels(pixels), picture.height
+
+    def _pictures_of_parts(self) -> "Mapping[str, Image.Image]":
+        effect = self._active_effect
+        return effect.shown_parts if isinstance(effect, EffectWithParts) else {}
+
     def _fire_update_event(self, frame=None):
         if frame is None:
             frame = self.assembled_frame
@@ -1413,6 +1444,12 @@ class Virtual:
         if sampler.wants_virtual(self.id):
             # The renderer reuses its buffer, so the sampler gets its own copy.
             sampler.submit(PreviewKind.VIRTUAL, self.id, physical.copy(), self.rows)
+        for name, picture in self._pictures_of_parts().items():
+            if sampler.wants_part(self.id, name):
+                part_id = id_of_part(self.id, name)
+                sampler.submit(
+                    PreviewKind.PART, part_id, *self._pixels_of_part(picture)
+                )
         if self._ledfx.events.has_listeners(Event.VIRTUAL_UPDATE):
             self._ledfx.events.fire_event(
                 VirtualUpdateEvent(self.id, physical, rows=self.rows)
@@ -4631,19 +4668,140 @@ class VirtualManager:
                 keep_active=True,
             )
         else:
-            try:
-                effect = self._change_settings(virtual, effect, patch.as_dict())
-            except ValidationError as err:
-                raise RefusedSetting(err.errors()[0]) from err
-            except (ValueError, RuntimeError) as err:
-                raise Invalid(told_in(err), loc=("body", "config")) from err
-            if self._temporary_effects.is_running(virtual):
-                virtual.remember_settings(effect)
-            else:
-                virtual.update_effect_config(effect)
-            self._draft_makes_way(virtual)
+            self._change_and_store(virtual, effect, patch)
         self._ledfx.config_store.request_save()
         return virtual
+
+    def _change_and_store(
+        self,
+        virtual: Virtual,
+        effect: Effect,
+        patch: PluginConfig,
+        *,
+        part: str | None = None,
+    ) -> None:
+        """_change_settings as a client asked for it, of the running effect or of one of
+        its parts. Raises Invalid when that refuses a value. The caller saves."""
+        try:
+            effect = self._change_settings(virtual, effect, patch.as_dict(), part=part)
+        except ValidationError as err:
+            raise RefusedSetting(err.errors()[0]) from err
+        except (ValueError, RuntimeError) as err:
+            raise Invalid(told_in(err), loc=("body", "config")) from err
+        self._store_change(virtual, effect)
+
+    def _store_change(self, virtual: Virtual, effect: Effect) -> None:
+        """The running effect, or a part of it, has changed. The caller saves."""
+        if self._temporary_effects.is_running(virtual):
+            virtual.remember_settings(effect)
+        else:
+            virtual.update_effect_config(effect)
+        self._draft_makes_way(virtual)
+
+    # ---- the parts of the running effect
+
+    def running(
+        self, virtual_id: VirtualId, name: str | None, *, of_type: str | None = None
+    ) -> Effect:
+        """The running effect, or what that runs itself in the place name
+        (EffectWithParts).
+
+        Raises Conflict when no effect runs or none is chosen there, and with of_type
+        when one of another type is; and NotFound when the running effect has no such
+        part."""
+        virtual = self.get_or_raise(virtual_id)
+        if name is None:
+            return self._running_effect(virtual, of_type=of_type)
+        part = self.effect_with_part(virtual_id, name).parts.get(name)
+        if part is None:
+            raise Conflict(
+                Message(
+                    "effect_part_not_chosen",
+                    'No effect is chosen for the {part} of "{light}"',
+                    part=name,
+                    light=virtual.name,
+                )
+            )
+        self._ensure_type_runs(virtual, part, of_type)
+        return part
+
+    def set_part(
+        self, virtual_id: VirtualId, name: str, part: EffectPart | None
+    ) -> Virtual:
+        """Have the running effect run part itself in the place name, from its next
+        frame on. A light that is chosen there makes way, as it would be seen in place
+        of the part. None: have no part there; a light stays.
+
+        Raises Conflict when no effect runs, NotFound for a name it doesn't have, and
+        Invalid for a part that the effect can't have or that doesn't start. Nothing
+        changes then."""
+        assert_loop_thread(self._ledfx.loop)
+        ensure_writable(self._ledfx)
+        virtual = self.get_or_raise(virtual_id)
+        effect = self.effect_with_part(virtual_id, name)
+        if (
+            part is None
+            and name not in effect.parts
+            and name not in virtual.last_parts(effect.type)  # one that can't run now
+        ):
+            return virtual
+        if part is not None:
+            part = self._ledfx.effects.checked_part(effect.type, name, part)
+        try:
+            now = self._put_part(virtual, effect, name, part)
+            if part is not None and effect.light_for(name):
+                now = self._change_settings(virtual, now, {name: ""})
+        except (ValueError, RuntimeError) as err:
+            raise Invalid(told_in(err), loc=("body",)) from err
+        now.chosen_places = {*now.chosen_places, name}
+        self._store_change(virtual, now)
+        self._ledfx.config_store.request_save()
+        self._ledfx.events.fire_event(EffectUpdatedEvent(now.id, virtual.id))
+        return virtual
+
+    def patch_part(
+        self,
+        virtual_id: VirtualId,
+        name: str,
+        patch: PluginConfig,
+        *,
+        type_id: str | None = None,
+    ) -> Virtual:
+        """patch_effect for a part of the running effect. It never restarts."""
+        assert_loop_thread(self._ledfx.loop)
+        ensure_writable(self._ledfx)
+        self.running(virtual_id, name, of_type=type_id)
+        virtual = self.get_or_raise(virtual_id)
+        effect = self._running_effect(virtual)
+        self._change_and_store(virtual, effect, patch, part=name)
+        self._ledfx.config_store.request_save()
+        return virtual
+
+    def effect_with_part(self, virtual_id: VirtualId, name: str) -> EffectWithParts:
+        """The running effect, which can run another itself in the place name. Raises
+        Conflict when none runs, and NotFound when it has no such part."""
+        effect = self._running_effect(self.get_or_raise(virtual_id))
+        if not isinstance(effect, EffectWithParts) or name not in effect.PARTS:
+            raise NotFound("Part", name)
+        return effect
+
+    def _put_part(
+        self,
+        virtual: Virtual,
+        effect: EffectWithParts,
+        name: str,
+        part: EffectPart | None,
+    ) -> Effect:
+        """EffectWithParts.put_part. Returns the effect that has it now: one that hangs
+        is started anew, as with _change_settings. Stores nothing."""
+        new = None if part is None else self._ledfx.effects.new_part(part)
+        if virtual.try_to_put_part(effect, name, new):
+            return effect
+        stored = effect.to_store()
+        stored.parts.pop(name, None)
+        if part is not None:
+            stored.parts[name] = part
+        return self._start_anew(virtual, effect, stored)
 
     def _change_settings(
         self,
@@ -4654,9 +4812,8 @@ class VirtualManager:
         part: str | None = None,
     ) -> Effect:
         """Change some settings of an effect that virtual shows, or of one of its
-        parts, and return the effect that has them now. One that hangs is started anew with them, on a
-        light that keeps its pause state and its temporary effect. Stores nothing.
-        Raises as Effect.update_config."""
+        parts, and return the effect that has them now. One that hangs is started anew
+        with them. Stores nothing. Raises as Effect.update_config."""
         changing = effect if part is None else effect.parts[part]
         if virtual.try_to_change(changing, changes):
             if part is not None and not changing.is_active:  # it can't say so itself
@@ -4669,6 +4826,13 @@ class VirtualManager:
         stored = effect.to_store()
         changed = stored if part is None else stored.parts[part]
         changed.config = {**changed.config, **changes}
+        return self._start_anew(virtual, effect, stored)
+
+    def _start_anew(
+        self, virtual: Virtual, effect: Effect, stored: EffectEntry
+    ) -> Effect:
+        """Run stored in place of effect, which hangs, on a light that keeps its pause
+        state and its temporary effect. Stores nothing."""
         anew = self._ledfx.effects.create(
             ledfx=self._ledfx, type=stored.type, config=stored.config
         )
@@ -4785,18 +4949,15 @@ class VirtualManager:
         self._draft_makes_way(virtual)
         return virtual
 
-    def effect_history(self, virtual_id: VirtualId) -> list[tuple[str, PluginConfig]]:
-        """The stored config of every effect type this virtual has run.
+    def effect_history(self, virtual_id: VirtualId) -> list[tuple[str, EffectEntry]]:
+        """The stored settings and parts of every effect type this virtual has run.
 
-        A type may be unregistered (its plugin is gone), so each config is the
-        open PluginConfig with every stored key, not the type's own model."""
+        A type may be unregistered (its plugin is gone), so each has every stored
+        key."""
         entry = self.get_or_raise(virtual_id).entry
         if entry is None:
             return []
-        return [
-            (type_id, PluginConfig.model_validate(stored.config))
-            for type_id, stored in entry.effects.items()
-        ]
+        return list(entry.effects.items())
 
     def delete_effect_history(self, virtual_id: VirtualId, type_id: str) -> None:
         """Forget an effect type's stored config, stopping it if it runs.
@@ -5071,17 +5232,24 @@ class VirtualManager:
         effect = virtual.running_effect
         if effect is None:
             raise runs_nothing(virtual)
-        if of_type is not None and effect.type != of_type:
+        self._ensure_type_runs(virtual, effect, of_type)
+        return effect
+
+    @staticmethod
+    def _ensure_type_runs(
+        virtual: Virtual, effect: Effect, type_id: str | None
+    ) -> None:
+        """Raise Conflict when effect, which virtual runs, is of another type."""
+        if type_id is not None and effect.type != type_id:
             raise Conflict(
                 Message(
                     "light_runs_other_effect",
                     '"{light}" runs {running}, not {sent}',
                     light=virtual.name,
                     running=effect.type,
-                    sent=of_type,
+                    sent=type_id,
                 )
             )
-        return effect
 
     # ---- drafts --------------------------------------------------------------
 

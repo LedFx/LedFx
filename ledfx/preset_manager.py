@@ -32,6 +32,7 @@ from ledfx.utils import generate_default_config
 if TYPE_CHECKING:
     from ledfx.core import LedFxCore
     from ledfx.effect_builder.saved_type import EffectChange
+    from ledfx.effects import Effect
     from ledfx.usage import UsesIt
     from ledfx.virtuals import Virtual
 
@@ -350,7 +351,22 @@ class PresetManager:
         """The first preset with the settings of the effect the virtual runs, or
         None: also when it runs none."""
         effect = self._ledfx.virtuals.get_or_raise(virtual_id).running_effect
-        if effect is None or not self._ledfx.effects.knows(effect.type):
+        return None if effect is None else self._matching_effect(effect)
+
+    def matching_parts(self, virtual_id: VirtualId) -> dict[str, ListedPreset | None]:
+        """matching_running_effect of each effect that the running one can run itself,
+        by its place. Empty when that can run none."""
+        effect = self._ledfx.virtuals.get_or_raise(virtual_id).running_effect
+        if effect is None:
+            return {}
+        parts = effect.parts
+        return {
+            name: self._matching_effect(parts[name]) if name in parts else None
+            for name in effect.PARTS
+        }
+
+    def _matching_effect(self, effect: "Effect") -> ListedPreset | None:
+        if not self._ledfx.effects.knows(effect.type):
             return None
         shown = self.drawn(effect.type).shown_by(look_of_running(effect))
         return shown[0] if shown else None
@@ -379,16 +395,29 @@ class PresetManager:
             parts=found.parts,
         )
 
-    def save_running_effect(self, virtual_id: VirtualId, name: str) -> str:
-        """Store the settings of a virtual's running effect as the user preset
-        called name, as create_or_replace does. Returns the id.
+    def apply_to_part(
+        self, virtual_id: VirtualId, part: str, effect_type: str, preset_id: str
+    ) -> "Virtual":
+        """apply, for a part of the effect that a virtual runs. Raises NotFound when there
+        is no such preset, ValidationError when effect_type refuses its settings, and
+        what VirtualManager.set_part raises."""
+        assert_loop_thread(self._ledfx.loop)
+        found = self.find(effect_type, preset_id)
+        if found is None:
+            raise NotFound("Preset", preset_id)
+        config = self._ledfx.effects.validate_config(effect_type, found.config)
+        effect = EffectPart(type=effect_type, config=config.as_dict())
+        return self._ledfx.virtuals.set_part(virtual_id, part, effect)
+
+    def save_running_effect(
+        self, virtual_id: VirtualId, name: str, *, part: str | None = None
+    ) -> str:
+        """Store the settings of a virtual's running effect, or of a part of it, as the
+        user preset called name, as create_or_replace does. Returns the id.
 
         Raises Conflict when no effect runs."""
         assert_loop_thread(self._ledfx.loop)
-        self._ledfx.virtuals.running_effect(virtual_id)  # a Conflict if it runs none
-        effect = self._ledfx.virtuals.get_or_raise(virtual_id).running_effect
-        assert effect is not None
-        stored = effect.to_store()
+        stored = self._ledfx.virtuals.running(virtual_id, part).to_store()
         return self.create_or_replace(
             stored.type, name, stored.config, parts=stored.parts
         )
@@ -464,10 +493,11 @@ class PresetManager:
         *,
         name: str | None = None,
         changes: Mapping[str, object] | None = None,
+        parts: Mapping[str, EffectPart] | None = None,
     ) -> None:
         """Give a user preset a new name, new values for some settings, or
-        both, and save. Its id stays the same. changes holds only the settings
-        to change, already checked.
+        other parts, and save. Its id stays the same. changes holds only the settings
+        to change, already checked, and parts all that it is to have.
 
         Raises NotFound when there is no such preset, Invalid when the name
         is blank, Conflict for a built-in preset or when another user preset
@@ -487,7 +517,9 @@ class PresetManager:
             )
         config = preset.config if changes is None else {**preset.config, **changes}
         new_name = preset.name if name is None else name
-        changed = _new_preset(new_name, config, preset.parts)
+        changed = _new_preset(
+            new_name, config, preset.parts if parts is None else parts
+        )
         if changed == preset:
             return
         self._user_presets[effect_type][preset_id] = changed

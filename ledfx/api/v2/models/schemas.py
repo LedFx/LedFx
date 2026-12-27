@@ -439,6 +439,14 @@ class EffectSchema(_SettingsSchema):
         description="Whether the effect draws on the virtual's rows, so is made for "
         "a matrix."
     )
+    parts: list[str] = Field(
+        description="The settings in whose place the effect can run another one itself: "
+        "PUT /virtuals/{virtual_id}/effect/parts/{part}. Each names a virtual, and that "
+        "one is shown while there is one."
+    )
+    usable_as_part: bool = Field(
+        description="Whether another effect can run it itself, as one of its parts."
+    )
     advanced: list[str] = Field(
         description="Settings to show only on request. Ignore a name the effect "
         "doesn't have."
@@ -481,6 +489,8 @@ class EffectSchema(_SettingsSchema):
             category_name=category_in_english(effect.CATEGORY),
             uses_melbank_range=effect.USES_MELBANK_RANGE,
             uses_rows=effect.USES_ROWS,
+            parts=list(effect.PARTS),
+            usable_as_part=not effect.PARTS,
             advanced=[*effect.ADVANCED_KEYS, *_advanced(effect.config_model())],
             hidden=list(
                 dict.fromkeys(

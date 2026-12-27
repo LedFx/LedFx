@@ -20,9 +20,12 @@ from ledfx.api.v2.models.names import MAX_NAME_LENGTH, Name, trimmed
 from ledfx.api.v2.models.plugins import (
     MAX_TEXT,
     EffectConfigBody,
+    EffectPartsBody,
     checked_config,
+    checked_parts,
     effect_state,
     effect_variant,
+    sent_parts,
 )
 from ledfx.api.v2.models.virtuals import (
     MAX_TARGETS,
@@ -32,8 +35,9 @@ from ledfx.api.v2.models.virtuals import (
     VirtualNotSet,
 )
 from ledfx.configuration.fields import JsonExtra, VirtualId
+from ledfx.configuration.models import EffectPart, SceneVirtual
 from ledfx.configuration.models import Scene as StoredScene
-from ledfx.configuration.models import SceneVirtual
+from ledfx.configuration.presets import PresetSettings
 from ledfx.errors import Invalid, NotFound, UnknownId
 from ledfx.images import picture_of
 from ledfx.messages import BadValue, Message
@@ -97,12 +101,13 @@ class SceneEffect(BaseModel):
 
 class EffectSettings(BaseModel):
     """An effect type and settings for it. Settings left out take their
-    defaults."""
+    defaults. Parts left out stay as the entry has them: send {} for none."""
 
     model_config = _LAZY
 
     type: EntryName
     config: EffectConfigBody
+    parts: EffectPartsBody | None = None
     available: bool = Field(
         True, description="Ignored. An effect whose type is gone answers false"
     )
@@ -178,7 +183,7 @@ def _shown_entry(
                 virtual_id,
                 started.presets.effect_type,
                 entry.preset,
-                started.settings,
+                PresetSettings(dict(started.settings), started.parts),
                 started.matching_preset_id,
                 ledfx,
             )
@@ -202,7 +207,7 @@ def _shown_entry(
         virtual_id,
         entry.type,
         entry.preset,
-        settings.config,
+        settings,
         matching.id if matching else None,
         ledfx,
     )
@@ -212,14 +217,16 @@ def _with_effect(
     virtual_id: VirtualId,
     effect_type: str,
     preset_id: str | None,
-    settings: Mapping[str, object],
+    settings: PresetSettings,
     matching_preset_id: str | None,
     ledfx: "LedFxCore",
 ) -> SceneEffect:
     return SceneEffect.model_construct(
         virtual_id=virtual_id,
         action="activate",
-        effect=effect_state(effect_type, settings, ledfx.effects),
+        effect=effect_state(
+            effect_type, settings.config, ledfx.effects, settings.parts
+        ),
         preset=(
             EntryPreset.model_construct(type=effect_type, preset_id=preset_id)
             if preset_id
@@ -233,10 +240,23 @@ def _is_as_shown(
     sent: SceneEffectBody | SceneSwitch, shown: SceneEffect | SceneSwitch
 ) -> bool:
     """Whether a client sent an entry back as it read it."""
-    ignored = {"matching_preset_id": True, "effect": {"available"}}
-    return sent.model_dump(mode="json", exclude=ignored) == shown.model_dump(
-        mode="json", exclude=ignored
-    )
+    return _without_ignored(sent) == _without_ignored(shown)
+
+
+def _without_ignored(
+    entry: SceneEffectBody | SceneSwitch | SceneEffect,
+) -> dict[str, object]:
+    """entry without what a request doesn't need. An effect without parts may have an
+    empty object for them."""
+    dump = entry.model_dump(mode="json", exclude={"matching_preset_id"})
+    effect = dump.get("effect")
+    if effect is not None:
+        parts = effect.pop("parts", None) or {}
+        for each in (effect, *parts.values()):
+            if each is not None:
+                each.pop("available", None)
+        effect["parts"] = {name: part for name, part in parts.items() if part}
+    return dump
 
 
 def _new_entry(
@@ -267,6 +287,9 @@ def _new_entry(
         variant, sent.effect.config, sent.effect.config, at=(*at, "effect", "config")
     )
     parts = kept.parts if kept and kept.type == sent.effect.type else {}
+    if sent.effect.parts is not None:
+        at = (*at, "effect", "parts")
+        parts = checked_parts(sent.effect.parts, sent.effect.type, ledfx.effects, at=at)
     return SceneVirtual(
         action="activate", type=sent.effect.type, config=config, parts=parts
     )
@@ -287,7 +310,12 @@ def _check_preset(
     if effect is None:
         return
     if effect.type != ref.type or not ledfx.presets.is_shown_by(
-        preset, ledfx.presets.look(effect.type, effect.config, preset.parts)
+        preset,
+        ledfx.presets.look(
+            effect.type,
+            effect.config,
+            preset.parts if effect.parts is None else _as_stored(effect.parts),
+        ),
     ):
         raise Invalid(
             Message(
@@ -298,6 +326,13 @@ def _check_preset(
             ),
             loc=(*at, "effect"),
         )
+
+
+def _as_stored(parts: EffectPartsBody) -> dict[str, EffectPart]:
+    return {
+        name: EffectPart(type=part.type, config=part.config or {})
+        for name, part in sent_parts(parts).items()
+    }
 
 
 def stored_entries(
