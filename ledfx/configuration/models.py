@@ -744,7 +744,8 @@ class VirtualConfig(LedFxModel):
         CoercedFloat,
         InForms(
             title="Transition time (seconds)",
-            help="How long the change from one effect to the next takes.",
+            help="How long the change from one effect to the next takes, and the fade "
+            "when the light is switched on or off.",
             advanced=True,
         ),
     ] = Field(0.4, ge=0, le=5, description="Length of transition between effects")
@@ -1479,7 +1480,8 @@ class LedFxConfig(HoldsSecrets):
         InForms(
             title="Dark when a light stops",
             help="The LEDs of a light that stops go black, also on a device that other "
-            "lights still use. Pausing the sending turns all lights black, too.",
+            "lights still use. One that is switched off fades out first. Pausing the "
+            "sending turns all lights black, too.",
             advanced=True,
         ),
     ] = False

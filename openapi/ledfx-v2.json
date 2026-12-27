@@ -2066,7 +2066,7 @@
             "type": "boolean"
           },
           "flush_on_deactivate": {
-            "description": "The LEDs of a light that stops go black, also on a device that other lights still use. Pausing the sending turns all lights black, too.",
+            "description": "The LEDs of a light that stops go black, also on a device that other lights still use. One that is switched off fades out first. Pausing the sending turns all lights black, too.",
             "title": "Dark when a light stops",
             "type": "boolean"
           },
@@ -2342,7 +2342,7 @@
           },
           "flush_on_deactivate": {
             "default": false,
-            "description": "The LEDs of a light that stops go black, also on a device that other lights still use. Pausing the sending turns all lights black, too.",
+            "description": "The LEDs of a light that stops go black, also on a device that other lights still use. One that is switched off fades out first. Pausing the sending turns all lights black, too.",
             "title": "Dark when a light stops",
             "type": "boolean"
           },
@@ -2533,7 +2533,7 @@
             "type": "boolean"
           },
           "flush_on_deactivate": {
-            "description": "The LEDs of a light that stops go black, also on a device that other lights still use. Pausing the sending turns all lights black, too.",
+            "description": "The LEDs of a light that stops go black, also on a device that other lights still use. One that is switched off fades out first. Pausing the sending turns all lights black, too.",
             "title": "Dark when a light stops",
             "type": "boolean"
           },
@@ -41107,7 +41107,7 @@
             }
           },
           "transition_time": {
-            "description": "How long the change from one effect to the next takes.",
+            "description": "How long the change from one effect to the next takes, and the fade when the light is switched on or off.",
             "maximum": 5,
             "minimum": 0,
             "title": "Transition time (seconds)",
@@ -41238,7 +41238,7 @@
             }
           },
           "transition_time": {
-            "description": "How long the change from one effect to the next takes.",
+            "description": "How long the change from one effect to the next takes, and the fade when the light is switched on or off.",
             "maximum": 5,
             "minimum": 0,
             "title": "Transition time (seconds)",
@@ -41371,7 +41371,7 @@
           },
           "transition_time": {
             "default": 0.4,
-            "description": "How long the change from one effect to the next takes.",
+            "description": "How long the change from one effect to the next takes, and the fade when the light is switched on or off.",
             "maximum": 5,
             "minimum": 0,
             "title": "Transition time (seconds)",

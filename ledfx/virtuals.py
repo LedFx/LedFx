@@ -63,7 +63,7 @@ from ledfx.devices import Device, MatrixShape, SegmentPixels, SubVirtual
 from ledfx.drafts import LightLost
 from ledfx.drawing import HANG_AFTER_S, ON_TIME, Drawn
 from ledfx.effect_builder.effect import BuiltEffect
-from ledfx.effect_transition import Transition
+from ledfx.effect_transition import Switching, Transition
 from ledfx.effects import DummyEffect, Effect, settings_without_virtual
 from ledfx.effects.blender import HELPER_ICONS
 from ledfx.effects.math import CalibratorPatternCache, interpolate_pixels
@@ -446,6 +446,8 @@ class Virtual:
     _active_effect = None
     # Changed on the loop only, under self.lock while its last frame isn't drawn.
     _transition: Transition | None = None
+    # While it fades in or out for its switch. Changed as _transition.
+    _switching: Switching | None = None
     # What it shows in place of its effect (show_draft).
     _draft: "BuiltEffect | None" = None
     # Whether it runs without an effect, for the color of its venue's pad only
@@ -908,7 +910,12 @@ class Virtual:
         if not run:
             return
         try:
-            self.active = True
+            if transition and self.fades_out and self.has_transition:
+                self.fade_in()
+            else:
+                self.active = True
+            if not transition:
+                self._end_switching()  # it cuts in, also on a light that fades in
         except RuntimeError:
             self.active = False
             raise
@@ -935,17 +942,17 @@ class Virtual:
                 self._active_effect = DummyEffect(self.effective_pixel_count)
             else:
                 self.clear_active_effect()
-                # Also without a mix, the light goes off after its transition time.
-                seconds = self._config.transition_time if transition else 0
-                self._begin_transition(None, seconds, when_over)
+                self._begin_transition(None, 0, when_over)
 
     def _can_mix(self) -> bool:
         """Whether the light has a transition that its effect can leave with."""
-        return (
-            self._config.transition_mode != "None"
-            and self._config.transition_time > 0
-            and not self._is_left_behind(self._active_effect)
-        )
+        return self.has_transition and not self._is_left_behind(self._active_effect)
+
+    @property
+    def has_transition(self) -> bool:
+        """Whether changes of this light take time, by its settings."""
+        config = self._config
+        return config.transition_mode != "None" and config.transition_time > 0
 
     def _begin_transition(
         self,
@@ -1124,7 +1131,7 @@ class Virtual:
         with self._between_frames():
             # Not a DummyEffect: clear_effect has told of the one it faded out.
             had_effect = self.running_effect is not None
-            was_active = self._active
+            was_active = self._active or self.fades_out
             self.clear_active_effect()
             self.end_transition()
             if was_active:
@@ -1484,10 +1491,86 @@ class Virtual:
     @property
     def runs(self) -> bool:
         """Whether its frames are drawn and it has its pixels: it is active, or
-        shows a draft, or a pad without an effect. Only what shares out pixels and
-        devices asks this. active is the user's choice, which is shown and stored,
-        and a draft or a pad leaves that alone."""
-        return self._active or self._draft is not None or self._shows_pad_only
+        shows a draft, or a pad without an effect, or still fades out. Only what
+        shares out pixels and devices asks this. active is the user's choice, which
+        is shown and stored, and the others leave that alone."""
+        return (
+            self._active
+            or self._draft is not None
+            or self._shows_pad_only
+            or self.fades_out
+        )
+
+    @property
+    def fades_out(self) -> bool:
+        """Whether it was switched off, and its LEDs are not dark yet."""
+        switching = self._switching  # once: the loop may end it meanwhile
+        return switching is not None and not switching.on
+
+    def fade_in(self) -> None:
+        """Switch it on, over its transition time. A primitive: only the
+        VirtualManager calls it. Raises as activate."""
+        assert_loop_thread(self._ledfx.loop)
+        with self._between_frames():
+            level = self._brightness()
+            self.active = True
+            self._begin_switching(level, on=True)
+
+    def fade_out(self, then: "Callable[[Virtual], object]") -> None:
+        """Switch it off, over its transition time. It keeps its pixels until the
+        loop calls then, which deactivates it. A primitive: only the VirtualManager
+        calls it."""
+        assert_loop_thread(self._ledfx.loop)
+        with self._between_frames():
+            level = self._brightness()
+            self._begin_switching(level, on=False, when_over=partial(then, self))
+            self._active = False
+        self._ledfx.events.fire_event(VirtualPauseEvent(self.id, paused=True))
+
+    def hide_fade_out(self) -> None:
+        """Be dark at once, if it fades out. Waits for no frame, as one may hang. A
+        primitive: only the VirtualManager calls it."""
+        assert_loop_thread(self._ledfx.loop)
+        if self._switching is not None and not self._switching.on:
+            self._switching.skip_to_its_end()
+            # Its device may send them again before the next frame of this light.
+            for device in self._devices:
+                device.turn_pixels_black_of(self.id)
+
+    def _brightness(self) -> float:
+        """From 0 for a light that is off to 1 for one that is on."""
+        return float(self.runs) if self._switching is None else self._switching.level
+
+    def _begin_switching(
+        self, level: float, *, on: bool, when_over: Callable[[], object] | None = None
+    ) -> None:
+        """Get brighter or darker, from level. The caller holds self.lock."""
+        self._end_switching()
+        seconds = self._config.transition_time
+        fps = self.refresh_rate or 1  # none without a device, but nothing draws then
+        self._switching = switching = Switching(
+            level, seconds, on=on, first_step_s=1 / fps, when_over=when_over
+        )
+        if not on:
+            switching.timer = self._ledfx.loop.call_later(
+                level * seconds + LAST_FRAME_WITHIN_S,
+                self._switching_is_over,
+                switching,
+            )
+
+    def _switching_is_over(self, switching: Switching) -> None:
+        """Its last frame is sent, or none comes any more."""
+        if switching is not self._switching:
+            return  # it was switched again
+        if switching.when_over is None:
+            self._end_switching()
+        else:
+            switching.when_over()
+
+    def _end_switching(self) -> None:
+        switching, self._switching = self._switching, None
+        if switching is not None and switching.timer is not None:
+            switching.timer.cancel()
 
     @property
     def shows_pad_only(self) -> bool:
@@ -1539,6 +1622,7 @@ class Virtual:
         with self._between_frames():
             # Its last frame would be drawn when the draft is gone.
             self._cut_transition()
+            self._end_switching()
             draft.activate(self)
             before, self._draft = self._draft, draft
             self._shows_pad_only = False
@@ -1578,11 +1662,18 @@ class Virtual:
         segments), the frame is tried again LOCK_RETRY_S later."""
         if not self.runs:
             return None
+        switching = self._switching
+        if switching is not None and switching.is_drawn and not switching.on:
+            # Dark: the loop stops it, and need not wait for one more frame.
+            return fps_to_sleep_interval(self.refresh_rate)
         start_time = time.perf_counter()
         lock = self.lock
         if not lock.acquire(blocking=False):
             return LOCK_RETRY_S
         try:
+            switching = self._switching
+            if switching is not None:
+                switching.take_step(start_time)
             if self._has_something_to_draw():
                 self._take_up_followed_color()
                 frame = self.assemble_frame()
@@ -1624,6 +1715,13 @@ class Virtual:
 
                     self._fire_update_event()
                 self._frame_worked()
+            if (
+                switching is not None
+                and not switching.is_drawn
+                and switching.progress(start_time) == 1
+            ):
+                switching.is_drawn = True
+                call_on_loop(self._ledfx.loop, self._switching_is_over, switching)
         except Exception:  # noqa: BLE001 - logged by _frame_failed
             # A failing frame must not freeze the light: logged, and after a
             # few the light goes dark until a frame works again.
@@ -1821,6 +1919,8 @@ class Virtual:
             ran = self.runs
             self._active = True
             self._shows_pad_only = False
+            if self.fades_out:
+                self._end_switching()
             if not ran:
                 self._take_pixels()
         self._start_frames()
@@ -1846,6 +1946,7 @@ class Virtual:
         self._active = False
         if self._draft is None:
             self._stop_frames(frame_hangs=frame_hangs)
+        self._end_switching()  # after its last frame, which would be bright
         self._ledfx.events.fire_event(VirtualPauseEvent(self.id, not self._active))
 
     def _stop_frames(self, *, frame_hangs: bool = False) -> None:
@@ -1939,7 +2040,7 @@ class Virtual:
                         # Where we override segment
                         for oneshot in self._oneshots:
                             oneshot.apply(seg, start, stop)
-                        data.append((seg, device_start, device_end))
+                        data.append((self._dimmed(seg), device_start, device_end))
                 elif self._config.mapping == "copy":
                     for (
                         start,
@@ -1961,7 +2062,7 @@ class Virtual:
                         )
                         for oneshot in self._oneshots:
                             oneshot.apply(seg, start, stop)
-                        data.append((seg, device_start, device_end))
+                        data.append((self._dimmed(seg), device_start, device_end))
                 self._send_to_device(device, data)
 
     def _flush_at_once(self, pixels: NDArray[np.floating]) -> None:
@@ -1993,9 +2094,14 @@ class Virtual:
                         pixels[src_indices] = seg
 
                     # Use new scatter mode: send pixels with dst indices
-                    data = [(seg, dst_indices)]
+                    data = [(self._dimmed(seg), dst_indices)]
 
                     self._send_to_device(device, data)
+
+    def _dimmed(self, pixels: NDArray[np.float64]) -> NDArray[np.float64]:
+        """What of pixels goes to the LEDs while the light is switched on or off."""
+        switching = self._switching  # once: the loop may end it meanwhile
+        return pixels if switching is None else pixels * switching.level
 
     def _send_to_device(self, device: Device, data: Sequence[SegmentPixels]) -> None:
         """Hand this virtual's segments to the device. When the device sends
@@ -2035,7 +2141,7 @@ class Virtual:
 
         # Append patterns to data
         for pattern, (device_start, device_end) in zip(patterns, device_positions):
-            data.append((pattern, device_start, device_end))
+            data.append((self._dimmed(pattern), device_start, device_end))
 
         # render the highlight
         if self._hl_state and device_id == self._hl_device:
@@ -2048,7 +2154,7 @@ class Virtual:
                 self._hl_step,
             )
 
-            data.append((pattern, self._hl_start, self._hl_end))
+            data.append((self._dimmed(pattern), self._hl_start, self._hl_end))
 
     def add_oneshot(self, oneshot: Oneshot) -> bool:
         """Start a one-shot. False if the virtual is not active, or already
@@ -2110,7 +2216,7 @@ class Virtual:
         active = bool(active)
         if active and not self._active:
             self.activate()
-        if not active and self._active:
+        if not active and (self._active or self.fades_out):
             self.deactivate()
         self._active = active
         if active:
@@ -2622,7 +2728,7 @@ class VirtualManager:
         if frame_hangs:
             virtual._draft = None  # not deactivated: its frame holds its lock
             virtual._shows_pad_only = False
-        if virtual.active:
+        if virtual.runs:
             # clear_frame did it, unless it failed.
             virtual.deactivate(frame_hangs=frame_hangs)
 
@@ -2857,6 +2963,8 @@ class VirtualManager:
         on."""
         assert_loop_thread(self._ledfx.loop)
         pauses_now = paused and not self._paused
+        if pauses_now:
+            self.hide_fades_out()
         self._paused = paused
         for virtual in self.values():
             virtual._paused = paused
@@ -4148,6 +4256,8 @@ class VirtualManager:
         """Apply segments as they are; callers check request input first."""
         # A pad pauses no other light. It is shown again if the new pixels are free.
         virtual.take_pad_off()
+        if virtual.fades_out:
+            virtual.active = False
         # A running virtual takes the new segments' pixels at once.
         pixels_to_take = segments if virtual.runs else []
         try:
@@ -4226,7 +4336,12 @@ class VirtualManager:
                     self._swap_effect(virtual, effect)
                     # A normal effect replaces a temporary one.
                     self._temporary_effects.drop(virtual)
-                virtual.active = active
+                if not self._fades_when_switched(virtual):
+                    virtual.active = active
+                elif active and not virtual.active:
+                    virtual.fade_in()
+                elif virtual.active and not active:
+                    virtual.fade_out(then=self._stop_when_dark)
         except (ValueError, RuntimeError) as err:  # the virtual cannot run
             if effect is not None:
                 self._discard_refused(virtual, effect)
@@ -4237,6 +4352,31 @@ class VirtualManager:
         if entry is not None:
             entry.active = virtual.active
         self._store_those_off_for_good()
+
+    def _fades_when_switched(self, virtual: Virtual) -> bool:
+        """Whether virtual fades when somebody switches it on or off. Not if a light
+        that stops is to keep its last picture, nor while nothing shows."""
+        devices = self._ledfx.devices
+        return (
+            virtual.has_transition
+            and self._ledfx.config.flush_on_deactivate
+            and not (self._paused or devices.lights_off or devices.lights_let_go)
+            and not self._changes_cut(virtual)
+        )
+
+    def hide_fades_out(self) -> None:
+        """The lights show nothing for a while: one that is off must not come back
+        after that, for the rest of its fade."""
+        assert_loop_thread(self._ledfx.loop)
+        for virtual in self.values():
+            virtual.hide_fade_out()
+
+    def _stop_when_dark(self, virtual: Virtual) -> None:
+        """A virtual that was switched off has faded out: stop it, and turn off the
+        devices it leaves unused."""
+        with self._ledfx.events.automated():
+            virtual.deactivate()
+        self.check_and_deactivate_devices()
 
     def set_dmx_paused(self, virtual_id: VirtualId, paused: bool) -> Virtual:
         """Mute DMX Input on a virtual, or unmute it, and store that. Raises
@@ -5411,7 +5551,7 @@ class VirtualManager:
         return [
             other
             for other in self._virtuals_in_the_way(virtual, virtual.segments)
-            if not other.shows_pad_only
+            if not other.shows_pad_only and not other.fades_out
         ]
 
     def paused_by(self) -> dict[str, set[str]]:
@@ -5475,9 +5615,12 @@ class VirtualManager:
         return in_the_way
 
     def _take_pads_off_for(self, virtual: Virtual, segments: Sequence[Segment]) -> None:
-        """A light that shows a pad without an effect gives way to any that runs."""
+        """A light that shows a pad without an effect, or still fades out, gives way
+        to any that runs."""
         for other in self._virtuals_in_the_way(virtual, segments):
             other.take_pad_off()
+            if other.fades_out:
+                other.active = False
 
     def _virtuals_in_the_way(
         self, virtual: Virtual, segments: Sequence[Segment]
@@ -5611,11 +5754,14 @@ class VirtualManager:
         self._show_pads()
 
         active_devices = set()
+        streamed_to = set()  # not by one that only fades out: it makes way
         for virtual in self.values():
             if virtual.runs:
                 for device_id, _, _, _ in virtual.segments:
                     if self._ledfx.devices.get(device_id) is not None:
                         active_devices.add(device_id)
+                        if not virtual.fades_out:
+                            streamed_to.add(device_id)
 
         for device in self._ledfx.devices.values():
             device.turn_unused_pixels_black()
@@ -5647,7 +5793,7 @@ class VirtualManager:
         for virtual in self.values():
             # A device's own virtual is streamed to when another virtual
             # uses its device. Its id may differ from the device's.
-            streaming = virtual.is_device in active_devices and not virtual.runs
+            streaming = virtual.is_device in streamed_to and not virtual.runs
             if streaming != virtual.streaming:
                 virtual.streaming = streaming
                 self._ledfx.events.fire_event(

@@ -344,22 +344,11 @@ def test_an_effect_that_is_stopped_on_a_light_that_is_off(
     assert_is_off(room, strip)
 
 
-def test_an_effect_that_is_stopped_with_none_stays_for_the_transition_time(
-    room: DrawnRoom, strip: Virtual
-) -> None:
-    strip.take_transition("None", strip.config.transition_time)
-    room.core.virtuals.clear_effect(STRIP)
-    assert not frames(room, strip, FRAMES // 2)
-    assert strip.active
-    sent = frames(room, strip, FRAMES // 2 + 1)
-    assert len(sent) == 1 and not sent[0].any()
-    assert_is_off(room, strip)
-
-
+@pytest.mark.parametrize("transition", [("None", 1), ("Add", 0)])
 def test_an_effect_that_is_stopped_without_a_transition(
-    room: DrawnRoom, strip: Virtual
+    room: DrawnRoom, strip: Virtual, transition: tuple[str, float]
 ) -> None:
-    strip.take_transition("None", 0)
+    strip.take_transition(*transition)
     room.core.virtuals.clear_effect(STRIP)
     assert not any(frame.any() for frame in frames(room, strip, 2))
     assert_is_off(room, strip)

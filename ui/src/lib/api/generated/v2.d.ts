@@ -4273,7 +4273,7 @@ export interface components {
             find_devices?: boolean;
             /**
              * Dark when a light stops
-             * @description The LEDs of a light that stops go black, also on a device that other lights still use. Pausing the sending turns all lights black, too.
+             * @description The LEDs of a light that stops go black, also on a device that other lights still use. One that is switched off fades out first. Pausing the sending turns all lights black, too.
              */
             flush_on_deactivate?: boolean;
             /**
@@ -4460,7 +4460,7 @@ export interface components {
             find_devices?: boolean;
             /**
              * Dark when a light stops
-             * @description The LEDs of a light that stops go black, also on a device that other lights still use. Pausing the sending turns all lights black, too.
+             * @description The LEDs of a light that stops go black, also on a device that other lights still use. One that is switched off fades out first. Pausing the sending turns all lights black, too.
              * @default false
              */
             flush_on_deactivate?: boolean;
@@ -4596,7 +4596,7 @@ export interface components {
             find_devices?: boolean;
             /**
              * Dark when a light stops
-             * @description The LEDs of a light that stops go black, also on a device that other lights still use. Pausing the sending turns all lights black, too.
+             * @description The LEDs of a light that stops go black, also on a device that other lights still use. One that is switched off fades out first. Pausing the sending turns all lights black, too.
              */
             flush_on_deactivate?: boolean;
             /**
@@ -23141,7 +23141,7 @@ export interface components {
             transition_mode?: "Add" | "Dissolve" | "Push" | "Slide" | "Iris" | "Through White" | "Through Black" | "None";
             /**
              * Transition time (seconds)
-             * @description How long the change from one effect to the next takes.
+             * @description How long the change from one effect to the next takes, and the fade when the light is switched on or off.
              */
             transition_time?: number;
         };
@@ -23215,7 +23215,7 @@ export interface components {
             transition_mode?: "Add" | "Dissolve" | "Push" | "Slide" | "Iris" | "Through White" | "Through Black" | "None";
             /**
              * Transition time (seconds)
-             * @description How long the change from one effect to the next takes.
+             * @description How long the change from one effect to the next takes, and the fade when the light is switched on or off.
              */
             transition_time?: number;
         };
@@ -23296,7 +23296,7 @@ export interface components {
             transition_mode: "Add" | "Dissolve" | "Push" | "Slide" | "Iris" | "Through White" | "Through Black" | "None";
             /**
              * Transition time (seconds)
-             * @description How long the change from one effect to the next takes.
+             * @description How long the change from one effect to the next takes, and the fade when the light is switched on or off.
              * @default 0.4
              */
             transition_time: number;
