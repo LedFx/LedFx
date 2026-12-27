@@ -111,6 +111,7 @@ The same action is the same control, at the same place, with the same word, icon
 | Fill in an address from the network | A search above the form. *Use* fills it in, and saves nothing | `address-search.svelte` |
 | Say what an integration gives and needs | A guide beside the form, and its own part on its page | `integration-guides.ts` |
 | Filter a list | “Search 12 types”. With no match it says so and has *Show all*, which clears the filter and goes back to the search | `search-field.svelte`, `no-match.svelte` |
+| Change what another light shows here, such as the mask of a Blender | Below the setting that names the light: a row with its picture, its effect and *Change*, which opens its effects and settings in place. The arrow above them, or Back, closes it. In a part of a part, *Change* leads to that light’s page | `part-row.svelte`, `parts.ts` |
 | Fill the screen with a light’s picture | A button on it, or a double click with a mouse. Both open a page of its own (`#/full-screen/<light>`) with nothing but the pixels, which OBS can show too: no message, and *Pause previews* doesn’t stop it. Escape, the button or a double click leads back | `full-screen-page.svelte` |
 | Keep what few need out of the way | A title with an arrow, closed until somebody opens it, as *Advanced* in a form | `fold.svelte` |
 | Say how something is | A dot in its color, and a word | `status-text.svelte` |

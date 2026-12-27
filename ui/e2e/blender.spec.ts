@@ -1,0 +1,177 @@
+// A Blender mixes what other lights show. Its mask, foreground and background are changed where it is.
+import type { APIRequestContext, Page } from '@playwright/test';
+import { faults } from './fixtures/faults';
+import { DESK, expect, lights, PANEL, SHELF, test } from './fixtures/ledfx';
+
+const ROLES = { mask: 'rainbow', foreground: 'plasma2d', background: 'energy' };
+const devices: string[] = [];
+const before = new Map<string, { type: string; config: object } | null>();
+
+async function add(request: APIRequestContext, type: string, config: object): Promise<string> {
+	const answer = await request.post('/api/v2/devices', { data: { type, config } });
+	expect(answer, await answer.text()).toBeOK();
+	const { id, own_virtual_id } = await answer.json();
+	devices.push(id);
+	return own_virtual_id;
+}
+
+async function run(request: APIRequestContext, light: string, type: string, config: object = {}) {
+	const url = `/api/v2/virtuals/${light}/effect`;
+	expect(await request.put(url, { data: { type, config } })).toBeOK();
+}
+
+/** A Blender on the panel, with the three lights that the classic page would make for it. */
+async function blend(request: APIRequestContext) {
+	const parts: Record<string, string> = {};
+	for (const [role, effect] of Object.entries(ROLES)) {
+		parts[role] = await add(request, 'dummy', { name: `Panel-${role}`, pixel_count: 64 });
+		await run(request, parts[role]!, effect);
+	}
+	await run(request, PANEL, 'blender', parts);
+	return parts as Record<keyof typeof ROLES, string>;
+}
+
+const settings = (page: Page) => page.getByRole('region', { name: 'Settings' });
+const row = (page: Page, part: string) =>
+	settings(page).getByRole('button', { name: new RegExp(`^${part}, from`) });
+const back = (page: Page) => page.getByRole('button', { name: 'Back to Blender' });
+
+test.beforeEach(async ({ request }) => {
+	for (const { id, effect } of await lights(request)) before.set(id, effect);
+});
+test.afterEach(async ({ request }) => {
+	for (const light of [PANEL, SHELF, DESK]) {
+		const effect = before.get(light);
+		if (effect) await run(request, light, effect.type, effect.config);
+		else await request.delete(`/api/v2/virtuals/${light}/effect`);
+	}
+	for (const id of devices.splice(0)) await request.delete(`/api/v2/devices/${id}`);
+});
+
+test('changes what the mask shows, with the mix in sight', async ({ page, request }) => {
+	const parts = await blend(request);
+	const effectOf = async (id: string) =>
+		(await lights(request)).find((each) => each.id === id)!.effect!;
+	await page.goto('/#/');
+	await page.getByRole('link', { name: 'Panel', exact: true }).click();
+	const mask = row(page, 'Mask');
+	await expect(mask).toHaveAccessibleName('Mask, from “Panel-mask”: Rainbow Change');
+	await expect(row(page, 'Background')).toBeVisible();
+	await expect(settings(page).getByText('Fit of the mask')).toBeHidden();
+	expect(await faults(page)).toEqual([]);
+
+	await mask.click();
+	await expect(page.getByRole('heading', { name: 'Mask', exact: true })).toBeFocused();
+	await expect(page.getByRole('heading', { name: 'Effects for “Panel-mask”' })).toBeVisible();
+	await expect(page.getByRole('heading', { name: 'Panel', level: 1 })).toBeVisible();
+	await expect(page.getByLabel('Live preview of “Panel”', { exact: true })).toBeVisible();
+	expect(await faults(page)).toEqual([]);
+
+	await page.getByRole('button', { name: 'Energy', exact: true }).click();
+	await expect.poll(async () => (await effectOf(parts.mask)).type).toBe('energy');
+	const brightness = settings(page).getByRole('spinbutton', { name: 'Brightness', exact: true });
+	await brightness.fill('40');
+	await brightness.press('Enter');
+	await expect
+		.poll(async () => (await effectOf(parts.mask)).config)
+		.toMatchObject({ brightness: 0.4 });
+	expect(await effectOf(PANEL)).toMatchObject({ type: 'blender', config: parts });
+
+	await back(page).click();
+	await expect(mask).toBeFocused();
+	await expect(mask).toHaveAccessibleName('Mask, from “Panel-mask”: Energy Change');
+	// Back closes the part, as it closes a dialog.
+	await mask.click();
+	await expect(back(page)).toBeVisible();
+	await page.goBack();
+	await expect(back(page)).toBeHidden();
+	await expect(mask).toBeFocused();
+	await expect(page).toHaveURL(new RegExp(`#/lights/${PANEL}$`));
+
+	// Another effect on the light itself closes it too, and it doesn't open again by itself.
+	await mask.click();
+	await run(request, PANEL, 'rainbow');
+	await expect(back(page)).toBeHidden();
+	await run(request, PANEL, 'blender', parts);
+	await expect(mask).toBeVisible();
+	await expect(back(page)).toBeHidden();
+});
+
+test('says where else a change shows, and that a light is off', async ({ page, request }) => {
+	const parts = await blend(request);
+	const strip = { name: 'Window strip', ip_address: '127.0.0.1', pixel_count: 30 };
+	const window = await add(request, 'udp', strip);
+	await run(request, window, 'rainbow');
+	await run(request, DESK, 'blender', { mask: parts.mask });
+	await run(request, PANEL, 'blender', { ...parts, background: window });
+	await request.patch(`/api/v2/virtuals/${parts.foreground}`, { data: { active: false } });
+
+	await page.goto(`/#/lights/${PANEL}`);
+	await expect(row(page, 'Mask')).toContainText('“Desk” uses it too');
+	await expect(row(page, 'Foreground')).toContainText('Off: it stands still here');
+	await expect(row(page, 'Background')).toContainText('Has LEDs of its own');
+	await row(page, 'Background').click();
+	await expect(settings(page)).toContainText(
+		'“Window strip” has LEDs of its own. What you change here shows on them too.'
+	);
+	await back(page).click();
+	await row(page, 'Mask').click();
+	await expect(settings(page)).toContainText('“Desk” uses this light too');
+	await expect(settings(page)).not.toContainText('has LEDs of its own');
+	await back(page).click();
+	await row(page, 'Foreground').click();
+	await settings(page)
+		.getByRole('switch', { name: /Panel-foreground/ })
+		.click();
+	await back(page).click();
+	await expect(row(page, 'Foreground')).not.toContainText('Off');
+});
+
+test('without a light it says what is missing, and never offers its own', async ({
+	page,
+	request
+}) => {
+	await run(request, PANEL, 'blender');
+	await page.goto(`/#/lights/${PANEL}`);
+	await expect(settings(page).getByText('The light that decides what you see')).toBeVisible();
+	await expect(row(page, 'Mask')).toBeHidden();
+	await settings(page).getByRole('combobox', { name: 'Mask' }).click();
+	await expect(page.getByRole('option', { name: 'Panel', exact: true })).toBeHidden();
+	await page.getByRole('option', { name: /^Shelf/ }).click();
+	await expect(row(page, 'Mask')).toBeVisible();
+});
+
+test('every effect that shows another light has this, but a part of a part has its own page', async ({
+	page,
+	request
+}) => {
+	const parts = await blend(request);
+	await run(request, DESK, 'radial', { source_virtual: PANEL });
+	await page.goto(`/#/lights/${DESK}`);
+	await row(page, 'Source light').click();
+	await expect(page.getByRole('heading', { name: 'Source light' })).toBeFocused();
+	await settings(page)
+		.getByRole('link', { name: /^Mask, from/ })
+		.click();
+	await expect(page).toHaveURL(new RegExp(`#/lights/${parts.mask}$`));
+});
+
+test.describe('on a phone', () => {
+	test.use({ viewport: { width: 390, height: 844 } });
+	test('the mix, the way back and the part stay in sight', async ({ page, request }) => {
+		await blend(request);
+		await page.goto(`/#/lights/${PANEL}`);
+		await page
+			.getByRole('group', { name: 'Show' })
+			.getByRole('button', { name: 'Settings' })
+			.click();
+		await row(page, 'Background').click();
+		await page.mouse.wheel(0, 600);
+		await expect(back(page)).toBeInViewport();
+		await expect(page.getByLabel('Live preview of “Panel”', { exact: true })).toBeInViewport();
+		expect(await faults(page)).toEqual([]);
+		await back(page).click();
+		await expect(row(page, 'Background')).toBeFocused();
+		await expect(row(page, 'Background')).toBeInViewport({ ratio: 1 });
+	});
+});

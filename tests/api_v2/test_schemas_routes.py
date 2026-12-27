@@ -522,7 +522,12 @@ async def test_an_effect_says_what_its_form_shows(v2_client: Client) -> None:
         "category_name": "Matrix",
         "uses_melbank_range": False,
         "uses_rows": True,
-        "advanced": ["diag"],
+        "advanced": [
+            "diag",
+            "mask_stretch",
+            "background_stretch",
+            "foreground_stretch",
+        ],
         # "advanced" is the UI's own state, not a setting.
         "hidden": ["background_color", "background_brightness", "blur", "advanced"],
     }

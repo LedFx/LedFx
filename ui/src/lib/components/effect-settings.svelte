@@ -9,15 +9,23 @@
 	import { Button } from '$lib/components/ui/button';
 	import { rowsOf } from '$lib/layout/layout';
 	import { m } from '$lib/paraglide/messages.js';
+	import { partOf, takesLight } from '$lib/parts';
 	import { href } from '$lib/router.svelte';
 	import { Draft } from '$lib/state/draft.svelte';
 	import { useLedFx } from '$lib/state/ledfx.svelte';
 	import CopyEffect from './copy-effect.svelte';
 	import OwnEffect from './own-effect.svelte';
+	import PartRow from './part-row.svelte';
 	import PresetPicker from './preset-picker.svelte';
 	import SchemaForm from './schema-form/schema-form.svelte';
 
-	let { light, effect }: { light: Virtual; effect: Effect } = $props();
+	interface Props {
+		light: Virtual;
+		effect: Effect;
+		/** Opens a part in place: what another light shows here. */
+		onopen?: (key: string) => void;
+	}
+	let { light, effect, onopen }: Props = $props();
 	const ledfx = useLedFx();
 
 	const type = untrack(() => effect.type);
@@ -44,6 +52,11 @@
 		}
 	});
 	const values = $derived(draft.over(effect.config));
+	/** An effect can't show the light that it runs on. One that names it all the same says so. */
+	const sources = $derived({
+		...ledfx.sources,
+		virtuals: ledfx.sources.virtuals?.filter(({ value }) => value !== light.id)
+	});
 
 	/** A matrix that somebody added by hand is a strip to LedFx until its LEDs are placed. */
 	const lacksRows = $derived(
@@ -91,11 +104,18 @@
 	</div>
 	<SchemaForm
 		{fields}
-		sources={ledfx.sources}
+		{sources}
 		{values}
 		errors={draft.errors}
 		onchange={(key, value) => draft.set(key, value)}
-	/>
+		helpInSight={(field) => takesLight(field) && !partOf(ledfx, light, field, values[field.key])}
+	>
+		{#snippet wrap(field, row)}
+			{const part = $derived(partOf(ledfx, light, field, values[field.key]))}
+			{@render row()}
+			{#if part}<PartRow {part} {onopen} />{/if}
+		{/snippet}
+	</SchemaForm>
 {:else}
 	<p class="text-sm text-muted-foreground">
 		{m.effect_settings_unknown({ type: effect.type })}

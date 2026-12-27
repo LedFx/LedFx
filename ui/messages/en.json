@@ -821,7 +821,6 @@
 	"leave_dialog_stay": "Stay",
 	"leave_dialog_title": "Leave without saving?",
 	"led_pointer_failed": "The LEDs can’t be shown",
-	"light_card_no_effect": "No effect",
 	"light_card_taken_over": "Off, as “{name}” is on",
 	"light_card_trying": "Trying something out",
 	"light_chip_off": "off",
@@ -880,6 +879,8 @@
 	],
 	"light_layout_too_many": "LedFx takes at most {most} pieces of wire in a light, and this has {count}. Turned by a quarter it may have fewer.",
 	"light_layout_tools": "What a press does",
+	"light_page_back": "Back to {name}",
+	"light_page_effects_for": "Effects for “{name}”",
 	"light_page_full_screen": "Full screen",
 	"light_page_missing": "a missing device",
 	"light_page_no_effect": "Choose an effect to see its settings.",
@@ -1134,6 +1135,30 @@
 	"pair_about": "This is needed only once. After that LedFx connects by itself.",
 	"pair_asking": "Asking it…",
 	"pair_title": "Let LedFx in",
+	"part_head_leds": "“{name}” has LEDs of its own. What you change here shows on them too.",
+	"part_head_shared": [
+		{
+			"declarations": ["input count", "input names", "local many = count: plural"],
+			"selectors": ["many"],
+			"match": {
+				"many=one": "{names} uses this light too, so it changes there as well.",
+				"many=other": "{names} use this light too, so it changes there as well."
+			}
+		}
+	],
+	"part_row_from": "{part}, from “{light}”:",
+	"part_row_leds": "Has LEDs of its own",
+	"part_row_off": "Off: it stands still here",
+	"part_row_shared": [
+		{
+			"declarations": ["input count", "input names", "local many = count: plural"],
+			"selectors": ["many"],
+			"match": {
+				"many=one": "{names} uses it too",
+				"many=other": "{names} use it too"
+			}
+		}
+	],
 	"picture_colors_choose": "Take the colors of a picture…",
 	"picture_control_cover": "Cover of the song",
 	"picture_control_from_web": "From the web. Choose another…",
@@ -1458,6 +1483,7 @@
 	"shared_new_light": "New light",
 	"shared_new_playlist": "New playlist",
 	"shared_new_venue": "New set of pads",
+	"shared_no_effect": "No effect",
 	"shared_no_lights": "No lights",
 	"shared_no_name": "No name",
 	"shared_not_started": "“{name}” didn’t start",

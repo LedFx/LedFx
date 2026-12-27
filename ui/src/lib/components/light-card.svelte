@@ -12,7 +12,7 @@
 	const ledfx = useLedFx();
 
 	const effectName = $derived(
-		light.effect ? ledfx.effectName(light.effect.type) : m.light_card_no_effect()
+		light.effect ? ledfx.effectName(light.effect.type) : m.shared_no_effect()
 	);
 	const other = $derived(tookOver(light, ledfx.virtuals));
 	const offline = $derived(ledfx.devicesOf(light).filter((device) => !device.online));

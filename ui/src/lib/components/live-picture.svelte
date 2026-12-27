@@ -27,6 +27,8 @@
 		low?: boolean;
 		/** Nothing but the pixels, as large as the window. */
 		full?: boolean;
+		/** One of several beside a large one, which must not be slower for them. */
+		small?: boolean;
 	}
 	let {
 		of,
@@ -38,7 +40,8 @@
 		gaps,
 		low = false,
 		large = low,
-		full = false
+		full = false,
+		small = false
 	}: Props = $props();
 	const ledfx = useLedFx();
 
@@ -65,7 +68,7 @@
 	});
 
 	const width = $derived.by(() => {
-		if (!full || !isMatrix || !size || !stage) return;
+		if (!(full || small) || !isMatrix || !size || !stage) return;
 		return Math.min(stage.width, (stage.height * size.columns) / size.rows);
 	});
 	/** As high as an LED is wide, where separate ones show. */
@@ -81,17 +84,16 @@
 	}
 
 	/** One light alone gets all that the screen has. Many small ones together must not flood a phone. */
-	const quality = $derived(
-		large || full ? { density: devicePixelRatio, fps: 120 } : { density: 1, fps: 60 }
-	);
+	const quality = $derived.by(() => {
+		if (large || full) return { density: devicePixelRatio, fps: 120, most: Infinity };
+		return { density: 1, fps: small ? 15 : 60, most: small ? 4096 : Infinity };
+	});
 	const maxPixels = $derived.by(() => {
 		if (!stage?.width || !stage.height) return;
 		const columns = Math.max(Math.ceil(pixels / rows), 1);
-		const { density } = quality;
-		return pixelsIn(
-			{ width: stage.width * density, height: stage.height * density },
-			{ rows, columns }
-		);
+		const { density, most } = quality;
+		const room = { width: stage.width * density, height: stage.height * density };
+		return Math.min(pixelsIn(room, { rows, columns }), most);
 	});
 
 	// In another program, such as OBS, nobody could let it go on again.
@@ -128,7 +130,8 @@
 	class={[
 		'relative grid place-items-center overflow-hidden bg-stage',
 		full && 'h-dvh',
-		!large && !full && 'h-28 p-4',
+		small && 'aspect-[8/5] rounded-sm p-1',
+		!large && !full && !small && 'h-28 p-4',
 		large && 'rounded-xl',
 		low && 'h-20 p-3 md:h-32 md:p-5',
 		large && !low && 'p-5 sm:p-8',
@@ -138,7 +141,7 @@
 	<div
 		class={[
 			'relative',
-			!isMatrix ? 'w-full' : !full && 'h-full max-w-full',
+			!isMatrix ? 'w-full' : !full && !small && 'h-full max-w-full',
 			(off || !size) && 'invisible'
 		]}
 		style:aspect-ratio={isMatrix && size ? `${size.columns} / ${size.rows}` : undefined}
@@ -179,7 +182,9 @@
 		{/if}
 	</div>
 	{#if note}
-		<p class="absolute text-sm text-stage-foreground">{note}</p>
+		<p class={['absolute text-center text-stage-foreground', small ? 'text-xs' : 'text-sm']}>
+			{note}
+		</p>
 	{/if}
 </div>
 
