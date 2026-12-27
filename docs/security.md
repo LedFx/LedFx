@@ -6,6 +6,12 @@ Whoever can open LedFx can change everything in it. Keep it on your home network
 something in front that asks for a login. [LedFx over HTTPS](howto/https.md) says how to
 encrypt the connection and how to run LedFx behind a web server.
 
+They can also read the passwords and keys that you entered, such as that of your MQTT broker or
+the token of Music Assistant: an export of the settings can have them, and the older API v1 shows
+them. So give LedFx an account of its own at your MQTT broker, with a password that you use nowhere
+else. A page of another website can't read them, unless LedFx
+[accepts that website](#which-web-pages-may-use-ledfx).
+
 Found a hole? [Report it privately](https://github.com/LedFx/LedFx/security/advisories/new).
 
 (user-impact-what-users-may-notice)=
