@@ -10,10 +10,12 @@ frame once the wire has been low for a while, so each frame ends in zeros.
 
 import logging
 import math
+import os
+import struct
 import sys
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Annotated, Literal, Protocol
+from typing import Annotated, Literal
 
 import numpy as np
 from numpy.typing import NDArray
@@ -36,16 +38,10 @@ from ledfx.devices.utils.rgbw_conversion import (
 )
 from ledfx.messages import Message
 
-_LOGGER = logging.getLogger(__name__)
-
-try:
+if sys.platform == "linux":
     import fcntl
 
-    import spidev
-
-    spidev_installed = True
-except ImportError:
-    spidev_installed = False
+_LOGGER = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)
@@ -83,56 +79,65 @@ SPI_BYTES_PER_COLOR = 4
 # The bus's first chip select, as in /dev/spidev0.0: a strip has no wire for
 # it.
 SPI_DEVICE = 0
-# The most bytes the kernel sends without a pause, and its default.
+# The most bytes the kernel takes in one write, and its default.
 LARGEST_WRITE_FILE = Path("/sys/module/spidev/parameters/bufsiz")
 DEFAULT_LARGEST_WRITE = 4096
 # What the docs say to raise it to.
 RAISED_LARGEST_WRITE = 32768
-# The spidev package sends no more than this at once, whatever the kernel
-# allows.
-LARGEST_SPIDEV_WRITE = 65535
+# The numbers of two ioctls, from Linux's linux/spi/spidev.h:
+# _IOW('k', 1, __u8) and _IOW('k', 4, __u32).
+SPI_IOC_WR_MODE = 0x40016B01
+SPI_IOC_WR_MAX_SPEED_HZ = 0x40046B04
 
 
-class SpiPort(Protocol):
-    """What is used of an open spidev.SpiDev."""
+@dataclass(frozen=True)
+class SpiPort:
+    """An SPI bus that open_spi opened."""
 
-    def fileno(self) -> int: ...
+    descriptor: int
+    largest_write: int
 
-    def writebytes2(self, values: NDArray[np.uint8], /) -> None: ...
+    def write(self, sent: NDArray[np.uint8]) -> None:
+        """Send the bytes, and return once they are on the wire. There is a
+        pause after each largest_write of them: the kernel refuses more in one
+        write."""
+        for start in range(0, len(sent), self.largest_write):
+            piece = sent[start : start + self.largest_write]
+            written = os.write(self.descriptor, piece)
+            if written != len(piece):
+                raise OSError(f"only {written} of {len(piece)} bytes went out")
 
-    def close(self) -> None: ...
+    def close(self) -> None:
+        os.close(self.descriptor)
 
 
 def open_spi(bus: int, clock_hz: int) -> SpiPort:
     """Open the SPI bus, and hold it until it is closed: raises
     BlockingIOError while another strip holds it. Blocks: run it off the
     loop."""
-    spi = spidev.SpiDev()
+    descriptor = os.open(spi_path(bus), os.O_RDWR | os.O_CLOEXEC)
     try:
-        spi.open(bus, SPI_DEVICE)
         # Linux lets any number of programs open a bus.
-        fcntl.flock(spi.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
-        spi.mode = 0
-        spi.max_speed_hz = clock_hz
+        fcntl.flock(descriptor, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        fcntl.ioctl(descriptor, SPI_IOC_WR_MODE, struct.pack("=B", 0))
+        fcntl.ioctl(descriptor, SPI_IOC_WR_MAX_SPEED_HZ, struct.pack("=I", clock_hz))
     except OSError:
-        spi.close()
+        os.close(descriptor)
         raise
-    return spi
+    return SpiPort(descriptor, largest_write())
 
 
-def close_spi(spi: SpiPort) -> None:
-    """Close a port open_spi opened, for which no output was made."""
-    spi.close()
+def spi_path(bus: int) -> str:
+    return f"/dev/spidev{bus}.{SPI_DEVICE}"
 
 
 def largest_write() -> int:
-    """The most bytes that go out without a pause. Blocks: run it off the
+    """The most bytes the kernel takes in one write. Blocks: run it off the
     loop."""
     try:
-        kernel_limit = int(LARGEST_WRITE_FILE.read_text(encoding="ascii"))
+        return int(LARGEST_WRITE_FILE.read_text(encoding="ascii"))
     except (OSError, ValueError):
         return DEFAULT_LARGEST_WRITE
-    return min(kernel_limit, LARGEST_SPIDEV_WRITE)
 
 
 def spi_patterns(timing: StripTiming) -> NDArray[np.uint8]:
@@ -161,9 +166,8 @@ class SpiStripOutput:
         colors = self.output_mode.apply(values)
         sent = np.concatenate([self.patterns[colors].ravel(), self.reset])
         try:
-            self.spi.writebytes2(sent)
-        except (OSError, SystemError) as error:
-            # spidev raises SystemError when only part of the frame went out.
+            self.spi.write(sent)
+        except OSError as error:
             raise OutputLost(str(error)) from error
 
     def close(self) -> None:
@@ -231,24 +235,16 @@ class SPI_WS281X(Device[SpiStripOutput]):
     @property
     @override
     def address(self) -> str:
-        return f"/dev/spidev{self.config.spi_bus}.{SPI_DEVICE}"
+        return spi_path(self.config.spi_bus)
 
     @override
     async def _connect(self, attempt: OpenAttempt) -> SpiStripOutput:
-        if not spidev_installed:
-            if sys.platform != "linux":
-                raise OutputUnsupported(
-                    "spidev is only for Linux",
-                    told=Message(
-                        "spi_not_supported",
-                        "This device works only when LedFx runs on a Raspberry Pi, or on another Linux computer with an SPI bus.",
-                    ),
-                )
+        if sys.platform != "linux":
             raise OutputUnsupported(
-                "the spidev package is not installed",
+                "spidev is only for Linux",
                 told=Message(
-                    "spi_package_missing",
-                    "The spidev package is not installed. Run: uv tool install --python 3.12 'ledfx[spi]'",
+                    "spi_not_supported",
+                    "This device works only when LedFx runs on a Raspberry Pi, or on another Linux computer with an SPI bus.",
                 ),
             )
         with self.device_lock:
@@ -256,10 +252,9 @@ class SPI_WS281X(Device[SpiStripOutput]):
             address = self.address
         output_mode = OutputMode(config.color_order, config.white_mode)
         timing = WS2812B if config.white_mode == "None" else SK6812_RGBW
-        limit = await self._run_blocking(largest_write)
         try:
             spi = await self._run_blocking(
-                open_spi, config.spi_bus, timing.clock_hz, discard=close_spi
+                open_spi, config.spi_bus, timing.clock_hz, discard=SpiPort.close
             )
         except FileNotFoundError as error:
             if config.spi_bus == 0:
@@ -298,6 +293,7 @@ class SPI_WS281X(Device[SpiStripOutput]):
                 f"{address} could not be opened: {error}",
                 told=Message("spi_bus_not_opened", "The SPI bus could not be opened."),
             ) from error
+        limit = spi.largest_write
         bytes_per_led = output_mode.channels_per_pixel * SPI_BYTES_PER_COLOR
         if config.pixel_count * bytes_per_led > limit:
             advice = ""
