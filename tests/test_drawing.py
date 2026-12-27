@@ -488,6 +488,34 @@ def test_a_light_that_is_quick_as_late_work_stays_when_it_is_back(
     assert late_since(log, "light", 3.5) == {False}
 
 
+def test_one_that_draws_something_else_is_tried_again_at_once(
+    clock: FakeClock, faked: Drawing
+) -> None:
+    """It was slow until then, and its wait has grown to 32 s, from 30 s on."""
+    log = Log(clock)
+
+    def draw() -> float:
+        log.note("light")
+        clock.move(QUICK_DRAW_S * 3 if clock() < 40 else 0.001)
+        return 0.1
+
+    light = Drawn("light", draw)
+    faked.add(light)
+
+    def change() -> float | None:
+        if clock() < 40:
+            return 40 - clock()
+        faked.draws_something_else(light)
+        return None
+
+    faked.add(Drawn("change", change))
+    clock.start()
+    log.wait_for(lambda: clock() > 45)
+
+    assert late_since(log, "light", 35.0) == {True, False}
+    assert late_since(log, "light", 41.0) == {False}
+
+
 def test_one_that_is_slow_only_as_late_work_comes_back(
     clock: FakeClock, faked: Drawing
 ) -> None:

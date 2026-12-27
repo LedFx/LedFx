@@ -904,6 +904,8 @@ class Virtual:
                     self.log_name,
                 )
                 return
+            if self._frames is not None and not only_settings_change:
+                self._ledfx.drawing.draws_something_else(self._frames)
             # Re-apply any active color override to the new effect
             if self._color_override is not None:
                 self._apply_color_override_to_effect()
