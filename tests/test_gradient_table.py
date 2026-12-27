@@ -53,10 +53,14 @@ def through_the_gradient(
         pytest.param(Noise2d, {"stretch": 1.5}, id="noise2d"),
         pytest.param(Smoke2d, {}, id="smoke2d"),
         pytest.param(Concentric, {}, id="concentric"),
-        pytest.param(Equalizer2d, {"power_gradient": "Stretch"}, id="equalizer2d"),
         pytest.param(
             Equalizer2d,
-            {"power_gradient": "Progressive", "ring": True},
+            {"power_gradient": "Stretch", "gradient_roll": 5},
+            id="equalizer2d",
+        ),
+        pytest.param(
+            Equalizer2d,
+            {"power_gradient": "Progressive", "ring": True, "gradient_roll": 5},
             id="equalizer2d as a ring",
         ),
     ],
@@ -70,9 +74,7 @@ def test_an_effect_draws_what_the_gradient_gives(
     columns: int,
     gradient: str,
 ) -> None:
-    effect = effects.start(
-        effect_class, rows, columns, gradient=gradient, gradient_roll=5, **settings
-    )
+    effect = effects.start(effect_class, rows, columns, gradient=gradient, **settings)
     assert isinstance(effect, GradientEffect)
     if isinstance(effect, Equalizer2d):
         effect.r = np.linspace(0, 1, rows * columns)
@@ -90,6 +92,12 @@ def test_an_effect_draws_what_the_gradient_gives(
     monkeypatch.setattr(effect, "get_gradient_rgb2d", compared)
     for _ in range(3):
         drawn(effect)
+        if isinstance(effect, Equalizer2d):  # the others keep their gradient still
+            whole = np.linspace(0, 1, 256).reshape(1, 256)
+            still = through_the_gradient(effect, whole)
+            effect.passed = 0.5
+            effect.roll_gradient()
+            assert not np.array_equal(through_the_gradient(effect, whole), still)
 
     # Upright bars of one row get brighter instead.
     no_picture = isinstance(effect, Equalizer2d) and rows == 1 and not effect.ring
