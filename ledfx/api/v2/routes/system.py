@@ -26,9 +26,9 @@ from ledfx.client_log import RateLimited
 from ledfx.crash_reports import example_report
 from ledfx.devices import serial_ports
 from ledfx.errors import Invalid
+from ledfx.installation import installation_kind
 from ledfx.notifications import notify
 from ledfx.power import RESTART_EXIT_CODE, SHUTDOWN_EXIT_CODE, stop_later
-from ledfx.updates import look_for_update
 
 if TYPE_CHECKING:
     from ledfx.core import LedFxCore
@@ -48,6 +48,14 @@ ClientAddress = Annotated[str, Depends(_client_address)]
 async def _system_info(ledfx: "LedFxCore") -> SystemInfo:
     # In a thread: Windows can take long to say which version it is.
     return SystemInfo.of(ledfx, platform=await asyncio.to_thread(platform))
+
+
+async def _known_update(ledfx: "LedFxCore") -> LedFxUpdate:
+    # In a thread: it reads files.
+    installation = await asyncio.to_thread(installation_kind)
+    return LedFxUpdate.of(
+        ledfx.updates.known(), installation, offline=ledfx.offline_mode
+    )
 
 
 @router.get("/system")
@@ -82,15 +90,25 @@ async def update_system(body: Partial[SystemUpdate], ledfx: LedFxDep) -> SystemI
 
 @router.get("/system/update")
 async def get_update(ledfx: LedFxDep) -> LedFxUpdate:
-    """Look for a newer LedFx.
+    """Get what LedFx knows of a newer one.
 
-    LedFx asks GitHub each time, unless it runs with --offline, the setting
-    check_for_updates is off, or it is not a release itself.
+    LedFx asks nobody for this answer. It looks when it starts and then about once
+    a day, unless it runs with --offline, the setting check_for_updates is off, or
+    it is not a release itself.
     """
-    check = await look_for_update(
-        offline=ledfx.offline_mode, turned_on=ledfx.settings.stored.check_for_updates
-    )
-    return LedFxUpdate.of(check)
+    return await _known_update(ledfx)
+
+
+@router.post("/system/update/check")
+async def check_for_update(ledfx: LedFxDep) -> LedFxUpdate:
+    """Look for a newer LedFx now.
+
+    LedFx asks GitHub, unless it got an answer within the last minute. It asks
+    nobody when it runs with --offline, the setting check_for_updates is off, or it
+    is not a release itself.
+    """
+    await ledfx.updates.look_for_client()
+    return await _known_update(ledfx)
 
 
 @router.get("/system/crash-report-example")

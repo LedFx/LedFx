@@ -404,7 +404,8 @@ LedFx itself:
 | `PATCH /system` | Turn the lights off or on: `{"lights_off": true}`. Pause the sending to them, or go on: `{"sending_paused": true}`. LedFx saves neither |
 | `GET /system/migration-report` | What the last update of LedFx changed in the config: new ids by old id, new names, and references it removed or kept, each with a code, the kind of thing that is missing, and the current id and name of the thing that has it. `null` when it changed nothing |
 | `PATCH /system/migration-report` | `{"acknowledged": true}`: the user has seen it, so clients show no message about it. The report stays, for clients that store ids |
-| `GET /system/update` | Whether there is a newer release. `status` is `turned_off` when the setting `check_for_updates` is off |
+| `GET /system/update` | Whether there is a newer LedFx, as far as LedFx knows (`status`, `latest` with its version and notes), how this one was installed (`installation`), and whether it can install the newer one itself (`can_install`) |
+| `POST /system/update/check` | Look now, and answer the same. LedFx also looks by itself, when it starts and about once a day. It never does with `--offline` or with the setting `check_for_updates` off |
 | `GET /system/crash-report-example` | A crash report as LedFx would send it, for an error that did not happen, to show before you ask |
 | `POST /system/shutdown`, `/system/restart` | Stop or restart, at once or after `{"delay_s": 5}` |
 | `GET /clients` | The clients that said who they are over the websocket, of v2 or of v1 |
@@ -1445,7 +1446,7 @@ than one call. The options of a call can differ.
 | `GET /api/info` | `GET /system` |
 | `GET /api/migration_report` | `GET /system/migration-report` |
 | `POST /api/migration_report/ack` | `PATCH /system/migration-report` |
-| `GET /api/check_for_updates` | `GET /system/update` |
+| `GET /api/check_for_updates` | `POST /system/update/check` |
 | `POST /api/power` | `POST /system/shutdown`, `POST /system/restart` |
 | `PUT /api/notify` | `POST /notifications` |
 | `POST /api/log` | `POST /logs` |

@@ -123,11 +123,11 @@ import { addHub, getBehind, getHubs, removeHub, updateHub } from './v2/hubs';
 import { pair } from './v2/pairing';
 import { getDeviceRemoval, getHubRemoval, getLightRemoval, getSceneRemoval } from './v2/removal';
 import {
+	checkForUpdate,
 	dismissUpdateReport,
 	getCrashReportExample,
 	getSystem,
 	getUpdateReport,
-	getUpdates,
 	restart,
 	setLightsOff,
 	setPaused
@@ -311,7 +311,7 @@ export const api = {
 	holdFlash,
 	setPaused,
 	restart,
-	updates: getUpdates,
+	checkForUpdate,
 	schemas: getSchemas,
 	effectType: getEffectType,
 

@@ -17760,7 +17760,7 @@
         },
         "check_for_updates": {
           "title": "Check for updates",
-          "description": "LedFx asks GitHub for its newest release when it starts, and when a page looks for updates.",
+          "description": "LedFx asks GitHub for its newest release when it starts, about once a day while it runs, and when a page looks for updates.",
           "type": "boolean",
           "default": true
         },

@@ -425,6 +425,19 @@ def test_safe_urlopen_within_limits_a_body_over_tls(
     assert time.monotonic() - started < 4
 
 
+def test_a_system_without_certificates_has_those_of_certifi(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """As a Mac can be, where Python looks for them."""
+    monkeypatch.setenv("SSL_CERT_FILE", str(tmp_path / "none"))
+    monkeypatch.setenv("SSL_CERT_DIR", str(tmp_path))
+    security_utils.tls_context.cache_clear()
+    try:
+        assert security_utils.tls_context().cert_store_stats()["x509_ca"] > 100
+    finally:
+        security_utils.tls_context.cache_clear()
+
+
 @pytest.mark.parametrize("trusted", [True, False])
 @pytest.mark.usefixtures("public_port")
 def test_a_server_must_show_a_certificate_for_its_name(

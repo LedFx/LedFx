@@ -85,7 +85,7 @@ A request that waits for the network or for a person answers `202` with a job. T
 Two kinds of request have no job:
 
 - One question to one other computer, with an answer in a few seconds, is answered at once with
-  `200`: `POST /devices/{device_id}/ping`, `GET /system/update`.
+  `200`: `POST /devices/{device_id}/ping`, `POST /system/update/check`.
 - What ends this LedFx answers `202` without one, as nobody could read the job afterwards:
   `POST /config/import`, `/config/reset`, `/system/restart` and `/system/shutdown`. A client sees
   the websocket close, and connects again.

@@ -5,6 +5,7 @@ import logging
 from collections.abc import Mapping
 from http.client import HTTPException, IncompleteRead
 from urllib.parse import urlsplit
+from urllib.request import Request
 
 from cryptography.exceptions import InvalidSignature, UnsupportedAlgorithm
 from cryptography.hazmat.primitives.asymmetric import ec
@@ -60,7 +61,7 @@ def signed_package(version: str) -> SignedPackage:
                     "This LedFx can't update itself: it has no key to check updates with.",
                 )
             )
-        answer = _download(source.address_of(version, list_name(version)))
+        answer = download_from_github(source.address_of(version, list_name(version)))
         return check_update(
             answer, source.keys, wanted=version, running=PROJECT_VERSION
         )
@@ -128,13 +129,17 @@ def server_of(address: str) -> Server:
     return parts.hostname or "", parts.port or default_port
 
 
-def _download(address: str) -> bytes:
-    """What is there, up to one byte more than a list may have."""
+def download_from_github(address: str) -> bytes:
+    """What is there, up to one byte more than a list may have. For the signed list, and
+    for the answer which release is the newest. Raises an OSError or an HTTPException."""
+    # GitHub wants a name. Python's own would tell its version.
+    request = Request(address, headers={"User-Agent": "LedFx"})
     with safe_urlopen_within(
         LIST_SECONDS,
-        address,
+        request,
         max_bytes=MAX_LIST_BYTES,
-        # A proxy may answer for GitHub: the signature decides.
+        # A cache in the home network may answer for GitHub: the signature decides
+        # what gets installed.
         allow_private=True,
         # The address is LedFx's own, so it may be on this computer, as in a test.
         own_server=server_of(address),

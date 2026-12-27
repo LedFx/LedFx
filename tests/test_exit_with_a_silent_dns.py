@@ -27,6 +27,7 @@ from ledfx.utils import open_image
 from tests.test_audio_restart import StartedCore, config_dir, run
 from tests.test_core_shutdown import _core
 from tests.test_missing_own_virtuals import write_config
+from tests.test_utilities.fake_ledfx import fake_ledfx
 
 __all__ = ["config_dir"]  # a fixture
 
@@ -245,9 +246,12 @@ async def test_a_client_that_looks_for_updates_has_its_answer_in_time(
     monkeypatch.setenv("IS_RELEASE", "true")
     monkeypatch.setattr(updates, "LONGEST_CHECK_SECONDS", 0.05)
 
-    check = await updates.look_for_update(offline=False, turned_on=True)
+    what_ledfx_knows = updates.Updates(fake_ledfx())
+
+    check = await what_ledfx_knows.look_for_client()
 
     assert check == ("check_failed", None)
+    assert what_ledfx_knows.known().status == "check_failed"
     assert not dns.system_gave_up
     await dns.asked()
     assert not is_waited_for_at_the_end(dns.threads[0])

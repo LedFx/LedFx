@@ -489,27 +489,27 @@ async def test_with_offline_a_client_that_looks_for_updates_asks_nobody(
 ) -> None:
     """The UI asks when it opens (#1738)."""
     monkeypatch.setenv("IS_RELEASE", "true")
-    get = MagicMock()
-    monkeypatch.setattr("ledfx.updates.requests.get", get)
+    download = MagicMock()
+    monkeypatch.setattr("ledfx.updates.download_from_github", download)
     core = fake_ledfx()
     core.offline_mode = True
     _, reply = await call_v1(CheckLedFxUpdatesEndPoint(core), "GET", None)
     assert v1_reason(reply) == "LedFx runs with --offline: it doesn't check for updates"
-    get.assert_not_called()
+    download.assert_not_called()
 
 
 async def test_with_the_check_turned_off_a_client_that_looks_for_updates_asks_nobody(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setenv("IS_RELEASE", "true")
-    get = MagicMock()
-    monkeypatch.setattr("ledfx.updates.requests.get", get)
+    download = MagicMock()
+    monkeypatch.setattr("ledfx.updates.download_from_github", download)
     core = fake_ledfx({"check_for_updates": False})
     _, reply = await call_v1(CheckLedFxUpdatesEndPoint(core), "GET", None)
     assert v1_reason(reply) == (
         "LedFx doesn't check for updates: it is turned off in the settings"
     )
-    get.assert_not_called()
+    download.assert_not_called()
 
 
 @pytest.mark.parametrize("method", ["GET", "POST"])
