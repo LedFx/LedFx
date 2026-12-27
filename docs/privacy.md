@@ -30,7 +30,7 @@ With the [command line option](launch.md) `--offline`, LedFx sends no crash repo
 LedFx sends none until somebody agrees, and no answer is a no. You can answer in several ways, and change it at any time:
 
 - in LedFx's setup for Windows
-- on LedFx's page, under **Lights**, where it asks "May LedFx report its faults?": press **Send reports** or **Don't send any**
+- on LedFx's page, under **Lights**, in the box with the questions before you start: check **Send crash reports**, or leave it empty, and press **Save**
 - later with **Crash reports** under **Settings**: choose, and press **Save**. It holds at once. Another client can show the setting too
 - start LedFx once with `--crash-reports yes`, or `no`. LedFx stores the answer
 - write `"crash_reports": true`, or `false`, into `config.json` while LedFx is not running
@@ -46,7 +46,7 @@ An imported config never turns crash reports on.
 LedFx doesn't look by itself until somebody agrees, and no answer is a no. You can answer in several ways, and change it at any time:
 
 - in LedFx's setup for Windows
-- on LedFx's page, where it asks
+- on LedFx's page, under **Lights**, in the same box: check **Look for new versions**, or leave it empty
 - later with **Check for updates** under **Settings**: choose, and press **Save**. It holds at once. Another client can show the setting too
 - start LedFx once with `--check-for-updates yes`, or `no`. LedFx stores the answer
 - write `"check_for_updates": true`, or `false`, into `config.json` while LedFx is not running

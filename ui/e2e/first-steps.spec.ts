@@ -27,13 +27,13 @@ test('closed first steps stay closed, and a new LedFx says what needs a light', 
 	await expect(page.getByRole('heading', { name: 'Add a device', level: 1 })).toBeVisible();
 });
 
-test('the first steps come before the question about crash reports', async ({ page, request }) => {
+test('the first steps come before the questions', async ({ page, request }) => {
 	await online(page, request);
 	await page.goto('/#/');
 	await expect(page.getByRole('main').getByRole('heading')).toHaveText([
 		'Lights',
 		'First steps',
-		'May LedFx report its faults?'
+		'Two questions before you start'
 	]);
 });
 
