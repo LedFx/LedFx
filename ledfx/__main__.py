@@ -334,27 +334,16 @@ def main():
     read_ledfx_dotenv()
     if _LOGGER.isEnabledFor(logging.DEBUG):
         log_packages()
-    # Set some process priority optimisations
-    if have_psutil:
+    # Elsewhere a higher priority needs root, which LedFx should not run as.
+    if have_psutil and psutil.WINDOWS:
         p = psutil.Process(os.getpid())
-        if psutil.WINDOWS:
-            try:
-                p.nice(psutil.HIGH_PRIORITY_CLASS)
-            except psutil.Error:
-                _LOGGER.info(
-                    "Unable to set priority, please run as Administrator if you are experiencing frame rate issues"
-                )
-            # p.ionice(psutil.IOPRIO_HIGH)
-        elif psutil.LINUX:
-            try:
-                p.nice(15)
-                p.ionice(psutil.IOPRIO_CLASS_RT, value=7)
-            except psutil.Error:
-                _LOGGER.info(
-                    "Unable to set priority, please run as root or use sudo if you are experiencing frame rate issues",
-                )
-        else:
-            p.nice(15)
+        try:
+            p.nice(psutil.HIGH_PRIORITY_CLASS)
+        except psutil.Error:
+            _LOGGER.info(
+                "Unable to set priority, please run as Administrator if you are experiencing frame rate issues"
+            )
+        # p.ionice(psutil.IOPRIO_HIGH)
 
     # A crash in the tray's thread would leave the icon there.
     no_tray = args.no_tray or args.sentry_test
