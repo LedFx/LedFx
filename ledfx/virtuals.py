@@ -1848,9 +1848,7 @@ class Virtual:
         """
         frame = self._draw_effect()
         if frame is not None:
-            frame[frame > 255] = 255
-            frame[frame < 0] = 0
-            # np.clip(frame, 0, 255, frame)
+            np.clip(frame, 0, 255, out=frame)
 
             if self._config.center_offset:
                 frame = np.roll(frame, self._config.center_offset, axis=0)
@@ -1872,8 +1870,7 @@ class Virtual:
                 if transition_frame is None:
                     self._transition_is_drawn(transition)
             if transition is not None and transition_frame is not None:
-                transition_frame[transition_frame > 255] = 255
-                transition_frame[transition_frame < 0] = 0
+                np.clip(transition_frame, 0, 255, out=transition_frame)
 
                 if self._config.center_offset:
                     transition_frame = np.roll(
