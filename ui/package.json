@@ -12,8 +12,12 @@
 		"dev": "node scripts/dev.ts",
 		"build": "vite build",
 		"texts": "paraglide-js compile --project ./project.inlang --silent",
-		"check": "npm run texts && svelte-check --tsconfig ./tsconfig.json --fail-on-warnings && tsc --noEmit -p tsconfig.node.json",
-		"lint": "prettier --check . && eslint .",
+		"check": "npm run texts && npm run check:page && npm run check:scripts",
+		"check:page": "svelte-check --tsconfig ./tsconfig.json --fail-on-warnings",
+		"check:scripts": "tsc --noEmit -p tsconfig.node.json",
+		"lint": "npm run lint:format && npm run lint:code",
+		"lint:format": "prettier --check .",
+		"lint:code": "eslint .",
 		"format": "prettier --write . && eslint --fix .",
 		"test": "vitest run",
 		"test:watch": "vitest",
@@ -23,7 +27,7 @@
 		"api:types": "node scripts/api-types.ts",
 		"api:check": "node scripts/api-types.ts --check",
 		"effects:pictures": "scripts/isolated.sh node scripts/effect-pictures.ts",
-		"verify": "npm run api:check && npm run lint && npm run check && npm run test"
+		"verify": "npm run texts && run-p --continue-on-error --aggregate-output --print-name api:check lint:format lint:code check:page check:scripts test"
 	},
 	"devDependencies": {
 		"@axe-core/playwright": "^4.14.1",
@@ -51,6 +55,7 @@
 		"globals": "^17.15.0",
 		"jsdom": "^31.0.1",
 		"mode-watcher": "^1.1.0",
+		"npm-run-all2": "^9.1.0",
 		"openapi-fetch": "^0.17.0",
 		"openapi-typescript": "^7.13.0",
 		"prettier": "^3.10.2",
