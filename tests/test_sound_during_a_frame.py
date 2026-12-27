@@ -101,7 +101,8 @@ def draw_while(heard: Heard, meanwhile: Callable[[], None]) -> None:
 
 
 def play_with_onset(source: AudioAnalysisSource, has_onset: bool) -> None:
-    source._onset = MagicMock(return_value=[float(has_onset)])
+    source._onset = MagicMock()
+    source._onset.is_onset.return_value = has_onset
     play_a_block(source)
 
 
