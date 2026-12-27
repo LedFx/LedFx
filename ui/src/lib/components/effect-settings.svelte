@@ -52,6 +52,13 @@
 		}
 	});
 	const values = $derived(draft.over(effect.config));
+
+	/** Opens the light that is shown for a part, once LedFx has it. If LedFx refuses it, it says why. */
+	async function open(key: string) {
+		const chosen = values[key];
+		await draft.settled();
+		if (values[key] === chosen) onopen?.(key);
+	}
 	/** An effect can't show the light that it runs on. One that names it all the same says so. */
 	const sources = $derived({
 		...ledfx.sources,
@@ -113,7 +120,7 @@
 		{#snippet wrap(field, row)}
 			{const part = $derived(partOf(ledfx, light, field, values[field.key]))}
 			{@render row()}
-			{#if part}<PartRow {part} {onopen} />{/if}
+			{#if part}<PartRow {part} onopen={onopen && open} />{/if}
 		{/snippet}
 	</SchemaForm>
 {:else}

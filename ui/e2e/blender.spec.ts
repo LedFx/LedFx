@@ -2,6 +2,7 @@
 import type { APIRequestContext, Page } from '@playwright/test';
 import { faults } from './fixtures/faults';
 import { DESK, expect, lights, PANEL, SHELF, test } from './fixtures/ledfx';
+import { isLit } from './fixtures/pixels';
 
 const ROLES = { mask: 'rainbow', foreground: 'plasma2d', background: 'energy' };
 const devices: string[] = [];
@@ -140,6 +141,68 @@ test('without a light it says what is missing, and never offers its own', async 
 	await expect(page.getByRole('option', { name: 'Panel', exact: true })).toBeHidden();
 	await page.getByRole('option', { name: /^Shelf/ }).click();
 	await expect(row(page, 'Mask')).toBeVisible();
+});
+
+test('opens the light that was just chosen, also before LedFx has it', async ({
+	page,
+	request
+}) => {
+	await blend(request);
+	await page.goto(`/#/lights/${PANEL}`);
+	await expect(row(page, 'Mask')).toContainText('Rainbow');
+	let answer = () => {};
+	const pressed = () => new Promise<void>((done) => (answer = done));
+	await page.route('**/api/v2/virtuals/*/effect', async (route) => {
+		await pressed();
+		await route.continue();
+	});
+	await settings(page).getByRole('combobox', { name: 'Mask' }).click();
+	await page.getByRole('option', { name: /^Shelf/ }).click();
+	await row(page, 'Mask').click();
+	expect(await page.getByRole('heading', { name: 'Effects for “Panel-mask”' }).count()).toBe(0);
+	answer();
+	await expect(page.getByRole('heading', { name: 'Effects for “Shelf strip”' })).toBeVisible();
+	await back(page).click();
+
+	// One that LedFx refuses isn't opened, and neither is the one before in its place.
+	await page.route('**/api/v2/virtuals/*/effect', async (route) => {
+		await pressed();
+		await route.fulfill({
+			status: 422,
+			json: {
+				title: 'Validation failed',
+				status: 422,
+				detail: '1 invalid value(s)',
+				errors: [{ loc: ['body', 'config', 'mask'], msg: 'No such light', type: 'validation' }]
+			}
+		});
+	});
+	await settings(page).getByRole('combobox', { name: 'Mask' }).click();
+	await page.getByRole('option', { name: /^Desk/ }).click();
+	await row(page, 'Mask').click();
+	answer();
+	await expect(settings(page).getByText('No such light')).toBeVisible();
+	await expect(back(page)).toBeHidden();
+	// The one that LedFx still has opens as before.
+	await expect(row(page, 'Mask')).toHaveAccessibleName(/Shelf strip/);
+	await row(page, 'Mask').click();
+	await expect(page.getByRole('heading', { name: 'Effects for “Shelf strip”' })).toBeVisible();
+});
+
+test('while the previews are paused, another light has no picture of the one before', async ({
+	page,
+	request
+}) => {
+	await blend(request);
+	await page.goto(`/#/lights/${PANEL}`);
+	const picture = row(page, 'Mask').getByTestId('preview');
+	await expect.poll(() => isLit(picture)).toBe(true);
+	await page.getByRole('button', { name: 'Pause previews' }).click();
+	await expect(row(page, 'Mask')).not.toContainText('Previews are paused');
+	await settings(page).getByRole('combobox', { name: 'Mask' }).click();
+	await page.getByRole('option', { name: /^Shelf/ }).click();
+	await expect(row(page, 'Mask')).toContainText('Previews are paused');
+	expect(await isLit(picture)).toBe(false);
 });
 
 test('every effect that shows another light has this, but a part of a part has its own page', async ({
