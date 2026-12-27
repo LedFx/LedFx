@@ -3,7 +3,6 @@
 from ledfx.utilities.image_utils import get_image_metadata
 from ledfx.utilities.security_utils import (
     ALLOWED_IMAGE_EXTENSIONS,
-    ALLOWED_MIME_TYPES,
     DOWNLOAD_TIMEOUT,
     MAX_IMAGE_SIZE_BYTES,
     build_browser_request,
@@ -17,7 +16,6 @@ from ledfx.utilities.security_utils import (
 
 __all__ = [
     "ALLOWED_IMAGE_EXTENSIONS",
-    "ALLOWED_MIME_TYPES",
     "DOWNLOAD_TIMEOUT",
     "MAX_IMAGE_SIZE_BYTES",
     "build_browser_request",

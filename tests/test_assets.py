@@ -7,6 +7,7 @@ size limits, atomic writes, and listing behavior.
 
 import errno
 import io
+import mimetypes
 import os
 from unittest.mock import MagicMock
 
@@ -34,6 +35,7 @@ from ledfx.assets import (
     validate_asset_size,
 )
 from ledfx.errors import Invalid, NotFound
+from ledfx.utils import open_image
 
 
 @pytest.fixture
@@ -513,6 +515,35 @@ class TestContentValidation:
         assert image is not None
         assert image.format == "ICO"
         image.close()
+
+    @pytest.mark.parametrize("ending", [".jpg", ".jpeg"])
+    def test_a_jpeg_is_one_whatever_the_system_calls_it(
+        self,
+        ending: str,
+        sample_jpeg_data: bytes,
+        temp_config_dir: str,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        """Windows has a list of types that any program can change: on some
+        computers it says image/jpg."""
+        mimetypes.init()
+        monkeypatch.setitem(mimetypes.types_map, ending, "image/jpg")
+        path = f"covers/a{ending}"
+
+        save_asset(temp_config_dir, path, sample_jpeg_data)
+
+        opened = open_image(path, config_dir=temp_config_dir)
+        assert opened is not None
+        assert opened.format == "JPEG"
+        opened.close()
+
+    def test_a_picture_with_the_ending_of_something_else_is_refused(self) -> None:
+        data = io.BytesIO()
+        Image.new("RGB", (16, 16), color="red").save(data, "BMP")
+        is_valid, error, image = validate_asset_content(data.getvalue(), "test.html")
+        assert is_valid is False
+        assert error is not None
+        assert image is None
 
     def test_fake_image_rejected(self):
         """Test that fake image (wrong content) is rejected."""

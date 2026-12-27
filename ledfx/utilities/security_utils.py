@@ -10,7 +10,6 @@ security controls.
 import http.client
 import ipaddress
 import logging
-import mimetypes
 import os
 import re
 import socket
@@ -291,17 +290,6 @@ ALLOWED_IMAGE_EXTENSIONS = {
     ".tiff",
     ".tif",
     ".ico",
-}
-
-ALLOWED_MIME_TYPES = {
-    "image/gif",
-    "image/png",
-    "image/jpeg",
-    "image/webp",
-    "image/bmp",
-    "image/tiff",
-    "image/x-icon",
-    "image/vnd.microsoft.icon",  # what Python calls it
 }
 
 ALLOWED_PIL_FORMATS = {
@@ -1054,13 +1042,13 @@ def is_allowed_image_extension(path: str) -> bool:
 
 def validate_image_mime_type(file_path: str) -> bool:
     """
-    Validate file MIME type using multiple methods.
+    Validate the type of a picture by its content and its ending.
 
     Args:
         file_path: Path to file to validate (must be pre-validated by validate_local_path)
 
     Returns:
-        bool: True if MIME type is allowed
+        bool: True if both are allowed
     """
     try:
         # Try to open with PIL to detect format from content
@@ -1074,9 +1062,8 @@ def validate_image_mime_type(file_path: str) -> bool:
             if img.format.upper() not in ALLOWED_PIL_FORMATS:
                 return False
 
-        # Additional MIME check using file extension
-        mime_type, _ = mimetypes.guess_type(file_path)
-        return not (mime_type and mime_type not in ALLOWED_MIME_TYPES)
+        # Not by mimetypes: on Windows, any program can change what it says of a .jpg.
+        return os.path.splitext(file_path)[1].lower() in ALLOWED_IMAGE_EXTENSIONS
     except Exception:  # noqa: BLE001
         return False
 

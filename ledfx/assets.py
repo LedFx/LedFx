@@ -22,7 +22,6 @@ import io
 import itertools
 import json
 import logging
-import mimetypes
 import os
 import posixpath
 import re
@@ -51,7 +50,6 @@ from ledfx.utilities.gradient_extraction import (
 from ledfx.utilities.image_utils import get_image_metadata
 from ledfx.utilities.security_utils import (
     ALLOWED_IMAGE_EXTENSIONS,
-    ALLOWED_MIME_TYPES,
     ALLOWED_PIL_FORMATS,
     MAX_IMAGE_PIXELS,
     TooManyScans,
@@ -395,7 +393,7 @@ def validate_asset_content(
     Validates:
     - File can be opened by Pillow
     - File format matches allowed formats
-    - MIME type matches allowed types
+    - The ending is one of a picture
     - Image dimensions are within safe limits
     - Extension matches PIL format
 
@@ -422,14 +420,9 @@ def validate_asset_content(
                 None,
             )
 
-        # Check MIME type
-        mime_type, _ = mimetypes.guess_type(file_path)
-        if mime_type and mime_type not in ALLOWED_MIME_TYPES:
-            return (
-                False,
-                f"Invalid MIME type: {mime_type} (not in allowed list)",
-                None,
-            )
+        is_valid, error = validate_asset_extension(file_path)
+        if not is_valid:
+            return False, error, None
 
         # Cross-check extension matches PIL format
         _, ext = os.path.splitext(file_path)
