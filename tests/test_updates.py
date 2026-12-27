@@ -73,7 +73,8 @@ def github(monkeypatch: pytest.MonkeyPatch) -> GitHub:
 
 @pytest.fixture
 async def ledfx() -> MagicMock:
-    ledfx = fake_ledfx()
+    """One that may look by itself."""
+    ledfx = fake_ledfx({"check_for_updates": True})
     ledfx.loop = asyncio.get_running_loop()
     ledfx.events = Events(ledfx)
     ledfx.updates = Updates(ledfx)
@@ -316,16 +317,113 @@ async def test_a_release_that_was_called_back_is_offered_no_longer(
     assert ledfx.updates.known().status == "up_to_date"
 
 
-async def test_what_the_tray_found_with_the_setting_off_shows_once_it_is_on(
+# --- who may ask GitHub -----------------------------------------------------------
+
+
+def test_a_new_ledfx_has_no_answer() -> None:
+    assert fake_ledfx().config.check_for_updates is None
+
+
+@pytest.mark.parametrize("answer", [None, False])
+async def test_without_a_yes_only_a_person_makes_ledfx_ask(
+    ledfx: MagicMock, github: GitHub, answer: bool | None
+) -> None:
+    ledfx.config.check_for_updates = answer
+    ledfx.updates.setting_changed()
+    not_asked = UpdateCheck("turned_off", None)
+    assert ledfx.updates.look() == not_asked
+    assert await ledfx.updates.look_for_client(asked_by_user=False) == not_asked
+    assert ledfx.updates.known()[:4] == ("turned_off", None, None, False)
+    assert github.asked == 0
+
+    found = await ledfx.updates.look_for_client(asked_by_user=True)
+    assert found == UpdateCheck("available", github.latest)
+    # A page that reads it anew shows the same.
+    assert ledfx.updates.known().status == "available"
+    # That was no yes to more.
+    assert ledfx.updates.look() == not_asked
+    assert await ledfx.updates.look_for_client(asked_by_user=False) == not_asked
+    assert github.asked == 1
+
+
+@pytest.mark.parametrize("answer", [None, False])
+async def test_a_look_of_a_person_that_fails_shows_too(
+    ledfx: MagicMock, github: GitHub, answer: bool | None
+) -> None:
+    ledfx.config.check_for_updates = answer
+    github.latest = None
+    ledfx.updates.look(asked_by_user=True)
+    assert ledfx.updates.known()[:4] == ("check_failed", None, None, True)
+
+
+async def test_with_a_yes_a_client_may_ask_by_itself(
     ledfx: MagicMock, github: GitHub
 ) -> None:
+    check = await ledfx.updates.look_for_client(asked_by_user=False)
+    assert check.status == "available"
+
+
+async def test_whoever_turns_it_off_is_offered_nothing_any_more(
+    ledfx: MagicMock, github: GitHub, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(updates, "FRESH_SECONDS", 60)
+    ledfx.updates.look()
     ledfx.config.check_for_updates = False
-    assert ledfx.updates.look().status == "turned_off"
-    assert github.asked == 0
-    assert ledfx.updates.look(asked_by_user=True).status == "available"
+    ledfx.updates.setting_changed()
     assert ledfx.updates.known()[:4] == ("turned_off", None, None, False)
-    ledfx.config.check_for_updates = True
+    ledfx.updates.look(asked_by_user=True)
+    assert github.asked == 2
     assert ledfx.updates.known().status == "available"
+
+
+async def test_a_look_of_ledfx_that_ends_after_it_was_turned_off_counts_no_more(
+    ledfx: MagicMock, github: GitHub, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def turned_off_meanwhile() -> Release:
+        ledfx.config.check_for_updates = False
+        return github()
+
+    signed_package = MagicMock()
+    monkeypatch.setattr(updates, "signed_package", signed_package)
+    monkeypatch.setattr(ledfx.updates, "why_not_to_install", lambda: None)
+    monkeypatch.setattr(updates, "_latest_release", turned_off_meanwhile)
+    ledfx.updates.look()
+    assert ledfx.updates.known().status == "turned_off"
+    assert ledfx.updates._checking_list is None
+    signed_package.assert_not_called()
+
+
+@pytest.mark.parametrize("name", ["SUPERVISOR_SOCKET", "SUPERVISOR_TOKEN"])
+async def test_as_an_app_of_home_assistant_ledfx_never_looks_by_itself(
+    github: GitHub, monkeypatch: pytest.MonkeyPatch, name: str
+) -> None:
+    """Home Assistant offers the update itself. The yes can come from elsewhere: the
+    settings, --check-for-updates or a config from another computer."""
+    monkeypatch.setenv(name, "x")
+    ledfx = fake_ledfx({"check_for_updates": True})
+    ledfx.loop = asyncio.get_running_loop()
+    ledfx.events = Events(ledfx)
+    what_ledfx_knows = Updates(ledfx)
+    not_asked = UpdateCheck("turned_off", None)
+    assert what_ledfx_knows.look() == not_asked
+    assert await what_ledfx_knows.look_for_client(asked_by_user=False) == not_asked
+    assert what_ledfx_knows.known().status == "turned_off"
+    assert github.asked == 0
+    # A person gets an answer there too.
+    found = await what_ledfx_knows.look_for_client(asked_by_user=True)
+    assert found.status == what_ledfx_knows.known().status == "available"
+
+
+async def test_a_build_that_is_no_release_says_so_first(
+    ledfx: MagicMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """There is nothing to ask the user then."""
+    monkeypatch.setenv("IS_RELEASE", "false")
+    ledfx.config.check_for_updates = None
+    assert ledfx.updates.known().status == "not_a_release"
+
+
+# --- when GitHub is asked ---------------------------------------------------------
 
 
 async def test_github_is_not_asked_again_within_a_minute(
@@ -338,7 +436,7 @@ async def test_github_is_not_asked_again_within_a_minute(
     github.latest = release("99.0.0")
     first = ledfx.updates.look()
     assert first.status == "available"
-    assert await ledfx.updates.look_for_client() == first
+    assert await ledfx.updates.look_for_client(asked_by_user=True) == first
     assert github.asked == 2
     ledfx.offline_mode = True
     assert ledfx.updates.look().status == "offline"
@@ -347,7 +445,7 @@ async def test_github_is_not_asked_again_within_a_minute(
 async def test_clients_that_ask_at_the_same_time_share_one_look(
     ledfx: MagicMock, github: GitHub
 ) -> None:
-    looks = [ledfx.updates.look_for_client() for _ in range(5)]
+    looks = [ledfx.updates.look_for_client(asked_by_user=True) for _ in range(5)]
     assert {check.status for check in await asyncio.gather(*looks)} == {"available"}
     assert github.asked == 1
 
@@ -366,14 +464,16 @@ async def test_who_gives_up_later_leaves_the_answer_of_a_newer_look(
     monkeypatch.setattr(updates, "_latest_release", hang)
     try:
         monkeypatch.setattr(updates, "LONGEST_CHECK_SECONDS", 0.05)
-        first = asyncio.create_task(ledfx.updates.look_for_client())
+        first = asyncio.create_task(ledfx.updates.look_for_client(asked_by_user=True))
         await asyncio.sleep(0)  # its time runs
         monkeypatch.setattr(updates, "LONGEST_CHECK_SECONDS", 0.5)
-        second = asyncio.create_task(ledfx.updates.look_for_client())
+        second = asyncio.create_task(ledfx.updates.look_for_client(asked_by_user=True))
         assert (await first).status == "check_failed"
 
         monkeypatch.setattr(updates, "_latest_release", github)
-        assert (await ledfx.updates.look_for_client()).status == "available"
+        assert (
+            await ledfx.updates.look_for_client(asked_by_user=True)
+        ).status == "available"
         assert not second.done()
         assert (await second).status == "check_failed"
         assert ledfx.updates.known().last_check_failed is False
@@ -397,7 +497,9 @@ async def test_an_older_look_doesnt_write_over_a_newer_answer(
     try:
         assert await asyncio.to_thread(begun.wait, 5)
         monkeypatch.setattr(updates, "_latest_release", github)
-        assert (await ledfx.updates.look_for_client()).status == "available"
+        assert (
+            await ledfx.updates.look_for_client(asked_by_user=True)
+        ).status == "available"
     finally:
         answers.set()
     assert (await daily).status == "check_failed"
@@ -416,7 +518,9 @@ async def test_an_answer_that_comes_after_the_client_left_still_counts(
 
     monkeypatch.setattr(updates, "_latest_release", slowly)
     monkeypatch.setattr(updates, "LONGEST_CHECK_SECONDS", 0.05)
-    assert (await ledfx.updates.look_for_client()).status == "check_failed"
+    assert (
+        await ledfx.updates.look_for_client(asked_by_user=True)
+    ).status == "check_failed"
     assert ledfx.updates.known().last_check_failed is True
 
     def hear(_event: ResourceChangedEvent) -> None:
@@ -531,10 +635,11 @@ async def test_a_look_that_breaks_is_not_the_last_one(
         assert await next_of(looks) == "not_checked"
 
 
+@pytest.mark.parametrize("before", [None, False])
 async def test_ledfx_looks_when_somebody_turns_it_on(
-    ledfx: MagicMock, github: GitHub
+    ledfx: MagicMock, github: GitHub, before: bool | None
 ) -> None:
-    ledfx.config.check_for_updates = False
+    ledfx.config.check_for_updates = before
     ledfx.updates.setting_changed()
     async with daily_looks(ledfx) as looks:
         assert await next_of(looks) == "turned_off"
@@ -728,6 +833,18 @@ async def test_the_package_to_install_is_that_of_the_release_offered_now(
     with pytest.raises(Conflict) as gone:
         await ledfx.updates.package_to_install()
     assert gone.value.message == NONE_KNOWN
+
+
+@pytest.mark.parametrize("answer", [None, False])
+async def test_whoever_installs_a_release_needs_no_yes(
+    ledfx: MagicMock, github: GitHub, lists: SignedLists, answer: bool | None
+) -> None:
+    ledfx.config.check_for_updates = answer
+    ledfx.updates.setting_changed()
+    await ledfx.updates.look_for_client(asked_by_user=True)
+    # GitHub is asked again here too, or LedFx would install one that we called back.
+    github.latest = release("99.1.0")
+    assert await ledfx.updates.package_to_install() == signed("99.1.0")
 
 
 async def test_who_installs_a_release_waits_for_a_slow_github(

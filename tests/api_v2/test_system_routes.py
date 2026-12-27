@@ -377,6 +377,7 @@ async def test_a_check_names_the_latest_release_and_ledfx_remembers_it(
 async def test_reading_what_ledfx_knows_asks_nobody(
     v2_client: Client, github: MagicMock
 ) -> None:
+    core_of(v2_client).config.check_for_updates = True
     body = await (await v2_client.get(UPDATE)).json()
     assert (body["status"], body["latest"], body["checked_at"]) == (
         "not_checked",
@@ -668,32 +669,54 @@ async def test_a_check_asks_nobody_with_offline(
     await nobody_is_asked(v2_client, github, "offline")
 
 
-async def test_a_check_asks_nobody_when_it_is_turned_off(
-    v2_client: Client, github: MagicMock
+@pytest.mark.parametrize("answer", [None, False])
+async def test_without_a_yes_only_a_check_asks(
+    v2_client: Client, github: MagicMock, answer: bool | None
 ) -> None:
-    resp = await v2_client.patch("/api/v2/config", json={"check_for_updates": False})
+    with_latest(github, "99.0.0")
+    resp = await v2_client.patch("/api/v2/config", json={"check_for_updates": answer})
     assert resp.status == 200
-    await nobody_is_asked(v2_client, github, "turned_off")
+    before = await (await v2_client.get(UPDATE)).json()
+    assert (before["status"], before["latest"]) == ("turned_off", None)
+    github.assert_not_called()
+
+    found = await (await v2_client.post(CHECK)).json()
+    assert (found["status"], found["latest"]["version"]) == ("available", "99.0.0")
+    assert await (await v2_client.get(UPDATE)).json() == found
+    github.assert_called_once()
 
 
 # --- crash reports ------------------------------------------------------------
 
 
+@pytest.mark.parametrize("question", ["crash_reports", "check_for_updates"])
 async def test_a_client_sees_that_nobody_has_chosen_yet_and_stores_the_answer(
-    v2_client: Client,
+    v2_client: Client, question: str
 ) -> None:
     config = "/api/v2/config"
     before = await (await v2_client.get(config)).json()
-    assert before["crash_reports"] is None
+    assert before[question] is None
     for answer in (True, False):
-        resp = await v2_client.patch(config, json={"crash_reports": answer})
+        resp = await v2_client.patch(config, json={question: answer})
         assert resp.status == 200
         changed = await resp.json()
-        assert changed["config"]["crash_reports"] is answer
+        assert changed["config"][question] is answer
         assert changed["restart_required"] is False
-        assert core_of(v2_client).config.crash_reports is answer
-    refused = await v2_client.patch(config, json={"crash_reports": "yes"})
+        assert getattr(core_of(v2_client).config, question) is answer
+    refused = await v2_client.patch(config, json={question: "yes"})
     assert refused.status == 422
+
+
+async def test_one_change_answers_both_questions_or_none(v2_client: Client) -> None:
+    config = "/api/v2/config"
+    refused = {"crash_reports": True, "check_for_updates": "often"}
+    assert (await v2_client.patch(config, json=refused)).status == 422
+    stored = core_of(v2_client).config
+    assert stored.crash_reports is stored.check_for_updates is None
+    answers = {"crash_reports": True, "check_for_updates": True}
+    assert (await v2_client.patch(config, json=answers)).status == 200
+    stored = core_of(v2_client).config
+    assert stored.crash_reports is stored.check_for_updates is True
 
 
 async def test_the_example_shows_a_report(v2_client: Client) -> None:

@@ -67,7 +67,7 @@ NOTE_FILE = "update-started.json"
 # Options for one start: the new LedFx is not to clear what people have changed since,
 # nor to answer again for them. The page is open already.
 _FOR_ONE_START = ("--clear-config", "--clear-effects", "--open-ui")
-_FOR_ONE_START_WITH_A_VALUE = "--crash-reports"
+_FOR_ONE_START_WITH_A_VALUE = ("--crash-reports", "--check-for-updates")
 
 _NEEDS_SPACE = Sentence(
     "update_needs_space",
@@ -418,7 +418,7 @@ def _options_after_update(ledfx: "LedFxCore") -> list[str]:
     given = iter(sys.argv[1:])
     for option in given:
         name, _, value = option.partition("=")
-        if _is_short_for(name, _FOR_ONE_START_WITH_A_VALUE):
+        if any(_is_short_for(name, each) for each in _FOR_ONE_START_WITH_A_VALUE):
             if not value:
                 next(given, None)
         elif not any(_is_short_for(name, each) for each in dropped):

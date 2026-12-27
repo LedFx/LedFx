@@ -415,8 +415,9 @@ class Settings:
         if config is None:
             raise _not_a_config()
         config.migration_report = report_file
-        # A file, maybe someone else's, is no answer to whether to send them.
+        # A file, maybe someone else's, is no answer to what LedFx may send by itself.
         config.crash_reports = own.crash_reports
+        config.check_for_updates = own.check_for_updates
         # A file with an id moves that LedFx here; one without can't name another.
         config.instance_id = config.instance_id or own.instance_id
         kept: list[AccessSetting] = []

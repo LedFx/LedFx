@@ -211,6 +211,7 @@ async def test_v1_updates_are_unchanged(
     name: str, ledfx: MagicMock, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setenv("IS_RELEASE", "true")
+    ledfx.config.check_for_updates = True
     download = MagicMock(side_effect=[UPDATE_ANSWERS[name]])
     monkeypatch.setattr("ledfx.updates.download_from_github", download)
     await check_scenario(ledfx, name, [("GET", UPDATES, None)])
