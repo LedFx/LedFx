@@ -739,10 +739,20 @@ jobs:
         run: |
           velopack=$(uv pip show --python .venv velopack 2>/dev/null | sed -n 's/^Version: //p')
           dotnet tool install vpk --version "$velopack" --tool-path "$RUNNER_TEMP/vpk"
+          packed=$(uv run --no-sync python -c "from ledfx.update_list import velopack_version; print(velopack_version('$VERSION'), end='')")
+          echo "VELOPACK_VERSION=$packed" >> "$GITHUB_ENV"
           "$RUNNER_TEMP/vpk/vpk" pack --runtime win-x64 --packId LedFx --packTitle LedFx --packAuthors LedFx \
-            --packVersion "${VERSION/rc/-rc.}" --packDir dist/LedFx --mainExe LedFx.exe \
+            --packVersion "$packed" --packDir dist/LedFx --mainExe LedFx.exe \
             --icon installer/icons/install_icon.ico --delta None --noPortable \
             --outputDir dist/velopack
+      # A candidate is 3.0.0-rc.1 for Velopack, and 3.0.0rc1 in the names of our files.
+      - name: Put the update aside
+        run: |
+          packed="LedFx-$VELOPACK_VERSION-full.nupkg" ours="LedFx-$VERSION-full.nupkg"
+          mkdir windows-update
+          cp "dist/velopack/$packed" "windows-update/$ours"
+          sed "s/$packed/$ours/g" dist/velopack/releases.win.json > windows-update/releases.win.json
+          uv run --no-sync python -c "from ledfx.update_list import package_in; print(package_in(open('windows-update/releases.win.json', 'rb').read(), '$VERSION'))"
       - name: Build installer
         run: cd installer && makensis ledfx.nsi
       - name: Package release archives
@@ -755,6 +765,13 @@ jobs:
         with:
           name: release-win-x64
           path: LedFx-${{ env.VERSION }}-win-x64*.zip
+          if-no-files-found: error
+          compression-level: 0
+      # Not "release-": publish-release takes those, and refuses a file that it doesn't know.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: windows-update
+          path: windows-update/
           if-no-files-found: error
           compression-level: 0
 

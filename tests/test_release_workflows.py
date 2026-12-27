@@ -484,6 +484,20 @@ def test_the_package_records_what_a_windows_plays(tmp_path: Path) -> None:
     assert "build" in kinds_for(tmp_path, library)
 
 
+def test_the_package_for_updates_is_kept_apart_from_the_release() -> None:
+    """publish-release takes every release-*, and release-ci refuses a file that
+    pyproject.toml doesn't name."""
+    uploads = {
+        path(step, "with", "name"): text(path(step, "with", "path"))
+        for step in steps_for(path(workflow("ci.yml"), "jobs", "frozen-windows"))
+        if text(step.get("uses", "")).startswith("actions/upload-artifact@")
+    }
+    assert uploads == {
+        "release-win-x64": "LedFx-${{ env.VERSION }}-win-x64*.zip",
+        "windows-update": "windows-update/",
+    }
+
+
 @on_linux
 def test_only_the_windows_build_follows_its_own_answer() -> None:
     jobs = mapping(workflow("ci.yml")["jobs"])
