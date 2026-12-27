@@ -58,7 +58,7 @@ Two scenes can't have the same name. Case and spaces around the name don't count
 | `name` | string | The scene's name. |
 | `scene_image` | string | For the client: an icon's name, or a picture's URL or [asset path](assets.md#paths), with or without `image:` before it. Default `"Wallpaper"`. |
 | `scene_tags` | string | Tags, separated by commas. |
-| `scene_puturl`, `scene_payload` | string | A URL to call with the scene, and what to send to it. LedFx only stores them. The client has to make the call. |
+| `scene_puturl`, `scene_payload` | string | A URL to call with the scene, and what to send to it. LedFx only stores them. The client has to make the call, and LedFx's own page doesn't. |
 | `scene_midiactivate` | string | The MIDI button of the scene. LedFx only stores it, for the client. |
 | `virtuals` | object | What each virtual does, by the virtual's id. |
 

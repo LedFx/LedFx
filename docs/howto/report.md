@@ -57,7 +57,7 @@ Send an export, not the file `config.json`.
 :::{warning}
 Don't post `config.json`, or a file that starts with `config_backup_`. Passwords and keys are
 in there as plain text: those of your MQTT broker, Music Assistant, Hue bridge and Nanoleaf, for
-example. An export from the classic page, or from LedFx 2, has them too.
+example. An export from LedFx 2 has them too.
 :::
 
 An export without passwords still has the names and IP addresses of your lights and servers, your
