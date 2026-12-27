@@ -432,6 +432,9 @@ async def installing(
     monkeypatch.setattr("ledfx.api.v2.install_job.install_update", installing)
     with_latest(github, "99.0.0")
     await v2_client.post(CHECK)
+    # LedFx answers before it has checked the list of the new version.
+    checking: threading.Thread = core_of(v2_client).updates._checking_list
+    await asyncio.to_thread(checking.join, 5)
     return installing
 
 
