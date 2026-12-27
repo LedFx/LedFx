@@ -26,6 +26,7 @@ from collections.abc import Callable
 from typing import Annotated
 
 import numpy as np
+from numpy.typing import NDArray
 from pydantic import Field
 from typing_extensions import override  # typing.override is Python 3.12+
 
@@ -40,7 +41,7 @@ from ledfx.effects.audio import (
     AudioAnalysisSource,
     AudioReactiveEffect,
 )
-from ledfx.effects.drop_build import BuildBlock, BuildUp, near_edges
+from ledfx.effects.drop_build import BuildBlock, BuildUp
 
 HOT = np.array([[255, 30, 0], [255, 0, 150], [255, 150, 0]], dtype=float)
 WHITE = np.array([255.0, 255.0, 255.0])
@@ -174,11 +175,16 @@ class DropPulse(AudioReactiveEffect):
         self.rings: list[tuple[float, int]] = []  # (start, color) of each kick's ring
         self.spark_t = np.full(pixel_count, -9.0)  # when each LED last sparkled
         self.rng = np.random.default_rng(2)
+        # One half of the light, from the middle to an end. The other half shows the
+        # same, but for the sparkles. For an odd number, both have the middle LED.
+        half = (pixel_count + 1) // 2
         # each LED's distance from the middle: 0 there, 1 at the ends
         middle = (pixel_count - 1) / 2
-        self.idx = np.abs(np.arange(pixel_count) - middle) / (pixel_count / 2)
-        self.near = near_edges(self.idx)  # and each LED's nearer edge's
-        self.build_up = BuildUp(self.idx)
+        idx = (np.arange(pixel_count - half, pixel_count) - middle) / (pixel_count / 2)
+        self.idx = idx.astype(np.float32)
+        # and its nearer edge's
+        self.near = np.maximum(idx - 1 / pixel_count, 0).astype(np.float32)
+        self.build_up = BuildUp(self.idx, self.near, pixel_count)
 
     @override
     def audio_data_updated(self, data: AudioAnalysisSource) -> None:
@@ -336,29 +342,31 @@ class DropPulse(AudioReactiveEffect):
         if self.t0 is None:  # no audio block yet
             self.pixels = np.zeros((self.pixel_count, 3))
             return
-        now = self.now - self.t0  # this frame's time, as the engine set it
+        # This frame's time, as the engine set it. A float of numpy's would make
+        # float64 of the float32 below.
+        now = float(self.now - self.t0)
         idx = self.idx
+        # One half of the light, a row for each color, in float32.
         if self.drop_look:
             # dark between kicks; the bass pumps a bar in the middle, and each
             # kick's ring runs out from it
             hot = HOT[self.color_i % len(HOT)]
-            out = np.tile(hot * 0.03, (len(idx), 1))
+            out = np.empty((3, len(idx)), np.float32)
+            out[:] = hot[:, None] * 0.03
             level = 0.7 + 0.3 * self.energy
             reach = 0.45 * self.bass - self.near  # as the build's bars reach
-            bar = np.clip(reach / 0.1, 0, 1) * self.bass
-            out = np.maximum(out, bar[:, None] * hot * level)
+            _light(out, np.clip(reach / 0.1, 0, 1), hot * self.bass * level)
             for start, color in self.rings:
                 # a kick heard after this frame's time starts now, not earlier
                 since = max(0.0, now - start)
                 age = min(1.0, since / RING_S)
-                ring = np.clip(1 - np.abs(idx - age) / 0.18, 0, 1) * (1 - age) ** 1.5
+                glow = np.maximum(1 - np.abs(idx - age) / 0.18, 0) * (1 - age) ** 1.5
                 # the kick's own flash: most of the strip but its ends, fading
                 # out over KICK_S
-                core = np.clip((0.7 - idx) / 0.15, 0, 1) * max(0.0, 1 - since / KICK_S)
-                glow = np.maximum(ring, core)[:, None] * HOT[color % len(HOT)] * level
-                out = np.maximum(out, glow)
-            sparks = np.clip(1 - (now - self.spark_t) / SPARK_S, 0, 1)
-            out = np.maximum(out, sparks[:, None] * WHITE * 0.9)
+                if since < KICK_S:
+                    core = np.clip((0.7 - idx) / 0.15, 0, 1) * (1 - since / KICK_S)
+                    np.maximum(glow, core, out=glow)
+                _light(out, glow, HOT[color % len(HOT)] * level)
         else:
             out = self.build_up.render(now)
         # the drop's shockwave: the whole strip white, and the white runs out from
@@ -366,7 +374,25 @@ class DropPulse(AudioReactiveEffect):
         age = (now - self.hit_t) / self.config.drop_hit_s
         if 0 <= age < 1:
             ahead = np.clip((idx - age * 1.2) / 0.15 + 1, 0, 1)
-            wash = (1 - age) ** 2
-            white = np.maximum(ahead * (1 - age * 0.5), wash)
-            out = np.maximum(out, white[:, None] * WHITE)
-        self.pixels = np.clip(out, 0.0, 255.0)
+            white = np.maximum(ahead * (1 - age * 0.5), (1 - age) ** 2)
+            np.maximum(out, white * 255, out=out)
+        np.minimum(out, 255, out=out)
+
+        pixels, half = self.pixels, len(idx)
+        assert pixels is not None
+        for channel, light in enumerate(out):
+            pixels[-half:, channel] = light
+            pixels[:half, channel] = light[::-1]
+        if self.drop_look:
+            sparks = (self.spark_t > now - SPARK_S).nonzero()[0]
+            if len(sparks):
+                bright = np.clip(1 - (now - self.spark_t[sparks]) / SPARK_S, 0, 1)
+                bright = bright[:, None] * WHITE * 0.9
+                pixels[sparks] = np.maximum(pixels[sparks], bright)
+
+
+def _light(
+    out: NDArray[np.float32], how_much: NDArray[np.float32], color: NDArray[np.float64]
+) -> None:
+    """Show color on each LED of out where it is brighter than what is there."""
+    np.maximum(out, how_much * color.astype(np.float32)[:, None], out=out)

@@ -98,7 +98,7 @@ def test_after_a_pause_in_the_frames_the_bars_neither_jump_nor_stall(
     run(effect, make_data(None))
     effect.clock.t += 5.0  # five seconds without a frame
     effect.build_up.render(effect.clock.t - effect.t0)
-    paused = effect.build_up.bars.max(-1).mean()
+    paused = effect.build_up.bars.max(0).mean()
     tenth = _effect(monkeypatch)
     _music(tenth, 0.0, 0.0, 0.0)
     run(tenth, make_data(None), 60)
@@ -106,7 +106,7 @@ def test_after_a_pause_in_the_frames_the_bars_neither_jump_nor_stall(
     run(tenth, make_data(None))
     tenth.clock.t += 0.1
     tenth.build_up.render(tenth.clock.t - tenth.t0)
-    assert 0 < paused == pytest.approx(tenth.build_up.bars.max(-1).mean())
+    assert 0 < paused == pytest.approx(tenth.build_up.bars.max(0).mean())
 
 
 def test_a_climbing_build_tightens_and_warms_the_bars_and_lights_the_rest(

@@ -24,7 +24,6 @@ from ledfx.effects.audio import AudioAnalysisSource, AudioReactiveEffect
 # towards CLIMAX as a build comes to its top
 CALM = np.array([[150, 0, 255], [0, 255, 120], [0, 40, 255]], dtype=float)
 CLIMAX = np.array([[255, 0, 0], [255, 110, 0], [255, 0, 110]], dtype=float)
-WHITE = np.array([255.0, 255.0, 255.0])
 # A long breakdown alone takes the build this far; the riser, from this much of
 # it, takes it the rest of the way
 UNRISEN = 0.75
@@ -109,20 +108,17 @@ def bar_colors(build: float) -> np.ndarray:
     return mix * 255.0 / mix.max(-1, keepdims=True)
 
 
-def near_edges(idx: np.ndarray) -> np.ndarray:
-    """Each LED's nearer edge's distance from the middle, from its centre's
-    (idx), in the same half-strips: an LED is 2 / len(idx) of them long."""
-    return np.maximum(idx - 1.0 / len(idx), 0.0)
-
-
 class BuildUp:
     """Built when the effect starts; keeps its smoothing state."""
 
-    def __init__(self, idx: np.ndarray) -> None:
-        self.idx = idx  # each LED's distance from the middle: 0 there, 1 at the ends
-        # and of its nearer edge: a bar lights each LED it reaches into, so that
-        # the middle of a light of 2 or 4 LEDs shows the short bars at a build's top
-        self.near = near_edges(idx)
+    def __init__(self, idx: np.ndarray, near: np.ndarray, pixel_count: int) -> None:
+        # Half of the light: each LED's distance from the middle, 0 there and 1 at the
+        # end, and that of its nearer edge. A bar lights each LED it reaches into, so
+        # that the middle of a light of 2 or 4 LEDs shows the short bars at a build's
+        # top.
+        self.idx = idx.astype(np.float64)  # for the ripples' times, exact after hours
+        self.near = near
+        self.pixel_count = pixel_count
         self.reach = np.zeros(3)  # how far the lows, mids and highs bars reach
         self.level = np.zeros(3)  # and the music, falling back slowly
         self.slow = np.zeros(3)  # and its average lately
@@ -130,14 +126,14 @@ class BuildUp:
         # how loud the music was against its level lately, oldest first
         self.hits_t = np.arange(-RIPPLES, 0) / 60.0
         self.hits = np.zeros(RIPPLES)
-        self.bars = np.zeros((len(idx), 3))
+        self.bars = np.zeros((3, len(idx)), np.float32)
         self.drawn = 0.0  # when the bars were last drawn
         self.build = 0.0
         self.jump_t = -9.0  # when they last jumped
         self.mark_t = -9.0  # when the marks last stepped,
         self.mark_i = 0  # how many steps they have taken,
         self.beat_steps = 0  # and how many of those since the last beat
-        n = len(idx)
+        n = pixel_count
         leds = max(1.0, np.ceil(MARK_WIDTH * n / 2))
         self.mark_level = min(1.0, MARK_LIGHT * max(1, round(n / 4)) / leds)
 
@@ -183,10 +179,11 @@ class BuildUp:
         self.mark_i += 1
 
     def render(self, now: float) -> np.ndarray:
-        """The strip (LEDs x RGB, 0 to 255) at now, which moves on between
-        audio blocks. Called only after audio(), and not in the drop."""
-        idx, r = self.idx, self.build
-        colors = bar_colors(r)
+        """This half of the strip (red, green and blue x LEDs, 0 to 255) at now,
+        which moves on between audio blocks. Called only after audio(), and not in
+        the drop."""
+        r = self.build
+        colors = bar_colors(r).astype(np.float32)[:, :, None]
         frames = 60 * float(np.clip(now - self.drawn, 0.0, 0.1))
         self.drawn = now
         steady = float(np.clip((r - STEADY[0]) / (STEADY[1] - STEADY[0]), 0, 1))
@@ -194,30 +191,46 @@ class BuildUp:
         reach *= (1 - NARROW * r) * (1 - NARROW * steady)
         capped = STEADY_REACH * np.tanh(reach / STEADY_REACH)
         reach += steady * (capped - reach)
-        within = np.clip((reach[:, None] - self.near) / BAR_EDGE, 0.0, 1.0)
-        bars = np.zeros((len(idx), 3))
+        within = reach.astype(np.float32)[:, None] - self.near
+        within = np.clip(within / BAR_EDGE, 0.0, 1.0)
+        bars = np.zeros_like(self.bars)
         for band in np.argsort(-reach, kind="stable"):  # the shortest on top
-            bars += within[band, :, None] * (colors[band] - bars)
+            bars += within[band] * (colors[band] - bars)
         bars *= CALM_LEVEL + (TOP_LEVEL - CALM_LEVEL) * r
-        keep = np.where(bars > self.bars, 1 - BAR_RISE, 1 - BAR_DECAY) ** frames
-        self.bars = bars + keep * (self.bars - bars)
+        # The bars rise faster than they fall: of what both would leave of the way,
+        # the larger one is right for a fall and for a rise.
+        behind = self.bars - bars
+        rising = behind * float((1 - BAR_RISE) ** frames)
+        behind *= float((1 - BAR_DECAY) ** frames)
+        self.bars = np.maximum(behind, rising, out=behind)
+        self.bars += bars
 
         # each hit runs out from the middle; over more of the strip they are fainter
-        lit = max(np.mean(self.bars.max(-1) > 25.0), 1e-3)
+        peak = self.bars.max(0)
+        lit_leds = 2 * np.count_nonzero(peak > 25.0)
+        if self.pixel_count % 2 and peak[0] > 25.0:
+            lit_leds -= 1  # both halves have the middle one
+        lit = max(lit_leds / self.pixel_count, 1e-3)
         area = RIPPLE_AREA + steady * (TIGHT_AREA - RIPPLE_AREA)
         depth = RIPPLE_DEPTH * min(1.0, (area / lit) ** 2)
         lag = (1 - steady) / RIPPLE_SPEED + steady / TIGHT_SPEED
-        hit = np.interp(now - idx * lag, self.hits_t, self.hits)
-        rippled = self.bars * (1 - depth * (1 - hit))[:, None]
+        hit = np.interp(now - self.idx * lag, self.hits_t, self.hits)
+        rippled = (1 - depth * (1 - hit)).astype(np.float32)
+        out = self.bars * rippled
 
         flare = max(0.0, 1 - (now - self.jump_t) / FLARE_S) ** 2
         # a jump takes the bars towards white, no brighter than they are
-        peak = rippled.max(-1, keepdims=True)
-        white = (1 - steady) * (0.15 + 0.35 * r) + steady * STEADY_WHITE
-        out = rippled + flare * white * (peak - rippled)
-        out = np.maximum(out, r * (GLOW + FLARE * flare) * colors[0])
+        white = flare * ((1 - steady) * (0.15 + 0.35 * r) + steady * STEADY_WHITE)
+        if white:
+            out *= 1 - white
+            out += peak * rippled * white
+        np.maximum(out, r * (GLOW + FLARE * flare) * colors[0], out=out)
         step = (self.mark_i % MARK_STEPS + 0.5) / MARK_STEPS
         place = 1 - (1 - MARK_END) * step
-        mark = np.abs(idx - place) < MARK_WIDTH / 2
         fade = max(0.0, 1 - (now - self.mark_t) / MARK_S) * min(1.0, 3 * r)
-        return np.maximum(out, (mark * fade * self.mark_level)[:, None] * WHITE)
+        if fade:
+            half = MARK_WIDTH / 2
+            start, end = self.idx.searchsorted((place - half, place + half))
+            mark = out[:, start:end]
+            np.maximum(mark, fade * self.mark_level * 255, out=mark)
+        return out
