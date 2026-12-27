@@ -7,6 +7,7 @@ is broken lets something through.
 import asyncio
 import socket
 import sys
+import time
 
 import ifaddr
 import pytest
@@ -20,6 +21,7 @@ from ledfx.wled_discovery import WLEDDiscovery
 from tests.test_utilities.consts import SERVER_PATH
 from tests.test_utilities.fake_ledfx import fake_ledfx
 from tests.test_utilities.loopback_guard import LeavesThisMachine
+from tests.test_utilities.ports import port_of_its_own
 from tests.test_utilities.refusals import Refusals
 
 NOT_THIS_MACHINE = "192.0.2.1"
@@ -225,6 +227,17 @@ async def test_a_subprocess_can_be_written_to() -> None:
     )
     written, _ = await process.communicate(b"hello")
     assert written == b"hello"
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="others say so at once anyway")
+async def test_windows_says_at_once_that_nothing_listens() -> None:
+    port = port_of_its_own()
+    began = time.monotonic()
+    with pytest.raises(ConnectionRefusedError):
+        await asyncio.open_connection("127.0.0.1", port)
+    with pytest.raises(ConnectionRefusedError):
+        socket.create_connection(("127.0.0.1", port), timeout=5)
+    assert time.monotonic() - began < 1
 
 
 @pytest.mark.parametrize(
