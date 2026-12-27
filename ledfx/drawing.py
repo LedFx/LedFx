@@ -61,7 +61,7 @@ LATE_FOR_AT_MOST_S = 600.0
 # How long after one the next goes back: several slow frames in a row would hold
 # up the others for all of them.
 BACK_APART_S = 0.5
-# When the main lane has been behind for this long (see BEHIND_FOR_S), its
+# When the main lane has been behind for this long (see LONGEST_PAUSE_BEHIND_S), its
 # costliest light becomes late work too, and the next one this much later, if that
 # wasn't enough. But not a light that takes less than WORTH_MOVING_S on average, as
 # many small lights are quickest on one thread...
@@ -82,14 +82,17 @@ LONGEST_SLEEP_S = 0.02
 SWITCH_INTERVAL_S = 0.001
 # How long after a draw that raised it is due again.
 AFTER_AN_ERROR_S = 0.1
-# A lane is behind when, for this long, nothing on it was on time...
-BEHIND_FOR_S = 10.0
-# ...which means that it never had longer than this to wait (a light that
+# A lane is behind while it never has longer than this to wait (a light that
 # takes longer than its frame rate allows is due again 1 ms after a frame)...
 LONGEST_PAUSE_BEHIND_S = 0.0015
 # ...and that it spent at least this share of the time drawing: an effect may
 # ask for a step every ms.
 SHARE_DRAWING_BEHIND = 0.8
+# That may be so while each light still has its frame rate. There is a warning when,
+# for this long, a lane had no time to spare: when it only ever waited for a light
+# that is too slow by itself. That one is due again after the shortest pause.
+WARN_AFTER_S = 10.0
+SHORTEST_PAUSE_S = 0.001
 # Seconds between two warnings about it.
 BEHIND_LOG_INTERVAL_S = 600.0
 # Seconds between two log lines about the same Drawn raising.
@@ -179,6 +182,8 @@ class _Entry:
     back_since: float = float("-inf")
     # How long its draws take on average, in seconds, wherever they run.
     average: float = 0.0
+    # Whether its last draw took all the time that its frame rate allows.
+    fills_its_time: bool = False
     # Whether it was added again after a remove, while its draw still runs.
     added_again: bool = False
     # When it last logged an error.
@@ -204,7 +209,8 @@ class _Lane:
     drew_for: float = 0.0
     # How late its draws begin, on average.
     late_by: float = 0.0
-    # When it last warned about that.
+    # Since when it has had no time to spare, and when it last warned about that.
+    no_time_since: float | None = None
     behind_logged_at: float = float("-inf")
 
 
@@ -350,7 +356,7 @@ class Drawing:
     def _start_thread(self, lane: _Lane) -> None:
         """Give lane a new thread. The caller holds the lock."""
         lane.threads_started += 1
-        lane.behind_since = None
+        lane.behind_since = lane.no_time_since = None
         name = lane.name.value
         if lane.threads_started > 1:
             name = f"{name} {lane.threads_started}"
@@ -396,6 +402,8 @@ class Drawing:
                     entry.drawing_since, entry.drawing_on = now, me
                 elif wait > LONGEST_PAUSE_BEHIND_S:
                     lane.behind_since = None
+                if wait > 0 and not entry.fills_its_time:
+                    lane.no_time_since = None
             if wait > 0:
                 self._sleep(min(wait, LONGEST_SLEEP_S))
                 continue
@@ -433,6 +441,8 @@ class Drawing:
                 del self._entries[entry.drawn]
             return
         entry.due = ended + due_in
+        took_most_of_it = took >= SHARE_DRAWING_BEHIND * (took + due_in)
+        entry.fills_its_time = due_in <= SHORTEST_PAUSE_S and took_most_of_it
         if entry.lane is _LaneName.LATE:
             had_its_time = ended - entry.late_since >= entry.late_for
             if had_its_time and ended - self._last_back >= BACK_APART_S:
@@ -489,14 +499,16 @@ class Drawing:
         return behind_for if was_busy else 0.0
 
     def _warn_if_behind(self, lane: _Lane, began: float, ended: float) -> None:
-        """Warn once lane has been behind for BEHIND_FOR_S; a draw on it went
+        """Warn once lane has had no time to spare for WARN_AFTER_S; a draw on it went
         from began to ended. The caller holds the lock."""
         if lane.behind_since is None:
             lane.behind_since, lane.drew_for = began, 0.0
         lane.drew_for += ended - began
-        behind_for = self._behind_for(lane, ended)
+        if lane.no_time_since is None:
+            lane.no_time_since = began
+        behind_for = ended - lane.no_time_since
         if (
-            behind_for < BEHIND_FOR_S
+            behind_for < WARN_AFTER_S
             or ended - lane.behind_logged_at < BEHIND_LOG_INTERVAL_S
         ):
             return

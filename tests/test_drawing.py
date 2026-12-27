@@ -373,10 +373,15 @@ OVER = "over"
 
 
 def lights_of(
-    clock: FakeClock, log: Log, all_seconds: dict[str, float], *, until: float
+    clock: FakeClock,
+    log: Log,
+    all_seconds: dict[str, float],
+    *,
+    until: float,
+    fps: float = 60,
 ) -> list[Drawn]:
-    """Lights at 60 fps, by name, each of whose frames takes that many seconds.
-    Each notes OVER when it is done, once the clock shows until."""
+    """Lights, by name, each of whose frames takes that many seconds. Each notes
+    OVER when it is done, once the clock shows until."""
 
     def light(name: str, seconds: float) -> Drawn:
         def draw() -> float | None:
@@ -385,7 +390,7 @@ def lights_of(
             if clock() >= until:
                 log.note(OVER)
                 return None
-            return max(0.001, 1 / 60 - seconds)
+            return max(0.001, 1 / fps - seconds)
 
         return Drawn(name, draw)
 
@@ -682,6 +687,76 @@ def test_many_lights_that_leave_no_pause_are_warned_about(
             assert faked.remove(light, WAIT_S)
 
     assert caplog.text.count(BEHIND) == 1
+
+
+@pytest.mark.parametrize(
+    ("lights", "seconds", "steps", "warnings"),
+    [
+        # At 125 fps a frame has 8 ms, and the lights take...
+        pytest.param(20, 0.00033, False, 0, id="6.6 ms, all at their rate"),
+        pytest.param(20, 0.00033, True, 0, id="6.6 ms, and quick steps"),
+        pytest.param(20, 0.00039, False, 0, id="7.8 ms, all at their rate"),
+        pytest.param(20, 0.00042, False, 1, id="8.4 ms, together too much"),
+        pytest.param(20, 0.00042, True, 1, id="8.4 ms, and quick steps"),
+        pytest.param(1, 0.0068, False, 0, id="one, at its rate"),
+        pytest.param(1, 0.0068, True, 0, id="one, at its rate, and quick steps"),
+        pytest.param(1, 0.009, False, 1, id="one, too slow"),
+        pytest.param(1, 0.009, True, 1, id="one, too slow, and quick steps"),
+        pytest.param(3, 0.009, False, 1, id="each too slow by itself"),
+    ],
+)
+def test_a_warning_comes_only_when_lights_miss_their_rate(
+    clock: FakeClock,
+    faked: Drawing,
+    caplog: pytest.LogCaptureFixture,
+    lights: int,
+    seconds: float,
+    steps: bool,
+    warnings: int,
+) -> None:
+    """At 125 fps. A computer may be busy for nearly all of the time and keep up."""
+    log = Log(clock)
+    all_seconds = {f"light {i}": seconds for i in range(lights)}
+    all_drawn = lights_of(clock, log, all_seconds, until=20.0, fps=125)
+    if steps:
+        # An effect may ask for a step every ms.
+        all_drawn.append(light_that_takes(clock, 0.00001, due_in=0.001, until=20.0)[0])
+    with caplog.at_level(logging.WARNING, logger="ledfx.drawing"):
+        for drawn in all_drawn:
+            faked.add(drawn)
+        clock.start()
+        log.wait_for(lambda: len(log.times(OVER)) == lights)
+
+    fps = len(log.times("light 0")) / 20.0
+    assert (fps < 124) is bool(warnings)
+    assert caplog.text.count(BEHIND) == warnings
+
+
+def test_a_computer_that_slept_is_not_warned_about(
+    clock: FakeClock,
+    faked: Drawing,
+    caplog: pytest.LogCaptureFixture,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The clock goes on in some systems, and the next frame is an hour late."""
+    slept: list[float] = []
+
+    def sleep(seconds: float) -> None:
+        clock.sleep(seconds)
+        if clock() > 1.0 and not slept:
+            slept.append(clock())
+            clock.move(3600.0)
+
+    monkeypatch.setattr(faked, "_sleep", sleep)
+    light, over = light_that_takes(clock, 0.01, due_in=0.006, until=3603.0)
+    with caplog.at_level(logging.WARNING, logger="ledfx.drawing"):
+        faked.add(light)
+        clock.start()
+        assert over.wait(WAIT_S)
+        assert faked.remove(light, WAIT_S)
+
+    assert slept
+    assert BEHIND not in caplog.text
 
 
 class Hang:

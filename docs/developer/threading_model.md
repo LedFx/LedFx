@@ -155,7 +155,7 @@ and with many lights that costs more than the drawing.
 
 - **A late frame is drawn once**, not made up for. When there is more to
   draw than the computer can, all lights slow down together. After 10 s
-  of that, LedFx logs a warning, at most every 10 minutes.
+  without any time to spare, LedFx logs a warning, at most every 10 minutes.
 - **One slow light doesn't slow down the others.** What takes 25 ms or
   longer to draw on average goes to a second thread for late work,
   `Drawing late work`. A slow frame now and then moves nothing, as a computer
