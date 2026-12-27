@@ -7,6 +7,7 @@ the same frame. One, "Another light", takes what another light shows.
 """
 
 import logging
+import time
 from collections.abc import Mapping, Sequence
 from typing import TYPE_CHECKING
 
@@ -19,6 +20,7 @@ from ledfx.drawing import Drawn
 from ledfx.effects import Effect
 from ledfx.effects.another_light import AnotherLight
 from ledfx.effects.audio import AudioReactiveEffect
+from ledfx.effects.temporal import TemporalEffect
 from ledfx.effects.twod import Twod, image_of
 
 if TYPE_CHECKING:
@@ -26,6 +28,10 @@ if TYPE_CHECKING:
     from ledfx.virtuals import Virtual
 
 _LOGGER = logging.getLogger(__name__)
+
+# How long the picture of the part before may stay, if the first step of the new one
+# hangs.
+LONGEST_WAIT_FOR_A_STEP_S = 1.0
 
 
 @Effect.no_registration
@@ -47,6 +53,9 @@ class EffectWithParts(Effect):
         self._failed_with: dict[str, PluginConfig] = {}
         # What each part showed last, for its preview. Replaced, as _parts is.
         self._shown: Mapping[str, Image.Image] = {}
+        # The last picture of a part that another one has replaced, until that has
+        # something to show, and when it goes at the latest.
+        self._until_it_steps: dict[str, tuple[Image.Image, float]] = {}
         super().__init__(ledfx, config)
 
     @property
@@ -75,6 +84,11 @@ class EffectWithParts(Effect):
                     self._stop(name, part)
                     raise
             before = self._parts.get(name)
+            if part is not None and name in self._shown:
+                until = time.perf_counter() + LONGEST_WAIT_FOR_A_STEP_S
+                self._until_it_steps[name] = (self._shown[name], until)
+            elif part is None:
+                self._until_it_steps.pop(name, None)
             others = {key: value for key, value in self._parts.items() if key != name}
             self._parts = others if part is None else {**others, name: part}
             self._shown = {
@@ -179,6 +193,11 @@ class EffectWithParts(Effect):
         black = Image.new("RGB", (columns, rows))
         if not part.is_active:
             return black  # it didn't start
+        if isinstance(part, TemporalEffect) and not part.has_stepped:
+            before, until = self._until_it_steps.get(name, (black, 0.0))
+            fits = before.size == black.size and time.perf_counter() < until
+            return before if fits else black
+        self._until_it_steps.pop(name, None)
         try:
             part._render()
             if isinstance(part, Twod):
