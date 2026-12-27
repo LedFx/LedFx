@@ -1289,6 +1289,8 @@ jobs:
             jq --argjson key "$key" '.keys = $key' "$checkout/ledfx/update_source.json" > "$RUNNER_TEMP/source.json"
             cp "$RUNNER_TEMP/source.json" "$checkout/ledfx/update_source.json"
           done
+          # The log shows what is in GITHUB_ENV. GitHub hides a text line by line.
+          sed 's/^/::add-mask::/' "$RUNNER_TEMP/trial.pem"
           { echo "UPDATE_SIGNING_KEY<<end"; cat "$RUNNER_TEMP/trial.pem"; echo end; } >> "$GITHUB_ENV"
       - name: Sign the update
         run: &sign-update |
