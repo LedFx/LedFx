@@ -79,7 +79,7 @@ SPI_BYTES_PER_COLOR = 4
 # The bus's first chip select, as in /dev/spidev0.0: a strip has no wire for
 # it.
 SPI_DEVICE = 0
-# The most bytes the kernel sends without a pause, and its default.
+# The most bytes the kernel takes in one write, and its default.
 LARGEST_WRITE_FILE = Path("/sys/module/spidev/parameters/bufsiz")
 DEFAULT_LARGEST_WRITE = 4096
 # What the docs say to raise it to.
@@ -95,12 +95,12 @@ class SpiPort:
     """An SPI bus that open_spi opened."""
 
     descriptor: int
-    # The most bytes that go out without a pause.
     largest_write: int
 
     def write(self, sent: NDArray[np.uint8]) -> None:
-        """Send the bytes, with a pause after each largest_write of them: the
-        kernel refuses more at once. Returns once they are on the wire."""
+        """Send the bytes, and return once they are on the wire. There is a
+        pause after each largest_write of them: the kernel refuses more in one
+        write."""
         for start in range(0, len(sent), self.largest_write):
             piece = sent[start : start + self.largest_write]
             written = os.write(self.descriptor, piece)
@@ -132,7 +132,7 @@ def spi_path(bus: int) -> str:
 
 
 def largest_write() -> int:
-    """The most bytes that go out without a pause. Blocks: run it off the
+    """The most bytes the kernel takes in one write. Blocks: run it off the
     loop."""
     try:
         return int(LARGEST_WRITE_FILE.read_text(encoding="ascii"))
