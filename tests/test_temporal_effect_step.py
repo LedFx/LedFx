@@ -1,5 +1,6 @@
 """A time-based effect moves as far when its steps come late."""
 
+import threading
 import time
 from collections.abc import Callable
 from unittest.mock import MagicMock
@@ -13,7 +14,11 @@ from ledfx.effects.gradient import TemporalGradientEffect
 from ledfx.effects.rainbow import RainbowEffect
 from ledfx.effects.random_flash import RandomFlashEffect
 from ledfx.effects.single_color import SingleColorEffect
-from ledfx.effects.temporal import DEFAULT_RATE, TemporalEffect
+from ledfx.effects.temporal import (
+    DEFAULT_RATE,
+    FIRST_STEP_RETRY_S,
+    TemporalEffect,
+)
 from tests.test_utilities.fake_ledfx import fake_ledfx
 
 # How far Rainbow, Fade and a modulated Single Color move in a step.
@@ -194,3 +199,82 @@ def test_a_step_that_raises_is_not_added_to_the_next_one(
     wait(DEFAULT_RATE)
     effect.step()
     assert position(effect) - before == pytest.approx(HUE)
+
+
+def test_a_frame_before_the_first_step_takes_it(wait: Callable[[float], None]) -> None:
+    effect = running(SingleColorEffect, color="#ff0000", speed=1.0)
+    effect._render()
+    assert effect.pixels is not None
+    assert np.all(effect.pixels == (255, 0, 0))
+
+
+def test_the_step_that_was_planned_does_not_come_twice(
+    wait: Callable[[float], None],
+) -> None:
+    effect = running(RainbowEffect)
+    (planned,) = effect.own_draws
+    start = position(effect)
+    effect._render()
+    assert position(effect) - start == pytest.approx(HUE)
+
+    wait(0.3 * DEFAULT_RATE)
+    assert planned.draw() == pytest.approx(0.7 * DEFAULT_RATE)
+    effect._render()
+    assert position(effect) - start == pytest.approx(HUE)
+
+    wait(0.7 * DEFAULT_RATE)
+    assert planned.draw() == pytest.approx(DEFAULT_RATE)
+    assert position(effect) - start == pytest.approx(2 * HUE)
+
+
+def test_an_effect_that_was_started_again_takes_its_first_step_early_again(
+    wait: Callable[[float], None],
+) -> None:
+    effect = running(RainbowEffect)
+    effect._render()  # the planned step never came
+    effect._deactivate()
+    effect.activate(MagicMock(effective_pixel_count=5))
+    effect._render()
+    assert effect.pixels is not None and effect.pixels.any()
+    assert effect.pixels.shape == (5, 3)
+
+
+def test_two_threads_do_not_take_the_first_step_at_once(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The light and its effect can be drawn on different ones. Neither waits."""
+    effect = running(RainbowEffect)
+    (planned,) = effect.own_draws
+    began, let_go = threading.Event(), threading.Event()
+
+    def slow_loop() -> None:
+        began.set()
+        let_go.wait(5)
+
+    draw = MagicMock(side_effect=slow_loop)
+    monkeypatch.setattr(effect, "effect_loop", draw)
+    frame = threading.Thread(target=effect._render)
+    frame.start()
+    try:
+        assert began.wait(5)
+        assert planned.draw() == FIRST_STEP_RETRY_S
+        assert draw.call_count == 1
+    finally:
+        let_go.set()
+        frame.join(5)
+    planned.draw()
+    assert draw.call_count == 1
+
+
+def test_a_first_step_that_raises_costs_no_frame(
+    wait: Callable[[float], None],
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    effect = running(RainbowEffect)
+    broken = MagicMock(side_effect=ValueError)
+    monkeypatch.setattr(effect, "effect_loop", broken)
+    effect._render()
+    effect._render()
+    assert broken.call_count == 1
+    assert caplog.text.count("a step failed") == 1

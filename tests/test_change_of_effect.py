@@ -117,6 +117,27 @@ def test_none_cuts(room: DrawnRoom, strip: Virtual) -> None:
     assert len(effects_of(room)) == 1
 
 
+def test_the_first_frame_shows_the_new_effect(room: DrawnRoom, strip: Virtual) -> None:
+    """Also if the drawing gets to it before it gets to the effect's first step."""
+
+    def next_frame() -> Frame:
+        room.take_frames()
+        room.loop.advance(1 / strip.refresh_rate)
+        strip.draw_frame()
+        [frame] = room.take_frames()
+        return frame
+
+    change_to(room, BLUE)
+    assert_mixes([next_frame()], RED, BLUE)  # not RED and black
+    strip.take_transition("None", 1)
+    change_to(room, GREEN)
+    assert_mixes([next_frame()], GREEN, GREEN)
+    change_to(room, RED, fallback=1)
+    assert_mixes([next_frame()], RED, RED)
+    room.core.virtuals.fire_fallback(STRIP)
+    assert_mixes([next_frame()], GREEN, GREEN)
+
+
 def test_the_old_effect_runs_until_the_end(room: DrawnRoom, strip: Virtual) -> None:
     old = strip.active_effect
     assert old is not None
@@ -318,6 +339,25 @@ def test_an_effect_on_a_light_that_is_off_begins_from_black(
         assert_mixes(sent, 0 * RED, BLUE)
     assert room.core.effects.get(light.active_effect.id) is light.active_effect
     assert light.leaving_effect is None
+
+
+@pytest.mark.parametrize("mode", ["None", "Add"])
+def test_on_a_light_that_was_off_only_the_begin_of_a_fade_is_black(
+    room: DrawnRoom, strip: Virtual, mode: str
+) -> None:
+    """The first frame comes before the effect's first step."""
+    strip.take_transition(mode, strip.config.transition_time)
+    room.core.virtuals.set_active(STRIP, False)
+    frames(room, strip, 3 * FRAMES)
+    change_to(room, BLUE)
+    room.take_frames()
+    room.loop.advance(1 / strip.refresh_rate)
+    strip.draw_frame()
+    sent = [*room.take_frames(), *frames(room, strip, FRAMES + 3)]
+    if mode == "None":
+        assert_mixes(sent, BLUE, BLUE)
+    else:
+        assert_mixes(sent, 0 * RED, BLUE)
 
 
 def test_a_blender_on_a_light_that_is_off_does_not_come_back(
