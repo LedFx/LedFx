@@ -68,29 +68,33 @@ test('a sound server that is added later can be chosen there, until it is remove
 	await expect.poll(attic).toBeUndefined();
 });
 
-test('Home Assistant gets a light whatever its name is, but not the helpers of a Blender', async ({
+test('Home Assistant gets a light whatever its name is, but not those that a Blender shows', async ({
 	page,
 	ledfx
 }) => {
 	const dummy = (name: string) => ledfx.addDevice('dummy', { name, pixel_count: 10 });
-	const [mask, foreground, background] = [
-		await dummy('Circle'),
-		await dummy('Fire'),
-		await dummy('Sky')
-	];
+	const showing = async (name: string) => ({
+		type: 'another_light',
+		config: { virtual_id: await dummy(name) }
+	});
+	const parts = {
+		mask: await showing('Circle'),
+		foreground: await showing('Fire'),
+		background: await showing('Sky')
+	};
 	await dummy('Scuba-mask');
 	const shelf = await ledfx.addShelf();
-	await ledfx.setEffect(shelf, 'blender', { mask, foreground, background });
+	await ledfx.setEffect(shelf, 'blender', {}, parts);
 	await connectToBroker(page, 'mqtt_hass');
-	const helpers = async () =>
+	const shown = async () =>
 		Promise.all(['Circle', 'Fire', 'Sky'].map(async (name) => (await light(name)) !== undefined));
 	await expect.poll(async () => (await light('Shelf'))?.entity_id).toBeDefined();
 	await expect.poll(async () => (await light('Scuba-mask'))?.entity_id).toBeDefined();
-	expect(await helpers()).toEqual([false, false, false]);
+	expect(await shown()).toEqual([false, false, false]);
 
 	// Lights like any other, once no Blender uses them. LedFx waits half a minute for that.
 	await ledfx.setEffect(shelf, 'single_color', COLOR);
-	await expect.poll(helpers, { timeout: 45_000 }).toEqual([true, true, true]);
+	await expect.poll(shown, { timeout: 45_000 }).toEqual([true, true, true]);
 });
 
 test('a scene is started from Home Assistant', async ({ page, ledfx, wall }) => {
