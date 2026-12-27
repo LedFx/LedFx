@@ -603,8 +603,10 @@ async def test_new_connections_get_a_renewed_certificate_and_open_ones_go_on(
         # LedFx still answers on the websocket from before.
         assert (await client.ask("nonsense", 7))["id"] == 7
 
-    said = [r.getMessage() for r in caplog.records if r.name == "ledfx.https"]
-    assert said == ["New HTTPS connections get the new certificate"]
+    # Twice, if LedFx looked while the key was being written: it reads the files once
+    # to see that they are new, and once to use them.
+    said = {r.getMessage() for r in caplog.records if r.name == "ledfx.https"}
+    assert said == {"New HTTPS connections get the new certificate"}
 
 
 async def test_a_stop_ends_the_looks_at_the_certificate(
