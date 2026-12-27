@@ -21,6 +21,7 @@ from ledfx.assets import (
     delete_asset,
     ensure_assets_directory,
     find_asset,
+    find_builtin_asset,
     find_user_asset,
     get_assets_directory,
     list_assets,
@@ -1318,3 +1319,11 @@ class TestFindAsset:
     ) -> None:
         with pytest.raises(Invalid):
             find_asset(temp_config_dir, src)
+
+    def test_a_built_in_asset_in_another_folder(self) -> None:
+        path = find_builtin_asset("TVTestPattern.png", folder="test_images")
+        assert os.path.isfile(path)
+        with pytest.raises(NotFound, match=r"skull\.gif"):
+            find_builtin_asset("skull.gif", folder="test_images")
+        with pytest.raises(Invalid):
+            find_builtin_asset("../../../etc/passwd", folder="test_images")

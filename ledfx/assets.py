@@ -1203,13 +1203,23 @@ def find_user_asset(config_dir: str, relative_path: str) -> str:
     return _find_file("Asset", get_assets_directory(config_dir), relative_path)
 
 
+def find_builtin_asset(relative_path: str, *, folder: str = "gifs") -> str:
+    """The absolute path of one of LedFx's own pictures, in folder of
+    LEDFX_ASSETS_PATH. Raises as find_user_asset() does."""
+    root = (
+        BUILTIN_ASSETS_DIRECTORY
+        if folder == "gifs"
+        else os.path.join(LEDFX_ASSETS_PATH, folder)
+    )
+    return _find_file("Built-in asset", root, relative_path)
+
+
 def find_asset(config_dir: str, src: str) -> str:
     """The absolute path of a picture of the user's ("backgrounds/galaxy.jpg")
     or of LedFx's own ("builtin://pixelart/dj_bird.gif"). Raises as
     find_user_asset() does."""
     if src.startswith(BUILTIN_PREFIX):
-        path = src.removeprefix(BUILTIN_PREFIX)
-        return _find_file("Built-in asset", BUILTIN_ASSETS_DIRECTORY, path)
+        return find_builtin_asset(src.removeprefix(BUILTIN_PREFIX))
     return find_user_asset(config_dir, src)
 
 
