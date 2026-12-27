@@ -10,6 +10,7 @@ import sys
 import tempfile
 import threading
 import time
+from collections import Counter
 from collections.abc import Generator, Iterator
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -405,6 +406,29 @@ def _only_hands_out_tests(config: pytest.Config) -> bool:
     """Whether this is the process that pytest-xdist was started in: its
     workers run the tests, each with a LedFx of its own."""
     return config.pluginmanager.hasplugin("dsession")
+
+
+def pytest_configure(config: pytest.Config) -> None:
+    # The workers give the order: see pytest_collection_modifyitems. Not with
+    # --no-loadscope-reorder in pyproject.toml, which pytest refuses without
+    # pytest-xdist.
+    config.option.loadscopereorder = False
+
+
+@pytest.hookimpl(wrapper=True)
+def pytest_collection_modifyitems(
+    config: pytest.Config, items: list[pytest.Item]
+) -> Generator[None, object, object]:
+    """The files of the most tests first, as pytest-xdist would have it, but
+    test_contract.py before them. It is one test, of all routes, so it came last,
+    and the other workers waited for it for up to a minute."""
+    result = yield  # -k and the like take theirs out, and pytest gives its own order
+    if hasattr(config, "workerinput"):  # one process waits for nobody
+        tests = Counter(item.path for item in items)
+        items.sort(
+            key=lambda item: (item.path.name != "test_contract.py", -tests[item.path])
+        )
+    return result
 
 
 @pytest.hookimpl(wrapper=True)
