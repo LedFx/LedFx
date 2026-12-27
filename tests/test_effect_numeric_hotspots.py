@@ -188,7 +188,7 @@ class BladeThroughHSV(BladePowerPlus):
         self._bar_shown = True
 
 
-@pytest.mark.parametrize("pixels", [1, 2, 100, 256, 5000])
+@pytest.mark.parametrize("pixels", [1, 2, 100, 256, 5000, 16384])
 @pytest.mark.parametrize("fix_hues", [True, False])
 @pytest.mark.parametrize("gradient_roll", [0, 3])
 def test_blade_power_plus_draws_as_through_hsv(
@@ -221,5 +221,7 @@ def test_blade_power_plus_draws_as_through_hsv(
             effect.passed = 1 / 62
             effect.render()
         ours, through_hsv = pair
-        assert ours.pixels is not None
-        np.testing.assert_array_equal(ours.pixels, through_hsv.pixels)
+        assert ours.pixels is not None and through_hsv.pixels is not None
+        # HSVEffect.render works in float32, and is off by about 0.00002. With another
+        # color of the gradient, an LED would be off by more than this allows.
+        np.testing.assert_allclose(ours.pixels, through_hsv.pixels, rtol=0, atol=1e-3)

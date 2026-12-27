@@ -121,9 +121,8 @@ class MeltSparkle(AudioReactiveEffect, HSVEffect):
     def on_activate(self, pixel_count):
         # This initial wave depends only on pixel count. Cache its exact
         # arithmetic once per activation, then copy into mutable frame buffers.
-        self._initial_wave = np.linspace(0, 1, pixel_count)
-        np.subtract(1, self._initial_wave, out=self._initial_wave)
-        self.array_sin(self._initial_wave)
+        # Not with array_sin: the hues are made from it, so it stays in float64.
+        self._initial_wave = self.sin(1 - np.linspace(0, 1, pixel_count))
         self.h = np.empty(pixel_count)
         self.s = np.ones(pixel_count)
         self.v = np.empty(pixel_count)

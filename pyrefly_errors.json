@@ -3526,11 +3526,6 @@
       "concise_description": "`array_sin` is missing an annotation for parameter `a`"
     },
     {
-      "path": "ledfx/effects/hsv_effect.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`fix_hue_fast` is missing an annotation for parameter `hue`"
-    },
-    {
       "path": "ledfx/effects/imagespin.py",
       "name": "implicit-any-parameter",
       "concise_description": "`__init__` is missing an annotation for parameter `ledfx`"
