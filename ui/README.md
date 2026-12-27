@@ -22,7 +22,7 @@ The dev server refuses to search the network for devices, because what it finds 
 
 | Command               | What it does                                                                                                                                                                                      |
 | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `npm run verify`      | API types, format, lint, svelte-check, unit tests                                                                                                                                                 |
+| `npm run verify`      | API types, format, lint, svelte-check, unit tests: side by side, and each to its end, so one run shows everything                                                                                 |
 | `npm run e2e`         | Builds, and tests it in a browser against a real LedFx. Linux only: it runs in a network namespace without a network. `E2E_BROWSER="Desktop Firefox"` or `"Desktop Safari"` tries another browser |
 | `npm run texts`       | Compiles `messages/`, for an editor that marks a new text as unknown                                                                                                                              |
 | `npm run screenshots` | Renews `docs/screenshots/`, and the pictures of the guides. Needs ffmpeg                                                                                                                          |

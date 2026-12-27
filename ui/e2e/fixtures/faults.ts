@@ -13,7 +13,10 @@ export async function faults(page: Page): Promise<string[]> {
 			.filter((each) => each.effect?.getComputedTiming().endTime !== Infinity);
 		return Promise.allSettled(ending.map((each) => each.finished));
 	});
-	const { violations } = await new AxeBuilder({ page }).analyze();
+	const { violations } = await new AxeBuilder({ page })
+		.setLegacyMode() // in the page itself, without another one for its frames: there are none
+		.options({ resultTypes: ['violations'] }) // not what is in order, element by element
+		.analyze();
 	await still.evaluate((style: HTMLStyleElement) => style.remove());
 	return violations.flatMap(({ id, nodes }) =>
 		nodes.map(({ html, failureSummary }) => `${id}: ${html}\n${failureSummary}`)
