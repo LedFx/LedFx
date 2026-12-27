@@ -99,6 +99,14 @@ test('has words for each code that it knows', () => {
 	]);
 });
 
+test('says that lights go dark now, and how to let another program have them', () => {
+	const removed = [entry('dark_when_a_light_stops', null, null, 'flush_on_deactivate')];
+	const [text] = textsOf({ removed });
+	expect(text).toMatch(/^A light that stops goes black now/);
+	expect(text).toContain('“Send to the lights” off');
+	expect(text).toContain('under Advanced');
+});
+
 test('gives the reason for a code that it does not know', () => {
 	expect(textsOf({ removed: [entry('newer_code' as Removed['code'], null)] })).toEqual([
 		'Something in your setup: words of LedFx.'

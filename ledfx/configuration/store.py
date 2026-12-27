@@ -64,9 +64,9 @@ BACKUP_REASONS = {
 
 
 def new_config(instance_id: str = "") -> LedFxConfig:
-    """What LedFx starts with when it has no config, or loses it. A default that is
-    better for whoever is new here, and would surprise whoever updates, differs from
-    the model's: that fills in what a config.json doesn't name."""
+    """What LedFx starts with when it has no config, or loses it. API v1 shows the
+    model's defaults and is frozen, so one that is better by now is given here, and to
+    whoever updates by a migration."""
     return LedFxConfig(instance_id=instance_id, flush_on_deactivate=True)
 
 

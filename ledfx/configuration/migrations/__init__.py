@@ -10,6 +10,9 @@ import traceback
 from collections.abc import Callable
 from dataclasses import dataclass
 
+from ledfx.configuration.migrations.dark_when_a_light_stops import (
+    go_dark_when_a_light_stops,
+)
 from ledfx.configuration.migrations.dmx_mapping_ids import give_dmx_mappings_ids
 from ledfx.configuration.migrations.effect_type_names import rename_effect_types
 from ledfx.configuration.migrations.govee_segments import fit_govee_segments
@@ -73,6 +76,7 @@ MIGRATIONS: list[Step | ReportingStep] = [
     Step(14, keep_opc_on_udp),
     ReportingStep(15, give_ledfx_the_song_moments),
     ReportingStep(16, give_long_hyperhdr_lights_dnrgb),
+    ReportingStep(17, go_dark_when_a_light_stops),
 ]
 CURRENT_SCHEMA_VERSION = MIGRATIONS[-1].to
 

@@ -10,7 +10,7 @@ LedFx needs no options. With them, you can change how it starts.
 | `--host` | The address of this computer that LedFx listens on. Without it, **Listen on** in the settings: `0.0.0.0`, which is all of them. With `127.0.0.1`, no other computer or phone reaches LedFx |
 | `-c`, `--config` | Another folder for the settings |
 | `--offline` | Sends no crash reports, doesn't check for updates and doesn't look for devices, whatever the settings say. A search that you start yourself still works |
-| `--pause-all` | Sends nothing to the lights until you switch on **Send to the lights** in the settings. If **Dark when a light stops** is on, the lights are dark meanwhile |
+| `--pause-all` | Sends nothing to the lights until you switch on **Send to the lights** in the settings. The lights are dark meanwhile, unless you switched **Dark when a light stops** off |
 | `--clear-effects` | Turns off the effects that ran before. A **Scene at the start**, if you chose one, still starts |
 | `--clear-config` | Starts with new, empty settings. The old ones stay in the same folder, in a file that begins with `config_backup_DELETE`. |
 | `--crash-reports yes`, or `no` | Whether LedFx sends [crash reports](privacy.md#crash-reports) to its developers. LedFx remembers the answer. In a shortcut, it counts again at each start |

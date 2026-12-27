@@ -11,7 +11,7 @@ them back.
 | One light off | The switch on its card |
 | Everything dark | **Lights off** |
 | Dark when the music stops | **When the sound stops**, under **Audio**: see [Sound and silence](../settings/directing_audio.md) |
-| Another program to have the lights | First **Dark when a light stops**, off, under **Settings** and **Advanced**: with it on, as in a new LedFx, all lights stay dark, and LedFx goes on sending black. Then **Send to the lights**, off. A WLED goes back to its own effect, and others keep their last picture |
+| Another program to have the lights | First **Dark when a light stops**, off, under **Settings** and **Advanced**: with it on, as it is unless you changed it, all lights stay dark, and LedFx goes on sending black. Then **Send to the lights**, off. A WLED goes back to its own effect, and others keep their last picture |
 
 Home Assistant can do the first two and the last one as well: see
 [Home Assistant](home_assistant.md).

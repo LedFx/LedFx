@@ -39,7 +39,13 @@ def test_a_stored_light_with_too_many_leds_loads_with_dnrgb(
     tmp_path: Path, leds: object
 ) -> None:
     (tmp_path / "config.json").write_text(
-        json.dumps({"schema_version": 15, "devices": [_light(leds)]})
+        json.dumps(
+            {
+                "schema_version": 15,
+                "devices": [_light(leds)],
+                "flush_on_deactivate": True,
+            }
+        )
     )
     config = ConfigStore.load(str(tmp_path)).data
     (device,) = config.devices
