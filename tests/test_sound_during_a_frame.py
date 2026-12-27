@@ -19,6 +19,7 @@ from ledfx.effects.audio import (
     AudioReactiveEffect,
 )
 from ledfx.effects.parts import EffectWithParts
+from ledfx.effects.temporal import TemporalEffect
 from tests.test_utilities.audio_core import keep_config, play_a_block, playing_source
 from tests.test_utilities.virtuals_core import running_core
 
@@ -284,9 +285,10 @@ class HearingPart:
         assert isinstance(blender, EffectWithParts)
         self.blender = blender
         for name in ("foreground", "background"):
-            blender.put_part(
-                name, core.effects.create("gradient", ledfx=core, config=config)
-            )
+            silent = core.effects.create("gradient", ledfx=core, config=config)
+            assert isinstance(silent, TemporalEffect)
+            blender.put_part(name, silent)
+            silent.step()  # the drawing thread may be late with it
         mask = core.effects.create(effect_type, ledfx=core, config=config)
         assert isinstance(mask, AudioReactiveEffect)
         blender.put_part("mask", mask)
