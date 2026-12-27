@@ -13,6 +13,7 @@
 	import Player from '$lib/components/player.svelte';
 	import SaveScene from '$lib/components/save-scene.svelte';
 	import TryOnScreen from '$lib/components/try-on-screen.svelte';
+	import UpdateAvailable from '$lib/components/update-available.svelte';
 	import { Button } from '$lib/components/ui/button';
 	import { keepFocus } from '$lib/focus';
 	import { m } from '$lib/paraglide/messages.js';
@@ -58,6 +59,7 @@
 </PageHeader>
 
 <FirstSteps save={() => (saving = true)} make={() => (making = true)} />
+<UpdateAvailable />
 <!-- Where LedFx opens. On the way to something else it would be in the way. -->
 <CrashReportQuestion />
 

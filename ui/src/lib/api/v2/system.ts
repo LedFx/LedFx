@@ -5,8 +5,9 @@ import { answer, v2 } from '../http';
 export type System = components['schemas']['SystemInfo'];
 /** What the last update of LedFx changed in the config. */
 export type UpdateReport = components['schemas']['MigrationReport'];
-/** Whether there is a newer LedFx. */
+/** Whether there is a newer LedFx, as far as this one knows. */
 export type Updates = components['schemas']['LedFxUpdate'];
+export type Release = components['schemas']['Release'];
 
 /** A report as LedFx would send one, of a fault that didn't happen. */
 export const getCrashReportExample = (): Promise<components['schemas']['CrashReport']> =>
@@ -27,6 +28,9 @@ export async function setPaused(sending_paused: boolean): Promise<void> {
 export async function restart(): Promise<void> {
 	await answer(v2.POST('/api/v2/system/restart'));
 }
+
+/** What LedFx knows since its last look. It asks nobody. */
+export const getUpdates = (): Promise<Updates> => answer(v2.GET('/api/v2/system/update'));
 
 /** LedFx asks GitHub, so only when somebody wants to know. */
 export const checkForUpdate = (): Promise<Updates> =>

@@ -128,6 +128,7 @@ import {
 	getCrashReportExample,
 	getSystem,
 	getUpdateReport,
+	getUpdates,
 	restart,
 	setLightsOff,
 	setPaused
@@ -311,6 +312,7 @@ export const api = {
 	holdFlash,
 	setPaused,
 	restart,
+	updates: getUpdates,
 	checkForUpdate,
 	schemas: getSchemas,
 	effectType: getEffectType,

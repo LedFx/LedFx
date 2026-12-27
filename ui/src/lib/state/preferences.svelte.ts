@@ -4,6 +4,7 @@ import { readStored, store } from '$lib/stored';
 const PAUSED = 'ledfx-ui:previews-paused';
 const CRASH_REPORTS_CLOSED = 'ledfx-ui:crash-reports-closed';
 const FIRST_STEPS_CLOSED = 'ledfx-ui:first-steps-closed';
+const CLOSED_UPDATE = 'ledfx-ui:closed-update';
 
 class Preferences {
 	/** Effects can flash. Whoever asked their system for less motion starts with still pictures. */
@@ -29,6 +30,14 @@ class Preferences {
 	closeFirstSteps(): void {
 		this.firstStepsClosed = true;
 		write(FIRST_STEPS_CLOSED, true);
+	}
+
+	/** The newer version that somebody has seen, and wants no box about. */
+	closedUpdate = $state(readStored(CLOSED_UPDATE));
+
+	closeUpdate(version: string): void {
+		this.closedUpdate = version;
+		store(CLOSED_UPDATE, version);
 	}
 }
 

@@ -45,7 +45,7 @@
 		},
 		{
 			icon: SparklesIcon,
-			name: m.about_link_news(),
+			name: m.shared_whats_new(),
 			about: system.is_release
 				? m.about_link_news_about({ version: system.version })
 				: m.about_link_news_about_unreleased(),
