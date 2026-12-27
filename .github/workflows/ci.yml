@@ -284,6 +284,16 @@ jobs:
             echo "pythons=$pythons"
             echo "windows_pythons=$windows_pythons"
           } >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        if: steps.plan.outputs.release == 'true'
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+          path: tagged
+      - name: Check that the tag's commit was merged, or is a candidate of main
+        if: steps.plan.outputs.release == 'true'
+        working-directory: tagged
+        run: python3 .github/scripts/release_commit.py "$GITHUB_REF_NAME"
 
   # Fast lint gate before any build/test spend. Runs the same prek hook set
   # contributors see locally (`uv run prek run --all-files`), so CI cannot

@@ -120,6 +120,17 @@ def test_publication_generates_provenance_and_publishes_github_last() -> None:
     assert "OPENROUTER" not in str(steps)
 
 
+def test_a_tag_is_checked_before_anything_is_built() -> None:
+    plan = path(workflow("ci.yml"), "jobs", "plan")
+    checkout, check = steps_for(plan)[-2:]
+    for step in (checkout, check):
+        assert step["if"] == "steps.plan.outputs.release == 'true'"
+    # The whole history, or the commit's place in main can't be seen
+    assert path(checkout, "with", "fetch-depth") == "0"
+    assert path(checkout, "with", "path") == check["working-directory"]
+    assert "release_commit.py" in text(check["run"])
+
+
 def test_notifications_run_separately_on_publication_or_default_branch_retry() -> None:
     config = workflow("release-notifications.yml")
     assert path(config, "on", "release", "types") == ["published"]
