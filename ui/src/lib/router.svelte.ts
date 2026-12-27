@@ -17,6 +17,7 @@ export type Route =
 	| { name: 'light'; id: VirtualId }
 	| { name: 'light-settings'; id: VirtualId }
 	| { name: 'light-layout'; id: VirtualId }
+	| { name: 'full-screen'; id: VirtualId }
 	| { name: 'own-effects'; id?: VirtualId }
 	/** Without an effect: a new one. */
 	| { name: 'effect-editor'; id: VirtualId; effect?: string }
@@ -53,6 +54,7 @@ const ROUTES: { name: Address['name']; section: string; params?: (typeof PARAMS)
 	{ name: 'light', section: 'lights', params: ['id'] },
 	{ name: 'light-settings', section: 'light-settings', params: ['id'] },
 	{ name: 'light-layout', section: 'light-layout', params: ['id'] },
+	{ name: 'full-screen', section: 'full-screen', params: ['id'] },
 	{ name: 'own-effects', section: 'own-effects' },
 	{ name: 'own-effects', section: 'own-effects', params: ['id'] },
 	{ name: 'effect-editor', section: 'effect-editor', params: ['id'] },

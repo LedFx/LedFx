@@ -110,6 +110,7 @@ test('no page is wider than a phone, whatever things are called', async ({ page,
 		await expect(title).toBeVisible();
 		await page.waitForTimeout(300); // what LedFx answers for this page
 		expect.soft(await wider(page), address).toBeLessThanOrEqual(0);
+		if (address.includes('/full-screen/')) continue; // only screen readers get its title
 		const cut = await title.evaluate((h1) => h1.scrollWidth - h1.clientWidth);
 		expect.soft(cut, `the title of ${address}`).toBeLessThanOrEqual(0);
 	}

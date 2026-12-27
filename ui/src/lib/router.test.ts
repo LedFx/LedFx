@@ -33,6 +33,7 @@ test.each<Route>([
 	{ name: 'add-device', type: 'e131' },
 	{ name: 'light', id: 'vrt_8k3q2m9xwz' as VirtualId },
 	{ name: 'light-settings', id: 'vrt_8k3q2m9xwz' as VirtualId },
+	{ name: 'full-screen', id: 'vrt_8k3q2m9xwz' as VirtualId },
 	// Ids of today's LedFx, some of them made by old releases.
 	{ name: 'light', id: 'dj bird/50% ü' as VirtualId }
 ])('a link to $name leads back to it', (route) => {
