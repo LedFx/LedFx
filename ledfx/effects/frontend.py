@@ -21,8 +21,8 @@ class FrontendEffect(Twod):
     NAME = "Frontend"
     CATEGORY = "Matrix"
     SUMMARY = (
-        "Shows what the visualizer in the browser draws, and follows the music "
-        "only as that does."
+        "Shows the pictures that another program sends to LedFx. LedFx's own page "
+        "sends none, so without one the light stays dark."
     )
     SEARCH_WORDS = ("screen", "video", "animation", "web")
     HIDDEN_KEYS = Twod.HIDDEN_KEYS + [
