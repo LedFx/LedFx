@@ -14,6 +14,7 @@ from ledfx.configuration.models import (
     EffectPart,
     Scene,
     SceneVirtual,
+    copied_parts,
     effects_in,
     replace_model,
 )
@@ -551,6 +552,23 @@ class SceneManager:
             return None
         fitting = self._ledfx.effects.fitting(entry.type, settings.config)
         return PresetSettings(dict(fitting), settings.parts)
+
+    def parts_started_by(
+        self, virtual_id: VirtualId, entry: SceneVirtual
+    ) -> dict[str, EffectPart]:
+        """The parts that the effect of entry gets on virtual_id, to store them in
+        place of its preset. A built-in preset has none: then the virtual's own."""
+        assert_loop_thread(self._ledfx.loop)
+        if not entry.preset or entry.type is None:
+            return copied_parts(entry.parts)
+        started = self.settings_started_by(entry)
+        if started is not None and started.parts is not None:
+            return copied_parts(started.parts)
+        virtual = self._ledfx.virtuals.get(virtual_id)
+        if entry.parts or virtual is None:
+            return copied_parts(entry.parts)
+        virtuals = self._ledfx.virtuals
+        return copied_parts(virtuals.parts_as_last(virtual, entry.type))
 
     def started_effect(
         self,

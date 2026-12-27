@@ -468,6 +468,39 @@ async def test_a_scene_has_the_parts(v2_client: Client) -> None:
     assert not blender_on(core_of(v2_client)).parts
 
 
+@pytest.mark.parametrize("preset", ["Mine", "reset"])
+async def test_a_scene_that_leaves_its_preset_keeps_the_parts(
+    v2_client: Client, preset: str
+) -> None:
+    """A client that knows no parts sends other settings, and preset null. The parts are
+    those that the scene started until then: with a built-in preset, which has none,
+    those that the light had last."""
+    preset_id = preset
+    if preset == "Mine":
+        body: dict[str, object] = {"name": preset, "config": {}}
+        body["parts"] = {"mask": TEXT}
+        preset_id = (await (await v2_client.post(P, json=body)).json())["id"]
+    entry: dict[str, object] = {
+        "virtual_id": MATRIX,
+        "action": "activate",
+        "preset": {"type": "blender", "preset_id": preset_id},
+    }
+    resp = await v2_client.post(S, json={"name": "Party", "virtuals": [entry]})
+    assert resp.status == 201, await resp.text()
+    path = f"{S}/{(await resp.json())['id']}"
+
+    effect = {"type": "blender", "config": {"mask_cutoff": 0.5}}
+    entry = {**entry, "preset": None, "effect": effect}
+    resp = await v2_client.patch(path, json={"virtuals": [entry]})
+    assert resp.status == 200, await resp.text()
+
+    [changed] = (await resp.json())["virtuals"]
+    assert types(changed["effect"]) == ONLY_A_MASK
+    assert changed["effect"]["config"]["mask_cutoff"] == 0.5
+    assert (await v2_client.post(f"{path}/activate")).status == 200
+    assert types(await blender(v2_client)) == ONLY_A_MASK
+
+
 async def test_a_part_of_a_scene_has_its_place(v2_client: Client) -> None:
     effect = {"type": "blender", "config": {}, "parts": {"mask": {"type": "ghost"}}}
     entry = {"virtual_id": MATRIX, "action": "activate", "effect": effect}

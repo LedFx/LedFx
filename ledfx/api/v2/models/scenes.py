@@ -287,7 +287,9 @@ def _new_entry(
     config = checked_config(
         variant, sent.effect.config, sent.effect.config, at=(*at, "effect", "config")
     )
-    parts = kept.parts if kept and kept.type == sent.effect.type else {}
+    parts: Mapping[str, EffectPart] = {}
+    if kept is not None and kept.type == sent.effect.type:
+        parts = ledfx.scenes.parts_started_by(sent.virtual_id, kept)
     if sent.effect.parts is not None:
         at = (*at, "effect", "parts")
         parts = checked_parts(sent.effect.parts, sent.effect.type, ledfx.effects, at=at)

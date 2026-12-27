@@ -8,6 +8,7 @@ from pydantic import ValidationError
 from ledfx.api import RestEndpoint
 from ledfx.api.presets import v1_category
 from ledfx.api.v1_blender import settings_in_v1, taken_from_v1
+from ledfx.configuration.fields import VirtualId
 from ledfx.configuration.models import Scene, SceneVirtual
 from ledfx.old_effect_types import current_effect_type
 
@@ -368,6 +369,11 @@ class ScenesEndpoint(RestEndpoint):
             return {"config": config}
         if before is None or before.type != effect_type:
             before = SceneVirtual()
-        settings, parts = taken_from_v1(effect_type, config, before.parts)
+        parts_before = before.parts
+        if not parts_before:  # then the scene started those of its preset
+            parts_before = self._ledfx.scenes.parts_started_by(
+                VirtualId(virtual_id), before
+            )
+        settings, parts = taken_from_v1(effect_type, config, parts_before)
         settings = self._ledfx.palette.with_ids_kept(before.config or {}, settings)
         return {"config": settings, "parts": parts}

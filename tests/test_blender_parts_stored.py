@@ -735,6 +735,33 @@ async def test_v1_does_not_show_parts_and_leaves_them_alone(ledfx: MagicMock) ->
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("beside", [None, {"mask_cutoff": 0.4}])
+async def test_a_scene_that_leaves_its_preset_through_v1_keeps_the_parts(
+    ledfx: MagicMock, beside: dict[str, object] | None
+) -> None:
+    """The old page sends settings beside the preset."""
+    preset_id = ledfx.presets.create("blender", "Mine", {}, parts=PARTS)
+    scene_id = add_scene(
+        ledfx, action="activate", type="blender", preset=preset_id, config=beside
+    )
+    entry = {"type": "blender", "config": {"invert_mask": True}}
+    body = {"id": scene_id, "virtuals": {MATRIX: entry}}
+    _, answer = await call_v1(ScenesEndpoint(ledfx), "POST", body)
+    assert answer["status"] == "success"
+    stored = ledfx.scenes.get_or_raise(scene_id).virtuals[MATRIX]
+    assert types(stored.parts) == ALL_THREE
+    preset = ledfx.presets.get_or_raise("blender", preset_id)
+    assert stored.parts["mask"] is not preset.parts["mask"]
+
+
+@pytest.mark.asyncio
+async def test_v1_shows_no_parts_of_a_scene_without_settings(ledfx: MagicMock) -> None:
+    add_scene(ledfx, type="blender", config={}, parts=PARTS)
+    _, answer = await call_v1(ScenesEndpoint(ledfx), "GET")
+    assert "parts" not in str(answer)
+
+
+@pytest.mark.asyncio
 async def test_a_new_scene_of_v1_takes_the_parts_of_the_light(
     ledfx: MagicMock,
 ) -> None:
