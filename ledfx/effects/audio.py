@@ -3268,6 +3268,8 @@ class AudioReactiveEffect(Effect):
             self._ledfx.audio_service.unsubscribe(self._audio_data_updated)
         self.audio = None
         self.clear_melbank_freq_props()
+        # It is one for all effects, and would keep this one until the next block.
+        self.melbank.cache_clear()
         super().deactivate()
 
     def create_filter(self, alpha_decay, alpha_rise):
@@ -3363,11 +3365,10 @@ class AudioReactiveEffect(Effect):
             "_melbank_min_idx",
             "_melbank_max_idx",
             "_input_mel_length",
+            "_interp_linspaces",
         ]:
             # Not hasattr: it would work the value out first.
             self.__dict__.pop(prop, None)
-
-        self._melbank_interp_linspaces.cache_clear()
 
     @cached_property
     def _selected_melbank(self):
@@ -3431,11 +3432,19 @@ class AudioReactiveEffect(Effect):
             return 1
         return length
 
-    @lru_cache(maxsize=16)  # noqa: B019
-    def _melbank_interp_linspaces(self, size):
-        old = np.linspace(0, 1, self._input_mel_length)
-        new = np.linspace(0, 1, size)
-        return (new, old)
+    @cached_property
+    def _interp_linspaces(self) -> dict[int, tuple[np.ndarray, np.ndarray]]:
+        """What _melbank_interp_linspaces has worked out, by size. The effect's own,
+        as a cache for all of them would be too small for many lights."""
+        return {}
+
+    def _melbank_interp_linspaces(self, size: int) -> tuple[np.ndarray, np.ndarray]:
+        linspaces = self._interp_linspaces.get(size)
+        if linspaces is None:
+            old = np.linspace(0, 1, self._input_mel_length)
+            new = np.linspace(0, 1, size)
+            linspaces = self._interp_linspaces[size] = (new, old)
+        return linspaces
 
     def melbank_no_nan(self, melbank):
         # Check for NaN values in the melbank array, replace with 0 in place

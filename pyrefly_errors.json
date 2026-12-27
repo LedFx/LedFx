@@ -2033,11 +2033,6 @@
     {
       "path": "ledfx/effects/audio.py",
       "name": "implicit-any-parameter",
-      "concise_description": "`_melbank_interp_linspaces` is missing an annotation for parameter `size`"
-    },
-    {
-      "path": "ledfx/effects/audio.py",
-      "name": "implicit-any-parameter",
       "concise_description": "`melbank_no_nan` is missing an annotation for parameter `melbank`"
     },
     {
