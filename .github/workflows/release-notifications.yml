@@ -64,6 +64,7 @@ jobs:
           RELEASE_STATE_TOKEN: ${{ steps.state-token.outputs.token }}
           DISCORD_ANNOUNCEMENTS_WEBHOOK: ${{ secrets.DISCORD_ANNOUNCEMENTS_WEBHOOK }}
           DISCORD_RELEASETHREAD_WEBHOOK: ${{ secrets.DISCORD_RELEASETHREAD_WEBHOOK }}
+          DISCORD_CANDIDATES_THREAD: ${{ vars.DISCORD_CANDIDATES_THREAD }}
           SHAUNS_OPENROUTER_KEY: ${{ secrets.SHAUNS_OPENROUTER_KEY }}
           OPENROUTER_MODEL: ${{ vars.OPENROUTER_MODEL || 'openrouter/auto' }}
         run: python3 .github/ci_scripts/announce_release.py "$RUNNER_TEMP/release.json" "$RUNNER_TEMP/pyproject.toml"
