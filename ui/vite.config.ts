@@ -107,6 +107,9 @@ export default defineConfig(({ mode }) => ({
 	},
 	test: {
 		environment: 'jsdom',
+		// Every file still has a window and modules of its own, but jsdom is loaded once per worker.
+		// Making it 84 times took half the time of the tests.
+		pool: 'vmThreads',
 		include: ['src/**/*.test.ts', 'scripts/**/*.test.ts'],
 		setupFiles: ['src/test-setup.ts']
 	}
