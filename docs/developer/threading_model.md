@@ -164,6 +164,14 @@ and with many lights that costs more than the drawing.
   at most 10 minutes. It may have been slow only because two threads were
   drawing. A light that stays too slow for its frame rate is named in a
   warning.
+- **Nor do several large ones.** Each may take less than 25 ms, and all of them
+  together longer than a frame has. When the first thread has been behind for
+  half a second, and frames begin 4 ms late or more, its costliest light goes to
+  late work too, if it takes 4 ms or longer. It is tried on the first thread again
+  like any late work. Many small lights stay: they are quickest on one thread.
+- **There is only one thread for late work.** With a second one large lights gained
+  little, as many effects hold Python's interpreter lock while they draw, and the
+  small lights and the sound lost by it.
 - **A draw must not wait.** `Virtual.draw_frame` takes `Virtual.lock` only
   if it is free, and is due again 1 ms later if not. A device whose sends
   can wait sends from a thread of its own ([Device output](#device-output)).

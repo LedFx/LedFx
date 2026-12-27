@@ -248,8 +248,9 @@ class VirtualDiagnostics(ServerMessage):
     )
     late_ms_max: float
     slow_lane: bool = Field(
-        description="True while it takes so long to draw (25 ms or more) that LedFx"
-        " draws it on a second thread, so that the other lights don't wait for it"
+        description="True while LedFx draws it on a second thread, so that the other"
+        " lights don't wait for it: it takes 25 ms or more, or it takes the longest"
+        " when one thread was too slow for all of them"
     )
     devices: list[DeviceDiagnostics] = Field(
         description="Each WLED that it has a segment on. Other devices say nothing"
