@@ -17,7 +17,7 @@
 	let { open = $bindable(), light, effect }: Props = $props();
 	const ledfx = useLedFx();
 
-	const others = $derived(ledfx.virtuals.filter(({ id }) => id !== light.id));
+	const others = $derived(ledfx.lights.filter(({ id }) => id !== light.id));
 	let picked = $state<Record<VirtualId, boolean>>({});
 	const names = (lights: Virtual[]) => inWords(lights.map(({ name }) => m.shared_quoted({ name })));
 	const targets = $derived(others.filter(({ id }) => picked[id]));

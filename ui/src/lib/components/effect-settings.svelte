@@ -53,7 +53,7 @@
 
 <div class="mb-1 flex items-center justify-between gap-2">
 	<h2 class="truncate font-semibold">{ledfx.effectName(effect.type)}</h2>
-	{#if light.active && ledfx.virtuals.length > 1}
+	{#if light.active && ledfx.lights.some(({ id }) => id !== light.id)}
 		<Button
 			variant="ghost"
 			size="sm"

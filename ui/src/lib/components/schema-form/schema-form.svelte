@@ -4,10 +4,9 @@
 -->
 <script lang="ts">
 	import { m } from '$lib/paraglide/messages.js';
-	import ChevronRightIcon from '@lucide/svelte/icons/chevron-right';
 	import type { Snippet } from 'svelte';
 	import type { Settings } from '$lib/api/types';
-	import * as Collapsible from '$lib/components/ui/collapsible';
+	import Fold from '$lib/components/fold.svelte';
 	import { withNeeds, type Field, type FieldKind } from '$lib/schema/fields';
 	import FieldRow from './field-row.svelte';
 	import type { Sources } from './sources';
@@ -84,19 +83,13 @@
 		<div class={['grid py-4 first:pt-0 last:pb-0', between]}>{@render rows(some)}</div>
 	{/each}
 	{#if advanced.length > 0}
-		<Collapsible.Root
+		<Fold
+			title={m.schema_form_advanced()}
 			bind:open={() => open || advancedRefused, (value) => (open = value)}
 			class="py-4 last:pb-0"
+			contentClass={['grid pt-3', between]}
 		>
-			<Collapsible.Trigger
-				class="flex w-full items-center gap-1.5 text-sm font-medium text-muted-foreground hover:text-foreground [&[data-state=open]_svg]:rotate-90"
-			>
-				<ChevronRightIcon class="size-4 transition-transform" aria-hidden="true" />
-				{m.schema_form_advanced()}
-			</Collapsible.Trigger>
-			<Collapsible.Content class={['grid pt-3', between]}>
-				{@render rows(advanced)}
-			</Collapsible.Content>
-		</Collapsible.Root>
+			{@render rows(advanced)}
+		</Fold>
 	{/if}
 </div>

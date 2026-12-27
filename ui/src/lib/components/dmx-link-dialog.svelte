@@ -79,12 +79,16 @@
 	}
 	const action = $derived(ACTIONS.find(({ key }) => key === now.does)!);
 
+	/** A helper of a Blender only if the link has it already. */
+	const offered = $derived(
+		ledfx.virtuals.filter(({ id, blender_helper }) => !blender_helper || id === link?.target?.id)
+	);
 	const targets = $derived<{ label: string; value: DmxTarget }[]>([
 		...ledfx.venues.toSorted(byName).map(({ id, name }) => ({
 			label: now.does === 'press' ? name : m.dmx_link_dialog_venue_target({ name }),
 			value: { kind: 'venue' as const, id }
 		})),
-		...(now.does === 'press' ? [] : ledfx.virtuals.toSorted(byName)).map(({ id, name }) => ({
+		...(now.does === 'press' ? [] : offered.toSorted(byName)).map(({ id, name }) => ({
 			label: name,
 			value: { kind: 'light' as const, id }
 		}))

@@ -22,6 +22,7 @@
 	const ledfx = useLedFx();
 
 	const light = $derived(id ? ledfx.virtual(id) : undefined);
+	const canRun = $derived(!!light || ledfx.lights.length > 0);
 	const saved = $derived(ledfx.savedEffects.toSorted(byName));
 	const taken = $derived([...ledfx.effectTypes, ...ledfx.savedEffects].map(({ name }) => name));
 	const recipes = ledfx.api.effectRecipes();
@@ -59,7 +60,7 @@
 		copying = true;
 		await attempt(m.own_effects_not_saved({ name }), async () => {
 			const effect = await ledfx.api.addSavedEffect(name, definition);
-			if (ledfx.virtuals.length > 0) {
+			if (canRun) {
 				askToRun(effect, m.own_effects_saved({ name }), m.own_effects_run_about_saved());
 			}
 		});
@@ -105,7 +106,7 @@
 			recipes={ready}
 			disabled={copying || !ledfx.loaded}
 			onchoose={choose}
-			onblank={ledfx.virtuals.length > 0
+			onblank={canRun
 				? () => edit(undefined, m.own_effects_blank_title(), m.own_effects_blank_action())
 				: undefined}
 		/>

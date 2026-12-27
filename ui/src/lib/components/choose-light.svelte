@@ -15,7 +15,10 @@
 		/** What the button says. */
 		action: string;
 		cancel?: string;
-		/** The light whose page the person came from. No other is ever chosen for them. */
+		/**
+		 * The light whose page the person came from, a Blender's helper too. No other is ever chosen
+		 * for them.
+		 */
 		light?: VirtualId;
 		choose: (light: VirtualId) => Promise<void>;
 	}
@@ -25,7 +28,9 @@
 
 	let chosen = $state<VirtualId>();
 	const id = $derived(chosen ?? (light && ledfx.virtual(light)?.id));
-	const options = $derived(optionsByName(ledfx.virtuals));
+	const options = $derived(
+		optionsByName(ledfx.virtuals.filter((each) => !each.blender_helper || each.id === light))
+	);
 </script>
 
 <ConfirmDialog
