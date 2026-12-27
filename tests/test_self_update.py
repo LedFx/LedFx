@@ -6,6 +6,7 @@ import datetime
 import errno
 import hashlib
 import json
+import logging
 import os
 import shutil
 import sys
@@ -346,7 +347,14 @@ async def test_ledfx_looks_for_space_before_it_downloads(
     await goes_on(ledfx, installation)
 
 
-@pytest.mark.parametrize("step", ["_fetch", "_give_to_velopack"])
+@pytest.mark.parametrize(
+    ("step", "error"),
+    [
+        ("_fetch", OSError(errno.ENOSPC, "No space left on device")),
+        # Velopack has an error of its own for all that goes wrong.
+        ("_give_to_velopack", RuntimeError("Io error: the disk is full")),
+    ],
+)
 async def test_a_disk_that_gets_full_meanwhile_says_the_same(
     ledfx: MagicMock,
     server: Server,
@@ -354,15 +362,23 @@ async def test_a_disk_that_gets_full_meanwhile_says_the_same(
     velopack: Velopack,
     monkeypatch: pytest.MonkeyPatch,
     step: str,
+    error: Exception,
 ) -> None:
-    full = OSError(errno.ENOSPC, "No space left on device")
-    monkeypatch.setattr(self_update, step, MagicMock(side_effect=full))
-    if step == "_give_to_velopack":
-        monkeypatch.setattr(self_update, "_check", MagicMock())
+    half = installation / "packages" / f"LedFx-{VERSION}-full.partial"
+
+    def fill_the_disk(*_: object) -> None:
+        half.touch()
+        disk = SimpleNamespace(free=0)
+        monkeypatch.setattr(shutil, "disk_usage", MagicMock(return_value=disk))
+        raise error
+
+    monkeypatch.setattr(self_update, step, fill_the_disk)
     with pytest.raises(Conflict) as failed:
         await install_update(ledfx, PACKAGE, ignore)
     assert failed.value.message is not None
     assert failed.value.message.key == "update_needs_space"
+    if step == "_fetch":
+        half.unlink()  # only Velopack leaves one
     await goes_on(ledfx, installation)
 
 
@@ -510,6 +526,33 @@ async def test_an_update_isnt_installed_when_ledfx_is_quit_meanwhile(
     await goes_on(ledfx, installation)
 
 
+async def test_what_fails_after_somebody_quit_ledfx_is_no_error(
+    ledfx: MagicMock,
+    server: Server,
+    velopack: Velopack,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """A LedFx that starts again clears up, so the files are gone."""
+    at_it, go_on = threading.Event(), threading.Event()
+
+    def files_are_gone(*_: object) -> None:
+        at_it.set()
+        go_on.wait(5)
+        raise FileNotFoundError("the package")
+
+    monkeypatch.setattr(self_update, "_give_to_velopack", files_are_gone)
+    installing = asyncio.create_task(install_update(ledfx, PACKAGE, ignore))
+    await asyncio.to_thread(at_it.wait, 5)
+    [thread] = [each for each in threading.enumerate() if each.name == "update install"]
+    installing.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await installing
+    go_on.set()
+    await asyncio.to_thread(thread.join, 5)
+    assert [each for each in caplog.records if each.levelno >= logging.ERROR] == []
+
+
 # --- the options for the start after it ------------------------------------------------
 
 
@@ -522,7 +565,7 @@ async def test_an_update_isnt_installed_when_ledfx_is_quit_meanwhile(
         (["--clear-config", "--host", "0.0.0.0"], ["--host", "0.0.0.0"]),
         (["--clear-effects"], []),
         (["--crash-reports", "yes", "-p", "80"], ["-p", "80"]),
-        (["-p", "80", "--crash-reports=no"], ["-p", "80"]),
+        (["--crash-reports=no", "-p", "80"], ["-p", "80"]),
         (["--open", "--crash", "no", "--no-tray"], ["--no-tray"]),
     ],
 )
@@ -599,6 +642,8 @@ def test_a_link_beside_the_program_is_in_the_way_too(
     (program / "inside").mkdir()
     assert is_replaced_by_updates(str(to_program / "inside"))
     assert is_replaced_by_updates(str(to_program / "settings"))
+    inside = link(tmp_path / "to inside", program / "inside")
+    assert is_replaced_by_updates(str(inside))
 
     # Links that have nothing to do with it.
     assert not is_replaced_by_updates(str(elsewhere))
@@ -707,7 +752,7 @@ def test_a_started_ledfx_keeps_nothing_of_an_update(
     left = [
         installation / "packages" / "LedFx-99.0.0-rc.1-full.nupkg",
         installation / "packages" / "LedFx-99.1.0-full.nupkg",
-        installation / "packages" / "LedFx-99.1.0-full.nupkg.partial",
+        installation / "packages" / "LedFx-99.1.0-full.partial",
         installation / "download" / "before" / "LedFx-99.1.0-full.nupkg",
     ]
     for path in (*left, other):

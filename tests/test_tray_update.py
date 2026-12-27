@@ -1,12 +1,14 @@
 """The tray offers an update while LedFx can install it, and asks before it does."""
 
 import asyncio
+import ctypes
 import datetime
 import json
 import sys
 import threading
 from datetime import UTC
 from pathlib import Path
+from types import SimpleNamespace
 from typing import TYPE_CHECKING
 from unittest.mock import AsyncMock, MagicMock
 
@@ -223,6 +225,24 @@ async def test_without_an_update_the_tray_says_nothing(
 ) -> None:
     tray.tell_of_last_install()
     assert not notified(ledfx)
+
+
+@pytest.mark.parametrize(
+    ("pressed", "is_yes"),
+    # IDYES, IDNO, and 0 when Windows couldn't show the window.
+    [(6, True), (7, False), (0, False)],
+)
+def test_only_a_yes_in_the_window_is_one(
+    monkeypatch: pytest.MonkeyPatch, pressed: int, is_yes: bool
+) -> None:
+    show = MagicMock(return_value=pressed)
+    user32 = SimpleNamespace(MessageBoxW=show)
+    monkeypatch.setattr(sys, "platform", "win32")
+    monkeypatch.setattr(ctypes, "windll", SimpleNamespace(user32=user32), raising=False)
+    assert tray_update._is_confirmed("Now?") is is_yes
+    _, question, _, kind = show.call_args.args
+    assert question == "Now?"
+    assert kind & 0xF == 4  # MB_YESNO
 
 
 # --- in LedFx itself -------------------------------------------------------------------

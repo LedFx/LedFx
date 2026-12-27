@@ -376,10 +376,11 @@ class Updates:
         self._remember(number, check)
         return check
 
-    async def look_for_client(self) -> UpdateCheck:
-        """look, for a client, which has its answer within LONGEST_CHECK_SECONDS,
-        and which LedFx's exit doesn't wait for longer. Clients that ask at the
-        same time share one look. Loop only."""
+    async def look_for_client(self, longest: float | None = None) -> UpdateCheck:
+        """look, for a client, which has its answer within the longest time, or
+        LONGEST_CHECK_SECONDS, and which LedFx's exit doesn't wait for longer.
+        Clients that ask at the same time share one look. Loop only."""
+        longest = LONGEST_CHECK_SECONDS if longest is None else longest
         assert_loop_thread(self._ledfx.loop)
         if self._looking is None or self._looking[1].done():
             number = self._begin_look()
@@ -392,7 +393,7 @@ class Updates:
             )
         number, looking = self._looking
         try:
-            async with asyncio.timeout(LONGEST_CHECK_SECONDS):
+            async with asyncio.timeout(longest):
                 return await asyncio.shield(looking)
         except TimeoutError:
             _LOGGER.warning("Unable to get update information: no answer in time")
@@ -457,7 +458,8 @@ class Updates:
             raise Conflict(why_not)
         with self._lock:
             self._fresh_until = 0.0  # what LedFx heard a moment ago isn't enough
-        if (await self.look_for_client()).status == "check_failed":
+        # As long as GitHub's answer may take: somebody waits for just this one.
+        if (await self.look_for_client(LIST_SECONDS)).status == "check_failed":
             raise NotReady(_NO_ANSWER)
         checking = self._checking_list
         if checking is not None:

@@ -730,6 +730,21 @@ async def test_the_package_to_install_is_that_of_the_release_offered_now(
     assert gone.value.message == NONE_KNOWN
 
 
+async def test_who_installs_a_release_waits_for_a_slow_github(
+    ledfx: MagicMock,
+    github: GitHub,
+    lists: SignedLists,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def slowly() -> Release:
+        time.sleep(0.2)
+        return github()
+
+    monkeypatch.setattr(updates, "_latest_release", slowly)
+    monkeypatch.setattr(updates, "LONGEST_CHECK_SECONDS", 0.05)
+    assert await ledfx.updates.package_to_install() == signed("99.0.0")
+
+
 async def test_who_installs_a_release_waits_for_the_check_of_its_list(
     ledfx: MagicMock, lists: SignedLists
 ) -> None:

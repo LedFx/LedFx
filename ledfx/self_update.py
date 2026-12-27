@@ -213,13 +213,13 @@ def clear_packages() -> None:
     if installation_kind() != "windows_setup":
         return
     shutil.rmtree(_downloads(), ignore_errors=True)
-    _delete_packages(f"{PACKAGE_ID}-*.nupkg")
+    _delete_packages(f"{PACKAGE_ID}-*-full.nupkg")
 
 
 def _delete_packages(name: str) -> None:
     """Delete the packages of this name, which can have a * in it, that Velopack has."""
-    # It writes one with .partial after its name first.
-    for path in (_installation() / "packages").glob(f"{name}*"):
+    # The half of one ends in .partial instead of .nupkg.
+    for path in (_installation() / "packages").glob(f"{Path(name).stem}.*"):
         try:
             path.unlink(missing_ok=True)
         except OSError as error:
@@ -356,12 +356,15 @@ def _make_ready(
         if given_up.is_set():
             raise _GivenUp
     except Exception as error:
+        # Velopack says only in words that the disk is full.
+        no_space = _needs_space(package) if _free_bytes() < package.size else None
         _delete_packages(package.file_name)
-        if isinstance(error, (_GivenUp, NotReady)):
+        # A LedFx that starts again meanwhile clears up too, so files can be gone.
+        if given_up.is_set() or isinstance(error, NotReady):
             raise
+        if no_space is not None:
+            raise no_space from error
         _LOGGER.exception("The update to %s couldn't be started", package.version)
-        if isinstance(error, OSError) and error.errno == errno.ENOSPC:
-            raise _needs_space(package) from error
         raise NotReady(_NOT_STARTED(version=package.version)) from error
     finally:
         shutil.rmtree(downloaded.parent, ignore_errors=True)

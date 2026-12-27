@@ -460,6 +460,14 @@ async def test_who_asks_meanwhile_gets_the_job_whatever_becomes_of_the_look(
     installing.goes_on.set()
 
 
+async def test_two_presses_at_once_start_one_job(
+    v2_client: Client, installing: Installing
+) -> None:
+    both = await asyncio.gather(v2_client.post(INSTALL), v2_client.post(INSTALL))
+    assert len({(await resp.json())["id"] for resp in both}) == 1
+    installing.goes_on.set()
+
+
 async def test_only_the_confirmed_version_is_installed(
     v2_client: Client, github: MagicMock, installing: Installing
 ) -> None:
