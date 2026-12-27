@@ -3,19 +3,22 @@ of every block."""
 
 import copy
 import threading
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Generator, Iterator
+from contextlib import contextmanager
 from unittest.mock import MagicMock, patch
 
 import pytest
 
 from ledfx.configuration.fields import VirtualId
 from ledfx.configuration.plugin import PluginConfig
+from ledfx.effects import Effect
 from ledfx.effects.audio import (
     MOST_LATE_BLOCKS,
     AudioAnalysisSource,
     AudioInputSource,
     AudioReactiveEffect,
 )
+from ledfx.effects.parts import EffectWithParts
 from tests.test_utilities.audio_core import keep_config, play_a_block, playing_source
 from tests.test_utilities.virtuals_core import running_core
 
@@ -47,13 +50,10 @@ class Heard:
 
     def __init__(
         self,
-        core: MagicMock,
+        effect: AudioReactiveEffect,
         source: AudioAnalysisSource,
         monkeypatch: pytest.MonkeyPatch,
     ) -> None:
-        core.virtuals.set_effect(BIRD, "energy", PluginConfig.model_validate({}))
-        effect = core.virtuals.get_or_raise(BIRD).active_effect
-        assert isinstance(effect, AudioReactiveEffect)
         self.effect = effect
         self.blocks: list[tuple[int, bool]] = []
         self.threads: set[threading.Thread] = set()
@@ -70,13 +70,17 @@ class Heard:
 def heard(
     core: MagicMock, source: AudioAnalysisSource, monkeypatch: pytest.MonkeyPatch
 ) -> Heard:
-    return Heard(core, source, monkeypatch)
+    core.virtuals.set_effect(BIRD, "energy", PluginConfig.model_validate({}))
+    effect = core.virtuals.get_or_raise(BIRD).active_effect
+    assert isinstance(effect, AudioReactiveEffect)
+    return Heard(effect, source, monkeypatch)
 
 
-def draw_while(heard: Heard, meanwhile: Callable[[], None]) -> None:
-    """Draw a frame. Before it ends, meanwhile is run on another thread, as the sound
-    card's."""
-    effect, render = heard.effect, heard.effect.render
+@contextmanager
+def drawing_slowly(effect: Effect, meanwhile: Callable[[], None]) -> Generator[None]:
+    """Before a frame of the effect ends, meanwhile is run on another thread, as the
+    sound card's."""
+    render = effect.render
 
     def slow_render() -> None:
         audio_thread = threading.Thread(target=meanwhile, daemon=True)
@@ -86,8 +90,14 @@ def draw_while(heard: Heard, meanwhile: Callable[[], None]) -> None:
         render()
 
     with patch.object(effect, "render", slow_render):
-        effect._render()
-        assert effect.get_pixels() is not None
+        yield
+
+
+def draw_while(heard: Heard, meanwhile: Callable[[], None]) -> None:
+    """Draw a frame of the effect that hears, slowly."""
+    with drawing_slowly(heard.effect, meanwhile):
+        heard.effect._render()
+        assert heard.effect.get_pixels() is not None
 
 
 def play_with_onset(source: AudioAnalysisSource, has_onset: bool) -> None:
@@ -255,3 +265,69 @@ def test_one_that_fails_after_a_frame_costs_no_frame(
     draw_while(heard, lambda: play_all(source, [False]))
 
     assert caplog.text.count("ValueError: an effect failed") == 1
+
+
+class HearingPart:
+    """A Blender whose mask hears the sound. Its other parts don't."""
+
+    def __init__(
+        self,
+        core: MagicMock,
+        source: AudioAnalysisSource,
+        monkeypatch: pytest.MonkeyPatch,
+        effect_type: str,
+    ) -> None:
+        config = PluginConfig.model_validate({})
+        core.virtuals.set_effect(BIRD, "blender", config)
+        blender = core.virtuals.get_or_raise(BIRD).active_effect
+        assert isinstance(blender, EffectWithParts)
+        self.blender = blender
+        for name in ("foreground", "background"):
+            blender.put_part(
+                name, core.effects.create("gradient", ledfx=core, config=config)
+            )
+        mask = core.effects.create(effect_type, ledfx=core, config=config)
+        assert isinstance(mask, AudioReactiveEffect)
+        blender.put_part("mask", mask)
+        self.heard = Heard(mask, source, monkeypatch)
+
+
+# One for strips, whose pixels are read, and one for a matrix, whose picture is.
+@pytest.fixture(params=["energy", "equalizer2d"])
+def hearing_part(
+    core: MagicMock,
+    source: AudioAnalysisSource,
+    monkeypatch: pytest.MonkeyPatch,
+    request: pytest.FixtureRequest,
+) -> HearingPart:
+    return HearingPart(core, source, monkeypatch, request.param)
+
+
+def test_a_part_hears_what_came_while_it_was_drawn(
+    hearing_part: HearingPart, source: AudioAnalysisSource
+) -> None:
+    """As soon as its own picture is there, not only with the next frame."""
+    blender, heard = hearing_part.blender, hearing_part.heard
+    play_with_onset(source, False)
+
+    with drawing_slowly(heard.effect, lambda: play_all(source, [True, False])):
+        blender._render()
+
+    assert heard.blocks == [(1, False), (3, True), (3, False)]
+
+
+def test_a_part_hears_at_once_what_comes_while_another_is_drawn(
+    hearing_part: HearingPart, source: AudioAnalysisSource
+) -> None:
+    """The lock of the Blender is held then, which the sound doesn't ask for."""
+    blender, heard = hearing_part.blender, hearing_part.heard
+    heard_in_time: list[tuple[int, bool]] = []
+
+    def play() -> None:
+        play_with_onset(source, True)
+        heard_in_time.extend(heard.blocks)
+
+    with drawing_slowly(blender.parts["foreground"], play):
+        blender._render()
+
+    assert heard_in_time == heard.blocks == [(1, True)]

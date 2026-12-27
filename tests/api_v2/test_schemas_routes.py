@@ -1577,6 +1577,7 @@ def test_every_effect_type_says_what_it_shows_and_follows() -> None:
         if not issubclass(effect, AudioReactiveEffect)
     }
     assert hear_nothing == {
+        "blender",
         "fade",
         "gradient",
         "pixels",
@@ -1584,8 +1585,10 @@ def test_every_effect_type_says_what_it_shows_and_follows() -> None:
         "random_flash",
         "single_color",
     }
-    # These are told of the sound, and do nothing with it.
-    assert follows_nothing == hear_nothing | {"clone", "gifplayer", "metro"}
+    # A Blender hears nothing itself, but shows what does. The others in the second set
+    # are told of the sound, and do nothing with it.
+    others = {"clone", "gifplayer", "metro"}
+    assert follows_nothing == hear_nothing - {"blender"} | others
 
 
 def test_every_effect_type_has_other_words_to_find_it_by() -> None:
