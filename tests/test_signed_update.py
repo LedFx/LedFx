@@ -1,4 +1,5 @@
-"""LedFx takes an update only if one of its keys signed the list, and the list is right."""
+"""LedFx takes an update only if one of its keys signed the list twice, and the list is
+right."""
 
 import hashlib
 import importlib
@@ -16,14 +17,24 @@ from collections.abc import Callable, Iterator
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from types import ModuleType
+from typing import Literal
+from unittest.mock import MagicMock
 from urllib.parse import urlsplit
 
 import pytest
-from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+from cryptography.exceptions import InvalidSignature, UnsupportedAlgorithm
+from cryptography.hazmat.primitives.asymmetric import ec, ed25519, mldsa
+from cryptography.hazmat.primitives.asymmetric.utils import (
+    decode_dss_signature,
+    encode_dss_signature,
+)
+from cryptography.hazmat.primitives.hashes import SHA3_384, SHA384
 from cryptography.hazmat.primitives.serialization import (
     Encoding,
     NoEncryption,
     PrivateFormat,
+    PublicFormat,
     load_pem_private_key,
 )
 from typing_extensions import override
@@ -33,11 +44,13 @@ from ledfx.errors import Conflict, LedFxError, NotReady
 from ledfx.signed_update import check_update, signed_package
 from ledfx.update_list import (
     MAX_LIST_BYTES,
+    PublicKeys,
     Signature,
     SignedPackage,
     UpdateRefused,
     list_name,
     package_name,
+    private_halves,
     read_list,
     signed_bytes,
     update_source,
@@ -48,13 +61,42 @@ from ledfx.utilities import security_utils
 from tests.test_utilities.slow_server import slow_server
 
 ROOT = Path(__file__).resolve().parents[1]
+DATA = Path(__file__).with_name("signed_update")
+ECDSA = ec.ECDSA(SHA384())
+
+
+def pem(*private_keys: ec.EllipticCurvePrivateKey | mldsa.MLDSA87PrivateKey) -> str:
+    return b"".join(
+        key.private_bytes(Encoding.PEM, PrivateFormat.PKCS8, NoEncryption())
+        for key in private_keys
+    ).decode()
+
+
+def point_of(key: ec.EllipticCurvePrivateKey) -> bytes:
+    return key.public_key().public_bytes(Encoding.X962, PublicFormat.UncompressedPoint)
+
+
+class Signer:
+    """A key of LedFx's, which is two."""
+
+    def __init__(self) -> None:
+        self.ecdsa_p384 = ec.generate_private_key(ec.SECP384R1())
+        self.ml_dsa_87 = mldsa.MLDSA87PrivateKey.generate()
+        self.public = PublicKeys(
+            point_of(self.ecdsa_p384), self.ml_dsa_87.public_key().public_bytes_raw()
+        )
+        self.key_file = pem(self.ecdsa_p384, self.ml_dsa_87)
+
+    def sign(self, message: bytes, name: str = "a") -> Signature:
+        return Signature(
+            name, self.ecdsa_p384.sign(message, ECDSA), self.ml_dsa_87.sign(message)
+        )
+
+
 # Made anew for each run: no private key is ever in the repository.
-OURS = Ed25519PrivateKey.generate()
-SPARE = Ed25519PrivateKey.generate()
-KEYS = {
-    "a": OURS.public_key().public_bytes_raw(),
-    "b": SPARE.public_key().public_bytes_raw(),
-}
+OURS = Signer()
+SPARE = Signer()
+KEYS = {"a": OURS.public, "b": SPARE.public}
 
 
 def package_of(version: str, package_id: str = "LedFx") -> bytes:
@@ -91,8 +133,8 @@ def feed_of(*assets: dict[str, object]) -> bytes:
     return json.dumps({"Assets": assets}).encode()
 
 
-def signed(feed: bytes, signer: Ed25519PrivateKey = OURS, name: str = "a") -> bytes:
-    return write_list(feed, [Signature(name, signer.sign(signed_bytes(feed)))])
+def signed(feed: bytes, signer: Signer = OURS, name: str = "a") -> bytes:
+    return write_list(feed, [signer.sign(signed_bytes(feed), name)])
 
 
 def check(
@@ -126,8 +168,8 @@ def test_one_known_key_is_enough() -> None:
     """So the spare key can sign, and a key can go."""
     feed = feed_of(asset())
     assert check(signed(feed, SPARE, "b")).version == "3.1.0"
-    unknown = Signature("z", Ed25519PrivateKey.generate().sign(signed_bytes(feed)))
-    known = Signature("b", SPARE.sign(signed_bytes(feed)))
+    unknown = Signer().sign(signed_bytes(feed), "z")
+    known = SPARE.sign(signed_bytes(feed), "b")
     assert check(write_list(feed, [unknown, known])).version == "3.1.0"
 
 
@@ -136,75 +178,62 @@ def test_a_feed_with_a_delta_beside_the_package_is_taken() -> None:
     assert check(signed(feed_of(asset(), delta))).file_name == package_name("3.1.0")
 
 
-# Made once with a key that nobody has any more. LedFx that people have installed reads
-# this format for ever: if this test fails, they would get no update again.
-FIXED_PUBLIC = bytes.fromhex(
-    "df0c77b39dc71ddc06f31dcde4a67bd86a91c430a0411128b64acb42c29feb6c"
-)
-FIXED_LIST = b"""\
-{
-  "feed": "eyJBc3NldHMiOlt7IlBhY2thZ2VJZCI6IkxlZEZ4IiwiVmVyc2lvbiI6IjMu\
-MS4wIiwiVHlwZSI6IkZ1bGwiLCJGaWxlTmFtZSI6IkxlZEZ4LTMuMS4wLWZ1\
-bGwubnVwa2ciLCJTSEEyNTYiOiJEMUM5NzlGNDE4QzlBN0M5NkYyRjgwNEFD\
-Qzg1NzBGMEZDMDAzQUNFMUEzQUQ3MUZDQzRGRTAwMzlCM0RDNDdBIiwiU2l6\
-ZSI6NX1dfQ==",
-  "signatures": [
-    {
-      "key": "a",
-      "signature": "HQuEbiG49X4Rbqo2af8ofPKlsF4K4GicfhtTCQdHsGc/b5+yFspkIHaXodQu\
-3GbxEoiiILx0ZxaRJGMAWc17Cw=="
-    }
-  ]
-}"""
-
-
 def test_the_format_stays_the_same() -> None:
-    package = check_update(
-        FIXED_LIST, {"a": FIXED_PUBLIC}, wanted="3.1.0", running="3.0.0"
-    )
+    """The list was made once, with a key that nobody has any more. LedFx that people have
+    installed reads this format for ever: if this test fails, they would get no update
+    again."""
+    source = json.loads((DATA / "update_source.json").read_text())
+    keys = {
+        name: PublicKeys(**{kind: b64decode(half) for kind, half in key.items()})
+        for name, key in source["keys"].items()
+    }
+    fixed = (DATA / list_name("3.1.0")).read_text().encode()
+    package = check_update(fixed, keys, wanted="3.1.0", running="3.0.0")
     assert (package.size, package.sha256) == (5, hashlib.sha256(b"LedFx").hexdigest())
-    assert write_list(*read_list(FIXED_LIST)) == FIXED_LIST
+    assert write_list(*read_list(fixed)) == fixed
 
 
 NOT_SIGNED = "No key that LedFx knows has signed this"
 FEED = feed_of(asset())
 
 
-def with_signature(signature: bytes, feed: bytes = FEED) -> bytes:
-    return write_list(feed, [Signature("a", signature)])
+GOOD_SIGNATURE = OURS.sign(signed_bytes(FEED))
+OTHER_SIGNATURE = SPARE.sign(signed_bytes(FEED))
+
+
+def with_signatures(*signatures: Signature, feed: bytes = FEED) -> bytes:
+    return write_list(feed, list(signatures))
 
 
 @pytest.mark.parametrize(
     "answer",
     [
-        pytest.param(
-            signed(FEED, Ed25519PrivateKey.generate(), "z"), id="an unknown key"
-        ),
-        pytest.param(
-            signed(FEED, Ed25519PrivateKey.generate()),
-            id="an unknown key under a known name",
-        ),
+        pytest.param(signed(FEED, Signer(), "z"), id="an unknown key"),
+        pytest.param(signed(FEED, Signer()), id="an unknown key under a known name"),
         pytest.param(signed(FEED, SPARE), id="a known key under another's name"),
-        pytest.param(write_list(FEED, []), id="no signature"),
-        pytest.param(with_signature(b""), id="an empty signature"),
-        pytest.param(with_signature(OURS.sign(signed_bytes(FEED))[:-1]), id="cut off"),
+        pytest.param(with_signatures(), id="no signature"),
+        pytest.param(with_signatures(Signature("a", b"", b"")), id="empty signatures"),
         pytest.param(
-            with_signature(OURS.sign(signed_bytes(FEED)), FEED + b" "),
+            with_signatures(GOOD_SIGNATURE, feed=FEED + b" "),
             id="a byte more in the feed",
         ),
         pytest.param(
-            with_signature(
-                OURS.sign(signed_bytes(FEED)), FEED.replace(b"3.1.0", b"3.1.1", 1)
-            ),
+            with_signatures(GOOD_SIGNATURE, feed=FEED.replace(b"3.1.0", b"3.1.1", 1)),
             id="a changed byte in the feed",
         ),
-        pytest.param(with_signature(OURS.sign(FEED)), id="the feed alone signed"),
+        pytest.param(with_signatures(OURS.sign(FEED)), id="the feed alone signed"),
         pytest.param(
-            with_signature(OURS.sign(b"LedFx update osx-arm64 v1\n" + FEED)),
+            with_signatures(OURS.sign(b"LedFx update osx-arm64 v2\n" + FEED)),
             id="another platform's list",
         ),
+        pytest.param(
+            with_signatures(OURS.sign(b"LedFx update win-x64 v1\n" + FEED)),
+            id="another format's list",
+        ),
         # What it holds would be refused too, but nothing reads it.
-        pytest.param(with_signature(bytes(64), b"no feed"), id="checked before read"),
+        pytest.param(
+            with_signatures(GOOD_SIGNATURE, feed=b"no feed"), id="checked before read"
+        ),
     ],
 )
 def test_a_list_without_a_valid_signature_is_refused(answer: bytes) -> None:
@@ -212,13 +241,140 @@ def test_a_list_without_a_valid_signature_is_refused(answer: bytes) -> None:
         check(answer)
 
 
-def test_every_changed_byte_of_the_signature_is_noticed() -> None:
-    signature = OURS.sign(signed_bytes(FEED))
-    for place in range(len(signature)):
+Kind = Literal["ecdsa_p384", "ml_dsa_87"]
+
+
+def good_but_for(kind: Kind, half: bytes) -> Signature:
+    if kind == "ecdsa_p384":
+        return GOOD_SIGNATURE._replace(ecdsa_p384=half)
+    return GOOD_SIGNATURE._replace(ml_dsa_87=half)
+
+
+@pytest.mark.parametrize("kind", ["ecdsa_p384", "ml_dsa_87"])
+def test_one_valid_signature_of_the_two_is_not_enough(kind: Kind) -> None:
+    """Whoever can forge one of the two kinds still has no update for LedFx."""
+    good, others = GOOD_SIGNATURE._asdict()[kind], OTHER_SIGNATURE._asdict()[kind]
+    for other in (b"", good[:-1], good + b"\0", others):
+        forged = good_but_for(kind, other)
+        with pytest.raises(UpdateRefused, match=NOT_SIGNED):
+            check(with_signatures(forged))
+        # Nor does the missing one count from another entry, or from another key.
+        with pytest.raises(UpdateRefused, match=NOT_SIGNED):
+            check(with_signatures(forged, GOOD_SIGNATURE._replace(key="b")))
+    left_out = json.loads(GOOD)
+    del left_out["signatures"][0][kind]
+    with pytest.raises(UpdateRefused, match=NOT_A_LIST):
+        check(json.dumps(left_out).encode())
+
+
+@pytest.mark.parametrize(
+    ("kind", "step"),
+    # ML-DSA's are long: each 41st byte, which is in every part of it
+    [("ecdsa_p384", 1), ("ml_dsa_87", 41)],
+)
+def test_a_changed_byte_of_a_signature_is_noticed(kind: Kind, step: int) -> None:
+    signature = GOOD_SIGNATURE._asdict()[kind]
+    for place in (*range(0, len(signature), step), len(signature) - 1):
         changed = bytearray(signature)
         changed[place] ^= 1
         with pytest.raises(UpdateRefused, match=NOT_SIGNED):
-            check(with_signature(bytes(changed)))
+            check(with_signatures(good_but_for(kind, bytes(changed))))
+
+
+P_384_ORDER = int(
+    "FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFC7634D81F4372DDF581A0DB248B0A77A"
+    "ECEC196ACCC52973",
+    16,
+)
+
+
+def test_the_other_way_to_write_a_signature_is_the_same_update() -> None:
+    """Anybody can turn an ECDSA signature into a second valid one. LedFx only asks
+    whether it is valid, so that changes nothing."""
+    r, s = decode_dss_signature(GOOD_SIGNATURE.ecdsa_p384)
+    twin = encode_dss_signature(r, P_384_ORDER - s)
+    assert twin != GOOD_SIGNATURE.ecdsa_p384
+    same = with_signatures(GOOD_SIGNATURE._replace(ecdsa_p384=twin))
+    assert check(same) == check(GOOD)
+
+
+def test_an_ecdsa_signature_with_another_hash_is_refused() -> None:
+    other = OURS.ecdsa_p384.sign(signed_bytes(FEED), ec.ECDSA(SHA3_384()))
+    with pytest.raises(UpdateRefused, match=NOT_SIGNED):
+        check(with_signatures(GOOD_SIGNATURE._replace(ecdsa_p384=other)))
+
+
+P_256 = ec.generate_private_key(ec.SECP256R1())
+ED25519 = ed25519.Ed25519PrivateKey.generate()
+
+
+@pytest.mark.parametrize(
+    ("key", "signature"),
+    [
+        pytest.param(
+            OURS.public._replace(ecdsa_p384=point_of(P_256)),
+            GOOD_SIGNATURE._replace(ecdsa_p384=P_256.sign(signed_bytes(FEED), ECDSA)),
+            id="P-256",
+        ),
+        pytest.param(
+            OURS.public._replace(ecdsa_p384=ED25519.public_key().public_bytes_raw()),
+            GOOD_SIGNATURE._replace(ecdsa_p384=ED25519.sign(signed_bytes(FEED))),
+            id="Ed25519",
+        ),
+        pytest.param(
+            OURS.public._replace(
+                ecdsa_p384=point_of(ec.generate_private_key(ec.BrainpoolP384R1()))
+            ),
+            GOOD_SIGNATURE,
+            id="another curve of the same length",
+        ),
+        pytest.param(
+            OURS.public._replace(
+                ml_dsa_87=mldsa.MLDSA44PrivateKey.generate()
+                .public_key()
+                .public_bytes_raw()
+            ),
+            GOOD_SIGNATURE,
+            id="ML-DSA-44",
+        ),
+    ],
+)
+def test_a_key_of_another_kind_is_refused(
+    key: PublicKeys, signature: Signature
+) -> None:
+    """Also when what it signed is valid."""
+    with pytest.raises(UpdateRefused, match="The key 'a' is not one"):
+        check_update(
+            with_signatures(signature), {"a": key}, wanted="3.1.0", running="3.0.0"
+        )
+
+
+def published_vectors() -> list[object]:
+    """Of RFC 6979 (A.2.6, SHA-384) for P-384, and of NIST's ACVP server
+    (ML-DSA-sigVer-FIPS204) for ML-DSA-87."""
+    vectors = json.loads((DATA / "published_vectors.json").read_text())
+    return [pytest.param(each, id=each["name"]) for each in vectors]
+
+
+@pytest.mark.parametrize("vector", published_vectors())
+def test_the_library_agrees_with_the_published_vectors(
+    vector: dict[str, str | bool],
+) -> None:
+    key, message, context, signature = (
+        bytes.fromhex(str(vector[part]))
+        for part in ("public_key", "message", "context", "signature")
+    )
+    if vector["kind"] == "ecdsa_p384":
+        point = ec.EllipticCurvePublicKey.from_encoded_point(ec.SECP384R1(), key)
+        verify = partial(point.verify, signature, message, ECDSA)
+    else:
+        ml_dsa = mldsa.MLDSA87PublicKey.from_public_bytes(key)
+        verify = partial(ml_dsa.verify, signature, message, context)
+    if vector["valid"]:
+        verify()
+    else:
+        with pytest.raises(InvalidSignature):
+            verify()
 
 
 def without(name: str) -> dict[str, object]:
@@ -262,7 +418,7 @@ def test_a_newer_version_cannot_bring_an_older_package() -> None:
     old_hash = hashlib.sha256(b"the old LedFx").hexdigest()
     ours = [feed_of(asset("3.0.0", SHA256=old_hash)), feed_of(asset("3.1.0"))]
     mixed = feed_of(asset("3.1.0", SHA256=old_hash))
-    signatures = [Signature("a", OURS.sign(signed_bytes(feed))) for feed in ours]
+    signatures = [OURS.sign(signed_bytes(feed)) for feed in ours]
     with pytest.raises(UpdateRefused, match=NOT_SIGNED):
         check(write_list(mixed, signatures))
 
@@ -334,13 +490,13 @@ NOT_A_LIST = "not a signed list"
         pytest.param(changed_list(feed="abc"), NOT_A_LIST, id="base64 cut off"),
         pytest.param(changed_list(feed=7), NOT_A_LIST, id="feed no text"),
         pytest.param(
-            changed_list(signatures=[{"key": "a", "signature": "é"}]),
+            changed_list(signatures=[{"key": "a", "ecdsa_p384": "é", "ml_dsa_87": ""}]),
             NOT_A_LIST,
             id="signature not base64",
         ),
         pytest.param(changed_list(signatures="a"), NOT_A_LIST, id="signatures a text"),
         pytest.param(
-            changed_list(signatures=[{"key": [], "signature": ""}]),
+            changed_list(signatures=[{"key": [], "ecdsa_p384": "", "ml_dsa_87": ""}]),
             NOT_SIGNED,
             id="the key's name no text",
         ),
@@ -361,21 +517,32 @@ def test_ledfx_gets_its_updates_from_its_own_releases() -> None:
         assert address.startswith("https://")
         assert "/LedFx/LedFx/releases/" in urlsplit(address).path
     assert source.files.endswith("/v{version}/")
-    # A weak key, such as one of zeros alone, has few different bytes.
-    assert all(len(key) == 32 and len(set(key)) > 16 for key in source.keys.values())
+    for key in source.keys.values():
+        assert (len(key.ecdsa_p384), len(key.ml_dsa_87)) == (97, 2592)
+        # A weak key, such as one of zeros alone, has few different bytes.
+        assert all(len(set(half)) > 48 for half in key)
 
 
-Source = Callable[[str, dict[str, bytes]], None]
+def written(keys: dict[str, PublicKeys]) -> dict[str, dict[str, str]]:
+    """As they are in update_source.json."""
+    return {
+        name: {kind: b64encode(half).decode() for kind, half in key._asdict().items()}
+        for name, key in keys.items()
+    }
+
+
+Source = Callable[[str, dict[str, PublicKeys]], None]
 
 
 @pytest.fixture
 def source(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Source:
     """Puts another update_source.json in the place of LedFx's."""
 
-    def put(files: str, keys: dict[str, bytes]) -> None:
+    def put(files: str, keys: dict[str, PublicKeys]) -> None:
         path = tmp_path / "update_source.json"
-        written = {name: b64encode(key).decode() for name, key in keys.items()}
-        path.write_text(json.dumps({"latest": "", "files": files, "keys": written}))
+        path.write_text(
+            json.dumps({"latest": "", "files": files, "keys": written(keys)})
+        )
         monkeypatch.setattr(update_list, "SOURCE_FILE", path)
 
     monkeypatch.setattr(signed_update, "PROJECT_VERSION", "3.0.0")
@@ -421,6 +588,29 @@ def site(tmp_path: Path, source: Source) -> Iterator[Path]:
 def test_the_list_is_downloaded_and_checked(site: Path) -> None:
     (site / "LedFx-3.1.0-update.json").write_bytes(GOOD)
     assert signed_package("3.1.0").sha256 == SHA256
+
+
+ML_DSA = "cryptography.hazmat.primitives.asymmetric.mldsa"
+
+
+@pytest.mark.parametrize("version", [46, 47])
+def test_a_cryptography_without_ml_dsa_is_told(
+    site: Path, monkeypatch: pytest.MonkeyPatch, version: int
+) -> None:
+    (site / "LedFx-3.1.0-update.json").write_bytes(GOOD)
+    if version == 46:
+        monkeypatch.setitem(sys.modules, ML_DSA, None)  # so it can't be imported
+    else:
+        no_ml_dsa = MagicMock(side_effect=UnsupportedAlgorithm("no ML-DSA"))
+        monkeypatch.setattr(
+            f"{ML_DSA}.MLDSA87PublicKey", MagicMock(from_public_bytes=no_ml_dsa)
+        )
+    assert refusal(Conflict) == "update_check_missing"
+
+
+def test_ledfx_starts_without_ml_dsa() -> None:
+    code = f"import sys; sys.modules[{ML_DSA!r}] = None; import ledfx.signed_update"
+    subprocess.run([sys.executable, "-c", code], cwd=ROOT, check=True)
 
 
 class ProxyHandler(QuietHandler):
@@ -513,16 +703,30 @@ def test_a_broken_answer_is_no_download(source: Source, answer: bytes) -> None:
 # The script that signs, and the one that makes a key
 
 SCRIPT = Path(".github", "ci_scripts", "sign_update.py")
-PRIVATE = OURS.private_bytes(Encoding.PEM, PrivateFormat.PKCS8, NoEncryption()).decode()
-needs_openssl_3 = pytest.mark.skipif(
-    sys.platform != "linux", reason="The release job runs on Linux"
+PRIVATE = OURS.key_file
+
+
+def openssl_signs_with_ml_dsa() -> bool:
+    if sys.platform != "linux":  # as the release job has it
+        return False
+    if "CI" in os.environ:  # there it may not be missing unseen
+        return True
+    known = ["openssl", "list", "-signature-algorithms"]
+    return (
+        "ML-DSA-87"
+        in subprocess.run(known, capture_output=True, text=True, check=False).stdout
+    )
+
+
+needs_openssl_3_5 = pytest.mark.skipif(
+    not openssl_signs_with_ml_dsa(), reason="Needs Linux with OpenSSL 3.5"
 )
 
 
 class ReleaseJob:
     """What the job checks out, and nothing installed beside Python."""
 
-    def __init__(self, checkout: Path, keys: dict[str, bytes]) -> None:
+    def __init__(self, checkout: Path, keys: dict[str, PublicKeys]) -> None:
         self.checkout = checkout
         self.feed = checkout / "releases.win.json"
         self.assets = checkout / "release-assets"
@@ -530,9 +734,8 @@ class ReleaseJob:
         for path in (SCRIPT, Path("ledfx", "update_list.py")):
             (checkout / path).parent.mkdir(parents=True, exist_ok=True)
             shutil.copy(ROOT / path, checkout / path)
-        written = {name: b64encode(key).decode() for name, key in keys.items()}
         (checkout / "ledfx" / "update_source.json").write_text(
-            json.dumps({"latest": "", "files": "", "keys": written})
+            json.dumps({"latest": "", "files": "", "keys": written(keys)})
         )
 
     def sign(
@@ -557,20 +760,51 @@ def job(tmp_path: Path) -> ReleaseJob:
     return job
 
 
-@needs_openssl_3
+@needs_openssl_3_5
 @pytest.mark.parametrize(
-    "line_end", [pytest.param("\n", id="Linux"), pytest.param("\r\n", id="PowerShell")]
+    "key",
+    [
+        pytest.param(PRIVATE, id="Linux"),
+        pytest.param(PRIVATE.replace("\n", "\r\n"), id="PowerShell"),
+        pytest.param("\ufeff" + PRIVATE.replace("\n", "\r\n") + "\r\n", id="Notepad"),
+        pytest.param(PRIVATE.strip(), id="GitHub"),
+    ],
 )
-def test_ledfx_takes_what_the_release_job_signs(job: ReleaseJob, line_end: str) -> None:
+def test_ledfx_takes_what_the_release_job_signs(job: ReleaseJob, key: str) -> None:
     """Also with a key that came from a Windows computer through a pipe."""
-    done = job.sign(key=PRIVATE.replace("\n", line_end))
+    done = job.sign(key=key)
     assert done.returncode == 0, done.stderr
     signed_list = (job.assets / "LedFx-3.1.0-update.json").read_bytes()
     assert check(signed_list).sha256 == SHA256
     # A rerun of the release must not make another file.
     job.sign()
     assert (job.assets / "LedFx-3.1.0-update.json").read_bytes() == signed_list
-    assert signed_list == GOOD
+    # What RFC 6979 makes of the key and the message, without a random number
+    without_chance = ec.ECDSA(SHA384(), deterministic_signing=True)
+    [signature] = read_list(signed_list)[1]
+    assert signature.ecdsa_p384 == OURS.ecdsa_p384.sign(
+        signed_bytes(FEED), without_chance
+    )
+
+
+@needs_openssl_3_5
+@pytest.mark.parametrize("kind", ["ecdsa_p384", "ml_dsa_87"])
+def test_openssl_takes_what_cryptography_signs(tmp_path: Path, kind: Kind) -> None:
+    message, signature = tmp_path / "message", tmp_path / "signature"
+    message.write_bytes(signed_bytes(FEED))
+    command = ["openssl", "pkeyutl", "-verify", "-rawin"]
+    if kind == "ecdsa_p384":
+        private = pem(OURS.ecdsa_p384)
+        command += ["-digest", "sha384"]
+    else:
+        private = pem(OURS.ml_dsa_87)
+    files = ["-inkey", "/dev/stdin", "-in", message, "-sigfile", signature]
+    for made, code in ((GOOD_SIGNATURE, 0), (OTHER_SIGNATURE, 1)):
+        signature.write_bytes(made._asdict()[kind])
+        done = subprocess.run(
+            [*command, *files], input=private.encode(), capture_output=True, check=False
+        )
+        assert done.returncode == code
 
 
 NOT_IN_THE_FEED = "is not the package in the feed"
@@ -584,14 +818,17 @@ def feed_with(package: bytes) -> bytes:
     return feed_of(asset(SHA256=sha256, Size=len(package)))
 
 
-@needs_openssl_3
-def test_a_wrong_signature_is_never_published(job: ReleaseJob, tmp_path: Path) -> None:
-    """The script checks what OpenSSL signed."""
+@needs_openssl_3_5
+@pytest.mark.parametrize("option", ["nonce-type:1", "deterministic:1"])
+def test_a_wrong_signature_is_never_published(
+    job: ReleaseJob, tmp_path: Path, option: str
+) -> None:
+    """The script checks what OpenSSL signed, with each half of the key."""
     real = shutil.which("openssl")
     fake = tmp_path / "bin" / "openssl"
     fake.parent.mkdir()
     fake.write_text(
-        f'#!/bin/sh\ncase "$*" in\n*" -sign") head -c 64 /dev/zero ;;\n'
+        f'#!/bin/sh\ncase "$*" in\n*"{option} -sign") head -c 64 /dev/zero ;;\n'
         f'*) exec {real} "$@" ;;\nesac\n'
     )
     fake.chmod(0o755)
@@ -601,15 +838,19 @@ def test_a_wrong_signature_is_never_published(job: ReleaseJob, tmp_path: Path) -
     assert not list(job.assets.glob("*.json"))
 
 
-@needs_openssl_3
-def test_a_secret_that_is_no_key_signs_nothing(job: ReleaseJob) -> None:
-    done = job.sign(key="not a key")
-    assert "'openssl', 'pkey'" in done.stderr
+@needs_openssl_3_5
+def test_an_openssl_without_ml_dsa_is_told(job: ReleaseJob, tmp_path: Path) -> None:
+    fake = tmp_path / "bin" / "openssl"
+    fake.parent.mkdir()
+    fake.write_text("#!/bin/sh\nexit 1\n")
+    fake.chmod(0o755)
+    done = job.sign(path=f"{fake.parent}:{os.environ['PATH']}")
+    assert "ML-DSA needs OpenSSL 3.5 or newer" in done.stderr
+    assert "Traceback" not in done.stderr
     assert done.returncode != 0
-    assert not list(job.assets.glob("*.json"))
 
 
-@needs_openssl_3
+@needs_openssl_3_5
 @pytest.mark.parametrize(
     ("version", "feed", "package", "key", "why"),
     [
@@ -623,11 +864,18 @@ def test_a_secret_that_is_no_key_signs_nothing(job: ReleaseJob) -> None:
             "3.1.0",
             FEED,
             PACKAGE,
-            Ed25519PrivateKey.generate()
-            .private_bytes(Encoding.PEM, PrivateFormat.PKCS8, NoEncryption())
-            .decode(),
+            Signer().key_file,
             "The signing key is not in ledfx/update_source.json",
         ),
+        (
+            "3.1.0",
+            FEED,
+            PACKAGE,
+            pem(OURS.ecdsa_p384, SPARE.ml_dsa_87),
+            "The signing key is not in ledfx/update_source.json",
+        ),
+        ("3.1.0", FEED, PACKAGE, pem(OURS.ecdsa_p384), "ML-DSA-87, but has 1."),
+        ("3.1.0", FEED, PACKAGE, "not a key", "ML-DSA-87, but has 0."),
         (
             "3.1.0",
             feed_of(asset(NotesMarkdown="x" * MAX_LIST_BYTES)),
@@ -650,49 +898,100 @@ def test_the_release_job_signs_nothing_that_ledfx_would_refuse(
 
 
 @pytest.fixture
-def new_key(monkeypatch: pytest.MonkeyPatch) -> Callable[..., None]:
+def key_tool(monkeypatch: pytest.MonkeyPatch) -> ModuleType:
     monkeypatch.syspath_prepend(str(ROOT / "tools"))
-    return importlib.import_module("new_update_key").new_key
+    return importlib.import_module("new_update_key")
+
+
+def shown_key(told: str, start: str) -> PublicKeys:
+    line = next(line for line in told.splitlines() if line.startswith(start))
+    key = json.loads(line.removeprefix(start))
+    return PublicKeys(**{kind: b64decode(half) for kind, half in key.items()})
 
 
 @pytest.mark.parametrize("spare", [False, True])
 def test_ledfx_takes_what_a_new_key_signs(
-    new_key: Callable[..., None],
+    key_tool: ModuleType,
     tmp_path: Path,
     capsys: pytest.CaptureFixture[str],
     spare: bool,
 ) -> None:
     private = tmp_path / "key a.pem"
-    new_key("a", private, spare=spare)
+    key_tool.new_key("a", private, spare=spare)
 
     told = capsys.readouterr().out
-    line = next(line for line in told.splitlines() if line.startswith('"a": '))
-    public = b64decode(json.loads(f"{{{line}}}")["a"])
+    public = shown_key(told, '"a": ')
     secret = private.read_text()
-    assert not any(part in told for part in secret.splitlines()[1:-1])
+    assert not any(part in told for part in secret.splitlines() if "-----" not in part)
     assert ("gh secret set" in told) is not spare
     if sys.platform != "win32":  # there the folder has the rights
         assert private.stat().st_mode & 0o777 == 0o600
 
-    made = load_pem_private_key(secret.encode(), password=None)
-    assert isinstance(made, Ed25519PrivateKey)
+    ecdsa_p384, ml_dsa_87 = (
+        load_pem_private_key(half.encode(), password=None)
+        for half in private_halves(secret)
+    )
+    assert isinstance(ecdsa_p384, ec.EllipticCurvePrivateKey)
+    assert isinstance(ml_dsa_87, mldsa.MLDSA87PrivateKey)
+    signer = Signer()
+    signer.ecdsa_p384, signer.ml_dsa_87 = ecdsa_p384, ml_dsa_87
     package = check_update(
-        signed(FEED, made), {"a": public}, wanted="3.1.0", running="3.0.0"
+        signed(FEED, signer), {"a": public}, wanted="3.1.0", running="3.0.0"
     )
     assert package.sha256 == SHA256
 
 
-def test_a_key_goes_only_to_a_good_place(
-    new_key: Callable[..., None], tmp_path: Path
+def test_a_copy_of_a_key_can_be_checked(
+    key_tool: ModuleType,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    source: Source,
 ) -> None:
+    copy = tmp_path / "copy.pem"
+    # As Notepad may have saved it
+    copy.write_bytes(b"\xef\xbb\xbf" + OURS.key_file.replace("\n", "\r\n").encode())
+    key_tool.check_key(copy)
+    told = capsys.readouterr().out
+    line = next(line for line in told.splitlines() if line.startswith("{"))
+    assert json.loads(line) == written({"a": OURS.public})["a"]
+    assert "It is not in ledfx/update_source.json" in told
+    source("", KEYS)
+    key_tool.check_key(copy)
+    assert "It is the key 'a' in ledfx/update_source.json" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize(
+    ("content", "why"),
+    [
+        (OURS.key_file.replace("M", "", 1), "is damaged"),
+        (OURS.key_file[:-40], "but has 1"),
+        (pem(OURS.ml_dsa_87, OURS.ecdsa_p384), "doesn't have a P-384 key and then"),
+        (pem(P_256, OURS.ml_dsa_87), "doesn't have a P-384 key and then"),
+        (pem(OURS.ecdsa_p384, SPARE.ecdsa_p384), "doesn't have a P-384 key and then"),
+        ("", "but has 0"),
+    ],
+    ids=["a letter less", "cut off", "turned round", "P-256", "two of P-384", "empty"],
+)
+def test_a_copy_with_a_fault_is_told(
+    key_tool: ModuleType, tmp_path: Path, content: str, why: str
+) -> None:
+    copy = tmp_path / "copy.pem"
+    copy.write_text(content)
+    with pytest.raises(SystemExit, match=why):
+        key_tool.check_key(copy)
+    with pytest.raises(SystemExit, match="is no key"):
+        key_tool.check_key(tmp_path / "missing.pem")
+
+
+def test_a_key_goes_only_to_a_good_place(key_tool: ModuleType, tmp_path: Path) -> None:
     in_repository = ROOT / "tests" / "key.pem"
     with pytest.raises(SystemExit, match="can't be in the repository"):
-        new_key("a", in_repository, spare=False)
+        key_tool.new_key("a", in_repository, spare=False)
     assert not in_repository.exists()
     with pytest.raises(SystemExit, match="There is no folder"):
-        new_key("a", tmp_path / "missing" / "key.pem", spare=False)
+        key_tool.new_key("a", tmp_path / "missing" / "key.pem", spare=False)
     other = tmp_path / "key.pem"
     other.write_text("another key")
     with pytest.raises(SystemExit, match="is there already"):
-        new_key("a", other, spare=False)
+        key_tool.new_key("a", other, spare=False)
     assert other.read_text() == "another key"

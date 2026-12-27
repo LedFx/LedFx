@@ -2184,6 +2184,7 @@
 	"udp_realtime_too_many_pixels": "The UDP realtime protocol takes {most} LEDs at most.",
 	"union_tag_invalid": "Input tag '{tag}' found using {discriminator} does not match any of the expected tags: {expected_tags}",
 	"union_tag_not_found": "Unable to extract tag using discriminator {discriminator}",
+	"update_check_missing": "This LedFx can't update itself: its cryptography library can't check updates.",
 	"update_not_accepted": "The update to LedFx {version} didn't pass LedFx's check, so LedFx doesn't install it.",
 	"update_not_downloaded": "LedFx couldn't download the update to {version}.",
 	"update_without_key": "This LedFx can't update itself: it has no key to check updates with.",

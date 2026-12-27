@@ -6,8 +6,9 @@ from collections.abc import Mapping
 from http.client import HTTPException, IncompleteRead
 from urllib.parse import urlsplit
 
-from cryptography.exceptions import InvalidSignature
-from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
+from cryptography.exceptions import InvalidSignature, UnsupportedAlgorithm
+from cryptography.hazmat.primitives.asymmetric import ec
+from cryptography.hazmat.primitives.hashes import SHA384
 from packaging.version import Version
 
 from ledfx.consts import PROJECT_VERSION
@@ -15,6 +16,8 @@ from ledfx.errors import Conflict, NotReady
 from ledfx.messages import Message, Sentence
 from ledfx.update_list import (
     MAX_LIST_BYTES,
+    PublicKeys,
+    Signature,
     SignedPackage,
     UpdateRefused,
     checked_version,
@@ -64,13 +67,22 @@ def signed_package(version: str) -> SignedPackage:
     except UpdateRefused as error:
         _LOGGER.warning("Refused the update to %r: %s", version, error)
         raise NotReady(NOT_ACCEPTED(version=version)) from error
+    except (ImportError, UnsupportedAlgorithm) as error:
+        _LOGGER.warning("Can't check the update to %r: %s", version, error)
+        raise Conflict(
+            Message(
+                "update_check_missing",
+                "This LedFx can't update itself: its cryptography library can't check "
+                "updates.",
+            )
+        ) from error
     except (OSError, HTTPException, ValueError) as error:
         _LOGGER.warning("No signed list of %r: %s", version, error_for_log(error))
         raise NotReady(NOT_DOWNLOADED(version=version)) from error
 
 
 def check_update(
-    answer: bytes, keys: Mapping[str, bytes], *, wanted: str, running: str
+    answer: bytes, keys: Mapping[str, PublicKeys], *, wanted: str, running: str
 ) -> SignedPackage:
     """The package in a signed list that somebody answered with. Raises UpdateRefused
     unless one of the keys signed it, and it is the wanted version and above the running
@@ -80,16 +92,31 @@ def check_update(
     feed, signatures = read_list(answer)
     # Nothing reads the feed before this.
     if not any(
-        name in keys and _is_valid(signature, feed, keys[name])
-        for name, signature in signatures
+        signature.key in keys and _is_valid(signature, feed, keys[signature.key])
+        for signature in signatures
     ):
         raise UpdateRefused("No key that LedFx knows has signed this")
     return package_in(feed, wanted)
 
 
-def _is_valid(signature: bytes, feed: bytes, key: bytes) -> bool:
+def _is_valid(signature: Signature, feed: bytes, key: PublicKeys) -> bool:
+    """Whether both signatures are. Each raises InvalidSignature if it isn't."""
+    # Not at the top: a cryptography older than 48 has no ML-DSA, and LedFx starts with
+    # it all the same.
+    from cryptography.hazmat.primitives.asymmetric.mldsa import MLDSA87PublicKey
+
     try:
-        Ed25519PublicKey.from_public_bytes(key).verify(signature, signed_bytes(feed))
+        # Each refuses a key of another kind, and a point of another curve.
+        ecdsa_p384 = ec.EllipticCurvePublicKey.from_encoded_point(
+            ec.SECP384R1(), key.ecdsa_p384
+        )
+        ml_dsa_87 = MLDSA87PublicKey.from_public_bytes(key.ml_dsa_87)
+    except ValueError as error:
+        raise UpdateRefused(f"The key {signature.key!r} is not one: {error}") from error
+    message = signed_bytes(feed)
+    try:
+        ecdsa_p384.verify(signature.ecdsa_p384, message, ec.ECDSA(SHA384()))
+        ml_dsa_87.verify(signature.ml_dsa_87, message)
     except InvalidSignature:
         return False
     return True

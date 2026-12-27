@@ -4,7 +4,11 @@ it with this module, so both have one definition. That script runs where nothing
 installed: this module imports the standard library only.
 
 The list is JSON. "feed" has the bytes of Velopack's releases.win.json in base64, and
-"signatures" has Ed25519 signatures of them, each with the name of its key.
+"signatures" has the signatures of them, each with the name of its key.
+
+A key is two keys, and its signature is two signatures, which both have to be valid:
+ML-DSA-87, which is made to withstand quantum computers, and ECDSA with the curve P-384,
+which has been tried for much longer. So an update stays safe if one of them is broken.
 
 update_source.json says where LedFx gets updates, and has the public halves of the keys
 by name. tools/new_update_key.py makes a key. Without one there, LedFx can't update
@@ -25,7 +29,10 @@ MAX_LIST_BYTES = 1024 * 1024
 
 # It stands before the feed in what is signed. So a signature for another platform, or
 # for another format, is not valid here.
-_SIGNED_FOR = b"LedFx update win-x64 v1\n"
+_SIGNED_FOR = b"LedFx update win-x64 v2\n"
+_PRIVATE_HALF = re.compile(
+    "-----BEGIN PRIVATE KEY-----.+?-----END PRIVATE KEY-----", re.DOTALL
+)
 _NUMBER = "(0|[1-9][0-9]{0,4})"
 _RELEASE = re.compile(rf"{_NUMBER}\.{_NUMBER}\.{_NUMBER}(rc{_NUMBER})?")
 _SHA256 = re.compile("[0-9A-Fa-f]{64}")
@@ -35,10 +42,17 @@ class UpdateRefused(Exception):
     """This is no update for LedFx. The text says why, for the log."""
 
 
+class PublicKeys(NamedTuple):
+    """The public halves of one key."""
+
+    ecdsa_p384: bytes  # the point, uncompressed
+    ml_dsa_87: bytes
+
+
 class UpdateSource(NamedTuple):
     latest: str  # GitHub's answer about the newest release
     files: str  # the folder with the files of a release, for its {version}
-    keys: Mapping[str, bytes]
+    keys: Mapping[str, PublicKeys]
 
     def address_of(self, version: str, file_name: str) -> str:
         """Where a file of this release is."""
@@ -47,7 +61,8 @@ class UpdateSource(NamedTuple):
 
 class Signature(NamedTuple):
     key: str  # its name
-    signature: bytes
+    ecdsa_p384: bytes
+    ml_dsa_87: bytes
 
 
 class SignedPackage(NamedTuple):
@@ -62,7 +77,13 @@ class SignedPackage(NamedTuple):
 
 def update_source() -> UpdateSource:
     source = json.loads(SOURCE_FILE.read_text(encoding="utf-8"))
-    keys = {name: b64decode(key, validate=True) for name, key in source["keys"].items()}
+    keys = {
+        name: PublicKeys(
+            ecdsa_p384=b64decode(key["ecdsa_p384"], validate=True),
+            ml_dsa_87=b64decode(key["ml_dsa_87"], validate=True),
+        )
+        for name, key in source["keys"].items()
+    }
     return UpdateSource(source["latest"], source["files"], keys)
 
 
@@ -88,16 +109,32 @@ def package_name(version: str) -> str:
 
 
 def signed_bytes(feed: bytes) -> bytes:
-    """What a signature of this feed is made over."""
+    """What both signatures of this feed are made over."""
     return _SIGNED_FOR + feed
+
+
+def private_halves(key_file: str) -> tuple[str, str]:
+    """The P-384 key and the ML-DSA-87 key in a file of tools/new_update_key.py, each
+    as PEM. What an editor or a pipe has put around them doesn't matter."""
+    halves = _PRIVATE_HALF.findall(key_file)
+    if len(halves) != 2:
+        raise UpdateRefused(
+            "It needs two private keys, one for P-384 and one for ML-DSA-87, but has "
+            f"{len(halves)}. tools/new_update_key.py makes a file with both"
+        )
+    return halves[0], halves[1]
 
 
 def write_list(feed: bytes, signatures: list[Signature]) -> bytes:
     content = {
         "feed": b64encode(feed).decode(),
         "signatures": [
-            {"key": key, "signature": b64encode(signature).decode()}
-            for key, signature in signatures
+            {
+                "key": signature.key,
+                "ecdsa_p384": b64encode(signature.ecdsa_p384).decode(),
+                "ml_dsa_87": b64encode(signature.ml_dsa_87).decode(),
+            }
+            for signature in signatures
         ],
     }
     return json.dumps(content, indent=2).encode()
@@ -112,7 +149,11 @@ def read_list(answer: bytes) -> tuple[bytes, list[Signature]]:
         content = json.loads(answer)
         feed = b64decode(content["feed"], validate=True)
         signatures = [
-            Signature(str(each["key"]), b64decode(each["signature"], validate=True))
+            Signature(
+                key=str(each["key"]),
+                ecdsa_p384=b64decode(each["ecdsa_p384"], validate=True),
+                ml_dsa_87=b64decode(each["ml_dsa_87"], validate=True),
+            )
             for each in content["signatures"]
         ]
     except (LookupError, RecursionError, TypeError, ValueError) as error:
