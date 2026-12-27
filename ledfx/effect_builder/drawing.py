@@ -10,12 +10,11 @@ from abc import ABC, abstractmethod
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from fractions import Fraction
-from functools import cached_property
-from typing import cast
+from functools import cache, cached_property
+from typing import TYPE_CHECKING, cast
 
 import numpy as np
 from numpy.typing import NDArray
-from pyfastnoiselite import pyfastnoiselite
 
 from ledfx.effect_builder.beats import BeatCount
 from ledfx.effect_builder.formula import Numbers
@@ -49,6 +48,9 @@ from ledfx.effect_builder.node_types import (
 )
 from ledfx.effect_builder.parameters import Setting
 from ledfx.effect_builder.pictures import Picture
+
+if TYPE_CHECKING:
+    from pyfastnoiselite.pyfastnoiselite import FastNoiseLite
 
 _HALF = np.float32(0.5)
 _ONE = np.float32(1)
@@ -279,14 +281,16 @@ _NOISE_PLACES_OF_A_STRIP = 256
 _NOISE_TURN = 4096.0
 
 
-def _noise_maker() -> pyfastnoiselite.FastNoiseLite:
+@cache
+def _noise() -> "FastNoiseLite":
+    # Imported here, as Windows can refuse to load this library: then LedFx starts all
+    # the same, and only this type of node can't be drawn.
+    from pyfastnoiselite import pyfastnoiselite
+
     maker = pyfastnoiselite.FastNoiseLite()
     maker.noise_type = pyfastnoiselite.NoiseType.NoiseType_OpenSimplex2
     maker.frequency = 1.0
     return maker
-
-
-_NOISE = _noise_maker()
 
 
 @dataclass
@@ -318,7 +322,7 @@ class NoiseDrawer(Drawer):
         places[0] = across
         places[1] = down[:, np.newaxis]
         places[2] = _NOISE_TURN - abs(_NOISE_TURN - self.moved)
-        heights = _NOISE.gen_from_coords(places.reshape(3, -1)).reshape(rows, columns)
+        heights = _noise().gen_from_coords(places.reshape(3, -1)).reshape(rows, columns)
         return _stretched(_stretched(heights, grid.columns).T, grid.rows).T
 
 
