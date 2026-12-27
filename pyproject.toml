@@ -130,6 +130,9 @@ filterwarnings = [
 asyncio_default_fixture_loop_scope = "function"
 asyncio_mode = "auto"
 timeout = 30
+# pytest-xdist would begin with the files of the most tests. test_contract.py, one
+# test of half a minute, came last, and the other workers waited for it.
+addopts = "--no-loadscope-reorder"
 
 [tool.uv]
 # Older releases write uv.lock in another form, so its lines went back and forth
