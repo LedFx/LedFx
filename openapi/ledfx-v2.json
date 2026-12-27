@@ -14624,7 +14624,7 @@
             "type": "boolean"
           },
           "text": {
-            "description": "What the light shows.",
+            "description": "What the light shows. {title}, {artist} and {album} are those of the song that plays.",
             "maxLength": 8192,
             "title": "Text",
             "type": "string"
@@ -17963,7 +17963,7 @@
             "type": "boolean"
           },
           "text": {
-            "description": "What the light shows.",
+            "description": "What the light shows. {title}, {artist} and {album} are those of the song that plays.",
             "maxLength": 8192,
             "title": "Text",
             "type": "string"

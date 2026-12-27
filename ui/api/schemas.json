@@ -7393,7 +7393,7 @@
         },
         "text": {
           "title": "Text",
-          "description": "What the light shows.",
+          "description": "What the light shows. {title}, {artist} and {album} are those of the song that plays.",
           "type": "string",
           "default": "Your text here"
         },
@@ -11907,7 +11907,7 @@
         },
         "text": {
           "title": "Text",
-          "description": "What the light shows.",
+          "description": "What the light shows. {title}, {artist} and {album} are those of the song that plays.",
           "type": "string",
           "default": "Your text here"
         },

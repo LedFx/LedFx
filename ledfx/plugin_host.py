@@ -120,6 +120,15 @@ class AudioFeed(Protocol):
         ...
 
 
+class SongLookup(Protocol):
+    """The NowPlayingService's read-only lookup."""
+
+    def with_song(self, text: str, /) -> str:
+        """text with the song that plays in place of {title}, {artist} and {album}
+        (ledfx/effects/utils/song_text.py). Safe from any thread."""
+        ...
+
+
 class DrawingList(Protocol):
     """What the drawing thread draws (ledfx/drawing.py), for effects that
     change with time on their own. Safe from any thread."""
@@ -167,6 +176,11 @@ class EffectHost(Protocol):
     @property
     def drawing(self) -> DrawingList:
         """The drawing thread, to run an effect's steps on."""
+        ...
+
+    @property
+    def now_playing(self) -> SongLookup:
+        """The song that plays, to write it."""
         ...
 
     @property

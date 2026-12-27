@@ -10,9 +10,11 @@ import contextlib
 import hashlib
 import io
 import logging
+import math
 import time
 from dataclasses import dataclass, replace
 from pathlib import Path
+from time import monotonic
 
 from PIL import Image
 from pydantic import ValidationError
@@ -32,6 +34,7 @@ from ledfx.assets import (
 from ledfx.configuration.fields import VirtualId
 from ledfx.configuration.models import GlobalEffectUpdate, NowPlayingConfig
 from ledfx.configuration.presets import resolve_preset
+from ledfx.effects.utils.song_text import Song, with_song
 from ledfx.errors import Conflict, Invalid, LedFxError, NotFound, SafeMode
 from ledfx.events import (
     NowPlayingArtworkChangedEvent,
@@ -107,6 +110,16 @@ def _names_a_track(track: TrackMetadata) -> bool:
 def _plays(track: TrackMetadata) -> bool:
     """A source that doesn't tell whether its track is paused counts as playing."""
     return track.playing is not False
+
+
+def _tidied(track: TrackMetadata) -> Song:
+    """Without what YouTube and others add to the names."""
+    artist = normalise_artist(track.artist, track.title)
+    return Song(
+        title=normalise_title(track.title, artist),
+        artist=artist,
+        album=normalise_album(track.album) or "",
+    )
 
 
 def _delete_covers(withdrawn: list[StagedAsset], paths: list[str]) -> None:
@@ -212,6 +225,13 @@ class NowPlayingService:
         # The track that the cover in the state was published for.
         self._cover_of: tuple[str | None, ...] | None = None
 
+        # The song in the texts on the lights, and until when, by monotonic. Replaced as
+        # a whole: the drawing thread reads it.
+        self._song: tuple[Song, float] = (Song(), 0.0)
+        self._song_of: tuple[str | None, ...] | None = None
+        # The last text that the setting track_text put on the lights.
+        self._track_text: str | None = None
+
         # Load persisted configuration
         self._config = ledfx.config.now_playing.model_dump()
 
@@ -274,6 +294,7 @@ class NowPlayingService:
 
         self._state.metadata = metadata
         self._state.updated_at = now
+        self._follow_song()
         if self._shows_nothing():
             pass  # the wait after an ended song goes on
         elif _plays(metadata):
@@ -336,6 +357,29 @@ class NowPlayingService:
 
         self._show_what_plays_elsewhere()
         return track_changed
+
+    def with_song(self, text: str) -> str:
+        """text with the song that plays in place of {title}, {artist} and {album}. A
+        text that LedFx made from a track's name stays as it is. Safe from any
+        thread."""
+        if text == self._track_text:
+            return text
+        song, until = self._song
+        return with_song(text, song if monotonic() < until else Song())
+
+    def _follow_song(self) -> None:
+        """The state has another track, or none. A paused one counts, as clients show
+        it. One that ended stays for a moment, in which the next one often starts."""
+        song, until = self._song
+        track = self._state.metadata
+        if track is None or not _names_a_track(track):
+            if until == math.inf:
+                self._song = (song, monotonic() + PAUSE_COUNTS_AFTER_S)
+            return
+        if self._song_of != _names(track):
+            self._song_of = _names(track)
+            song = _tidied(track)
+        self._song = (song, math.inf)
 
     async def control(self, action: PlayerAction) -> None:
         """Have the player that plays now do this. It tells by itself what comes of it.
@@ -790,6 +834,7 @@ class NowPlayingService:
             _LOGGER.info("Clearing Now Playing state for active source: %s", source_id)
             prev_variant = self._state.selected_gradient_variant
             self._state = NowPlayingState(selected_gradient_variant=prev_variant)
+            self._follow_song()
             self._forget_pause()
             self._art_resolver.forget_track()
             self._fire_event(NowPlayingClearedEvent(source_of(source_id).id))
@@ -1049,11 +1094,8 @@ class NowPlayingService:
             return 0
 
         # Build display string — normalise away YouTube/video noise first
-        artist = normalise_artist(metadata.artist, metadata.title)
-        title = normalise_title(metadata.title, artist)
-        album = normalise_album(metadata.album) or ""
-
-        parts = [artist, album, title]
+        song = _tidied(metadata)
+        parts = [song.artist, song.album, song.title]
         text = " - ".join(p for p in parts if p)
         if not text:
             text = "Now Playing"
@@ -1072,7 +1114,7 @@ class NowPlayingService:
             if preset_config is not None:
                 effect_config = preset_config
 
-        effect_config["text"] = text
+        effect_config["text"] = self._track_text = text
         return self._set_effect_on_virtuals(
             virtual_ids, TRACK_TEXT_EFFECT_TYPE, effect_config, duration, "track text"
         )

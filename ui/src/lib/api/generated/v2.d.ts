@@ -13073,7 +13073,7 @@ export interface components {
             test?: boolean;
             /**
              * Text
-             * @description What the light shows.
+             * @description What the light shows. {title}, {artist} and {album} are those of the song that plays.
              */
             text?: string;
             /**
@@ -15310,7 +15310,7 @@ export interface components {
             test?: boolean;
             /**
              * Text
-             * @description What the light shows.
+             * @description What the light shows. {title}, {artist} and {album} are those of the song that plays.
              */
             text?: string;
             /**

@@ -13,6 +13,10 @@ Shows a text on a matrix. **Text effect** chooses how it moves:
 | Pulse | One word at a time, which grows with the bass |
 | Fade | One word at a time, which fades out while the next one fades in |
 
+## The Song That Plays
+
+Write `{title}`, `{artist}` or `{album}` in **Text**, and the Texter shows those of the [song that plays](../../settings/now_playing.md), also as the mask of a [Blender](../../guide/effects.md#mix-effects-with-the-blender): `{artist} - {title}`. When nobody says the artist, the dash goes too, as do the brackets of `({album})` without an album, and when nothing plays, nothing of it shows. Words that you write yourself always stay.
+
 ## Words That Take Turns
 
 In Carousel, Pulse and Fade the words come one after another:
