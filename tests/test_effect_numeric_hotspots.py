@@ -12,7 +12,7 @@ from ledfx.effects import Effect
 from ledfx.effects.blade_power_plus import BladePowerPlus
 from ledfx.effects.gradient import GradientEffect
 from ledfx.effects.hsv_effect import HSVEffect
-from ledfx.effects.math import sawtooth, triangle
+from ledfx.effects.math import sawtooth, triangle, volume_of_parts
 from ledfx.effects.soap2d import Soap2D
 from tests.test_utilities.fake_ledfx import fake_ledfx
 
@@ -44,6 +44,20 @@ def test_triangle_preserves_waveform_and_dtype(dtype: type[np.floating]):
             actual = triangle(points)
         assert actual.dtype == expected.dtype
         np.testing.assert_array_equal(actual, expected)
+
+
+@pytest.mark.parametrize("loudest", [False, True])
+@pytest.mark.parametrize("parts", [1, 2, 16, 24, 63, 64])
+@pytest.mark.parametrize("leds", [64, 65, 100, 1024, 4095, 16384, 230400])
+def test_the_volume_of_each_part_is_the_same_to_the_last_bit(
+    leds: int, parts: int, loudest: bool
+):
+    heard = np.random.default_rng(leds).random(leds)
+    split = np.array_split(heard, parts)
+    one_by_one = np.array([part.max() if loudest else part.mean() for part in split])
+    volumes = volume_of_parts(heard, parts, loudest=loudest)
+    assert volumes.dtype == one_by_one.dtype
+    np.testing.assert_array_equal(volumes, one_by_one)
 
 
 @pytest.mark.parametrize("shape", [(), (19,), (7, 11), (0,), (0, 3)])

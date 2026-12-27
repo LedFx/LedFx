@@ -3,6 +3,7 @@ from functools import lru_cache
 
 import numpy as np
 from numpy import asarray, extract, mod, nan, pi, place, zeros
+from numpy.typing import NDArray
 
 
 @lru_cache(maxsize=64)
@@ -29,6 +30,23 @@ def interpolate_pixels(pixels, new_length):
     new_pixels[:, 2] = np.interp(x_new, x_old, pixels[:, 2])  # B
     # new_pixels[:, 3] = np.interp(x_new, x_old, pixels[:, 3]) # W
     return new_pixels
+
+
+def volume_of_parts(
+    heard: NDArray[np.floating], parts: int, *, loudest: bool
+) -> NDArray[np.floating]:
+    """The mean, or the loudest, of each of the parts that np.array_split() would
+    divide heard into. Some of them are one longer than the others, so two calls do
+    for all. One for each part takes longer than adding up its values."""
+    length, longer = divmod(len(heard), parts)
+    where = longer * (length + 1)
+    of_each_length = (
+        heard[:where].reshape(longer, length + 1),
+        heard[where:].reshape(parts - longer, length),
+    )
+    return np.concatenate(
+        [same.max(axis=1) if loudest else same.mean(axis=1) for same in of_each_length]
+    )
 
 
 # Copied from scipy to avoid importing the entire dependency.
