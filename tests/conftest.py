@@ -1,7 +1,9 @@
 import asyncio
 import atexit
+import contextlib
 import faulthandler
 import gc
+import importlib
 import os
 import shutil
 import signal
@@ -243,7 +245,26 @@ def _wait_until_ready(proc: subprocess.Popen[bytes], timeout: float = 60) -> Non
         time.sleep(0.1)
 
 
-def _start_ledfx() -> None:
+def _import_a_share_of_the_tests(config: pytest.Config) -> None:
+    """Every worker of pytest-xdist imports every test file. The first one to do so
+    compiles it, with the asserts rewritten, for __pycache__. That takes far longer
+    than the import, and all workers would do it with the same file at the same time.
+    So each begins with files of its own."""
+    worker = int(os.environ.get("PYTEST_XDIST_WORKER", "gw0").removeprefix("gw"))
+    workers = int(os.environ.get("PYTEST_XDIST_WORKER_COUNT", "1"))
+    if workers == 1:
+        return
+    repository = Path(__file__).parents[1]
+    files = {file for arg in config.args for file in Path(arg).rglob("test_*.py")}
+    for file in sorted(files)[worker::workers]:
+        if file.with_name("__init__.py").exists():
+            name = file.resolve().relative_to(repository).with_suffix("")
+            # If one can't be imported, pytest finds out when its turn comes.
+            with contextlib.suppress(Exception, pytest.skip.Exception):
+                importlib.import_module(".".join(name.parts))
+
+
+def _start_ledfx(config: pytest.Config) -> None:
     global ledfx, audio_configs
     # A fixed dir (CI), or a dead run that had our pid, may hold an old config.json.
     # Only clear a dir this harness made, so LEDFX_TEST_CONFIG_DIR=~/.ledfx can't wipe a real config.
@@ -280,6 +301,7 @@ def _start_ledfx() -> None:
             stdout=out,
             stderr=subprocess.STDOUT,
         )
+    _import_a_share_of_the_tests(config)  # LedFx takes seconds to start
     _wait_until_ready(ledfx)
 
     # The audio cases need the live schema before pytest collects test_apis.
@@ -462,7 +484,7 @@ def pytest_sessionstart(session: pytest.Session) -> None:
     # Session hooks run outside pytest-timeout: dump every stack if one hangs.
     faulthandler.dump_traceback_later(120)
     try:
-        _start_ledfx()
+        _start_ledfx(session.config)
     except BaseException as e:  # incl. pytest.fail(), which pytest would swallow here
         report = _ledfx_diagnostics(f"LedFx test session failed to start: {e!r}")
         _reap_ledfx(0)
