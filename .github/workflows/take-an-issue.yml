@@ -3,10 +3,12 @@
 # does exactly is in .github/scripts/take_an_issue.py, and for contributors in
 # CONTRIBUTING.md.
 #
-# Its token can write, and it runs on what strangers write. So it checks out only
-# the default branch, whose version of this file GitHub runs for a comment, and
-# nothing of a comment stands in a `run:`. The script reads the comment from the file
-# that GITHUB_EVENT_PATH names: a long one doesn't fit into a variable.
+# It writes as the app LedFx Helper, and it runs on what strangers write. So it
+# checks out only the default branch, whose version of this file GitHub runs for a
+# comment, and nothing of a comment stands in a `run:`. The script reads the comment
+# from the file that GITHUB_EVENT_PATH names: a long one doesn't fit into a variable.
+# It looks first, with a token that can only read. The app's is made only when there
+# is something to do.
 
 name: Take an issue
 
@@ -23,6 +25,8 @@ jobs:
   take-an-issue:
     name: Answer, remind and free
     # Most comments are no command and take no runner. The script looks closer.
+    # An app's comments start workflows too: without the line about bots, two of
+    # them could go on answering each other.
     # startsWith ignores capitals.
     if: >-
       github.event_name != 'issue_comment' ||
@@ -42,7 +46,7 @@ jobs:
       cancel-in-progress: false
       queue: max
     permissions:
-      issues: write # assigns and comments
+      issues: read # what was asked, and what was done already
       pull-requests: read # finds the pull requests that name an issue
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -52,8 +56,26 @@ jobs:
           sparse-checkout: .github/scripts/take_an_issue.py
           sparse-checkout-cone-mode: false
 
-      - name: Answer, remind and free
+      - name: See if there is something to do
+        id: look
         env:
           GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: python3 .github/scripts/take_an_issue.py --look
+
+      - name: Mint the ledfx-helper token
+        if: steps.look.outputs.found == 'true'
+        id: helper-token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ secrets.HELPER_APP_CLIENT_ID }} # see zizmor.yml
+          private-key: ${{ secrets.HELPER_APP_PRIVATE_KEY }}
+          permission-issues: write # assigns and comments
+          permission-pull-requests: read # finds the pull requests that name an issue
+
+      - name: Answer, remind and free
+        if: steps.look.outputs.found == 'true'
+        env:
+          GH_TOKEN: ${{ steps.helper-token.outputs.token }}
           REPO: ${{ github.repository }}
         run: python3 .github/scripts/take_an_issue.py

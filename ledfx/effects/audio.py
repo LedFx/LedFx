@@ -1,8 +1,9 @@
 import asyncio
+import ctypes
 import logging
 import math
-import os
 import queue
+import sys
 import threading
 import time
 import timeit
@@ -14,11 +15,8 @@ from functools import cache, cached_property, lru_cache, partial
 from typing import (
     TYPE_CHECKING,
     Annotated,
-    Any,
     ClassVar,
-    Literal,
     Protocol,
-    TypedDict,
     TypeVarTuple,
     cast,
 )
@@ -27,14 +25,27 @@ import aubio
 import numpy as np
 import samplerate
 from audio_hotplug import add_loopback
-from typing_extensions import Buffer
+from typing_extensions import Buffer, override
 
+from ledfx import audio_devices
+from ledfx.audio_devices import (
+    _OWN_HOST_APIS,
+    NETWORK_AUDIO_SOURCES,  # noqa: F401
+    SENDSPIN_ONLY,
+    SENDSPIN_SERVERS,  # noqa: F401
+    SNAPCAST_SERVERS,  # noqa: F401
+    SYSTEM_AUDIO,
+    HostApi,  # noqa: F401
+    NetworkSourceKind,
+    PortAudioDevice,  # noqa: F401
+    PortAudioDevices,
+    is_snapcast_device,
+    name_for_people,
+    network_audio_source,
+    network_device_name,
+)
 from loopback import use_own_portaudio
 
-SENDSPIN_ONLY = os.getenv("LEDFX_SENDSPIN_ONLY") == "1"
-# The input that hears what a Mac plays, from macOS 14.2. People's settings have the
-# name, so it stays.
-SYSTEM_AUDIO = "System Audio [Loopback]"
 _sounddevice_error: Exception | None = None
 try:
     if SENDSPIN_ONLY:
@@ -53,13 +64,12 @@ except Exception as err:  # noqa: BLE001
     _sounddevice_error = err
 
 import ledfx.api.websocket
-from ledfx.api.web_audio import WEB_AUDIO_CLIENTS, WebAudioStream
+from ledfx.api.web_audio import WebAudioStream
 from ledfx.audio_inputs import (
     SENDSPIN,
     WEB_AUDIO,
     AudioInput,
     find_again,
-    find_input,
     find_same_card,
     find_very_same,
     input_id,
@@ -75,7 +85,6 @@ from ledfx.configuration.fields import (
 )
 from ledfx.configuration.models import (
     AudioConfig,
-    AudioInputConfig,
     MelbanksConfig,
     replace_model,
 )
@@ -106,26 +115,11 @@ from ledfx.snapcast.config import HOSTAPI_NAME as SNAPCAST_HOSTAPI
 from ledfx.snapcast.stream import SnapcastAudioStream
 from ledfx.song_parts import SongPart
 from ledfx.stall_watch import SeenInput, StallWatch
-from ledfx.utils import currently_frozen
 
 if TYPE_CHECKING:
     from sounddevice import CallbackFlags
 
     from ledfx.core import LedFxCore
-
-# Sendspin server configurations discovered or configured
-SENDSPIN_SERVERS = {}
-# Snapcast server configurations
-SNAPCAST_SERVERS = {}
-
-# Network audio sources: display name -> host API.  Their devices are named
-# "<host API>: <server id>", and are never silently replaced by a local audio
-# device when unavailable, since they may only be temporarily unreachable.
-NetworkSourceKind = Literal["Sendspin", "Snapcast"]
-NETWORK_AUDIO_SOURCES: Mapping[NetworkSourceKind, str] = {
-    "Sendspin": SENDSPIN,
-    "Snapcast": SNAPCAST_HOSTAPI,
-}
 
 # How long the audio stream stays open after its last subscriber leaves, so
 # changing an audio effect does not close and reopen the device.
@@ -145,6 +139,11 @@ OVERFLOW_WARNING_SECONDS = 60.0
 # After this long without a block, the last volume says nothing about now: a web
 # audio client can stay connected and send nothing.
 VOLUME_VALID_SECONDS = 1.0
+
+# An effect that was drawing for long is told of a second's blocks at most.
+MOST_LATE_BLOCKS = 60
+# What a subscriber returns that hears the block later.
+PUT_OFF = object()
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -168,40 +167,20 @@ def _logged_at_debug(*levels: int) -> Generator[None, None, None]:
         _LOGGER.removeFilter(lower)
 
 
-# The inputs LedFx lists itself, beside PortAudio's.
-_OWN_HOST_APIS = {WEB_AUDIO, *NETWORK_AUDIO_SOURCES.values()}
-
-
-def network_audio_source(device_name: str) -> tuple[NetworkSourceKind, str] | None:
-    """Return (display name, server id) if device_name is a network audio
-    source such as "SENDSPIN: living-room", else None."""
-    for kind, host_api in NETWORK_AUDIO_SOURCES.items():
-        prefix = f"{host_api}:"
-        if device_name.startswith(prefix):
-            return kind, device_name[len(prefix) :].strip()
-    return None
-
-
-def network_device_name(kind: NetworkSourceKind, server_id: str) -> str:
-    """The name of a network audio server's device."""
-    return f"{NETWORK_AUDIO_SOURCES[kind]}: {server_id}"
-
-
-def name_for_people(full_name: str) -> str:
-    """An input's name without its host API. A network audio server is listed by its
-    id, so for that one it is the name that somebody gave it."""
-    source = network_audio_source(full_name)
-    if source is None:
-        _host_api, name = split_name(full_name)
-        return name
-    kind, server_id = source
-    servers = SENDSPIN_SERVERS if kind == "Sendspin" else SNAPCAST_SERVERS
-    return servers.get(server_id, {}).get("server_name") or server_id
-
-
-def is_snapcast_device(device_name: str) -> bool:
-    source = network_audio_source(device_name)
-    return source is not None and source[0] == "Snapcast"
+@contextmanager
+def com_on_this_thread() -> Generator[None, None, None]:
+    """Let PortAudio start a stream on this thread, on Windows. It can start a WASAPI
+    one only on a thread that has COM, and gives it only to the one that started
+    PortAudio itself. LedFx opens each stream on another."""
+    ole32 = ctypes.windll.ole32 if sys.platform == "win32" else None
+    apartment_threaded = 2  # as PortAudio asks for it
+    # Negative: the thread has it already, of another kind.
+    is_given = ole32 and ole32.CoInitializeEx(None, apartment_threaded) >= 0
+    try:
+        yield
+    finally:
+        if ole32 and is_given:
+            ole32.CoUninitialize()
 
 
 # The shelf's corners in pre_emphasis_filter.
@@ -261,35 +240,14 @@ def _load_sounddevice():
             _LOGGER.warning("Local audio input is still unavailable: %s", err)
             return None
         sd = sounddevice
-        AudioInputSource._portaudio_devices = _list_portaudio_devices()
+        audio_devices._portaudio_devices = _list_portaudio_devices()
         _LOGGER.info("PortAudio started: local audio input is available")
     return sd
-
-
-class HostApi(TypedDict):
-    name: str
 
 
 class PortAudioStream(Protocol):
     @property
     def active(self) -> bool: ...
-
-
-class PortAudioDevice(TypedDict):
-    name: str
-    hostapi: int
-    max_input_channels: int
-    default_samplerate: float
-
-
-@dataclass(frozen=True)
-class PortAudioDevices:
-    """What PortAudio found when it last started: it looks only then."""
-
-    hostapis: tuple[HostApi, ...] = ()
-    devices: tuple[PortAudioDevice, ...] = ()
-    default_input: int = -1
-    default_output: int = -1
 
 
 def _list_portaudio_devices() -> PortAudioDevices:
@@ -306,6 +264,9 @@ def _list_portaudio_devices() -> PortAudioDevices:
     except Exception as err:  # noqa: BLE001 - this module's import runs it
         _LOGGER.warning("PortAudio did not list its devices: %s", err)
         return PortAudioDevices()
+
+
+audio_devices._portaudio_devices = _list_portaudio_devices()
 
 
 # The process has one PortAudio, which the cores of in-place restarts share.
@@ -355,6 +316,39 @@ def _cannot_open(full_name: str) -> str:
         f"LedFx could not open {name or 'any audio input'}. "
         "Another program may be using it, or it is unplugged."
     )
+
+
+# What PortAudio makes of Windows' error when a WASAPI input doesn't open, and
+# that error if another program uses the device in exclusive mode.
+_PA_INVALID_DEVICE = -9996
+_PA_INSUFFICIENT_MEMORY = -9992
+_AUDCLNT_E_DEVICE_IN_USE = 0x8889000A
+
+
+@dataclass(frozen=True)
+class RefusedInput:
+    """An input that didn't open."""
+
+    id: str
+    in_use: bool  # another program has it to itself
+
+
+def _wasapi_error(err: Exception) -> tuple[int, str] | None:
+    """Windows' own error, number and name, when a WASAPI input failed with one of
+    these two: sounddevice leaves it out. None for the others, as PortAudio can then
+    still have an older one."""
+    told = err.args[1:2] in ((_PA_INVALID_DEVICE,), (_PA_INSUFFICIENT_MEMORY,))
+    if sd is None or not told:
+        return None
+    try:
+        info = sd._lib.Pa_GetLastHostErrorInfo()
+        if info.hostApiType != sd._lib.paWASAPI:
+            return None
+        name = cast("bytes", sd._ffi.string(info.errorText))
+        return info.errorCode & 0xFFFFFFFF, name.decode()
+    except Exception as private:  # noqa: BLE001 - another sounddevice can lack these
+        _LOGGER.debug("sounddevice did not give Windows' error: %s", private)
+        return None
 
 
 class InputOverflows:
@@ -412,6 +406,8 @@ class AudioInputSource:
     # Whether it can be well and send nothing: a WASAPI loopback while the computer
     # plays nothing, or one that may come through PipeWire (is_stalled_when_quiet).
     _may_pause = False
+    # An input that didn't open, while the stream is on another one instead.
+    refused_input: RefusedInput | None = None
     # Whether the input stalled and has not opened again since. LedFx then waits
     # for it: each open lists the devices again, and takes no stand-in. For stream
     # changes only.
@@ -424,8 +420,8 @@ class AudioInputSource:
     # failed or were discarded, and whether it is at work on one.
     _blocks_done = 0
     _in_callback = False
-    # Read from any thread, also while PortAudio restarts.
-    _portaudio_devices: ClassVar[PortAudioDevices] = _list_portaudio_devices()
+    # The number of the newest block. Read it with block_lock held.
+    block_number = 0
     _class_lock = threading.Lock()  # Class-level lock for shared state
     # Set when a stream starts; the analysis runs without one when it is None.
     pre_emphasis: aubio.digital_filter | None
@@ -463,7 +459,7 @@ class AudioInputSource:
                 _LOGGER.debug("PortAudio was not running: %s", err)
             try:
                 sd._initialize()
-                AudioInputSource._portaudio_devices = _list_portaudio_devices()
+                audio_devices._portaudio_devices = _list_portaudio_devices()
             except Exception as err:  # noqa: BLE001
                 _LOGGER.warning("PortAudio did not restart: %s", err)
                 return False
@@ -551,7 +547,7 @@ class AudioInputSource:
         changes = {"audio_device": current_idx}
         if not self._config.audio_device_name:
             changes["audio_device_name"] = current_name
-            changes["audio_device_id"] = self.input_id(current_idx)
+            changes["audio_device_id"] = audio_devices.input_id(current_idx)
             self._chosen_input = current_input
 
         if any(getattr(self._config, key) != value for key, value in changes.items()):
@@ -606,7 +602,7 @@ class AudioInputSource:
         )
         same_card = None
         if chosen_before is not None:
-            same_card = find_same_card(self.inputs(), chosen_before)
+            same_card = find_same_card(audio_devices.inputs(), chosen_before)
         if same_card is None:
             found_idx = self._index_of_chosen(preferred_name)
         else:
@@ -686,8 +682,8 @@ class AudioInputSource:
         (_resolve_device_from_name).
         """
         if val is None:
-            return AudioInputSource.default_device_index()
-        valid = AudioInputSource.valid_device_indexes()
+            return audio_devices.default_device_index()
+        valid = audio_devices.valid_device_indexes()
         _LOGGER.debug(
             "device_index_validator: val=%s valid_indexes=%s",
             val,
@@ -697,7 +693,7 @@ class AudioInputSource:
             _LOGGER.debug("device_index_validator: accepted %s as-is", val)
             return val
         else:
-            default = AudioInputSource.default_device_index()
+            default = audio_devices.default_device_index()
             _LOGGER.warning(
                 "device_index_validator: val=%s not in valid indexes — "
                 "falling back to default %s",
@@ -705,169 +701,6 @@ class AudioInputSource:
                 default,
             )
             return default
-
-    @staticmethod
-    def valid_device_indexes():
-        """
-        A list of integers corresponding to valid input devices
-        """
-        return tuple(AudioInputSource.input_devices().keys())
-
-    @staticmethod
-    def default_device_index() -> int | None:
-        """The input to take when none is chosen: what the computer plays, or else
-        the system's default input, or else the first one, if there is one."""
-        portaudio = AudioInputSource._portaudio_devices
-        output = None
-        if portaudio.default_output != -1:
-            output = portaudio.devices[portaudio.default_output]["name"]
-        # PortAudio's devices come first in the list of all.
-        for index, device in enumerate(portaudio.devices):
-            name = device["name"]
-            # A host API can cut the output's name short.
-            if output is not None and output in name and "[Loopback]" in name:
-                return index
-            # macOS asks for the permission for an app, but not for most terminals,
-            # where this input is silent.
-            if name == SYSTEM_AUDIO and currently_frozen():
-                return index
-        inputs = AudioInputSource.input_devices(portaudio)
-        if portaudio.default_input in inputs:
-            return portaudio.default_input
-        return next(iter(inputs), None)
-
-    @staticmethod
-    def query_hostapis(portaudio: PortAudioDevices | None = None):
-        """The host APIs of portaudio, a list from PortAudio, or by default of
-        the current one, then those of LedFx's own sources."""
-        portaudio = portaudio or AudioInputSource._portaudio_devices
-        # The devices of all sources share one loose type.
-        # pyrefly: ignore[explicit-any]
-        portaudio_apis: Any = portaudio.hostapis
-        apis = portaudio_apis + ({"name": WEB_AUDIO},)
-        if SENDSPIN_AVAILABLE:
-            apis = apis + ({"name": SENDSPIN},)
-        apis = apis + ({"name": SNAPCAST_HOSTAPI},)
-        return apis
-
-    @staticmethod
-    def query_devices(portaudio: PortAudioDevices | None = None):
-        """The devices of portaudio, or by default of the current list, then
-        those of LedFx's own sources."""
-        portaudio = portaudio or AudioInputSource._portaudio_devices
-        hostapis = AudioInputSource.query_hostapis(portaudio)
-        web_audio_idx = next(
-            i for i, h in enumerate(hostapis) if h["name"] == WEB_AUDIO
-        )
-        # pyrefly: ignore[explicit-any]
-        portaudio_devices: Any = portaudio.devices
-        devices = portaudio_devices + tuple(
-            {
-                "hostapi": web_audio_idx,
-                "name": f"{client}",
-                "max_input_channels": 1,
-                "client": client,
-            }
-            for client in (() if SENDSPIN_ONLY else WEB_AUDIO_CLIENTS)
-        )
-        if SENDSPIN_AVAILABLE:
-            sendspin_idx = next(
-                i for i, h in enumerate(hostapis) if h["name"] == SENDSPIN
-            )
-            sendspin_devices = tuple(
-                {
-                    "hostapi": sendspin_idx,
-                    "name": name,
-                    "max_input_channels": 1,
-                    "sendspin_config": config,
-                }
-                for name, config in SENDSPIN_SERVERS.items()
-            )
-            devices = devices + sendspin_devices
-        snapcast_idx = next(
-            i for i, h in enumerate(hostapis) if h["name"] == SNAPCAST_HOSTAPI
-        )
-        devices = devices + tuple(
-            {
-                "hostapi": snapcast_idx,
-                "name": name,
-                "max_input_channels": 1,
-                "snapcast_config": config,
-            }
-            for name, config in (() if SENDSPIN_ONLY else SNAPCAST_SERVERS.items())
-        )
-        return devices
-
-    @staticmethod
-    def input_devices(portaudio: PortAudioDevices | None = None):
-        """The input devices by index, from portaudio, a list from PortAudio,
-        or by default from the current one."""
-        # One list for both: a refresh off the loop can replace it meanwhile,
-        # and a device's hostapi is an index into the list it came with.
-        portaudio = portaudio or AudioInputSource._portaudio_devices
-        hostapis = AudioInputSource.query_hostapis(portaudio)
-        devices = AudioInputSource.query_devices(portaudio)
-        return {
-            idx: f"{hostapis[device['hostapi']]['name']}: {device['name']}"
-            for idx, device in enumerate(devices)
-            if (
-                device["max_input_channels"] > 0
-                # Names from outside PortAudio are people's own: a server can
-                # be called "casio".
-                and (
-                    hostapis[device["hostapi"]]["name"] in _OWN_HOST_APIS
-                    or "asio" not in device["name"].lower()
-                )
-            )
-        }
-
-    @staticmethod
-    def get_index_name(index):
-        devices = AudioInputSource.input_devices()
-        return devices.get(index, "")
-
-    @staticmethod
-    def inputs() -> tuple[AudioInput, ...]:
-        """The input devices with their ids. Safe from any thread."""
-        return list_inputs(AudioInputSource.input_devices())
-
-    @staticmethod
-    def input_id(index: int) -> str | None:
-        """The id of the input with this index now, or None."""
-        for audio_input in AudioInputSource.inputs():
-            if audio_input.index == index:
-                return audio_input.id
-        return None
-
-    @staticmethod
-    def index_now(audio: AudioInputConfig) -> int | None:
-        """The index of the input that LedFx goes by, or None when that is a
-        server or browser that isn't there. Their indexes move when one before
-        them is removed, so only their names say which one is which."""
-        name = audio.audio_device_name
-        if network_audio_source(name) is None and not name.startswith(f"{WEB_AUDIO}: "):
-            return audio.audio_device
-        index = AudioInputSource.get_device_index_by_name(name)
-        return None if index == -1 else index
-
-    @staticmethod
-    def find_stored_input(
-        full_name: str, id: str | None, index: int | None
-    ) -> AudioInput | None:
-        """The input stored with this name, id and index, if it is there
-        (find_input), or else one whose name contains the stored one: a host
-        API can cut names short."""
-        if not full_name:
-            return None
-        inputs = AudioInputSource.inputs()
-        found = find_input(inputs, full_name, id, index)
-        if found is not None:
-            return found
-        partial_index = AudioInputSource.get_device_index_by_name(full_name)
-        for audio_input in inputs:
-            if audio_input.index == partial_index:
-                return audio_input
-        return None
 
     def _note_problem(self, message: Told) -> None:
         """Keep why no input could be opened. A core that is stopping has no
@@ -961,8 +794,10 @@ class AudioInputSource:
             host_api, name = split_name(full_name)
             id = self._config.audio_device_id or input_id(full_name)
             as_stored = AudioInput(id=id, host_api=host_api, name=name, index=-1)
-            return find_very_same(self.inputs(), self._chosen_input or as_stored)
-        return self.find_stored_input(
+            return find_very_same(
+                audio_devices.inputs(), self._chosen_input or as_stored
+            )
+        return audio_devices.find_stored_input(
             full_name, self._config.audio_device_id, self._config.audio_device
         )
 
@@ -978,7 +813,7 @@ class AudioInputSource:
         it, only the one that it waits for. Safe from any thread. While a stream change
         runs, the answer can be wrong until the next call."""
         if self._is_another_choice(self._config, audio):
-            return self.find_stored_input(
+            return audio_devices.find_stored_input(
                 audio.audio_device_name, audio.audio_device_id, audio.audio_device
             )
         return self._find_chosen(audio.audio_device_name)
@@ -988,10 +823,10 @@ class AudioInputSource:
         a stall only the one that was open before it, as LedFx would stay on any
         other when the chosen one is back."""
         if not self._input_away:
-            return self.default_device_index()
+            return audio_devices.default_device_index()
         with AudioInputSource._class_lock:
             last = AudioInputSource._last_input
-        found = None if last is None else find_very_same(self.inputs(), last)
+        found = None if last is None else find_very_same(audio_devices.inputs(), last)
         return None if found is None else found.index
 
     def _index_of_chosen(self, full_name: str) -> int:
@@ -1012,6 +847,10 @@ class AudioInputSource:
         # replaces the tuple.
         self._callbacks: tuple[Callable[[], object], ...] = ()
         self._callbacks_lock = threading.Lock()  # held to replace it
+        # Held while a block is worked out and told to all. Who reads the analysis on
+        # another thread takes it, or finds some of it from the next block. A drawing
+        # thread only tries to.
+        self.block_lock = threading.Lock()
         self._input_overflows = InputOverflows(ledfx.loop)
         # The callbacks that failed on the last block.
         self._failing_callbacks: set[Callable[[], object]] = set()
@@ -1059,7 +898,7 @@ class AudioInputSource:
             self._problem = None
         if found_idx != -1 and not self._config.audio_device_id:
             # A config from before the ids. It is saved with the next change.
-            self._set_config(audio_device_id=self.input_id(found_idx))
+            self._set_config(audio_device_id=audio_devices.input_id(found_idx))
 
         if found_idx == saved_idx:
             _LOGGER.debug(
@@ -1102,7 +941,7 @@ class AudioInputSource:
             return  # no stand-in is opened for it
 
         # Do not discard the preferred name or persist the fallback as identity.
-        default_idx = self.default_device_index()
+        default_idx = audio_devices.default_device_index()
         _LOGGER.warning(
             "Saved audio device '%s' not found in current device list. "
             "Using temporary default device (index %s).",
@@ -1133,10 +972,12 @@ class AudioInputSource:
         if hasattr(self, "_config"):
             config = {**self._config.model_dump(), **config}
             if explicit_index_change:
-                config["audio_device_name"] = self.input_devices().get(
+                config["audio_device_name"] = audio_devices.input_devices().get(
                     config["audio_device"], ""
                 )
-                config["audio_device_id"] = self.input_id(config["audio_device"])
+                config["audio_device_id"] = audio_devices.input_id(
+                    config["audio_device"]
+                )
         new_config = AudioConfig.model_validate(config, context=RUNTIME_CONTEXT)
 
         device_changing = False
@@ -1172,8 +1013,9 @@ class AudioInputSource:
             or (
                 self._input_away
                 and index not in (None, old_config.audio_device)
-                and self.input_id(index) == (old_config.audio_device_id or "")
-                and self.input_devices().get(index) == new_config.audio_device_name
+                and audio_devices.input_id(index) == (old_config.audio_device_id or "")
+                and audio_devices.input_devices().get(index)
+                == new_config.audio_device_name
             )
         ):
             self._choices += 1
@@ -1214,7 +1056,7 @@ class AudioInputSource:
             if device_changing or last_active != AudioInputSource._last_active:
                 self._ledfx.events.fire_event(
                     AudioDeviceChangeEvent(
-                        self.get_index_name(self._config.audio_device)
+                        audio_devices.get_index_name(self._config.audio_device)
                     )
                 )
 
@@ -1231,7 +1073,7 @@ class AudioInputSource:
             return True
         if new.audio_device_id in (None, old.audio_device_id):
             return False
-        found = AudioInputSource.find_stored_input(
+        found = audio_devices.find_stored_input(
             new.audio_device_name, new.audio_device_id, new.audio_device
         )
         return found is None or found.id != old.audio_device_id
@@ -1262,7 +1104,7 @@ class AudioInputSource:
         list_again is False: they can have gone with the sound server, and come
         back with it."""
         was_away = self._input_away
-        listed_before = AudioInputSource._portaudio_devices
+        listed_before = audio_devices.portaudio_devices()
         try:
             if (
                 not was_away
@@ -1276,7 +1118,7 @@ class AudioInputSource:
         finally:
             if (
                 was_away
-                and AudioInputSource._portaudio_devices != listed_before
+                and audio_devices.portaudio_devices() != listed_before
                 and not self._ledfx.stopping
             ):
                 self._ledfx.events.fire_event(AudioDeviceListChangedEvent())
@@ -1298,13 +1140,15 @@ class AudioInputSource:
         # Enumerate all of the input devices and find the one matching the
         # configured host api and device name
         # One list for both: a device's hostapi is an index into its own.
-        portaudio = AudioInputSource._portaudio_devices
-        input_devices = self.query_devices(portaudio)
+        portaudio = audio_devices.portaudio_devices()
+        input_devices = audio_devices.query_devices(portaudio)
 
-        hostapis = self.query_hostapis(portaudio)
+        hostapis = audio_devices.query_hostapis(portaudio)
         # An input added since the list above was read isn't in it yet.
         valid_device_indexes = tuple(
-            index for index in self.valid_device_indexes() if index < len(input_devices)
+            index
+            for index in audio_devices.valid_device_indexes()
+            if index < len(input_devices)
         )
         if not valid_device_indexes:
             # There are no valid audio input devices, so we can't activate the audio source.
@@ -1413,8 +1257,6 @@ class AudioInputSource:
 
         self.pre_emphasis = pre_emphasis_filter(self._ledfx.config.melbanks.coeffs_type)
 
-        freq_domain_length = (self._config.fft_size // 2) + 1
-
         self._raw_audio_sample = np.zeros(
             MIC_RATE // self._config.sample_rate,
             dtype=np.float32,
@@ -1427,11 +1269,6 @@ class AudioInputSource:
         )
         self._frequency_domain_null = aubio.cvec(self._config.fft_size)
         self._frequency_domain = self._frequency_domain_null
-        self._frequency_domain_x = np.linspace(
-            0,
-            MIC_RATE,
-            freq_domain_length,
-        )
 
         samples_to_delay = int(0.001 * self._config.delay_ms * self._config.sample_rate)
         if samples_to_delay:
@@ -1444,7 +1281,7 @@ class AudioInputSource:
             Update class-level tracking of active device index and name.
             Thread-safe with class lock protection.
             """
-            inputs = list_inputs(self.input_devices(portaudio))
+            inputs = list_inputs(audio_devices.input_devices(portaudio))
             with AudioInputSource._class_lock:
                 AudioInputSource._last_active = device_idx
                 AudioInputSource._last_input = next(
@@ -1466,27 +1303,24 @@ class AudioInputSource:
             - Detects if the device is a Windows WASAPI Loopback device and logs its name and channel count.
             - If the device is a WEB AUDIO device, initializes a WebAudioStream and sets it as the active audio stream.
             - For other devices, initializes an InputStream with the device's default sample rate and other parameters.
-            - Initializes a resampler with the "sinc_medium" algorithm that downmixes the source to a single-channel.
+            - Initializes a resampler with the "sinc_medium" algorithm, for the mix of the channels.
             - Logs the name of the opened audio source.
             - Starts the audio stream and sets the audio stream active flag to True.
             """
 
             device = input_devices[device_idx]
-            channels = None
-            if (
-                hostapis[device["hostapi"]]["name"] == "Windows WASAPI"
-                and "Loopback" in device["name"]
-            ):
+            is_wasapi = hostapis[device["hostapi"]]["name"] == "Windows WASAPI"
+            is_loopback = is_wasapi and "Loopback" in device["name"]
+            # None is all channels: _take_block mixes them. Asked for one of a
+            # WASAPI input, PortAudio takes the left one of two, and refuses more.
+            # On Mac and Linux, more than one behaved poorly.
+            channels = None if is_wasapi else 1
+            if is_loopback:
                 _LOGGER.info(
                     "Loopback device detected: %s with %s channels",
                     device["name"],
                     device["max_input_channels"],
                 )
-            else:
-                # if are not a windows loopback device, we will downmix to mono
-                # issue seen with poor audio behaviour on Mac and Linux
-                # this is similar to the long standing prior implementation
-                channels = 1
 
             if hostapis[device["hostapi"]]["name"] == WEB_AUDIO:
                 stream = ledfx.api.websocket.ACTIVE_AUDIO_STREAM = WebAudioStream(
@@ -1540,7 +1374,7 @@ class AudioInputSource:
                 self._portaudio_stream = stream
                 # Until now the answer for the last stream stood here, but the stall
                 # watch reopens nothing during a stream change.
-                self._may_pause = channels is None or not is_stalled_when_quiet(
+                self._may_pause = is_loopback or not is_stalled_when_quiet(
                     hostapis[device["hostapi"]]["name"], device["name"]
                 )
 
@@ -1574,6 +1408,10 @@ class AudioInputSource:
                 stream.close()
                 return
             self._problem = None
+            # A stand-in can open again without a new try of the chosen one.
+            chosen_idx = self._index_of_chosen(self._config.audio_device_name)
+            if chosen_idx in (-1, device_idx):
+                self.refused_input = None
             self._input_away = False
             call_on_loop(self._ledfx.loop, self._stall_watch.start)
 
@@ -1588,23 +1426,35 @@ class AudioInputSource:
             self.deactivate()
             if not self.restart_portaudio(self._ledfx):
                 return False
-            portaudio = AudioInputSource._portaudio_devices
-            input_devices = self.query_devices(portaudio)
-            hostapis = self.query_hostapis(portaudio)
+            portaudio = audio_devices.portaudio_devices()
+            input_devices = audio_devices.query_devices(portaudio)
+            hostapis = audio_devices.query_hostapis(portaudio)
             return True
+
+        is_in_use = False  # whether another program has the one that failed last
 
         def try_open_device(dev_idx: int | None) -> bool:
             """Open an audio device, if there is one. Returns whether it
             opened."""
+            nonlocal is_in_use
             if dev_idx is None or self._ledfx.stopping:
                 return False
             try:
-                open_audio_stream(dev_idx)
+                with com_on_this_thread():
+                    open_audio_stream(dev_idx)
                 if not self._ledfx.stopping:
                     update_device_tracking(dev_idx)
                 return True
             except (getattr(sd, "PortAudioError", OSError), OSError) as err:
-                _LOGGER.warning("Audio device [%s] failed: %s", dev_idx, err)
+                host_api = hostapis[input_devices[dev_idx]["hostapi"]]["name"]
+                own = _wasapi_error(err) if host_api == "Windows WASAPI" else None
+                is_in_use = own is not None and own[0] == _AUDCLNT_E_DEVICE_IN_USE
+                _LOGGER.warning(
+                    "Audio device [%s] failed: %s%s",
+                    dev_idx,
+                    err,
+                    "" if own is None else f" (Windows: {own[0]:#x} {own[1]})",
+                )
                 return False
 
         # Audio device startup sequence:
@@ -1622,12 +1472,12 @@ class AudioInputSource:
             return
 
         _LOGGER.info("Reinitializing PortAudio and retrying device [%s]...", device_idx)
-        listed = list_inputs(self.input_devices(portaudio))
+        listed = list_inputs(audio_devices.input_devices(portaudio))
         tried = next((i for i in listed if i.index == device_idx), None)
         failed_idx = device_idx
         if tried is not None and restart_and_list_again():
             find = find_very_same if self._input_away else find_again
-            found = find(list_inputs(self.input_devices(portaudio)), tried)
+            found = find(list_inputs(audio_devices.input_devices(portaudio)), tried)
             failed_idx = None if found is None else found.index
             if found is not None and try_open_device(found.index):
                 same_card = find_same_card([found], tried)
@@ -1650,6 +1500,9 @@ class AudioInputSource:
             fallback_device = self._stand_in_index()
             _LOGGER.info("Falling back to default device [%s]...", fallback_device)
             if try_open_device(fallback_device):
+                self.refused_input = (
+                    None if tried is None else RefusedInput(tried.id, is_in_use)
+                )
                 self._persist_active_device_config()
                 return
 
@@ -1712,8 +1565,8 @@ class AudioInputSource:
             return audio.audio_device_name.startswith(f"{SENDSPIN}:")
         return is_sendspin_device(
             audio.audio_device,
-            AudioInputSource.query_devices,
-            AudioInputSource.query_hostapis,
+            audio_devices.query_devices,
+            audio_devices.query_hostapis,
         )
 
     def subscribe(self, callback):
@@ -1847,10 +1700,15 @@ class AudioInputSource:
                     ResourceChangedEvent(Resource.AUDIO_DEVICE, None)
                 )
 
-    def _input_state(self) -> tuple[bool, str | None, Told | None]:
+    def _input_state(self) -> tuple[bool, str | None, RefusedInput | None, Told | None]:
         """What clients see of the stream: whether it is open, on which input,
-        and what is wrong."""
-        return self.stream_active(), self.active_device_name(), self.input_problem()
+        in place of which one, and what is wrong."""
+        return (
+            self.stream_active(),
+            self.active_device_name(),
+            self.refused_input,
+            self.input_problem(),
+        )
 
     def _open_if_wanted(self) -> None:
         """A stream change: open the stream if it is closed and something
@@ -2108,56 +1966,6 @@ class AudioInputSource:
         if self._is_idle():
             self.deactivate()
 
-    @staticmethod
-    def get_device_index_by_name(device_name: str) -> int:
-        """
-        Find device index by name string.
-        Tries exact match first, then falls back to partial match since
-        device names can be truncated.
-
-        Uses careful partial matching to avoid false positives when device
-        names are similar (e.g., "Microphone" vs "Microphone (Realtek)").
-        """
-        devices = AudioInputSource.input_devices()
-
-        # First try exact match
-        for key, value in devices.items():
-            if device_name == value:
-                return key
-
-        if (
-            SENDSPIN_ONLY
-            or network_audio_source(device_name) is not None
-            or device_name.startswith(f"{WEB_AUDIO}:")
-        ):
-            # Server and browser names are exact; a similar name is another input.
-            return -1
-
-        # Fallback to partial match (device names can be truncated)
-        # Only match if the stored name is contained in the current device name
-        # (not the reverse, to avoid matching shorter names incorrectly)
-        best_match_idx = -1
-        best_match_len = 0
-
-        for key, value in devices.items():
-            # Case 1: Stored name is substring of current device name
-            # This handles truncation where stored name is shorter
-            if device_name in value and len(value) > best_match_len:
-                # Prefer longer matches to find the most specific device
-                best_match_idx = key
-                best_match_len = len(value)
-
-        if best_match_idx != -1:
-            _LOGGER.debug(
-                "Found device by partial match: '%s' in '%s' at index %s",
-                device_name,
-                devices[best_match_idx],
-                best_match_idx,
-            )
-            return best_match_idx
-
-        return -1
-
     def _audio_sample_callback(self, in_data, frame_count, time_info, status):
         """Callback for when a new audio sample is acquired"""
         self._in_callback = True
@@ -2171,6 +1979,9 @@ class AudioInputSource:
         if status and status.input_overflow:
             self._input_overflows.count_one()
 
+        if isinstance(in_data, np.ndarray) and in_data.ndim == 2:
+            # PortAudio's: a row for each moment, with a column for each channel.
+            in_data = in_data.mean(axis=1)
         raw_sample = np.frombuffer(in_data, dtype=np.float32)
 
         in_sample_len = len(raw_sample)
@@ -2201,34 +2012,47 @@ class AudioInputSource:
             try:
                 self.delay_queue.put_nowait(delayed_sample)
             except queue.Full:
-                self._raw_audio_sample = self.delay_queue.get_nowait()
-                self.delay_queue.put_nowait(delayed_sample)
-                self.pre_process_audio()
-                self._invalidate_caches()
-                self._invoke_callbacks()
+                with self.block_lock:
+                    self._raw_audio_sample = self.delay_queue.get_nowait()
+                    self.delay_queue.put_nowait(delayed_sample)
+                    self._analyse()
         else:
-            self._raw_audio_sample = processed_audio_sample
-            self.pre_process_audio()
-            self._invalidate_caches()
-            self._invoke_callbacks()
+            with self.block_lock:
+                self._raw_audio_sample = processed_audio_sample
+                self._analyse()
         self._blocks_done += 1
 
+    def _analyse(self) -> None:
+        """Work out the new block and tell everybody. The caller holds block_lock."""
+        self.block_number += 1
+        self.pre_process_audio()
+        self._invalidate_caches()
+        self._invoke_callbacks()
+
     def _invoke_callbacks(self):
-        """Tell every subscriber about the new block.
+        """Tell every subscriber about the new block."""
+        put_off = [callback for callback in self._callbacks if not self.tell(callback)]
+        for callback in put_off:
+            self.tell(callback)  # its frame may have ended meanwhile
+
+    def tell(self, callback: Callable[[], object]) -> bool:
+        """Tell one subscriber about the new block. False if it puts it off. The
+        caller holds block_lock.
 
         One that fails is logged and skipped: PortAudio ends a stream whose
         callback raises. It is logged again only once it has worked since,
         or a broken effect would fill the log 60 times a second.
         """
-        for callback in self._callbacks:
-            try:
-                callback()
-            except Exception:
-                if callback not in self._failing_callbacks:
-                    self._failing_callbacks.add(callback)
-                    _LOGGER.exception("Audio subscriber %r failed", callback)
-            else:
-                self._failing_callbacks.discard(callback)
+        try:
+            has_heard = callback() is not PUT_OFF
+        except Exception:
+            if callback not in self._failing_callbacks:
+                self._failing_callbacks.add(callback)
+                _LOGGER.exception("Audio subscriber %r failed", callback)
+            return True
+        if has_heard:
+            self._failing_callbacks.discard(callback)
+        return has_heard
 
     def _invalidate_caches(self):
         """Invalidates the necessary cache"""
@@ -2251,9 +2075,8 @@ class AudioInputSource:
 
         # Calculate the frequency domain from the filtered data and
         # force all zeros when below the volume threshold
-        volume = self._volume_filter.value
-        self._silence_observer.report_volume(volume)
-        if volume is not None and volume > self._config.min_volume:
+        self._silence_observer.report_volume(self._volume_filter.value)
+        if self.is_loud():
             self._processed_audio_sample = self._raw_audio_sample
 
             # Perform a pre-emphasis to balance the highs and lows
@@ -2304,7 +2127,7 @@ class AudioInputSource:
             index = AudioInputSource._last_active
         if full_name is None:
             return None
-        return AudioInputSource.find_stored_input(full_name, "", index)
+        return audio_devices.find_stored_input(full_name, "", index)
 
     def measured_volume(self) -> float | None:
         """The filtered volume LedFx hears now, or None while it hears
@@ -2323,6 +2146,11 @@ class AudioInputSource:
         if filtered:
             return self._volume_filter.value
         return self._volume
+
+    def is_loud(self) -> bool:
+        """Whether this block counts as sound: it is louder than min_volume."""
+        volume = self.volume()
+        return volume is not None and volume > self.min_volume
 
 
 # Centre of aubio's tempo prior for each tempo_range choice, in bpm. "auto"
@@ -2614,6 +2442,7 @@ class AudioAnalysisSource(AudioInputSource):
 
     def __init__(self, ledfx, config, silence_observer: SilenceObserver):
         super().__init__(ledfx, config, silence_observer)
+        self._last_block_with: dict[str, int] = {}
         self.initialise_analysis()
 
         # Functions to be run on every frame of audio
@@ -2627,9 +2456,30 @@ class AudioAnalysisSource(AudioInputSource):
             self._held_notes_tick,
             self._sections_tick,
             self._drums_frame,
+            self._note_hits,
             self._tell_signals,
             self._tell_song_part,
         )
+
+    def _note_hits(self) -> None:
+        """Note which hits this block has, of those that are listened for: an effect
+        whose frames take longer than a block hears of several blocks at once."""
+        hits = {"onset": self.onset(), "bpm_beat_now": self.bpm_beat_now()}
+        if not self._volume_beat_demand.lapsed:
+            hits["volume_beat_now"] = self._volume_beat_compute()
+        drums = self._drums
+        if drums is not None and self._drums_step() and self.is_loud():
+            hits["kick_now"] = drums.get_kick() > 0
+            hits["kick_filtered_now"] = drums.get_filtered_kick() > 0
+            hits["snare_now"] = drums.get_snare() > 0
+            hits["hat_now"] = drums.get_hat() > 0
+        for name, came in hits.items():
+            if came:
+                self._last_block_with[name] = self.block_number
+
+    def had_hit_since(self, name: str, block_number: int) -> bool:
+        """Whether a block after that one had this hit ("onset", "kick_now", ...)."""
+        return self._last_block_with.get(name, 0) > block_number
 
     def _tell_signals(self) -> None:
         self._ledfx.signals.hear(self)
@@ -2936,7 +2786,9 @@ class AudioAnalysisSource(AudioInputSource):
     @cache  # noqa: B019
     def onset(self):
         try:
-            return bool(self._onset(self.audio_sample(raw=True))[0])
+            # It hears the quiet blocks too, to know the music when it is back.
+            hit = bool(self._onset(self.audio_sample(raw=True))[0])
+            return hit and self.is_loud()
         except ValueError as e:
             _LOGGER.warning("%s", e)
             return 0
@@ -3003,15 +2855,17 @@ class AudioAnalysisSource(AudioInputSource):
 
     def _read_drums(self) -> aubio.drums | None:
         """The drums detector after this frame's step, or None if the step
-        failed. The first read starts the detector."""
+        failed or the frame counts as silence, which the detector hears too.
+        The first read starts the detector."""
         if self._drums is None:
             self._build_drums()
         self._drums_idle_frames = 0
-        return self._drums if self._drums_step() else None
+        return self._drums if self._drums_step() and self.is_loud() else None
 
     def drums(self) -> np.ndarray:
         """This frame's kick, snare and hi-hat hit strengths (0 for no hit),
-        then the three bands' continuous levels (about 1 when steady)."""
+        then the three bands' continuous levels (about 1 when steady). All 0
+        in silence."""
         drums = self._read_drums()
         if drums is None:
             return np.zeros(DRUMS_OUTPUTS, dtype=np.float32)
@@ -3069,8 +2923,7 @@ class AudioAnalysisSource(AudioInputSource):
         TEMPO_RESTART_SILENCE_S of silence the tracker is replaced by a new
         one. A shorter gap, a break in a song, keeps the beat it has found.
         """
-        volume = self._volume_filter.value
-        if volume is not None and volume > self._config.min_volume:
+        if self.is_loud():
             self._silent_frames = 0
             self._tempo_waiting = False
         else:
@@ -3332,6 +3185,46 @@ class AudioAnalysisSource(AudioInputSource):
         return self.bar_oscillator() % 1
 
 
+class LateBlock:
+    """The newest block of audio, for an effect that didn't hear those before it, as it
+    was drawing. It is told of each of them, as many filter and count from block to
+    block. All have the sound of the newest, but a hit comes only once: with the first."""
+
+    def __init__(self, audio: AudioAnalysisSource, heard: int, *, is_first: bool):
+        self._audio = audio
+        self._heard = heard  # the number of the last block that it heard
+        self._is_first = is_first
+
+    def __getattr__(self, name: str) -> object:
+        return getattr(self._audio, name)
+
+    def _hit(self, name: str) -> bool:
+        # Read in any case: the analysis looks only for what somebody reads.
+        now = bool(getattr(self._audio, name)())
+        return self._is_first and (now or self._audio.had_hit_since(name, self._heard))
+
+    def onset(self) -> bool:
+        return self._hit("onset")
+
+    def bpm_beat_now(self) -> bool:
+        return self._hit("bpm_beat_now")
+
+    def volume_beat_now(self) -> bool:
+        return self._hit("volume_beat_now")
+
+    def kick_now(self) -> bool:
+        return self._hit("kick_now")
+
+    def kick_filtered_now(self) -> bool:
+        return self._hit("kick_filtered_now")
+
+    def snare_now(self) -> bool:
+        return self._hit("snare_now")
+
+    def hat_now(self) -> bool:
+        return self._hit("hat_now")
+
+
 @Effect.no_registration
 class AudioReactiveEffect(Effect):
     """
@@ -3357,10 +3250,13 @@ class AudioReactiveEffect(Effect):
         # The melbanks the cached band indexes below were worked out for. None
         # to have them worked out again.
         self._indexed_melbanks: Melbanks | None = None
+        self._block_to_hear = False
+        self._block_heard: int | None = None  # its number
 
     def activate(self, channel):
         _LOGGER.info("Activating AudioReactiveEffect.")
         super().activate(channel)
+        self._block_to_hear, self._block_heard = False, None
         self.audio = self._ledfx.audio_service.subscribe(self._audio_data_updated)
 
     def deactivate(self):
@@ -3381,17 +3277,67 @@ class AudioReactiveEffect(Effect):
         # that those get added to the Melbank input source instead.
         return ExpFilter(alpha_decay=alpha_decay, alpha_rise=alpha_rise)
 
-    def _audio_data_updated(self):
+    def _audio_data_updated(self) -> object:
+        """A new block of audio. It doesn't wait for a frame that is being drawn: the
+        analysis, and with it every other light, would wait too. The drawing thread
+        then hands the block over when the frame has ended (_hear_what_came)."""
+        self._block_to_hear = True
         self.melbank.cache_clear()
-        with self.lock:
+        if not self.lock.acquire(blocking=False):
+            if self._block_heard is None and self.audio is not None:
+                # The first one since it was switched on: count from here.
+                self._block_heard = self.audio.block_number - 1
+            return PUT_OFF
+        try:
+            self._block_to_hear = False
             # A frame can arrive while activate is still subscribing: the
             # source is stored once subscribe returns it.
             if self.is_active and self.audio is not None:
-                if self._indexed_melbanks is not self.audio.melbanks:
-                    self._indexed_melbanks = self.audio.melbanks
-                    self.clear_melbank_freq_props()
-                self.follow_audio(self.audio)
-                self.audio_data_updated(self.audio)
+                self._hear(self.audio)
+        finally:
+            self.lock.release()
+        return None
+
+    def _hear_what_came(self) -> None:
+        """Hear the newest block, if one came while this thread held the lock. It
+        doesn't wait for the audio thread either, which may be at work on the next
+        one for long: the other lights would wait too."""
+        audio = self.audio
+        if (
+            self._block_to_hear
+            and audio is not None
+            and audio.block_lock.acquire(blocking=False)
+        ):
+            try:
+                if self._block_to_hear:  # the audio thread hasn't told of it by now
+                    audio.tell(self._audio_data_updated)
+            finally:
+                audio.block_lock.release()
+
+    def _hear(self, audio: AudioAnalysisSource) -> None:
+        if self._indexed_melbanks is not audio.melbanks:
+            self._indexed_melbanks = audio.melbanks
+            self.clear_melbank_freq_props()
+        self.follow_audio(audio)
+        heard, self._block_heard = self._block_heard, audio.block_number
+        passed = 1 if heard is None else audio.block_number - heard
+        if heard is None or passed <= 1:
+            self.audio_data_updated(audio)
+            return
+        for i in range(min(passed, MOST_LATE_BLOCKS)):
+            self.audio_data_updated(LateBlock(audio, heard, is_first=i == 0))
+
+    @override
+    def _render(self) -> None:
+        self._hear_what_came()  # nobody reads the picture of some drafts
+        super()._render()
+
+    @override
+    def get_pixels(self) -> np.ndarray | None:
+        pixels = super().get_pixels()
+        # Not sooner: some effects write what they hear into the picture itself.
+        self._hear_what_came()
+        return pixels
 
     def audio_data_updated(self, data):
         """
@@ -3567,7 +3513,7 @@ register_enum_source(
     # Lambdas look the methods up at call time, so tests that patch them still work.
     # {**...} widens dict[int, str] to the dict[object, str] the source declares.
     EnumSource(
-        options=lambda: {**AudioInputSource.input_devices()},
+        options=lambda: {**audio_devices.input_devices()},
         validate=lambda v: AudioInputSource.device_index_validator(v),
     ),
 )

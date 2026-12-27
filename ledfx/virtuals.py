@@ -12,9 +12,10 @@ from collections.abc import (
     Sequence,
 )
 from contextlib import contextmanager
+from contextvars import copy_context
 from dataclasses import dataclass, fields, replace
 from enum import StrEnum
-from functools import cached_property
+from functools import cached_property, partial
 from typing import TYPE_CHECKING, Literal
 
 import numpy as np
@@ -62,7 +63,9 @@ from ledfx.devices import Device, MatrixShape, SegmentPixels, SubVirtual
 from ledfx.drafts import LightLost
 from ledfx.drawing import HANG_AFTER_S, ON_TIME, Drawn
 from ledfx.effect_builder.effect import BuiltEffect
+from ledfx.effect_transition import Switching, Transition
 from ledfx.effects import DummyEffect, Effect, settings_without_virtual
+from ledfx.effects.blender import HELPER_ICONS
 from ledfx.effects.math import CalibratorPatternCache, interpolate_pixels
 from ledfx.effects.melbank import (
     MAX_FREQ,
@@ -143,6 +146,8 @@ LOOK_AT_FRAMES_S = 0.02
 # How long the drawing thread waits before it tries a frame again whose
 # virtual's lock the loop holds: it never waits for the lock.
 LOCK_RETRY_S = 0.001
+# How long after its time the last frame of a transition may come.
+LAST_FRAME_WITHIN_S = 0.25
 
 # From this many frames in a row that raised on, a light is black (it would
 # otherwise hold its last frame), until a frame works again.
@@ -439,7 +444,10 @@ class Virtual:
     off_because: OffBecause | None = None
     _retired = False  # set by retire
     _active_effect = None
-    _transition_effect = None
+    # Changed on the loop only, under self.lock while its last frame isn't drawn.
+    _transition: Transition | None = None
+    # While it fades in or out for its switch. Changed as _transition.
+    _switching: Switching | None = None
     # What it shows in place of its effect (show_draft).
     _draft: "BuiltEffect | None" = None
     # Whether it runs without an effect, for the color of its venue's pad only
@@ -469,9 +477,6 @@ class Virtual:
         self._config = config
         # Where the frames this virtual's devices send go (_send_to_device).
         self._device_frames = device_frames
-        # the multiplier to fade in/out of an effect. -ve values mean fading
-        # in, +ve mean fading out
-        self.fade_timer = 0
         self._segments = []
         # Whether these are the whole of the device this is the own virtual of,
         # by the size it had when they were set (VirtualManager.fit_to_device).
@@ -485,12 +490,10 @@ class Virtual:
         self._hl_end = 0
         self._hl_step = 1
         self._oneshots = []
-        self._os_active = False
         self.lock = threading.Lock()
         # The effects that frames which hang may be drawing, by the lock such a
         # frame holds (_leave_frame_behind). Loop only.
         self._left_behind: dict[threading.Lock, list[Effect]] = {}
-        self.clear_handle = None
         self._streaming = False
 
         # Precompiled device remap structure for fast pixel mapping
@@ -532,9 +535,6 @@ class Virtual:
 
         # Initialize transitions - will be resized in _reactivate_effect() when effect activates
         self.transitions = Transitions(0)
-        self.frame_transitions = self.transitions[self._config.transition_mode]
-        self.transition_frame_total: float = 0
-        self.transition_frame_counter: float = 0
 
     def activate_segments(self, segments):
         assert_loop_thread(self._ledfx.loop)
@@ -619,7 +619,7 @@ class Virtual:
             self.__dict__.pop(prop, None)
 
     def _reactivate_effect(self):
-        self.clear_transition_effect()
+        self._cut_transition()
         self.transitions = Transitions(self.effective_pixel_count)
         for effect in (self._active_effect, self._draft):
             if effect is not None:
@@ -707,8 +707,6 @@ class Virtual:
                         # segments activated (check_and_deactivate_devices).
                         raise
 
-                mode = self._config.transition_mode
-                self.frame_transitions = self.transitions[mode]
             self.spans_own_device = self._is_on_whole_own_device()
             # Update internal config with new segment if it exists, device creation only substantiates this later, so we need the test
             entry = self.entry
@@ -878,28 +876,14 @@ class Virtual:
                     self._discard_effect(effect)
                     raise
 
-            if (
-                transition
-                and not self._is_left_behind(self._active_effect)
-                and self._config.transition_mode != "None"
-                and self._config.transition_time > 0
-            ):
-                self.transition_frame_total = (
-                    self.refresh_rate * self._config.transition_time
+            if transition and self._can_mix():
+                self._begin_transition(
+                    self._active_effect or DummyEffect(self.effective_pixel_count),
+                    self._config.transition_time,
                 )
-                self.transition_frame_counter = 0
-                self.clear_transition_effect()
-
-                if self._active_effect is None:
-                    self._transition_effect = DummyEffect(self.effective_pixel_count)
-                else:
-                    self._transition_effect = self._active_effect
             else:
-                # no transition effect to clean up, so clear the active effect now!
                 self.clear_active_effect()
-                self.clear_transition_effect()
-
-            self.flush_pending_clear_frame()
+                self.end_transition()
 
             self._active_effect = effect
             if self._active_effect is None:
@@ -926,15 +910,22 @@ class Virtual:
         if not run:
             return
         try:
-            self.active = True
+            if transition and self.fades_out and self.has_transition:
+                self.fade_in()
+            else:
+                self.active = True
+            if not transition:
+                self._end_switching()  # it cuts in, also on a light that fades in
         except RuntimeError:
             self.active = False
             raise
 
-    def clear_effect(self, *, transition: bool = True):
+    def clear_effect(
+        self, *, transition: bool = True, then: "Callable[[Virtual], object]"
+    ) -> None:
         """Stop the running effect: fade it out (unless transition is
-        False). The VirtualManager then blanks and pauses the virtual once
-        the fade is over (clear_frame, armed in clear_handle).
+        False). Once that is over, the loop calls then, which blanks and pauses
+        the virtual (clear_frame). A new effect before that cancels it.
 
         A primitive: only the VirtualManager calls it (TemporaryEffects
         changes effects through the manager), and the manager decides the
@@ -942,43 +933,83 @@ class Virtual:
         assert_loop_thread(self._ledfx.loop)
         with self._between_frames():
             self._ledfx.events.fire_event(EffectClearedEvent(self.id))
-            self.clear_transition_effect()
-
-            if (
-                transition
-                and not self._is_left_behind(self._active_effect)
-                and self._config.transition_mode != "None"
-                and self._config.transition_time > 0
-            ):
-                self._transition_effect = self._active_effect
-                self._active_effect = DummyEffect(self.effective_pixel_count)
-
-                self.transition_frame_total = (
-                    self.refresh_rate * self._config.transition_time
+            # The drawing thread, which ends the fade, knows nothing of automated().
+            when_over = partial(copy_context().run, then, self)
+            if transition and self._can_mix():
+                self._begin_transition(
+                    self._active_effect, self._config.transition_time, when_over
                 )
-                self.transition_frame_counter = 0
+                self._active_effect = DummyEffect(self.effective_pixel_count)
             else:
-                # no transition effect to clean up, so clear the active effect now!
                 self.clear_active_effect()
+                self._begin_transition(None, 0, when_over)
 
-            self.flush_pending_clear_frame()
+    def _can_mix(self) -> bool:
+        """Whether the light has a transition that its effect can leave with."""
+        return self.has_transition and not self._is_left_behind(self._active_effect)
 
-    def flush_pending_clear_frame(self):
+    @property
+    def has_transition(self) -> bool:
+        """Whether changes of this light take time, by its settings."""
+        config = self._config
+        return config.transition_mode != "None" and config.transition_time > 0
+
+    def _begin_transition(
+        self,
+        leaving: Effect | DummyEffect | None,
+        seconds: float,
+        when_over: Callable[[], object] | None = None,
+    ) -> None:
+        """Mix leaving with the effect that comes, in place of what was mixed until
+        now. The caller holds self.lock."""
+        self.end_transition()
+        fps = self.refresh_rate or 1  # none without a device, but nothing draws then
+        self._transition = transition = Transition(
+            leaving, seconds, first_step_s=1 / fps, when_over=when_over
+        )
+        if when_over is not None:
+            draws_the_end = leaving is not None and self.runs
+            transition.timer = self._ledfx.loop.call_later(
+                seconds + (LAST_FRAME_WITHIN_S if draws_the_end else 0),
+                self._transition_is_over,
+                transition,
+            )
+
+    def _transition_is_over(self, transition: Transition) -> None:
+        """Its last frame is drawn, or none comes any more."""
+        if transition is not self._transition:
+            return  # another one took its place
+        if transition.when_over is None:
+            self.end_transition()
+        else:
+            transition.when_over()
+
+    def end_transition(self) -> None:
+        """Show only what comes, and don't switch the light off after it."""
         assert_loop_thread(self._ledfx.loop)
-        if self.clear_handle is not None:
-            self.clear_handle.cancel()
-            self.clear_handle = None
+        self._cut_transition()
+        transition, self._transition = self._transition, None
+        if transition is not None and transition.timer is not None:
+            transition.timer.cancel()
+
+    def _cut_transition(self) -> None:
+        """Show only what comes. After an effect that was stopped, the light still
+        goes off."""
+        assert_loop_thread(self._ledfx.loop)
+        if self._transition is not None:
+            leaving, self._transition.leaving = self._transition.leaving, None
+            self._discard_effect(leaving)
+
+    @property
+    def leaving_effect(self) -> Effect | DummyEffect | None:
+        """What a transition mixes with the effect that comes."""
+        return None if self._transition is None else self._transition.leaving
 
     def shown_effects(self) -> list[Effect]:
         """The running effect and the one fading out. A transition's
         placeholder (DummyEffect) is none."""
-        shown = (self._active_effect, self._transition_effect)
+        shown = (self._active_effect, self.leaving_effect)
         return [effect for effect in shown if isinstance(effect, Effect)]
-
-    def clear_transition_effect(self):
-        assert_loop_thread(self._ledfx.loop)
-        effect, self._transition_effect = self._transition_effect, None
-        self._discard_effect(effect)
 
     def clear_active_effect(self):
         assert_loop_thread(self._ledfx.loop)
@@ -1049,8 +1080,7 @@ class Virtual:
         those effects can be stopped."""
         self._log_frame_hangs()
         left = self.lock
-        effects = (self._active_effect, self._transition_effect)
-        self._left_behind[left] = [e for e in effects if isinstance(e, Effect)]
+        self._left_behind[left] = self.shown_effects()
         if self._frames is not None:
             self._ledfx.drawing.remove(self._frames, 0)
             self._frames = replace(self._frames)
@@ -1072,7 +1102,7 @@ class Virtual:
         """The frame that was left behind with lock has ended after all: stop the
         effects that were replaced meanwhile."""
         for effect in self._left_behind.pop(lock, ()):
-            is_shown = effect in (self._active_effect, self._transition_effect)
+            is_shown = effect in (self._active_effect, self.leaving_effect)
             if not is_shown and not self._is_left_behind(effect):
                 self._end_effect(effect)
 
@@ -1101,9 +1131,9 @@ class Virtual:
         with self._between_frames():
             # Not a DummyEffect: clear_effect has told of the one it faded out.
             had_effect = self.running_effect is not None
-            was_active = self._active
+            was_active = self._active or self.fades_out
             self.clear_active_effect()
-            self.clear_transition_effect()
+            self.end_transition()
             if was_active:
                 if self._draft is None:
                     self._send_black()
@@ -1461,10 +1491,86 @@ class Virtual:
     @property
     def runs(self) -> bool:
         """Whether its frames are drawn and it has its pixels: it is active, or
-        shows a draft, or a pad without an effect. Only what shares out pixels and
-        devices asks this. active is the user's choice, which is shown and stored,
-        and a draft or a pad leaves that alone."""
-        return self._active or self._draft is not None or self._shows_pad_only
+        shows a draft, or a pad without an effect, or still fades out. Only what
+        shares out pixels and devices asks this. active is the user's choice, which
+        is shown and stored, and the others leave that alone."""
+        return (
+            self._active
+            or self._draft is not None
+            or self._shows_pad_only
+            or self.fades_out
+        )
+
+    @property
+    def fades_out(self) -> bool:
+        """Whether it was switched off, and its LEDs are not dark yet."""
+        switching = self._switching  # once: the loop may end it meanwhile
+        return switching is not None and not switching.on
+
+    def fade_in(self) -> None:
+        """Switch it on, over its transition time. A primitive: only the
+        VirtualManager calls it. Raises as activate."""
+        assert_loop_thread(self._ledfx.loop)
+        with self._between_frames():
+            level = self._brightness()
+            self.active = True
+            self._begin_switching(level, on=True)
+
+    def fade_out(self, then: "Callable[[Virtual], object]") -> None:
+        """Switch it off, over its transition time. It keeps its pixels until the
+        loop calls then, which deactivates it. A primitive: only the VirtualManager
+        calls it."""
+        assert_loop_thread(self._ledfx.loop)
+        with self._between_frames():
+            level = self._brightness()
+            self._begin_switching(level, on=False, when_over=partial(then, self))
+            self._active = False
+        self._ledfx.events.fire_event(VirtualPauseEvent(self.id, paused=True))
+
+    def hide_fade_out(self) -> None:
+        """Be dark at once, if it fades out. Waits for no frame, as one may hang. A
+        primitive: only the VirtualManager calls it."""
+        assert_loop_thread(self._ledfx.loop)
+        if self._switching is not None and not self._switching.on:
+            self._switching.skip_to_its_end()
+            # Its device may send them again before the next frame of this light.
+            for device in self._devices:
+                device.turn_pixels_black_of(self.id)
+
+    def _brightness(self) -> float:
+        """From 0 for a light that is off to 1 for one that is on."""
+        return float(self.runs) if self._switching is None else self._switching.level
+
+    def _begin_switching(
+        self, level: float, *, on: bool, when_over: Callable[[], object] | None = None
+    ) -> None:
+        """Get brighter or darker, from level. The caller holds self.lock."""
+        self._end_switching()
+        seconds = self._config.transition_time
+        fps = self.refresh_rate or 1  # none without a device, but nothing draws then
+        self._switching = switching = Switching(
+            level, seconds, on=on, first_step_s=1 / fps, when_over=when_over
+        )
+        if not on:
+            switching.timer = self._ledfx.loop.call_later(
+                level * seconds + LAST_FRAME_WITHIN_S,
+                self._switching_is_over,
+                switching,
+            )
+
+    def _switching_is_over(self, switching: Switching) -> None:
+        """Its last frame is sent, or none comes any more."""
+        if switching is not self._switching:
+            return  # it was switched again
+        if switching.when_over is None:
+            self._end_switching()
+        else:
+            switching.when_over()
+
+    def _end_switching(self) -> None:
+        switching, self._switching = self._switching, None
+        if switching is not None and switching.timer is not None:
+            switching.timer.cancel()
 
     @property
     def shows_pad_only(self) -> bool:
@@ -1514,8 +1620,9 @@ class Virtual:
             raise BadValue(_NO_SEGMENTS)
         ran = self.runs
         with self._between_frames():
-            # A transition counts the frames of the effect: it would stand still.
-            self.clear_transition_effect()
+            # Its last frame would be drawn when the draft is gone.
+            self._cut_transition()
+            self._end_switching()
             draft.activate(self)
             before, self._draft = self._draft, draft
             self._shows_pad_only = False
@@ -1555,11 +1662,18 @@ class Virtual:
         segments), the frame is tried again LOCK_RETRY_S later."""
         if not self.runs:
             return None
+        switching = self._switching
+        if switching is not None and switching.is_drawn and not switching.on:
+            # Dark: the loop stops it, and need not wait for one more frame.
+            return fps_to_sleep_interval(self.refresh_rate)
         start_time = time.perf_counter()
         lock = self.lock
         if not lock.acquire(blocking=False):
             return LOCK_RETRY_S
         try:
+            switching = self._switching
+            if switching is not None:
+                switching.take_step(start_time)
             if self._has_something_to_draw():
                 self._take_up_followed_color()
                 frame = self.assemble_frame()
@@ -1601,6 +1715,13 @@ class Virtual:
 
                     self._fire_update_event()
                 self._frame_worked()
+            if (
+                switching is not None
+                and not switching.is_drawn
+                and switching.progress(start_time) == 1
+            ):
+                switching.is_drawn = True
+                call_on_loop(self._ledfx.loop, self._switching_is_over, switching)
         except Exception:  # noqa: BLE001 - logged by _frame_failed
             # A failing frame must not freeze the light: logged, and after a
             # few the light goes dark until a frame works again.
@@ -1697,6 +1818,30 @@ class Virtual:
         )
         return pixels
 
+    def _draw_leaving(
+        self, leaving: Effect | DummyEffect
+    ) -> NDArray[np.floating] | None:
+        """The next pixels of the effect that leaves. None if it fails: that must not
+        keep the light from the effect that comes. The caller holds self.lock."""
+        try:
+            leaving._render()
+            # Once it hung and is gone, nobody asks it for more.
+            return leaving.get_pixels() if self.leaving_effect is leaving else None
+        except Exception:
+            if self.leaving_effect is leaving:
+                _LOGGER.exception(
+                    "Virtual %s: the effect that leaves failed; the new one shows at "
+                    "once",
+                    self.log_name,
+                )
+            return None
+
+    def _transition_is_drawn(self, transition: Transition) -> None:
+        """No more frames of transition. This is the drawing thread: the loop stops
+        the effect that faded out, and takes it out of its registry."""
+        transition.is_drawn = True
+        call_on_loop(self._ledfx.loop, self._transition_is_over, transition)
+
     def assemble_frame(self):
         """
         Assembles the frame to be flushed.
@@ -1711,13 +1856,22 @@ class Virtual:
                 frame = np.roll(frame, self._config.center_offset, axis=0)
 
             # This part handles blending two effects together
-            fading = self._transition_effect
-            if fading is not None and fading.is_active and hasattr(fading, "pixels"):
-                # Get and process transition effect frame
-                fading._render()
-                if self._transition_effect is not fading:
+            transition = self._transition
+            leaving = None if transition is None else transition.leaving
+            transition_frame = None
+            if (
+                transition is not None
+                and not transition.is_drawn
+                and leaving is not None
+                and leaving.is_active
+                and hasattr(leaving, "pixels")
+            ):
+                transition_frame = self._draw_leaving(leaving)
+                if transition.leaving is not leaving:
                     return None  # it hung, and is gone
-                transition_frame = fading.get_pixels()
+                if transition_frame is None:
+                    self._transition_is_drawn(transition)
+            if transition is not None and transition_frame is not None:
                 transition_frame[transition_frame > 255] = 255
                 transition_frame[transition_frame < 0] = 0
 
@@ -1728,20 +1882,8 @@ class Virtual:
                         axis=0,
                     )
 
-                # Blend both frames together
-                self.transition_frame_counter += 1
-                self.transition_frame_counter = min(
-                    max(self.transition_frame_counter, 0),
-                    self.transition_frame_total,
-                )
-
-                if self.transition_frame_total == 0:
-                    # the transition should happen immediately
-                    weight = 1
-                else:
-                    # calculates how far in we are in the transition
-                    # 0 = previous effect and 1 = next effect
-                    weight = self.transition_frame_counter / self.transition_frame_total
+                # 0 = previous effect and 1 = next effect
+                weight = transition.progress(time.perf_counter())
 
                 # the effective pixel count can change without _reactivate_effect,
                 # so rebuild the masks when they no longer fit the frame
@@ -1751,14 +1893,10 @@ class Virtual:
                 # we will pre validate the transition, which will generate a sentry report if it fails and return False
                 if self.transitions.pre_validate(frame, transition_frame):
                     # only call the transition effect if it will not crash
-                    self.frame_transitions(
-                        self.transitions, frame, transition_frame, weight
-                    )
-                if self.transition_frame_counter == self.transition_frame_total:
-                    # This is the drawing thread: the loop stops the effect that
-                    # faded out, and takes it out of its registry.
-                    finished, self._transition_effect = self._transition_effect, None
-                    call_on_loop(self._ledfx.loop, self._discard_effect, finished)
+                    mix = self.transitions[self._config.transition_mode]
+                    mix(self.transitions, frame, transition_frame, weight)
+                if weight == 1:
+                    self._transition_is_drawn(transition)
 
             np.multiply(frame, self._config.max_brightness, frame)
             np.multiply(frame, self._ledfx.config.global_brightness, frame)
@@ -1803,9 +1941,10 @@ class Virtual:
             ran = self.runs
             self._active = True
             self._shows_pad_only = False
+            if self.fades_out:
+                self._end_switching()
             if not ran:
                 self._take_pixels()
-            self._os_active = False
         self._start_frames()
         self._ledfx.events.fire_event(VirtualPauseEvent(self.id, not self._active))
 
@@ -1827,9 +1966,9 @@ class Virtual:
         known to hang, so don't wait for it (again)."""
         assert_loop_thread(self._ledfx.loop)
         self._active = False
-        self._os_active = False
         if self._draft is None:
             self._stop_frames(frame_hangs=frame_hangs)
+        self._end_switching()  # after its last frame, which would be bright
         self._ledfx.events.fire_event(VirtualPauseEvent(self.id, not self._active))
 
     def _stop_frames(self, *, frame_hangs: bool = False) -> None:
@@ -1923,7 +2062,7 @@ class Virtual:
                         # Where we override segment
                         for oneshot in self._oneshots:
                             oneshot.apply(seg, start, stop)
-                        data.append((seg, device_start, device_end))
+                        data.append((self._dimmed(seg), device_start, device_end))
                 elif self._config.mapping == "copy":
                     for (
                         start,
@@ -1945,7 +2084,7 @@ class Virtual:
                         )
                         for oneshot in self._oneshots:
                             oneshot.apply(seg, start, stop)
-                        data.append((seg, device_start, device_end))
+                        data.append((self._dimmed(seg), device_start, device_end))
                 self._send_to_device(device, data)
 
     def _flush_at_once(self, pixels: NDArray[np.floating]) -> None:
@@ -1977,9 +2116,14 @@ class Virtual:
                         pixels[src_indices] = seg
 
                     # Use new scatter mode: send pixels with dst indices
-                    data = [(seg, dst_indices)]
+                    data = [(self._dimmed(seg), dst_indices)]
 
                     self._send_to_device(device, data)
+
+    def _dimmed(self, pixels: NDArray[np.float64]) -> NDArray[np.float64]:
+        """What of pixels goes to the LEDs while the light is switched on or off."""
+        switching = self._switching  # once: the loop may end it meanwhile
+        return pixels if switching is None else pixels * switching.level
 
     def _send_to_device(self, device: Device, data: Sequence[SegmentPixels]) -> None:
         """Hand this virtual's segments to the device. When the device sends
@@ -2019,7 +2163,7 @@ class Virtual:
 
         # Append patterns to data
         for pattern, (device_start, device_end) in zip(patterns, device_positions):
-            data.append((pattern, device_start, device_end))
+            data.append((self._dimmed(pattern), device_start, device_end))
 
         # render the highlight
         if self._hl_state and device_id == self._hl_device:
@@ -2032,7 +2176,7 @@ class Virtual:
                 self._hl_step,
             )
 
-            data.append((pattern, self._hl_start, self._hl_end))
+            data.append((self._dimmed(pattern), self._hl_start, self._hl_end))
 
     def add_oneshot(self, oneshot: Oneshot) -> bool:
         """Start a one-shot. False if the virtual is not active, or already
@@ -2094,7 +2238,7 @@ class Virtual:
         active = bool(active)
         if active and not self._active:
             self.activate()
-        if not active and self._active:
+        if not active and (self._active or self.fades_out):
             self.deactivate()
         self._active = active
         if active:
@@ -2287,12 +2431,6 @@ class Virtual:
                 self.invalidate_cached_props()
                 reactivate_effect = True
 
-            if (
-                new.transition_mode != old.transition_mode
-                or new.transition_time != old.transition_time
-            ):
-                self.frame_transitions = self.transitions[new.transition_mode]
-
             if (new.frequency_min, new.frequency_max) != (
                 old.frequency_min,
                 old.frequency_max,
@@ -2329,7 +2467,6 @@ class Virtual:
         transition this way (global_transitions), and puts one back."""
         assert_loop_thread(self._ledfx.loop)
         old = self._config
-        self.frame_transitions = self.transitions[transition_mode]
         self._config = replace_model(
             old,
             transition_mode=transition_mode,
@@ -2575,8 +2712,7 @@ class VirtualManager:
         steps = [
             drawn
             for virtual in virtuals
-            for effect in (virtual._active_effect, virtual._transition_effect)
-            if isinstance(effect, Effect)
+            for effect in virtual.shown_effects()
             for drawn in effect.own_draws
         ]
         running = self._ledfx.drawing.remove_all([*frames, *steps], FRAME_STOP_SECONDS)
@@ -2614,7 +2750,7 @@ class VirtualManager:
         if frame_hangs:
             virtual._draft = None  # not deactivated: its frame holds its lock
             virtual._shows_pad_only = False
-        if virtual.active:
+        if virtual.runs:
             # clear_frame did it, unless it failed.
             virtual.deactivate(frame_hangs=frame_hangs)
 
@@ -2849,6 +2985,8 @@ class VirtualManager:
         on."""
         assert_loop_thread(self._ledfx.loop)
         pauses_now = paused and not self._paused
+        if pauses_now:
+            self.hide_fades_out()
         self._paused = paused
         for virtual in self.values():
             virtual._paused = paused
@@ -3733,11 +3871,10 @@ class VirtualManager:
             self._stop_effect(virtual)
         # After that, as the virtuals which the draft displaced get their pixels back.
         self._take_draft_from(virtual, LightLost.GONE)
-        # Finish the clear now: a deferred clear_frame would run after destroy
-        # and flush through devices whose segments still name this virtual.
         # Calibration would flush its pattern instead of the black frame.
-        virtual.flush_pending_clear_frame()
         virtual.set_calibration(False)
+        # Now, not after the fade: that would flush through devices whose segments
+        # still name this virtual.
         virtual.clear_frame()
         # While the devices still exist: those it leaves unused send their
         # last black frame and turn off.
@@ -3761,20 +3898,37 @@ class VirtualManager:
         }
 
     def blender_helpers(self) -> set[str]:
-        """The ids of the virtuals without LEDs that the Blender of another one mixes:
-        its mask, foreground and background. The stored effects count: they stay
-        while a virtual is off and while a temporary effect or a silence scene runs."""
+        """The ids of the virtuals without LEDs that are there for the Blender of
+        another one: those that it mixes, and those that the page of LedFx 2 made for
+        it, also while no Blender uses them."""
         assert_loop_thread(self._ledfx.loop)
+        made_as_helpers = {
+            virtual.id for virtual in self.values() if self._is_made_as_helper(virtual)
+        }
+        return self._mixed_by_blenders() | made_as_helpers
+
+    def _mixed_by_blenders(self) -> set[str]:
+        """The mask, foreground and background of each Blender. The stored effects
+        count: they stay while a virtual is off and while a temporary effect or a
+        silence scene runs."""
         return {
             other.id
             for entry in self._ledfx.config.virtuals
             if entry.effect is not None and entry.effect.type == "blender"
             for other in self.values()
             if other.id != entry.id
-            and other.id
-            in map(entry.effect.config.get, ("mask", "foreground", "background"))
+            and other.id in map(entry.effect.config.get, HELPER_ICONS)
             and not self._has_leds(other)
         }
+
+    def _is_made_as_helper(self, virtual: Virtual) -> bool:
+        """Whether it is as the page of LedFx 2 makes a helper: on one dummy device, with
+        the name and the icon of the same role."""
+        _light, dash, role = virtual.name.rpartition("-")
+        if not dash or HELPER_ICONS.get(role) != virtual.config.icon_name:
+            return False
+        device_ids = {segment[0] for segment in virtual.segments}
+        return len(device_ids - {GAP}) == 1 and not self._has_leds(virtual)
 
     def _has_leds(self, virtual: Virtual) -> bool:
         """Whether it is on more than dummy devices. One that isn't loaded may have
@@ -4124,6 +4278,8 @@ class VirtualManager:
         """Apply segments as they are; callers check request input first."""
         # A pad pauses no other light. It is shown again if the new pixels are free.
         virtual.take_pad_off()
+        if virtual.fades_out:
+            virtual.active = False
         # A running virtual takes the new segments' pixels at once.
         pixels_to_take = segments if virtual.runs else []
         try:
@@ -4202,7 +4358,12 @@ class VirtualManager:
                     self._swap_effect(virtual, effect)
                     # A normal effect replaces a temporary one.
                     self._temporary_effects.drop(virtual)
-                virtual.active = active
+                if not self._fades_when_switched(virtual):
+                    virtual.active = active
+                elif active and not virtual.active:
+                    virtual.fade_in()
+                elif virtual.active and not active:
+                    virtual.fade_out(then=self._stop_when_dark)
         except (ValueError, RuntimeError) as err:  # the virtual cannot run
             if effect is not None:
                 self._discard_refused(virtual, effect)
@@ -4213,6 +4374,31 @@ class VirtualManager:
         if entry is not None:
             entry.active = virtual.active
         self._store_those_off_for_good()
+
+    def _fades_when_switched(self, virtual: Virtual) -> bool:
+        """Whether virtual fades when somebody switches it on or off. Not if a light
+        that stops is to keep its last picture, nor while nothing shows."""
+        devices = self._ledfx.devices
+        return (
+            virtual.has_transition
+            and self._ledfx.config.flush_on_deactivate
+            and not (self._paused or devices.lights_off or devices.lights_let_go)
+            and not self._changes_cut(virtual)
+        )
+
+    def hide_fades_out(self) -> None:
+        """The lights show nothing for a while: one that is off must not come back
+        after that, for the rest of its fade."""
+        assert_loop_thread(self._ledfx.loop)
+        for virtual in self.values():
+            virtual.hide_fade_out()
+
+    def _stop_when_dark(self, virtual: Virtual) -> None:
+        """A virtual that was switched off has faded out: stop it, and turn off the
+        devices it leaves unused."""
+        with self._ledfx.events.automated():
+            virtual.deactivate()
+        self.check_and_deactivate_devices()
 
     def set_dmx_paused(self, virtual_id: VirtualId, paused: bool) -> Virtual:
         """Mute DMX Input on a virtual, or unmute it, and store that. Raises
@@ -4549,18 +4735,12 @@ class VirtualManager:
     def _fade_out_then_pause(self, virtual: Virtual, *, transition: bool) -> None:
         """Clear virtual's effect, fading it out unless transition is False;
         once the fade is over, blank and pause the virtual
-        (_pause_after_fade). A new effect before then cancels the pause
-        (Virtual.flush_pending_clear_frame)."""
-        virtual.clear_effect(transition=transition)
+        (_pause_after_fade). A new effect before then cancels the pause."""
+        virtual.clear_effect(transition=transition, then=self._pause_after_fade)
         if virtual.draft is not None:
             # At once: the virtuals that the draft displaced get their pixels back
             # when it leaves, which a clear can bring about.
             self._pause_after_fade(virtual)
-            return
-        fade_seconds = virtual.config.transition_time if transition else 0
-        virtual.clear_handle = self._ledfx.loop.call_later(
-            fade_seconds, self._pause_after_fade, virtual
-        )
 
     def _pause_after_fade(self, virtual: Virtual) -> None:
         """Blank and pause virtual, then turn off the devices it leaves unused."""
@@ -4590,7 +4770,7 @@ class VirtualManager:
                 # One that took its pixels meanwhile is not why it is off now.
                 self._set_why_off(virtual, off_because)
             if previous is None:
-                virtual.clear_effect(transition=False)
+                virtual.clear_effect(transition=False, then=self._pause_after_fade)
                 # At once: the virtuals it displaced get their pixels back.
                 self._pause_after_fade(virtual)
                 return
@@ -4605,7 +4785,7 @@ class VirtualManager:
             except Exception as err:
                 # The temporary effect still runs, and nothing else ends it.
                 self._forget_why_off(virtual)
-                virtual.clear_effect(transition=False)
+                virtual.clear_effect(transition=False, then=self._pause_after_fade)
                 self._pause_after_fade(virtual)
                 refused = isinstance(err, EffectRejected)
                 _LOGGER.log(
@@ -5393,7 +5573,7 @@ class VirtualManager:
         return [
             other
             for other in self._virtuals_in_the_way(virtual, virtual.segments)
-            if not other.shows_pad_only
+            if not other.shows_pad_only and not other.fades_out
         ]
 
     def paused_by(self) -> dict[str, set[str]]:
@@ -5457,9 +5637,12 @@ class VirtualManager:
         return in_the_way
 
     def _take_pads_off_for(self, virtual: Virtual, segments: Sequence[Segment]) -> None:
-        """A light that shows a pad without an effect gives way to any that runs."""
+        """A light that shows a pad without an effect, or still fades out, gives way
+        to any that runs."""
         for other in self._virtuals_in_the_way(virtual, segments):
             other.take_pad_off()
+            if other.fades_out:
+                other.active = False
 
     def _virtuals_in_the_way(
         self, virtual: Virtual, segments: Sequence[Segment]
@@ -5593,11 +5776,14 @@ class VirtualManager:
         self._show_pads()
 
         active_devices = set()
+        streamed_to = set()  # not by one that only fades out: it makes way
         for virtual in self.values():
             if virtual.runs:
                 for device_id, _, _, _ in virtual.segments:
                     if self._ledfx.devices.get(device_id) is not None:
                         active_devices.add(device_id)
+                        if not virtual.fades_out:
+                            streamed_to.add(device_id)
 
         for device in self._ledfx.devices.values():
             device.turn_unused_pixels_black()
@@ -5629,7 +5815,7 @@ class VirtualManager:
         for virtual in self.values():
             # A device's own virtual is streamed to when another virtual
             # uses its device. Its id may differ from the device's.
-            streaming = virtual.is_device in active_devices and not virtual.runs
+            streaming = virtual.is_device in streamed_to and not virtual.runs
             if streaming != virtual.streaming:
                 virtual.streaming = streaming
                 self._ledfx.events.fire_event(

@@ -1,5 +1,4 @@
 import logging
-from collections import namedtuple
 from typing import Annotated
 
 import numpy as np
@@ -11,9 +10,6 @@ from ledfx.effects import Mirror
 from ledfx.effects.audio import AudioReactiveEffect, FrequencyRange
 from ledfx.effects.hsv_effect import HSVEffect
 from ledfx.effects.settings import BackgroundColor, Blur
-
-RGB = namedtuple("RGB", "red, green, blue")
-hsv = namedtuple("hsv", "hue, saturation, value")
 
 _LOGGER = logging.getLogger(__name__)
 

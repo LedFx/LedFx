@@ -320,8 +320,6 @@ class CalibratorPatternCache:
         """
         Get an animated calibration pattern for the current time.
 
-        This is the optimized replacement for make_pattern() in calibration mode.
-
         Args:
             color: RGB color as numpy array [R, G, B] with values 0.0-255.0
             length: Number of pixels in the pattern

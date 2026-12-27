@@ -36,7 +36,6 @@ class Melt(AudioReactiveEffect, HSVEffect):
     config = TypedConfig(Config)
 
     def on_activate(self, pixel_count):
-        self.hl = pixel_count
         self.c1 = np.linspace(0, 1, pixel_count)
 
     def audio_data_updated(self, data):
@@ -49,9 +48,6 @@ class Melt(AudioReactiveEffect, HSVEffect):
         t2 = self.sawtooth("t2", self.config.speed * 6.5, push)
 
         self.c1[:] = np.linspace(0, 1, self.pixel_count)
-        # np.subtract(self.c1, self.hl, out=self.c1)
-        # np.abs(self.c1, out=self.c1)
-        # np.divide(self.c1, self.hl, out=self.c1)
         np.subtract(1, self.c1, out=self.c1)
 
         self.v = np.copy(self.c1)

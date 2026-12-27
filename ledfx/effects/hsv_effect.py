@@ -232,7 +232,6 @@ class HSVEffect(GradientEffect):
 
     # The HSV model's hue parameter isn't linear to human perception of equidistant color.
     # fix_hue_fast() stretch reds and compresses greens and blues to produce a more even rainbow.
-    # There is an old fix_hue that is more accurate but slower and produced more blocky transitions.
     # See a more complete discussion and intense approaches at:
     # https://stackoverflow.com/questions/5162458/fade-through-more-more-natural-rainbow-spectrum-in-hsv-hsb
 
@@ -240,8 +239,8 @@ class HSVEffect(GradientEffect):
         """
         Returns 0-1 hue values for hsv()
         Takes a "perceptual hue" (pH) that aspires to progress evenly across a human-perceived rainbow
-        This simpler approach is 40% faster than fixH() but to my eyes, bright greens feel over-represented
-        and deep blues are under-represented
+        This simple approach is fast, but bright greens feel over-represented and deep blues
+        under-represented
         We will let the user decide if they want to use it via an option for HSV effects.
         """
         np.mod(hue, 1, out=hue)

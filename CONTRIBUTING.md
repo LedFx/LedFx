@@ -6,7 +6,7 @@ Thank you for helping! LedFx is made by volunteers, and you are welcome here, al
 
 1. Look through [the list of free ones](https://github.com/LedFx/LedFx/issues?q=is%3Aissue+is%3Aopen+no%3Aassignee+label%3A%22good+first+issue%22%2C%22help+wanted%22): open issues with the label "good first issue" or "help wanted" that nobody has. Do you have an idea of your own? Write it in the issue, or [open one](https://github.com/LedFx/LedFx/issues/new/choose), and wait for a maintainer to agree.
 2. Write `/assign` as a comment on the issue, alone on the first line. If it is free, it's yours at once. You can have two at a time.
-3. Open a draft pull request early, with the number of the issue in its text. While it is open, the issue stays yours, however long our review takes.
+3. Open a draft pull request early, with the number of the issue in its text. While it is open, the issue stays yours, however long our review takes. When you mark it ready for review, the checks run once more.
 
 Without a pull request, a comment now and then is enough. After 3 days without a word you get one reminder. After 7 days your name goes off the issue. The issue stays open and goes back to the list, and you can take it again any time. Do you want to give it back sooner? Write `/unassign`.
 

@@ -9,6 +9,11 @@ WARNING WARNING WARNING WARNING WARNING WARNING WARNING WARNING WARNING
 
 """
 
+from ledfx.windows_app import answer_velopack
+
+# Before the imports that take long: Velopack starts LedFx too, and doesn't wait for ever.
+VELOPACK_PROBLEM = answer_velopack()
+
 import argparse
 import logging
 import os
@@ -27,6 +32,8 @@ import ledfx.configuration.paths as config_helpers
 from ledfx.consts import PROJECT_VERSION
 from ledfx.core import LedFxCore
 from ledfx.log_formatter import LogFormatter
+from ledfx.power import UPDATE_EXIT_CODE
+from ledfx.self_update import hand_over
 from ledfx.utils import (
     currently_frozen,
     get_icon_path,
@@ -193,6 +200,12 @@ def parse_args():
         help="Send crash reports to LedFx's developers, or don't. LedFx stores the answer: once is enough",
     )
     parser.add_argument(
+        "--check-for-updates",
+        dest="check_for_updates",
+        choices=("yes", "no"),
+        help="Look for a new version of LedFx at the start and once a day, or don't. LedFx stores the answer: once is enough",
+    )
+    parser.add_argument(
         "--sentry-crash-test",
         dest="sentry_test",
         action="store_true",
@@ -314,6 +327,10 @@ def main():
         return 0
     config_helpers.ensure_config_directory(args.config)
     setup_logging(args.loglevel, config_dir=args.config)
+    if VELOPACK_PROBLEM is not None:
+        _LOGGER.warning(
+            "LedFx can't update itself, as Velopack didn't start: %s", VELOPACK_PROBLEM
+        )
     read_ledfx_dotenv()
     if _LOGGER.isEnabledFor(logging.DEBUG):
         log_packages()
@@ -382,6 +399,11 @@ def main():
         return entry_point()
 
 
+def _yes_or_no(option: str | None) -> bool | None:
+    """The answer in an option that takes yes or no. None if it wasn't given."""
+    return None if option is None else option == "yes"
+
+
 def entry_point(icon=None):
     # have to re-parse args here :/ no way to pass them through pysicon's setup
     args = parse_args()
@@ -389,7 +411,8 @@ def entry_point(icon=None):
     if icon:
         icon.visible = True
 
-    crash_reports = None if args.crash_reports is None else args.crash_reports == "yes"
+    crash_reports = _yes_or_no(args.crash_reports)
+    check_for_updates = _yes_or_no(args.check_for_updates)
     clear_config: bool = args.clear_config
     clear_effects: bool = args.clear_effects
     pause_all: bool = args.pause_all
@@ -408,10 +431,11 @@ def entry_point(icon=None):
             clear_effects=clear_effects,
             offline_mode=args.offline_mode,
             crash_reports=crash_reports,
+            check_for_updates=check_for_updates,
         )
-        # Not again when a client restarts LedFx: it can have changed the answer,
+        # Not again when a client restarts LedFx: it can have changed the answers,
         # imported a config or started effects before.
-        crash_reports = None
+        crash_reports = check_for_updates = None
         clear_config = clear_effects = False
 
         if args.sentry_test:
@@ -419,19 +443,24 @@ def entry_point(icon=None):
             raise ZeroDivisionError("division by zero")
 
         exit_code = ledfx.start(open_ui=args.open_ui, pause_all=pause_all)
-        if exit_code == 4:
+        if exit_code in (4, UPDATE_EXIT_CODE):
             # Until a client lets it send to the lights again.
             pause_all = pause_all and ledfx.virtuals.paused
         # Left open, each restart would keep the loop's sockets. A thread that
         # outlives the stop (a hung driver's) posts with call_on_loop, which
         # drops the call.
         ledfx.loop.close()
+        # A restart installs it too. Not when somebody quits LedFx.
+        if exit_code in (4, UPDATE_EXIT_CODE) and ledfx.ready_update is not None:
+            exit_code = hand_over(ledfx, ledfx.ready_update)
 
     if icon:
         icon.stop()
 
     # Normal user shutdowns remain successful; CI success is only valid in CI mode.
-    if exit_code in (2, 3, 6) or (args.ci_smoke_test and exit_code == 5):
+    if exit_code in (2, 3, 6, UPDATE_EXIT_CODE) or (
+        args.ci_smoke_test and exit_code == 5
+    ):
         return 0
     return exit_code if exit_code is not None else 1
 

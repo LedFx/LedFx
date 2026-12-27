@@ -6,6 +6,12 @@ Whoever can open LedFx can change everything in it. Keep it on your home network
 something in front that asks for a login. [LedFx over HTTPS](howto/https.md) says how to
 encrypt the connection and how to run LedFx behind a web server.
 
+They can also read the passwords and keys that you entered, such as that of your MQTT broker or
+the token of Music Assistant: an export of the settings can have them, and the older API v1 shows
+them. So give LedFx an account of its own at your MQTT broker, with a password that you use nowhere
+else. A page of another website can't read them, unless LedFx
+[accepts that website](#which-web-pages-may-use-ledfx).
+
 Found a hole? [Report it privately](https://github.com/LedFx/LedFx/security/advisories/new).
 
 (user-impact-what-users-may-notice)=
@@ -65,7 +71,6 @@ say which page a request comes from, its `Origin`, and LedFx goes by that. It ac
 |---|---|
 | LedFx itself (same host and port, `http` or `https`) | yes |
 | Your network, any port: `localhost`, a loopback, private (`10.x`, `172.16-31.x`, `192.168.x`), CGNAT (`100.64.x`) or link-local IP address, an IPv6 loopback, unique-local (`fd..`) or link-local (`fe80::`) address, a name without dots (`raspberrypi`), or a name that ends in `.local`, `.localhost`, `.home.arpa`, `.internal`, `.lan`, `.home`, `.localdomain` or `.fritz.box` | yes |
-| `https://ledfx.stream` and `https://yeonv.github.io`, which have pages for LedFx | yes |
 | `file://`, LedFx's desktop client | yes |
 | An address in `allowed_origins` | yes |
 | A file that you opened in the browser, or a frame without an address (`null`) | only when `allow_null_origin` is `true` |
@@ -80,7 +85,8 @@ is accepted.
   another host
 - a name of your network with another ending, such as `ledfx.example.net`, if one LedFx's page
   controls another LedFx
-- a dashboard on another website
+- a page for LedFx, or a dashboard, on another website. No other website may use LedFx until its address is
+  there. LedFx 2 let two of them in without that
 
 Write it as the browser shows it: `https://ledfx.example.com`, with the port if there is one. `*`
 lets every website change your LedFx. Leave `allow_null_origin` at `false` unless you need it: every

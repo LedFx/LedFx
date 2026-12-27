@@ -303,7 +303,6 @@ class TwinklyDevice(NetworkedDevice[ConnectionlessOutput[TwinklyOutput]]):
 
     def __init__(self, context: DeviceContext, config: Config) -> None:
         super().__init__(context, config)
-        self._device_type = "Twinkly"
         # What the light last reported. Guarded by device_lock.
         self._light: FoundLight | None = None
         # What the light at an address did before LedFx took it over, until

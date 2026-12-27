@@ -4,12 +4,16 @@ show why. The loop goes on running meanwhile."""
 import asyncio
 import contextlib
 import errno
+import json
 import socket
+import time
+from pathlib import Path
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
 from ledfx.http_manager import HttpServer
+from tests.test_utilities.running_ledfx import START_TIMEOUT, RunningLedFx
 
 
 async def test_the_loop_runs_on_while_the_reason_shows() -> None:
@@ -108,3 +112,27 @@ async def test_any_other_reason_is_told_as_it_is(
     assert "Too many open files" in told
     assert "--host" not in told
     assert "Too many open files" in caplog.text
+
+
+def test_a_ledfx_without_its_port_leaves_config_json_alone(tmp_path: Path) -> None:
+    """Somebody starts LedFx a second time: what it read at its start is older than
+    what the first one has saved meanwhile."""
+    config = tmp_path / "second" / "config" / "config.json"
+    # LedFx listens on all addresses unless told otherwise.
+    with socket.create_server(("", 0)) as first_ledfx:
+        second = RunningLedFx(tmp_path / "second", first_ledfx.getsockname()[1])
+        try:
+            deadline = time.monotonic() + START_TIMEOUT
+            while "Failed to create HTTP server" not in second.log():
+                assert second.process.poll() is None, second.log()
+                assert time.monotonic() < deadline, second.log()
+                time.sleep(0.05)
+            saved_by_the_first = json.loads(config.read_text(encoding="utf-8"))
+            saved_by_the_first["global_brightness"] = 0.25
+            config.write_text(json.dumps(saved_by_the_first), encoding="utf-8")
+
+            assert second.process.wait(START_TIMEOUT) == 1, second.log()
+        finally:
+            second.kill()
+
+    assert json.loads(config.read_text(encoding="utf-8")) == saved_by_the_first

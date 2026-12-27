@@ -4,8 +4,7 @@ import type { Effect, SceneId, Settings, SwitchedOff, VirtualId } from '../types
 
 /** What a scene does with a light. */
 export type SceneEntry = { virtual_id: VirtualId } & (
-	| { action: 'activate'; effect: Effect | null }
-	| { action: 'stop' | 'forceblack' }
+	{ action: 'activate'; effect: Effect | null } | { action: 'stop' | 'forceblack' }
 );
 
 export type Scene = Omit<components['schemas']['Scene'], 'id' | 'virtuals' | 'image'> & {

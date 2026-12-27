@@ -250,7 +250,6 @@ class LaunchpadDevice(Device[LaunchpadOutput]):
 
     def __init__(self, context: DeviceContext, config: Config) -> None:
         super().__init__(context, config)
-        self._device_type = "Launchpad"
         _LOGGER.info("Launchpad device created")
 
     @override

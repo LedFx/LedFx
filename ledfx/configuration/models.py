@@ -557,12 +557,13 @@ class MelbanksConfig(LedFxModel):
     ] = "matt_mel"
     # A tuple, so the frozen, shared model can't be changed in place either.
     # Read only while there is no melbank_collection: LedFx builds the melbanks
-    # from these once and keeps them there (Melbanks.update_config).
+    # from these and keeps them there (Melbanks.update_config). A change empties
+    # a collection that LedFx built, not one written by hand (Settings.update).
     max_frequencies: Annotated[
         tuple[Annotated[MelbankEnd, coerce(int)], ...],
         InForms(
             title="Highest frequencies (Hz)",
-            help="LedFx splits the sound once for each of these, so that an effect can follow only the bass, for example. It needs at least three. LedFx builds the melbanks from these once and keeps them in the melbank collection: a change after that does nothing.",
+            help="LedFx splits the sound once for each of these, so that an effect can follow only the bass, for example. It needs at least three.",
         ),
     ] = Field((350, 2000, 15000), min_length=MIN_MELBANKS)
     # Nothing reads it (Melbanks.update_config).
@@ -743,7 +744,8 @@ class VirtualConfig(LedFxModel):
         CoercedFloat,
         InForms(
             title="Transition time (seconds)",
-            help="How long the change from one effect to the next takes.",
+            help="How long the change from one effect to the next takes, and the fade "
+            "when the light is switched on or off.",
             advanced=True,
         ),
     ] = Field(0.4, ge=0, le=5, description="Length of transition between effects")
@@ -1478,7 +1480,8 @@ class LedFxConfig(HoldsSecrets):
         InForms(
             title="Dark when a light stops",
             help="The LEDs of a light that stops go black, also on a device that other "
-            "lights still use. Pausing the sending turns all lights black, too.",
+            "lights still use. One that is switched off fades out first. Pausing the "
+            "sending turns all lights black, too.",
             advanced=True,
         ),
     ] = False
@@ -1581,17 +1584,21 @@ class LedFxConfig(HoldsSecrets):
         " Until you choose, LedFx sends nothing",
         json_schema_extra={X_LEGACY: {"omit": True}},
     )
+    # None is no: LedFx looks by itself only when a user chose it (Updates). An
+    # import keeps LedFx's own answer.
     check_for_updates: Annotated[
-        bool,
+        bool | None,
         InForms(
             title="Check for updates",
-            help="LedFx asks GitHub for its newest release when it starts, and "
-            "when a page looks for updates.",
+            help="LedFx looks for a new version by itself, when it starts and about "
+            "once a day: it asks GitHub for its newest release. Until you choose, it "
+            "doesn't. When you look yourself, LedFx always asks.",
         ),
     ] = Field(
-        True,
+        None,
         description="Ask GitHub for the newest release of LedFx when it starts and"
-        " when a client looks for updates",
+        " about once a day while it runs. Until you choose, LedFx doesn't. When"
+        " somebody looks for updates, LedFx asks whatever this says",
         json_schema_extra={X_LEGACY: {"omit": True}},
     )
     venues: dict[str, Venue] = Field(

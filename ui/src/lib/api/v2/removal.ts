@@ -1,7 +1,15 @@
 // What removing a device, a hub, a light or a scene takes with it. Asking changes nothing.
 import type { components } from '../generated/v2';
 import { answer, v2 } from '../http';
-import type { DeviceId, HubId, IntegrationId, PlaylistId, SceneId, VenueId, VirtualId } from '../types';
+import type {
+	DeviceId,
+	HubId,
+	IntegrationId,
+	PlaylistId,
+	SceneId,
+	VenueId,
+	VirtualId
+} from '../types';
 
 type Shown = components['schemas']['Removal'];
 

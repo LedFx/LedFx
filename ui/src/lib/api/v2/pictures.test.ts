@@ -1,6 +1,13 @@
 import { beforeEach, expect, test, vi } from 'vitest';
 import { v2 } from '../http';
-import { addPicture, getPictures, isCover, namesakeOf, nameOfPicture, replacePicture } from './pictures';
+import {
+	addPicture,
+	getPictures,
+	isCover,
+	namesakeOf,
+	nameOfPicture,
+	replacePicture
+} from './pictures';
 
 vi.mock('../http');
 
@@ -27,10 +34,7 @@ beforeEach(() => {
 		.mockResolvedValue({ src: 'as LedFx has it' } as never);
 	vi.mocked(v2.GET)
 		.mockReset()
-		.mockResolvedValue([
-			asset('Cat.gif'),
-			asset('skull.gif', 'builtin')
-		] as never);
+		.mockResolvedValue([asset('Cat.gif'), asset('skull.gif', 'builtin')] as never);
 });
 
 test('the list says which are your own, under the names that LedFx gives', async () => {

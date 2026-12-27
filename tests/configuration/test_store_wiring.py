@@ -1,4 +1,5 @@
 import asyncio
+import tempfile
 from pathlib import Path
 from unittest.mock import AsyncMock, MagicMock
 
@@ -10,6 +11,7 @@ from ledfx.configuration.models import LedFxConfig
 from ledfx.configuration.store import ConfigStore, backup_config_file
 from ledfx.core import LedFxCore
 from ledfx.drawing import Drawing
+from ledfx.events import Event, Resource, ResourceChangedEvent
 from ledfx.log_queue import LogQueue
 from ledfx.loop_thread import assert_loop_thread
 from tests.test_utilities.loop_in_thread import loop_running_in_another_thread
@@ -173,3 +175,28 @@ def test_a_call_off_the_loop_raises_only_while_dev_mode_is_on(
     # The user turns it off and restarts.
     ConfigStore(str(tmp_path), LedFxConfig(dev_mode=False)).save_now()
     _call_off_the_loop_under_a_new_core(str(tmp_path))
+
+
+def test_a_page_that_is_open_hears_that_a_save_failed(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(LogQueue, "install", MagicMock())
+    monkeypatch.setattr("ledfx.core.HttpServer", MagicMock())
+    core = LedFxCore(str(tmp_path), offline_mode=True)
+    changed: list[Resource] = []
+
+    def resource_changed(event: ResourceChangedEvent) -> None:
+        changed.append(event.resource)
+
+    try:
+        core.events.add_listener(resource_changed, Event.RESOURCE_CHANGED)
+        monkeypatch.setattr(
+            tempfile, "mkstemp", MagicMock(side_effect=PermissionError("read-only"))
+        )
+        assert core.config_store.save_now() is False
+        core.loop.run_until_complete(asyncio.sleep(0))
+        assert changed == [Resource.SYSTEM]
+    finally:
+        core.thread_executor.shutdown()
+        core.loop.close()
+        asyncio.set_event_loop(None)

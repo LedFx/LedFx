@@ -5,7 +5,6 @@ import copy
 from collections.abc import Iterator
 from unittest.mock import MagicMock
 
-import aubio
 import numpy as np
 import pytest
 
@@ -18,12 +17,15 @@ from ledfx.effects.audio import (
     AudioReactiveEffect,
     pre_emphasis_filter,
 )
-from ledfx.effects.melbank import FFT_SIZE, MIC_RATE
-from tests.test_utilities.audio_core import keep_config
+from tests.test_utilities.audio_core import (
+    HOP,
+    keep_config,
+    play_a_block,
+    playing_source,
+)
 from tests.test_utilities.virtuals_core import running_core
 
 BIRD = VirtualId("dj bird")  # all of the strip (seed_standard)
-HOP = MIC_RATE // 60
 
 
 @pytest.fixture
@@ -39,17 +41,6 @@ def core(monkeypatch: pytest.MonkeyPatch) -> Iterator[MagicMock]:
     yield from running_core(monkeypatch)
 
 
-def playing_source(core: MagicMock) -> AudioAnalysisSource:
-    """A source with the core's melbank settings, as on an open stream."""
-    source = AudioAnalysisSource(core, {}, core.audio_service)
-    # What _activate_inner sets up for a stream.
-    source.delay_queue = None
-    source.pre_emphasis = pre_emphasis_filter(core.config.melbanks.coeffs_type)
-    source._phase_vocoder = aubio.pvoc(FFT_SIZE, HOP)
-    source._frequency_domain_null = aubio.cvec(FFT_SIZE)
-    return source
-
-
 def listening_effect(
     core: MagicMock, source: AudioAnalysisSource
 ) -> AudioReactiveEffect:
@@ -60,12 +51,6 @@ def listening_effect(
     effect.audio = source
     source.subscribe(effect._audio_data_updated)
     return effect
-
-
-def play_a_block(source: AudioAnalysisSource) -> None:
-    rng = np.random.default_rng(0)
-    block = (0.1 * rng.standard_normal(HOP)).astype(np.float32)
-    source._audio_sample_callback(block, HOP, None, None)
 
 
 def bands_read(
@@ -101,7 +86,7 @@ def test_a_change_acts_as_a_restart_does(
     bands_after_the_change = bands_read(source, effect)
 
     restarted = playing_source(core)
-    core.virtuals.get_or_raise(BIRD).clear_effect()
+    core.virtuals.clear_effect(BIRD)
     effect = listening_effect(core, restarted)
     play_a_block(restarted)
     assert bands_after_the_change == bands_read(restarted, effect)

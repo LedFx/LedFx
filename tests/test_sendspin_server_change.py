@@ -14,6 +14,7 @@ from unittest.mock import MagicMock
 
 import pytest
 
+from ledfx import audio_devices
 from ledfx.api.audio_devices import AudioDevicesEndpoint
 from ledfx.api.sendspin_server import SendspinServerEndpoint
 from ledfx.api.sendspin_servers import SendspinServersEndpoint
@@ -75,7 +76,7 @@ def streams(monkeypatch: pytest.MonkeyPatch) -> Iterator[MagicMock]:
     monkeypatch.setattr("ledfx.sendspin.stream.SendspinAudioStream", opened)
     monkeypatch.setattr(audio_module, "sd", None)
     monkeypatch.setattr(audio_module, "_load_sounddevice", no_portaudio)
-    monkeypatch.setattr(AudioInputSource, "_portaudio_devices", PortAudioDevices())
+    monkeypatch.setattr(audio_devices, "_portaudio_devices", PortAudioDevices())
     no_stream_is_open(monkeypatch)
     saved_servers = dict(SENDSPIN_SERVERS)
     yield opened
@@ -478,7 +479,7 @@ def listening_to(streams: MagicMock, server_id: str, *, always_on: bool) -> Magi
     """A core that has local inputs too and listens to this server."""
     core = make_core(always_on=False)
     core.sendspin_servers = SendspinServers(core)
-    index = AudioInputSource.get_device_index_by_name(f"SENDSPIN: {server_id}")
+    index = audio_devices.get_device_index_by_name(f"SENDSPIN: {server_id}")
     core.audio_service.select_device(index)
     core.config.sendspin_always_on = always_on
     core.audio_service.subscribe(an_effect_callback)
@@ -554,7 +555,7 @@ async def test_the_chosen_server_removed_while_it_plays_stays_the_choice(
     assert status.missing is not None
     assert status.missing.full_name == "SENDSPIN: living-room"
     assert status.chosen_id == status.missing.id
-    default = AudioInputSource.default_device_index()
+    default = audio_devices.default_device_index()
     assert await shown_by_v1(core) == (default, "SENDSPIN: living-room")
 
 

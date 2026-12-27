@@ -2,8 +2,10 @@
 import { readStored, store } from '$lib/stored';
 
 const PAUSED = 'ledfx-ui:previews-paused';
-const CRASH_REPORTS_CLOSED = 'ledfx-ui:crash-reports-closed';
+const QUESTIONS_CLOSED = 'ledfx-ui:questions-closed';
 const FIRST_STEPS_CLOSED = 'ledfx-ui:first-steps-closed';
+const CLOSED_UPDATE = 'ledfx-ui:closed-update';
+const READ_INSTALL = 'ledfx-ui:read-install';
 
 class Preferences {
 	/** Effects can flash. Whoever asked their system for less motion starts with still pictures. */
@@ -16,12 +18,12 @@ class Preferences {
 		write(PAUSED, this.previewsPaused);
 	}
 
-	/** The question about crash reports was closed without an answer. */
-	crashReportsClosed = $state(read(CRASH_REPORTS_CLOSED) ?? false);
+	/** The first questions were closed without an answer. */
+	questionsClosed = $state(read(QUESTIONS_CLOSED) ?? false);
 
-	closeCrashReports(): void {
-		this.crashReportsClosed = true;
-		write(CRASH_REPORTS_CLOSED, true);
+	closeQuestions(): void {
+		this.questionsClosed = true;
+		write(QUESTIONS_CLOSED, true);
 	}
 
 	firstStepsClosed = $state(read(FIRST_STEPS_CLOSED) ?? false);
@@ -29,6 +31,22 @@ class Preferences {
 	closeFirstSteps(): void {
 		this.firstStepsClosed = true;
 		write(FIRST_STEPS_CLOSED, true);
+	}
+
+	/** The newer version that somebody has seen, and wants no box about. */
+	closedUpdate = $state(readStored(CLOSED_UPDATE));
+
+	closeUpdate(version: string): void {
+		this.closedUpdate = version;
+		store(CLOSED_UPDATE, version);
+	}
+
+	/** When the update began of which somebody has read how it went. */
+	readInstall = $state(readStored(READ_INSTALL));
+
+	markInstallRead(startedAt: string): void {
+		this.readInstall = startedAt;
+		store(READ_INSTALL, startedAt);
 	}
 }
 

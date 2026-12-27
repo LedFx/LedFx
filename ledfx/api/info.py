@@ -38,7 +38,8 @@ class InfoEndpoint(RestEndpoint):
             web.Response: The response containing the controller information.
         """
         silence_scene = getattr(self._ledfx, "silence_scene", None)
-        config_error = self._ledfx.config_store.error
+        store = self._ledfx.config_store
+        config_error = store.error or store.not_saved
         response = {
             "url": self._ledfx.http.base_url,
             "name": "LedFx Controller",

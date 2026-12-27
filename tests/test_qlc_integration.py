@@ -1,7 +1,6 @@
 """QLC+ integration connection lifecycle, with aiohttp mocked out."""
 
 import asyncio
-from collections.abc import Callable
 from ipaddress import IPv4Address
 from unittest.mock import AsyncMock, MagicMock, patch
 
@@ -18,6 +17,7 @@ from tests.test_utilities.fake_ledfx import fake_ledfx
 from tests.test_utilities.ports import port_of_its_own
 from tests.test_utilities.recorded_troubles import RecordedTroubles
 from tests.test_utilities.stand_in_qlc import ConsoleAnswer, StandInQlc
+from tests.test_utilities.waiting import until
 
 
 def make_qlc() -> QLC:
@@ -37,12 +37,6 @@ def qlc_integration(port: int) -> QLC:
 def websocket_client() -> QLCWebsocketClient:
     domain = "127.0.0.1:9999"
     return QLCWebsocketClient(domain, AsyncMock(return_value=domain))
-
-
-async def until(condition: Callable[[], bool]) -> None:
-    async with asyncio.timeout(5):
-        while not condition():
-            await asyncio.sleep(0.01)
 
 
 @pytest.fixture

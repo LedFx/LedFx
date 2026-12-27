@@ -26,16 +26,19 @@ from enum import IntEnum
 HEADER = struct.Struct("<HHHiiiiI")
 HEADER_SIZE = HEADER.size  # 26
 
-# The highest sample rate of any sound card or codec LedFx knows of.
+# From telephone sound to the highest rate of any sound card or codec LedFx knows of.
+# snapserver itself takes any number.
+MIN_SAMPLE_RATE = 8_000
 MAX_SAMPLE_RATE = 384_000
 
 # Protocol version advertised in Hello, matching snapclient 0.27+
 SNAPSTREAM_PROTOCOL_VERSION = 2
 
-# Hard upper bound on a single payload.  Real messages are a few KB at most;
-# anything larger means we are out of sync with the stream or talking to
-# something that is not a snapserver.
-MAX_PAYLOAD_SIZE = 16 * 1024 * 1024
+# Hard upper bound on a single payload, the same as snapclient's (max_size in
+# common/message/message.hpp).  Real messages are a few KB at most; anything
+# larger means we are out of sync with the stream or talking to something that
+# is not a snapserver.
+MAX_PAYLOAD_SIZE = 1_000_000
 
 _U32 = struct.Struct("<I")
 _TV = struct.Struct("<ii")
@@ -75,7 +78,7 @@ class PcmFormat:
     def __post_init__(self) -> None:
         if not self.sample_rate or not self.channels:
             raise ProtocolError("the header names no sample rate or no channels")
-        if self.sample_rate > MAX_SAMPLE_RATE:
+        if not MIN_SAMPLE_RATE <= self.sample_rate <= MAX_SAMPLE_RATE:
             raise ProtocolError(f"the header names a rate of {self.sample_rate} Hz")
 
 

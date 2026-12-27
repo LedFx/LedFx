@@ -25,6 +25,9 @@ _LOGGER = logging.getLogger(__name__)
 
 # A server that is stopping can look like an old one, but not twice in a row.
 _ATTEMPTS_BEFORE_TOO_OLD = 2
+# aiosendspin gives the server as long to set up the connection, but waits 5 minutes
+# for one that takes the call and says nothing.
+_CONNECT_TIMEOUT_SECONDS = 30.0
 
 
 class ServerTooOldError(ConnectionError):
@@ -64,8 +67,11 @@ class SendspinConnection:
         client.add_group_update_listener(lambda _group: self._group_told.set())
 
     async def open(self, server_url: str) -> None:
+        """Returns once the server has let LedFx in. That needs nobody to confirm
+        anything: a server that asks its user first lets LedFx in without a sound."""
         try:
-            await self._client.connect(server_url)
+            async with asyncio.timeout(_CONNECT_TIMEOUT_SECONDS):
+                await self._client.connect(server_url)
         except HandshakeAbortedError as error:
             refused = isinstance(error, InitRejectedError)
             timed_out = isinstance(error.__cause__, TimeoutError)

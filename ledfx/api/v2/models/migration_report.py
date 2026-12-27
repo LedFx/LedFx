@@ -109,6 +109,10 @@ class RemovedReference(BaseModel):
             "song_moments_start_again: scenes that were chosen for moments of songs "
             "did nothing, as the Spotify integration is switched off or gone. They can "
             "start now, whatever plays the song. "
+            "too_many_leds_for_hyperhdr: HyperHDR can't take as many. The light has the "
+            "format DNRGB now. "
+            "dark_when_a_light_stops: the setting flush_on_deactivate was off, and is on "
+            "now. "
             "A later version can have more codes: "
             "show the reason for one you don't know."
         )

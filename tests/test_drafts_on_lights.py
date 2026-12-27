@@ -237,16 +237,16 @@ def test_a_failed_draft_on_a_light_without_an_effect_is_black(
 
 
 def test_a_transition_does_not_wait_under_the_draft(core: MagicMock) -> None:
-    """It counts the frames of the light's effect."""
+    """Its last frame would be drawn when the draft is gone."""
     _set_transition(core.virtuals.get_or_raise(BIRD), 5)
     _green(core)
     core.virtuals.set_effect(BIRD, "rainbow", cfg({}))
-    assert core.virtuals.get_or_raise(BIRD)._transition_effect is not None
+    assert core.virtuals.get_or_raise(BIRD).leaving_effect is not None
     light = _Light(core, BIRD)
-    assert light.virtual._transition_effect is None
+    assert light.virtual.leaving_effect is None
     with core.events.automated():
         _green(core)
-    assert light.virtual._transition_effect is None
+    assert light.virtual.leaving_effect is None
     core.virtuals.end_draft(BIRD, light.draft)
     assert _next_color(light.virtual) == GREEN
 

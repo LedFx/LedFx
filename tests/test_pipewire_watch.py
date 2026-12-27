@@ -8,7 +8,7 @@ import logging
 import os
 import socket
 import sys
-from collections.abc import AsyncIterator, Callable
+from collections.abc import AsyncIterator
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -27,6 +27,7 @@ from tests.test_utilities.fake_portaudio import (
     portaudio,
 )
 from tests.test_utilities.refusals import Refusals
+from tests.test_utilities.waiting import until
 
 __all__ = ["portaudio"]  # a fixture
 
@@ -68,12 +69,6 @@ class StandInPipeWire:
         self.drop_clients()
         if os.path.exists(self.path):
             os.unlink(self.path)
-
-
-async def until(condition: Callable[[], object]) -> None:
-    async with asyncio.timeout(5):
-        while not condition():
-            await asyncio.sleep(0.005)
 
 
 @pytest.fixture(autouse=True)

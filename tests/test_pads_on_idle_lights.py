@@ -118,7 +118,6 @@ def _draft(core: MagicMock) -> BuiltEffect:
 
 def _finish_clearing(virtual: Virtual) -> None:
     """The fake loop calls nothing later."""
-    virtual.flush_pending_clear_frame()
     virtual._ledfx.virtuals._pause_after_fade(virtual)
 
 

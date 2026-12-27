@@ -57,7 +57,7 @@ Don't open the port to the internet. LedFx has no login: see [Security](../secur
 
 Start with [It doesn't light up](../guide/add_a_light.md#it-doesnt-light-up). If that doesn't help:
 
-- Is **Send to the lights** on, in the settings? With it off, LedFx sends to none of them.
+- Is **Send to the lights** on, in the settings? With it off, LedFx sends no pictures, and the lights stay dark or show something else.
 - Does no light work from a Mac? Open **System Settings**, **Privacy & Security**, **Local
   Network**, and [turn LedFx on](https://support.apple.com/guide/mac-help/mchla4f49138/mac).
 
@@ -115,6 +115,16 @@ If you have an export, or a [copy that LedFx made](#copies-that-ledfx-makes):
 If you have none, stop LedFx, and open `config.json` in a text editor. The page names the line with
 the mistake. If you can't mend it, press **Start over…** under **Backup**.
 
+### "LedFx can't save your changes"
+
+LedFx's page says this at the top while LedFx can't write its file `config.json`. The lights work on, but
+what you change now is lost if LedFx stops. LedFx tries again every few seconds, and the message goes
+away once your changes are saved.
+
+- If the disk is full, make some room.
+- If not, look in the [log](#where-ledfx-keeps-its-files) for `Failed to save config.json`: the reason
+  is behind it. After `Permission denied`, allow LedFx to write in its folder.
+
 ### LedFx stops as soon as an effect starts
 
 Start LedFx once with this option. It switches off the effects of all lights, and keeps their settings:
@@ -148,12 +158,15 @@ is the reason.
 An older LedFx can't use all that a newer one saves. Without these steps, some of your lights stay
 dark. You lose what you changed since the update.
 
-1. Stop LedFx, and install the older version.
+1. Stop LedFx, and install the older version. On Windows, to go back to 2.2.1 or older, first uninstall
+   LedFx in Windows' settings, under **Apps**, or you have both. With the zip, delete its folder instead,
+   unless you keep your settings in it. Otherwise your settings stay.
 2. In [LedFx's folder](#where-ledfx-keeps-its-files), look for a file that starts with
    `config_backup_VERSION`. If there is none, the update didn't change the format: leave
    `config.json` as it is, and go to step 5.
 3. Give `config.json` another name, to keep it.
-4. Copy the newest `config_backup_VERSION` file, and name the copy `config.json`.
+4. Each `config_backup_VERSION` file has its day in its name. Look for the day on which you first started the
+   newer version. If there is none, take the last one before it. Copy it, and name the copy `config.json`.
 5. Start LedFx.
 
 If you use Home Assistant, delete LedFx's lights there. The old LedFx adds its own again.
@@ -203,6 +216,9 @@ If you start LedFx with `-c`, it uses the folder that you name there.
 | `config_backup_….json` | [Copies](#copies-that-ledfx-makes) of it |
 | `ledfx.log` | What LedFx did. Older ones end in `.1` to `.5` |
 | `assets` | [Pictures](../settings/asset_workflow.md) that you added |
+
+On Windows, the program itself is in `%LocalAppData%\LedFx` if you used the setup. An update replaces what is
+in there, so keep nothing of your own in it.
 
 :::{warning}
 Don't delete the folder to start over. Your pictures go with it, and so does LedFx itself if you installed it

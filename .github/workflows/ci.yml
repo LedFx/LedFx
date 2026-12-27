@@ -2,7 +2,8 @@ name: CI
 
 on:
   pull_request:
-    # The default ones, and ready_for_review for the release PR (see plan).
+    # The default ones, and ready_for_review, with which the release PR's run
+    # starts (see plan).
     types: [opened, synchronize, reopened, ready_for_review]
   merge_group: # an entry of main's merge queue (see plan)
   push:
@@ -18,14 +19,11 @@ concurrency:
   # A new run takes the place of one that waits in its group. Each entry of the
   # merge queue has a branch, and so a group, of its own. The nightly run
   # and a manual run have groups of their own, so merges to main leave them
-  # alone. So does a PR other than the release PR that is marked ready for
-  # review: it runs nothing (see plan), and must not cancel its CI run.
+  # alone.
   group: >-
     ${{ github.workflow }}-${{ github.ref }}${{
     (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
-    && format('-{0}', github.event_name)
-    || github.event.action == 'ready_for_review'
-    && !startsWith(github.head_ref, 'release-please--') && '-ready' || '' }}
+    && format('-{0}', github.event_name) || '' }}
   # Never cancel main or tag runs: they publish.
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
@@ -72,14 +70,14 @@ jobs:
   # release-please pushes to its release PR after every merge too. While that
   # PR is a draft, nothing runs for it, and "CI passed" isn't reported (see
   # ci-passed). Marking it ready for review starts the whole run. Other PRs
-  # run as drafts too, and marking one ready starts nothing.
+  # run as drafts too, and again when they are marked ready. GitHub looks for a
+  # required check only in the newest run of a workflow on the commit, so a run
+  # that left "CI passed" out for them would block a PR that is all green.
   plan:
     name: Plan
     if: >-
-      startsWith(github.head_ref, 'release-please--')
-      && !github.event.pull_request.draft
-      || !startsWith(github.head_ref, 'release-please--')
-      && github.event.action != 'ready_for_review'
+      !startsWith(github.head_ref, 'release-please--')
+      || !github.event.pull_request.draft
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -194,19 +192,19 @@ jobs:
             fi
             # here-string, not a pipe: grep -q exiting early + pipefail would read as "no match"
             # docs/**/*.py is type-checked by the Pyrefly lint hook, so it counts as code.
-            grep -qvE '^(frontend|docs|ledfx_frontend)/' <<< "$files" \
+            grep -qv '^docs/' <<< "$files" \
               || grep -qE '^docs/.*\.py$' <<< "$files" || code=false
             # A change to this workflow runs all of it.
             if ! grep -qx '.github/workflows/ci.yml' <<< "$files"; then
               # Repo metadata (other workflows, bot and editor config, top-level
               # prose) is checked by lint (actionlint, zizmor); nothing to test.
-              meta='^(frontend/|docs/|ledfx_frontend/|ui/|\.github/|\.vscode/|renovate\.json$|release-please-config\.json$|\.release-please-manifest\.json$|\.readthedocs\.yml$|\.gitignore$|\.git-blame-ignore-revs$|[^/]+\.(md|rst|txt)$)'
+              meta='^(docs/|ui/|\.github/|\.vscode/|renovate\.json$|release-please-config\.json$|\.release-please-manifest\.json$|\.readthedocs\.yml$|\.gitignore$|\.git-blame-ignore-revs$|[^/]+\.(md|rst|txt)$)'
               grep -qvE "$meta" <<< "$files" || tests=false
               # pyproject.toml and uv.lock: also what every Python has to install.
               deps='^(pyproject\.toml|uv\.lock)$'
               # Every change to the core could break the UI, but that would be
               # nearly every PR: here only what the UI is made from. The merge queue always.
-              grep -qE '^((ui|openapi|ledfx/api|ledfx_assets)/|(ledfx/web_pages\.py|AUTHORS\.rst)$)' <<< "$files" || ui=false
+              grep -qE '^((ui|openapi|ledfx/api|ledfx_assets)/|(ledfx/web_page\.py|AUTHORS\.rst)$)' <<< "$files" || ui=false
               packaging="$deps"'|^(hiddenimports\.py|[^/]+\.spec|\.dockerignore|ledfx/__main__\.py)$|^(installer|ledfx_docker|loopback)/|^\.github/scripts/check_install\.sh$'
               if [ -n "$all_files" ] && [[ "$BASE_REF" != release/* ]]; then
                 grep -qE "$packaging" <<< "$all_files" || build=false
@@ -231,7 +229,7 @@ jobs:
                 pythons='["3.11.1", "3.15"]'
               else
                 # The scripts that only smoke-windows runs: nothing else tests them.
-                ! grep -qE '^\.github/scripts/(check_setup\.ps1|check_loopback\.py)$' <<< "$all_files" || windows_checks=true
+                ! grep -qE '^\.github/scripts/(check_(setup|move)\.ps1|check_loopback\.py)$' <<< "$all_files" || windows_checks=true
                 if [ "$BASE_REF" != main ]; then
                   code=true tests=true platform=true
                 fi
@@ -286,6 +284,16 @@ jobs:
             echo "pythons=$pythons"
             echo "windows_pythons=$windows_pythons"
           } >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        if: steps.plan.outputs.release == 'true'
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+          path: tagged
+      - name: Check that the tag's commit was merged, or is a candidate of main
+        if: steps.plan.outputs.release == 'true'
+        working-directory: tagged
+        run: python3 .github/scripts/release_commit.py "$GITHUB_REF_NAME"
 
   # Fast lint gate before any build/test spend. Runs the same prek hook set
   # contributors see locally (`uv run prek run --all-files`), so CI cannot
@@ -726,9 +734,26 @@ jobs:
           binaries=dist/LedFx/_internal/_sounddevice_data/portaudio-binaries
           test -f "$binaries/libportaudio64bit.dll"
           cp portaudio.dll "$binaries/libportaudio64bit.dll"
-      - name: Build uninstaller
-        run: cd installer && makensis //DUNINSTALLER ledfx.nsi
-      - name: Build installer # ledfx.nsi packs dist\LedFx, so package after this
+      # vpk is the part of Velopack that packs. The setup goes into ours.
+      - name: Pack LedFx with Velopack
+        run: |
+          velopack=$(uv pip show --python .venv velopack 2>/dev/null | sed -n 's/^Version: //p')
+          dotnet tool install vpk --version "$velopack" --tool-path "$RUNNER_TEMP/vpk"
+          packed=$(uv run --no-sync python -c "from ledfx.update_list import velopack_version; print(velopack_version('$VERSION'), end='')")
+          echo "VELOPACK_VERSION=$packed" >> "$GITHUB_ENV"
+          "$RUNNER_TEMP/vpk/vpk" pack --runtime win-x64 --packId LedFx --packTitle LedFx --packAuthors LedFx \
+            --packVersion "$packed" --packDir dist/LedFx --mainExe LedFx.exe \
+            --icon installer/icons/install_icon.ico --delta None --noPortable \
+            --outputDir dist/velopack
+      # A candidate is 3.0.0-rc.1 for Velopack, and 3.0.0rc1 in the names of our files.
+      - name: Put the update aside
+        run: |
+          packed="LedFx-$VELOPACK_VERSION-full.nupkg" ours="LedFx-$VERSION-full.nupkg"
+          mkdir windows-update
+          cp "dist/velopack/$packed" "windows-update/$ours"
+          sed "s/$packed/$ours/g" dist/velopack/releases.win.json > windows-update/releases.win.json
+          uv run --no-sync python -c "from ledfx.update_list import package_in; print(package_in(open('windows-update/releases.win.json', 'rb').read(), '$VERSION'))"
+      - name: Build installer
         run: cd installer && makensis ledfx.nsi
       - name: Package release archives
         run: |
@@ -740,6 +765,13 @@ jobs:
         with:
           name: release-win-x64
           path: LedFx-${{ env.VERSION }}-win-x64*.zip
+          if-no-files-found: error
+          compression-level: 0
+      # Not "release-": publish-release takes those, and refuses a file that it doesn't know.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: windows-update
+          path: windows-update/
           if-no-files-found: error
           compression-level: 0
 
@@ -792,9 +824,10 @@ jobs:
       - name: Package release archive
         run: |
           chmod +x dist/LedFx/Contents/MacOS/LedFx
-          mv dist/LedFx "dist/LedFx-$VERSION.app"
-          xattr -cr "dist/LedFx-$VERSION.app"
-          tar -C dist -czf "LedFx-$VERSION-$SUFFIX.tar.gz" "LedFx-$VERSION.app"
+          # Without the version, so that a new release takes the old one's place
+          mv dist/LedFx dist/LedFx.app
+          xattr -cr dist/LedFx.app
+          tar -C dist -czf "LedFx-$VERSION-$SUFFIX.tar.gz" LedFx.app
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: release-${{ matrix.suffix }}
@@ -808,7 +841,7 @@ jobs:
     name: Smoke test frozen build (Windows)
     needs: [plan, lint, frozen-windows]
     runs-on: windows-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     env:
       VERSION: ${{ needs.plan.outputs.version }}
     defaults:
@@ -824,6 +857,7 @@ jobs:
         run: |
           7z x "LedFx-$VERSION-win-x64.zip"
           "LedFx-$VERSION/LedFx.exe" -vv --ci-smoke-test --offline
+          test ! -e "LedFx-$VERSION/sq.version" # what makes it an installed one
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
@@ -846,26 +880,45 @@ jobs:
         with:
           path: portaudio.dll # the same path as in the build, or it isn't found
           key: ${{ needs.frozen-windows.outputs.portaudio-key }}
+      - name: Move from a LedFx of before 3.0.0
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          7z x "LedFx-$env:VERSION-win-x64-setup.zip"
+          source/.github/scripts/check_move.ps1 "LedFx-$env:VERSION-setup.exe"
       # //S: Git Bash would rewrite /S as a path. The second install runs over
       # a running LedFx, which the installer must close rather than half-replace.
-      - name: Install, then upgrade over a running LedFx
+      # That one says that it is newer: an older setup over it is the way back.
+      - name: Install, then again over a running LedFx
         run: |
-          7z x "LedFx-$VERSION-win-x64-setup.zip"
-          dir="/c/Program Files/LedFx"
+          dir="$(cygpath "$LOCALAPPDATA")/LedFx/current"
           "./LedFx-$VERSION-setup.exe" //S
           "$dir/LedFx.exe" -vv --ci-smoke-test --offline
           "$dir/LedFx.exe" --offline > ledfx-running.log 2>&1 &
           pid=$!
           sleep 20
           kill -0 "$pid" || { echo "::error::LedFx exited before the upgrade"; cat ledfx-running.log; exit 1; }
+          sed -i 's|<version>[^<]*|<version>99.0.0|' "$dir/sq.version"
           "./LedFx-$VERSION-setup.exe" //S
+          grep -F "<version>${VERSION/rc/-rc.}<" "$dir/sq.version"
           "$dir/LedFx.exe" -vv --ci-smoke-test --offline
+      - name: LedFx starts without its updater
+        run: |
+          dir="$(cygpath "$LOCALAPPDATA")/LedFx/current"
+          mv "$dir/_internal/velopack" velopack
+          "$dir/LedFx.exe" --offline &
+          curl -sS --retry 60 --retry-delay 1 --retry-connrefused http://127.0.0.1:8888/api/info
+          taskkill //F //IM LedFx.exe
+          grep "LedFx can't update itself" "$(cygpath "$APPDATA")/.ledfx/"*.log
+          mv velopack "$dir/_internal/"
       - name: Check what Windows shows about the files
         shell: pwsh
         env:
           RELEASE: ${{ needs.plan.outputs.release }}
         run: |
-          $shown = @("C:\Program Files\LedFx\LedFx.exe", "C:\Program Files\LedFx\uninst.exe", ".\LedFx-$env:VERSION-setup.exe") |
+          $dir = "$env:LOCALAPPDATA\LedFx"
+          $shown = @("$dir\LedFx.exe", "$dir\current\LedFx.exe", ".\LedFx-$env:VERSION-setup.exe") |
             ForEach-Object { (Get-Item $_).VersionInfo }
           $shown | Format-List FileName, FileDescription, ProductName, ProductVersion, FileVersion, CompanyName
           $versions = @($shown.ProductVersion | Sort-Object -Unique)
@@ -874,15 +927,16 @@ jobs:
           if (@($shown | Where-Object ProductName -ne "LedFx")) { throw "Wrong product name" }
       - name: Click through the setup, and check the answer about crash reports
         shell: pwsh
-        run: source/.github/scripts/check_setup.ps1 "LedFx-$env:VERSION-setup.exe"
-      # _?= makes the uninstaller run in place, so -Wait waits for it. It must be
-      # last and unquoted, which Git Bash can't pass.
+        run: source/.github/scripts/check_setup.ps1 "LedFx-$env:VERSION-setup.exe" (Resolve-Path old-2.2.1/*.exe)
       - name: Uninstall
         shell: pwsh
         run: |
-          $dir = "C:\Program Files\LedFx"
-          $p = Start-Process -Wait -PassThru "$dir\uninst.exe" -ArgumentList "/S _?=$dir"
-          if ($p.ExitCode -ne 0 -or (Test-Path "$dir\_internal") -or (Test-Path "$dir\LedFx.exe")) { exit 1 }
+          $key = "HKCU:\Software\Microsoft\Windows\CurrentVersion"
+          Set-ItemProperty "$key\Run" LedFx "`"$env:LOCALAPPDATA\LedFx\current\LedFx.exe`""
+          cmd /c (Get-ItemProperty "$key\Uninstall\LedFx").QuietUninstallString
+          if (Test-Path "$env:LOCALAPPDATA\LedFx\current") { throw "LedFx is still there" }
+          if ((Get-ItemProperty "$key\Run").LedFx) { throw "Windows still starts it on login" }
+          if (-not (Test-Path "$env:APPDATA\.ledfx\config.json")) { throw "The settings are gone" }
 
   smoke-macos:
     name: Smoke test frozen build (macOS ${{ matrix.suffix }})
@@ -903,7 +957,9 @@ jobs:
       - name: Run LedFx
         run: |
           tar -xzf "LedFx-$VERSION-$SUFFIX.tar.gz"
-          "./LedFx-$VERSION.app/Contents/MacOS/LedFx" -vv --ci-smoke-test --offline
+          # macOS calls a download "damaged" if this fails
+          codesign --verify --deep --strict LedFx.app
+          ./LedFx.app/Contents/MacOS/LedFx -vv --ci-smoke-test --offline
 
   package:
     name: Build Python package
@@ -1192,6 +1248,59 @@ jobs:
               "$image:edge-amd64-$GITHUB_SHA" "$image:edge-arm64-$GITHUB_SHA"
           done
 
+  # What publish-release does with the update of the Windows app, on the same kind of
+  # machine, but with a key that is made here and thrown away. Then LedFx checks it.
+  try-signing:
+    name: Sign the update with a throwaway key
+    needs: [plan, lint, frozen-windows]
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    env:
+      VERSION: ${{ needs.plan.outputs.version }}
+    steps:
+      - &download-update
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: windows-update
+          path: windows-update/
+      - &checkout-release-tools
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            .github
+            pyproject.toml
+            ledfx/update_list.py
+            ledfx/update_source.json
+          sparse-checkout-cone-mode: false
+          path: release-tools
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          path: source
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: false
+      - name: Make a key, and let LedFx know it
+        run: |
+          uv run source/tools/new_update_key.py trial "$RUNNER_TEMP/trial.pem" --spare > /dev/null
+          key="{$(cat "$RUNNER_TEMP/trial.public.txt")}"
+          for checkout in release-tools source; do
+            jq --argjson key "$key" '.keys = $key' "$checkout/ledfx/update_source.json" > "$RUNNER_TEMP/source.json"
+            cp "$RUNNER_TEMP/source.json" "$checkout/ledfx/update_source.json"
+          done
+          # The log shows what is in GITHUB_ENV. GitHub hides a text line by line.
+          sed 's/^/::add-mask::/' "$RUNNER_TEMP/trial.pem"
+          { echo "UPDATE_SIGNING_KEY<<end"; cat "$RUNNER_TEMP/trial.pem"; echo end; } >> "$GITHUB_ENV"
+      - name: Sign the update
+        run: &sign-update |
+          python3 release-tools/.github/ci_scripts/sign_update.py "$VERSION" windows-update/releases.win.json windows-update
+          mkdir -p release-assets
+          mv -- windows-update/LedFx-*-full.nupkg windows-update/LedFx-*-update.json release-assets/
+      - name: LedFx takes the update
+        working-directory: source
+        run: uv run --locked python .github/scripts/check_signed_update.py "$VERSION" ../release-assets
+
   # The one check branch protection requires. Every build/test job belongs in
   # needs and in the first step's list of what the plan runs; its name must
   # never change. But GitHub takes a skipped check for a passed one, so where
@@ -1210,6 +1319,7 @@ jobs:
       - test-windows
       - test-macos
       - frozen-windows
+      - try-signing
       - frozen-macos
       - smoke-windows
       - smoke-macos
@@ -1250,6 +1360,7 @@ jobs:
               "test-windows": on("platform"),
               "test-macos": (on("platform") and on("macos")),
               "frozen-windows": on("windows_build"),
+              "try-signing": on("windows_build"),
               "smoke-windows": on("windows_build"),
               "frozen-macos": (on("build") and on("macos")),
               "smoke-macos": (on("build") and on("macos")),
@@ -1309,7 +1420,7 @@ jobs:
       needs.plan.outputs.release == 'true' && github.repository == 'LedFx/LedFx' &&
       github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
     environment: production
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04 # its OpenSSL signs with ML-DSA
     timeout-minutes: 30
     concurrency:
       group: release-publication
@@ -1335,21 +1446,22 @@ jobs:
           pattern: docker-*
           merge-multiple: true
           path: docker-digests/
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          persist-credentials: false
-          sparse-checkout: |
-            .github
-            pyproject.toml
-          sparse-checkout-cone-mode: false
-          path: release-tools
+      - *download-update
+      - *checkout-release-tools
+      # The only step that gets the key. Nobody else's action has run before it, and it
+      # installs nothing. Without a signature nothing is published.
+      - name: Sign the update
+        env:
+          UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
+          VERSION: ${{ needs.plan.outputs.version }}
+        run: *sign-update
       # Before "prepare", which freezes the files of the release
-      - name: Write the checksums of the archives
+      - name: Write the checksums of the files
         working-directory: release-assets
         env:
           CHECKSUMS: LedFx-${{ needs.plan.outputs.version }}-SHA256SUMS.txt
         run: |
-          sha256sum -- LedFx-*.zip LedFx-*.tar.gz > "$RUNNER_TEMP/$CHECKSUMS"
+          sha256sum -- LedFx-*.zip LedFx-*.tar.gz LedFx-*.nupkg LedFx-*-update.json > "$RUNNER_TEMP/$CHECKSUMS"
           mv "$RUNNER_TEMP/$CHECKSUMS" .
       - name: Mint the publication token
         id: release-token
@@ -1365,7 +1477,7 @@ jobs:
         id: prepare
         env:
           GH_TOKEN: ${{ steps.release-token.outputs.token }}
-        uses: LedFx/release-ci/actions/release@f95668c5d2394bf64c8084575a1596527c96ac23 # v0.4.4
+        uses: LedFx/release-ci/actions/release@5c45af336e5867d40861de082120703d40c416a1 # v0.5.0
         with:
           phase: prepare
           project: release-tools
@@ -1387,7 +1499,7 @@ jobs:
         id: upload
         env:
           GH_TOKEN: ${{ steps.release-token.outputs.token }}
-        uses: LedFx/release-ci/actions/release@f95668c5d2394bf64c8084575a1596527c96ac23 # v0.4.4
+        uses: LedFx/release-ci/actions/release@5c45af336e5867d40861de082120703d40c416a1 # v0.5.0
         with:
           phase: check-upload
           project: release-tools
@@ -1420,7 +1532,7 @@ jobs:
         id: promote
         env:
           GH_TOKEN: ${{ steps.release-token.outputs.token }}
-        uses: LedFx/release-ci/actions/release@f95668c5d2394bf64c8084575a1596527c96ac23 # v0.4.4
+        uses: LedFx/release-ci/actions/release@5c45af336e5867d40861de082120703d40c416a1 # v0.5.0
         with:
           phase: promote
           project: release-tools
@@ -1461,7 +1573,7 @@ jobs:
       - name: Verify provenance and publish the GitHub draft
         env:
           GH_TOKEN: ${{ steps.release-token.outputs.token }}
-        uses: LedFx/release-ci/actions/release@f95668c5d2394bf64c8084575a1596527c96ac23 # v0.4.4
+        uses: LedFx/release-ci/actions/release@5c45af336e5867d40861de082120703d40c416a1 # v0.5.0
         with:
           phase: finalize
           project: release-tools

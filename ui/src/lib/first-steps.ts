@@ -3,7 +3,7 @@ import { m } from '$lib/paraglide/messages.js';
 import type { Address } from '$lib/router.svelte';
 import type { LedFx } from '$lib/state/ledfx.svelte';
 import { isReal } from './on-screen';
-import { inWords } from '$lib/text';
+import { firstNames } from '$lib/text';
 
 /** One is chosen, is there, and can be listened to. */
 export const hasInput = ({ audio }: LedFx): boolean =>
@@ -14,10 +14,8 @@ export const hasEffect = ({ virtuals }: LedFx) => virtuals.some(({ effect }) => 
 const MOST = 2;
 function foundOnes({ offers }: LedFx): string | undefined {
 	if (offers.length === 0) return undefined;
-	const rest = offers.length - MOST;
-	const names = offers.slice(0, MOST).map(({ name }) => m.shared_quoted({ name }));
-	if (rest > 0) names.push(m.shared_and_more({ count: rest }));
-	return m.first_steps_device_found({ names: inWords(names) });
+	const names = offers.map(({ name }) => name);
+	return m.first_steps_device_found({ names: firstNames(names, MOST) });
 }
 
 export interface Step {

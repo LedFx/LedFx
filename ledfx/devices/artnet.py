@@ -139,7 +139,6 @@ class ArtNetDevice(NativePacketDevice[ArtNetSender]):
 
     def __init__(self, context: DeviceContext, config: Config) -> None:
         super().__init__(context, config)
-        self._device_type = "ArtNet"
         self._validate_configuration()
 
     @override

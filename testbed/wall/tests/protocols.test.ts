@@ -157,6 +157,21 @@ test('WLED UDP: each way to say it', () => {
 	]); // DNRGB
 });
 
+test('WLED UDP: it reads 1460 bytes of a packet, and no part of a pixel', () => {
+	const shown = (start: number[], size: number, pixels: number) => {
+		const { colors, malformed } = after(
+			each(wledUdp),
+			Buffer.from([...start, ...Array<number>(pixels * size).fill(255)])
+		);
+		assert.equal(malformed, 0);
+		return colors?.length;
+	};
+	assert.equal(shown([2, 2], 3, 490), 486); // DRGB
+	assert.equal(shown([3, 2], 4, 367), 364); // DRGBW
+	assert.equal(shown([4, 2, ...u16(0)], 3, 489), 485); // DNRGB
+	assert.equal(shown([4, 2, ...u16(0)], 3, 485), 485);
+});
+
 /** An OSC message: its address, and numbers. The brackets make them lists. */
 function message(address: string, kinds: string, ...numbers: number[]): Buffer {
 	const padded = (text: string) =>

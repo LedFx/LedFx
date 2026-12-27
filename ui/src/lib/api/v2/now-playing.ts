@@ -60,7 +60,14 @@ export async function getNowPlaying(): Promise<NowPlaying> {
 	return readNowPlaying(await answer(v2.GET('/api/v2/now-playing')));
 }
 
-export function readNowPlaying({ source, track, artwork, config, actions, local_players }: Answer): NowPlaying {
+export function readNowPlaying({
+	source,
+	track,
+	artwork,
+	config,
+	actions,
+	local_players
+}: Answer): NowPlaying {
 	const known = [track?.title, track?.artist, track?.album].filter((text) => text) as string[];
 	const [title, ...about] = known;
 	return {

@@ -66,14 +66,15 @@ def test_sendspin_only_skips_working_portaudio_and_web_audio(tmp_path: Path) -> 
         import os
         import sys
         os.environ["LEDFX_SENDSPIN_ONLY"] = "1"
+        from ledfx import audio_devices
         from ledfx.effects import audio
 
-        audio.WEB_AUDIO_CLIENTS["browser-tab"] = None
-        audio.SENDSPIN_AVAILABLE = True
-        audio.SENDSPIN_SERVERS["test"] = {"server_url": "ws://test/sendspin"}
+        audio_devices.WEB_AUDIO_CLIENTS["browser-tab"] = None
+        audio_devices.SENDSPIN_AVAILABLE = True
+        audio_devices.SENDSPIN_SERVERS["test"] = {"server_url": "ws://test/sendspin"}
         assert audio._load_sounddevice() is None
         assert "sounddevice" not in sys.modules
-        assert audio.AudioInputSource.input_devices() == {0: "SENDSPIN: test"}
+        assert audio_devices.input_devices() == {0: "SENDSPIN: test"}
         """,
     )
 
@@ -82,18 +83,19 @@ def test_imports_and_lists_only_non_portaudio_sources(tmp_path: Path) -> None:
     out = run_with_stub(
         tmp_path,
         """
+        from ledfx import audio_devices
         from ledfx.effects import audio
         from ledfx.effects.audio import AudioInputSource
 
         assert audio.sd is None
         # The import counts as the first failed try.
         assert audio._portaudio_retry._not_before is not None
-        names = [h["name"] for h in AudioInputSource.query_hostapis()]
+        names = [h["name"] for h in audio_devices.query_hostapis()]
         assert names[0] == "WEB AUDIO", names
         assert set(names) <= {"WEB AUDIO", "SENDSPIN", "SNAPCAST"}, names
-        for device in AudioInputSource.query_devices():
+        for device in audio_devices.query_devices():
             assert names[device["hostapi"]] in {"WEB AUDIO", "SENDSPIN", "SNAPCAST"}
-        assert AudioInputSource.default_device_index() is None
+        assert audio_devices.default_device_index() is None
         print("ok")
         """,
     )
@@ -104,12 +106,13 @@ def test_default_device_is_first_valid_source(tmp_path: Path) -> None:
     out = run_with_stub(
         tmp_path,
         """
+        from ledfx import audio_devices
         from ledfx.api.websocket import WEB_AUDIO_CLIENTS
-        from ledfx.effects.audio import AudioInputSource
+        import ledfx.effects.audio  # noqa: F401
 
         WEB_AUDIO_CLIENTS["browser-tab"] = None
-        devices = AudioInputSource.query_devices()
-        index = AudioInputSource.default_device_index()
+        devices = audio_devices.query_devices()
+        index = audio_devices.default_device_index()
         assert index is not None, devices
         assert devices[index]["name"] == "browser-tab", devices
         print("ok")
@@ -125,6 +128,7 @@ def test_portaudio_is_tried_again_once_it_can_start(tmp_path: Path) -> None:
         import os
         import pathlib
 
+        from ledfx import audio_devices
         from ledfx.effects import audio
         from ledfx.effects.audio import AudioInputSource
 
@@ -136,7 +140,7 @@ def test_portaudio_is_tried_again_once_it_can_start(tmp_path: Path) -> None:
         assert audio._load_sounddevice() is None
         AudioInputSource.let_portaudio_try_again()
         assert audio._load_sounddevice() is audio.sd is not None
-        names = [h["name"] for h in AudioInputSource.query_hostapis()]
+        names = [h["name"] for h in audio_devices.query_hostapis()]
         assert names[:2] == ["Fake PortAudio", "WEB AUDIO"], names
         print("ok")
         """,

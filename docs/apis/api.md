@@ -56,6 +56,8 @@ LedFx makes the ids of what it stores: `vrt_7k2m9x4qwe` is a virtual,
 
 If LedFx can't read its `config.json`, it runs in safe mode. `config_error` in
 [/api/info](#apiinfo) then says why, and every change that would be saved fails.
+`config_error` also says it when LedFx can't write `config.json`. Changes work on then, and LedFx
+tries again every few seconds until they are saved.
 
 ## All routes
 
@@ -183,7 +185,7 @@ is `null` when none did. The changes themselves are in
 Looks for a newer release of LedFx. `payload.reason` has the outcome. If there is one,
 it is `"New LedFx version is available"` and the answer has `data`, with
 `latest_version`, `release_age` in days and `release_url`. It looks for nothing when
-LedFx isn't a release, runs with `--offline`, or has the look for updates turned off.
+LedFx isn't a release, runs with `--offline`, or nobody has turned the look for updates on.
 
 ## /api/migration_report
 

@@ -109,6 +109,8 @@ unshare -rn sh -c 'ip link set lo up && ip route add 224.0.0.0/4 dev lo && node 
 
 With addresses after `wall/main.ts`, such as `127.0.0.20 127.0.0.21`, there is a WLED at each of them, so that several LedFx can run side by side. Each has its own name and MAC address, and its lights carry its address: `ddp@127.0.0.20`, `wled-udp@127.0.0.20` and `sacn@127.0.0.20`. They get no multicast. Every other light is there once, at all addresses.
 
+Of a packet of WLED's UDP, the wall reads 1460 bytes, as WLED on an ESP32 does. What is over that stays dark.
+
 A picture in several packets that nothing ends (WLED's DNRGB, Art-Net, sACN without a sync) is recorded when its first packet comes. The rest of it is then from the picture before.
 
 ## Break things

@@ -39,7 +39,11 @@ export interface BrokenDmxLink {
 export type DmxEntry = DmxLink | BrokenDmxLink;
 
 /** LedFx's names for the channels, in the order of PARTS. */
-const CHANNELS = { press: ['button'], color: ['r', 'g', 'b'], wash: ['dimmer', 'r', 'g', 'b'] } as const;
+const CHANNELS = {
+	press: ['button'],
+	color: ['r', 'g', 'b'],
+	wash: ['dimmer', 'r', 'g', 'b']
+} as const;
 const TYPES = { press: 'trigger', color: 'color', wash: 'fixture' } as const;
 const ACTIONS = { trigger: 'press', color: 'color', fixture: 'wash' } as const;
 

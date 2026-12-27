@@ -131,3 +131,8 @@ Choose the one you listen on.
 Does the music play, but LedFx hears nothing? Some players take the output for themselves, called
 [exclusive mode](https://learn.microsoft.com/windows/win32/coreaudio/loopback-recording), and
 nothing else can listen then. Switch that off in the player.
+
+Voicemeeter does the same with your speakers if its output **A1** is a **WDM** device, and LedFx
+can't open their **[Loopback]**. Choose one of Voicemeeter's own inputs in LedFx instead, such as
+**Voicemeeter Out B1** or **Voicemeeter Input** with **[Loopback]** after its name. Or choose the
+**MME** device of your speakers as A1.

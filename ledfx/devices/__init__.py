@@ -16,6 +16,7 @@ from dataclasses import dataclass
 from functools import cached_property
 from ipaddress import IPv4Address
 from typing import (
+    TYPE_CHECKING,
     Annotated,
     ClassVar,
     Generic,
@@ -127,6 +128,9 @@ from ledfx.utils import (
     get_icon_name,
     wled_support_DDP,
 )
+
+if TYPE_CHECKING:
+    from ledfx.virtuals import Virtual
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -358,6 +362,14 @@ class Device(BaseRegistry, Generic[OutputT]):
         self._context = context
         self._config = config
         self._segments = []
+        # Held while _virtuals_objs is worked out and kept, or forgotten.
+        self._virtuals_objs_lock = threading.Lock()
+        # The _virtuals_objs that priority_virtual chose from, and its choice. The
+        # drawing thread can keep a choice from before a change: the list tells.
+        self._priority_choice: tuple[list[Virtual] | None, Virtual | None] = (
+            None,
+            None,
+        )
         self._pixels = None
         # Sent in place of _pixels while a test pattern shows (DevicePatterns).
         self._pattern: NDArray[np.float64] | None = None
@@ -371,8 +383,6 @@ class Device(BaseRegistry, Generic[OutputT]):
         self._was_sent_a_frame = False
         # The next try of a take_back that a send held up. Loop only.
         self._taking_back: asyncio.TimerHandle | None = None
-        self._silence_start = None
-        self._device_type = ""
         # How many times turn_unused_pixels_black blacked out lit pixels, and
         # how many of those the last frame sent by update_pixels included.
         self._blackouts = 0
@@ -394,7 +404,6 @@ class Device(BaseRegistry, Generic[OutputT]):
         self._deleted = False  # see mark_deleted
         # Nobody knows it yet, and nobody will if adding it fails.
         self.is_being_added = False
-        # Whether _prepare succeeded, so _connect may run.
         # Advanced by _prepare_again: what _prepare found out is out of
         # date (a new address).
         self._probe_generation = Generation()
@@ -631,8 +640,9 @@ class Device(BaseRegistry, Generic[OutputT]):
 
         # Only the priority virtual should flush to prevent multiple virtuals
         # from fighting over the device buffer
-        if self.priority_virtual:
-            if virtual_id == self.priority_virtual.id:
+        priority_virtual = self.priority_virtual
+        if priority_virtual:
+            if virtual_id == priority_virtual.id:
                 # Priority virtual flushes after all virtuals have updated their pixels
                 # Read before the frame: a clear after this point may be
                 # missing from it, so it isn't counted as sent.
@@ -1215,31 +1225,30 @@ class Device(BaseRegistry, Generic[OutputT]):
 
     @property
     def refresh_rate(self):
-        if self.priority_virtual:
-            return self.priority_virtual.refresh_rate
+        priority_virtual = self.priority_virtual
+        if priority_virtual:
+            return priority_virtual.refresh_rate
         else:
             _LOGGER.warning(
                 "refresh_rate() set 30 as %s has no priority_virtual", self.log_name
             )
             return 30
 
-    @cached_property
+    @property
     def priority_virtual(self):
-        """
-        Returns the first virtual that has the highest refresh rate of all virtuals
-        associated with this device
-        """
-        if not any(virtual.runs for virtual in self._virtuals_objs):
-            return None
-
-        refresh_rate = max(
-            virtual.refresh_rate for virtual in self._virtuals_objs if virtual.runs
-        )
-        return next(
-            virtual
-            for virtual in self._virtuals_objs
-            if virtual.refresh_rate == refresh_rate
-        )
+        """The virtual whose frames the device sends: of those that ran when
+        the segments changed last, the first with the highest refresh rate."""
+        with self._virtuals_objs_lock:
+            registered = self._virtuals_objs
+        chosen_from, chosen = self._priority_choice
+        if chosen_from is not registered:
+            chosen = max(
+                (virtual for virtual in registered if virtual.runs),
+                key=lambda virtual: virtual.refresh_rate,
+                default=None,
+            )
+            self._priority_choice = (registered, chosen)
+        return chosen
 
     @cached_property
     def _virtuals_objs(self):
@@ -1324,8 +1333,16 @@ class Device(BaseRegistry, Generic[OutputT]):
             segment for segment in self._segments if segment[0] != virtual_id
         ]
 
-        if self.priority_virtual and virtual_id == self.priority_virtual.id:
-            self.invalidate_cached_props()
+        self.invalidate_cached_props()
+
+    def turn_pixels_black_of(self, virtual_id: str) -> None:
+        """They stay its own. The next frame shows it."""
+        pixels = self._pixels
+        if pixels is None:
+            return
+        for owner_id, start, end in self._segments:
+            if owner_id == virtual_id:
+                pixels[start : end + 1] = 0
 
     def turn_unused_pixels_black(self) -> None:
         """With flush_on_deactivate, turn the pixels black that no virtual has.
@@ -1415,9 +1432,11 @@ class Device(BaseRegistry, Generic[OutputT]):
         return frame
 
     def invalidate_cached_props(self):
-        # invalidate cached properties
-        for prop in ["priority_virtual", "_virtuals_objs", "virtuals"]:
-            self.__dict__.pop(prop, None)
+        # Without the lock, the drawing thread could keep what it worked out from
+        # the segments before a change.
+        with self._virtuals_objs_lock:
+            for prop in ["_virtuals_objs", "virtuals"]:
+                self.__dict__.pop(prop, None)
 
     async def find_sub_virtuals(self) -> list[SubVirtual]:
         """The parts of this new device that get a virtual of their own.
@@ -2110,6 +2129,7 @@ class DeviceManager(RegistryLoader[Device]):
         until take_back; also to one that is added meanwhile. Loop only."""
         assert_loop_thread(self._ledfx.loop)
         self._lights_let_go = True
+        self._ledfx.virtuals.hide_fades_out()
         for device in self._known_devices():
             device.let_go()
 
@@ -2138,6 +2158,8 @@ class DeviceManager(RegistryLoader[Device]):
         if off == self._lights_off:
             return
         self._lights_off = off
+        if off:
+            self._ledfx.virtuals.hide_fades_out()
         for device in self._known_devices():
             device.show_black(off)
         if off:
@@ -2285,12 +2307,6 @@ class DeviceManager(RegistryLoader[Device]):
         self._black_frames.stop()
         for device in self.values():
             device.deactivate()
-
-    def get_device(self, device_id):
-        for device in self.values():
-            if device_id == device.id:
-                return device
-        return None
 
     def get_or_raise(self, device_id: DeviceId) -> Device:
         """The device; NotFound when there is none, and Conflict when it is

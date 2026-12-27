@@ -15,8 +15,8 @@ from ledfx.devices import Device
 from ledfx.devices.dummy import NoOutput
 from tests.api_v2.virtuals_client import Client, core_of, expect_problem
 from tests.test_utilities.device_core import core_on_a_fake_network
-from tests.test_utilities.device_output import wait_until
 from tests.test_utilities.virtuals_core import cfg
+from tests.test_utilities.waiting import until
 
 D = "/api/v2/devices"
 DESK = "dev_desk000000"
@@ -108,7 +108,7 @@ async def expect_shown(
     """The device is sent these colors soon: a pattern goes out on another
     thread, again and again."""
     with suppress(TimeoutError):  # then the assert says what it was sent
-        await wait_until(lambda: bool(sent) and colors(sent[-1]) == shown)
+        await until(lambda: bool(sent) and colors(sent[-1]) == shown)
     assert [colors(frame) for frame in sent[-1:]] == [shown]
 
 
@@ -169,7 +169,7 @@ async def test_it_is_sent_again_and_again(
     for device_id in (LAMP, DESK):
         await put(v2_client, device_id, RED_PART)
         sent.clear()
-        await wait_until(lambda: len(sent) > 2)
+        await until(lambda: len(sent) > 2)
         assert colors(sent[-1])[:3] == [BLACK, RED, RED]
         await end(v2_client, device_id)
 

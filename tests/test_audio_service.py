@@ -10,6 +10,7 @@ import aubio
 import numpy as np
 import pytest
 
+from ledfx import audio_devices
 from ledfx.api.audio_devices import AudioDevicesEndpoint
 from ledfx.audio_service import AudioService
 from ledfx.configuration.models import AudioConfig, MelbanksConfig
@@ -181,7 +182,7 @@ SAFE_MODE_ERROR = "config.json is not valid JSON"
 
 @pytest.fixture
 def input_devices() -> Iterator[None]:
-    with patch.object(AudioInputSource, "input_devices", return_value=INPUT_DEVICES):
+    with patch.object(audio_devices, "input_devices", return_value=INPUT_DEVICES):
         yield
 
 

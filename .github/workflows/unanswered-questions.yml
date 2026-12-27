@@ -5,6 +5,9 @@
 # It takes the place of the Stale app, which its makers have given up
 # (https://github.com/probot/stale) and which closed issues of every kind. The
 # app does nothing without a .github/stale.yml.
+#
+# It writes as the app LedFx Helper, whose token is made only when there is
+# something to do.
 
 name: Unanswered questions
 
@@ -26,16 +29,24 @@ jobs:
     if: >-
       github.event_name == 'issue_comment' &&
       !github.event.issue.pull_request &&
+      github.event.comment.user.type != 'Bot' &&
       github.event.comment.user.id == github.event.issue.user.id &&
       contains(github.event.issue.labels.*.name, 'info-required')
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    permissions:
-      issues: write # removes the labels
+    permissions: {}
     steps:
+      - name: Mint the ledfx-helper token
+        id: helper-token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ secrets.HELPER_APP_CLIENT_ID }} # see zizmor.yml
+          private-key: ${{ secrets.HELPER_APP_PRIVATE_KEY }}
+          permission-issues: write # removes the labels
+
       - name: Remove the labels
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ steps.helper-token.outputs.token }}
           REPO: ${{ github.repository }}
           ISSUE: ${{ github.event.issue.number }}
         run: gh issue edit "$ISSUE" --repo "$REPO" --remove-label "info-required,stale"
@@ -49,13 +60,43 @@ jobs:
       group: unanswered-questions
       cancel-in-progress: false
     permissions:
-      issues: write # comments, labels and closes
+      issues: read # finds the questions
+    env:
+      DAYS_UNTIL_REMINDER: 23
     steps:
-      - uses: actions/stale@4391f3da665fdf50b6810c1a66712fb9ba21aa93 # v11.0.0
+      # The label "stale" says that the reminder is written.
+      - name: See if a question has waited long enough
+        id: look
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          waiting="$(gh api --paginate "repos/$REPO/issues?state=open&labels=info-required&per_page=100" \
+            --jq '.[] | select(.pull_request == null)
+              | select(any(.labels[]; .name == "stale")
+                  or now - (.updated_at | fromdate) > (env.DAYS_UNTIL_REMINDER | tonumber) * 86400)
+              | .number')"
+          if [ -n "$waiting" ]; then
+            echo "found=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Mint the ledfx-helper token
+        if: steps.look.outputs.found == 'true'
+        id: helper-token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         with:
+          client-id: ${{ secrets.HELPER_APP_CLIENT_ID }} # see zizmor.yml
+          private-key: ${{ secrets.HELPER_APP_PRIVATE_KEY }}
+          permission-issues: write # comments, labels and closes
+
+      - name: Remind, then close
+        if: steps.look.outputs.found == 'true'
+        uses: actions/stale@4391f3da665fdf50b6810c1a66712fb9ba21aa93 # v11.0.0
+        with:
+          repo-token: ${{ steps.helper-token.outputs.token }}
           only-issue-labels: info-required
           stale-issue-label: stale
-          days-before-issue-stale: 23
+          days-before-issue-stale: ${{ env.DAYS_UNTIL_REMINDER }}
           days-before-issue-close: 7
           days-before-pr-stale: -1
           days-before-pr-close: -1

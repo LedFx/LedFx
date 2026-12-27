@@ -308,7 +308,6 @@ class TwinklySquaresDevice(NetworkedDevice[ConnectionlessOutput[TwinklyOutput]])
 
     def __init__(self, context: DeviceContext, config: Config) -> None:
         super().__init__(context, config)
-        self._device_type = "TwinklySquares"
         # What the device reported, once it has been probed, and the address
         # it answered at.
         self._layout: TwinklyLayout | None = None

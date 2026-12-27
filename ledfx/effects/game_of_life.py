@@ -178,12 +178,11 @@ class GameOfLifeVisualiser(Twod):
         self.game = GameOfLife(
             height=self.r_height, width=self.r_width, depth=self.history
         )
-        if self.r_height <= 4 or self.r_width <= 4:
+        if not self.game.has_room_for_entities:
             _LOGGER.info(
-                "Board too small at %s disabling beat injection of entities",
+                "Board too small at %s for new entities on the beat",
                 self.game.board_size,
             )
-            self.inject = False
 
         # Pre-allocate history stack array to avoid creating new arrays every frame
         self.game._history_stack = np.zeros(
@@ -201,7 +200,12 @@ class GameOfLifeVisualiser(Twod):
         super().deactivate()
 
     def audio_data_updated(self, data):
-        if self.inject and data.volume_beat_now() and self.game:
+        if (
+            self.inject
+            and data.volume_beat_now()
+            and self.game
+            and self.game.has_room_for_entities
+        ):
             self.game.add_random_entity()
 
         # if decay is set to minimum, then just run generations at full rate
@@ -298,26 +302,10 @@ class GameOfLifeVisualiser(Twod):
 
 class GameOfLife:
     """
-    Represents the Game of Life simulation.
+    The cells of the Game of Life, and the last boards.
 
-    Attributes:
-        board_history (list): A list to store the history of the game boards.
-        board_size (array): the board height and width
-        board (np array): the matrix that stores cell values
-        last_history_clear (time): the time of the last history clear
-
-    Methods:
-        initialize_board(): Initializes the game board with random cell states.
-        step_board(board): Performs one step of the game simulation.
-        board_is_dead(): Checks if the game board has reached a dead state.
-        board_is_oscillating(lookback_generations): Checks if the game board is oscillating.
-        update_image_with_board(image, board): Updates the image with the current game board.
-        cleanup_board_history(): Clears the history of the game boards.
-        add_glider(board): Generates a glider somewhere on the board.
-        add_blinker(board): Generates a blinker somewhere on the board.
-        add_toad(board): Generates a toad somewhere on the board.
-        add_beacon(board): Generates a beacon somewhere on the board.
-        add_random_entity(board): Generates a random entity on the board.
+    The boards in board_history tell when the game came to a stop:
+    check_board_life and check_board_oscillating then begin with a new one.
     """
 
     def __init__(self, height, width, depth):
@@ -412,6 +400,11 @@ class GameOfLife:
         zero_board = np.zeros(self.board_size, dtype=bool)
         for _ in range(self.depth):
             self.board_history.append(zero_board.copy())
+
+    @property
+    def has_room_for_entities(self) -> bool:
+        """Whether each of the entities that add_random_entity knows fits on it."""
+        return min(self.board_size) > 4
 
     def add_glider(self):
         """

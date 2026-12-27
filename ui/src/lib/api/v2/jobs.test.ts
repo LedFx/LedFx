@@ -17,11 +17,7 @@ type Server = ReturnType<typeof server>;
 const isServer = (item: object): item is Server => 'server_url' in item;
 
 type Job = components['schemas']['Job'];
-const job = (
-	status: Job['status'],
-	names: string[],
-	problem: Job['problem'] = null
-) =>
+const job = (status: Job['status'], names: string[], problem: Job['problem'] = null) =>
 	({
 		id: 'job',
 		kind: 'discover-sendspin',

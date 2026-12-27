@@ -8,6 +8,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
+from ledfx import audio_devices
 from ledfx.api.audio_devices import AudioDevicesEndpoint
 from ledfx.api.config import ConfigEndpoint
 from ledfx.audio_service import AudioService
@@ -28,7 +29,7 @@ MICROPHONE = {"audio_device": 0, "audio_device_name": "ALSA: mic"}
 def no_local_inputs(monkeypatch: pytest.MonkeyPatch) -> None:
     """LedFx as it is when PortAudio did not start."""
     monkeypatch.setattr("ledfx.effects.audio.sd", None)
-    monkeypatch.setattr(AudioInputSource, "_portaudio_devices", PortAudioDevices())
+    monkeypatch.setattr(audio_devices, "_portaudio_devices", PortAudioDevices())
 
 
 def test_sendspin_always_on_default_true():
@@ -57,11 +58,13 @@ async def test_audio_api_reports_selected_sendspin_server(
     active_index: int | None,
     active_name: str,
 ):
+    monkeypatch.setattr("ledfx.audio_devices.SENDSPIN_ONLY", only)
     monkeypatch.setattr("ledfx.effects.audio.SENDSPIN_ONLY", only)
-    monkeypatch.setattr("ledfx.effects.audio.WEB_AUDIO_CLIENTS", {})
+    monkeypatch.setattr("ledfx.audio_devices.WEB_AUDIO_CLIENTS", {})
+    monkeypatch.setattr("ledfx.audio_devices.SENDSPIN_AVAILABLE", True)
     monkeypatch.setattr("ledfx.effects.audio.SENDSPIN_AVAILABLE", True)
     monkeypatch.setattr(
-        "ledfx.effects.audio.SENDSPIN_SERVERS", {"music-room": {}, "other": {}}
+        "ledfx.audio_devices.SENDSPIN_SERVERS", {"music-room": {}, "other": {}}
     )
     core = fake_ledfx(
         {"audio": {"audio_device": saved_index, "audio_device_name": saved_name}}
@@ -85,12 +88,14 @@ async def test_audio_api_reports_selected_sendspin_server(
 
 @pytest.mark.usefixtures("no_local_inputs")
 def test_saved_local_input_is_not_a_sendspin_selection(monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setattr("ledfx.audio_devices.SENDSPIN_ONLY", True)
     monkeypatch.setattr("ledfx.effects.audio.SENDSPIN_ONLY", True)
     monkeypatch.setattr("ledfx.audio_service.SENDSPIN_ONLY", True)
+    monkeypatch.setattr("ledfx.audio_devices.SENDSPIN_AVAILABLE", True)
     monkeypatch.setattr("ledfx.effects.audio.SENDSPIN_AVAILABLE", True)
-    monkeypatch.setattr("ledfx.effects.audio.SENDSPIN_SERVERS", {"test": {}})
+    monkeypatch.setattr("ledfx.audio_devices.SENDSPIN_SERVERS", {"test": {}})
     core = fake_ledfx({"audio": {"audio_device": 0, "audio_device_name": "ALSA: Mic"}})
-    assert AudioInputSource.input_devices() == {0: "SENDSPIN: test"}
+    assert audio_devices.input_devices() == {0: "SENDSPIN: test"}
     with patch("ledfx.audio_service.AudioAnalysisSource") as create:
         core.audio_service.reconcile_sendspin_always_on()
         create.assert_not_called()
@@ -116,11 +121,12 @@ def test_a_stored_local_name_beats_an_index_now_a_sendspin_server(
 ) -> None:
     """Indexes move with the device list: the microphone saved at 0 is still
     the choice when a Sendspin server is listed there."""
-    monkeypatch.setattr("ledfx.effects.audio.WEB_AUDIO_CLIENTS", {})
+    monkeypatch.setattr("ledfx.audio_devices.WEB_AUDIO_CLIENTS", {})
+    monkeypatch.setattr("ledfx.audio_devices.SENDSPIN_AVAILABLE", True)
     monkeypatch.setattr("ledfx.effects.audio.SENDSPIN_AVAILABLE", True)
-    monkeypatch.setattr("ledfx.effects.audio.SENDSPIN_SERVERS", {"test": {}})
+    monkeypatch.setattr("ledfx.audio_devices.SENDSPIN_SERVERS", {"test": {}})
     core = fake_ledfx({"sendspin_always_on": True, "audio": MICROPHONE})
-    assert AudioInputSource.input_devices() == {0: "SENDSPIN: test"}
+    assert audio_devices.input_devices() == {0: "SENDSPIN: test"}
 
     with patch("ledfx.audio_service.AudioAnalysisSource") as create:
         core.audio_service.reconcile_sendspin_always_on()
@@ -155,8 +161,8 @@ def test_a_base_config_change_to_always_on_goes_to_the_audio_service():
 def no_devices() -> Iterator[None]:
     """No PortAudio devices, so a device counts as Sendspin by name only."""
     with (
-        patch.object(AudioInputSource, "query_devices", return_value=()),
-        patch.object(AudioInputSource, "query_hostapis", return_value=()),
+        patch.object(audio_devices, "query_devices", return_value=()),
+        patch.object(audio_devices, "query_hostapis", return_value=()),
     ):
         yield
 
@@ -236,7 +242,7 @@ def test_a_source_that_fails_to_start_leaves_startup_going(
 
 
 @patch.object(
-    AudioInputSource,
+    audio_devices,
     "input_devices",
     return_value={0: "SENDSPIN: living-room"},
 )

@@ -29,6 +29,7 @@ from ledfx.sendspin_servers import SendspinServers
 from ledfx.settings import Settings
 from ledfx.snapcast_servers import SnapcastServers
 from ledfx.song_moments import SongMoments
+from ledfx.updates import Updates
 from ledfx.wled_discovery import WLED_SERVICE
 
 MDNS_SERVICE_TYPES = (
@@ -78,6 +79,7 @@ def fake_ledfx(config: dict[str, object] | None = None) -> MagicMock:
     # per instance, so the real read_only property reads this mock's error.
     ledfx.config_store.error = None
     ledfx.config_store.told = None
+    ledfx.config_store.not_saved = None
     type(ledfx.config_store).read_only = ConfigStore.read_only
     # The real lookups, reading the mocked store's real data.
     ledfx.config_store.virtual_entry.side_effect = partial(
@@ -137,6 +139,7 @@ def fake_ledfx(config: dict[str, object] | None = None) -> MagicMock:
     _load_no_servers(ledfx)
     ledfx.asset_work = AssetWork()
     ledfx.song_moments = SongMoments(ledfx)
+    ledfx.updates = Updates(ledfx)
     return ledfx
 
 

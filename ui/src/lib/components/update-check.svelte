@@ -1,42 +1,67 @@
-<!-- Whether there is a newer LedFx. It asks when somebody wants to know, since LedFx asks GitHub then. -->
+<!-- Whether there is a newer LedFx, as LedFx knows it, and a button to look now. -->
 <script lang="ts">
-	import { useLedFx } from '$lib/state/ledfx.svelte';
+	import { ParaglideMessage } from '@inlang/paraglide-js-svelte';
+	import { toast } from 'svelte-sonner';
 	import type { Updates } from '$lib/api/types';
 	import { Button } from '$lib/components/ui/button';
+	import { focusTitle } from '$lib/focus';
+	import { looksByItself, newerOf } from '$lib/newer';
 	import { m } from '$lib/paraglide/messages.js';
+	import { useLedFx } from '$lib/state/ledfx.svelte';
 	import { Submission } from '$lib/state/submission.svelte';
-	import OutsideLink from './outside-link.svelte';
-	const ledfx = useLedFx();
+	import UpdateDialog from './update-dialog.svelte';
 
-	let updates = $state.raw<Updates>();
+	const ledfx = useLedFx();
 	const request = new Submission();
-	const check = () => request.run(async () => (updates = await ledfx.api.updates()));
+	const check = () =>
+		request.run(async () => {
+			ledfx.updates = await ledfx.api.checkForUpdate();
+		});
+	const turnOn = () =>
+		request.run(async () => {
+			await ledfx.api.updateConfig({ check_for_updates: true });
+			await focusTitle();
+			toast.success(m.update_check_by_itself());
+		});
+	let open = $state(false);
 
 	const TEXTS: Record<Updates['status'], string> = {
 		available: '',
 		up_to_date: m.update_check_newest(),
 		offline: m.update_check_offline(),
-		turned_off: m.update_check_turned_off(),
+		turned_off: '', // said below, whatever a look has found meanwhile
+		not_checked: '',
 		check_failed: m.update_check_failed(),
 		not_a_release: m.update_check_no_release()
 	};
-	// The address comes from outside LedFx. A link may only lead to a page, not run anything.
-	const page = $derived(
-		updates?.latest?.url.startsWith('https://') ? updates.latest.url : undefined
-	);
-	const text = $derived(request.problem ?? (updates && TEXTS[updates.status]));
+	const updates = $derived(ledfx.updates);
+	const release = $derived(newerOf(updates));
+	const text = $derived.by(() => {
+		if (request.problem) return request.problem;
+		const status = updates?.last_check_failed ? 'check_failed' : updates?.status;
+		return status && TEXTS[status];
+	});
 </script>
 
 <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
+	{#if release}
+		<Button size="lg" onclick={() => (open = true)}>{m.shared_whats_new()}</Button>
+	{/if}
 	<Button size="lg" variant="outline" disabled={request.busy} onclick={check}>
 		{request.busy ? m.update_check_looking() : m.update_check_button()}
 	</Button>
-	<p role="status" class="text-sm">
-		{#if updates?.status === 'available' && updates.latest}
-			{@const version = m.update_check_latest({ version: updates.latest.version })}
-			{#if page}<OutsideLink href={page}>{version}</OutsideLink>{:else}{version}{/if}
-		{:else}
-			{text}
-		{/if}
-	</p>
+	<div role="status" class="text-sm">
+		{#if release}<p>{m.shared_update_out({ version: release.version })}</p>{/if}
+		{#if text}<p>{text}</p>{/if}
+	</div>
+	{#if looksByItself(ledfx) === false || looksByItself(ledfx) === null}
+		<p class="basis-full text-sm text-muted-foreground">
+			<ParaglideMessage message={m.update_check_not_by_itself}>
+				{#snippet on({ children })}
+					<button type="button" class="text-link" onclick={turnOn}>{@render children?.()}</button>
+				{/snippet}
+			</ParaglideMessage>
+		</p>
+	{/if}
 </div>
+<UpdateDialog bind:open />

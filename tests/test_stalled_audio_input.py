@@ -14,7 +14,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from ledfx import pipewire_route
+from ledfx import audio_devices, pipewire_route
 from ledfx.api import websocket
 from ledfx.api.v2.models.audio import AudioDevices
 from ledfx.audio_inputs import input_id
@@ -1429,11 +1429,11 @@ def test_a_twin_does_not_take_the_place_after_a_late_start_of_portaudio(
     portaudio.plugged_in = portaudio.listed = ["line", "usb", "usb"]
     listed = audio_module._list_portaudio_devices()
     monkeypatch.setattr(audio_module, "sd", None)
-    monkeypatch.setattr(AudioInputSource, "_portaudio_devices", PortAudioDevices())
+    monkeypatch.setattr(audio_devices, "_portaudio_devices", PortAudioDevices())
 
     def start_portaudio() -> FakePortAudio:
         monkeypatch.setattr(audio_module, "sd", portaudio)
-        monkeypatch.setattr(AudioInputSource, "_portaudio_devices", listed)
+        monkeypatch.setattr(audio_devices, "_portaudio_devices", listed)
         return portaudio
 
     monkeypatch.setattr(audio_module, "_load_sounddevice", start_portaudio)

@@ -1,19 +1,29 @@
 // Why a light is slow, when the numbers that LedFx sends show it.
 import type { FrameRate } from '$lib/api/types';
 
-export type Cause = 'computer' | 'wifi' | 'light';
+export type Cause = 'effect' | 'others' | 'wifi' | 'light';
 
 /** "Much less": under three quarters. LedFx counts one frame short each second, and timers drift. */
 const MUCH_LESS = 0.75;
+/** Of the time between two frames: what its own drawing takes when that is why it is slow. */
+const OWN_SHARE = 1 / 2;
+/** And how late its frames begin when something else is. At MUCH_LESS it is a third. */
+const LATE_SHARE = 1 / 4;
 /** docs/troubleshoot/network.md: "The signal should be better than -70 dBm". */
 const WEAK_DBM = -70;
 
 export function adviceFor({
 	fps,
 	targetFps,
+	drawMs,
+	lateMs,
 	devices
-}: Pick<FrameRate, 'fps' | 'targetFps' | 'devices'>): Cause | undefined {
-	if (fps < targetFps * MUCH_LESS) return 'computer';
+}: FrameRate): Cause | undefined {
+	if (fps < targetFps * MUCH_LESS) {
+		const betweenMs = 1000 / targetFps;
+		if (drawMs >= betweenMs * OWN_SHARE) return 'effect';
+		if (lateMs >= betweenMs * LATE_SHARE) return 'others';
+	}
 	if (devices.some(({ rssi }) => rssi !== null && rssi <= WEAK_DBM)) return 'wifi';
 	// 0 is a device that shows nothing from LedFx, which says nothing about how much it can take.
 	if (devices.some(({ fps, sentFps }) => fps && sentFps && fps < sentFps * MUCH_LESS))

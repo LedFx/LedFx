@@ -1,6 +1,7 @@
 import { join } from 'node:path';
 import { chooseInput, playBeat } from '../scripts/sound.ts';
 import { expect, read, test } from './fixtures/ledfx';
+import { online } from './fixtures/online';
 
 test.use({ config: join(import.meta.dirname, 'fixtures/empty-config.json') });
 
@@ -24,6 +25,16 @@ test('closed first steps stay closed, and a new LedFx says what needs a light', 
 	await expect(page.getByText('Most of this needs a light first.')).toBeVisible();
 	await page.getByRole('link', { name: 'Add a device' }).click();
 	await expect(page.getByRole('heading', { name: 'Add a device', level: 1 })).toBeVisible();
+});
+
+test('the first steps come before the questions', async ({ page, request }) => {
+	await online(page, request);
+	await page.goto('/#/');
+	await expect(page.getByRole('main').getByRole('heading')).toHaveText([
+		'Lights',
+		'First steps',
+		'Two questions before you start'
+	]);
 });
 
 test('without a sound input the steps go on, and once done they stay away', async ({

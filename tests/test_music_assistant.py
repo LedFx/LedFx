@@ -3,7 +3,7 @@
 
 import asyncio
 import logging
-from collections.abc import AsyncIterator, Callable
+from collections.abc import AsyncIterator
 from pathlib import Path
 from unittest.mock import MagicMock
 
@@ -27,6 +27,7 @@ from tests.test_utilities.fake_music_assistant import (
     player,
 )
 from tests.test_utilities.ports import port_of_its_own
+from tests.test_utilities.waiting import until
 
 STORED: dict[str, object] = {
     "integrations": [
@@ -60,12 +61,6 @@ async def switched_on(
     await core.integrations.update("music", {**config, "token": TOKEN, **settings})
     await core.integrations.set_active("music", True)
     return core.integrations.get_of_type("music", MusicAssistant)
-
-
-async def until(condition: Callable[[], bool]) -> None:
-    async with asyncio.timeout(10):
-        while not condition():
-            await asyncio.sleep(0.005)
 
 
 def shown(core: MagicMock) -> TrackMetadata | None:

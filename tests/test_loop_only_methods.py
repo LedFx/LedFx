@@ -61,7 +61,6 @@ NOT_LOOP_ONLY: dict[type, set[str]] = {
         "enum_source",
         "first_free_name",
         "generate_device_ip_tests",
-        "get_device",
         "get_or_raise",
         "ids",
         "is_ddp_destination_separated",

@@ -223,6 +223,7 @@ def test_v2_drops_runtime_keys() -> None:
     out = run_migrations(
         {"schema_version": 1, "hosts": ["1.2.3.4"], "ledfx_presets": {}, "port": 1}
     )
+    del out["flush_on_deactivate"]  # a later step gives it
     assert out == {"schema_version": CURRENT_SCHEMA_VERSION, "port": 1}
 
 

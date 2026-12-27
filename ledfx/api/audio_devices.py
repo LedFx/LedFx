@@ -3,11 +3,11 @@ from json import JSONDecodeError
 
 from aiohttp import web
 
+from ledfx import audio_devices
 from ledfx.api import RestEndpoint
 from ledfx.api.utils import resolve_audio_config
 from ledfx.configuration.models import AudioInputConfig
 from ledfx.effects import audio
-from ledfx.effects.audio import AudioInputSource
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -37,7 +37,7 @@ class AudioDevicesEndpoint(RestEndpoint):
             if audio.SENDSPIN_ONLY and audio_config["audio_device"] is None
             else audio_config["audio_device_name"]
         )
-        response["devices"] = AudioInputSource.input_devices()
+        response["devices"] = audio_devices.input_devices()
         return await self.bare_request_success(response)
 
     async def put(self, request: web.Request) -> web.Response:

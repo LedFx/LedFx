@@ -7,6 +7,7 @@ from unittest.mock import MagicMock
 import pytest
 from aiohttp.client import ClientResponse
 
+from ledfx import audio_devices
 from ledfx.api.v2.models.config import ConfigUpdate
 from ledfx.audio_inputs import input_id
 from ledfx.configuration.fields import _ENUM_SOURCES, EnumSource, LiveIds
@@ -14,7 +15,7 @@ from ledfx.configuration.migrations import CURRENT_SCHEMA_VERSION
 from ledfx.configuration.models import AudioConfig, LedFxConfig
 from ledfx.configuration.permitted_keys import PERMITTED_KEYS
 from ledfx.configuration.store import ConfigStore
-from ledfx.effects.audio import AudioAnalysisSource, AudioInputSource
+from ledfx.effects.audio import AudioAnalysisSource
 from tests.api_v2.conftest import ServeCore
 from tests.api_v2.virtuals_client import Client, core_of, expect_problem
 from tests.test_utilities.fake_ledfx import (
@@ -48,7 +49,7 @@ def v2_ledfx(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> MagicMock:
     def input_devices() -> dict[int, str]:
         return {0: MIC, 5: MONITOR}
 
-    monkeypatch.setattr(AudioInputSource, "input_devices", input_devices)
+    monkeypatch.setattr(audio_devices, "input_devices", input_devices)
     core = fake_ledfx()
     give_real_store(core, tmp_path)
     return core
@@ -448,7 +449,7 @@ async def test_a_chosen_input_that_is_unplugged_can_be_sent_back(
     v2_client: Client, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     core_of(v2_client).settings.update({"audio": {"audio_device": 5}})
-    monkeypatch.setattr(AudioInputSource, "input_devices", lambda: {0: MIC})
+    monkeypatch.setattr(audio_devices, "input_devices", lambda: {0: MIC})
 
     for changes in (
         {"delay_ms": 20},
@@ -473,14 +474,12 @@ async def test_the_id_of_a_chosen_card_that_is_away_never_chooses_the_other_one(
     core = core_of(v2_client)
     source = MagicMock(spec=AudioAnalysisSource)
     give_audio_source(core, source)
-    monkeypatch.setattr(
-        AudioInputSource, "input_devices", lambda: {0: card_1, 1: card_2}
-    )
+    monkeypatch.setattr(audio_devices, "input_devices", lambda: {0: card_1, 1: card_2})
     core.settings.update({"audio": {"audio_device": 0}})
     chosen = core.config.audio
     assert chosen.audio_device_id == input_id(card_1)
 
-    monkeypatch.setattr(AudioInputSource, "input_devices", lambda: {0: card_2})
+    monkeypatch.setattr(audio_devices, "input_devices", lambda: {0: card_2})
     source.find_chosen_by.return_value = None
     body = await (await v2_client.get(CONFIG, params={"key": "audio"})).json()
     shown = {"audio_device_id": body["audio"]["audio_device_id"]}
@@ -490,10 +489,8 @@ async def test_the_id_of_a_chosen_card_that_is_away_never_chooses_the_other_one(
     assert core.config.audio == chosen
 
     # A client can also send it when both are there again.
-    monkeypatch.setattr(
-        AudioInputSource, "input_devices", lambda: {0: card_1, 1: card_2}
-    )
-    source.find_chosen_by.return_value = AudioInputSource.inputs()[0]
+    monkeypatch.setattr(audio_devices, "input_devices", lambda: {0: card_1, 1: card_2})
+    source.find_chosen_by.return_value = audio_devices.inputs()[0]
     late = await v2_client.patch(CONFIG, json={"audio": shown})
     assert late.status == 422, await late.text()
     assert core.config.audio == chosen

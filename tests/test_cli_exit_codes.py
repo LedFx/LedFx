@@ -2,6 +2,7 @@
 
 import argparse
 import asyncio
+import json
 import sys
 import threading
 import webbrowser
@@ -12,7 +13,6 @@ from typing import TYPE_CHECKING
 from unittest.mock import AsyncMock, MagicMock, Mock, call
 
 import pytest
-import requests
 
 from ledfx import __main__ as cli
 from ledfx.assets import AssetWork
@@ -22,6 +22,8 @@ from ledfx.consts import PROJECT_VERSION
 from ledfx.core import LedFxCore
 from ledfx.drawing import Drawing
 from ledfx.log_queue import LogQueue
+from ledfx.power import UPDATE_EXIT_CODE
+from ledfx.updates import Updates
 
 if TYPE_CHECKING:
     import pystray
@@ -46,6 +48,7 @@ def cli_args(monkeypatch: pytest.MonkeyPatch) -> argparse.Namespace:
         dump_openapi=None,
         loglevel=0,
         crash_reports=None,
+        check_for_updates=None,
         sentry_test=False,
         tray=False,
         no_tray=True,
@@ -91,6 +94,7 @@ def test_that_advice_is_for_containers_only(
         ([2], False, 0),
         ([3], False, 0),
         ([6], False, 0),
+        ([UPDATE_EXIT_CODE], False, 0),
         ([5], True, 0),
         ([5], False, 5),
         ([4, 5], True, 0),
@@ -106,7 +110,7 @@ def test_entry_point_preserves_shutdown_and_restart(
     expected: int,
 ):
     cli_args.ci_smoke_test = smoke
-    core = Mock()
+    core = Mock(ready_update=None)
     core.start.side_effect = codes
     factory = Mock(return_value=core)
     monkeypatch.setattr(cli, "LedFxCore", factory)
@@ -119,23 +123,63 @@ def test_entry_point_preserves_shutdown_and_restart(
     ] * len(codes)
 
 
+@pytest.mark.parametrize("ends_with", [2, 3, 4, 6, UPDATE_EXIT_CODE])
+def test_an_update_is_installed_last_unless_somebody_quits_ledfx(
+    cli_args: argparse.Namespace, monkeypatch: pytest.MonkeyPatch, ends_with: int
+) -> None:
+    core = Mock()
+    core.start.return_value = ends_with
+    factory = Mock(return_value=core)
+    monkeypatch.setattr(cli, "LedFxCore", factory)
+    hand_over = Mock(return_value=UPDATE_EXIT_CODE)
+    monkeypatch.setattr(cli, "hand_over", hand_over)
+    core.attach_mock(hand_over, "hand_over")
+
+    assert cli.entry_point() == 0
+
+    factory.assert_called_once()
+    then = [call.hand_over(core, core.ready_update)]
+    assert core.mock_calls == [
+        call.start(open_ui=False, pause_all=False),
+        call.loop.close(),
+        *(then if ends_with in (4, UPDATE_EXIT_CODE) else []),
+    ]
+
+
+def test_ledfx_starts_again_when_the_update_cannot_be_installed(
+    cli_args: argparse.Namespace, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    cli_args.pause_all = True
+    first = Mock()
+    first.start.return_value = UPDATE_EXIT_CODE
+    first.virtuals.paused = False
+    second = Mock(ready_update=None)
+    second.start.return_value = 3
+    monkeypatch.setattr(cli, "LedFxCore", Mock(side_effect=[first, second]))
+    monkeypatch.setattr(cli, "hand_over", Mock(return_value=4))
+    assert cli.entry_point() == 0
+    second.start.assert_called_once_with(open_ui=False, pause_all=False)
+
+
 @pytest.mark.parametrize(
     ("option", "answer"), [(None, None), ("yes", True), ("no", False)]
 )
-def test_the_answer_about_crash_reports_counts_for_the_first_start_only(
+@pytest.mark.parametrize("question", ["crash_reports", "check_for_updates"])
+def test_an_answer_counts_for_the_first_start_only(
     cli_args: argparse.Namespace,
     monkeypatch: pytest.MonkeyPatch,
+    question: str,
     option: str | None,
     answer: bool | None,
 ) -> None:
     """A client that changes it and restarts LedFx has the last word."""
-    cli_args.crash_reports = option
-    core = Mock()
+    setattr(cli_args, question, option)
+    core = Mock(ready_update=None)
     core.start.side_effect = [4, 4, 2]
     factory = Mock(return_value=core)
     monkeypatch.setattr(cli, "LedFxCore", factory)
     cli.entry_point()
-    answers = [made.kwargs["crash_reports"] for made in factory.call_args_list]
+    answers = [made.kwargs[question] for made in factory.call_args_list]
     assert answers == [answer, None, None]
 
 
@@ -145,7 +189,7 @@ def test_what_is_cleared_at_the_first_start_stays_after_a_restart(
 ) -> None:
     """A client can import a config, or start effects, before it restarts LedFx."""
     setattr(cli_args, option, True)
-    core = Mock()
+    core = Mock(ready_update=None)
     core.start.side_effect = [4, 4, 2]
     factory = Mock(return_value=core)
     monkeypatch.setattr(cli, "LedFxCore", factory)
@@ -166,7 +210,7 @@ def test_pause_all_lasts_until_a_client_sends_to_the_lights_again(
     pauses_again: bool,
 ) -> None:
     cli_args.pause_all = option
-    core = Mock()
+    core = Mock(ready_update=None)
     core.virtuals.paused = paused_at_the_restart
     core.start.side_effect = [4, 2]
     monkeypatch.setattr(cli, "LedFxCore", Mock(return_value=core))
@@ -236,7 +280,7 @@ def test_console_main_returns_startup_failure(
 def test_tray_entry_point_still_stops_icon(
     cli_args: argparse.Namespace, monkeypatch: pytest.MonkeyPatch
 ):
-    core = Mock()
+    core = Mock(ready_update=None)
     core.start.return_value = 3
     monkeypatch.setattr(cli, "LedFxCore", Mock(return_value=core))
     icon = Mock()
@@ -252,6 +296,7 @@ def test_tray_entry_point_still_stops_icon(
         ([2], False, 0),
         ([3], False, 0),
         ([6], False, 0),
+        ([UPDATE_EXIT_CODE], False, 0),
         ([5], True, 0),
         ([5], False, 5),
         ([4, 1], False, 1),
@@ -274,7 +319,7 @@ def test_tray_main_returns_setup_thread_exit_code(
     from PIL import Image
 
     monkeypatch.setattr(Image, "open", Mock())
-    core = Mock()
+    core = Mock(ready_update=None)
     core.start.side_effect = codes
     monkeypatch.setattr(cli, "LedFxCore", Mock(return_value=core))
     stopped = threading.Event()
@@ -404,8 +449,10 @@ def _core_with_tray_menu(icon: FakeTrayIcon) -> LedFxCore:
     core.icon = icon
     core.exit_code = None
     core.offline_mode = False
+    core.config_dir = "unused"
     # What core.config reads.
-    core.config_store = MagicMock(data=LedFxConfig())
+    core.config_store = MagicMock(data=LedFxConfig(check_for_updates=True))
+    core.updates = Updates(core)
     # What async_stop shuts down: nothing is running, so stand-ins will do.
     core.audio_device_monitor = None
     core._local_players = []
@@ -514,10 +561,9 @@ def test_an_update_shows_in_the_tray_and_the_rest_only_on_request(
     tray_without_display: FakeTrayIcon,
 ) -> None:
     monkeypatch.setenv("IS_RELEASE", "true")
-    response = Mock(**{"json.return_value": answer})
-    failure = requests.ConnectionError("no network")
+    response = json.dumps(answer).encode() if answer else OSError("no network")
     monkeypatch.setattr(
-        requests, "get", Mock(side_effect=[response if answer else failure])
+        "ledfx.updates.download_from_github", Mock(side_effect=[response])
     )
     browser = Mock()
     monkeypatch.setattr(webbrowser, "get", lambda: browser)
@@ -536,12 +582,46 @@ def test_an_update_shows_in_the_tray_and_the_rest_only_on_request(
     assert opened_now == (opened if from_tray else [])
 
 
+def test_the_tray_tells_of_a_version_once_however_often_ledfx_looks(
+    monkeypatch: pytest.MonkeyPatch, tray_without_display: FakeTrayIcon
+) -> None:
+    """LedFx looks once a day. Whoever asks in the menu is told again."""
+    monkeypatch.setenv("IS_RELEASE", "true")
+    monkeypatch.setattr("ledfx.updates.FRESH_SECONDS", 0)
+    versions = ["98.0.0", "98.0.0", "99.0.0", "99.0.0"]
+    answers = [
+        json.dumps(
+            {
+                "tag_name": f"v{version}",
+                "published_at": "2026-01-02T03:04:05Z",
+                "html_url": "https://github.com/LedFx/LedFx/releases",
+            }
+        ).encode()
+        for version in versions
+    ]
+    monkeypatch.setattr("ledfx.updates.download_from_github", Mock(side_effect=answers))
+    monkeypatch.setattr(webbrowser, "get", Mock())
+    core = _core_with_tray_menu(tray_without_display)
+    try:
+        for _ in range(3):
+            core.check_and_notify_updates()
+        core.check_and_notify_updates(asked_by_user=True)
+    finally:
+        core.loop.close()
+    assert tray_without_display.notifications == [
+        "New version of LedFx available: 98.0.0",
+        "New version of LedFx available: 99.0.0",
+        "Checking for updates...",
+        "New version of LedFx available: 99.0.0",
+    ]
+
+
 def test_with_offline_the_tray_asks_nobody_and_opens_nothing(
     monkeypatch: pytest.MonkeyPatch, tray_without_display: FakeTrayIcon
 ) -> None:
     monkeypatch.setenv("IS_RELEASE", "true")
-    get, browser = Mock(), Mock()
-    monkeypatch.setattr(requests, "get", get)
+    download, browser = Mock(), Mock()
+    monkeypatch.setattr("ledfx.updates.download_from_github", download)
     monkeypatch.setattr(webbrowser, "get", lambda: browser)
     icon = tray_without_display
     core = _core_with_tray_menu(icon)
@@ -550,27 +630,29 @@ def test_with_offline_the_tray_asks_nobody_and_opens_nothing(
         icon.click("Check for Update")
     finally:
         core.loop.close()
-    get.assert_not_called()
+    download.assert_not_called()
     browser.open.assert_not_called()
     assert icon.notifications == ["LedFx runs with --offline: it doesn't check"]
 
 
+@pytest.mark.parametrize("answer", [None, False])
 @pytest.mark.parametrize("from_tray", [False, True])
-def test_with_the_check_turned_off_only_the_tray_menu_checks(
+def test_without_a_yes_only_the_tray_menu_checks(
     monkeypatch: pytest.MonkeyPatch,
     tray_without_display: FakeTrayIcon,
     from_tray: bool,
+    answer: bool | None,
 ) -> None:
     monkeypatch.setenv("IS_RELEASE", "true")
-    get = Mock(side_effect=requests.ConnectionError("no network"))
-    monkeypatch.setattr(requests, "get", get)
+    download = Mock(side_effect=OSError("no network"))
+    monkeypatch.setattr("ledfx.updates.download_from_github", download)
     core = _core_with_tray_menu(tray_without_display)
-    core.config.check_for_updates = False
+    core.config.check_for_updates = answer
     try:
         core.check_and_notify_updates(asked_by_user=from_tray)
     finally:
         core.loop.close()
-    assert get.call_count == from_tray
+    assert download.call_count == from_tray
 
 
 def test_tray_check_for_update_says_that_this_is_no_release(

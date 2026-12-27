@@ -18,21 +18,18 @@ import paho.mqtt.client as mqtt
 from pydantic import Field
 from typing_extensions import override
 
-from ledfx import messages
+from ledfx import audio_devices, messages
 from ledfx.api.jsonutil import dumps
 from ledfx.color import coerce_color, parse_color
 from ledfx.configuration.fields import (
     HIDDEN,
     X_REQUIRED,
-    CoercedInt,
     InForms,
-    Secret,
     VirtualId,
 )
 from ledfx.configuration.models import replace_model
 from ledfx.configuration.plugin import PluginConfig, TypedConfig
 from ledfx.consts import PROJECT_VERSION
-from ledfx.effects.audio import AudioInputSource
 from ledfx.effects.single_color import SingleColorEffect
 from ledfx.errors import Conflict, Invalid, NotFound, SafeMode
 from ledfx.events import (
@@ -47,6 +44,11 @@ from ledfx.events import (
 from ledfx.integrations import Integration
 from ledfx.integrations.mqtt import (
     PUBLISH_CONNECT_TIMEOUT,
+    BrokerCaCertificate,
+    BrokerOverTls,
+    BrokerPassword,
+    BrokerPort,
+    BrokerUsername,
     Message,
     MqttClient,
     TlsSettings,
@@ -174,44 +176,19 @@ class MQTT_HASS(Integration):
             description="MQTT ip address",
             json_schema_extra={X_REQUIRED: True},
         )
-        port: Annotated[
-            CoercedInt,
-            InForms(
-                help="Where the broker listens. It is usually 1883, or 8883 over TLS.",
-                advanced=True,
-            ),
-        ] = Field(
+        port: BrokerPort = Field(
             1883,
             description="MQTT port",
             ge=1,
             le=65535,
             json_schema_extra={X_REQUIRED: True},
         )
-        username: Annotated[
-            str,
-            InForms(
-                title="Username", help="Leave it empty if the broker asks for none."
-            ),
-        ] = Field("", description="MQTT username")
-        password: Annotated[
-            str,
-            Secret(),
-            InForms(title="Password", help="The one that goes with the username."),
-        ] = Field("", description="MQTT password")
-        tls: Annotated[
-            bool,
-            InForms(
-                title="Connect over TLS",
-                help="The connection is encrypted, and the broker's certificate is checked. The port is then usually 8883.",
-            ),
-        ] = Field(False, description="Connect to the MQTT broker over TLS")
-        ca_certificate: Annotated[
-            str,
-            InForms(
-                title="Certificate authority",
-                help="Used only over TLS: the path of a PEM file, on the computer LedFx runs on, with the authority that signed the broker's certificate. Leave it empty to trust the authorities that computer trusts.",
-            ),
-        ] = Field(
+        username: BrokerUsername = Field("", description="MQTT username")
+        password: BrokerPassword = Field("", description="MQTT password")
+        tls: BrokerOverTls = Field(
+            False, description="Connect to the MQTT broker over TLS"
+        )
+        ca_certificate: BrokerCaCertificate = Field(
             "",
             description="Path to a PEM file with the certificate authority to trust",
         )
@@ -383,13 +360,6 @@ class MQTT_HASS(Integration):
             state["color"] = [rgb.red, rgb.green, rgb.blue]
         self._publish_virtual_state(client, virtual_id, "state", json.dumps(state))
 
-    def publish_audio_input_changed(self, client, event):
-        self._publish_state(
-            client,
-            "select/ledfxaudio/state",
-            event.audio_input_device_name,
-        )
-
     def _publish_audio_selector(
         self, client: mqtt.Client, hass_device: _HassDevice
     ) -> None:
@@ -405,7 +375,7 @@ class MQTT_HASS(Integration):
                     "cmd_t": "~/set",
                     "stat_t": "~/state",
                     "icon": "mdi:volume-high",
-                    "options": [*AudioInputSource.input_devices().values()],
+                    "options": [*audio_devices.input_devices().values()],
                     "entity_category": "config",
                     "device": hass_device,
                 }
@@ -616,7 +586,7 @@ class MQTT_HASS(Integration):
 
         self._listeners.append(
             self._ledfx.events.add_listener(
-                lambda event: self.publish_audio_input_changed(client, event),
+                lambda event: self._publish_audio_input(client),
                 Event.AUDIO_INPUT_DEVICE_CHANGED,
             )
         )
@@ -654,6 +624,7 @@ class MQTT_HASS(Integration):
             Event.EFFECT_SET,
             Event.EFFECT_UPDATED,
             Event.EFFECT_CLEARED,
+            Event.VIRTUAL_CONFIG_UPDATE,
             Event.VIRTUAL_REMOVED,
             Event.RESOURCE_CHANGED,
         ):
@@ -1097,7 +1068,7 @@ class MQTT_HASS(Integration):
         elif virtualid == "ledfxaudio":
             _LOGGER.debug("AUDIO DEVICE BROOOO: %s", payload)
             index = -1
-            for key, value in AudioInputSource.input_devices().items():
+            for key, value in audio_devices.input_devices().items():
                 if str(payload) == value:
                     index = key
 

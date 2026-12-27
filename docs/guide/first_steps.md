@@ -5,7 +5,7 @@ computer it runs on, the address is <http://localhost:8888>. From a phone or ano
 computer, put the IP address of that computer in place of `localhost`.
 
 This guide is about the page that comes with LedFx 3.0.0. If yours looks different, see
-[The classic page](classic_page.md).
+[The page of LedFx 2](page_of_ledfx_2.md).
 
 The **Lights** page starts with four steps, and ticks each one when it is done:
 
@@ -23,7 +23,8 @@ The **Lights** page starts with four steps, and ticks each one when it is done:
    [Scenes](../settings/scenes.md).
 
 LedFx also asks there whether it may send its developers a report when something goes wrong in
-it. It sends none until you say yes: see [Privacy](../privacy.md#crash-reports).
+it, and whether it may look for new versions by itself. It does neither until you say yes: see
+[Privacy](../privacy.md#crash-reports).
 
 ## Where things are
 

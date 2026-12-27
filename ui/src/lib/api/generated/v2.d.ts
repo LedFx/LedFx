@@ -2734,13 +2734,70 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Look for a newer LedFx.
-         * @description LedFx asks GitHub each time, unless it runs with --offline, the setting
-         *     check_for_updates is off, or it is not a release itself.
+         * Get what LedFx knows of a newer one.
+         * @description LedFx asks nobody for this answer. It looks by itself when it starts and then
+         *     about once a day, but only if the user said yes to that: the setting
+         *     check_for_updates is null until somebody chooses, and null is a no. It never
+         *     looks when it runs with --offline or is not a release itself.
          */
         get: operations["get_update"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/system/update/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Look for a newer LedFx now, because the user wants to know.
+         * @description LedFx asks GitHub, whatever the setting check_for_updates says, unless it got an
+         *     answer within the last minute. So a client must not send this by itself, without
+         *     the user. LedFx asks nobody when it runs with --offline or is not a release
+         *     itself.
+         */
+        post: operations["check_for_update"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/system/update/install": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Update LedFx to its newest release. Only when a person asks for it.
+         * @description Answers with a job; read it with GET /jobs/{job_id}. LedFx downloads the update,
+         *     checks that it is ours, and hands it over. Its progress has what LedFx is doing,
+         *     and how much of the download is there. The job can be cancelled until the
+         *     download is done. One that failed says why in problem, and LedFx goes on as before.
+         *
+         *     Once the job has succeeded, LedFx ends, so the lights go dark for some seconds. The
+         *     new LedFx starts with the same options, and doesn't know the job: last_install of
+         *     GET /system/update says what came of it. Somebody who shuts LedFx down before that
+         *     gets no update. While a job runs, another request gets the same one.
+         *
+         *     Answers 409 while can_install of GET /system/update is false, with the reason that
+         *     it gives. LedFx asks GitHub anew before it starts, so it is a 409 too for a release
+         *     that was called back, and a 503 when GitHub doesn't answer.
+         */
+        post: operations["install_update"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4193,9 +4250,9 @@ export interface components {
             audio?: components["schemas"]["AudioSettings"];
             /**
              * Check for updates
-             * @description LedFx asks GitHub for its newest release when it starts, and when a page looks for updates.
+             * @description LedFx looks for a new version by itself, when it starts and about once a day: it asks GitHub for its newest release. Until you choose, it doesn't. When you look yourself, LedFx always asks.
              */
-            check_for_updates?: boolean;
+            check_for_updates?: boolean | null;
             /**
              * Crash reports
              * @description Send a report to LedFx's developers, at sentry.io, when something goes wrong in LedFx. A report holds the version of LedFx and Python, the kind of system, the kind of error, where in the code it happened, and which steps in the code came before it. Messages are left out, as they can hold names of devices, addresses, files and settings. Until you choose, LedFx sends nothing.
@@ -4218,7 +4275,7 @@ export interface components {
             find_devices?: boolean;
             /**
              * Dark when a light stops
-             * @description The LEDs of a light that stops go black, also on a device that other lights still use. Pausing the sending turns all lights black, too.
+             * @description The LEDs of a light that stops go black, also on a device that other lights still use. One that is switched off fades out first. Pausing the sending turns all lights black, too.
              */
             flush_on_deactivate?: boolean;
             /**
@@ -4375,10 +4432,10 @@ export interface components {
             audio: components["schemas"]["AudioSettingsUpdate"];
             /**
              * Check for updates
-             * @description LedFx asks GitHub for its newest release when it starts, and when a page looks for updates.
-             * @default true
+             * @description LedFx looks for a new version by itself, when it starts and about once a day: it asks GitHub for its newest release. Until you choose, it doesn't. When you look yourself, LedFx always asks.
+             * @default null
              */
-            check_for_updates?: boolean;
+            check_for_updates?: boolean | null;
             /**
              * Crash reports
              * @description Send a report to LedFx's developers, at sentry.io, when something goes wrong in LedFx. A report holds the version of LedFx and Python, the kind of system, the kind of error, where in the code it happened, and which steps in the code came before it. Messages are left out, as they can hold names of devices, addresses, files and settings. Until you choose, LedFx sends nothing.
@@ -4405,7 +4462,7 @@ export interface components {
             find_devices?: boolean;
             /**
              * Dark when a light stops
-             * @description The LEDs of a light that stops go black, also on a device that other lights still use. Pausing the sending turns all lights black, too.
+             * @description The LEDs of a light that stops go black, also on a device that other lights still use. One that is switched off fades out first. Pausing the sending turns all lights black, too.
              * @default false
              */
             flush_on_deactivate?: boolean;
@@ -4516,9 +4573,9 @@ export interface components {
             audio?: components["schemas"]["AudioSettingsUpdatePartial"];
             /**
              * Check for updates
-             * @description LedFx asks GitHub for its newest release when it starts, and when a page looks for updates.
+             * @description LedFx looks for a new version by itself, when it starts and about once a day: it asks GitHub for its newest release. Until you choose, it doesn't. When you look yourself, LedFx always asks.
              */
-            check_for_updates?: boolean;
+            check_for_updates?: boolean | null;
             /**
              * Crash reports
              * @description Send a report to LedFx's developers, at sentry.io, when something goes wrong in LedFx. A report holds the version of LedFx and Python, the kind of system, the kind of error, where in the code it happened, and which steps in the code came before it. Messages are left out, as they can hold names of devices, addresses, files and settings. Until you choose, LedFx sends nothing.
@@ -4541,7 +4598,7 @@ export interface components {
             find_devices?: boolean;
             /**
              * Dark when a light stops
-             * @description The LEDs of a light that stops go black, also on a device that other lights still use. Pausing the sending turns all lights black, too.
+             * @description The LEDs of a light that stops go black, also on a device that other lights still use. One that is switched off fades out first. Pausing the sending turns all lights black, too.
              */
             flush_on_deactivate?: boolean;
             /**
@@ -18744,6 +18801,22 @@ export interface components {
             kind: string;
         };
         /**
+         * InstallStep
+         * @description What the install of an update is doing.
+         */
+        InstallStep: {
+            /**
+             * Doing
+             * @enum {string}
+             */
+            doing: "downloading" | "checking" | "installing";
+            /**
+             * (%)
+             * @default null
+             */
+            percent?: number | null;
+        };
+        /**
          * IntegrationBase
          * @description What every loaded integration has, besides its type and its config.
          */
@@ -19570,9 +19643,10 @@ export interface components {
          * @description Work that goes on after the request that started it. result holds what
          *     a search has found so far, or what a pairing that has succeeded paired with:
          *     hub_id for a Hue bridge, device_id for a device. Or what setting up a WLED has
-         *     changed. progress says what somebody has
-         *     to do before the job goes on, or is null. can_cancel says whether POST /jobs/{job_id}/cancel can end it before
-         *     its time. problem says why a failed job failed.
+         *     changed. Or from which version to which an update goes, once LedFx has handed it
+         *     over. progress says what somebody has to do before the job goes on, or how far an
+         *     update is, or is null. can_cancel says whether POST /jobs/{job_id}/cancel can end it before
+         *     its time, which can change while it runs. problem says why a failed job failed.
          */
         Job: {
             /** Can cancel */
@@ -19583,12 +19657,15 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "discover-wled" | "discover-lifx" | "discover-launchpad" | "discover-sendspin" | "discover-mqtt" | "discover-music-assistant" | "refresh-audio-devices" | "pair" | "set-up-wled";
+            kind: "discover-wled" | "discover-lifx" | "discover-launchpad" | "discover-sendspin" | "discover-mqtt" | "discover-music-assistant" | "refresh-audio-devices" | "pair" | "set-up-wled" | "install-update";
             problem: components["schemas"]["Problem"] | null;
-            /** @default null */
-            progress?: components["schemas"]["WaitingFor"] | null;
+            /**
+             * Progress
+             * @default null
+             */
+            progress?: components["schemas"]["WaitingFor"] | components["schemas"]["InstallStep"] | null;
             /** Result */
-            result: (components["schemas"]["FoundWLED"] | components["schemas"]["FoundLIFX"] | components["schemas"]["FoundLaunchpad"])[] | components["schemas"]["FoundSendspinServer"][] | (components["schemas"]["FoundBroker"] | components["schemas"]["FoundHomeAssistant"])[] | components["schemas"]["FoundMusicAssistant"][] | components["schemas"]["Paired"] | components["schemas"]["WledSetUp"] | null;
+            result: (components["schemas"]["FoundWLED"] | components["schemas"]["FoundLIFX"] | components["schemas"]["FoundLaunchpad"])[] | components["schemas"]["FoundSendspinServer"][] | (components["schemas"]["FoundBroker"] | components["schemas"]["FoundHomeAssistant"])[] | components["schemas"]["FoundMusicAssistant"][] | components["schemas"]["Paired"] | components["schemas"]["WledSetUp"] | components["schemas"]["StartedInstall"] | null;
             /**
              * Status
              * @enum {string}
@@ -19607,9 +19684,9 @@ export interface components {
         KeptReference: {
             /**
              * Code
-             * @description Why. Null in a report that a development build wrote before there were codes: show the reason. missing_reference: it names a thing that isn't there. became_gap: pixels of a virtual are a gap now, not on a device. became_device: pixels of a virtual that may have been a gap are on a device now. gap_device: a device or virtual that only stood for a gap. second_own_virtual: another virtual is the device's own already. too_many_segments: a Govee light can't have as many. equal_gradient: another saved gradient has the same value, and lights refer to that one. unreadable_hub: LedFx can't read where a device's bridge or server is. unreadable_song_moment: LedFx can't read at which moment of a song the scene starts. song_moments_start_again: scenes that were chosen for moments of songs did nothing, as the Spotify integration is switched off or gone. They can start now, whatever plays the song. A later version can have more codes: show the reason for one you don't know.
+             * @description Why. Null in a report that a development build wrote before there were codes: show the reason. missing_reference: it names a thing that isn't there. became_gap: pixels of a virtual are a gap now, not on a device. became_device: pixels of a virtual that may have been a gap are on a device now. gap_device: a device or virtual that only stood for a gap. second_own_virtual: another virtual is the device's own already. too_many_segments: a Govee light can't have as many. equal_gradient: another saved gradient has the same value, and lights refer to that one. unreadable_hub: LedFx can't read where a device's bridge or server is. unreadable_song_moment: LedFx can't read at which moment of a song the scene starts. song_moments_start_again: scenes that were chosen for moments of songs did nothing, as the Spotify integration is switched off or gone. They can start now, whatever plays the song. too_many_leds_for_hyperhdr: HyperHDR can't take as many. The light has the format DNRGB now. dark_when_a_light_stops: the setting flush_on_deactivate was off, and is on now. A later version can have more codes: show the reason for one you don't know.
              */
-            code: ("missing_reference" | "became_gap" | "became_device" | "gap_device" | "second_own_virtual" | "too_many_segments" | "equal_gradient" | "unreadable_hub" | "unreadable_song_moment" | "song_moments_start_again") | null;
+            code: ("missing_reference" | "became_gap" | "became_device" | "gap_device" | "second_own_virtual" | "too_many_segments" | "equal_gradient" | "unreadable_hub" | "unreadable_song_moment" | "song_moments_start_again" | "too_many_leds_for_hyperhdr" | "dark_when_a_light_stops") | null;
             /**
              * Missing
              * @description For missing_reference: the kind of the thing that isn't there.
@@ -19661,6 +19738,34 @@ export interface components {
             name: string;
         };
         /**
+         * LastInstall
+         * @description What came of the last update that LedFx installed itself.
+         */
+        LastInstall: {
+            /** @description Which sentence failure_reason is, for a client in another language. Null when there is none, or when it has no key yet: show the English */
+            failure_message: components["schemas"]["MessageKey"] | null;
+            /**
+             * Failure reason
+             * @description Why it did not succeed, for people, or null when it did
+             */
+            failure_reason: string | null;
+            /** From version */
+            from_version: string;
+            /**
+             * Started at
+             * Format: date-time
+             * @description When. It tells one install from the next
+             */
+            started_at: string;
+            /**
+             * Succeeded
+             * @description Whether the new LedFx runs now. If not, the one before it goes on
+             */
+            succeeded: boolean;
+            /** To version */
+            to_version: string;
+        };
+        /**
          * LaunchpadConfigToAdd
          * @description All that adding a Launchpad takes.
          */
@@ -19692,18 +19797,54 @@ export interface components {
         };
         /**
          * LedFxUpdate
-         * @description Whether there is a newer LedFx.
+         * @description Whether there is a newer LedFx, and how this one gets it.
          */
         LedFxUpdate: {
+            /**
+             * Can install
+             * @description Whether this LedFx can install latest itself now, with POST /system/update/install. It can some seconds after it has heard of a newer one, once it has checked that one. If not, cannot_install_reason says why, and installation how people get it
+             */
+            can_install: boolean;
+            /** @description Which sentence cannot_install_reason is, for a client in another language. Null when there is none, or when it has no key yet: show the English */
+            cannot_install_message: components["schemas"]["MessageKey"] | null;
+            /**
+             * Cannot install reason
+             * @description Why it can't, for people, or null when it can
+             */
+            cannot_install_reason: string | null;
+            /**
+             * Checked at
+             * @description When LedFx heard of latest
+             */
+            checked_at: string | null;
             /** Current version */
             current_version: string;
-            /** @description The latest release, or null when LedFx did not get one */
+            /**
+             * Install job
+             * @description The job that installs an update now, or null
+             */
+            install_job_id: string | null;
+            /**
+             * Installation
+             * @description How this LedFx was installed. windows_setup, windows_zip and mac_app are our downloads. docker is our image, and home_assistant an app of Home Assistant. uv_tool: with `uv tool install`. python_package: in another way, such as with pip. source: it runs from its code, or somebody built it
+             * @enum {string}
+             */
+            installation: "windows_setup" | "windows_zip" | "mac_app" | "docker" | "home_assistant" | "uv_tool" | "python_package" | "source";
+            /**
+             * Last check failed
+             * @description Whether the last look got no answer
+             */
+            last_check_failed: boolean;
+            /** @description What came of the last update that LedFx installed itself. Null when there was none, or when somebody has installed another version since */
+            last_install: components["schemas"]["LastInstall"] | null;
+            /** @description The latest release that LedFx heard of. It can be older than this LedFx. It stays when a later look fails */
             latest: components["schemas"]["Release"] | null;
             /**
              * Status
+             * @description available: latest is newer than this LedFx. up_to_date: it isn't. not_checked: LedFx has no answer yet. check_failed: it got none, and has none from before. Without a look latest is null: offline (LedFx runs with --offline) and not_a_release (this LedFx is none), where it never looks, and turned_off (nobody said yes in the setting check_for_updates, or LedFx is an app of Home Assistant, and nobody has looked themselves)
              * @enum {string}
              */
-            status: "offline" | "turned_off" | "not_a_release" | "check_failed" | "up_to_date" | "available";
+            status: "offline" | "turned_off" | "not_a_release" | "not_checked" | "check_failed" | "up_to_date" | "available";
         };
         /**
          * LeftOutSecrets
@@ -20107,7 +20248,7 @@ export interface components {
             coeffs_type?: "matt_mel" | "triangle" | "bark" | "mel" | "htk" | "scott" | "scott_mel";
             /**
              * Highest frequencies (Hz)
-             * @description LedFx splits the sound once for each of these, so that an effect can follow only the bass, for example. It needs at least three. LedFx builds the melbanks from these once and keeps them in the melbank collection: a change after that does nothing.
+             * @description LedFx splits the sound once for each of these, so that an effect can follow only the bass, for example. It needs at least three.
              * @default [
              *       350,
              *       2000,
@@ -21360,7 +21501,15 @@ export interface components {
         Release: {
             /** Age days */
             age_days: number;
-            /** URL */
+            /**
+             * Notes
+             * @description What is new in it, as plain text: the first lines, up to 4,000 characters. All of it is at url. Can be empty
+             */
+            notes: string;
+            /**
+             * URL
+             * @description Its page, with the downloads
+             */
             url: string;
             /** Version */
             version: string;
@@ -21424,9 +21573,9 @@ export interface components {
         RemovedReference: {
             /**
              * Code
-             * @description Why. Null in a report that a development build wrote before there were codes: show the reason. missing_reference: it names a thing that isn't there. became_gap: pixels of a virtual are a gap now, not on a device. became_device: pixels of a virtual that may have been a gap are on a device now. gap_device: a device or virtual that only stood for a gap. second_own_virtual: another virtual is the device's own already. too_many_segments: a Govee light can't have as many. equal_gradient: another saved gradient has the same value, and lights refer to that one. unreadable_hub: LedFx can't read where a device's bridge or server is. unreadable_song_moment: LedFx can't read at which moment of a song the scene starts. song_moments_start_again: scenes that were chosen for moments of songs did nothing, as the Spotify integration is switched off or gone. They can start now, whatever plays the song. A later version can have more codes: show the reason for one you don't know.
+             * @description Why. Null in a report that a development build wrote before there were codes: show the reason. missing_reference: it names a thing that isn't there. became_gap: pixels of a virtual are a gap now, not on a device. became_device: pixels of a virtual that may have been a gap are on a device now. gap_device: a device or virtual that only stood for a gap. second_own_virtual: another virtual is the device's own already. too_many_segments: a Govee light can't have as many. equal_gradient: another saved gradient has the same value, and lights refer to that one. unreadable_hub: LedFx can't read where a device's bridge or server is. unreadable_song_moment: LedFx can't read at which moment of a song the scene starts. song_moments_start_again: scenes that were chosen for moments of songs did nothing, as the Spotify integration is switched off or gone. They can start now, whatever plays the song. too_many_leds_for_hyperhdr: HyperHDR can't take as many. The light has the format DNRGB now. dark_when_a_light_stops: the setting flush_on_deactivate was off, and is on now. A later version can have more codes: show the reason for one you don't know.
              */
-            code: ("missing_reference" | "became_gap" | "became_device" | "gap_device" | "second_own_virtual" | "too_many_segments" | "equal_gradient" | "unreadable_hub" | "unreadable_song_moment" | "song_moments_start_again") | null;
+            code: ("missing_reference" | "became_gap" | "became_device" | "gap_device" | "second_own_virtual" | "too_many_segments" | "equal_gradient" | "unreadable_hub" | "unreadable_song_moment" | "song_moments_start_again" | "too_many_leds_for_hyperhdr" | "dark_when_a_light_stops") | null;
             /**
              * Missing
              * @description For missing_reference: the kind of the thing that isn't there.
@@ -21853,6 +22002,11 @@ export interface components {
              * @description The other settings only matter while this switch is on.
              */
             "x-ledfx-leads"?: boolean;
+            /**
+             * X-ledfx-made-for-it-icon
+             * @description The setting names a virtual, and you can offer to make one for it: a dummy device with this icon as its icon_name, and with the name of the virtual that has the effect, a hyphen and the name of the setting. LedFx then knows it as a helper (blender_helper).
+             */
+            "x-ledfx-made-for-it-icon"?: string;
             /**
              * X-ledfx-percent-of
              * @description Show the number as a percentage: this value is 100%. The value itself, and minimum, maximum and default, are not in percent.
@@ -22395,6 +22549,21 @@ export interface components {
              */
             online: boolean;
         };
+        /**
+         * StartedInstall
+         * @description An update that is ready: LedFx ends, and the new one starts.
+         */
+        StartedInstall: {
+            /** From version */
+            from_version: string;
+            /**
+             * Started at
+             * Format: date-time
+             */
+            started_at: string;
+            /** To version */
+            to_version: string;
+        };
         /** StopRequest */
         StopRequest: {
             /** Delay (seconds) */
@@ -22434,7 +22603,7 @@ export interface components {
             api_versions: ("v1" | "v2")[];
             /**
              * Config error
-             * @description Why LedFx is in safe mode, or null when it is not
+             * @description Why LedFx saves no changes, or null when it does. It is in safe mode, or could not write config.json: it then still takes changes, and tries again until they are saved
              */
             config_error: string | null;
             /** @description Which sentence config_error is, for a client in another language. Null when there is none, or when it has no key yet: show the English */
@@ -22845,6 +23014,11 @@ export interface components {
             /** Auto generated */
             auto_generated: boolean;
             /**
+             * Blender helper
+             * @description Whether this virtual has no LEDs and is only there as the mask, foreground or background of a Blender. One that the page of LedFx 2 made for that stays a helper while no Blender uses it, until its name or icon changes
+             */
+            blender_helper: boolean;
+            /**
              * Color override
              * @description The color or gradient that recolors this virtual, from a color pad or a DMX mapping, or null. A virtual without an effect shows a pad's as it is, though it is not active; one that is switched off shows nothing (pad_not_shown_on of its pad set)
              */
@@ -22969,7 +23143,7 @@ export interface components {
             transition_mode?: "Add" | "Dissolve" | "Push" | "Slide" | "Iris" | "Through White" | "Through Black" | "None";
             /**
              * Transition time (seconds)
-             * @description How long the change from one effect to the next takes.
+             * @description How long the change from one effect to the next takes, and the fade when the light is switched on or off.
              */
             transition_time?: number;
         };
@@ -23043,7 +23217,7 @@ export interface components {
             transition_mode?: "Add" | "Dissolve" | "Push" | "Slide" | "Iris" | "Through White" | "Through Black" | "None";
             /**
              * Transition time (seconds)
-             * @description How long the change from one effect to the next takes.
+             * @description How long the change from one effect to the next takes, and the fade when the light is switched on or off.
              */
             transition_time?: number;
         };
@@ -23124,7 +23298,7 @@ export interface components {
             transition_mode: "Add" | "Dissolve" | "Push" | "Slide" | "Iris" | "Through White" | "Through Black" | "None";
             /**
              * Transition time (seconds)
-             * @description How long the change from one effect to the next takes.
+             * @description How long the change from one effect to the next takes, and the fade when the light is switched on or off.
              * @default 0.4
              */
             transition_time: number;
@@ -23247,6 +23421,11 @@ export interface components {
             active: boolean;
             /** Auto generated */
             auto_generated: boolean;
+            /**
+             * Blender helper
+             * @description Whether this virtual has no LEDs and is only there as the mask, foreground or background of a Blender. One that the page of LedFx 2 made for that stays a helper while no Blender uses it, until its name or icon changes
+             */
+            blender_helper: boolean;
             /**
              * Color override
              * @description The color or gradient that recolors this virtual, from a color pad or a DMX mapping, or null. A virtual without an effect shows a pad's as it is, though it is not active; one that is switched off shows nothing (pad_not_shown_on of its pad set)
@@ -36589,6 +36768,181 @@ export interface operations {
             };
             /** @description Internal Server Error */
             500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    check_for_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LedFxUpdate"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Request Entity Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unsupported Media Type */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    install_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Job"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Request Entity Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unsupported Media Type */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };

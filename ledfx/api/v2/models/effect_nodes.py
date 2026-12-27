@@ -76,7 +76,7 @@ def _number(field: FieldInfo, number: Number) -> tuple[object, object]:
     plain = Annotated[float, Field(ge=number.lowest, le=number.highest)]
     is_plain = number.varies is Varies.NEVER
     return (
-        plain if is_plain else Union[plain, FollowsSound, ByFormula],  # noqa: UP007
+        plain if is_plain else plain | FollowsSound | ByFormula,
         Field(
             field.default,
             title=field.title,
@@ -145,7 +145,7 @@ if TYPE_CHECKING:
 else:
     Dial = _documented(EngineDial)
     EffectNode = Annotated[
-        Union[tuple(_node_model(*item) for item in NODE_TYPES.items())],  # noqa: UP007
+        Union[tuple(_node_model(*item) for item in NODE_TYPES.items())],  # noqa: UP007 - built at run time
         Field(discriminator="type"),
     ]
 

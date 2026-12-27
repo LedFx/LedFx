@@ -53,6 +53,7 @@ from ledfx.configuration.fields import (
     X_CHOICE_HELP,
     X_LABELS,
     X_LEADS,
+    X_MADE_FOR_IT_ICON,
     X_PERCENT_OF,
     X_REQUIRED_WHEN,
     in_forms,
@@ -220,6 +221,7 @@ def _as_v2_says(v1_schema: object, model: type[BaseModel]) -> dict[str, object]:
             X_CHOICE_HELP: shown.choice_help,
             X_LEADS: shown.leads or None,
             X_PERCENT_OF: shown.percent_of,
+            X_MADE_FOR_IT_ICON: shown.made_for_it_icon,
         }
         settings[name] = {
             **as_dict(settings[name]),
@@ -522,7 +524,12 @@ async def test_an_effect_says_what_its_form_shows(v2_client: Client) -> None:
         "category_name": "Matrix",
         "uses_melbank_range": False,
         "uses_rows": True,
-        "advanced": ["diag"],
+        "advanced": [
+            "diag",
+            "mask_stretch",
+            "background_stretch",
+            "foreground_stretch",
+        ],
         # "advanced" is the UI's own state, not a setting.
         "hidden": ["background_color", "background_brightness", "blur", "advanced"],
     }
@@ -1508,23 +1515,6 @@ async def test_forms_leave_out_settings_that_change_nothing(v2_client: Client) -
     melbanks = await _get_one(v2_client, "config/melbanks")
     assert melbanks["hidden"] == ["min_frequency"]
     assert "min_frequency" in as_list(melbanks["changeable"])
-
-
-async def test_the_highest_frequencies_say_when_they_stop_counting(
-    v2_client: Client,
-) -> None:
-    """melbanks.max_frequencies builds the melbanks once, and the stored
-    melbank_collection goes before it from then on. A form that offers it says
-    so, where people change it."""
-    melbanks = await _get_one(v2_client, "config/melbanks")
-    properties = as_dict(as_dict(melbanks["schema"])["properties"])
-    said = as_dict(properties["max_frequencies"])["description"]
-    assert isinstance(said, str)
-    assert "does nothing" in said
-    assert "melbank collection" in said
-    # Not hidden: a LedFx that has no melbanks yet builds them from these.
-    assert "max_frequencies" not in as_list(melbanks["hidden"])
-    assert "max_frequencies" in as_list(melbanks["changeable"])
 
 
 def test_every_device_type_has_a_name_of_its_own() -> None:

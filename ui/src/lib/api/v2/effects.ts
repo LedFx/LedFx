@@ -57,7 +57,9 @@ export const getEffectRecipes = (): Promise<EffectRecipe[]> =>
 
 /** What a definition can be made of. It changes only with the version of LedFx. */
 export async function getEffectNodes() {
-	const { nodes, sources } = await answer(v2.GET('/api/v2/effect-node-types', { params: { query: inPageLanguage() } }));
+	const { nodes, sources } = await answer(
+		v2.GET('/api/v2/effect-node-types', { params: { query: inPageLanguage() } })
+	);
 	const types = nodes.map(({ type, ...node }) => ({ id: type, ...node }));
 	return {
 		/** A layer's picture, or its mask. */

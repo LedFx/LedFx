@@ -58,6 +58,7 @@ from tests.test_utilities.fake_portaudio import (
 )
 from tests.test_utilities.ports import port_of_its_own
 from tests.test_utilities.stand_in_wled import StandInWled, on_loopback
+from tests.test_utilities.waiting import until
 from tests.test_utilities.wled_receiver import WledReceiver
 
 __all__ = ["portaudio"]  # a fixture
@@ -160,12 +161,6 @@ async def until_state(core: MagicMock, state: WledState) -> ChosenWled:
 
 def running(core: MagicMock) -> WledAudioSync:
     return core.integrations.get("sound")
-
-
-async def until(is_so: Callable[[], bool]) -> None:
-    async with asyncio.timeout(15):
-        while not is_so():
-            await asyncio.sleep(0.01)
 
 
 async def until_it_rests(

@@ -26,6 +26,7 @@ from tests.test_utilities.virtuals_core import (
     FakeDevice,
     add_venue,
     add_virtual,
+    cfg,
     enter_safe_mode,
     running_core,
 )
@@ -334,6 +335,21 @@ async def test_a_part_names_its_device(v2_client: Client) -> None:
     assert body["part_of"] == part_of
     body = await (await v2_client.get(BIRD)).json()
     assert body["part_of"] is None
+
+
+async def test_a_list_looks_for_the_helpers_of_blenders_once(
+    v2_client: Client, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    core = core_of(v2_client)
+    core.devices.get(IDS.strip).type = "dummy"
+    core.virtuals.set_effect(IDS.matrix, "blender", cfg({"mask": IDS.mirror}))
+    look = MagicMock(wraps=core.virtuals.blender_helpers)
+    monkeypatch.setattr(core.virtuals, "blender_helpers", look)
+    listed = await (await v2_client.get(V)).json()
+    assert [v["id"] for v in listed if v["blender_helper"]] == [IDS.mirror]
+    look.assert_called_once_with()
+    mirror = await (await v2_client.get(f"{V}/{IDS.mirror}")).json()
+    assert mirror["blender_helper"] is True
 
 
 async def test_patch_takes_a_gap_and_refuses_one_past_the_limit(

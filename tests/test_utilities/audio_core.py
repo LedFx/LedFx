@@ -8,14 +8,24 @@ from contextlib import contextmanager
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
+import aubio
+import numpy as np
 import pytest
 
+from ledfx import audio_devices
 from ledfx.configuration.models import AudioConfig, LedFxConfig
-from ledfx.effects.audio import STREAM_IDLE_SECONDS, AudioInputSource
+from ledfx.effects.audio import (
+    STREAM_IDLE_SECONDS,
+    AudioAnalysisSource,
+    AudioInputSource,
+    pre_emphasis_filter,
+)
+from ledfx.effects.melbank import FFT_SIZE, MIC_RATE
 from ledfx.events import Events
 from tests.test_utilities.fake_ledfx import fake_ledfx
 from tests.test_utilities.fake_loop import FakeLoop
 
+HOP = MIC_RATE // 60  # the samples in a block
 INPUT_DEVICES = {0: "ALSA: mic", 1: "ALSA: loopback", 2: "SENDSPIN: kitchen"}
 HOSTAPIS = [{"name": "ALSA"}, {"name": "SENDSPIN"}]
 DEVICES = [
@@ -119,10 +129,10 @@ def opened_by(
     with (
         # autospec passes the source to the fake as self.
         patch.object(AudioInputSource, method, autospec=True, side_effect=fake),
-        patch.object(AudioInputSource, "input_devices", return_value=INPUT_DEVICES),
-        patch.object(AudioInputSource, "query_devices", return_value=DEVICES),
-        patch.object(AudioInputSource, "query_hostapis", return_value=HOSTAPIS),
-        patch.object(AudioInputSource, "default_device_index", return_value=0),
+        patch.object(audio_devices, "input_devices", return_value=INPUT_DEVICES),
+        patch.object(audio_devices, "query_devices", return_value=DEVICES),
+        patch.object(audio_devices, "query_hostapis", return_value=HOSTAPIS),
+        patch.object(audio_devices, "default_device_index", return_value=0),
     ):
         yield
 
@@ -136,3 +146,20 @@ def stop_audio(core: MagicMock) -> None:
 @pytest.fixture
 def short_wait(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr("ledfx.effects.audio.SHUTDOWN_CLOSE_SECONDS", 0.05)
+
+
+def playing_source(core: MagicMock) -> AudioAnalysisSource:
+    """A source with the core's melbank settings, as on an open stream."""
+    source = AudioAnalysisSource(core, {}, core.audio_service)
+    # What _activate_inner sets up for a stream.
+    source.delay_queue = None
+    source.pre_emphasis = pre_emphasis_filter(core.config.melbanks.coeffs_type)
+    source._phase_vocoder = aubio.pvoc(FFT_SIZE, HOP)
+    source._frequency_domain_null = aubio.cvec(FFT_SIZE)
+    return source
+
+
+def play_a_block(source: AudioAnalysisSource) -> None:
+    rng = np.random.default_rng(0)
+    block = (0.1 * rng.standard_normal(HOP)).astype(np.float32)
+    source._audio_sample_callback(block, HOP, None, None)

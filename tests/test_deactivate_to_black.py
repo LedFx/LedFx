@@ -61,6 +61,7 @@ def test_pausing_the_last_virtual_sends_black(
 ) -> None:
     frames = lamp(ledfx, monkeypatch)
     strip = add_virtual(ledfx, "strip", "strip", [["lamp", 0, 3, False]], effect=SOLID)
+    strip.take_transition("None", 0)
     strip.flush(lit(4))
     assert len(frames) == 1 and frames[0].any()
 
@@ -104,6 +105,7 @@ def test_a_virtual_still_running_keeps_the_device_and_its_frames(
     frames = lamp(ledfx, monkeypatch)
     left = add_virtual(ledfx, "left", "left", [["lamp", 0, 1, False]], effect=SOLID)
     right = add_virtual(ledfx, "right", "right", [["lamp", 2, 3, False]], effect=SOLID)
+    left.take_transition("None", 0)
     left.flush(lit(2))
     right.flush(lit(2))
     sent = len(frames)
@@ -518,6 +520,7 @@ def test_a_device_says_what_it_shows(
     """For a preview that starts between two frames."""
     lamp(ledfx, monkeypatch)
     strip = add_virtual(ledfx, "strip", "strip", [["lamp", 0, 3, False]], effect=SOLID)
+    strip.take_transition("None", 0)
     device = ledfx.devices.get("lamp")
     assert isinstance(device, Device)
     strip.flush(lit(4))
@@ -546,7 +549,7 @@ def test_a_pause_while_an_effect_fades_out_keeps_what_is_shown(
     effect = strip.active_effect
     assert isinstance(effect, Effect)
     effect.pixels = lit(4)  # it draws in a time of its own
-    strip.clear_effect()
+    ledfx.virtuals.clear_effect(strip.id)
     strip.assembled_frame = strip.assemble_frame()
     strip._fire_update_event()
     shown = strip.shown_frame()

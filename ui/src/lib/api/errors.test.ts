@@ -46,7 +46,11 @@ test('an answer that is no problem document still says something', () => {
 	expect(ApiError.fromAnswer(502, '<html>').message).toContain('502');
 });
 
-const refusal = (status: number, detail: string, errors: { loc: (string | number)[]; msg: string }[]) =>
+const refusal = (
+	status: number,
+	detail: string,
+	errors: { loc: (string | number)[]; msg: string }[]
+) =>
 	ApiError.fromAnswer(status, {
 		type: 'urn:ledfx:problem:validation',
 		title: 'Validation failed',

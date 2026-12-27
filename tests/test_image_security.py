@@ -241,8 +241,25 @@ def test_a_plain_path_is_a_picture_of_the_users(tmp_path: Path, path: str) -> No
     assert opened.size == (10, 10)
 
 
+@pytest.mark.parametrize(
+    "path",
+    [
+        "builtin://skull.gif",
+        # As in old configs.
+        "./ledfx_assets/gifs/skull.gif",
+        "ledfx_assets/gifs/skull.gif",
+    ],
+)
+def test_a_built_in_gif_opens_without_a_config_folder(path: str) -> None:
+    assert open_gif(path) is not None
+
+
 def test_a_built_in_picture_opens_without_a_config_folder() -> None:
-    assert open_gif("builtin://skull.gif") is not None
+    assert open_image("builtin://TVTestPattern.png") is not None
+
+
+def test_a_picture_is_not_looked_for_among_the_built_in_gifs() -> None:
+    assert open_image("builtin://skull.gif") is None
 
 
 class TestSSRFProtection:

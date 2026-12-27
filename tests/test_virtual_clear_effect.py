@@ -5,6 +5,7 @@ from unittest.mock import MagicMock, patch
 
 from ledfx.configuration.fields import VirtualId
 from ledfx.configuration.models import VirtualConfig
+from ledfx.effect_transition import Transition
 from ledfx.utils import RegistryLoader
 from ledfx.virtuals import Virtual
 
@@ -24,13 +25,14 @@ def test_clear_effect_missing_from_registry() -> None:
     # or every later clear_frame raises and the virtual is wedged.
     virtual = _virtual({})
     active, transition = MagicMock(id="gradient"), MagicMock(id="gradient-1")
-    virtual._active_effect, virtual._transition_effect = active, transition
+    virtual._active_effect = active
+    virtual._transition = Transition(transition, 1, first_step_s=0.1)
 
     virtual.clear_active_effect()
-    virtual.clear_transition_effect()
+    virtual.end_transition()
 
     assert virtual._active_effect is None
-    assert virtual._transition_effect is None
+    assert virtual._transition is None
     active._deactivate.assert_called_once()
     transition._deactivate.assert_called_once()
 
@@ -42,10 +44,10 @@ def test_clear_effect_leaves_reused_id_alone() -> None:
     registered: dict[str, object] = {"gradient": newer}
     virtual = _virtual(registered)
     virtual._active_effect = MagicMock(id="gradient")
-    virtual._transition_effect = MagicMock(id="gradient")
+    virtual._transition = Transition(MagicMock(id="gradient"), 1, first_step_s=0.1)
 
     virtual.clear_active_effect()
-    virtual.clear_transition_effect()
+    virtual.end_transition()
 
     assert registered == {"gradient": newer}
 
@@ -54,10 +56,11 @@ def test_clear_effect_destroys_registered_effect() -> None:
     active, transition = MagicMock(id="gradient"), MagicMock(id="gradient-1")
     registered: dict[str, object] = {"gradient": active, "gradient-1": transition}
     virtual = _virtual(registered)
-    virtual._active_effect, virtual._transition_effect = active, transition
+    virtual._active_effect = active
+    virtual._transition = Transition(transition, 1, first_step_s=0.1)
 
     virtual.clear_active_effect()
-    virtual.clear_transition_effect()
+    virtual.end_transition()
 
     assert registered == {}
 

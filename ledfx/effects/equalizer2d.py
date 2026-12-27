@@ -150,7 +150,6 @@ class Equalizer2d(Twod, GradientEffect):
         super().config_updated(config)
         self.bands = self.config.bands
         self.center = self.config.center
-        self.grad_roll = self.config.gradient_roll
         self.max = self.config.max_vs_mean
         self.peak = self.config.peak_marks
         self.peak_per = self.config.peak_percent

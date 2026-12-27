@@ -346,7 +346,7 @@ def test_a_light_that_is_off_lights_a_wled_with_a_draft_or_a_pad(
     core.venues.update("stage", virtual_ids=[BIRD], color_pads=pads)
     core.virtuals.clear_effect(BIRD)
     bird = core.virtuals.get(BIRD)
-    bird.flush_pending_clear_frame()
+    bird.end_transition()
     core.virtuals.set_active(BIRD, False)
     device_id = bird.segments[0][0]
     config = {"name": "Sound", "send_to": "chosen", "device_ids": [device_id]}
@@ -392,5 +392,5 @@ def test_a_light_that_is_off_lights_a_wled_with_a_draft_or_a_pad(
 
 def test_other_resources_are_not_watched(lights: Lights) -> None:
     listeners = dict(lights.core.events._listeners)
-    lights.changes.watch([Resource.VIRTUAL, Resource.CONFIG])
+    lights.changes.watch([Resource.COLOR, Resource.CONFIG])
     assert lights.core.events._listeners == listeners

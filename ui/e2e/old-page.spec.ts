@@ -1,4 +1,4 @@
-import type { BrowserContext } from '@playwright/test';
+import type { BrowserContext, Page } from '@playwright/test';
 import { startProxy } from '../scripts/services.ts';
 import { expect, test } from './fixtures/ledfx';
 
@@ -51,25 +51,33 @@ test('a server in between that goes on with the page of LedFx 2 starts no endles
 	server.stop();
 });
 
-/** Opens the page of LedFx 2, with its service worker. Then LedFx is updated, at the same address. */
-async function updateWithWorker(context: BrowserContext, ledfx: string) {
+/**
+ * Opens the page of LedFx 2, with its service worker. Then LedFx is updated, at the same address.
+ * @param folder where the page is: builds before 3.0.0 had it at /classic/
+ */
+async function updateWithWorker(context: BrowserContext, ledfx: string, folder = '/') {
 	const register = "<script>navigator.serviceWorker.register('serviceWorker.js')</script>";
 	const worker = "self.addEventListener('activate', (event) => event.waitUntil(clients.claim()))";
-	const asked: string[] = [];
 	let isUpdated = false;
 	const server = await startProxy(ledfx, '', (path) => {
-		if (isUpdated) return void asked.push(path);
-		if (path === '/') return { headers: KEPT, body: oldPage(register) };
+		if (isUpdated) return undefined;
+		if (path === folder) return { headers: KEPT, body: oldPage(register) };
 		if (path === OLD_SCRIPT) return { headers: { ...KEPT, ...SCRIPT }, body: writes };
-		return path === '/serviceWorker.js' ? { headers: SCRIPT, body: worker } : undefined;
+		return path === `${folder}serviceWorker.js` ? { headers: SCRIPT, body: worker } : undefined;
 	});
 	const before = await context.newPage();
-	await before.goto(server.url);
+	await before.goto(new URL(folder, server.url).href);
 	await before.waitForFunction(() => navigator.serviceWorker.controller !== null);
 	await before.close();
 	isUpdated = true;
-	return { ...server, asked };
+	return server;
 }
+
+/** How many there are. A page can't say while it loads again, as our worker makes it do once. */
+const workersOf = (page: Page) =>
+	page
+		.evaluate(async () => (await navigator.serviceWorker.getRegistrations()).length)
+		.catch(() => undefined);
 
 test('the service worker of LedFx 2 makes way, and takes its page along', async ({
 	context,
@@ -80,9 +88,7 @@ test('the service worker of LedFx 2 makes way, and takes its page along', async 
 	await after.goto(`${server.url}#/Scenes`);
 	await expect(after.getByRole('heading', { name: 'Scenes', level: 1 })).toBeVisible();
 	await expect(after).toHaveURL(`${server.url}#/Scenes`);
-	const left = () =>
-		after.evaluate(async () => (await navigator.serviceWorker.getRegistrations()).length);
-	await expect.poll(left).toBe(0);
+	await expect.poll(() => workersOf(after)).toBe(0);
 
 	const again = await context.newPage();
 	await again.goto(`${server.url}#/Scenes`);
@@ -114,48 +120,45 @@ test('a kept page of LedFx 2 without a service worker makes way at the second vi
 	const first = await visit();
 	// The worker asks for the page, and removes itself.
 	await expect.poll(() => visits).toBeGreaterThan(0);
-	await expect
-		.poll(() =>
-			first.evaluate(async () => (await navigator.serviceWorker.getRegistrations()).length)
-		)
-		.toBe(0);
+	await expect.poll(() => workersOf(first)).toBe(0);
 	const second = await visit();
 	await expect(second.getByRole('heading', { name: 'Scenes', level: 1 })).toBeVisible();
 	server.stop();
 });
 
-test('a login of the classic page goes on while that worker makes way', async ({
+test('the service worker that the page had at /classic/ makes way too', async ({
 	context,
 	ledfx
 }) => {
-	const server = await updateWithWorker(context, ledfx.url);
-	const page = await context.newPage();
-	const login = '/callback/?code=made-up';
-	await page.goto(new URL(login, server.url).href);
-	await expect
-		.poll(() => page.evaluate(async () => !(await navigator.serviceWorker.getRegistration('/'))))
-		.toBe(true);
-	await page.waitForTimeout(1000);
-	// A second visit would use its code up.
-	expect(server.asked.filter((path) => path === login)).toHaveLength(1);
-	await expect(page.locator('#root')).not.toBeEmpty();
+	const server = await updateWithWorker(context, ledfx.url, '/classic/');
+	const after = await context.newPage();
+	await after.goto(`${server.url}classic/#/Scenes`);
+	await expect(after.getByRole('heading', { name: 'Scenes', level: 1 })).toBeVisible();
+	await expect(after).toHaveURL(`${server.url}#/Scenes`);
 	server.stop();
 });
 
-test('the service worker of the classic page leaves this page alone', async ({
-	context,
-	ledfx
-}) => {
-	const classic = await context.newPage();
-	await classic.goto(`${ledfx.url}/classic/`);
-	const scopes = () =>
-		classic.evaluate(async () =>
-			(await navigator.serviceWorker.getRegistrations()).map(({ scope }) => new URL(scope).pathname)
-		);
-	await expect.poll(scopes).toEqual(['/classic/']);
-
-	const page = await context.newPage();
-	await page.goto(`${ledfx.url}/#/scenes`);
-	await expect(page.getByRole('heading', { name: 'Scenes', level: 1 })).toBeVisible();
-	expect(await page.evaluate(() => navigator.serviceWorker.controller)).toBeNull();
-});
+for (const folder of ['', '/ingress/Ab-1']) {
+	test(`where that page was, its bookmarks lead to this one, at "${folder}/"`, async ({
+		page,
+		ledfx
+	}) => {
+		const server = await startProxy(ledfx.url, folder);
+		for (const [bookmark, heading] of [
+			['classic', 'Lights'],
+			['classic/', 'Lights'],
+			['classic/#/Scenes', 'Scenes'],
+			['classic/#/Settings?devices', 'Settings'],
+			['classic/#/device/wled-shelf', 'Lights'],
+			['classic/#/visualiser', 'Lights'],
+			['callback/?code=made-up', 'Lights'],
+			['#/YZflow', 'Lights']
+		]) {
+			await page.goto(server.url + bookmark);
+			await expect(page.getByRole('heading', { name: heading, level: 1 })).toBeVisible();
+			expect(new URL(page.url()).pathname, bookmark).toBe(`${folder}/`);
+			expect(new URL(page.url()).search, bookmark).toBe('');
+		}
+		server.stop();
+	});
+}

@@ -1,4 +1,4 @@
-// Which forms hold changes that leaving the page would lose.
+// Which forms hold changes that leaving the page would lose, and what is on its way to LedFx.
 interface Form {
 	isUnsaved: () => boolean;
 	/** Its last save, which may still be under way. */

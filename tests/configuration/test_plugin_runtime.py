@@ -210,7 +210,7 @@ def test_derived_values_are_mirrored_to_the_device_entry() -> None:
     )
     device = _dummy_device(ledfx)
     device._set_config_values(pixel_count=64)
-    assert getattr(device.config, "pixel_count") == 64  # noqa: B009
+    assert getattr(device.config, "pixel_count") == 64  # noqa: B009 - declared by subclasses
     assert ledfx.config.devices[0].config["pixel_count"] == 64
     ledfx.config_store.request_save.assert_called_once()
 
@@ -236,9 +236,9 @@ def test_e131_derives_channel_count_and_universe_end() -> None:
         context=context_of_core(ledfx),
     )
     assert device is not None
-    assert getattr(device.config, "channel_count") == 600  # noqa: B009
+    assert getattr(device.config, "channel_count") == 600  # noqa: B009 - stored extra
     # 600 channels / 510 per universe
-    assert getattr(device.config, "universe_end") == 2  # noqa: B009
+    assert getattr(device.config, "universe_end") == 2  # noqa: B009 - stored extra
 
 
 def test_configs_match_accepts_a_running_effect_config() -> None:

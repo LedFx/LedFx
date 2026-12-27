@@ -41,13 +41,15 @@ import {
 	getSavedEffectUse,
 	removeSavedEffect
 } from './v2/effects';
-import { changeDraft, endDraft, getDraft, moveDraft, saveDraft, startDraft } from './v2/effect-drafts';
 import {
-	getDmxLinks,
-	removeDmxLink,
-	saveDmxLink,
-	setDmxLinkActive
-} from './v2/dmx';
+	changeDraft,
+	endDraft,
+	getDraft,
+	moveDraft,
+	saveDraft,
+	startDraft
+} from './v2/effect-drafts';
+import { getDmxLinks, removeDmxLink, saveDmxLink, setDmxLinkActive } from './v2/dmx';
 import {
 	addPicture,
 	getAcceptedPictures,
@@ -75,13 +77,7 @@ import {
 	setSceneOfMoment
 } from './v2/song-moments';
 import { addSwatch, getPalette, getSwatchUse, removeSwatch, updateSwatch } from './v2/palette';
-import {
-	applyPreset,
-	getPresets,
-	removePreset,
-	renamePreset,
-	savePreset
-} from './v2/presets';
+import { applyPreset, getPresets, removePreset, renamePreset, savePreset } from './v2/presets';
 import {
 	getQlcEvents,
 	getQlcLinks,
@@ -124,9 +120,12 @@ import {
 import { getOnNetwork, ignoreOffer } from './v2/found';
 import { holdFlash, startFlash } from './v2/flashes';
 import { addHub, getBehind, getHubs, removeHub, updateHub } from './v2/hubs';
+import { followInstall, startInstall } from './v2/install';
+import { cancelJob } from './v2/jobs';
 import { pair } from './v2/pairing';
 import { getDeviceRemoval, getHubRemoval, getLightRemoval, getSceneRemoval } from './v2/removal';
 import {
+	checkForUpdate,
 	dismissUpdateReport,
 	getCrashReportExample,
 	getSystem,
@@ -195,7 +194,10 @@ export const api = {
 	/** Starts what a virtual does on others too. Those that couldn't are passed over. */
 	copyEffect: async (id: VirtualId, targets: VirtualId[]): Promise<Started> => {
 		const { not_set, switched_off } = await answer(
-			v2.POST('/api/v2/virtuals/{virtual_id}/copy-effect', { ...at(id), body: { virtual_ids: targets } })
+			v2.POST('/api/v2/virtuals/{virtual_id}/copy-effect', {
+				...at(id),
+				body: { virtual_ids: targets }
+			})
 		);
 		return { missed: not_set as NotSet[], switchedOff: switched_off as SwitchedOff[] };
 	},
@@ -313,6 +315,10 @@ export const api = {
 	setPaused,
 	restart,
 	updates: getUpdates,
+	checkForUpdate,
+	startInstall,
+	followInstall,
+	cancelJob,
 	schemas: getSchemas,
 	effectType: getEffectType,
 

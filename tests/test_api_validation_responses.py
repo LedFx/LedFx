@@ -80,6 +80,8 @@ class _Virtual:
         self.off_because: object = None
         self.color_override: str | None = None
         self.shows_pad_only = False
+        self.fades_out = False
+        self.has_transition = False
         self.take_pad_off = MagicMock()
         self.set_effect = MagicMock()
         self.update_effect_config = MagicMock()
@@ -1036,7 +1038,7 @@ async def test_wrong_typed_fields_are_named(
 
 async def test_audio_device_index_cannot_be_a_bool() -> None:
     with patch(
-        "ledfx.api.audio_devices.AudioInputSource.valid_device_indexes",
+        "ledfx.api.audio_devices.audio_devices.valid_device_indexes",
         return_value=[0, 1],
     ):
         _, response = await call_v1(

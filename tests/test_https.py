@@ -29,6 +29,7 @@ from tests.api_v2.live_client import greeted
 from tests.test_utilities import mqtt_certificates as certificates
 from tests.test_utilities.ports import port_of_its_own
 from tests.test_utilities.running_ledfx import Certificate, RunningLedFx, start_ledfx
+from tests.test_utilities.waiting import until
 
 HOST = "127.0.0.1"
 P_256 = ec.SECP256R1()
@@ -614,15 +615,14 @@ async def test_a_stop_ends_the_looks_at_the_certificate(
     monkeypatch.setattr(ServedCertificate, "look_again", look)
     FIRST.store(tmp_path)
 
-    async with serving(tmp_path, port_of_its_own()):
-        async with asyncio.timeout(20):
-            while not look.called:
-                await asyncio.sleep(0.01)
+    async with serving(tmp_path, port_of_its_own()) as (server, _ledfx):
+        await until(lambda: look.called)
+        following = server._following_certificate
+        assert following is not None
+        assert not following.done()
 
-    await asyncio.sleep(0.05)
-    look.reset_mock()
-    await asyncio.sleep(0.05)
-    look.assert_not_called()
+    # Only this task begins a look. One that a thread has begun may still end.
+    await until(following.done)
 
 
 @asynccontextmanager

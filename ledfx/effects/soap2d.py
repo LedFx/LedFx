@@ -95,9 +95,6 @@ class Soap2D(Twod, GradientEffect):
         # cached ramps (per resolution)
         self._x_ramp = None  # (W,) float32 0..W-1
         self._y_ramp = None  # (H,) float32 0..H-1
-        # cached indices for smear (per resolution)
-        self._j_w = None  # (1,W) int32
-        self._j_h = None  # (1,H) int32
 
     def config_updated(self, config):
         super().config_updated(config)
@@ -150,11 +147,9 @@ class Soap2D(Twod, GradientEffect):
         self._noise = np.zeros((H, W), dtype=np.float32)
         self._pixels_prev = np.zeros((H, W, 3), dtype=np.float32)
 
-        # cache ramps & index bases once per resolution
+        # cache ramps once per resolution
         self._x_ramp = np.arange(W, dtype=np.float32)
         self._y_ramp = np.arange(H, dtype=np.float32)
-        self._j_w = np.arange(W, dtype=np.int32)[None, :]  # (1,W)
-        self._j_h = np.arange(H, dtype=np.int32)[None, :]  # (1,H)
 
         self._need_seed = True
         return resized

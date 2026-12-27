@@ -29,8 +29,8 @@ from tests.api_v2.live_client import (
     LiveClient,
     LiveServer,
     serve_live,
-    until,
 )
+from tests.test_utilities.waiting import until
 from tests.test_utilities.websocket_server import (
     fill_send_buffer,
     make_core,

@@ -19,9 +19,13 @@ from ledfx.events import Events, Resource, ResourceChange, ResourceChangedEvent
 from ledfx.integrations import Integration
 from ledfx.messages import Message
 from ledfx.pairing import Paired, WaitingFor
+from ledfx.self_update import InstallStep, StartedInstall
 from ledfx.wled_audio_reactive import WledSetUp
 
 T = TypeVar("T")
+
+# What work returns: the result of a job that finds no list of things.
+Outcome = Paired | WledSetUp | StartedInstall | None
 
 # How many finished jobs can still be read. The oldest is forgotten first.
 FINISHED_JOBS_KEPT = 100
@@ -40,13 +44,14 @@ class GrowingList(list[T]):
 
 
 class Progress:
-    """What somebody has to do before a job goes on. It says when that changes."""
+    """What somebody has to do before a job goes on, or how far it is. It says when
+    that changes."""
 
     def __init__(self) -> None:
-        self._now: WaitingFor | None = None
-        self.on_change: Callable[[WaitingFor], None] | None = None
+        self._now: WaitingFor | InstallStep | None = None
+        self.on_change: Callable[[WaitingFor | InstallStep], None] | None = None
 
-    def tell(self, step: WaitingFor) -> None:
+    def tell(self, step: WaitingFor | InstallStep) -> None:
         if step != self._now:
             self._now = step
             if self.on_change is not None:
@@ -64,26 +69,30 @@ class Jobs:
         self._events = events
         self._jobs: dict[JobId, Job] = {}  # the finished ones in finishing order
         # Of the running ones.
-        self._tasks: dict[JobId, asyncio.Task[Paired | WledSetUp | None]] = {}
+        self._tasks: dict[JobId, asyncio.Task[Outcome]] = {}
         self._targets: dict[JobId, str | None] = {}
+        # What else names a job, of the running ones.
+        self._named_by: dict[JobId, Resource | None] = {}
         self._askers: dict[JobId, Integration | None] = {}  # of the running ones
         self._cancelled: set[JobId] = set()  # of the running ones: they clean up
 
     def start(
         self,
         kind: JobKind,
-        work: Coroutine[object, object, Paired | WledSetUp | None],
+        work: Coroutine[object, object, Outcome],
         result: Found | None = None,
         target: str | None = None,
         can_cancel: bool = False,
         progress: Progress | None = None,
         asked_by: Integration | None = None,
+        named_by: Resource | None = None,
     ) -> Job:
         """Run work as a job. result is the list that work appends to, and a
         GrowingList for a notice each time; what work returns is the result of one
         without a list. progress is what work tells its steps. target says what it
         works on, for a kind that can run on several at once, and asked_by whose work
-        it is (was_asked_by). can_cancel: work, once cancelled, soon ends, and leaves
+        it is (was_asked_by). named_by is a resource whose answer has the id of the job
+        while it runs. can_cancel: work, once cancelled, soon ends, and leaves
         nothing open or half done."""
         job = Job(
             JobId(str(uuid4())), kind, "running", can_cancel, result, problem=None
@@ -91,6 +100,7 @@ class Jobs:
         self._jobs[job.id] = job
         self._targets[job.id] = target
         self._askers[job.id] = asked_by
+        self._named_by[job.id] = named_by
         self._tasks[job.id] = task = asyncio.create_task(work)
         task.add_done_callback(partial(self._finish, job))
         if isinstance(result, GrowingList):
@@ -98,6 +108,7 @@ class Jobs:
         if progress is not None:
             progress.on_change = partial(self._show_progress, job)
         self._tell(job.id)
+        self._tell_who_names(job.id)
         return job
 
     def running(self, kind: JobKind, target: str | None = None) -> Job | None:
@@ -116,7 +127,7 @@ class Jobs:
         begun."""
         return self._askers.get(job.id) is integration
 
-    def latest(self, kind: JobKind, target: str) -> Job | None:
+    def latest(self, kind: JobKind, target: str | None = None) -> Job | None:
         """The last job of this kind on target, running or finished. For a kind that
         runs on a target once at a time."""
         for job in reversed(self._jobs.values()):
@@ -129,6 +140,12 @@ class Jobs:
         if job is None:
             raise NotFound("Job", job_id)
         return job
+
+    async def wait_for_end(self, job_id: JobId) -> None:
+        """Wait until this job is no longer running."""
+        task = self._tasks.get(job_id)
+        if task is not None:
+            await asyncio.wait({task})
 
     async def cancel(self, job_id: JobId) -> Job:
         """Cancel a job, and wait until it has cleaned up. One that has finished
@@ -163,11 +180,15 @@ class Jobs:
             self._cancelled.add(job_id)
             self._tasks[job_id].cancel()
 
-    def _show_progress(self, job: Job, step: WaitingFor) -> None:
-        job.progress = ShownStep.of(step)
+    def _show_progress(self, job: Job, step: WaitingFor | InstallStep) -> None:
+        if isinstance(step, InstallStep):
+            job.progress = step
+            job.can_cancel = step.doing == "downloading"
+        else:
+            job.progress = ShownStep.of(step)
         self._tell(job.id)
 
-    def _finish(self, job: Job, task: asyncio.Task[Paired | WledSetUp | None]) -> None:
+    def _finish(self, job: Job, task: asyncio.Task[Outcome]) -> None:
         job.progress = None
         if task.cancelled():
             job.status = "cancelled"
@@ -182,10 +203,17 @@ class Jobs:
         self._cancelled.discard(job.id)
         self._jobs[job.id] = self._jobs.pop(job.id)  # now the latest to finish
         self._tell(job.id)
+        self._tell_who_names(job.id)
+        del self._named_by[job.id]
         finished = [j.id for j in self._jobs.values() if j.status != "running"]
         for job_id in finished[:-FINISHED_JOBS_KEPT]:
             del self._jobs[job_id], self._targets[job_id]
             self._tell(job_id, "removed")
+
+    def _tell_who_names(self, job_id: JobId) -> None:
+        resource = self._named_by[job_id]
+        if self._events is not None and resource is not None:
+            self._events.fire_event(ResourceChangedEvent(resource, None))
 
     def _tell(self, job_id: JobId, change: ResourceChange = "changed") -> None:
         if self._events is not None:

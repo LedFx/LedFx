@@ -1,7 +1,7 @@
 # The web UI: design
 
-LedFx's web page, in Svelte 5, Vite, TypeScript, Tailwind CSS 4 and shadcn-svelte, in the folder `ui/`. The page of LedFx 2, from the
-repository LedFx-Frontend-v2, is now the *classic page*: see [How it ships](#9-how-it-ships).
+LedFx's web page, in Svelte 5, Vite, TypeScript, Tailwind CSS 4 and shadcn-svelte, in the folder `ui/`. It took the place of the page
+of LedFx 2: see [How it ships](#9-how-it-ships).
 
 ## 1. Why, and what for
 
@@ -75,7 +75,7 @@ Wide screens have a side bar; phones have a bar at the bottom with the same item
 - **Your colors:** *Colors* on Lights, or *All your colors* in a picker → yours first, then LedFx's, which stay as they are. Press one of yours to change its look: it goes to LedFx at once, and the lights
   that have it show below. A new name is saved on a button. *Remove* there and in a picker asks in one dialog. LedFx removes none that a light, a scene, a preset or a saved effect uses, and the dialog shows them by name; the setting that a picker removes it from keeps the look.
 - **Scenes:** *Save as scene* (on Lights and Scenes) → name it and pick its lights; one that is off goes dark in the scene → a card with a stripe per light, or with a picture that somebody chose for it → press
-  to start. Playlists show before there is a scene, and say that they need one. The one the lights show now is marked, as LedFx says it (`active`). When a light didn't get its part, a message says which and why. Removing a scene, a light or a device first says by name what goes or changes with it, as LedFx works it out. Playlists put scenes in order, with times.
+  to start. Playlists show before there is a scene, and say that they need one. The one the lights show now is marked, as LedFx says it (`active`). When a light didn't get its part, a message says which and why. Removing a scene, a light or a device first says by name what goes or changes with it, as LedFx works it out. Playlists put scenes in order, with times; their cards show the scenes side by side, or a picture that somebody chose. *Play live* shows that picture too, and an icon without one.
 - **Audio input:** Audio → choose the input → a live spectrum beside it, how loud it is, with a mark up to which it counts as silence, and in words whether LedFx hears sound, silence, or isn't listening because no light
   needs sound → the minimum volume and the delay below, the analysis under *Advanced*. When LedFx can't listen, a banner on every page says why and links here.
   *Add a sound server* searches for Sendspin, or takes the address of a Sendspin server or a Snapserver, and LedFx listens to it at once. A server's settings are behind its input.
@@ -98,7 +98,7 @@ The same action is the same control, at the same place, with the same word, icon
 | Play and pause | One button that changes between *Play* and *Pause*, never two. *Previous* is before it, *Next* after it, and *Stop* last, where there is one. The words are the same for a playlist, a song and the previews | `transport.svelte` |
 | Start something | Press its card or tile. It pulses until LedFx has done it, and then has the mark. A pad has it at once. Pressing it again: a playlist pauses or plays on, a pad lets go, and a scene or an effect starts again | `start-card.svelte`, `live-tile.svelte`, `picture-tile.svelte`, `pad-grid.svelte` |
 | Turn on and off | A switch, which counts at once. In a form with *Save* it waits for that. If LedFx refuses, it goes back and a message says why | `quick-switch.svelte` |
-| Change, rename, duplicate or remove a thing | In its menu (⋯), in this order, on its card, in its row and on its page. What a page or a row is for stays a button | `more-menu.svelte` |
+| Change, rename, duplicate or remove a thing, or copy the link to its picture | In its menu (⋯), in this order, on its card, in its row and on its page. What a page or a row is for stays a button | `more-menu.svelte` |
 | Remove what LedFx has stored | It asks “Remove “X”?”, and says what else goes. Then a message says that it is removed. What isn't saved yet, or can be undone, goes without a question | `remove-dialog.svelte` |
 | Name and rename | A dialog with one field and *Save* | `name-dialog.svelte` |
 | Undo and redo | Two buttons, *Ctrl+Z* and *Ctrl+Shift+Z*, where changes aren’t saved yet | `undo-redo.svelte` |
@@ -111,6 +111,9 @@ The same action is the same control, at the same place, with the same word, icon
 | Fill in an address from the network | A search above the form. *Use* fills it in, and saves nothing | `address-search.svelte` |
 | Say what an integration gives and needs | A guide beside the form, and its own part on its page | `integration-guides.ts` |
 | Filter a list | “Search 12 types”. With no match it says so and has *Show all*, which clears the filter and goes back to the search | `search-field.svelte`, `no-match.svelte` |
+| Change what another light shows here, such as the mask of a Blender | Below the setting that names the light: a row with its picture, its effect and *Change*, which opens its effects and settings in place. The arrow above them, or Back, closes it. In a part of a part, *Change* leads to that light’s page. *Make a light for it* is there while no light is chosen and the schema has `x-ledfx-made-for-it-icon` | `part-row.svelte`, `parts.ts` |
+| Fill the screen with a light’s picture | A button on it, or a double click with a mouse. Both open a page of its own (`#/full-screen/<light>`) with nothing but the pixels, which OBS can show too: no message, and *Pause previews* doesn’t stop it. Escape, the button or a double click leads back | `full-screen-page.svelte` |
+| Keep what few need out of the way | A title with an arrow, closed until somebody opens it, as *Advanced* in a form | `fold.svelte` |
 | Say how something is | A dot in its color, and a word | `status-text.svelte` |
 | Say what is wrong with a thing | A box with a red border above what is on its page | `trouble-box.svelte` |
 | Head a part of a page | A heading in medium weight above its box, and what acts on all of it at its right | `page-section.svelte` |
@@ -193,6 +196,7 @@ v2 websocket ──► notices ──► which part of the store is stale → re
 - **After each connect:** subscribe to the changes, wait for LedFx's `ok`, then read everything. Nothing can fall between (`docs/api_v2.md`,
   "The websocket"). It is the same after a restart (1012) and an overflow (1013).
 - **A connection that died without a close**, as when a phone slept, is noticed: after 30 s without a message, and at once when the page shows again or the browser says it is online, `live-socket.ts` asks for something, and drops the connection without an answer in 5 s. A hidden page runs no timer for it.
+- **After an update of LedFx** the page is still the one of the old version. When LedFx comes back with another version or commit than it had when the page began, the page loads itself again, once. With something unsaved, a banner asks for it instead (`reload-notice.svelte`).
 - **Reconnect** after 0.5 s, doubling to 10 s, without end. The UI stays, marked *Reconnecting*, with its controls off.
 - **Edits** go into a draft at once, so a slider never jumps back. One request runs at a time; changes made meanwhile merge into the next.
   Only changed keys are sent (`PATCH`), because v2 refuses a whole config with an old out-of-range value in it. When a request is
@@ -250,12 +254,13 @@ Generated, never written by hand. API v2 comes from the spec beside this folder;
 ## 9. How it ships
 
 **LedFx serves the build at `/`.** `npm run build` writes `ledfx/web/`, which is not committed: CI builds it once, for the wheel, the frozen builds and Docker. LedFx serves
-fixed paths only, so it has `index.html`, `static/` (with its icons in `static/icons/`), `manifest.json`, `frontend_config.json` and both service worker files, and routing uses the
+fixed paths only, so it has `index.html`, `static/` (with its icons in `static/icons/`), `manifest.json` and both service worker files, and routing uses the
 part after `#`. The two service workers only remove themselves and their caches: browsers that used the UI before this one have one that would go
 on serving it.
 
-**The classic page is at `/classic/`**, from `ledfx_frontend/`, for what this one doesn't have yet. Its scripts, styles, fonts and icons keep their addresses at the root (`ledfx/web_pages.py`).
-Its old links lead here (`router.svelte.ts`), or to `classic/` for what only it has (`classic.ts`). A Spotify login begins and ends there.
+**Browsers that still have the page of LedFx 2 come here by themselves**, or after a reload. A script of that page that LedFx no longer has reloads it, and its bookmarks lead to the part that has
+the same, or to the lights: `/classic/` and `/callback/` in `ledfx/web_page.py`, what is after the `#` in `router.svelte.ts`. What that page kept in the browser stays there, as its MIDI and gamepad
+mappings can still be saved to a file (`old-mappings.ts`).
 
 **The source lives in LedFx, in `ui/`.** An API change and its UI change are then one pull request, and LedFx's CI runs the checks of this folder (the job "Web UI"). Two repositories need a UI release, a
 bundling PR and a backend PR, in that order. The [test bed](../../testbed/README.md) is beside it in `testbed/`, not in here: most of it tests LedFx.

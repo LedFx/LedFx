@@ -27,11 +27,40 @@ Do you want to try what isn't released yet? Take the [Docker image](#docker) `ed
 4.  LedFx has no window. It is an icon beside the clock, perhaps behind the small arrow there.
     Right-click it and choose **Open**: LedFx's page opens in your browser.
 
-Later, start LedFx from the Start menu or with its icon on the desktop. To update it, do the same
-with the new release. Your settings stay, and so does **Start on login**.
+Later, start LedFx from the Start menu or with its icon on the desktop.
+
+The setup installs LedFx for you, in `%LocalAppData%\LedFx`, and needs no administrator. Others who use
+the computer run the setup themselves. To remove LedFx, uninstall it in Windows' settings under
+**Apps**. Your settings stay then too.
+
+**Do you have a LedFx from before 3.0.0?** That one is there for all users, and the setup removes it.
+Windows asks for your permission once. If you say **No**, the old LedFx stays, and the new one isn't
+installed. If the old one isn't in `C:\Program Files`, most of its files stay, and the setup says which
+ones you can delete. When the new LedFx starts, Windows may ask again about the network. Allow it, so that
+LedFx can find your lights.
 
 Would you rather not install anything? The file that ends in `win-x64.zip` only has to be unzipped.
 Then open `LedFx.exe` in its folder.
+
+### Update LedFx on Windows
+
+LedFx's page says under **Lights** when there is a newer version, if you let LedFx look for one. You can
+also press **Check for updates** under **About**. Then:
+
+1.  Press **Update…** under **Lights**, or **What’s new** under **About**, and then **Update now**. Or
+    right-click LedFx's icon beside the clock, and choose **Update to …**.
+2.  LedFx gets the new version, checks that it comes from us, and starts again. Your lights are dark for
+    about ten seconds.
+
+LedFx never updates by itself. Your settings stay, and so does **Start on login**.
+
+- **A setup installed your LedFx before 3.0.0, or the update doesn't work?** Get the new setup and run it. It
+  takes the place of the LedFx that you have.
+- **You have a release candidate,** such as 3.0.0rc1? It finds the next one too, and then 3.0.0.
+- **You use the zip?** Quit LedFx, unzip the new one, and open its `LedFx.exe`. Then delete the folder of the
+  old one, unless you keep your settings in it.
+- **You want the older version back?** See
+  [Go back to an older LedFx](troubleshoot/trouble.md#go-back-to-an-older-ledfx).
 
 ### When Windows blocks or removes LedFx
 
@@ -73,7 +102,16 @@ This is for macOS 14 or newer.
 2.  Open the file to unpack it, and move the app into your **Applications** folder.
 3.  Open the app. Apple hasn't checked it, so macOS may refuse at first. Then open **System
     Settings > Privacy & Security**, and press **Open Anyway** beside its name.
-4.  Open <http://localhost:8888> in your browser.
+4.  From macOS 15 on, macOS asks whether LedFx may find devices on your local network: allow it, or
+    your lights get nothing. It also asks [for the sound](settings/directing_audio.md#macos).
+5.  Open <http://localhost:8888> in your browser.
+
+To update LedFx, quit it and do the same with the new release. When Finder asks, replace the old app.
+Your settings stay. macOS asks for the sound again.
+
+**From LedFx 2.2.1 or older:** that app has its version in its name, such as `LedFx-2.2.1.app`, so the
+new one stands beside it. Both use the same settings. Quit the old one, and move it to the Trash. If it
+was one of your login items, [add the new one](launch.md#start-ledfx-with-the-computer).
 
 You can also [install LedFx with uv](#install-with-uv) on a Mac with Apple silicon. On one with an
 Intel processor, take the app: with uv, parts of LedFx would have to be compiled.

@@ -5,8 +5,9 @@ import sys
 
 import pytest
 
+from ledfx import audio_devices
 from ledfx.effects import audio
-from ledfx.effects.audio import SYSTEM_AUDIO, AudioInputSource, PortAudioDevices
+from ledfx.effects.audio import SYSTEM_AUDIO, PortAudioDevices
 
 
 def device(name: str, channels: int = 2) -> audio.PortAudioDevice:
@@ -33,8 +34,8 @@ def default_of(
     listed = PortAudioDevices(
         ({"name": "Host"},), devices, default_input, default_output
     )
-    monkeypatch.setattr(AudioInputSource, "_portaudio_devices", listed)
-    index = AudioInputSource.default_device_index()
+    monkeypatch.setattr(audio_devices, "_portaudio_devices", listed)
+    index = audio_devices.default_device_index()
     return None if index is None else devices[index]["name"]
 
 
@@ -57,7 +58,7 @@ def test_the_mac_app_takes_what_the_mac_plays(
     expected: audio.PortAudioDevice,
 ) -> None:
     """A terminal can't ask for the permission, and would hear nothing."""
-    monkeypatch.setattr(audio, "currently_frozen", lambda: in_the_app)
+    monkeypatch.setattr(audio_devices, "currently_frozen", lambda: in_the_app)
     devices = (SPEAKERS, MICROPHONE, WHAT_THE_MAC_PLAYS)
     name = default_of(monkeypatch, *devices, default_input=1, default_output=0)
     assert name == expected["name"]

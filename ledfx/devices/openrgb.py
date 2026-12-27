@@ -16,7 +16,6 @@ from typing_extensions import override
 from ledfx.configuration.fields import X_REQUIRED, InForms, OutputSetting
 from ledfx.configuration.plugin import TypedConfig
 from ledfx.devices import NetworkedDevice, SubVirtual
-from ledfx.devices.context import DeviceContext
 from ledfx.devices.output_supervisor import (
     OpenAttempt,
     OutputError,
@@ -273,10 +272,6 @@ class OpenRGB(NetworkedDevice[OpenRGBOutput]):
         )
 
     config = TypedConfig(Config)
-
-    def __init__(self, context: DeviceContext, config: Config) -> None:
-        super().__init__(context, config)
-        self._device_type = "OpenRGB"
 
     @contextmanager
     @override

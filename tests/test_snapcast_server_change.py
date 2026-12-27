@@ -12,6 +12,7 @@ from unittest.mock import MagicMock
 
 import pytest
 
+from ledfx import audio_devices
 from ledfx.api.audio_devices import AudioDevicesEndpoint
 from ledfx.api.snapcast_server import SnapcastServerEndpoint
 from ledfx.api.snapcast_servers import SnapcastServersEndpoint
@@ -56,8 +57,8 @@ def streams(monkeypatch: pytest.MonkeyPatch) -> Iterator[MagicMock]:
     monkeypatch.setattr(audio_module, "SnapcastAudioStream", opened)
     monkeypatch.setattr(audio_module, "sd", None)
     monkeypatch.setattr(audio_module, "_load_sounddevice", no_portaudio)
-    monkeypatch.setattr(audio_module, "WEB_AUDIO_CLIENTS", {})
-    monkeypatch.setattr(AudioInputSource, "_portaudio_devices", PortAudioDevices())
+    monkeypatch.setattr(audio_devices, "WEB_AUDIO_CLIENTS", {})
+    monkeypatch.setattr(audio_devices, "_portaudio_devices", PortAudioDevices())
     no_stream_is_open(monkeypatch)
     saved = dict(SENDSPIN_SERVERS), dict(SNAPCAST_SERVERS)
     SENDSPIN_SERVERS.clear()
@@ -73,7 +74,7 @@ def local_inputs(streams: MagicMock, monkeypatch: pytest.MonkeyPatch) -> Iterato
     monkeypatch.setattr(audio_module, "sd", fake_sounddevice)
     monkeypatch.setattr(audio_module, "_load_sounddevice", lambda: fake_sounddevice)
     monkeypatch.setattr(
-        AudioInputSource, "_portaudio_devices", audio_module._list_portaudio_devices()
+        audio_devices, "_portaudio_devices", audio_module._list_portaudio_devices()
     )
     yield
     AudioInputSource.deactivate()
@@ -157,7 +158,7 @@ def test_a_started_core_has_its_saved_servers(
     try:
         with pytest.raises(ServersAreLoaded):
             core.loop.run_until_complete(core.async_start())
-        assert "SNAPCAST: kitchen" in AudioInputSource.input_devices().values()
+        assert "SNAPCAST: kitchen" in audio_devices.input_devices().values()
     finally:
         core.thread_executor.shutdown()
         core.loop.close()
@@ -278,14 +279,14 @@ def test_a_server_removed_during_the_open_does_not_swap_the_others(
         audio={"audio_device": 1, "audio_device_name": "SNAPCAST: kitchen"},
     )
     source = core.audio_service.start_source()
-    list_indexes = AudioInputSource.valid_device_indexes
+    list_indexes = audio_devices.valid_device_indexes
 
     def remove_the_living_room() -> tuple[int, ...]:
         SNAPCAST_SERVERS.pop("living-room", None)
         return list_indexes()
 
     monkeypatch.setattr(
-        AudioInputSource, "valid_device_indexes", staticmethod(remove_the_living_room)
+        audio_devices, "valid_device_indexes", staticmethod(remove_the_living_room)
     )
     source.activate()
 
@@ -299,14 +300,14 @@ def test_a_server_added_during_the_open_does_not_stop_it(
     """The bedroom comes just after the open has read the list."""
     core = make_core(always_on=False)
     source = core.audio_service.start_source()
-    list_indexes = AudioInputSource.valid_device_indexes
+    list_indexes = audio_devices.valid_device_indexes
 
     def add_the_bedroom() -> tuple[int, ...]:
         SNAPCAST_SERVERS["bedroom"] = {"host": "192.0.2.50"}
         return list_indexes()
 
     monkeypatch.setattr(
-        AudioInputSource, "valid_device_indexes", staticmethod(add_the_bedroom)
+        audio_devices, "valid_device_indexes", staticmethod(add_the_bedroom)
     )
     source.activate()
 
@@ -360,13 +361,13 @@ def test_a_server_named_like_an_asio_driver_is_listed(
         name="ASIO4ALL v2", hostapi=0, max_input_channels=2, default_samplerate=48000
     )
     monkeypatch.setattr(
-        AudioInputSource,
+        audio_devices,
         "_portaudio_devices",
         PortAudioDevices(hostapis=({"name": "ASIO"},), devices=(driver,)),
     )
     core = make_core(always_on=False)
     core.snapcast_servers.add("Casio", {"host": "192.0.2.40"})
-    names = AudioInputSource.input_devices().values()
+    names = audio_devices.input_devices().values()
     assert "SNAPCAST: casio" in names
     assert "ASIO: ASIO4ALL v2" not in names
 
@@ -437,10 +438,11 @@ def test_a_server_whose_name_begins_the_same_is_another_one(
 def test_sendspin_only_mode_lists_no_snapcast_server(
     streams: MagicMock, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    monkeypatch.setattr("ledfx.audio_devices.SENDSPIN_ONLY", True)
     monkeypatch.setattr("ledfx.effects.audio.SENDSPIN_ONLY", True)
     monkeypatch.setattr("ledfx.audio_service.SENDSPIN_ONLY", True)
     make_core(always_on=True)
-    assert AudioInputSource.input_devices() == {}
+    assert audio_devices.input_devices() == {}
     assert hosts_opened(streams) == []
 
 

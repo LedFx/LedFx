@@ -3,6 +3,7 @@ import { ApiError } from '$lib/api/errors';
 import type { Settings } from '$lib/api/types';
 import { connection } from './connection.svelte';
 import { Draft, PAUSE_MS } from './draft.svelte';
+import { hasUnsaved, saved } from './unsaved';
 
 /** A LedFx that answers when told to. */
 function makeServer() {
@@ -49,6 +50,20 @@ test('says when every edit has reached LedFx', async () => {
 	await requests[0]!.accept();
 	expect(done).not.toHaveBeenCalled();
 	await requests[1]!.accept();
+	expect(done).toHaveBeenCalled();
+});
+
+test('a reload waits for the last edit, and leaving asks nobody about it', async () => {
+	const { requests, send } = makeServer();
+	const draft = new Draft(send);
+	const done = vi.fn();
+	draft.set('speed', 1);
+	draft.set('speed', 2);
+	void saved().then(done);
+	expect(hasUnsaved()).toBe(false);
+	await requests[0]!.accept();
+	expect(done).not.toHaveBeenCalled();
+	await requests[1]!.refuse(new Error('No'));
 	expect(done).toHaveBeenCalled();
 });
 

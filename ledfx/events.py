@@ -741,6 +741,7 @@ class Resource(StrEnum):
     CONFIG = "config"
     AUDIO_DEVICE = "audio_device"
     SYSTEM = "system"
+    UPDATE = "update"
     NOW_PLAYING = "now_playing"
     CLIENT = "client"
     ASSET = "asset"

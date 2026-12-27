@@ -38,9 +38,9 @@ from tests.test_hubs_are_watched import (
     Network,
 )
 from tests.test_utilities.device_core import ADDRESS_OF_HOST, core_on_a_fake_network
-from tests.test_utilities.device_output import wait_until
 from tests.test_utilities.fake_openrgb import About, FakeOpenRGB, ServerDevice
 from tests.test_utilities.virtuals_core import add_virtual, enter_safe_mode
+from tests.test_utilities.waiting import until
 from tests.v1_golden.harness import Step, build_app, replay
 
 HUBS = "/api/v2/hubs"
@@ -1199,13 +1199,13 @@ async def test_a_hub_is_told_of_when_it_changes_by_itself(
 
     network.bridges.clear()
     await core.hubs.check_all()
-    await wait_until(lambda: len(told) == 1)
+    await until(lambda: len(told) == 1)
     assert told == [("hub_br1dge0000", "changed")]
 
     # As v1 does: the bridge at another address is another hub.
     changes = {"ip_address": "192.0.2.77"}
     core.devices.update_device_config(core.devices.get(KITCHEN), changes)
-    await wait_until(lambda: len(told) == 3)
+    await until(lambda: len(told) == 3)
     (made,) = {hub.id for hub in core.config.hubs} - {
         "hub_br1dge0000",
         "hub_server0000",
@@ -1215,6 +1215,6 @@ async def test_a_hub_is_told_of_when_it_changes_by_itself(
     told.clear()
     with core.hubs.dropping_those_left_empty():
         core.virtuals.remove_device(KITCHEN)
-    await wait_until(lambda: len(told) == 1)
+    await until(lambda: len(told) == 1)
     assert told == [(made, "removed")]
     stop()

@@ -1,8 +1,7 @@
 """Shared by the v2 websocket tests: a client that speaks its messages, and a
 server for a chosen set of them."""
 
-import asyncio
-from collections.abc import AsyncGenerator, Callable, Sequence
+from collections.abc import AsyncGenerator, Sequence
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
 from types import SimpleNamespace
@@ -78,10 +77,3 @@ async def serve_live(
             yield LiveServer(served, connections)
         finally:
             stop(core)  # else the server waits for clients that are still there
-
-
-async def until(condition: Callable[[], bool]) -> None:
-    """Wait until condition() is true, for at most 5 seconds."""
-    async with asyncio.timeout(5):
-        while not condition():
-            await asyncio.sleep(0.01)

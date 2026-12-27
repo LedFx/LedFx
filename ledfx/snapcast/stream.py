@@ -45,6 +45,11 @@ AudioCallback = Callable[[NDArray[np.float32], int, object | None, object | None
 # More than any buffer or latency that a snapserver can be set to.
 _MAX_SETTING_MS = 3_600_000
 
+# How much of a text from the server goes into a message. Codec names have up to
+# 4 characters.
+_MAX_CODEC_SHOWN = 20
+_MAX_ERROR_SHOWN = 100
+
 
 def _json_ms(value: object) -> int:
     """Milliseconds from a JSON value. Raises TypeError for null, arrays and
@@ -440,7 +445,8 @@ class SnapcastAudioStream:
             buffer_ms = _json_ms(settings.get("bufferMs", self._buffer_ms))
             latency_ms = _json_ms(settings.get("latency", self._latency_ms))
         except (TypeError, ValueError, OverflowError) as exc:
-            raise protocol.ProtocolError(f"invalid server settings: {exc}") from exc
+            reason = str(exc)[:_MAX_ERROR_SHOWN]  # it can quote the server's text
+            raise protocol.ProtocolError(f"invalid server settings: {reason}") from exc
         self._buffer_ms = buffer_ms
         self._latency_ms = latency_ms
         muted = bool(settings.get("muted", False))
@@ -474,9 +480,10 @@ class SnapcastAudioStream:
                     return
                 self._format = protocol.parse_flac_header(header)
             else:
+                shown = repr(codec[:_MAX_CODEC_SHOWN])  # on one line
                 self._report_error(
                     "snapcast_codec_unsupported",
-                    f"The snapserver stream uses the '{codec}' codec, which "
+                    f"The snapserver stream uses the {shown} codec, which "
                     "LedFx does not support. Set the stream codec to flac or "
                     "pcm in snapserver.conf.",
                 )
@@ -509,9 +516,6 @@ class SnapcastAudioStream:
     def _on_wire_chunk(self, timestamp: float, data: bytes) -> None:
         if self._format is None or self._muted:
             return
-
-        if self._pending_seconds() >= self.MAX_PENDING_SECONDS:
-            raise protocol.ProtocolError("it sends audio faster than it is played")
 
         last = self._last_chunk_ts
         self._last_chunk_ts = timestamp
@@ -579,11 +583,11 @@ class SnapcastAudioStream:
         if offset is None or self._format is None:
             return  # clock not synced yet; audio cannot be placed in time
         rate = self._format.sample_rate
+        if self._pending_seconds() + len(samples) / rate > self.MAX_PENDING_SECONDS:
+            raise protocol.ProtocolError("it sends audio faster than it is played")
         block = self._block_size()
         play_time = server_ts + self._play_delay() - offset
 
-        if self._pending_seconds() >= self.MAX_PENDING_SECONDS:
-            return  # the next chunk ends the connection
         leftover_end = self._leftover_ts + len(self._leftover) / rate
         fits = abs(play_time - leftover_end) <= self.MAX_JOIN_ERROR
         if len(self._leftover) and fits:

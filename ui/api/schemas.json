@@ -1100,21 +1100,24 @@
           "description": "The light that decides what you see: the foreground where it is bright, the background where it is dark. Until you choose one, this light stays dark.",
           "type": "string",
           "default": "",
-          "x-ledfx-enum-source": "virtuals"
+          "x-ledfx-enum-source": "virtuals",
+          "x-ledfx-made-for-it-icon": "mdi:guy-fawkes-mask"
         },
         "foreground": {
           "title": "Foreground",
           "description": "The light that you see where the mask is bright. Until you choose one, this light stays dark.",
           "type": "string",
           "default": "",
-          "x-ledfx-enum-source": "virtuals"
+          "x-ledfx-enum-source": "virtuals",
+          "x-ledfx-made-for-it-icon": "mdi:star"
         },
         "background": {
           "title": "Background",
           "description": "The light that you see where the mask is dark. Until you choose one, this light stays dark.",
           "type": "string",
           "default": "",
-          "x-ledfx-enum-source": "virtuals"
+          "x-ledfx-enum-source": "virtuals",
+          "x-ledfx-made-for-it-icon": "mdi:wallpaper"
         },
         "invert_mask": {
           "title": "Invert the mask",
@@ -1149,7 +1152,10 @@
     "uses_melbank_range": false,
     "uses_rows": true,
     "advanced": [
-      "diag"
+      "diag",
+      "mask_stretch",
+      "background_stretch",
+      "foreground_stretch"
     ],
     "hidden": [
       "background_color",
@@ -4256,7 +4262,7 @@
     "kind": "effect",
     "type": "frontend",
     "name": "Frontend",
-    "summary": "Shows what the visualizer in the browser draws, and follows the music only as that does.",
+    "summary": "Shows what another program sends, or stays dark, and follows the music only as that program does.",
     "search_words": [
       "screen",
       "video",
@@ -16953,7 +16959,7 @@
         },
         "max_frequencies": {
           "title": "Highest frequencies (Hz)",
-          "description": "LedFx splits the sound once for each of these, so that an effect can follow only the bass, for example. It needs at least three. LedFx builds the melbanks from these once and keeps them in the melbank collection: a change after that does nothing.",
+          "description": "LedFx splits the sound once for each of these, so that an effect can follow only the bass, for example. It needs at least three.",
           "type": "array",
           "default": [
             350,
@@ -17306,7 +17312,7 @@
         },
         "transition_time": {
           "title": "Transition time (seconds)",
-          "description": "How long the change from one effect to the next takes.",
+          "description": "How long the change from one effect to the next takes, and the fade when the light is switched on or off.",
           "type": "number",
           "default": 0.4,
           "minimum": 0,
@@ -17621,7 +17627,7 @@
         },
         "flush_on_deactivate": {
           "title": "Dark when a light stops",
-          "description": "The LEDs of a light that stops go black, also on a device that other lights still use. Pausing the sending turns all lights black, too.",
+          "description": "The LEDs of a light that stops go black, also on a device that other lights still use. One that is switched off fades out first. Pausing the sending turns all lights black, too.",
           "type": "boolean",
           "default": false
         },
@@ -17760,9 +17766,16 @@
         },
         "check_for_updates": {
           "title": "Check for updates",
-          "description": "LedFx asks GitHub for its newest release when it starts, and when a page looks for updates.",
-          "type": "boolean",
-          "default": true
+          "description": "LedFx looks for a new version by itself, when it starts and about once a day: it asks GitHub for its newest release. Until you choose, it doesn't. When you look yourself, LedFx always asks.",
+          "default": null,
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ]
         },
         "venues": {
           "title": "Pads",
@@ -18476,7 +18489,7 @@
             },
             "max_frequencies": {
               "title": "Highest frequencies (Hz)",
-              "description": "LedFx splits the sound once for each of these, so that an effect can follow only the bass, for example. It needs at least three. LedFx builds the melbanks from these once and keeps them in the melbank collection: a change after that does nothing.",
+              "description": "LedFx splits the sound once for each of these, so that an effect can follow only the bass, for example. It needs at least three.",
               "type": "array",
               "default": [
                 350,
@@ -19297,7 +19310,7 @@
             },
             "transition_time": {
               "title": "Transition time (seconds)",
-              "description": "How long the change from one effect to the next takes.",
+              "description": "How long the change from one effect to the next takes, and the fade when the light is switched on or off.",
               "type": "number",
               "default": 0.4,
               "minimum": 0,

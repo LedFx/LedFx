@@ -43,7 +43,12 @@ async function serversOf(type: SoundServerType): Promise<SoundServer[]> {
 	try {
 		const servers = await answer(v2.GET(LISTS[type]));
 		return servers.map((server) => {
-			const { id, input_id: input, secrets_set = [], ...config } = server as typeof server & {
+			const {
+				id,
+				input_id: input,
+				secrets_set = [],
+				...config
+			} = server as typeof server & {
 				secrets_set?: string[];
 			};
 			const { name } = config;

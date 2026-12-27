@@ -29,7 +29,7 @@ Without more, each beat shows the next frame. For a real movement, tell LedFx th
 on a beat, such as those where a foot touches the floor.
 
 1. Find their numbers. The first frame is 0. A program that shows the single frames of a picture tells
-   you, and so does the [classic page](#pick-the-frames-on-the-classic-page).
+   you.
 2. Type them into **Frames on the beat**, with spaces between them, such as `0 7 14`.
 3. Play music and look. Between two of these frames LedFx always takes one beat, so frames that are far
    apart go by faster.
@@ -46,16 +46,3 @@ If it doesn't look right yet:
 ## Keep it
 
 Press **Save as preset**. Every light with this effect can use it then.
-
-## Pick the frames on the classic page
-
-The [classic page](../guide/classic_page.md), at `/classic/`, shows the frames one by one. It has other
-names for the same settings.
-
-1. Open the light there. In the field **Beat Frames**, press the button with the pipette.
-2. Go through the frames with the slider. The number is below the picture.
-3. Press the picture to choose a frame, or once more to leave it out. The chosen ones are marked on the
-   slider.
-4. Press **Save**.
-
-![The frame picker of the classic page](../_static/howto/keybeat/frame-picker.jpg)

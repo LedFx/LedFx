@@ -54,11 +54,11 @@ with open('ledfx.env', 'a') as file:
 a = Analysis([f'{spec_root}/ledfx/__main__.py'],
              pathex=[f'{spec_root}', f'{spec_root}/ledfx'],
              binaries=numpy_binaries,
-             datas=[(f'{spec_root}/ledfx_frontend', 'ledfx_frontend/'), (f'{spec_root}/ledfx/', 'ledfx/'), (f'{spec_root}/ledfx_assets/tray.png','.'), (f'{spec_root}/ledfx.env','.')] + ledfx_assets_datas + numpy_datas + lifx_metadata,
+             datas=[(f'{spec_root}/ledfx/', 'ledfx/'), (f'{spec_root}/ledfx_assets/tray.png','.'), (f'{spec_root}/ledfx.env','.')] + ledfx_assets_datas + numpy_datas + lifx_metadata,
              hiddenimports=hiddenimports + numpy_hiddenimports,
              hookspath=[f'{venv_root}/lib/site-packages/pyupdater/hooks'],
              runtime_hooks=[],
-             excludes=[],
+             excludes=['velopack'],  # only the Windows setup's LedFx uses it
              win_no_prefer_redirects=False,
              win_private_assemblies=False,
              cipher=block_cipher,
@@ -94,12 +94,7 @@ app = BUNDLE(exe,
               'NSAppleScriptEnabled': False,
               'NSMicrophoneUsageDescription': 'LedFx uses audio for sound visualization',
               'NSAudioCaptureUsageDescription': 'LedFx makes your lights follow what this Mac plays',
-              'com.apple.security.device.audio-input': True,
-              'com.apple.security.device.microphone': True,
-              },
-          entitlements_plist={
-              'com.apple.security.device.audio-input': True,
-              'com.apple.security.device.microphone': True,
+              'NSLocalNetworkUsageDescription': 'LedFx looks for your lights and sends them their colors',
               })
 # Cleanup ledfx.env
 os.remove("ledfx.env")

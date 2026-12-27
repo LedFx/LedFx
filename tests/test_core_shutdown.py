@@ -18,6 +18,7 @@ from ledfx.drawing import Drawing, Drawn
 from ledfx.http_manager import HttpServer
 from ledfx.log_queue import LogQueue
 from ledfx.loop_thread import _tasks_in_flight
+from ledfx.power import UPDATE_EXIT_CODE
 
 
 def _core() -> LedFxCore:
@@ -118,6 +119,7 @@ async def test_a_failing_audio_monitor_stop_is_a_warning() -> None:
         pytest.param(3, True, id="quit"),
         pytest.param(4, False, id="restart"),
         pytest.param(6, False, id="sigterm"),
+        pytest.param(UPDATE_EXIT_CODE, False, id="update"),
     ],
 )
 async def test_the_audio_stream_closes_knowing_whether_ledfx_quits(

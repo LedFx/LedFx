@@ -12,7 +12,5 @@ test.each([
 test('the websocket is as secure as the page, and in its folder', () => {
 	const at = (address: string) => websocketUrl('/api/websocket', new URL(address) as never);
 	expect(at('http://pi:8888/')).toBe('ws://pi:8888/api/websocket');
-	expect(at('https://home.example/ledfx/#/scenes')).toBe(
-		'wss://home.example/ledfx/api/websocket'
-	);
+	expect(at('https://home.example/ledfx/#/scenes')).toBe('wss://home.example/ledfx/api/websocket');
 });

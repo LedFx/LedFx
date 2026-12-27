@@ -12,7 +12,6 @@ from ledfx.fsutil import escape_half_an_emoji
 from ledfx.messages import BadValue, Message
 
 _LOGGER = logging.getLogger(__name__)
-RGBA = namedtuple("RGBA", ("red", "green", "blue", "alpha"), defaults=(255,))
 RGB = namedtuple("RGB", ("red", "green", "blue"))
 
 
@@ -300,8 +299,7 @@ def parse_color(color: str | list[int] | tuple[int, ...]) -> RGB:
     try:
         # Otherwise, it needs to be a string to continue
         if not isinstance(color, str):
-            # Documented to raise ValueError, which coerce_color's callers catch.
-            raise ValueError  # noqa: TRY004
+            raise ValueError  # noqa: TRY004 - the except below makes it not_a_color
         # Try to find the color in the pre-defined dict
         if color in LEDFX_COLORS:
             color = LEDFX_COLORS[color]

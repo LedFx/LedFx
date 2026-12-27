@@ -8,13 +8,21 @@ import subprocess
 import sys
 import textwrap
 import tomllib
+import zipfile
+from datetime import UTC, datetime, timedelta
+from itertools import pairwise
 from pathlib import Path
 from typing import cast
 
 import pytest
 import yaml
+from packaging.version import Version
+
+from ledfx.signed_update import check_update
+from ledfx.update_list import UpdateRefused, package_in
 
 ROOT = Path(__file__).parents[1]
+WORKFLOWS = ROOT / ".github" / "workflows"
 ATTEST = "actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6"
 
 
@@ -46,11 +54,7 @@ def steps_for(job: object) -> list[dict[str, object]]:
 
 def workflow(name: str) -> dict[str, object]:
     # BaseLoader keeps the Actions `on` key and all permission values as strings.
-    return mapping(
-        yaml.load(
-            (ROOT / ".github" / "workflows" / name).read_text(), Loader=yaml.BaseLoader
-        )
-    )
+    return mapping(yaml.load((WORKFLOWS / name).read_text(), Loader=yaml.BaseLoader))
 
 
 def test_release_has_one_distribution_publisher_and_no_softprops() -> None:
@@ -121,6 +125,96 @@ def test_publication_generates_provenance_and_publishes_github_last() -> None:
     assert "OPENROUTER" not in str(steps)
 
 
+def test_a_tag_is_checked_before_anything_is_built() -> None:
+    plan = path(workflow("ci.yml"), "jobs", "plan")
+    checkout, check = steps_for(plan)[-2:]
+    for step in (checkout, check):
+        assert step["if"] == "steps.plan.outputs.release == 'true'"
+    # The whole history, or the commit's place in main can't be seen
+    assert path(checkout, "with", "fetch-depth") == "0"
+    assert path(checkout, "with", "path") == check["working-directory"]
+    assert "release_commit.py" in text(check["run"])
+
+
+def test_only_the_signing_step_gets_the_key_and_before_anybody_elses_action() -> None:
+    config = workflow("ci.yml")
+    steps = steps_for(path(config, "jobs", "publish-release"))
+    sign = next(step for step in steps if "sign_update.py" in str(step.get("run")))
+    assert (
+        path(sign, "env", "UPDATE_SIGNING_KEY") == "${{ secrets.UPDATE_SIGNING_KEY }}"
+    )
+    raw = (ROOT / ".github" / "workflows" / "ci.yml").read_text()
+    assert raw.count("secrets.UPDATE_SIGNING_KEY") == 1
+    before = steps[: steps.index(sign)]
+    assert before
+    assert all(text(step["uses"]).startswith("actions/") for step in before)
+    assert "if" not in sign
+    assert "continue-on-error" not in sign
+    # The checksums name the signed list too.
+    checksums = next(step for step in steps if "SHA256SUMS" in str(step.get("env")))
+    assert steps.index(sign) < steps.index(checksums)
+
+
+def test_the_check_of_the_real_key_signs_as_the_release_does() -> None:
+    raw = (ROOT / ".github" / "workflows" / "check-signing-key.yml").read_text()
+    assert raw.count("secrets.") == 1
+    config = workflow("check-signing-key.yml")
+    assert path(config, "on") == {"workflow_dispatch": ""}
+    job = mapping(path(config, "jobs", "check"))
+    release = mapping(path(workflow("ci.yml"), "jobs", "publish-release"))
+    for same in ("environment", "runs-on"):
+        assert job[same] == release[same]
+
+    def signing(steps: list[dict[str, object]]) -> dict[str, object]:
+        return next(step for step in steps if "sign_update.py" in str(step.get("run")))
+
+    steps = steps_for(job)
+    sign = signing(steps)
+    assert sign["run"] == signing(steps_for(release))["run"]
+    assert "UPDATE_SIGNING_KEY" in mapping(sign["env"])
+    before = [step for step in steps[: steps.index(sign)] if "uses" in step]
+    assert all(text(step["uses"]).startswith("actions/") for step in before)
+    # A list signed with the real key stays on that machine.
+    assert "upload-artifact" not in raw
+
+
+def test_no_ledfx_takes_the_made_up_update(tmp_path: Path) -> None:
+    """The real key signs it, so it must be of no use to anybody."""
+    script = ROOT / ".github" / "scripts" / "make_up_update.py"
+    folder = tmp_path / "windows-update"
+    subprocess.run([sys.executable, script, folder], check=True)
+    feed = (folder / "releases.win.json").read_bytes()
+    job = path(workflow("check-signing-key.yml"), "jobs", "check")
+    version = text(path(job, "env", "VERSION"))
+    assert package_in(feed, version).file_name in os.listdir(folder)
+    # Nothing in it could be installed.
+    with zipfile.ZipFile(folder / package_in(feed, version).file_name) as files:
+        assert files.namelist() == ["LedFx.nuspec"]
+    # The first LedFx that can update itself is 3.0.0rc1.
+    assert Version(version) < Version("3.0.0rc1")
+    with pytest.raises(UpdateRefused, match="is not newer than"):
+        check_update(b"", {}, wanted=version, running="3.0.0rc1")
+
+
+def test_the_trial_signs_as_the_release_does() -> None:
+    """Only the key is another one."""
+    jobs = path(workflow("ci.yml"), "jobs")
+    trial, release = path(jobs, "try-signing"), path(jobs, "publish-release")
+    assert path(trial, "runs-on") == path(release, "runs-on") == "ubuntu-26.04"
+
+    def signing(job: object) -> list[object]:
+        """The steps that the signing needs, without the key."""
+        steps = [{**step, "env": None} for step in steps_for(job)]
+        update = [step for step in steps if "windows-update" in str(step.get("with"))]
+        tools = [step for step in steps if "update_list.py" in str(step.get("with"))]
+        sign = [step for step in steps if "sign_update.py" in str(step.get("run"))]
+        assert (len(update), len(tools), len(sign)) == (1, 1, 1)
+        return [*update, *tools, *sign]
+
+    assert signing(trial) == signing(release)
+    assert "secrets." not in str(trial)
+
+
 def test_notifications_run_separately_on_publication_or_default_branch_retry() -> None:
     config = workflow("release-notifications.yml")
     assert path(config, "on", "release", "types") == ["published"]
@@ -181,6 +275,12 @@ def test_title_checks_of_one_pr_all_finish_and_read_the_newest_title() -> None:
     assert "github.event.pull_request.title" not in json.dumps(steps)
 
 
+def test_a_candidate_is_told_in_the_thread_of_the_repository_variable() -> None:
+    notify = path(workflow("release-notifications.yml"), "jobs", "notify")
+    env = mapping(steps_for(notify)[-1]["env"])
+    assert env["DISCORD_CANDIDATES_THREAD"] == "${{ vars.DISCORD_CANDIDATES_THREAD }}"
+
+
 def test_shared_policy_and_same_run_inputs_are_explicit() -> None:
     job = path(workflow("ci.yml"), "jobs", "publish-release")
     condition = text(path(job, "if"))
@@ -231,6 +331,7 @@ def test_shared_policy_and_same_run_inputs_are_explicit() -> None:
         {"pattern": "release-*", "merge-multiple": "true", "path": "release-assets/"},
         {"name": "python-dist", "path": "dist/"},
         {"pattern": "docker-*", "merge-multiple": "true", "path": "docker-digests/"},
+        {"name": "windows-update", "path": "windows-update/"},
     ]
     config = mapping(tomllib.loads((ROOT / "pyproject.toml").read_text()))
     assert path(config, "project", "name") == "LedFx"
@@ -242,6 +343,8 @@ def test_shared_policy_and_same_run_inputs_are_explicit() -> None:
         "LedFx-{tag_version}-win-x64-setup.zip",
         "LedFx-{tag_version}-osx-arm64.tar.gz",
         "LedFx-{tag_version}-osx-intel.tar.gz",
+        "LedFx-{tag_version}-full.nupkg",
+        "LedFx-{tag_version}-update.json",
         "LedFx-{tag_version}-SHA256SUMS.txt",
     ]
     images = settings["oci"]
@@ -318,11 +421,17 @@ def test_the_web_page_is_built_for_whoever_needs_it() -> None:
 
 
 on_linux = pytest.mark.skipif(sys.platform != "linux", reason="runs on Linux in CI")
-needs_jq = pytest.mark.skipif(shutil.which("jq") is None, reason="needs jq")
+# In CI on Linux they fail without jq: skipped, nobody would notice.
+needs_jq = pytest.mark.skipif(
+    shutil.which("jq") is None
+    and not (sys.platform == "linux" and os.environ.get("CI") == "true"),
+    reason="needs jq",
+)
 
 
 def github_answers(
-    tmp_path: Path, answer: dict[str, object] | list[dict[str, str]]
+    tmp_path: Path,
+    answer: dict[str, object] | list[dict[str, str]] | list[dict[str, object]],
 ) -> dict[str, str]:
     """The environment of a step whose `gh api ... --jq <filter>` gets answer.
     Other gh commands are written to gh.log."""
@@ -433,7 +542,7 @@ def test_a_check_of_the_windows_app_is_tried_on_the_windows_app(
 ) -> None:
     """Without the Mac and Docker jobs."""
     smoke = json.dumps(path(workflow("ci.yml"), "jobs", "smoke-windows"))
-    for name in ("check_setup.ps1", "check_loopback.py"):
+    for name in ("check_setup.ps1", "check_move.ps1", "check_loopback.py"):
         assert f".github/scripts/{name}" in smoke
         script = f".github/scripts/{name}"
         assert kinds_for(tmp_path, script) == {"code", "windows_build"}
@@ -460,6 +569,20 @@ def test_the_package_records_what_a_windows_plays(tmp_path: Path) -> None:
     assert ".github/scripts/check_loopback.py" in json.dumps(job)
     library = "loopback/portaudio-binaries/libportaudio64bit.dll"
     assert "build" in kinds_for(tmp_path, library)
+
+
+def test_the_package_for_updates_is_kept_apart_from_the_release() -> None:
+    """publish-release takes every release-*, and release-ci refuses a file that
+    pyproject.toml doesn't name."""
+    uploads = {
+        path(step, "with", "name"): text(path(step, "with", "path"))
+        for step in steps_for(path(workflow("ci.yml"), "jobs", "frozen-windows"))
+        if text(step.get("uses", "")).startswith("actions/upload-artifact@")
+    }
+    assert uploads == {
+        "release-win-x64": "LedFx-${{ env.VERSION }}-win-x64*.zip",
+        "windows-update": "windows-update/",
+    }
 
 
 @on_linux
@@ -833,6 +956,93 @@ def test_a_nightly_run_that_fails_has_one_issue(
         assert "Lint" not in said and "CI passed" not in said
 
 
+HELPERS_WORKFLOWS = ["take-an-issue.yml", "unanswered-questions.yml"]
+
+
+@pytest.mark.parametrize("name", HELPERS_WORKFLOWS)
+def test_the_helpers_key_makes_a_token_just_before_it_is_used(name: str) -> None:
+    makers = 0
+    for job in mapping(workflow(name)["jobs"]).values():
+        steps = steps_for(job)
+        assert "write" not in mapping(mapping(job)["permissions"]).values()
+        for step, following in pairwise(steps):
+            if "secrets." not in json.dumps(step):
+                continue
+            makers += 1
+            assert text(step["uses"]).startswith("actions/create-github-app-token@")
+            assert "env" not in step
+            given = mapping(step["with"])
+            assert given.pop("client-id") == "${{ secrets.HELPER_APP_CLIENT_ID }}"
+            assert given.pop("private-key") == "${{ secrets.HELPER_APP_PRIVATE_KEY }}"
+            assert given.pop("permission-issues") == "write"
+            assert given in ({}, {"permission-pull-requests": "read"})
+            assert f"steps.{step['id']}.outputs.token" in json.dumps(following)
+            assert following.get("if") == step.get("if")
+        assert "secrets." not in json.dumps(steps[-1])
+    source = (WORKFLOWS / name).read_text("utf-8")
+    assert source.count("secrets.") == 2 * makers > 0
+    assert "HELPER_APP" in (WORKFLOWS.parent / "zizmor.yml").read_text("utf-8")
+
+
+def test_a_comment_of_a_bot_takes_no_runner() -> None:
+    """What an app writes starts workflows, unlike what github.token writes. So two
+    of them could go on answering each other."""
+    listeners = 0
+    for file in WORKFLOWS.glob("*.yml"):
+        config = workflow(file.name)
+        if "issue_comment" not in mapping(config["on"]):
+            continue
+        listeners += 1
+        for job in mapping(config["jobs"]).values():
+            condition = text(mapping(job)["if"])
+            assert (
+                "github.event.comment.user.type != 'Bot'" in condition
+                or condition == "github.event_name != 'issue_comment'"
+            ), file.name
+    assert listeners >= 2
+
+
+@needs_jq
+@on_linux
+@pytest.mark.parametrize(
+    ("days", "labels", "found"),
+    [
+        (22, ["info-required"], False),
+        (24, ["info-required"], True),
+        (1, ["info-required", "stale"], True),
+    ],
+)
+def test_no_token_until_a_question_has_waited(
+    tmp_path: Path, days: int, labels: list[str], found: bool
+) -> None:
+    job = path(workflow("unanswered-questions.yml"), "jobs", "unanswered")
+    look, mint, stale = steps_for(job)
+    updated = datetime.now(UTC) - timedelta(days=days)
+    issue: dict[str, object] = {
+        "number": 7,
+        "updated_at": updated.strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "labels": [{"name": label} for label in labels],
+    }
+    old = {"updated_at": "2026-01-01T00:00:00Z", "pull_request": {"url": "https://…"}}
+    output = tmp_path / "output"
+    subprocess.run(
+        ["bash", "-e", "-c", text(look["run"])],
+        env=github_answers(tmp_path, [issue, issue | old])
+        | {key: text(value) for key, value in mapping(path(job, "env")).items()}
+        | {"REPO": "LedFx/LedFx", "GITHUB_OUTPUT": str(output)},
+        check=True,
+    )
+    assert output.exists() is found
+    if found:
+        assert output.read_text() == "found=true\n"
+    condition = f"steps.{look['id']}.outputs.found == 'true'"
+    assert mint["if"] == stale["if"] == condition
+    given = mapping(stale["with"])
+    assert given["repo-token"] == f"${{{{ steps.{mint['id']}.outputs.token }}}}"
+    # Both count the same days.
+    assert given["days-before-issue-stale"] == "${{ env.DAYS_UNTIL_REMINDER }}"
+
+
 @on_linux
 @pytest.mark.parametrize(
     ("tag", "version", "passes"),
@@ -932,6 +1142,33 @@ def ci_passed(
         check=False,
     )
     return done.returncode == 0, done.stdout + done.stderr
+
+
+@pytest.mark.parametrize(
+    ("release_pr", "draft", "runs"),
+    [
+        (True, True, False),
+        (True, False, True),
+        (False, True, True),
+        (False, False, True),
+    ],
+)
+def test_only_the_release_pr_waits_until_it_is_ready(
+    release_pr: bool, draft: bool, runs: bool
+) -> None:
+    """Whatever the event is. GitHub looks for a required check only in the newest run
+    on a commit, so marking another PR ready has to run "CI passed" again."""
+    config = workflow("ci.yml")
+    condition = text(path(config, "jobs", "plan", "if"))
+    values = {
+        "!startsWith(github.head_ref, 'release-please--')": not release_pr,
+        "!github.event.pull_request.draft": not draft,
+    }
+    either = condition.split("||")
+    assert {part.strip() for part in either} == set(values)
+    assert any(values[part.strip()] for part in either) is runs
+    assert "ready_for_review" in str(path(config, "on", "pull_request", "types"))
+    assert "github.event.action" not in str(config)
 
 
 MACOS_JOBS = {"test-macos", "frozen-macos", "smoke-macos"}
@@ -1041,6 +1278,14 @@ def test_a_job_without_a_runner_does_not_hide_one_that_failed(
     assert (result.returncode == 0) is passes, result.stdout + result.stderr
     assert (f"macOS Intel): {conclusion}" in result.stdout) is not passes
     assert "macOS arm64" not in result.stdout
+
+
+def test_the_mac_app_has_the_same_name_in_every_release() -> None:
+    """A new one takes the old one's place, and login items go on finding it."""
+    jobs = path(workflow("ci.yml"), "jobs")
+    for job in ("frozen-macos", "smoke-macos"):
+        commands = " ".join(str(step.get("run")) for step in steps_for(path(jobs, job)))
+        assert set(re.findall(r"[^\s\"/]+\.app\b", commands)) == {"LedFx.app"}
 
 
 @on_linux
