@@ -1214,14 +1214,12 @@ def find_builtin_asset(relative_path: str, *, folder: str = "gifs") -> str:
     return _find_file("Built-in asset", root, relative_path)
 
 
-def find_asset(config_dir: str, src: str, *, builtin_folder: str = "gifs") -> str:
+def find_asset(config_dir: str, src: str) -> str:
     """The absolute path of a picture of the user's ("backgrounds/galaxy.jpg")
     or of LedFx's own ("builtin://pixelart/dj_bird.gif"). Raises as
     find_user_asset() does."""
     if src.startswith(BUILTIN_PREFIX):
-        return find_builtin_asset(
-            src.removeprefix(BUILTIN_PREFIX), folder=builtin_folder
-        )
+        return find_builtin_asset(src.removeprefix(BUILTIN_PREFIX))
     return find_user_asset(config_dir, src)
 
 
