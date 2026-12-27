@@ -178,12 +178,11 @@ class GameOfLifeVisualiser(Twod):
         self.game = GameOfLife(
             height=self.r_height, width=self.r_width, depth=self.history
         )
-        if self.r_height <= 4 or self.r_width <= 4:
+        if not self.game.has_room_for_entities:
             _LOGGER.info(
-                "Board too small at %s disabling beat injection of entities",
+                "Board too small at %s for new entities on the beat",
                 self.game.board_size,
             )
-            self.inject = False
 
         # Pre-allocate history stack array to avoid creating new arrays every frame
         self.game._history_stack = np.zeros(
@@ -201,7 +200,12 @@ class GameOfLifeVisualiser(Twod):
         super().deactivate()
 
     def audio_data_updated(self, data):
-        if self.inject and data.volume_beat_now() and self.game:
+        if (
+            self.inject
+            and data.volume_beat_now()
+            and self.game
+            and self.game.has_room_for_entities
+        ):
             self.game.add_random_entity()
 
         # if decay is set to minimum, then just run generations at full rate
@@ -396,6 +400,11 @@ class GameOfLife:
         zero_board = np.zeros(self.board_size, dtype=bool)
         for _ in range(self.depth):
             self.board_history.append(zero_board.copy())
+
+    @property
+    def has_room_for_entities(self) -> bool:
+        """Whether each of the entities that add_random_entity knows fits on it."""
+        return min(self.board_size) > 4
 
     def add_glider(self):
         """
