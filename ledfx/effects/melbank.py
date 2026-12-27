@@ -2,7 +2,7 @@ import logging
 
 # import time
 from collections import namedtuple
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from math import log
 
 import aubio
@@ -108,6 +108,63 @@ def fill_empty_bands(coeffs: np.ndarray) -> np.ndarray:
             t = (row - low) / (high - low)
             coeffs[row] = (1 - t) * coeffs[low] + t * coeffs[high]
     return empty
+
+
+# Log-spaced "mel" triangle bands: (scale, offset, base).
+# - scott_mel: based on Scott's audio reactive LED project (kept alongside
+#   "scott" for science despite slight differences)
+# - matt_mel: modified scott_mel that spreads out lows and compresses highs
+_LOG_MEL_PARAMS: dict[str, tuple[float, float, int]] = {
+    "scott_mel": (3340.0, 250.0, 9),
+    "matt_mel": (3700.0, 230.0, 12),
+}
+
+
+def _build_log_mel_filterbank(
+    min_frequency: float,
+    max_frequency: float,
+    samples: int,
+    scale: float,
+    offset: float,
+    base: int,
+) -> tuple[aubio.filterbank, np.ndarray]:
+    melbank_scaled = np.linspace(
+        scale * log(1 + (min_frequency / offset), base),
+        scale * log(1 + (max_frequency / offset), base),
+        samples + 2,
+    )
+    edges = np.array(
+        [offset * (base ** (val / scale)) - offset for val in melbank_scaled]
+    ).astype(np.float32)
+
+    filterbank = aubio.filterbank(samples, FFT_SIZE)
+    filterbank.set_triangle_bands(edges, MIC_RATE)
+    return filterbank, edges[1:-1]
+
+
+def _build_fixed_filterbank(
+    ranges: Collection[FrequencyRange],
+) -> tuple[aubio.filterbank, np.ndarray]:
+    upper_edges_hz = np.zeros(len(ranges))
+    lower_edges_hz = np.zeros(len(ranges))
+    for idx, value in enumerate(ranges):
+        lower_edges_hz[idx] = value.min
+        upper_edges_hz[idx] = value.max
+
+    (
+        melmat,
+        center_frequencies_hz,
+        _freqs,
+    ) = mel.compute_melmat_from_range(
+        lower_edges_hz=lower_edges_hz,
+        upper_edges_hz=upper_edges_hz,
+        num_fft_bands=int(FFT_SIZE // 2) + 1,
+        sample_rate=MIC_RATE,
+    )
+
+    filterbank = aubio.filterbank(len(center_frequencies_hz), FFT_SIZE)
+    filterbank.set_coeffs(melmat.astype(np.float32))
+    return filterbank, center_frequencies_hz
 
 
 def _hop_size(audio: object) -> int:
@@ -263,104 +320,27 @@ class Melbank:
             self.filterbank.set_coeffs(melmat.astype(np.float32))
             self.melbank_frequencies = center_frequencies_hz
 
-        # "Mel"-spacing based on Scott's audio reactive led project. This
-        # should in theory be the same as the above, but there seems to be
-        # slight differences. Leaving both for science!
-        elif self._config.coeffs_type == "scott_mel":
-
-            def hertz_to_scott(freq):
-                return 3340.0 * log(1 + (freq / 250.0), 9)
-
-            def scott_to_hertz(scott):
-                return 250.0 * (9 ** (scott / 3340.0)) - 250.0
-
-            melbank_scott = np.linspace(
-                hertz_to_scott(self._config.min_frequency),
-                hertz_to_scott(self._config.max_frequency),
-                self._config.samples + 2,
-            )
-            self.melbank_frequencies = np.array(
-                [scott_to_hertz(scott) for scott in melbank_scott]
-            ).astype(np.float32)
-
-            self.filterbank = aubio.filterbank(self._config.samples, FFT_SIZE)
-            self.filterbank.set_triangle_bands(self.melbank_frequencies, MIC_RATE)
-            self.melbank_frequencies = self.melbank_frequencies[1:-1]
-
-        # Modified scott_mel, spreads out the low range and compresses the
-        # highs
-        elif self._config.coeffs_type == "matt_mel":
-
-            def hertz_to_matt(freq):
-                return 3700.0 * log(1 + (freq / 230.0), 12)
-
-            def matt_to_hertz(matt):
-                return 230.0 * (12 ** (matt / 3700.0)) - 230.0
-
-            melbank_matt = np.linspace(
-                hertz_to_matt(self._config.min_frequency),
-                hertz_to_matt(self._config.max_frequency),
-                self._config.samples + 2,
-            )
-            self.melbank_frequencies = np.array(
-                [matt_to_hertz(matt) for matt in melbank_matt]
-            ).astype(np.float32)
-
-            self.filterbank = aubio.filterbank(self._config.samples, FFT_SIZE)
-            self.filterbank.set_triangle_bands(self.melbank_frequencies, MIC_RATE)
-            self.melbank_frequencies = self.melbank_frequencies[1:-1]
-
-        elif self._config.coeffs_type == "fixed":
-            ranges = FREQUENCY_RANGES.values()
-            upper_edges_hz = np.zeros(len(ranges))
-            lower_edges_hz = np.zeros(len(ranges))
-            for idx, value in enumerate(ranges):
-                lower_edges_hz[idx] = value.min
-                upper_edges_hz[idx] = value.max
-
-            (
-                melmat,
-                center_frequencies_hz,
-                _freqs,
-            ) = mel.compute_melmat_from_range(
-                lower_edges_hz=lower_edges_hz,
-                upper_edges_hz=upper_edges_hz,
-                num_fft_bands=int(FFT_SIZE // 2) + 1,
-                sample_rate=MIC_RATE,
+        elif self._config.coeffs_type in _LOG_MEL_PARAMS:
+            scale, offset, base = _LOG_MEL_PARAMS[self._config.coeffs_type]
+            self.filterbank, self.melbank_frequencies = _build_log_mel_filterbank(
+                self._config.min_frequency,
+                self._config.max_frequency,
+                self._config.samples,
+                scale,
+                offset,
+                base,
             )
 
+        elif self._config.coeffs_type in ("fixed", "fixed_simple"):
+            ranges = (
+                FREQUENCY_RANGES
+                if self._config.coeffs_type == "fixed"
+                else FREQUENCY_RANGES_SIMPLE
+            ).values()
+            self.filterbank, self.melbank_frequencies = _build_fixed_filterbank(ranges)
             self._config = replace_model(
-                self._config, samples=len(center_frequencies_hz)
+                self._config, samples=len(self.melbank_frequencies)
             )
-            self.filterbank = aubio.filterbank(self._config.samples, FFT_SIZE)
-            self.filterbank.set_coeffs(melmat.astype(np.float32))
-            self.melbank_frequencies = center_frequencies_hz
-
-        elif self._config.coeffs_type == "fixed_simple":
-            ranges = FREQUENCY_RANGES_SIMPLE.values()
-            upper_edges_hz = np.zeros(len(ranges))
-            lower_edges_hz = np.zeros(len(ranges))
-            for idx, value in enumerate(ranges):
-                lower_edges_hz[idx] = value.min
-                upper_edges_hz[idx] = value.max
-
-            (
-                melmat,
-                center_frequencies_hz,
-                _freqs,
-            ) = mel.compute_melmat_from_range(
-                lower_edges_hz=lower_edges_hz,
-                upper_edges_hz=upper_edges_hz,
-                num_fft_bands=int(FFT_SIZE // 2) + 1,
-                sample_rate=MIC_RATE,
-            )
-
-            self._config = replace_model(
-                self._config, samples=len(center_frequencies_hz)
-            )
-            self.filterbank = aubio.filterbank(self._config.samples, FFT_SIZE)
-            self.filterbank.set_coeffs(melmat.astype(np.float32))
-            self.melbank_frequencies = center_frequencies_hz
 
         else:
             raise ValueError(f"Unknown coeffs_type {self._config.coeffs_type}")

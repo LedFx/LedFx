@@ -858,6 +858,27 @@ def _visible_pixels(picture: Image.Image) -> Image.Image:
     return Image.fromarray(pixels[visible][np.newaxis, :, :3])
 
 
+def _correct_color(color: dict, mode: str) -> dict:
+    """Apply LED color correction to a single extracted color dict."""
+    corrected_rgb = apply_led_correction(color["rgb"], mode=mode)
+    r, g, b = (val / 255.0 for val in corrected_rgb)
+    return {
+        "rgb": corrected_rgb,
+        "hsv": list(colorsys.rgb_to_hsv(r, g, b)),
+        "frequency": color["frequency"],
+    }
+
+
+def _build_corrected_variant(
+    colors: list[dict], background: dict | None, mode: str
+) -> GradientVariant:
+    """Build a gradient variant with LED color correction applied."""
+    corrected_colors = [_correct_color(c, mode) for c in colors]
+    corrected_background = _correct_color(background, mode) if background else None
+    stops = build_gradient_stops(corrected_colors, corrected_background)
+    return {"gradient": build_gradient_string(stops)}
+
+
 def _extract_gradient_metadata_from_image(
     pil_image: Image.Image, start_time: float
 ) -> PictureGradients:
@@ -923,63 +944,9 @@ def _extract_gradient_metadata_from_image(
             round(most_frequent["frequency"], 3) if most_frequent else None
         )
 
-        led_safe_variant = {"gradient": safe_gradient}
-
-        # LED-punchy variant
-        punchy_colors = []
-        for c in colors:
-            corrected_rgb = apply_led_correction(c["rgb"], mode="punchy")
-            r, g, b = (val / 255.0 for val in corrected_rgb)
-            corrected_hsv = list(colorsys.rgb_to_hsv(r, g, b))
-            punchy_colors.append(
-                {
-                    "rgb": corrected_rgb,
-                    "hsv": corrected_hsv,
-                    "frequency": c["frequency"],
-                }
-            )
-        punchy_background = None
-        if background:
-            corrected_rgb = apply_led_correction(background["rgb"], mode="punchy")
-            r, g, b = (val / 255.0 for val in corrected_rgb)
-            corrected_hsv = list(colorsys.rgb_to_hsv(r, g, b))
-            punchy_background = {
-                "rgb": corrected_rgb,
-                "hsv": corrected_hsv,
-                "frequency": background["frequency"],
-            }
-
-        punchy_stops = build_gradient_stops(punchy_colors, punchy_background)
-        punchy_gradient = build_gradient_string(punchy_stops)
-        led_punchy_variant = {"gradient": punchy_gradient}
-
-        # LED-max variant (maximum saturation boost)
-        max_colors = []
-        for c in colors:
-            corrected_rgb = apply_led_correction(c["rgb"], mode="max")
-            r, g, b = (val / 255.0 for val in corrected_rgb)
-            corrected_hsv = list(colorsys.rgb_to_hsv(r, g, b))
-            max_colors.append(
-                {
-                    "rgb": corrected_rgb,
-                    "hsv": corrected_hsv,
-                    "frequency": c["frequency"],
-                }
-            )
-        max_background = None
-        if background:
-            corrected_rgb = apply_led_correction(background["rgb"], mode="max")
-            r, g, b = (val / 255.0 for val in corrected_rgb)
-            corrected_hsv = list(colorsys.rgb_to_hsv(r, g, b))
-            max_background = {
-                "rgb": corrected_rgb,
-                "hsv": corrected_hsv,
-                "frequency": background["frequency"],
-            }
-
-        max_stops = build_gradient_stops(max_colors, max_background)
-        max_gradient = build_gradient_string(max_stops)
-        led_max_variant = {"gradient": max_gradient}
+        led_safe_variant: GradientVariant = {"gradient": safe_gradient}
+        led_punchy_variant = _build_corrected_variant(colors, background, "punchy")
+        led_max_variant = _build_corrected_variant(colors, background, "max")
 
         processing_time_ms = int((time.time() - start_time) * 1000)
 

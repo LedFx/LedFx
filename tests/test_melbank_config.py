@@ -137,3 +137,83 @@ def test_melbanks_follow_a_min_volume_change():
 
     assert melbanks.minimum_volume == 0.1
     assert all(p.called for p in melbanks.melbank_processors)
+
+
+@pytest.mark.parametrize(
+    ("coeffs_type", "scale", "offset", "base"),
+    [
+        ("scott_mel", 3340.0, 250.0, 9),
+        ("matt_mel", 3700.0, 230.0, 12),
+    ],
+)
+def test_log_mel_coeffs_match_reference_formula(
+    coeffs_type: str, scale: float, offset: float, base: int
+) -> None:
+    """scott_mel and matt_mel compute the exact log-spaced band centers and
+    triangle filterbank coefficients."""
+    from math import log
+
+    samples = 24
+    min_freq, max_freq = 20, 3500
+    melbank = Melbank(
+        None,
+        {
+            "samples": samples,
+            "peak_isolation": 0.4,
+            "coeffs_type": coeffs_type,
+            "min_frequency": min_freq,
+            "max_frequency": max_freq,
+        },
+    )
+
+    scaled = np.linspace(
+        scale * log(1 + (min_freq / offset), base),
+        scale * log(1 + (max_freq / offset), base),
+        samples + 2,
+    )
+    expected_edges = np.array(
+        [offset * (base ** (val / scale)) - offset for val in scaled]
+    ).astype(np.float32)
+
+    np.testing.assert_array_equal(
+        melbank.melbank_frequencies, expected_edges[1:-1].astype(int)
+    )
+    coeffs = melbank.filterbank.get_coeffs()
+    assert coeffs.shape == (samples, FFT_SIZE // 2 + 1)
+    assert np.all(np.max(coeffs, axis=-1) > 0)
+
+
+def test_compute_melmat_and_from_range_share_triangular_weights() -> None:
+    """compute_melmat and compute_melmat_from_range build identical triangular
+    filter shapes when given symmetric band edges."""
+    from ledfx.effects import mel
+
+    lower = np.array([100.0, 500.0, 2000.0])
+    upper = np.array([500.0, 1500.0, 6000.0])
+    melmat_range, centers_range, freqs_range = mel.compute_melmat_from_range(
+        lower_edges_hz=lower,
+        upper_edges_hz=upper,
+        num_fft_bands=513,
+        sample_rate=16000,
+    )
+    np.testing.assert_array_equal(centers_range, np.array([300.0, 1000.0, 4000.0]))
+    assert melmat_range.shape == (3, 513)
+    for row, (lo, center, hi) in enumerate(zip(lower, centers_range, upper)):
+        in_band = (freqs_range >= lo) & (freqs_range <= hi)
+        assert np.all(melmat_range[row, ~in_band] == 0.0)
+        assert np.isclose(np.max(melmat_range[row]), 1.0, atol=0.05)
+        peak_freq = freqs_range[int(np.argmax(melmat_range[row]))]
+        assert abs(peak_freq - center) <= freqs_range[1]
+
+    melmat, centers, freqs = mel.compute_melmat(
+        num_mel_bands=12,
+        freq_min=64,
+        freq_max=8000,
+        num_fft_bands=513,
+        sample_rate=16000,
+    )
+    assert melmat.shape == (12, 513)
+    assert len(centers) == 12
+    assert len(freqs) == 513
+    assert np.all(melmat >= 0.0)
+    assert np.all(melmat <= 1.0 + 1e-12)
