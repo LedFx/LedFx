@@ -83,6 +83,7 @@ from ledfx.snapcast_servers import SnapcastServers
 from ledfx.song_moments import SongMoments
 from ledfx.song_parts import SongParts
 from ledfx.spectrum import Spectrum
+from ledfx.tray_update import TrayUpdate
 from ledfx.updates import Updates
 from ledfx.utils import (
     currently_frozen,
@@ -133,6 +134,8 @@ class LedFxCore:
     }
     # Set once async_stop starts, so a second stop request is ignored.
     _stopping = False
+    # With an icon in the tray.
+    tray_update: TrayUpdate | None = None
     # What is installed once LedFx has stopped.
     ready_update: ReadyUpdate | None = None
     # The newer LedFx that the tray has told of, since the start.
@@ -224,6 +227,8 @@ class LedFxCore:
         self.log_queue.install()
         self.client_log = ClientLog()
         self.events = Events(self)
+        if self.tray_update is not None:
+            self.tray_update.follow()
         self.setup_visualisation_events()
         self.config_store.when_not_saved_changes(
             lambda: self.events.fire_event(ResourceChangedEvent(Resource.SYSTEM, None))
@@ -394,11 +399,13 @@ class LedFxCore:
     def setup_icon_menu(self):
         import pystray
 
+        self.tray_update = TrayUpdate(self, self.icon)
         self.icon.menu = pystray.Menu(
             pystray.MenuItem(f"LedFx - {PROJECT_VERSION}", None, enabled=False),
             pystray.Menu.SEPARATOR,
             pystray.MenuItem("Open", self.open_ui, default=True),
             pystray.MenuItem("Check for Update", self.check_for_updates_from_tray),
+            self.tray_update.menu_item(),
             pystray.MenuItem("Quit LedFx", self.quit_from_tray),
         )
 
@@ -738,6 +745,9 @@ class LedFxCore:
         # Only open the UI once devices and virtuals have been initialized
         if open_ui:
             self.open_ui()
+
+        if self.tray_update is not None:
+            self.tray_update.tell_of_last_install()
 
         self.found.start()
         if self.config.scan_on_startup and not self.offline_mode:
