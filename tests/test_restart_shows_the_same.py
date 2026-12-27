@@ -10,6 +10,7 @@ import pytest
 
 from ledfx.configuration.fields import VirtualId
 from ledfx.configuration.models import Scene, Segment, SilenceSceneConfig
+from ledfx.configuration.plugin import PluginConfig
 from ledfx.playlists import PlaylistManager
 from ledfx.scenes import SceneManager
 from ledfx.silence_scene import SilenceSceneController
@@ -379,3 +380,95 @@ def test_a_refused_start_stores_nothing(
             start(ledfx, LEFT)
     restart(ledfx)
     assert lit(ledfx) == {LAST_GROUP}
+
+
+@pytest.mark.parametrize(
+    "change",
+    ["in_place", "color_restart", "reset"],
+)
+def test_a_changed_cover_on_a_light_stored_as_off_stays_lit(
+    ledfx: MagicMock, change: str
+) -> None:
+    """A light stored as off shows a cover in place of another light; changing
+    a setting of that cover stores it as lit and the displaced one as off."""
+    start(ledfx, LEFT)
+    ledfx.virtuals.set_active(LEFT, False)
+    start(ledfx, LAST_GROUP)
+    ledfx.virtuals.set_effect(LEFT, "single_color", None, store=False)
+    assert lit(ledfx) == {LEFT}
+
+    if change == "in_place":
+        ledfx.virtuals.patch_effect(LEFT, PluginConfig.model_validate({"flip": True}))
+    elif change == "color_restart":
+        ledfx.virtuals.patch_effect(
+            LEFT, PluginConfig.model_validate({"color": "#00ff00"})
+        )
+    else:
+        ledfx.virtuals.reset_effect(LEFT)
+
+    start(ledfx, MATRIX)
+    assert lit(ledfx) == {LEFT, MATRIX}
+
+    restart(ledfx)
+
+    assert lit(ledfx) == {LEFT, MATRIX}
+
+
+@pytest.mark.parametrize(
+    "kwargs",
+    [{"store": False}, {"fallback": 60}],
+    ids=["cover", "temporary"],
+)
+def test_a_scene_stops_a_temporary_or_cover_part_and_starts_a_group(
+    ledfx: MagicMock, kwargs: dict[str, object]
+) -> None:
+    """A cover or temporary effect on one part puts out the light over the whole;
+    a scene then stops that part and starts another group over all of it."""
+    start(ledfx, LAST_GROUP)
+    ledfx.virtuals.set_effect(LEFT, "rainbow", None, **kwargs)
+    assert lit(ledfx) == {LEFT}
+
+    on = {"action": "activate", "type": "rainbow", "config": {"speed": 1.0}}
+    ledfx.config.scenes = {
+        "scn_gr0up00000": Scene.model_validate(
+            {
+                "name": "Group",
+                "virtuals": {LEFT: {"action": "stop"}, FIRST_GROUP: on},
+            }
+        )
+    }
+    ledfx.scenes = SceneManager(ledfx)
+    ledfx.scenes.activate("scn_gr0up00000")
+    assert lit(ledfx) == {FIRST_GROUP}
+
+    restart(ledfx)
+
+    assert lit(ledfx) == {FIRST_GROUP}
+
+
+def test_a_changed_cover_stays_lit_even_without_starting_anything_else(
+    ledfx: MagicMock,
+) -> None:
+    start(ledfx, LEFT)
+    ledfx.virtuals.set_active(LEFT, False)
+    start(ledfx, LAST_GROUP)
+    ledfx.virtuals.set_effect(LEFT, "single_color", None, store=False)
+    ledfx.virtuals.patch_effect(LEFT, PluginConfig.model_validate({"flip": True}))
+
+    restart(ledfx)
+
+    assert lit(ledfx) == {LEFT}
+
+
+def test_another_part_starts_after_a_cover_put_out_the_group(
+    ledfx: MagicMock,
+) -> None:
+    """A cover on one part puts out the group; another part then starts for good."""
+    start(ledfx, LAST_GROUP)
+    ledfx.virtuals.set_effect(LEFT, "rainbow", None, store=False)
+    start(ledfx, RIGHT)
+    assert lit(ledfx) == {LEFT, RIGHT}
+
+    restart(ledfx)
+
+    assert lit(ledfx) == {RIGHT}
