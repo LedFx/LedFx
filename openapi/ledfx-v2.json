@@ -9791,7 +9791,8 @@
             "maxLength": 8192,
             "title": "Background",
             "type": "string",
-            "x-ledfx-enum-source": "virtuals"
+            "x-ledfx-enum-source": "virtuals",
+            "x-ledfx-made-for-it-icon": "mdi:wallpaper"
           },
           "background_brightness": {
             "description": "How bright the background color is. You see no change while that is black.",
@@ -9850,7 +9851,8 @@
             "maxLength": 8192,
             "title": "Foreground",
             "type": "string",
-            "x-ledfx-enum-source": "virtuals"
+            "x-ledfx-enum-source": "virtuals",
+            "x-ledfx-made-for-it-icon": "mdi:star"
           },
           "foreground_stretch": {
             "description": "What to do when the light it comes from has more or fewer LEDs or rows than this one.",
@@ -9875,7 +9877,8 @@
             "maxLength": 8192,
             "title": "Mask",
             "type": "string",
-            "x-ledfx-enum-source": "virtuals"
+            "x-ledfx-enum-source": "virtuals",
+            "x-ledfx-made-for-it-icon": "mdi:guy-fawkes-mask"
           },
           "mask_cutoff": {
             "description": "At 100% the two lights mix by how bright the mask is. Below that each place shows one of them, and the lower it is, the brighter the mask has to be for the foreground.",
@@ -38313,6 +38316,11 @@
             "description": "The other settings only matter while this switch is on.",
             "title": "X-ledfx-leads",
             "type": "boolean"
+          },
+          "x-ledfx-made-for-it-icon": {
+            "description": "The setting names a virtual, and you can offer to make one for it: a dummy device with this icon as its icon_name, and with the name of the virtual that has the effect, a hyphen and the name of the setting. LedFx then knows it as a helper (blender_helper).",
+            "title": "X-ledfx-made-for-it-icon",
+            "type": "string"
           },
           "x-ledfx-percent-of": {
             "anyOf": [

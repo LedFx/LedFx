@@ -191,6 +191,15 @@ SchemaNode = TypedDict(
                 description="The other settings only matter while this switch is on."
             ),
         ],
+        "x-ledfx-made-for-it-icon": Annotated[
+            str,
+            Field(
+                description="The setting names a virtual, and you can offer to make one "
+                "for it: a dummy device with this icon as its icon_name, and with the "
+                "name of the virtual that has the effect, a hyphen and the name of the "
+                "setting. LedFx then knows it as a helper (blender_helper)."
+            ),
+        ],
         "$ref": str,
         "anyOf": "list[SchemaNode]",
         "oneOf": "list[SchemaNode]",

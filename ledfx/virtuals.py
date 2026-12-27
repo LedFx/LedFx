@@ -63,6 +63,7 @@ from ledfx.drafts import LightLost
 from ledfx.drawing import HANG_AFTER_S, ON_TIME, Drawn
 from ledfx.effect_builder.effect import BuiltEffect
 from ledfx.effects import DummyEffect, Effect, settings_without_virtual
+from ledfx.effects.blender import HELPER_ICONS
 from ledfx.effects.math import CalibratorPatternCache, interpolate_pixels
 from ledfx.effects.melbank import (
     MAX_FREQ,
@@ -159,14 +160,6 @@ AT_ONCE_BELOW_PIXELS_A_SEGMENT = 40
 # frame inside the virtual's lock, so a flood of them slows the drawing thread
 # and then the API, which takes the same lock to add one (#2040).
 MAX_ONESHOTS_PER_VIRTUAL = 64
-
-# The settings of a Blender that name another virtual, and the icon that the classic
-# page gives the helper it makes for each. It calls that one "<light>-mask".
-_BLENDER_HELPER_ICONS = {
-    "mask": "mdi:guy-fawkes-mask",
-    "foreground": "mdi:star",
-    "background": "mdi:wallpaper",
-}
 
 
 class EffectRejected(Conflict):
@@ -3782,7 +3775,7 @@ class VirtualManager:
             if entry.effect is not None and entry.effect.type == "blender"
             for other in self.values()
             if other.id != entry.id
-            and other.id in map(entry.effect.config.get, _BLENDER_HELPER_ICONS)
+            and other.id in map(entry.effect.config.get, HELPER_ICONS)
             and not self._has_leds(other)
         }
 
@@ -3790,7 +3783,7 @@ class VirtualManager:
         """Whether it is as the classic page makes a helper: on one dummy device, with
         the name and the icon of the same role."""
         _light, dash, role = virtual.name.rpartition("-")
-        if not dash or _BLENDER_HELPER_ICONS.get(role) != virtual.config.icon_name:
+        if not dash or HELPER_ICONS.get(role) != virtual.config.icon_name:
             return False
         device_ids = {segment[0] for segment in virtual.segments}
         return len(device_ids - {GAP}) == 1 and not self._has_leds(virtual)

@@ -28,7 +28,12 @@ a setting tells what it does, and **Advanced** has those that you rarely need.
 the **Mask** is bright, the **Background** where it is dark. Texter as the mask, say, shows
 its text in the colors of one effect, over another effect.
 
-Choose a light for each of the three. Below it you see what that light shows. Press
+Press **Make a light for it** for each of the three, and choose an effect. Such a light has
+no LEDs. You find it on the **Lights** page under **Used by Blender**. It stays on when the
+Blender's light gets another effect, and stays when that light is deleted: turn it off or
+delete it there.
+
+Or choose a light that you have. Below it you see what that light shows. Press
 **Change** to choose another effect for it, or change its settings, while the large picture
 goes on showing the mix. The arrow above the settings leads back.
 

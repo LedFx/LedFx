@@ -53,6 +53,7 @@ from ledfx.configuration.fields import (
     X_CHOICE_HELP,
     X_LABELS,
     X_LEADS,
+    X_MADE_FOR_IT_ICON,
     X_PERCENT_OF,
     X_REQUIRED_WHEN,
     in_forms,
@@ -220,6 +221,7 @@ def _as_v2_says(v1_schema: object, model: type[BaseModel]) -> dict[str, object]:
             X_CHOICE_HELP: shown.choice_help,
             X_LEADS: shown.leads or None,
             X_PERCENT_OF: shown.percent_of,
+            X_MADE_FOR_IT_ICON: shown.made_for_it_icon,
         }
         settings[name] = {
             **as_dict(settings[name]),

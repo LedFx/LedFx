@@ -150,23 +150,23 @@ test('opens the light that was just chosen, also before LedFx has it', async ({
 	await blend(request);
 	await page.goto(`/#/lights/${PANEL}`);
 	await expect(row(page, 'Mask')).toContainText('Rainbow');
-	let answer = () => {};
-	const pressed = () => new Promise<void>((done) => (answer = done));
+	const first = Promise.withResolvers<void>();
 	await page.route('**/api/v2/virtuals/*/effect', async (route) => {
-		await pressed();
+		await first.promise;
 		await route.continue();
 	});
 	await settings(page).getByRole('combobox', { name: 'Mask' }).click();
 	await page.getByRole('option', { name: /^Shelf/ }).click();
 	await row(page, 'Mask').click();
 	expect(await page.getByRole('heading', { name: 'Effects for “Panel-mask”' }).count()).toBe(0);
-	answer();
+	first.resolve();
 	await expect(page.getByRole('heading', { name: 'Effects for “Shelf strip”' })).toBeVisible();
 	await back(page).click();
 
 	// One that LedFx refuses isn't opened, and neither is the one before in its place.
+	const second = Promise.withResolvers<void>();
 	await page.route('**/api/v2/virtuals/*/effect', async (route) => {
-		await pressed();
+		await second.promise;
 		await route.fulfill({
 			status: 422,
 			json: {
@@ -180,7 +180,7 @@ test('opens the light that was just chosen, also before LedFx has it', async ({
 	await settings(page).getByRole('combobox', { name: 'Mask' }).click();
 	await page.getByRole('option', { name: /^Desk/ }).click();
 	await row(page, 'Mask').click();
-	answer();
+	second.resolve();
 	await expect(settings(page).getByText('No such light')).toBeVisible();
 	await expect(back(page)).toBeHidden();
 	// The one that LedFx still has opens as before.
@@ -218,6 +218,16 @@ test('every effect that shows another light has this, but a part of a part has i
 		.getByRole('link', { name: /^Mask, from/ })
 		.click();
 	await expect(page).toHaveURL(new RegExp(`#/lights/${parts.mask}$`));
+
+	// So has one that is made there.
+	await run(request, PANEL, 'blender', { ...parts, mask: '' });
+	for (const id of devices.splice(0, 1)) await request.delete(`/api/v2/devices/${id}`);
+	await page.goto(`/#/lights/${DESK}`);
+	await row(page, 'Source light').click();
+	await settings(page).getByRole('button', { name: 'Make a light for it (Mask)' }).click();
+	await expect(page.getByRole('heading', { name: 'Panel-mask', level: 1 })).toBeVisible();
+	const made = (await lights(request)).find(({ name }) => name === 'Panel-mask')!;
+	devices.push(made.device_id!);
 });
 
 test.describe('on a phone', () => {
@@ -238,4 +248,67 @@ test.describe('on a phone', () => {
 		await expect(row(page, 'Background')).toBeFocused();
 		await expect(row(page, 'Background')).toBeInViewport({ ratio: 1 });
 	});
+});
+
+test('makes a light for a part, as large as its own, and opens it', async ({ page, request }) => {
+	await run(request, PANEL, 'blender');
+	const known = new Set((await lights(request)).map(({ id }) => id));
+	const made = async () => (await lights(request)).filter(({ id }) => !known.has(id));
+	try {
+		await page.goto(`/#/lights/${PANEL}`);
+		const make = (part: string) =>
+			settings(page).getByRole('button', { name: `Make a light for it (${part})` });
+		expect(await faults(page)).toEqual([]);
+		await make('Mask').click();
+		await expect(page.getByRole('heading', { name: 'Mask', exact: true })).toBeFocused();
+		await page.getByRole('button', { name: 'Rainbow', exact: true }).click();
+		await expect(
+			settings(page).getByRole('heading', { name: 'Rainbow', exact: true })
+		).toBeVisible();
+		await back(page).click();
+		await expect(row(page, 'Mask')).toHaveAccessibleName('Mask, from “Panel-mask”: Rainbow Change');
+
+		const [mask, ...others] = await made();
+		expect(others).toEqual([]);
+		const panel = (await lights(request)).find(({ id }) => id === PANEL)!;
+		expect(panel.effect!.config).toMatchObject({ mask: mask!.id });
+		expect(mask).toMatchObject({ blender_helper: true, pixel_count: panel.pixel_count });
+		expect(mask!.config.rows).toBe(panel.config.rows);
+
+		// One that no light shows any more is used again.
+		await run(request, PANEL, 'blender');
+		await expect(make('Mask')).toBeVisible();
+		await make('Mask').click();
+		await expect(page.getByRole('heading', { name: 'Mask', exact: true })).toBeFocused();
+		expect((await made()).map(({ id }) => id)).toEqual([mask!.id]);
+	} finally {
+		for (const { device_id } of await made()) await request.delete(`/api/v2/devices/${device_id}`);
+	}
+});
+
+test('what is chosen while a light is being made stays chosen', async ({ page, request }) => {
+	await run(request, PANEL, 'blender');
+	await page.goto(`/#/lights/${PANEL}`);
+	const answer = Promise.withResolvers<void>();
+	await page.route('**/api/v2/devices', async (route) => {
+		if (route.request().method() === 'POST') await answer.promise;
+		await route.continue();
+	});
+	const making = page.waitForRequest((sent) => sent.method() === 'POST');
+	await settings(page).getByRole('button', { name: 'Make a light for it (Mask)' }).click();
+	await making;
+	await settings(page).getByRole('combobox', { name: 'Mask' }).click();
+	await page.getByRole('option', { name: /^Shelf/ }).click();
+	await expect(row(page, 'Mask')).toHaveAccessibleName(/Shelf strip/);
+	answer.resolve();
+	try {
+		const made = async () => (await lights(request)).find(({ name }) => name === 'Panel-mask');
+		const { rows } = (await lights(request)).find(({ id }) => id === PANEL)!.config;
+		await expect.poll(async () => (await made())?.config.rows).toBe(rows);
+		devices.push((await made())!.device_id!);
+		await expect(row(page, 'Mask')).toHaveAccessibleName(/Shelf strip/);
+		await expect(back(page)).toBeHidden();
+	} finally {
+		await page.unrouteAll({ behavior: 'wait' });
+	}
 });
