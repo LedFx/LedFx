@@ -99,3 +99,17 @@ test.each([
 	expect(install.step?.percent).toBe(5);
 	expect(install.problem).toBeUndefined();
 });
+
+test('until the next job says something, nothing of the last one shows, nor its Cancel', () => {
+	calls.followInstall.mockImplementationOnce((_, tell) => {
+		tell({ doing: 'downloading', percent: 60 }, true);
+		return new Promise(() => {});
+	});
+	void install.follow('job_1');
+	expect(install.canCancel).toBe(true);
+	calls.followInstall.mockReturnValueOnce(new Promise(() => {}));
+	void install.follow('job_2');
+	expect(install.step).toEqual({ doing: 'downloading' });
+	expect(install.canCancel).toBe(false);
+	expect(install.isUnderWay).toBe(true);
+});
