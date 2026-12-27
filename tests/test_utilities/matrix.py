@@ -1,8 +1,9 @@
 """A matrix effect, running on a virtual with rows, fed and drawn by hand."""
 
+import timeit
 from collections.abc import Callable, Iterator
 from typing import TypeVar
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, patch
 
 import numpy as np
 
@@ -71,3 +72,11 @@ def drawn(effect: Twod) -> np.ndarray:
     effect._render()
     assert effect.pixels is not None
     return effect.pixels.reshape(effect.t_height, effect.t_width, 3).copy()
+
+
+def frame_after(effect: Twod, seconds: float) -> np.ndarray:
+    """The next frame, drawn exactly this long after the one before. The computer's
+    own clock would put what moves somewhere else in each run."""
+    effect._last_frame_time = 0.0
+    with patch.object(timeit, "default_timer", lambda: seconds):
+        return drawn(effect)

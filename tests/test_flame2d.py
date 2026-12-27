@@ -19,7 +19,7 @@ from ledfx.effects.flame2d import (
     X,
     Y,
 )
-from tests.test_utilities.matrix import MatrixEffects, drawn, matrix_effects
+from tests.test_utilities.matrix import MatrixEffects, frame_after, matrix_effects
 
 COLORS = ["#ff0000", "#00ff00", "#0000ff", "#ffffff", "#ff8000", "#102030", "#000000"]
 
@@ -27,12 +27,6 @@ COLORS = ["#ff0000", "#00ff00", "#0000ff", "#ffffff", "#ff8000", "#102030", "#00
 @pytest.fixture
 def effects() -> Iterator[MatrixEffects]:
     yield from matrix_effects()
-
-
-def frame_after(effect: Flame2d, seconds: float) -> np.ndarray:
-    """The frame that LedFx draws this long after the one before."""
-    effect._last_frame_time -= seconds
-    return drawn(effect)
 
 
 def particles_one_by_one(effect: Flame2d, rows: int, columns: int) -> np.ndarray:
@@ -112,6 +106,7 @@ def test_flames_whose_color_is_black_wait_for_their_color(
     effects: MatrixEffects,
 ) -> None:
     effect = effects.start(Flame2d, 16, 16, spawn_rate=1.0)
+    effect._rng = np.random.default_rng(16)
     for _ in range(20):
         frame_after(effect, 0.05)
     lows = effect.particles[:, effect.particles[GROUP] == 0]
@@ -131,6 +126,7 @@ def test_flames_whose_color_is_black_wait_for_their_color(
 
 def test_a_color_has_no_more_particles_than_allowed(effects: MatrixEffects) -> None:
     effect = effects.start(Flame2d, 64, 2048, spawn_rate=1.0, high_band="#000000")
+    effect._rng = np.random.default_rng(64)
     for _ in range(12):
         frame_after(effect, 0.1)
 
