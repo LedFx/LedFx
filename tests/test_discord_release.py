@@ -53,6 +53,7 @@ ENV = {
     "DISCORD_ANNOUNCEMENTS_WEBHOOK": WEBHOOK,
     "DISCORD_RELEASETHREAD_WEBHOOK": WEBHOOK,
     "OPENROUTER_MODEL": "test/model",
+    "DISCORD_CANDIDATES_THREAD": "987",
 }
 
 
@@ -292,14 +293,92 @@ def test_an_older_version_has_the_files_that_its_own_pyproject_names(
     )
 
 
+def release_of(tag: str) -> dict[str, object]:
+    return {
+        **RELEASE,
+        "tag_name": tag,
+        "html_url": f"https://github.com/{REPO}/releases/tag/{tag}",
+        "assets": [
+            {"name": asset["name"].replace("2.2.0", tag[1:])}
+            for asset in RELEASE["assets"]
+        ],
+    }
+
+
 @pytest.mark.parametrize("tag", ["v2.2.0", "v2.2.0rc1", "v2.2.0-beta.2"])
 def test_publisher_version_conventions_are_accepted(tmp_path: Path, tag: str) -> None:
-    release = copy.deepcopy(RELEASE)
-    release["tag_name"] = tag
-    release["html_url"] = f"https://github.com/{REPO}/releases/tag/{tag}"
-    for asset in release["assets"]:
-        asset["name"] = asset["name"].replace("2.2.0", tag[1:])
-    assert run_main(tmp_path, release, services=Services()) == 0
+    assert run_main(tmp_path, release_of(tag), services=Services()) == 0
+
+
+@pytest.mark.parametrize("tag", ["v3.0.0rc1", "v3.0.0-rc.1", "v3.0.0b2"])
+def test_a_candidate_gets_one_short_message_in_the_lasting_thread(
+    tmp_path: Path, tag: str
+) -> None:
+    services = Services()
+    release = release_of(tag)
+    assert run_main(tmp_path, release, services=services) == 0
+    [post] = services.posts
+    assert parse_qs(urlsplit(post["url"]).query) == {
+        "wait": ["true"],
+        "thread_id": ["987"],
+    }
+    assert "thread_name" not in post["payload"]
+    assert post["payload"]["allowed_mentions"] == {"parse": []}
+    content = post["payload"]["content"]
+    assert f"**LedFx {tag} is there for testing**" in content
+    assert f"https://github.com/LedFx/LedFx/releases/tag/{tag}\n" in content
+    assert "https://github.com/LedFx/LedFx/issues/new/choose" in content
+    assert "Added device support" not in content
+    assert len(content) < 600
+    assert not any(kind == "llm" for kind, _ in services.events)
+
+    assert post["state"]["pending"] is not None
+    assert services.state["pending"] is None
+    assert services.state["message_ids"]
+    # A second run sends nothing.
+    assert run_main(tmp_path, release, services=services) == 0
+    assert len(services.posts) == 1
+
+
+@pytest.mark.parametrize("thread", ["", "Release candidates", "0", "98 7"])
+def test_a_candidate_without_its_thread_is_told_nowhere(
+    tmp_path: Path, thread: str, capsys: pytest.CaptureFixture[str]
+) -> None:
+    services = Services()
+    env = {**ENV, "DISCORD_CANDIDATES_THREAD": thread}
+    assert run_main(tmp_path, release_of("v3.0.0rc1"), services=services, env=env) == 1
+    assert services.events == []
+    assert "DISCORD_CANDIDATES_THREAD" in capsys.readouterr().err
+    # A final release doesn't need it.
+    assert run_main(tmp_path, services=Services(), env=env) == 0
+
+
+@pytest.mark.parametrize(
+    ("answer", "is_sent_again"),
+    [
+        pytest.param(http_error(404), True, id="no such thread"),
+        pytest.param(TimeoutError(), False, id="timeout"),
+        pytest.param({"id": "71"}, False, id="no thread in the answer"),
+        pytest.param({"id": "71", "channel_id": "988"}, False, id="in another thread"),
+    ],
+)
+def test_a_candidate_is_sent_again_only_if_discord_refused_it(
+    tmp_path: Path, answer: object, is_sent_again: bool
+) -> None:
+    services = Services()
+    services.discord_results = [answer]
+    release = release_of("v3.0.0rc1")
+    assert run_main(tmp_path, release, services=services) == 1
+    assert (run_main(tmp_path, release, services=services) == 0) is is_sent_again
+    assert len(services.posts) == (2 if is_sent_again else 1)
+
+
+def test_a_candidate_can_be_looked_at_first(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    release = release_of("v3.0.0rc1")
+    assert run_main(tmp_path, release, dry_run=True, env=ENV_WITHOUT_KEY) == 0
+    assert "LedFx v3.0.0rc1 is there for testing" in capsys.readouterr().out
 
 
 @pytest.mark.parametrize(

@@ -191,6 +191,12 @@ def test_title_checks_of_one_pr_all_finish_and_read_the_newest_title() -> None:
     assert "github.event.pull_request.title" not in json.dumps(steps)
 
 
+def test_a_candidate_is_told_in_the_thread_of_the_repository_variable() -> None:
+    notify = path(workflow("release-notifications.yml"), "jobs", "notify")
+    env = mapping(steps_for(notify)[-1]["env"])
+    assert env["DISCORD_CANDIDATES_THREAD"] == "${{ vars.DISCORD_CANDIDATES_THREAD }}"
+
+
 def test_shared_policy_and_same_run_inputs_are_explicit() -> None:
     job = path(workflow("ci.yml"), "jobs", "publish-release")
     condition = text(path(job, "if"))
