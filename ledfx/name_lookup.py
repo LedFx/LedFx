@@ -60,7 +60,7 @@ else:
         async def _next_connection(self, listener):
             while (connection := await super().accept(listener)) is None:
                 _LOGGER.debug("A connection ended before LedFx accepted it")
-                await asyncio.sleep(0.01)  # should they come without end
+                await asyncio.sleep(0)  # the rest of LedFx gets its turn
             return connection
 
         def _register(self, ov, obj, callback):
