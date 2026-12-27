@@ -11,10 +11,11 @@ GETs, so a page served from a name that resolves to LedFx cannot be told apart
 from a script.
 
 Requests that carry an Origin are accepted when the origin is the server
-itself, a host on the local network, LedFx's desktop client, or listed in the ``allowed_origins`` core config key. State-changing requests
-(unsafe methods, WebSocket upgrades, and the GET routes in
-``STATE_CHANGING_GETS``) from any other origin get a 403. Other GETs are still
-served, but without CORS headers, so the calling page cannot read them.
+itself, a host on the local network, LedFx's desktop client, or listed in the
+``allowed_origins`` core config key. State-changing requests (unsafe methods,
+WebSocket upgrades, and the GET routes in ``STATE_CHANGING_GETS``) from any
+other origin get a 403. Other GETs are still served, but without CORS headers,
+so the calling page cannot read them.
 """
 
 import ipaddress
