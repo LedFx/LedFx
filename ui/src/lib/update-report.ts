@@ -1,11 +1,12 @@
 // What an update of LedFx changed, in words.
 import type { UpdateReport, VirtualId } from '$lib/api/types';
 import { m } from '$lib/paraglide/messages.js';
+import type { Address } from '$lib/router.svelte';
 
 export interface Finding {
 	text: string;
-	/** The light where it can be put right. */
-	light?: VirtualId;
+	/** The page where it can be put right. */
+	opens?: { address: Address; label: string };
 }
 
 type Entry = UpdateReport['removed'][number] & { value?: string | null };
@@ -31,33 +32,44 @@ export function findingsOf(
 			: name
 				? m.update_report_thing({ kind: thing.kind, name })
 				: m.update_report_unnamed({ kind: thing.kind });
-		const light =
-			thing?.kind === 'virtual' && thing.id && name ? (thing.id as VirtualId) : undefined;
+		const opens =
+			thing?.kind === 'virtual' && thing.id && name
+				? {
+						address: { name: 'light-settings', id: thing.id as VirtualId } as const,
+						label: m.update_report_open_settings()
+					}
+				: undefined;
 		switch (code) {
 			case 'missing_reference': {
 				const inputs = { subject, missing: missing ?? 'thing' };
 				return stays
-					? { text: m.update_report_uses_missing(inputs), light }
+					? { text: m.update_report_uses_missing(inputs), opens }
 					: { text: m.update_report_used_missing(inputs) };
 			}
 			case 'became_gap':
-				return { text: m.update_report_became_gap({ subject }), light };
+				return { text: m.update_report_became_gap({ subject }), opens };
 			case 'became_device':
-				return { text: m.update_report_became_device({ subject }), light };
+				return { text: m.update_report_became_device({ subject }), opens };
 			case 'gap_device':
 				return { text: m.update_report_gap_device({ subject }) };
 			case 'second_own_virtual':
-				return { text: m.update_report_second_own_light({ subject }), light };
+				return { text: m.update_report_second_own_light({ subject }), opens };
 			case 'equal_gradient':
 				return {
 					text: value
 						? m.update_report_same_gradient({ subject, name: value })
 						: m.update_report_another_gradient({ subject })
 				};
+			case 'song_moments_start_again':
+				// Once, however many scenes there are: that page lists them.
+				return {
+					text: m.update_report_song_moments(),
+					opens: { address: { name: 'now-playing' }, label: m.update_report_open_moments() }
+				};
 			case 'dark_when_a_light_stops':
 				return { text: m.update_report_dark_when_a_light_stops() };
 			default:
-				return { text: m.update_report_other({ subject, reason }), light };
+				return { text: m.update_report_other({ subject, reason }), opens };
 		}
 	}
 

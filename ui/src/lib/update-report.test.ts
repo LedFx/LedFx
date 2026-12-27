@@ -25,6 +25,10 @@ const NOTHING: UpdateReport = {
 	kept: []
 };
 const NAMES: Record<string, string> = { vrt_1: 'Whole room' };
+const SETTINGS = {
+	address: { name: 'light-settings', id: 'vrt_1' },
+	label: 'Open its settings'
+};
 const textsOf = (changes: Partial<UpdateReport>) =>
 	findingsOf({ ...NOTHING, ...changes }, (id) => NAMES[id]).map(({ text }) => text);
 
@@ -56,7 +60,7 @@ test('says what uses something that is not there, and leads to the light', () =>
 		{ ...entry('missing_reference', thing('virtual', 'vrt_1', 'Old name'), 'device'), value: 'x' }
 	];
 	expect(findingsOf({ ...NOTHING, kept }, (id) => NAMES[id])).toEqual([
-		{ text: 'The light “Whole room” uses a device that doesn’t exist.', light: 'vrt_1' }
+		{ text: 'The light “Whole room” uses a device that doesn’t exist.', opens: SETTINGS }
 	]);
 });
 
@@ -73,7 +77,7 @@ test('says which light has empty pixels now, and leads to it', () => {
 	expect(findingsOf({ ...NOTHING, removed }, (id) => NAMES[id])).toEqual([
 		{
 			text: 'The light “Whole room” has gaps that LedFx took for a device. They are empty now.',
-			light: 'vrt_1'
+			opens: SETTINGS
 		}
 	]);
 });
@@ -105,6 +109,19 @@ test('says that lights go dark now, and how to let another program have them', (
 	expect(text).toMatch(/^A light that stops goes black now/);
 	expect(text).toContain('“Send to the lights” off');
 	expect(text).toContain('under Advanced');
+});
+
+test('says once that scenes start at moments of songs again, and leads to those', () => {
+	const kept = ['scn_1', 'scn_2'].map((id) => ({
+		...entry('song_moments_start_again', thing('scene', id, id)),
+		value: null
+	}));
+	expect(findingsOf({ ...NOTHING, kept }, () => undefined)).toEqual([
+		{
+			text: 'Scenes that you once chose for moments of songs can start again, whatever plays the song.',
+			opens: { address: { name: 'now-playing' }, label: 'See these moments' }
+		}
+	]);
 });
 
 test('gives the reason for a code that it does not know', () => {
