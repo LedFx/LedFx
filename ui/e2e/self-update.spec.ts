@@ -2,7 +2,7 @@
 import type { Page } from '@playwright/test';
 import type { components } from '../src/lib/api/generated/v2';
 import { faults } from './fixtures/faults';
-import { expect, test } from './fixtures/ledfx';
+import { expect, read, test } from './fixtures/ledfx';
 import { newer, type Updates } from './fixtures/newer';
 import { goAway, noticesOf } from './fixtures/searches';
 
@@ -77,7 +77,7 @@ test('updates itself after one press, which can be cancelled while it downloads'
 	expect(asked).toEqual(['install', 'cancel']);
 });
 
-test('says how far it is, that LedFx is away, and that it is done', async ({ page }) => {
+test('says how far it is, that LedFx is away, and that it is done', async ({ page, request }) => {
 	const { now, knows } = await updatable(page);
 	await page.goto('/#/');
 	await page.getByRole('button', { name: 'Update…' }).click();
@@ -98,10 +98,14 @@ test('says how far it is, that LedFx is away, and that it is done', async ({ pag
 	await expect(away).toBeVisible();
 
 	knows({ status: 'up_to_date', current_version: '99.0.0', last_install: LAST });
+	// It comes back as another version, so the page loads itself again.
+	const system = await read(request, '/api/v2/system');
+	await page.route('**/api/v2/system', (route) =>
+		route.fulfill({ json: { ...system, github_sha: 'new' } })
+	);
 	isBack();
-	await expect(away).toBeHidden({ timeout: 15_000 });
-	await page.reload();
-	await expect(page.getByText('LedFx is 99.0.0 now')).toBeVisible();
+	await expect(page.getByText('LedFx is 99.0.0 now')).toBeVisible({ timeout: 15_000 });
+	await expect(away).toBeHidden();
 	await page.reload();
 	await expect(page.getByRole('heading', { name: 'Lights', level: 1 })).toBeVisible();
 	await expect(page.getByText('LedFx is 99.0.0 now')).toBeHidden();
@@ -172,11 +176,15 @@ test('a LedFx that goes away while it downloads is just gone', async ({ page }) 
 	await page.getByRole('button', { name: 'Update…' }).click();
 	const dialog = page.getByRole('dialog');
 	await dialog.getByRole('button', { name: 'Update now' }).click();
-	await expect(dialog).toContainText('Downloading…');
-	await page.keyboard.press('Escape');
-	await expect(dialog).toBeHidden();
+	await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeVisible();
 	const isBack = await goAway(page);
-	await expect(page.getByText('Connection to LedFx lost')).toBeVisible();
+	// Nobody knows whether it goes on. Cancelling doesn't reach LedFx.
+	await expect(dialog).toContainText('Connection to LedFx lost');
+	await expect(dialog.getByRole('progressbar')).toBeHidden();
+	await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeHidden();
+	await page.keyboard.press('Escape');
+	await expect(page.getByRole('main').getByText('Connection to LedFx lost')).toBeVisible();
+	await expect(page.getByText('LedFx is updating itself.')).toBeHidden();
 	await expect(page.getByText('This page comes back when it is done.')).toBeHidden();
 	isBack();
 });

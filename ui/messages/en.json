@@ -86,7 +86,6 @@
 	"app_shell_choose_input": "Choose an input",
 	"app_shell_config_error": "LedFx couldn’t read its config, so it runs without it and saves nothing. {reason}",
 	"app_shell_config_error_link": "Import one, or start over",
-	"app_shell_connection_lost": "Connection to LedFx lost. Reconnecting…",
 	"app_shell_dark_theme": "Dark theme",
 	"app_shell_light_theme": "Light theme",
 	"app_shell_main_navigation": "Main",
@@ -1456,6 +1455,7 @@
 	"shared_and_more": "{count} more",
 	"shared_choose_type": "Choose a type",
 	"shared_connection": "Connection",
+	"shared_connection_lost": "Connection to LedFx lost. Reconnecting…",
 	"shared_device_settings": "Device settings",
 	"shared_devices_offline": [
 		{

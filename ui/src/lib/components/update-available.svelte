@@ -41,7 +41,7 @@
 						: m.update_available_failed()}
 				</h2>
 				<p class="text-muted-foreground">
-					{install.isUnderWay
+					{install.isUnderWay && !ledfx.isLost
 						? m.update_available_under_way()
 						: m.shared_update_have({ version: ledfx.updates!.current_version })}
 				</p>

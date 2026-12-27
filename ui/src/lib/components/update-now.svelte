@@ -26,13 +26,15 @@
 <p role="status">
 	{#if isAway}
 		{m.update_now_away()}
+	{:else if install.step && ledfx.isLost}
+		{m.shared_connection_lost()}
 	{:else if install.step}
 		{STEPS[install.step.doing]}
 	{:else}
 		{updates.cannot_install_reason ?? m.update_now_about()}
 	{/if}
 </p>
-{#if install.step && !isAway}
+{#if install.step && !isAway && !ledfx.isLost}
 	<div class="flex items-center gap-3">
 		<div
 			role="progressbar"
@@ -55,7 +57,7 @@
 {#if !isAway}
 	<Dialog.Footer>
 		{#if install.step}
-			{#if install.canCancel}
+			{#if install.canCancel && !ledfx.isLost}
 				<Button variant="outline" size="lg" onclick={() => install.cancel()}>
 					{m.action_cancel()}
 				</Button>

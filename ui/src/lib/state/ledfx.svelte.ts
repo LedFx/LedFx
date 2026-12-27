@@ -347,6 +347,11 @@ export class LedFx {
 		return this.virtuals.filter(({ blender_helper }) => !blender_helper);
 	}
 
+	/** LedFx can't be reached, and that it installs an update is not why. */
+	get isLost(): boolean {
+		return this.status !== 'ready' && !this.install.mayBeAway;
+	}
+
 	/** Why the last update that LedFx installed itself didn't go. */
 	get failedInstall(): string | undefined {
 		return this.updates?.last_install?.failure_reason ?? undefined;
