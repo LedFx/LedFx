@@ -1149,7 +1149,10 @@
     "uses_melbank_range": false,
     "uses_rows": true,
     "advanced": [
-      "diag"
+      "diag",
+      "mask_stretch",
+      "background_stretch",
+      "foreground_stretch"
     ],
     "hidden": [
       "background_color",

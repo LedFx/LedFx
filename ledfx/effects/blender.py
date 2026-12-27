@@ -130,6 +130,7 @@ class Blender(AudioReactiveEffect):
                 title="Fit of the mask",
                 help="What to do when the light it comes from has more or fewer LEDs or "
                 "rows than this one.",
+                advanced=True,
             ),
         ] = Field(
             "2d full",
@@ -142,6 +143,7 @@ class Blender(AudioReactiveEffect):
                 title="Fit of the background",
                 help="What to do when the light it comes from has more or fewer LEDs or "
                 "rows than this one.",
+                advanced=True,
             ),
         ] = Field(
             "2d full",
@@ -154,6 +156,7 @@ class Blender(AudioReactiveEffect):
                 title="Fit of the foreground",
                 help="What to do when the light it comes from has more or fewer LEDs or "
                 "rows than this one.",
+                advanced=True,
             ),
         ] = Field(
             "2d full",

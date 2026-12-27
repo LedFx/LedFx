@@ -18,8 +18,8 @@
 		sources?: Sources;
 		/** The secrets that LedFx has. */
 		secrets?: string[];
-		/** For LedFx's own settings, whose help says more than their names. */
-		helpInSight?: boolean;
+		/** For LedFx's own settings, whose help says more than their names. Or for some of them. */
+		helpInSight?: boolean | ((field: Field) => boolean);
 		onchange: (key: string, value: unknown) => unknown;
 		/** Drawn for each setting, to put something beside its usual row, or in its place. */
 		wrap?: Snippet<[field: Field, row: Snippet]>;
@@ -58,7 +58,7 @@
 	const advancedRefused = $derived(advanced.some(({ key }) => key in errors));
 	let open = $state(false);
 	/** Help in sight stands nearer to its own setting than to the next. */
-	const between = $derived(helpInSight ? 'gap-4' : 'gap-2');
+	const between = $derived(helpInSight === true ? 'gap-4' : 'gap-2');
 </script>
 
 {#snippet rows(some: Field[])}
@@ -67,7 +67,7 @@
 			<FieldRow
 				{field}
 				{sources}
-				{helpInSight}
+				helpInSight={typeof helpInSight === 'function' ? helpInSight(field) : helpInSight}
 				isStored={secrets.includes(field.key)}
 				value={values[field.key] ?? field.default}
 				error={errors[field.key]}

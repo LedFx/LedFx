@@ -7,7 +7,10 @@
 	import { useLedFx } from '$lib/state/ledfx.svelte';
 	import LivePicture from './live-picture.svelte';
 
-	interface Props extends Pick<ComponentProps<typeof LivePicture>, 'large' | 'low' | 'full'> {
+	interface Props extends Pick<
+		ComponentProps<typeof LivePicture>,
+		'large' | 'low' | 'full' | 'small'
+	> {
 		light: Virtual;
 	}
 	let { light, ...size }: Props = $props();
@@ -35,14 +38,17 @@
 
 <!--
 	LedFx sends what a light shows also while it is paused, but not of one that hasn't shown anything yet.
+	Another light begins anew: while the previews are paused, the last picture would stay.
 -->
-<LivePicture
-	{of}
-	label={m.light_preview_label({ name: light.name })}
-	pixels={light.pixel_count}
-	rows={rowsOf(light)}
-	off={isLit ? undefined : m.shared_off()}
-	waiting={ledfx.paused ? m.light_preview_ledfx_paused() : undefined}
-	{gaps}
-	{...size}
-/>
+{#key id}
+	<LivePicture
+		{of}
+		label={m.light_preview_label({ name: light.name })}
+		pixels={light.pixel_count}
+		rows={rowsOf(light)}
+		off={isLit ? undefined : m.shared_off()}
+		waiting={ledfx.paused ? m.light_preview_ledfx_paused() : undefined}
+		{gaps}
+		{...size}
+	/>
+{/key}
