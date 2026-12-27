@@ -11,7 +11,6 @@ from collections.abc import Mapping, Sequence
 from typing import TYPE_CHECKING
 
 import numpy as np
-from numpy.typing import NDArray
 from PIL import Image
 from typing_extensions import override
 
@@ -19,21 +18,15 @@ from ledfx.configuration.fields import VirtualId
 from ledfx.configuration.plugin import PluginConfig
 from ledfx.drawing import Drawn
 from ledfx.effects import Effect
+from ledfx.effects.another_light import AnotherLight
 from ledfx.effects.audio import AudioReactiveEffect
-from ledfx.effects.twod import Twod
+from ledfx.effects.twod import Twod, image_of
 
 if TYPE_CHECKING:
     from ledfx.plugin_host import EffectHost
     from ledfx.virtuals import Virtual
 
 _LOGGER = logging.getLogger(__name__)
-
-
-def image_of(pixels: NDArray[np.floating], rows: int, columns: int) -> Image.Image:
-    """The picture that these pixels make in rows. Those after the last full row are
-    left out."""
-    in_rows = pixels[: rows * columns].reshape((rows, columns, 3))
-    return Image.fromarray(in_rows.astype(np.uint8), "RGB")
 
 
 @Effect.no_registration
@@ -180,13 +173,18 @@ class EffectWithParts(Effect):
 
     def picture_of_part(self, name: str, rows: int, columns: int) -> Image.Image | None:
         """The next frame of a part, as it hangs on the wall. None if there is no such
-        part. One that fails is black, and the log says so once until it gets other
-        settings. Call it from render."""
+        part, or it is to show another light and has none to show. One that fails is
+        black, and the log says so once until it gets other settings. Call it from
+        render."""
         part = self._parts.get(name)
         if part is None:
             return None
-        picture = self._next_picture(name, part, rows, columns)
-        self._shown = {**self._shown, name: picture}
+        if isinstance(part, AnotherLight):
+            picture = part.picture(rows, columns)
+        else:
+            picture = self._next_picture(name, part, rows, columns)
+        shown = picture or Image.new("RGB", (columns, rows))
+        self._shown = {**self._shown, name: shown}
         return picture
 
     def _next_picture(

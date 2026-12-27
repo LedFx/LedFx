@@ -72,6 +72,9 @@ class _DummyEffectRegistry:
     def knows(self, type_id: str) -> bool:
         return True
 
+    def lights_can_run(self, type_id: str) -> bool:
+        return True
+
     def get_class(self, type_id: str) -> type[_DummyEffectClass]:
         return _DummyEffectClass
 

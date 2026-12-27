@@ -174,10 +174,13 @@ class PresetManager:
 
     def presets_of(self, effect_type: str) -> list[ListedPreset]:
         """Every preset of a registered effect type: the built-in ones, of which
-        "reset" (the type's defaults) is the first, then the user's.
+        "reset" (the type's defaults) is the first, then the user's. None for one that
+        only another effect can run, as a part.
 
         Raises NotFound for a type that isn't registered."""
         self.ensure_effect_type(effect_type)
+        if not self._ledfx.effects.lights_can_run(effect_type):
+            return []
         defaults = generate_default_config(self._ledfx.effects, effect_type)
         reset = ListedPreset(
             effect_type, RESET_PRESET_ID, RESET_PRESET_ID, True, defaults
@@ -321,6 +324,18 @@ class PresetManager:
         if not self._ledfx.effects.knows(effect_type):
             raise NotFound("Effect type", effect_type)
 
+    def _ensure_has_presets(self, effect_type: str) -> None:
+        """Raise Conflict for one that only another effect can run, as a part."""
+        effects = self._ledfx.effects
+        if effects.knows(effect_type) and not effects.lights_can_run(effect_type):
+            raise Conflict(
+                Message(
+                    "effect_has_no_presets",
+                    "The effect {effect} has no presets",
+                    effect=effects.get_class(effect_type).NAME,
+                )
+            )
+
     def every_setting(
         self, effect_type: str, settings: Mapping[str, object]
     ) -> dict[str, object]:
@@ -434,12 +449,13 @@ class PresetManager:
         Returns its id.
 
         Raises NotFound for an effect type that isn't registered, Invalid when
-        the name is blank, Conflict when a user preset of effect_type has it,
-        and ValidationError for a name the Preset model refuses. Nothing is
+        the name is blank, Conflict when a user preset of effect_type has it or that
+        type has no presets, and ValidationError for a name the Preset model refuses. Nothing is
         stored then."""
         assert_loop_thread(self._ledfx.loop)
         ensure_writable(self._ledfx)
         self.ensure_effect_type(effect_type)
+        self._ensure_has_presets(effect_type)
         return self._store_new(effect_type, _new_preset(name, settings, parts))
 
     def create_or_replace(
@@ -454,10 +470,12 @@ class PresetManager:
         save. It replaces the one that is called name already, ignoring case
         and surrounding spaces, or gets a new id. Returns the id.
 
-        Raises Invalid when the name is blank, and ValidationError for a
-        name the Preset model refuses. Nothing is stored then."""
+        Raises Invalid when the name is blank, Conflict when effect_type has no
+        presets, and ValidationError for a name the Preset model refuses. Nothing is
+        stored then."""
         assert_loop_thread(self._ledfx.loop)
         ensure_writable(self._ledfx)
+        self._ensure_has_presets(effect_type)
         preset = _new_preset(name, settings, parts)
         preset_id = self.id_of_name(effect_type, name)
         if preset_id is None:

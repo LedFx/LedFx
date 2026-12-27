@@ -128,6 +128,7 @@ def fake_ledfx(config: dict[str, object] | None = None) -> MagicMock:
     ledfx.effects.saved_types.return_value = dict[str, type[Effect]]()
     # With no saved effect, what is known is what types() has.
     ledfx.effects.knows.side_effect = partial(_is_listed, ledfx)
+    ledfx.effects.lights_can_run.side_effect = partial(_is_listed, ledfx)
     ledfx.effects.fitting.side_effect = _as_stored
     ledfx.effects.saved_type.return_value = None
     ledfx.migration_reports = MigrationReports(ledfx)

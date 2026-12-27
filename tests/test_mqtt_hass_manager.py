@@ -13,6 +13,7 @@ import ledfx.integrations.mqtt_hass as hass_module
 from ledfx.configuration.fields import VirtualId
 from ledfx.configuration.models import EffectPart, Preset, Scene
 from ledfx.effect_builder.description import read_description
+from ledfx.effects import Effect
 from ledfx.integrations.mqtt_hass import MQTT_HASS
 from ledfx.scenes import SceneManager
 from ledfx.virtuals import Virtual
@@ -330,7 +331,7 @@ def test_a_refused_color_does_not_skip_the_state(
     if restore:
         ledfx.virtuals.clear_effect(BIRD, store=False)
     # The real manager refuses this color without replacing the old effect.
-    monkeypatch.delitem(ledfx.effects.classes(), "single_color")
+    monkeypatch.delitem(Effect.registry(), "single_color")
     ledfx.config_store.request_save.reset_mock()
     payload: dict[str, object] = {"color": [255, 0, 0]}
     if state is not None:

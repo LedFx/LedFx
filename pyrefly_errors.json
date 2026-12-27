@@ -2312,16 +2312,6 @@
     },
     {
       "path": "ledfx/effects/blender.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`stretch_2d_full` is missing an annotation for parameter `blend_virtual`"
-    },
-    {
-      "path": "ledfx/effects/blender.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`stretch_2d_tile` is missing an annotation for parameter `blend_virtual`"
-    },
-    {
-      "path": "ledfx/effects/blender.py",
       "name": "missing-attribute",
       "concise_description": "Object of class `NoneType` has no attribute `config`"
     },
@@ -2339,11 +2329,6 @@
       "path": "ledfx/effects/blender.py",
       "name": "missing-override-decorator",
       "concise_description": "Class member `Blender.render` overrides a member in a parent class but is missing an `@override` decorator"
-    },
-    {
-      "path": "ledfx/effects/blender.py",
-      "name": "missing-attribute",
-      "concise_description": "Object of class `NoneType` has no attribute `name`"
     },
     {
       "path": "ledfx/effects/blender.py",

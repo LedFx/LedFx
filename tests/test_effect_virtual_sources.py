@@ -1,7 +1,6 @@
 """Blender and Radial read their source virtuals through the VirtualManager's
 public lookup, VirtualManager.get, which is safe from a render thread."""
 
-import logging
 from collections.abc import Generator, Iterator
 from contextlib import contextmanager
 from unittest.mock import MagicMock
@@ -66,71 +65,31 @@ def test_blender_composites_its_sources_through_the_public_lookup(
     assert np.all(blender.pixels == RED)
 
 
-def test_blender_skips_a_frame_whose_source_virtual_is_gone(
-    ledfx: MagicMock, caplog: pytest.LogCaptureFixture
+def test_a_blender_is_dark_while_a_light_has_nothing_to_show(
+    ledfx: MagicMock,
 ) -> None:
-    ledfx.virtuals.set_effect(
-        MATRIX,
-        "blender",
-        cfg({"mask": "mirror", "foreground": "dj bird", "background": "mirror"}),
-    )
-    blender = ledfx.virtuals.get("matrix").active_effect
-    assert isinstance(blender, Blender)
-    blender.mask = VirtualId("gone")  # the mask's virtual was removed
-
-    with caplog.at_level(logging.WARNING):
-        blender.render()
-
-    assert "Virtual 'gone' not found" in caplog.text
-
-
-def test_blender_skips_a_frame_when_a_source_rendered_nothing(
-    ledfx: MagicMock, caplog: pytest.LogCaptureFixture
-) -> None:
-    ledfx.virtuals.set_effect(
-        MATRIX,
-        "blender",
-        cfg({"mask": "mirror", "foreground": "dj bird", "background": "mirror"}),
-    )
-    blender = ledfx.virtuals.get("matrix").active_effect
-    assert isinstance(blender, Blender)
-    ledfx.virtuals.get("mirror").assembled_frame = None  # it rendered nothing
-
-    with caplog.at_level(logging.WARNING):
-        blender.render()
-
-    assert "A frame of virtual 'mirror' is not available" in caplog.text
-
-
-def test_blender_says_once_that_a_source_has_not_drawn_yet(
-    ledfx: MagicMock, caplog: pytest.LogCaptureFixture
-) -> None:
-    ledfx.virtuals.set_effect(
-        MATRIX,
-        "blender",
-        cfg({"mask": "mirror", "foreground": "dj bird", "background": "mirror"}),
-    )
-    show(ledfx.virtuals.get("dj bird"), RED)
     mirror = ledfx.virtuals.get("mirror")
+    show(ledfx.virtuals.get("dj bird"), RED)
     assert not hasattr(mirror, "assembled_frame")  # it has not drawn since the start
+    ledfx.virtuals.set_effect(
+        MATRIX,
+        "blender",
+        cfg({"mask": "mirror", "foreground": "dj bird", "background": "mirror"}),
+    )
     blender = ledfx.virtuals.get("matrix").active_effect
     assert isinstance(blender, Blender)
 
-    def warnings_of_two_frames() -> list[str]:
-        caplog.clear()
+    def shown() -> list[int]:
         blender.render()
-        blender.render()
-        return [record.getMessage() for record in caplog.records]
+        assert blender.pixels is not None
+        (color,) = np.unique(blender.pixels, axis=0)
+        return color.tolist()
 
-    (warning,) = warnings_of_two_frames()
-    assert "A frame of virtual 'mirror' is not available" in warning
-
+    assert shown() == [0, 0, 0]
     show(mirror, WHITE)
-    assert warnings_of_two_frames() == []
-    assert np.all(blender.pixels == RED)
-
-    mirror.assembled_frame = None  # it stopped drawing: worth saying again
-    assert len(warnings_of_two_frames()) == 1
+    assert shown() == list(RED)
+    mirror.assembled_frame = None  # it stopped drawing
+    assert shown() == [0, 0, 0]
 
 
 def test_radial_finds_its_source_through_the_public_lookup(

@@ -556,7 +556,7 @@ Settings schemas, for making forms (`?language=` for [their texts](#texts-for-pe
 | Method and path | What it does |
 |---|---|
 | `GET /schemas` | List every settings schema: effects, devices, integrations, hubs, audio servers, now playing and LedFx's own config |
-| `GET /schemas/{kind}` | List one kind: `effect`, `device`, `integration`, `hub`, `audio_server`, `now_playing` or `config` |
+| `GET /schemas/{kind}` | List one kind: `effect`, `device`, `integration`, `hub`, `audio_server`, `now_playing`, `config`, or `effect_part` for what only another effect can run |
 | `GET /schemas/{kind}/{type}` | Read one, for example `/schemas/effect/rainbow` or `/schemas/config/audio` |
 
 - `schema` is JSON Schema (draft 2020-12), with the settings in the order a form
@@ -919,6 +919,11 @@ Behaviour worth knowing:
   `{"type", "config"}` or null. `parts` of its entry in `GET /schemas` has the names, and
   `usable_as_part` says which effects can be one. A part has no parts, no transition and
   isn't switched off by itself. Its preview has as many pixels and rows as the virtual's.
+- The effect `another_light` shows what another virtual does: `virtual_id` names it, and
+  `fit` says how its picture gets the size of this one. No virtual can run it, only a
+  Blender, so its schema isn't with those of the effects but in `GET /schemas/effect_part`. If a virtual that it is to show is gone or has
+  shown nothing yet, all of the Blender is dark. The main brightness counts once, for the
+  Blender.
 - A virtual that is chosen in the config wins over the part of that name. `PUT …/parts/mask`
   empties that setting, so the part shows. With neither, the Blender is dark.
 - `PUT …/effect`, a scene's entry and a preset take `parts` too. An effect or an entry of a

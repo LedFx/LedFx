@@ -34,6 +34,7 @@ def build_schemas() -> dict[str, JsonSchemaValue]:
     out["effects"] = {
         type_id: _effect_entry(type_id, effect)
         for type_id, effect in registered(Effect).items()
+        if not effect.ONLY_AS_PART
     }
     return out
 

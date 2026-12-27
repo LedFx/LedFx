@@ -9041,6 +9041,88 @@
         "title": "EffectBody",
         "type": "object"
       },
+      "EffectConfig_another_light": {
+        "properties": {
+          "advanced": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "LedFx doesn't use it: a page can note here whether it shows the advanced settings.",
+            "title": "Advanced"
+          },
+          "background_brightness": {
+            "description": "How bright the background color is. You see no change while that is black.",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Background brightness",
+            "type": "number",
+            "x-ledfx-percent-of": 1
+          },
+          "background_color": {
+            "description": "Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.",
+            "format": "color",
+            "title": "Background color",
+            "type": "string"
+          },
+          "blur": {
+            "description": "Lets LEDs beside each other run into one another, for soft edges. 0: sharp.",
+            "maximum": 10,
+            "minimum": 0.0,
+            "title": "Blur",
+            "type": "number"
+          },
+          "brightness": {
+            "description": "At 50%, all that the effect shows is half as bright.",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Brightness",
+            "type": "number",
+            "x-ledfx-percent-of": 1
+          },
+          "diag": {
+            "description": "And how long LedFx takes to draw. It writes them to its log, too.",
+            "title": "Show the frame rate",
+            "type": "boolean"
+          },
+          "fit": {
+            "description": "What to do when that light has more or fewer LEDs or rows than this one.",
+            "enum": [
+              "stretch",
+              "tile"
+            ],
+            "title": "Fit",
+            "type": "string",
+            "x-ledfx-labels": {
+              "stretch": "Stretch",
+              "tile": "Repeat"
+            }
+          },
+          "flip": {
+            "description": "The effect starts at the other end of the light.",
+            "title": "Turn around",
+            "type": "boolean"
+          },
+          "mirror": {
+            "description": "Both halves of the light show the same, and what starts at one end of it starts in the middle.",
+            "title": "Mirror",
+            "type": "boolean"
+          },
+          "virtual_id": {
+            "description": "The light whose picture you see here. Until you choose one, all of the effect stays dark.",
+            "maxLength": 8192,
+            "title": "Light",
+            "type": "string",
+            "x-ledfx-enum-source": "virtuals"
+          }
+        },
+        "title": "EffectConfig_another_light",
+        "type": "object"
+      },
       "EffectConfig_bands": {
         "properties": {
           "advanced": {
@@ -23070,6 +23152,10 @@
           "config": {
             "anyOf": [
               {
+                "$ref": "#/components/schemas/EffectConfig_another_light",
+                "unevaluatedProperties": false
+              },
+              {
                 "$ref": "#/components/schemas/EffectConfig_bands",
                 "unevaluatedProperties": false
               },
@@ -23355,11 +23441,82 @@
         "title": "EffectPartBody",
         "type": "object"
       },
+      "EffectPartSchema": {
+        "description": "An effect that no virtual can run: only another effect can, as one of its parts\n(PUT /virtuals/{virtual_id}/effect/parts/{part}). It takes any effect with\nusable_as_part there too.",
+        "properties": {
+          "advanced": {
+            "description": "Settings to show only on request.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Advanced",
+            "type": "array"
+          },
+          "hidden": {
+            "description": "Settings not to show.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Hidden",
+            "type": "array"
+          },
+          "kind": {
+            "const": "effect_part",
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "schema": {
+            "$ref": "#/components/schemas/ObjectSchema",
+            "description": "The settings, as JSON Schema (draft 2020-12)."
+          },
+          "search_words": {
+            "description": "Other words that people may search for, in English. None of them is in the name or the summary, so search those too.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Search words",
+            "type": "array"
+          },
+          "summary": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What it shows, in one sentence",
+            "title": "Summary"
+          },
+          "type": {
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "schema",
+          "kind",
+          "type",
+          "name",
+          "summary",
+          "search_words",
+          "advanced",
+          "hidden"
+        ],
+        "title": "EffectPartSchema",
+        "type": "object"
+      },
       "EffectPartState": {
         "anyOf": [
           {
             "discriminator": {
               "mapping": {
+                "another_light": "#/components/schemas/EffectState_another_light",
                 "bands": "#/components/schemas/EffectState_bands",
                 "bands_matrix": "#/components/schemas/EffectState_bands_matrix",
                 "bar": "#/components/schemas/EffectState_bar",
@@ -23429,6 +23586,9 @@
               "propertyName": "type"
             },
             "oneOf": [
+              {
+                "$ref": "#/components/schemas/EffectState_another_light"
+              },
               {
                 "$ref": "#/components/schemas/EffectState_bands"
               },
@@ -23718,6 +23878,10 @@
         "properties": {
           "config": {
             "anyOf": [
+              {
+                "$ref": "#/components/schemas/EffectConfig_another_light",
+                "unevaluatedProperties": false
+              },
               {
                 "$ref": "#/components/schemas/EffectConfig_bands",
                 "unevaluatedProperties": false
@@ -24015,6 +24179,10 @@
         "properties": {
           "config": {
             "anyOf": [
+              {
+                "$ref": "#/components/schemas/EffectConfig_another_light",
+                "unevaluatedProperties": false
+              },
               {
                 "$ref": "#/components/schemas/EffectConfig_bands",
                 "unevaluatedProperties": false
@@ -24481,6 +24649,10 @@
           "config": {
             "anyOf": [
               {
+                "$ref": "#/components/schemas/EffectConfig_another_light",
+                "unevaluatedProperties": false
+              },
+              {
                 "$ref": "#/components/schemas/EffectConfig_bands",
                 "unevaluatedProperties": false
               },
@@ -24782,6 +24954,7 @@
               {
                 "discriminator": {
                   "mapping": {
+                    "another_light": "#/components/schemas/EffectState_another_light",
                     "bands": "#/components/schemas/EffectState_bands",
                     "bands_matrix": "#/components/schemas/EffectState_bands_matrix",
                     "bar": "#/components/schemas/EffectState_bar",
@@ -24852,6 +25025,9 @@
                   "propertyName": "type"
                 },
                 "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/EffectState_another_light"
+                  },
                   {
                     "$ref": "#/components/schemas/EffectState_bands"
                   },
@@ -25074,6 +25250,40 @@
           "switched_off"
         ],
         "title": "EffectStarted",
+        "type": "object"
+      },
+      "EffectState_another_light": {
+        "properties": {
+          "config": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/EffectConfig_another_light"
+              }
+            ],
+            "required": [
+              "blur",
+              "flip",
+              "mirror",
+              "brightness",
+              "background_color",
+              "background_brightness",
+              "diag",
+              "virtual_id",
+              "fit"
+            ],
+            "type": "object"
+          },
+          "type": {
+            "const": "another_light",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "config"
+        ],
+        "title": "EffectState_another_light",
         "type": "object"
       },
       "EffectState_bands": {
@@ -34612,6 +34822,7 @@
               {
                 "discriminator": {
                   "mapping": {
+                    "another_light": "#/components/schemas/EffectState_another_light",
                     "bands": "#/components/schemas/EffectState_bands",
                     "bands_matrix": "#/components/schemas/EffectState_bands_matrix",
                     "bar": "#/components/schemas/EffectState_bar",
@@ -34682,6 +34893,9 @@
                   "propertyName": "type"
                 },
                 "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/EffectState_another_light"
+                  },
                   {
                     "$ref": "#/components/schemas/EffectState_bands"
                   },
@@ -34912,6 +35126,10 @@
         "properties": {
           "config": {
             "anyOf": [
+              {
+                "$ref": "#/components/schemas/EffectConfig_another_light",
+                "unevaluatedProperties": false
+              },
               {
                 "$ref": "#/components/schemas/EffectConfig_bands",
                 "unevaluatedProperties": false
@@ -35276,6 +35494,26 @@
         "properties": {
           "config": {
             "anyOf": [
+              {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/EffectConfig_another_light",
+                    "unevaluatedProperties": false
+                  }
+                ],
+                "required": [
+                  "blur",
+                  "flip",
+                  "mirror",
+                  "brightness",
+                  "background_color",
+                  "background_brightness",
+                  "diag",
+                  "virtual_id",
+                  "fit"
+                ],
+                "type": "object"
+              },
               {
                 "allOf": [
                   {
@@ -37197,6 +37435,10 @@
           "config": {
             "anyOf": [
               {
+                "$ref": "#/components/schemas/EffectConfig_another_light",
+                "unevaluatedProperties": false
+              },
+              {
                 "$ref": "#/components/schemas/EffectConfig_bands",
                 "unevaluatedProperties": false
               },
@@ -38251,6 +38493,7 @@
               {
                 "discriminator": {
                   "mapping": {
+                    "another_light": "#/components/schemas/EffectState_another_light",
                     "bands": "#/components/schemas/EffectState_bands",
                     "bands_matrix": "#/components/schemas/EffectState_bands_matrix",
                     "bar": "#/components/schemas/EffectState_bar",
@@ -38321,6 +38564,9 @@
                   "propertyName": "type"
                 },
                 "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/EffectState_another_light"
+                  },
                   {
                     "$ref": "#/components/schemas/EffectState_bands"
                   },
@@ -39315,6 +39561,10 @@
         "properties": {
           "config": {
             "anyOf": [
+              {
+                "$ref": "#/components/schemas/EffectConfig_another_light",
+                "unevaluatedProperties": false
+              },
               {
                 "$ref": "#/components/schemas/EffectConfig_bands",
                 "unevaluatedProperties": false
@@ -41397,6 +41647,7 @@
               {
                 "discriminator": {
                   "mapping": {
+                    "another_light": "#/components/schemas/EffectState_another_light",
                     "bands": "#/components/schemas/EffectState_bands",
                     "bands_matrix": "#/components/schemas/EffectState_bands_matrix",
                     "bar": "#/components/schemas/EffectState_bar",
@@ -41467,6 +41718,9 @@
                   "propertyName": "type"
                 },
                 "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/EffectState_another_light"
+                  },
                   {
                     "$ref": "#/components/schemas/EffectState_bands"
                   },
@@ -42289,6 +42543,7 @@
               {
                 "discriminator": {
                   "mapping": {
+                    "another_light": "#/components/schemas/EffectState_another_light",
                     "bands": "#/components/schemas/EffectState_bands",
                     "bands_matrix": "#/components/schemas/EffectState_bands_matrix",
                     "bar": "#/components/schemas/EffectState_bar",
@@ -42359,6 +42614,9 @@
                   "propertyName": "type"
                 },
                 "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/EffectState_another_light"
+                  },
                   {
                     "$ref": "#/components/schemas/EffectState_bands"
                   },
@@ -42810,6 +43068,7 @@
               {
                 "discriminator": {
                   "mapping": {
+                    "another_light": "#/components/schemas/EffectState_another_light",
                     "bands": "#/components/schemas/EffectState_bands",
                     "bands_matrix": "#/components/schemas/EffectState_bands_matrix",
                     "bar": "#/components/schemas/EffectState_bar",
@@ -42880,6 +43139,9 @@
                   "propertyName": "type"
                 },
                 "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/EffectState_another_light"
+                  },
                   {
                     "$ref": "#/components/schemas/EffectState_bands"
                   },
@@ -57938,6 +58200,7 @@
                         "config": "#/components/schemas/ConfigSchema",
                         "device": "#/components/schemas/DeviceSchema",
                         "effect": "#/components/schemas/EffectSchema",
+                        "effect_part": "#/components/schemas/EffectPartSchema",
                         "hub": "#/components/schemas/HubSchema",
                         "integration": "#/components/schemas/IntegrationSchema",
                         "now_playing": "#/components/schemas/NowPlayingSchema"
@@ -57947,6 +58210,9 @@
                     "oneOf": [
                       {
                         "$ref": "#/components/schemas/EffectSchema"
+                      },
+                      {
+                        "$ref": "#/components/schemas/EffectPartSchema"
                       },
                       {
                         "$ref": "#/components/schemas/DeviceSchema"
@@ -58035,6 +58301,7 @@
                 "effect",
                 "device",
                 "integration",
+                "effect_part",
                 "hub",
                 "audio_server",
                 "now_playing",
@@ -58068,6 +58335,7 @@
                         "config": "#/components/schemas/ConfigSchema",
                         "device": "#/components/schemas/DeviceSchema",
                         "effect": "#/components/schemas/EffectSchema",
+                        "effect_part": "#/components/schemas/EffectPartSchema",
                         "hub": "#/components/schemas/HubSchema",
                         "integration": "#/components/schemas/IntegrationSchema",
                         "now_playing": "#/components/schemas/NowPlayingSchema"
@@ -58077,6 +58345,9 @@
                     "oneOf": [
                       {
                         "$ref": "#/components/schemas/EffectSchema"
+                      },
+                      {
+                        "$ref": "#/components/schemas/EffectPartSchema"
                       },
                       {
                         "$ref": "#/components/schemas/DeviceSchema"
@@ -58175,6 +58446,7 @@
                 "effect",
                 "device",
                 "integration",
+                "effect_part",
                 "hub",
                 "audio_server",
                 "now_playing",
@@ -58217,6 +58489,7 @@
                       "config": "#/components/schemas/ConfigSchema",
                       "device": "#/components/schemas/DeviceSchema",
                       "effect": "#/components/schemas/EffectSchema",
+                      "effect_part": "#/components/schemas/EffectPartSchema",
                       "hub": "#/components/schemas/HubSchema",
                       "integration": "#/components/schemas/IntegrationSchema",
                       "now_playing": "#/components/schemas/NowPlayingSchema"
@@ -58226,6 +58499,9 @@
                   "oneOf": [
                     {
                       "$ref": "#/components/schemas/EffectSchema"
+                    },
+                    {
+                      "$ref": "#/components/schemas/EffectPartSchema"
                     },
                     {
                       "$ref": "#/components/schemas/DeviceSchema"
@@ -62264,6 +62540,7 @@
                     {
                       "discriminator": {
                         "mapping": {
+                          "another_light": "#/components/schemas/EffectState_another_light",
                           "bands": "#/components/schemas/EffectState_bands",
                           "bands_matrix": "#/components/schemas/EffectState_bands_matrix",
                           "bar": "#/components/schemas/EffectState_bar",
@@ -62334,6 +62611,9 @@
                         "propertyName": "type"
                       },
                       "oneOf": [
+                        {
+                          "$ref": "#/components/schemas/EffectState_another_light"
+                        },
                         {
                           "$ref": "#/components/schemas/EffectState_bands"
                         },
@@ -62629,6 +62909,7 @@
                     {
                       "discriminator": {
                         "mapping": {
+                          "another_light": "#/components/schemas/EffectState_another_light",
                           "bands": "#/components/schemas/EffectState_bands",
                           "bands_matrix": "#/components/schemas/EffectState_bands_matrix",
                           "bar": "#/components/schemas/EffectState_bar",
@@ -62699,6 +62980,9 @@
                         "propertyName": "type"
                       },
                       "oneOf": [
+                        {
+                          "$ref": "#/components/schemas/EffectState_another_light"
+                        },
                         {
                           "$ref": "#/components/schemas/EffectState_bands"
                         },
@@ -63145,6 +63429,7 @@
                       {
                         "discriminator": {
                           "mapping": {
+                            "another_light": "#/components/schemas/EffectState_another_light",
                             "bands": "#/components/schemas/EffectState_bands",
                             "bands_matrix": "#/components/schemas/EffectState_bands_matrix",
                             "bar": "#/components/schemas/EffectState_bar",
@@ -63215,6 +63500,9 @@
                           "propertyName": "type"
                         },
                         "oneOf": [
+                          {
+                            "$ref": "#/components/schemas/EffectState_another_light"
+                          },
                           {
                             "$ref": "#/components/schemas/EffectState_bands"
                           },
@@ -64111,6 +64399,7 @@
                     {
                       "discriminator": {
                         "mapping": {
+                          "another_light": "#/components/schemas/EffectState_another_light",
                           "bands": "#/components/schemas/EffectState_bands",
                           "bands_matrix": "#/components/schemas/EffectState_bands_matrix",
                           "bar": "#/components/schemas/EffectState_bar",
@@ -64181,6 +64470,9 @@
                         "propertyName": "type"
                       },
                       "oneOf": [
+                        {
+                          "$ref": "#/components/schemas/EffectState_another_light"
+                        },
                         {
                           "$ref": "#/components/schemas/EffectState_bands"
                         },
@@ -64505,6 +64797,7 @@
                     {
                       "discriminator": {
                         "mapping": {
+                          "another_light": "#/components/schemas/EffectState_another_light",
                           "bands": "#/components/schemas/EffectState_bands",
                           "bands_matrix": "#/components/schemas/EffectState_bands_matrix",
                           "bar": "#/components/schemas/EffectState_bar",
@@ -64575,6 +64868,9 @@
                         "propertyName": "type"
                       },
                       "oneOf": [
+                        {
+                          "$ref": "#/components/schemas/EffectState_another_light"
+                        },
                         {
                           "$ref": "#/components/schemas/EffectState_bands"
                         },

@@ -109,6 +109,47 @@ async def _json(client: Client, path: str) -> list[dict[str, object]]:
     return body
 
 
+# ---- "Another light"
+
+
+async def of_another_light(client: Client) -> dict[str, object]:
+    """The settings of the mask that are its own."""
+    mask = (await blender(client))["parts"]["mask"]
+    assert mask is not None
+    assert mask["type"] == "another_light"
+    return {name: mask["config"][name] for name in ("virtual_id", "fit")}
+
+
+async def test_a_part_can_show_another_light(v2_client: Client) -> None:
+    shown: dict[str, object] = {"virtual_id": IDS.bird, "fit": "tile"}
+    resp = await v2_client.put(MASK, json={"type": "another_light", "config": shown})
+    assert resp.status == 200, await resp.text()
+    assert await of_another_light(v2_client) == shown
+
+    nowhere = {"config": {"virtual_id": NO_VIRTUAL}}
+    resp = await v2_client.patch(MASK, json=nowhere)
+    await expect_problem(resp, 422, "validation")
+    resp = await v2_client.patch(MASK, json={"config": {"virtual_id": ""}})
+    assert resp.status == 200, await resp.text()
+
+    # Whoever deletes that light leaves the part, for another one.
+    resp = await v2_client.patch(MASK, json={"config": {"virtual_id": IDS.bird}})
+    await v2_client.delete(f"{V}/{IDS.bird}")
+    assert await of_another_light(v2_client) == {**shown, "virtual_id": ""}
+
+
+async def test_no_light_can_run_it(v2_client: Client) -> None:
+    only_a_part = {"type": "another_light", "config": {"virtual_id": IDS.bird}}
+    resp = await v2_client.put(EFFECT, json=only_a_part)
+    problem = await expect_problem(resp, 422, "validation")
+    assert problem["message"]["key"] == "effect_only_as_part"
+    entry = {"virtual_id": MATRIX, "action": "activate", "effect": only_a_part}
+    resp = await v2_client.post(S, json={"name": "Mine", "virtuals": [entry]})
+    problem = await expect_problem(resp, 422, "validation")
+    assert problem["message"]["key"] == "effect_only_as_part"
+    assert types(await blender(v2_client)) == ONLY_A_MASK
+
+
 # ---- PUT /effect
 
 
