@@ -68,7 +68,8 @@ test('changes what the mask shows, with the mix in sight', async ({ page, reques
 	expect(await faults(page)).toEqual([]);
 
 	await page.getByRole('button', { name: 'Energy', exact: true }).click();
-	await expect.poll(async () => (await effectOf(parts.mask)).type).toBe('energy');
+	await expect(settings(page).getByRole('heading', { name: 'Energy', exact: true })).toBeVisible();
+	expect((await effectOf(parts.mask)).type).toBe('energy');
 	const brightness = settings(page).getByRole('spinbutton', { name: 'Brightness', exact: true });
 	await brightness.fill('40');
 	await brightness.press('Enter');
