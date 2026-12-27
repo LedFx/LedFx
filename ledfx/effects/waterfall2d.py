@@ -8,6 +8,7 @@ from pydantic import Field
 from ledfx.configuration.fields import CoercedFloat, InForms
 from ledfx.configuration.plugin import TypedConfig
 from ledfx.effects.gradient import GradientEffect
+from ledfx.effects.math import volume_of_parts
 from ledfx.effects.settings import BarCount, ShowsLoudest
 from ledfx.effects.twod import Twod
 
@@ -180,11 +181,7 @@ class Waterfall(Twod, GradientEffect):
         """
         Prepare variables for rendering the current frame.
         """
-        r_split = np.array_split(self.r, self.bands)
-        if self.max:
-            self.volumes = np.array([split.max() for split in r_split])
-        else:
-            self.volumes = np.array([split.mean() for split in r_split])
+        self.volumes = volume_of_parts(self.r, self.bands, loudest=self.max)
 
         self.new_row_colors = self.get_gradient_color_vectorized1d(self.volumes).astype(
             int

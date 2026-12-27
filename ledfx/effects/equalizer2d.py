@@ -16,6 +16,7 @@ from ledfx.configuration.fields import (
 from ledfx.configuration.plugin import TypedConfig
 from ledfx.effects.audio import AudioReactiveEffect
 from ledfx.effects.gradient import GradientEffect
+from ledfx.effects.math import volume_of_parts
 from ledfx.effects.settings import BarCount, ShowsLoudest
 from ledfx.effects.twod import Twod
 
@@ -219,11 +220,7 @@ class Equalizer2d(Twod, GradientEffect):
         # prepare volumes, peaks and colors for drawing
         # these are per render frame or audio frame vars
         # so cannot be done in do_once()
-        r_split = np.array_split(self.r, self.bands)
-        if self.max:
-            self.volumes = np.array([split.max() for split in r_split])
-        else:
-            self.volumes = np.array([split.mean() for split in r_split])
+        self.volumes = volume_of_parts(self.r, self.bands, loudest=self.max)
         self.volumes = np.append(self.volumes, self.volumes[0])
 
         if self.peak:
