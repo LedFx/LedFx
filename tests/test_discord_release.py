@@ -609,7 +609,7 @@ def test_long_summary_keeps_public_release_and_thread_links() -> None:
     )
     assert len(content) <= 2000
     assert "…" in content
-    assert "<#987>" in content
+    assert "Release notes: <#987>" in content
     assert content.endswith(RELEASE["html_url"])
 
 
@@ -713,7 +713,7 @@ def test_invalid_unicode_summary_uses_fallback_instead_of_stopping_delivery(
         "choices": [{"message": {"content": "- Broken \ud800 text."}}]
     }
     assert run_main(tmp_path, services=services) == 0
-    assert "release details" in services.posts[-1]["payload"]["content"]
+    assert announce_release.FALLBACK in services.posts[-1]["payload"]["content"]
 
 
 def test_overflowing_rate_limit_delay_uses_bounded_fallback_and_clears_rejection(

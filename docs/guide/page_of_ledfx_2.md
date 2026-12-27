@@ -21,12 +21,13 @@ days from what it kept. Reload the page (**F5**, or pull it down on a phone) and
 For each light with the effect **Blender**, the old page made three more, without LEDs: `wall-mask`,
 `wall-foreground` and `wall-background`, for example. The update puts their effects into
 [the Blender itself](effects.md#mix-effects-with-the-blender), also in your scenes and presets, and removes
-the three lights. The picture stays the same, but for two things:
+the three lights. The picture stays the same, but for three things:
 
 - With the main brightness below 100%, a Blender can be brighter than before, and mix its lights in
   another way. LedFx 2 dimmed some of them twice.
 - A scene that has the Blender but not its three lights always shows the effects that these had when you
   updated. In LedFx 2 it showed what they had just then.
+- If you gave such a light groups of LEDs, its picture can be a little sharper, or repeated in another way.
 
 Such a light stays if something else uses it, a set of pads for example, or if the picture would change
 without it: when it has another size or a brightness of its own, for example. A light that you made or renamed

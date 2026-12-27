@@ -102,6 +102,7 @@ You can also ask on `Discord <https://discord.gg/xyyHEquZKQ>`_. LedFx's code is 
    /launch
    /guide/first_steps
    /howto/dummy_matrix
+   What is new in 3.0.0 </release_notes/3.0.0>
 
 .. toctree::
    :hidden:
