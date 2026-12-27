@@ -1947,9 +1947,11 @@ class Virtual:
                 if weight == 1:
                     self._transition_is_drawn(transition)
 
-            np.multiply(frame, self._config.max_brightness, frame)
+            if self._config.max_brightness != 1:
+                np.multiply(frame, self._config.max_brightness, frame)
             main_brightness = self._ledfx.config.global_brightness
-            np.multiply(frame, main_brightness, frame)
+            if main_brightness != 1:
+                np.multiply(frame, main_brightness, frame)
             self._dimmed_by = main_brightness
         return frame
 
