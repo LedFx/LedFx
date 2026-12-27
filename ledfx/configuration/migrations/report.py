@@ -5,6 +5,7 @@ It holds ids, names and reasons. It never holds an entry or a config, which
 can have passwords in them.
 """
 
+import traceback
 from dataclasses import dataclass, field
 from typing import Literal, NotRequired, TypedDict
 
@@ -118,6 +119,9 @@ class MigrationReport:
     renamed: list[Renamed] = field(default_factory=list[Renamed])
     removed: list[Removed] = field(default_factory=list[Removed])
     kept: list[Kept] = field(default_factory=list[Kept])
+    # The "rotate" of each light that went into a Blender, by its id. Not in the report's
+    # file: it is for the silence scene's, which has to change too.
+    gone_lights: dict[str, int] = field(default_factory=dict[str, int])
 
     @property
     def is_empty(self) -> bool:
@@ -173,3 +177,10 @@ def id_in_path(old_id: str) -> str:
     """old_id as part of a path. One too long for an id may be anything, so
     it isn't shown."""
     return old_id if len(old_id) <= _LONGEST_ID else "..."
+
+
+def where_it_failed(error: Exception) -> str:
+    """The type and place of an error of run_migrations. Not its text, which can
+    quote a value of the config: a password, say."""
+    place = traceback.extract_tb(error.__traceback__)[-1]
+    return f"{type(error).__name__} in {place.filename}, line {place.lineno}"

@@ -6,6 +6,7 @@ from pathlib import Path
 
 import pytest
 
+from ledfx.configuration.migrations.blender_parts import give_blenders_parts
 from ledfx.configuration.migrations.hubs import give_devices_hubs
 from ledfx.configuration.migrations.new_ids import give_new_ids
 from ledfx.configuration.migrations.palette import give_the_palette_ids
@@ -76,7 +77,10 @@ def test_every_plugin_2_3_6_config_keeps_every_entry(tmp_path: Path) -> None:
     # Every id changes, and the order stays. What names an id is checked in
     # test_migration_new_ids_is_complete.py; here, only Blender and the scenes do.
     with_ids = give_new_ids(raw, MigrationReport())
-    expected = json.loads(json.dumps(give_devices_hubs(with_ids, MigrationReport())))
+    with_hubs = give_devices_hubs(with_ids, MigrationReport())
+    # The settings of the Blender name no lights here.
+    with_parts = give_blenders_parts(with_hubs, MigrationReport())
+    expected = json.loads(json.dumps(with_parts))
     saved = json.loads(store.serialise())
     assert saved["hubs"] == expected["hubs"]
     for section in ("devices", "virtuals", "integrations"):

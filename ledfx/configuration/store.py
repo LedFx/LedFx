@@ -25,6 +25,7 @@ from ledfx.configuration.migrations import (
     schema_version_on_disk,
     where_it_failed,
 )
+from ledfx.configuration.migrations.blender_parts import recovery_with_parts
 from ledfx.configuration.migrations.effect_type_names import (
     recovery_with_new_type_names,
 )
@@ -415,6 +416,8 @@ class ConfigStore:
         migrated = recovery_with_new_type_names(
             recovery_with_saved_trigger(recovery_with_new_ids(snapshot, report.ids))
         )
+        turns = {str(light.id): light.config.rotate for light in self.data.virtuals}
+        migrated = recovery_with_parts(migrated, report.gone_lights, turns)
         if migrated != snapshot:
             write_atomically(path, json.dumps(migrated, separators=(",", ":")))
 
