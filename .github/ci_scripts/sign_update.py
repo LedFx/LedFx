@@ -7,8 +7,8 @@ tools/new_update_key.py made it, is in the variable UPDATE_SIGNING_KEY. Its publ
 has to be in ledfx/update_source.json.
 
 It installs nothing, as nobody else's code may come near the key: OpenSSL 3.5 or newer
-signs, as Ubuntu 26.04 has it, and ledfx/update_list.py, which has the format, needs only Python. Beside this script it
-needs that file and ledfx/update_source.json.
+signs, as Ubuntu 26.04 has it, and ledfx/update_list.py, which has the format, needs only
+Python. Beside this script it needs that file and ledfx/update_source.json.
 """
 
 import hashlib
@@ -20,9 +20,11 @@ import zipfile
 from pathlib import Path
 from xml.etree import ElementTree
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+# Not as a part of LedFx: that would need all of it. At the end of the path, as LedFx has
+# modules with ordinary names.
+sys.path.append(str(Path(__file__).resolve().parents[2] / "ledfx"))
 
-from ledfx.update_list import (
+from update_list import (
     MAX_LIST_BYTES,
     PACKAGE_ID,
     PublicKeys,

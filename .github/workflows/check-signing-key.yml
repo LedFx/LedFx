@@ -1,0 +1,44 @@
+# Says whether UPDATE_SIGNING_KEY belongs to a key that LedFx knows, before a release needs
+# it. It signs a made-up update as publish-release in ci.yml signs a real one, and LedFx
+# checks the signature. It publishes and keeps nothing. Who may start it, and how:
+# docs/developer/release_automation.md.
+name: Check the signing key
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Sign a made-up update
+    if: github.repository == 'LedFx/LedFx'
+    environment: production
+    runs-on: ubuntu-26.04 # as publish-release
+    timeout-minutes: 10
+    env:
+      VERSION: "0.0.1" # of make_up_update.py
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          path: release-tools
+      - name: Make up an update
+        run: python3 release-tools/.github/scripts/make_up_update.py windows-update
+      # The only step that gets the key, and before anybody else's action.
+      - name: Sign it
+        env:
+          UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
+        run: |
+          python3 release-tools/.github/ci_scripts/sign_update.py "$VERSION" windows-update/releases.win.json windows-update
+          mkdir -p release-assets
+          mv -- windows-update/LedFx-*-full.nupkg windows-update/LedFx-*-update.json release-assets/
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: false
+      - name: LedFx takes the signature
+        working-directory: release-tools
+        env:
+          UV_PYTHON: "3.12"
+        run: uv run --locked python .github/scripts/check_signed_update.py "$VERSION" ../release-assets

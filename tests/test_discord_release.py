@@ -41,6 +41,8 @@ RELEASE = {
             "win-x64-setup.zip",
             "osx-arm64.tar.gz",
             "osx-intel.tar.gz",
+            "full.nupkg",
+            "update.json",
             "SHA256SUMS.txt",
         )
     ],

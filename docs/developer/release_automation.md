@@ -169,6 +169,10 @@ The repository variable `OPENROUTER_MODEL` chooses another model than `openroute
 the channel of `DISCORD_RELEASETHREAD_WEBHOOK`. To copy its id, turn on Discord's developer mode.
 Docker Hub's login, `DOCKERHUB_USERNAME` and `DOCKERHUB_TOKEN`, is in the repository's secrets.
 
+`UPDATE_SIGNING_KEY` signs updates: [see below](#the-signature-of-an-update). It is a secret of the
+environment `production`, so no job gets it before the approval, and only one step of
+`publish-release` sees it.
+
 PyPI has no token: its Trusted Publishing trusts the workflow `ci.yml` of `LedFx/LedFx` in the
 environment `production`. It doesn't take a reusable workflow, so the upload has to stay in
 `ci.yml` itself.
@@ -180,9 +184,9 @@ ruleset keeps everyone but admins from moving or deleting a `v*` tag.
 
 The action [LedFx/release-ci](https://github.com/LedFx/release-ci) checks identity, checksums and
 provenance, and what a retry finds. `[tool.release-ci]` in
-[`pyproject.toml`](../../pyproject.toml) names the four archives, the file with their checksums, and
-the Docker images. The builds, the approval, the tokens, the upload to PyPI and the signing stay in
-`ci.yml`. `ci.yml` uses the action four times, by commit: `tests/test_release_workflows.py` holds
+[`pyproject.toml`](../../pyproject.toml) names the four archives, the update for the Windows app with its signed list, the file with the
+checksums, and the Docker images. The builds, the approval, the tokens, the upload to PyPI and the
+signing stay in `ci.yml`. `ci.yml` uses the action four times, by commit: `tests/test_release_workflows.py` holds
 that it is the same one each time.
 
 Its phases are `prepare`, `check-upload`, `promote` and `finalize`. They share a snapshot of the
@@ -212,15 +216,77 @@ become "latest", and don't hold it back.
 Don't edit the draft, move the tag or push these Docker tags while a publication runs. The action
 checks again before each step, but neither GitHub nor the registries can check and write in one.
 
+## The signature of an update
+
+LedFx for Windows updates itself only with what we signed. A release has two files for that:
+
+- `LedFx-<version>-full.nupkg`, the package that LedFx installs. The Windows build makes it.
+- `LedFx-<version>-update.json`, the list that names it: version, size and SHA-256, with two
+  signatures, ECDSA with P-384 and ML-DSA-87. LedFx asks for both to be valid.
+  `ledfx/update_list.py` describes the format.
+
+After the approval, `publish-release` signs with `.github/ci_scripts/sign_update.py`, before any action
+that isn't GitHub's own runs in that job. The script installs nothing: Python and OpenSSL of Ubuntu 26.04
+are enough. Without a valid signature by a key that LedFx knows, the job stops, and nothing is published.
+A rerun signs again and gives the same file.
+
+Every build of the Windows app tries that in the job `try-signing`: the same steps on the same kind of
+machine, with a key that is made there and thrown away, and then LedFx's own check. To try it without a
+release, run the full CI on a branch:
+
+```bash
+gh workflow run ci.yml --repo LedFx/LedFx --ref BRANCH
+```
+
+### See whether the secret is the right key
+
+GitHub shows nobody a secret, so only a signature tells whether `UPDATE_SIGNING_KEY` belongs to a key in
+`ledfx/update_source.json`. The workflow **Check the signing key** makes one, before a release needs it. It
+signs a made-up update of version 0.0.1, which no LedFx takes, lets LedFx check it, and publishes nothing.
+
+`production` takes only `v*` tags, so an admin lets main in for this one run:
+
+1. Open **Settings > Environments > production**. Under **Deployment branches and tags**, add the branch
+   `main`.
+2. Start the workflow:
+
+   ```bash
+   gh workflow run check-signing-key.yml --repo LedFx/LedFx --ref main
+   ```
+
+3. Open the run under **Actions**, approve it, and wait until it has ended.
+4. Take `main` out of the list again, whatever came of the run. Only the `v*` tags may stay in it.
+
+With a release tag that has this workflow, only steps 2 and 3 are needed, with `--ref v3.0.0rc1` for example.
+
+The run's last step says which key signed. If it is the spare, that one isn't offline any more: replace it. If
+the step **Sign it** fails with "The signing key is not in ledfx/update_source.json", the secret is of
+another key.
+
+### The keys
+
+There are two, and their public halves are in `ledfx/update_source.json`. LedFx takes an update that one of
+them signed. The first signs the releases. The second is the spare: it stays offline, with whoever
+publishes LedFx, for the day when the first is lost or stolen.
+
+`tools/new_update_key.py` makes a key and says where each half goes. It needs only uv, not a checkout. Do
+that on your own computer, never in a workflow. `--check` says whether a copy of a key is whole: do that
+with the spare now and then.
+
+- **The first key is lost.** Put the spare into `UPDATE_SIGNING_KEY`: it signs from then on, and every LedFx
+  knows it. Make a new key, which is the next spare, and put its public half in the place of the lost one's.
+- **The first key is stolen.** Do the same at once. LedFx from before that release still trusts the stolen
+  key, so say in the notes that people should update soon.
+- **Both are lost.** No LedFx out there can update itself any more. Everybody needs a new setup.
+
 ## Verify provenance
 
-The job `publish-release` signs the provenance of the four archives and the file with their
-checksums, the wheel, the sdist, and the image in both registries. Before Docker's `latest` moves and
+The job `publish-release` signs the provenance of every file of the release, the wheel, the sdist, and the image in both registries. Before Docker's `latest` moves and
 the GitHub release goes public, it verifies for each of them the repository, the workflow, the tag,
 the commit, and that a machine of GitHub's signed it. PyPI has attestations of its own too. Releases
 up to 2.2.1 have neither provenance nor the file with the checksums.
 
-`LedFx-<version>-SHA256SUMS.txt` has the SHA-256 of each archive. It shows that a
+`LedFx-<version>-SHA256SUMS.txt` has the SHA-256 of each file. It shows that a
 download is complete and unchanged; who built it is what the provenance shows. On
 Linux or in Git Bash, next to the downloaded file:
 
