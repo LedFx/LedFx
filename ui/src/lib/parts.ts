@@ -5,6 +5,7 @@ import { rowsOf } from './layout/layout';
 import { isReal } from './on-screen';
 import type { Field } from './schema/fields';
 import type { LedFx } from './state/ledfx.svelte';
+import { freeName } from './text';
 
 export interface Part {
 	key: string;
@@ -51,26 +52,29 @@ export function partOf(
 
 /**
  * Makes a light without LEDs for a setting that has none, as large as the light that shows it.
- * LedFx knows it as a helper by its name and icon. One that a setting has left behind is used again.
+ * LedFx knows it as a helper by its icon and the end of its name. One that a setting has left behind
+ * is used again.
  */
 export async function makePart(
-	ledfx: Pick<LedFx, 'api' | 'virtuals' | 'effectFields'>,
+	ledfx: Pick<LedFx, 'api' | 'virtuals' | 'effectFields' | 'namesOfLights'>,
 	of: Virtual,
 	{ key, madeForItIcon }: Field
 ): Promise<VirtualId> {
-	const name = `${of.name}-${key}`;
-	const left = ledfx.virtuals.find(
-		(each) => each.blender_helper && each.name === name && !shownIn(ledfx, each.id).length
+	const role = `-${key}`;
+	const left = ledfx.virtuals.filter(
+		(each) => each.blender_helper && each.device_id && !shownIn(ledfx, each.id).length
 	);
-	const id =
-		left?.id ??
-		(
-			await ledfx.api.addDevice('dummy', {
-				name,
-				icon_name: madeForItIcon,
-				pixel_count: of.pixel_count
-			})
-		).light!;
+	const taken = ledfx.namesOfLights
+		.filter((name) => name.endsWith(role) && !left.some((each) => each.name === name))
+		.map((name) => name.slice(0, -role.length));
+	const name = freeName(of.name, taken) + role;
+	const size = { pixel_count: of.pixel_count };
+
+	const again = left.find((each) => each.name === name);
+	if (again) await ledfx.api.updateDevice(again.device_id!, size);
+	const made =
+		!again && (await ledfx.api.addDevice('dummy', { name, icon_name: madeForItIcon, ...size }));
+	const id = made ? made.light! : again!.id;
 	await ledfx.api.updateVirtual(id, { config: { rows: rowsOf(of) } });
 	return id;
 }

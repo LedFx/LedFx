@@ -6,12 +6,12 @@
 	import PlusIcon from '@lucide/svelte/icons/plus';
 	import { toast } from 'svelte-sonner';
 	import { ApiError } from '$lib/api/errors';
-	import type { Effect, Virtual } from '$lib/api/types';
+	import type { Effect, Virtual, VirtualId } from '$lib/api/types';
 	import { Button } from '$lib/components/ui/button';
 	import { rowsOf } from '$lib/layout/layout';
 	import { m } from '$lib/paraglide/messages.js';
 	import { makePart, partOf, takesLight } from '$lib/parts';
-	import { href } from '$lib/router.svelte';
+	import { goTo, href } from '$lib/router.svelte';
 	import type { Field } from '$lib/schema/fields';
 	import { attempt } from '$lib/state/attempt';
 	import { Draft } from '$lib/state/draft.svelte';
@@ -60,7 +60,9 @@
 	async function open(key: string) {
 		const chosen = values[key];
 		await draft.settled();
-		if (values[key] === chosen) onopen?.(key);
+		if (values[key] !== chosen) return;
+		if (onopen) onopen(key);
+		else goTo({ name: 'light', id: chosen as VirtualId });
 	}
 	/** An effect can't show the light that it runs on. One that names it all the same says so. */
 	const sources = $derived({
@@ -73,7 +75,10 @@
 	async function make(field: Field) {
 		making = true;
 		await attempt(m.effect_settings_make_failed(), async () => {
-			draft.set(field.key, await makePart(ledfx, light, field));
+			const before = values[field.key];
+			const made = await makePart(ledfx, light, field);
+			if (values[field.key] !== before) return; // another was chosen meanwhile
+			draft.set(field.key, made);
 			await open(field.key);
 		});
 		making = false;

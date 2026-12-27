@@ -438,7 +438,7 @@
 	],
 	"effect_settings_copy_to": "Copy to…",
 	"effect_settings_make": "Make a light for it",
-	"effect_settings_make_failed": "No light was made",
+	"effect_settings_make_failed": "The light couldn’t be set up",
 	"effect_settings_make_for": "({part})",
 	"effect_settings_not_made": "The change wasn’t made: “{light}” runs “{effect}” now",
 	"effect_settings_not_made_none": "The change wasn’t made: “{light}” runs no effect now",

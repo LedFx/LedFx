@@ -218,6 +218,16 @@ test('every effect that shows another light has this, but a part of a part has i
 		.getByRole('link', { name: /^Mask, from/ })
 		.click();
 	await expect(page).toHaveURL(new RegExp(`#/lights/${parts.mask}$`));
+
+	// So has one that is made there.
+	await run(request, PANEL, 'blender', { ...parts, mask: '' });
+	for (const id of devices.splice(0, 1)) await request.delete(`/api/v2/devices/${id}`);
+	await page.goto(`/#/lights/${DESK}`);
+	await row(page, 'Source light').click();
+	await settings(page).getByRole('button', { name: 'Make a light for it (Mask)' }).click();
+	await expect(page.getByRole('heading', { name: 'Panel-mask', level: 1 })).toBeVisible();
+	const made = (await lights(request)).find(({ name }) => name === 'Panel-mask')!;
+	devices.push(made.device_id!);
 });
 
 test.describe('on a phone', () => {
@@ -273,5 +283,32 @@ test('makes a light for a part, as large as its own, and opens it', async ({ pag
 		expect((await made()).map(({ id }) => id)).toEqual([mask!.id]);
 	} finally {
 		for (const { device_id } of await made()) await request.delete(`/api/v2/devices/${device_id}`);
+	}
+});
+
+test('what is chosen while a light is being made stays chosen', async ({ page, request }) => {
+	await run(request, PANEL, 'blender');
+	await page.goto(`/#/lights/${PANEL}`);
+	const answer = Promise.withResolvers<void>();
+	await page.route('**/api/v2/devices', async (route) => {
+		if (route.request().method() === 'POST') await answer.promise;
+		await route.continue();
+	});
+	const making = page.waitForRequest((sent) => sent.method() === 'POST');
+	await settings(page).getByRole('button', { name: 'Make a light for it (Mask)' }).click();
+	await making;
+	await settings(page).getByRole('combobox', { name: 'Mask' }).click();
+	await page.getByRole('option', { name: /^Shelf/ }).click();
+	await expect(row(page, 'Mask')).toHaveAccessibleName(/Shelf strip/);
+	answer.resolve();
+	try {
+		const made = async () => (await lights(request)).find(({ name }) => name === 'Panel-mask');
+		const { rows } = (await lights(request)).find(({ id }) => id === PANEL)!.config;
+		await expect.poll(async () => (await made())?.config.rows).toBe(rows);
+		devices.push((await made())!.device_id!);
+		await expect(row(page, 'Mask')).toHaveAccessibleName(/Shelf strip/);
+		await expect(back(page)).toBeHidden();
+	} finally {
+		await page.unrouteAll({ behavior: 'wait' });
 	}
 });
