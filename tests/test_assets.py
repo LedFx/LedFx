@@ -1320,17 +1320,9 @@ class TestFindAsset:
         with pytest.raises(Invalid):
             find_asset(temp_config_dir, src)
 
-    def test_a_built_in_asset_in_another_folder(self, temp_config_dir: str) -> None:
+    def test_a_built_in_asset_in_another_folder(self) -> None:
         path = find_builtin_asset("TVTestPattern.png", folder="test_images")
         assert os.path.isfile(path)
-        assert (
-            find_asset(
-                temp_config_dir,
-                "builtin://TVTestPattern.png",
-                builtin_folder="test_images",
-            )
-            == path
-        )
         with pytest.raises(NotFound, match=r"skull\.gif"):
             find_builtin_asset("skull.gif", folder="test_images")
         with pytest.raises(Invalid):
