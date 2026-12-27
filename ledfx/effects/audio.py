@@ -2909,8 +2909,9 @@ class AudioAnalysisSource(AudioInputSource):
         # yinfft's tolerance, or one pyinfft judges unvoiced.
         # If our audio handler is returning null, then we just return 0 for midi_value and wait for the device starts sending audio.
         try:
-            self._pitch(self.audio_sample(raw=True))
-            return self._pitch.get_pitch()
+            pitch = self._pitch
+            pitch(self.audio_sample(raw=True))
+            return pitch.get_pitch()
         except ValueError as e:
             _LOGGER.warning("%s", e)
             return 0
@@ -2925,8 +2926,9 @@ class AudioAnalysisSource(AudioInputSource):
     @cache  # noqa: B019
     def onset(self):
         try:
-            self._onset(self.audio_sample(raw=True))
-            return self._onset.is_onset()
+            onset = self._onset
+            onset(self.audio_sample(raw=True))
+            return onset.is_onset()
         except ValueError as e:
             _LOGGER.warning("%s", e)
             return 0
@@ -3073,8 +3075,9 @@ class AudioAnalysisSource(AudioInputSource):
             if self._tempo_waiting:
                 return False
         try:
-            self._tempo(self.audio_sample(raw=True))
-            return self._tempo.is_beat()
+            tempo = self._tempo
+            tempo(self.audio_sample(raw=True))
+            return tempo.is_beat()
         except ValueError as e:
             _LOGGER.warning("%s", e)
             return False

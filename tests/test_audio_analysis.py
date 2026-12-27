@@ -264,7 +264,7 @@ def test_pitch_and_onset_are_read_by_name() -> None:
             return False
 
     source = SimpleNamespace(
-        _pitch=Detector(), _onset=Detector(), audio_sample=lambda raw: np.zeros(1)
+        _pitch=Detector(), _onset=Detector(), audio_sample=lambda raw=True: np.zeros(1)
     )
     assert AudioAnalysisSource._pitch_compute.__wrapped__(source) == 60.0
     assert AudioAnalysisSource.onset.__wrapped__(source) is False
