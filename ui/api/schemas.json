@@ -17312,7 +17312,7 @@
         },
         "transition_time": {
           "title": "Transition time (seconds)",
-          "description": "How long the change from one effect to the next takes.",
+          "description": "How long the change from one effect to the next takes, and the fade when the light is switched on or off.",
           "type": "number",
           "default": 0.4,
           "minimum": 0,
@@ -17627,7 +17627,7 @@
         },
         "flush_on_deactivate": {
           "title": "Dark when a light stops",
-          "description": "The LEDs of a light that stops go black, also on a device that other lights still use. Pausing the sending turns all lights black, too.",
+          "description": "The LEDs of a light that stops go black, also on a device that other lights still use. One that is switched off fades out first. Pausing the sending turns all lights black, too.",
           "type": "boolean",
           "default": false
         },
@@ -19310,7 +19310,7 @@
             },
             "transition_time": {
               "title": "Transition time (seconds)",
-              "description": "How long the change from one effect to the next takes.",
+              "description": "How long the change from one effect to the next takes, and the fade when the light is switched on or off.",
               "type": "number",
               "default": 0.4,
               "minimum": 0,

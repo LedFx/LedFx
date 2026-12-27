@@ -318,6 +318,7 @@ async def test_the_black_frame_sent_when_the_last_virtual_stops_reaches_the_pane
         [["panels", 0, 0, False]],
         effect={"type": "single_color", "config": {}},
     )
+    strip.take_transition("None", 0)
     device = core.devices.get("panels")
     await settle(device)
     strip.flush(np.full((1, 3), 200.0))

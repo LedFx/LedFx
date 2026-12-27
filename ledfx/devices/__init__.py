@@ -1335,6 +1335,15 @@ class Device(BaseRegistry, Generic[OutputT]):
 
         self.invalidate_cached_props()
 
+    def turn_pixels_black_of(self, virtual_id: str) -> None:
+        """They stay its own. The next frame shows it."""
+        pixels = self._pixels
+        if pixels is None:
+            return
+        for owner_id, start, end in self._segments:
+            if owner_id == virtual_id:
+                pixels[start : end + 1] = 0
+
     def turn_unused_pixels_black(self) -> None:
         """With flush_on_deactivate, turn the pixels black that no virtual has.
         The next frame shows it, or flush_cleared_frame when none follows."""
@@ -2120,6 +2129,7 @@ class DeviceManager(RegistryLoader[Device]):
         until take_back; also to one that is added meanwhile. Loop only."""
         assert_loop_thread(self._ledfx.loop)
         self._lights_let_go = True
+        self._ledfx.virtuals.hide_fades_out()
         for device in self._known_devices():
             device.let_go()
 
@@ -2148,6 +2158,8 @@ class DeviceManager(RegistryLoader[Device]):
         if off == self._lights_off:
             return
         self._lights_off = off
+        if off:
+            self._ledfx.virtuals.hide_fades_out()
         for device in self._known_devices():
             device.show_black(off)
         if off:
