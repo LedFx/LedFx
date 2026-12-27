@@ -63,6 +63,8 @@ SPACE_FOR_EACH_BYTE = 5
 SECONDS_TO_THE_END = 1.0
 
 NOTE_FILE = "update-started.json"
+# Of the folder that LedFx makes for each download.
+_DOWNLOAD_PREFIX = "LedFx-update-"
 
 # Options for one start: the new LedFx is not to clear what people have changed since,
 # nor to answer again for them. The page is open already.
@@ -212,7 +214,7 @@ def clear_packages() -> None:
     Blocks."""
     if installation_kind() != "windows_setup":
         return
-    shutil.rmtree(_downloads(), ignore_errors=True)
+    _clear_downloads()
     _delete_packages(f"{PACKAGE_ID}-*-full.nupkg")
 
 
@@ -228,6 +230,13 @@ def _delete_packages(name: str) -> None:
 
 def _downloads() -> Path:
     return _installation() / "download"
+
+
+def _clear_downloads() -> None:
+    """Delete what a LedFx that was ended in the middle of a download left. Only the
+    folders that LedFx makes for that: another one there is somebody's own."""
+    for folder in _downloads().glob(f"{_DOWNLOAD_PREFIX}*"):
+        shutil.rmtree(folder, ignore_errors=True)
 
 
 def is_replaced_by_updates(folder: str) -> bool:
@@ -256,13 +265,12 @@ def _download(
 ) -> Path:
     """Download the package into a new folder of its own. Blocks."""
     downloads = _downloads()
-    # What a LedFx that was ended in the middle of it left there.
-    shutil.rmtree(downloads, ignore_errors=True)
+    _clear_downloads()
     folder: Path | None = None
     try:
         _check_space(package)
         downloads.mkdir(exist_ok=True)
-        folder = Path(tempfile.mkdtemp(dir=downloads))
+        folder = Path(tempfile.mkdtemp(prefix=_DOWNLOAD_PREFIX, dir=downloads))
         path = folder / package.file_name
         _fetch(package, path, tell_percent, given_up)
         if given_up.is_set():

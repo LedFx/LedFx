@@ -25,22 +25,29 @@ async def start_install(
     """Start to install the newest release, or get the job that is at it. Raises Conflict
     when LedFx can't install one, or when it isn't the version that somebody confirmed,
     and NotReady when GitHub doesn't answer. Loop only."""
-    job = current_install(jobs)
+
+    def job_at_it() -> Job | None:
+        job = current_install(jobs)
+        if job is not None:
+            _check_confirmed(ledfx.updates.installing, confirmed)
+        return job
+
+    job = job_at_it()
     if job is not None:
         return job
     try:
         package = await ledfx.updates.package_to_install()
     except LedFxError:
         # Somebody else may have asked for it meanwhile.
-        job = current_install(jobs)
+        job = job_at_it()
         if job is not None:
             return job
         raise
-    job = current_install(jobs)
+    job = job_at_it()
     if job is not None:
         return job
-    if confirmed is not None and package.version != confirmed:
-        raise Conflict(_ANOTHER_NOW(version=package.version))
+    _check_confirmed(package.version, confirmed)
+    ledfx.updates.installing = package.version
     progress = Progress()
     return jobs.start(
         "install-update",
@@ -49,6 +56,11 @@ async def start_install(
         progress=progress,
         named_by=Resource.UPDATE,
     )
+
+
+def _check_confirmed(version: str | None, confirmed: str | None) -> None:
+    if version is not None and confirmed is not None and version != confirmed:
+        raise Conflict(_ANOTHER_NOW(version=version))
 
 
 def current_install(jobs: Jobs) -> Job | None:

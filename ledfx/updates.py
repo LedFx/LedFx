@@ -307,6 +307,8 @@ class Updates:
         self._checks_a_list = False
         # What came of the last update. The core reads it when it starts.
         self.last_install: LastInstall | None = None
+        # The version that the job which installs an update is at.
+        self.installing: str | None = None
         self._told = self._known()
         # check_for_updates, as of its last change.
         self._was_on = ledfx.config.check_for_updates
