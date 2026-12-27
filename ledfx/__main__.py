@@ -9,6 +9,11 @@ WARNING WARNING WARNING WARNING WARNING WARNING WARNING WARNING WARNING
 
 """
 
+from ledfx.windows_app import answer_velopack
+
+# Before the imports that take long: Velopack starts LedFx too, and doesn't wait for ever.
+VELOPACK_PROBLEM = answer_velopack()
+
 import argparse
 import logging
 import os
@@ -316,6 +321,10 @@ def main():
         return 0
     config_helpers.ensure_config_directory(args.config)
     setup_logging(args.loglevel, config_dir=args.config)
+    if VELOPACK_PROBLEM is not None:
+        _LOGGER.warning(
+            "LedFx can't update itself, as Velopack didn't start: %s", VELOPACK_PROBLEM
+        )
     read_ledfx_dotenv()
     if _LOGGER.isEnabledFor(logging.DEBUG):
         log_packages()

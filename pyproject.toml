@@ -59,6 +59,7 @@ readme = "README.md"
 
 [dependency-groups]
 dev = [
+    { include-group = "updater" },
     "python-osc>=1.8.3",  # Independent OSC wire oracle for adapter tests
     "rpi-ws281x>=4.3.0; sys_platform == \"linux\"",  # Its tests run on a PC too
     "bokeh<4.0.0,>=3.3.3",
@@ -82,7 +83,10 @@ dev = [
     "types-pyserial",
     "types-pyyaml",
 ]
-build = ["pyinstaller<7.0.0,>=6.3.0"]
+# LedFx in the Windows setup updates itself with it. ci.yml takes vpk, which packs that
+# setup, in the same version.
+updater = ["velopack==1.2.161"]
+build = ["pyinstaller<7.0.0,>=6.3.0", { include-group = "updater" }]
 docs = [
     "sphinx<9.2.1",
     "furo==2025.12.19",
@@ -173,6 +177,7 @@ extend-select = [
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["ASYNC240"] # nothing waits for a test's own loop
+"ledfx/__main__.py" = ["E402"] # it answers Velopack before the other imports
 
 [tool.pyrefly]
 # Require complete annotations and reject unsafe uses of Any.

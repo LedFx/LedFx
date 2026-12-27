@@ -42,6 +42,7 @@ def test_an_app_of_home_assistant_can_be_made_from_the_image(
 def the_app_on(monkeypatch: pytest.MonkeyPatch, platform: str, folder: Path) -> None:
     folder.mkdir(parents=True, exist_ok=True)
     monkeypatch.setattr(installation, "currently_frozen", lambda: True)
+    monkeypatch.setattr(sys, "frozen", True, raising=False)
     monkeypatch.setattr(sys, "platform", platform)
     monkeypatch.setattr(sys, "executable", str(folder / "LedFx.exe"))
 

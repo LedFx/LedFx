@@ -1,6 +1,7 @@
 # Click through LedFx's setup as a person would, and check that the answer about
 # crash reports is the one that LedFx then uses. It deletes LedFx's config folder.
-param([Parameter(Mandatory)][string]$Setup)
+# With the setup of an old LedFx, that one is there at first.
+param([Parameter(Mandatory)][string]$Setup, [string]$Old)
 $ErrorActionPreference = "Stop"
 if (-not $env:CI) { throw "Only for CI: this deletes LedFx's config folder" }
 $Setup = Resolve-Path $Setup
@@ -154,7 +155,7 @@ function Install($tick) {
 }
 
 function Start-LedFx {
-  $code = [NormalUser]::Run('"C:\Program Files\LedFx\LedFx.exe" -vv --ci-smoke-test --offline', 60000)
+  $code = [NormalUser]::Run("`"$env:LOCALAPPDATA\LedFx\current\LedFx.exe`" -vv --ci-smoke-test --offline", 60000)
   if ($code -ne 0) { throw "LedFx ended with $code" }
 }
 function Get-Answer { if (Test-Path $answer) { (Get-Content $answer -Raw).Trim() } else { "none" } }
@@ -165,7 +166,12 @@ function Expect($what, $is, $wanted) {
 }
 
 Remove-Item $config -Recurse -Force -ErrorAction SilentlyContinue
+if ($Old) {
+  Start-Process -Wait $Old -ArgumentList "/S"
+  Expect "the old LedFx" (Test-Path "C:\Program Files\LedFx\LedFx.exe") $true
+}
 Expect "first setup, ticked" (Install $true) $false
+Expect "the old LedFx" (Test-Path "C:\Program Files\LedFx") $false
 Expect "answer waiting" (Get-Answer) "yes"
 Expect "setup again before LedFx starts, ticked" (Install $null) $true
 Expect "answer waiting, box left alone" (Get-Answer) "yes"

@@ -455,7 +455,7 @@ def test_a_check_of_the_windows_app_is_tried_on_the_windows_app(
 ) -> None:
     """Without the Mac and Docker jobs."""
     smoke = json.dumps(path(workflow("ci.yml"), "jobs", "smoke-windows"))
-    for name in ("check_setup.ps1", "check_loopback.py"):
+    for name in ("check_setup.ps1", "check_move.ps1", "check_loopback.py"):
         assert f".github/scripts/{name}" in smoke
         script = f".github/scripts/{name}"
         assert kinds_for(tmp_path, script) == {"code", "windows_build"}
@@ -482,6 +482,20 @@ def test_the_package_records_what_a_windows_plays(tmp_path: Path) -> None:
     assert ".github/scripts/check_loopback.py" in json.dumps(job)
     library = "loopback/portaudio-binaries/libportaudio64bit.dll"
     assert "build" in kinds_for(tmp_path, library)
+
+
+def test_the_package_for_updates_is_kept_apart_from_the_release() -> None:
+    """publish-release takes every release-*, and release-ci refuses a file that
+    pyproject.toml doesn't name."""
+    uploads = {
+        path(step, "with", "name"): text(path(step, "with", "path"))
+        for step in steps_for(path(workflow("ci.yml"), "jobs", "frozen-windows"))
+        if text(step.get("uses", "")).startswith("actions/upload-artifact@")
+    }
+    assert uploads == {
+        "release-win-x64": "LedFx-${{ env.VERSION }}-win-x64*.zip",
+        "windows-update": "windows-update/",
+    }
 
 
 @on_linux

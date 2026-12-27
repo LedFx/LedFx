@@ -30,6 +30,15 @@ Do you want to try what isn't released yet? Take the [Docker image](#docker) `ed
 Later, start LedFx from the Start menu or with its icon on the desktop. To update it, do the same
 with the new release. Your settings stay, and so does **Start on login**.
 
+The setup installs LedFx for you, in `%LocalAppData%\LedFx`, and needs no administrator. Others who use
+the computer run the setup themselves. To remove LedFx, uninstall it in Windows' settings under
+**Apps**. Your settings stay then too.
+
+**Do you have a LedFx from before 3.0.0?** That one is there for all users, and the setup removes it.
+Windows asks for your permission once. If you say **No**, the old LedFx stays, and the new one isn't
+installed. When the new LedFx starts, Windows may ask again about the network. Allow it, so that
+LedFx can find your lights.
+
 Would you rather not install anything? The file that ends in `win-x64.zip` only has to be unzipped.
 Then open `LedFx.exe` in its folder.
 
