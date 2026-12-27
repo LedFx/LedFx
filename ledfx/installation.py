@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Literal
 
 from ledfx.utils import currently_frozen
+from ledfx.windows_app import is_installed
 
 InstallationKind = Literal[
     "windows_setup",
@@ -33,28 +34,16 @@ def installation_kind() -> InstallationKind:
     if os.getenv("LEDFX_INSTALLATION") == "docker":
         return "docker"
     if currently_frozen():
-        return _kind_of_app(Path(sys.executable))
+        return _kind_of_app()
     return _kind_of_package()
 
 
-def _kind_of_app(executable: Path) -> InstallationKind:
+def _kind_of_app() -> InstallationKind:
     if sys.platform == "darwin":
         return "mac_app"
     if sys.platform == "win32":
-        return "windows_setup" if _put_there_by_velopack(executable) else "windows_zip"
+        return "windows_setup" if is_installed() else "windows_zip"
     return "source"  # we make no app for Linux: somebody built it
-
-
-def _put_there_by_velopack(executable: Path) -> bool:
-    """Whether the setup installed this app: it has Velopack inside. Velopack
-    itself goes by the same files (its locator.rs)."""
-    program = executable.parent
-    installed = program.parent
-    return (
-        (program / "sq.version").is_file()
-        and (installed / "Update.exe").is_file()
-        and not (installed / ".portable").exists()
-    )
 
 
 def _kind_of_package() -> InstallationKind:
