@@ -14,7 +14,7 @@ from ledfx.api.origin_policy import origin_middleware
 from ledfx.api.v2 import mount_v2
 from ledfx.https import ServedCertificate, UnusableCertificate
 from ledfx.loop_thread import log_failure_of
-from ledfx.web_pages import add_web_pages
+from ledfx.web_page import add_web_page
 
 try:
     base_path = sys._MEIPASS
@@ -72,7 +72,7 @@ class HttpServer:
 
     def register_routes(self):
         self.api.register_routes(self.app)
-        add_web_pages(self.app)
+        add_web_page(self.app)
 
     async def start(self, ssl_certs: tuple[str, str] | None = None) -> bool:
         """Returns whether LedFx has its port. Without it, LedFx stops."""
