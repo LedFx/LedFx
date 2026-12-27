@@ -814,6 +814,9 @@ class BaseRegistry(ABC):
 class RegistryLoader(Generic[RegistryObject]):
     """Manages loading of components for a given registry"""
 
+    # The modules that could not be imported. Each is tried once, and logged then.
+    _failed: ClassVar[set[str]] = set()
+
     def __init__(self, ledfx, cls, package):
         self._package = package
         self._cls = cls
@@ -826,16 +829,23 @@ class RegistryLoader(Generic[RegistryObject]):
     def import_registry(self, package):
         """
         Imports all the modules in the package thus hydrating
-        the registry for the class
+        the registry for the class. LedFx goes on without one that lacks a
+        library, or whose library the system refuses to load.
         """
 
         found = self.discover_modules(package)
         _LOGGER.debug("Importing %s modules from %s", len(found), package)
+        problems = []
         for name in found:
+            if name in self._failed:
+                continue
             try:
                 importlib.import_module(name)
-            except ModuleNotFoundError as e:
-                _LOGGER.warning("Failed to import %s from %s: %s", name, package, e)
+            except (ImportError, OSError) as error:  # OSError: a library didn't load
+                self._failed.add(name)
+                problems.append(f"{name}: {error}")
+        if problems:
+            _LOGGER.warning("LedFx goes on without %s", "; ".join(problems))
         _LOGGER.debug("Finished importing from %s", package)
 
     def discover_modules(self, package):
