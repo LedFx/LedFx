@@ -31,7 +31,7 @@ one of them an identity of its own, stop LedFx there, take the line `instance_id
 | **Scene at the start**, **Playlist at the start** | What LedFx starts with |
 | **Look for WLEDs at the start** | LedFx adds each WLED it finds |
 | **Look for devices** | LedFx looks for devices on your network, and lists them under **Add a device**. It adds none by itself |
-| **Crash reports**, **Check for updates** | What LedFx sends to the internet: see [Privacy](../privacy.md) |
+| **Crash reports**, **Check for updates** | What LedFx may send to the internet by itself. Both are off until you choose: see [Privacy](../privacy.md) |
 
 Some of those under **Advanced**:
 

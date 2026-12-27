@@ -185,7 +185,7 @@ is `null` when none did. The changes themselves are in
 Looks for a newer release of LedFx. `payload.reason` has the outcome. If there is one,
 it is `"New LedFx version is available"` and the answer has `data`, with
 `latest_version`, `release_age` in days and `release_url`. It looks for nothing when
-LedFx isn't a release, runs with `--offline`, or has the look for updates turned off.
+LedFx isn't a release, runs with `--offline`, or nobody has turned the look for updates on.
 
 ## /api/migration_report
 

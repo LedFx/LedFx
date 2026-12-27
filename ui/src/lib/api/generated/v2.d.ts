@@ -2735,9 +2735,10 @@ export interface paths {
         };
         /**
          * Get what LedFx knows of a newer one.
-         * @description LedFx asks nobody for this answer. It looks when it starts and then about once
-         *     a day, unless it runs with --offline, the setting check_for_updates is off, or
-         *     it is not a release itself.
+         * @description LedFx asks nobody for this answer. It looks by itself when it starts and then
+         *     about once a day, but only if the user said yes to that: the setting
+         *     check_for_updates is null until somebody chooses, and null is a no. It never
+         *     looks when it runs with --offline or is not a release itself.
          */
         get: operations["get_update"];
         put?: never;
@@ -2758,10 +2759,11 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Look for a newer LedFx now.
-         * @description LedFx asks GitHub, unless it got an answer within the last minute. It asks
-         *     nobody when it runs with --offline, the setting check_for_updates is off, or it
-         *     is not a release itself.
+         * Look for a newer LedFx now, because the user wants to know.
+         * @description LedFx asks GitHub, whatever the setting check_for_updates says, unless it got an
+         *     answer within the last minute. So a client must not send this by itself, without
+         *     the user. LedFx asks nobody when it runs with --offline or is not a release
+         *     itself.
          */
         post: operations["check_for_update"];
         delete?: never;
@@ -4248,9 +4250,9 @@ export interface components {
             audio?: components["schemas"]["AudioSettings"];
             /**
              * Check for updates
-             * @description LedFx asks GitHub for its newest release when it starts, about once a day while it runs, and when a page looks for updates.
+             * @description LedFx looks for a new version by itself, when it starts and about once a day: it asks GitHub for its newest release. Until you choose, it doesn't. When you look yourself, LedFx always asks.
              */
-            check_for_updates?: boolean;
+            check_for_updates?: boolean | null;
             /**
              * Crash reports
              * @description Send a report to LedFx's developers, at sentry.io, when something goes wrong in LedFx. A report holds the version of LedFx and Python, the kind of system, the kind of error, where in the code it happened, and which steps in the code came before it. Messages are left out, as they can hold names of devices, addresses, files and settings. Until you choose, LedFx sends nothing.
@@ -4430,10 +4432,10 @@ export interface components {
             audio: components["schemas"]["AudioSettingsUpdate"];
             /**
              * Check for updates
-             * @description LedFx asks GitHub for its newest release when it starts, about once a day while it runs, and when a page looks for updates.
-             * @default true
+             * @description LedFx looks for a new version by itself, when it starts and about once a day: it asks GitHub for its newest release. Until you choose, it doesn't. When you look yourself, LedFx always asks.
+             * @default null
              */
-            check_for_updates?: boolean;
+            check_for_updates?: boolean | null;
             /**
              * Crash reports
              * @description Send a report to LedFx's developers, at sentry.io, when something goes wrong in LedFx. A report holds the version of LedFx and Python, the kind of system, the kind of error, where in the code it happened, and which steps in the code came before it. Messages are left out, as they can hold names of devices, addresses, files and settings. Until you choose, LedFx sends nothing.
@@ -4571,9 +4573,9 @@ export interface components {
             audio?: components["schemas"]["AudioSettingsUpdatePartial"];
             /**
              * Check for updates
-             * @description LedFx asks GitHub for its newest release when it starts, about once a day while it runs, and when a page looks for updates.
+             * @description LedFx looks for a new version by itself, when it starts and about once a day: it asks GitHub for its newest release. Until you choose, it doesn't. When you look yourself, LedFx always asks.
              */
-            check_for_updates?: boolean;
+            check_for_updates?: boolean | null;
             /**
              * Crash reports
              * @description Send a report to LedFx's developers, at sentry.io, when something goes wrong in LedFx. A report holds the version of LedFx and Python, the kind of system, the kind of error, where in the code it happened, and which steps in the code came before it. Messages are left out, as they can hold names of devices, addresses, files and settings. Until you choose, LedFx sends nothing.
@@ -19839,7 +19841,7 @@ export interface components {
             latest: components["schemas"]["Release"] | null;
             /**
              * Status
-             * @description available: latest is newer than this LedFx. up_to_date: it isn't. not_checked: LedFx has no answer yet. check_failed: it got none, and has none from before. LedFx doesn't look, and latest is null, with offline (it runs with --offline), turned_off (the setting check_for_updates) and not_a_release (this LedFx is none)
+             * @description available: latest is newer than this LedFx. up_to_date: it isn't. not_checked: LedFx has no answer yet. check_failed: it got none, and has none from before. Without a look latest is null: offline (LedFx runs with --offline) and not_a_release (this LedFx is none), where it never looks, and turned_off (nobody said yes in the setting check_for_updates, or LedFx is an app of Home Assistant, and nobody has looked themselves)
              * @enum {string}
              */
             status: "offline" | "turned_off" | "not_a_release" | "not_checked" | "check_failed" | "up_to_date" | "available";

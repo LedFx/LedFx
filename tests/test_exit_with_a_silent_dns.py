@@ -248,7 +248,7 @@ async def test_a_client_that_looks_for_updates_has_its_answer_in_time(
 
     what_ledfx_knows = updates.Updates(fake_ledfx())
 
-    check = await what_ledfx_knows.look_for_client()
+    check = await what_ledfx_knows.look_for_client(asked_by_user=True)
 
     assert check == ("check_failed", None)
     assert what_ledfx_knows.known().status == "check_failed"

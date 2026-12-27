@@ -478,8 +478,10 @@ async def test_blocking_calls_run_off_the_loop(
         patch(target, blocking),
         patch("ledfx.api.cache_images_refresh.get_image_cache"),
         patch("ledfx.images.get_image_cache"),
+        patch.dict("os.environ", {"IS_RELEASE": "true"}),
     ):
-        _, reply = await call_v1(endpoint(fake_ledfx()), method, body)
+        core = fake_ledfx({"check_for_updates": True})
+        _, reply = await call_v1(endpoint(core), method, body)
     assert v1_reason(reply) == reason
     assert threads and threading.get_ident() not in threads
 
@@ -498,13 +500,15 @@ async def test_with_offline_a_client_that_looks_for_updates_asks_nobody(
     download.assert_not_called()
 
 
-async def test_with_the_check_turned_off_a_client_that_looks_for_updates_asks_nobody(
-    monkeypatch: pytest.MonkeyPatch,
+@pytest.mark.parametrize("answer", [None, False])
+async def test_without_a_yes_a_client_that_looks_for_updates_asks_nobody(
+    monkeypatch: pytest.MonkeyPatch, answer: bool | None
 ) -> None:
+    """The classic page asks when it opens, without the user."""
     monkeypatch.setenv("IS_RELEASE", "true")
     download = MagicMock()
     monkeypatch.setattr("ledfx.updates.download_from_github", download)
-    core = fake_ledfx({"check_for_updates": False})
+    core = fake_ledfx({"check_for_updates": answer})
     _, reply = await call_v1(CheckLedFxUpdatesEndPoint(core), "GET", None)
     assert v1_reason(reply) == (
         "LedFx doesn't check for updates: it is turned off in the settings"

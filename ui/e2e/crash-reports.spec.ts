@@ -51,10 +51,12 @@ test('keeps the answer, which the settings can change', async ({ page, request }
 	const settings = page.getByRole('form', { name: 'LedFx settings' });
 	const reports = settings.getByRole('switch', { name: 'Crash reports' });
 	await expect(reports).toBeChecked();
-	await expect(settings.getByRole('switch', { name: 'Check for updates' })).toBeChecked();
+	// Nobody has answered that yet, and saving another setting is no answer.
+	await expect(settings.getByRole('switch', { name: 'Check for updates' })).not.toBeChecked();
 	await reports.click();
 	await settings.getByRole('button', { name: 'Save' }).click();
 	await expect.poll(() => stored(request)).toBe(false);
+	expect((await read(request, '/api/v2/config')).check_for_updates).toBeNull();
 	await request.patch('/api/v2/config', { data: { crash_reports: null } });
 });
 

@@ -8,6 +8,7 @@ import warnings
 import webbrowser
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
+from functools import partial
 from types import FrameType
 from typing import ClassVar
 
@@ -24,11 +25,7 @@ from ledfx.configuration.paths import get_ssl_certs
 from ledfx.configuration.schema import generate_schemas
 from ledfx.configuration.store import ConfigStore, backup_config_file
 from ledfx.consts import PROJECT_VERSION
-from ledfx.crash_reports import (
-    start_crash_reports,
-    stop_crash_reports,
-    take_answer_of_setup,
-)
+from ledfx.crash_reports import start_crash_reports, stop_crash_reports
 from ledfx.derived_changes import DerivedChanges
 from ledfx.devices import DeviceManager
 from ledfx.devices.context import CoreSettings, DeviceContext
@@ -74,6 +71,12 @@ from ledfx.self_update import ReadyUpdate, clear_packages, last_install
 from ledfx.sendspin.discovery import SENDSPIN_SERVICE
 from ledfx.sendspin_servers import SendspinServers
 from ledfx.settings import Settings
+from ledfx.setup_answers import (
+    CHECK_FOR_UPDATES_FILE,
+    CRASH_REPORTS_FILE,
+    delete_answers_of_setup,
+    take_answer_of_setup,
+)
 from ledfx.signal_handlers import InstalledSignalHandler, RunOnLoop, restore_all
 from ledfx.signals import SignalWatchers
 from ledfx.silence_scene import SilenceSceneController, StartupRecoveryOutcome
@@ -152,9 +155,10 @@ class LedFxCore:
         clear_effects=False,
         offline_mode=False,
         crash_reports: bool | None = None,
+        check_for_updates: bool | None = None,
     ):
-        """crash_reports is the answer of --crash-reports, which is stored; None
-        leaves the stored one."""
+        """crash_reports and check_for_updates are the answers of --crash-reports
+        and --check-for-updates, which are stored; None leaves the stored one."""
 
         self.audio_service = AudioService(self)
         self.silence_scene: SilenceSceneController | None = None
@@ -174,14 +178,7 @@ class LedFxCore:
             self.config.instance_id = str(uuid.uuid4())
             if not self.config_store.read_only:
                 self.config_store.request_save()  # or the next start has another
-        in_the_setup = take_answer_of_setup(
-            config_dir, can_be_stored=self.config_store.error is None
-        )
-        if crash_reports is None:
-            crash_reports = in_the_setup
-        if crash_reports is not None:
-            self.config.crash_reports = crash_reports
-            self.config_store.request_save()
+        self._take_answers(crash_reports, check_for_updates)
         self.settings = Settings(self)
         self.sendspin_servers = SendspinServers(self)
         self.snapcast_servers = SnapcastServers(self)
@@ -249,6 +246,31 @@ class LedFxCore:
     def config(self) -> LedFxConfig:
         """The live configuration (owned by config_store)."""
         return self.config_store.data
+
+    def _take_answers(
+        self, crash_reports: bool | None, check_for_updates: bool | None
+    ) -> None:
+        """Store what the user answered on the command line, or else in the setup."""
+        answer_of_setup = partial(
+            take_answer_of_setup,
+            self.config_dir,
+            can_be_stored=self.config_store.error is None,
+        )
+        # Both files are read in any case, so that neither counts at a later start.
+        about_reports = answer_of_setup(CRASH_REPORTS_FILE)
+        about_updates = answer_of_setup(CHECK_FOR_UPDATES_FILE)
+        if crash_reports is None:
+            crash_reports = about_reports
+        if check_for_updates is None:
+            check_for_updates = about_updates
+        if crash_reports is None and check_for_updates is None:
+            return
+        if crash_reports is not None:
+            self.config.crash_reports = crash_reports
+        if check_for_updates is not None:
+            self.config.check_for_updates = check_for_updates
+        if self.config_store.save_now():
+            delete_answers_of_setup(self.config_dir)
 
     def handle_base_configuration_update(self, event):
         """
@@ -449,8 +471,8 @@ class LedFxCore:
         Args:
             asked_by_user (bool): Also show tray notifications that a check
                 is under way, and when it fails, and open the page of a newer
-                release. It checks also with check_for_updates off. The tray
-                menu sets it; the checks at startup and once a day do not,
+                release. It checks also without a yes in check_for_updates. The
+                tray menu sets it; the checks at startup and once a day do not,
                 and they tell of a new version only once.
 
         Returns:

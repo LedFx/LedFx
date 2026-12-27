@@ -107,22 +107,24 @@ async def update_system(body: Partial[SystemUpdate], ledfx: LedFxDep) -> SystemI
 async def get_update(ledfx: LedFxDep, jobs: JobsDep) -> LedFxUpdate:
     """Get what LedFx knows of a newer one.
 
-    LedFx asks nobody for this answer. It looks when it starts and then about once
-    a day, unless it runs with --offline, the setting check_for_updates is off, or
-    it is not a release itself.
+    LedFx asks nobody for this answer. It looks by itself when it starts and then
+    about once a day, but only if the user said yes to that: the setting
+    check_for_updates is null until somebody chooses, and null is a no. It never
+    looks when it runs with --offline or is not a release itself.
     """
     return await _known_update(ledfx, jobs)
 
 
 @router.post("/system/update/check")
 async def check_for_update(ledfx: LedFxDep, jobs: JobsDep) -> LedFxUpdate:
-    """Look for a newer LedFx now.
+    """Look for a newer LedFx now, because the user wants to know.
 
-    LedFx asks GitHub, unless it got an answer within the last minute. It asks
-    nobody when it runs with --offline, the setting check_for_updates is off, or it
-    is not a release itself.
+    LedFx asks GitHub, whatever the setting check_for_updates says, unless it got an
+    answer within the last minute. So a client must not send this by itself, without
+    the user. LedFx asks nobody when it runs with --offline or is not a release
+    itself.
     """
-    await ledfx.updates.look_for_client()
+    await ledfx.updates.look_for_client(asked_by_user=True)
     return await _known_update(ledfx, jobs)
 
 

@@ -200,6 +200,12 @@ def parse_args():
         help="Send crash reports to LedFx's developers, or don't. LedFx stores the answer: once is enough",
     )
     parser.add_argument(
+        "--check-for-updates",
+        dest="check_for_updates",
+        choices=("yes", "no"),
+        help="Look for a new version of LedFx at the start and once a day, or don't. LedFx stores the answer: once is enough",
+    )
+    parser.add_argument(
         "--sentry-crash-test",
         dest="sentry_test",
         action="store_true",
@@ -393,6 +399,11 @@ def main():
         return entry_point()
 
 
+def _yes_or_no(option: str | None) -> bool | None:
+    """The answer in an option that takes yes or no. None if it wasn't given."""
+    return None if option is None else option == "yes"
+
+
 def entry_point(icon=None):
     # have to re-parse args here :/ no way to pass them through pysicon's setup
     args = parse_args()
@@ -400,7 +411,8 @@ def entry_point(icon=None):
     if icon:
         icon.visible = True
 
-    crash_reports = None if args.crash_reports is None else args.crash_reports == "yes"
+    crash_reports = _yes_or_no(args.crash_reports)
+    check_for_updates = _yes_or_no(args.check_for_updates)
     clear_config: bool = args.clear_config
     clear_effects: bool = args.clear_effects
     pause_all: bool = args.pause_all
@@ -419,10 +431,11 @@ def entry_point(icon=None):
             clear_effects=clear_effects,
             offline_mode=args.offline_mode,
             crash_reports=crash_reports,
+            check_for_updates=check_for_updates,
         )
-        # Not again when a client restarts LedFx: it can have changed the answer,
+        # Not again when a client restarts LedFx: it can have changed the answers,
         # imported a config or started effects before.
-        crash_reports = None
+        crash_reports = check_for_updates = None
         clear_config = clear_effects = False
 
         if args.sentry_test:

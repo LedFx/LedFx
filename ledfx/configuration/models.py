@@ -1582,17 +1582,21 @@ class LedFxConfig(HoldsSecrets):
         " Until you choose, LedFx sends nothing",
         json_schema_extra={X_LEGACY: {"omit": True}},
     )
+    # None is no: LedFx looks by itself only when a user chose it (Updates). An
+    # import keeps LedFx's own answer.
     check_for_updates: Annotated[
-        bool,
+        bool | None,
         InForms(
             title="Check for updates",
-            help="LedFx asks GitHub for its newest release when it starts, about "
-            "once a day while it runs, and when a page looks for updates.",
+            help="LedFx looks for a new version by itself, when it starts and about "
+            "once a day: it asks GitHub for its newest release. Until you choose, it "
+            "doesn't. When you look yourself, LedFx always asks.",
         ),
     ] = Field(
-        True,
-        description="Ask GitHub for the newest release of LedFx when it starts,"
-        " about once a day while it runs, and when a client looks for updates",
+        None,
+        description="Ask GitHub for the newest release of LedFx when it starts and"
+        " about once a day while it runs. Until you choose, LedFx doesn't. When"
+        " somebody looks for updates, LedFx asks whatever this says",
         json_schema_extra={X_LEGACY: {"omit": True}},
     )
     venues: dict[str, Venue] = Field(

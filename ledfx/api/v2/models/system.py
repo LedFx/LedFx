@@ -285,9 +285,11 @@ class LedFxUpdate(BaseModel):
         Field(
             description="available: latest is newer than this LedFx. up_to_date: it "
             "isn't. not_checked: LedFx has no answer yet. check_failed: it got none, "
-            "and has none from before. LedFx doesn't look, and latest is null, with "
-            "offline (it runs with --offline), turned_off (the setting "
-            "check_for_updates) and not_a_release (this LedFx is none)"
+            "and has none from before. Without a look latest is null: offline (LedFx "
+            "runs with --offline) and not_a_release (this LedFx is none), where it "
+            "never looks, and turned_off (nobody said yes in the setting "
+            "check_for_updates, or LedFx is an app of Home Assistant, and nobody has "
+            "looked themselves)"
         ),
     ]
     current_version: str

@@ -23,7 +23,8 @@ The **Lights** page starts with four steps, and ticks each one when it is done:
    [Scenes](../settings/scenes.md).
 
 LedFx also asks there whether it may send its developers a report when something goes wrong in
-it. It sends none until you say yes: see [Privacy](../privacy.md#crash-reports).
+it, and whether it may look for new versions by itself. It does neither until you say yes: see
+[Privacy](../privacy.md#crash-reports).
 
 ## Where things are
 

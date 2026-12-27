@@ -24,10 +24,15 @@ InstallationKind = Literal[
 _OF_HOME_ASSISTANT = ("SUPERVISOR_SOCKET", "SUPERVISOR_TOKEN")
 
 
+def is_home_assistant_app() -> bool:
+    """Whether Home Assistant runs this LedFx as one of its apps, and updates it."""
+    return any(name in os.environ for name in _OF_HOME_ASSISTANT)
+
+
 def installation_kind() -> InstallationKind:
     """Which kind of installation this LedFx is. Reads some files: not on the loop."""
     # First, as an app of Home Assistant can be made from LedFx's own image.
-    if any(name in os.environ for name in _OF_HOME_ASSISTANT):
+    if is_home_assistant_app():
         return "home_assistant"
     # ledfx_docker/Dockerfile sets it. That LedFx is in a container doesn't tell:
     # it can be there as a Python package too.

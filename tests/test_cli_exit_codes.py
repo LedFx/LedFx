@@ -48,6 +48,7 @@ def cli_args(monkeypatch: pytest.MonkeyPatch) -> argparse.Namespace:
         dump_openapi=None,
         loglevel=0,
         crash_reports=None,
+        check_for_updates=None,
         sentry_test=False,
         tray=False,
         no_tray=True,
@@ -163,20 +164,22 @@ def test_ledfx_starts_again_when_the_update_cannot_be_installed(
 @pytest.mark.parametrize(
     ("option", "answer"), [(None, None), ("yes", True), ("no", False)]
 )
-def test_the_answer_about_crash_reports_counts_for_the_first_start_only(
+@pytest.mark.parametrize("question", ["crash_reports", "check_for_updates"])
+def test_an_answer_counts_for_the_first_start_only(
     cli_args: argparse.Namespace,
     monkeypatch: pytest.MonkeyPatch,
+    question: str,
     option: str | None,
     answer: bool | None,
 ) -> None:
     """A client that changes it and restarts LedFx has the last word."""
-    cli_args.crash_reports = option
+    setattr(cli_args, question, option)
     core = Mock(ready_update=None)
     core.start.side_effect = [4, 4, 2]
     factory = Mock(return_value=core)
     monkeypatch.setattr(cli, "LedFxCore", factory)
     cli.entry_point()
-    answers = [made.kwargs["crash_reports"] for made in factory.call_args_list]
+    answers = [made.kwargs[question] for made in factory.call_args_list]
     assert answers == [answer, None, None]
 
 
@@ -448,7 +451,7 @@ def _core_with_tray_menu(icon: FakeTrayIcon) -> LedFxCore:
     core.offline_mode = False
     core.config_dir = "unused"
     # What core.config reads.
-    core.config_store = MagicMock(data=LedFxConfig())
+    core.config_store = MagicMock(data=LedFxConfig(check_for_updates=True))
     core.updates = Updates(core)
     # What async_stop shuts down: nothing is running, so stand-ins will do.
     core.audio_device_monitor = None
@@ -632,17 +635,19 @@ def test_with_offline_the_tray_asks_nobody_and_opens_nothing(
     assert icon.notifications == ["LedFx runs with --offline: it doesn't check"]
 
 
+@pytest.mark.parametrize("answer", [None, False])
 @pytest.mark.parametrize("from_tray", [False, True])
-def test_with_the_check_turned_off_only_the_tray_menu_checks(
+def test_without_a_yes_only_the_tray_menu_checks(
     monkeypatch: pytest.MonkeyPatch,
     tray_without_display: FakeTrayIcon,
     from_tray: bool,
+    answer: bool | None,
 ) -> None:
     monkeypatch.setenv("IS_RELEASE", "true")
     download = Mock(side_effect=OSError("no network"))
     monkeypatch.setattr("ledfx.updates.download_from_github", download)
     core = _core_with_tray_menu(tray_without_display)
-    core.config.check_for_updates = False
+    core.config.check_for_updates = answer
     try:
         core.check_and_notify_updates(asked_by_user=from_tray)
     finally:

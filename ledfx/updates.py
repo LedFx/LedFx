@@ -21,7 +21,11 @@ from pydantic import AwareDatetime, BaseModel, TypeAdapter
 from ledfx.consts import PROJECT_VERSION
 from ledfx.errors import Conflict, LedFxError, NotReady
 from ledfx.events import Resource, ResourceChangedEvent
-from ledfx.installation import InstallationKind, installation_kind
+from ledfx.installation import (
+    InstallationKind,
+    installation_kind,
+    is_home_assistant_app,
+)
 from ledfx.loop_thread import (
     assert_loop_thread,
     on_a_daemon_thread,
@@ -145,6 +149,11 @@ class _CheckedList(NamedTuple):
     refused: Told | None
 
 
+class _Look(NamedTuple):
+    number: int
+    asked_by_user: bool  # so it counts without a yes too
+
+
 def is_release() -> bool:
     """Whether this LedFx was built as a release: its build sets IS_RELEASE."""
     return os.getenv("IS_RELEASE", "").lower() not in ("", "false")
@@ -169,16 +178,16 @@ def why_not_to_look(*, offline: bool, turned_on: bool) -> UpdateStatus | None:
     """Why LedFx doesn't ask GitHub, or None when it may."""
     if offline:
         return "offline"
-    if not turned_on:
-        return "turned_off"
     if not is_release():
         return "not_a_release"
+    if not turned_on:
+        return "turned_off"
     return None
 
 
 _NOT_LOOKING: dict[UpdateStatus, str] = {
     "offline": "LedFx runs with --offline",
-    "turned_off": "it is turned off in the settings",
+    "turned_off": "LedFx doesn't look by itself here",
     "not_a_release": "not a release",
 }
 
@@ -355,11 +364,18 @@ class Updates:
         # The version that the job which installs an update is at.
         self.installing: str | None = None
         self._told = self._known()
-        # check_for_updates, as of its last change.
-        self._was_on = ledfx.config.check_for_updates
+        # _looks_by_itself, as of the last change of the setting.
+        self._was_on = self._looks_by_itself
         self._turned_on = asyncio.Event()
-        # The look that clients wait for, with its number.
-        self._looking: tuple[int, asyncio.Future[UpdateCheck]] | None = None
+        # The look that clients wait for.
+        self._looking: tuple[_Look, asyncio.Future[UpdateCheck]] | None = None
+
+    @property
+    def _looks_by_itself(self) -> bool:
+        """Whether the user said yes to it: no answer is a no. Never as an app of Home
+        Assistant, which offers the update itself."""
+        said_yes = self._ledfx.config.check_for_updates is True
+        return said_yes and not is_home_assistant_app()
 
     def known(self) -> KnownUpdate:
         """What LedFx knows. It asks nobody."""
@@ -367,9 +383,11 @@ class Updates:
             return self._known()
 
     def _known(self) -> KnownUpdate:
+        # What somebody's own look found shows without a yes too.
+        has_looked = self._latest is not None or self._last_check_failed
         why_not = why_not_to_look(
             offline=self._ledfx.offline_mode,
-            turned_on=self._ledfx.config.check_for_updates,
+            turned_on=has_looked or self._looks_by_itself,
         )
         if why_not is not None:
             return KnownUpdate(why_not, None, None, False)
@@ -396,58 +414,82 @@ class Updates:
         return checked.package, checked.refused
 
     def look(self, *, asked_by_user: bool = False) -> UpdateCheck:
-        """Look now, and remember what came of it. Somebody who asks for it in the
-        tray menu gets an answer with check_for_updates off too. Blocks: never on
-        the loop. The signed list of a newer release is checked beside it."""
-        return self._look(self._begin_look(), asked_by_user=asked_by_user)
+        """Look now, and remember what came of it. Somebody who asks for it, as in the
+        tray menu, gets an answer without a yes in check_for_updates too. Blocks:
+        never on the loop. The signed list of a newer release is checked beside it."""
+        return self._look(self._begin_look(asked_by_user))
 
-    def _begin_look(self) -> int:
+    def _begin_look(self, asked_by_user: bool) -> _Look:
         with self._lock:
             self._looks_begun += 1
-            return self._looks_begun
+            return _Look(self._looks_begun, asked_by_user)
 
-    def _look(self, number: int, *, asked_by_user: bool = False) -> UpdateCheck:
-        check = self._ask(number, asked_by_user=asked_by_user)
-        if check.status == "available" and check.latest is not None:
+    def _is_wanted(self, look: _Look) -> bool:
+        """Not if somebody turned it off while LedFx looked by itself."""
+        return look.asked_by_user or self._looks_by_itself
+
+    def _look(self, look: _Look) -> UpdateCheck:
+        check = self._ask(look)
+        if (
+            check.status == "available"
+            and check.latest is not None
+            and self._is_wanted(look)
+        ):
             self._check_list_of(check.latest.version)
         return check
 
-    def _ask(self, number: int, *, asked_by_user: bool) -> UpdateCheck:
+    def _ask(self, look: _Look) -> UpdateCheck:
         offline = self._ledfx.offline_mode
-        turned_on = asked_by_user or self._ledfx.config.check_for_updates
+        turned_on = self._is_wanted(look)
         if why_not_to_look(offline=offline, turned_on=turned_on) is None:
             fresh = self._fresh_answer()
             if fresh is not None:
                 return fresh
         check = check_for_update(offline=offline, turned_on=turned_on)
-        self._remember(number, check)
+        self._remember(look, check)
         return check
 
-    async def look_for_client(self, longest: float | None = None) -> UpdateCheck:
+    async def look_for_client(
+        self, *, asked_by_user: bool, longest: float | None = None
+    ) -> UpdateCheck:
         """look, for a client, which has its answer within the longest time, or
-        LONGEST_CHECK_SECONDS, and which LedFx's exit doesn't wait for longer.
-        Clients that ask at the same time share one look. Loop only."""
+        LONGEST_CHECK_SECONDS, and which LedFx's exit doesn't wait for longer. A
+        client that may ask by itself, without a user (not asked_by_user), needs
+        the yes in check_for_updates. Clients that ask at the same time share one
+        look, but a person doesn't wait for one that nobody asked for: it ends without
+        an answer when somebody turns it off. Loop only."""
         longest = LONGEST_CHECK_SECONDS if longest is None else longest
         assert_loop_thread(self._ledfx.loop)
-        if self._looking is None or self._looking[1].done():
-            number = self._begin_look()
-            look = partial(self._look, number)
+        why_not = why_not_to_look(
+            offline=self._ledfx.offline_mode,
+            turned_on=asked_by_user or self._looks_by_itself,
+        )
+        if why_not is not None:
+            return UpdateCheck(why_not, None)
+        if (
+            self._looking is None
+            or self._looking[1].done()
+            or (asked_by_user and not self._looking[0].asked_by_user)
+        ):
+            look = self._begin_look(asked_by_user)
             self._looking = (
-                number,
+                look,
                 start_on_a_daemon_thread(
-                    asyncio.get_running_loop(), look, "update check"
+                    asyncio.get_running_loop(),
+                    partial(self._look, look),
+                    "update check",
                 ),
             )
-        number, looking = self._looking
+        look, looking = self._looking
         try:
             async with asyncio.timeout(longest):
                 return await asyncio.shield(looking)
         except TimeoutError:
             _LOGGER.warning("Unable to get update information: no answer in time")
-            if self._looking is not None and self._looking[0] == number:
+            if self._looking is not None and self._looking[0] is look:
                 self._looking = None  # the next client doesn't wait for this one
             failed = UpdateCheck("check_failed", None)
-            self._remember(number, failed)
+            self._remember(look, failed)
             return failed
 
     def why_not_to_install(self) -> Told | None:
@@ -506,7 +548,8 @@ class Updates:
         with self._lock:
             self._fresh_until = 0.0  # what LedFx heard a moment ago isn't enough
         # As long as GitHub's answer may take: somebody waits for just this one.
-        if (await self.look_for_client(LIST_SECONDS)).status == "check_failed":
+        check = await self.look_for_client(asked_by_user=True, longest=LIST_SECONDS)
+        if check.status == "check_failed":
             raise NotReady(_NO_ANSWER)
         checking = self._checking_list
         if checking is not None:
@@ -538,7 +581,9 @@ class Updates:
 
     def setting_changed(self) -> None:
         """Somebody set check_for_updates. Loop only."""
-        was_on, self._was_on = self._was_on, self._ledfx.config.check_for_updates
+        was_on, self._was_on = self._was_on, self._looks_by_itself
+        if was_on and not self._was_on:
+            self._forget()
         self._tell()
         if self._was_on and not was_on:
             self._turned_on.set()
@@ -549,16 +594,17 @@ class Updates:
                 return None
             return UpdateCheck(_status_with(self._latest), self._latest)
 
-    def _remember(self, number: int, check: UpdateCheck) -> None:
-        """Keep what the look with this number found, unless a newer one ended
+    def _remember(self, look: _Look, check: UpdateCheck) -> None:
+        """Keep what this look found, if it is wanted still and no newer one has ended
         already. A client can give up a look that then has its answer after all."""
         has_answer = check.latest is not None
+        # With the lock, so that _forget comes before all of this, or after it.
         with self._lock:
-            is_newer = number > self._known_by_look
-            is_late_answer = number == self._known_by_look and has_answer
+            is_newer = look.number > self._known_by_look
+            is_late_answer = look.number == self._known_by_look and has_answer
             asked = has_answer or check.status == "check_failed"
-            if asked and (is_newer or is_late_answer):
-                self._known_by_look = number
+            if asked and (is_newer or is_late_answer) and self._is_wanted(look):
+                self._known_by_look = look.number
                 self._keep(check)
         self._tell()
 
@@ -571,6 +617,14 @@ class Updates:
             self._checked_at = datetime.datetime.now(UTC)
             self._last_check_failed = False
             self._fresh_until = time.monotonic() + FRESH_SECONDS
+
+    def _forget(self) -> None:
+        """Somebody turned the look off: LedFx offers no release any more, until they
+        look for one themselves."""
+        with self._lock:
+            self._latest = self._checked_at = None
+            self._last_check_failed = False
+            self._fresh_until = 0.0
 
     def _tell(self) -> None:
         """Tell who follows it, if what LedFx knows has changed."""

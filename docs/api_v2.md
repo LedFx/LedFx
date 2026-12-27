@@ -405,7 +405,7 @@ LedFx itself:
 | `GET /system/migration-report` | What the last update of LedFx changed in the config: new ids by old id, new names, and references it removed or kept, each with a code, the kind of thing that is missing, and the current id and name of the thing that has it. `null` when it changed nothing |
 | `PATCH /system/migration-report` | `{"acknowledged": true}`: the user has seen it, so clients show no message about it. The report stays, for clients that store ids |
 | `GET /system/update` | Whether there is a newer LedFx, as far as LedFx knows (`status`, `latest` with its version and notes), how this one was installed (`installation`), and whether it can install the newer one itself (`can_install`). `last_install` says what came of the last update |
-| `POST /system/update/check` | Look now, and answer the same. LedFx also looks by itself, when it starts and about once a day. It never does with `--offline` or with the setting `check_for_updates` off |
+| `POST /system/update/check` | Look now, because the user wants to know, and answer the same. Never send it by itself: LedFx asks GitHub then, whatever the setting `check_for_updates` says. Not with `--offline`, nor when this LedFx is no release |
 | `POST /system/update/install` | Update LedFx to its newest release; answers 202 with a job. LedFx ends when it is done, and the new one starts. Only when a person asks for it |
 | `GET /system/crash-report-example` | A crash report as LedFx would send it, for an error that did not happen, to show before you ask |
 | `POST /system/shutdown`, `/system/restart` | Stop or restart, at once or after `{"delay_s": 5}` |
@@ -433,6 +433,12 @@ setting `crash_reports` in `GET /config` is `null` until somebody chooses: ask
 then, once, and store the answer with `PATCH /config`, as `true` or `false`. It
 holds at once. While `offline` in `GET /system` is true, LedFx sends none
 whatever the setting says, so asking can wait.
+
+It is the same with `check_for_updates`: LedFx looks for a new version by itself, when
+it starts and about once a day, only when the setting is `true`. While it is `null`,
+ask. There is nothing to ask when `offline` is true, when `is_release` in `GET /system`
+is false, or when `installation` in `GET /system/update` is `home_assistant`, as Home
+Assistant updates LedFx there. One `PATCH /config` can store both answers.
 
 Now playing:
 
@@ -1056,7 +1062,7 @@ Behaviour worth knowing:
   them. When `config.json` did not load, LedFx's own `host` is the default, which
   the whole network can reach. So it then takes the file's `host` if that is a
   loopback address, such as `127.0.0.1`. An import also keeps LedFx's own
-  `crash_reports`, and doesn't name it.
+  `crash_reports` and `check_for_updates`, and doesn't name them.
 - An import brings the file's integrations, with the servers they connect to, such
   as an MQTT broker. LedFx connects to the enabled ones when it restarts, so a
   client should warn the user about a file from someone else.

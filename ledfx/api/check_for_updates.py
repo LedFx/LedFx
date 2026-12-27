@@ -13,7 +13,8 @@ class CheckLedFxUpdatesEndPoint(RestEndpoint):
         Returns:
             web.Response: The response containing update information.
         """
-        status, latest = await self._ledfx.updates.look_for_client()
+        # The classic page asks by itself when it opens, so it needs the user's yes.
+        status, latest = await self._ledfx.updates.look_for_client(asked_by_user=False)
         if status == "offline":
             return await self.request_success(
                 type="info",

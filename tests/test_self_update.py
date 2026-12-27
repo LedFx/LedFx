@@ -577,6 +577,9 @@ async def test_what_fails_after_somebody_quit_ledfx_is_no_error(
         (["--crash-reports", "yes", "-p", "80"], ["-p", "80"]),
         (["--crash-reports=no", "-p", "80"], ["-p", "80"]),
         (["--open", "--crash", "no", "--no-tray"], ["--no-tray"]),
+        (["--check-for-updates", "no", "-p", "80"], ["-p", "80"]),
+        (["--check-for-updates=yes", "-p", "80"], ["-p", "80"]),
+        (["--check", "no", "--crash-reports", "yes", "--no-tray"], ["--no-tray"]),
     ],
 )
 async def test_the_new_ledfx_gets_the_options_but_for_those_of_one_start(
