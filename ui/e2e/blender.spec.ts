@@ -150,23 +150,23 @@ test('opens the light that was just chosen, also before LedFx has it', async ({
 	await blend(request);
 	await page.goto(`/#/lights/${PANEL}`);
 	await expect(row(page, 'Mask')).toContainText('Rainbow');
-	let answer = () => {};
-	const pressed = () => new Promise<void>((done) => (answer = done));
+	const first = Promise.withResolvers<void>();
 	await page.route('**/api/v2/virtuals/*/effect', async (route) => {
-		await pressed();
+		await first.promise;
 		await route.continue();
 	});
 	await settings(page).getByRole('combobox', { name: 'Mask' }).click();
 	await page.getByRole('option', { name: /^Shelf/ }).click();
 	await row(page, 'Mask').click();
 	expect(await page.getByRole('heading', { name: 'Effects for “Panel-mask”' }).count()).toBe(0);
-	answer();
+	first.resolve();
 	await expect(page.getByRole('heading', { name: 'Effects for “Shelf strip”' })).toBeVisible();
 	await back(page).click();
 
 	// One that LedFx refuses isn't opened, and neither is the one before in its place.
+	const second = Promise.withResolvers<void>();
 	await page.route('**/api/v2/virtuals/*/effect', async (route) => {
-		await pressed();
+		await second.promise;
 		await route.fulfill({
 			status: 422,
 			json: {
@@ -180,7 +180,7 @@ test('opens the light that was just chosen, also before LedFx has it', async ({
 	await settings(page).getByRole('combobox', { name: 'Mask' }).click();
 	await page.getByRole('option', { name: /^Desk/ }).click();
 	await row(page, 'Mask').click();
-	answer();
+	second.resolve();
 	await expect(settings(page).getByText('No such light')).toBeVisible();
 	await expect(back(page)).toBeHidden();
 	// The one that LedFx still has opens as before.
