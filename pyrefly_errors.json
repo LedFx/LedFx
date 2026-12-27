@@ -3633,21 +3633,6 @@
     {
       "path": "ledfx/effects/math.py",
       "name": "implicit-any-parameter",
-      "concise_description": "`sawtooth` is missing an annotation for parameter `t`"
-    },
-    {
-      "path": "ledfx/effects/math.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`sawtooth` is missing an annotation for parameter `width`"
-    },
-    {
-      "path": "ledfx/effects/math.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`triangle` is missing an annotation for parameter `a`"
-    },
-    {
-      "path": "ledfx/effects/math.py",
-      "name": "implicit-any-parameter",
       "concise_description": "`__init__` is missing an annotation for parameter `val`"
     },
     {
@@ -3929,21 +3914,6 @@
       "path": "ledfx/effects/melt_and_sparkle.py",
       "name": "missing-override-decorator",
       "concise_description": "Class member `MeltSparkle.render_hsv` overrides a member in a parent class but is missing an `@override` decorator"
-    },
-    {
-      "path": "ledfx/effects/melt_and_sparkle.py",
-      "name": "unsupported-operation",
-      "concise_description": "Cannot set item in `None`"
-    },
-    {
-      "path": "ledfx/effects/melt_and_sparkle.py",
-      "name": "unsupported-operation",
-      "concise_description": "Cannot set item in `None`"
-    },
-    {
-      "path": "ledfx/effects/melt_and_sparkle.py",
-      "name": "unsupported-operation",
-      "concise_description": "Cannot set item in `None`"
     },
     {
       "path": "ledfx/effects/metro.py",

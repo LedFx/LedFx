@@ -12,6 +12,9 @@ from typing import TYPE_CHECKING, Annotated, ClassVar
 from weakref import WeakKeyDictionary
 
 import numpy as np
+
+# numpy loads it when it is first used: that would hold up a frame of all lights.
+from numpy.polynomial import Polynomial
 from numpy.typing import NDArray
 from pydantic import Field, ValidationError
 from typing_extensions import override
@@ -145,14 +148,14 @@ def _gaussian_kernel1d(sigma: float, order: int, array_len: int) -> NDArray:
     if not (isinstance(radius, int) or radius.is_integer()) or radius <= 0:
         raise ValueError("Radius must a positive integer")
 
-    p = np.polynomial.Polynomial([0, 0, -0.5 / (sigma * sigma)])
+    p = Polynomial([0, 0, -0.5 / (sigma * sigma)])
     x = np.arange(-radius, radius + 1)
     phi_x = np.exp(p(x), dtype=np.double)
     phi_x /= phi_x.sum()
 
     if order > 0:
         # For Gaussian-derivative filters, the function must be derived one or more times.
-        q = np.polynomial.Polynomial([1])
+        q = Polynomial([1])
         p_deriv = p.deriv()
         for _ in range(order):
             # f(x) = q(x) * phi(x) = q(x) * exp(p(x))

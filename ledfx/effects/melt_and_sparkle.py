@@ -1,6 +1,7 @@
 from typing import Annotated
 
 import numpy as np
+from numpy.typing import NDArray
 from pydantic import Field
 
 from ledfx.configuration.fields import CoercedFloat, InForms
@@ -119,13 +120,12 @@ class MeltSparkle(AudioReactiveEffect, HSVEffect):
         self._turned_at = 0.0
 
     def on_activate(self, pixel_count):
-        # This initial wave depends only on pixel count. Cache its exact
-        # arithmetic once per activation, then copy into mutable frame buffers.
-        # Not with array_sin: the hues are made from it, so it stays in float64.
+        # The wave that each frame begins with, and its sine, which the brightness
+        # begins with. Not the wave with array_sin: the hues are made from it, so it
+        # stays in float64.
         self._initial_wave = self.sin(1 - np.linspace(0, 1, pixel_count))
-        self.h = np.empty(pixel_count)
-        self.s = np.ones(pixel_count)
-        self.v = np.empty(pixel_count)
+        self._wave_of_the_wave = self._initial_wave.copy()
+        self.array_sin(self._wave_of_the_wave)
 
         self.strobe_overlay = np.zeros(self.pixel_count)
         self.hits = WaitingHits()
@@ -184,38 +184,31 @@ class MeltSparkle(AudioReactiveEffect, HSVEffect):
         t1 = (self._direction * position + self._turned_at) % 1.0
         bass_factor = self._lows_power * self.config.reactivity * 0.5
 
-        # Initialization: Hue is a ramp of the gradient from beginning to end,
-        # Saturation is full, and Value is a sine version of the hue ramp.
-        np.copyto(self.h, self._initial_wave)
-        self.s.fill(1)
-        np.copyto(self.v, self._initial_wave)
+        # The bass moves the hues, and the triangles make them go round more often.
+        hues = triangle(self._initial_wave + bass_factor * self.config.speed * 5)
+        hues = triangle(hues)
 
-        # Use the bass to roll the hue gradient, then use repeated sine
-        # calls to have the hues cycle more often.
-        np.add(self.h, bass_factor * self.config.speed * 5, out=self.h)
-        self.h = triangle(self.h)
-        self.h = triangle(self.h)
+        # The brightness: waves of waves, moved by the time and the bass, put more
+        # space between the stripes of lava.
+        bright = self._wave_of_the_wave + t1
+        self.array_sin(bright)
+        bright = triangle(bright + (1.0 - t1))
+        bright = triangle(bright + bass_factor)
 
-        # Value munging: repeated sine operations introduce more separation
-        # between lava sections. Adding values offsets the sine waves.
-        self.array_sin(self.v)
-        np.add(self.v, t1, out=self.v)
-        self.array_sin(self.v)
-        np.add(self.v, (1.0 - t1), out=self.v)
-        self.v = triangle(self.v)
-        np.add(self.v, bass_factor, out=self.v)
-        self.v = triangle(self.v)
-
-        # The power operation effectively adjusts the amount of black between
-        # lava chunks.  We use a power() operation because the
+        # A power sets how much black is between the stripes.
         width_factor = np.power(1 - self.config.lava_width, 2)
         power = 30 * width_factor - (self._mids_power * width_factor)
-        np.power(self.v, power, out=self.v)
+        bright = _to_the_power(bright, power)
 
         # Dim the lava so its max brightness is below the strobes.
-        np.multiply(self.v, self.bg_bright, out=self.v)
+        bright *= self.bg_bright
 
-        # Update strobe overlay array.
+        hsv = self.hsv_array
+        assert hsv is not None
+        hsv[:, 0] = hues
+        hsv[:, 1] = 1
+        hsv[:, 2] = bright
+
         if self.hits.take(self.now):
             # If the config is at 0, we still clip to a minimum of 1 pixel.
             strobe_width = np.clip(
@@ -225,19 +218,29 @@ class MeltSparkle(AudioReactiveEffect, HSVEffect):
             )
             position = np.random.randint(self.pixel_count - strobe_width)
             self.strobe_overlay[position : position + strobe_width] = 1.0
+        if self.strobe_overlay.any():
+            self._draw_strobes(hsv)
 
-        # Adjust saturation by the strength of the overlay mask
-        np.multiply(self.s, np.subtract(1, self.strobe_overlay), out=self.s)
-        # Add strobe_overlay strength to value, cap at 1.0
-        np.add(self.v, self.strobe_overlay, out=self.v)
-        np.minimum(self.v, 1.0, out=self.v)
+    def _draw_strobes(self, hsv: NDArray[np.float64]) -> None:
+        """Lay the strobes over the lava, then let them fade and spread."""
+        hsv[:, 1] -= self.strobe_overlay
+        hsv[:, 2] = np.minimum(hsv[:, 2] + self.strobe_overlay, 1.0)
 
-        self.hsv_array[:, 0] = self.h
-        self.hsv_array[:, 1] = self.s
-        self.hsv_array[:, 2] = self.v
-
-        # Blur and decay the strobe. The squares of blurs add up.
+        # The squares of blurs add up.
         self.strobe_overlay *= self.still_there(self.strobe_decay_rate)
         self.strobe_overlay = smooth(
             self.strobe_overlay, self.strobe_blur * np.sqrt(self.steps_passed)
         )
+        if self.strobe_overlay.max() < 1e-4:
+            self.strobe_overlay.fill(0)  # nobody can see it any more
+
+
+def _to_the_power(values: NDArray[np.floating], power: float) -> NDArray[np.float32]:
+    """values, from 0 to 1, to a power of 0 or more. In float32, numpy works out the
+    log and the exp of many values at once, and a power of one after the other."""
+    if power == 0:
+        return np.ones(len(values), np.float32)
+    with np.errstate(divide="ignore"):  # the log of 0 is -inf, and its exp 0 again
+        logs = np.log(values.astype(np.float32))
+    logs *= power
+    return np.exp(logs, out=logs)
