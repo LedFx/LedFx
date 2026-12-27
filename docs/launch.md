@@ -29,7 +29,7 @@ container they count each time that starts, so take them out again afterwards.
 end of **Target**, after the quotation mark, type a space and the option:
 
 ``` text
-"C:\Program Files\LedFx\LedFx.exe" --port 9000
+"C:\Users\You\AppData\Local\LedFx\current\LedFx.exe" --port 9000
 ```
 
 **Mac, with the app:** the program is inside the app. In a terminal, with the version that you have:
@@ -51,8 +51,9 @@ $ ledfx --port 9000
 **Windows, installed with uv, or with an option:** press the Windows key and R, type `shell:startup`, and
 press Enter. In the folder that opens, make a shortcut to
 `%USERPROFILE%\.local\bin\ledfx.exe`, or put a copy of LedFx's icon from the desktop there. **Start on login** has
-to be off in the setup then, or LedFx starts twice. An update makes the icon on the desktop anew, without your
-option. The copy keeps it.
+to be off in the setup then, or LedFx starts twice.
+
+An update keeps the options in LedFx's icons.
 
 **Mac, with the app:** open **System Settings > General > Login Items & Extensions**, press the button
 to add one under the login items, and choose LedFx.

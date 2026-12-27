@@ -109,7 +109,7 @@ coll = COLLECT(exe,
                upx=False,
                name='LedFx')
 
-# ledfx.nsi gives the setup and the uninstaller the same version
+# ledfx.nsi gives the setup the same version
 with open(os.path.join(DISTPATH, 'version.nsh'), 'w', encoding='utf-8') as file:
     file.write(nsis_defines(version))
 

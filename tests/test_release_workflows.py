@@ -455,7 +455,7 @@ def test_a_check_of_the_windows_app_is_tried_on_the_windows_app(
 ) -> None:
     """Without the Mac and Docker jobs."""
     smoke = json.dumps(path(workflow("ci.yml"), "jobs", "smoke-windows"))
-    for name in ("check_setup.ps1", "check_loopback.py"):
+    for name in ("check_setup.ps1", "check_move.ps1", "check_loopback.py"):
         assert f".github/scripts/{name}" in smoke
         script = f".github/scripts/{name}"
         assert kinds_for(tmp_path, script) == {"code", "windows_build"}

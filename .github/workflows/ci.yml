@@ -229,7 +229,7 @@ jobs:
                 pythons='["3.11.1", "3.15"]'
               else
                 # The scripts that only smoke-windows runs: nothing else tests them.
-                ! grep -qE '^\.github/scripts/(check_setup\.ps1|check_loopback\.py)$' <<< "$all_files" || windows_checks=true
+                ! grep -qE '^\.github/scripts/(check_(setup|move)\.ps1|check_loopback\.py)$' <<< "$all_files" || windows_checks=true
                 if [ "$BASE_REF" != main ]; then
                   code=true tests=true platform=true
                 fi
@@ -734,9 +734,16 @@ jobs:
           binaries=dist/LedFx/_internal/_sounddevice_data/portaudio-binaries
           test -f "$binaries/libportaudio64bit.dll"
           cp portaudio.dll "$binaries/libportaudio64bit.dll"
-      - name: Build uninstaller
-        run: cd installer && makensis //DUNINSTALLER ledfx.nsi
-      - name: Build installer # ledfx.nsi packs dist\LedFx, so package after this
+      # vpk is the part of Velopack that packs. The setup goes into ours.
+      - name: Pack LedFx with Velopack
+        run: |
+          velopack=$(uv pip show --python .venv velopack 2>/dev/null | sed -n 's/^Version: //p')
+          dotnet tool install vpk --version "$velopack" --tool-path "$RUNNER_TEMP/vpk"
+          "$RUNNER_TEMP/vpk/vpk" pack --runtime win-x64 --packId LedFx --packTitle LedFx --packAuthors LedFx \
+            --packVersion "${VERSION/rc/-rc.}" --packDir dist/LedFx --mainExe LedFx.exe \
+            --icon installer/icons/install_icon.ico --delta None --noPortable \
+            --outputDir dist/velopack
+      - name: Build installer
         run: cd installer && makensis ledfx.nsi
       - name: Package release archives
         run: |
@@ -816,7 +823,7 @@ jobs:
     name: Smoke test frozen build (Windows)
     needs: [plan, lint, frozen-windows]
     runs-on: windows-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     env:
       VERSION: ${{ needs.plan.outputs.version }}
     defaults:
@@ -832,6 +839,7 @@ jobs:
         run: |
           7z x "LedFx-$VERSION-win-x64.zip"
           "LedFx-$VERSION/LedFx.exe" -vv --ci-smoke-test --offline
+          test ! -e "LedFx-$VERSION/sq.version" # what makes it an installed one
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
@@ -854,26 +862,45 @@ jobs:
         with:
           path: portaudio.dll # the same path as in the build, or it isn't found
           key: ${{ needs.frozen-windows.outputs.portaudio-key }}
+      - name: Move from a LedFx of before 3.0.0
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          7z x "LedFx-$env:VERSION-win-x64-setup.zip"
+          source/.github/scripts/check_move.ps1 "LedFx-$env:VERSION-setup.exe"
       # //S: Git Bash would rewrite /S as a path. The second install runs over
       # a running LedFx, which the installer must close rather than half-replace.
-      - name: Install, then upgrade over a running LedFx
+      # That one says that it is newer: an older setup over it is the way back.
+      - name: Install, then again over a running LedFx
         run: |
-          7z x "LedFx-$VERSION-win-x64-setup.zip"
-          dir="/c/Program Files/LedFx"
+          dir="$(cygpath "$LOCALAPPDATA")/LedFx/current"
           "./LedFx-$VERSION-setup.exe" //S
           "$dir/LedFx.exe" -vv --ci-smoke-test --offline
           "$dir/LedFx.exe" --offline > ledfx-running.log 2>&1 &
           pid=$!
           sleep 20
           kill -0 "$pid" || { echo "::error::LedFx exited before the upgrade"; cat ledfx-running.log; exit 1; }
+          sed -i 's|<version>[^<]*|<version>99.0.0|' "$dir/sq.version"
           "./LedFx-$VERSION-setup.exe" //S
+          grep -F "<version>${VERSION/rc/-rc.}<" "$dir/sq.version"
           "$dir/LedFx.exe" -vv --ci-smoke-test --offline
+      - name: LedFx starts without its updater
+        run: |
+          dir="$(cygpath "$LOCALAPPDATA")/LedFx/current"
+          mv "$dir/_internal/velopack" velopack
+          "$dir/LedFx.exe" --offline &
+          curl -sS --retry 60 --retry-delay 1 --retry-connrefused http://127.0.0.1:8888/api/info
+          taskkill //F //IM LedFx.exe
+          grep "LedFx can't update itself" "$(cygpath "$APPDATA")/.ledfx/"*.log
+          mv velopack "$dir/_internal/"
       - name: Check what Windows shows about the files
         shell: pwsh
         env:
           RELEASE: ${{ needs.plan.outputs.release }}
         run: |
-          $shown = @("C:\Program Files\LedFx\LedFx.exe", "C:\Program Files\LedFx\uninst.exe", ".\LedFx-$env:VERSION-setup.exe") |
+          $dir = "$env:LOCALAPPDATA\LedFx"
+          $shown = @("$dir\LedFx.exe", "$dir\current\LedFx.exe", ".\LedFx-$env:VERSION-setup.exe") |
             ForEach-Object { (Get-Item $_).VersionInfo }
           $shown | Format-List FileName, FileDescription, ProductName, ProductVersion, FileVersion, CompanyName
           $versions = @($shown.ProductVersion | Sort-Object -Unique)
@@ -882,15 +909,16 @@ jobs:
           if (@($shown | Where-Object ProductName -ne "LedFx")) { throw "Wrong product name" }
       - name: Click through the setup, and check the answer about crash reports
         shell: pwsh
-        run: source/.github/scripts/check_setup.ps1 "LedFx-$env:VERSION-setup.exe"
-      # _?= makes the uninstaller run in place, so -Wait waits for it. It must be
-      # last and unquoted, which Git Bash can't pass.
+        run: source/.github/scripts/check_setup.ps1 "LedFx-$env:VERSION-setup.exe" (Resolve-Path old-2.2.1/*.exe)
       - name: Uninstall
         shell: pwsh
         run: |
-          $dir = "C:\Program Files\LedFx"
-          $p = Start-Process -Wait -PassThru "$dir\uninst.exe" -ArgumentList "/S _?=$dir"
-          if ($p.ExitCode -ne 0 -or (Test-Path "$dir\_internal") -or (Test-Path "$dir\LedFx.exe")) { exit 1 }
+          $key = "HKCU:\Software\Microsoft\Windows\CurrentVersion"
+          Set-ItemProperty "$key\Run" LedFx "`"$env:LOCALAPPDATA\LedFx\current\LedFx.exe`""
+          cmd /c (Get-ItemProperty "$key\Uninstall\LedFx").QuietUninstallString
+          if (Test-Path "$env:LOCALAPPDATA\LedFx\current") { throw "LedFx is still there" }
+          if ((Get-ItemProperty "$key\Run").LedFx) { throw "Windows still starts it on login" }
+          if (-not (Test-Path "$env:APPDATA\.ledfx\config.json")) { throw "The settings are gone" }
 
   smoke-macos:
     name: Smoke test frozen build (macOS ${{ matrix.suffix }})

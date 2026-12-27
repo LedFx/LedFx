@@ -1,4 +1,4 @@
-"""What Windows shows about LedFx.exe, its setup and its uninstaller: the Details
+"""What Windows shows about LedFx.exe and its setup: the Details
 tab of a file's properties, the Task Manager and SmartScreen."""
 
 from typing import NamedTuple
