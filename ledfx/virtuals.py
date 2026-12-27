@@ -469,9 +469,9 @@ class Virtual:
     # The last frame that was shown. Not a copy: nothing writes to it any more,
     # as each frame is drawn in a new array.
     _shown_frame: NDArray[np.floating] | None = None
-    # The last two of assembled_frame that were multiplied by the main brightness, and
-    # that. Two, as a frame is noted here before others see it.
-    _dimmed_frames: tuple[tuple[NDArray[np.floating], float], ...] = ()
+    # assembled_frame, and the main brightness that is in it. One pair, as a Blender may
+    # read it on another thread. Not there before the first frame.
+    _assembled: tuple[NDArray[np.floating] | None, float]
     # The main brightness as the frame that is drawn now has it.
     _dimmed_by: float = 1.0
 
@@ -1755,13 +1755,8 @@ class Virtual:
                         # effect's brightness pattern (beats, pulses) is preserved.
                         luminance = np.max(frame, axis=1, keepdims=True) / 255.0
                         frame = self._color_override_frame * luminance
-                if frame is not None and wash is None:
-                    self._dimmed_frames = (
-                        *self._dimmed_frames[-1:],
-                        (frame, self._dimmed_by),
-                    )
                 # Only now, as it is: a Blender may read it on another thread.
-                self.assembled_frame = frame
+                self._assembled = (frame, self._dimmed_by if wash is None else 1)
                 if frame is not None and not self._paused:
                     if not self._config.preview_only:
                         self.flush()
@@ -1955,14 +1950,30 @@ class Virtual:
         return frame
 
     @property
+    def assembled_frame(self) -> NDArray[np.floating] | None:
+        """The last frame that was drawn. No such attribute before the first."""
+        return self._assembled[0]
+
+    @assembled_frame.setter
+    def assembled_frame(self, frame: NDArray[np.floating] | None) -> None:
+        self._assembled = (frame, 1)
+
+    @property
+    def is_recolored(self) -> bool:
+        """Whether a pad's color or a DMX wash lies over what the effect draws. Safe
+        from any thread."""
+        return (
+            self._dmx_wash is not None
+            or self._color_override_lut is not None
+            or self._color_override_frame is not None
+        )
+
+    @property
     def undimmed_frame(self) -> NDArray[np.floating] | None:
         """assembled_frame as it is before the main brightness, for another light that
         shows it: that dims it itself. None before the first frame. Safe from any
         thread."""
-        frame: NDArray[np.floating] | None = getattr(self, "assembled_frame", None)
-        brightness = next(
-            (by for dimmed, by in self._dimmed_frames if dimmed is frame), 1
-        )
+        frame, brightness = getattr(self, "_assembled", (None, 1))
         if frame is None or brightness in (0, 1):
             return frame
         # Rounded, or 200 * 0.3 / 0.3 is a little below 200, so 199 as a whole number.
