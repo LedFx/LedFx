@@ -397,7 +397,7 @@ class SceneManager:
         assert_loop_thread(self._ledfx.loop)
         ensure_writable(self._ledfx)
         if scene_id not in self._scenes:
-            _LOGGER.error("No scene found with id: %.200s", scene_id)
+            _LOGGER.warning("No scene found with id: %.200s", scene_id)
             return False
         not_set = self.start(scene_id, save_config_after, persist)
         return not (strict and not_set)
@@ -651,7 +651,7 @@ class SceneManager:
         self.cancel_pending(scene_id)
         scene = self.get(scene_id)
         if not scene:
-            _LOGGER.error("No scene found with id: %s", scene_id)
+            _LOGGER.warning("No scene found with id: %s", scene_id)
             return False
 
         for virtual_id, virtual_config in scene.virtuals.items():

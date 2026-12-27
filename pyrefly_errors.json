@@ -11558,16 +11558,6 @@
     {
       "path": "tests/test_now_playing_smtc.py",
       "name": "implicit-any-parameter",
-      "concise_description": "`test_request_async_failure` is missing an annotation for parameter `provider`"
-    },
-    {
-      "path": "tests/test_now_playing_smtc.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`test_request_async_failure` is missing an annotation for parameter `monkeypatch`"
-    },
-    {
-      "path": "tests/test_now_playing_smtc.py",
-      "name": "implicit-any-parameter",
       "concise_description": "`test_subscribes_to_session_changed` is missing an annotation for parameter `provider`"
     },
     {

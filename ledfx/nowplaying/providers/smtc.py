@@ -237,8 +237,8 @@ class SMTCNowPlayingProvider:
 
         try:
             manager = await MediaManager.request_async()
-        except Exception:
-            _LOGGER.exception("SMTC: failed to acquire MediaManager")
+        except Exception as error:  # noqa: BLE001 - some Windows have none
+            _LOGGER.warning("SMTC: failed to acquire MediaManager: %s", error)
             return
 
         _LOGGER.debug("SMTC: MediaManager acquired")
