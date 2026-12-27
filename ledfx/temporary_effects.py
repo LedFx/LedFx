@@ -13,13 +13,14 @@ from __future__ import annotations
 
 import asyncio
 import logging
-from collections.abc import Iterable
-from dataclasses import dataclass, replace
+from collections.abc import Callable, Iterable, Mapping
+from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING
 
 from ledfx.configuration.fields import VirtualId
+from ledfx.configuration.models import EffectEntry, EffectPart, copied_parts, effects_in
 from ledfx.configuration.plugin import PluginConfig
-from ledfx.effects import Effect, settings_without_virtual
+from ledfx.effects import Effect, EffectRegistry
 from ledfx.events import EffectCycleCompleteEvent, Event
 from ledfx.loop_thread import assert_loop_thread
 
@@ -38,6 +39,14 @@ class PreviousEffect:
     type: str
     config: PluginConfig
     runs_unstored: bool
+    parts: Mapping[str, EffectPart] = field(default_factory=dict[str, EffectPart])
+
+    def to_store(self) -> EffectEntry:
+        return EffectEntry(
+            type=self.type,
+            config=self.config.as_dict(),
+            parts=copied_parts(self.parts),
+        )
 
 
 def effect_to_bring_back(virtual: Virtual) -> PreviousEffect | None:
@@ -51,6 +60,7 @@ def effect_to_bring_back(virtual: Virtual) -> PreviousEffect | None:
         type=effect.type,
         config=effect.stored_config,
         runs_unstored=effect.runs_unstored,
+        parts=effect.to_store().parts,
     )
 
 
@@ -76,11 +86,17 @@ class TemporaryEffects:
     public method starts with assert_loop_thread."""
 
     def __init__(
-        self, virtuals: VirtualManager, loop: asyncio.AbstractEventLoop, events: Events
+        self,
+        virtuals: VirtualManager,
+        effects: EffectRegistry,
+        loop: asyncio.AbstractEventLoop,
+        events: Events,
     ) -> None:
-        """virtuals brings back what a temporary effect replaced; loop runs
-        the end timers; events delivers EffectCycleCompleteEvent."""
+        """virtuals brings back what a temporary effect replaced, effects knows the
+        settings of each type; loop runs the end timers; events delivers
+        EffectCycleCompleteEvent."""
         self._virtuals = virtuals
+        self._effects = effects
         self._loop = loop
         self._events = events
         self._running: dict[VirtualId, TemporaryEffect] = {}
@@ -226,30 +242,47 @@ class TemporaryEffects:
         """virtual_id was deleted: the effects to bring back no longer name
         it in their settings, which take their defaults. Loop only."""
         assert_loop_thread(self._loop)
-        for temporary in self._running.values():
-            previous = temporary.previous
-            if previous is None:
-                continue
-            changes = settings_without_virtual(
-                type(previous.config), previous.config.as_dict(), virtual_id
+
+        def without_it(
+            effect_type: str, settings: Mapping[str, object]
+        ) -> dict[str, object]:
+            changes = self._effects.stored_settings_without_virtual(
+                effect_type, settings, virtual_id
             )
-            if changes:
-                temporary.previous = replace(
-                    previous, config=previous.config.with_values(**changes)
-                )
+            return {**settings, **changes}
+
+        self._change_previous(without_it)
 
     def follow_change(self, type_id: str, change: EffectChange) -> None:
         """A saved effect changed: where it is to come back, it does so as it is
         now. Loop only."""
         assert_loop_thread(self._loop)
+
+        def settled(
+            effect_type: str, settings: Mapping[str, object]
+        ) -> dict[str, object]:
+            return change.settled(settings) if effect_type == type_id else {**settings}
+
+        self._change_previous(settled)
+
+    def _change_previous(
+        self, changed_settings: Callable[[str, Mapping[str, object]], dict[str, object]]
+    ) -> None:
+        """Change what is to come back: changed_settings makes the new settings of an
+        effect of a type from those it has, and does so for each part too."""
         for temporary in self._running.values():
             previous = temporary.previous
-            if previous is None or previous.type != type_id:
+            if previous is None:
                 continue
-            settled = change.settled(previous.config.as_dict())
-            temporary.previous = replace(
-                previous, config=change.model.model_validate(settled)
-            )
+            changed = previous.to_store()
+            for effect_type, effect in effects_in(changed.type, changed):
+                effect.config = changed_settings(effect_type, effect.config)
+            if changed != previous.to_store():
+                temporary.previous = replace(
+                    previous,
+                    config=self._effects.validate_config(changed.type, changed.config),
+                    parts=changed.parts,
+                )
 
     def set_resume_active(
         self, virtual: Virtual, active: bool, off_because: OffBecause | None = None

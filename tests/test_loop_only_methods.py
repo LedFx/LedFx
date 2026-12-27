@@ -224,6 +224,7 @@ NOT_LOOP_ONLY: dict[type, set[str]] = {
         "draw_frame",
         "get_effects_config",
         "is_dmx_paused",
+        "last_parts",
         "shown_effects",
         "shown_frame",
         "validate_segment",

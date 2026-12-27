@@ -123,6 +123,8 @@ class Blender(EffectWithParts):
     SEARCH_WORDS = ("mask", "overlay", "layers", "combine")
     USES_ROWS = True
     PARTS = ("mask", "foreground", "background")
+    # Only its brightness counts.
+    PARTS_WITHOUT_COLORS = ("mask",)
     HIDDEN_KEYS: ClassVar[list[str]] = [
         "background_color",
         "background_brightness",

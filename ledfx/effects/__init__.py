@@ -2,7 +2,7 @@ import itertools
 import logging
 import threading
 import timeit
-from collections.abc import Collection, Mapping, Sequence
+from collections.abc import Collection, Iterator, Mapping, Sequence
 from dataclasses import dataclass
 
 # from ledfx.effects.audio import FREQUENCY_RANGES
@@ -24,10 +24,13 @@ from ledfx.configuration.fields import (
     InForms,
     fields_from_source,
 )
+from ledfx.configuration.models import EffectEntry, EffectPart
 from ledfx.configuration.plugin import PluginConfig, TypedConfig
 from ledfx.effects.settings import BackgroundColor, Blur
 from ledfx.effects.utils.logsec_helper import LogSecHelper
+from ledfx.errors import Invalid, told_by, unknown_type
 from ledfx.events import EffectUpdatedEvent
+from ledfx.messages import Message
 from ledfx.palette import palette_ids_in
 from ledfx.utils import BaseRegistry, RegistryLoader
 
@@ -341,6 +344,10 @@ class Effect(BaseRegistry):
     USES_MELBANK_RANGE = False
     # Whether the effect draws on the virtual's rows, so is made for a matrix
     USES_ROWS = False
+    # The settings in whose place it can run another effect (ledfx.effects.parts)
+    PARTS: ClassVar[tuple[str, ...]] = ()
+    # Those whose colors nobody sees: new colors for all lights leave them alone
+    PARTS_WITHOUT_COLORS: ClassVar[tuple[str, ...]] = ()
     # Whether new colors need no restart: it goes over to them itself
     CHANGES_COLORS_ITSELF = False
     _config = None
@@ -349,6 +356,8 @@ class Effect(BaseRegistry):
     _virtual: "Virtual | None" = None
     # It only runs: the virtual's stored effect is another one, or none.
     runs_unstored: bool = False
+    # Of PARTS, those for which somebody has said what is to be there, also nothing.
+    chosen_places: Collection[str] = ()
 
     # Basic effect properties that can be applied to all effects
     class Config(PluginConfig):
@@ -405,6 +414,27 @@ class Effect(BaseRegistry):
         palette entry, where config has its value. Whoever stores or copies the
         effect takes this; whoever draws, compares or answers v1 takes config."""
         return self._stored_config
+
+    @property
+    def parts(self) -> "Mapping[str, Effect]":
+        """The effects that it runs itself, by the setting in whose place each is."""
+        return {}
+
+    def with_parts(self) -> "Iterator[tuple[str | None, Effect]]":
+        """Itself, under None, and each of its parts under its name."""
+        yield None, self
+        yield from self.parts.items()
+
+    def to_store(self) -> EffectEntry:
+        """It and its parts, with their settings as they are stored."""
+        return EffectEntry(
+            type=self.type,
+            config=self.stored_config.as_dict(),
+            parts={
+                name: EffectPart(type=part.type, config=part.stored_config.as_dict())
+                for name, part in self.parts.items()
+            },
+        )
 
     def uses_palette_entry(self, palette_id: str) -> bool:
         """Whether it draws the saved color or gradient with this id."""
@@ -717,6 +747,81 @@ class EffectRegistry(RegistryLoader[Effect]):
         raw settings to an effect's config goes through here. Raises
         ValidationError for a bad value and KeyError for an unknown type."""
         return self.get_class(type_id).config_model().model_validate(settings)
+
+    def checked_parts(
+        self, type_id: str, parts: Mapping[str, EffectPart]
+    ) -> dict[str, EffectPart]:
+        """parts for an effect of a registered type, each with every setting. Raises
+        Invalid for one that it can't have, and for a setting that is refused."""
+        return {
+            name: self._checked_part(type_id, name, part)
+            for name, part in parts.items()
+        }
+
+    def is_usable_part(self, type_id: str, name: str, part: EffectPart) -> bool:
+        """Whether an effect of a registered type can run this stored part."""
+        try:
+            self._checked_part(type_id, name, part)
+        except Invalid:
+            return False
+        return True
+
+    def usable_parts(
+        self, type_id: str, parts: Mapping[str, EffectPart]
+    ) -> dict[str, EffectPart]:
+        """checked_parts, for some that were stored a while ago: without those that
+        can't be used now."""
+        usable: dict[str, EffectPart] = {}
+        for name, part in parts.items():
+            try:
+                usable[name] = self._checked_part(type_id, name, part)
+            except Invalid as err:
+                _LOGGER.warning("The %s of %s is left out: %s", name, type_id, err)
+        return usable
+
+    def _checked_part(self, type_id: str, name: str, part: EffectPart) -> EffectPart:
+        at = ("body", "parts", name)
+        owner = self.get_class(type_id)
+        if name not in owner.PARTS:
+            raise Invalid(
+                Message(
+                    "effect_has_no_such_part",
+                    'The effect {effect} has no part "{part}"',
+                    effect=owner.NAME,
+                    part=name,
+                ),
+                loc=at,
+            )
+        if not self.knows(part.type):
+            raise Invalid(unknown_type("effect", part.type), loc=(*at, "type"))
+        effect = self.get_class(part.type)
+        if effect.PARTS:
+            raise Invalid(
+                Message(
+                    "effect_not_usable_as_part",
+                    "The effect {effect} can't be a part of another effect",
+                    effect=effect.NAME,
+                ),
+                loc=(*at, "type"),
+            )
+        try:
+            config = self.validate_config(part.type, part.config)
+        except ValidationError as err:
+            first = err.errors()[0]
+            raise Invalid(
+                told_by(first),
+                loc=(*at, "config", *first["loc"]),
+                with_ids=first["msg"],
+            ) from err
+        return EffectPart(type=part.type, config=config.as_dict())
+
+    def new_part(self, part: EffectPart) -> Effect:
+        """A new effect for a part. It isn't listed here as others are: it goes with
+        the effect that has it. Raises ValidationError for a bad setting."""
+        effect_class = self.get_class(part.type)
+        effect = effect_class(self._ledfx, self.validate_config(part.type, part.config))
+        effect.identify(part.type, part.type)
+        return effect
 
     def validate_plain_config(
         self, type_id: str, settings: Mapping[str, object]

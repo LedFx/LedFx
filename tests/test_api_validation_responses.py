@@ -86,6 +86,7 @@ class _Virtual:
         self.set_effect = MagicMock()
         self.update_effect_config = MagicMock()
         self.get_effects_config = MagicMock(return_value=dict[str, object]())
+        self.last_parts = MagicMock(return_value=dict[str, object]())
 
     def validate_segment(self, segment: object) -> object:
         return segment
