@@ -94,12 +94,7 @@ app = BUNDLE(exe,
               'NSAppleScriptEnabled': False,
               'NSMicrophoneUsageDescription': 'LedFx uses audio for sound visualization',
               'NSAudioCaptureUsageDescription': 'LedFx makes your lights follow what this Mac plays',
-              'com.apple.security.device.audio-input': True,
-              'com.apple.security.device.microphone': True,
-              },
-          entitlements_plist={
-              'com.apple.security.device.audio-input': True,
-              'com.apple.security.device.microphone': True,
+              'NSLocalNetworkUsageDescription': 'LedFx looks for your lights and sends them their colors',
               })
 # Cleanup ledfx.env
 os.remove("ledfx.env")

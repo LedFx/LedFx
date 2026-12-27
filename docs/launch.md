@@ -36,10 +36,10 @@ end of **Target**, after the quotation mark, type a space and the option:
 "C:\Users\You\AppData\Local\LedFx\current\LedFx.exe" --port 9000
 ```
 
-**Mac, with the app:** the program is inside the app. In a terminal, with the version that you have:
+**Mac, with the app:** the program is inside the app. In a terminal:
 
 ``` console
-$ /Applications/LedFx-3.0.0.app/Contents/MacOS/LedFx --port 9000
+$ /Applications/LedFx.app/Contents/MacOS/LedFx --port 9000
 ```
 
 **Installed with uv:** type it after `ledfx`:

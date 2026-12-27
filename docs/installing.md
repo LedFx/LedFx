@@ -82,7 +82,16 @@ This is for macOS 14 or newer.
 2.  Open the file to unpack it, and move the app into your **Applications** folder.
 3.  Open the app. Apple hasn't checked it, so macOS may refuse at first. Then open **System
     Settings > Privacy & Security**, and press **Open Anyway** beside its name.
-4.  Open <http://localhost:8888> in your browser.
+4.  From macOS 15 on, macOS asks whether LedFx may find devices on your local network: allow it, or
+    your lights get nothing. It also asks [for the sound](settings/directing_audio.md#macos).
+5.  Open <http://localhost:8888> in your browser.
+
+To update LedFx, quit it and do the same with the new release. When Finder asks, replace the old app.
+Your settings stay. macOS asks for the sound again.
+
+**From LedFx 2.2.1 or older:** that app has its version in its name, such as `LedFx-2.2.1.app`, so the
+new one stands beside it. Both use the same settings. Quit the old one, and move it to the Trash. If it
+was one of your login items, [add the new one](launch.md#start-ledfx-with-the-computer).
 
 You can also [install LedFx with uv](#install-with-uv) on a Mac with Apple silicon. On one with an
 Intel processor, take the app: with uv, parts of LedFx would have to be compiled.
