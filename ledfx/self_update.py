@@ -210,12 +210,15 @@ def _installation() -> Path:
 
 def clear_packages() -> None:
     """Delete the package that this LedFx was installed from, and what an update that
-    didn't come to its end left: they only take space. To call once LedFx has started.
-    Blocks."""
+    didn't come to its end left: they only take space. To call before LedFx takes
+    requests, as an install has its package there. Blocks."""
     if installation_kind() != "windows_setup":
         return
-    _clear_downloads()
-    _delete_packages(f"{PACKAGE_ID}-*-full.nupkg")
+    try:
+        _clear_downloads()
+        _delete_packages(f"{PACKAGE_ID}-*-full.nupkg")
+    except OSError as error:
+        _LOGGER.debug("Can't clear up after an update: %s", error)
 
 
 def _delete_packages(name: str) -> None:

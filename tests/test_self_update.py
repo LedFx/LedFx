@@ -789,6 +789,11 @@ def test_a_package_that_stays_doesnt_stop_ledfx(
     clear_packages()
     held.assert_called()
 
+    broken = MagicMock(side_effect=OSError("the disk has a fault"))
+    monkeypatch.setattr(Path, "glob", broken)
+    clear_packages()
+    broken.assert_called()
+
 
 # --- the real Velopack -----------------------------------------------------------------
 
