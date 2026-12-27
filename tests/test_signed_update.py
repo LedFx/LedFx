@@ -756,6 +756,8 @@ class ReleaseJob:
         (checkout / "ledfx" / "update_source.json").write_text(
             json.dumps({"latest": "", "files": "", "keys": written(keys)})
         )
+        # LedFx as a whole can't be imported there: only the one file may be needed.
+        (checkout / "ledfx" / "__init__.py").write_text("raise ImportError")
 
     def sign(
         self, version: str = "3.1.0", key: str = PRIVATE, path: str = os.environ["PATH"]
