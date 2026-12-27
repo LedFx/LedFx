@@ -1,6 +1,5 @@
 """The VirtualManager: CRUD, safe mode and mutators that never await."""
 
-import functools
 import inspect
 from collections.abc import Callable, Iterator
 from unittest.mock import MagicMock
@@ -25,7 +24,6 @@ from ledfx.effects.rainbow import RainbowEffect
 from ledfx.errors import Conflict, Invalid, NotFound, SafeMode
 from ledfx.events import GlobalPauseEvent, VirtualConfigUpdateEvent
 from ledfx.ids import IdKind, is_id
-from ledfx.transitions import Transitions
 from ledfx.virtuals import (
     MAX_ONESHOTS_PER_VIRTUAL,
     EffectRejected,
@@ -623,7 +621,7 @@ def test_delete_effect_history_lets_a_failed_clear_propagate(
     ledfx.virtuals.set_effect(BIRD, "rainbow", cfg({}))
     virtual = ledfx.virtuals.get_or_raise(BIRD)
 
-    def broken(*, transition: bool = True) -> None:
+    def broken(*, transition: bool, then: Callable[[Virtual], object]) -> None:
         raise RuntimeError("device went away")
 
     monkeypatch.setattr(virtual, "clear_effect", broken)
@@ -1393,15 +1391,13 @@ def test_a_refused_patch_restores_segments_that_no_longer_fit(
     assert virtual.entry.segments == [["strip", 0, 29, False]]
 
 
-def _transitions(ledfx: MagicMock) -> dict[str, tuple[str, str, float, str, float]]:
-    """Each virtual's transition: the one it runs, its config's, its entry's."""
-    names = {function: name for name, function in Transitions.NAMED_FUNCTIONS.items()}
-    found: dict[str, tuple[str, str, float, str, float]] = {}
+def _transitions(ledfx: MagicMock) -> dict[str, tuple[str, float, str, float]]:
+    """Each virtual's transition: its config's, its entry's."""
+    found: dict[str, tuple[str, float, str, float]] = {}
     for virtual in ledfx.virtuals.values():
         entry = virtual.entry
         assert entry is not None
         found[virtual.id] = (
-            names[virtual.frame_transitions],
             virtual.config.transition_mode,
             virtual.config.transition_time,
             entry.config.transition_mode,
@@ -1430,8 +1426,8 @@ def test_a_refused_patch_restores_the_transitions_it_shared(
     ledfx.virtuals.set_segments(MIRROR, [])  # active: true is refused on it
     before = _transitions(ledfx)
     ledfx.config_store.request_save.reset_mock()
-    assert before[virtual.id][1:3] == ("Dissolve", 1.5)
-    assert before[BIRD][1:3] == ("Add", 0.4)
+    assert before[virtual.id][:2] == ("Dissolve", 1.5)
+    assert before[BIRD][:2] == ("Add", 0.4)
     changes = VirtualChanges(
         config=replace_model(
             ledfx.virtuals.get_or_raise(MIRROR).config,
@@ -1521,11 +1517,10 @@ def test_a_cleared_effect_turns_its_device_off_once_the_fade_ends(
     ledfx.loop.call_later.reset_mock()
     ledfx.virtuals.clear_effect(BIRD)
     assert strip.is_active()  # still fading out
-    scheduled = ledfx.loop.call_later.call_args.args
-    fade_seconds = scheduled[0]
-    pause_after_fade = functools.partial(*scheduled[1:])
-    assert fade_seconds == ledfx.virtuals.get_or_raise(BIRD).config.transition_time
-    pause_after_fade()
+    # Nothing is drawn here, so no last frame ends the fade before that.
+    seconds, *end_the_fade = ledfx.loop.call_later.call_args.args
+    assert seconds > ledfx.virtuals.get_or_raise(BIRD).config.transition_time
+    end_the_fade[0](*end_the_fade[1:])
     assert not ledfx.virtuals.get_or_raise(BIRD).active
     assert not strip.is_active()
 

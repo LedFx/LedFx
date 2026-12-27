@@ -4,6 +4,7 @@ import heapq
 import itertools
 from collections import deque
 from collections.abc import Callable, Coroutine
+from contextvars import copy_context
 
 
 class FakeTimer:
@@ -16,6 +17,7 @@ class FakeTimer:
         self.callback = callback
         self.args = args
         self.cancelled = False
+        self.context = copy_context()  # as asyncio runs it
 
     def cancel(self) -> None:
         self.cancelled = True
@@ -135,6 +137,6 @@ class FakeLoop:
             when, _, timer = heapq.heappop(self._timers)
             self._now = max(self._now, when)
             if not timer.cancelled:
-                timer.callback(*timer.args)
+                timer.context.run(timer.callback, *timer.args)
             self.run_ready()
         self._now = end

@@ -546,7 +546,7 @@ def test_a_pause_while_an_effect_fades_out_keeps_what_is_shown(
     effect = strip.active_effect
     assert isinstance(effect, Effect)
     effect.pixels = lit(4)  # it draws in a time of its own
-    strip.clear_effect()
+    ledfx.virtuals.clear_effect(strip.id)
     strip.assembled_frame = strip.assemble_frame()
     strip._fire_update_event()
     shown = strip.shown_frame()

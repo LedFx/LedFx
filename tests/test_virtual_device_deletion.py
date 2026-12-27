@@ -301,10 +301,7 @@ def _stop_virtuals_after_each_test():
                 virtual._active = False
             if hasattr(virtual, "_thread"):
                 virtual._thread.join(timeout=2)
-            # Cancel any pending clear_handle
-            if getattr(virtual, "clear_handle", None) is not None:
-                virtual.clear_handle.cancel()
-                virtual.clear_handle = None
+            virtual.end_transition()
     _managers_made.clear()
 
 
@@ -656,7 +653,6 @@ class TestRemoveActiveVirtual:
 
         assert ledfx.virtuals.get("v-front") is None
         assert not gone.active
-        assert gone.clear_handle is None
         assert all(segment[0] != "v-front" for segment in device._segments)
         assert device.flushed_by == "v-front"
         # A black frame, not a calibration pattern
