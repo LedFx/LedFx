@@ -206,7 +206,7 @@ export class LedFx {
 		}),
 		// Nor is this.
 		updates: this.#reader('updates', async () => {
-			this.updates = await api.updates().catch(() => null);
+			this.updates = await api.updates().catch(() => this.updates);
 		})
 	};
 	/** What of the schemas is out of date: these types of effect, or everything (null). */

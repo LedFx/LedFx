@@ -102,3 +102,29 @@ test('the dialog does not open again by itself, once there was nothing to show',
 	await page.waitForTimeout(300); // for a dialog that must not come
 	await expect(dialog).toBeHidden();
 });
+
+test('shows what a press found out, though nothing can be read after it', async ({ page }) => {
+	await newer(page, 'docker');
+	await page.route('**/api/v2/system/update', (route) => route.fulfill({ status: 503, json: {} }));
+	await page.goto('/#/about');
+	await page.getByRole('button', { name: 'Check for updates' }).click();
+	await expect(page.getByRole('status').filter({ hasText: 'LedFx 99.0.0 is out' })).toBeVisible();
+});
+
+test.describe('on a phone on its side', () => {
+	test.use({ viewport: { width: 640, height: 320 } });
+	test('all of the dialog can be reached', async ({ page }) => {
+		const change = await newer(page, 'docker');
+		const notes = 'Many things are new.\n'.repeat(60);
+		change({ latest: { version: '99.0.0', url: 'https://example.org', age_days: 3, notes } });
+		await page.goto('/#/');
+		await page.getByRole('button', { name: 'What’s new' }).click();
+		const dialog = page.getByRole('dialog');
+		await expect(dialog).toBeVisible();
+		const box = (await dialog.boundingBox())!;
+		expect(box.y).toBeGreaterThanOrEqual(0);
+		expect(box.y + box.height).toBeLessThanOrEqual(320);
+		await dialog.getByRole('button', { name: /^Copy/ }).scrollIntoViewIfNeeded();
+		await expect(dialog.getByRole('button', { name: /^Copy/ })).toBeInViewport();
+	});
+});

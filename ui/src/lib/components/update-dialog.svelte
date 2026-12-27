@@ -43,7 +43,7 @@
 
 {#if updates && release}
 	<Dialog.Root bind:open>
-		<Dialog.Content class="sm:max-w-lg">
+		<Dialog.Content class="max-h-[85dvh] overflow-y-auto sm:max-w-lg">
 			<Dialog.Header>
 				<Dialog.Title>{m.shared_ledfx_version({ version: release.version })}</Dialog.Title>
 				<Dialog.Description>

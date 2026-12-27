@@ -10,7 +10,10 @@
 
 	const ledfx = useLedFx();
 	const request = new Submission();
-	const check = () => request.run(() => ledfx.api.checkForUpdate());
+	const check = () =>
+		request.run(async () => {
+			ledfx.updates = await ledfx.api.checkForUpdate();
+		});
 	let open = $state(false);
 
 	const TEXTS: Record<Updates['status'], string> = {
