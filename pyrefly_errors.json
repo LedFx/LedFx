@@ -3958,26 +3958,6 @@
     {
       "path": "ledfx/effects/melbank.py",
       "name": "implicit-any-parameter",
-      "concise_description": "`hertz_to_scott` is missing an annotation for parameter `freq`"
-    },
-    {
-      "path": "ledfx/effects/melbank.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`scott_to_hertz` is missing an annotation for parameter `scott`"
-    },
-    {
-      "path": "ledfx/effects/melbank.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`hertz_to_matt` is missing an annotation for parameter `freq`"
-    },
-    {
-      "path": "ledfx/effects/melbank.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`matt_to_hertz` is missing an annotation for parameter `matt`"
-    },
-    {
-      "path": "ledfx/effects/melbank.py",
-      "name": "implicit-any-parameter",
       "concise_description": "`__init__` is missing an annotation for parameter `ledfx`"
     },
     {
