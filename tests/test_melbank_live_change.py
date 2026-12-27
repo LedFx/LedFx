@@ -2,6 +2,8 @@
 from the next block on, in everything that reads the melbanks."""
 
 import copy
+import gc
+import weakref
 from collections.abc import Iterator
 from unittest.mock import MagicMock
 
@@ -17,6 +19,7 @@ from ledfx.effects.audio import (
     AudioReactiveEffect,
     pre_emphasis_filter,
 )
+from ledfx.effects.wavelength import WavelengthAudioEffect
 from tests.test_utilities.audio_core import (
     HOP,
     keep_config,
@@ -50,6 +53,16 @@ def listening_effect(
     assert isinstance(effect, AudioReactiveEffect)
     effect.audio = source
     source.subscribe(effect._audio_data_updated)
+    return effect
+
+
+def wavelength(core: MagicMock, source: AudioAnalysisSource) -> WavelengthAudioEffect:
+    """One more effect that listens, though the light shows only its own."""
+    effect = WavelengthAudioEffect(
+        core, WavelengthAudioEffect.config_model().model_validate({})
+    )
+    core.audio_service._source = source  # in place of the stub, which keeps its callers
+    effect.activate(core.virtuals.get_or_raise(BIRD))
     return effect
 
 
@@ -189,3 +202,42 @@ def test_the_melbank_an_effect_gets_is_its_own(
 
     shared[:] = 7.0  # as the next block does
     assert (got == -1.0).all()
+
+
+def test_each_of_many_lights_works_out_its_stretching_once(
+    core: MagicMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """They shared 16 places: from the 17th light on, each lost its own to the
+    others in every block."""
+    source = playing_source(core)
+    effects = [wavelength(core, source) for _ in range(20)]
+    play_a_block(source)
+
+    first = effects[0]
+    leds = first.pixel_count
+    assert leds != first._input_mel_length
+    bands = source.melbanks.melbanks_filtered[first._selected_melbank][
+        first._melbank_min_idx : first._melbank_max_idx
+    ]
+    stretched = np.interp(
+        np.linspace(0, 1, leds), np.linspace(0, 1, first._input_mel_length), bands
+    )
+    for effect in effects:
+        np.testing.assert_array_equal(effect.r, stretched)
+
+    linspace = MagicMock(wraps=np.linspace)
+    monkeypatch.setattr(np, "linspace", linspace)
+    play_a_block(source)
+    linspace.assert_not_called()
+
+
+def test_an_effect_that_has_stopped_is_not_kept(core: MagicMock) -> None:
+    source = playing_source(core)
+    effect = wavelength(core, source)
+    play_a_block(source)
+    effect.deactivate()
+
+    gone = weakref.ref(effect)
+    del effect
+    gc.collect()
+    assert gone() is None
