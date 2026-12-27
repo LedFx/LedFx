@@ -15,9 +15,8 @@ def test_melt_initial_wave_survives_render_and_reactivation() -> None:
         HSVEffect.on_activate(effect, count)
         MeltSparkle.on_activate(effect, count)
         # The old per-frame initialization is an independent arithmetic oracle.
-        expected_wave = np.linspace(0, 1, count)
-        np.subtract(1, expected_wave, out=expected_wave)
-        HSVEffect.array_sin(effect, expected_wave)
+        # In float64: the hues are made from it, and array_sin works in float32.
+        expected_wave = effect.sin(1 - np.linspace(0, 1, count))
         np.testing.assert_array_equal(effect._initial_wave, expected_wave)
 
         effect.render()

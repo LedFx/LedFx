@@ -11,7 +11,6 @@ from ledfx.configuration.plugin import TypedConfig
 from ledfx.effects import Mirror
 from ledfx.effects.audio import AudioReactiveEffect, FrequencyRange
 from ledfx.effects.hsv_effect import HSVEffect
-from ledfx.effects.math import mod_1
 from ledfx.effects.settings import BackgroundColor, Blur
 
 _LOGGER = logging.getLogger(__name__)
@@ -85,7 +84,8 @@ class BladePowerPlus(AudioReactiveEffect, HSVEffect):
         curve = self._gradient_curve
         assert curve is not None
         if self._places is None:
-            self._places = self._places_in_the_gradient()
+            hues = np.linspace(0, 1, self.pixel_count)
+            self._places = self._places_in_the_gradient(hues)
         if self._colors is None or self._colors_of is not curve:
             self._colors = np.take(curve.T, self._places, axis=0)
             self._colors_of = curve
@@ -98,11 +98,3 @@ class BladePowerPlus(AudioReactiveEffect, HSVEffect):
 
         np.multiply(self._colors, brightness, out=self.pixels)
         self.roll_gradient()
-
-    def _places_in_the_gradient(self) -> npt.NDArray[np.intp]:
-        """Which of the gradient's colors each pixel has."""
-        hues = np.linspace(0, 1, self.pixel_count)
-        if self.config.fix_hues:
-            self.fix_hue_fast(hues)
-        mod_1(hues, out=hues)
-        return np.floor(hues * (self.gradient_pixel_count - 1)).astype(np.intp)

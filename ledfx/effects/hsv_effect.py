@@ -39,6 +39,13 @@ LOOP_SECONDS = 65.536
 # How long a light takes to get back in step with others after a change of speed.
 CATCH_UP_SECONDS = 2.0
 
+# For a sine from 0 to 1. numpy is quicker with these than with Python's own numbers,
+# which counts for few LEDs. With a full half, the top in float32 would be 1, which as
+# a hue is 0. This way it is the last number before 1.
+TWO_PI = np.float32(2 * np.pi)
+ALMOST_HALF = np.float32(0.5 - 2.0**-24)
+HALF = np.float32(0.5)
+
 
 class _Sawtooth(NamedTuple):
     position: float
@@ -77,22 +84,17 @@ class HSVEffect(GradientEffect):
         self._time_passed = 0.0
         self._lows_passed = 0.0
         self.hsv_array = None
-        # Pre-allocated working buffers for performance
-        self._h_indices: NDArray[np.intp] = np.empty(0, dtype=int)
-        self._pixel_max: NDArray[np.float64] = np.empty((0, 1))
-        self._saturation_work: NDArray[np.float64] = np.empty(0)
-        self._inverse_saturation: NDArray[np.float64] = np.empty(0)
+        # Room to work in: seven rows with a number for each LED.
+        self._work: NDArray[np.float32] = np.empty((7, 0), np.float32)
+        # The gradient in float32, and the one that it was made from.
+        self._curve: NDArray[np.float32] = np.empty((3, 0), np.float32)
+        self._curve_of: NDArray[np.float64] | None = None
 
     def on_activate(self, pixel_count):
         self._sawtooths = {}
         self._drawn_at = timeit.default_timer()
         self.hsv_array = np.zeros((pixel_count, 3))
-        # Pre-allocate working buffers to avoid repeated allocations
-        self._h_indices = np.zeros(pixel_count, dtype=int)
-        self._pixel_max = np.zeros((pixel_count, 1))
-        self._saturation_work = np.empty(pixel_count)
-        self._inverse_saturation = np.empty(pixel_count)
-        # self.output = np.zeros((pixel_count, 3))
+        self._work = np.empty((7, pixel_count), np.float32)
 
     def render(self):
         lows_now = self.lows_clock.read(self.now) if self.lows_clock else 0.0
@@ -102,16 +104,6 @@ class HSVEffect(GradientEffect):
         self._lows_at = lows_now
         self.render_hsv()
 
-        # No copy needed - hsv_array is fully overwritten each frame by child classes
-        # Get direct views of HSV columns
-        h = self.hsv_array[:, 0]
-        s = self.hsv_array[:, 1]
-        v = self.hsv_array[:, 2]
-
-        if self.config.fix_hues:
-            # fix_hue_fast modifies h in place
-            self.fix_hue_fast(h)
-
         pixels = self.pixels
         assert pixels is not None
 
@@ -120,33 +112,26 @@ class HSVEffect(GradientEffect):
         self._assert_gradient()
         gradient = self._gradient_curve
         assert gradient is not None
+        if self._curve_of is not gradient:
+            self._curve, self._curve_of = gradient.astype(np.float32), gradient
+        places = self._places_in_the_gradient(self.hsv_array[:, 0])
 
-        # Convert hues to gradient indexes using pre-allocated buffer
-        mod_1(h, out=h)
-        np.multiply(h, gradient.shape[1] - 1, out=h)
-        np.floor(h, out=h)
-        self._h_indices[:] = h.astype(int, copy=False)
-
-        # Grab the colors from the gradient
-        np.take(gradient.T, self._h_indices, axis=0, out=pixels)
-
-        # Three explicit channels avoid the costly short-axis reduction and
-        # full RGB temporaries. Keep the arithmetic order unchanged so the
-        # saturation/value conversion preserves floating-point RGB output.
-        maximum = self._pixel_max[:, 0]
-        np.maximum(pixels[:, 0], pixels[:, 1], out=maximum)
-        np.maximum(maximum, pixels[:, 2], out=maximum)
-        np.subtract(1, s, out=self._inverse_saturation)
-        for channel in range(3):
-            column = pixels[:, channel]
-            np.subtract(maximum, column, out=self._saturation_work)
-            np.multiply(
-                self._saturation_work,
-                self._inverse_saturation,
-                out=self._saturation_work,
-            )
-            np.add(column, self._saturation_work, out=column)
-            np.multiply(column, v, out=column)
+        # Each color by itself, and in float32: numpy works on twice as many LEDs at
+        # once as in float64, and is off by less than 1/1000 of 255.
+        paleness, value, brightest, work, *colors = self._work
+        np.subtract(1, self.hsv_array[:, 1], out=paleness)
+        np.copyto(value, self.hsv_array[:, 2])
+        for of_gradient, color in zip(self._curve, colors, strict=True):
+            np.take(of_gradient, places, out=color, mode="clip")
+        red, green, blue = colors
+        np.maximum(red, green, out=brightest)
+        np.maximum(brightest, blue, out=brightest)
+        for channel, color in enumerate(colors):
+            np.subtract(brightest, color, out=work)
+            np.multiply(work, paleness, out=work)
+            np.add(color, work, out=color)
+            np.multiply(color, value, out=color)
+            pixels[:, channel] = color
 
         self.roll_gradient()
 
@@ -155,6 +140,27 @@ class HSVEffect(GradientEffect):
         To be defined by child class
         Be sure to update self.hsv_array
         """
+
+    def _places_in_the_gradient(self, hues: NDArray[np.float64]) -> NDArray[np.intp]:
+        """Which of the gradient's colors each hue has."""
+        last = self.gradient_pixel_count - 1
+        # Hues start again after 1. In float64, as float32 makes a 1 of what is just
+        # below, and the last color would become the first.
+        place = mod_1(hues).astype(np.float32)
+        if self.config.fix_hues:
+            # The HSV model's hue isn't even to the eye: this gives more room to the
+            # reds, and less to the greens and blues, for a more even rainbow. A
+            # simple way, that still has much bright green and little deep blue. See
+            # https://stackoverflow.com/questions/5162458/fade-through-more-more-natural-rainbow-spectrum-in-hsv-hsb
+            # It is (sin((hue - 0.5) * pi) + 1) / 2.
+            place -= 0.5
+            place *= np.pi
+            np.sin(place, out=place)
+            place += 1
+            place *= last / 2
+        else:
+            place *= last
+        return place.astype(np.intp)
 
     def sawtooth(self, name: str, pace: float, bass_push: float = 0.0) -> float:
         """
@@ -222,30 +228,12 @@ class HSVEffect(GradientEffect):
 
     def array_sin(self, a):
         """
-        Perform the 'sin' wavefunction on an array
+        Perform the 'sin' wavefunction on an array, in float32: numpy has a sine for
+        many values at once only there
         """
-        np.multiply(2 * np.pi, a, out=a)
-        np.sin(a, out=a)
-        np.multiply(0.5, a, out=a)
-        np.add(0.5, a, out=a)
-
-    # Perceptual hue utility - for better rainbows
-
-    # The HSV model's hue parameter isn't linear to human perception of equidistant color.
-    # fix_hue_fast() stretch reds and compresses greens and blues to produce a more even rainbow.
-    # See a more complete discussion and intense approaches at:
-    # https://stackoverflow.com/questions/5162458/fade-through-more-more-natural-rainbow-spectrum-in-hsv-hsb
-
-    def fix_hue_fast(self, hue):
-        """
-        Returns 0-1 hue values for hsv()
-        Takes a "perceptual hue" (pH) that aspires to progress evenly across a human-perceived rainbow
-        This simple approach is fast, but bright greens feel over-represented and deep blues
-        under-represented
-        We will let the user decide if they want to use it via an option for HSV effects.
-        """
-        mod_1(hue, out=hue)
-        np.subtract(hue, 0.5, out=hue)
-        np.divide(hue, 2, out=hue)
-        self.array_sin(hue)
-        return hue
+        wave = a.astype(np.float32)
+        wave *= TWO_PI
+        np.sin(wave, out=wave)
+        wave *= ALMOST_HALF
+        wave += HALF
+        a[:] = wave
