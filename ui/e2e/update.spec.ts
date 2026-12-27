@@ -1,4 +1,5 @@
 import { OLD_CONFIG } from '../scripts/ledfx.ts';
+import { faults } from './fixtures/faults';
 import { expect, read, test } from './fixtures/ledfx';
 
 test.use({ config: OLD_CONFIG });
@@ -21,12 +22,21 @@ test('an old setup is all there after the update, which says what it changed', a
 	await expect(dialog.getByRole('listitem')).toHaveText([
 		'The scene “Party” is now called “Party (2)”.',
 		/^The light “Whole room” uses a device that doesn’t exist\. +Open its settings$/,
+		/^Scenes that you once chose for moments of songs can start again, .* See these moments$/,
 		'The scene “Film night” used a light that doesn’t exist. LedFx took it out.',
 		'The playlist “Evening” used a scene that doesn’t exist. LedFx took it out.',
 		'The set of pads “Stage” used a light that doesn’t exist. LedFx took it out.',
 		/^A light that stops goes black now: “Dark when a light stops” is on/
 	]);
 
+	const guide = dialog.getByRole('link', { name: 'what the new page doesn’t have' });
+	await expect(guide).toHaveAttribute('href', /\/guide\/page_of_ledfx_2\.html$/);
+	expect(await faults(page)).toEqual([]);
+
+	await dialog.getByRole('link', { name: 'See these moments' }).click();
+	await expect(dialog).toBeHidden();
+	await expect(page.getByText('Song One')).toBeVisible();
+	await page.getByRole('button', { name: 'See what' }).click();
 	await dialog.getByRole('link', { name: 'Open its settings' }).click();
 	await expect(dialog).toBeHidden();
 	await expect(page.getByRole('heading', { name: 'Light settings', level: 1 })).toBeVisible();

@@ -79,6 +79,7 @@
 		},
 		"party": {
 			"name": "Party",
+			"song1-0": ["song1", "Song One - Somebody", 0],
 			"virtuals": {
 				"desk": {
 					"type": "rainbow",

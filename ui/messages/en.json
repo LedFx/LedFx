@@ -1653,8 +1653,8 @@
 	"update_notice_backup": "The setup from before is still there, beside LedFx’s config:",
 	"update_notice_changed": "The update of LedFx changed something in your setup.",
 	"update_notice_dismiss": "Don’t show again",
-	"update_notice_open_settings": "Open its settings",
 	"update_notice_rest": "Everything else is as it was.",
+	"update_notice_rest_and_page": "Everything else in your setup is as it was. The guide says {#link}what the new page doesn’t have{/link}.",
 	"update_notice_see": "See what",
 	"update_notice_title": "What the update changed",
 	"update_now_about": "LedFx downloads it, checks it and starts again. Your lights go dark for about ten seconds.",
@@ -1670,6 +1670,8 @@
 	"update_report_dark_when_a_light_stops": "A light that stops goes black now: “Dark when a light stops” is on. With “Send to the lights” off, LedFx goes on sending black. If another program is to have the lights then, switch “Dark when a light stops” off in the settings, under Advanced.",
 	"update_report_gap_device": "{subject} only stood for gaps, so LedFx removed it.",
 	"update_report_now_playing": "What shows the song that plays",
+	"update_report_open_moments": "See these moments",
+	"update_report_open_settings": "Open its settings",
 	"update_report_other": "{subject}: {reason}.",
 	"update_report_renamed": [
 		{
@@ -1692,6 +1694,7 @@
 	"update_report_second_own_light": "{subject} is no longer its device’s own light: another one is.",
 	"update_report_silence_scene": "The scene for silence",
 	"update_report_something": "Something in your setup",
+	"update_report_song_moments": "Scenes that you once chose for moments of songs can start again, whatever plays the song.",
 	"update_report_startup_playlist": "The startup playlist",
 	"update_report_startup_scene": "The startup scene",
 	"update_report_thing": [
