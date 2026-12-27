@@ -18,6 +18,7 @@ from ledfx.effects.parts import EffectWithParts
 from ledfx.effects.temporal import TemporalEffect
 from ledfx.virtuals import Virtual
 from tests.test_on_demand_analysis import HOP, Player
+from tests.test_utilities.clock import HandClock
 from tests.test_utilities.fake_ledfx import fake_ledfx
 from tests.test_utilities.virtuals_core import add_virtual, cfg, running_core
 
@@ -434,9 +435,14 @@ def test_every_effect_can_be_a_part(
 )
 @pytest.mark.parametrize("turned", [0, 1])
 def test_the_picture_is_that_of_three_lights(
-    ledfx: MagicMock, settings: dict[str, object], turned: int
+    ledfx: MagicMock,
+    monkeypatch: pytest.MonkeyPatch,
+    settings: dict[str, object],
+    turned: int,
 ) -> None:
-    """To the byte: a Blender with parts, and one of lights with the same effects."""
+    """To the byte: a Blender with parts, and one of lights with the same effects.
+    The clock stands still, as the text moves with time."""
+    monkeypatch.setattr("ledfx.effects.timeit.default_timer", HandClock())
     change_light(ledfx, rotate=turned)
     chosen: dict[str, tuple[str, dict[str, object]]] = {
         "mask": (
