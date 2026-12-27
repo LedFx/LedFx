@@ -58,6 +58,7 @@ from ledfx.mdns import Mdns
 from ledfx.mqtt_discovery import BROKER_SERVICE, HOME_ASSISTANT_SERVICE
 from ledfx.music_assistant_discovery import MUSIC_ASSISTANT_SERVICE
 from ledfx.name_lookup import LedFxLoop, lookups_given_up
+from ledfx.notifications import show_in_tray
 from ledfx.nowplaying import NowPlayingService
 from ledfx.nowplaying.providers import LocalPlayers, local_players
 from ledfx.palette import Palette
@@ -482,12 +483,12 @@ class LedFxCore:
             None
         """
 
-        if asked_by_user and self.icon and self.icon.HAS_NOTIFICATION:
-            self.icon.notify(
+        if asked_by_user:
+            show_in_tray(
+                self,
                 "LedFx runs with --offline: it doesn't check"
                 if self.offline_mode
                 else "Checking for updates...",
-                "LedFx",
             )
         status, latest = self.updates.look(asked_by_user=asked_by_user)
         nothing_new = {
@@ -496,8 +497,8 @@ class LedFxCore:
             "not_a_release": "This LedFx is not a release: no updates to look for",
         }.get(status)
         if nothing_new is not None:
-            if asked_by_user and self.icon and self.icon.HAS_NOTIFICATION:
-                self.icon.notify(nothing_new, "LedFx")
+            if asked_by_user:
+                show_in_tray(self, nothing_new)
             return
         if (
             status == "available"
@@ -507,10 +508,7 @@ class LedFxCore:
             and (asked_by_user or latest.version != self._version_told)
         ):
             self._version_told = latest.version
-            self.icon.notify(
-                f"New version of LedFx available: {latest.version}",
-                "LedFx",
-            )
+            show_in_tray(self, f"New version of LedFx available: {latest.version}")
             if not asked_by_user:
                 return
             try:
@@ -652,14 +650,7 @@ class LedFxCore:
         _LOGGER.info("Starting LedFx, listening on %s:%s", self.host, self.port)
         self.config_store.hold_saves()
 
-        if (
-            self.icon is not None
-            and self.icon.notify is not None
-            and self.icon.HAS_NOTIFICATION
-        ):
-            self.icon.notify(
-                "Started in background.\nUse the tray icon to open.", "LedFx"
-            )
+        show_in_tray(self, "Started in background.\nUse the tray icon to open.")
 
         # Initialize image cache
         cache_config = self.config.image_cache

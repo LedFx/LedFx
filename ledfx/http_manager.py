@@ -14,6 +14,7 @@ from ledfx.api.origin_policy import origin_middleware
 from ledfx.api.v2 import mount_v2
 from ledfx.https import ServedCertificate, UnusableCertificate
 from ledfx.loop_thread import log_failure_of
+from ledfx.notifications import show_in_tray
 from ledfx.web_page import add_web_page
 
 try:
@@ -174,15 +175,14 @@ class HttpServer:
         return f"LedFx can't listen on port {self.port}: {error}"
 
     async def handle_start_error(self, error: OSError) -> None:
-        _LOGGER.error(
+        _LOGGER.warning(
             "Shutting down - Failed to create HTTP server at port %d: %s.",
             self.port,
             error,
         )
         reason = self._why_it_cannot_listen(error)
-        _LOGGER.error("%s", reason)
-        if self._ledfx.icon is not None and self._ledfx.icon.HAS_NOTIFICATION:
-            self._ledfx.icon.notify(f"Failed to start. {reason}")
+        _LOGGER.warning("%s", reason)
+        show_in_tray(self._ledfx, f"Failed to start. {reason}")
         await asyncio.sleep(2)  # the notification shows until LedFx stops
         self._ledfx.stop(1)
 
