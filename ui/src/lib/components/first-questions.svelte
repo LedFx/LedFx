@@ -34,6 +34,11 @@
 
 	let updates = $state(false);
 	let reports = $state(false);
+	// A question that comes back, as somebody took the answer away elsewhere, begins without one.
+	$effect(() => {
+		if (!asksUpdates) updates = false;
+		if (!asksReports) reports = false;
+	});
 	/** Both at once, so that LedFx never keeps only one of them. An empty box is a no. */
 	const save = (event: SubmitEvent) => {
 		event.preventDefault();

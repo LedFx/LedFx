@@ -51,6 +51,12 @@ test('keeps both answers at once: an empty box is a no', async ({ page, request 
 	await expect(both(page)).toBeHidden();
 	expect(await stored(request)).toEqual({ check_for_updates: true, crash_reports: false });
 	await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
+
+	// Without its answers LedFx asks again, and no box is ticked from before.
+	await answer(request, NONE);
+	await expect(both(page)).toBeVisible();
+	for (const box of await both(page).getByRole('checkbox').all())
+		await expect(box).not.toBeChecked();
 });
 
 test('asks only what is still open', async ({ page, request }) => {
