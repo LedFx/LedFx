@@ -16,6 +16,22 @@ Only the classic page has:
 - the sound of another device's browser (web audio)
 - the BG Visualiser, whose picture the [Frontend](../effects/matrix/frontend.md) effect shows
 - the frame picker of the [Keybeat](../howto/keybeat.md) effect
+- [LedFx Cloud](#ledfx-cloud), an experiment
+
+## LedFx Cloud
+
+LedFx Cloud is an experiment of YeonV, who made the classic page. You log in with GitHub, and can
+save presets, playlists and configs on YeonV's server. The LedFx project doesn't run that server, and
+can't get anything back from it. On 27 December 2026 it didn't answer.
+
+- **Don't upload your config there.** It goes with the passwords and keys of your devices and
+  services, such as an MQTT broker, and whoever runs the server can read them. A preset has only
+  the settings of an effect.
+- **Did you upload one before?** Then change those passwords and keys.
+- **Don't keep your only copy there.** Its own page warns that the data can be lost.
+
+To keep everything you made, or to move it to another computer, use
+[**Backup**](../settings/general.md#backup) under **Settings** on the new page.
 
 ## Your browser is too old for the new page
 
