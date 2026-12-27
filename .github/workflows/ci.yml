@@ -451,7 +451,7 @@ jobs:
       - name: Install LedFx
         working-directory: .
         run: uv sync --frozen --group dev
-      - run: npx playwright install --with-deps "$BROWSER"
+      - run: npx playwright install --with-deps --only-shell "$BROWSER" # the whole Chrome is for tests with a window
         timeout-minutes: 10
         env:
           BROWSER: ${{ matrix.browser }}
