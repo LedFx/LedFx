@@ -302,6 +302,7 @@ Rule = Callable[[Api], Iterable[str]]
 _ACTIVITY = "Work that takes long may be called after its activity"
 _PAD = "What people do with a pad: replace_active_pad would say less"
 _DOWNLOAD = "A file, which is called after what it is"
+_PART = "A part has no id: the setting whose place it takes names it"
 _HISTORY = "The effects that a virtual had: 'histories' would be those of many"
 
 # What breaks each rule on purpose, with the reason.
@@ -330,6 +331,7 @@ EXCEPTIONS: dict[Rule, dict[str, str]] = {
         "/schemas/{kind}/{type}": "A schema has no id: its kind and its type name it",
         "/translations/{language}": "A language has a tag, such as de, and no id",
         "/virtuals/{virtual_id}/effect-history/{effect_id}": _HISTORY,
+        "/virtuals/{virtual_id}/effect/parts/{part}": _PART,
     },
     paths_of_more_than_two_collections: {},
     fixed_words_that_can_be_an_id: {

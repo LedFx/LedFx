@@ -703,11 +703,11 @@ def test_a_recursive_model_under_partial_builds() -> None:
     schemas = _schemas(_spec_for(rec))
     schema = as_dict(schemas["NodePartial"])
     assert "required" not in schema
-    # Array items replace wholesale, so children are whole Nodes: a complete
-    # copy that recurses into itself.
-    item = "#/components/schemas/Node__itemPartial"
+    # Array items replace wholesale, so children are whole Nodes, as another
+    # request sends them: the component that recurses into itself.
+    item = "#/components/schemas/Node-Input"
     assert item in json.dumps(schema)
-    assert item in json.dumps(schemas["Node__itemPartial"])
+    assert item in json.dumps(schemas["Node-Input"])
 
 
 def test_a_clash_between_builtins_is_not_blamed_on_extensions(

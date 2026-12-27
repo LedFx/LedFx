@@ -95,6 +95,7 @@ _NOT_FOUND = {
     ),
     "Listener": Sentence("qlc_listener_not_found", "Listener '{id}' not found"),
     "Mapping": Sentence("dmx_mapping_not_found", "Mapping '{id}' not found"),
+    "Part": Sentence("effect_part_not_found", "The effect has no part '{id}'"),
     "Playlist": Sentence("playlist_not_found", "Playlist '{id}' not found"),
     "Preset": Sentence("preset_not_found", "Preset '{id}' not found"),
     "Scene": Sentence("scene_not_found", "Scene '{id}' not found"),

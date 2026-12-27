@@ -54,7 +54,7 @@ from pydantic_core import (
     PydanticUndefined,
     core_schema,
 )
-from typing_extensions import TypeForm
+from typing_extensions import TypeAliasType, TypeForm
 
 from ledfx.api.v2.core.message import as_params
 from ledfx.api.v2.core.partial import PatchValidationError
@@ -74,7 +74,7 @@ from ledfx.configuration.fields import (
     RequiredWhen,
     secret_fields,
 )
-from ledfx.configuration.models import HUB_SETTINGS
+from ledfx.configuration.models import HUB_SETTINGS, EffectPart
 from ledfx.configuration.plugin import PluginConfig
 from ledfx.devices.addresses import empty_text_as_no_host, host_as_typed
 from ledfx.errors import Invalid, unknown_type
@@ -410,14 +410,62 @@ def _union(members: Sequence[type[BaseModel]]) -> TypeForm[object]:
     return reduce(operator.or_, members)
 
 
+@cache  # every answer with an effect asks, and _registry reads the disk
+def _parts_of(kind: PluginKind, type_id: str) -> Sequence[str]:
+    """The settings in whose place an effect of this type can run another itself."""
+    from ledfx.effects import Effect
+
+    plugin = _registry(kind)[type_id]
+    return plugin.PARTS if issubclass(plugin, Effect) else ()
+
+
 @cache
-def state_models(kind: PluginKind) -> Mapping[str, type[BaseModel]]:
-    """{type: <Kind>State_<type>}: a model of {type, config} per plugin, for
-    answers."""
+def _states_without_parts(kind: PluginKind) -> Mapping[str, type[BaseModel]]:
     return {
         type_id: _model(
             f"{_PREFIX[kind]}State_{type_id}",
             {"type": (literal_of(type_id), ...), "config": (view, ...)},
+        )
+        for type_id, view in _views(kind).items()
+        if not _parts_of(kind, type_id)
+    }
+
+
+@cache
+def _part_state() -> TypeForm[object]:
+    """Any effect that another one can run itself: one without parts."""
+    built_in = _union(list(_states_without_parts("effect").values()))
+    by_type = _subscript(Annotated, (built_in, Field(discriminator="type")))
+    members = (by_type, SavedEffectState, UnknownPlugin)
+    # A name for the union, so that the document has it once.
+    named = cast("Callable[[str, object], TypeForm[object]]", TypeAliasType)
+    return named("EffectPartState", _subscript(Union, members))
+
+
+@cache
+def _parts_view(type_id: str) -> type[BaseModel]:
+    """The parts of an effect as v2 shows them: each by its name, null where no effect
+    is chosen."""
+    part = _subscript(Union, (_part_state(), None))
+    names = _parts_of("effect", type_id)
+    return _model(f"EffectParts_{type_id}", {name: (part, ...) for name in names})
+
+
+@cache
+def state_models(kind: PluginKind) -> Mapping[str, type[BaseModel]]:
+    """{type: <Kind>State_<type>}: a model of {type, config} per plugin, for
+    answers. An effect that can run others itself has parts too."""
+    plain = _states_without_parts(kind)
+    return {
+        type_id: plain[type_id]
+        if type_id in plain
+        else _model(
+            f"{_PREFIX[kind]}State_{type_id}",
+            {
+                "type": (literal_of(type_id), ...),
+                "config": (view, ...),
+                "parts": (_parts_view(type_id), ...),
+            },
         )
         for type_id, view in _views(kind).items()
     }
@@ -525,6 +573,10 @@ def _effect_state_union() -> TypeForm[object]:
     return _subscript(Union, (state_union("effect"), SavedEffectState))
 
 
+def _effect_part_state() -> TypeForm[object]:
+    return _part_state()
+
+
 def _effect_config_union() -> TypeForm[object]:
     return _subscript(Union, (config_union("effect"), SavedEffectSettings))
 
@@ -579,11 +631,14 @@ def shown_config(
 
 
 def effect_state(
-    type_id: str, config: Mapping[str, object], effects: "EffectRegistry"
+    type_id: str,
+    config: Mapping[str, object],
+    effects: "EffectRegistry",
+    parts: Mapping[str, EffectPart] | None = None,
 ) -> BaseModel:
     """A stored or running effect as v2 shows it: EffectState_<type>,
     SavedEffectState, or UnknownPlugin when there is no such type (see
-    shown_config)."""
+    shown_config). parts are those it runs itself."""
     saved = effects.saved_type(type_id)
     if saved is not None:
         settings = effects.fitting(type_id, config)
@@ -595,9 +650,18 @@ def effect_state(
     model = state_models("effect").get(type_id)
     if model is None:
         return UnknownPlugin(type=type_id, config=dict(config))
-    return model.model_construct(
-        type=type_id, config=shown_config("effect", type_id, config)
+    shown = shown_config("effect", type_id, config)
+    names = _parts_of("effect", type_id)
+    if not names:
+        return model.model_construct(type=type_id, config=shown)
+    states = {
+        name: effect_state(part.type, part.config, effects)
+        for name, part in (parts or {}).items()
+    }
+    of_all = _parts_view(type_id).model_construct(
+        _fields_set=None, **{name: states.get(name) for name in names}
     )
+    return model.model_construct(type=type_id, config=shown, parts=of_all)
 
 
 # Pydantic error types for a value outside a bound, as opposed to the wrong type.
@@ -671,6 +735,70 @@ def checked_config(
     values = valid.model_dump()
     # The dump leaves out some settings that are null.
     return {name: values.get(name) for name in sent}
+
+
+class EffectPartBody(BaseModel):
+    """An effect that another one is to run itself. Settings left out take their
+    defaults."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True, defer_build=True)
+
+    type: TypeId
+    config: "EffectConfigBody | None" = None
+    available: bool = Field(
+        True, description="Ignored. An effect whose type is gone answers false"
+    )
+
+
+def checked_part(
+    sent: EffectPartBody,
+    name: str,
+    of_type: str,
+    effects: "EffectRegistry",
+    *,
+    at: tuple[str | int, ...] = ("body",),
+) -> EffectPart:
+    """sent for the part name of an effect of of_type, checked as effect settings are;
+    the request has it at at."""
+    variant = effect_variant(sent.type, effects, at=at)
+    settings = sent.config or {}
+    config = checked_config(variant, settings, settings, at=(*at, "config"))
+    part = EffectPart(type=sent.type, config=config)
+    return effects.checked_part(of_type, name, part, at=at)
+
+
+@cache
+def _effect_parts_body() -> TypeForm[object]:
+    """Closed, so with the parts that any effect can have."""
+    names = {
+        name: None
+        for of_type in variants("effect")
+        for name in _parts_of("effect", of_type)
+    }
+    each = (_subscript(Union, (EffectPartBody, None)), None)
+    model = _model("EffectPartsBody", dict.fromkeys(names, each))
+    return cast("TypeForm[object]", model)
+
+
+def checked_parts(
+    sent: "EffectPartsBody | None",
+    of_type: str,
+    effects: "EffectRegistry",
+    *,
+    at: tuple[str | int, ...] = ("body", "parts"),
+) -> dict[str, EffectPart]:
+    """checked_part for each one that isn't null."""
+    return {
+        name: checked_part(part, name, of_type, effects, at=(*at, name))
+        for name, part in sent_parts(sent).items()
+    }
+
+
+def sent_parts(sent: "EffectPartsBody | None") -> dict[str, EffectPartBody]:
+    """Those that aren't null, by name."""
+    return {
+        name: part for name, part in (sent or ()) if isinstance(part, EffectPartBody)
+    }
 
 
 def checked_new_config(
@@ -796,6 +924,8 @@ class ObjectDocumentedAs:
 
 if TYPE_CHECKING:
     EffectState = BaseModel
+    EffectPartState = BaseModel
+    EffectPartsBody = BaseModel
     EffectConfigBody = dict[str, object]
     EffectConfigPatchBody = dict[str, object]
     DeviceConfigBody = dict[str, object]
@@ -803,6 +933,16 @@ if TYPE_CHECKING:
     IntegrationConfigPatchBody = dict[str, object]
 else:
     EffectState = Annotated[object, Lazy(_effect_state_union)]
+    EffectPartState = Annotated[object, Lazy(_effect_part_state)]
+    EffectPartsBody = Annotated[
+        object,
+        Lazy(_effect_parts_body),
+        Field(
+            description="Effects that this one runs itself, each in the place of a "
+            "setting that names a virtual (parts of GET /schemas/effect/{type}). "
+            "There is none for a name that is null or left out"
+        ),
+    ]
     EffectConfigBody = Annotated[
         dict[str, object], ObjectDocumentedAs(_effect_config_union)
     ]
@@ -821,3 +961,12 @@ else:
         dict[str, object],
         ObjectDocumentedAs(partial(config_partial_union, "integration")),
     ]
+
+PartName = Annotated[
+    str,
+    Field(
+        min_length=1,
+        max_length=64,
+        description="The setting in whose place the part is, such as mask",
+    ),
+]

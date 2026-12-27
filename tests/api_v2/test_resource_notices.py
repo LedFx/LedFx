@@ -154,5 +154,5 @@ async def test_only_a_light_that_keeps_the_value_of_a_deleted_color_is_said(
     ledfx.palette.colors.delete(coral)
     await asyncio.sleep(0.01)
     history = dict(ledfx.virtuals.effect_history(room.id))
-    assert history["single_color"].as_dict()["color"] == "#ff7f50"
+    assert history["single_color"].config["color"] == "#ff7f50"
     assert notices == [(room.id, "changed")]

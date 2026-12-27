@@ -102,13 +102,14 @@ Virtuals:
 
 | Method and path | What it does |
 |---|---|
-| `GET /virtuals`, `GET /virtuals/{virtual_id}` | List virtuals, or read one: settings, segments, state, the running effect, and the preset it matches (`matching_preset_id`) |
+| `GET /virtuals`, `GET /virtuals/{virtual_id}` | List virtuals, or read one: settings, segments, state, the running effect, and the preset it matches (`matching_preset_id`, and `matching_part_preset_ids` for each effect that it runs itself) |
 | `POST /virtuals` | Create a virtual (`{"config": {"name": "Küche"}}`); LedFx makes the id (`vrt_7k2m9x4qwe`), which is in the `Location` header |
 | `PATCH /virtuals/{virtual_id}` | Change only what you send: `config` settings, `segments`, `active`, `dmx_paused` |
 | `POST /virtuals/{virtual_id}/duplicate` | Make a copy, off, under a new name (`{"name": "Shelf 2"}`) |
 | `GET /virtuals/{virtual_id}/removal` | What deleting the virtual would delete and change |
 | `DELETE /virtuals/{virtual_id}` | Delete a virtual |
 | `GET`, `PUT`, `PATCH`, `DELETE /virtuals/{virtual_id}/effect` | Read, start (`{"type": "rainbow", "config": {…}}`), adjust (`{"config": {"speed": 2}}`; with `"type": "rainbow"` a 409 if another effect runs) or clear the effect |
+| `GET`, `PUT`, `PATCH`, `DELETE /virtuals/{virtual_id}/effect/parts/{part}` | The same for an effect that the running one runs itself, such as the `mask` of a Blender |
 | `POST /virtuals/{virtual_id}/effect/randomize`, `…/effect/reset` | Random or default settings for the running effect |
 | `GET /virtuals/{virtual_id}/effect-history`, `DELETE …/effect-history/{effect_id}` | The effects this virtual remembers settings for |
 | `POST /virtuals/{virtual_id}/restore-effect` | Return now to the effect a timed effect replaced, and to the virtuals it paused |
@@ -193,11 +194,11 @@ Presets:
 |---|---|
 | `GET /effects/{effect_id}/presets`, `GET …/presets/{preset_id}` | List the presets of an effect type, or read one: the built-in ones (`"builtin": true`), then the user's |
 | `POST /effects/{effect_id}/presets` | Create a preset (`{"name": "Slow", "config": {"speed": 0.5}}`) |
-| `PATCH …/presets/{preset_id}` | Change only what you send of a preset of the user's: `name` (`{"name": "Calm"}`), `config` settings. Its id stays |
+| `PATCH …/presets/{preset_id}` | Change only what you send of a preset of the user's: `name` (`{"name": "Calm"}`), `config` settings, all `parts`. Its id stays |
 | `DELETE …/presets/{preset_id}` | Delete a preset of the user's |
-| `GET /virtuals/{virtual_id}/presets` | List the presets of the effect a virtual runs, each with `active` |
-| `POST /virtuals/{virtual_id}/apply-preset` | Start an effect with a preset's settings (`{"type": "rainbow", "preset_id": "cascade"}`) |
-| `POST /virtuals/{virtual_id}/save-preset` | Save the running effect's settings under a name (`{"name": "Slow"}`), or update the user's preset of that name |
+| `GET /virtuals/{virtual_id}/presets` | List the presets of the effect a virtual runs, each with `active`. With `?part=mask` those of that part of it |
+| `POST /virtuals/{virtual_id}/apply-preset` | Start an effect with a preset's settings (`{"type": "rainbow", "preset_id": "cascade"}`), also as a `part` of the running one |
+| `POST /virtuals/{virtual_id}/save-preset` | Save the settings of the running effect, or of a `part` of it, under a name (`{"name": "Slow"}`), or update the user's preset of that name |
 
 Scenes:
 
@@ -913,6 +914,17 @@ Behaviour worth knowing:
 - `blender_helper` of a virtual is true for one without LEDs that is only there for the
   Blender of another one, so a page needn't list it among the lights. When that changes, the
   websocket names the virtual, also when the change was made to the one with the Blender.
+- A Blender can run its `mask`, `foreground` and `background` itself, so it needs no other
+  virtual. Its effect has `parts` beside `type` and `config`, with all three names, each
+  `{"type", "config"}` or null. `parts` of its entry in `GET /schemas` has the names, and
+  `usable_as_part` says which effects can be one. A part has no parts, no transition and
+  isn't switched off by itself. Its preview has as many pixels and rows as the virtual's.
+- A virtual that is chosen in the config wins over the part of that name. `PUT …/parts/mask`
+  empties that setting, so the part shows. With neither, the Blender is dark.
+- `PUT …/effect`, a scene's entry and a preset take `parts` too. An effect or an entry of a
+  scene that is sent without them keeps those that it had, and `{}` is for none. `PATCH` of a
+  preset does the same. `null` means the same as leaving them out, and for one part none. A built-in
+  preset has none, and leaves those of the virtual as they are.
 - An effect setting that names a virtual (blender's `mask`, `foreground` and
   `background`, radial's `source_virtual`) takes the id of a virtual there is,
   or `""` for none. Any other id is a 422 at `body.config.<setting>`, but for
@@ -966,7 +978,10 @@ Behaviour worth knowing:
   `config` of the effect a virtual runs.
 - A preset is `active` when the running effect has all its settings, so several
   can be, or none. `diag` and `advanced` do not count: only the UI uses them.
-  A virtual's `matching_preset_id` is the first of them, or null.
+  A virtual's `matching_preset_id` is the first of them, or null, and
+  `matching_part_preset_ids` has the same for each part of a Blender
+  (`{"mask": "cascade", "foreground": null, "background": null}`). It is empty for an
+  effect that can have no parts.
 - Applying a preset with a stored setting that its effect type no longer takes
   is a 409 naming the setting, and nothing starts.
 - An entry of a scene has an `action`: `activate`, `stop` (clear the effect),
@@ -1151,6 +1166,9 @@ The first frame comes at once: what the light shows now. A light that is not
 being drawn, as while the sending is paused, sends no more. While the lights are
 off, the previews show what the effects are at. The preview of a draft has the
 draft's own colors: before the light's brightness, and not turned as the light is.
+With `part`, such as `"mask"`, `subscribe_virtual_preview` shows what a Blender runs
+itself there, before the light's brightness and whether or not the mix lets it be seen.
+There are no frames while it has no such part, or shows another virtual in its place.
 
 **Diagnostics** (`subscribe_virtual_diagnostics`) come about once a second while
 the virtual is drawn, for every effect, whatever its setting `diag` says. LedFx
@@ -1330,7 +1348,7 @@ The messages and their fields are in an AsyncAPI 3.1 document, at
 | `subscribe_song_part` | - | Hear which part of a song plays, now and whenever it changes. | `song_part` |
 | `subscribe_spectrum` | `fps` | Hear how loud each band of the sound is. | `spectrum_bands`, `SpectrumFrame` |
 | `subscribe_virtual_diagnostics` | `virtual_id` | Hear about once a second how fast a virtual is drawn. | `virtual_diagnostics` |
-| `subscribe_virtual_preview` | `max_pixels`, `fps`, `virtual_id` | Watch what a virtual shows. | `PreviewFrame` |
+| `subscribe_virtual_preview` | `max_pixels`, `fps`, `virtual_id`, `part` | Watch what a virtual shows. | `PreviewFrame` |
 
 | LedFx message | Fields | What it says |
 |---|---|---|

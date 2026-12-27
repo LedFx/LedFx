@@ -194,6 +194,10 @@ def _start_a_scene(ledfx: MagicMock) -> None:
     assert ledfx.scenes.start(scene_id) == {}
 
 
+def _take_it_away(ledfx: MagicMock) -> None:
+    ledfx.virtuals.set_part(MATRIX, "background", None)
+
+
 CHOICES = [
     pytest.param(_start_with(PARTS), ALL_THREE, id="three"),
     pytest.param(_start_with(TWO), types(TWO), id="two"),
@@ -201,6 +205,7 @@ CHOICES = [
     pytest.param(_copy_here, types(TWO), id="a copy"),
     pytest.param(_apply_a_preset, types(TWO), id="a preset"),
     pytest.param(_start_a_scene, types(TWO), id="a scene"),
+    pytest.param(_take_it_away, types(TWO), id="taken away"),
 ]
 
 

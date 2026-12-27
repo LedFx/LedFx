@@ -11,6 +11,7 @@ from ledfx.api.v2.core.partial import (
     Partial,
     Patch,
     PatchValidationError,
+    SentWhole,
     partial_schema,
 )
 from ledfx.api.v2.core.problem import ProblemError
@@ -361,3 +362,32 @@ def test_partial_schema_keeps_required_in_a_union() -> None:
     assert isinstance(defs, dict)
     assert "required" not in defs["Chooser"]
     assert defs["Paint"]["required"] == ["type", "color"]
+
+
+class Replacing(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    merged: Item
+    whole: Annotated[Item | None, SentWhole()] = None
+
+
+def test_a_field_that_is_sent_whole_keeps_required() -> None:
+    schema = partial_schema(Replacing)
+    defs, props = schema["$defs"], schema["properties"]
+    assert isinstance(defs, dict) and isinstance(props, dict)
+    assert "required" not in schema
+    assert "required" not in defs["Item"]
+    assert props["whole"]["anyOf"][0] == {"$ref": "#/$defs/Item__item"}
+    assert defs["Item__item"]["required"] == ["a"]
+
+
+def test_a_field_that_is_sent_whole_replaces_the_stored_one() -> None:
+    stored = Replacing(merged=Item(a=1, b=2), whole=Item(a=1, b=2))
+    body = {"merged": {"a": 3}, "whole": {"a": 3}}
+    changed = Patch.parse(Replacing, json.dumps(body).encode()).apply(stored)
+    assert (changed.merged, changed.whole) == (Item(a=3, b=2), Item(a=3))
+
+    patch = Patch.parse(Replacing, b'{"whole": {"b": 3}}')
+    with pytest.raises(PatchValidationError) as info:
+        patch.apply(stored)
+    assert info.value.errors is not None
+    assert info.value.errors[0].loc == ["body", "whole", "a"]

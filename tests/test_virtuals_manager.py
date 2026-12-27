@@ -638,8 +638,8 @@ def test_effect_history_keeps_unregistered_types(ledfx: MagicMock) -> None:
         [],
         effects={"gone": {"type": "gone", "config": {"x": 1}}},
     )
-    [(type_id, config)] = ledfx.virtuals.effect_history(VirtualId("old"))
-    assert (type_id, config.as_dict()) == ("gone", {"x": 1})
+    [(type_id, stored)] = ledfx.virtuals.effect_history(VirtualId("old"))
+    assert (type_id, stored.config) == ("gone", {"x": 1})
 
 
 def test_fire_fallback_is_runtime_only(ledfx: MagicMock) -> None:

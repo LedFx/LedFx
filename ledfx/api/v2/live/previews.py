@@ -9,8 +9,15 @@ from ledfx.api.v2.core.live import LiveRouter
 from ledfx.api.v2.core.live_connection import Connection
 from ledfx.api.v2.models.ids import DeviceIdParam, DraftIdParam, VirtualIdParam
 from ledfx.api.v2.models.live import BinaryMessage, ClientMessage, Ok
+from ledfx.api.v2.models.plugins import PartName
 from ledfx.effect_builder.screen import SCREEN_FPS
-from ledfx.preview import MAX_FPS, PreviewFrame, PreviewKind, PreviewStream
+from ledfx.preview import (
+    MAX_FPS,
+    PreviewFrame,
+    PreviewKind,
+    PreviewStream,
+    id_of_part,
+)
 
 live = LiveRouter(tag="previews")
 
@@ -50,10 +57,16 @@ class SubscribeVirtualPreview(_SubscribePreview):
     not being drawn, as while sending_paused is on, sends no more.
     Only the newest frame waits for a slow client. When the virtual is deleted
     the frames stop; they go on if one with its id is made.
+
+    With part, watch what the virtual's effect runs itself there, such as the mask of a
+    Blender: as it hangs on the wall, before the brightness of the virtual, and whether
+    or not it is to be seen in the whole. There are no frames while the effect has no
+    such part, or shows another virtual in its place.
     """
 
     type: Literal["subscribe_virtual_preview"]
     virtual_id: VirtualIdParam
+    part: PartName | None = None
 
 
 class SubscribeDraftPreview(_SubscribePreview):
@@ -87,11 +100,17 @@ def subscribe_virtual_preview(
     message: SubscribeVirtualPreview, connection: Connection, ledfx: LedFxDep
 ) -> Ok:
     virtual = ledfx.virtuals.get_or_raise(message.virtual_id)
-    stream = PreviewStream(
-        PreviewKind.VIRTUAL, message.virtual_id, message.max_pixels, message.fps
-    )
+    kind, source_id = PreviewKind.VIRTUAL, str(message.virtual_id)
+    if message.part is not None:
+        kind, source_id = PreviewKind.PART, id_of_part(virtual.id, message.part)
+    stream = PreviewStream(kind, source_id, message.max_pixels, message.fps)
     answer = _send_frames(message, stream, virtual.refresh_rate, connection, ledfx)
     # Only now that the stream is watched, so that no frame falls between.
+    if message.part is not None:
+        part = virtual.shown_part(message.part)
+        if part is not None:
+            ledfx.preview_sampler.show(stream, *part)
+        return answer
     shown = virtual.shown_frame()
     if shown is not None:
         ledfx.preview_sampler.show(stream, shown, virtual.rows)
