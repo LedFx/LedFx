@@ -8563,7 +8563,7 @@
     "title": "Text",
     "type": "string",
     "x-ledfx-v2": {
-     "description": "What the light shows."
+     "description": "What the light shows. {title}, {artist} and {album} are those of the song that plays."
     }
    },
    "height_percent": {
@@ -13735,7 +13735,7 @@
     "title": "Text",
     "type": "string",
     "x-ledfx-v2": {
-     "description": "What the light shows."
+     "description": "What the light shows. {title}, {artist} and {album} are those of the song that plays."
     }
    },
    "height_percent": {

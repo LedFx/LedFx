@@ -103,6 +103,8 @@ NOT_LOOP_ONLY: dict[type, set[str]] = {
         "get_current",
         # For a worker thread: it changes nothing until publish_artwork.
         "prepare_artwork",
+        # For the drawing thread: it reads what is replaced as a whole.
+        "with_song",
     },
     Palette: {
         "colors_to_cycle_through",

@@ -12,6 +12,9 @@ Used by:
 import re
 import unicodedata
 
+# A name longer than this is cut: no light shows more.
+LONGEST_NAME = 300
+
 # ---- Compiled patterns --------------------------------------------------
 
 # YouTube auto-generated channel: "Porter Robinson - Topic"
@@ -132,6 +135,10 @@ def _clean_spaces(value: str) -> str:
     return re.sub(r"\s+", " ", value).strip()
 
 
+def _cut(name: str) -> str:
+    return name[:LONGEST_NAME]
+
+
 def _normalise_compare(value: str | None) -> str:
     """Normalise a string for case-insensitive / punctuation-agnostic comparison.
 
@@ -208,7 +215,8 @@ def normalise_artist(artist: str | None, title: str | None = None) -> str:
     if not artist:
         return ""
 
-    artist = _clean_spaces(artist)
+    artist = _clean_spaces(_cut(artist))
+    title = _cut(title or "")
 
     # Strip " - Topic" (YouTube auto-generated topic channels)
     artist = _TOPIC_RE.sub("", artist).strip()
@@ -250,7 +258,7 @@ def normalise_title(title: str | None, artist: str = "") -> str:
     if not title:
         return ""
 
-    title = _clean_spaces(title)
+    title = _clean_spaces(_cut(title))
     artist = normalise_artist(artist, title)
 
     title = _strip_title_suffixes(title)
@@ -292,7 +300,7 @@ def normalise_album(album: str | None) -> str | None:
     """
     if album is None:
         return None
-    album = _clean_spaces(album)
+    album = _clean_spaces(_cut(album))
     if album.lower() in _EMPTY_ALBUMS:
         return None
     return album

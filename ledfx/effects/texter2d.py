@@ -8,6 +8,7 @@ from typing import Annotated, Literal
 import numpy as np
 from PIL import Image
 from pydantic import Field
+from typing_extensions import override
 
 from ledfx.color import parse_color
 from ledfx.configuration.fields import (
@@ -24,6 +25,7 @@ from ledfx.effects.settings import BeatFade, DimsWithSound
 from ledfx.effects.twod import Twod
 from ledfx.effects.utils.overlay import Overlay
 from ledfx.effects.utils.pose import interpolate_to_length, tween
+from ledfx.effects.utils.song_text import names_the_song
 from ledfx.effects.utils.words import FONT_MAPPINGS, Sentence, reads_right_to_left
 from ledfx.events import EffectCycleCompleteEvent
 
@@ -102,9 +104,13 @@ class Texter2d(Twod, GradientEffect):
             OneOf(list(FONT_MAPPINGS.keys())),
             InForms(help="What the letters look like."),
         ] = Field("Press Start 2P", description="Font to render text with")
-        text: Annotated[str, InForms(help="What the light shows.")] = Field(
-            "Your text here", description="Your text to display"
-        )
+        text: Annotated[
+            str,
+            InForms(
+                help="What the light shows. {title}, {artist} and {album} are those "
+                "of the song that plays."
+            ),
+        ] = Field("Your text here", description="Your text to display")
         height_percent: Annotated[
             CoercedInt,
             InForms(
@@ -197,6 +203,7 @@ class Texter2d(Twod, GradientEffect):
     def config_updated(self, config):
         super().config_updated(config)
         # copy over your configs here into variables
+        self.names_song = names_the_song(self.config.text)
         self.alpha = self.config.alpha
         self.option_1 = self.config.option_1
         self.option_2 = self.config.option_2
@@ -234,8 +241,9 @@ class Texter2d(Twod, GradientEffect):
         super().do_once()
         # self.r_width and self.r_height should be used for the (r)ender space
         # as the self.matrix will not exist yet
+        self._text_laid_out = self._text_to_show()
         self.sentence = Sentence(
-            self.config.text,
+            self._text_laid_out,
             self.config.font,
             # On a low light a small size rounds to 0, which no font can draw.
             max(1, round(self.r_height * self.config.height_percent / 100)),
@@ -262,6 +270,16 @@ class Texter2d(Twod, GradientEffect):
         )
 
     #        _LOGGER.info("lows: %s mids: %s high: %s", self.lows_impulse, self.mids_impulse, self.high_impulse)
+
+    def _text_to_show(self) -> str:
+        text = self.config.text
+        return self._ledfx.now_playing.with_song(text) if self.names_song else text
+
+    @override
+    def render(self) -> None:
+        if not self.init and self._text_to_show() != self._text_laid_out:
+            self.init = True  # another song plays: begin anew with its text
+        super().render()
 
     def draw(self):
         if self.test:

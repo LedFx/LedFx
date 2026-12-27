@@ -1957,7 +1957,7 @@
 	"schemas_text_effect_choice_wave": "Wave",
 	"schemas_text_effect_help": "How the words move.",
 	"schemas_text_effect_title": "Text effect",
-	"schemas_text_help": "What the light shows.",
+	"schemas_text_help": "What the light shows. {title}, {artist} and {album} are those of the song that plays.",
 	"schemas_text_title": "Text",
 	"schemas_thickness_help": "Of a ring or a line",
 	"schemas_thickness_title": "Thickness",

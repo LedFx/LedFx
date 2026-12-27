@@ -169,6 +169,9 @@ Another place to search is an `AlbumArtProvider` (`album_art/base.py`), listed w
   and cover wait for the next one.
 - Track text and cover start with `store=False`: a restart brings back the virtual's own effect. They
   need an open audio stream.
+- `{title}`, `{artist}` and `{album}` in the text of a Texter are no part of these settings: the effect
+  asks `NowPlayingService.with_song()` in each frame, through `EffectHost`. A paused song counts, and one
+  that ended stays for `PAUSE_COUNTS_AFTER_S`, so that nothing flickers before the next one.
 - As an empty list means all virtuals for the gradient, deleting its only virtual switches it off
   (`ledfx/now_playing_references.py`).
 - All of it runs in `events.automated()`. Without that, a new song would count as something that a

@@ -1,12 +1,23 @@
 """Unit tests for Now Playing metadata normalisation helpers."""
 
+from collections.abc import Callable
+
 import pytest
 
 from ledfx.nowplaying.normalise import (
+    LONGEST_NAME,
     _normalise_compare,
+    normalise_album,
     normalise_artist,
     normalise_title,
 )
+
+
+@pytest.mark.parametrize("tidied", [normalise_title, normalise_artist, normalise_album])
+def test_a_long_name_is_cut(tidied: Callable[[str], str | None]) -> None:
+    longest = "x" * LONGEST_NAME
+    assert tidied(longest) == longest
+    assert tidied(longest + "y") == longest
 
 
 def test_official_video_suffix_with_trailing_text_is_stripped():
