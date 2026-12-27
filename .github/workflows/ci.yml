@@ -1245,6 +1245,57 @@ jobs:
               "$image:edge-amd64-$GITHUB_SHA" "$image:edge-arm64-$GITHUB_SHA"
           done
 
+  # What publish-release does with the update of the Windows app, on the same kind of
+  # machine, but with a key that is made here and thrown away. Then LedFx checks it.
+  try-signing:
+    name: Sign the update with a throwaway key
+    needs: [plan, lint, frozen-windows]
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    env:
+      VERSION: ${{ needs.plan.outputs.version }}
+    steps:
+      - &download-update
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: windows-update
+          path: windows-update/
+      - &checkout-release-tools
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            .github
+            pyproject.toml
+            ledfx/update_list.py
+            ledfx/update_source.json
+          sparse-checkout-cone-mode: false
+          path: release-tools
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          path: source
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: false
+      - name: Make a key, and let LedFx know it
+        run: |
+          uv run source/tools/new_update_key.py trial "$RUNNER_TEMP/trial.pem" --spare > /dev/null
+          key="{$(cat "$RUNNER_TEMP/trial.public.txt")}"
+          for checkout in release-tools source; do
+            jq --argjson key "$key" '.keys = $key' "$checkout/ledfx/update_source.json" > "$RUNNER_TEMP/source.json"
+            cp "$RUNNER_TEMP/source.json" "$checkout/ledfx/update_source.json"
+          done
+          { echo "UPDATE_SIGNING_KEY<<end"; cat "$RUNNER_TEMP/trial.pem"; echo end; } >> "$GITHUB_ENV"
+      - name: Sign the update
+        run: &sign-update |
+          python3 release-tools/.github/ci_scripts/sign_update.py "$VERSION" windows-update/releases.win.json windows-update
+          mkdir -p release-assets
+          mv -- windows-update/LedFx-*-full.nupkg windows-update/LedFx-*-update.json release-assets/
+      - name: LedFx takes the update
+        working-directory: source
+        run: uv run --locked python .github/scripts/check_signed_update.py "$VERSION" ../release-assets
+
   # The one check branch protection requires. Every build/test job belongs in
   # needs and in the first step's list of what the plan runs; its name must
   # never change. But GitHub takes a skipped check for a passed one, so where
@@ -1263,6 +1314,7 @@ jobs:
       - test-windows
       - test-macos
       - frozen-windows
+      - try-signing
       - frozen-macos
       - smoke-windows
       - smoke-macos
@@ -1303,6 +1355,7 @@ jobs:
               "test-windows": on("platform"),
               "test-macos": (on("platform") and on("macos")),
               "frozen-windows": on("windows_build"),
+              "try-signing": on("windows_build"),
               "smoke-windows": on("windows_build"),
               "frozen-macos": (on("build") and on("macos")),
               "smoke-macos": (on("build") and on("macos")),
@@ -1362,7 +1415,7 @@ jobs:
       needs.plan.outputs.release == 'true' && github.repository == 'LedFx/LedFx' &&
       github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
     environment: production
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04 # its OpenSSL signs with ML-DSA
     timeout-minutes: 30
     concurrency:
       group: release-publication
@@ -1388,21 +1441,22 @@ jobs:
           pattern: docker-*
           merge-multiple: true
           path: docker-digests/
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          persist-credentials: false
-          sparse-checkout: |
-            .github
-            pyproject.toml
-          sparse-checkout-cone-mode: false
-          path: release-tools
+      - *download-update
+      - *checkout-release-tools
+      # The only step that gets the key. Nobody else's action has run before it, and it
+      # installs nothing. Without a signature nothing is published.
+      - name: Sign the update
+        env:
+          UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
+          VERSION: ${{ needs.plan.outputs.version }}
+        run: *sign-update
       # Before "prepare", which freezes the files of the release
-      - name: Write the checksums of the archives
+      - name: Write the checksums of the files
         working-directory: release-assets
         env:
           CHECKSUMS: LedFx-${{ needs.plan.outputs.version }}-SHA256SUMS.txt
         run: |
-          sha256sum -- LedFx-*.zip LedFx-*.tar.gz > "$RUNNER_TEMP/$CHECKSUMS"
+          sha256sum -- LedFx-*.zip LedFx-*.tar.gz LedFx-*.nupkg LedFx-*-update.json > "$RUNNER_TEMP/$CHECKSUMS"
           mv "$RUNNER_TEMP/$CHECKSUMS" .
       - name: Mint the publication token
         id: release-token

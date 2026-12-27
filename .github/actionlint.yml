@@ -2,6 +2,11 @@
 # https://github.com/rhysd/actionlint/issues/687
 # Limit the compatibility exception to these workflows and this exact key;
 # tests/test_release_workflows.py verifies queue and cancellation settings.
+#
+# It doesn't know GitHub's ubuntu-26.04 yet either.
+self-hosted-runner:
+  labels:
+    - ubuntu-26.04
 paths:
   .github/workflows/ci.yml:
     ignore:
