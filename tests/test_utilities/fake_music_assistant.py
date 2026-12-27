@@ -1,6 +1,8 @@
 """A Music Assistant on loopback, for tests of its integration. What it says was
 recorded from the real 2.11.0, whose API is at /api-docs of every server."""
 
+import asyncio
+import threading
 import time
 from email.utils import formatdate
 from types import TracebackType
@@ -214,6 +216,16 @@ def player(
     }
 
 
+async def no_cover_is_fetched() -> None:
+    """LedFx fetches a cover on a thread that nothing waits for, neither the end of a
+    connection nor that of LedFx. Left behind by a test, it logs in a later one that
+    there is no server any more: on Windows two seconds later."""
+    while True:
+        await asyncio.sleep(0.01)  # one that was asked for just now starts first
+        if all(thread.name != "CoverDownload" for thread in threading.enumerate()):
+            return
+
+
 class FakeMusicAssistant:
     """Use it in an `async with`: it stops at the end."""
 
@@ -265,6 +277,7 @@ class FakeMusicAssistant:
     ) -> None:
         for socket in self.clients:
             await socket.close()
+        await no_cover_is_fetched()  # it still gets its answer
         await self._server.close()
 
     async def say(self, *messages: JsonValue) -> None:
