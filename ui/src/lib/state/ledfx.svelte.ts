@@ -203,17 +203,22 @@ export class LedFx {
 		config: this.#reader('config', async () => {
 			this.config = await api.config();
 		}),
-		// Not worth an error: the app works without it.
-		report: this.#reader('report', async () => {
-			this.updateReport = await api.updateReport().catch(() => null);
-		}),
-		// Nor is this.
-		updates: this.#reader('updates', async () => {
-			const updates = await api.updates().catch(() => undefined);
-			if (!updates) return; // what is known stays
-			this.updates = updates;
-			if (updates.install_job_id) void this.install.follow(updates.install_job_id);
-		})
+		report: this.#reader(
+			'report',
+			async () => {
+				this.updateReport = await api.updateReport();
+			},
+			false
+		),
+		updates: this.#reader(
+			'updates',
+			async () => {
+				this.updates = await api.updates();
+				const job = this.updates.install_job_id;
+				if (job) void this.install.follow(job);
+			},
+			false
+		)
 	};
 	/** What of the schemas is out of date: these types of effect, or everything (null). */
 	// eslint-disable-next-line svelte/prefer-svelte-reactivity -- nothing shows it
@@ -498,17 +503,22 @@ export class LedFx {
 		for (const presets of this.#presets.values()) presets.readAgain();
 	}
 
-	#reader(name: string, read: () => Promise<void>): () => Promise<void> {
+	/** isNeeded: without it the app can't begin, and says why. It is read again in any case. */
+	#reader(name: string, read: () => Promise<void>, isNeeded = true): () => Promise<void> {
+		const isThere = () => {
+			delete this.#problems[name];
+			this.#missing = this.#missing.filter((each) => each !== name);
+			if (this.#missing.length === 0) this.loaded = true;
+		};
 		let retry: ReturnType<typeof setTimeout>;
 		const run = latest(async () => {
 			clearTimeout(retry);
 			try {
 				await read();
-				delete this.#problems[name];
-				this.#missing = this.#missing.filter((each) => each !== name);
-				if (this.#missing.length === 0) this.loaded = true;
+				isThere();
 			} catch (error) {
-				this.#problems[name] = messageOf(error);
+				if (isNeeded) this.#problems[name] = messageOf(error);
+				else isThere();
 				// Without a connection everything is read again once there is one.
 				retry = setTimeout(() => this.status === 'ready' && void run(), RETRY_MS);
 			}

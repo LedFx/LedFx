@@ -37,7 +37,6 @@ async function updatable(page: Page) {
 	};
 	await page.route('**/api/v2/system/update/install', (route) => {
 		asked.push('install');
-		job = RUNNING;
 		return route.fulfill({ status: 202, json: job });
 	});
 	await page.route('**/api/v2/jobs/job_update', (route) => route.fulfill({ json: job }));
@@ -123,6 +122,9 @@ test('a page that is opened meanwhile sees it, and why it did not go', async ({ 
 	now({ status: 'failed', problem });
 	await expect(dialog.getByRole('alert')).toHaveText(detail);
 	await dialog.getByRole('button', { name: 'Later' }).click();
+	await expect(box.getByRole('alert')).toHaveText(detail);
+	await box.getByRole('button', { name: 'Close until the next version' }).click();
+	await expect(box).toBeHidden();
 
 	// It failed after LedFx had ended: the old one is back, and knows why.
 	const failure_reason = 'LedFx 99.0.0 couldn’t be installed.';
@@ -133,6 +135,15 @@ test('a page that is opened meanwhile sees it, and why it did not go', async ({ 
 	await expect(page.getByRole('heading', { name: 'Lights', level: 1 })).toBeVisible();
 	await expect(box).toBeHidden();
 	expect(asked).toEqual([]);
+
+	// Also while GitHub is silent, and nobody knows what is newer.
+	const started_at = '2026-12-27T12:00:00Z';
+	const later = { ...LAST, started_at, succeeded: false, failure_reason };
+	knows({ status: 'check_failed', latest: null, last_install: later });
+	const alone = page.getByRole('region', { name: 'LedFx couldn’t update itself' });
+	await expect(alone.getByRole('alert')).toHaveText(failure_reason);
+	await alone.getByRole('button', { name: 'Close' }).click();
+	await expect(alone).toBeHidden();
 });
 
 test('says why it can’t now, and how to get it otherwise', async ({ page }) => {

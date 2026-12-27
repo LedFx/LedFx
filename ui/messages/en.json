@@ -1616,6 +1616,7 @@
 	"track_previous": "Previous song",
 	"trouble_text_since": "{reason} Since {#time}{when}{/time}.",
 	"update_available_close": "Close until the next version",
+	"update_available_failed": "LedFx couldn’t update itself",
 	"update_available_under_way": "LedFx is updating itself.",
 	"update_available_update": "Update…",
 	"update_away_late": "LedFx isn’t back yet from its update. Look at the computer that it runs on.",

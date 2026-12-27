@@ -15,6 +15,8 @@ export class Install {
 	problem = $state<string>();
 	#calls: Calls;
 	#job?: string;
+	/** How often LedFx answered again: what an answer from before says no longer holds. */
+	#returns = 0;
 
 	constructor(calls: Calls) {
 		this.#calls = calls;
@@ -41,19 +43,27 @@ export class Install {
 		if (job === this.#job) return;
 		this.#job = job;
 		this.problem = undefined;
+		/** Another page can cancel this one and begin the next, before this one hears of it. */
+		const isCurrent = () => job === this.#job;
+		let returns = this.#returns;
 		try {
 			await this.#calls.followInstall(job, (step, canCancel) => {
+				if (!isCurrent()) return;
+				returns = this.#returns;
 				this.step = step;
 				this.canCancel = canCancel;
 			});
-			this.isHandedOver = true;
+			if (isCurrent()) this.isHandedOver = returns === this.#returns;
 		} catch (error) {
 			// Somebody cancelled it, which is no fault. Or the new LedFx is there already, and says
 			// itself what came of it.
-			if (error instanceof ApiError && !isGone(error)) this.problem = messageOf(error);
+			const isFault = error instanceof ApiError && !isGone(error);
+			if (isFault && isCurrent()) this.problem = messageOf(error);
 		} finally {
-			this.step = undefined;
-			this.canCancel = false;
+			if (isCurrent()) {
+				this.step = undefined;
+				this.canCancel = false;
+			}
 		}
 	}
 
@@ -63,6 +73,7 @@ export class Install {
 
 	/** LedFx answers again: the new one, or the old one when it didn't go. */
 	isBack(): void {
+		this.#returns++;
 		this.isHandedOver = false;
 	}
 }

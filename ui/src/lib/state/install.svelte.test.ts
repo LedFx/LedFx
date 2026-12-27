@@ -39,3 +39,29 @@ test('follows a job once, however often it hears of it', async () => {
 	await install.cancel();
 	expect(calls.cancelJob).toHaveBeenCalledExactlyOnceWith('job_1');
 });
+
+test('an answer that comes after LedFx is back does not say that it is away', async () => {
+	let end = () => {};
+	calls.followInstall.mockReturnValue(new Promise<void>((done) => (end = done)));
+	const following = install.follow('job_1');
+	install.isBack();
+	end();
+	await following;
+	expect(install.isUnderWay).toBe(false);
+});
+
+test('what is heard late of a cancelled job leaves the next one alone', async () => {
+	let end: (why: Error) => void = () => {};
+	calls.followInstall.mockReturnValueOnce(new Promise((_, refuse) => (end = refuse)));
+	const first = install.follow('job_1');
+	calls.followInstall.mockImplementationOnce((_, tell) => {
+		tell({ doing: 'downloading', percent: 5 }, true);
+		return new Promise(() => {});
+	});
+	void install.follow('job_2');
+	end(new ApiError(503, 'The download broke off.'));
+	await first;
+	expect(install.step?.percent).toBe(5);
+	expect(install.canCancel).toBe(true);
+	expect(install.problem).toBeUndefined();
+});
