@@ -1,6 +1,7 @@
 // The parts of an effect that shows other lights, such as the mask of a Blender. Only this file knows
 // where a part comes from. Everybody else shows and changes it as the light that it gives.
-import type { Virtual } from './api/types';
+import type { Virtual, VirtualId } from './api/types';
+import { rowsOf } from './layout/layout';
 import { isReal } from './on-screen';
 import type { Field } from './schema/fields';
 import type { LedFx } from './state/ledfx.svelte';
@@ -18,6 +19,16 @@ export interface Part {
 export const takesLight = (field: Field) =>
 	field.kind === 'reference' && field.source === 'virtuals';
 
+/** The lights whose effect shows this one. */
+const shownIn = (ledfx: Pick<LedFx, 'virtuals' | 'effectFields'>, id: VirtualId) =>
+	ledfx.virtuals.filter(
+		({ effect }) =>
+			!!effect &&
+			ledfx
+				.effectFields(effect.type)
+				.some((each) => takesLight(each) && effect.config[each.key] === id)
+	);
+
 /** Undefined for any other setting, and as long as it names no light. */
 export function partOf(
 	ledfx: Pick<LedFx, 'virtuals' | 'virtual' | 'devicesOf' | 'effectFields'>,
@@ -27,18 +38,39 @@ export function partOf(
 ): Part | undefined {
 	const light = takesLight(field) && ledfx.virtuals.find((each) => each.id === id);
 	if (!light || light.id === of.id) return undefined;
-	const shows = ({ effect }: Virtual) =>
-		!!effect &&
-		ledfx
-			.effectFields(effect.type)
-			.some((each) => takesLight(each) && effect.config[each.key] === id);
 	return {
 		key: field.key,
 		label: field.label,
 		light,
 		hasLeds: ledfx.devicesOf(light).some(isReal),
-		alsoIn: ledfx.virtuals
-			.filter((each) => each.id !== of.id && each.id !== id && shows(each))
+		alsoIn: shownIn(ledfx, light.id)
+			.filter((each) => each.id !== of.id && each.id !== light.id)
 			.map(({ name }) => name)
 	};
+}
+
+/**
+ * Makes a light without LEDs for a setting that has none, as large as the light that shows it.
+ * LedFx knows it as a helper by its name and icon. One that a setting has left behind is used again.
+ */
+export async function makePart(
+	ledfx: Pick<LedFx, 'api' | 'virtuals' | 'effectFields'>,
+	of: Virtual,
+	{ key, madeForItIcon }: Field
+): Promise<VirtualId> {
+	const name = `${of.name}-${key}`;
+	const left = ledfx.virtuals.find(
+		(each) => each.blender_helper && each.name === name && !shownIn(ledfx, each.id).length
+	);
+	const id =
+		left?.id ??
+		(
+			await ledfx.api.addDevice('dummy', {
+				name,
+				icon_name: madeForItIcon,
+				pixel_count: of.pixel_count
+			})
+		).light!;
+	await ledfx.api.updateVirtual(id, { config: { rows: rowsOf(of) } });
+	return id;
 }

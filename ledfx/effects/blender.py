@@ -22,6 +22,14 @@ if TYPE_CHECKING:
 
 _LOGGER = logging.getLogger(__name__)
 
+# The settings that name another virtual, and the icon that the classic page gives the
+# helper it makes for each. It calls that one "<light>-mask".
+HELPER_ICONS = {
+    "mask": "mdi:guy-fawkes-mask",
+    "foreground": "mdi:star",
+    "background": "mdi:wallpaper",
+}
+
 
 class BlendVirtual:
     def __init__(
@@ -167,7 +175,8 @@ class Blender(AudioReactiveEffect):
             InForms(
                 help="The light that decides what you see: the foreground where it is "
                 "bright, the background where it is dark. Until you choose one, "
-                "this light stays dark."
+                "this light stays dark.",
+                made_for_it_icon=HELPER_ICONS["mask"],
             ),
         ] = Field(
             VirtualId(""),
@@ -177,7 +186,8 @@ class Blender(AudioReactiveEffect):
             VirtualIdSetting,
             InForms(
                 help="The light that you see where the mask is bright. Until you "
-                "choose one, this light stays dark."
+                "choose one, this light stays dark.",
+                made_for_it_icon=HELPER_ICONS["foreground"],
             ),
         ] = Field(
             VirtualId(""),
@@ -187,7 +197,8 @@ class Blender(AudioReactiveEffect):
             VirtualIdSetting,
             InForms(
                 help="The light that you see where the mask is dark. Until you "
-                "choose one, this light stays dark."
+                "choose one, this light stays dark.",
+                made_for_it_icon=HELPER_ICONS["background"],
             ),
         ] = Field(
             VirtualId(""),

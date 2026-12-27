@@ -21,6 +21,8 @@ interface FieldBase {
 	leads: boolean;
 	/** People see and type it as a percentage of this. The value itself is not in percent. */
 	percentOf?: number;
+	/** It names a light, and one can be made for it: the icon by which LedFx knows such a one. */
+	madeForItIcon?: string;
 	/** What it may change with while it runs. Whoever can make it change offers that. */
 	varies?: 'time' | 'pixel';
 }
@@ -114,6 +116,7 @@ export function parseFields(
 				restart: restart.includes(key),
 				leads: own['x-ledfx-leads'] === true,
 				percentOf: asNumber(own['x-ledfx-percent-of']),
+				madeForItIcon: asText(own['x-ledfx-made-for-it-icon']),
 				varies: variesWith(own['x-ledfx-varies']),
 				...shape
 			} as Field;

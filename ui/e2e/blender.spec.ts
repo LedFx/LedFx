@@ -239,3 +239,39 @@ test.describe('on a phone', () => {
 		await expect(row(page, 'Background')).toBeInViewport({ ratio: 1 });
 	});
 });
+
+test('makes a light for a part, as large as its own, and opens it', async ({ page, request }) => {
+	await run(request, PANEL, 'blender');
+	const known = new Set((await lights(request)).map(({ id }) => id));
+	const made = async () => (await lights(request)).filter(({ id }) => !known.has(id));
+	try {
+		await page.goto(`/#/lights/${PANEL}`);
+		const make = (part: string) =>
+			settings(page).getByRole('button', { name: `Make a light for it (${part})` });
+		expect(await faults(page)).toEqual([]);
+		await make('Mask').click();
+		await expect(page.getByRole('heading', { name: 'Mask', exact: true })).toBeFocused();
+		await page.getByRole('button', { name: 'Rainbow', exact: true }).click();
+		await expect(
+			settings(page).getByRole('heading', { name: 'Rainbow', exact: true })
+		).toBeVisible();
+		await back(page).click();
+		await expect(row(page, 'Mask')).toHaveAccessibleName('Mask, from “Panel-mask”: Rainbow Change');
+
+		const [mask, ...others] = await made();
+		expect(others).toEqual([]);
+		const panel = (await lights(request)).find(({ id }) => id === PANEL)!;
+		expect(panel.effect!.config).toMatchObject({ mask: mask!.id });
+		expect(mask).toMatchObject({ blender_helper: true, pixel_count: panel.pixel_count });
+		expect(mask!.config.rows).toBe(panel.config.rows);
+
+		// One that no light shows any more is used again.
+		await run(request, PANEL, 'blender');
+		await expect(make('Mask')).toBeVisible();
+		await make('Mask').click();
+		await expect(page.getByRole('heading', { name: 'Mask', exact: true })).toBeFocused();
+		expect((await made()).map(({ id }) => id)).toEqual([mask!.id]);
+	} finally {
+		for (const { device_id } of await made()) await request.delete(`/api/v2/devices/${device_id}`);
+	}
+});

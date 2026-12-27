@@ -3,14 +3,17 @@
 	import { untrack } from 'svelte';
 	import { ParaglideMessage } from '@inlang/paraglide-js-svelte';
 	import CopyIcon from '@lucide/svelte/icons/copy';
+	import PlusIcon from '@lucide/svelte/icons/plus';
 	import { toast } from 'svelte-sonner';
 	import { ApiError } from '$lib/api/errors';
 	import type { Effect, Virtual } from '$lib/api/types';
 	import { Button } from '$lib/components/ui/button';
 	import { rowsOf } from '$lib/layout/layout';
 	import { m } from '$lib/paraglide/messages.js';
-	import { partOf, takesLight } from '$lib/parts';
+	import { makePart, partOf, takesLight } from '$lib/parts';
 	import { href } from '$lib/router.svelte';
+	import type { Field } from '$lib/schema/fields';
+	import { attempt } from '$lib/state/attempt';
 	import { Draft } from '$lib/state/draft.svelte';
 	import { useLedFx } from '$lib/state/ledfx.svelte';
 	import CopyEffect from './copy-effect.svelte';
@@ -64,6 +67,17 @@
 		...ledfx.sources,
 		virtuals: ledfx.sources.virtuals?.filter(({ value }) => value !== light.id)
 	});
+
+	let making = $state(false);
+	/** Makes a light for a setting that has none, and opens it, as it has no effect yet. */
+	async function make(field: Field) {
+		making = true;
+		await attempt(m.effect_settings_make_failed(), async () => {
+			draft.set(field.key, await makePart(ledfx, light, field));
+			await open(field.key);
+		});
+		making = false;
+	}
 
 	/** A matrix that somebody added by hand is a strip to LedFx until its LEDs are placed. */
 	const lacksRows = $derived(
@@ -120,7 +134,19 @@
 		{#snippet wrap(field, row)}
 			{const part = $derived(partOf(ledfx, light, field, values[field.key]))}
 			{@render row()}
-			{#if part}<PartRow {part} onopen={onopen && open} />{/if}
+			{#if part}
+				<PartRow {part} onopen={onopen && open} />
+			{:else if field.madeForItIcon}
+				<Button
+					variant="outline"
+					class="justify-self-start"
+					disabled={making}
+					onclick={() => make(field)}
+				>
+					<PlusIcon />{m.effect_settings_make()}
+					<span class="sr-only">{m.effect_settings_make_for({ part: field.label })}</span>
+				</Button>
+			{/if}
 		{/snippet}
 	</SchemaForm>
 {:else}
