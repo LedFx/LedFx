@@ -11,13 +11,16 @@ to it, or every other virtual when the own virtual runs.
 
 import threading
 from collections.abc import Iterator, Sequence
+from typing import cast
 from unittest.mock import MagicMock
 
 import numpy as np
 import pytest
+from numpy.typing import NDArray
 
 from ledfx.configuration.fields import DeviceId, VirtualId
 from ledfx.configuration.models import Segment, VirtualEntry
+from ledfx.devices import SegmentPixels
 from ledfx.devices.dummy import DummyDevice
 from ledfx.effects.rainbow import RainbowEffect
 from ledfx.errors import Conflict, Invalid
@@ -136,6 +139,54 @@ def test_virtuals_side_by_side_run_together(ledfx: MagicMock) -> None:
     start(ledfx, "left")
     start(ledfx, "right")
     assert running(ledfx) == {"left", "right"}
+
+
+def test_a_frame_that_is_sent_keeps_the_pixels_of_the_others(
+    ledfx: MagicMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Two threads may draw two lights on one device. The one whose frames the device
+    sends is still sending when the other one writes its next pixels."""
+    start(ledfx, "left")
+    start(ledfx, "right")
+    device = kitchen(ledfx)
+    sends = device.priority_virtual
+    assert sends is not None
+    other, start_of_other = ("right", 25) if sends.id == "left" else ("left", 0)
+    start_of_sender = 25 - start_of_other
+    red, blue = np.full((25, 3), (255.0, 0, 0)), np.full((25, 3), (0, 0, 255.0))
+    sent: list[NDArray[np.float64]] = []
+
+    def flush(frame: NDArray[np.float64]) -> None:
+        device.update_pixels(other, [(blue, start_of_other, start_of_other + 24)])
+        sent.append(frame.copy())
+
+    monkeypatch.setattr(device, "flush", flush)
+    device.update_pixels(other, [(red, start_of_other, start_of_other + 24)])
+    device.update_pixels(sends.id, [(red, start_of_sender, start_of_sender + 24)])
+    assert (sent[0] == (255, 0, 0)).all()
+
+
+def test_all_segments_of_a_light_are_in_a_frame_or_none(ledfx: MagicMock) -> None:
+    """The device takes its frame while another thread is between two segments."""
+    start(ledfx, "left")
+    start(ledfx, "right")
+    device = kitchen(ledfx)
+    assert device.priority_virtual is not None  # it has noted that there are two
+    taken: list[NDArray[np.float64] | None] = []
+    taker = threading.Thread(target=lambda: taken.append(device._frame_to_send()))
+    blue = np.full((5, 3), (0, 0, 255.0))
+
+    def segments() -> Iterator[tuple[NDArray[np.float64], int, int]]:
+        yield blue, 0, 4
+        taker.start()
+        taker.join(0.2)
+        yield blue, 5, 9
+
+    device.update_pixels("left", cast("list[SegmentPixels]", segments()))
+    taker.join(5)
+    (frame,) = taken
+    assert frame is not None
+    assert (frame[:5] == frame[5:10]).all()
 
 
 def test_a_virtual_pauses_the_virtuals_whose_pixels_it_takes(

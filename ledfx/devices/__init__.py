@@ -371,6 +371,9 @@ class Device(BaseRegistry, Generic[OutputT]):
             None,
         )
         self._pixels = None
+        # Held while a light writes its pixels in there, and while they are copied to
+        # be sent: another thread may draw another light of this device. A leaf.
+        self._pixels_lock = threading.Lock()
         # Sent in place of _pixels while a test pattern shows (DevicePatterns).
         self._pattern: NDArray[np.float64] | None = None
         # Whether the light is let go (let_go), and whether it was in use then,
@@ -610,33 +613,34 @@ class Device(BaseRegistry, Generic[OutputT]):
             _LOGGER.warning("Cannot update pixels of inactive device %s", self.name)
             return None
 
-        # update each segment from this virtual
-        for item in data:
-            if len(item) == 2:
-                # New scatter mode: (pixels, dst_indices)
-                pixels, dst_indices = item
-                if pixels.shape[0] != 0:
-                    try:
-                        frame_buffer[dst_indices] = pixels
-                    except (IndexError, ValueError, TypeError) as e:
-                        _LOGGER.warning(
-                            "Device %s: scatter assignment failed - "
-                            "dst_indices shape: %s, "
-                            "pixels shape: %s, error: %s",
-                            self.name,
-                            np.shape(dst_indices),
-                            pixels.shape,
-                            e,
-                        )
-            else:
-                # Legacy range mode: (pixels, start, end)
-                pixels, start, end = item
-                # protect against an empty race condition
-                if pixels.shape[0] != 0 and (
-                    np.shape(pixels) == (3,)
-                    or np.shape(frame_buffer[start : end + 1]) == np.shape(pixels)
-                ):
-                    frame_buffer[start : end + 1] = pixels
+        # update each segment from this virtual, and nobody sends a part of them
+        with self._pixels_lock:
+            for item in data:
+                if len(item) == 2:
+                    # New scatter mode: (pixels, dst_indices)
+                    pixels, dst_indices = item
+                    if pixels.shape[0] != 0:
+                        try:
+                            frame_buffer[dst_indices] = pixels
+                        except (IndexError, ValueError, TypeError) as e:
+                            _LOGGER.warning(
+                                "Device %s: scatter assignment failed - "
+                                "dst_indices shape: %s, "
+                                "pixels shape: %s, error: %s",
+                                self.name,
+                                np.shape(dst_indices),
+                                pixels.shape,
+                                e,
+                            )
+                else:
+                    # Legacy range mode: (pixels, start, end)
+                    pixels, start, end = item
+                    # protect against an empty race condition
+                    if pixels.shape[0] != 0 and (
+                        np.shape(pixels) == (3,)
+                        or np.shape(frame_buffer[start : end + 1]) == np.shape(pixels)
+                    ):
+                        frame_buffer[start : end + 1] = pixels
 
         # Only the priority virtual should flush to prevent multiple virtuals
         # from fighting over the device buffer
@@ -650,7 +654,7 @@ class Device(BaseRegistry, Generic[OutputT]):
                 # Read before the frame too: a pattern that starts after this
                 # point may be missing from it.
                 pattern_in_frame = self.shows_pattern
-                frame = self.assemble_frame()
+                frame = self._frame_to_send()
                 if frame is None:  # deactivated by another thread meanwhile
                     return None
                 sent_frame = frame.copy() if copy_sent_frame else None
@@ -662,6 +666,16 @@ class Device(BaseRegistry, Generic[OutputT]):
                 "Flush skipped as %s has no priority_virtual", self.log_name
             )
         return None
+
+    def _frame_to_send(self) -> NDArray[np.float64] | None:
+        """The assembled frame, which no other light of this device changes while it
+        is sent. None while no output is wanted."""
+        registered, _ = self._priority_choice
+        if registered is None or len(registered) < 2:
+            return self.assemble_frame()
+        with self._pixels_lock:
+            frame = self.assemble_frame()
+            return None if frame is None else frame.copy()
 
     def _flush_assembled(self, frame: NDArray[np.float64], *, is_pattern: bool) -> None:
         """Send frame, or black in its place while the light shows black. A test
