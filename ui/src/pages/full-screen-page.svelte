@@ -29,9 +29,16 @@
 	/** Two quick taps with a finger happen by chance. */
 	const hasMouse = new MediaQuery('pointer: fine');
 
+	let leaving = false;
 	function leave() {
+		if (leaving) return;
+		leaving = true;
 		if (document.fullscreenElement) void document.exitFullscreen();
-		goTo({ name: 'light', id }, { replace: true });
+		if (history.state?.place > 0) {
+			history.back();
+		} else {
+			goTo({ name: 'light', id }, { replace: true });
+		}
 	}
 </script>
 

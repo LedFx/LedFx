@@ -147,7 +147,7 @@
 	function fillScreen() {
 		// An iPhone can't: there the picture fills the window.
 		document.documentElement.requestFullscreen?.().catch(() => {});
-		goTo({ name: 'full-screen', id }, { replace: true });
+		goTo({ name: 'full-screen', id });
 	}
 	const copyLink = () =>
 		copyAndTell(new URL(href({ name: 'full-screen', id }), location.href).href);
