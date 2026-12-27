@@ -586,6 +586,52 @@ def test_the_package_for_updates_is_kept_apart_from_the_release() -> None:
 
 
 @on_linux
+@pytest.mark.parametrize(
+    ("file", "runs"),
+    [
+        ("ledfx/virtuals.py", True),
+        ("ledfx/api/v2/models/virtuals.py", True),
+        ("ledfx/api/origin_policy.py", True),
+        ("ledfx/http_manager.py", True),
+        ("ledfx/effect_transition.py", True),
+        ("ledfx/effects/rainbow.py", True),
+        ("openapi/ledfx-v2.json", True),
+        ("uv.lock", True),
+        (".github/workflows/ci.yml", True),
+        ("ledfx/devices/wled.py", False),
+        ("ledfx/api/info.py", False),
+        ("tests/test_ids.py", False),
+        ("ui/src/app.css", False),
+        ("docs/index.md", False),
+    ],
+)
+def test_home_assistant_is_tried_when_it_could_notice(
+    tmp_path: Path, file: str, runs: bool
+) -> None:
+    plan = planned(tmp_path, "pull_request", "refs/pull/1/merge", "x", files=(file,))
+    assert (file, plan["home_assistant"]) == (file, str(runs).lower())
+
+
+@needs_jq
+@on_linux
+def test_home_assistant_is_tried_before_each_merge(tmp_path: Path) -> None:
+    queue = planned(tmp_path, "merge_group", "refs/heads/gh-readonly-queue/main/pr-1")
+    assert queue["home_assistant"] == "true"
+    # Not once more when nothing is new.
+    assert planned(tmp_path, "push", queue="success")["home_assistant"] == "false"
+    assert planned(tmp_path, "schedule")["home_assistant"] == "false"
+
+
+def test_a_change_in_the_integration_fails_nothing_here() -> None:
+    steps = steps_for(path(workflow("ci.yml"), "jobs", "home-assistant"))
+    others = [mapping(s["with"]) for s in steps if "repository" in str(s.get("with"))]
+    [ref] = [text(other["ref"]) for other in others]
+    assert re.fullmatch("[0-9a-f]{40}", ref)
+    [tries] = [mapping(s["env"]) for s in steps if "try-ledfx" in str(s.get("run"))]
+    assert "UV_EXCLUDE_NEWER" in tries
+
+
+@on_linux
 def test_only_the_windows_build_follows_its_own_answer() -> None:
     jobs = mapping(workflow("ci.yml")["jobs"])
     follow = {

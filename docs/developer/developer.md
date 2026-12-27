@@ -196,6 +196,24 @@ does not automerge Scalar bumps, because the bundle runs on the LedFx origin,
 and each bump adds about 1.4 MB of compressed git history (the bundle is
 4.8 MB), so bump when you need something, not weekly.
 
+## Home Assistant
+
+LedFx has [an integration for Home Assistant](https://github.com/LedFx/home-assistant-integration), which
+uses API v2. On Linux, this says whether your branch breaks it, in about a minute:
+
+```console
+$ git clone https://github.com/LedFx/home-assistant-integration ../home-assistant-integration
+$ ../home-assistant-integration/scripts/try-ledfx .
+```
+
+Home Assistant's test kit then controls lights, scenes and presets of your LedFx, starts every effect, and
+follows what changes. That LedFx runs without a network, so it reaches none of your lights, and it hears no
+microphone. With `-k preset` after it, only the tests with that word in their name run.
+
+CI does the same when a pull request changes API v2 or what lights do, and before each merge. It takes the
+newest release of the integration, so when CI fails, people's Home Assistant would too. Until the first
+release it takes one commit of its `main`.
+
 ## Other repositories
 
 - [ledfx-senders](https://github.com/LedFx/ledfx-senders) sends the packets to the lights. It is written
