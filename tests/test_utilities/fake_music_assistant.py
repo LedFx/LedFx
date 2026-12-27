@@ -13,6 +13,7 @@ from aiohttp.test_utils import TestServer
 from pydantic import JsonValue
 
 from tests.test_utilities.fake_web import png_bytes
+from tests.test_utilities.waiting import until
 
 TOKEN = "eyJhbGciOiJIUzI1NiJ9.made-up.token"
 # Where the server says it is: LedFx can't reach it there.
@@ -220,10 +221,10 @@ async def no_cover_is_fetched() -> None:
     """LedFx fetches a cover on a thread that nothing waits for, neither the end of a
     connection nor that of LedFx. Left behind by a test, it logs in a later one that
     there is no server any more: on Windows two seconds later."""
-    while True:
-        await asyncio.sleep(0.01)  # one that was asked for just now starts first
-        if all(thread.name != "CoverDownload" for thread in threading.enumerate()):
-            return
+    await asyncio.sleep(0.01)  # one that was asked for just now starts first
+    await until(
+        lambda: all(thread.name != "CoverDownload" for thread in threading.enumerate())
+    )
 
 
 class FakeMusicAssistant:
@@ -275,9 +276,11 @@ class FakeMusicAssistant:
         exc: BaseException | None,
         traceback: TracebackType | None,
     ) -> None:
+        # A cover still gets its answer. Not after the sockets are closed: LedFx
+        # would connect again, and ask for the next.
+        await no_cover_is_fetched()
         for socket in self.clients:
             await socket.close()
-        await no_cover_is_fetched()  # it still gets its answer
         await self._server.close()
 
     async def say(self, *messages: JsonValue) -> None:
