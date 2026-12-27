@@ -13,6 +13,8 @@ twice, and a run finds the commands of those that GitHub dropped.
 Usage: python3 take_an_issue.py, with GH_TOKEN, REPO (owner/name) and, from
 Actions, GITHUB_EVENT_NAME and GITHUB_EVENT_PATH. After a comment it answers the
 commands of that issue. Otherwise it reminds, frees, and answers what was missed.
+With --look it writes nothing to GitHub. It says found=true in GITHUB_OUTPUT if
+there is something to do, so a token that can write is made only then.
 """
 
 import json
@@ -30,7 +32,8 @@ from urllib.parse import quote_plus
 
 LOG = logging.getLogger("take-an-issue")
 
-BOT = "github-actions[bot]"
+# LedFx Helper, and who wrote for this script before that app came.
+BOTS = {"ledfx-helper[bot]", "github-actions[bot]"}
 LABELS = {"good first issue", "help wanted"}
 AT_MOST = 2  # issues at once for each person
 REMIND_AFTER = timedelta(days=3)
@@ -52,6 +55,10 @@ MARKER = re.compile(
     r"<!-- ledfx-take-an-issue step=(\S+) for=(\S+) asked-by=(\S+) up-to=(\d+) -->\n"
 )
 NOBODY = "-"  # the bot spoke by itself
+
+
+class SomethingToDo(Exception):
+    """A run that only looks came to the first thing it would write."""
 
 
 def gh(method: str, path: str, **fields: object) -> Any:
@@ -137,7 +144,7 @@ class Said:
 
     @classmethod
     def read(cls, comment: Comment) -> "Said | None":
-        match = MARKER.match(comment.body) if comment.login == BOT else None
+        match = MARKER.match(comment.body) if comment.login in BOTS else None
         if not match:
             return None
         step, login, asked_by, up_to = match.groups()
@@ -212,14 +219,14 @@ class History:
         return any(
             change.verb == verb
             and same(change.login, login)
-            and change.by == BOT
+            and change.by in BOTS
             and change.at >= since
             for change in self.changes
         )
 
     def changed_by_hand(self, login: str, since: datetime) -> bool:
         return any(
-            same(change.login, login) and change.by != BOT and change.at > since
+            same(change.login, login) and change.by not in BOTS and change.at > since
             for change in self.changes
         )
 
@@ -259,9 +266,10 @@ class Answer:
 class Desk:
     """Where issues are taken and given back."""
 
-    def __init__(self, repo: str, now: datetime) -> None:
+    def __init__(self, repo: str, now: datetime, *, only_look: bool = False) -> None:
         self.repo = repo
         self.now = now
+        self.only_look = only_look
         site = f"https://github.com/{repo}"
         labels = ",".join(f'"{label}"' for label in sorted(LABELS))
         self.issues_page = f"{site}/issues?q="
@@ -305,13 +313,18 @@ class Desk:
 
     # What the bot does. Nothing else here writes.
 
+    def write(self, method: str, path: str, **fields: object) -> Any:
+        if self.only_look:
+            raise SomethingToDo
+        return gh(method, path, **fields)
+
     def assign(self, number: int, login: str) -> Issue:
         path = f"repos/{self.repo}/issues/{number}/assignees"
-        return Issue.read(gh("POST", path, assignees=[login]))
+        return Issue.read(self.write("POST", path, assignees=[login]))
 
     def unassign(self, number: int, login: str) -> Issue:
         path = f"repos/{self.repo}/issues/{number}/assignees"
-        issue = Issue.read(gh("DELETE", path, assignees=[login]))
+        issue = Issue.read(self.write("DELETE", path, assignees=[login]))
         if issue.has(login):
             raise RuntimeError(f"#{number} still has its assignee")
         return issue
@@ -320,13 +333,14 @@ class Desk:
         said = Said(
             0, self.now, answer.step, answer.login, asked_by, up_to, answer.text
         )
-        gh("POST", f"repos/{self.repo}/issues/{number}/comments", body=said.body)
+        path = f"repos/{self.repo}/issues/{number}/comments"
+        self.write("POST", path, body=said.body)
 
     def note(self, said: Said, up_to: int) -> None:
         """Write into the hidden line that later commands are done with too. GitHub
         tells nobody about an edit."""
         path = f"repos/{self.repo}/issues/comments/{said.id}"
-        gh("PATCH", path, body=replace(said, up_to=up_to).body)
+        self.write("PATCH", path, body=replace(said, up_to=up_to).body)
 
     # Commands
 
@@ -518,6 +532,8 @@ class Desk:
             for number in numbers:
                 try:
                     work(number)
+                except SomethingToDo:
+                    raise
                 except Exception as error:
                     LOG.exception("#%d", number)
                     print(f"::error::#{number}: {type(error).__name__}: {error}")
@@ -554,7 +570,7 @@ class Desk:
 
     def remind_or_free_one(self, issue: Issue, history: History, login: str) -> None:
         changes = [change for change in history.changes if same(change.login, login)]
-        if not changes or changes[-1].verb != "assign" or changes[-1].by != BOT:
+        if not changes or changes[-1].verb != "assign" or changes[-1].by not in BOTS:
             return  # assigned by hand
         if self.is_maintainer(login):
             return
@@ -599,14 +615,25 @@ class Desk:
             print(f"#{issue.number}: freed")
 
 
-def main() -> int:
-    desk = Desk(os.environ["REPO"], datetime.now(UTC))
+def work(desk: Desk) -> bool:
+    """What this run is for. True when all went well."""
     if os.environ.get("GITHUB_EVENT_NAME") != "issue_comment":
-        return 0 if desk.look_after() else 1
+        return desk.look_after()
     with open(os.environ["GITHUB_EVENT_PATH"], encoding="utf-8") as file:
         event = json.load(file)
     desk.answer_commands(event["issue"]["number"], Comment.read(event["comment"]))
-    return 0
+    return True
+
+
+def main() -> int:
+    only_look = sys.argv[1:] == ["--look"]
+    desk = Desk(os.environ["REPO"], datetime.now(UTC), only_look=only_look)
+    try:
+        return 0 if work(desk) else 1
+    except SomethingToDo:
+        with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as file:
+            file.write("found=true\n")
+        return 0
 
 
 if __name__ == "__main__":
