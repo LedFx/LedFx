@@ -27,9 +27,9 @@ test('a double click fills the screen with a light, and another one leads back',
 	page.on('websocket', (socket) =>
 		socket.on('framesent', ({ payload }) => sent.push(JSON.parse(String(payload))))
 	);
-	await page.goto(`/#/lights/${PANEL}`);
+	await page.goto('/#/');
+	await page.getByRole('link', { name: 'Panel', exact: true }).click();
 	await expectAlive(page);
-	const entries = await page.evaluate(() => history.length);
 
 	await picture(page).dblclick();
 	await expect(page).toHaveURL(FULL);
@@ -47,7 +47,9 @@ test('a double click fills the screen with a light, and another one leads back',
 	await picture(page).dblclick();
 	await expect(page).toHaveURL(LIGHT);
 	await expect.poll(() => isFullScreen(page)).toBe(false);
-	expect(await page.evaluate(() => history.length)).toBe(entries);
+	// The light is in the history once.
+	await page.goBack();
+	await expect(page.getByRole('heading', { name: 'Lights', level: 1 })).toBeVisible();
 });
 
 test('the keyboard opens and leaves it, and so does the end of full screen', async ({ page }) => {
@@ -133,5 +135,19 @@ test.describe('on a phone whose browser has no full screen', () => {
 		await expect(leave(page)).toHaveCSS('opacity', '1');
 		await leave(page).tap();
 		await expect(enter(page)).toBeVisible();
+	});
+
+	test('Back leads to the light, and then to the list', async ({ page }) => {
+		await page.addInitScript(() => {
+			Reflect.deleteProperty(Element.prototype, 'requestFullscreen');
+		});
+		await page.goto('/#/');
+		await page.getByRole('link', { name: 'Shelf strip', exact: true }).tap();
+		await enter(page).tap();
+		await expect(page).toHaveURL(/full-screen/);
+		await page.goBack();
+		await expect(enter(page)).toBeVisible();
+		await page.goBack();
+		await expect(page.getByRole('heading', { name: 'Lights', level: 1 })).toBeVisible();
 	});
 });
