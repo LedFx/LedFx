@@ -46,7 +46,8 @@
 	<Button variant="ghost" size="lg" class="text-muted-foreground" href={href({ name: 'colors' })}>
 		<PaletteIcon />{m.page_colors()}
 	</Button>
-	{#if on > 0}
+	<!-- A scene keeps the helpers too. -->
+	{#if ledfx.virtuals.some(({ active }) => active)}
 		<Button variant="outline" size="lg" onclick={() => (saving = true)}>
 			{m.shared_save_scene()}
 		</Button>
