@@ -33,8 +33,7 @@ From nothing to a LedFx that runs your change. These steps were tried on a fresh
    $ cd ..
    ```
 
-   Without this step LedFx runs too, but `/` only says how to build the page. The
-   [classic page](#the-classic-page) at `/classic/` works.
+   Without this step LedFx runs too, but `/` only says how to build the page.
 
 5. Start LedFx, and open <http://localhost:8888>:
 
@@ -101,9 +100,8 @@ What runs where is in [the release docs](release_automation.md#before-merging-th
 
 ## The web page
 
-LedFx serves two web pages: the one from `ui/` at `/`, and the one before it, from `ledfx_frontend/`, at
-`/classic/`. `npm run build` in `ui/` writes the first to `ledfx/web/`, which is not in the repository.
-Build it before `docker build` or `uv build` too: they take what is there.
+LedFx serves its web page, from `ui/`, at `/`. `npm run build` in `ui/` writes it to `ledfx/web/`, which is
+not in the repository. Build it before `docker build` or `uv build` too: they take what is there.
 `pip install git+https://…` comes without it.
 
 To work on the page, run `npm run dev` in `ui/`. It starts a LedFx of its own with dummy lights, and
@@ -115,26 +113,6 @@ Two environment variables are for tests:
 - `LEDFX_TRANSLATIONS` names a folder with more languages. LedFx reads its `*.json` files beside
   [its own](translations.md) when a client first asks for a language. One that LedFx has too comes from
   that folder, but English is always LedFx's.
-
-### The classic page
-
-It comes from another repository, [LedFx-Frontend-v2](https://github.com/YeonV/LedFx-Frontend-v2), and
-`ledfx_frontend/` has it built. Change it there, with Node.js 20 or newer and
-[yarn](https://classic.yarnpkg.com/):
-
-```console
-$ git clone https://github.com/YeonV/LedFx-Frontend-v2.git
-$ cd LedFx-Frontend-v2
-$ yarn install
-$ yarn start
-```
-
-This shows the page at <http://localhost:3000>. It works with the LedFx whose address it is given, such
-as `http://localhost:8888`.
-
-The submodule `frontend/` only records the commit that `ledfx_frontend/` was built from: LedFx doesn't
-read it. Maintainers renew both with the
-[Frontend update](https://github.com/LedFx/LedFx/actions/workflows/frontend-update.yml) workflow.
 
 ## The v2 OpenAPI spec
 

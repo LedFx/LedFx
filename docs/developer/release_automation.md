@@ -17,13 +17,10 @@ check `CI passed` is then missing, and GitHub doesn't merge a draft.
 To release:
 
 1. Run the full CI on main, as described below.
-2. Look at `label` in `ledfx_frontend/BUILD_INFO.json`. If it is below the new version, the classic
-   page will offer this release as an update: raise it first, with
-   `tools/bump_frontend_version.py` or the workflow **Frontend update**.
-3. Mark the PR ready for review. That starts the full CI on its newest commit,
+2. Mark the PR ready for review. That starts the full CI on its newest commit,
    with the macOS jobs. A merge to main pushes to the PR again, and CI then
    starts again too, so hold other merges back until the release PR is merged.
-4. Once `CI passed` is green on its newest commit, and nothing else waits in the
+3. Once `CI passed` is green on its newest commit, and nothing else waits in the
    merge queue, choose **Merge when ready**. The queue tests the PR on top of
    main and merges it. release-please then makes the tag, and the tag run tests
    and builds everything again.
