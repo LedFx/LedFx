@@ -8102,21 +8102,6 @@
     },
     {
       "path": "ledfx/utils.py",
-      "name": "bad-argument-type",
-      "concise_description": "Argument `str | None` is not assignable to parameter `resolved_path` with type `str` in function `_validate_and_open_image`"
-    },
-    {
-      "path": "ledfx/utils.py",
-      "name": "bad-argument-type",
-      "concise_description": "Argument `str | None` is not assignable to parameter `resolved_path` with type `str` in function `_validate_and_open_image`"
-    },
-    {
-      "path": "ledfx/utils.py",
-      "name": "bad-argument-type",
-      "concise_description": "Argument `str | None` is not assignable to parameter `resolved_path` with type `str` in function `_validate_and_open_image`"
-    },
-    {
-      "path": "ledfx/utils.py",
       "name": "implicit-any-parameter",
       "concise_description": "`open_image` is missing an annotation for parameter `image_path`"
     },
@@ -8129,21 +8114,6 @@
       "path": "ledfx/utils.py",
       "name": "implicit-any-parameter",
       "concise_description": "`open_image` is missing an annotation for parameter `config_dir`"
-    },
-    {
-      "path": "ledfx/utils.py",
-      "name": "bad-argument-type",
-      "concise_description": "Argument `str | None` is not assignable to parameter `resolved_path` with type `str` in function `_validate_and_open_image`"
-    },
-    {
-      "path": "ledfx/utils.py",
-      "name": "bad-argument-type",
-      "concise_description": "Argument `str | None` is not assignable to parameter `resolved_path` with type `str` in function `_validate_and_open_image`"
-    },
-    {
-      "path": "ledfx/utils.py",
-      "name": "bad-argument-type",
-      "concise_description": "Argument `str | None` is not assignable to parameter `resolved_path` with type `str` in function `_validate_and_open_image`"
     },
     {
       "path": "ledfx/utils.py",
