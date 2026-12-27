@@ -23,6 +23,12 @@ No text is in it, neither an error's nor a log line's, as any of them can hold t
 
 This has a consequence for errors that are logged without an exception: a report shows only the place. Where that doesn't say enough, log them with `exc_info`, or with `stack_info=True` for the way there.
 
+## Nothing but reports
+
+Sentry's SDK can send much more than reports: each line of the log, times, counts, files. LedFx turns that off (`_reporter` in `ledfx/crash_reports.py`), and `_ReportSender` passes on nothing but reports, whatever the SDK hands to it.
+
+Before LedFx takes a new major version of the SDK, read its migration guide and look for settings that mean something else now. In version 3, the `level` that LedFx used for the log lines in a report became the level from which each line of the log is sent by itself. The tests in `tests/test_crash_reports.py` send reports to a server on your computer, and fail when a report has a new entry or something else goes out.
+
 ## Where the answer comes from
 
 - a client, through `PATCH /api/v2/config`. API v1 refuses the setting
@@ -44,8 +50,8 @@ LedFx crashes while it starts, and the report goes to Sentry: from a checkout to
 Check these in Sentry before a release that changes what is sent, and once a year. They hold for both projects.
 
 - **Where:** the address that LedFx sends to belongs to an organization in Sentry's United States region. Sentry [can't move an organization](https://docs.sentry.io/organization/data-storage-location/) to another region.
-- **How long:** Sentry keeps errors for [at most 30 days](https://docs.sentry.io/security-legal-pii/security/data-retention-periods/) on LedFx's plan, the free Developer one, and [backups](https://sentry.io/security/) of them for at most 14 days more. LedFx sends nothing but errors. If the plan has changed, correct the time here and in [Privacy](../privacy.md). A report keeps the time of the plan it came in under, so after a change to a shorter time, the pages keep the longer one until the reports from before are gone.
+- **How long:** Sentry keeps errors for [at most 90 days](https://docs.sentry.io/security-legal-pii/security/data-retention-periods/) on LedFx's plan, a sponsored one for open source, and [backups](https://sentry.io/security/) of them for at most 14 days more. LedFx sends nothing but errors. If the plan has changed, correct the time here and in [Privacy](../privacy.md). A report keeps the time of the plan it came in under, so after a change to a shorter time, the pages keep the longer one until the reports from before are gone.
 - **IP addresses:** Sentry sees the address a report comes from, as every server does. "Prevent Storing of IP Addresses" is on in Settings > Security & Privacy.
-- **Places:** Sentry can derive a place from an address [also with that switch on](https://docs.sentry.io/security-legal-pii/scrubbing/server-side-scrubbing/#geographic-information). The rule `[Remove] [Anything] from [$user.geo.**]` under Advanced Data Scrubbing removes it.
+- **Places:** Sentry can derive a place from an address [also with that switch on](https://docs.sentry.io/security-legal-pii/scrubbing/server-side-scrubbing/#geographic-information). The rule `[Remove] [Anything] from [$user.geo.**]` under Advanced Data Scrubbing removes it. It is there since 27 December 2026: most reports from before have a place.
 - **Who:** only people who work on LedFx's errors are members.
 - **What:** open a few new reports. Is there a name, an address or a path in one? Then `clean_report` lets something through.
