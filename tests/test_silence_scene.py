@@ -59,7 +59,12 @@ from ledfx.virtuals import OffBecause
 from tests.test_scenes_api_integration import V1_DELETE_ROUTES, delete_scene_through_v1
 from tests.test_utilities.fake_ledfx import fake_ledfx
 from tests.test_utilities.palette import gradient_id, saved_gradients
-from tests.test_utilities.virtuals_core import cfg, deliver_events, running_core
+from tests.test_utilities.virtuals_core import (
+    cfg,
+    deliver_events,
+    lights_shown,
+    running_core,
+)
 
 MATRIX = VirtualId("matrix")
 MIRROR = VirtualId("mirror")
@@ -1938,7 +1943,17 @@ async def test_recovery_resets_settings_naming_a_deleted_virtual(
             "matrix": {
                 "active": True,
                 "effect_type": "blender",
-                "effect_config": {"mask": "mirror", "foreground": "dj bird"},
+                "effect_config": {},
+                "effect_parts": {
+                    "mask": {
+                        "type": "another_light",
+                        "config": {"virtual_id": "mirror"},
+                    },
+                    "foreground": {
+                        "type": "another_light",
+                        "config": {"virtual_id": "dj bird"},
+                    },
+                },
             }
         },
         "playlist": {"active": False},
@@ -1952,9 +1967,9 @@ async def test_recovery_resets_settings_naming_a_deleted_virtual(
     assert await controller.recover_startup() is StartupRecoveryOutcome.RECOVERED
 
     matrix = ledfx.virtuals.get_or_raise(MATRIX)
-    settings = matrix.active_effect.config.as_dict()
     assert matrix.active_effect.type == "blender"
-    assert (settings["mask"], settings["foreground"]) == ("", "dj bird")
+    parts = matrix.active_effect.to_store().parts
+    assert lights_shown(parts) == {"mask": "", "foreground": "dj bird"}
 
 
 @pytest.mark.asyncio

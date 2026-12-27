@@ -25,9 +25,11 @@ from tests.test_utilities.device_context import context_of_core
 from tests.test_utilities.fake_ledfx import fake_ledfx
 from tests.test_utilities.virtuals_core import (
     add_virtual,
+    another_light,
     cfg,
     deliver_events,
     install_virtuals,
+    lights_shown,
     no_render,
     stop_virtuals,
 )
@@ -404,19 +406,25 @@ async def test_deleting_a_light_that_another_one_shows_takes_nothing_back(
     ledfx.config.scenes["party"] = Scene.model_validate(
         {
             "name": "party",
-            "virtuals": {"strip": {"type": "blender", "config": {"mask": OTHER}}},
+            "virtuals": {
+                "strip": {
+                    "type": "blender",
+                    "config": {},
+                    "parts": {"mask": another_light(OTHER)},
+                }
+            },
         }
     )
     await start_playlist(ledfx)
     blender = ledfx.virtuals.get_or_raise(STRIP).active_effect
-    assert blender.config.mask == OTHER
+    assert lights_shown(blender.to_store().parts) == {"mask": OTHER}
     controller = await the_music_stops(ledfx)
     assert controller.shown.lights_let_go
 
     await delete(ledfx)
     await settle()
 
-    assert blender.config.mask == ""
+    assert lights_shown(blender.to_store().parts) == {"mask": ""}
     assert controller.shown.lights_let_go
     assert not is_sent_to(ledfx)
     await sound(controller)

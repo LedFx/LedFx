@@ -12,6 +12,7 @@ from ledfx.virtuals import VirtualChanges
 from tests.test_utilities.resource_changes import resource_changes
 from tests.test_utilities.virtuals_core import (
     add_virtual,
+    another_light,
     enter_safe_mode,
     running_core,
 )
@@ -147,7 +148,13 @@ def test_a_deleted_virtual_changes_those_whose_stored_effects_named_it(
         "blend",
         "Blend",
         [],
-        effects={"blender": {"type": "blender", "config": {"mask": "mirror"}}},
+        effects={
+            "blender": {
+                "type": "blender",
+                "config": {},
+                "parts": {"mask": another_light("mirror")},
+            }
+        },
     )
     ledfx.events.fire_event.reset_mock()
     ledfx.virtuals.remove(VirtualId("mirror"))

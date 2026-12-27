@@ -472,18 +472,15 @@ async def test_safe_mode_refuses_changes_but_serves_reads(v2_client: Client) -> 
     assert (await v2_client.post(f"{BIRD}/restore-effect")).status == 204
 
 
-@pytest.mark.parametrize(
-    ("effect_type", "setting"), [("blender", "mask"), ("radial", "source_virtual")]
-)
 async def test_put_refuses_a_setting_naming_a_missing_virtual(
-    v2_client: Client, effect_type: str, setting: str
+    v2_client: Client,
 ) -> None:
     resp = await v2_client.put(
         f"{V}/{IDS.matrix}/effect",
-        json={"type": effect_type, "config": {setting: "ghost"}},
+        json={"type": "radial", "config": {"source_virtual": "ghost"}},
     )
     body = await expect_problem(resp, 422, "validation")
-    assert body["errors"][0]["loc"] == ["body", "config", setting]
+    assert body["errors"][0]["loc"] == ["body", "config", "source_virtual"]
     assert body["errors"][0]["msg"] == "No light has the id 'ghost'"
 
 
@@ -524,17 +521,17 @@ async def test_a_patch_leaves_a_stored_reference_to_nothing_alone(
 ) -> None:
     core_of(v2_client).virtuals.set_effect(
         VirtualId(IDS.matrix),
-        "blender",
-        PluginConfig.model_validate({"mask": "gone"}),
+        "radial",
+        PluginConfig.model_validate({"source_virtual": "gone"}),
     )
     effect = f"{V}/{IDS.matrix}/effect"
     resp = await v2_client.patch(effect, json={"config": {"brightness": 0.5}})
     assert resp.status == 200, await resp.text()
     config = (await resp.json())["config"]
-    assert (config["brightness"], config["mask"]) == (0.5, "gone")
-    resp = await v2_client.patch(effect, json={"config": {"mask": "gone"}})
+    assert (config["brightness"], config["source_virtual"]) == (0.5, "gone")
+    resp = await v2_client.patch(effect, json={"config": {"source_virtual": "gone"}})
     body = await expect_problem(resp, 422, "validation")
-    assert body["errors"][0]["loc"] == ["body", "config", "mask"]
+    assert body["errors"][0]["loc"] == ["body", "config", "source_virtual"]
 
 
 async def test_a_patch_is_checked_with_the_stored_settings(v2_client: Client) -> None:
@@ -553,11 +550,11 @@ async def test_a_patch_is_checked_with_the_stored_settings(v2_client: Client) ->
 async def test_put_takes_a_setting_naming_a_live_virtual(v2_client: Client) -> None:
     resp = await v2_client.put(
         f"{V}/{IDS.matrix}/effect",
-        json={"type": "blender", "config": {"mask": IDS.bird}},
+        json={"type": "radial", "config": {"source_virtual": IDS.bird}},
     )
     assert resp.status == 200, await resp.text()
     body = (await resp.json())["effect"]
-    assert body["config"]["mask"] == IDS.bird
+    assert body["config"]["source_virtual"] == IDS.bird
 
 
 async def test_a_setting_can_be_the_id_of_a_saved_gradient(v2_client: Client) -> None:

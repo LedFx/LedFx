@@ -29,6 +29,7 @@ from tests.test_utilities.fake_ledfx import fake_ledfx
 from tests.test_utilities.fake_loop import FakeLoop
 from tests.test_utilities.virtuals_core import (
     add_virtual,
+    another_light,
     cfg,
     install_virtuals,
     stop_virtuals,
@@ -516,7 +517,7 @@ def test_a_frame_that_is_being_drawn_does_not_flash(
 @pytest.mark.parametrize(
     "effect",
     [
-        {"type": "blender", "config": {"mask": STRIP}},
+        {"type": "blender", "config": {}, "parts": {"mask": another_light(STRIP)}},
         {"type": "radial", "config": {"source_virtual": STRIP}},
     ],
 )

@@ -246,13 +246,10 @@ async def test_a_part_is_chosen(v2_client: Client) -> None:
     assert entry.effect.parts["mask"].type == "gradient"
 
 
-async def test_a_part_takes_the_place_of_a_light(v2_client: Client) -> None:
-    core = core_of(v2_client)
-    core.virtuals.patch_effect(MATRIX, cfg({"mask": BIRD}))
-    await v2_client.put(MASK, json=TEXT)
-    effect = await blender(v2_client)
-    assert effect["config"]["mask"] == ""
-    assert types(effect) == ONLY_A_MASK
+async def test_no_setting_of_a_blender_names_a_light(v2_client: Client) -> None:
+    resp = await v2_client.patch(EFFECT, json={"config": {"mask": BIRD}})
+    problem = await expect_problem(resp, 422, "validation")
+    assert problem["errors"][0]["loc"] == ["body", "config", "mask"]
 
 
 async def test_a_part_changes_some_settings(v2_client: Client) -> None:

@@ -12,12 +12,18 @@ from ledfx.configuration.fields import VirtualId
 from ledfx.effects.blender import Blender
 from ledfx.effects.radial import Radial2d
 from ledfx.virtuals import Virtual, VirtualManager
-from tests.test_utilities.virtuals_core import cfg, running_core
+from tests.test_utilities.virtuals_core import another_light, cfg, running_core
 
 MATRIX = VirtualId("matrix")
 
 RED = (255, 0, 0)
 WHITE = (255, 255, 255)
+
+MIRROR_BIRD_MIRROR = {
+    "mask": another_light("mirror"),
+    "foreground": another_light("dj bird"),
+    "background": another_light("mirror"),
+}
 
 
 @pytest.fixture
@@ -53,7 +59,8 @@ def test_blender_composites_its_sources_through_the_public_lookup(
     ledfx.virtuals.set_effect(
         MATRIX,
         "blender",
-        cfg({"mask": "mirror", "foreground": "dj bird", "background": "mirror"}),
+        cfg({}),
+        parts=MIRROR_BIRD_MIRROR,
     )
     blender = ledfx.virtuals.get("matrix").active_effect
     assert isinstance(blender, Blender)
@@ -74,7 +81,8 @@ def test_a_blender_is_dark_while_a_light_has_nothing_to_show(
     ledfx.virtuals.set_effect(
         MATRIX,
         "blender",
-        cfg({"mask": "mirror", "foreground": "dj bird", "background": "mirror"}),
+        cfg({}),
+        parts=MIRROR_BIRD_MIRROR,
     )
     blender = ledfx.virtuals.get("matrix").active_effect
     assert isinstance(blender, Blender)

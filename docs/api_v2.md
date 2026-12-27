@@ -914,24 +914,26 @@ Behaviour worth knowing:
 - `blender_helper` of a virtual is true for one without LEDs that is only there for the
   Blender of another one, so a page needn't list it among the lights. When that changes, the
   websocket names the virtual, also when the change was made to the one with the Blender.
-- A Blender can run its `mask`, `foreground` and `background` itself, so it needs no other
-  virtual. Its effect has `parts` beside `type` and `config`, with all three names, each
-  `{"type", "config"}` or null. `parts` of its entry in `GET /schemas` has the names, and
+- A Blender runs its `mask`, `foreground` and `background` itself. Its effect has
+  `parts` beside `type` and `config`, with all three names, each `{"type", "config"}` or
+  null. While one is null, the Blender is dark. `parts` of its entry in
+  `GET /schemas/effect` has the name, the title and a description of each, and
   `usable_as_part` says which effects can be one. A part has no parts, no transition and
   isn't switched off by itself. Its preview has as many pixels and rows as the virtual's.
-- The effect `another_light` shows what another virtual does: `virtual_id` names it, and
-  `fit` says how its picture gets the size of this one. No virtual can run it, only a
-  Blender, so its schema isn't with those of the effects but in `GET /schemas/effect_part`. If a virtual that it is to show is gone or has
-  shown nothing yet, all of the Blender is dark. The main brightness counts once, for the
-  Blender.
-- A virtual that is chosen in the config wins over the part of that name. `PUT …/parts/mask`
-  empties that setting, so the part shows. With neither, the Blender is dark.
+- A part can also be `another_light`: it shows what another virtual does. `virtual_id`
+  names that, and `fit` says how its picture gets the size of this one. No virtual can
+  run it, so its schema isn't with those of the effects but in
+  `GET /schemas/effect_part`. If that virtual is gone or has shown nothing yet, all of the
+  Blender is dark. The main brightness counts once, for the Blender.
+- v1 has no parts. Its Blender names a virtual in each of the settings `mask`,
+  `foreground` and `background`: those of the parts `another_light`, and `""` for any
+  other. A client of v1 that sends `""` back leaves such a part as it is.
 - `PUT …/effect`, a scene's entry and a preset take `parts` too. An effect or an entry of a
   scene that is sent without them keeps those that it had, and `{}` is for none. `PATCH` of a
   preset does the same. `null` means the same as leaving them out, and for one part none. A built-in
   preset has none, and leaves those of the virtual as they are.
-- An effect setting that names a virtual (blender's `mask`, `foreground` and
-  `background`, radial's `source_virtual`) takes the id of a virtual there is,
+- An effect setting that names a virtual (`virtual_id` of `another_light`,
+  radial's `source_virtual`) takes the id of a virtual there is,
   or `""` for none. Any other id is a 422 at `body.config.<setting>`, but for
   `unknown` in `source_virtual`. Settings a request leaves out are not checked.
 - Responses show stored values even when they lie outside the bounds v2 accepts
@@ -1173,7 +1175,7 @@ off, the previews show what the effects are at. The preview of a draft has the
 draft's own colors: before the light's brightness, and not turned as the light is.
 With `part`, such as `"mask"`, `subscribe_virtual_preview` shows what a Blender runs
 itself there, before the light's brightness and whether or not the mix lets it be seen.
-There are no frames while it has no such part, or shows another virtual in its place.
+There are no frames while it has no such part.
 
 **Diagnostics** (`subscribe_virtual_diagnostics`) come about once a second while
 the virtual is drawn, for every effect, whatever its setting `diag` says. LedFx

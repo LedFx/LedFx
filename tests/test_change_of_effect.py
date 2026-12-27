@@ -15,7 +15,7 @@ from ledfx.events import EffectClearedEvent, Events, VirtualPauseEvent, is_autom
 from ledfx.transitions import Transitions
 from ledfx.virtuals import Virtual, VirtualChanges
 from tests.test_utilities.drawn_room import STRIP, DrawnRoom, Frame, drawn_room
-from tests.test_utilities.virtuals_core import add_virtual, cfg
+from tests.test_utilities.virtuals_core import add_virtual, another_light, cfg
 
 PIXELS = 8
 FRAMES = 20  # of a whole change
@@ -218,7 +218,7 @@ def test_what_others_read_from_a_light_is_the_mix(
 @pytest.mark.parametrize(
     "effect",
     [
-        {"type": "blender", "config": {"mask": STRIP}},
+        {"type": "blender", "config": {}, "parts": {"mask": another_light(STRIP)}},
         {"type": "radial", "config": {"source_virtual": STRIP}},
     ],
 )

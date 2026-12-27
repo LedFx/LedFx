@@ -194,6 +194,10 @@ def _start_a_scene(ledfx: MagicMock) -> None:
     assert ledfx.scenes.start(scene_id) == {}
 
 
+def _start_everywhere(ledfx: MagicMock) -> None:
+    ledfx.virtuals.set_effect_all("blender", cfg({}), parts=TWO)
+
+
 def _take_it_away(ledfx: MagicMock) -> None:
     ledfx.virtuals.set_part(MATRIX, "background", None)
 
@@ -206,6 +210,7 @@ CHOICES = [
     pytest.param(_apply_a_preset, types(TWO), id="a preset"),
     pytest.param(_start_a_scene, types(TWO), id="a scene"),
     pytest.param(_take_it_away, types(TWO), id="taken away"),
+    pytest.param(_start_everywhere, types(TWO), id="on all lights"),
 ]
 
 
@@ -221,6 +226,22 @@ def test_a_part_that_is_gone_makes_way_for_a_choice(
     _change_a_setting(ledfx)
     for stored in (stored_effect(ledfx), entry_of(ledfx).effects["blender"]):
         assert types(stored.parts) == chosen
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("method", ["PUT", "POST"])
+async def test_v1_leaves_a_part_that_is_gone(
+    ledfx: MagicMock, gone: EffectPart, method: str
+) -> None:
+    """It can't show the part, so its clients choose nothing by leaving that out."""
+    effects = EffectsEndpoint(ledfx)
+    _, shown = await call_v1(effects, "GET", virtual_id=MATRIX)
+    config = {**shown["effect"]["config"], "invert_mask": True}
+    body = {"type": "blender", "config": config}
+    _, answer = await call_v1(effects, method, body, virtual_id=MATRIX)
+    assert answer["status"] == "success"
+    assert stored_effect(ledfx).config["invert_mask"] is True
+    assert stored_effect(ledfx).parts["background"] == gone
 
 
 def test_a_temporary_choice_leaves_a_part_that_is_gone(

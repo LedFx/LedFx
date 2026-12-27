@@ -4497,7 +4497,7 @@ class VirtualManager:
                 except ValidationError as err:
                     raise stale_stored(err) from err
                 if effect is not None:
-                    self._give_parts(effect, self._parts_as_last(virtual, last_effect))
+                    self._give_parts(effect, self.parts_as_last(virtual, last_effect))
         # Activating takes the virtual's pixels; pausing takes none.
         pixels_to_take = virtual.segments if active else []
         try:
@@ -4606,7 +4606,7 @@ class VirtualManager:
             raise _streamed_to(virtual)
         somebody_chose = parts is not None
         if parts is None:
-            parts = self._parts_as_last(virtual, type_id)
+            parts = self.parts_as_last(virtual, type_id)
         if config is None:
             config = self._stored_config(virtual, type_id)
         effect = self._create_effect(type_id, config, parts)
@@ -4754,8 +4754,7 @@ class VirtualManager:
         self, virtual_id: VirtualId, name: str, part: EffectPart | None
     ) -> Virtual:
         """Have the running effect run part itself in the place name, from its next
-        frame on. A light that is chosen there makes way, as it would be seen in place
-        of the part. None: have no part there; a light stays.
+        frame on. None: have no part there.
 
         Raises Conflict when no effect runs, NotFound for a name it doesn't have, and
         Invalid for a part that the effect can't have or that doesn't start. Nothing
@@ -4774,8 +4773,6 @@ class VirtualManager:
             part = self._ledfx.effects.checked_part(effect.type, name, part)
         try:
             now = self._put_part(virtual, effect, name, part)
-            if part is not None and effect.light_for(name):
-                now = self._change_settings(virtual, now, {name: ""})
         except (ValueError, RuntimeError) as err:
             raise Invalid(told_in(err), loc=("body",)) from err
         now.chosen_places = {*now.chosen_places, name}
@@ -4924,11 +4921,10 @@ class VirtualManager:
         except ValidationError as err:
             raise RefusedSetting(err.errors()[0]) from err
 
-    def _parts_as_last(
-        self, virtual: Virtual, type_id: str
-    ) -> Mapping[str, EffectPart]:
+    def parts_as_last(self, virtual: Virtual, type_id: str) -> Mapping[str, EffectPart]:
         """Those that the type has on virtual, or had last, without any that can't be
         used now."""
+        assert_loop_thread(self._ledfx.loop)
         running = virtual.running_effect
         if running is not None and running.type == type_id:
             return running.to_store().parts
@@ -5569,11 +5565,12 @@ class VirtualManager:
         config: PluginConfig | None,
         virtual_ids: Sequence[VirtualId] | None = None,
         *,
+        parts: Mapping[str, EffectPart] | None = None,
         fallback: float | None = None,
     ) -> SetEffectAllResult:
         """Start one effect on every virtual, or on those listed (config None:
-        the defaults; otherwise already validated by the type's model). Each keeps the
-        parts that the type had there last.
+        the defaults; otherwise already validated by the type's model). Without parts,
+        each keeps those that the type had there last.
 
         Raises Invalid for an unregistered type and NotFound for an unknown id,
         both before any virtual changes. A repeated id is applied once. With a
@@ -5589,6 +5586,8 @@ class VirtualManager:
         self._ensure_type(type_id)
         if config is None:
             config = self._defaults(type_id)
+        if parts is not None:
+            parts = self._ledfx.effects.checked_parts(type_id, parts)
         applied = blocked = failed = 0
         for virtual_id in ids:
             virtual = self._virtuals[virtual_id]
@@ -5600,10 +5599,14 @@ class VirtualManager:
                 blocked += 1
                 continue
             try:
-                parts = self._parts_as_last(virtual, type_id)
-                self._start_effect(
-                    virtual, self._create_effect(type_id, config, parts), fallback
+                effect = self._create_effect(
+                    type_id,
+                    config,
+                    self.parts_as_last(virtual, type_id) if parts is None else parts,
                 )
+                if parts is not None:
+                    effect.chosen_places = effect.PARTS
+                self._start_effect(virtual, effect, fallback)
                 applied += 1
             except EffectRejected as err:
                 _LOGGER.warning(
@@ -6283,10 +6286,10 @@ def _apply_to_running_effects(
 
 def _lights_mixed_by(blender: EffectEntry) -> set[object]:
     """The ids of the lights that a stored Blender shows."""
-    shown = {blender.config.get(name) for name in HELPER_ICONS}
-    parts = blender.parts.values()
-    return shown | {
-        p.config.get("virtual_id") for p in parts if p.type == ANOTHER_LIGHT
+    return {
+        part.config.get("virtual_id")
+        for part in blender.parts.values()
+        if part.type == ANOTHER_LIGHT
     }
 
 

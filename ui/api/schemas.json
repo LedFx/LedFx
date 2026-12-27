@@ -1063,72 +1063,6 @@
             }
           ]
         },
-        "mask_stretch": {
-          "title": "Fit of the mask",
-          "description": "What to do when the light it comes from has more or fewer LEDs or rows than this one.",
-          "type": "string",
-          "default": "2d full",
-          "enum": [
-            "2d full",
-            "2d tile"
-          ],
-          "x-ledfx-labels": {
-            "2d full": "Stretched to fit",
-            "2d tile": "Repeated as tiles"
-          }
-        },
-        "background_stretch": {
-          "title": "Fit of the background",
-          "description": "What to do when the light it comes from has more or fewer LEDs or rows than this one.",
-          "type": "string",
-          "default": "2d full",
-          "enum": [
-            "2d full",
-            "2d tile"
-          ],
-          "x-ledfx-labels": {
-            "2d full": "Stretched to fit",
-            "2d tile": "Repeated as tiles"
-          }
-        },
-        "foreground_stretch": {
-          "title": "Fit of the foreground",
-          "description": "What to do when the light it comes from has more or fewer LEDs or rows than this one.",
-          "type": "string",
-          "default": "2d full",
-          "enum": [
-            "2d full",
-            "2d tile"
-          ],
-          "x-ledfx-labels": {
-            "2d full": "Stretched to fit",
-            "2d tile": "Repeated as tiles"
-          }
-        },
-        "mask": {
-          "title": "Mask",
-          "description": "The light that decides what you see: the foreground where it is bright, the background where it is dark. Until you choose one, this light stays dark.",
-          "type": "string",
-          "default": "",
-          "x-ledfx-enum-source": "virtuals",
-          "x-ledfx-made-for-it-icon": "mdi:guy-fawkes-mask"
-        },
-        "foreground": {
-          "title": "Foreground",
-          "description": "The light that you see where the mask is bright. Until you choose one, this light stays dark.",
-          "type": "string",
-          "default": "",
-          "x-ledfx-enum-source": "virtuals",
-          "x-ledfx-made-for-it-icon": "mdi:star"
-        },
-        "background": {
-          "title": "Background",
-          "description": "The light that you see where the mask is dark. Until you choose one, this light stays dark.",
-          "type": "string",
-          "default": "",
-          "x-ledfx-enum-source": "virtuals",
-          "x-ledfx-made-for-it-icon": "mdi:wallpaper"
-        },
         "invert_mask": {
           "title": "Invert the mask",
           "description": "You see the foreground where the mask is dark, and the background where it is bright.",
@@ -1137,7 +1071,7 @@
         },
         "mask_cutoff": {
           "title": "Cut-off of the mask",
-          "description": "At 100% the two lights mix by how bright the mask is. Below that each place shows one of them, and the lower it is, the brighter the mask has to be for the foreground.",
+          "description": "At 100% the two mix by how bright the mask is. Below that each place shows one of them, and the lower it is, the brighter the mask has to be for the foreground.",
           "type": "number",
           "default": 1.0,
           "minimum": 0.01,
@@ -1150,7 +1084,7 @@
     "kind": "effect",
     "type": "blender",
     "name": "Blender",
-    "summary": "Mixes what two other lights show, by the brightness of a third, and follows the music only as they do.",
+    "summary": "Mixes two effects by the brightness of a third, and follows the music only as they do.",
     "search_words": [
       "mask",
       "overlay",
@@ -1162,16 +1096,25 @@
     "uses_melbank_range": false,
     "uses_rows": true,
     "parts": [
-      "mask",
-      "foreground",
-      "background"
+      {
+        "key": "mask",
+        "title": "Mask",
+        "description": "It decides what you see: the foreground where it is bright, the background where it is dark. Until you choose something for it, this light stays dark."
+      },
+      {
+        "key": "foreground",
+        "title": "Foreground",
+        "description": "What you see where the mask is bright. Until you choose something for it, this light stays dark."
+      },
+      {
+        "key": "background",
+        "title": "Background",
+        "description": "What you see where the mask is dark. Until you choose something for it, this light stays dark."
+      }
     ],
     "usable_as_part": false,
     "advanced": [
-      "diag",
-      "mask_stretch",
-      "background_stretch",
-      "foreground_stretch"
+      "diag"
     ],
     "hidden": [
       "background_color",

@@ -1,9 +1,9 @@
-"""Effects that an effect runs itself, in place of what other lights show: its parts.
+"""Effects that an effect runs itself: its parts.
 
-A Blender mixes three pictures. Each comes from another light, or from a part: an
-effect as any other, but without a light of its own. It runs on the light of the
-effect that has it, so it has that light's size, rows, rotation, frequency range
-and frame rate, and it is drawn in the same frame.
+A Blender mixes three pictures. Each comes from a part: an effect as any other, but
+without a light of its own. It runs on the light of the effect that has it, so it has
+that light's size, rows, rotation, frequency range and frame rate, and it is drawn in
+the same frame. One, "Another light", takes what another light shows.
 """
 
 import logging
@@ -14,7 +14,6 @@ import numpy as np
 from PIL import Image
 from typing_extensions import override
 
-from ledfx.configuration.fields import VirtualId
 from ledfx.configuration.plugin import PluginConfig
 from ledfx.drawing import Drawn
 from ledfx.effects import Effect
@@ -35,8 +34,8 @@ class EffectWithParts(Effect):
 
     It listens to no sound itself: its parts do.
 
-    A part runs only while it is seen: while this effect runs, and the setting of the
-    same name names no light. Its lock is taken after this effect's, never before.
+    A part runs while this effect does. Its lock is taken after this effect's, never
+    before.
 
     Derive from it directly: Effect.activate calls on_activate, which starts the parts,
     of the direct bases only."""
@@ -53,7 +52,6 @@ class EffectWithParts(Effect):
     @property
     @override
     def parts(self) -> Mapping[str, Effect]:
-        """Also those that don't run, as a light is chosen in their place."""
         return self._parts
 
     def put_part(self, name: str, part: Effect | None, timeout: float = -1) -> bool:
@@ -70,7 +68,7 @@ class EffectWithParts(Effect):
         if not self.lock.acquire(timeout=timeout):
             return False
         try:
-            if part is not None and self._virtual is not None and self._is_seen(name):
+            if part is not None and self._virtual is not None:
                 try:
                     part.activate(self._virtual)
                 except Exception:
@@ -93,13 +91,13 @@ class EffectWithParts(Effect):
 
     def on_activate(self, pixel_count: int) -> None:
         assert self._virtual is not None
-        self._run_those_seen(self._virtual)
+        self._start_parts(self._virtual)
 
     @override
     def config_updated(self, config: PluginConfig) -> None:
         super().config_updated(config)
         if self._virtual is not None:
-            self._run_those_seen(self._virtual)
+            self._start_parts(self._virtual)
 
     @override
     def deactivate(self) -> None:
@@ -126,23 +124,11 @@ class EffectWithParts(Effect):
             if isinstance(part, Twod):
                 part.set_init()
 
-    def light_for(self, name: str) -> VirtualId:
-        """The light that is chosen in the place of a part. Empty for none."""
-        return getattr(self.config, name)
-
-    def _is_seen(self, name: str) -> bool:
-        """Whether a part of this name is, as no light is chosen in its place."""
-        return not self.light_for(name)
-
-    def _run_those_seen(self, light: "Virtual") -> None:
-        """Start and stop the parts that a change has brought into sight, or out of it.
-        One that doesn't start is black. The caller holds self.lock."""
+    def _start_parts(self, light: "Virtual") -> None:
+        """Start those that don't run. One that doesn't start is black, and each change
+        of a setting tries it again. The caller holds self.lock."""
         for name, part in self._parts.items():
-            if not self._is_seen(name):
-                if part.is_active:
-                    self._stop(name, part)
-                    self._shown = {k: v for k, v in self._shown.items() if k != name}
-            elif not part.is_active:
+            if not part.is_active:
                 try:
                     part.activate(light)
                     self._failed_with.pop(name, None)

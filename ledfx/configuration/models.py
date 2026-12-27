@@ -824,7 +824,7 @@ class EffectPart(LedFxModel):
     config: dict[str, object] = {}
 
 
-# By the setting in whose place each is. Not written when there are none.
+# By the name that the effect has for each. Not written when there are none.
 EffectParts = Annotated[dict[str, EffectPart], Field(exclude_if=operator.not_)]
 
 

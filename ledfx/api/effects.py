@@ -7,11 +7,17 @@ from aiohttp import web
 from pydantic import ValidationError
 
 from ledfx.api import RestEndpoint
+from ledfx.api.v1_blender import checked_in_v1, config_in_v1, taken_from_v1
 from ledfx.api.v1_compat import v1_color
 from ledfx.api.virtual_effects import process_fallback
 from ledfx.color import resolve_gradient
 from ledfx.configuration.fields import VirtualId
-from ledfx.configuration.models import ApplyConfigResult, GlobalEffectUpdate
+from ledfx.configuration.models import (
+    ApplyConfigResult,
+    EffectPart,
+    GlobalEffectUpdate,
+)
+from ledfx.configuration.plugin import PluginConfig
 from ledfx.errors import Invalid, ensure_writable
 from ledfx.old_effect_types import current_effect_type
 
@@ -54,7 +60,7 @@ class EffectsEndpoint(RestEndpoint):
             if effect is not None:
                 response["effects"][virtual.id] = {
                     "effect_type": effect.type,
-                    "effect_config": effect.config,
+                    "effect_config": config_in_v1(effect),
                 }
         return await self.bare_request_success(response)
 
@@ -251,13 +257,11 @@ class EffectsEndpoint(RestEndpoint):
             )
             known = [v for v in ids if virtuals.get(v) is not None]
             skipped = len(ids) - len(known)
-            config = None
+            config, parts = None, dict[str, EffectPart]()
             # v1-compat: check the config up front; a bad one is counted, below.
             if self._ledfx.effects.knows(type_id) and effect_config is not None:
                 try:
-                    config = self._ledfx.effects.validate_plain_config(
-                        type_id, effect_config
-                    )
+                    checked = checked_in_v1(self._ledfx.effects, type_id, effect_config)
                 except ValidationError:
                     # v1-compat: a bad config is one failure per virtual that
                     # would have run it, not an error.
@@ -270,8 +274,10 @@ class EffectsEndpoint(RestEndpoint):
                     return await self._applied_effect(
                         effect_type, applied, skipped, blocked, failed
                     )
+                settings, parts = taken_from_v1(type_id, checked.as_dict(), {})
+                config = PluginConfig.model_validate(settings)
             applied, blocked, failed = virtuals.set_effect_all(
-                type_id, config, known, fallback=fallback
+                type_id, config, known, parts=parts or None, fallback=fallback
             )
         except Invalid as err:
             return await self.invalid_request(err.detail)

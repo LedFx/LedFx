@@ -39,6 +39,7 @@ from ledfx.api.v2.models.now_playing import (
     NowPlayingTrackTextUpdate,
 )
 from ledfx.api.v2.models.plugins import PluginKind, plugin_variant
+from ledfx.api.v2.models.schema_texts import with_texts
 from ledfx.api.v2.models.schemas import (
     ConfigSchema,
     DeviceSchema,
@@ -78,6 +79,7 @@ from ledfx.configuration.schema import (
 from ledfx.devices import Device
 from ledfx.effects import FLASHING_NOTE, Effect
 from ledfx.effects.audio import AudioReactiveEffect
+from ledfx.effects.blender import Blender
 from ledfx.effects.scan_multi import ScanMultiAudioEffect
 from ledfx.effects.texter2d import Texter2d
 from ledfx.integrations import Integration
@@ -286,8 +288,9 @@ def _with_what_is_not_told_required(type_id: str, schema: dict[str, object]) -> 
 
 
 async def test_every_schema_says_what_v1_says(v2_client: Client) -> None:
-    """But for MQTT's topic (test_mqtt_needs_a_topic), and hubs, audio servers, now
-    playing and what is only a part of an effect, which v1 has no schemas for. A keyword that SchemaNode doesn't have is a
+    """But for MQTT's topic (test_mqtt_needs_a_topic), the Blender, which has settings in
+    place of parts there, and what v1 has no schemas for: parts, hubs, audio servers and
+    now playing. A keyword that SchemaNode doesn't have is a
     500 here: add it."""
     v1 = build_schemas()
     listed = [
@@ -303,6 +306,8 @@ async def test_every_schema_says_what_v1_says(v2_client: Client) -> None:
         ("config", section): export_schema(model, api="v2")
         for section, model in CONFIG_SECTIONS.items()
     }
+    listed = [item for item in listed if item["type"] != "blender"]
+    del expected["effect", "blender"]
     assert [(item["kind"], item["type"]) for item in listed] == list(expected)
     mqtt = as_dict(json.loads(json.dumps(expected["integration", "mqtt"])))
     [listed_mqtt] = [item["schema"] for item in listed if item["type"] == "mqtt"]
@@ -493,45 +498,44 @@ async def test_a_kind_and_a_type_are_parts_of_the_whole_list(
         assert await response.json() == item
 
 
-@pytest.mark.parametrize(
-    ("effect", "setting"),
-    [
-        ("radial", "source_virtual"),
-        ("blender", "mask"),
-        ("blender", "foreground"),
-        ("blender", "background"),
-    ],
-)
-async def test_an_effect_that_needs_another_light_says_it_is_dark_without_it(
-    v2_client: Client, effect: str, setting: str
+async def test_what_leaves_the_light_dark_says_so(v2_client: Client) -> None:
+    schema = as_dict((await _get_one(v2_client, "effect/radial"))["schema"])
+    source = as_dict(as_dict(schema["properties"])["source_virtual"])
+    parts = as_list((await _get_one(v2_client, "effect/blender"))["parts"])
+    assert [as_dict(part)["key"] for part in parts] == list(Blender.PARTS)
+    for shown in (source, *map(as_dict, parts)):
+        assert "this light stays dark" in str(shown["description"])
+
+
+async def test_the_parts_of_an_effect_come_in_another_language(
+    v2_client: Client,
 ) -> None:
-    schema = as_dict((await _get_one(v2_client, f"effect/{effect}"))["schema"])
-    help_text = as_dict(as_dict(schema["properties"])[setting])["description"]
-    assert "this light stays dark" in str(help_text)
+    schema = EffectSchema.of("blender", Blender)
+    said = with_texts(schema, lambda keys, text: f"{keys[0]}: {text}")
+    assert isinstance(said, EffectSchema)
+    mask, before = said.parts[0], schema.parts[0]
+    assert (mask.key, mask.title) == ("mask", f"schemas_mask_title: {before.title}")
+    assert mask.description == f"schemas_mask_help: {before.description}"
 
 
 async def test_an_effect_says_what_its_form_shows(v2_client: Client) -> None:
     effects = {e["type"]: e for e in await _get(v2_client, f"{SCHEMAS}/effect")}
-    blender = {k: v for k, v in effects["blender"].items() if k != "schema"}
+    blender = {
+        k: v for k, v in effects["blender"].items() if k not in ("schema", "parts")
+    }
     assert blender == {
         "kind": "effect",
         "type": "blender",
         "name": "Blender",
-        "summary": "Mixes what two other lights show, by the brightness of a third, "
-        "and follows the music only as they do.",
+        "summary": "Mixes two effects by the brightness of a third, and follows the "
+        "music only as they do.",
         "search_words": ["mask", "overlay", "layers", "combine"],
         "category": "Matrix",
         "category_name": "Matrix",
         "uses_melbank_range": False,
         "uses_rows": True,
-        "parts": ["mask", "foreground", "background"],
         "usable_as_part": False,
-        "advanced": [
-            "diag",
-            "mask_stretch",
-            "background_stretch",
-            "foreground_stretch",
-        ],
+        "advanced": ["diag"],
         # "advanced" is the UI's own state, not a setting.
         "hidden": ["background_color", "background_brightness", "blur", "advanced"],
     }

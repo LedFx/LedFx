@@ -168,13 +168,13 @@ async def test_set_effect_refuses_a_setting_naming_a_missing_virtual(
     resp = await v2_client.post(
         f"{V}/set-effect",
         json={
-            "type": "blender",
-            "config": {"mask": "ghost"},
+            "type": "radial",
+            "config": {"source_virtual": "ghost"},
             "virtual_ids": [IDS.matrix],
         },
     )
     body = await expect_problem(resp, 422, "validation")
-    assert body["errors"][0]["loc"] == ["body", "config", "mask"]
+    assert body["errors"][0]["loc"] == ["body", "config", "source_virtual"]
     assert _running(v2_client, IDS.matrix) == ""
 
 

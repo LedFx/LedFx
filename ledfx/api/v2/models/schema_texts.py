@@ -11,10 +11,12 @@ from ledfx.api.v2.models.effect_node_types import EffectNodeTypes
 from ledfx.api.v2.models.effects import EffectRecipe
 from ledfx.api.v2.models.schemas import (
     DialWords,
+    PartSchema,
     SettingsSchema,
     category_in_english,
 )
 from ledfx.configuration.fields import X_CHOICE_HELP, X_LABELS
+from ledfx.configuration.jsonshape import as_dict
 from ledfx.translations import ENGLISH, OF_A_SCHEMA, Translations
 
 # Gives the text to show. Its arguments: the keys that the text can have in the
@@ -36,7 +38,15 @@ def with_texts(schema: SettingsSchema, say: Say) -> SettingsSchema:
         form["category_name"] = category_name(schema.category, say)
     if not schema.origin.is_ledfx:
         return schema.model_copy(update=form)
+    if schema.kind == "effect":
+        form["parts"] = [_part_with_texts(part, of_type, say) for part in schema.parts]
     return schema.model_copy(update={**_own_texts(schema, of_type, texts, say), **form})
+
+
+def _part_with_texts(part: PartSchema, of_type: str, say: Say) -> PartSchema:
+    """It has its texts under the same keys as a setting."""
+    said = _setting(part.key, part.model_dump(exclude={"key"}), (of_type,), say)
+    return PartSchema.model_validate({"key": part.key, **as_dict(said)})
 
 
 def category_name(category: str, say: Say) -> str:

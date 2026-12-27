@@ -5,6 +5,7 @@ from aiohttp import web
 
 from ledfx.api import RestEndpoint
 from ledfx.api.presets import v1_category, v1_presets
+from ledfx.api.v1_blender import config_in_v1
 from ledfx.configuration.fields import VirtualId
 from ledfx.configuration.models import Preset
 from ledfx.configuration.presets import (
@@ -136,7 +137,7 @@ class VirtualPresetsEndpoint(RestEndpoint):
 
         effect = virtual.active_effect
         effect_response = {}
-        effect_response["config"] = effect.config
+        effect_response["config"] = config_in_v1(effect)
         effect_response["name"] = effect.name
         effect_response["type"] = effect.type
 
@@ -161,7 +162,8 @@ class VirtualPresetsEndpoint(RestEndpoint):
             return await self.invalid_request(f"Virtual with ID {virtual_id} not found")
 
         vid = VirtualId(virtual_id)
-        _, running_config = self._ledfx.virtuals.running_effect(vid)
+        self._ledfx.virtuals.running_effect(vid)  # refuses if there is none
+        saved_config = config_in_v1(virtual.active_effect)
 
         try:
             data = await request.json()
@@ -179,7 +181,7 @@ class VirtualPresetsEndpoint(RestEndpoint):
             "preset": {
                 "id": preset_id,
                 "name": preset_name,
-                "config": running_config,
+                "config": saved_config,
             },
         }
         return await self.bare_request_success(response)

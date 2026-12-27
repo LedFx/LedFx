@@ -24,7 +24,7 @@ from ledfx.configuration.fields import (
     get_enum_source,
     register_enum_source,
 )
-from ledfx.configuration.models import Venue, VirtualEntry
+from ledfx.configuration.models import EffectPart, Venue, VirtualEntry
 from ledfx.configuration.plugin import PluginConfig
 from ledfx.devices import Device, MatrixShape
 from ledfx.drafts import Drafts
@@ -374,6 +374,18 @@ def running_core(
 def cfg(values: Mapping[str, object]) -> PluginConfig:
     """Effect settings as the manager takes them."""
     return PluginConfig.model_validate(values)
+
+
+def another_light(virtual_id: str, **settings: object) -> EffectPart:
+    """A part of a Blender that shows this light."""
+    config = {"virtual_id": virtual_id, **settings}
+    return EffectPart(type="another_light", config=config)
+
+
+def lights_shown(parts: Mapping[str, EffectPart]) -> dict[str, object]:
+    """The light that each of the parts shows, which are all "Another light"."""
+    assert {part.type for part in parts.values()} <= {"another_light"}
+    return {name: part.config["virtual_id"] for name, part in parts.items()}
 
 
 def entry_ids(ledfx: MagicMock) -> list[str]:
