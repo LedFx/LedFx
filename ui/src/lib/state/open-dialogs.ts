@@ -1,4 +1,4 @@
-// The dialogs that are open, the one on top last.
+// The dialogs, menus and pickers that are open, the one on top last.
 const dialogs: (() => void)[] = [];
 
 /** Returns what takes it off the list, once it has closed. */
