@@ -107,22 +107,21 @@ that it needs. For a release the App needs these:
 | Metadata | Read (automatic) | |
 
 What strangers can start acts as a second App, `ledfx-helper` (LedFx Helper): the answers to `/assign`
-and the reminders on issues. It can read and write Issues and Pull requests, nothing else, and is
-installed on `LedFx/LedFx` alone. So nobody gets near code or tags through a comment.
+and the reminders on issues. It can read and write Issues and Pull requests, nothing else. It is
+installed on all repositories of the organization. Each token that these workflows make is for
+`LedFx/LedFx` alone.
 
 The job `publish-release` also gives its workflow token `id-token: write`, for signing and for
 PyPI, and `packages: write`, for GHCR.
 
 These are secrets of the organization:
 
-- `AUTOMATION_APP_CLIENT_ID` and `AUTOMATION_APP_PRIVATE_KEY`, the App's
+- `AUTOMATION_APP_CLIENT_ID` and `AUTOMATION_APP_PRIVATE_KEY`, those of `ledfx-automation`
+- `HELPER_APP_CLIENT_ID` and `HELPER_APP_PRIVATE_KEY`, those of `ledfx-helper`
 - `DISCORD_ANNOUNCEMENTS_WEBHOOK` and `DISCORD_RELEASETHREAD_WEBHOOK`. The second has to be the
   webhook of a forum or media channel. Both have to be on the same Discord server, as the
   announcement links to the thread (`<#thread-id>`)
 - `SHAUNS_OPENROUTER_KEY`, for the summary. Without it the announcement has a fixed text
-
-`HELPER_APP_CLIENT_ID` and `HELPER_APP_PRIVATE_KEY`, those of LedFx Helper, are in the repository's
-secrets.
 
 The repository variable `OPENROUTER_MODEL` chooses another model than `openrouter/auto`.
 Docker Hub's login, `DOCKERHUB_USERNAME` and `DOCKERHUB_TOKEN`, is in the repository's secrets.
