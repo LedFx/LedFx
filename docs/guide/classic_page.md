@@ -22,7 +22,7 @@ Only the classic page has:
 
 LedFx Cloud is an experiment of YeonV, who made the classic page. You log in with GitHub, and can
 save presets, playlists and configs on YeonV's server. The LedFx project doesn't run that server, and
-can't get anything back from it. On 27 December 2026 it didn't answer.
+can't get anything back from it. On 27 December 2026 it was out of order.
 
 - **Don't upload your config there.** It goes with the passwords and keys of your devices and
   services, such as an MQTT broker, and whoever runs the server can read them. A preset has only
