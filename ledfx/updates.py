@@ -10,6 +10,7 @@ import threading
 import time
 from collections.abc import Callable
 from contextlib import suppress
+from dataclasses import dataclass
 from datetime import UTC
 from functools import partial
 from http.client import HTTPException
@@ -147,6 +148,14 @@ class _CheckedList(NamedTuple):
     version: str
     package: SignedPackage | None
     refused: Told | None
+
+
+@dataclass
+class _Look:
+    number: int
+    # Somebody waits for the answer, so it counts without a yes too. A person can join
+    # a look that a client began by itself.
+    asked_by_user: bool
 
 
 def is_release() -> bool:
@@ -315,8 +324,8 @@ class Updates:
         # _looks_by_itself, as of the last change of the setting.
         self._was_on = self._looks_by_itself
         self._turned_on = asyncio.Event()
-        # The look that clients wait for, with its number.
-        self._looking: tuple[int, asyncio.Future[UpdateCheck]] | None = None
+        # The look that clients wait for.
+        self._looking: tuple[_Look, asyncio.Future[UpdateCheck]] | None = None
 
     @property
     def _looks_by_itself(self) -> bool:
@@ -365,32 +374,37 @@ class Updates:
         """Look now, and remember what came of it. Somebody who asks for it, as in the
         tray menu, gets an answer without a yes in check_for_updates too. Blocks:
         never on the loop. The signed list of a newer release is checked beside it."""
-        return self._look(self._begin_look(), asked_by_user=asked_by_user)
+        return self._look(self._begin_look(asked_by_user))
 
-    def _begin_look(self) -> int:
+    def _begin_look(self, asked_by_user: bool) -> _Look:
         with self._lock:
             self._looks_begun += 1
-            return self._looks_begun
+            return _Look(self._looks_begun, asked_by_user)
 
-    def _look(self, number: int, *, asked_by_user: bool = False) -> UpdateCheck:
-        check = self._ask(number, asked_by_user=asked_by_user)
-        # Not if somebody turned it off while LedFx looked by itself.
-        is_wanted = asked_by_user or self._looks_by_itself
-        if is_wanted and check.status == "available" and check.latest is not None:
+    def _is_wanted(self, look: _Look) -> bool:
+        """Not if somebody turned it off while LedFx looked by itself."""
+        return look.asked_by_user or self._looks_by_itself
+
+    def _look(self, look: _Look) -> UpdateCheck:
+        check = self._ask(look)
+        if (
+            check.status == "available"
+            and check.latest is not None
+            and self._is_wanted(look)
+        ):
             self._check_list_of(check.latest.version)
         return check
 
-    def _ask(self, number: int, *, asked_by_user: bool) -> UpdateCheck:
+    def _ask(self, look: _Look) -> UpdateCheck:
         offline = self._ledfx.offline_mode
-        turned_on = asked_by_user or self._looks_by_itself
+        turned_on = self._is_wanted(look)
         if why_not_to_look(offline=offline, turned_on=turned_on) is None:
             fresh = self._fresh_answer()
             if fresh is not None:
                 return fresh
         check = check_for_update(offline=offline, turned_on=turned_on)
-        # Not if somebody turned it off while LedFx looked by itself.
-        if asked_by_user or self._looks_by_itself:
-            self._remember(number, check)
+        if self._is_wanted(look):
+            self._remember(look.number, check)
         return check
 
     async def look_for_client(
@@ -410,24 +424,28 @@ class Updates:
         if why_not is not None:
             return UpdateCheck(why_not, None)
         if self._looking is None or self._looking[1].done():
-            number = self._begin_look()
-            look = partial(self._look, number, asked_by_user=True)
+            look = self._begin_look(asked_by_user)
             self._looking = (
-                number,
+                look,
                 start_on_a_daemon_thread(
-                    asyncio.get_running_loop(), look, "update check"
+                    asyncio.get_running_loop(),
+                    partial(self._look, look),
+                    "update check",
                 ),
             )
-        number, looking = self._looking
+        look, looking = self._looking
+        if asked_by_user:
+            look.asked_by_user = True
         try:
             async with asyncio.timeout(longest):
                 return await asyncio.shield(looking)
         except TimeoutError:
             _LOGGER.warning("Unable to get update information: no answer in time")
-            if self._looking is not None and self._looking[0] == number:
+            if self._looking is not None and self._looking[0] is look:
                 self._looking = None  # the next client doesn't wait for this one
             failed = UpdateCheck("check_failed", None)
-            self._remember(number, failed)
+            if self._is_wanted(look):
+                self._remember(look.number, failed)
             return failed
 
     def why_not_to_install(self) -> Told | None:

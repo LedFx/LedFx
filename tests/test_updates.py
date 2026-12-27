@@ -414,6 +414,63 @@ async def test_as_an_app_of_home_assistant_ledfx_never_looks_by_itself(
     assert found.status == what_ledfx_knows.known().status == "available"
 
 
+class SlowGitHub:
+    """Answers once it may."""
+
+    def __init__(self, github: GitHub) -> None:
+        self.github = github
+        self.asked = threading.Event()
+        self.may_answer = threading.Event()
+
+    def __call__(self) -> Release:
+        self.asked.set()
+        assert self.may_answer.wait(5)
+        return self.github()
+
+
+@pytest.fixture
+def slow_github(
+    github: GitHub, monkeypatch: pytest.MonkeyPatch
+) -> Iterator[SlowGitHub]:
+    slow = SlowGitHub(github)
+    monkeypatch.setattr(updates, "_latest_release", slow)
+    yield slow
+    slow.may_answer.set()
+
+
+@pytest.mark.parametrize("in_time", [True, False])
+async def test_a_look_that_a_client_began_itself_counts_no_more_once_it_is_turned_off(
+    ledfx: MagicMock,
+    slow_github: SlowGitHub,
+    monkeypatch: pytest.MonkeyPatch,
+    in_time: bool,
+) -> None:
+    monkeypatch.setattr(updates, "LONGEST_CHECK_SECONDS", 5 if in_time else 0.05)
+    looking = asyncio.create_task(ledfx.updates.look_for_client(asked_by_user=False))
+    await asyncio.to_thread(slow_github.asked.wait, 5)
+    ledfx.config.check_for_updates = False
+    ledfx.updates.setting_changed()
+    if in_time:
+        slow_github.may_answer.set()
+    await looking
+    assert ledfx.updates.known().status == "turned_off"
+
+
+async def test_a_person_who_joins_such_a_look_gets_the_answer(
+    ledfx: MagicMock, slow_github: SlowGitHub
+) -> None:
+    of_client = asyncio.create_task(ledfx.updates.look_for_client(asked_by_user=False))
+    await asyncio.to_thread(slow_github.asked.wait, 5)
+    of_person = asyncio.create_task(ledfx.updates.look_for_client(asked_by_user=True))
+    await asyncio.sleep(0)
+    ledfx.config.check_for_updates = False
+    ledfx.updates.setting_changed()
+    slow_github.may_answer.set()
+    assert (await of_person).status == (await of_client).status == "available"
+    assert ledfx.updates.known().status == "available"
+    assert slow_github.github.asked == 1
+
+
 async def test_a_build_that_is_no_release_says_so_first(
     ledfx: MagicMock, monkeypatch: pytest.MonkeyPatch
 ) -> None:
