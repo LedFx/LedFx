@@ -158,12 +158,15 @@ is the reason.
 An older LedFx can't use all that a newer one saves. Without these steps, some of your lights stay
 dark. You lose what you changed since the update.
 
-1. Stop LedFx, and install the older version.
+1. Stop LedFx, and install the older version. On Windows, to go back to 2.2.1 or older, first uninstall
+   LedFx in Windows' settings, under **Apps**, or you have both. With the zip, delete its folder instead,
+   unless you keep your settings in it. Otherwise your settings stay.
 2. In [LedFx's folder](#where-ledfx-keeps-its-files), look for a file that starts with
    `config_backup_VERSION`. If there is none, the update didn't change the format: leave
    `config.json` as it is, and go to step 5.
 3. Give `config.json` another name, to keep it.
-4. Copy the newest `config_backup_VERSION` file, and name the copy `config.json`.
+4. Each `config_backup_VERSION` file has its day in its name. Look for the day on which you first started the
+   newer version. If there is none, take the last one before it. Copy it, and name the copy `config.json`.
 5. Start LedFx.
 
 If you use Home Assistant, delete LedFx's lights there. The old LedFx adds its own again.
@@ -213,6 +216,9 @@ If you start LedFx with `-c`, it uses the folder that you name there.
 | `config_backup_….json` | [Copies](#copies-that-ledfx-makes) of it |
 | `ledfx.log` | What LedFx did. Older ones end in `.1` to `.5` |
 | `assets` | [Pictures](../settings/asset_workflow.md) that you added |
+
+On Windows, the program itself is in `%LocalAppData%\LedFx` if you used the setup. An update replaces what is
+in there, so keep nothing of your own in it.
 
 :::{warning}
 Don't delete the folder to start over. Your pictures go with it, and so does LedFx itself if you installed it

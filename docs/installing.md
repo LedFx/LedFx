@@ -27,8 +27,7 @@ Do you want to try what isn't released yet? Take the [Docker image](#docker) `ed
 4.  LedFx has no window. It is an icon beside the clock, perhaps behind the small arrow there.
     Right-click it and choose **Open**: LedFx's page opens in your browser.
 
-Later, start LedFx from the Start menu or with its icon on the desktop. To update it, do the same
-with the new release. Your settings stay, and so does **Start on login**.
+Later, start LedFx from the Start menu or with its icon on the desktop.
 
 The setup installs LedFx for you, in `%LocalAppData%\LedFx`, and needs no administrator. Others who use
 the computer run the setup themselves. To remove LedFx, uninstall it in Windows' settings under
@@ -42,6 +41,26 @@ LedFx can find your lights.
 
 Would you rather not install anything? The file that ends in `win-x64.zip` only has to be unzipped.
 Then open `LedFx.exe` in its folder.
+
+### Update LedFx on Windows
+
+LedFx's page says under **Lights** when there is a newer version, if you let LedFx look for one. You can
+also press **Check for updates** under **About**. Then:
+
+1.  Press **Update…** under **Lights**, or **What’s new** under **About**, and then **Update now**. Or
+    right-click LedFx's icon beside the clock, and choose **Update to …**.
+2.  LedFx gets the new version, checks that it comes from us, and starts again. Your lights are dark for
+    about ten seconds.
+
+LedFx never updates by itself. Your settings stay, and so does **Start on login**.
+
+- **A setup installed your LedFx before 3.0.0, or the update doesn't work?** Get the new setup and run it. It
+  takes the place of the LedFx that you have.
+- **You have a release candidate,** such as 3.0.0rc1? It finds the next one too, and then 3.0.0.
+- **You use the zip?** Quit LedFx, unzip the new one, and open its `LedFx.exe`. Then delete the folder of the
+  old one, unless you keep your settings in it.
+- **You want the older version back?** See
+  [Go back to an older LedFx](troubleshoot/trouble.md#go-back-to-an-older-ledfx).
 
 ### When Windows blocks or removes LedFx
 
