@@ -358,7 +358,7 @@ wheels = [
 
 [[package]]
 name = "audio-hotplug"
-version = "0.3.0"
+version = "0.4.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "comtypes", marker = "sys_platform == 'win32'" },
@@ -367,9 +367,9 @@ dependencies = [
     { name = "pyudev", marker = "sys_platform == 'linux'" },
     { name = "typing-extensions" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/70/e8/df1815be353fc611b2f0e7863435eda1d47004c463020c4725092b6b49d4/audio_hotplug-0.3.0.tar.gz", hash = "sha256:f86e31fcd819d4f06ac3cc4f6336639124f4ee1059ea54ceedbd3392a3c3e991", size = 16434, upload-time = "2026-12-24T04:42:25.333Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/c9/5b/8deb5fa289ca10dab5f528c8980546aa265bfd927f3bb95a8c313a3d3b6a/audio_hotplug-0.4.0.tar.gz", hash = "sha256:1796c03211a31b5e7bf77369fe0a6aadcadf571a6b60b68229cada70fe6afc79", size = 16421, upload-time = "2026-12-27T09:10:21.575Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/f1/06/7e6d4542c072bb783e292bcd7c2524a9df5dd7baf046e10dda15d00c67b5/audio_hotplug-0.3.0-py3-none-any.whl", hash = "sha256:03eaa58c84e433a2ac0545a44e18aff77bdef51d550fa43b194be5809ee18141", size = 19226, upload-time = "2026-12-24T04:42:24.02Z" },
+    { url = "https://files.pythonhosted.org/packages/1b/86/b57e8ecc9b48f0a43246c16f3e0e74be2f1d210681c2c455c3dc5f525efa/audio_hotplug-0.4.0-py3-none-any.whl", hash = "sha256:c26d18ce8d9642122e337634e73534cfe70e8509a5953aee23486edca96d11a8", size = 19226, upload-time = "2026-12-27T09:10:20.595Z" },
 ]
 
 [[package]]
@@ -1617,7 +1617,7 @@ requires-dist = [
     { name = "aiohttp", specifier = ">=3.14.1,<4.0.0" },
     { name = "aiosendspin", marker = "python_full_version >= '3.12'", specifier = ">=14.0.0,<14.1.0" },
     { name = "aubio-ledfx", specifier = ">=1.0.0" },
-    { name = "audio-hotplug", specifier = ">=0.3.0" },
+    { name = "audio-hotplug", specifier = ">=0.4.0" },
     { name = "certifi", specifier = ">=2023.11.17" },
     { name = "cffi", specifier = ">=0.16.0" },
     { name = "cryptography", specifier = ">=40.0.0" },
