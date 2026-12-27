@@ -169,6 +169,9 @@ and with many lights that costs more than the drawing.
   half a second, and frames begin 4 ms late or more, its costliest light goes to
   late work too, if it takes 4 ms or longer. It is tried on the first thread again
   like any late work. Many small lights stay: they are quickest on one thread.
+- **A frame takes an effect's first step itself** if it comes before it: the
+  effect has nothing to show until then, and the light would be black. The step
+  that was planned then only says when the next one is due.
 - **There is only one thread for late work.** With a second one large lights gained
   little, as many effects hold Python's interpreter lock while they draw, and the
   small lights and the sound lost by it.
