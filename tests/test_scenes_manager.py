@@ -653,6 +653,18 @@ def test_the_log_names_the_scene_and_the_virtual(
     assert "gone" in refused
 
 
+def test_a_scene_that_is_gone_is_no_fault_of_ledfx(
+    scenes: SceneManager, caplog: pytest.LogCaptureFixture
+) -> None:
+    """A client can ask for any scene: an error would send a crash report."""
+    with caplog.at_level(logging.WARNING, logger="ledfx.scenes"):
+        assert not scenes.activate("ghost")
+        assert not scenes.deactivate("ghost")
+    assert [(r.levelno, r.getMessage()) for r in caplog.records] == [
+        (logging.WARNING, "No scene found with id: ghost")
+    ] * 2
+
+
 def test_the_log_shows_only_the_id_of_what_is_gone(
     ledfx: MagicMock, scenes: SceneManager, tmp_path: Path
 ) -> None:

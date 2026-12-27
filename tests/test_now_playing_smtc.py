@@ -211,11 +211,21 @@ class TestSMTCInitialize:
             await provider._initialize()
         assert provider._manager is None
 
-    async def test_request_async_failure(self, provider, monkeypatch):
-        """If request_async raises, manager stays None."""
+    async def test_request_async_failure(
+        self,
+        provider: SMTCNowPlayingProvider,
+        monkeypatch: pytest.MonkeyPatch,
+        caplog: pytest.LogCaptureFixture,
+    ) -> None:
+        """If request_async raises, manager stays None. Some Windows have no
+        media controls, which is no fault of LedFx: an error would send a crash
+        report."""
         _inject_winrt_modules(monkeypatch, fail_request=True)
         await provider._initialize()
         assert provider._manager is None
+        [record] = caplog.records
+        assert record.levelno == logging.WARNING
+        assert "request failed" in record.getMessage()
 
     async def test_subscribes_to_session_changed(self, provider, monkeypatch):
         """After successful init, manager and token are stored."""
