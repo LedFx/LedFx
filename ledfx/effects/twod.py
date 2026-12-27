@@ -75,6 +75,7 @@ class Twod(AudioReactiveEffect):
     def __init__(self, ledfx, config):
         super().__init__(ledfx, config)
         self.last_dump = self.config.dump
+        self._last_picture: Image.Image | None = None
 
     def on_activate(self, pixel_count):
         self.current_pixel = 0
@@ -212,11 +213,16 @@ class Twod(AudioReactiveEffect):
         )
 
     def get_matrix(self, brightness=True):
-        with self.lock:
-            result = self.matrix.copy()
-            if brightness and self.brightness != 1.0:
-                result = ImageEnhance.Brightness(result).enhance(self.brightness)
-            return result
+        """A copy of the last picture that is complete, or None before the first. Safe
+        from any thread. It doesn't wait for a frame that is drawn now, which may take
+        long or hang."""
+        picture = self._last_picture  # once: the next frame has another one
+        if picture is None:
+            return None
+        result = picture.copy()
+        if brightness and self.brightness != 1.0:
+            result = ImageEnhance.Brightness(result).enhance(self.brightness)
+        return result
 
     def draw(self):
         # this should be implemented in the child class
@@ -227,13 +233,6 @@ class Twod(AudioReactiveEffect):
     def render(self):
         if self.init:
             self.do_once()
-
-        # Close old matrix before creating new one to prevent memory leak
-        if hasattr(self, "matrix") and self.matrix:
-            try:
-                self.matrix.close()
-            except Exception:  # noqa: BLE001, S110
-                pass
 
         if self.bg_color_use and self.background_mode == "overwrite":
             self.matrix = Image.new(
@@ -246,5 +245,7 @@ class Twod(AudioReactiveEffect):
 
         self.draw()
         self.image_to_pixels()
+        # Not closed: another light may be copying it. It goes with its last user.
+        self._last_picture = self.matrix
 
         self.try_dump()

@@ -11,7 +11,7 @@ from pydantic import Field
 from ledfx.configuration.fields import InForms, OneOf, VirtualId, VirtualIdSetting
 from ledfx.configuration.plugin import TypedConfig
 from ledfx.effects import Effect
-from ledfx.effects.twod import image_of
+from ledfx.effects.twod import Twod, image_of
 
 if TYPE_CHECKING:
     from ledfx.virtuals import Virtual
@@ -25,8 +25,10 @@ def picture_of(light: "Virtual") -> Image.Image | None:
     # Taken once, as the light can get another effect at any time.
     effect = light.active_effect
     is_plain = light.draft is None and not light.is_recolored
-    if is_plain and effect is not None and hasattr(effect, "matrix"):
-        return effect.get_matrix()
+    if is_plain and isinstance(effect, Twod):
+        picture = effect.get_matrix()
+        if picture is not None:
+            return picture
     frame = light.undimmed_frame
     return None if frame is None else _on_leds_of(light, frame)
 
