@@ -10,6 +10,7 @@ from ledfx.configuration.plugin import TypedConfig
 from ledfx.effects import Effect
 from ledfx.effects.gradient import GradientEffect
 from ledfx.effects.lows_clock import LowsClock
+from ledfx.effects.math import mod_1
 
 """
 # Example plots of the wavefunctions
@@ -121,7 +122,7 @@ class HSVEffect(GradientEffect):
         assert gradient is not None
 
         # Convert hues to gradient indexes using pre-allocated buffer
-        np.mod(h, 1, out=h)
+        mod_1(h, out=h)
         np.multiply(h, gradient.shape[1] - 1, out=h)
         np.floor(h, out=h)
         self._h_indices[:] = h.astype(int, copy=False)
@@ -243,7 +244,7 @@ class HSVEffect(GradientEffect):
         under-represented
         We will let the user decide if they want to use it via an option for HSV effects.
         """
-        np.mod(hue, 1, out=hue)
+        mod_1(hue, out=hue)
         np.subtract(hue, 0.5, out=hue)
         np.divide(hue, 2, out=hue)
         self.array_sin(hue)

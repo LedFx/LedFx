@@ -12,7 +12,7 @@ from ledfx.effects import Effect
 from ledfx.effects.blade_power_plus import BladePowerPlus
 from ledfx.effects.gradient import GradientEffect
 from ledfx.effects.hsv_effect import HSVEffect
-from ledfx.effects.math import sawtooth, triangle, volume_of_parts
+from ledfx.effects.math import mod_1, sawtooth, triangle, volume_of_parts
 from ledfx.effects.soap2d import Soap2D
 from tests.test_utilities.fake_ledfx import fake_ledfx
 
@@ -44,6 +44,34 @@ def test_triangle_preserves_waveform_and_dtype(dtype: type[np.floating]):
             actual = triangle(points)
         assert actual.dtype == expected.dtype
         np.testing.assert_array_equal(actual, expected)
+
+
+@pytest.mark.parametrize("dtype", [np.float16, np.float32, np.float64])
+def test_mod_1_is_that_of_numpy_to_the_last_bit(dtype: type[np.floating]):
+    limits = np.finfo(dtype)
+    whole = np.arange(-300, 300, dtype=dtype)
+    values = np.concatenate(
+        [
+            np.random.default_rng(42).uniform(-100, 100, 4096).astype(dtype),
+            whole,
+            np.nextafter(whole, dtype(np.inf)),
+            np.nextafter(whole, dtype(-np.inf)),
+            # Those just below 0 are so near to 1 that they become 1.
+            np.array([-0.0, -limits.tiny, -limits.eps / 8, limits.tiny], dtype=dtype),
+            np.array([limits.max, limits.min, np.inf, -np.inf, np.nan], dtype=dtype),
+        ]
+    )
+    with np.errstate(invalid="ignore"):
+        expected = np.mod(values, 1)
+        actual = mod_1(values)
+        in_place = values.copy()
+        mod_1(in_place, out=in_place)
+    assert actual.dtype == dtype
+    assert 1 in actual
+    for result in (actual, in_place):
+        np.testing.assert_array_equal(result, expected)
+        # assert_array_equal takes -0.0 for 0.0.
+        assert not np.signbit(result[np.isfinite(result)]).any()
 
 
 @pytest.mark.parametrize("loudest", [False, True])

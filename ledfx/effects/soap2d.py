@@ -12,6 +12,7 @@ from ledfx.configuration.plugin import TypedConfig
 from ledfx.effects import USUAL_FRAME_RATE
 from ledfx.effects.audio import FrequencyRange
 from ledfx.effects.gradient import GradientEffect
+from ledfx.effects.math import mod_1
 from ledfx.effects.twod import Twod
 
 _LOGGER = logging.getLogger(__name__)
@@ -363,7 +364,7 @@ class Soap2D(Twod, GradientEffect):
         self._noise = self._noise * smooth + new_field * (1.0 - smooth)
 
         # palette wrap like WLED (~3x) to use more of the gradient
-        pal_idx = np.mod((1.0 - self._noise) * 3.0, 1.0)
+        pal_idx = mod_1((1.0 - self._noise) * 3.0)
         palette_rgb = self.get_gradient_color_vectorized2d(pal_idx).astype(np.float32)
 
         # seed persistent pixels once from palette so motion has history

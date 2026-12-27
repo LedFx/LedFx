@@ -11,6 +11,14 @@ def _normalized_linspace(size):
     return np.linspace(0, 1, size)
 
 
+def mod_1(
+    values: NDArray[np.floating], out: NDArray[np.floating] | None = None
+) -> NDArray[np.floating]:
+    """np.mod(values, 1), the same to the last bit but much faster: numpy divides one
+    value after the other, and rounds and subtracts several at once."""
+    return np.subtract(values, np.floor(values), out=out)
+
+
 def interpolate_pixels(pixels, new_length):
     """Resizes a pixel array by linearly interpolating the values"""
     if len(pixels) == new_length:

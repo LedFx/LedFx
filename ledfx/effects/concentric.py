@@ -8,6 +8,7 @@ from ledfx.configuration.fields import HIDDEN, CoercedFloat, InForms
 from ledfx.configuration.plugin import TypedConfig
 from ledfx.effects.audio import FrequencyRange
 from ledfx.effects.gradient import GradientEffect
+from ledfx.effects.math import mod_1
 from ledfx.effects.twod import Twod
 
 
@@ -143,9 +144,7 @@ class Concentric(Twod, GradientEffect):
         # Wave expansion
         self.offset += (self.power + self.idle_speed) * self.passed
         self.offset %= 1.0
-        color_points = (
-            self.dist + (self.offset if self.invert else -self.offset)
-        ) % 1.0
+        color_points = mod_1(self.dist + (self.offset if self.invert else -self.offset))
 
         # Get colors from the gradient and reshape to the matrix dimensions
         pixels = self.get_gradient_rgb2d(color_points)
