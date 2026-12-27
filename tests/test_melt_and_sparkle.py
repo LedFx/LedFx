@@ -5,7 +5,7 @@ import numpy as np
 import pytest
 
 from ledfx.effects import USUAL_FRAME_RATE, smooth
-from ledfx.effects.melt_and_sparkle import MeltSparkle
+from ledfx.effects.melt_and_sparkle import MeltSparkle, _to_the_power
 from tests.test_utilities.fake_ledfx import fake_ledfx
 
 FRAME = 1 / USUAL_FRAME_RATE
@@ -47,6 +47,12 @@ class PlainFormulas:
             self.strobes * (1 - config.strobe_decay_rate), config.strobe_blur
         )
         return shown
+
+
+@pytest.mark.parametrize("power", [0.0, 0.003, 1.0, 7.5, 30.0])
+def test_a_power_by_log_and_exp_is_numpys(power: float) -> None:
+    values = np.array([0.0, 1e-30, 1e-16, 0.001, 0.5, 0.999, 1.0])
+    np.testing.assert_allclose(_to_the_power(values, power), values**power, atol=1e-6)
 
 
 @pytest.mark.parametrize("leds", [1, 2, 5, 60, 256, 5000])
