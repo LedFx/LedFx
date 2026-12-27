@@ -4326,16 +4326,6 @@
       "concise_description": "Class member `PixelsEffect.effect_loop` overrides a member in a parent class but is missing an `@override` decorator"
     },
     {
-      "path": "ledfx/effects/pixels.py",
-      "name": "unsupported-operation",
-      "concise_description": "Cannot set item in `None`"
-    },
-    {
-      "path": "ledfx/effects/pixels.py",
-      "name": "unsupported-operation",
-      "concise_description": "Cannot set item in `None`"
-    },
-    {
       "path": "ledfx/effects/plasma2d.py",
       "name": "implicit-any-parameter",
       "concise_description": "`__init__` is missing an annotation for parameter `ledfx`"

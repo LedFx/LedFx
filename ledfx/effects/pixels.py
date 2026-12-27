@@ -95,15 +95,19 @@ class PixelsEffect(TemporalEffect):
         cycle_time = pass_time % self.config.step_period
 
         if cycle_time < self.last_cycle_time:
+            # A new array: a frame may take the one from before at any time.
             if self.current_pixel == 0 or not self.config.build_up:
-                self.pixels[0 : self.pixel_count] = 0  # get_pixels adds the background
+                pixels = np.zeros_like(self.pixels)  # get_pixels adds the background
+            else:
+                pixels = np.array(self.pixels, dtype=float)
 
-            self.pixels[
+            pixels[
                 self.current_pixel : min(
                     self.current_pixel + self.config.pixels,
                     self.pixel_count,
                 )
             ] = self.pixel_color
+            self.pixels = pixels
 
             self.current_pixel += self.config.pixels
 
