@@ -28,6 +28,7 @@ from ledfx.configuration.fields import (
 from ledfx.configuration.models import EffectEntry, EffectPart
 from ledfx.configuration.plugin import PluginConfig, TypedConfig
 from ledfx.effects.settings import BackgroundColor, Blur
+from ledfx.effects.utils.blur import blur
 from ledfx.effects.utils.logsec_helper import LogSecHelper
 from ledfx.errors import Invalid, told_by, unknown_type
 from ledfx.events import EffectUpdatedEvent
@@ -287,15 +288,7 @@ class OutputFilters:
         if self.blur != 0.0 and len(pixels) > 3:
             kernel = _gaussian_kernel1d(self.blur, 0, len(pixels))
 
-            # Blur the R,G,B portions of the pixel array
-            # Lots of attempts at vectorisation/performance improvements here
-            # This appears to be optimal from a readability/performance point of view
-            # TODO: If we ever move to RGBW pixel arrays, uncomment the last line to operate on the W portion
-
-            pixels[:, 0] = np.convolve(pixels[:, 0], kernel, mode="same")  # R
-            pixels[:, 1] = np.convolve(pixels[:, 1], kernel, mode="same")  # G
-            pixels[:, 2] = np.convolve(pixels[:, 2], kernel, mode="same")  # B
-            # pixels[:, 3] = np.convolve(pixels[:, 3], kernel, mode="same") # W
+            blur(pixels, kernel)
         return pixels
 
 
