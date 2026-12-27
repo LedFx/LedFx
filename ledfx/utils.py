@@ -1751,7 +1751,7 @@ def _open_picture(
                 _LOGGER.warning("Path is not a file: %s", url_for_log(image_path))
             else:
                 _LOGGER.warning(
-                    "Image path validation failed: %s", url_for_log(image_path)
+                    "Image path validation failed: %s: %s", url_for_log(image_path), e
                 )
         return None
     except LedFxError:  # from image_from_url, which logged it
