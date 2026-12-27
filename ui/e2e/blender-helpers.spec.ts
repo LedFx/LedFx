@@ -1,4 +1,4 @@
-// The lights that the classic page makes for a Blender: its mask, foreground and background.
+// The lights that the page of LedFx 2 makes for a Blender: its mask, foreground and background.
 import { faults } from './fixtures/faults';
 import { expect, read, test } from './fixtures/ledfx';
 

@@ -66,7 +66,7 @@ test('the server that plays is chosen and plays on when the one before it is rem
 	await ledfx.call('DELETE', `/api/v2/sendspin-servers/${first.id}`);
 	await expect(page.getByRole('radio', { name: 'First' })).toBeHidden();
 	await expect(page.getByRole('radio', { name: 'Second' })).toBeChecked();
-	// What the classic page and Home Assistant go by: a number, which is another one now.
+	// What the page of LedFx 2 and Home Assistant go by: a number, which is another one now.
 	const { active_device_index, devices } = await ledfx.call('GET', '/api/audio/devices');
 	expect(devices[active_device_index]).toMatch(/second$/i);
 	await page.waitForTimeout(3000);

@@ -389,7 +389,7 @@ BLENDER = {"type": "blender", "config": {"mask": "first"}}
 def with_matrix(
     effect: Mapping[str, object] | None = None,
 ) -> tuple[MagicMock, MQTT_HASS, MagicMock]:
-    """As connected(), but "First" is on a dummy device, as the classic page makes
+    """As connected(), but "First" is on a dummy device, as the page of LedFx 2 makes
     helpers, and there is a second virtual with this stored effect."""
     core, integration, client = connected("homeassistant")
     core.devices.get("strip").type = "dummy"
@@ -486,7 +486,7 @@ async def test_a_light_that_mixes_itself_stays() -> None:
 
 
 @pytest.mark.usefixtures("no_wait_for_helpers")
-async def test_a_helper_of_the_classic_page_has_no_light_without_a_blender() -> None:
+async def test_a_helper_of_ledfx_2s_page_has_no_light_without_a_blender() -> None:
     core, integration, client = with_matrix()
     helper = VirtualConfig(name="Matrix-mask", icon_name="mdi:guy-fawkes-mask")
     core.virtuals.set_config(FIRST, helper)

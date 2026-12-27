@@ -26,7 +26,7 @@ class FindDevicesEndpoint(RestEndpoint):
         except JSONDecodeError:
             return await self.json_decode_error()
 
-        # The classic page sends its icons with every search.
+        # The page of LedFx 2 sends its icons with every search.
         name_to_icon = data.get("name_to_icon")
 
         if name_to_icon is None:

@@ -283,7 +283,7 @@ async def test_a_change_keeps_what_v2_does_not_show(v2_client: Client) -> None:
 async def test_tags_are_a_list(
     v2_client: Client, stored: str | None, shown: list[str]
 ) -> None:
-    """v1 and the classic page have them in one text, with commas."""
+    """v1 and the page of LedFx 2 have them in one text, with commas."""
     _stored(v2_client, PARTY).scene_tags = stored
     assert (await _get(v2_client, PARTY))["tags"] == shown
 
@@ -347,7 +347,7 @@ async def test_a_tag_that_the_list_cannot_hold_is_refused(
 async def test_the_image_is_a_picture_or_null(
     v2_client: Client, stored: str, shown: str | None
 ) -> None:
-    """The classic page can also show an icon, and writes a picture as image:…"""
+    """The page of LedFx 2 can also show an icon, and writes a picture as image:…"""
     _stored(v2_client, PARTY).scene_image = stored
     assert (await _get(v2_client, PARTY))["image"] == shown
 
@@ -373,7 +373,7 @@ async def test_an_image_that_api_v1_took_stays_when_something_else_changes(
     assert _stored(v2_client, PARTY).scene_image == stored
 
 
-async def test_an_image_is_stored_as_the_classic_page_reads_it(
+async def test_an_image_is_stored_as_ledfx_2s_page_reads_it(
     v2_client: Client,
 ) -> None:
     for image, stored in (

@@ -58,7 +58,7 @@ MIN_THUMBNAIL_SIZE = 16
 MAX_THUMBNAIL_SIZE = 512
 
 
-# The image of a scene or a playlist without a picture: an icon of the classic page.
+# The image of a scene or a playlist without a picture: an icon of the page of LedFx 2.
 _NO_PICTURE = "Wallpaper"
 
 
@@ -69,7 +69,7 @@ def is_url(src: str) -> bool:
 
 def picture_of(image: str | None) -> str | None:
     """The src of the picture that a scene or a playlist has as its image. None for
-    the name of an icon, which only the classic page has.
+    the name of an icon, which only the page of LedFx 2 has.
 
     That page writes "image:file:///" before a path, and docs/apis/scenes.md has
     "image: "."""
@@ -86,7 +86,7 @@ def picture_of(image: str | None) -> str | None:
 
 
 def image_of(picture: str | None) -> str:
-    """How that picture is stored: as the classic page shows it too."""
+    """How that picture is stored: as the page of LedFx 2 shows it too."""
     return _NO_PICTURE if picture is None else f"image:{picture}"
 
 

@@ -18,7 +18,7 @@ from tests.test_utilities.fake_loop import FakeLoop
 from tests.test_utilities.virtuals_core import add_virtual, cfg, running_core
 
 RELEASE_2_2_1 = Path(__file__).parent / "configs" / "release_2_2_1.json"
-# As the classic page has them, from 2.1.0 on.
+# As the page of LedFx 2 has them, from 2.1.0 on.
 ICONS = {
     "mask": "mdi:guy-fawkes-mask",
     "foreground": "mdi:star",
@@ -47,7 +47,7 @@ def add_light(
 
 
 @pytest.mark.parametrize(("role", "icon"), ICONS.items())
-def test_a_helper_of_the_classic_page_needs_no_blender(
+def test_a_helper_of_ledfx_2s_page_needs_no_blender(
     ledfx: MagicMock, role: str, icon: str
 ) -> None:
     add_light(ledfx, f"TV-{role}", icon, ON_DUMMY)
