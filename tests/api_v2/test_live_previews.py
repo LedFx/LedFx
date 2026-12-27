@@ -319,4 +319,13 @@ async def test_a_draft_shows_without_a_light_until_it_ends(
 
     drafts.end(draft.id)
     assert not v2_ledfx.preview_sampler.wants_draft(draft.id)
-    assert await live.ask("close", 7)
+    # The thread that draws can hand in a last frame late.
+    late = np.full((400, 3), (0.0, 0.0, 255.0))
+    v2_ledfx.preview_sampler.submit(PreviewKind.DRAFT, draft.id, late, 20)
+    # What it drew before may have been on its way when the draft ended.
+    await live.send("nonsense", 8)
+    while (message := await live.socket.receive(timeout=5)).type is WSMsgType.BINARY:
+        assert message.data[HEADER.size :] == rgb
+    assert message.type is WSMsgType.TEXT, message
+    await asyncio.sleep(0.1)  # it would draw six more
+    assert await live.ask("close", 7) == {"type": "ok", "id": 7, "fps": None}
