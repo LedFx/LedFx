@@ -151,6 +151,11 @@ LOOK_AT_FRAMES_S = 0.02
 # How long the drawing thread waits before it tries a frame again whose
 # virtual's lock the loop holds: it never waits for the lock.
 LOCK_RETRY_S = 0.001
+# A frame that begins late takes at most this much off the pause before the next, so
+# that a light keeps its frame rate although each sleep ends a little late. Making up
+# for more would give lights that wait for each other unequal shares, and devices
+# two frames at once.
+MADE_UP_AT_MOST_S = 0.001
 # How long after its time the last frame of a transition may come.
 LAST_FRAME_WITHIN_S = 0.25
 
@@ -464,6 +469,8 @@ class Virtual:
     _last_render_error = float("-inf")
     # Its frames on the drawing thread, made at the first activate.
     _frames: Drawn | None = None
+    # When its next frame is due (time.perf_counter). Only draw_frame uses it.
+    _frame_due = float("-inf")
     # Frames in a row that raised (_frame_failed).
     _failed_frames = 0
     # The last frame that was shown. Not a copy: nothing writes to it any more,
@@ -1784,9 +1791,15 @@ class Virtual:
             if self.lock is not lock:
                 call_on_loop(self._ledfx.loop, self._left_frame_ended, lock)
 
-        # adjust for the frame assemble time, min allowed sleep 1 ms
-        run_time = time.perf_counter() - start_time
-        return max(0.001, fps_to_sleep_interval(self.refresh_rate) - run_time)
+        # Counted from when this frame was due, or almost, if it began late. The
+        # least pause is 1 ms.
+        late_by = max(0.0, start_time - self._frame_due)
+        counted_from = start_time - min(late_by, MADE_UP_AT_MOST_S)
+        now = time.perf_counter()
+        next_due = counted_from + fps_to_sleep_interval(self.refresh_rate)
+        due_in = max(0.001, next_due - now)
+        self._frame_due = now + due_in
+        return due_in
 
     def _has_something_to_draw(self) -> bool:
         """Whether a frame can be drawn now. The caller holds self.lock."""

@@ -153,7 +153,10 @@ function that draws once and returns the seconds until it is due again. One thre
 most overdue first. Many threads would queue for Python's interpreter lock,
 and with many lights that costs more than the drawing.
 
-- **A late frame is drawn once**, not made up for. When there is more to
+- **A light keeps its frame rate** although each sleep ends a little late: a
+  virtual's next frame counts from when the last one was due, not from when it began.
+- **A late frame is drawn once**, not made up for: of the time that a frame began
+  late, at most 1 ms comes off the pause before the next. When there is more to
   draw than the computer can, all lights slow down together. After 10 s
   without any time to spare, LedFx logs a warning, at most every 10 minutes.
 - **One slow light doesn't slow down the others.** What takes 25 ms or
