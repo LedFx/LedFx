@@ -37,6 +37,7 @@ from tests.test_utilities.consts import BASE_PORT, SERVER_PATH
 from tests.test_utilities.refusals import RECORD_VARIABLE, Refusals
 from tests.test_utilities.running_ledfx import LISTENING
 from tests.test_utilities.test_utils import TEST_CONFIG_DIR, APITestCase
+from tests.test_utilities.what_stays import freeze_modules_and_tests
 
 if TYPE_CHECKING:
     from xdist.workermanage import WorkerController
@@ -362,6 +363,17 @@ def leaves_no_app_behind() -> Iterator[None]:
     forget_finished_apps()
 
 
+@pytest.hookimpl(wrapper=True)
+def pytest_collection() -> Generator[None, object, object]:
+    """The garbage collector stays off from the start until pytest has read the tests:
+    there is next to no garbage, and to look for some took over a third of that time."""
+    try:
+        return (yield)
+    finally:
+        freeze_modules_and_tests()
+        gc.enable()
+
+
 @pytest.fixture(autouse=True)
 def nothing_is_frozen(monkeypatch: pytest.MonkeyPatch) -> None:
     """A started LedFx freezes its whole process for the garbage collector.
@@ -443,6 +455,7 @@ def pytest_sessionstart(session: pytest.Session) -> None:
     If anything here fails, pytest skips pytest_sessionfinish, so this hook
     kills LedFx itself before it gives up.
     """
+    gc.disable()  # until the tests are read: see pytest_collection
     if _only_hands_out_tests(session.config):
         return
     signal.signal(signal.SIGTERM, _on_sigterm)
