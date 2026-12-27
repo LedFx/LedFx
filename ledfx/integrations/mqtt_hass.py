@@ -42,7 +42,6 @@ from ledfx.events import (
     VirtualConfigUpdateEvent,
     VirtualRemovedEvent,
 )
-from ledfx.integrations import Integration
 from ledfx.integrations.mqtt import (
     PUBLISH_CONNECT_TIMEOUT,
     BrokerCaCertificate,
@@ -51,8 +50,7 @@ from ledfx.integrations.mqtt import (
     BrokerPort,
     BrokerUsername,
     Message,
-    MqttClient,
-    TlsSettings,
+    MqttIntegration,
     TlsSettingsError,
     payload_text,
     wildcard_in_topic,
@@ -61,7 +59,6 @@ from ledfx.messages import Told
 from ledfx.names import first_free_name, name_and_id
 from ledfx.old_effect_types import current_effect_type
 from ledfx.presets import ledfx_presets
-from ledfx.trouble import TroubleCode
 from ledfx.utilities.security_utils import host_for_people
 from ledfx.utils import get_primary_ip
 
@@ -136,7 +133,7 @@ class _LightState(TypedDict):
     color: NotRequired[list[int]]
 
 
-class MQTT_HASS(Integration):
+class MQTT_HASS(MqttIntegration):
     """MQTT HomeAssistant Integration"""
 
     NAME = "Home Assistant MQTT"
@@ -219,15 +216,6 @@ class MQTT_HASS(Integration):
     def __init__(self, ledfx, config, active, data):
         super().__init__(ledfx, config, active, data)
 
-        self._ledfx = ledfx
-        self._config = config
-        self._mqtt = MqttClient(
-            ledfx.loop,
-            self._handle_connect,
-            self._handle_message,
-            self._show_connected,
-            self._failed,
-        )
         # The old ids of the virtuals that got new ones when LedFx was updated
         # (migrations.new_ids), until their lights are out of Home Assistant.
         self._data: dict[str, object] = data if isinstance(data, dict) else {}
@@ -489,6 +477,7 @@ class MQTT_HASS(Integration):
             scene_id = self._ledfx.scenes.id_of_name(choice)
         return scene_id or self._ledfx.scenes.id_of_typed(choice) or choice
 
+    @override
     def _handle_connect(self, client: mqtt.Client) -> None:
         """Loop only: the client connected to the broker."""
         # paho reconnects on its own and reports each connection: replace
@@ -976,6 +965,7 @@ class MQTT_HASS(Integration):
             _LOGGER.warning("Could not change the %s: %.200s", what, err)
             return None
 
+    @override
     def _handle_message(self, client: mqtt.Client, msg: mqtt.MQTTMessage) -> None:
         """Loop only: a message from the current client, which replies go
         through. Anybody can send one of any length, so a warning quotes no more
@@ -1184,16 +1174,7 @@ class MQTT_HASS(Integration):
         if not self._mqtt.has_connected:
             return  # never connected (e.g. created inactive): nothing in HA
         try:
-            client = await self._mqtt.connect_to_publish(
-                self.config.ip_address,
-                self.config.port,
-                self.config.username,
-                self.config.password,
-                tls=TlsSettings(
-                    enabled=self.config.tls,
-                    ca_certificate=self.config.ca_certificate,
-                ),
-            )
+            client = await self._connect_broker_to_publish(self.config)
         except TlsSettingsError as error:
             _LOGGER.warning(
                 "Could not reach the MQTT broker at %s to remove LedFx "
@@ -1297,27 +1278,14 @@ class MQTT_HASS(Integration):
                 name_and_id(self.name, self.id),
             )
 
+    @override
     async def disconnect(self, msg: str | None = None) -> None:
         self._cancel_answer()
         self._remove_listeners()
-        no_newer_activation = await self._mqtt.stop()
-        if no_newer_activation:
-            await super().disconnect(msg)
+        await super().disconnect(msg)
 
-    async def connect(self):
+    @override
+    async def connect(self, msg: str | None = None) -> None:
         self._cancel_answer()
         self._remove_listeners()  # connecting again replaces the client
-        try:
-            await self._mqtt.connect(
-                self.config.ip_address,
-                self.config.port,
-                self.config.username,
-                self.config.password,
-                tls=TlsSettings(
-                    enabled=self.config.tls,
-                    ca_certificate=self.config.ca_certificate,
-                ),
-            )
-        except TlsSettingsError as error:
-            _LOGGER.warning("Home Assistant %s: %s", self.name, error)
-            self._give_up(TroubleCode.SETTINGS, error.told)
+        await self._connect_broker(self.config)

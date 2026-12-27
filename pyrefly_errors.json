@@ -6526,21 +6526,6 @@
       "concise_description": "Cannot infer type of empty container; it will be treated as containing `Any`"
     },
     {
-      "path": "ledfx/integrations/mqtt.py",
-      "name": "bad-override",
-      "concise_description": "Class member `MQTT.connect` overrides parent class `Integration` in an inconsistent manner"
-    },
-    {
-      "path": "ledfx/integrations/mqtt.py",
-      "name": "missing-override-decorator",
-      "concise_description": "Class member `MQTT.connect` overrides a member in a parent class but is missing an `@override` decorator"
-    },
-    {
-      "path": "ledfx/integrations/mqtt.py",
-      "name": "missing-override-decorator",
-      "concise_description": "Class member `MQTT.disconnect` overrides a member in a parent class but is missing an `@override` decorator"
-    },
-    {
       "path": "ledfx/integrations/mqtt_hass.py",
       "name": "implicit-any-parameter",
       "concise_description": "`__init__` is missing an annotation for parameter `ledfx`"
@@ -6594,21 +6579,6 @@
       "path": "ledfx/integrations/mqtt_hass.py",
       "name": "missing-override-decorator",
       "concise_description": "Class member `MQTT_HASS.on_delete` overrides a member in a parent class but is missing an `@override` decorator"
-    },
-    {
-      "path": "ledfx/integrations/mqtt_hass.py",
-      "name": "missing-override-decorator",
-      "concise_description": "Class member `MQTT_HASS.disconnect` overrides a member in a parent class but is missing an `@override` decorator"
-    },
-    {
-      "path": "ledfx/integrations/mqtt_hass.py",
-      "name": "bad-override",
-      "concise_description": "Class member `MQTT_HASS.connect` overrides parent class `Integration` in an inconsistent manner"
-    },
-    {
-      "path": "ledfx/integrations/mqtt_hass.py",
-      "name": "missing-override-decorator",
-      "concise_description": "Class member `MQTT_HASS.connect` overrides a member in a parent class but is missing an `@override` decorator"
     },
     {
       "path": "ledfx/integrations/qlc.py",
