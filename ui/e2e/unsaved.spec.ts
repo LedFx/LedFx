@@ -171,6 +171,33 @@ test('Back closes a dialog, and leaves the page only without one', async ({ page
 	await expect(title('Devices')).toBeVisible();
 });
 
+test('Back closes a menu and a color picker, and then leaves the page', async ({
+	page,
+	request
+}) => {
+	const effect = `/api/v2/virtuals/${SHELF}/effect`;
+	await request.put(effect, { data: { type: 'energy', config: {} } });
+	await page.goto('/#/');
+	await page.getByRole('link', { name: 'Shelf strip', exact: true }).click();
+
+	await page.getByRole('button', { name: 'More for “Shelf strip”' }).click();
+	await expect(page.getByRole('menu')).toBeVisible();
+	await page.goBack();
+	await expect(page.getByRole('menu')).toBeHidden();
+
+	const color = page.getByRole('button', { name: 'Color of the bass', exact: true });
+	await color.click();
+	await expect(page.getByRole('dialog')).toBeVisible();
+	await page.goBack();
+	await expect(page.getByRole('dialog')).toBeHidden();
+	await expect(color).toBeFocused();
+	await expect(page).toHaveURL(/#\/lights\//);
+
+	await page.goBack();
+	await expect(page.getByRole('heading', { name: 'Lights', level: 1 })).toBeVisible();
+	await request.put(effect, { data: { type: 'rainbow' } });
+});
+
 // In Firefox such a link takes away what the page keeps in the history.
 test('the menu’s link to the page one is on leaves the way back as it was', async ({ page }) => {
 	const menu = page.getByRole('navigation', { name: 'Main' });
