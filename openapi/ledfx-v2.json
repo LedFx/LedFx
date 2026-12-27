@@ -28607,6 +28607,37 @@
         "title": "InUseBy",
         "type": "object"
       },
+      "InstallStep": {
+        "description": "What the install of an update is doing.",
+        "properties": {
+          "doing": {
+            "enum": [
+              "downloading",
+              "checking",
+              "installing"
+            ],
+            "title": "Doing",
+            "type": "string"
+          },
+          "percent": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "(%)"
+          }
+        },
+        "required": [
+          "doing"
+        ],
+        "title": "InstallStep",
+        "type": "object"
+      },
       "IntegrationBase": {
         "description": "What every loaded integration has, besides its type and its config.",
         "properties": {
@@ -29997,7 +30028,7 @@
         "type": "object"
       },
       "Job": {
-        "description": "Work that goes on after the request that started it. result holds what\na search has found so far, or what a pairing that has succeeded paired with:\nhub_id for a Hue bridge, device_id for a device. Or what setting up a WLED has\nchanged. progress says what somebody has\nto do before the job goes on, or is null. can_cancel says whether POST /jobs/{job_id}/cancel can end it before\nits time. problem says why a failed job failed.",
+        "description": "Work that goes on after the request that started it. result holds what\na search has found so far, or what a pairing that has succeeded paired with:\nhub_id for a Hue bridge, device_id for a device. Or what setting up a WLED has\nchanged. Or from which version to which an update goes, once LedFx has handed it\nover. progress says what somebody has to do before the job goes on, or how far an\nupdate is, or is null. can_cancel says whether POST /jobs/{job_id}/cancel can end it before\nits time, which can change while it runs. problem says why a failed job failed.",
         "properties": {
           "can_cancel": {
             "title": "Can cancel",
@@ -30017,7 +30048,8 @@
               "discover-music-assistant",
               "refresh-audio-devices",
               "pair",
-              "set-up-wled"
+              "set-up-wled",
+              "install-update"
             ],
             "title": "Kind",
             "type": "string"
@@ -30038,10 +30070,14 @@
                 "$ref": "#/components/schemas/WaitingFor"
               },
               {
+                "$ref": "#/components/schemas/InstallStep"
+              },
+              {
                 "type": "null"
               }
             ],
-            "default": null
+            "default": null,
+            "title": "Progress"
           },
           "result": {
             "anyOf": [
@@ -30106,6 +30142,9 @@
               },
               {
                 "$ref": "#/components/schemas/WledSetUp"
+              },
+              {
+                "$ref": "#/components/schemas/StartedInstall"
               },
               {
                 "type": "null"
@@ -30324,6 +30363,63 @@
         "title": "Language",
         "type": "object"
       },
+      "LastInstall": {
+        "description": "What came of the last update that LedFx installed itself.",
+        "properties": {
+          "failure_message": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MessageKey"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Which sentence failure_reason is, for a client in another language. Null when there is none, or when it has no key yet: show the English"
+          },
+          "failure_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why it did not succeed, for people, or null when it did",
+            "title": "Failure reason"
+          },
+          "from_version": {
+            "title": "From version",
+            "type": "string"
+          },
+          "started_at": {
+            "description": "When. It tells one install from the next",
+            "format": "date-time",
+            "title": "Started at",
+            "type": "string"
+          },
+          "succeeded": {
+            "description": "Whether the new LedFx runs now. If not, the one before it goes on",
+            "title": "Succeeded",
+            "type": "boolean"
+          },
+          "to_version": {
+            "title": "To version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "from_version",
+          "to_version",
+          "started_at",
+          "succeeded",
+          "failure_reason",
+          "failure_message"
+        ],
+        "title": "LastInstall",
+        "type": "object"
+      },
       "LaunchpadConfigToAdd": {
         "description": "All that adding a Launchpad takes.",
         "properties": {
@@ -30393,7 +30489,7 @@
         "description": "Whether there is a newer LedFx, and how this one gets it.",
         "properties": {
           "can_install": {
-            "description": "Whether this LedFx can install a newer one itself. If not, installation says how people get it",
+            "description": "Whether this LedFx can install latest itself now, with POST /system/update/install. It can some seconds after it has heard of a newer one, once it has checked that one. If not, cannot_install_reason says why, and installation how people get it",
             "title": "Can install",
             "type": "boolean"
           },
@@ -30437,6 +30533,18 @@
             "title": "Current version",
             "type": "string"
           },
+          "install_job_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The job that installs an update now, or null",
+            "title": "Install job"
+          },
           "installation": {
             "description": "How this LedFx was installed. windows_setup, windows_zip and mac_app are our downloads. docker is our image, and home_assistant an app of Home Assistant. uv_tool: with `uv tool install`. python_package: in another way, such as with pip. source: it runs from its code, or somebody built it",
             "enum": [
@@ -30456,6 +30564,17 @@
             "description": "Whether the last look got no answer",
             "title": "Last check failed",
             "type": "boolean"
+          },
+          "last_install": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LastInstall"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What came of the last update that LedFx installed itself. Null when there was none, or when somebody has installed another version since"
           },
           "latest": {
             "anyOf": [
@@ -30492,7 +30611,9 @@
           "installation",
           "can_install",
           "cannot_install_reason",
-          "cannot_install_message"
+          "cannot_install_message",
+          "install_job_id",
+          "last_install"
         ],
         "title": "LedFxUpdate",
         "type": "object"
@@ -39530,6 +39651,31 @@
           "is_playing"
         ],
         "title": "Speaker",
+        "type": "object"
+      },
+      "StartedInstall": {
+        "description": "An update that is ready: LedFx ends, and the new one starts.",
+        "properties": {
+          "from_version": {
+            "title": "From version",
+            "type": "string"
+          },
+          "started_at": {
+            "format": "date-time",
+            "title": "Started at",
+            "type": "string"
+          },
+          "to_version": {
+            "title": "To version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "from_version",
+          "to_version",
+          "started_at"
+        ],
+        "title": "StartedInstall",
         "type": "object"
       },
       "StopRequest": {
@@ -59433,6 +59579,108 @@
           }
         },
         "summary": "Look for a newer LedFx now.",
+        "tags": [
+          "system"
+        ]
+      }
+    },
+    "/api/v2/system/update/install": {
+      "post": {
+        "description": "Answers with a job; read it with GET /jobs/{job_id}. LedFx downloads the update,\nchecks that it is ours, and hands it over. Its progress has what LedFx is doing,\nand how much of the download is there. The job can be cancelled until the\ndownload is done. One that failed says why in problem, and LedFx goes on as before.\n\nOnce the job has succeeded, LedFx ends, so the lights go dark for some seconds. The\nnew LedFx starts with the same options, and doesn't know the job: last_install of\nGET /system/update says what came of it. Somebody who shuts LedFx down before that\ngets no update. While a job runs, another request gets the same one.\n\nAnswers 409 while can_install of GET /system/update is false, with the reason that\nit gives. LedFx asks GitHub anew before it starts, so it is a 409 too for a release\nthat was called back, and a 503 when GitHub doesn't answer.",
+        "operationId": "install_update",
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Job"
+                }
+              }
+            },
+            "description": "Accepted"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Request Entity Too Large"
+          },
+          "415": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Update LedFx to its newest release. Only when a person asks for it.",
         "tags": [
           "system"
         ]

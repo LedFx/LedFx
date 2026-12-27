@@ -27,6 +27,8 @@ import ledfx.configuration.paths as config_helpers
 from ledfx.consts import PROJECT_VERSION
 from ledfx.core import LedFxCore
 from ledfx.log_formatter import LogFormatter
+from ledfx.power import UPDATE_EXIT_CODE
+from ledfx.self_update import hand_over
 from ledfx.utils import (
     currently_frozen,
     get_icon_path,
@@ -419,19 +421,24 @@ def entry_point(icon=None):
             raise ZeroDivisionError("division by zero")
 
         exit_code = ledfx.start(open_ui=args.open_ui, pause_all=pause_all)
-        if exit_code == 4:
+        if exit_code in (4, UPDATE_EXIT_CODE):
             # Until a client lets it send to the lights again.
             pause_all = pause_all and ledfx.virtuals.paused
         # Left open, each restart would keep the loop's sockets. A thread that
         # outlives the stop (a hung driver's) posts with call_on_loop, which
         # drops the call.
         ledfx.loop.close()
+        # A restart installs it too. Not when somebody quits LedFx.
+        if exit_code in (4, UPDATE_EXIT_CODE) and ledfx.ready_update is not None:
+            exit_code = hand_over(ledfx, ledfx.ready_update)
 
     if icon:
         icon.stop()
 
     # Normal user shutdowns remain successful; CI success is only valid in CI mode.
-    if exit_code in (2, 3, 6) or (args.ci_smoke_test and exit_code == 5):
+    if exit_code in (2, 3, 6, UPDATE_EXIT_CODE) or (
+        args.ci_smoke_test and exit_code == 5
+    ):
         return 0
     return exit_code if exit_code is not None else 1
 

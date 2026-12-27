@@ -208,6 +208,28 @@ def test_safe_urlopen_within_says_the_limit_when_the_socket_notices_first(
         resp.read()
 
 
+@pytest.mark.parametrize(
+    ("scheme", "first"),
+    [
+        pytest.param("http", HEADERS + b"x", id="body"),
+        pytest.param("https", b"", id="handshake"),
+    ],
+)
+@pytest.mark.usefixtures("public_port")
+def test_safe_urlopen_within_gives_up_a_server_that_has_gone_silent(
+    scheme: str, first: bytes
+) -> None:
+    """Long before the time of a large download is up."""
+    with (
+        slow_server(first, b"") as port,
+        pytest.raises(TimeoutError, match=r"Nothing came for 0\.3 s"),
+        safe_urlopen_within(
+            5, f"{scheme}://127.0.0.1:{port}/a.png", longest_silence=0.3
+        ) as resp,
+    ):
+        resp.read()
+
+
 # Newer versions of Python refuse this answer themselves.
 NEGATIVE_CHUNK = (
     b"HTTP/1.1 200 OK\r\nContent-Type: image/png\r\n"

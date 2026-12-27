@@ -22,6 +22,7 @@ from ledfx.consts import PROJECT_VERSION
 from ledfx.core import LedFxCore
 from ledfx.drawing import Drawing
 from ledfx.log_queue import LogQueue
+from ledfx.power import UPDATE_EXIT_CODE
 from ledfx.updates import Updates
 
 if TYPE_CHECKING:
@@ -92,6 +93,7 @@ def test_that_advice_is_for_containers_only(
         ([2], False, 0),
         ([3], False, 0),
         ([6], False, 0),
+        ([UPDATE_EXIT_CODE], False, 0),
         ([5], True, 0),
         ([5], False, 5),
         ([4, 5], True, 0),
@@ -107,7 +109,7 @@ def test_entry_point_preserves_shutdown_and_restart(
     expected: int,
 ):
     cli_args.ci_smoke_test = smoke
-    core = Mock()
+    core = Mock(ready_update=None)
     core.start.side_effect = codes
     factory = Mock(return_value=core)
     monkeypatch.setattr(cli, "LedFxCore", factory)
@@ -118,6 +120,44 @@ def test_entry_point_preserves_shutdown_and_restart(
         call.start(open_ui=False, pause_all=False),
         call.loop.close(),
     ] * len(codes)
+
+
+@pytest.mark.parametrize("ends_with", [2, 3, 4, 6, UPDATE_EXIT_CODE])
+def test_an_update_is_installed_last_unless_somebody_quits_ledfx(
+    cli_args: argparse.Namespace, monkeypatch: pytest.MonkeyPatch, ends_with: int
+) -> None:
+    core = Mock()
+    core.start.return_value = ends_with
+    factory = Mock(return_value=core)
+    monkeypatch.setattr(cli, "LedFxCore", factory)
+    hand_over = Mock(return_value=UPDATE_EXIT_CODE)
+    monkeypatch.setattr(cli, "hand_over", hand_over)
+    core.attach_mock(hand_over, "hand_over")
+
+    assert cli.entry_point() == 0
+
+    factory.assert_called_once()
+    then = [call.hand_over(core, core.ready_update)]
+    assert core.mock_calls == [
+        call.start(open_ui=False, pause_all=False),
+        call.loop.close(),
+        *(then if ends_with in (4, UPDATE_EXIT_CODE) else []),
+    ]
+
+
+def test_ledfx_starts_again_when_the_update_cannot_be_installed(
+    cli_args: argparse.Namespace, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    cli_args.pause_all = True
+    first = Mock()
+    first.start.return_value = UPDATE_EXIT_CODE
+    first.virtuals.paused = False
+    second = Mock(ready_update=None)
+    second.start.return_value = 3
+    monkeypatch.setattr(cli, "LedFxCore", Mock(side_effect=[first, second]))
+    monkeypatch.setattr(cli, "hand_over", Mock(return_value=4))
+    assert cli.entry_point() == 0
+    second.start.assert_called_once_with(open_ui=False, pause_all=False)
 
 
 @pytest.mark.parametrize(
@@ -131,7 +171,7 @@ def test_the_answer_about_crash_reports_counts_for_the_first_start_only(
 ) -> None:
     """A client that changes it and restarts LedFx has the last word."""
     cli_args.crash_reports = option
-    core = Mock()
+    core = Mock(ready_update=None)
     core.start.side_effect = [4, 4, 2]
     factory = Mock(return_value=core)
     monkeypatch.setattr(cli, "LedFxCore", factory)
@@ -146,7 +186,7 @@ def test_what_is_cleared_at_the_first_start_stays_after_a_restart(
 ) -> None:
     """A client can import a config, or start effects, before it restarts LedFx."""
     setattr(cli_args, option, True)
-    core = Mock()
+    core = Mock(ready_update=None)
     core.start.side_effect = [4, 4, 2]
     factory = Mock(return_value=core)
     monkeypatch.setattr(cli, "LedFxCore", factory)
@@ -167,7 +207,7 @@ def test_pause_all_lasts_until_a_client_sends_to_the_lights_again(
     pauses_again: bool,
 ) -> None:
     cli_args.pause_all = option
-    core = Mock()
+    core = Mock(ready_update=None)
     core.virtuals.paused = paused_at_the_restart
     core.start.side_effect = [4, 2]
     monkeypatch.setattr(cli, "LedFxCore", Mock(return_value=core))
@@ -237,7 +277,7 @@ def test_console_main_returns_startup_failure(
 def test_tray_entry_point_still_stops_icon(
     cli_args: argparse.Namespace, monkeypatch: pytest.MonkeyPatch
 ):
-    core = Mock()
+    core = Mock(ready_update=None)
     core.start.return_value = 3
     monkeypatch.setattr(cli, "LedFxCore", Mock(return_value=core))
     icon = Mock()
@@ -253,6 +293,7 @@ def test_tray_entry_point_still_stops_icon(
         ([2], False, 0),
         ([3], False, 0),
         ([6], False, 0),
+        ([UPDATE_EXIT_CODE], False, 0),
         ([5], True, 0),
         ([5], False, 5),
         ([4, 1], False, 1),
@@ -275,7 +316,7 @@ def test_tray_main_returns_setup_thread_exit_code(
     from PIL import Image
 
     monkeypatch.setattr(Image, "open", Mock())
-    core = Mock()
+    core = Mock(ready_update=None)
     core.start.side_effect = codes
     monkeypatch.setattr(cli, "LedFxCore", Mock(return_value=core))
     stopped = threading.Event()
@@ -405,6 +446,7 @@ def _core_with_tray_menu(icon: FakeTrayIcon) -> LedFxCore:
     core.icon = icon
     core.exit_code = None
     core.offline_mode = False
+    core.config_dir = "unused"
     # What core.config reads.
     core.config_store = MagicMock(data=LedFxConfig())
     core.updates = Updates(core)

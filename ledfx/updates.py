@@ -19,16 +19,23 @@ from packaging.version import Version
 from pydantic import AwareDatetime, BaseModel
 
 from ledfx.consts import PROJECT_VERSION
+from ledfx.errors import Conflict, LedFxError, NotReady
 from ledfx.events import Resource, ResourceChangedEvent
-from ledfx.installation import InstallationKind
+from ledfx.installation import InstallationKind, installation_kind
 from ledfx.loop_thread import (
     assert_loop_thread,
     on_a_daemon_thread,
     start_on_a_daemon_thread,
 )
 from ledfx.messages import Message, Told
-from ledfx.signed_update import download_from_github
-from ledfx.update_list import update_source
+from ledfx.self_update import LastInstall, is_replaced_by_updates
+from ledfx.signed_update import (
+    LIST_SECONDS,
+    NOT_DOWNLOADED,
+    download_from_github,
+    signed_package,
+)
+from ledfx.update_list import SignedPackage, update_source
 from ledfx.utilities.security_utils import error_for_log
 
 if TYPE_CHECKING:
@@ -66,9 +73,8 @@ UpdateStatus = Literal[
     "available",
 ]
 
-# The kinds of installation in which LedFx can install an update. The updater will
-# add windows_setup (#3498).
-UPDATE_THEMSELVES: frozenset[InstallationKind] = frozenset()
+# The kinds of installation in which LedFx can install an update.
+UPDATE_THEMSELVES: frozenset[InstallationKind] = frozenset({"windows_setup"})
 
 # Why it can't install one.
 INSTALLED_OTHERWISE = Message(
@@ -82,6 +88,18 @@ NOT_WHILE_OFFLINE = Message(
 ONLY_A_RELEASE = Message(
     "update_only_for_releases",
     "This LedFx is not a release, so it can't update itself.",
+)
+SETTINGS_IN_THE_WAY = Message(
+    "update_settings_in_the_way",
+    "LedFx's settings are in the folder of the program, which an update replaces. Move "
+    "them to another folder, and start LedFx with -c and that folder.",
+)
+NONE_KNOWN = Message("update_none_known", "LedFx doesn't know of a newer version.")
+BEING_CHECKED = Message("update_being_checked", "LedFx is checking the new version.")
+_NO_ANSWER = Message(
+    "update_no_answer",
+    "LedFx can't ask GitHub for its newest version now. Check the internet connection of "
+    "LedFx's computer, then try again.",
 )
 
 
@@ -113,6 +131,18 @@ class KnownUpdate(NamedTuple):
     latest: Release | None
     checked_at: datetime.datetime | None
     last_check_failed: bool
+    # What installs latest, once LedFx has checked its signed list.
+    package: SignedPackage | None = None
+    # Why there is no package. None when there is one.
+    no_package: Told | None = NONE_KNOWN
+
+
+class _CheckedList(NamedTuple):
+    """What came of the signed list of one version."""
+
+    version: str
+    package: SignedPackage | None
+    refused: Told | None
 
 
 def is_release() -> bool:
@@ -120,14 +150,18 @@ def is_release() -> bool:
     return os.getenv("IS_RELEASE", "").lower() not in ("", "false")
 
 
-def why_not_to_install(kind: InstallationKind, *, offline: bool) -> Told | None:
-    """Why this LedFx can't install an update itself, or None when it can."""
+def why_not_to_install(
+    kind: InstallationKind, *, offline: bool, config_dir: str
+) -> Told | None:
+    """Why this LedFx can't install any update itself, or None when it can."""
     if kind not in UPDATE_THEMSELVES:
         return INSTALLED_OTHERWISE
     if offline:
         return NOT_WHILE_OFFLINE
     if not is_release():
         return ONLY_A_RELEASE
+    if is_replaced_by_updates(config_dir):
+        return SETTINGS_IN_THE_WAY
     return None
 
 
@@ -238,6 +272,16 @@ def _without_comments(markdown: str) -> str:
     return text + "".join(other.partition("-->")[2] for other in others)
 
 
+def _check_list(version: str) -> _CheckedList:
+    try:
+        return _CheckedList(version, signed_package(version), None)
+    except LedFxError as error:
+        return _CheckedList(version, None, error.told)
+    except Exception:
+        _LOGGER.exception("The check of the update to %s failed", version)
+        return _CheckedList(version, None, NOT_DOWNLOADED(version=version))
+
+
 class Updates:
     """What LedFx knows about its newest release, and when it looks again.
 
@@ -258,6 +302,11 @@ class Updates:
         self._known_by_look = 0
         # Until then nobody has to ask again, by the monotonic clock.
         self._fresh_until = 0.0
+        self._checked_list: _CheckedList | None = None
+        self._checking_list: threading.Thread | None = None
+        self._checks_a_list = False
+        # What came of the last update. The core reads it when it starts.
+        self.last_install: LastInstall | None = None
         self._told = self._known()
         # check_for_updates, as of its last change.
         self._was_on = ledfx.config.check_for_updates
@@ -281,14 +330,28 @@ class Updates:
             status = _status_with(self._latest)
         else:
             status = "check_failed" if self._last_check_failed else "not_checked"
+        package, no_package = None, NONE_KNOWN
+        if status == "available" and self._latest is not None:
+            package, no_package = self._package_of(self._latest.version)
         return KnownUpdate(
-            status, self._latest, self._checked_at, self._last_check_failed
+            status,
+            self._latest,
+            self._checked_at,
+            self._last_check_failed,
+            package,
+            no_package,
         )
+
+    def _package_of(self, version: str) -> tuple[SignedPackage | None, Told | None]:
+        checked = self._checked_list
+        if checked is None or checked.version != version:
+            return None, BEING_CHECKED
+        return checked.package, checked.refused
 
     def look(self, *, asked_by_user: bool = False) -> UpdateCheck:
         """Look now, and remember what came of it. Somebody who asks for it in the
         tray menu gets an answer with check_for_updates off too. Blocks: never on
-        the loop."""
+        the loop. The signed list of a newer release is checked beside it."""
         return self._look(self._begin_look(), asked_by_user=asked_by_user)
 
     def _begin_look(self) -> int:
@@ -297,6 +360,12 @@ class Updates:
             return self._looks_begun
 
     def _look(self, number: int, *, asked_by_user: bool = False) -> UpdateCheck:
+        check = self._ask(number, asked_by_user=asked_by_user)
+        if check.status == "available" and check.latest is not None:
+            self._check_list_of(check.latest.version)
+        return check
+
+    def _ask(self, number: int, *, asked_by_user: bool) -> UpdateCheck:
         offline = self._ledfx.offline_mode
         turned_on = asked_by_user or self._ledfx.config.check_for_updates
         if why_not_to_look(offline=offline, turned_on=turned_on) is None:
@@ -307,10 +376,11 @@ class Updates:
         self._remember(number, check)
         return check
 
-    async def look_for_client(self) -> UpdateCheck:
-        """look, for a client, which has its answer within LONGEST_CHECK_SECONDS,
-        and which LedFx's exit doesn't wait for longer. Clients that ask at the
-        same time share one look. Loop only."""
+    async def look_for_client(self, longest: float | None = None) -> UpdateCheck:
+        """look, for a client, which has its answer within the longest time, or
+        LONGEST_CHECK_SECONDS, and which LedFx's exit doesn't wait for longer.
+        Clients that ask at the same time share one look. Loop only."""
+        longest = LONGEST_CHECK_SECONDS if longest is None else longest
         assert_loop_thread(self._ledfx.loop)
         if self._looking is None or self._looking[1].done():
             number = self._begin_look()
@@ -323,7 +393,7 @@ class Updates:
             )
         number, looking = self._looking
         try:
-            async with asyncio.timeout(LONGEST_CHECK_SECONDS):
+            async with asyncio.timeout(longest):
                 return await asyncio.shield(looking)
         except TimeoutError:
             _LOGGER.warning("Unable to get update information: no answer in time")
@@ -332,6 +402,74 @@ class Updates:
             failed = UpdateCheck("check_failed", None)
             self._remember(number, failed)
             return failed
+
+    def why_not_to_install(self) -> Told | None:
+        """Why this LedFx can't install any update itself. Blocks for files."""
+        return why_not_to_install(
+            installation_kind(),
+            offline=self._ledfx.offline_mode,
+            config_dir=self._ledfx.config_dir,
+        )
+
+    def _check_list_of(self, version: str) -> None:
+        """Check the signed list of this version on a thread of its own, unless that
+        is done, or this LedFx can't install the version anyway."""
+        if self.why_not_to_install() is not None:
+            return
+        with self._lock:
+            if self._package_of(version)[0] is not None:
+                return
+            if self._checks_a_list:
+                return  # that thread takes this version next
+            self._checks_a_list = True
+            self._checking_list = threading.Thread(
+                target=self._check_lists,
+                args=(version,),
+                name="update list",
+                daemon=True,  # LedFx's exit doesn't wait for it
+            )
+            self._checking_list.start()
+
+    def _check_lists(self, version: str) -> None:
+        """Check the list of this version, and of one that came out meanwhile."""
+        newest: str | None = version
+        while newest is not None:
+            checked = _check_list(newest)
+            with self._lock:
+                self._checked_list = checked
+                newest = self._version_to_check()
+                self._checks_a_list = newest is not None
+            self._tell()
+
+    def _version_to_check(self) -> str | None:
+        """The version on offer, if nobody has checked its list. Under the lock."""
+        if self._latest is None or _status_with(self._latest) != "available":
+            return None
+        version, checked = self._latest.version, self._checked_list
+        return None if checked and checked.version == version else version
+
+    async def package_to_install(self) -> SignedPackage:
+        """What installs the newest release. LedFx looks anew first, as somebody can
+        have called that release back. Raises Conflict when LedFx can't install one,
+        and NotReady when GitHub doesn't answer. Loop only."""
+        assert_loop_thread(self._ledfx.loop)
+        why_not = await asyncio.to_thread(self.why_not_to_install)
+        if why_not is not None:
+            raise Conflict(why_not)
+        with self._lock:
+            self._fresh_until = 0.0  # what LedFx heard a moment ago isn't enough
+        # As long as GitHub's answer may take: somebody waits for just this one.
+        if (await self.look_for_client(LIST_SECONDS)).status == "check_failed":
+            raise NotReady(_NO_ANSWER)
+        checking = self._checking_list
+        if checking is not None:
+            # A little longer than the check itself, which has its own limit.
+            wait = partial(checking.join, LIST_SECONDS + 1)
+            await on_a_daemon_thread(wait, "wait for update list")
+        known = self.known()
+        if known.package is None:
+            raise Conflict(known.no_package or BEING_CHECKED)
+        return known.package
 
     async def look_every_day(self, look: Callable[[], object]) -> None:
         """Call look now, then about once a day, and when somebody turns

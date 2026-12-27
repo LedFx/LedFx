@@ -2,12 +2,14 @@
 
 import asyncio
 import json
+import sys
 import threading
 import time
 from collections.abc import AsyncGenerator, Callable, Iterator
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
 from typing import ClassVar
 from unittest.mock import MagicMock
 
@@ -15,13 +17,21 @@ import pytest
 from typing_extensions import override
 
 from ledfx import signed_update, updates
+from ledfx.errors import Conflict, NotReady
 from ledfx.events import Event, Events, Resource, ResourceChangedEvent
+from ledfx.installation import InstallationKind
 from ledfx.loop_thread import on_loop_thread
-from ledfx.update_list import UpdateSource
+from ledfx.messages import Message, Told
+from ledfx.signed_update import NOT_ACCEPTED
+from ledfx.update_list import SignedPackage, UpdateSource, package_name
 from ledfx.updates import (
+    BEING_CHECKED,
     INSTALLED_OTHERWISE,
+    NONE_KNOWN,
     NOT_WHILE_OFFLINE,
     ONLY_A_RELEASE,
+    SETTINGS_IN_THE_WAY,
+    KnownUpdate,
     Release,
     UpdateCheck,
     Updates,
@@ -29,6 +39,7 @@ from ledfx.updates import (
     why_not_to_install,
 )
 from tests.test_utilities.fake_ledfx import fake_ledfx
+from tests.test_utilities.waiting import until
 
 
 def release(version: str) -> Release:
@@ -312,7 +323,7 @@ async def test_what_the_tray_found_with_the_setting_off_shows_once_it_is_on(
     assert ledfx.updates.look().status == "turned_off"
     assert github.asked == 0
     assert ledfx.updates.look(asked_by_user=True).status == "available"
-    assert ledfx.updates.known() == ("turned_off", None, None, False)
+    assert ledfx.updates.known()[:4] == ("turned_off", None, None, False)
     ledfx.config.check_for_updates = True
     assert ledfx.updates.known().status == "available"
 
@@ -563,12 +574,205 @@ def test_ledfx_that_started_together_look_at_different_times(github: GitHub) -> 
 
 
 def test_only_some_installations_update_themselves(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    program = tmp_path / "LedFx" / "current"
+    program.mkdir(parents=True)
+    monkeypatch.setattr(sys, "executable", str(program / "LedFx.exe"))
+    monkeypatch.setenv("IS_RELEASE", "true")
+
+    def why_not(
+        kind: InstallationKind = "windows_setup",
+        offline: bool = False,
+        config_dir: Path = tmp_path,
+    ) -> Told | None:
+        return why_not_to_install(kind, offline=offline, config_dir=str(config_dir))
+
+    assert why_not() is None
+    assert why_not("docker") is INSTALLED_OTHERWISE
+    assert why_not(offline=True) is NOT_WHILE_OFFLINE
+    assert why_not(config_dir=program / "settings") is SETTINGS_IN_THE_WAY
+    monkeypatch.setenv("IS_RELEASE", "false")
+    assert why_not() is ONLY_A_RELEASE
+
+
+class SignedLists:
+    """The signed list of each release: LedFx takes it, or refuses it."""
+
+    def __init__(self) -> None:
+        self.refuses = False
+        self.asked: list[str] = []
+        self.answers = threading.Event()
+        self.answers.set()
+
+    def __call__(self, version: str) -> SignedPackage:
+        self.asked.append(version)
+        assert self.answers.wait(5)
+        if self.refuses:
+            raise NotReady(NOT_ACCEPTED(version=version))
+        return signed(version)
+
+
+def signed(version: str) -> SignedPackage:
+    return SignedPackage(version, version, package_name(version), 1, "0" * 64)
+
+
+@pytest.fixture
+def lists(
+    github: GitHub, ledfx: MagicMock, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> SignedLists:
+    """LedFx is one that the setup installed."""
+    ledfx.config_dir = str(tmp_path)
+    monkeypatch.setattr(updates, "installation_kind", lambda: "windows_setup")
+    lists = SignedLists()
+    monkeypatch.setattr(updates, "signed_package", lists)
+    return lists
+
+
+async def look_and_check(ledfx: MagicMock) -> KnownUpdate:
+    """What LedFx knows once it has looked and has checked the list."""
+    await asyncio.to_thread(ledfx.updates.look)
+    checking: threading.Thread | None = ledfx.updates._checking_list
+    if checking is not None:
+        await asyncio.to_thread(checking.join, 5)
+    return ledfx.updates.known()
+
+
+async def test_ledfx_can_install_a_release_once_it_has_checked_its_list(
+    ledfx: MagicMock, lists: SignedLists
+) -> None:
+    lists.answers.clear()
+    await asyncio.to_thread(ledfx.updates.look)
+    known = ledfx.updates.known()
+    assert (known.status, known.package) == ("available", None)
+    assert known.no_package is BEING_CHECKED
+
+    def let_it_answer() -> None:
+        lists.answers.set()
+        ledfx.updates._checking_list.join(5)
+
+    assert await notices(ledfx, let_it_answer) == 1
+    known = ledfx.updates.known()
+    assert (known.package, known.no_package) == (signed("99.0.0"), None)
+
+    await look_and_check(ledfx)
+    assert lists.asked == ["99.0.0"]  # it knows that one
+
+
+async def test_a_list_that_ledfx_refuses_says_why_and_is_checked_again(
+    ledfx: MagicMock, lists: SignedLists
+) -> None:
+    lists.refuses = True
+    known = await look_and_check(ledfx)
+    assert (known.status, known.package) == ("available", None)
+    assert known.no_package == NOT_ACCEPTED(version="99.0.0")
+    lists.refuses = False
+    assert (await look_and_check(ledfx)).package == signed("99.0.0")
+
+
+async def test_a_check_that_breaks_is_not_the_last_word(
+    ledfx: MagicMock, lists: SignedLists, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(updates, "signed_package", MagicMock(side_effect=KeyError))
+    known = await look_and_check(ledfx)
+    assert isinstance(known.no_package, Message)
+    assert known.no_package.key == "update_not_downloaded"
+
+
+async def test_a_release_that_comes_out_during_the_check_is_checked_too(
+    ledfx: MagicMock, github: GitHub, lists: SignedLists
+) -> None:
+    lists.answers.clear()
+    await asyncio.to_thread(ledfx.updates.look)
+    github.latest = release("99.1.0")
+    await asyncio.to_thread(ledfx.updates.look)
+    lists.answers.set()
+    await asyncio.to_thread(ledfx.updates._checking_list.join, 5)
+    assert ledfx.updates.known().package == signed("99.1.0")
+    assert lists.asked == ["99.0.0", "99.1.0"]
+
+
+async def test_a_newer_release_has_a_list_of_its_own(
+    ledfx: MagicMock, github: GitHub, lists: SignedLists
+) -> None:
+    await look_and_check(ledfx)
+    github.latest = release("99.1.0")
+    assert (await look_and_check(ledfx)).package == signed("99.1.0")
+    github.latest = release(updates.PROJECT_VERSION)
+    known = await look_and_check(ledfx)
+    assert (known.package, known.no_package) == (None, NONE_KNOWN)
+
+
+async def test_no_list_is_read_where_ledfx_cant_install_it(
+    ledfx: MagicMock, lists: SignedLists, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(updates, "installation_kind", lambda: "windows_zip")
+    assert (await look_and_check(ledfx)).status == "available"
+    assert not lists.asked
+
+
+async def test_the_package_to_install_is_that_of_the_release_offered_now(
+    ledfx: MagicMock,
+    github: GitHub,
+    lists: SignedLists,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setattr(updates, "UPDATE_THEMSELVES", {"windows_setup"})
-    monkeypatch.setenv("IS_RELEASE", "true")
-    assert why_not_to_install("windows_setup", offline=False) is None
-    assert why_not_to_install("docker", offline=False) is INSTALLED_OTHERWISE
-    assert why_not_to_install("windows_setup", offline=True) is NOT_WHILE_OFFLINE
-    monkeypatch.setenv("IS_RELEASE", "false")
-    assert why_not_to_install("windows_setup", offline=False) is ONLY_A_RELEASE
+    # GitHub is asked again, however new the last answer is.
+    monkeypatch.setattr(updates, "FRESH_SECONDS", 60)
+    await look_and_check(ledfx)
+    github.latest = release("99.1.0")
+    assert await ledfx.updates.package_to_install() == signed("99.1.0")
+
+    # We call it back.
+    github.latest = release(updates.PROJECT_VERSION)
+    with pytest.raises(Conflict) as gone:
+        await ledfx.updates.package_to_install()
+    assert gone.value.message == NONE_KNOWN
+
+
+async def test_who_installs_a_release_waits_for_a_slow_github(
+    ledfx: MagicMock,
+    github: GitHub,
+    lists: SignedLists,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def slowly() -> Release:
+        time.sleep(0.2)
+        return github()
+
+    monkeypatch.setattr(updates, "_latest_release", slowly)
+    monkeypatch.setattr(updates, "LONGEST_CHECK_SECONDS", 0.05)
+    assert await ledfx.updates.package_to_install() == signed("99.0.0")
+
+
+async def test_who_installs_a_release_waits_for_the_check_of_its_list(
+    ledfx: MagicMock, lists: SignedLists
+) -> None:
+    lists.answers.clear()
+    installing = asyncio.create_task(ledfx.updates.package_to_install())
+    await until(lambda: lists.asked)
+    await asyncio.sleep(0.05)
+    assert not installing.done()
+    lists.answers.set()
+    assert await installing == signed("99.0.0")
+
+
+async def test_there_is_no_package_to_install_without_an_answer_of_github(
+    ledfx: MagicMock, github: GitHub, lists: SignedLists
+) -> None:
+    await look_and_check(ledfx)
+    github.latest = None
+    with pytest.raises(NotReady) as unknown:
+        await ledfx.updates.package_to_install()
+    assert unknown.value.message is not None
+    assert unknown.value.message.key == "update_no_answer"
+
+
+async def test_there_is_no_package_to_install_with_offline(
+    ledfx: MagicMock, github: GitHub, lists: SignedLists
+) -> None:
+    ledfx.offline_mode = True
+    with pytest.raises(Conflict) as offline:
+        await ledfx.updates.package_to_install()
+    assert offline.value.message == NOT_WHILE_OFFLINE
+    assert github.asked == 0

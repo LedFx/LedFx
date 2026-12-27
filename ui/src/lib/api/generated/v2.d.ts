@@ -2770,6 +2770,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v2/system/update/install": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Update LedFx to its newest release. Only when a person asks for it.
+         * @description Answers with a job; read it with GET /jobs/{job_id}. LedFx downloads the update,
+         *     checks that it is ours, and hands it over. Its progress has what LedFx is doing,
+         *     and how much of the download is there. The job can be cancelled until the
+         *     download is done. One that failed says why in problem, and LedFx goes on as before.
+         *
+         *     Once the job has succeeded, LedFx ends, so the lights go dark for some seconds. The
+         *     new LedFx starts with the same options, and doesn't know the job: last_install of
+         *     GET /system/update says what came of it. Somebody who shuts LedFx down before that
+         *     gets no update. While a job runs, another request gets the same one.
+         *
+         *     Answers 409 while can_install of GET /system/update is false, with the reason that
+         *     it gives. LedFx asks GitHub anew before it starts, so it is a 409 too for a release
+         *     that was called back, and a 503 when GitHub doesn't answer.
+         */
+        post: operations["install_update"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v2/translations": {
         parameters: {
             query?: never;
@@ -18767,6 +18799,22 @@ export interface components {
             kind: string;
         };
         /**
+         * InstallStep
+         * @description What the install of an update is doing.
+         */
+        InstallStep: {
+            /**
+             * Doing
+             * @enum {string}
+             */
+            doing: "downloading" | "checking" | "installing";
+            /**
+             * (%)
+             * @default null
+             */
+            percent?: number | null;
+        };
+        /**
          * IntegrationBase
          * @description What every loaded integration has, besides its type and its config.
          */
@@ -19593,9 +19641,10 @@ export interface components {
          * @description Work that goes on after the request that started it. result holds what
          *     a search has found so far, or what a pairing that has succeeded paired with:
          *     hub_id for a Hue bridge, device_id for a device. Or what setting up a WLED has
-         *     changed. progress says what somebody has
-         *     to do before the job goes on, or is null. can_cancel says whether POST /jobs/{job_id}/cancel can end it before
-         *     its time. problem says why a failed job failed.
+         *     changed. Or from which version to which an update goes, once LedFx has handed it
+         *     over. progress says what somebody has to do before the job goes on, or how far an
+         *     update is, or is null. can_cancel says whether POST /jobs/{job_id}/cancel can end it before
+         *     its time, which can change while it runs. problem says why a failed job failed.
          */
         Job: {
             /** Can cancel */
@@ -19606,12 +19655,15 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "discover-wled" | "discover-lifx" | "discover-launchpad" | "discover-sendspin" | "discover-mqtt" | "discover-music-assistant" | "refresh-audio-devices" | "pair" | "set-up-wled";
+            kind: "discover-wled" | "discover-lifx" | "discover-launchpad" | "discover-sendspin" | "discover-mqtt" | "discover-music-assistant" | "refresh-audio-devices" | "pair" | "set-up-wled" | "install-update";
             problem: components["schemas"]["Problem"] | null;
-            /** @default null */
-            progress?: components["schemas"]["WaitingFor"] | null;
+            /**
+             * Progress
+             * @default null
+             */
+            progress?: components["schemas"]["WaitingFor"] | components["schemas"]["InstallStep"] | null;
             /** Result */
-            result: (components["schemas"]["FoundWLED"] | components["schemas"]["FoundLIFX"] | components["schemas"]["FoundLaunchpad"])[] | components["schemas"]["FoundSendspinServer"][] | (components["schemas"]["FoundBroker"] | components["schemas"]["FoundHomeAssistant"])[] | components["schemas"]["FoundMusicAssistant"][] | components["schemas"]["Paired"] | components["schemas"]["WledSetUp"] | null;
+            result: (components["schemas"]["FoundWLED"] | components["schemas"]["FoundLIFX"] | components["schemas"]["FoundLaunchpad"])[] | components["schemas"]["FoundSendspinServer"][] | (components["schemas"]["FoundBroker"] | components["schemas"]["FoundHomeAssistant"])[] | components["schemas"]["FoundMusicAssistant"][] | components["schemas"]["Paired"] | components["schemas"]["WledSetUp"] | components["schemas"]["StartedInstall"] | null;
             /**
              * Status
              * @enum {string}
@@ -19684,6 +19736,34 @@ export interface components {
             name: string;
         };
         /**
+         * LastInstall
+         * @description What came of the last update that LedFx installed itself.
+         */
+        LastInstall: {
+            /** @description Which sentence failure_reason is, for a client in another language. Null when there is none, or when it has no key yet: show the English */
+            failure_message: components["schemas"]["MessageKey"] | null;
+            /**
+             * Failure reason
+             * @description Why it did not succeed, for people, or null when it did
+             */
+            failure_reason: string | null;
+            /** From version */
+            from_version: string;
+            /**
+             * Started at
+             * Format: date-time
+             * @description When. It tells one install from the next
+             */
+            started_at: string;
+            /**
+             * Succeeded
+             * @description Whether the new LedFx runs now. If not, the one before it goes on
+             */
+            succeeded: boolean;
+            /** To version */
+            to_version: string;
+        };
+        /**
          * LaunchpadConfigToAdd
          * @description All that adding a Launchpad takes.
          */
@@ -19720,7 +19800,7 @@ export interface components {
         LedFxUpdate: {
             /**
              * Can install
-             * @description Whether this LedFx can install a newer one itself. If not, installation says how people get it
+             * @description Whether this LedFx can install latest itself now, with POST /system/update/install. It can some seconds after it has heard of a newer one, once it has checked that one. If not, cannot_install_reason says why, and installation how people get it
              */
             can_install: boolean;
             /** @description Which sentence cannot_install_reason is, for a client in another language. Null when there is none, or when it has no key yet: show the English */
@@ -19738,6 +19818,11 @@ export interface components {
             /** Current version */
             current_version: string;
             /**
+             * Install job
+             * @description The job that installs an update now, or null
+             */
+            install_job_id: string | null;
+            /**
              * Installation
              * @description How this LedFx was installed. windows_setup, windows_zip and mac_app are our downloads. docker is our image, and home_assistant an app of Home Assistant. uv_tool: with `uv tool install`. python_package: in another way, such as with pip. source: it runs from its code, or somebody built it
              * @enum {string}
@@ -19748,6 +19833,8 @@ export interface components {
              * @description Whether the last look got no answer
              */
             last_check_failed: boolean;
+            /** @description What came of the last update that LedFx installed itself. Null when there was none, or when somebody has installed another version since */
+            last_install: components["schemas"]["LastInstall"] | null;
             /** @description The latest release that LedFx heard of. It can be older than this LedFx. It stays when a later look fails */
             latest: components["schemas"]["Release"] | null;
             /**
@@ -22454,6 +22541,21 @@ export interface components {
              * @description Whether Music Assistant can reach it at the moment
              */
             online: boolean;
+        };
+        /**
+         * StartedInstall
+         * @description An update that is ready: LedFx ends, and the new one starts.
+         */
+        StartedInstall: {
+            /** From version */
+            from_version: string;
+            /**
+             * Started at
+             * Format: date-time
+             */
+            started_at: string;
+            /** To version */
+            to_version: string;
         };
         /** StopRequest */
         StopRequest: {
@@ -36742,6 +36844,98 @@ export interface operations {
             };
             /** @description Internal Server Error */
             500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    install_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Job"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Request Entity Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unsupported Media Type */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };

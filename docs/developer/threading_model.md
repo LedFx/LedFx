@@ -354,7 +354,8 @@ lights the devices again. Once the devices are shut down, `async_stop` stops the
 
 Once `LedFxCore.start` has returned, the entry point (`ledfx/__main__.py`)
 closes the loop. After an in-place restart (exit code 4) it makes a new core
-with a loop of its own. A thread that outlives the stop, such as one a driver
+with a loop of its own. When an update is ready, it has the updater install that instead
+(`self_update.hand_over`), the last thing that this LedFx does. A thread that outlives the stop, such as one a driver
 hangs in, must not raise when it posts to the closed loop: use
 `call_on_loop`.
 

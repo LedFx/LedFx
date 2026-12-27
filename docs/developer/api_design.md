@@ -80,7 +80,8 @@ LedFx is a player, so it has more actions than a shop has. Bending each into a n
 A request that waits for the network or for a person answers `202` with a job. The client reads
 `GET /jobs/{job_id}` and hears its changes on the websocket. It can cancel the job if
 `can_cancel` is true. Such a request may be named after its activity: `POST /discovery/wled`,
-`POST /pairing`.
+`POST /pairing`. `POST /system/update/install` ends LedFx once its job has succeeded, so the
+answer to what came of it is in `GET /system/update` after the start.
 
 Two kinds of request have no job:
 

@@ -454,6 +454,7 @@ NOT_CALLED = frozenset(
         "POST /now-playing/previous",
         "POST /system/restart",  # every websocket ends
         "POST /system/shutdown",  # the same
+        "POST /system/update/install",  # test_system_routes.py has its notices
     }
 )
 
