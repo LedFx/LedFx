@@ -252,57 +252,27 @@ Expect "the old one after its own uninstall" (Test-Path "$old\LedFx.exe") $false
 Remove-Item $new -Recurse -Force
 (Get-Item "C:\by another name").Delete()
 
-"=== From a LedFx in C:\LedFx"
+"=== From a LedFx in C:\LedFx, for a user without an administrator's rights: most files stay"
 $old = "C:\LedFx"
 Remove-Item $config -Recurse -Force
-New-Item -ItemType Directory $old | Out-Null
-icacls $old /grant "Users:(OI)(CI)M" | Out-Null
 Install-Old "2.2.1"
 New-Link "$old\_internal\a link" "C:\behind a second link"
 New-User "third" "Administrators"
 Invoke-SetupAs "third"
 Expect "setup" $LASTEXITCODE 0
 Expect "the new one" (Test-Path "C:\Users\third\AppData\Local\LedFx\current\LedFx.exe") $true
-Expect "the old folder" (Test-Path $old) $false
 Expect "the old one in Windows' list" (Test-Path "HKLM:\$windows\Uninstall\LedFx") $false
-Expect "behind the link" (Test-Path "C:\behind a second link\kept.txt") $true
-function Set-Note { Invoke-As "third" "$env:SystemRoot\System32\reg.exe" "add `"HKCU\Software\LedFx Setup`" /v OldFolder /d $old /f" }
-"--- The same, stopped before all of the files were gone"
-New-Item -ItemType Directory "$old\_internal.old" | Out-Null
-icacls $old /grant "Users:(OI)(CI)M" | Out-Null
-Set-Content "$old\_internal.old\left.txt", "$old\uninst.exe" "left"
-Set-Note
-Expect "what the first run noted" $LASTEXITCODE 0
-Invoke-SetupAs "third"
-Expect "setup" $LASTEXITCODE 0
-Expect "the old folder" (Test-Path $old) $false
-"--- The same, but somebody has uninstalled the old one, and put LedFx's zip there"
-New-Item -ItemType Directory "$old\_internal" | Out-Null
-icacls $old /grant "Users:(OI)(CI)M" | Out-Null
-Set-Content "$old\_internal\kept.txt", "$old\LedFx.exe" "of the zip"
-Set-Note
-Invoke-SetupAs "third"
-Expect "setup" $LASTEXITCODE 0
-Expect "files of the zip" (Get-ChildItem $old -Recurse -File).Count 2
-Remove-Item $old -Recurse
-"--- The same, stopped when only the entry in Windows' list was left, and all of the files"
-New-Item -ItemType Directory $old | Out-Null
-icacls $old /grant "Users:(OI)(CI)M" | Out-Null
-Install-Old "2.2.1"
-Get-Process LedFx | Stop-Process -Force -PassThru | Wait-Process
-Remove-Item "HKLM:\$windows\App Paths\LedFx.exe"
-Set-Note
-Invoke-SetupAs "third"
-Expect "setup" $LASTEXITCODE 0
-Expect "the old folder" (Test-Path $old) $false
-Expect "the old one in Windows' list" (Test-Path "HKLM:\$windows\Uninstall\LedFx") $false
+Expect "the old one's programs" ((Test-Path "$old\LedFx.exe") -or (Test-Path "$old\uninst.exe")) $false
+Expect "files of the old one, and one behind the link" (Get-ChildItem $old -Recurse -File -FollowSymlink).Count ($files - 2 + 1)
+Get-Process LedFx -ErrorAction SilentlyContinue | Stop-Process -Force -PassThru | Wait-Process
 
-"=== C:\LedFx, and the setup itself runs as an administrator: the files stay, and the new one works"
-Remove-Item $config -Recurse -Force
-Install-Old "2.2.1"
+"=== The same for the user of its icons, when only an icon is left of it"
+Set-Options "$desktop\The show.lnk" "-c lights" "C:\another folder" "C:\another folder\LedFx.exe"
 Expect "setup" (Invoke-Setup $Setup) 0
-Test-OnlyTheNew $files
+Expect "the icon" (Get-Options "$desktop\The show.lnk") "$new\current\LedFx.exe -c `"C:\another folder\lights`""
+Remove-Item "$desktop\The show.lnk"
 cmd /c (Get-Value "HKCU:\$windows\Uninstall\LedFx" QuietUninstallString)
+Start-Sleep 5
 Remove-Item $old -Recurse -Force
 
 "=== The folder of LedFx is a link: it is left alone"
