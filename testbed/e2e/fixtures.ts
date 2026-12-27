@@ -111,8 +111,9 @@ export class LedFx {
 		return this.addDevice('ddp', { name: 'Shelf', ip_address: 'wall', pixel_count: 50 });
 	}
 
-	setEffect(light: string, type: string, config: Settings) {
-		return this.call('PUT', `/api/v2/virtuals/${light}/effect`, { type, config });
+	/** @param parts the effects that this one runs itself, such as the mask of a Blender */
+	setEffect(light: string, type: string, config: Settings, parts?: Settings) {
+		return this.call('PUT', `/api/v2/virtuals/${light}/effect`, { type, config, parts });
 	}
 
 	addSendspin(name: string, server_url: string) {
