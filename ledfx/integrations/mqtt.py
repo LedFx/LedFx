@@ -6,7 +6,7 @@ import socket
 import ssl
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Annotated, NamedTuple
+from typing import TYPE_CHECKING, Annotated, NamedTuple, Protocol
 
 import paho.mqtt.client as mqtt
 from paho.mqtt.enums import MQTTErrorCode
@@ -692,7 +692,92 @@ _TOPIC_IN_V2: dict[str, JsonValue] = {
 }
 
 
-class MQTT(Integration):
+class BrokerConfig(Protocol):
+    """The broker settings shared by MQTT integrations."""
+
+    @property
+    def ip_address(self) -> str: ...
+
+    @property
+    def port(self) -> int: ...
+
+    @property
+    def username(self) -> str: ...
+
+    @property
+    def password(self) -> str: ...
+
+    @property
+    def tls(self) -> bool: ...
+
+    @property
+    def ca_certificate(self) -> str: ...
+
+
+def _tls_settings(config: BrokerConfig) -> TlsSettings:
+    """The TLS settings from an MQTT integration's config."""
+    return TlsSettings(
+        enabled=config.tls,
+        ca_certificate=config.ca_certificate,
+    )
+
+
+@Integration.no_registration
+class MqttIntegration(Integration):
+    """Shared client wiring and broker connection for MQTT integrations."""
+
+    def __init__(self, ledfx, config, active, data):
+        super().__init__(ledfx, config, active, data)
+        self._mqtt = MqttClient(
+            ledfx.loop,
+            self._handle_connect,
+            self._handle_message,
+            self._show_connected,
+            self._failed,
+        )
+
+    def _handle_connect(self, client: mqtt.Client) -> None:
+        raise NotImplementedError
+
+    def _handle_message(self, client: mqtt.Client, msg: mqtt.MQTTMessage) -> None:
+        raise NotImplementedError
+
+    async def _connect_broker(self, config: BrokerConfig) -> None:
+        """Loop only: connect the MQTT client with config's broker and TLS
+        settings, giving up when the TLS settings cannot be used."""
+        try:
+            await self._mqtt.connect(
+                config.ip_address,
+                config.port,
+                config.username,
+                config.password,
+                tls=_tls_settings(config),
+            )
+        except TlsSettingsError as error:
+            _LOGGER.warning("%s %s: %s", self.TITLE, self.name, error)
+            self._give_up(TroubleCode.SETTINGS, error.told)
+
+    async def _connect_broker_to_publish(
+        self, config: BrokerConfig
+    ) -> mqtt.Client | None:
+        """Loop only: connect the MQTT client only to publish, using config's
+        broker and TLS settings."""
+        return await self._mqtt.connect_to_publish(
+            config.ip_address,
+            config.port,
+            config.username,
+            config.password,
+            tls=_tls_settings(config),
+        )
+
+    @override
+    async def disconnect(self, msg: str | None = None) -> None:
+        no_newer_activation = await self._mqtt.stop()
+        if no_newer_activation:
+            await super().disconnect(msg)
+
+
+class MQTT(MqttIntegration):
     """MQTT Integration"""
 
     NAME = "MQTT"
@@ -762,18 +847,10 @@ class MQTT(Integration):
     def __init__(self, ledfx, config, active, data):
         super().__init__(ledfx, config, active, data)
 
-        self._ledfx = ledfx
-        self._config = config
-        self._mqtt = MqttClient(
-            ledfx.loop,
-            self._handle_connect,
-            self._handle_message,
-            self._show_connected,
-            self._failed,
-        )
         self._data = []
         self._listeners = []
 
+    @override
     def _handle_connect(self, client: mqtt.Client) -> None:
         """Loop only: the client connected to the broker."""
         client.subscribe(f"{self.config.topic}/#")
@@ -788,6 +865,7 @@ class MQTT(Integration):
             dumps(self._ledfx.config.virtuals),
         )
 
+    @override
     def _handle_message(self, client: mqtt.Client, msg: mqtt.MQTTMessage) -> None:
         """Loop only."""
         _LOGGER.info("%s %s", msg.topic, msg.payload)
@@ -819,24 +897,7 @@ class MQTT(Integration):
     def address(self) -> str | None:
         return host_for_people(self.config.ip_address)
 
-    async def connect(self):
+    @override
+    async def connect(self, msg: str | None = None) -> None:
         _LOGGER.info("Connecting to MQTT at %s", self._shown_address())
-        try:
-            await self._mqtt.connect(
-                self.config.ip_address,
-                self.config.port,
-                self.config.username,
-                self.config.password,
-                tls=TlsSettings(
-                    enabled=self.config.tls,
-                    ca_certificate=self.config.ca_certificate,
-                ),
-            )
-        except TlsSettingsError as error:
-            _LOGGER.warning("MQTT %s: %s", self.name, error)
-            self._give_up(TroubleCode.SETTINGS, error.told)
-
-    async def disconnect(self, msg: str | None = None) -> None:
-        no_newer_activation = await self._mqtt.stop()
-        if no_newer_activation:
-            await super().disconnect(msg)
+        await self._connect_broker(self.config)
