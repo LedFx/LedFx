@@ -5864,7 +5864,12 @@ class VirtualManager:
         are."""
         for virtual in self.values():
             entry = virtual.entry
-            if virtual.active or entry is None or entry.active is False:
+            if (
+                virtual.active
+                or entry is None
+                or entry.effect is None
+                or entry.active is False
+            ):
                 continue
             if self._off_for_a_stored_light(virtual):
                 entry.active = False
