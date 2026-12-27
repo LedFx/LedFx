@@ -288,6 +288,30 @@ test('while the previews are paused, another light has no picture of the one bef
 	expect(await isLit(picture)).toBe(false);
 });
 
+test('a change of a part that comes too late says so', async ({ page, request }) => {
+	await blend(request, { mask: { type: 'rainbow', config: {} } });
+	await page.goto(`/#/lights/${PANEL}`);
+	await row(page, 'Mask').click();
+	const change = Promise.withResolvers<void>();
+	await page.route('**/effect/parts/mask', async (route) => {
+		await change.promise;
+		await route.continue();
+	});
+	const sent = page.waitForRequest('**/effect/parts/mask');
+	const brightness = settings(page).getByRole('spinbutton', { name: 'Brightness', exact: true });
+	await brightness.fill('40');
+	await brightness.press('Enter');
+	await sent;
+	await run(request, PANEL, 'energy');
+	await expect(back(page)).toBeHidden();
+	change.resolve();
+	await expect(page.getByText('The change wasn’t made: “Panel” runs “Energy” now')).toBeVisible();
+	expect(await effectOf(request, PANEL)).toMatchObject({
+		type: 'energy',
+		config: { brightness: 1 }
+	});
+});
+
 test('a part of a part is changed on the page of its light', async ({ page, request }) => {
 	await blend(request);
 	await run(request, DESK, 'radial', { source_virtual: PANEL });

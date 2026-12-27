@@ -7,7 +7,7 @@
 	import { ParaglideMessage } from '@inlang/paraglide-js-svelte';
 	import CopyIcon from '@lucide/svelte/icons/copy';
 	import { toast } from 'svelte-sonner';
-	import { ApiError } from '$lib/api/errors';
+	import { ApiError, isGone } from '$lib/api/errors';
 	import type { Effect, Virtual } from '$lib/api/types';
 	import { Button } from '$lib/components/ui/button';
 	import { rowsOf } from '$lib/layout/layout';
@@ -48,12 +48,14 @@
 		try {
 			await ledfx.api.updateEffect(place, type, changes);
 		} catch (error) {
-			if (!(error instanceof ApiError) || error.status !== 409) throw error;
+			// Gone: the light runs another effect, which has no such part.
+			const noPart = isGone(error);
+			if (!noPart && !(error instanceof ApiError && error.status === 409)) throw error;
 			await ledfx.refresh('lights');
-			const now = ledfx.effectAt(place);
+			const now = ledfx.effectAt(noPart ? { light: light.id } : place);
 			if (now?.type === type) throw error;
 			// The settings of this effect go from the page with it, so the reason can't be beside them.
-			const name = own?.label ?? light.name;
+			const name = noPart || !own ? light.name : own.label;
 			toast.warning(
 				now
 					? m.effect_settings_not_made({ light: name, effect: ledfx.effectName(now.type) })
