@@ -220,7 +220,6 @@ except Exception as error:
   # Install the newest LedFx in a new environment. An old one can hold packages that
   # the new LedFx doesn't get along with, or belong to a Python that has gone.
   install-program () {
-    local package=ledfx
     # Left by a run that was cut off, before the new program worked
     if [ -d "$FORMER_PROGRAM" ] && ! program-works 2> /dev/null && ! former-program-is-back; then
       echo "LedFx was NOT installed."
@@ -237,10 +236,6 @@ except Exception as error:
 
     trap '' INT TERM HUP # until every part has moved
     stop-service
-    # For LED strips on the Pi's SPI pins, which have to be asked for
-    if compgen -G "$LEDFX_DIR/lib/python*/site-packages/spidev*" > /dev/null; then
-      package="ledfx[spi]"
-    fi
 
     echo "Downloading and installing the latest version of LedFx"
     if move-program "$LEDFX_DIR" "$FORMER_PROGRAM" \
@@ -248,7 +243,7 @@ except Exception as error:
         && trap interrupted INT TERM HUP \
         && python3 -m venv "${LEDFX_DIR:?}" \
         && "$LEDFX_DIR/bin/python" -m pip install --upgrade pip wheel setuptools \
-        && "$LEDFX_DIR/bin/python" -m pip install "$package" \
+        && "$LEDFX_DIR/bin/python" -m pip install ledfx \
         && program-works; then
       trap - INT TERM HUP
       rm -rf "${FORMER_PROGRAM:?}"
