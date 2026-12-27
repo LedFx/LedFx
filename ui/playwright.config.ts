@@ -19,6 +19,8 @@ export default defineConfig({
 			device.defaultBrowserType === 'chromium' ? ['clipboard-read', 'clipboard-write'] : [],
 		viewport: { width: 1440, height: 900 },
 		colorScheme: 'dark',
-		trace: 'retain-on-failure'
+		// Every step with its page. A picture of each frame too would cost a quarter of the computing time.
+		trace: { mode: 'retain-on-failure', screenshots: false },
+		screenshot: 'only-on-failure'
 	}
 });
