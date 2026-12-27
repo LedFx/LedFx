@@ -2247,22 +2247,12 @@ def tempo_prior_bpm(config: AudioConfig) -> float | None:
     return TEMPO_RANGE_BPM[config.tempo_range]
 
 
-class _TempoPrior(Protocol):
-    """The part of aubio.tempo that sets the tempo prior and the beat advance."""
-
-    def get_prior(self) -> float: ...
-    def get_prior_width(self) -> float: ...
-    def set_prior(self, centre_bpm: float, width: float) -> object: ...
-    def set_phase_advance_ms(self, advance_ms: float) -> object: ...
-
-
-def apply_tempo_prior(tracker: object, config: AudioConfig) -> None:
-    """Centre the tracker's tempo prior on config's tempo range. aubio takes a
+def apply_tempo_prior(tempo: aubio.tempo, config: AudioConfig) -> None:
+    """Centre the tempo's prior on config's tempo range. aubio takes a
     new prior while it tracks, from its next tempo estimate. A fresh tracker
     on "auto" is left alone; one with another centre goes back to aubio's
     120 bpm. Also has it report its beats config.beat_advance_ms early."""
     centre = tempo_prior_bpm(config)
-    tempo = cast(_TempoPrior, tracker)
     tempo.set_phase_advance_ms(config.beat_advance_ms)
     if centre is None:
         centre = AUBIO_DEFAULT_TEMPO_PRIOR_BPM
@@ -2771,7 +2761,9 @@ class AudioAnalysisSource(AudioInputSource):
         # yinfft's tolerance, or one pyinfft judges unvoiced.
         # If our audio handler is returning null, then we just return 0 for midi_value and wait for the device starts sending audio.
         try:
-            return self._pitch(self.audio_sample(raw=True))[0]
+            pitch = self._pitch
+            pitch(self.audio_sample(raw=True))
+            return pitch.get_pitch()
         except ValueError as e:
             _LOGGER.warning("%s", e)
             return 0
@@ -2787,8 +2779,9 @@ class AudioAnalysisSource(AudioInputSource):
     def onset(self):
         try:
             # It hears the quiet blocks too, to know the music when it is back.
-            hit = bool(self._onset(self.audio_sample(raw=True))[0])
-            return hit and self.is_loud()
+            onset = self._onset
+            onset(self.audio_sample(raw=True))
+            return onset.is_onset() and self.is_loud()
         except ValueError as e:
             _LOGGER.warning("%s", e)
             return 0
@@ -2936,7 +2929,9 @@ class AudioAnalysisSource(AudioInputSource):
             if self._tempo_waiting:
                 return False
         try:
-            return bool(self._tempo(self.audio_sample(raw=True))[0])
+            tempo = self._tempo
+            tempo(self.audio_sample(raw=True))
+            return tempo.is_beat()
         except ValueError as e:
             _LOGGER.warning("%s", e)
             return False
