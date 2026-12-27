@@ -348,6 +348,8 @@ class Effect(BaseRegistry):
     PARTS: ClassVar[tuple[str, ...]] = ()
     # Those whose colors nobody sees: new colors for all lights leave them alone
     PARTS_WITHOUT_COLORS: ClassVar[tuple[str, ...]] = ()
+    # Whether only another effect can run it, as a part, and no light itself
+    ONLY_AS_PART: ClassVar[bool] = False
     # Whether new colors need no restart: it goes over to them itself
     CHANGES_COLORS_ITSELF = False
     _config = None
@@ -731,8 +733,42 @@ class EffectRegistry(RegistryLoader[Effect]):
             return settings
 
     @override
+    def types(self) -> list[str]:
+        """Those that lights can run."""
+        return list(self.classes())
+
+    @override
+    def classes(self) -> dict[str, type[Effect]]:
+        """Those that lights can run."""
+        return {
+            type_id: effect
+            for type_id, effect in super().classes().items()
+            if not effect.ONLY_AS_PART
+        }
+
+    @override
     def knows(self, type: str) -> bool:
         return type in self._saved_types or super().knows(type)
+
+    def lights_can_run(self, type_id: str) -> bool:
+        return self.knows(type_id) and not self.get_class(type_id).ONLY_AS_PART
+
+    def ensure_lights_can_run(
+        self, type_id: str, *, at: tuple[str | int, ...] = ("body",)
+    ) -> None:
+        """Invalid, at the type of what the request has at at, for a type that no
+        light can run."""
+        if not self.knows(type_id):
+            raise Invalid(unknown_type("effect", type_id), loc=(*at, "type"))
+        if not self.lights_can_run(type_id):
+            raise Invalid(
+                Message(
+                    "effect_only_as_part",
+                    "The effect {effect} can only be a part of another effect",
+                    effect=self.get_class(type_id).NAME,
+                ),
+                loc=(*at, "type"),
+            )
 
     @override
     def get_class(self, type: str) -> type[Effect]:

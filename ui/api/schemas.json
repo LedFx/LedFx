@@ -16427,6 +16427,124 @@
   {
     "schema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "title": "Config",
+      "type": "object",
+      "properties": {
+        "blur": {
+          "title": "Blur",
+          "description": "Lets LEDs beside each other run into one another, for soft edges. 0: sharp.",
+          "type": "number",
+          "default": 0.0,
+          "minimum": 0.0,
+          "maximum": 10
+        },
+        "flip": {
+          "title": "Turn around",
+          "description": "The effect starts at the other end of the light.",
+          "type": "boolean",
+          "default": false
+        },
+        "mirror": {
+          "title": "Mirror",
+          "description": "Both halves of the light show the same, and what starts at one end of it starts in the middle.",
+          "type": "boolean",
+          "default": false
+        },
+        "brightness": {
+          "title": "Brightness",
+          "description": "At 50%, all that the effect shows is half as bright.",
+          "type": "number",
+          "default": 1.0,
+          "minimum": 0.0,
+          "maximum": 1.0,
+          "x-ledfx-percent-of": 1
+        },
+        "background_color": {
+          "title": "Background color",
+          "description": "Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.",
+          "type": "string",
+          "format": "color",
+          "default": "#000000"
+        },
+        "background_brightness": {
+          "title": "Background brightness",
+          "description": "How bright the background color is. You see no change while that is black.",
+          "type": "number",
+          "default": 1.0,
+          "minimum": 0.0,
+          "maximum": 1.0,
+          "x-ledfx-percent-of": 1
+        },
+        "diag": {
+          "title": "Show the frame rate",
+          "description": "And how long LedFx takes to draw. It writes them to its log, too.",
+          "type": "boolean",
+          "default": false
+        },
+        "advanced": {
+          "title": "Advanced",
+          "description": "LedFx doesn't use it: a page can note here whether it shows the advanced settings.",
+          "default": null,
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "virtual_id": {
+          "title": "Light",
+          "description": "The light whose picture you see here. Until you choose one, all of the effect stays dark.",
+          "type": "string",
+          "default": "",
+          "x-ledfx-enum-source": "virtuals"
+        },
+        "fit": {
+          "title": "Fit",
+          "description": "What to do when that light has more or fewer LEDs or rows than this one.",
+          "type": "string",
+          "default": "stretch",
+          "enum": [
+            "stretch",
+            "tile"
+          ],
+          "x-ledfx-labels": {
+            "stretch": "Stretch",
+            "tile": "Repeat"
+          }
+        }
+      },
+      "additionalProperties": true
+    },
+    "kind": "effect_part",
+    "type": "another_light",
+    "name": "Another light",
+    "summary": "Shows what another light shows, and follows the music as that does.",
+    "search_words": [
+      "copy",
+      "mirror",
+      "strip",
+      "virtual"
+    ],
+    "advanced": [
+      "fit"
+    ],
+    "hidden": [
+      "background_brightness",
+      "background_color",
+      "blur",
+      "brightness",
+      "diag",
+      "flip",
+      "mirror",
+      "advanced"
+    ]
+  },
+  {
+    "schema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
       "title": "HueBridgeSettings",
       "type": "object",
       "properties": {

@@ -67,6 +67,7 @@ from ledfx.drawing import HANG_AFTER_S, ON_TIME, Drawn
 from ledfx.effect_builder.effect import BuiltEffect
 from ledfx.effect_transition import Switching, Transition
 from ledfx.effects import DummyEffect, Effect, settings_without_virtual
+from ledfx.effects.another_light import ANOTHER_LIGHT
 from ledfx.effects.blender import HELPER_ICONS
 from ledfx.effects.math import CalibratorPatternCache, interpolate_pixels
 from ledfx.effects.melbank import (
@@ -83,7 +84,6 @@ from ledfx.errors import (
     UnknownId,
     ensure_writable,
     told_in,
-    unknown_type,
 )
 from ledfx.events import (
     DeviceGeometryChangedEvent,
@@ -469,6 +469,11 @@ class Virtual:
     # The last frame that was shown. Not a copy: nothing writes to it any more,
     # as each frame is drawn in a new array.
     _shown_frame: NDArray[np.floating] | None = None
+    # The last two of assembled_frame that were multiplied by the main brightness, and
+    # that. Two, as a frame is noted here before others see it.
+    _dimmed_frames: tuple[tuple[NDArray[np.floating], float], ...] = ()
+    # The main brightness as the frame that is drawn now has it.
+    _dimmed_by: float = 1.0
 
     def _checked_frequency_range(self, config: VirtualConfig) -> VirtualConfig:
         """Set frequency_range from config, repaired (see repaired_frequency);
@@ -1721,15 +1726,12 @@ class Virtual:
                 frame = self.assemble_frame()
                 if self.lock is not lock:
                     return None  # it hung, and was left behind
-                self.assembled_frame = frame
-                if self.assembled_frame is not None and not self._paused:
-                    wash = self._dmx_wash
+                wash = None if self._paused else self._dmx_wash
+                if frame is not None and not self._paused:
                     # DMX wash takeover (fixture mode) wins over everything:
                     # replace the frame with a solid color × dimmer.
                     if wash is not None:
-                        self.assembled_frame = np.tile(
-                            wash, (len(self.assembled_frame), 1)
-                        )
+                        frame = np.tile(wash, (len(frame), 1))
                     # Nothing tints a draft: people see the colors they build. Nor
                     # a frame that is the pad's color itself.
                     elif self._shows_pad_only or (
@@ -1740,18 +1742,24 @@ class Virtual:
                     elif self._color_override_lut is not None:
                         # Gradient override: map each pixel's hue to the gradient LUT,
                         # preserving the effect's per-pixel brightness (animation).
-                        self.assembled_frame = _apply_gradient_override(
-                            self.assembled_frame,
+                        frame = _apply_gradient_override(
+                            frame,
                             self._color_override_lut,
                             self._GRADIENT_LUT_SIZE,
                         )
                     elif self._color_override_frame is not None:
                         # Solid color override: tint by per-pixel luminance so the
                         # effect's brightness pattern (beats, pulses) is preserved.
-                        luminance = (
-                            np.max(self.assembled_frame, axis=1, keepdims=True) / 255.0
-                        )
-                        self.assembled_frame = self._color_override_frame * luminance
+                        luminance = np.max(frame, axis=1, keepdims=True) / 255.0
+                        frame = self._color_override_frame * luminance
+                if frame is not None and wash is None:
+                    self._dimmed_frames = (
+                        *self._dimmed_frames[-1:],
+                        (frame, self._dimmed_by),
+                    )
+                # Only now, as it is: a Blender may read it on another thread.
+                self.assembled_frame = frame
+                if frame is not None and not self._paused:
                     if not self._config.preview_only:
                         self.flush()
 
@@ -1938,8 +1946,25 @@ class Virtual:
                     self._transition_is_drawn(transition)
 
             np.multiply(frame, self._config.max_brightness, frame)
-            np.multiply(frame, self._ledfx.config.global_brightness, frame)
+            main_brightness = self._ledfx.config.global_brightness
+            np.multiply(frame, main_brightness, frame)
+            self._dimmed_by = main_brightness
         return frame
+
+    @property
+    def undimmed_frame(self) -> NDArray[np.floating] | None:
+        """assembled_frame as it is before the main brightness, for another light that
+        shows it: that dims it itself. None before the first frame. Safe from any
+        thread."""
+        frame: NDArray[np.floating] | None = getattr(self, "assembled_frame", None)
+        brightness = next(
+            (by for dimmed, by in self._dimmed_frames if dimmed is frame), 1
+        )
+        if frame is None or brightness in (0, 1):
+            return frame
+        # Rounded, or 200 * 0.3 / 0.3 is a little below 200, so 199 as a whole number.
+        # No more than 255: a flash comes into the frame after the main brightness.
+        return np.minimum(np.round(frame / brightness, 6), 255)
 
     def retire(self) -> None:
         """LedFx is stopping: refuse every effect and activation from now on.
@@ -4013,7 +4038,7 @@ class VirtualManager:
             if entry.effect is not None and entry.effect.type == "blender"
             for other in self.values()
             if other.id != entry.id
-            and other.id in map(entry.effect.config.get, HELPER_ICONS)
+            and other.id in _lights_mixed_by(entry.effect)
             and not self._has_leds(other)
         }
 
@@ -4876,8 +4901,7 @@ class VirtualManager:
         return virtual
 
     def _ensure_type(self, type_id: str) -> None:
-        if not self._ledfx.effects.knows(type_id):
-            raise Invalid(unknown_type("effect", type_id), loc=("body", "type"))
+        self._ledfx.effects.ensure_lights_can_run(type_id)
 
     def _defaults(self, type_id: str) -> PluginConfig:
         return self._ledfx.effects.validate_config(type_id, {})
@@ -6255,6 +6279,15 @@ def _apply_to_running_effects(
             virtual.update_effect_config(eff)
 
     return ApplyConfigResult(updated, skipped, failed)
+
+
+def _lights_mixed_by(blender: EffectEntry) -> set[object]:
+    """The ids of the lights that a stored Blender shows."""
+    shown = {blender.config.get(name) for name in HELPER_ICONS}
+    parts = blender.parts.values()
+    return shown | {
+        p.config.get("virtual_id") for p in parts if p.type == ANOTHER_LIGHT
+    }
 
 
 # No virtuals until a core starts: LedFxCore registers its VirtualManager's

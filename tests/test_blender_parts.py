@@ -128,12 +128,12 @@ def test_a_blender_that_has_lost_a_picture_is_black(
 def test_a_blender_waits_for_a_light_that_has_shown_nothing(ledfx: MagicMock) -> None:
     blender = with_plain_parts(ledfx)
     assert np.all(frame(blender) == RED)
-    ledfx.virtuals.get("dj bird").assembled_frame = None
+    bird = ledfx.virtuals.get("dj bird")
+    bird.assembled_frame = None
     blender.update_config({"foreground": "dj bird"})
-    assert np.all(frame(blender) == RED)
-    blender.update_config({"foreground": ""})
-    blender.put_part("foreground", None)
     assert np.all(frame(blender) == BLACK)
+    bird.assembled_frame = np.full((bird.pixel_count, 3), WHITE, dtype=float)
+    assert np.all(frame(blender) == WHITE)
 
 
 def test_what_can_be_a_part(ledfx: MagicMock) -> None:

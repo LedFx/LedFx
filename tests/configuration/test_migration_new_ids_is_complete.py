@@ -257,17 +257,19 @@ def plugin_models(kind: str) -> list[tuple[str, type[BaseModel]]]:
     return [(name, plugin.config_model()) for name, plugin in _registry_by_kind()[kind]]
 
 
+# No config from before the step can have one of these.
+NEWER_THAN_THE_STEP = {"another_light", "wled_audio_sync"}
+
+
 def test_the_settings_of_effects_that_hold_a_virtual_are_known() -> None:
     """The step finds them by name, so no other effect may use one of the
     names for something else."""
     for effect_type, model in plugin_models("effects"):
+        if effect_type in NEWER_THAN_THE_STEP:
+            continue
         typed = {field.path for field in typed_ids(model, (), ())}
         named = {(name,) for name in model.model_fields if name in VIRTUAL_SETTINGS}
         assert typed == named, effect_type
-
-
-# No config from before the step can have one of these.
-NEWER_THAN_THE_STEP = {"wled_audio_sync"}
 
 
 @pytest.mark.parametrize("kind", ["devices", "integrations"])

@@ -2,6 +2,7 @@ import logging
 from typing import Annotated, ClassVar, Literal
 
 import numpy as np
+from numpy.typing import NDArray
 from PIL import Image, ImageDraw, ImageEnhance
 from pydantic import Field
 
@@ -11,6 +12,13 @@ from ledfx.effects import Effect
 from ledfx.effects.audio import AudioReactiveEffect
 
 _LOGGER = logging.getLogger(__name__)
+
+
+def image_of(pixels: NDArray[np.floating], rows: int, columns: int) -> Image.Image:
+    """The picture that these pixels make in rows. Those after the last full row are
+    left out."""
+    in_rows = pixels[: rows * columns].reshape((rows, columns, 3))
+    return Image.fromarray(in_rows.astype(np.uint8), "RGB")
 
 
 @Effect.no_registration

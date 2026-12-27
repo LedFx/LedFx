@@ -282,6 +282,7 @@ def _new_entry(
             Message("scene_entry_without_effect", "Send effect, or a preset to follow"),
             loc=at,
         )
+    ledfx.effects.ensure_lights_can_run(sent.effect.type, at=(*at, "effect"))
     variant = effect_variant(sent.effect.type, ledfx.effects, at=(*at, "effect"))
     config = checked_config(
         variant, sent.effect.config, sent.effect.config, at=(*at, "effect", "config")

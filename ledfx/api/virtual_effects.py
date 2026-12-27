@@ -40,7 +40,9 @@ class EffectsEndpoint(RestEndpoint):
     ENDPOINT_PATH = "/api/virtuals/{virtual_id}/effects"
 
     def _known_effect(self, effect_type: object) -> bool:
-        return isinstance(effect_type, str) and self._ledfx.effects.knows(effect_type)
+        return isinstance(effect_type, str) and self._ledfx.effects.lights_can_run(
+            effect_type
+        )
 
     def _checked_config(
         self, virtual: Virtual, effect_type: str, sent: dict[str, object]

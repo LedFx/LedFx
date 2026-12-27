@@ -22,7 +22,7 @@ _MACHINE_DEPENDENT_KEYS = ("com_port",)
 
 def fake_ledfx() -> object:
     from ledfx.devices import Device
-    from ledfx.effects import Effect
+    from ledfx.effects import EffectRegistry
     from ledfx.integrations import Integration
     from ledfx.utils import RegistryLoader
 
@@ -32,7 +32,7 @@ def fake_ledfx() -> object:
 
     ledfx = types.SimpleNamespace()
     ledfx.devices = RegistryLoader(ledfx, Device, "ledfx.devices")
-    ledfx.effects = RegistryLoader(ledfx, Effect, "ledfx.effects")
+    ledfx.effects = EffectRegistry(ledfx)
     ledfx.integrations = RegistryLoader(ledfx, Integration, "ledfx.integrations")
     return ledfx
 

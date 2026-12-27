@@ -179,6 +179,8 @@ class DerivedChanges:
             if effect is None:
                 continue
             for part, each in effect.with_parts():
+                if each.type not in shown:  # only a part, which has no presets
+                    continue
                 presets = self._ledfx.presets.drawn(each.type)
                 shown[each.type].update(
                     (virtual.id, part, preset.id)
