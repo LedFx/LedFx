@@ -1,6 +1,7 @@
 """Virtuals and devices preview through the core-owned sampler."""
 
 import base64
+import threading
 from collections.abc import Iterator
 from typing import cast
 from unittest.mock import MagicMock, patch
@@ -233,6 +234,36 @@ def test_a_device_alone_publishes_no_preview(ledfx: MagicMock):
     ledfx.loop.run_ready()
 
     assert received == []
+
+
+def test_a_send_holds_up_no_other_light_on_the_device(ledfx: MagicMock):
+    """Two lights on one device can be drawn side by side."""
+    _, device = make_device(ledfx)
+    device._virtuals_objs = [
+        *device._virtuals_objs,
+        MagicMock(id="other", refresh_rate=1),
+    ]
+    sent: list[NDArray[np.float64]] = []
+
+    def draw_other() -> None:
+        device.update_pixels("other", [(np.full((2, 3), 100.0), 2, 3)])
+
+    def flush(frame: NDArray[np.float64]) -> None:
+        sent.append(frame.copy())
+        with device.device_lock:  # as a send has it
+            other = threading.Thread(target=draw_other, daemon=True)
+            other.start()
+            other.join(5)
+            assert not other.is_alive()
+
+    with patch.object(device, "flush", side_effect=flush):
+        for _ in range(2):
+            device.update_pixels("strip", [(np.full((2, 3), 200.0), 0, 1)])
+
+    assert [frame[:, 0].tolist() for frame in sent] == [
+        [200, 200, 0, 0],
+        [200, 200, 100, 100],
+    ]
 
 
 def test_device_update_event_carries_the_frame_before_the_flush(ledfx: MagicMock):

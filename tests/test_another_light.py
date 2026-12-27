@@ -15,8 +15,8 @@ from typing_extensions import override
 
 from ledfx.configuration.fields import VirtualId
 from ledfx.configuration.models import EffectPart, Segment, replace_model
-from ledfx.effects import Effect
-from ledfx.effects.another_light import AnotherLight
+from ledfx.effects import Effect, another_light
+from ledfx.effects.another_light import AnotherLight, picture_of
 from ledfx.effects.blender import Blender
 from ledfx.effects.oneshots.oneshot import Flash
 from ledfx.effects.temporal import TemporalEffect
@@ -268,6 +268,36 @@ def test_it_doesnt_wait_for_a_frame_of_the_other_light(ledfx: MagicMock) -> None
         assert not drawing.is_alive()
     # Its last picture, not the black one it has just begun.
     assert shown[0].any()
+
+
+def test_two_lights_that_show_each_other_are_drawn_side_by_side(
+    ledfx: MagicMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Each asks for the other's picture in the middle of its own frame."""
+    in_the_middle = threading.Barrier(2)
+
+    def once_both_draw(light: Virtual) -> Image.Image | None:
+        in_the_middle.wait(5)
+        return picture_of(light)
+
+    monkeypatch.setattr(another_light, "picture_of", once_both_draw)
+    blend(ledfx, foreground=shows_other())
+    shows_matrix = {
+        "mask": plain("white"),
+        "foreground": shows_other(virtual_id=MATRIX),
+    }
+    ledfx.virtuals.set_effect(OTHER, "blender", cfg({}), parts=shows_matrix)
+    both = [
+        threading.Thread(target=DRAW_FRAME, args=(ledfx.virtuals.get(light),))
+        for light in (MATRIX, OTHER)
+    ]
+    for thread in both:
+        thread.daemon = True
+        thread.start()
+    for thread in both:
+        thread.join(8)
+        assert not thread.is_alive()
+    assert not in_the_middle.broken
 
 
 def test_a_flash_on_the_other_light_stays_white(ledfx: MagicMock) -> None:

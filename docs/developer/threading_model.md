@@ -10,7 +10,7 @@ it names are in `ledfx/loop_thread.py`.
 | Context | Where it runs | What it owns or does |
 | --- | --- | --- |
 | Main loop | `LedFxCore.loop` (`ledfx/core.py`): the API, WebSocket clients, integrations' handlers, timers | The registries (virtuals, devices, effects, scenes, integrations), `ConfigStore.data`, the Virtual and Device lifecycle (create, activate, update, delete), every asyncio object, and the now-playing state. |
-| Drawing thread | One for each core: `LedFxCore.drawing` (`ledfx/drawing.py`), thread `Drawing`. It runs while something is drawn: see [Drawing](#drawing) | Produces frames only: runs the steps of time-based effects, assembles each virtual's frame, flushes it to the devices, submits previews. |
+| Drawing thread | One for each `LedFxCore`, or two while one can't keep up: `LedFxCore.drawing` (`ledfx/drawing.py`), threads `Drawing 1` and `Drawing 2`. They run while something is drawn: see [Drawing](#drawing) | Produces frames only: runs the steps of time-based effects, assembles each virtual's frame, flushes it to the devices, submits previews. |
 | Sender threads | One per active device whose sends can wait (`Device.SENDS_CAN_WAIT`): `FrameSender` in `ledfx/devices/frame_sender.py`, thread `Sender: <device name>` | Send the newest frame through the device's output, so that a serial line, a TCP connection or a DTLS stream doesn't hold up the drawing. |
 | Audio producers | Whoever has a block of sound calls `AudioInputSource._audio_sample_callback` (`ledfx/effects/audio.py`): PortAudio's thread, or the thread of the Sendspin or Snapcast stream, which has a loop of its own (`ledfx/sendspin/stream.py`, `ledfx/snapcast/stream.py`). Sound from a browser comes on the main loop (`ledfx/api/web_audio.py`) | Analyse audio and notify subscribers (`_invoke_callbacks`), so an effect's `audio_data_updated` can run on any of these, or on the drawing thread: see [Sound and frames](#sound-and-frames). They report to the loop through a crossing, such as `SilenceSceneController.report_volume`. |
 | Foreign library threads | paho (`MqttClient` in `ledfx/integrations/mqtt.py`, used by the MQTT and MQTT_HASS integrations), WinRT events (`ledfx/nowplaying/providers/smtc.py`), pystray and Cocoa (`ledfx/__main__.py`, `ledfx/mac_tray.py`) | Adapters: copy the library's data and hand it to the loop. audio-hotplug is created with `loop=` (`LedFxCore._start_audio_device_monitor`), so its callback already runs on the loop. |
@@ -153,21 +153,35 @@ function that draws once and returns the seconds until it is due again. One thre
 most overdue first. Many threads would queue for Python's interpreter lock,
 and with many lights that costs more than the drawing.
 
+- **A second thread draws beside it while one can't keep up**, on a computer where
+  LedFx may use three cores or more, and while Python has its interpreter lock
+  (`most_threads`). It comes when the first has been behind for half a second, and
+  frames begin 2 ms late or more. Both take the most overdue light from the same list,
+  so all lights keep the same rate. It goes again once the drawing would keep one
+  thread busy for less than half of the time. A light is never drawn on both at once,
+  but one frame can be drawn on the one and the next on the other. No third one: much
+  of what an effect does needs Python's interpreter lock.
+- **Their names say what they do**: `Drawing 1`, `Drawing 2` and `Drawing slow
+  lights`. Either of the first two may be the one that goes. A thread in place of one
+  whose draw hangs says so: `Drawing 1 after hang`, then `Drawing 1 after hang 2`.
+- **With two threads a light's cost is its processor time**, or half the time by the
+  clock if that is more (`Drawing._cost_of`). By the clock alone a draw that waits for
+  the other thread's interpreter lock looks slow, and its light would become late work.
 - **A late frame is drawn once**, not made up for. When there is more to
   draw than the computer can, all lights slow down together. After 10 s
   without any time to spare, LedFx logs a warning, at most every 10 minutes.
 - **One slow light doesn't slow down the others.** What takes 25 ms or
   longer to draw on average goes to a second thread for late work,
-  `Drawing late work`. A slow frame now and then moves nothing, as a computer
+  `Drawing slow lights`. A slow frame now and then moves nothing, as a computer
   has something else to do at times. Late work is tried on the first thread
   again after 2 s, then after twice as long each time it is still slow there,
   at most 10 minutes. It may have been slow only because two threads were
   drawing. A light that gets another effect is tried again at once. One that
   stays too slow for its frame rate is named in a warning.
 - **Nor do several large ones.** Each may take less than 25 ms, and all of them
-  together longer than a frame has. When the first thread has been behind for
-  half a second, and frames begin 4 ms late or more, its costliest light goes to
-  late work too, if it takes 4 ms or longer. It is tried on the first thread again
+  together longer than a frame has. When the lights are still behind with two threads,
+  or may have only one, for half a second, and frames begin 4 ms late or more, the
+  costliest light goes to late work too, if it takes 4 ms or longer. It is tried on the first thread again
   like any late work. Many small lights stay: they are quickest on one thread.
 - **A frame takes an effect's first step itself** if it comes before it: the
   effect has nothing to show until then, and the light would be black. The step

@@ -52,6 +52,7 @@ class FakeClock:
     def __init__(self) -> None:
         self._now = 0.0
         self._times: dict[threading.Thread, float] = {}
+        self._worked: dict[threading.Thread, float] = {}
         self._changed = threading.Condition()
         self._started = threading.Event()
 
@@ -62,9 +63,24 @@ class FakeClock:
         with self._changed:
             self._times[thread] = now
 
+    def rests(self, thread: threading.Thread) -> None:
+        """The others go on without it, until it begins again."""
+        with self._changed:
+            self._times.pop(thread, None)
+            self._changed.notify_all()
+
     def __call__(self) -> float:
         with self._changed:
             return self._times.get(threading.current_thread(), self._now)
+
+    def processor_time(self) -> float:
+        return self._worked.get(threading.current_thread(), 0.0)
+
+    def work(self, seconds: float) -> None:
+        """Take so long, and compute all the time."""
+        me = threading.current_thread()
+        self._worked[me] = self._worked.get(me, 0.0) + seconds
+        self.move(seconds)
 
     def sleep(self, seconds: float) -> None:
         if not self._started.is_set():
@@ -92,20 +108,54 @@ class FakeClock:
         return first is me
 
 
+class WorkOnTheClock(threading.Condition):
+    """What the threads of a lane wait for. Whom it wakes goes on from the time of
+    the one that did."""
+
+    def __init__(self, clock: FakeClock, lock: threading.Condition) -> None:
+        super().__init__(lock)  # type: ignore[arg-type]
+        self._clock = clock
+        self._resting: list[threading.Thread] = []
+
+    @override
+    def wait(self, timeout: float | None = None) -> bool:
+        me = threading.current_thread()
+        self._resting.append(me)
+        self._clock.rests(me)
+        return super().wait(timeout)
+
+    @override
+    def notify(self, n: int = 1) -> None:
+        now = self._clock()
+        for thread in self._resting[:n]:
+            self._clock.begins(thread, now)
+        del self._resting[:n]
+        super().notify(n)
+
+
 class DrawingOnTheClock(Drawing):
     """Its threads go by a FakeClock."""
 
-    def __init__(self, clock: FakeClock) -> None:
-        super().__init__(clock, clock.sleep)
+    def __init__(
+        self,
+        clock: FakeClock,
+        cores: int = 1,
+        gil_is_on: Callable[[], bool] = lambda: True,
+    ) -> None:
+        super().__init__(clock, clock.sleep, clock.processor_time, gil_is_on, cores)
         self._fake_clock = clock
+        for lane in self._lanes.values():
+            lane.work = WorkOnTheClock(clock, self._changed)
 
     @override
-    def _start_thread(self, lane: _Lane) -> None:
+    def _start_thread(
+        self, lane: _Lane, in_place_of: threading.Thread | None = None
+    ) -> threading.Thread:
         now = self._fake_clock()
-        super()._start_thread(lane)
+        thread = super()._start_thread(lane, in_place_of)
         # It waits for the lock that this thread holds.
-        assert lane.thread is not None
-        self._fake_clock.begins(lane.thread, now)
+        self._fake_clock.begins(thread, now)
+        return thread
 
 
 class Log:
@@ -253,7 +303,7 @@ def test_one_that_keeps_raising_is_logged_now_and_then(
 
 
 def is_late(thread: str) -> bool:
-    return "late work" in thread
+    return thread.startswith("Drawing slow lights")
 
 
 @pytest.mark.parametrize(
@@ -833,12 +883,12 @@ def test_a_draw_that_hangs_holds_up_no_other(
         hang.on.join(WAIT_S)
         assert not hang.on.is_alive()
         # Drawn again, on the thread for late work...
-        log.wait_for(lambda: "Drawing late work" in log.threads)
-        late = log.threads.index("Drawing late work")
+        log.wait_for(lambda: "Drawing slow lights" in log.threads)
+        late = log.threads.index("Drawing slow lights")
         # ...for a while.
         log.wait_for(
             lambda: any(
-                who == "hangs" and not thread.startswith("Drawing late work")
+                who == "hangs" and not thread.startswith("Drawing slow lights")
                 for (who, _), thread in list(
                     zip(log.drawn[late:], log.threads[late:], strict=True)
                 )
@@ -855,8 +905,10 @@ def test_one_that_hangs_with_every_draw_is_logged_once(
 ) -> None:
     monkeypatch.setattr(drawing, "HANG_AFTER_S", 0.02)
     log = Log(lambda: 0.0)
+    threads: set[threading.Thread] = set()
 
     def draw() -> float:
+        threads.add(threading.current_thread())
         log.note("light")
         time.sleep(0.15)
         return 0.0
@@ -865,7 +917,7 @@ def test_one_that_hangs_with_every_draw_is_logged_once(
         real.add(Drawn("light", draw))
         log.wait_for(lambda: len(log.drawn) == 5)
 
-    assert len(set(log.threads)) > 2, "each hang gave its lane a new thread"
+    assert len(threads) > 2, "each hang gave its lane a new thread"
     assert caplog.text.count("light has drawn for") == 1
 
 
@@ -1245,7 +1297,7 @@ def refused_threads(monkeypatch: pytest.MonkeyPatch) -> dict[str, Refusing]:
     return refused
 
 
-@pytest.mark.parametrize("name", ["Drawing", "Drawing watch"])
+@pytest.mark.parametrize("name", ["Drawing 1", "Drawing watch"])
 def test_a_light_can_be_added_again_when_no_thread_would_start(
     real: Drawing, refused_threads: dict[str, Refusing], name: str
 ) -> None:
@@ -1263,9 +1315,7 @@ def test_a_light_can_be_added_again_when_no_thread_would_start(
 def test_late_work_gets_its_thread_later_when_it_would_not_start(
     real: Drawing, refused_threads: dict[str, Refusing]
 ) -> None:
-    refuse = Refusing(RuntimeError("no thread"), 2)
-    for name in ("Drawing late work", "Drawing late work 2"):
-        refused_threads[name] = refuse
+    refused_threads["Drawing slow lights"] = Refusing(RuntimeError("no thread"), 2)
     log = Log(lambda: 0.0)
 
     def slow() -> float:
@@ -1284,9 +1334,7 @@ def test_late_work_gets_its_thread_later_when_it_would_not_start(
 def test_the_others_go_on_when_the_thread_after_a_hang_starts_later(
     real: Drawing, refused_threads: dict[str, Refusing]
 ) -> None:
-    refuse = Refusing(RuntimeError("no thread"), 2)
-    for name in ("Drawing 2", "Drawing 3"):
-        refused_threads[name] = refuse
+    refused_threads["Drawing 1 after hang"] = Refusing(RuntimeError("no thread"), 2)
     log = Log(lambda: 0.0)
     hang = Hang(log, "hangs")
     real.add(Drawn("hangs", hang.draw))
