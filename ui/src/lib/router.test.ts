@@ -51,7 +51,10 @@ test.each([
 	['#/reactflow', 'lights'],
 	['#/User', 'lights'],
 	['#/connect/github/redirect', 'settings'],
-	['#/callback', 'lights']
+	['#/callback', 'lights'],
+	['#/Scenes/', 'scenes'],
+	['#/settings/', 'settings'],
+	['#/visualiser/', 'lights']
 ])("the address %s of LedFx 2's page leads to %s in any spelling", (hash, name) => {
 	expect(parseRoute(hash)).toEqual({ name });
 });

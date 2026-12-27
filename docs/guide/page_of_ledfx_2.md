@@ -5,7 +5,8 @@ it for years, with bigredfrog and others. For most people that page was LedFx, a
 what they found out about how people use their lights. Thank you!
 
 - **You updated from LedFx 2**: your lights, scenes, presets and playlists are in LedFx, not in the page,
-  so you find them on the new one. A bookmark of the old page leads to the part that has the same, or to
+  so you find them on the new one. Only [a playlist that the browser kept](#what-the-new-page-doesnt-have)
+  isn't there. A bookmark of the old page leads to the part that has the same, or to
   your lights.
 - **You have a release of LedFx 2**: this guide is about another page than yours. Yours has the
   [guide of LedFx 2.2.1](https://docs.ledfx.app/en/v2.2.1/).

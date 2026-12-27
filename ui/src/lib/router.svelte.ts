@@ -120,7 +120,8 @@ export function parseRoute(hash: string): Route {
 			return { name: route.name, ...Object.fromEntries(params) } as Route;
 		}
 		const old = section.toLowerCase();
-		const isWhole = values.length === 0 || OLD_SECTIONS_WITH_MORE.includes(old);
+		// LedFx 2's page took a "/" at the end too.
+		const isWhole = values.join('') === '' || OLD_SECTIONS_WITH_MORE.includes(old);
 		if (Object.hasOwn(OLD_SECTIONS, old) && isWhole) return { name: OLD_SECTIONS[old]! };
 	} catch {
 		// Not percent-encoded text: no link of ours.
