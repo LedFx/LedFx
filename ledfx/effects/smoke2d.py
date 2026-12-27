@@ -153,5 +153,5 @@ class Smoke2d(Twod, GradientEffect):
         # (kept cheap + safe)
         np.clip(noise_norm, 0.0, 1.0, out=noise_norm)
 
-        color_array = self.get_gradient_color_vectorized2d(noise_norm).astype(np.uint8)
+        color_array = self.get_gradient_rgb2d(noise_norm)
         self.matrix = Image.fromarray(color_array, "RGB")

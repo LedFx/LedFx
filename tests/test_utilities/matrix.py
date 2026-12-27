@@ -22,7 +22,7 @@ class MatrixVirtual:
         self.name = "matrix"
         self.is_device = False
         self.config = VirtualConfig.model_validate({"name": "matrix", "rows": rows})
-        self.effective_pixel_count = rows * columns
+        self.pixel_count = self.effective_pixel_count = rows * columns
 
 
 def matrix_of(effect: Twod) -> MatrixVirtual:

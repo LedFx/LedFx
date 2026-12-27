@@ -5,6 +5,7 @@ import time
 from typing import TYPE_CHECKING, Annotated, ClassVar, Literal
 
 import numpy as np
+import numpy.typing as npt
 from pydantic import Field
 from typing_extensions import override
 
@@ -39,6 +40,12 @@ def stops_from_0_to_1(gradient: ParsedGradient) -> list[tuple[RGB, float]]:
     end = at_end[0] if at_end else parse_color(gradient.sample(1.0))
     inside = [(color, position) for color, position in stops if 0.0 < position < 1.0]
     return [(start, 0.0), *inside, (end, 1.0)]
+
+
+def indices_of(points: npt.ArrayLike, count: int) -> npt.NDArray[np.int_]:
+    """Where points from 0 to 1 are in a gradient of count colors; one beyond an end
+    is at that end."""
+    return ((count - 1) * np.clip(points, 0, 1)).astype(int)
 
 
 # After this long without a block of audio, the last bass level says nothing
@@ -105,8 +112,12 @@ class GradientEffect(Effect):
 
     config = TypedConfig(Config)
 
-    _gradient_curve = None
+    _gradient_curve: npt.NDArray[np.float64] | None = None
     _curve_source: str | None = None
+    # The curve in whole numbers, one row a color, and the curve it was made from:
+    # each change of the gradient makes a new one.
+    _rgb_table: npt.NDArray[np.uint8] | None = None
+    _rgb_table_of: npt.NDArray[np.float64] | None = None
     _gradient_roll_counter: float = 0
     # How loud the lows last were, 0 to 1, and when that was (time.monotonic).
     # Read only while gradient_roll_bass uses it.
@@ -237,6 +248,7 @@ class GradientEffect(Effect):
             return
 
         self._assert_gradient()
+        assert self._gradient_curve is not None
 
         increment = (
             self._roll_speed() / self._steps_per_gradient() * self.gradient_pixel_count
@@ -254,14 +266,9 @@ class GradientEffect(Effect):
                 axis=1,
             )
 
-    def _get_gradient_colors(self, points):
+    def _get_gradient_colors(self, points: npt.ArrayLike) -> npt.NDArray[np.float64]:
         self._assert_gradient()
-
-        # Ensure points are within the valid range [0, 1]
-        points = np.clip(points, 0, 1)
-
-        # Calculate indices for the gradient lookup
-        indices = ((self.gradient_pixel_count - 1) * points).astype(int)
+        indices = indices_of(points, self.gradient_pixel_count)
 
         assert self._gradient_curve is not None
         # Gather contiguous RGB triples, retaining the channel-first API.
@@ -276,14 +283,31 @@ class GradientEffect(Effect):
         # Transpose and reshape to get the correct shape (height, width, color_channels)
         return colors.transpose(1, 2, 0)
 
+    def get_gradient_rgb2d(
+        self, points: npt.NDArray[np.floating]
+    ) -> npt.NDArray[np.uint8]:
+        """get_gradient_color_vectorized2d(points).astype(np.uint8), but faster: the
+        gradient has as many colors as the matrix has LEDs, and in whole numbers
+        that is an eighth of the memory to look them up in."""
+        self._assert_gradient()
+        curve = self._gradient_curve
+        assert curve is not None
+        if self._rgb_table is None or self._rgb_table_of is not curve:
+            self._rgb_table = curve.T.astype(np.uint8, order="C")
+            self._rgb_table_of = curve
+        return np.take(
+            self._rgb_table, indices_of(points, self.gradient_pixel_count), axis=0
+        )
+
     def get_gradient_color_vectorized1d(self, points):
         colors = self._get_gradient_colors(points)
 
         # Transpose and reshape to get the correct shape (length, color_channels)
         return colors.transpose(1, 0)
 
-    def get_gradient(self):
+    def get_gradient(self) -> npt.NDArray[np.float64]:
         self._assert_gradient()
+        assert self._gradient_curve is not None
 
         # For a single pixel, take the first value from the gradient
         if self.pixel_count == 1:

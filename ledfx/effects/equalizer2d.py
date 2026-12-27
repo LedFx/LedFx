@@ -376,7 +376,7 @@ class Equalizer2d(Twod, GradientEffect):
                     band_pos = np.clip((1.0 - self._ring_dist) / vol, 0, 1)
                 positions[band_pixels] = band_pos[band_pixels]
 
-        color_array = self.get_gradient_color_vectorized2d(positions).astype(np.uint8)
+        color_array = self.get_gradient_rgb2d(positions)
 
         color_img = Image.fromarray(color_array, "RGB")
         self.matrix.paste(color_img, mask=mask_img)
@@ -481,7 +481,7 @@ class Equalizer2d(Twod, GradientEffect):
             positions[rows, band_start : band_end + 1] = grad_positions[:, np.newaxis]
             mask[rows, band_start : band_end + 1] = True
 
-        color_array = self.get_gradient_color_vectorized2d(positions).astype(np.uint8)
+        color_array = self.get_gradient_rgb2d(positions)
 
         color_img = Image.fromarray(color_array, "RGB")
         mask_img = Image.fromarray((mask.astype(np.uint8) * 255), "L")

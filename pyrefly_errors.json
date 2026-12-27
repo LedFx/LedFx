@@ -3397,11 +3397,6 @@
     },
     {
       "path": "ledfx/effects/gradient.py",
-      "name": "implicit-any-attribute",
-      "concise_description": "This expression is implicitly inferred to be `Any | None`. Please provide an explicit type annotation."
-    },
-    {
-      "path": "ledfx/effects/gradient.py",
       "name": "implicit-any-parameter",
       "concise_description": "`_ease` is missing an annotation for parameter `chunk_len`"
     },
@@ -3429,16 +3424,6 @@
       "path": "ledfx/effects/gradient.py",
       "name": "implicit-any-parameter",
       "concise_description": "`_generate_gradient_curve` is missing an annotation for parameter `gradient_length`"
-    },
-    {
-      "path": "ledfx/effects/gradient.py",
-      "name": "no-matching-overload",
-      "concise_description": "No matching overload found for function `numpy._core.numeric.roll` called with arguments: (Unknown | None, int, axis=Literal[1])"
-    },
-    {
-      "path": "ledfx/effects/gradient.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`_get_gradient_colors` is missing an annotation for parameter `points`"
     },
     {
       "path": "ledfx/effects/gradient.py",
