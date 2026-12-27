@@ -8,8 +8,19 @@ import numpy as np
 import pytest
 from PIL import Image, ImageDraw
 
-from ledfx.effects.digitalrain2d import ACROSS, COLOR, DOWN, OFFSET, DigitalRain2d
+from ledfx.effects.digitalrain2d import (
+    ACROSS,
+    COLOR,
+    DOWN,
+    OFFSET,
+    SPEED,
+    DigitalRain2d,
+)
 from tests.test_utilities.matrix import MatrixEffects, drawn, matrix_effects
+
+SOME_COLORS = {
+    "gradient": "linear-gradient(90deg, #ff0000 0%, #20ff80 50%, #4000ff 100%)"
+}
 
 
 @pytest.fixture
@@ -50,7 +61,7 @@ def random_settings() -> dict[str, object]:
         "tail": random.randint(1, 100),
         "tail_segments": random.randint(2, 30),
         "run_seconds": random.uniform(1, 3),
-        "gradient": "linear-gradient(90deg, #ff0000 0%, #20ff80 50%, #4000ff 100%)",
+        **SOME_COLORS,
     }
 
 
@@ -104,6 +115,36 @@ def test_the_lines_fall_in_front_of_what_is_there(
     behind = Image.new("RGB", (32, 32), "#203040")
     effect.draw_test(ImageDraw.Draw(behind))
     np.testing.assert_array_equal(shown, lines_one_by_one(effect, behind))
+
+
+def test_the_lines_come_fall_and_leave_one_by_one(effects: MatrixEffects) -> None:
+    effect = effects.start(DigitalRain2d, 16, 8, **SOME_COLORS, tail=30, run_seconds=1)
+    random.seed(8)
+    chance = random.Random(8)  # the same numbers as the effect gets
+    lines: list[list[float]] = []
+    since_last = 0.0
+    left = 0
+    for _ in range(300):
+        effect.impulse = [chance.uniform(0, 1), chance.uniform(2, 3), 6.0]
+        random.setstate(chance.getstate())
+
+        frame_after(effect, 0.02)
+
+        since_last += effect.passed
+        while since_last >= 1 / 30:
+            since_last -= 1 / 30
+            if len(lines) < int(1.9 * 8):
+                offset = chance.random()
+                color = effect.get_gradient_color(offset)
+                lines.append([chance.random(), 0, 0.1 + offset * 0.9, offset, *color])
+        for line in lines:
+            pushed = 1 + effect.impulse[int(line[OFFSET] * 3)]
+            line[DOWN] += effect.passed / 1 * pushed * line[SPEED]
+        still_there = [line for line in lines if line[DOWN] <= 1 + 0.3]
+        left += len(lines) - len(still_there)
+        lines = still_there
+        np.testing.assert_allclose(effect.lines, np.reshape(lines, (-1, 7)))
+    assert left > 20
 
 
 def test_a_line_leaves_when_its_tail_is_off_the_matrix(effects: MatrixEffects) -> None:
