@@ -263,6 +263,7 @@ test('an effect that measures itself shows its frame rate', async ({ page }) => 
 	await expect(rate).toContainText(/LedFx draws\s*[1-9]\d* a second/);
 	await expect(rate).toContainText(/Each takes\s*\d+\.\d ms/);
 	await settings.getByRole('switch', { name: 'Show the frame rate' }).click();
+	await expect(settings.getByRole('switch', { name: 'Show the frame rate' })).not.toBeChecked();
 	// Where LedFx is slow, as on a busy computer, they stay beside the reason.
 	const reason = page.getByRole('status').getByRole('link', { name: 'What to do' });
 	const goneOrExplained = async () => (await rate.isHidden()) || (await reason.isVisible());

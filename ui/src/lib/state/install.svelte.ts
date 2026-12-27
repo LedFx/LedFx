@@ -35,9 +35,12 @@ export class Install {
 		if (this.isUnderWay) return;
 		this.problem = undefined;
 		this.step = { doing: 'downloading' };
+		// Before the answer comes, this one can end and another page begin the next, which counts then.
 		try {
-			await this.follow(await this.#calls.startInstall());
+			const job = await this.#calls.startInstall();
+			if (!this.#job) await this.follow(job);
 		} catch (error) {
+			if (this.#job) return;
 			this.step = undefined;
 			this.problem = messageOf(error);
 		}

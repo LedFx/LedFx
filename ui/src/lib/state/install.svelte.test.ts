@@ -75,3 +75,27 @@ test('a second press can get the same job, and does not wait for ever', async ()
 	expect(calls.followInstall).toHaveBeenCalledTimes(2);
 	expect(install.isUnderWay).toBe(false);
 });
+
+test.each([
+	['an answer', () => 'job_1'],
+	[
+		'a refusal',
+		() => {
+			throw new ApiError(503, 'Too late.');
+		}
+	]
+])('%s that comes late leaves the job alone that another page began meanwhile', async (_, late) => {
+	let answer = () => {};
+	calls.startInstall.mockReturnValueOnce(new Promise<void>((done) => (answer = done)).then(late));
+	calls.followInstall.mockImplementationOnce((_, tell) => {
+		tell({ doing: 'downloading', percent: 5 }, true);
+		return new Promise(() => {});
+	});
+	const pressed = install.start();
+	void install.follow('job_2');
+	answer();
+	await pressed;
+	expect(calls.followInstall).toHaveBeenCalledOnce();
+	expect(install.step?.percent).toBe(5);
+	expect(install.problem).toBeUndefined();
+});
