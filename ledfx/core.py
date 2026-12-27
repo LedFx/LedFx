@@ -54,6 +54,7 @@ from ledfx.hubs import HubManager
 from ledfx.integrations import IntegrationManager
 from ledfx.log_queue import LogQueue
 from ledfx.loop_thread import (
+    off_the_loop,
     raise_off_the_loop_in_dev_mode,
     start_on_loop,
 )
@@ -65,11 +66,12 @@ from ledfx.nowplaying import NowPlayingService
 from ledfx.nowplaying.providers import LocalPlayers, local_players
 from ledfx.palette import Palette
 from ledfx.playlists import PlaylistManager
-from ledfx.power import SHUTDOWN_EXIT_CODE
+from ledfx.power import SHUTDOWN_EXIT_CODE, UPDATE_EXIT_CODE
 from ledfx.preset_manager import PresetManager
 from ledfx.preview import CoreDeviceFrames, PreviewSampler
 from ledfx.saved_effects import SavedEffects
 from ledfx.scenes import SceneManager
+from ledfx.self_update import ReadyUpdate, clear_packages
 from ledfx.sendspin.discovery import SENDSPIN_SERVICE
 from ledfx.sendspin_servers import SendspinServers
 from ledfx.settings import Settings
@@ -127,9 +129,12 @@ class LedFxCore:
         4: "Restart request via API - Restarting.",
         5: "Shutdown request via CI testing flag - Shutting down.",
         6: "Termination signal (SIGTERM) - Shutting down.",
+        UPDATE_EXIT_CODE: "Update - Shutting down for the new LedFx.",
     }
     # Set once async_stop starts, so a second stop request is ignored.
     _stopping = False
+    # What is installed once LedFx has stopped.
+    ready_update: ReadyUpdate | None = None
     # The newer LedFx that the tray has told of, since the start.
     _version_told: str | None = None
 
@@ -500,7 +505,8 @@ class LedFxCore:
     @property
     def quitting(self) -> bool:
         """True once somebody has asked LedFx itself to stop for good. A SIGTERM
-        doesn't tell: Docker and Home Assistant also restart LedFx with it."""
+        doesn't tell: Docker and Home Assistant also restart LedFx with it. Neither
+        does the end for an update, as LedFx is back soon."""
         return self.exit_code in (2, SHUTDOWN_EXIT_CODE)  # 2 is Ctrl-C
 
     def _on_sigterm(self) -> None:
@@ -778,6 +784,7 @@ class LedFxCore:
             )
 
         await self._start_output(pause_all)
+        off_the_loop(self.loop, clear_packages)
 
     async def _start_output(self, pause_all: bool) -> None:
         """Bring back the output: recovery, or the startup scene and playlist."""
