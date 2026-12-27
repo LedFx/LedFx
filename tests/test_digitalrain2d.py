@@ -1,5 +1,6 @@
 """Digital Rain draws all its lines in a few calls. It shows the same picture as Pillow
-does with a call for each step of each tail, to the last bit."""
+does with a call for each step of each tail, but for a few LEDs with a few settings
+(test_a_step_that_begins_on_a_row_may_round_to_the_one_beside_it)."""
 
 import random
 from collections.abc import Iterator
@@ -16,7 +17,7 @@ from ledfx.effects.digitalrain2d import (
     SPEED,
     DigitalRain2d,
 )
-from tests.test_utilities.matrix import MatrixEffects, drawn, matrix_effects
+from tests.test_utilities.matrix import MatrixEffects, frame_after, matrix_effects
 
 SOME_COLORS = {
     "gradient": "linear-gradient(90deg, #ff0000 0%, #20ff80 50%, #4000ff 100%)"
@@ -45,12 +46,6 @@ def lines_one_by_one(effect: DigitalRain2d, picture: Image.Image) -> np.ndarray:
         white = int(255 * (0.5 + (beat - np.floor(beat)) * 0.5))
         pen.line((x, y, x, y - above_head), width=effect.line_width, fill=(white,) * 3)
     return np.asarray(picture)
-
-
-def frame_after(effect: DigitalRain2d, seconds: float) -> np.ndarray:
-    """The frame that LedFx draws this long after the one before."""
-    effect._last_frame_time -= seconds
-    return drawn(effect)
 
 
 def random_settings() -> dict[str, object]:
@@ -96,10 +91,30 @@ def test_the_lines_look_as_if_drawn_one_by_one(
             np.testing.assert_array_equal(shown, wanted)
 
 
+def test_a_step_that_begins_on_a_row_may_round_to_the_one_beside_it(
+    effects: MatrixEffects,
+) -> None:
+    """All lines share one shape. A step of 124 / 30 LEDs begins exactly on a row now
+    and then, and from another row of the head that rounds to the row beside it."""
+    rows, steps = 128, 30
+    effect = effects.start(DigitalRain2d, rows, 1, tail=98, tail_segments=steps)
+    apart = []
+    for head in range(int(rows * 1.98)):
+        effect.lines = np.array([[0, (head + 0.5) / rows, 1, 0, 255, 255, 255]])
+        shown = frame_after(effect, 0.0)
+        wanted = lines_one_by_one(effect, Image.new("RGB", (1, rows)))
+        apart.append(np.abs(shown - wanted).max(axis=2))
+
+    one_step = 255 / (steps - 1)
+    assert np.max(apart) <= one_step + 1  # each is cut to a whole number
+    assert np.count_nonzero(apart) <= 64  # of 32,384 LEDs
+
+
 @pytest.mark.parametrize("width", [1, 20])
 def test_the_lines_fall_in_front_of_what_is_there(
     effects: MatrixEffects, width: int
 ) -> None:
+    random.seed(32)
     effect = effects.start(
         DigitalRain2d,
         32,
