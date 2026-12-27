@@ -35,6 +35,8 @@ def _optional_modules() -> Iterator[str]:
         if platform.machine() in RASPBERRY_PI_MACHINES:
             yield "rpi_ws281x"
     if sys.platform == "win32":
+        # Checks updates, and only the installed LedFx for Windows gets any.
+        yield "cryptography.hazmat.primitives.asymmetric.mldsa"
         yield "winrt.windows.media.control"
         yield "winrt.windows.storage.streams"
 
