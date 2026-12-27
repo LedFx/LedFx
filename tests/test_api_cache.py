@@ -18,6 +18,8 @@ CACHE_REFRESH_API_URL = f"http://127.0.0.1:{BASE_PORT}/api/cache/images/refresh"
 ASSETS_API_URL = f"http://127.0.0.1:{BASE_PORT}/api/assets"
 ASSETS_THUMBNAIL_API_URL = f"http://127.0.0.1:{BASE_PORT}/api/assets/thumbnail"
 
+pytestmark = pytest.mark.usefixtures("live_ledfx")
+
 
 @pytest.fixture
 def sample_png_bytes():

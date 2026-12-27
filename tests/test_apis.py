@@ -3,7 +3,7 @@ import time
 import pytest
 
 # Remember to import the test groups here if you add a new one
-from tests.conftest import audio_configs
+from tests.conftest import start_live_ledfx
 from tests.test_definitions.coexistance import coexistance_tests
 from tests.test_definitions.devices import device_tests
 from tests.test_definitions.effects import effect_tests
@@ -34,7 +34,7 @@ test_groups = [
     ("proof_of_life_tests", proof_of_life_tests),
     ("device_tests", device_tests),
     ("effect_tests", effect_tests),
-    ("audio_configs", audio_configs),
+    ("audio_configs", start_live_ledfx()),
     ("virtual_config_tests", virtual_config_tests),
     ("virtual_fallback_tests", virtual_fallback_tests),
     ("coexistance_tests", coexistance_tests),

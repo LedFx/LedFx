@@ -128,6 +128,7 @@ def test_a_group_that_another_program_joined_is_not_heard() -> None:
             ledfx.recv(100)
 
 
+@pytest.mark.usefixtures("live_ledfx")
 def test_the_live_ledfx_is_refused_too(refusals: Refusals) -> None:
     with refusals.expected(f"{NOT_THIS_MACHINE} port 6742"):
         reply = requests.post(

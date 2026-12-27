@@ -8,6 +8,7 @@ Runs after the LIFX API tests in test_apis.py and before test_lifx_mirror.py,
 which both free 127.0.0.1 the same way.
 """
 
+import pytest
 import requests
 
 from tests import conftest
@@ -16,6 +17,8 @@ from tests.test_utilities.test_utils import delete_virtuals
 
 API = f"http://{SERVER_PATH}/api"
 DEVICE_NAME = "CI LIFX Matrix"
+
+pytestmark = pytest.mark.usefixtures("live_ledfx")
 
 
 def test_new_matrix_device_virtual_has_matrix_rows() -> None:

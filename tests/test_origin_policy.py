@@ -587,12 +587,14 @@ async def test_plain_get_without_origin_from_other_site_is_served(client):
 API = f"http://127.0.0.1:{BASE_PORT}/api"
 
 
+@pytest.mark.usefixtures("live_ledfx")
 def test_live_server_rejects_disallowed_origin():
     resp = requests.put(f"{API}/config", json={}, headers={"Origin": EVIL})
     assert resp.status_code == 403
     assert "allowed_origins" in resp.json()["payload"]["reason"]
 
 
+@pytest.mark.usefixtures("live_ledfx")
 def test_live_server_config_keys():
     config = requests.get(f"{API}/config").json()
     assert config["allowed_origins"] == []
@@ -618,17 +620,20 @@ def test_live_server_config_keys():
         requests.put(f"{API}/config", json={"allowed_origins": []})
 
 
+@pytest.mark.usefixtures("live_ledfx")
 def test_live_server_rejects_foreign_host():
     resp = requests.get(f"{API}/info", headers=REBIND)
     assert resp.status_code == 403
     assert resp.json()["payload"]["reason"] == HOST_REASON
 
 
+@pytest.mark.usefixtures("live_ledfx")
 def test_live_server_gates_state_changing_get():
     resp = requests.get(f"{API}/find_devices", headers={"Origin": EVIL})
     assert resp.status_code == 403
 
 
+@pytest.mark.usefixtures("live_ledfx")
 def test_live_server_allowed_hosts():
     try:
         resp = requests.put(f"{API}/config", json={"allowed_hosts": ["evil.example"]})

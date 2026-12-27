@@ -16,6 +16,7 @@ from tests import conftest
 from tests.test_utilities.test_utils import APITestCase, default_refresh_rate
 
 _default_lifx_fps = default_refresh_rate(wanted=30)
+conftest.start_lifx_emulator()  # so that it has a port
 
 lifx_tests = {
     "create_lifx_device": APITestCase(

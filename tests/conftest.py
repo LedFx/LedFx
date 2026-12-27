@@ -70,7 +70,7 @@ bind_once.install()
 
 # The live LedFx child process, and where its stdout and stderr go
 ledfx: subprocess.Popen[bytes] | None = None
-audio_configs: dict[str, APITestCase]
+audio_configs: dict[str, APITestCase] | None = None  # once it has answered
 LEDFX_OUT = os.path.join(TEST_CONFIG_DIR, "ledfx-stdout.log")
 
 # LIFX emulator globals
@@ -136,9 +136,11 @@ def _run_lifx_emulator():
         lifx_emulator_loop.close()
 
 
-def _start_lifx_emulator():
-    """Start the LIFX emulator in a background thread."""
+def start_lifx_emulator():
+    """Start the LIFX emulator in a background thread, unless it runs."""
     global lifx_emulator_thread, lifx_emulator_port
+    if lifx_emulator_port is not None:
+        return
     lifx_emulator_thread = threading.Thread(target=_run_lifx_emulator, daemon=True)
     lifx_emulator_thread.start()
     # Wait for emulator to bind to port
@@ -264,8 +266,7 @@ def _import_a_share_of_the_tests(config: pytest.Config) -> None:
                 importlib.import_module(".".join(name.parts))
 
 
-def _start_ledfx(config: pytest.Config) -> None:
-    global ledfx, audio_configs
+def _make_config_dir() -> None:
     # A fixed dir (CI), or a dead run that had our pid, may hold an old config.json.
     # Only clear a dir this harness made, so LEDFX_TEST_CONFIG_DIR=~/.ledfx can't wipe a real config.
     marker = os.path.join(TEST_CONFIG_DIR, ".ledfx-test-dir")
@@ -282,8 +283,11 @@ def _start_ledfx(config: pytest.Config) -> None:
     os.makedirs(TEST_CONFIG_DIR)
     open(marker, "w").close()
 
+
+def _start_ledfx() -> None:
+    global ledfx, audio_configs
     # Start LIFX emulator before LedFx
-    _start_lifx_emulator()
+    start_lifx_emulator()
 
     with open(LEDFX_OUT, "wb") as out:
         ledfx = subprocess.Popen(
@@ -301,11 +305,43 @@ def _start_ledfx(config: pytest.Config) -> None:
             stdout=out,
             stderr=subprocess.STDOUT,
         )
-    _import_a_share_of_the_tests(config)  # LedFx takes seconds to start
     _wait_until_ready(ledfx)
 
     # The audio cases need the live schema before pytest collects test_apis.
     audio_configs = get_ledfx_audio_configs()
+
+
+def start_live_ledfx() -> dict[str, APITestCase]:
+    """Start the LIFX emulator and LedFx, unless they run. Returns the cases for
+    test_apis.py that come from LedFx's schema.
+
+    If anything here fails, pytest may skip pytest_sessionfinish, so this kills
+    LedFx itself before it gives up.
+    """
+    if audio_configs is not None:
+        return audio_configs
+    # Session hooks run outside pytest-timeout: dump every stack if one hangs.
+    faulthandler.dump_traceback_later(120)
+    try:
+        _start_ledfx()
+    except BaseException as e:  # incl. pytest.fail(), which pytest would swallow here
+        report = _ledfx_diagnostics(f"LedFx test session failed to start: {e!r}")
+        _reap_ledfx(0)
+        _stop_lifx_emulator()
+        if isinstance(e, KeyboardInterrupt):
+            raise
+        pytest.exit(report, returncode=pytest.ExitCode.INTERNAL_ERROR)
+    finally:
+        faulthandler.cancel_dump_traceback_later()
+    assert audio_configs is not None
+    return audio_configs
+
+
+@pytest.fixture(scope="session")
+def live_ledfx() -> None:
+    """The LedFx at SERVER_PATH and the LIFX emulator. A run of the whole suite starts
+    them before its first test, a run of single files only for a test that asks."""
+    start_live_ledfx()
 
 
 @pytest.fixture
@@ -472,28 +508,14 @@ def pytest_report_header(config: pytest.Config) -> str:
 
 
 def pytest_sessionstart(session: pytest.Session) -> None:
-    """Start the LIFX emulator and LedFx, and build the schema-driven test cases.
-
-    If anything here fails, pytest skips pytest_sessionfinish, so this hook
-    kills LedFx itself before it gives up.
-    """
     gc.disable()  # until the tests are read: see pytest_collection
     if _only_hands_out_tests(session.config):
         return
     signal.signal(signal.SIGTERM, _on_sigterm)
-    # Session hooks run outside pytest-timeout: dump every stack if one hangs.
-    faulthandler.dump_traceback_later(120)
-    try:
-        _start_ledfx(session.config)
-    except BaseException as e:  # incl. pytest.fail(), which pytest would swallow here
-        report = _ledfx_diagnostics(f"LedFx test session failed to start: {e!r}")
-        _reap_ledfx(0)
-        _stop_lifx_emulator()
-        if isinstance(e, KeyboardInterrupt):
-            raise
-        pytest.exit(report, returncode=pytest.ExitCode.INTERNAL_ERROR)
-    finally:
-        faulthandler.cancel_dump_traceback_later()
+    _make_config_dir()
+    if any(os.path.isdir(arg) for arg in session.config.args):
+        _import_a_share_of_the_tests(session.config)
+        start_live_ledfx()
 
 
 def _shutdown_ledfx() -> str | None:

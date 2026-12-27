@@ -19,6 +19,8 @@ from tests.test_utilities.consts import BASE_PORT
 GIF_FRAMES_API_URL = f"http://127.0.0.1:{BASE_PORT}/api/get_gif_frames"
 ASSETS_API_URL = f"http://127.0.0.1:{BASE_PORT}/api/assets"
 
+pytestmark = pytest.mark.usefixtures("live_ledfx")
+
 
 @pytest.fixture
 def sample_animated_gif_bytes():

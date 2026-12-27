@@ -58,6 +58,7 @@ def test_ledfx_lists_the_fake_inputs_and_no_other() -> None:
     assert audio_devices.default_device_index() == 4
 
 
+@pytest.mark.usefixtures("live_ledfx")
 def test_the_live_ledfx_lists_the_fake_inputs_and_no_other() -> None:
     reply = requests.get(f"http://{SERVER_PATH}/api/audio/devices", timeout=10)
     assert reply.json()["devices"] == {
@@ -65,6 +66,7 @@ def test_the_live_ledfx_lists_the_fake_inputs_and_no_other() -> None:
     }
 
 
+@pytest.mark.usefixtures("live_ledfx")
 def test_the_api_tests_select_each_fake_input() -> None:
     """They make their cases from the live LedFx's devices, so a missing device
     is a missing case, which nothing reports."""

@@ -69,7 +69,7 @@ def _on_emulator(coro: Coroutine[object, object, T], timeout: float = 5) -> T:
 
 
 @pytest.fixture
-def emulated_mirror() -> Iterator[EmulatedLifxDevice]:
+def emulated_mirror(live_ledfx: None) -> Iterator[EmulatedLifxDevice]:
     """Swap the emulator's Ceiling for a Mirror, and put the Ceiling back after."""
     if conftest.lifx_emulator_server is None:
         pytest.skip("LIFX emulator is not running")

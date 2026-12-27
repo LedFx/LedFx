@@ -22,6 +22,8 @@ ASSETS_API_URL = f"http://127.0.0.1:{BASE_PORT}/api/assets"
 ASSETS_DOWNLOAD_API_URL = f"http://127.0.0.1:{BASE_PORT}/api/assets/download"
 ASSETS_THUMBNAIL_API_URL = f"http://127.0.0.1:{BASE_PORT}/api/assets/thumbnail"
 
+pytestmark = pytest.mark.usefixtures("live_ledfx")
+
 
 @pytest.fixture
 def sample_png_bytes():

@@ -538,6 +538,7 @@ async def test_a_search_that_found_something_did_not_fail(
     assert [bulb.name for bulb in found] == ["Tile"]
 
 
+@pytest.mark.usefixtures("live_ledfx")
 async def test_a_device_added_by_its_address_alone_is_asked_what_it_is(
     core: MagicMock,
 ) -> None:

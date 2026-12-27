@@ -63,6 +63,9 @@ The first runs the tests, the second the checks of CI's lint job, among them ruf
 `uv run pytest tests/test_ids.py` runs one file. `uv run prek install` makes git run the checks
 before each commit.
 
+A test that asks the running LedFx at `SERVER_PATH` takes the fixture `live_ledfx`, which starts it.
+A run of single files without such a test needs no LedFx, and is seconds faster.
+
 The tests stay on your machine and off its audio devices: LedFx hears fake inputs, and a test that
 tries to reach another machine or a real audio device fails.
 
