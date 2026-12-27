@@ -170,6 +170,14 @@ async def test_a_refused_setting_is_named(ledfx: MagicMock) -> None:
     assert parts_of(ledfx) == before
 
 
+def lights_and_types(core: MagicMock) -> dict[str, object]:
+    """The light that each part shows, or the type of its effect."""
+    return {
+        name: part.config.get("virtual_id", part.type)
+        for name, part in parts_of(core).items()
+    }
+
+
 async def test_all_lights_get_a_blender(ledfx: MagicMock) -> None:
     body = {
         "action": "apply_global_effect",
@@ -178,10 +186,41 @@ async def test_all_lights_get_a_blender(ledfx: MagicMock) -> None:
         "config": {"mask": "mirror"},
     }
     await call_v1(AllEffectsEndpoint(ledfx), "PUT", body)
-    for virtual_id in ("dj bird", MATRIX):
-        assert lights_shown(parts_of(ledfx, virtual_id)) == {"mask": "mirror"}
+    assert lights_shown(parts_of(ledfx, "dj bird")) == {"mask": "mirror"}
+    assert lights_and_types(ledfx) == {"mask": "mirror", "background": "fire"}
+    del body["config"]
+    await call_v1(AllEffectsEndpoint(ledfx), "PUT", body)
+    assert lights_and_types(ledfx) == {"mask": "mirror", "background": "fire"}
+    # As for a single light, this takes away the lights that v1 shows.
     await call_v1(AllEffectsEndpoint(ledfx), "PUT", {**body, "config": {}})
-    assert lights_shown(parts_of(ledfx)) == {"mask": "mirror"}
+    assert parts_of(ledfx, "dj bird") == {}
+    assert lights_and_types(ledfx) == {"background": "fire"}
+
+
+async def test_all_lights_lose_a_light(ledfx: MagicMock) -> None:
+    body = {"action": "apply_global_effect", "type": "blender"}
+    chosen = {**body, "config": {"mask": "mirror"}}
+    await call_v1(AllEffectsEndpoint(ledfx), "PUT", chosen)
+    assert lights_shown(parts_of(ledfx, "dj bird")) == {"mask": "mirror"}
+    await call_v1(AllEffectsEndpoint(ledfx), "PUT", {**body, "config": {"mask": ""}})
+    assert parts_of(ledfx, "dj bird") == {}
+    assert lights_and_types(ledfx) == {"background": "fire"}
+
+
+async def test_each_of_all_lights_keeps_the_effects_of_its_own(
+    ledfx: MagicMock,
+) -> None:
+    """v1 can't show them, so a client that sends back what it read doesn't mean
+    them."""
+    virtual = ledfx.virtuals.get_or_raise(MATRIX)
+    _, read = await call_v1(EffectsEndpoint(ledfx), "GET", virtual_id=MATRIX)
+    body = {"action": "apply_global_effect", "type": "blender"}
+    config = read["effect"]["config"] | {"mask_cutoff": 0.5}
+    await call_v1(AllEffectsEndpoint(ledfx), "PUT", {**body, "config": config})
+    assert virtual.running_effect.config.mask_cutoff == 0.5
+    lights = {"mask": "mirror", "foreground": "dj bird"}
+    assert lights_and_types(ledfx) == {**lights, "background": "fire"}
+    assert lights_shown(parts_of(ledfx, "dj bird")) == lights
 
 
 async def test_a_scene_shows_and_takes_them(ledfx: MagicMock) -> None:

@@ -5580,11 +5580,13 @@ class VirtualManager:
         virtual_ids: Sequence[VirtualId] | None = None,
         *,
         parts: Mapping[str, EffectPart] | None = None,
+        parts_on: Mapping[VirtualId, Mapping[str, EffectPart]] | None = None,
         fallback: float | None = None,
     ) -> SetEffectAllResult:
         """Start one effect on every virtual, or on those listed (config None:
-        the defaults; otherwise already validated by the type's model). Without parts,
-        each keeps those that the type had there last.
+        the defaults; otherwise already validated by the type's model). parts_on has
+        the parts for single virtuals, and parts those for the others. Without either,
+        a virtual keeps those that the type had there last.
 
         Raises Invalid for an unregistered type and NotFound for an unknown id,
         both before any virtual changes. A repeated id is applied once. With a
@@ -5600,8 +5602,13 @@ class VirtualManager:
         self._ensure_type(type_id)
         if config is None:
             config = self._defaults(type_id)
+        check = self._ledfx.effects.checked_parts
         if parts is not None:
-            parts = self._ledfx.effects.checked_parts(type_id, parts)
+            parts = check(type_id, parts)
+        checked_on = {
+            virtual_id: check(type_id, own)
+            for virtual_id, own in (parts_on or {}).items()
+        }
         applied = blocked = failed = 0
         for virtual_id in ids:
             virtual = self._virtuals[virtual_id]
@@ -5612,13 +5619,14 @@ class VirtualManager:
                 )
                 blocked += 1
                 continue
+            chosen = checked_on.get(virtual_id, parts)
             try:
                 effect = self._create_effect(
                     type_id,
                     config,
-                    self.parts_as_last(virtual, type_id) if parts is None else parts,
+                    self.parts_as_last(virtual, type_id) if chosen is None else chosen,
                 )
-                if parts is not None:
+                if chosen is not None:
                     effect.chosen_places = effect.PARTS
                 self._start_effect(virtual, effect, fallback)
                 applied += 1

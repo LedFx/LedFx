@@ -257,7 +257,8 @@ class EffectsEndpoint(RestEndpoint):
             )
             known = [v for v in ids if virtuals.get(v) is not None]
             skipped = len(ids) - len(known)
-            config, parts = None, dict[str, EffectPart]()
+            config = None
+            parts_on = dict[VirtualId, dict[str, EffectPart]]()
             # v1-compat: check the config up front; a bad one is counted, below.
             if self._ledfx.effects.knows(type_id) and effect_config is not None:
                 try:
@@ -274,10 +275,17 @@ class EffectsEndpoint(RestEndpoint):
                     return await self._applied_effect(
                         effect_type, applied, skipped, blocked, failed
                     )
-                settings, parts = taken_from_v1(type_id, checked.as_dict(), {})
+                sent = checked.as_dict()
+                settings, _ = taken_from_v1(type_id, sent, {})
                 config = PluginConfig.model_validate(settings)
+                # The others keep the parts that they had last.
+                for v in known:
+                    before = virtuals.parts_as_last(virtuals.get_or_raise(v), type_id)
+                    _, parts = taken_from_v1(type_id, sent, before)
+                    if parts != before:
+                        parts_on[v] = parts
             applied, blocked, failed = virtuals.set_effect_all(
-                type_id, config, known, parts=parts or None, fallback=fallback
+                type_id, config, known, parts_on=parts_on, fallback=fallback
             )
         except Invalid as err:
             return await self.invalid_request(err.detail)
