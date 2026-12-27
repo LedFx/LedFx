@@ -95,22 +95,28 @@ test('asks LedFx for no more of a picture than shows, and only while it shows', 
 	expect(addresses).toEqual(['/api/v2/websocket']);
 });
 
-test('a preview that is opened while LedFx is paused has the picture that the light shows', async ({
-	page,
-	request
-}) => {
-	await request.patch('/api/v2/system', { data: { sending_paused: true } });
-	try {
-		await page.goto(`/#/lights/${SHELF}`);
-		const picture = page.getByTestId('preview');
-		await expect(picture).toBeVisible();
-		await expect.poll(() => isLit(picture)).toBe(true);
-	} finally {
-		await request.patch('/api/v2/system', { data: { sending_paused: false } });
-	}
-	await expect.poll(() => isLit(page.getByLabel('Live preview of “Shelf strip”'))).toBe(true);
-	await expect(page.getByTestId('preview').locator('..').locator('..')).not.toContainText('paused');
-});
+for (const goesDark of [true, false]) {
+	const shown = goesDark ? 'is black, as the light is' : 'has the last picture of the light';
+	test(`a preview that is opened while LedFx is paused ${shown}`, async ({ page, request }) => {
+		const setDark = (on: boolean) =>
+			request.patch('/api/v2/config', { data: { flush_on_deactivate: on } });
+		expect(await setDark(goesDark)).toBeOK();
+		await request.patch('/api/v2/system', { data: { sending_paused: true } });
+		try {
+			await page.goto(`/#/lights/${SHELF}`);
+			const picture = page.getByTestId('preview');
+			await expect(picture).toBeVisible(); // once it has a picture
+			await expect.poll(() => isLit(picture)).toBe(!goesDark);
+		} finally {
+			await request.patch('/api/v2/system', { data: { sending_paused: false } });
+			await setDark(true);
+		}
+		await expect.poll(() => isLit(page.getByLabel('Live preview of “Shelf strip”'))).toBe(true);
+		await expect(page.getByTestId('preview').locator('..').locator('..')).not.toContainText(
+			'paused'
+		);
+	});
+}
 
 test('open a light, choose an effect, change a setting, see it live', async ({ page, request }) => {
 	await page.goto('/');
