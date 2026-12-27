@@ -39,7 +39,11 @@ export async function pair(
 		id = job.id;
 		return job;
 	};
-	const ended = await followJob(start, ({ progress }) => tell(progress?.what_to_do), signal);
+	const ended = await followJob(
+		start,
+		({ progress }) => tell((progress as Schemas['WaitingFor'] | null)?.what_to_do),
+		signal
+	);
 	if (!ended && id) {
 		const params = { path: { job_id: id } };
 		// It may have ended by itself.

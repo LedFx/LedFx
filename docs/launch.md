@@ -21,6 +21,10 @@ LedFx needs no options. With them, you can change how it starts.
 Use `--clear-config` and `--clear-effects` for one start only. In a shortcut, a service or the command of a
 container they count each time that starts, so take them out again afterwards.
 
+When LedFx for Windows has updated itself, it starts again with the same options, but without
+`--clear-config`, `--clear-effects`, `--crash-reports` and `--open-ui`. If you run two LedFx from the
+same installation, the update ends both of them, and starts only the one in which you asked for it.
+
 `ledfx --help` lists all of them, also those for LedFx's developers.
 
 ## Add an option

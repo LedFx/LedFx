@@ -1,6 +1,7 @@
 """/api/v2/system and the small routes beside it, over the shared functions v1
 calls too."""
 
+import asyncio
 import datetime
 import json
 import logging
@@ -14,14 +15,20 @@ from unittest.mock import MagicMock
 import pytest
 import serial.tools.list_ports
 
+from ledfx.api.v2.core.jobs import JOBS_KEY
+from ledfx.api.v2.install_job import start_install
 from ledfx.api.websocket import WebsocketConnection
 from ledfx.consts import PROJECT_VERSION
-from ledfx.events import GlobalPauseEvent
+from ledfx.errors import Conflict, LedFxError, NotReady
+from ledfx.events import GlobalPauseEvent, Resource
 from ledfx.messages import Message
 from ledfx.nowplaying.local_players import can_read_local_players
 from ledfx.power import RESTART_EXIT_CODE, SHUTDOWN_EXIT_CODE
+from ledfx.self_update import InstallStep, LastInstall, StartedInstall, Tell
+from ledfx.signed_update import NOT_ACCEPTED
 from ledfx.silence_scene import ShownSilence, SilenceSceneController
-from ledfx.updates import INSTALLED_OTHERWISE
+from ledfx.update_list import SignedPackage, package_name
+from ledfx.updates import INSTALLED_OTHERWISE, NONE_KNOWN
 from tests.api_v2.virtuals_client import Client, core_of, expect_problem
 from tests.test_utilities.fake_ledfx import fake_ledfx
 from tests.test_utilities.virtuals_core import enter_safe_mode, install_virtuals
@@ -325,7 +332,8 @@ def with_latest(github: MagicMock, version: str) -> None:
         "html_url": f"{RELEASES}/tag/v{version}",
         "body": "### Features\r\n\r\n* **page:** says it ([#1](https://example.com/1))",
     }
-    github.side_effect = [json.dumps(release).encode()]
+    github.side_effect = None
+    github.return_value = json.dumps(release).encode()
 
 
 @pytest.mark.parametrize(
@@ -357,6 +365,8 @@ async def test_a_check_names_the_latest_release_and_ledfx_remembers_it(
         "can_install": False,
         "cannot_install_reason": str(INSTALLED_OTHERWISE),
         "cannot_install_message": {"key": INSTALLED_OTHERWISE.key, "params": {}},
+        "install_job_id": None,
+        "last_install": None,
     }
     known = await (await v2_client.get(UPDATE)).json()
     del known["checked_at"]
@@ -382,13 +392,245 @@ async def test_a_check_that_fails_says_so(v2_client: Client, github: MagicMock) 
     assert body["last_check_failed"] is True
 
 
-async def test_a_release_that_could_update_itself_says_so(
+# --- installing it --------------------------------------------------------------
+
+INSTALL = f"{UPDATE}/install"
+PACKAGE = SignedPackage("99.0.0", "99.0.0", package_name("99.0.0"), 1000, "0" * 64)
+
+
+class Installing:
+    """Stands in for install_update: it does what the test says."""
+
+    def __init__(self) -> None:
+        self.packages: list[SignedPackage] = []
+        self.tell: Tell | None = None
+        self.goes_on = asyncio.Event()
+        self.error: LedFxError | None = None
+
+    async def __call__(
+        self, ledfx: MagicMock, package: SignedPackage, tell: Tell
+    ) -> StartedInstall:
+        self.packages.append(package)
+        self.tell = tell
+        tell(InstallStep("downloading", 0))
+        await self.goes_on.wait()
+        if self.error is not None:
+            raise self.error
+        started_at = datetime.datetime(2026, 12, 27, tzinfo=UTC)
+        return StartedInstall(PROJECT_VERSION, package.version, started_at)
+
+
+@pytest.fixture
+async def installing(
     v2_client: Client, github: MagicMock, monkeypatch: pytest.MonkeyPatch
+) -> Installing:
+    """LedFx is one that the setup installed, and it has looked for updates."""
+    for user in ("ledfx.updates", "ledfx.api.v2.routes.system"):
+        monkeypatch.setattr(f"{user}.installation_kind", lambda: "windows_setup")
+    monkeypatch.setattr("ledfx.updates.signed_package", MagicMock(return_value=PACKAGE))
+    installing = Installing()
+    monkeypatch.setattr("ledfx.api.v2.install_job.install_update", installing)
+    with_latest(github, "99.0.0")
+    await v2_client.post(CHECK)
+    return installing
+
+
+async def update_of(client: Client) -> dict[str, object]:
+    return await (await client.get(UPDATE)).json()
+
+
+async def test_who_asks_meanwhile_gets_the_job_whatever_becomes_of_the_look(
+    v2_client: Client, installing: Installing, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr("ledfx.updates.UPDATE_THEMSELVES", {"source"})
-    body = await (await v2_client.get(UPDATE)).json()
-    assert body["can_install"] is True
-    assert body["cannot_install_reason"] is body["cannot_install_message"] is None
+    """As when somebody turns check_for_updates off after the first press."""
+    jobs = v2_client.app[JOBS_KEY]
+    first: list[str] = []
+
+    async def work() -> None:
+        await installing.goes_on.wait()
+
+    async def look() -> SignedPackage:
+        first.append(jobs.start("install-update", work()).id)
+        raise Conflict(NONE_KNOWN)
+
+    monkeypatch.setattr(core_of(v2_client).updates, "package_to_install", look)
+    resp = await v2_client.post(INSTALL)
+    assert resp.status == 202
+    assert [(await resp.json())["id"]] == first
+    installing.goes_on.set()
+
+
+async def test_only_the_confirmed_version_is_installed(
+    v2_client: Client, github: MagicMock, installing: Installing
+) -> None:
+    core, jobs = core_of(v2_client), v2_client.app[JOBS_KEY]
+    with pytest.raises(Conflict) as other:
+        await start_install(core, jobs, confirmed="98.0.0")
+    assert other.value.message is not None
+    assert other.value.message.key == "update_is_another_now"
+    assert not installing.packages
+    installing.goes_on.set()
+    job = await start_install(core, jobs, confirmed="99.0.0")
+    await jobs.wait_for_end(job.id)
+    assert installing.packages == [PACKAGE]
+
+
+async def job_of(client: Client, job_id: object) -> dict[str, object]:
+    return await (await client.get(f"/api/v2/jobs/{job_id}")).json()
+
+
+async def test_an_update_is_a_job_that_everybody_can_follow(
+    v2_client: Client, installing: Installing
+) -> None:
+    resp = await v2_client.post(INSTALL)
+    assert resp.status == 202
+    job = await resp.json()
+    assert (job["kind"], job["status"]) == ("install-update", "running")
+
+    # A second press gets the same one, and so does a page that is opened now.
+    assert (await (await v2_client.post(INSTALL)).json())["id"] == job["id"]
+    assert (await update_of(v2_client))["install_job_id"] == job["id"]
+    assert installing.packages == [PACKAGE]
+
+    assert installing.tell is not None
+    installing.tell(InstallStep("downloading", 42))
+    shown = await job_of(v2_client, job["id"])
+    assert shown["progress"] == {"doing": "downloading", "percent": 42}
+    assert shown["can_cancel"] is True
+
+    installing.tell(InstallStep("checking"))
+    shown = await job_of(v2_client, job["id"])
+    assert shown["progress"] == {"doing": "checking", "percent": None}
+    assert shown["can_cancel"] is False
+    refused = await v2_client.post(f"/api/v2/jobs/{job['id']}/cancel")
+    await expect_problem(refused, 409, "conflict")
+
+    installing.goes_on.set()
+    await v2_client.app[JOBS_KEY].wait_for_end(job["id"])
+    shown = await job_of(v2_client, job["id"])
+    assert (shown["status"], shown["progress"]) == ("succeeded", None)
+    # LedFx is there for a moment longer, and a page that is opened now can follow it.
+    assert (await update_of(v2_client))["install_job_id"] == job["id"]
+    assert shown["result"] == {
+        "from_version": PROJECT_VERSION,
+        "to_version": "99.0.0",
+        "started_at": "2026-12-27T00:00:00Z",
+    }
+    # LedFx ends in a moment: a press gets the job that did it.
+    assert (await (await v2_client.post(INSTALL)).json())["id"] == job["id"]
+    assert installing.packages == [PACKAGE]
+
+
+async def test_an_update_can_be_cancelled_and_started_again(
+    v2_client: Client, installing: Installing
+) -> None:
+    job = await (await v2_client.post(INSTALL)).json()
+    resp = await v2_client.post(f"/api/v2/jobs/{job['id']}/cancel")
+    assert (await resp.json())["status"] == "cancelled"
+    assert (await update_of(v2_client))["install_job_id"] is None
+    again = await (await v2_client.post(INSTALL)).json()
+    assert (again["status"], again["id"] == job["id"]) == ("running", False)
+
+
+async def test_an_update_that_fails_says_why_and_can_be_tried_again(
+    v2_client: Client, installing: Installing
+) -> None:
+    installing.error = NotReady(NOT_ACCEPTED(version="99.0.0"))
+    installing.goes_on.set()
+    job = await (await v2_client.post(INSTALL)).json()
+    await v2_client.app[JOBS_KEY].wait_for_end(job["id"])
+    shown = await job_of(v2_client, job["id"])
+    assert shown["status"] == "failed"
+    problem = shown["problem"]
+    assert isinstance(problem, dict)
+    assert problem["message"] == {
+        "key": "update_not_accepted",
+        "params": {"version": "99.0.0"},
+    }
+    again = await (await v2_client.post(INSTALL)).json()
+    assert again["id"] != job["id"]
+
+
+async def test_who_listens_hears_that_an_update_begins_and_ends(
+    v2_client: Client, installing: Installing
+) -> None:
+    fire = core_of(v2_client).events.fire_event
+    fire.reset_mock()
+
+    def heard() -> list[Resource]:
+        told = [call.args[0].resource for call in fire.call_args_list]
+        fire.reset_mock()
+        return [resource for resource in told if resource == Resource.UPDATE]
+
+    job = await (await v2_client.post(INSTALL)).json()
+    # LedFx has also looked anew.
+    assert set(heard()) == {Resource.UPDATE}
+    installing.goes_on.set()
+    await v2_client.app[JOBS_KEY].wait_for_end(job["id"])
+    assert heard() == [Resource.UPDATE]
+
+
+async def test_can_install_and_the_install_give_the_same_reason(
+    v2_client: Client, installing: Installing, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    shown = await update_of(v2_client)
+    assert shown["can_install"] is True
+    assert shown["cannot_install_reason"] is shown["cannot_install_message"] is None
+
+    core_of(v2_client).offline_mode = True
+    shown = await update_of(v2_client)
+    assert shown["can_install"] is False
+    problem = await expect_problem(await v2_client.post(INSTALL), 409, "conflict")
+    assert problem["detail"] == shown["cannot_install_reason"]
+    assert problem["message"] == shown["cannot_install_message"]
+    assert not installing.packages
+
+
+async def test_a_release_that_was_called_back_is_not_installed(
+    v2_client: Client,
+    installing: Installing,
+    github: MagicMock,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(core_of(v2_client).updates, "_fresh_until", 0.0)
+    with_latest(github, PROJECT_VERSION)
+    problem = await expect_problem(await v2_client.post(INSTALL), 409, "conflict")
+    assert problem["message"] == {"key": "update_none_known", "params": {}}
+    assert not installing.packages
+
+
+async def test_without_an_answer_of_github_nothing_is_installed(
+    v2_client: Client,
+    installing: Installing,
+    github: MagicMock,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(core_of(v2_client).updates, "_fresh_until", 0.0)
+    github.side_effect = ConnectionError("no network")
+    await expect_problem(await v2_client.post(INSTALL), 503, "unavailable")
+    assert not installing.packages
+
+
+@pytest.mark.parametrize(
+    "failure", [None, Message("update_not_installed", "It stays as it was.")]
+)
+async def test_the_next_start_says_what_came_of_the_update(
+    v2_client: Client, failure: Message | None
+) -> None:
+    started_at = datetime.datetime(2026, 12, 27, tzinfo=UTC)
+    core_of(v2_client).updates.last_install = LastInstall(
+        StartedInstall("3.0.0", "3.1.0", started_at), failure, is_news=True
+    )
+    assert (await update_of(v2_client))["last_install"] == {
+        "from_version": "3.0.0",
+        "to_version": "3.1.0",
+        "started_at": "2026-12-27T00:00:00Z",
+        "succeeded": failure is None,
+        "failure_reason": None if failure is None else "It stays as it was.",
+        "failure_message": None
+        if failure is None
+        else {"key": "update_not_installed", "params": {}},
+    }
 
 
 async def nobody_is_asked(client: Client, github: MagicMock, status: str) -> None:

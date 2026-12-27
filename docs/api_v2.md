@@ -404,14 +404,29 @@ LedFx itself:
 | `PATCH /system` | Turn the lights off or on: `{"lights_off": true}`. Pause the sending to them, or go on: `{"sending_paused": true}`. LedFx saves neither |
 | `GET /system/migration-report` | What the last update of LedFx changed in the config: new ids by old id, new names, and references it removed or kept, each with a code, the kind of thing that is missing, and the current id and name of the thing that has it. `null` when it changed nothing |
 | `PATCH /system/migration-report` | `{"acknowledged": true}`: the user has seen it, so clients show no message about it. The report stays, for clients that store ids |
-| `GET /system/update` | Whether there is a newer LedFx, as far as LedFx knows (`status`, `latest` with its version and notes), how this one was installed (`installation`), and whether it can install the newer one itself (`can_install`) |
+| `GET /system/update` | Whether there is a newer LedFx, as far as LedFx knows (`status`, `latest` with its version and notes), how this one was installed (`installation`), and whether it can install the newer one itself (`can_install`). `last_install` says what came of the last update |
 | `POST /system/update/check` | Look now, and answer the same. LedFx also looks by itself, when it starts and about once a day. It never does with `--offline` or with the setting `check_for_updates` off |
+| `POST /system/update/install` | Update LedFx to its newest release; answers 202 with a job. LedFx ends when it is done, and the new one starts. Only when a person asks for it |
 | `GET /system/crash-report-example` | A crash report as LedFx would send it, for an error that did not happen, to show before you ask |
 | `POST /system/shutdown`, `/system/restart` | Stop or restart, at once or after `{"delay_s": 5}` |
 | `GET /clients` | The clients that said who they are over the websocket, of v2 or of v1 |
 | `GET /serial-ports` | The serial ports of LedFx's computer; a device's `com_port` takes the `id` |
 | `POST /notifications` | Show a notification in the tray: `{"title": "Hello", "text": "world"}` |
 | `POST /logs` | Write a line to LedFx's log: `{"text": "…"}`, one a second for each address |
+
+While LedFx installs an update:
+
+- `can_install` can turn true some seconds after `status` is `available`, as LedFx checks the
+  new version first. `cannot_install_reason` says so until then, and else why not.
+- The job's `progress` has what LedFx is `doing`: `downloading` with a `percent`, `checking`,
+  then `installing`. `can_cancel` turns false after the download. A second request gets the
+  same job, whose id is also `install_job_id` in `GET /system/update`.
+- When the job has `failed`, its `problem` says why, and LedFx goes on as before.
+- When it has `succeeded`, LedFx ends about a second later. The websocket closes, and the
+  lights go dark until the new LedFx is there, for some seconds. That one doesn't know the
+  job. Read `last_install` then: `succeeded`, or why the LedFx before it goes on.
+- A restart in that second installs the update too. A shutdown before or in that second
+  doesn't, and LedFx stays off.
 
 LedFx sends crash reports to its developers only when the user agrees. The
 setting `crash_reports` in `GET /config` is `null` until somebody chooses: ask

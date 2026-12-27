@@ -11,19 +11,17 @@ from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
 from ledfx.api.v2.core.message import WHICH_SENTENCE, MessageKey, message_key
 from ledfx.api.websocket import ClientType, WebsocketConnection
 from ledfx.client_log import MAX_LINE_LENGTH
+from ledfx.configuration.fields import JobId
 from ledfx.consts import PROJECT_VERSION
 from ledfx.flac import FLAC_AVAILABLE
 from ledfx.installation import InstallationKind
+from ledfx.messages import Told
 from ledfx.nowplaying.local_players import can_read_local_players
 from ledfx.power import MAX_STOP_DELAY_S
+from ledfx.self_update import LastInstall as KnownLastInstall
 from ledfx.sendspin import SENDSPIN_AVAILABLE
 from ledfx.silence_scene import SilenceSceneState
-from ledfx.updates import (
-    KnownUpdate,
-    UpdateStatus,
-    is_release,
-    why_not_to_install,
-)
+from ledfx.updates import KnownUpdate, UpdateStatus, is_release
 from ledfx.utils import currently_frozen, runs_in_container
 
 if TYPE_CHECKING:
@@ -239,6 +237,44 @@ class Release(BaseModel):
     ]
 
 
+class LastInstall(BaseModel):
+    """What came of the last update that LedFx installed itself."""
+
+    model_config = _CLOSED
+
+    from_version: str
+    to_version: str
+    started_at: Annotated[
+        AwareDatetime,
+        Field(description="When. It tells one install from the next"),
+    ]
+    succeeded: Annotated[
+        bool,
+        Field(
+            description="Whether the new LedFx runs now. If not, the one before it goes "
+            "on"
+        ),
+    ]
+    failure_reason: Annotated[
+        str | None,
+        Field(description="Why it did not succeed, for people, or null when it did"),
+    ]
+    failure_message: Annotated[
+        MessageKey | None, Field(description=WHICH_SENTENCE.format("failure_reason"))
+    ]
+
+    @classmethod
+    def of(cls, last: KnownLastInstall) -> Self:
+        return cls(
+            from_version=last.install.from_version,
+            to_version=last.install.to_version,
+            started_at=last.install.started_at,
+            succeeded=last.failure is None,
+            failure_reason=None if last.failure is None else str(last.failure),
+            failure_message=message_key(last.failure),
+        )
+
+
 class LedFxUpdate(BaseModel):
     """Whether there is a newer LedFx, and how this one gets it."""
 
@@ -282,8 +318,10 @@ class LedFxUpdate(BaseModel):
     can_install: Annotated[
         bool,
         Field(
-            description="Whether this LedFx can install a newer one itself. If not, "
-            "installation says how people get it"
+            description="Whether this LedFx can install latest itself now, with "
+            "POST /system/update/install. It can some seconds after it has heard of a "
+            "newer one, once it has checked that one. If not, "
+            "cannot_install_reason says why, and installation how people get it"
         ),
     ]
     cannot_install_reason: Annotated[
@@ -294,13 +332,31 @@ class LedFxUpdate(BaseModel):
         MessageKey | None,
         Field(description=WHICH_SENTENCE.format("cannot_install_reason")),
     ]
+    install_job_id: Annotated[
+        JobId | None,
+        Field(description="The job that installs an update now, or null"),
+    ]
+    last_install: Annotated[
+        LastInstall | None,
+        Field(
+            description="What came of the last update that LedFx installed itself. Null "
+            "when there was none, or when somebody has installed another version since"
+        ),
+    ]
 
     @classmethod
     def of(
-        cls, known: KnownUpdate, installation: InstallationKind, *, offline: bool
+        cls,
+        known: KnownUpdate,
+        installation: InstallationKind,
+        *,
+        why_no_update: Told | None,
+        install_job_id: JobId | None,
+        last_install: KnownLastInstall | None,
     ) -> Self:
+        """why_no_update: why this LedFx can't install any update itself."""
         latest = known.latest
-        why_not = why_not_to_install(installation, offline=offline)
+        why_not = why_no_update or known.no_package
         return cls(
             status=known.status,
             current_version=PROJECT_VERSION,
@@ -318,6 +374,8 @@ class LedFxUpdate(BaseModel):
             can_install=why_not is None,
             cannot_install_reason=None if why_not is None else str(why_not),
             cannot_install_message=message_key(why_not),
+            install_job_id=install_job_id,
+            last_install=None if last_install is None else LastInstall.of(last_install),
         )
 
 

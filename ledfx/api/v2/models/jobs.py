@@ -15,6 +15,7 @@ from ledfx.mqtt_discovery import FoundBroker, FoundHomeAssistant
 from ledfx.music_assistant_discovery import FoundMusicAssistant
 from ledfx.pairing import Paired
 from ledfx.pairing import WaitingFor as KnownStep
+from ledfx.self_update import InstallStep, StartedInstall
 from ledfx.sendspin.discovery import FoundSendspinServer
 from ledfx.wled_audio_reactive import WledSetUp
 from ledfx.wled_discovery import FoundWLED
@@ -29,6 +30,7 @@ JobKind = Literal[
     "refresh-audio-devices",
     "pair",
     "set-up-wled",
+    "install-update",
 ]
 JobStatus = Literal["running", "succeeded", "failed", "cancelled"]
 
@@ -79,14 +81,15 @@ class Job:
     """Work that goes on after the request that started it. result holds what
     a search has found so far, or what a pairing that has succeeded paired with:
     hub_id for a Hue bridge, device_id for a device. Or what setting up a WLED has
-    changed. progress says what somebody has
-    to do before the job goes on, or is null. can_cancel says whether POST /jobs/{job_id}/cancel can end it before
-    its time. problem says why a failed job failed."""
+    changed. Or from which version to which an update goes, once LedFx has handed it
+    over. progress says what somebody has to do before the job goes on, or how far an
+    update is, or is null. can_cancel says whether POST /jobs/{job_id}/cancel can end it before
+    its time, which can change while it runs. problem says why a failed job failed."""
 
     id: JobId
     kind: JobKind
     status: JobStatus
     can_cancel: bool
-    result: Found | Paired | WledSetUp | None
+    result: Found | Paired | WledSetUp | StartedInstall | None
     problem: Problem | None
-    progress: WaitingFor | None = None
+    progress: WaitingFor | InstallStep | None = None

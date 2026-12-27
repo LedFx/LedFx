@@ -71,7 +71,7 @@ from ledfx.preset_manager import PresetManager
 from ledfx.preview import CoreDeviceFrames, PreviewSampler
 from ledfx.saved_effects import SavedEffects
 from ledfx.scenes import SceneManager
-from ledfx.self_update import ReadyUpdate, clear_packages
+from ledfx.self_update import ReadyUpdate, clear_packages, last_install
 from ledfx.sendspin.discovery import SENDSPIN_SERVICE
 from ledfx.sendspin_servers import SendspinServers
 from ledfx.settings import Settings
@@ -194,6 +194,7 @@ class LedFxCore:
         self.ci_testing = ci_testing
         self.offline_mode = offline_mode
         self.updates = Updates(self)
+        self.updates.last_install = last_install(config_dir)
         self.reconcile_crash_reports()
 
         self.loop: asyncio.AbstractEventLoop = LedFxLoop()
