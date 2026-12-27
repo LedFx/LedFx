@@ -644,7 +644,7 @@
 	"home_assistant_entities_scene_selector": "Scene Selector",
 	"home_assistant_entities_scene_selector_use": "Starts one of your scenes.",
 	"home_assistant_entities_sending": "Send to the lights",
-	"home_assistant_entities_sending_use": "Off, LedFx sends nothing. A WLED then shows its own effect, others keep their last picture.",
+	"home_assistant_entities_sending_use": "Off, LedFx sends no pictures, and the lights stay dark. With “Dark when a light stops” off, a WLED shows its own effect, and others keep their last picture.",
 	"hub_enter_address": "Enter its address",
 	"hub_no_address": "LedFx doesn’t know its address any more. Enter it below, and what is behind it works again.",
 	"hub_pair_again": "Pair again",

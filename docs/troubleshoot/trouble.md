@@ -57,7 +57,7 @@ Don't open the port to the internet. LedFx has no login: see [Security](../secur
 
 Start with [It doesn't light up](../guide/add_a_light.md#it-doesnt-light-up). If that doesn't help:
 
-- Is **Send to the lights** on, in the settings? With it off, LedFx sends to none of them.
+- Is **Send to the lights** on, in the settings? With it off, LedFx sends no pictures, and the lights stay dark or show something else.
 - Does no light work from a Mac? Open **System Settings**, **Privacy & Security**, **Local
   Network**, and [turn LedFx on](https://support.apple.com/guide/mac-help/mchla4f49138/mac).
 
