@@ -11,7 +11,7 @@ from numpy.typing import NDArray
 from ledfx.configuration.fields import VirtualId
 from ledfx.configuration.models import replace_model
 from ledfx.drawing import Drawing
-from ledfx.effects import Effect, EffectRegistry
+from ledfx.effects import Effect, EffectRegistry, parts
 from ledfx.effects.audio import AudioReactiveEffect
 from ledfx.effects.blender import Blender
 from ledfx.effects.parts import EffectWithParts
@@ -128,6 +128,73 @@ def test_a_changed_part_leaves_the_others_running(ledfx: MagicMock) -> None:
     assert blender.parts["mask"].is_active
     assert blender.pixels is pixels
     assert np.all(frame(blender) == WHITE)
+
+
+def test_the_part_before_stays_until_the_new_one_has_something_to_show(
+    ledfx: MagicMock,
+) -> None:
+    """A light may draw its next frame before the first step of a new part. That frame
+    was black."""
+    blender = with_plain_parts(ledfx)
+    assert np.all(frame(blender) == RED)
+
+    # Somebody tries one after the other.
+    for color in ("blue", "white"):
+        blender.put_part("foreground", plain(ledfx, color))
+        blender._render()
+        assert np.all(blender.pixels == RED)
+    assert np.all(frame(blender) == WHITE)
+
+    # Of another size, it can't be mixed with the others.
+    blender.put_part("foreground", plain(ledfx, "red"))
+    change_light(ledfx, rows=ROWS * 2)
+    blender._render()
+    assert np.all(blender.pixels == BLACK)
+    assert np.all(frame(blender) == RED)
+
+
+def test_the_first_part_in_a_place_begins_black(ledfx: MagicMock) -> None:
+    """So was the Blender without it."""
+    blender = with_plain_parts(ledfx)
+    blender.put_part("foreground", None)
+    assert np.all(frame(blender) == BLACK)
+    blender.put_part("foreground", plain(ledfx, "white"))
+    blender._render()
+    assert np.all(blender.pixels == BLACK)
+    assert np.all(frame(blender) == WHITE)
+
+
+def test_the_part_before_goes_when_the_step_of_the_new_one_raises(
+    ledfx: MagicMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    blender = with_plain_parts(ledfx)
+    frame(blender)
+    broken = plain(ledfx, "white")
+    monkeypatch.setattr(broken, "effect_loop", MagicMock(side_effect=OSError("broken")))
+    blender.put_part("foreground", broken)
+    assert np.all(frame(blender) == BLACK)
+
+
+def test_the_part_before_goes_when_the_new_one_is_stopped(ledfx: MagicMock) -> None:
+    blender = with_plain_parts(ledfx)
+    frame(blender)
+    new = plain(ledfx, "white")
+    blender.put_part("foreground", new)
+    new._deactivate()
+    blender._render()
+    assert np.all(blender.pixels == BLACK)
+
+
+def test_the_part_before_goes_when_the_step_of_the_new_one_hangs(
+    ledfx: MagicMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    blender = with_plain_parts(ledfx)
+    frame(blender)
+    monkeypatch.setattr(parts, "LONGEST_WAIT_FOR_A_STEP_S", 0.0)
+    blender.put_part("foreground", plain(ledfx, "white"))
+    blender._render()
+    assert np.all(blender.pixels == BLACK)
+    assert np.all(frame(blender) == WHITE)  # it ended after all
 
 
 def test_a_part_waits_no_longer_than_asked_for_a_frame_that_hangs(

@@ -105,6 +105,12 @@ class TemporalEffect(Effect):
         """
 
     @property
+    def has_stepped(self) -> bool:
+        """Whether it has something to show: until its first step on a light it is
+        black. Safe from any thread."""
+        return self._last_step is not None
+
+    @property
     def steps_passed(self) -> float:
         """How many of its own steps the effect moves on by in this effect_loop:
         1 when it runs on time, and more when it is late. How often it runs is up

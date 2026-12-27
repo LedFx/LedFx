@@ -9,6 +9,7 @@ import pytest
 from ledfx.configuration.fields import DeviceId, VirtualId
 from ledfx.configuration.models import EffectPart, replace_model
 from ledfx.effects.blender import Blender
+from ledfx.effects.temporal import TemporalEffect
 from ledfx.events import LedFxShutdownEvent
 from ledfx.integrations import IntegrationManager
 from ledfx.preview import PreviewSampler
@@ -53,6 +54,7 @@ async def v2_ledfx(monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[MagicMock]:
         core.scenes = SceneManager(core)
         core.venues = VenueManager(core)
         core.integrations = IntegrationManager(core)
+        core.drawing.stop(1)  # draw does it
         core.preview_sampler = PreviewSampler(core)
         core.devices.get(IDS.strip).type = "dummy"
         core.virtuals.set_device_rows(DeviceId(IDS.matrix_device), 8)
@@ -524,6 +526,9 @@ async def live(v2_client: Client, v2_ledfx: MagicMock) -> AsyncIterator[LiveClie
 def draw(core: MagicMock) -> None:
     """One frame, as the drawing thread makes it."""
     virtual = core.virtuals.get_or_raise(MATRIX)
+    for part in blender_on(core).parts.values():
+        if isinstance(part, TemporalEffect):
+            part.step()
     virtual.active_effect._render()
     virtual._fire_update_event(np.zeros((virtual.pixel_count, 3)))
 
