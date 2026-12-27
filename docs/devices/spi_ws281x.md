@@ -94,6 +94,7 @@ Linux sends at most 4096 bytes over SPI without a pause: 341 RGB LEDs, or 256
 RGBW LEDs. On a longer strip the LEDs after that can flicker, and LedFx warns
 about it in the log. To send up to 2730 RGB or 2048 RGBW LEDs, add
 `spidev.bufsiz=32768` to the end of the line in
-`/boot/firmware/cmdline.txt`, and restart the Pi. No setting helps a strip of
-more than 5461 RGB or 4095 RGBW LEDs: `spidev` never sends more than 65535
-bytes without a pause.
+`/boot/firmware/cmdline.txt`, and restart the Pi. For a longer strip,
+take a larger number: 12 bytes for each RGB LED, 16 for each RGBW LED. A
+Raspberry Pi before the 5 pauses after 65532 bytes all the same: 5461 RGB or
+4095 RGBW LEDs.
