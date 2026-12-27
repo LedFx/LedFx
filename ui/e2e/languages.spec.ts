@@ -77,11 +77,13 @@ test('somebody chooses a language, and every text of the page is in it', async (
 			remember(each);
 		}
 	};
-	page.on('response', async (response) => {
+	const answers: Promise<void>[] = [];
+	page.on('response', (response) => {
 		const isJson = response.headers()['content-type']?.includes('json');
 		if (!response.url().includes('/api/v2/') || !isJson) return;
 		const { pathname } = new URL(response.url());
-		remember(namesThatStay(pathname, await response.json().catch(() => null)));
+		const body = response.json().catch(() => null);
+		answers.push(body.then((each) => remember(namesThatStay(pathname, each))));
 	});
 
 	await page.goto('/#/settings');
@@ -104,9 +106,9 @@ test('somebody chooses a language, and every text of the page is in it', async (
 		await page.goto(address);
 		await expect(heading).toBeVisible();
 		await page.waitForLoadState('networkidle');
-		const loose = (await texts(page))
-			.flatMap(unmarked)
-			.filter((text) => !said.has(text.toLowerCase()));
+		const shown = await texts(page);
+		await Promise.all(answers); // the page can show a name before the test has read it
+		const loose = shown.flatMap(unmarked).filter((text) => !said.has(text.toLowerCase()));
 		if (loose.length > 0) left[address] = [...new Set(loose)];
 	}
 	await clear();
