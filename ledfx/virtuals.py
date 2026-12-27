@@ -4737,6 +4737,8 @@ class VirtualManager:
             virtual.remember_settings(effect)
         else:
             virtual.update_effect_config(effect)
+            self._store_that_it_runs(virtual)
+            self._store_those_off_for_good()
         self._draft_makes_way(virtual)
 
     # ---- the parts of the running effect
@@ -5196,11 +5198,13 @@ class VirtualManager:
         effect.runs_unstored = not stores_effect
         if stores_effect:
             virtual.update_effect_config(effect)
+            if not keep_active and virtual.entry is not None:
+                virtual.entry.active = virtual.active
+            else:
+                self._store_that_it_runs(virtual)
+            self._store_those_off_for_good()
         elif restarts_temporary:
             virtual.remember_settings(effect)
-        if stores_effect and not keep_active and virtual.entry is not None:
-            virtual.entry.active = virtual.active
-            self._store_those_off_for_good()
         self._draft_makes_way(virtual)
 
     def _discard_refused(self, virtual: Virtual, effect: Effect) -> None:
@@ -5861,14 +5865,35 @@ class VirtualManager:
         for virtual in self.values():
             if virtual.off_because is None:
                 continue
-            off_because = self.lasting_off_because(virtual.id)
             entry = virtual.entry
-            if off_because is None or entry is None or entry.active is False:
+            if virtual.active or entry is None or entry.active is False:
                 continue
-            shown_instead = self.lasting_effect(VirtualId(off_because.by_virtual_id))
-            if shown_instead is not None and not shown_instead.runs_unstored:
+            if self._off_for_a_stored_light(virtual):
                 entry.active = False
                 self._ledfx.config_store.request_save()
+
+    def _off_for_a_stored_light(self, virtual: Virtual) -> bool:
+        """Whether another light with a stored effect has virtual's place: either
+        the one that put it out, or one that took those pixels since."""
+        off_because = self.lasting_off_because(virtual.id)
+        if off_because is not None:
+            shown_instead = self.lasting_effect(VirtualId(off_because.by_virtual_id))
+            if shown_instead is not None and not shown_instead.runs_unstored:
+                return True
+        return any(
+            self._runs_stored(other) for other in self.running_in_the_way_of(virtual)
+        )
+
+    def _runs_stored(self, virtual: Virtual) -> bool:
+        """Whether virtual runs a stored effect for good (not only a temporary
+        effect, a draft, or an unstored effect)."""
+        entry = virtual.entry
+        if entry is None or entry.active is False:
+            return False  # a restart doesn't start it
+        if not self._temporary_effects.will_run(virtual):
+            return False
+        shown = self.lasting_effect(virtual.id)
+        return shown is not None and not shown.runs_unstored
 
     def _find_why_off(self, virtual: Virtual) -> None:
         """After a restart, the one that has the place of a virtual that is off is
