@@ -599,7 +599,7 @@ def site(tmp_path: Path, source: Source) -> Iterator[Path]:
     folder.mkdir(parents=True)
     handler = partial(QuietHandler, directory=str(folder.parent))
     with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server:
-        threading.Thread(target=server.serve_forever, daemon=True).start()
+        threading.Thread(target=server.serve_forever, args=(0.01,), daemon=True).start()
         source(f"http://127.0.0.1:{server.server_port}/v{{version}}/", KEYS)
         yield folder
         server.shutdown()
@@ -655,7 +655,7 @@ def test_a_proxy_may_answer_for_github(
     (tmp_path / list_name("3.1.0")).write_bytes(GOOD)
     handler = partial(ProxyHandler, directory=str(tmp_path))
     with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server:
-        threading.Thread(target=server.serve_forever, daemon=True).start()
+        threading.Thread(target=server.serve_forever, args=(0.01,), daemon=True).start()
         source(f"http://127.0.0.1:{server.server_port}/", KEYS)
         assert signed_package("3.1.0").sha256 == SHA256
         server.shutdown()

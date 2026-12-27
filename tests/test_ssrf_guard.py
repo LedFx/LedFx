@@ -95,7 +95,7 @@ class _IPv6Server(ThreadingHTTPServer):
 # Threading: a client that connects and stays silent, such as another test
 # process that used this port before, can't keep the server from stopping.
 def _serve(server: ThreadingHTTPServer) -> Iterator[int]:
-    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread = threading.Thread(target=server.serve_forever, args=(0.01,), daemon=True)
     thread.start()
     yield server.server_address[1]
     server.shutdown()
