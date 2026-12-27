@@ -1,12 +1,15 @@
 <script lang="ts">
 	import { tick } from 'svelte';
 	import { MediaQuery } from 'svelte/reactivity';
+	import MaximizeIcon from '@lucide/svelte/icons/maximize';
 	import SlidersIcon from '@lucide/svelte/icons/sliders-horizontal';
 	import WandIcon from '@lucide/svelte/icons/wand-sparkles';
 	import { type VirtualId } from '$lib/api/types';
+	import { copyAndTell } from '$lib/clipboard';
 	import EffectPicker from '$lib/components/effect-picker.svelte';
 	import EffectSettings from '$lib/components/effect-settings.svelte';
 	import FrameRate from '$lib/components/frame-rate.svelte';
+	import IconButton from '$lib/components/icon-button.svelte';
 	import LightPreview from '$lib/components/light-preview.svelte';
 	import LightSwitch from '$lib/components/light-switch.svelte';
 	import MoreMenu from '$lib/components/more-menu.svelte';
@@ -20,7 +23,7 @@
 	import { Button } from '$lib/components/ui/button';
 	import { onScreenOnly } from '$lib/on-screen';
 	import { m } from '$lib/paraglide/messages.js';
-	import { href } from '$lib/router.svelte';
+	import { goTo, href } from '$lib/router.svelte';
 	import { attempt } from '$lib/state/attempt';
 	import { inWords, listed } from '$lib/text';
 	import { useLedFx } from '$lib/state/ledfx.svelte';
@@ -77,6 +80,15 @@
 		settings?.focus({ preventScroll: oneAtATime.current });
 	}
 
+	const hasMouse = new MediaQuery('pointer: fine');
+	function fillScreen() {
+		// An iPhone can't: there the picture fills the window.
+		document.documentElement.requestFullscreen?.().catch(() => {});
+		goTo({ name: 'full-screen', id }, { replace: true });
+	}
+	const copyLink = () =>
+		copyAndTell(new URL(href({ name: 'full-screen', id }), location.href).href);
+
 	async function start(type: string) {
 		starting = type;
 		const started = await attempt(
@@ -130,7 +142,11 @@
 			/>
 		{/if}
 		<LightSwitch {light} />
-		{#if canRemove}<MoreMenu name={light.name} remove={() => (removing = true)} />{/if}
+		<MoreMenu
+			name={light.name}
+			{copyLink}
+			remove={canRemove ? () => (removing = true) : undefined}
+		/>
 	</PageHeader>
 	{#if canRemove}<RemoveLight bind:open={removing} {light} />{/if}
 	{#if onScreen}<OnScreenNote device={onScreen} />{/if}
@@ -151,7 +167,18 @@
 			<div
 				class="sticky top-0 z-10 -mx-4 bg-background px-4 pb-3 md:mx-0 md:px-0 lg:static lg:pb-6"
 			>
-				<LightPreview {light} large />
+				<!-- svelte-ignore a11y_no_static_element_interactions (the button does the same) -->
+				<div class="relative" ondblclick={() => light.active && hasMouse.current && fillScreen()}>
+					<LightPreview {light} large />
+					{#if light.active}
+						<IconButton
+							label={m.light_page_full_screen()}
+							icon={MaximizeIcon}
+							class="absolute top-2 right-2 size-10 text-stage-foreground md:size-8"
+							onclick={fillScreen}
+						/>
+					{/if}
+				</div>
 				<DraftNote {light} />
 				<FrameRate light={id} />
 				<Switcher

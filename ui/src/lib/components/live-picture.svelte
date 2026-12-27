@@ -25,6 +25,8 @@
 		large?: boolean;
 		/** Large, and as low as a strip of buttons: something else needs the height. */
 		low?: boolean;
+		/** Nothing but the pixels, as large as the window. */
+		full?: boolean;
 	}
 	let {
 		of,
@@ -35,7 +37,8 @@
 		waiting = '',
 		gaps,
 		low = false,
-		large = low
+		large = low,
+		full = false
 	}: Props = $props();
 	const ledfx = useLedFx();
 
@@ -55,9 +58,20 @@
 	const isMatrix = $derived((size?.rows ?? rows) > 1);
 	const ledPx = $derived(size ? ledsWidth / size.columns : 0);
 	const note = $derived.by(() => {
+		if (full) return '';
 		if (off) return off;
 		if (size) return '';
 		return preferences.previewsPaused ? m.light_preview_paused() : waiting;
+	});
+
+	const width = $derived.by(() => {
+		if (!full || !isMatrix || !size || !stage) return;
+		return Math.min(stage.width, (stage.height * size.columns) / size.rows);
+	});
+	/** As high as an LED is wide, where separate ones show. */
+	const height = $derived.by(() => {
+		if (isMatrix) return;
+		return Math.min(Math.max(ledPx, 10), full ? (stage?.height ?? 10) : large ? 28 : 14);
 	});
 
 	function watchView(stage: HTMLElement) {
@@ -68,7 +82,7 @@
 
 	/** One light alone gets all that the screen has. Many small ones together must not flood a phone. */
 	const quality = $derived(
-		large ? { density: devicePixelRatio, fps: 120 } : { density: 1, fps: 60 }
+		large || full ? { density: devicePixelRatio, fps: 120 } : { density: 1, fps: 60 }
 	);
 	const maxPixels = $derived.by(() => {
 		if (!stage?.width || !stage.height) return;
@@ -80,9 +94,9 @@
 		);
 	});
 
-	const watching = $derived(
-		!off && inView && pageVisible === 'visible' && !preferences.previewsPaused
-	);
+	// In another program, such as OBS, nobody could let it go on again.
+	const isPaused = $derived(preferences.previewsPaused && !full);
+	const watching = $derived(!off && inView && pageVisible === 'visible' && !isPaused);
 	$effect(() => {
 		if (!watching || !maxPixels) return;
 		const watched = of;
@@ -113,7 +127,8 @@
 	bind:contentRect={stage}
 	class={[
 		'relative grid place-items-center overflow-hidden bg-stage',
-		!large && 'h-28 p-4',
+		full && 'h-dvh',
+		!large && !full && 'h-28 p-4',
 		large && 'rounded-xl',
 		low && 'h-20 p-3 md:h-32 md:p-5',
 		large && !low && 'p-5 sm:p-8',
@@ -121,9 +136,14 @@
 	]}
 >
 	<div
-		class={['relative', isMatrix ? 'h-full max-w-full' : 'w-full', (off || !size) && 'invisible']}
+		class={[
+			'relative',
+			!isMatrix ? 'w-full' : !full && 'h-full max-w-full',
+			(off || !size) && 'invisible'
+		]}
 		style:aspect-ratio={isMatrix && size ? `${size.columns} / ${size.rows}` : undefined}
-		style:height={isMatrix ? undefined : `${Math.min(Math.max(ledPx, 10), large ? 28 : 14)}px`}
+		style:width={width && `${width}px`}
+		style:height={height && `${height}px`}
 	>
 		{#if large}
 			<canvas

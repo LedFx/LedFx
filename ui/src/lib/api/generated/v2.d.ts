@@ -22494,7 +22494,7 @@ export interface components {
             api_versions: ("v1" | "v2")[];
             /**
              * Config error
-             * @description Why LedFx is in safe mode, or null when it is not
+             * @description Why LedFx saves no changes, or null when it does. It is in safe mode, or could not write config.json: it then still takes changes, and tries again until they are saved
              */
             config_error: string | null;
             /** @description Which sentence config_error is, for a client in another language. Null when there is none, or when it has no key yet: show the English */
@@ -22905,6 +22905,11 @@ export interface components {
             /** Auto generated */
             auto_generated: boolean;
             /**
+             * Blender helper
+             * @description Whether this virtual has no LEDs and is only there as the mask, foreground or background of a Blender. One that the classic page made for that stays a helper while no Blender uses it, until its name or icon changes
+             */
+            blender_helper: boolean;
+            /**
              * Color override
              * @description The color or gradient that recolors this virtual, from a color pad or a DMX mapping, or null. A virtual without an effect shows a pad's as it is, though it is not active; one that is switched off shows nothing (pad_not_shown_on of its pad set)
              */
@@ -23307,6 +23312,11 @@ export interface components {
             active: boolean;
             /** Auto generated */
             auto_generated: boolean;
+            /**
+             * Blender helper
+             * @description Whether this virtual has no LEDs and is only there as the mask, foreground or background of a Blender. One that the classic page made for that stays a helper while no Blender uses it, until its name or icon changes
+             */
+            blender_helper: boolean;
             /**
              * Color override
              * @description The color or gradient that recolors this virtual, from a color pad or a DMX mapping, or null. A virtual without an effect shows a pad's as it is, though it is not active; one that is switched off shows nothing (pad_not_shown_on of its pad set)

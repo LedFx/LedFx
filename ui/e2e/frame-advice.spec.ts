@@ -34,3 +34,14 @@ test('says why a light is slow, once the numbers have said so for a while', asyn
 	);
 	expect(await faults(page)).toEqual([]);
 });
+
+test('says that it isn’t the light’s own effect when LedFx is busy with something else', async ({
+	page
+}) => {
+	await measure(page, () => ({ fps: 27, render_ms_average: 0.2, late_ms_average: 20 }));
+	await page.goto(`/#/lights/${SHELF}`);
+	const advice = page.getByRole('status').filter({ hasText: 'What to do' });
+	await expect(advice).toContainText('LedFx gets to it late', { timeout: 10_000 });
+	await expect(advice).not.toContainText('too slow for this effect');
+	await expect(advice.getByRole('link')).toHaveAttribute('href', /network\.html#busy-with-others$/);
+});

@@ -1,7 +1,9 @@
 import asyncio
+import ctypes
 import logging
 import math
 import queue
+import sys
 import threading
 import time
 import timeit
@@ -160,6 +162,22 @@ def _logged_at_debug(*levels: int) -> Generator[None, None, None]:
         _LOGGER.removeFilter(lower)
 
 
+@contextmanager
+def com_on_this_thread() -> Generator[None, None, None]:
+    """Let PortAudio start a stream on this thread, on Windows. It can start a WASAPI
+    one only on a thread that has COM, and gives it only to the one that started
+    PortAudio itself. LedFx opens each stream on another."""
+    ole32 = ctypes.windll.ole32 if sys.platform == "win32" else None
+    apartment_threaded = 2  # as PortAudio asks for it
+    # Negative: the thread has it already, of another kind.
+    is_given = ole32 and ole32.CoInitializeEx(None, apartment_threaded) >= 0
+    try:
+        yield
+    finally:
+        if ole32 and is_given:
+            ole32.CoUninitialize()
+
+
 # The shelf's corners in pre_emphasis_filter.
 SHELF_ZERO_HZ = 700
 SHELF_POLE_HZ = 2000
@@ -295,6 +313,39 @@ def _cannot_open(full_name: str) -> str:
     )
 
 
+# What PortAudio makes of Windows' error when a WASAPI input doesn't open, and
+# that error if another program uses the device in exclusive mode.
+_PA_INVALID_DEVICE = -9996
+_PA_INSUFFICIENT_MEMORY = -9992
+_AUDCLNT_E_DEVICE_IN_USE = 0x8889000A
+
+
+@dataclass(frozen=True)
+class RefusedInput:
+    """An input that didn't open."""
+
+    id: str
+    in_use: bool  # another program has it to itself
+
+
+def _wasapi_error(err: Exception) -> tuple[int, str] | None:
+    """Windows' own error, number and name, when a WASAPI input failed with one of
+    these two: sounddevice leaves it out. None for the others, as PortAudio can then
+    still have an older one."""
+    told = err.args[1:2] in ((_PA_INVALID_DEVICE,), (_PA_INSUFFICIENT_MEMORY,))
+    if sd is None or not told:
+        return None
+    try:
+        info = sd._lib.Pa_GetLastHostErrorInfo()
+        if info.hostApiType != sd._lib.paWASAPI:
+            return None
+        name = cast("bytes", sd._ffi.string(info.errorText))
+        return info.errorCode & 0xFFFFFFFF, name.decode()
+    except Exception as private:  # noqa: BLE001 - another sounddevice can lack these
+        _LOGGER.debug("sounddevice did not give Windows' error: %s", private)
+        return None
+
+
 class InputOverflows:
     """Counts the times the input lost audio because LedFx read it too late.
 
@@ -350,8 +401,8 @@ class AudioInputSource:
     # Whether it can be well and send nothing: a WASAPI loopback while the computer
     # plays nothing, or one that may come through PipeWire (is_stalled_when_quiet).
     _may_pause = False
-    # The id of an input that didn't open, while the stream is on another one instead.
-    refused_input_id: str | None = None
+    # An input that didn't open, while the stream is on another one instead.
+    refused_input: RefusedInput | None = None
     # Whether the input stalled and has not opened again since. LedFx then waits
     # for it: each open lists the devices again, and takes no stand-in. For stream
     # changes only.
@@ -1349,7 +1400,7 @@ class AudioInputSource:
             # A stand-in can open again without a new try of the chosen one.
             chosen_idx = self._index_of_chosen(self._config.audio_device_name)
             if chosen_idx in (-1, device_idx):
-                self.refused_input_id = None
+                self.refused_input = None
             self._input_away = False
             call_on_loop(self._ledfx.loop, self._stall_watch.start)
 
@@ -1369,18 +1420,30 @@ class AudioInputSource:
             hostapis = audio_devices.query_hostapis(portaudio)
             return True
 
+        is_in_use = False  # whether another program has the one that failed last
+
         def try_open_device(dev_idx: int | None) -> bool:
             """Open an audio device, if there is one. Returns whether it
             opened."""
+            nonlocal is_in_use
             if dev_idx is None or self._ledfx.stopping:
                 return False
             try:
-                open_audio_stream(dev_idx)
+                with com_on_this_thread():
+                    open_audio_stream(dev_idx)
                 if not self._ledfx.stopping:
                     update_device_tracking(dev_idx)
                 return True
             except (getattr(sd, "PortAudioError", OSError), OSError) as err:
-                _LOGGER.warning("Audio device [%s] failed: %s", dev_idx, err)
+                host_api = hostapis[input_devices[dev_idx]["hostapi"]]["name"]
+                own = _wasapi_error(err) if host_api == "Windows WASAPI" else None
+                is_in_use = own is not None and own[0] == _AUDCLNT_E_DEVICE_IN_USE
+                _LOGGER.warning(
+                    "Audio device [%s] failed: %s%s",
+                    dev_idx,
+                    err,
+                    "" if own is None else f" (Windows: {own[0]:#x} {own[1]})",
+                )
                 return False
 
         # Audio device startup sequence:
@@ -1426,7 +1489,9 @@ class AudioInputSource:
             fallback_device = self._stand_in_index()
             _LOGGER.info("Falling back to default device [%s]...", fallback_device)
             if try_open_device(fallback_device):
-                self.refused_input_id = None if tried is None else tried.id
+                self.refused_input = (
+                    None if tried is None else RefusedInput(tried.id, is_in_use)
+                )
                 self._persist_active_device_config()
                 return
 
@@ -1624,13 +1689,13 @@ class AudioInputSource:
                     ResourceChangedEvent(Resource.AUDIO_DEVICE, None)
                 )
 
-    def _input_state(self) -> tuple[bool, str | None, str | None, Told | None]:
+    def _input_state(self) -> tuple[bool, str | None, RefusedInput | None, Told | None]:
         """What clients see of the stream: whether it is open, on which input,
         in place of which one, and what is wrong."""
         return (
             self.stream_active(),
             self.active_device_name(),
-            self.refused_input_id,
+            self.refused_input,
             self.input_problem(),
         )
 

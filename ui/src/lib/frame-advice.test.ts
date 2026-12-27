@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest';
 import { adviceFor, steady, type Held } from './frame-advice';
 
 const light = { sentFps: 60, fps: 60, signal: 80, rssi: -50 };
-const rate = { fps: 60, targetFps: 62, devices: [light] };
+const rate = { fps: 60, targetFps: 62, drawMs: 1, lateMs: 0.5, devices: [light] };
 const withLight = (changes: object) =>
 	adviceFor({ ...rate, devices: [light, { ...light, ...changes }] });
 
@@ -13,9 +13,22 @@ describe('adviceFor', () => {
 		expect(withLight({ sentFps: null, fps: null, rssi: null })).toBeUndefined();
 	});
 
-	test('LedFx draws much less than it aims for', () => {
-		expect(adviceFor({ ...rate, fps: 46 })).toBe('computer');
-		expect(adviceFor({ ...rate, fps: 47 })).toBeUndefined();
+	test('LedFx draws much less than it aims for, as the effect takes long', () => {
+		const slow = { ...rate, drawMs: 20 };
+		expect(adviceFor({ ...slow, fps: 46 })).toBe('effect');
+		expect(adviceFor({ ...slow, fps: 47 })).toBeUndefined();
+		// The same is no trouble where fewer frames are wanted.
+		expect(adviceFor({ ...slow, fps: 20, targetFps: 20 })).toBeUndefined();
+	});
+
+	test('or as something else keeps LedFx from it', () => {
+		const late = { ...rate, fps: 27, drawMs: 0.2, lateMs: 20 };
+		expect(adviceFor(late)).toBe('others');
+		expect(adviceFor({ ...late, drawMs: 20 })).toBe('effect');
+	});
+
+	test('nothing when neither explains it', () => {
+		expect(adviceFor({ ...rate, fps: 30, drawMs: 0.1, lateMs: 1 })).toBeUndefined();
 	});
 
 	test('the Wi-Fi signal of one device is weak from -70 dBm down', () => {
@@ -33,9 +46,9 @@ describe('adviceFor', () => {
 		expect(withLight({ sentFps: 2, fps: 2 })).toBeUndefined();
 	});
 
-	test('the computer first, and a weak signal before the light', () => {
+	test('the effect first, and a weak signal before the light', () => {
 		const devices = [{ ...light, rssi: -80, fps: 5 }];
-		expect(adviceFor({ ...rate, fps: 30, devices })).toBe('computer');
+		expect(adviceFor({ ...rate, fps: 30, drawMs: 30, devices })).toBe('effect');
 		expect(adviceFor({ ...rate, devices })).toBe('wifi');
 	});
 });

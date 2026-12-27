@@ -8,6 +8,7 @@ import GridIcon from '@lucide/svelte/icons/grid-2x2';
 import ListMusicIcon from '@lucide/svelte/icons/list-music';
 import MapPinIcon from '@lucide/svelte/icons/map-pin';
 import MicIcon from '@lucide/svelte/icons/mic';
+import MonitorIcon from '@lucide/svelte/icons/monitor';
 import MoonIcon from '@lucide/svelte/icons/moon-star';
 import PartyIcon from '@lucide/svelte/icons/party-popper';
 import PaletteIcon from '@lucide/svelte/icons/palette';
@@ -92,6 +93,12 @@ const GROUPS: { name: () => string; features: Entry[] }[] = [
 				about: m.features_across_about,
 				to: () => ({ name: 'lights' }),
 				isUsed: ({ virtuals }) => virtuals.some(spans)
+			},
+			{
+				icon: MonitorIcon,
+				name: m.features_full_screen,
+				about: m.features_full_screen_about,
+				to: onLight('light', hasRows)
 			},
 			{
 				icon: MapPinIcon,

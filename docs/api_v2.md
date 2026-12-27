@@ -521,6 +521,11 @@ that would be saved, the start of an effect too, answers 409
 drafts, `PATCH /system`, a search, and activating or pinging a device or showing a test
 pattern on it. Shutdown and restart work too, and import and reset end the safe mode.
 
+`config_error` also says it when LedFx could not write `config.json`, for instance on a full
+disk. That is no safe mode: changes work on, and LedFx tries again every few seconds. Once a save
+works, `config_error` is null, and a `changed` notice about `system` says so. What isn't saved when
+LedFx stops is lost.
+
 A shutdown or restart that waits for its `delay_s` can't be called off. A restart
 in the meantime, also that of an import or a reset, drops it.
 
@@ -884,6 +889,9 @@ Behaviour worth knowing:
   (`urn:ledfx:problem:needs-pairing`) whose `detail` says what to do. Then send the
   same request again. Behind a Hue bridge that doesn't accept LedFx it is the same
   409: pair with the bridge first.
+- `blender_helper` of a virtual is true for one without LEDs that is only there for the
+  Blender of another one, so a page needn't list it among the lights. When that changes, the
+  websocket names the virtual, also when the change was made to the one with the Blender.
 - An effect setting that names a virtual (blender's `mask`, `foreground` and
   `background`, radial's `source_virtual`) takes the id of a virtual there is,
   or `""` for none. Any other id is a 422 at `body.config.<setting>`, but for

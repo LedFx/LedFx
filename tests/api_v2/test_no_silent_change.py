@@ -761,6 +761,8 @@ async def test_a_change_is_said(v2_client: Client, operation: str) -> None:
     [
         ("/scenes", Resource.SCENE),
         ("/scenes/scn_party00000", Resource.SCENE),
+        ("/virtuals", Resource.VIRTUAL),
+        (f"/virtuals/{IDS.bird}", Resource.VIRTUAL),
         ("/devices", Resource.DEVICE),
         (f"/devices/{IDS.strip}", Resource.DEVICE),
         ("/pad-sets", Resource.PAD_SET),

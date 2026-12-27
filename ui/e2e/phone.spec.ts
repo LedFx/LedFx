@@ -56,8 +56,8 @@ test('the settings open at their start, and the effects where you left them', as
 });
 
 test('a note that comes over the settings covers none of them', async ({ page, request }) => {
-	let fps = 61;
-	await measure(page, () => ({ fps }));
+	let isSlow = false;
+	await measure(page, () => (isSlow ? { fps: 22, render_ms_average: 40 } : {}));
 	await page.goto(`/#/lights/${SHELF}`);
 	const top = page.getByRole('group', { name: 'Show' });
 	const settings = page.getByRole('region', { name: 'Settings' });
@@ -71,10 +71,10 @@ test('a note that comes over the settings covers none of them', async ({ page, r
 	await expect(settings.getByRole('heading', { name: 'Water' })).toBeInViewport();
 	const before = await between();
 	expect(before).toBeGreaterThan(0);
-	fps = 22;
+	isSlow = true;
 	await expect(note).toBeVisible({ timeout: 15_000 });
 	expect(await between()).toBe(before);
-	fps = 61;
+	isSlow = false;
 	await expect(note).toBeHidden({ timeout: 15_000 });
 	expect(await between()).toBe(before);
 	await request.put(`/api/v2/virtuals/${SHELF}/effect`, { data: { type: 'rainbow' } });
@@ -110,6 +110,7 @@ test('no page is wider than a phone, whatever things are called', async ({ page,
 		await expect(title).toBeVisible();
 		await page.waitForTimeout(300); // what LedFx answers for this page
 		expect.soft(await wider(page), address).toBeLessThanOrEqual(0);
+		if (address.includes('/full-screen/')) continue; // only screen readers get its title
 		const cut = await title.evaluate((h1) => h1.scrollWidth - h1.clientWidth);
 		expect.soft(cut, `the title of ${address}`).toBeLessThanOrEqual(0);
 	}

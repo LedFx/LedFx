@@ -4,6 +4,7 @@
 	import { focusTitle } from '$lib/focus';
 	import AppShell from '$lib/components/app-shell.svelte';
 	import LeaveDialog from '$lib/components/leave-dialog.svelte';
+	import ReloadNotice from '$lib/components/reload-notice.svelte';
 	import { Toaster } from '$lib/components/ui/sonner';
 	import { m } from '$lib/paraglide/messages.js';
 	import { router, type Route } from '$lib/router.svelte';
@@ -24,6 +25,7 @@
 	import SoundServerPage from './pages/sound-server-page.svelte';
 	import HubPage from './pages/hub-page.svelte';
 	import IntegrationPage from './pages/integration-page.svelte';
+	import FullScreenPage from './pages/full-screen-page.svelte';
 	import LightLayoutPage from './pages/light-layout-page.svelte';
 	import LightPage from './pages/light-page.svelte';
 	import LightSettingsPage from './pages/light-settings-page.svelte';
@@ -43,6 +45,7 @@
 		light: LightPage,
 		'light-settings': LightSettingsPage,
 		'light-layout': LightLayoutPage,
+		'full-screen': FullScreenPage,
 		'own-effects': OwnEffectsPage,
 		'effect-editor': EffectEditorPage,
 		integration: IntegrationPage,
@@ -87,11 +90,18 @@
 </script>
 
 <ModeWatcher />
-<Toaster position="top-center" containerAriaLabel={m.app_messages()} />
 <LeaveDialog />
-<AppShell>
+{#snippet page()}
 	<!-- A new page for each address, so none keeps the state of another light or device. -->
 	{#key router.current}
 		<Page {...params} />
 	{/key}
-</AppShell>
+{/snippet}
+{#if name === 'full-screen'}
+	<!-- It has nothing unsaved there, so it says nothing. -->
+	<ReloadNotice />
+	{@render page()}
+{:else}
+	<Toaster position="top-center" containerAriaLabel={m.app_messages()} />
+	<AppShell>{@render page()}</AppShell>
+{/if}

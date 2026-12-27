@@ -98,7 +98,7 @@ The same action is the same control, at the same place, with the same word, icon
 | Play and pause | One button that changes between *Play* and *Pause*, never two. *Previous* is before it, *Next* after it, and *Stop* last, where there is one. The words are the same for a playlist, a song and the previews | `transport.svelte` |
 | Start something | Press its card or tile. It pulses until LedFx has done it, and then has the mark. A pad has it at once. Pressing it again: a playlist pauses or plays on, a pad lets go, and a scene or an effect starts again | `start-card.svelte`, `live-tile.svelte`, `picture-tile.svelte`, `pad-grid.svelte` |
 | Turn on and off | A switch, which counts at once. In a form with *Save* it waits for that. If LedFx refuses, it goes back and a message says why | `quick-switch.svelte` |
-| Change, rename, duplicate or remove a thing | In its menu (⋯), in this order, on its card, in its row and on its page. What a page or a row is for stays a button | `more-menu.svelte` |
+| Change, rename, duplicate or remove a thing, or copy the link to its picture | In its menu (⋯), in this order, on its card, in its row and on its page. What a page or a row is for stays a button | `more-menu.svelte` |
 | Remove what LedFx has stored | It asks “Remove “X”?”, and says what else goes. Then a message says that it is removed. What isn't saved yet, or can be undone, goes without a question | `remove-dialog.svelte` |
 | Name and rename | A dialog with one field and *Save* | `name-dialog.svelte` |
 | Undo and redo | Two buttons, *Ctrl+Z* and *Ctrl+Shift+Z*, where changes aren’t saved yet | `undo-redo.svelte` |
@@ -111,6 +111,7 @@ The same action is the same control, at the same place, with the same word, icon
 | Fill in an address from the network | A search above the form. *Use* fills it in, and saves nothing | `address-search.svelte` |
 | Say what an integration gives and needs | A guide beside the form, and its own part on its page | `integration-guides.ts` |
 | Filter a list | “Search 12 types”. With no match it says so and has *Show all*, which clears the filter and goes back to the search | `search-field.svelte`, `no-match.svelte` |
+| Fill the screen with a light’s picture | A button on it, or a double click with a mouse. Both open a page of its own (`#/full-screen/<light>`) with nothing but the pixels, which OBS can show too: no message, and *Pause previews* doesn’t stop it. Escape, the button or a double click leads back | `full-screen-page.svelte` |
 | Say how something is | A dot in its color, and a word | `status-text.svelte` |
 | Say what is wrong with a thing | A box with a red border above what is on its page | `trouble-box.svelte` |
 | Head a part of a page | A heading in medium weight above its box, and what acts on all of it at its right | `page-section.svelte` |
@@ -193,6 +194,7 @@ v2 websocket ──► notices ──► which part of the store is stale → re
 - **After each connect:** subscribe to the changes, wait for LedFx's `ok`, then read everything. Nothing can fall between (`docs/api_v2.md`,
   "The websocket"). It is the same after a restart (1012) and an overflow (1013).
 - **A connection that died without a close**, as when a phone slept, is noticed: after 30 s without a message, and at once when the page shows again or the browser says it is online, `live-socket.ts` asks for something, and drops the connection without an answer in 5 s. A hidden page runs no timer for it.
+- **After an update of LedFx** the page is still the one of the old version. When LedFx comes back with another version or commit than it had when the page began, the page loads itself again, once. With something unsaved, a banner asks for it instead (`reload-notice.svelte`).
 - **Reconnect** after 0.5 s, doubling to 10 s, without end. The UI stays, marked *Reconnecting*, with its controls off.
 - **Edits** go into a draft at once, so a slider never jumps back. One request runs at a time; changes made meanwhile merge into the next.
   Only changed keys are sent (`PATCH`), because v2 refuses a whole config with an old out-of-range value in it. When a request is
