@@ -2852,26 +2852,6 @@
     },
     {
       "path": "ledfx/effects/flame2d.py",
-      "name": "implicit-any-attribute",
-      "concise_description": "This expression is implicitly inferred to be `Any | None`. Please provide an explicit type annotation."
-    },
-    {
-      "path": "ledfx/effects/flame2d.py",
-      "name": "implicit-any-attribute",
-      "concise_description": "This expression is implicitly inferred to be `Any | None`. Please provide an explicit type annotation."
-    },
-    {
-      "path": "ledfx/effects/flame2d.py",
-      "name": "implicit-any-attribute",
-      "concise_description": "This expression is implicitly inferred to be `Any | None`. Please provide an explicit type annotation."
-    },
-    {
-      "path": "ledfx/effects/flame2d.py",
-      "name": "implicit-any-attribute",
-      "concise_description": "This expression is implicitly inferred to be `Any | None`. Please provide an explicit type annotation."
-    },
-    {
-      "path": "ledfx/effects/flame2d.py",
       "name": "missing-override-decorator",
       "concise_description": "Class member `Flame2d.config_updated` overrides a member in a parent class but is missing an `@override` decorator"
     },
@@ -2879,16 +2859,6 @@
       "path": "ledfx/effects/flame2d.py",
       "name": "implicit-any-parameter",
       "concise_description": "`config_updated` is missing an annotation for parameter `config`"
-    },
-    {
-      "path": "ledfx/effects/flame2d.py",
-      "name": "unsupported-operation",
-      "concise_description": "`None` is not subscriptable"
-    },
-    {
-      "path": "ledfx/effects/flame2d.py",
-      "name": "unsupported-operation",
-      "concise_description": "Cannot set item in `None`"
     },
     {
       "path": "ledfx/effects/flame2d.py",
@@ -2924,36 +2894,6 @@
       "path": "ledfx/effects/flame2d.py",
       "name": "missing-override-decorator",
       "concise_description": "Class member `Flame2d.draw` overrides a member in a parent class but is missing an `@override` decorator"
-    },
-    {
-      "path": "ledfx/effects/flame2d.py",
-      "name": "unsupported-operation",
-      "concise_description": "`None` is not subscriptable"
-    },
-    {
-      "path": "ledfx/effects/flame2d.py",
-      "name": "unsupported-operation",
-      "concise_description": "`None` is not subscriptable"
-    },
-    {
-      "path": "ledfx/effects/flame2d.py",
-      "name": "unsupported-operation",
-      "concise_description": "`None` is not subscriptable"
-    },
-    {
-      "path": "ledfx/effects/flame2d.py",
-      "name": "unsupported-operation",
-      "concise_description": "`None` is not subscriptable"
-    },
-    {
-      "path": "ledfx/effects/flame2d.py",
-      "name": "unsupported-operation",
-      "concise_description": "`None` is not subscriptable"
-    },
-    {
-      "path": "ledfx/effects/flame2d.py",
-      "name": "unsupported-operation",
-      "concise_description": "`None` is not subscriptable"
     },
     {
       "path": "ledfx/effects/frontend.py",

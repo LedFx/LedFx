@@ -1,8 +1,8 @@
 import logging
-from collections import namedtuple
 from typing import Annotated
 
 import numpy as np
+from numpy.typing import NDArray
 from PIL import Image
 from pydantic import Field
 
@@ -13,21 +13,14 @@ from ledfx.color import (
 )
 from ledfx.configuration.fields import CoercedFloat, CoercedInt, InForms
 from ledfx.configuration.plugin import TypedConfig
-from ledfx.effects.math import mod_1
 from ledfx.effects.settings import BassColor, HighsColor, MidsColor
 from ledfx.effects.twod import Twod
 
 _LOGGER = logging.getLogger(__name__)
 
 # ---- Tunables ---------------------------------------------------------------
-# Capacity policy for particle storage:
-#   - AUTO_GROW=False: fixed-cap per group; extra spawns are dropped (fast, predictable)
-#   - AUTO_GROW=True : capacity grows geometrically when needed (no drops)
-AUTO_GROW = False
-# Initial particle capacity per group (used as hard cap when AUTO_GROW=False)
-INIT_CAP = 4096
-# Rows to preallocate for HSV->RGB scratch buffer (r_width * this factor)
-RGB_SCRATCH_FACTOR = 16
+# The most particles that each of the three colors has at a time
+MOST_PARTICLES = 4096
 # Resolution-aware spawn scaling. 64x64 is the baseline:
 #   DENSITY_EXPONENT = 0.0 -> no scaling (original behavior)
 #   DENSITY_EXPONENT = 1.0 -> linear with height (per-pixel-ish density)
@@ -44,12 +37,27 @@ MIN_LIFESPAN = 2.0
 MAX_LIFESPAN = 4.0
 WOBBLE_RATIO = 0.05
 SPAWN_MODIFIER = 4.0
+# In how many steps a particle changes its color over its life
+SHADES = 2048
 
-# Structure-of-Arrays for particle groups
-ParticleGroup = namedtuple(
-    "ParticleGroup",
-    ["x", "y", "age", "lifespan", "velocity_y", "size", "wobble_phase"],
-)
+# The rows of Flame2d.particles: what is known of each particle. GROUP says which of
+# the three colors it has: 0 for the lows, 1 for the mids, 2 for the highs.
+X, Y, AGE, LIFESPAN, VELOCITY_Y, SIZE, WOBBLE_PHASE, GROUP = range(8)
+
+
+def box_blur(
+    planes: NDArray[np.float32], radius: int, axis: int
+) -> NDArray[np.float32]:
+    """Each LED as the mean of 2 * radius LEDs along an axis, from radius - 1 before it
+    to radius after it. Beyond the edges, the LED at the edge goes on."""
+    lines = np.moveaxis(planes, axis, 0)
+    count = len(lines)
+    wide = np.concatenate([lines[:1]] * radius + [lines] + [lines[-1:]] * radius)
+    total = wide[1 : count + 1] + wide[2 : count + 2]
+    for first in range(3, 2 * radius + 1):
+        total += wide[first : first + count]
+    total /= 2 * radius
+    return np.moveaxis(total, 0, axis)
 
 
 class Flame2d(Twod):
@@ -57,16 +65,13 @@ class Flame2d(Twod):
     A 2D flame effect for LED matrices with audio-reactive wobble.
 
     Performance notes:
-    - Capacity-backed particle arrays (SoA) per group (low/mid/high).
-    - Chunked HSV->RGB using a preallocated scratch buffer.
-    - Vectorized scatter-add across symmetric x-offsets.
-    - Separable box blur using reusable scratch buffers.
-    - Resolution-aware spawn scaling via DENSITY_EXPONENT.
-    - If a group's base color is black (V==0 in HSV), we skip both spawning
-      and rendering for that group (fast path). Particles for that group are
-      effectively paused in memory for that frame.
-    - Top-edge randomisation via TOP_TRIM_FRAC gives each particle a personal
-      cutoff height, breaking a uniform top line without extra arrays.
+    - All particles are in one array, a row for each of their properties, and are
+      moved, colored and drawn together.
+    - Their colors come from a table, SHADES for each of the three colors.
+    - A particle lights a run of LEDs in its row. Its color is added at the first
+      and taken away after the last, and a running sum fills in the LEDs between.
+    - Particles of a color that is black wait: they aren't moved or drawn until the
+      color comes back.
 
     Visual notes:
     - Hue/value evolve over particle lifetime to create a flame gradient.
@@ -136,10 +141,9 @@ class Flame2d(Twod):
         """
         super().__init__(ledfx, config)
 
-        # Particle storage (allocated in do_once)
-        self.particles = None  # dict[str, ParticleGroup]
-        self._counts = {"low": 0, "mid": 0, "high": 0}
-        self._caps = {"low": 0, "mid": 0, "high": 0}
+        self.particles = np.empty((8, 0), dtype=np.float32)
+        # Those whose color is black now
+        self._waiting = self.particles
 
         # Audio powers (low/mid/high)
         self.audio_pow = np.zeros(3, dtype=np.float32)
@@ -147,15 +151,7 @@ class Flame2d(Twod):
         # Per-group fractional spawn accumulators
         self.spawn_accumulator = np.zeros(3, dtype=np.float32)
 
-        # Perf helpers
         self._rng = np.random.default_rng()
-        self._rgb_scratch = None  # preallocated (N,3) float32 buffer
-        self._offsets = np.arange(-3, 4, dtype=np.int32)  # scatter kernel [-3..3]
-        self._abs_offsets = np.abs(self._offsets)
-
-        # Blur scratch buffers (allocated on-demand)
-        self._blur_padded = None
-        self._blur_cumsum = None
 
     def config_updated(self, config):
         """
@@ -170,100 +166,37 @@ class Flame2d(Twod):
         self.high_color = np.array(parse_color(self.config.high_band), dtype=float)
         self.intensity = self.config.intensity
 
-    def _empty_cap(self, n: int) -> ParticleGroup:
-        """
-        Allocate empty particle arrays with capacity n.
-        """
-        return ParticleGroup(
-            x=np.empty(n, np.float32),
-            y=np.empty(n, np.float32),
-            age=np.empty(n, np.float32),
-            lifespan=np.empty(n, np.float32),
-            velocity_y=np.empty(n, np.float32),
-            size=np.empty(n, np.float32),
-            wobble_phase=np.empty(n, np.float32),
-        )
-
-    def _ensure_group_caps(self, cap: int) -> None:
-        """
-        Ensure particle arrays for each group exist with at least 'cap' capacity.
-        """
-        if self.particles is None:
-            self.particles = {
-                "low": self._empty_cap(cap),
-                "mid": self._empty_cap(cap),
-                "high": self._empty_cap(cap),
-            }
-            self._caps = {"low": cap, "mid": cap, "high": cap}
-            self._counts = {"low": 0, "mid": 0, "high": 0}
-
-    def _grow_capacity(self, group: str, need: int) -> bool:
-        """
-        Grow capacity for a group if AUTO_GROW is enabled.
-        Returns True if capacity is sufficient after the call, else False.
-        """
-        have = self._caps[group]
-        want = self._counts[group] + need
-        if want <= have:
-            return True
-        if not AUTO_GROW:
-            return False
-        new_cap = max(want, int(have * 1.7) + 512)
-        old = self.particles[group]
-        new = self._empty_cap(new_cap)
-        n = self._counts[group]
-        # Copy live front segment
-        for f in ParticleGroup._fields:
-            getattr(new, f)[:n] = getattr(old, f)[:n]
-        self.particles[group] = new
-        self._caps[group] = new_cap
-        return True
-
     def do_once(self):
         """
-        Allocate buffers that depend on matrix size and seed color conversions.
+        Prepare what depends on the matrix size and the colors.
         """
         super().do_once()
-
-        # Render target (float32 until final clip/cast)
-        self.r_pixels = np.zeros((self.r_height, self.r_width, 3), dtype=np.float32)
-
-        # Particle capacity
-        self._ensure_group_caps(INIT_CAP)
 
         # Audio wobble amplitude scales with width
         self.wobble_amplitude = max(1.0, WOBBLE_RATIO * self.r_width)
 
-        # Base colors converted to HSV once (float32 0..1)
-        self.color_hsv_values = [
-            rgb_to_hsv_vect(self.low_color),
-            rgb_to_hsv_vect(self.mid_color),
-            rgb_to_hsv_vect(self.high_color),
-        ]
+        # The color of a particle over its life, as three lists: red, green and blue.
+        # Each has SHADES entries for each group.
+        life = (np.arange(SHADES, dtype=np.float32) + 0.5) / SHADES
+        shades = []
+        burns = []
+        for color in (self.low_color, self.mid_color, self.high_color):
+            hue, saturation, value = rgb_to_hsv_vect(color)
+            burns.append(value > 0)
+            shades.append(
+                hsv_to_rgb_vect(
+                    (hue * (1.0 - life)) % 1.0,
+                    saturation * (1.0 - 0.5 * life),
+                    value * (1.0 - life * life),
+                )
+            )
+        self._shades = np.concatenate(shades).T.copy()
 
-        # Preallocate HSV->RGB scratch buffer; chunking uses this cap
-        max_particles_guess = max(1024, self.r_width * RGB_SCRATCH_FACTOR)
-        self._rgb_scratch = np.empty((max_particles_guess, 3), dtype=np.float32)
-
-        # Prepare blur scratch if needed
-        self._ensure_blur_buffers()
-
-    def _ensure_blur_buffers(self) -> None:
-        """
-        Ensure blur scratch buffers are allocated (and sized) for current radius and matrix.
-        """
-        if self.blur_amount <= 0:
-            return
-        r = self.blur_amount
-        H, W = self.r_height, self.r_width
-        wantH = max(H, H + 2 * r)
-        wantW = max(W + 2 * r, W)
-        if self._blur_padded is None or self._blur_padded.shape != (
-            wantH,
-            wantW,
-        ):
-            self._blur_padded = np.empty((wantH, wantW), dtype=np.float32)
-            self._blur_cumsum = np.empty_like(self._blur_padded)
+        self._burns = np.array(burns)
+        particles = np.concatenate([self.particles, self._waiting], axis=1)
+        burning = self._burns[particles[GROUP].astype(int)]
+        self.particles = particles[:, burning]
+        self._waiting = particles[:, ~burning]
 
     def audio_data_updated(self, data):
         """
@@ -278,212 +211,107 @@ class Flame2d(Twod):
             dtype=np.float32,
         )
 
-    def _compact_alive(
-        self,
-        p: ParticleGroup,
-        n: int,
-        alive: np.ndarray,
-        new_age: np.ndarray,
-        new_y: np.ndarray,
-    ) -> int:
-        """
-        Compact alive particles to the front in-place and write updated age/y.
-
-        Returns
-        -------
-        int
-            New live count after compaction.
-        """
-        if not np.any(alive):
-            return 0
-        k = int(alive.sum())
-        # Stable compaction of all fields
-        for f in ParticleGroup._fields:
-            arr = getattr(p, f)
-            arr[:k] = arr[:n][alive]
-        p.age[:k] = new_age[alive]
-        p.y[:k] = new_y[alive]
-        return k
-
     def draw(self):
         """
-        Render one frame:
-        - Update & cull existing particles.
-        - Spawn new particles (capacity-backed).
-        - Convert HSV->RGB in chunks and composite with vectorized scatter.
-        - Optional separable blur.
-        - Skip both spawn and render for any group whose base color is black.
-        - Apply per-particle top-edge randomisation for a natural flame top.
+        Render one frame: move the particles, let new ones start at the bottom, add up
+        their colors and blur the picture.
         """
-        self.r_pixels.fill(0)
-        delta = self.passed
+        self._move()
+        self._spawn()
+        if not self.particles.shape[1]:
+            self.matrix = Image.new("RGB", (self.r_width, self.r_height))
+            return
 
-        # Cache common locals
-        H = self.r_height
-        W = self.r_width
-        offsets = self._offsets
-        abs_offsets = self._abs_offsets
-        cap = self._rgb_scratch.shape[0] if self._rgb_scratch is not None else 1_000_000
-
-        # Resolution-aware spawn scaling (64x64 baseline)
-        height_scale = (H / 64.0) ** DENSITY_EXPONENT
-
-        for index, (group_name, power, (h_base, s_base, v_base)) in enumerate(
-            zip(("low", "mid", "high"), self.audio_pow, self.color_hsv_values)
-        ):
-            # Fast path: if base color is black, skip update/spawn/render entirely.
-            # NOTE: This will "pause" that group's particles; they will resume
-            #       motion/rendering if the color becomes non-black later.
-            if v_base == 0.0:
-                continue
-
-            p = self.particles[group_name]
-            n = self._counts[group_name]
-
-            # --- Update & cull (compact alive to front) -----------------------
-            if n > 0:
-                age = p.age[:n]
-                life = p.lifespan[:n]
-                vy = p.velocity_y[:n]
-                y = p.y[:n]
-
-                new_age = age + delta
-                new_y = y - (H / vy) * delta
-
-                # Per-particle cutoff height derived from wobble_phase:
-                # wobble_phase ∈ [0, 2π) -> uniform [0,1) via *INV_TWOPI,
-                # scaled by (H * TOP_TRIM_FRAC) -> cutoff in pixels.
-                cutoff = p.wobble_phase[:n] * INV_TWOPI * (H * TOP_TRIM_FRAC)
-
-                alive = (new_age < life) & (new_y >= cutoff)
-
-                n = self._compact_alive(p, n, alive, new_age, new_y)
-                self._counts[group_name] = n
-
-            # --- Spawn (capacity-backed; drop or grow) ------------------------
-            self.spawn_accumulator[index] += (
-                W * self.spawn_rate * delta * SPAWN_MODIFIER * height_scale
-            )
-            n_spawn = int(self.spawn_accumulator[index])
-            self.spawn_accumulator[index] -= n_spawn
-
-            if n_spawn > 0:
-                if not self._grow_capacity(group_name, n_spawn):
-                    # Fixed-cap policy: clip to available space
-                    free = max(0, self._caps[group_name] - n)
-                    if free == 0:
-                        n_spawn = 0
-                    elif n_spawn > free:
-                        n_spawn = free
-
-                if n_spawn > 0:
-                    s = slice(n, n + n_spawn)
-                    p.x[s] = self._rng.integers(
-                        0, W, size=n_spawn, dtype=np.int32
-                    ).astype(np.float32)
-                    p.y[s] = H - 1
-                    p.age[s] = 0.0
-                    p.lifespan[s] = self._rng.uniform(
-                        MIN_LIFESPAN, MAX_LIFESPAN, size=n_spawn
-                    )
-                    p.velocity_y[s] = 1.0 / (
-                        self.velocity
-                        * self._rng.uniform(
-                            MIN_VELOCITY_OFFSET,
-                            MAX_VELOCITY_OFFSET,
-                            size=n_spawn,
-                        )
-                    )
-                    p.size[s] = self._rng.integers(1, 4, size=n_spawn).astype(
-                        np.float32
-                    )
-                    p.wobble_phase[s] = self._rng.uniform(0.0, 2 * np.pi, size=n_spawn)
-                    n += n_spawn
-                    self._counts[group_name] = n
-
-            # --- Render (chunked; vectorized scatter) -------------------------
-            if n == 0:
-                continue
-
-            # Audio-reactive wobble/vertical scale
-            scaled_power = (power - 0.3) * self.intensity * 2.0
-            wobble = self.wobble_amplitude * (1.0 + scaled_power * 2.0)
-            scale = 1.0 + scaled_power
-
-            for start in range(0, n, cap):
-                end = min(start + cap, n)
-                sl = slice(start, end)
-
-                xs = p.x[sl]
-                ys = p.y[sl]
-                age = p.age[sl]
-                life = p.lifespan[sl]
-                size = p.size[sl]
-                phase = p.wobble_phase[sl]
-
-                # Lifetime color ramp (HSV)
-                t = age / life
-                hues = mod_1(h_base * (1.0 - t))
-                sats = s_base * (1.0 - 0.5 * t)
-                vals = v_base * (1.0 - t * t)
-
-                # HSV -> RGB into preallocated scratch
-                rgb = hsv_to_rgb_vect(
-                    hues, sats, vals, out=self._rgb_scratch[: end - start]
-                )
-
-                # Wobble + vertical lift
-                x_disp = xs + wobble * np.sin(t * 10.0 + phase)
-                y_scaled = (H - ys) * scale
-                y_render = H - y_scaled
-
-                xi = np.round(x_disp).astype(np.int32)
-                yi = np.round(y_render).astype(np.int32)
-
-                in_bounds = (xi >= 0) & (xi < W) & (yi >= 0) & (yi < H)
-                if not np.any(in_bounds):
-                    continue
-
-                xi = xi[in_bounds]
-                yi = yi[in_bounds]
-                rgb_in = rgb[in_bounds]
-                size_in = size[in_bounds]
-
-                # Vectorized scatter across [-3..3] offsets
-                dx = xi[:, None] + offsets[None, :]  # (M,7)
-                size_ok = size_in[:, None] >= abs_offsets[None, :]
-                valid = (dx >= 0) & (dx < W) & size_ok
-                if np.any(valid):
-                    dxv = dx[valid]
-                    yv = np.repeat(yi, offsets.size)[valid.ravel()]
-                    rgbv = np.repeat(rgb_in, offsets.size, axis=0)[valid.ravel()]
-                    np.add.at(self.r_pixels, (yv, dxv), rgbv)
-
-        # --- Blur (separable; scratch reuse) ---------------------------------
+        planes = self._flames()
         if self.blur_amount > 0:
-            r = self.blur_amount
-            self._ensure_blur_buffers()
-            for c in range(3):
-                # Horizontal pass
-                pad = self._blur_padded[:H, : W + 2 * r]
-                pad[:, :r] = self.r_pixels[:, :1, c]
-                pad[:, r : r + W] = self.r_pixels[:, :, c]
-                pad[:, r + W :] = self.r_pixels[:, -1:, c]
+            planes = box_blur(planes, self.blur_amount, axis=2)
+            planes = box_blur(planes, self.blur_amount, axis=1)
+        np.minimum(planes, 255, out=planes)
+        picture = np.empty((self.r_height, self.r_width, 3), dtype=np.uint8)
+        for channel in range(3):
+            picture[:, :, channel] = planes[channel]
+        self.matrix = Image.fromarray(picture, mode="RGB")
 
-                cs = self._blur_cumsum[:H, : W + 2 * r]
-                np.cumsum(pad, axis=1, out=cs)
-                self.r_pixels[:, :, c] = (cs[:, 2 * r :] - cs[:, : -2 * r]) / (2 * r)
+    def _move(self) -> None:
+        """Let the particles rise, and leave out those that are gone."""
+        p = self.particles
+        p[AGE] += self.passed
+        p[Y] -= (self.r_height / p[VELOCITY_Y]) * self.passed
+        # Each particle has a height of its own to rise to, so that the flames don't
+        # all end in one row.
+        cutoff = p[WOBBLE_PHASE] * INV_TWOPI * (self.r_height * TOP_TRIM_FRAC)
+        alive = (p[AGE] < p[LIFESPAN]) & (p[Y] >= cutoff)
+        if not alive.all():
+            self.particles = np.compress(alive, p, axis=1)
 
-                # Vertical pass
-                pad = self._blur_padded[: H + 2 * r, :W]
-                pad[:r, :] = self.r_pixels[:1, :, c]
-                pad[r : r + H, :] = self.r_pixels[:, :, c]
-                pad[r + H :, :] = self.r_pixels[-1:, :, c]
+    def _spawn(self) -> None:
+        """Let new particles start at the bottom."""
+        # Resolution-aware spawn scaling (64x64 baseline)
+        height_scale = (self.r_height / 64.0) ** DENSITY_EXPONENT
+        due = (
+            self.r_width * self.spawn_rate * self.passed * SPAWN_MODIFIER * height_scale
+        )
+        groups = [self.particles]
+        for group, burns in enumerate(self._burns):
+            if not burns:
+                continue
+            self.spawn_accumulator[group] += due
+            count = int(self.spawn_accumulator[group])
+            self.spawn_accumulator[group] -= count
+            if count > 0:
+                there = int(np.count_nonzero(self.particles[GROUP] == group))
+                groups.append(self._born(group, min(count, MOST_PARTICLES - there)))
+        if len(groups) > 1:
+            self.particles = np.concatenate(groups, axis=1)
 
-                cs = self._blur_cumsum[: H + 2 * r, :W]
-                np.cumsum(pad, axis=0, out=cs)
-                self.r_pixels[:, :, c] = (cs[2 * r :, :] - cs[: -2 * r, :]) / (2 * r)
+    def _born(self, group: int, count: int) -> NDArray[np.float32]:
+        """New particles of a group, in the bottom row."""
+        new = np.empty((8, count), dtype=np.float32)
+        new[X] = self._rng.integers(0, self.r_width, size=count, dtype=np.int32)
+        new[Y] = self.r_height - 1
+        new[AGE] = 0.0
+        new[LIFESPAN] = self._rng.uniform(MIN_LIFESPAN, MAX_LIFESPAN, size=count)
+        new[VELOCITY_Y] = 1.0 / (
+            self.velocity
+            * self._rng.uniform(MIN_VELOCITY_OFFSET, MAX_VELOCITY_OFFSET, size=count)
+        )
+        new[SIZE] = self._rng.integers(1, 4, size=count)
+        new[WOBBLE_PHASE] = self._rng.uniform(0.0, 2 * np.pi, size=count)
+        new[GROUP] = group
+        return new
 
-        # Finalize (clip to [0,255] and cast to uint8)
-        clamped = np.clip(self.r_pixels, 0, 255).astype(np.uint8)
-        self.matrix = Image.fromarray(clamped, mode="RGB")
+    def _flames(self) -> NDArray[np.float32]:
+        """The sum of all particles on each LED: red, green and blue x rows x columns."""
+        width, height = self.r_width, self.r_height
+        p = self.particles
+        group = p[GROUP].astype(int)
+
+        # Audio-reactive wobble/vertical scale
+        scaled_power = (self.audio_pow - 0.3) * self.intensity * 2.0
+        wobble = self.wobble_amplitude * (1.0 + scaled_power * 2.0)
+        scale = 1.0 + scaled_power
+
+        t = p[AGE] / p[LIFESPAN]
+        sway = wobble[group] * np.sin(t * 10.0 + p[WOBBLE_PHASE])
+        x = np.round(p[X] + sway).astype(np.int32)
+        y = np.round(height - (height - p[Y]) * scale[group]).astype(np.int32)
+        size = p[SIZE].astype(np.int32)
+        shade = group * SHADES + (t * SHADES).astype(int)
+
+        seen = (x >= 0) & (x < width) & (y >= 0) & (y < height)
+        x, y, size, shade = x[seen], y[seen], size[seen], shade[seen]
+        # One column more than the matrix has, for what is taken away after the last LED
+        row = y * (width + 1)
+        first = row + np.maximum(x - size, 0)
+        after_last = row + np.minimum(x + size + 1, width)
+        leds = np.concatenate([first, after_last])
+
+        planes = np.empty((3, height, width), dtype=np.float32)
+        for plane, shades in zip(planes, self._shades):
+            color = np.take(shades, shade)
+            changes = np.bincount(
+                leds, np.concatenate([color, -color]), minlength=height * (width + 1)
+            )
+            sums = np.cumsum(changes, out=changes).reshape(height, width + 1)
+            plane[:] = sums[:, :width]
+        return planes

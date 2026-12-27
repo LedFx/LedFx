@@ -16,7 +16,7 @@ from numpy.typing import NDArray
 from ledfx.configuration.fields import VirtualId
 from ledfx.effects import Effect, EffectRegistry
 from ledfx.effects.audio import AudioReactiveEffect
-from ledfx.effects.flame2d import Flame2d
+from ledfx.effects.flame2d import GROUP, Flame2d, Y
 from ledfx.effects.melbank import MIC_RATE
 from ledfx.effects.temporal import TemporalEffect
 from tests.test_on_demand_analysis import HOP, Player
@@ -178,10 +178,9 @@ def test_flame_burns_as_high_and_as_dense(ledfx: MagicMock) -> None:
         for _ in range(10 * frame_rate):
             effect.passed = 1 / frame_rate
             effect.render()
-            count = effect._counts["low"]
-            counts.append(count)
-            assert effect.particles is not None
-            heights.extend(effect.particles["low"].y[:count])
+            lows = effect.particles[:, effect.particles[GROUP] == 0]
+            counts.append(lows.shape[1])
+            heights.extend(lows[Y])
         return float(np.mean(counts)), float(np.mean(heights))
 
     slow, fast = burning(SLOW), burning(FAST)
