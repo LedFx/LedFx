@@ -5,12 +5,10 @@ import {
 	type Page,
 	test as base
 } from '@playwright/test';
-import { FIXTURE_CONFIG, startLedfx } from '../../scripts/ledfx.ts';
+import { FIXTURE_CONFIG, startLedfx, type Running } from '../../scripts/ledfx.ts';
 import type { components } from '../../src/lib/api/generated/v2';
 
 export { expect } from '@playwright/test';
-
-type Running = Awaited<ReturnType<typeof startLedfx>>;
 
 /** Every test talks to a real LedFx that serves the built UI. The tests of a worker share one. */
 export const test = base.extend<{ mayThrow: boolean }, { config: string; ledfx: Running }>({

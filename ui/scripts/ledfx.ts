@@ -82,23 +82,32 @@ interface Options {
 	/** A folder with fullchain.pem and privkey.pem, with which LedFx is at secureUrl too. */
 	certificate?: string;
 }
+export interface Running {
+	url: string;
+	secureUrl: string;
+	port: number;
+	configDir: string;
+	stop: () => Promise<void>;
+	kill: () => boolean;
+}
 const PAGE = resolve(import.meta.dirname, '../../ledfx/web');
 
 export async function startLedfx({
 	config = FIXTURE_CONFIG,
-	port,
+	port: wanted,
 	page = PAGE,
 	languages,
 	certificate
-}: Options = {}) {
+}: Options = {}): Promise<Running> {
 	const dir = ledfxDir();
 	assertOnlyDummies(config);
-	port ??= await freePort();
+	const port = wanted ?? (await freePort());
 	const securePort = await freePort();
 	const work = mkdtempSync(join(tmpdir(), 'ledfx-ui-'));
 	cpSync(config, join(work, 'config.json'));
 	if (certificate) cpSync(certificate, join(work, 'ssl'), { recursive: true });
 	const logFile = join(work, 'stdout.log');
+	const addressFile = join(work, 'address');
 	const log = openSync(logFile, 'w');
 	const child = spawn(
 		ledfxPython(),
@@ -126,6 +135,7 @@ export async function startLedfx({
 				ALSA_CONFIG_PATH: '/dev/null',
 				PYTHONPATH: dir,
 				LEDFX_WEB_PAGE: page,
+				LEDFX_HTTP_ADDRESS_FILE: addressFile,
 				...(languages && { LEDFX_TRANSLATIONS: languages })
 			}
 		}
@@ -144,12 +154,18 @@ export async function startLedfx({
 		if (child.exitCode !== null || Date.now() > deadline) {
 			const output = readFileSync(logFile, 'utf8').slice(-4000);
 			await stop();
+			// Somebody else took the port that was free a moment ago.
+			if (!wanted && output.includes(`Something is running on port ${port}`))
+				return startLedfx({ config, page, languages, certificate });
 			throw new Error(`LedFx did not start:\n${output}`);
 		}
-		const up = await fetch(`${url}/api/v2/system`).then(
-			(r) => r.ok,
-			() => false
-		);
+		// Only the LedFx that has the port writes the file: another one may answer there.
+		const up =
+			existsSync(addressFile) &&
+			(await fetch(`${url}/api/v2/system`).then(
+				(r) => r.ok,
+				() => false
+			));
 		if (up && (!certificate || (await listens(securePort)))) break;
 		await new Promise((done) => setTimeout(done, 200));
 	}
