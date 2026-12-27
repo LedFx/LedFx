@@ -5,9 +5,10 @@ from collections.abc import Mapping
 
 import numpy as np
 import pytest
+from numpy.typing import NDArray
 
 import ledfx.effects
-from ledfx.effects import Effect
+from ledfx.effects import Effect, OutputFilters
 from ledfx.effects.rainbow import RainbowEffect
 from tests.test_utilities.fake_ledfx import fake_ledfx
 
@@ -91,3 +92,43 @@ def test_the_filters_run_without_the_lock(monkeypatch: pytest.MonkeyPatch) -> No
     effect.get_pixels()
 
     assert watcher.held == [False]
+
+
+def led_by_led(
+    filters: OutputFilters, pixels: NDArray[np.floating]
+) -> NDArray[np.floating]:
+    """What the filters are to do, but for the blur, in the plainest way."""
+    if filters.flip:
+        pixels = pixels[::-1]
+    if filters.mirror:
+        both = np.concatenate((pixels[::-1], pixels))
+        pixels = np.maximum(both[::2], both[1::2])
+    if filters.background is not None:
+        pixels = (pixels + filters.background).astype(pixels.dtype)
+    return (pixels * (filters.brightness or 1)).astype(pixels.dtype)
+
+
+@pytest.mark.parametrize("brightness", [None, 1, 0.3])
+@pytest.mark.parametrize("background", [None, (0.1, 20.7, 255.0)])
+@pytest.mark.parametrize("mirror", [False, True])
+@pytest.mark.parametrize("flip", [False, True])
+@pytest.mark.parametrize("dtype", [np.float32, np.float64])
+def test_the_filters_are_exact(
+    dtype: type[np.floating],
+    flip: bool,
+    mirror: bool,
+    background: tuple[float, ...] | None,
+    brightness: float | None,
+) -> None:
+    filters = OutputFilters(
+        flip=flip,
+        mirror=mirror,
+        background=None if background is None else np.array(background),
+        brightness=brightness,
+        blur=0.0,
+    )
+    for leds in (1, 2, 3, 4, 5, 64, 65, 1001):
+        pixels = np.random.default_rng(leds).uniform(0, 255, (leds, 3)).astype(dtype)
+        shown = filters.apply(pixels.copy())
+        assert shown.dtype == dtype
+        np.testing.assert_array_equal(shown, led_by_led(filters, pixels))

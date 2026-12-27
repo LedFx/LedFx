@@ -259,21 +259,28 @@ class OutputFilters:
     brightness: float | None
     blur: float
 
-    def apply(self, pixels: NDArray[np.float64]) -> NDArray[np.float64]:
+    def apply(self, pixels: NDArray[np.floating]) -> NDArray[np.floating]:
+        # order="F": all LEDs of one color, then those of the next. Without it, numpy
+        # goes from LED to LED, and starts anew for every three numbers.
         if self.flip:
             pixels = np.flipud(pixels)
 
         if self.mirror:
-            # concatenate the pixels for mirror, then take the max of adjacent pixels
-            # prevents average dimming and is best compromise, removes flicker
-            # inherently symetrical
-            mirrored_pixels = np.concatenate((pixels[::-1], pixels))
-            pixels = np.maximum(mirrored_pixels[::2], mirrored_pixels[1::2])
+            # Both halves show the brighter one of every two LEDs, from the middle to
+            # the ends: their mean would be darker, and one alone would flicker. Of an
+            # odd number, the first LED is in the middle.
+            half, odd = divmod(len(pixels), 2)
+            mirrored = np.empty_like(pixels)
+            mirrored[half : half + odd] = pixels[:odd]
+            right = mirrored[half + odd :]
+            np.maximum(pixels[odd::2], pixels[odd + 1 :: 2], out=right, order="F")
+            np.positive(right[::-1], out=mirrored[:half], order="F")
+            pixels = mirrored
 
         if self.background is not None:
-            pixels += self.background
+            np.add(pixels, self.background, out=pixels, order="F")
 
-        if self.brightness is not None:
+        if self.brightness is not None and self.brightness != 1:
             np.multiply(
                 pixels,
                 self.brightness,
