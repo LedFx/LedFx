@@ -16,7 +16,8 @@ const LIGHT = new RegExp(`#/lights/${PANEL}$`);
 async function expectAlive(page: Page) {
 	await expect.poll(() => isLit(picture(page))).toBe(true);
 	const before = await pixels(picture(page));
-	await expect.poll(() => pixels(picture(page))).not.toBe(before);
+	// After a restart of LedFx the last picture stays until the page has found it again.
+	await expect.poll(() => pixels(picture(page)), { timeout: 20_000 }).not.toBe(before);
 }
 
 test('a double click fills the screen with a light, and another one leads back', async ({
