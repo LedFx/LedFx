@@ -13,6 +13,10 @@ Once the releases are signed: Free code signing provided by [SignPath.io](https:
 - Not the builds of pull requests and of the main branch. Their properties in Windows say "test build".
 - Not the libraries of other projects that LedFx needs. They keep the signature of their makers, if they have one.
 
+## Updates
+
+LedFx for Windows can [update itself](installing.md#update-ledfx-on-windows). From 3.0.0 on, each release has a list that names its update, signed with our own keys. LedFx knows the public halves of these keys, and installs only what the list names. This doesn't depend on the signature that Windows looks at.
+
 ## Who does what
 
 - **Committers and reviewers:** the [members of the LedFx organisation](https://github.com/orgs/LedFx/people). They can change LedFx's code. When somebody else proposes a change, a member reviews it before it is merged. Renovate, a bot, proposes updates of other projects' packages. Small ones are merged by themselves when all tests pass; a member looks at the others.
