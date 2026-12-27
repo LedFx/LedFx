@@ -94,6 +94,15 @@ def test_each_way_to_change_at_its_begin_middle_and_end(
         np.testing.assert_allclose(sent[number - 1], expected, atol=0.05)
 
 
+def test_the_drawing_forgets_how_slow_the_old_one_was(
+    room: DrawnRoom, strip: Virtual
+) -> None:
+    forgets = room.core.drawing.draws_something_else
+    forgets.reset_mock()
+    change_to(room, BLUE)
+    forgets.assert_called_once_with(strip._frames)
+
+
 def test_none_cuts(room: DrawnRoom, strip: Virtual) -> None:
     strip.take_transition("None", 1)
     change_to(room, BLUE)

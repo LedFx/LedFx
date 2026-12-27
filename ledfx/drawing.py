@@ -292,6 +292,14 @@ class Drawing:
         since = entry.drawing_since
         return 0.0 if since is None else self._clock() - since
 
+    def draws_something_else(self, drawn: Drawn) -> None:
+        """How slow drawn was says nothing about it any more: if it is late work, it
+        is tried on the main lane again within LATE_FOR_S."""
+        with self._changed:
+            entry = self._entries.get(drawn)
+            if entry is not None:
+                entry.late_for = LATE_FOR_S
+
     def is_drawn(self, drawn: Drawn) -> bool:
         """Whether drawn is on the list (or its last draw still runs)."""
         with self._changed:
