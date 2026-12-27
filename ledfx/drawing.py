@@ -234,6 +234,11 @@ class Drawing:
         self._order = itertools.count()
         self._watch: threading.Thread | None = None
         self._stopped = False
+        # What a thread waits for when it can't sleep: it never comes.
+        self._never = threading.Event()
+        self._told_of_no_sleep = False
+        # When a thread last logged an error of its own.
+        self._error_logged_at = float("-inf")
         # When something late last went back to the main lane.
         self._last_back = float("-inf")
 
@@ -251,8 +256,9 @@ class Drawing:
                 entry.added_again = entry.drawing_since is not None
                 return
             entry = _Entry(drawn, _LaneName.MAIN, self._clock())
-            self._entries[drawn] = entry
             self._push(entry)
+            # Only now: if no thread would start, it can be added again.
+            self._entries[drawn] = entry
             self._changed.notify_all()
 
     def remove(self, drawn: Drawn, timeout: float) -> bool:
@@ -356,23 +362,60 @@ class Drawing:
         if lane.thread is None:
             self._start_thread(lane)
         if self._watch is None:
-            self._watch = threading.Thread(
-                name="Drawing watch", target=self._run_watch, daemon=True
+            watch = threading.Thread(
+                name="Drawing watch",
+                target=self._keep_running,
+                args=(self._run_watch,),
+                daemon=True,
             )
-            self._watch.start()
+            watch.start()
+            self._watch = watch
 
     def _start_thread(self, lane: _Lane) -> None:
-        """Give lane a new thread. The caller holds the lock."""
+        """Give lane a new thread, or raise RuntimeError if the computer can't start
+        one. The caller holds the lock."""
         lane.threads_started += 1
         lane.behind_since = lane.no_time_since = None
         name = lane.name.value
         if lane.threads_started > 1:
             name = f"{name} {lane.threads_started}"
         thread = threading.Thread(
-            name=name, target=self._run, args=(lane,), daemon=True
+            name=name,
+            target=self._keep_running,
+            args=(lambda: self._run(lane),),
+            daemon=True,
         )
-        lane.thread = thread
         thread.start()
+        lane.thread = thread
+
+    def _keep_running(self, run: Callable[[], None]) -> None:
+        """What each thread does: run, until that returns. Without its thread, the
+        lights of a lane would stand still until LedFx starts again, so an error is
+        logged, and the thread goes on."""
+        while True:
+            try:
+                return run()
+            except Exception:
+                now = self._clock()
+                if now - self._error_logged_at >= ERROR_LOG_INTERVAL_S:
+                    self._error_logged_at = now
+                    name = threading.current_thread().name
+                    _LOGGER.exception("%s: an error, and it goes on", name)
+                self._never.wait(AFTER_AN_ERROR_S)
+
+    def _rest(self, sleep: Callable[[float], None], seconds: float) -> None:
+        """sleep, or wait without it: Windows may be out of what a sleep needs."""
+        try:
+            sleep(seconds)
+        except OSError as error:
+            if not self._told_of_no_sleep:
+                self._told_of_no_sleep = True
+                _LOGGER.warning(
+                    "This computer refused a pause between two frames, as it may do "
+                    "when its resources run out: %s. The lights go on.",
+                    error,
+                )
+            self._never.wait(seconds)
 
     def _next(self, lane: _Lane) -> _Entry | None:
         """The entry due first on lane, its stale heap items dropped. The
@@ -413,7 +456,7 @@ class Drawing:
                 if wait > 0 and not entry.fills_its_time:
                     lane.no_time_since = None
             if wait > 0:
-                self._sleep(min(wait, LONGEST_SLEEP_S))
+                self._rest(self._sleep, min(wait, LONGEST_SLEEP_S))
                 continue
             due_in = self._draw(entry, now)
             with self._changed:
@@ -427,7 +470,7 @@ class Drawing:
     def _draw(self, entry: _Entry, began: float) -> float | None:
         try:
             return entry.drawn.draw()
-        except Exception:
+        except BaseException:  # a panic in a library is no Exception
             if began - entry.error_logged_at >= ERROR_LOG_INTERVAL_S:
                 entry.error_logged_at = began
                 _LOGGER.exception("%s: drawing failed", entry.drawn.name)
@@ -545,11 +588,15 @@ class Drawing:
                 if self._stopped or not self._entries:
                     self._watch = None
                     return
+                for lane in self._lanes.values():
+                    # Its thread could not be started when it got work.
+                    if lane.thread is None and self._next(lane) is not None:
+                        self._start_thread(lane)
                 hanging = self._hanging()
             if not hanging:
-                time.sleep(WATCH_EVERY_S)
+                self._rest(time.sleep, WATCH_EVERY_S)
                 continue
-            time.sleep(LOOK_AGAIN_AFTER_S)
+            self._rest(time.sleep, LOOK_AGAIN_AFTER_S)
             with self._changed:
                 for entry, since in hanging:
                     if entry.drawing_since == since:
@@ -574,6 +621,8 @@ class Drawing:
         """entry's draw hangs: log it with its stack, at most every
         HANG_LOG_INTERVAL_S, and give its lane a new thread. The caller holds
         the lock."""
+        # First: if that fails, the watch tries it again.
+        self._start_thread(self._lanes[entry.lane])
         thread = entry.drawing_on
         stack = _stack_of(thread) if thread else ""
         drawn = entry.drawn
@@ -595,4 +644,3 @@ class Drawing:
                 HANG_AFTER_S,
                 stack,
             )
-        self._start_thread(self._lanes[entry.lane])

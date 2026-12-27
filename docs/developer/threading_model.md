@@ -184,6 +184,10 @@ and with many lights that costs more than the drawing.
   time they send while late work computes.
 - **A draw that raises** is logged, and due again. After 10 failing frames
   in a row a virtual sends black until a frame works again.
+- **No error ends a drawing thread** or the watch, as the lights would then stand
+  still until LedFx starts again. It is logged, and the thread goes on. Windows can
+  refuse a sleep when its resources run out: then `Drawing._rest` waits in another
+  way. A lane whose thread could not be started gets one from the watch.
 - **Taking something off the list** (`Drawing.remove`) waits for a draw of
   it that is running, until it has run for as long as the caller says, and never
   for the pause between two draws. One that has hung for longer isn't waited for.
