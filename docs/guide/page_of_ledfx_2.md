@@ -37,11 +37,12 @@ For the last three, the page says which Blenders it was, under **What the update
 
 Such a light stays if something else needs it: when it follows the song that plays, or when a scene sets it
 without the Blender, for example. It also stays if you gave it a frequency range of its own, or shifted its
-effect. A light that you made or renamed yourself stays as well. All that stay are lights like any other now,
+effect. A light that you made yourself stays as well, and so does one with another icon or a name that
+doesn't end in `-mask`, `-foreground` or `-background`. All that stay are lights like any other now,
 in the list and in Home Assistant, and the Blender goes on showing them.
 
 **You don't need such a light any more?** Open it and press **Save as preset**. Then open the Blender, choose
-the same effect for that part, and the preset. Save your scenes with this Blender again, and remove the light.
+the same effect for that part, and the preset. Save your scenes and presets with this Blender again, and remove the light.
 
 ## What the new page doesn't have
 
