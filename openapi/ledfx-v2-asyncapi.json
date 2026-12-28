@@ -785,6 +785,18 @@
             ],
             "description": "Quality of its Wi-Fi signal",
             "title": "Signal (%)"
+          },
+          "wifi_sleeps": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its setting that lets its Wi-Fi sleep is on. The access point then keeps frames back for a moment, and they can arrive in bunches. Read when someone begins to listen, and then every 10 minutes",
+            "title": "Wifi sleeps"
           }
         },
         "required": [
@@ -795,7 +807,8 @@
           "pixel_count",
           "name",
           "rssi_dbm",
-          "signal_percent"
+          "signal_percent",
+          "wifi_sleeps"
         ],
         "title": "DeviceDiagnostics",
         "type": "object"

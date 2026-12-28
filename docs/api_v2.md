@@ -1192,7 +1192,8 @@ listen, so it is up to 15 seconds old. It is null while the WLED has not answere
 longer does, and its `fps` until it was asked since LedFx sends to it.
 `sent_fps` is what LedFx really sent to it: over UDP,
 a frame that repeats the one before is left out, so a picture that is still, or
-moves in steps, has a low `sent_fps` and is no slow light.
+moves in steps, has a low `sent_fps` and is no slow light. While `wifi_sleeps` is
+true, frames can arrive in bunches, so that the light stutters.
 
 **The spectrum** (`subscribe_spectrum`) is how loud each band of the sound is, as
 the effects hear it. A `spectrum_bands` with the frequency of each band comes

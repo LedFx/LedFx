@@ -156,6 +156,11 @@ export interface components {
              * @description Quality of its Wi-Fi signal
              */
             signal_percent: number | null;
+            /**
+             * Wifi sleeps
+             * @description Its setting that lets its Wi-Fi sleep is on. The access point then keeps frames back for a moment, and they can arrive in bunches. Read when someone begins to listen, and then every 10 minutes
+             */
+            wifi_sleeps: boolean | null;
         };
         /**
          * Dmx
