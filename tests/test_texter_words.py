@@ -1,10 +1,17 @@
 """How Texter's words are painted: turned, sized and colored."""
 
+import math
+
 import numpy as np
 import pytest
 from PIL import Image, ImageFont
 
-from ledfx.effects.utils.words import FONT_MAPPINGS, Textblock
+from ledfx.effects.utils.words import (
+    FONT_MAPPINGS,
+    LARGEST_WORD,
+    Sentence,
+    Textblock,
+)
 
 BLUE = (0, 64, 255)
 BACKGROUND = (40, 40, 40)
@@ -86,3 +93,45 @@ def test_a_word_is_painted_in_its_color_over_what_is_there() -> None:
     fullest = painted[np.argmax(painted[:, 2])]
     np.testing.assert_allclose(fullest, halfway, atol=2)
     np.testing.assert_array_equal(painted[0], BACKGROUND)
+
+
+@pytest.mark.parametrize("text", ["I", "Your text here", "W" * 60])
+def test_words_for_thousands_of_rows_stay_small(text: str) -> None:
+    sentence = Sentence(text, "Press Start 2P", points=6000, disp_size=(1, 4000))
+
+    largest = max(word.width * word.height for word in sentence.wordblocks)
+    assert LARGEST_WORD * 0.9 < largest <= LARGEST_WORD
+
+
+def test_a_matrix_of_256_rows_gets_the_letters_it_asks_for() -> None:
+    points = 256 * 150 // 100
+    address = "discord.gg/of-28-letters-is."
+    sentence = Sentence(address, "Press Start 2P", points, disp_size=(256, 256))
+
+    assert sentence.points == points
+
+
+@pytest.mark.parametrize("angle", [0, 0.1, 0.25])
+@pytest.mark.parametrize("size", [0.9, 3, 50])
+@pytest.mark.parametrize(
+    ("text", "points"), [("I", 1000), ("W" * 28, 500), ("W" * 500, 90)]
+)
+def test_a_word_grows_with_the_sound_up_to_a_limit(
+    text: str,
+    points: int,
+    size: float,
+    angle: float,
+    rotated_sizes: list[tuple[int, int]],
+) -> None:
+    sentence = Sentence(text, "Press Start 2P", points, disp_size=(1, 1000))
+    (word,) = sentence.wordblocks
+    word.pose.set_vectors(0, 0, angle, size, life=1)
+
+    drawn = word._rotated_and_resized(Image.Resampling.NEAREST)
+
+    assert drawn.width * drawn.height < 34e6
+    assert drawn.size == pytest.approx(word.calculate_final_size(), rel=0.02, abs=3)
+    ((width, height),) = rotated_sizes
+    sine, cosine = math.sin(angle * 2 * math.pi), math.cos(angle * 2 * math.pi)
+    pixels = (width * cosine + height * sine) * (width * sine + height * cosine)
+    assert pixels < 34e6

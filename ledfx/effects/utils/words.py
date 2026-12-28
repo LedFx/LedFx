@@ -14,6 +14,11 @@ _LOGGER = logging.getLogger(__name__)
 # In pixels at full size. Text that fills a matrix of 96 rows is this tall.
 TALL_WORD = 96
 
+# In pixels: a word as it is made, and as it is drawn, turned and grown with the sound.
+# Larger ones, on a strip of thousands of LEDs that stands, take gigabytes.
+LARGEST_WORD = 2**23
+LARGEST_DRAWN = 2**25
+
 FONT_MAPPINGS = {
     "Roboto Regular": os.path.join(LEDFX_ASSETS_PATH, "fonts", "Roboto-Regular.ttf"),
     "Roboto Bold": os.path.join(LEDFX_ASSETS_PATH, "fonts", "Roboto-Bold.ttf"),
@@ -88,6 +93,22 @@ class Textblock:
         active = self.pose.update(dt)
         return active
 
+    def _rotated_size(self) -> tuple[float, float]:
+        """Its width and height once it is rotated, before it is resized."""
+        angle_rad = self.pose.ang * 2 * math.pi
+
+        cos_angle = abs(math.cos(angle_rad))
+        sin_angle = abs(math.sin(angle_rad))
+
+        return (
+            self.image.height * sin_angle + self.image.width * cos_angle,
+            self.image.height * cos_angle + self.image.width * sin_angle,
+        )
+
+    def _largest_scale(self) -> float:
+        width, height = self._rotated_size()
+        return math.sqrt(LARGEST_DRAWN / max(1, width * height))
+
     def calculate_final_size(self):
         """
         Calculate the final size of the rendered text block
@@ -99,17 +120,11 @@ class Textblock:
             The final width and height of the rendered text block
         """
 
-        # angle_rad = math.radians(self.pose.ang * 360)
-        angle_rad = self.pose.ang * 2 * math.pi
+        rotated_width, rotated_height = self._rotated_size()
+        size = min(self.pose.size, self._largest_scale())
 
-        cos_angle = abs(math.cos(angle_rad))
-        sin_angle = abs(math.sin(angle_rad))
-
-        rotated_width = self.image.height * sin_angle + self.image.width * cos_angle
-        rotated_height = self.image.height * cos_angle + self.image.width * sin_angle
-
-        final_width = max(1, round(rotated_width * self.pose.size))
-        final_height = max(1, round(rotated_height * self.pose.size))
+        final_width = max(1, round(rotated_width * size))
+        final_height = max(1, round(rotated_height * size))
 
         return final_width, final_height
 
@@ -170,11 +185,12 @@ class Textblock:
 
     def _rotated_and_resized(self, resample: Image.Resampling) -> Image.Image:
         """The word's mask, at the angle and size of its pose."""
-        size = self.pose.size
+        largest = self._largest_scale()
+        size = min(self.pose.size, largest)
         mask = self.image
         # To rotate a mask costs by its area. Shrunk first, a small word would
         # come out softer, but not a large one, which is what costs.
-        shrink_first = size < 1 and self.height >= TALL_WORD
+        shrink_first = size < 1 and (self.height >= TALL_WORD or largest < 1)
         if shrink_first:
             mask = _resized(mask, size, resample)
         mask = mask.rotate(self.pose.ang * 360, expand=True, resample=resample)
@@ -189,6 +205,16 @@ def _resized(
         max(1, round(image.height * scale)),
     )
     return image.resize(size, resample=resample)
+
+
+def _points_that_fit(font_path: str, points: int, words: list[str]) -> int:
+    """points, or fewer if one of the words would be larger than LARGEST_WORD."""
+    font = ImageFont.truetype(font_path, points)
+    widest = max((font.getlength(word) for word in words), default=0)
+    pixels = widest * sum(font.getmetrics())
+    if pixels <= LARGEST_WORD:
+        return points
+    return max(1, int(points * math.sqrt(LARGEST_WORD / pixels)))
 
 
 def reads_right_to_left(text: str) -> bool:
@@ -220,11 +246,12 @@ class Sentence:
         """
         self.text = text
         self.font_path = FONT_MAPPINGS[font_name]
-        self.points = points
+        words = self.text.split()
+        self.points = _points_that_fit(self.font_path, points, words)
         self.font = ImageFont.truetype(self.font_path, self.points)
         self.wordblocks = []
 
-        for word in self.text.split():
+        for word in words:
             wordblock = Textblock(word, self.font, disp_size)
             self.wordblocks.append(wordblock)
             _LOGGER.debug("Wordblock %s created", word)
