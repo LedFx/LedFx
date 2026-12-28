@@ -167,6 +167,35 @@ def test_nobody_writes_into_a_finished_frame(room: DrawnRoom) -> None:
     assert (frame == 7).all()
 
 
+def test_a_pause_after_a_finished_frame_is_black(room: DrawnRoom) -> None:
+    lamp = room.core.devices.get("lamp")
+    frame = finished(7)
+    lamp.update_pixels(STRIP, [(frame, 0, PIXELS - 1)])
+    room.take_frames()
+
+    lamp.send_black()
+
+    assert not room.take_frames()[-1].any()
+    assert (frame == 7).all()
+
+
+def test_pixels_that_no_light_has_any_more_turn_black_after_a_finished_frame(
+    room: DrawnRoom,
+) -> None:
+    room.core.config.flush_on_deactivate = True
+    lamp = room.core.devices.get("lamp")
+    frame = finished(7)
+    lamp.update_pixels(STRIP, [(frame, 0, PIXELS - 1)])
+    lamp.clear_virtual_segments(STRIP)
+    lamp.add_segments_batch(STRIP, [(0, 99)])
+
+    lamp.turn_unused_pixels_black()
+
+    shown = lamp.shown_frame()
+    assert (shown[:100] == 7).all() and not shown[100:].any()
+    assert (frame == 7).all()
+
+
 def test_a_light_on_a_part_of_the_device_writes_there(room: DrawnRoom) -> None:
     lamp = room.core.devices.get("lamp")
 

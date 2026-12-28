@@ -2,6 +2,7 @@
 in whole numbers in one go. It has to look like one that went the long way."""
 
 import random
+import threading
 import time
 import timeit
 from collections.abc import Callable, Iterator
@@ -246,6 +247,40 @@ def test_a_light_that_is_read_keeps_its_fractions(
 
     room.draw(READ_WITHIN_S + 0.1)
     assert went_the_short_way(room)
+
+
+@pytest.mark.parametrize("name", ["assembled_frame", "undimmed_frame"])
+def test_whoever_reads_a_frame_is_noted(
+    room: DrawnRoom, light: Virtual, name: str
+) -> None:
+    next_frame(room)
+    assert went_the_short_way(room)
+
+    getattr(light, name)
+    next_frame(room)
+
+    assert not went_the_short_way(room)
+
+
+def test_a_finished_frame_that_was_left_behind_says_nothing_of_the_next_ones_brightness(
+    room: DrawnRoom, light: Virtual, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    next_frame(room)
+    assert went_the_short_way(room)
+    effect = light.active_effect
+    assert isinstance(effect, Effect)
+    finish = effect.finished_frame
+    brightness = light._dimmed_by = 0.5
+
+    def hang_until_left_behind(dimmed: float) -> NDArray[np.uint8] | None:
+        light.lock = threading.Lock()  # as Virtual._leave_frame_behind
+        return finish(dimmed)
+
+    monkeypatch.setattr(effect, "finished_frame", hang_until_left_behind)
+
+    assert light.assemble_frame() is not None
+
+    assert light._dimmed_by == brightness
 
 
 def test_a_small_light_goes_the_long_way(
