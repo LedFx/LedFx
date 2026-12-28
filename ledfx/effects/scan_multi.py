@@ -180,7 +180,7 @@ class ScanMultiAudioEffect(AudioReactiveEffect, GradientEffect):
                 if scan.graph is None:
                     continue
                 if self.config.flip != self.flip_was:
-                    scan.graph.dump_graph("Flip")
+                    scan.graph.dump_graph(self._ledfx.config_dir, "Flip")
                 scan.graph.append_tag("Config changed", scan.power, color="red")
             self.flip_was = self.config.flip
 

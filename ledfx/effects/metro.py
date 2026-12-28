@@ -1,3 +1,4 @@
+import asyncio
 import importlib
 import timeit
 from typing import Annotated, ClassVar
@@ -11,6 +12,7 @@ from ledfx.configuration.plugin import TypedConfig
 from ledfx.effects import FLASHING_NOTE
 from ledfx.effects.audio import AudioReactiveEffect
 from ledfx.effects.settings import BackgroundColor
+from ledfx.loop_thread import start_on_loop
 from ledfx.utils import Graph
 
 try:
@@ -33,6 +35,16 @@ except ImportError:
 # Best configured as a copy virtual across mutliple devices, however uses a
 # common derived time base and step count so that seperate devices / virtuals
 # with common configurations will be in sync
+
+
+async def _write_graphs(
+    folder: str, callbacks: Graph, cpu: Graph | None, cpu_secs: float
+) -> None:
+    """Draw and write the graphs of a measurement in the executor: the first
+    one loads bokeh, and no light may wait for that."""
+    await asyncio.to_thread(callbacks.dump_graph, folder, only_jitter=True)
+    if cpu is not None:
+        await asyncio.to_thread(cpu.dump_graph, folder, f"{cpu_secs} secs", jitter=True)
 
 
 class MetroEffect(AudioReactiveEffect):
@@ -89,7 +101,8 @@ class MetroEffect(AudioReactiveEffect):
             InForms(
                 title="Measure LedFx",
                 help="While it is on, LedFx notes how evenly it draws. Turned off, it "
-                "shows that as a graph on the computer it runs on.",
+                "writes that as graphs into the folder of its settings. The log says "
+                "where they are.",
             ),
         ] = Field(False, description="graph capture, on to start, off to dump")
         cpu_secs: Annotated[
@@ -138,15 +151,18 @@ class MetroEffect(AudioReactiveEffect):
                 y_axis_max=100.0,
             )
         elif not self.config.capture and self.graph_callbacks is not None:
-            self.graph_callbacks.dump_graph(only_jitter=True)
             # Effect.update_config already holds self.lock while it calls this
             # hook, so render cannot touch graph_cpu here. Taking the lock again
             # would deadlock: it is a threading.Lock, not reentrant.
-            if self.graph_cpu:
-                self.graph_cpu.dump_graph(
-                    jitter=True,
-                    sub_title=f"{self.config.cpu_secs} secs",
-                )
+            start_on_loop(
+                self._ledfx.loop,
+                _write_graphs(
+                    self._ledfx.config_dir,
+                    self.graph_callbacks,
+                    self.graph_cpu,
+                    self.config.cpu_secs,
+                ),
+            )
             self.graph_callbacks = None
             self.graph_cpu = None
 

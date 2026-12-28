@@ -1004,7 +1004,7 @@ class Graph:
         myGraph.append_by_key("Elephants", 6.0)
         myGraph.append_tag("I am hungry", 1.0, color="red")
 
-        myGraph.dump_graph()
+        myGraph.dump_graph(folder)
     """
 
     def __init__(
@@ -1058,11 +1058,20 @@ class Graph:
 
         self.tags.append(Tag(timeit.default_timer() - self.birth, y, text, color=color))
 
-    def dump_graph(self, sub_title=None, jitter=False, only_jitter=False):
+    def dump_graph(
+        self,
+        folder: str,
+        sub_title: str | None = None,
+        jitter: bool = False,
+        only_jitter: bool = False,
+    ) -> None:
         """
-        Will spawn an interaction graph session into the browser
+        Writes the graph as a web page into folder, and logs where it is.
+        Loads bokeh and draws, which can take seconds: call it from an
+        executor thread, and without a lock.
 
         Parameters:
+            folder (str): Where to put the page
             sub_title (str): Optional sub title to add to the base title
                              Useful for when you want to know why the graph
                              was dumped
@@ -1072,13 +1081,12 @@ class Graph:
         try:
             from itertools import cycle
 
-            from bokeh.io import output_file, show
+            from bokeh.embed import file_html
             from bokeh.layouts import column
             from bokeh.models import Label
             from bokeh.palettes import Category10
             from bokeh.plotting import figure
-
-            from ledfx.configuration.paths import get_default_config_directory
+            from bokeh.resources import CDN
         except ImportError:
             _LOGGER.info("Bokeh is not available, dump is disabled")
             return
@@ -1147,11 +1155,11 @@ class Graph:
                 # don't use numpy due to some side effects
                 x = a_range.list_x()
                 if len(x) > 0:
-                    jitter = [x[i + 1] - x[i] for i in range(len(x) - 1)]
-                    jitter.insert(0, 0.0)
+                    gaps = [x[i + 1] - x[i] for i in range(len(x) - 1)]
+                    gaps.insert(0, 0.0)
                     jitter_fig.scatter(
-                        a_range.list_x(),
-                        jitter,
+                        x,
+                        gaps,
                         legend_label=a_range.key,
                         size=3,
                         color=next(colors),
@@ -1181,11 +1189,13 @@ class Graph:
             p = column(vals_fig)
 
         save_as = os.path.join(
-            get_default_config_directory(),
+            folder,
             f"{re.sub('[^A-Za-z0-9]+', '_', compound)}.html",
         )
-        output_file(filename=save_as, title=compound)
-        show(p)
+        # Not bokeh's save(): it goes through a document that all threads share.
+        with open(save_as, "w", encoding="utf-8") as page:
+            page.write(file_html(p, CDN, compound))
+        _LOGGER.info("The graph %s is in %s", compound, save_as)
 
 
 def wled_support_DDP(build) -> bool:
