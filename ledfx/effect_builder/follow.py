@@ -24,6 +24,8 @@ class Signals:
     spectrum: Floats
     # The hits that came last so long ago that they are not to be shown now.
     late: AbstractSet[SourceName] = frozenset()
+    # Whether the ramps move with a beat. They rest while the music is silent.
+    has_beat: bool = True
 
 
 @dataclass(frozen=True)
