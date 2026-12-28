@@ -61,9 +61,29 @@ or it would be 2.2.1.
 
 On main, release-please has to begin its next list of changes here. Without that it would offer 3.0.0 a
 second time. In a pull request to main, `.release-please-manifest.json` gets `"3.0.0"`, and
-`release-please-config.json` gets `"last-release-sha": "COMMIT"`. The last line of its description is
-`Release-As: 3.1.0`, or main would offer 3.0.1 until its first `feat`. The release PR of main is then the
-one of 3.1.0. It stays a draft too.
+`release-please-config.json` gets `"last-release-sha": "COMMIT"`. Without this block at the end of its
+description, main would offer 3.0.1 until its first `feat`:
+
+```
+BEGIN_COMMIT_OVERRIDE
+chore: main goes on to 3.1
+
+Release-As: 3.1.0
+END_COMMIT_OVERRIDE
+```
+
+`Release-As` alone is lost, as GitHub adds `Co-authored-by` after it. release-please reads the block from the
+pull request, so it can be mended after the merge too. The release PR of main is then the one of 3.1.0. It
+stays a draft too.
+
+The same pull request gives main the version that comes next. `-dev0` says that it isn't out:
+
+```bash
+python3 .github/scripts/release_commit.py --write 3.1.0-dev0
+```
+
+A pull request to the new branch does the same there with `3.0.0`, **without** `-dev0`. The release PR then
+changes only `CHANGELOG.md` and the manifest, and can be copied back to main.
 
 Then make the label for [the copies](#copy-fixes-to-it):
 
@@ -148,17 +168,11 @@ version once it is out. All others hear only of final versions.
 As [above](#before-merging-the-release-pr), with the release PR of `release/3.0`, and with `release/3.0`
 wherever it says main.
 
-Afterwards bring the version and its list of changes to main, in a pull request. Do it before main releases
-anything newer, as this puts 3.0.0's files in the place of main's:
-
-```bash
-git fetch origin --tags
-git switch -c chore/after-3.0.0 origin/main
-git checkout v3.0.0 -- CHANGELOG.md
-uv version --no-sync 3.0.0
-sed -i 's/^PROJECT_VERSION = "[^"]*"/PROJECT_VERSION = "3.0.0"/' ledfx/consts.py
-git commit -am "chore: take over the changelog of 3.0.0"
-```
+Once it is published, bring its list of changes to main: give the merged release PR the label `copy to main`.
+[`copy.yml`](../../.github/workflows/copy.yml) then does the rest, as for a fix. Main keeps its own version,
+which is higher. Do it before main has the list of anything newer, or it doesn't fit and you do it by hand: put
+the section of the version into main's `CHANGELOG.md`, above the next older one. The list of a patch, such as
+3.0.1, mostly goes by hand.
 
 The branch stays, [for patches](releasing_a_patch.md). A fix that was copied is in the lists of both
 versions: take it out of the later one, in its release PR, as the last step.
