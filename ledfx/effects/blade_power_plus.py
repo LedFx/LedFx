@@ -80,9 +80,7 @@ class BladePowerPlus(AudioReactiveEffect, HSVEffect):
         """What HSVEffect.render would draw. Here the hue of a pixel stays the same,
         at full saturation, so its color is looked up when the gradient changes and
         not in each frame."""
-        self._assert_gradient()
-        curve = self._gradient_curve
-        assert curve is not None
+        curve = self._current_curve()
         if self._places is None:
             hues = np.linspace(0, 1, self.pixel_count)
             self._places = self._places_in_the_gradient(hues)

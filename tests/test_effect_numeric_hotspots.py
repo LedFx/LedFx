@@ -89,9 +89,8 @@ def test_gradient_lookup_preserves_shape_clamping_and_colors(
     effect = cast(
         GradientEffect,
         SimpleNamespace(
-            _gradient_curve=curve,
             gradient_pixel_count=curve.shape[1],
-            _assert_gradient=lambda: None,
+            _current_curve=lambda: curve,
         ),
     )
     points = rng.uniform(-0.5, 1.5, shape)
