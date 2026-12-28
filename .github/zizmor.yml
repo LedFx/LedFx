@@ -46,6 +46,9 @@ rules:
     #   retries only, with code checked out from the default branch. It needs
     #   no second production approval. App contents-write persists delivery
     #   checkpoints; the sender cannot republish a release or run tag code.
+    # - home-assistant-app.yml: runs once a release is out, checks out nothing, and
+    #   only starts the workflow of LedFx/home-assistant-app, for whose repository
+    #   alone the token is.
     # - take-an-issue.yml, unanswered-questions.yml: HELPER_APP_* is LedFx
     #   Helper's, an app that can write only issues and pull requests. A
     #   reviewer for each answer would defeat its purpose. The key goes only
@@ -60,3 +63,4 @@ rules:
       - release-please.yml
       - copy.yml
       - release-notifications.yml
+      - home-assistant-app.yml
