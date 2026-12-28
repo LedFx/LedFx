@@ -80,9 +80,8 @@ def test_hues_saturations_and_values(
     effect.activate(
         MagicMock(effective_pixel_count=count, pixel_count=count, frame_at=None)
     )
-    effect._assert_gradient()
-    assert effect._gradient_curve is not None and effect.hsv_array is not None
-    gradient = rng.uniform(0, 255, effect._gradient_curve.shape)
+    assert effect.hsv_array is not None
+    gradient = rng.uniform(0, 255, effect._current_curve().shape)
     effect._gradient_curve = gradient
     effect.hsv_array[:] = hsv
     effect.render()
@@ -142,10 +141,8 @@ def frames_of(
         effect.log_sec()
         if "_lows_power" in vars(effect):  # not all of them hear the bass
             vars(effect)["_lows_power"] = frame % 15 / 30
-        effect._assert_gradient()
-        gradient = effect._gradient_curve
+        gradient = effect._current_curve()
         effect.render()
-        assert gradient is not None
         assert effect.pixels is not None and effect.hsv_array is not None
         frames.append(Frame(effect.hsv_array.copy(), gradient, effect.pixels.copy()))
     return frames

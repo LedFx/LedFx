@@ -109,9 +109,7 @@ class HSVEffect(GradientEffect):
 
         # Look the hues up in the whole gradient, not in one sampled to the
         # pixel count: a light of one pixel shows every hue in turn.
-        self._assert_gradient()
-        gradient = self._gradient_curve
-        assert gradient is not None
+        gradient = self._current_curve()
         if self._curve_of is not gradient:
             self._curve, self._curve_of = gradient.astype(np.float32), gradient
         places = self._places_in_the_gradient(self.hsv_array[:, 0])
