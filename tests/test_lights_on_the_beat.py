@@ -173,6 +173,7 @@ def test_a_light_knows_which_beat_its_frame_is_for(
     light = Drawn("light", draw)
     assert lights.drawing.beat_of(light) is None
     lights.drawing.add(light)
+    assert lights.drawing.beat_of(light) is None
     lights.run(6)
     known = [number for number in numbers if number is not None]
     assert len(known) == len(numbers) == pytest.approx(2 * fps, abs=2)
@@ -253,19 +254,22 @@ def test_lights_at_different_rates_have_all_their_frames(
     assert BEHIND not in caplog.text
 
 
-@pytest.mark.parametrize("load", [1.05, 1.1, 1.2])
-def test_a_little_too_much_at_different_rates_gets_a_second_thread(
-    lights_on: Callable[[int], Lights], load: float
+@pytest.mark.parametrize("load", [1.05, 1.1, 1.2, 1.5])
+def test_too_much_at_different_rates_gets_a_second_thread(
+    lights_on: Callable[[int], Lights], caplog: pytest.LogCaptureFixture, load: float
 ) -> None:
-    """Though there are pauses between the beats that ask for much and for little."""
+    """Though there are pauses between the beats that ask for much and for little. With
+    two threads it isn't too much any more."""
     lights = lights_on(4)
     for fps in RATES:
         for number in range(3):
             lights.add(f"{fps}-{number}", fps, load / (3 * sum(RATES)))
-    lights.run(12)
+    with caplog.at_level(logging.WARNING, logger="ledfx.drawing"):
+        lights.run(20)
+    assert BEHIND not in caplog.text
     assert set(lights.log.threads) == {"Drawing 1", "Drawing 2"}
     for who, frames in lights.frames().items():
-        assert frames >= 0.97 * 8 * int(who.split("-")[0]), lights.frames()
+        assert frames >= 0.97 * 16 * int(who.split("-")[0]), lights.frames()
 
 
 @pytest.mark.parametrize("load", [1.05, 1.2])

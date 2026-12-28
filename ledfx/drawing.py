@@ -449,10 +449,12 @@ class Drawing:
 
     def beat_of(self, drawn: Drawn) -> int | None:
         """The number of the beat, in half beats, that the last draw of drawn began on.
-        None if it isn't on the list."""
+        None if it isn't on the list, or not drawn yet."""
         with self._changed:
             entry = self._entries.get(drawn)
-            return None if entry is None else entry.drawn_at_number
+            if entry is None or entry.began == float("-inf"):
+                return None
+            return entry.drawn_at_number
 
     def standing(self, drawn: Drawn) -> Standing:
         """How the drawing keeps up with drawn; ON_TIME if it isn't on the list.
