@@ -105,6 +105,39 @@ test('a message that is closed or used gives the focus to the title', async ({ p
 	}
 });
 
+test('a field keeps the focus when somebody closes a message', async ({ page, request }) => {
+	await page.goto('/#/add-device/e131');
+	const field = page.getByRole('main').getByRole('textbox').first();
+	await field.click();
+	await request.patch('/api/v2/system', { data: { lights_off: true } });
+	const message = page.getByRole('listitem').filter({ hasText: 'Your lights are off.' });
+	await message.getByRole('button', { name: 'Close' }).click();
+	await expect(message).toBeHidden();
+	await expect(field).toBeFocused();
+	await request.patch('/api/v2/system', { data: { lights_off: false } });
+});
+
+test('the keys lead to a message, and back when it is closed', async ({ page, request }) => {
+	const title = page.getByRole('heading', { level: 1 });
+	const field = page.getByRole('main').getByRole('textbox').first();
+	const message = page.getByRole('listitem').filter({ hasText: 'Your lights are off.' });
+	for (const from of [field, undefined]) {
+		await page.goto('about:blank');
+		await page.goto('/#/add-device/e131');
+		await expect(field).toBeVisible();
+		await from?.click();
+		await request.patch('/api/v2/system', { data: { lights_off: true } });
+		await expect(message).toBeVisible();
+		// To the messages, to this one, and to its first button.
+		for (const key of ['Alt+T', 'Tab', 'Tab']) await page.keyboard.press(key);
+		await expect(message.getByRole('button', { name: 'Close' })).toBeFocused();
+		await page.keyboard.press('Enter');
+		await expect(message).toBeHidden();
+		await expect.soft(from ?? title).toBeFocused();
+		await request.patch('/api/v2/system', { data: { lights_off: false } });
+	}
+});
+
 test('one press leads from an effect to its settings', async ({ page }) => {
 	await page.goto(`/#/lights/${PANEL}`);
 	const effects = page.getByRole('region', { name: 'Effects' });

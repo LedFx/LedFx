@@ -53,6 +53,16 @@
 		if (!when && wasPressed()) isIn = false;
 	});
 
+	/** What had the focus before a message took it, such as a field that somebody types in. */
+	let before: HTMLElement | undefined;
+	function remember({ target, relatedTarget }: FocusEvent) {
+		const isInMessage = (each: EventTarget | null) =>
+			each instanceof Element && !!each.closest('[data-sonner-toaster]');
+		if (!isInMessage(target)) before = undefined;
+		else if (!isInMessage(relatedTarget))
+			before = relatedTarget instanceof HTMLElement ? relatedTarget : undefined;
+	}
+
 	const message = $derived(when && !isIn ? says : undefined);
 	/** The button that was pressed goes with the message. What it opened may have the focus already. */
 	function leave(options?: FocusOptions) {
@@ -75,7 +85,8 @@
 			},
 			onDismiss: () => {
 				if (isGone || !message) return; // it went by itself
-				leave({ preventScroll: true });
+				if (before?.isConnected) before.focus({ preventScroll: true });
+				else leave({ preventScroll: true });
 				onclose?.();
 			}
 		});
@@ -93,6 +104,7 @@
 </script>
 
 <!-- On its side a phone needs less room for the same. Its keyboard and address bar change only the height. -->
+<svelte:document onfocusin={remember} />
 <svelte:window
 	onresize={() => {
 		if (width !== innerWidth) measure();
