@@ -512,10 +512,30 @@ class Device(BaseRegistry, Generic[OutputT]):
         if self.id:
             self._context.save_device_config(self.id, self._config)
 
-    def store_hardware_id(self, hardware_id: str) -> None:
-        """Remember which one it is (DeviceEntry.hardware_id), also over a restart."""
+    @classmethod
+    def mac_address_of(cls, hardware_id: str | None) -> str | None:
+        """The MAC address that a hardware_id of this type is, as
+        aa:bb:cc:dd:ee:ff. None unless a type says that its hardware_id is one: it
+        can be a name or a serial number, and what looks like a MAC address can be
+        another one than that of the light's network card."""
+        return None
+
+    @property
+    def mac_address(self) -> str | None:
+        """None while LedFx doesn't know it, or can't be sure of it."""
+        return self.mac_address_of(self.hardware_id)
+
+    def store_hardware_id(self, hardware_id: str | None) -> None:
+        """Remember which one it is (DeviceEntry.hardware_id), also over a restart.
+        None forgets it."""
+        before = self.mac_address
         self.hardware_id = hardware_id
         self._context.save_hardware_id(self.id, hardware_id)
+        # Only v2 shows the MAC address, so only v2's clients hear of a change.
+        if self.mac_address != before and not (self._deleted or self.is_being_added):
+            self._context.events.fire_event(
+                ResourceChangedEvent(Resource.DEVICE, self.id)
+            )
 
     def _apply_new_config(self) -> None:
         """Bring the output and the pixel buffer up to the config just
@@ -1594,8 +1614,7 @@ class AddressLookupDevice(Device[OutputT]):
                 # The new address may be another device.
                 self._refreshed_destination = None
                 if self.hardware_id is not None:
-                    self.hardware_id = None
-                    self._context.save_hardware_id(self.id, None)
+                    self.store_hardware_id(None)
                 self._prepare_again()
 
     @property
@@ -2363,6 +2382,12 @@ class DeviceManager(RegistryLoader[Device]):
             "device_settings_not_usable", "LedFx can't use the settings of this device."
         )
 
+    def mac_address_of_stored(self, entry: DeviceEntry) -> str | None:
+        """The MAC address of a device of not_loaded, if LedFx knows it."""
+        if not self.knows(entry.type):
+            return None
+        return self.get_class(entry.type).mac_address_of(entry.hardware_id)
+
     async def async_shutdown_devices(self) -> None:
         """Shut every device down at once, those being added too. Each gets
         up to its own SHUTDOWN_TIMEOUT_S: together, not one after another."""
@@ -2869,8 +2894,7 @@ class DeviceManager(RegistryLoader[Device]):
         assert_loop_thread(self._ledfx.loop)
         hardware_id = device.hardware_id
         self.update_device_config(device, {"ip_address": address})
-        device.hardware_id = hardware_id
-        self._context.save_hardware_id(device.id, hardware_id)
+        device.store_hardware_id(hardware_id)
 
     async def refresh_address(self, device: Device) -> None:
         """Look a WLED's address up again, before it is activated: it may
