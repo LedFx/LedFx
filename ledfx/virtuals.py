@@ -68,8 +68,6 @@ from ledfx.drawing import HANG_AFTER_S, ON_TIME, Drawn
 from ledfx.effect_builder.effect import BuiltEffect
 from ledfx.effect_transition import Switching, Transition
 from ledfx.effects import DummyEffect, Effect, settings_without_virtual
-from ledfx.effects.another_light import ANOTHER_LIGHT
-from ledfx.effects.blender import HELPER_ICONS
 from ledfx.effects.math import CalibratorPatternCache, interpolate_pixels
 from ledfx.effects.melbank import (
     MAX_FREQ,
@@ -4066,49 +4064,6 @@ class VirtualManager:
             )
         }
 
-    def blender_helpers(self) -> set[str]:
-        """The ids of the virtuals without LEDs that are there for the Blender of
-        another one: those that it mixes, and those that the page of LedFx 2 made for
-        it, also while no Blender uses them."""
-        assert_loop_thread(self._ledfx.loop)
-        made_as_helpers = {
-            virtual.id for virtual in self.values() if self._is_made_as_helper(virtual)
-        }
-        return self._mixed_by_blenders() | made_as_helpers
-
-    def _mixed_by_blenders(self) -> set[str]:
-        """The mask, foreground and background of each Blender. The stored effects
-        count: they stay while a virtual is off and while a temporary effect or a
-        silence scene runs."""
-        return {
-            other.id
-            for entry in self._ledfx.config.virtuals
-            if entry.effect is not None and entry.effect.type == "blender"
-            for other in self.values()
-            if other.id != entry.id
-            and other.id in _lights_mixed_by(entry.effect)
-            and not self._has_leds(other)
-        }
-
-    def _is_made_as_helper(self, virtual: Virtual) -> bool:
-        """Whether it is as the page of LedFx 2 makes a helper: on one dummy device, with
-        the name and the icon of the same role."""
-        _light, dash, role = virtual.name.rpartition("-")
-        if not dash or HELPER_ICONS.get(role) != virtual.config.icon_name:
-            return False
-        device_ids = {segment[0] for segment in virtual.segments}
-        return len(device_ids - {GAP}) == 1 and not self._has_leds(virtual)
-
-    def _has_leds(self, virtual: Virtual) -> bool:
-        """Whether it is on more than dummy devices. One that isn't loaded may have
-        LEDs."""
-        devices = [
-            self._ledfx.devices.get(device_id)
-            for device_id, _start, _end, _invert in virtual.segments
-            if not is_gap(device_id)
-        ]
-        return any(device is None or device.type != "dummy" for device in devices)
-
     def _effects_in_use(
         self, virtual: Virtual
     ) -> Iterator[tuple[str, Mapping[str, object]]]:
@@ -6363,15 +6318,6 @@ def _apply_to_running_effects(
             virtual.update_effect_config(eff)
 
     return ApplyConfigResult(updated, skipped, failed)
-
-
-def _lights_mixed_by(blender: EffectEntry) -> set[object]:
-    """The ids of the lights that a stored Blender shows."""
-    return {
-        part.config.get("virtual_id")
-        for part in blender.parts.values()
-        if part.type == ANOTHER_LIGHT
-    }
 
 
 # No virtuals until a core starts: LedFxCore registers its VirtualManager's
