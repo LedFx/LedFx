@@ -4,6 +4,7 @@ that each light keeps its frames, whatever the others do.
 Rates run on the clock of tests/test_drawing.py; hangs, removals and stopping run on
 real threads."""
 
+import itertools
 import logging
 import random
 import threading
@@ -200,6 +201,146 @@ def test_the_second_thread_goes_when_one_is_enough_again(
     ]
     assert len(set(last)) == 1
     assert faked.thread_count() == 1
+
+
+def ends_at(drawn: Drawn, clock: FakeClock, end: float) -> Drawn:
+    """It takes itself off the list then."""
+    return Drawn(drawn.name, lambda: drawn.draw() if clock() < end else None)
+
+
+def threads_since(log: Log, when: float) -> set[str]:
+    return {
+        thread
+        for (_, drawn_at), thread in zip(log.drawn, log.threads, strict=False)
+        if drawn_at >= when
+    }
+
+
+def longest_pause(log: Log, name: str, since: float) -> float:
+    times = [when for when in log.times(name) if when >= since]
+    return max(b - a for a, b in itertools.pairwise(times))
+
+
+def test_the_second_thread_stays_while_one_would_be_nearly_full(
+    clock: FakeClock, faked: Drawing
+) -> None:
+    """Five lights keep one thread busy for 75% of the time. Without the second, one
+    more light would make it late again."""
+    log = Log(clock)
+    for number in range(10):
+        each = light(log, str(number), computes(clock, 0.0012))
+        faked.add(each if number < 5 else ends_at(each, clock, 1.5))
+    clock.start()
+    log.wait_for(lambda: clock() > 9)
+    assert threads_since(log, 8) == {"Drawing 1", "Drawing 2"}
+
+
+def test_one_goes_on_when_the_other_goes(clock: FakeClock) -> None:
+    """It waits for the one that sleeps until the next frame. If that goes instead of
+    drawing it, somebody has to say so."""
+    log = Log(clock)
+    shared = DrawingOnTheClock(clock, cores=4, gil_is_on=lambda: clock() < 2)
+    shared.add(light(log, "stays", computes(clock, 0.0012)))
+    for number in range(9):
+        each = light(log, str(number), computes(clock, 0.0012))
+        shared.add(ends_at(each, clock, 1.5))
+    clock.start()
+    log.wait_for(lambda: clock() > 3)
+    assert shared.stop(WAIT_S)
+
+    assert "Drawing 2" in log.threads
+    assert len(threads_since(log, 2.1)) == 1
+    assert longest_pause(log, "stays", since=1.6) <= FRAME_S * 1.1
+
+
+def test_a_quick_light_doesnt_wait_for_the_other_thread_to_wake_up(
+    clock: FakeClock, faked: Drawing
+) -> None:
+    """That sleeps until the next frame of a light with a low rate."""
+    log = Log(clock)
+
+    def seldom() -> float:
+        log.note("seldom")
+        return 0.018
+
+    def often() -> float:
+        log.note("often")
+        clock.work(0.0001)
+        return 0.002
+
+    faked.add(Drawn("seldom", seldom))
+    faked.add(Drawn("often", often))
+    for number in range(10):
+        each = light(log, str(number), computes(clock, 0.0012))
+        faked.add(ends_at(each, clock, 1.5))
+    clock.start()
+    log.wait_for(lambda: clock() > 2.4)
+
+    assert threads_since(log, 1.6) == {"Drawing 1", "Drawing 2"}
+    assert longest_pause(log, "often", since=1.6) <= 0.003
+
+
+def test_a_second_thread_that_had_nothing_to_do_comes_back_at_once(
+    clock: FakeClock, faked: Drawing
+) -> None:
+    log = Log(clock)
+    lights = [light(log, str(number), computes(clock, 0.0012)) for number in range(10)]
+    threads_before: list[int] = []
+
+    def stays() -> float:
+        """Longer once, while the others go: the second thread finds nothing to do."""
+        log.note("stays")
+        clock.work(0.02 if 1.5 <= clock() < 1.52 else 0.006)
+        if clock() > 1.7 and not threads_before:
+            threads_before.append(faked.thread_count())
+            for each in lights:
+                faked.add(each)
+        return 0.002
+
+    faked.add(Drawn("stays", stays))
+    for each in lights:
+        faked.add(ends_at(each, clock, 1.5))
+    clock.start()
+    log.wait_for(lambda: clock() > 1.8)
+
+    assert threads_before == [1]
+    assert threads_since(log, 1.71) == {"Drawing 1", "Drawing 2"}
+
+
+def test_two_threads_with_time_to_spare_make_no_light_late_work(
+    clock: FakeClock, faked: Drawing
+) -> None:
+    """All lights are due together. Two take 4.5 ms, and the others wait for both; then
+    both threads have nothing to do for 1.4 ms. Each works for 76% of the time."""
+    log = Log(clock)
+    period = 0.0059
+
+    def next_round(after: float) -> float:
+        return period - clock() % period + after
+
+    def dear(name: str) -> Drawn:
+        def draw() -> float:
+            log.note(name)
+            clock.work(0.0045)
+            return next_round(after=0)
+
+        return Drawn(name, draw)
+
+    def quick(name: str) -> Drawn:
+        def draw() -> float:
+            log.note(name)
+            return next_round(after=0.00001)
+
+        return Drawn(name, draw)
+
+    for number in range(2):
+        faked.add(dear(f"dear {number}"))
+    for number in range(20):
+        faked.add(quick(f"quick {number}"))
+    clock.start()
+    log.wait_for(lambda: clock() > 4)
+
+    assert set(log.threads) == {"Drawing 1", "Drawing 2"}
 
 
 def test_waiting_for_the_other_thread_makes_no_light_late_work(
