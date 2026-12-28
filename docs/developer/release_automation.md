@@ -59,8 +59,8 @@ Then tell release-please, in two places:
 
 - **On main**, so that its next list of changes begins here. Without this it would offer 3.0.0 a second
   time. In a pull request, `.release-please-manifest.json` gets `"3.0.0"`, and `release-please-config.json`
-  gets `"last-release-sha": "COMMIT"`. The release PR of main becomes that of the next version with the
-  next `feat` or `fix`. It stays a draft.
+  gets `"last-release-sha": "COMMIT"`. The last line of its description is `Release-As: 3.1.0`, or main
+  would offer 3.0.1 until its first `feat`. The release PR of main is then the one of 3.1.0. It stays a draft.
 - **On the new branch**, so that it gets a release PR for 3.0.0: its workflow has to
   [name the branch](releasing_a_patch.md#configure-release-please-for-the-maintenance-branch). Leave out
   `always-bump-patch` until 3.0.0 is released, or it would be 2.2.1.
@@ -83,6 +83,17 @@ gh pr create --base release/3.0 --title "fix: fixes for 3.0.0rc2" --body-file fi
 
 If main has changed too much for a fix to fit, adapt it here, and say so in the pull request. CI runs
 the macOS jobs for it too. The branch has no merge queue.
+
+Merged with squash, all fixes are one line in the changelog. To give each its own, put them at the end of the
+pull request's description, between two lines `BEGIN_COMMIT_OVERRIDE` and `END_COMMIT_OVERRIDE`:
+
+```bash
+git log --reverse --format='%s%n' origin/release/3.0..HEAD
+```
+
+What is missing all the same, write into `CHANGELOG.md` and the description of the release PR, as
+[for a patch](releasing_a_patch.md#merge-the-release-please-pr). Merged with a rebase, each fix has its own
+line without that.
 
 ### Make the candidate
 
@@ -128,7 +139,8 @@ version once it is out. All others hear only of final versions.
 As [above](#before-merging-the-release-pr), with the release PR of `release/3.0`, and with `release/3.0`
 wherever it says main. Without a merge queue, merge once `CI passed` is green.
 
-Afterwards bring the version and its list of changes to main, in a pull request:
+Afterwards bring the version and its list of changes to main, in a pull request. Do it before main releases
+anything newer, as this puts 3.0.0's files in the place of main's:
 
 ```bash
 git fetch origin --tags
