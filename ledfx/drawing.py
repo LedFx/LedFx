@@ -1,32 +1,35 @@
-"""One thread that draws every light: each active virtual's frames, each
-time-based effect's steps, and anything else that draws (Drawn).
+"""What draws every light: each active virtual's frames, each time-based effect's
+steps, and anything else that draws (Drawn). One thread does it, or two.
 
 A drawing thread keeps what is due when, draws the most overdue first, and
 asks it when it is due again. Many threads that each draw one light queue for
 Python's interpreter lock, and with enough lights the queueing costs more
-than the drawing. One thread does not. A device whose sends can wait sends
-from a thread of its own (ledfx/devices/frame_sender.py), so a frame never
-waits for one.
+than the drawing. One thread does not. A second one draws beside it only while
+one can't keep up, and only on a computer with cores to spare (most_threads).
+A device whose sends can wait sends from a thread of its own
+(ledfx/devices/frame_sender.py), so a frame never waits for one.
 
 A slow light must not hold up the others. What takes QUICK_DRAW_S or longer to
 draw on average moves to a second lane, with one thread for late work, and is
 tried on the main lane again a while later. Several lights that are quicker than
-that can still be too much for one thread together: then the costliest of them
-moves too. A draw may also not end at all: a
-watch notices one that has taken HANG_AFTER_S, and gives its lane a new thread,
-while the old one finishes that draw. So there are never more than two drawing
-threads, plus one for each draw that hangs at that moment. See
-docs/developer/threading_model.md.
+that can still be too much for the main lane together: then the costliest of them
+moves too. A draw may also not end at all: a watch notices one that has taken
+HANG_AFTER_S, and gives its lane a new thread, while the old one finishes that
+draw. So there are never more than three drawing threads, plus one for each draw
+that hangs at that moment. See docs/developer/threading_model.md.
 """
 
 import enum
 import heapq
 import itertools
 import logging
+import os
+import platform
 import sys
 import threading
 import time
 import traceback
+from collections import Counter
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 
@@ -61,9 +64,10 @@ LATE_FOR_AT_MOST_S = 600.0
 # How long after one the next goes back: several slow frames in a row would hold
 # up the others for all of them.
 BACK_APART_S = 0.5
-# When the main lane has been behind for this long (see LONGEST_PAUSE_BEHIND_S), its
-# costliest light becomes late work too, and the next one this much later, if that
-# wasn't enough. But not a light that takes less than WORTH_MOVING_S on average, as
+# When the main lane has been behind for this long (see LONGEST_PAUSE_BEHIND_S), it
+# gets a second thread. If it is behind with that too, or can't have one, its
+# costliest light becomes late work, and the next one this much later, if that wasn't
+# enough. But not a light that takes less than WORTH_MOVING_S on average, as
 # many small lights are quickest on one thread...
 MAKE_ROOM_AFTER_S = 0.5
 WORTH_MOVING_S = 0.004
@@ -72,6 +76,24 @@ WORTH_MOVING_S = 0.004
 # Each draw is SHARE_OF_ONE_WAIT of the average.
 LATE_ENOUGH_S = 0.004
 SHARE_OF_ONE_WAIT = 0.02
+# The second thread for the main lane costs the others less than one for late work, as
+# all lights share it: it comes when the frames are this late, a quarter of the time
+# between two at 125 fps.
+LATE_ENOUGH_FOR_TWO_S = 0.002
+# The second thread goes once all that the lane drew in this many seconds would have
+# taken one thread less than this share of them. Each of the two waits for the other's
+# interpreter lock, so lights that one thread can draw are quickest on one.
+COUNT_WORK_FOR_S = 2.0
+ONE_THREAD_IS_ENOUGH = 0.5
+# Fewer cores than this have none to spare: the sound and the web page need one too.
+CORES_FOR_TWO_THREADS = 3
+# Only where it was measured to help, on ARM with a server and not with a Raspberry Pi.
+# Windows and macOS haven't been measured well enough.
+A_SECOND_THREAD_HELPS = (
+    sys.platform == "linux"
+    and platform.machine() in ("x86_64", "aarch64")
+    and sys.maxsize > 2**32  # a 32-bit Python runs on these too
+)
 # The longest sleep while something is due later: a wait on a condition is
 # only good to about 16 ms on Windows, a sleep to about 1 ms.
 LONGEST_SLEEP_S = 0.02
@@ -100,6 +122,21 @@ ERROR_LOG_INTERVAL_S = 5.0
 # The same for one that hangs: each has a whole stack, and a light may hang with
 # every frame.
 HANG_LOG_INTERVAL_S = 600.0
+
+
+def _cores() -> int:
+    """How many cores LedFx may use. A limit on a container's processor time doesn't
+    show in it."""
+    if sys.platform == "linux":
+        return len(os.sched_getaffinity(0))
+    return os.cpu_count() or 1
+
+
+def _gil_is_on() -> bool:
+    """Whether Python has its interpreter lock now. A free-threaded one switches it on
+    when it loads a module that needs it, and nothing tells LedFx."""
+    is_on: Callable[[], bool] = getattr(sys, "_is_gil_enabled", lambda: True)
+    return is_on()
 
 
 def _stack_of(thread: threading.Thread) -> str:
@@ -157,8 +194,21 @@ ON_TIME = Standing(is_late_work=False, late_by_s=0.0)
 
 
 class _LaneName(enum.Enum):
-    MAIN = "Drawing"
-    LATE = "Drawing late work"
+    """Each with the names of the threads that it may have, as a debugger shows them.
+    Linux shows the first 15 characters."""
+
+    MAIN = ("Drawing 1", "Drawing 2")
+    LATE = ("Drawing slow lights",)
+
+
+def most_threads(lane: _LaneName, gil_is_on: bool, cores: int) -> int:
+    """How many threads may draw what is on lane. A third one costs more than it
+    brings: much of what an effect does needs Python's interpreter lock. A Python
+    without that lock keeps to one: nobody has measured more there."""
+    if lane is _LaneName.MAIN:
+        has_room = gil_is_on and cores >= CORES_FOR_TWO_THREADS
+        return 2 if has_room and A_SECOND_THREAD_HELPS else 1
+    return 1
 
 
 @dataclass(eq=False)
@@ -180,7 +230,8 @@ class _Entry:
     late_for: float = LATE_FOR_S
     # When it last came back.
     back_since: float = float("-inf")
-    # How long its draws take on average, in seconds, wherever they run.
+    # How long its draws take on average, in seconds, wherever they run (see
+    # Drawing._cost_of).
     average: float = 0.0
     # Whether its last draw took all the time that its frame rate allows.
     fills_its_time: bool = False
@@ -197,14 +248,30 @@ class _Entry:
 
 @dataclass(eq=False)
 class _Lane:
-    """The work one drawing thread does: a heap of (due, order, pushed, entry)."""
+    """Work that shares its threads: a heap of (due, order, pushed, entry)."""
 
     name: _LaneName
+    # Told when a thread that has nothing to do should look again. Its lock is
+    # Drawing's.
+    work: threading.Condition
+    # How many threads it needs now, and whether the computer could start the second
+    # one when it was needed.
+    needs_threads: int = 1
+    can_have_second: bool = True
     heap: list[tuple[float, int, int, _Entry]] = field(default_factory=list)
-    thread: threading.Thread | None = None
-    # How many threads this lane has had, to name the next one.
-    threads_started: int = 0
-    # Since when it has been behind, and how long it has drawn since.
+    # And the name of each one's place. Not one whose draw hangs: that ends with its
+    # draw, and another has its place.
+    threads: dict[threading.Thread, str] = field(default_factory=dict)
+    # The one that sleeps until something is due, and when it looks again. The others
+    # wait for work.
+    sleeper: threading.Thread | None = None
+    sleeps_until: float = 0.0
+    # How many threads that hung have been replaced in each place.
+    replaced: Counter[str] = field(default_factory=Counter)
+    # While it has two threads: since when its work is counted, and how much it was.
+    counted_since: float = 0.0
+    worked: float = 0.0
+    # Since when it has been behind, and how long its threads have drawn since.
     behind_since: float | None = None
     drew_for: float = 0.0
     # How late its draws begin, on average.
@@ -223,14 +290,24 @@ class Drawing:
         self,
         clock: Callable[[], float] = time.perf_counter,
         sleep: Callable[[float], None] = time.sleep,
+        processor_time: Callable[[], float] = time.thread_time,
+        gil_is_on: Callable[[], bool] = _gil_is_on,
+        cores: int | None = None,
     ) -> None:
+        """cores: how many LedFx may use; by default those of this computer."""
         # What the drawing threads tell the time and wait with: a test moves
         # a clock of its own. The watch waits in real time.
         self._clock = clock
         self._sleep = sleep
-        self._changed = threading.Condition()
+        self._processor_time = processor_time
+        self._gil_is_on = gil_is_on
+        self._cores = _cores() if cores is None else cores
+        lock = threading.RLock()
+        self._changed = threading.Condition(lock)
         self._entries: dict[Drawn, _Entry] = {}
-        self._lanes = {name: _Lane(name) for name in _LaneName}
+        self._lanes = {
+            name: _Lane(name, threading.Condition(lock)) for name in _LaneName
+        }
         self._order = itertools.count()
         self._watch: threading.Thread | None = None
         self._stopped = False
@@ -341,13 +418,16 @@ class Drawing:
                 if entry.drawing_since is None:
                     del self._entries[drawn]
             self._changed.notify_all()
+            for lane in self._lanes.values():
+                lane.work.notify_all()
             return self._changed.wait_for(lambda: not self._entries, timeout)
 
     def thread_count(self) -> int:
         """The drawing threads running now, the watch not counted."""
         with self._changed:
-            threads = {lane.thread for lane in self._lanes.values()}
-            threads |= {entry.drawing_on for entry in self._entries.values()}
+            threads = {entry.drawing_on for entry in self._entries.values()}
+            for lane in self._lanes.values():
+                threads |= lane.threads.keys()
             threads.discard(None)
             return len(threads)
 
@@ -359,7 +439,7 @@ class Drawing:
         entry.pushed += 1
         lane = self._lanes[entry.lane]
         heapq.heappush(lane.heap, (entry.due, next(self._order), entry.pushed, entry))
-        if lane.thread is None:
+        if not lane.threads:
             self._start_thread(lane)
         if self._watch is None:
             watch = threading.Thread(
@@ -371,14 +451,26 @@ class Drawing:
             watch.start()
             self._watch = watch
 
-    def _start_thread(self, lane: _Lane) -> None:
-        """Give lane a new thread, or raise RuntimeError if the computer can't start
-        one. The caller holds the lock."""
-        lane.threads_started += 1
+    def _most_threads(self, lane: _Lane) -> int:
+        """How many threads lane may have now. The caller holds the lock."""
+        most = most_threads(lane.name, self._gil_is_on(), self._cores)
+        return most if lane.can_have_second else 1
+
+    def _start_thread(
+        self, lane: _Lane, in_place_of: threading.Thread | None = None
+    ) -> threading.Thread:
+        """Give lane one more thread, or one in place of a thread that hangs. Raises
+        RuntimeError if the computer can't start one. The caller holds the lock."""
         lane.behind_since = lane.no_time_since = None
-        name = lane.name.value
-        if lane.threads_started > 1:
-            name = f"{name} {lane.threads_started}"
+        if in_place_of is None:
+            taken = lane.threads.values()
+            name = place = next(each for each in lane.name.value if each not in taken)
+        else:
+            place = lane.threads[in_place_of]
+            hung_before = lane.replaced[place]
+            name = f"{place} after hang"
+            if hung_before:
+                name = f"{name} {hung_before + 1}"
         thread = threading.Thread(
             name=name,
             target=self._keep_running,
@@ -386,7 +478,34 @@ class Drawing:
             daemon=True,
         )
         thread.start()
-        lane.thread = thread
+        if in_place_of is not None:
+            del lane.threads[in_place_of]
+            lane.replaced[place] += 1
+        lane.threads[thread] = place
+        return thread
+
+    def _start_second_thread(self, lane: _Lane) -> None:
+        """The caller holds the lock."""
+        try:
+            self._start_thread(lane)
+        except RuntimeError:
+            lane.can_have_second = False
+            lane.needs_threads = 1
+            _LOGGER.warning(
+                "This computer could not start one more thread to draw on. The lights "
+                "go on with one.",
+                exc_info=True,
+            )
+            return
+        lane.needs_threads = 2
+        lane.counted_since, lane.worked = self._clock(), 0.0
+
+    def _leave(self, lane: _Lane, thread: threading.Thread) -> None:
+        """thread draws for lane no more. The caller holds the lock."""
+        lane.threads.pop(thread, None)
+        if not lane.threads:
+            lane.needs_threads = 1
+        lane.work.notify_all()  # another one may have waited for it
 
     def _keep_running(self, run: Callable[[], None]) -> None:
         """What each thread does: run, until that returns. Without its thread, the
@@ -440,32 +559,83 @@ class Drawing:
         me = threading.current_thread()
         while True:
             with self._changed:
-                if lane.thread is not me:
-                    return
+                if lane.sleeper is me:
+                    lane.sleeper = None
+                if me not in lane.threads:
+                    return  # its draw hung, and the lane went on without it
+                lane.needs_threads = min(lane.needs_threads, self._most_threads(lane))
                 entry = self._next(lane)
-                if entry is None or self._stopped:
-                    lane.thread = None
+                is_too_many = len(lane.threads) > lane.needs_threads
+                if entry is None or self._stopped or is_too_many:
+                    self._leave(lane, me)
                     return
                 now = self._clock()
                 wait = entry.due - now
+                if wait > 0 and lane.sleeper and lane.sleeps_until <= entry.due:
+                    lane.work.wait()
+                    continue
                 if wait <= 0:
-                    heapq.heappop(lane.heap)
-                    entry.drawing_since, entry.drawing_on = now, me
-                elif wait > LONGEST_PAUSE_BEHIND_S:
-                    lane.behind_since = None
-                if wait > 0 and not entry.fills_its_time:
-                    lane.no_time_since = None
+                    self._take(entry, lane, now)
+                else:
+                    lane.sleeper = me
+                    lane.sleeps_until = now + min(wait, LONGEST_SLEEP_S)
+                    if wait > LONGEST_PAUSE_BEHIND_S:
+                        lane.behind_since = None
+                    if not entry.fills_its_time:
+                        lane.no_time_since = None
             if wait > 0:
                 self._rest(self._sleep, min(wait, LONGEST_SLEEP_S))
                 continue
+            worked_before = self._processor_time()
             due_in = self._draw(entry, now)
+            worked = self._processor_time() - worked_before
             with self._changed:
-                if lane.thread is me:
-                    self._warn_if_behind(lane, now, self._clock())
+                ended = self._clock()
+                cost = self._cost_of(ended - now, worked, lane)
+                if me in lane.threads:
+                    self._warn_if_behind(lane, now, ended)
                     lane.late_by += SHARE_OF_ONE_WAIT * (-wait - lane.late_by)
-                self._drawn(entry, now, due_in)
-                if lane.thread is me and lane.name is _LaneName.MAIN:
+                    self._count_work(lane, cost, ended)
+                self._drawn(entry, now, due_in, cost)
+                if me in lane.threads and lane.name is _LaneName.MAIN:
                     self._make_room(lane)
+
+    def _take(self, entry: _Entry, lane: _Lane, now: float) -> None:
+        """This thread draws entry, the next one on lane. The caller holds the lock."""
+        heapq.heappop(lane.heap)
+        entry.drawing_since, entry.drawing_on = now, threading.current_thread()
+        if self._next(lane) is None:
+            return
+        if len(lane.threads) < lane.needs_threads:
+            self._start_second_thread(lane)  # the last one had nothing to do, and went
+        else:
+            lane.work.notify()
+
+    def _cost_of(self, took: float, worked: float, lane: _Lane) -> float:
+        """What a draw cost, in seconds, that took so long by the clock, and worked for
+        so much processor time.
+
+        One thread is busy with a draw for as long as that takes. With two on the lane,
+        a draw also waits for the other's interpreter lock, which says nothing about
+        its light: with lights that all waited, each looked slow in turn. A draw that
+        waits for something else still counts, as its thread draws nothing meanwhile.
+        Windows counts processor time in steps of 16 ms, hence at most what it took."""
+        threads = len(lane.threads)
+        return took if threads < 2 else max(took / threads, min(worked, took))
+
+    def _count_work(self, lane: _Lane, cost: float, now: float) -> None:
+        """Take the second thread from lane once one is enough. The caller holds the
+        lock."""
+        if lane.needs_threads == 1:
+            return
+        lane.worked += cost
+        counted_for = now - lane.counted_since
+        if counted_for < COUNT_WORK_FOR_S:
+            return
+        if lane.worked < ONE_THREAD_IS_ENOUGH * counted_for:
+            lane.needs_threads = 1
+            lane.work.notify_all()
+        lane.counted_since, lane.worked = now, 0.0
 
     def _draw(self, entry: _Entry, began: float) -> float | None:
         try:
@@ -476,12 +646,14 @@ class Drawing:
                 _LOGGER.exception("%s: drawing failed", entry.drawn.name)
             return AFTER_AN_ERROR_S
 
-    def _drawn(self, entry: _Entry, began: float, due_in: float | None) -> None:
+    def _drawn(
+        self, entry: _Entry, began: float, due_in: float | None, cost: float
+    ) -> None:
         """entry's draw has ended: put it back on the list, or take it off. The
         caller holds the lock."""
         ended = self._clock()
         took = min(ended - began, HANG_AFTER_S)
-        entry.average += SHARE_OF_ONE_DRAW * (took - entry.average)
+        entry.average += SHARE_OF_ONE_DRAW * (min(cost, HANG_AFTER_S) - entry.average)
         entry.drawing_since = entry.drawing_on = None
         self._changed.notify_all()
         if due_in is None and entry.added_again:
@@ -516,12 +688,14 @@ class Drawing:
         entry.lane, entry.late_since = _LaneName.LATE, now
 
     def _make_room(self, lane: _Lane) -> None:
-        """Make the costliest light on lane late work if lane is behind, so that the
-        others get their frames. The caller holds the lock."""
+        """If lane is behind, give it a second thread, or make its costliest light late
+        work, so that the others get their frames. The caller holds the lock."""
         now = self._clock()
+        may_have_another = lane.needs_threads < self._most_threads(lane)
+        late_enough = LATE_ENOUGH_FOR_TWO_S if may_have_another else LATE_ENOUGH_S
         if (
             self._behind_for(lane, now) < MAKE_ROOM_AFTER_S
-            or lane.late_by < LATE_ENOUGH_S
+            or lane.late_by < late_enough
         ):
             return
         waiting = [
@@ -533,6 +707,9 @@ class Drawing:
             return  # nobody waits for it
         if any(entry.is_slow for entry in waiting):
             return  # it is only tried here: its next draw decides
+        if may_have_another:
+            self._start_second_thread(lane)
+            return
         may_go = [entry for entry in waiting if entry.average >= WORTH_MOVING_S]
         if not may_go:
             return
@@ -546,7 +723,8 @@ class Drawing:
         if lane.behind_since is None:
             return 0.0
         behind_for = now - lane.behind_since
-        was_busy = lane.drew_for >= SHARE_DRAWING_BEHIND * behind_for
+        could_draw_for = behind_for * len(lane.threads)
+        was_busy = lane.drew_for >= SHARE_DRAWING_BEHIND * could_draw_for
         return behind_for if was_busy else 0.0
 
     def _warn_if_behind(self, lane: _Lane, began: float, ended: float) -> None:
@@ -590,7 +768,7 @@ class Drawing:
                     return
                 for lane in self._lanes.values():
                     # Its thread could not be started when it got work.
-                    if lane.thread is None and self._next(lane) is not None:
+                    if not lane.threads and self._next(lane) is not None:
                         self._start_thread(lane)
                 hanging = self._hanging()
             if not hanging:
@@ -603,7 +781,7 @@ class Drawing:
                         self._hangs(entry)
 
     def _hanging(self) -> list[tuple[_Entry, float]]:
-        """The draws on a lane's own thread that have taken HANG_AFTER_S, and
+        """The draws on a lane's own threads that have taken HANG_AFTER_S, and
         when each began. The caller holds the lock."""
         now = self._clock()
         found = []
@@ -612,7 +790,7 @@ class Drawing:
             if (
                 since is not None
                 and now - since >= HANG_AFTER_S
-                and thread is self._lanes[entry.lane].thread
+                and thread in self._lanes[entry.lane].threads
             ):
                 found.append((entry, since))
         return found
@@ -622,8 +800,8 @@ class Drawing:
         HANG_LOG_INTERVAL_S, and give its lane a new thread. The caller holds
         the lock."""
         # First: if that fails, the watch tries it again.
-        self._start_thread(self._lanes[entry.lane])
         thread = entry.drawing_on
+        self._start_thread(self._lanes[entry.lane], in_place_of=thread)
         stack = _stack_of(thread) if thread else ""
         drawn = entry.drawn
         if drawn.when_it_hangs is WhenItHangs.IS_DROPPED:
