@@ -264,6 +264,21 @@ def test_notifications_run_separately_on_publication_or_default_branch_retry() -
     )
 
 
+def test_only_a_final_version_starts_the_release_of_the_home_assistant_app() -> None:
+    config = workflow("home-assistant-app.yml")
+    assert config["on"] == {"release": {"types": ["published"]}}
+    assert config["permissions"] == {}
+    tell = path(config, "jobs", "tell")
+    assert "!github.event.release.prerelease" in text(path(tell, "if"))
+    mint, say = steps_for(tell)
+    given = mapping(mint["with"])
+    assert given["repositories"] == "home-assistant-app"
+    assert [key for key in given if key.startswith("permission-")] == [
+        "permission-contents"
+    ]
+    assert "repos/LedFx/home-assistant-app/dispatches" in text(say["run"])
+
+
 def test_title_checks_of_one_pr_all_finish_and_read_the_newest_title() -> None:
     """GitHub can hold a PR back for a cancelled run although another is green."""
     config = workflow("pr-title.yml")
