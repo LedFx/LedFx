@@ -4849,6 +4849,11 @@ export interface components {
             hub_id: string | null;
             /** ID */
             id: string;
+            /**
+             * Mac address
+             * @description Its MAC address, as aa:bb:cc:dd:ee:ff in lower case. Another program can tell by it that it has the same light. A WLED tells LedFx that of its Wi-Fi, also when it is on a cable. Null while LedFx doesn't know it, as before it first reached the device at its address, and for a type that LedFx can't be sure of: at present all but WLED.
+             */
+            mac_address: string | null;
             /** Name */
             name: string;
             /**
@@ -7272,6 +7277,11 @@ export interface components {
             hub_id: string | null;
             /** ID */
             id: string;
+            /**
+             * Mac address
+             * @description Its MAC address, as aa:bb:cc:dd:ee:ff in lower case. Another program can tell by it that it has the same light. A WLED tells LedFx that of its Wi-Fi, also when it is on a cable. Null while LedFx doesn't know it, as before it first reached the device at its address, and for a type that LedFx can't be sure of: at present all but WLED.
+             */
+            mac_address: string | null;
             /** @description Which sentence reason is, for a client in another language. Null when there is none, or when it has no key yet: show the English */
             message: components["schemas"]["MessageKey"] | null;
             /** Name */

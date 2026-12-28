@@ -1,6 +1,7 @@
 """/api/v2/devices over the real DeviceManager and VirtualManager, on a fake
 network (tests/test_utilities/device_core.py)."""
 
+import asyncio
 import json
 from collections.abc import AsyncIterator
 from datetime import UTC, datetime
@@ -12,6 +13,7 @@ import serial
 from icmplib import Host
 
 from ledfx.api.v2.models.devices import DeviceNotLoaded
+from ledfx.api.v2.resource_notices import event_types_about, notices_of
 from ledfx.configuration.hubs import all_settings
 from ledfx.configuration.jsonshape import as_dict
 from ledfx.configuration.models import DeviceEntry
@@ -20,6 +22,7 @@ from ledfx.devices.addresses import LOOKUP_TIMEOUT_S
 from ledfx.devices.dummy import DummyDevice
 from ledfx.devices.wled import WLEDDevice
 from ledfx.errors import SafeMode
+from ledfx.events import Event, Resource, ResourceChangedEvent
 from ledfx.ids import IdKind, is_id
 from ledfx.messages import BadValue, Message
 from ledfx.utils import WLED, WLEDNoAnswer
@@ -38,6 +41,7 @@ from tests.test_utilities.device_core import (
 from tests.test_utilities.device_output import settle
 from tests.test_utilities.fake_nanoleaf import running_nanoleaf
 from tests.test_utilities.virtuals_core import enter_safe_mode
+from tests.test_utilities.waiting import until
 
 D = "/api/v2/devices"
 DESK = "dev_desk000000"
@@ -175,6 +179,7 @@ class DeviceJson(TypedDict):
     contact: NotRequired[str]
     trouble: NotRequired[TroubleJson | None]
     address: NotRequired[str | None]
+    mac_address: str | None
     pixel_count: NotRequired[int]
     rows: NotRequired[int | None]
     columns: NotRequired[int | None]
@@ -243,6 +248,7 @@ async def test_a_device(v2_client: Client) -> None:
         "contact": "unknown",
         "trouble": None,
         "address": None,
+        "mac_address": None,
         "pixel_count": 10,
         "rows": None,
         "columns": None,
@@ -346,6 +352,7 @@ async def test_a_device_that_did_not_load_shows_no_settings(v2_client: Client) -
         "type": "gone",
         "available": False,
         "hub_id": None,
+        "mac_address": None,
         "reason": "This LedFx doesn't have this type of device.",
         "message": {"key": "device_type_not_here", "params": {}},
     }
@@ -353,7 +360,9 @@ async def test_a_device_that_did_not_load_shows_no_settings(v2_client: Client) -
 
 def test_a_device_that_did_not_load_has_the_key_of_its_reason() -> None:
     gone = DeviceEntry.model_validate({"id": GONE, "type": "gone", "config": {}})
-    shown = DeviceNotLoaded.because(gone, Message("type_gone", "It is gone"))
+    shown = DeviceNotLoaded.because(
+        gone, Message("type_gone", "It is gone"), mac_address=None
+    )
     assert shown.reason == "It is gone"
     assert shown.message is not None
     assert shown.message.key == "type_gone"
@@ -378,6 +387,141 @@ async def test_a_device_with_settings_of_no_use_says_so(v2_client: Client) -> No
     assert (await get(v2_client, LOST))[
         "reason"
     ] == "LedFx can't use the settings of this device."
+
+
+# The MAC address
+
+MAC = "aabbccddeeff"  # as LedFx stores it
+
+
+def notices_about(client: Client, device_id: str) -> list[Event]:
+    """What v2's clients hear of the device from now on."""
+    heard: list[Event] = []
+
+    def hear(event: Event) -> None:
+        if any(
+            notice.resource is Resource.DEVICE and notice.id == device_id
+            for notice in notices_of(event)
+        ):
+            heard.append(event)
+
+    for event_type in event_types_about([Resource.DEVICE]):
+        core_of(client).events.add_listener(hear, event_type)
+    return heard
+
+
+async def test_a_wled_tells_its_mac_address_once_ledfx_has_reached_it(
+    v2_client: Client,
+) -> None:
+    core = core_of(v2_client)
+    shelf = {"name": "Shelf", "ip_address": "wled.test", "pixel_count": 30}
+    entry = DeviceEntry(id="dev_she1f00000", type="wled", config=shelf)
+    core.config.devices.append(entry)
+    core.devices.create_from_config([entry])
+    heard = notices_about(v2_client, entry.id)
+    assert (await get(v2_client, entry.id))["mac_address"] is None
+    assert not heard
+
+    device = core.devices.get(entry.id)
+    await device.async_initialize()
+    await until(lambda: any(isinstance(e, ResourceChangedEvent) for e in heard))
+    assert (await get(v2_client, entry.id))["mac_address"] == "aa:bb:cc:dd:ee:ff"
+
+    changed = {"config": {"ip_address": "silent.test"}}
+    assert (await v2_client.patch(f"{D}/{entry.id}", json=changed)).status == 200
+    assert (await get(v2_client, entry.id))["mac_address"] is None
+
+
+async def test_a_wled_that_tells_the_same_mac_address_again_gives_no_notice(
+    v2_client: Client, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """LedFx asks a WLED every half minute while it streams, and a client reads the
+    devices again at each notice."""
+    core = core_of(v2_client)
+    info = {"name": "Shelf", "mac": MAC, "leds": {"count": 30, "rgbw": False}}
+    asked = AsyncMock(return_value=info)
+    monkeypatch.setattr(WLED, "get_config", asked)
+    shelf = {"name": "Shelf", "ip_address": "wled.test", "pixel_count": 30}
+    entry = DeviceEntry(id="dev_she1f00000", type="wled", config=shelf)
+    core.config.devices.append(entry)
+    core.devices.create_from_config([entry])
+    device = core.devices.get(entry.id)
+    heard = notices_about(v2_client, entry.id)
+
+    async def notices_after_asking() -> int:
+        before = len(heard)
+        questions = asked.await_count
+        device._prepare_again()
+        await device.async_initialize()
+        await asyncio.sleep(0.01)  # the listeners
+        assert asked.await_count == questions + 1
+        return len(heard) - before
+
+    # That it answered, and its MAC address.
+    assert await notices_after_asking() == 2
+    assert await notices_after_asking() == 0
+    core.config.find_devices = False  # it would look for the one from before
+    info["mac"] = "001122334455"  # its board was replaced
+    assert await notices_after_asking() == 1
+    assert await notices_after_asking() == 0
+    assert (await get(v2_client, entry.id))["mac_address"] == "00:11:22:33:44:55"
+
+
+async def test_each_change_of_the_mac_address_is_said_once(v2_client: Client) -> None:
+    device = core_of(v2_client).devices.create(
+        id="dev_she1f00000",
+        type="wled",
+        config={"name": "Shelf", "ip_address": "wled.test"},
+        context=core_of(v2_client).devices.get(DESK)._context,
+    )
+    heard = notices_about(v2_client, device.id)
+    for hardware_id, told in [
+        (MAC, 1),
+        (MAC, 1),
+        ("001122334455", 2),
+        (None, 3),
+        ("000000000000", 3),  # a WLED that doesn't know it
+    ]:
+        device.store_hardware_id(hardware_id)
+        await asyncio.sleep(0.01)  # the listeners
+        assert len(heard) == told, hardware_id
+
+
+async def test_what_other_types_are_known_by_is_no_mac_address(
+    v2_client: Client,
+) -> None:
+    """Also where it looks like one: Art-Net nodes can share theirs, for example."""
+    device = core_of(v2_client).devices.get(STRIP)
+    heard = notices_about(v2_client, STRIP)
+    device.store_hardware_id(MAC)
+    await asyncio.sleep(0.01)  # the listeners
+    assert (await get(v2_client, STRIP))["mac_address"] is None
+    assert not heard
+
+
+def test_only_a_wled_tells_a_mac_address(v2_ledfx: MagicMock) -> None:
+    classes = v2_ledfx.devices.classes()
+    telling = {type for type, cls in classes.items() if cls.mac_address_of(MAC)}
+    assert telling == {"wled"}
+
+
+@pytest.mark.parametrize(
+    ("type_id", "hardware_id", "mac_address"),
+    [
+        ("wled", MAC, "aa:bb:cc:dd:ee:ff"),
+        ("wled", "000000000000", None),
+        ("wled", None, None),
+        ("e131", MAC, None),
+        ("gone", MAC, None),
+    ],
+)
+async def test_a_device_that_did_not_load_tells_the_mac_address_too(
+    v2_client: Client, type_id: str, hardware_id: str | None, mac_address: str | None
+) -> None:
+    lost = DeviceEntry(id=LOST, type=type_id, config={}, hardware_id=hardware_id)
+    core_of(v2_client).config.devices.append(lost)
+    device = await get(v2_client, LOST)
+    assert (device["available"], device["mac_address"]) == (False, mac_address)
 
 
 # Secrets

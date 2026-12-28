@@ -129,7 +129,7 @@ Devices:
 
 | Method and path | What it does |
 |---|---|
-| `GET /devices`, `GET /devices/{device_id}` | List devices, or read one: settings, address, whether it is online and why not, whether it answered, its virtuals |
+| `GET /devices`, `GET /devices/{device_id}` | List devices, or read one: settings, address, MAC address, whether it is online and why not, whether it answered, its virtuals |
 | `POST /devices` | Add a device (`{"type": "wled", "config": {"ip_address": "192.0.2.7"}}`) and a virtual for its pixels, whose id is `own_virtual_id` |
 | `PATCH /devices/{device_id}` | Change only the settings you send |
 | `GET /devices/{device_id}/removal` | What deleting the device would delete and change |
@@ -891,6 +891,10 @@ Behaviour worth knowing:
   asks again only when something uses the light. A ping doesn't change it, nor does
   what LedFx asks while a light streams (but for a WLED) or when it lets go of it.
   With another address or port it is `unknown` until LedFx asks there.
+- `mac_address` lets another program, such as Home Assistant, see that it has the same
+  light. LedFx tells a WLED's, once it has reached it. It is null for all other types:
+  what LedFx knows them by isn't always the MAC address of the light. With another
+  address it is null until LedFx reaches a WLED there.
 - An offline device has a `trouble`: a `reason` in one sentence for people, and
   `since`, the time it stopped working. Its `code` is `hub` when the
   bridge or server that it is behind can't be used, or null: devices don't name

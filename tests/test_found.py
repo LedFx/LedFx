@@ -641,8 +641,7 @@ async def test_a_device_that_moves_to_another_address_frees_the_one_it_had(
     core.config.devices.append(
         DeviceEntry(id=wled.id, type="wled", config=wled.config.as_dict())
     )
-    wled.hardware_id = "aabbccddeeff"
-    wled._context.save_hardware_id(wled.id, "aabbccddeeff")
+    wled.store_hardware_id("aabbccddeeff")
     assert await searched(core) == {}
     told: list[Event] = []
     core.events.add_listener(told.append, Event.RESOURCE_CHANGED)
@@ -652,9 +651,13 @@ async def test_a_device_that_moves_to_another_address_frees_the_one_it_had(
     await asyncio.sleep(0.01)
     assert [item.key for item in core.found.items()] == [THE_KITCHEN]
     assert (wled.hardware_id, core.config.devices[0].hardware_id) == (None, None)
-    assert Resource.FOUND_DEVICE in [
-        event.resource for event in told if isinstance(event, ResourceChangedEvent)
+    changed = [
+        (event.resource, event.id)
+        for event in told
+        if isinstance(event, ResourceChangedEvent)
     ]
+    assert (Resource.FOUND_DEVICE, None) in changed
+    assert (Resource.DEVICE, wled.id) in changed  # v2 shows its MAC address
 
 
 # ---- lights that got another address ----------------------------------------

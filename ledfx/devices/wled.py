@@ -58,6 +58,8 @@ _LOGGER = logging.getLogger(__name__)
 # Statuses at WLED's JSON API that mean another server: WLED has no
 # login there, and every version LedFx can use has /json/info.
 NOT_WLED_STATUSES = {401, 404}
+# What Arduino's Wi-Fi library tells while it doesn't know it.
+NO_MAC_ADDRESS = "000000000000"
 NOT_A_WLED = Message(
     "wled_not_at_address", "What answers at this address is not a WLED."
 )
@@ -418,6 +420,15 @@ class WLEDDevice(NativePacketDevice[WLEDSender]):
             return self.pixel_count
 
     config = TypedConfig(Config)
+
+    @classmethod
+    @override
+    def mac_address_of(cls, hardware_id: str | None) -> str | None:
+        # A WLED always tells the one of its Wi-Fi, also when it is on a cable.
+        mac = mac_or_none(hardware_id)
+        if mac is None or mac == NO_MAC_ADDRESS:
+            return None
+        return ":".join(mac[i : i + 2] for i in range(0, len(mac), 2))
 
     @property
     @override
