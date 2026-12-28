@@ -52,7 +52,7 @@ def lit(pixel_count: int) -> NDArray[np.float64]:
     return np.full((pixel_count, 3), 200.0)
 
 
-def is_black(frame: NDArray[np.floating]) -> bool:
+def is_black(frame: NDArray[np.number]) -> bool:
     return frame.shape == (4, 3) and not frame.any()
 
 

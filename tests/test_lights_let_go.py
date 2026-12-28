@@ -353,7 +353,7 @@ def test_a_frame_drawn_before_a_test_pattern_does_not_go_out_with_it(
     monkeypatch.setattr(device, "flush", sent.append)
     assemble = device.assemble_frame
 
-    def pattern_begins_behind_it() -> NDArray[np.float64] | None:
+    def pattern_begins_behind_it() -> NDArray[np.number] | None:
         drawn = assemble()
         device.show_pattern(np.full((4, 3), 7.0))
         return drawn

@@ -122,6 +122,7 @@ class E131Device(AddressLookupDevice[ConnectionlessOutput[E131Output]]):
     NOT_TOLD = ("pixel_count",)
     # A UDP send never waits.
     SENDS_CAN_WAIT = False
+    TAKES_WHOLE_NUMBERS = True
 
     @property
     @override
