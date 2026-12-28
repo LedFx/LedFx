@@ -1698,7 +1698,10 @@ jobs:
   sentry:
     name: Notify Sentry of release
     needs: [plan, ci-passed]
-    if: needs.plan.outputs.release == 'true'
+    # !cancelled(): without it, GitHub skips this job because a tag skips "docker".
+    if: >-
+      !cancelled() && needs.ci-passed.result == 'success' &&
+      needs.plan.outputs.release == 'true'
     environment: production
     runs-on: ubuntu-latest
     timeout-minutes: 10
