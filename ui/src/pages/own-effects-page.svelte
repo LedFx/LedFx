@@ -3,7 +3,7 @@
 	import PageSection from '$lib/components/page-section.svelte';
 	import type { ComponentProps } from 'svelte';
 	import { messageOf } from '$lib/api/errors';
-	import type { EffectRecipe, VirtualId } from '$lib/api/types';
+	import type { EffectRecipe, SavedEffect as Saved, VirtualId } from '$lib/api/types';
 	import { askFor } from '$lib/builder/asked';
 	import RecipeGallery from '$lib/components/recipe-gallery.svelte';
 	import ErrorText from '$lib/components/error-text.svelte';
@@ -15,7 +15,7 @@
 	import { attempt } from '$lib/state/attempt';
 	import { useLedFx } from '$lib/state/ledfx.svelte';
 	import { tellSwitchedOff } from '$lib/switched-off';
-	import { byName, freeName } from '$lib/text';
+	import { freeName, keptOrder } from '$lib/text';
 
 	/** The light whose page led here. */
 	let { id }: { id?: VirtualId } = $props();
@@ -23,7 +23,8 @@
 
 	const light = $derived(id ? ledfx.virtual(id) : undefined);
 	const canRun = $derived(!!light || ledfx.virtuals.length > 0);
-	const saved = $derived(ledfx.savedEffects.toSorted(byName));
+	const inOrder = keptOrder<Saved>();
+	const saved = $derived(inOrder(ledfx.savedEffects));
 	const taken = $derived([...ledfx.effectTypes, ...ledfx.savedEffects].map(({ name }) => name));
 	const recipes = ledfx.api.effectRecipes();
 

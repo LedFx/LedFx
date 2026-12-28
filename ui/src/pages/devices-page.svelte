@@ -1,6 +1,6 @@
 <script lang="ts">
 	import PlusIcon from '@lucide/svelte/icons/plus';
-	import type { Device, HubId } from '$lib/api/types';
+	import type { Device, Hub, HubId } from '$lib/api/types';
 	import DeviceStatus from '$lib/components/device-status.svelte';
 	import EmptyState from '$lib/components/empty-state.svelte';
 	import FoundList from '$lib/components/found-list.svelte';
@@ -13,13 +13,14 @@
 	import { href } from '$lib/router.svelte';
 	import { attempt } from '$lib/state/attempt';
 	import { useLedFx } from '$lib/state/ledfx.svelte';
-	import { byName } from '$lib/text';
+	import { keptOrder } from '$lib/text';
 
 	const ledfx = useLedFx();
 	let pairing = $state<PairDialog>();
 	const pairAgain = (id: HubId) => attempt(m.hub_pair_failed(), () => pairing!.pair(id));
-	const devices = $derived(ledfx.devices.toSorted(byName));
-	const hubs = $derived(ledfx.hubs.toSorted(byName));
+	const [devicesInOrder, hubsInOrder] = [keptOrder<Device>(), keptOrder<Hub>()];
+	const devices = $derived(devicesInOrder(ledfx.devices));
+	const hubs = $derived(hubsInOrder(ledfx.hubs));
 	/** LedFx reaches them by itself. */
 	const others = $derived(devices.filter((device) => !device.hub || !ledfx.hub(device.hub)));
 	const factsOf = ({ type, pixels, address, hub }: Device) =>

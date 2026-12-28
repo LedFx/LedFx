@@ -1,11 +1,11 @@
 <!-- Which WLEDs get the sound that LedFx hears. -->
 <script lang="ts">
-	import type { DeviceId, Integration } from '$lib/api/types';
+	import type { Device, DeviceId, Integration } from '$lib/api/types';
 	import { m } from '$lib/paraglide/messages.js';
 	import { href } from '$lib/router.svelte';
 	import { Draft } from '$lib/state/draft.svelte';
 	import { useLedFx } from '$lib/state/ledfx.svelte';
-	import { byName } from '$lib/text';
+	import { keptOrder } from '$lib/text';
 	import { wledsOf } from '$lib/wled-sound';
 	import ErrorText from './error-text.svelte';
 	import FoundList from './found-list.svelte';
@@ -22,6 +22,7 @@
 		ledfx.fieldsOf(ledfx.integrationType(integration.type)).filter(({ key }) => key === 'send_to')
 	);
 	const { types, devices } = $derived(wledsOf(ledfx, integration.type));
+	const inOrder = keptOrder<Device>();
 
 	const choose = (id: DeviceId, isChosen: boolean) =>
 		draft.set('device_ids', isChosen ? [...chosen, id] : chosen.filter((each) => each !== id));
@@ -42,7 +43,7 @@
 		</div>
 		{#if values.send_to === 'chosen'}
 			<ul class="divide-y border-t">
-				{#each devices.toSorted(byName) as device (device.id)}
+				{#each inOrder(devices) as device (device.id)}
 					<WledWithSound
 						{device}
 						from={integration.id}

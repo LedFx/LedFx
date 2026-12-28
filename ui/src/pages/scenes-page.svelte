@@ -16,11 +16,12 @@
 	import { Button } from '$lib/components/ui/button';
 	import { href } from '$lib/router.svelte';
 	import { useLedFx } from '$lib/state/ledfx.svelte';
-	import { byName } from '$lib/text';
+	import { keptOrder } from '$lib/text';
 
 	const ledfx = useLedFx();
-	const scenes = $derived(ledfx.scenes.toSorted(byName));
-	const playlists = $derived(ledfx.playlists.toSorted(byName));
+	const [scenesInOrder, playlistsInOrder] = [keptOrder<Scene>(), keptOrder<Playlist>()];
+	const scenes = $derived(scenesInOrder(ledfx.scenes));
+	const playlists = $derived(playlistsInOrder(ledfx.playlists));
 	let saving = $state(false);
 	let making = $state(false);
 </script>
