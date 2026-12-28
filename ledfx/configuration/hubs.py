@@ -14,6 +14,7 @@ knows no hubs. An entry without a hub_id has all its settings itself.
 
 from collections.abc import Mapping
 
+from ledfx.configuration.fields import fps_validator
 from ledfx.configuration.models import (
     HUB_SETTINGS,
     DeviceEntry,
@@ -69,7 +70,13 @@ def settings_from(hub: HubEntry) -> dict[str, object]:
 def own_settings(
     entry: DeviceEntry, settings: Mapping[str, object]
 ) -> dict[str, object]:
-    """Of all settings of a device, those that its entry has."""
+    """Of all settings of a device, those that its entry has.
+
+    A frame rate that an older LedFx saved stays as it is until somebody chooses another:
+    the device runs with the next lower one that LedFx draws, 60 for 62."""
+    saved = entry.config.get("refresh_rate")
+    if isinstance(saved, int) and fps_validator(saved) == settings.get("refresh_rate"):
+        settings = {**settings, "refresh_rate": saved}
     if entry.hub_id is None:
         return dict(settings)
     from_hub = HUB_SETTINGS.get(entry.type, frozenset())
