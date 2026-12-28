@@ -188,6 +188,7 @@ class StandInWled:
         self.loses_its_answer = False  # to the save
         # To GET: as it should, that it is busy, or cut in the middle.
         self.next_answers: list[Literal["good", "busy", "half"]] = []
+        self.requests: list[str] = []  # the path of each
         self.restarts = 0
         self.written: list[Form] = []
         self.changes_by_itself: dict[str, object] = {}  # with the next write
@@ -231,6 +232,7 @@ class StandInWled:
         request: web.Request,
         handler: Callable[[web.Request], Awaitable[web.StreamResponse]],
     ) -> web.StreamResponse:
+        self.requests.append(request.path)
         if not self.is_there:
             assert request.transport is not None
             request.transport.close()
@@ -257,6 +259,7 @@ class StandInWled:
                 "arch": self.chip,
                 "mac": self.mac,
                 "uptime": uptime,
+                "leds": {"count": 60, "fps": 60, "rgbw": False},
                 "u": said,
             }
         )

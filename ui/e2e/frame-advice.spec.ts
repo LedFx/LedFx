@@ -25,7 +25,7 @@ test('says why a light is slow, once the numbers have said so for a while', asyn
 	await expect(advice).toBeHidden();
 	await expect(rate).toBeHidden();
 	await expect(advice).toContainText('The Wi-Fi signal to this light is weak.', {
-		timeout: 10_000
+		timeout: 25_000
 	});
 	await expect(rate).toContainText('61 a second');
 	await expect(advice.getByRole('link', { name: 'What to do' })).toHaveAttribute(

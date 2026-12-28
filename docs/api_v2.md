@@ -1187,7 +1187,9 @@ own effect is slow; from 25 ms, LedFx draws it on a second thread and
 thread is too slow for all of them. If `late_ms_average` is high, its frames wait while LedFx
 draws other lights. `sends_frames` is false while the virtual is drawn for its
 preview only. `devices` has each WLED that the virtual has a segment on, with what
-it says of itself. That is null while the WLED has not answered or no longer does.
+it says of itself. LedFx asks each WLED for that at most every 10 seconds, however many
+listen, so it is up to 15 seconds old. It is null while the WLED has not answered or no
+longer does, and its `fps` until it was asked since LedFx sends to it.
 `sent_fps` is what LedFx really sent to it: over UDP,
 a frame that repeats the one before is left out, so a picture that is still, or
 moves in steps, has a low `sent_fps` and is no slow light.

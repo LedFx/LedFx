@@ -12,8 +12,8 @@ from ledfx.api.v2.models.live import (
     Ok,
     VirtualDiagnostics,
 )
-from ledfx.devices.wled import WLEDDevice
-from ledfx.devices.wled_reports import WledInfo, WledReport
+from ledfx.devices.wled import WLEDDevice, WledInfo
+from ledfx.devices.wled_reports import WledReport
 from ledfx.frame_times import FrameTimes
 
 if TYPE_CHECKING:
@@ -26,8 +26,9 @@ class SubscribeVirtualDiagnostics(ClientMessage):
     """Hear about once a second how fast a virtual is drawn.
 
     It is measured while someone listens, for every effect, whatever its setting
-    diag says. Nothing is sent while the virtual is not drawn: it is off, or has
-    no effect.
+    diag says. What a WLED says of itself is up to 15 seconds old: LedFx asks each at
+    most every 10 seconds, however many listen. Nothing is sent while the virtual is
+    not drawn: it is off, or has no effect.
     """
 
     type: Literal["subscribe_virtual_diagnostics"]
@@ -58,7 +59,7 @@ def subscribe_virtual_diagnostics(
         connection.send_newest(message.id, diagnostics.as_json())
 
     connection.on_close(ledfx.frame_timer.watch(message.virtual_id, send))
-    _devices(ledfx, message.virtual_id)  # asks them, for the first message
+    _devices(ledfx, message.virtual_id)  # begins to count, for the first message
     return Ok(id=message.id)
 
 
