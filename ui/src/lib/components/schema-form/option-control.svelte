@@ -38,9 +38,13 @@
 				(value === undefined && placeholder ? placeholder : m.option_control_gone())}
 		</span>
 	</Select.Trigger>
-	<Select.Content>
+	<Select.Content class="max-w-(--bits-select-content-available-width)">
 		{#each all as option, position (position)}
-			<Select.Item value={String(position)} label={option.label}>
+			<Select.Item
+				value={String(position)}
+				label={option.label}
+				class="*:[span]:last:shrink *:[span]:last:whitespace-normal"
+			>
 				<span>
 					{option.label}
 					{#if option.help}

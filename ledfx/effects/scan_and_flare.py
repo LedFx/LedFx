@@ -7,7 +7,7 @@ from pydantic import Field
 from ledfx.color import parse_color
 from ledfx.configuration.fields import CoercedFloat, CoercedInt, InForms
 from ledfx.configuration.plugin import TypedConfig
-from ledfx.effects import USUAL_FRAME_RATE, Mirror
+from ledfx.effects import STEPS_A_SECOND, Mirror
 from ledfx.effects.audio import AudioReactiveEffect, FrequencyRange
 from ledfx.effects.gradient import GradientEffect
 from ledfx.effects.scan_eye import move_eye
@@ -181,7 +181,7 @@ class ScanAndFlareAudioEffect(AudioReactiveEffect, GradientEffect):
 
         pixel_pos = int(self.scan_pos)
 
-        # add any new sparkles: one for each usual frame, while it is loud
+        # add any new sparkles: one for each step, while it is loud
         is_loud = self.power > self.config.sparkles_threshold * 2
         for earlier in range(self.whole_steps()):
             if not is_loud or len(self.sparkles) >= self.config.sparkles_max:
@@ -201,7 +201,7 @@ class ScanAndFlareAudioEffect(AudioReactiveEffect, GradientEffect):
             )
             # A light that draws fewer frames gets several at once: move them
             # apart, as if each had started in a frame of its own.
-            sparkle.age(self.now, earlier / USUAL_FRAME_RATE, self.pixel_count)
+            sparkle.age(self.now, earlier / STEPS_A_SECOND, self.pixel_count)
             self.sparkles.append(sparkle)
 
         # this is the real render pass

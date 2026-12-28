@@ -202,6 +202,14 @@ def test_a_virtual_joins_a_device_and_stops_there(lights: Lights) -> None:
     assert lights.said(after=LOOK_EVERY_S) == [("device", "strip")]
 
 
+def test_a_light_says_that_it_can_show_fewer_frames(lights: Lights) -> None:
+    """As a Twinkly does once LedFx has read it."""
+    lights.changes.watch([Resource.DEVICE])
+    lights.core.devices.get("strip").max_refresh_rate = 25
+    lights.core.events.fire_event(DeviceGeometryChangedEvent(DeviceId("strip")))
+    assert lights.said(after=LOOK_EVERY_S) == [("device", "strip")]
+
+
 def test_a_change_back_from_what_a_client_read_is_said(lights: Lights) -> None:
     """It read active: true between two looks."""
     lights.changes.watch([Resource.SCENE])

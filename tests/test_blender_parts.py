@@ -221,7 +221,7 @@ def test_a_late_frame_of_soap_as_a_part_counts_as_one_on_time(
     """A part goes by the frame rate of the Blender's light."""
     now = 1000.0
     monkeypatch.setattr(timeit, "default_timer", lambda: now)
-    monkeypatch.setattr(light(ledfx), "refresh_rate", 31)  # two smears a frame
+    monkeypatch.setattr(light(ledfx), "refresh_rate", 30)  # two smears a frame
     blender = with_plain_parts(ledfx)
     soap = part(ledfx, "soap2d")
     assert isinstance(soap, Soap2D)
@@ -238,8 +238,8 @@ def test_a_late_frame_of_soap_as_a_part_counts_as_one_on_time(
         return smear.call_count // 2  # along the rows, then the columns
 
     # The first frame does one: how long a smear takes is not known yet.
-    smears_in_ten_frames(1 / 31)
-    assert smears_in_ten_frames(1 / 31) == 20
+    smears_in_ten_frames(1 / 30)
+    assert smears_in_ten_frames(1 / 30) == 20
     assert smears_in_ten_frames(0.2) == 22  # a tenth over is still on time
 
 

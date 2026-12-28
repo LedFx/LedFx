@@ -222,6 +222,7 @@
 	"desk_switch_label": "Lighting desk",
 	"desk_switch_name": "The lighting desk has a say in “{name}”",
 	"desk_switch_paused": "The desk is paused here: it does nothing to it.",
+	"device_frame_rate": "This light can’t show that many, so LedFx sends {count} pictures a second.",
 	"device_integrations_set_up": "Set this up",
 	"device_lights_heading": "Lights on this device",
 	"device_no_lights": "None",

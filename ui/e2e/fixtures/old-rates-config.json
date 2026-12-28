@@ -1,0 +1,27 @@
+{
+	"schema_version": 5,
+	"scan_on_startup": false,
+	"sendspin_always_on": false,
+	"integrations": [],
+	"devices": [
+		{
+			"id": "dev_7h3k9m2qpx",
+			"type": "dummy",
+			"config": {
+				"name": "Shelf",
+				"pixel_count": 48,
+				"refresh_rate": 100
+			}
+		},
+		{
+			"id": "dev_2c8wzt5v0n",
+			"type": "dummy",
+			"config": {
+				"name": "Desk",
+				"pixel_count": 48,
+				"refresh_rate": 62
+			}
+		}
+	],
+	"virtuals": []
+}

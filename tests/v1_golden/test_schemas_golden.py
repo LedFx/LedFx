@@ -41,12 +41,7 @@ REFUSED: list[Step] = [
 
 
 def _digest(schema: object) -> str:
-    """The sha256 of the schema as v1 writes it, without the frame rates: they
-    depend on the machine's clock, and only they have examples."""
-    for setting in as_dict(as_dict(schema).get("properties")).values():
-        rate = as_dict(setting)
-        if "examples" in rate:
-            rate["examples"] = rate["default"] = "<fps>"
+    """The sha256 of the schema as v1 writes it."""
     return hashlib.sha256(json.dumps(schema).encode()).hexdigest()
 
 

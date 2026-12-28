@@ -6,7 +6,7 @@ from pydantic import Field
 from ledfx.color import parse_color
 from ledfx.configuration.fields import CoercedFloat, CoercedInt, InForms
 from ledfx.configuration.plugin import TypedConfig
-from ledfx.effects import Mirror
+from ledfx.effects import USUAL_FRAMES_IN_A_STEP, Mirror
 from ledfx.effects.audio import AudioReactiveEffect
 from ledfx.effects.settings import BassColor, Blur, HighsColor, MidsColor
 
@@ -99,9 +99,10 @@ class ScrollAudioEffect(AudioReactiveEffect):
             return
         # Roll the effect and apply the decay
         speed = self.config.speed
+        decay = self.config.decay**USUAL_FRAMES_IN_A_STEP
         for _ in range(self.whole_steps()):
             pixels[speed:, :] = pixels[:-speed, :]
-            pixels *= self.config.decay
+            pixels *= decay
 
             pixels[:speed] = (
                 self.lows_color * self.intensities[0]

@@ -77,7 +77,9 @@ def test_hues_saturations_and_values(
         hues = rng.uniform(-largest_hue, largest_hue, count)
     hsv = np.column_stack((hues, rng.uniform(-0.1, 1.1, count), rng.random(count)))
     effect = HSVEffect(fake_ledfx(), {"fix_hues": fix_hues})
-    effect.activate(MagicMock(effective_pixel_count=count, pixel_count=count))
+    effect.activate(
+        MagicMock(effective_pixel_count=count, pixel_count=count, frame_at=None)
+    )
     effect._assert_gradient()
     assert effect._gradient_curve is not None and effect.hsv_array is not None
     gradient = rng.uniform(0, 255, effect._gradient_curve.shape)
@@ -97,7 +99,9 @@ def test_the_top_of_a_sine_is_the_end_of_the_gradient(fix_hues: bool) -> None:
     """As a hue, 1 is 0. A sine that reached it showed the gradient's first color
     among its last ones."""
     effect = HSVEffect(fake_ledfx(), {"fix_hues": fix_hues})
-    effect.activate(MagicMock(effective_pixel_count=10001, pixel_count=10001))
+    effect.activate(
+        MagicMock(effective_pixel_count=10001, pixel_count=10001, frame_at=None)
+    )
     around_the_top = np.linspace(0.249, 0.251, 10001)
     ours, plain = around_the_top.copy(), around_the_top.copy()
     effect.array_sin(ours)
@@ -129,7 +133,9 @@ def frames_of(
     core = fake_ledfx()
     core.audio_service = MagicMock()
     effect = effect_type(core, {"fix_hues": fix_hues})
-    effect.activate(MagicMock(effective_pixel_count=16384, pixel_count=16384))
+    effect.activate(
+        MagicMock(effective_pixel_count=16384, pixel_count=16384, frame_at=None)
+    )
     frames = []
     for frame in range(60):
         clock.return_value += 1 / 30

@@ -36,6 +36,7 @@ from numpy.typing import NDArray
 from pydantic import Field, TypeAdapter, ValidationError
 from typing_extensions import override
 
+from ledfx.beat import FRAME_RATES
 from ledfx.configuration.fields import (
     RUNTIME_CONTEXT,
     X_REQUIRED,
@@ -118,7 +119,6 @@ from ledfx.names import (
 from ledfx.preview import PreviewKind
 from ledfx.trouble import NO_ANSWER, Contact, Trouble
 from ledfx.utils import (
-    AVAILABLE_FPS,
     WLED,
     BaseRegistry,
     RegistryLoader,
@@ -233,9 +233,18 @@ UNIVERSE_CHANNELS = InForms(
 )
 FRAMES_PER_SECOND = InForms(
     title="Frames per second",
-    help="How often LedFx sends new colors. More looks smoother; take fewer if the "
-    "device can't keep up.",
+    help="How many pictures a second LedFx sends, at most. More looks smoother. Take "
+    "fewer if the light can't keep up.",
+    choice_help={
+        "120": "For effects that move by themselves. LedFx hears the music 60 times a "
+        "second."
+    },
     advanced=True,
+)
+RATE_DESCRIPTION = (
+    "How many frames a second the device gets, at most: "
+    f"{', '.join(map(str, FRAME_RATES[:-1]))} or {FRAME_RATES[-1]}. Any other number "
+    "becomes the next lower one of these, or the lowest"
 )
 
 
@@ -321,11 +330,7 @@ class Device(BaseRegistry, Generic[OutputT]):
             0, description="Number of pixels from the perceived center of the device"
         )
         refresh_rate: Annotated[Fps, FRAMES_PER_SECOND] = Field(
-            next(
-                (f for f in AVAILABLE_FPS if f >= 60),
-                list(AVAILABLE_FPS)[-1],
-            ),
-            description="Target rate that pixels are sent to the device",
+            60, description=RATE_DESCRIPTION
         )
 
         def multicast_universes(self) -> frozenset[int]:
@@ -1235,6 +1240,8 @@ class Device(BaseRegistry, Generic[OutputT]):
 
     @property
     def max_refresh_rate(self):
+        """How many frames a second it can get. What a light says needn't be a rate
+        that LedFx draws (frames_drawn)."""
         return self.config.refresh_rate
 
     @property

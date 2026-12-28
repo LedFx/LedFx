@@ -21,6 +21,13 @@ describe('adviceFor', () => {
 		expect(adviceFor({ ...slow, fps: 20, targetFps: 20 })).toBeUndefined();
 	});
 
+	test('nothing when a light at 120 gets the 60 that are due, as its effect only listens', () => {
+		const listens = { ...rate, fps: 60, drawMs: 5, lateMs: 3 };
+		expect(adviceFor({ ...listens, targetFps: 60 })).toBeUndefined();
+		// One that moves by itself is to have 120.
+		expect(adviceFor({ ...listens, targetFps: 120 })).toBe('effect');
+	});
+
 	test('or as something else keeps LedFx from it', () => {
 		const late = { ...rate, fps: 27, drawMs: 0.2, lateMs: 20 };
 		expect(adviceFor(late)).toBe('others');

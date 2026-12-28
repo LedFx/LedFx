@@ -178,6 +178,7 @@ class DeviceJson(TypedDict):
     pixel_count: NotRequired[int]
     rows: NotRequired[int | None]
     columns: NotRequired[int | None]
+    frame_rate: NotRequired[int]
     virtual_ids: NotRequired[list[str]]
     active_virtual_ids: NotRequired[list[str]]
     own_virtual_id: NotRequired[str | None]
@@ -245,6 +246,7 @@ async def test_a_device(v2_client: Client) -> None:
         "pixel_count": 10,
         "rows": None,
         "columns": None,
+        "frame_rate": 60,
         # Once, though it has two segments there.
         "virtual_ids": [DESK_LIGHT, SHELF],
         "active_virtual_ids": [DESK_LIGHT],
@@ -253,6 +255,16 @@ async def test_a_device(v2_client: Client) -> None:
         "secrets_set": [],
     }
     assert config["name"] == "Desk"
+
+
+async def test_a_light_that_can_show_fewer_frames_than_are_set(
+    v2_client: Client,
+) -> None:
+    limit = patch.object(DummyDevice, "max_refresh_rate", PropertyMock(return_value=25))
+    with limit:
+        device = await get(v2_client, DESK)
+    assert as_dict(device["config"])["refresh_rate"] == 60
+    assert device["frame_rate"] == 24
 
 
 @pytest.mark.parametrize(

@@ -22,7 +22,6 @@ from ledfx.configuration.fields import (
     OneOf,
     RequiredWhen,
     coerce,
-    fps_validator,
 )
 from ledfx.configuration.models import LedFxModel, validate_dict
 from ledfx.effect_builder.parameters import Choice, Choices
@@ -91,11 +90,28 @@ def test_a_setting_that_another_makes_necessary_can_be_empty_otherwise() -> None
     assert street[X_REQUIRED_WHEN] == {"by": "post"}
 
 
-def test_fps_clamps_up_to_available_rate() -> None:
-    assert Sample(fps=1).fps == fps_validator(1)
-    assert fps_validator(10**6) == list(AVAILABLE_FPS)[-1]
+RATES = (10, 12, 15, 20, 24, 30, 40, 60, 120)
+
+
+def test_a_frame_rate_is_one_that_ledfx_draws_and_never_more_than_asked() -> None:
+    for asked in range(1, 1001):
+        rate = Sample(fps=asked).fps
+        assert rate in RATES
+        assert rate <= max(asked, 10)
+        assert not any(rate < other <= asked for other in RATES)
+
+
+@pytest.mark.parametrize("no_rate", ["60", 60.0, None])
+def test_a_frame_rate_is_a_whole_number(no_rate: object) -> None:
     with pytest.raises(ValidationError):
-        Sample(fps="60")
+        Sample.model_validate({"fps": no_rate})
+
+
+def test_a_device_type_from_elsewhere_finds_a_default_rate() -> None:
+    """As those for LedFx 2 do, which took the list from ledfx.utils."""
+    assert next(fps for fps in AVAILABLE_FPS if fps >= 60) == 60
+    assert next(fps for fps in AVAILABLE_FPS if fps >= 25) == 30
+    assert list(AVAILABLE_FPS.keys())[-1] == 120
 
 
 def test_ipv4() -> None:

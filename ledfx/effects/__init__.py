@@ -19,6 +19,7 @@ from numpy.typing import NDArray
 from pydantic import Field, ValidationError
 from typing_extensions import override
 
+from ledfx.beat import BEATS_A_SECOND
 from ledfx.color import LEDFX_COLORS, hsv_to_rgb, parse_color
 from ledfx.configuration.fields import (
     PLAIN_COLORS_ONLY,
@@ -238,9 +239,17 @@ def smooth(x, sigma):
     return y
 
 
-# How often a second an effect draws at the default settings of a light. What an
-# effect does in each frame it does this often a second, at any frame rate.
+# How often a second an effect does what it does in each frame, at any frame rate. It is
+# no rate of a light: the speeds of the effects were made for it, when lights drew 62
+# frames a second.
 USUAL_FRAME_RATE = 62
+
+# How often a second an effect takes a step that it can only take whole
+# (Effect.whole_steps): as often as most lights are drawn, or a frame would now and then
+# take two, which shows as a jump. A step is a little longer than a usual frame:
+# what it does for so many of them keeps its speed.
+STEPS_A_SECOND = BEATS_A_SECOND
+USUAL_FRAMES_IN_A_STEP = USUAL_FRAME_RATE / STEPS_A_SECOND
 
 # The longest time that one frame moves an effect on: two frames of the slowest
 # light. After a pause an effect goes on, and does not catch up.
@@ -456,8 +465,11 @@ class Effect(BaseRegistry):
         self.lock = threading.Lock()
         self.logsec = LogSecHelper(self)
         self.passed = 0.0
-        # Half a step ahead: a usual frame that is a little early still does one.
-        self._steps_due = 0.5
+        # At 60 and at 120 frames a second a quarter or three quarters of a step are then
+        # over after each: a frame a few ms early or late does as many as the others.
+        self._steps_due = 0.25
+        # When the frame of the last whole steps was due.
+        self._stepped_at: float | None = None
         self._last_frame_time = timeit.default_timer()
         self.now = self._last_frame_time
         self.background_mode = "additive"
@@ -477,6 +489,7 @@ class Effect(BaseRegistry):
         with self.lock:
             self._virtual = virtual
             self._last_frame_time = timeit.default_timer()
+            self._stepped_at = None
             self.pixels = np.zeros((virtual.effective_pixel_count, 3))
             # Iterate all the base classes and check to see if the base
             # class has an on_activate method. If so, call it
@@ -654,12 +667,20 @@ class Effect(BaseRegistry):
 
     def whole_steps(self, at_most: float = math.inf) -> int:
         """How many steps an effect does in this frame that can only do whole ones,
-        such as a simulation tuned per frame. What is over counts in the next
-        frame. Call it once a frame.
+        such as a simulation tuned per frame: STEPS_A_SECOND, each for
+        USUAL_FRAMES_IN_A_STEP. What is over counts in the next frame. Call it once a
+        frame.
 
         at_most is how many steps the time since the last frame counts for at
         most, for an effect whose steps are too dear to make up for all of it."""
-        self._steps_due += min(self.steps_passed, at_most)
+        frame_at = None if self._virtual is None else self._virtual.frame_at
+        last, self._stepped_at = self._stepped_at, frame_at
+        passed = self.passed
+        if frame_at is not None and last is not None:
+            # By the time at which it is drawn, a frame that is a little early or late
+            # would now and then do one step less or more than the others.
+            passed = min(frame_at - last, LONGEST_STEP_SECONDS)
+        self._steps_due += min(passed * STEPS_A_SECOND, at_most)
         whole = int(self._steps_due)
         self._steps_due -= whole
         return whole

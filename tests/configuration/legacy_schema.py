@@ -15,8 +15,8 @@ from pydantic.json_schema import JsonSchemaValue
 
 SNAPSHOT = os.path.join(os.path.dirname(__file__), "snapshots", "legacy_schema.json")
 
-# Values that depend on the machine (clock resolution, sound cards, serial
-# ports, created virtuals) are replaced by placeholders before comparing.
+# Values that depend on the machine (sound cards, serial ports,
+# created virtuals) are replaced by placeholders before comparing.
 _MACHINE_DEPENDENT_KEYS = ("com_port",)
 
 
@@ -47,9 +47,7 @@ def render_legacy_schema() -> JsonSchemaValue:
 
 def _normalise_property(name: str, prop: dict[str, object]) -> None:
     placeholder = None
-    if prop.get("type") == "int" and "enum" in prop:
-        placeholder = "<fps>"
-    elif isinstance(prop.get("enum"), dict):
+    if isinstance(prop.get("enum"), dict):
         placeholder = "<audio_devices>"
     elif "names" in prop:
         placeholder = "<virtuals>"

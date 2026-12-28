@@ -217,7 +217,13 @@ const textShape = (examples: string[]): Shape =>
 		? { kind: 'text', suggestions: [], example: examples[0] }
 		: { kind: 'text', suggestions: examples };
 
-function numberShape({ type, minimum, maximum }: Json): Shape {
+function numberShape(property: Json): Shape {
+	const { type, minimum, maximum } = property;
+	// LedFx takes other numbers too, and makes one of these of them.
+	const suggested = asList(property.examples).filter((each) => typeof each === 'number');
+	if (suggested.length > 1) {
+		return { kind: 'choice', options: suggested, ...wordsOf(property) };
+	}
 	const integer = type === 'integer';
 	const min = asNumber(minimum);
 	const max = asNumber(maximum);

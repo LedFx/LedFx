@@ -15,7 +15,7 @@
         "config": {
           "name": "Kitchen",
           "center_offset": 0,
-          "refresh_rate": 62,
+          "refresh_rate": 60,
           "ip_address": "kitchen.test",
           "sync_mode": "DDP",
           "timeout": 1,
@@ -30,7 +30,7 @@
         "config": {
           "name": "Porch",
           "center_offset": 0,
-          "refresh_rate": 62,
+          "refresh_rate": 60,
           "ip_address": "porch.test",
           "sync_mode": "DDP",
           "timeout": 1,
