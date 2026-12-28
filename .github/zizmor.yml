@@ -1,10 +1,7 @@
 # zizmor configuration for LedFx workflows.
 #
-# The lint gate runs zizmor with --min-severity high --persona=auditor:
-# findings below `high` are advisory, not gate failures.
-#
-# Scope notes:
-# - superfluous-actions: advisory action simplifications are not the lint gate.
+# Any finding fails the lint gate. An exception is one rule for one file, with
+# its reason:
 # - dangerous-triggers/lint-notify.yml: that workflow is the reviewed, safe
 #   shape of workflow_run — the default-branch version always executes, it
 #   never checks out or executes PR code, and PR-controlled values only ever
@@ -16,14 +13,23 @@
 # - dangerous-triggers/copy.yml: pull_request_target that checks out main and runs
 #   nothing of the pull request. An action moves its merged commit with git. An
 #   Actions policy allows the event for this file alone.
+# - dangerous-triggers/hide-malware-comments.yml, take-an-issue.yml: they check
+#   out only the default branch. Nothing of a comment stands in a `run:`; the
+#   scripts read it from the event's file and hand it to no shell. The run's
+#   token may write only issues and pull requests in the first, and only read in
+#   the second, which then makes one of LedFx Helper to write to issues.
+# - dangerous-triggers/unanswered-questions.yml: it checks out nothing. The
+#   comment only decides, in an `if:`, whether two labels are taken off, with a
+#   token of LedFx Helper that may write only issues.
 rules:
-  superfluous-actions:
-    disable: true
   dangerous-triggers:
     ignore:
-      - runner-retry.yml
-      - lint-notify.yml
       - copy.yml
+      - hide-malware-comments.yml
+      - lint-notify.yml
+      - runner-retry.yml
+      - take-an-issue.yml
+      - unanswered-questions.yml
   secrets-outside-env:
     # Deliberate, not an oversight:
     # - ci.yml (docker-publish / docker-edge): they publish edge after every

@@ -72,21 +72,21 @@ repos:
         entry: python tools/update_scalar.py --sync
         pass_filenames: false
         files: ^ledfx/api/v2/docs/(SCALAR_VERSION|docs\.html)$
-  # GitHub Actions security audit. Config in .github/zizmor.yml; the gate
-  # is --min-severity high (informational findings stay advisory).
+  # Security audit of the workflows, and of every other file that zizmor reads.
+  # Any finding fails, and so does a file that it can't read; exceptions are in
+  # .github/zizmor.yml. With a token in ZIZMOR_GITHUB_TOKEN, as in CI, it also
+  # asks GitHub whether an action has a known fault.
   # prek provisions zizmor itself (language: python), so no system tooling.
   # rev is the zizmor version: one bump moves hook rev and binary together.
   - repo: https://github.com/zizmorcore/zizmor-pre-commit
-    rev: v1.30.1
+    rev: v1.33.1
     hooks:
       - id: zizmor
         args:
           - --no-progress
+          - --strict-collection
           - --config
           - .github/zizmor.yml
-          - --min-severity
-          - high
-          - .github/workflows/
   # Workflow syntax, expressions, job graph and inline shell. A PR that only
   # changes workflows (other than ci.yml) runs lint alone, so this is its check.
   # actionlint and shellcheck run from the locked dev group (uv.lock, bumped by

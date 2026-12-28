@@ -103,4 +103,4 @@ What is published in which order, what becomes "latest" and how to retry is in [
 - PyPI has the version, and both registries have its image for AMD64 and ARM64.
 - The page in the packaged LedFx shows the version.
 
-If a job failed, rerun the failed jobs of the same tag run, so that they use the tested files. Never move a tag to other code.
+If a job failed, rerun the failed jobs of the same tag run, so that they use the tested files. Never move a tag to other code. If Lint (prek) names a fault in an action, a rerun doesn't help: see [Release publication and Discord recovery](release_automation.md#publication-and-retries).

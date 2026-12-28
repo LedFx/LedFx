@@ -188,7 +188,7 @@ out as well:
 | --- | --- |
 | [Merge queue](developer.md#the-merge-queue) | Lint, OpenAPI spec, the web UI's tests, Home Assistant's, tests on Ubuntu (Python 3.11 and 3.15) and Windows (3.14), and a Docker build that publishes nothing |
 | Merge to main | Docker, which publishes `edge`. The queue's other jobs run too if the queue hasn't tested that very commit |
-| Once a night, if main has changed | Lint, all macOS jobs, tests on Ubuntu (3.12 as a candidate, 3.13 as a final release, and 3.14) and Windows (3.11 and 3.15), the web UI's browser tests in Firefox and WebKit (Safari's engine), the Windows build, the Python package and the install script |
+| Once a night, if main has changed, and on Sundays in any case | Lint, all macOS jobs, tests on Ubuntu (3.12 as a candidate, 3.13 as a final release, and 3.14) and Windows (3.11 and 3.15), the web UI's browser tests in Firefox and WebKit (Safari's engine), the Windows build, the Python package and the install script |
 | Tag, manual run, release PR marked ready | Everything |
 
 A release branch has the same for its pull requests and its merge queue, but no nightly run and no `edge`.
@@ -316,6 +316,20 @@ PyPI and the registries have no transaction in common: a failed run can leave fi
 or a published package, and the rerun goes on from what it finds. Once the GitHub release is public,
 a rerun only verifies. If it finds other content under a version that is out, look for the cause.
 Don't move the tag or replace a published file.
+
+A rerun doesn't help when zizmor, in the job Lint (prek), names a fault in an action that became
+known after the tag: the tag keeps the old action. That version stays unpublished. Update the
+action on main in a pull request titled `fix(deps): ...`. Then:
+
+- **A version from main:** release the next one, which release-please proposes.
+- **A candidate:** [copy the update](#copy-fixes-to-it) to its branch by hand, as it changes a
+  workflow, and [make the next candidate](#make-the-candidate), such as `3.0.0rc2` after `3.0.0rc1`.
+- **A final version or a patch from a branch such as `release/3.0`:** copy the update there in the
+  same way, and release the next patch, which release-please proposes for that branch.
+
+The notes of the next version begin at the tag of the unpublished one. So, as the last step before
+you merge its release PR, copy the notes from the unpublished draft into the PR's description,
+between its two lines `---`. For a candidate you write the notes yourself.
 
 Publications of several tags wait for each other. A version `vMAJOR.MINOR.PATCH` becomes "latest"
 at GitHub and Docker only when no newer stable release exists, not even as a draft. So `v2.2.2`
