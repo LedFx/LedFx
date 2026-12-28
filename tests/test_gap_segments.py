@@ -8,6 +8,7 @@ import numpy as np
 import pytest
 
 from ledfx.api.virtual import VirtualEndpoint
+from ledfx.beat import frames_drawn
 from ledfx.configuration.fields import VirtualId
 from ledfx.configuration.models import Segment
 from ledfx.errors import Invalid
@@ -58,7 +59,7 @@ def test_a_gap_takes_pixels_and_lights_nothing(
     strip = ledfx.devices.get("strip")
     on_the_strip = strip.assemble_frame()[:10, 0]
     assert list(on_the_strip) == [0, 1, 2, 3, 4, 19, 18, 17, 16, 15]
-    assert sign.refresh_rate == strip.max_refresh_rate
+    assert sign.refresh_rate == frames_drawn(strip.max_refresh_rate)
 
 
 def test_no_other_id_is_a_gap(ledfx: MagicMock) -> None:

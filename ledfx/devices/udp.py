@@ -6,6 +6,7 @@ from ledfx_senders import UDPRealtimeSender
 from pydantic import Field
 from typing_extensions import override
 
+from ledfx.beat import frames_drawn
 from ledfx.configuration.fields import X_REQUIRED, InForms, OneOf, OutputSetting
 from ledfx.configuration.plugin import TypedConfig
 from ledfx.devices import LED_COUNT, NetworkedDevice
@@ -176,7 +177,8 @@ def check_udp_realtime_config(config: UDPRealtimeDevice.Config) -> None:
 def keepalive_interval(config: UDPRealtimeDevice.Config) -> float:
     """Seconds between repeats of an unchanged frame, so the device does
     not time out and fall back to its own effects."""
-    return ((config.timeout * config.refresh_rate - 1) // 2) / config.refresh_rate
+    frames_a_second = frames_drawn(config.refresh_rate)
+    return ((config.timeout * frames_a_second - 1) // 2) / frames_a_second
 
 
 def udp_realtime_sender(

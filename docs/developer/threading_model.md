@@ -176,7 +176,10 @@ and with many lights that costs more than the drawing.
   (`_Lane.due_sooner`). Of two threads only one waits for the time; the other waits
   for work. Windows would end the wait at its next clock tick, up to 15.6 ms late, so
   there it is one for a finer timer and an event (`ledfx/timed_condition.py`).
-- **A late frame is drawn once**, not made up for. When there is more to
+- **A light keeps its frame rate** although each wait ends a little late: a
+  virtual's next frame counts from when the last one was due, not from when it began.
+- **A late frame is drawn once**, not made up for: of the time that a frame began
+  late, at most 1 ms comes off the pause before the next. When there is more to
   draw than the computer can, all lights slow down together. After 10 s
   without any time to spare, LedFx logs a warning, at most every 10 minutes.
 - **One slow light doesn't slow down the others.** What takes 25 ms or

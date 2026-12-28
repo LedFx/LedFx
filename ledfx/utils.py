@@ -20,7 +20,6 @@ from abc import ABC
 from collections import deque
 from collections.abc import Mapping
 from contextlib import suppress
-from functools import lru_cache
 from http.client import HTTPException, IncompleteRead
 from importlib import metadata
 from platform import (
@@ -105,25 +104,6 @@ def calc_available_fps():
 
 
 AVAILABLE_FPS = calc_available_fps()
-
-
-@lru_cache(maxsize=32)
-def fps_to_sleep_interval(fps):
-    """
-    Converts frames per second (fps) to a sleep interval in seconds.
-
-    Args:
-            fps (float): The desired frames per second.
-
-    Returns:
-            float: The sleep interval in seconds.
-    """
-    sleep_res = time.get_clock_info(clock_source).resolution
-    sleep_ticks = next(
-        (t for f, t in AVAILABLE_FPS.items() if f >= fps),
-        list(AVAILABLE_FPS.values())[-1],
-    )
-    return max(0.001, sleep_res * (sleep_ticks - 1))
 
 
 def _outbound_ip() -> str:

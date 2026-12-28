@@ -15,6 +15,7 @@ from pydantic import Field
 from pydantic.json_schema import JsonDict
 from typing_extensions import override
 
+from ledfx.beat import frames_drawn
 from ledfx.configuration.fields import (
     X_LEGACY,
     X_OMIT_DEFAULT,
@@ -990,7 +991,7 @@ class LifxDevice(NetworkedDevice[LifxOutput]):
         if priority_virtual:
             rate = priority_virtual.refresh_rate
         else:
-            rate = self.max_refresh_rate
+            rate = frames_drawn(self.max_refresh_rate)
 
         # Only cap single bulbs to prevent strobing
         if self.running_type == "light":

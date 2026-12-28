@@ -10,6 +10,7 @@ from ledfx.api.v2.core.live_connection import Connection
 from ledfx.api.v2.models.ids import DeviceIdParam, DraftIdParam, VirtualIdParam
 from ledfx.api.v2.models.live import BinaryMessage, ClientMessage, Ok
 from ledfx.api.v2.models.plugins import PartName
+from ledfx.beat import frames_drawn
 from ledfx.effect_builder.screen import SCREEN_FPS
 from ledfx.preview import (
     MAX_FPS,
@@ -138,7 +139,8 @@ def subscribe_device_preview(
     stream = PreviewStream(
         PreviewKind.DEVICE, message.device_id, message.max_pixels, message.fps
     )
-    answer = _send_frames(message, stream, device.max_refresh_rate, connection, ledfx)
+    light_fps = frames_drawn(device.max_refresh_rate)
+    answer = _send_frames(message, stream, light_fps, connection, ledfx)
     shown = device.shown_frame()
     if shown is not None:
         rows = ledfx.preview_sampler.rows_of_device(device.id)

@@ -23,6 +23,7 @@ from numpy.typing import NDArray
 from pydantic import ValidationError
 
 from ledfx import now_playing_references
+from ledfx.beat import FRAME_RATES, frames_drawn
 from ledfx.color import (
     RGB,
     Gradient,
@@ -124,7 +125,6 @@ from ledfx.utils import (
     GAP,
     START_AFTER_END,
     Teleplot,
-    fps_to_sleep_interval,
     get_icon_name,
     pixel_range_problem,
 )
@@ -151,6 +151,11 @@ LOOK_AT_FRAMES_S = 0.02
 # How long the drawing thread waits before it tries a frame again whose
 # virtual's lock the loop holds: it never waits for the lock.
 LOCK_RETRY_S = 0.001
+# A frame that begins late takes at most this much off the pause before the next, so
+# that a light keeps its frame rate although each wait ends a little late. Making up
+# for more would give lights that wait for each other unequal shares, and devices
+# two frames at once.
+MADE_UP_AT_MOST_S = 0.001
 # How long after its time the last frame of a transition may come.
 LAST_FRAME_WITHIN_S = 0.25
 
@@ -464,6 +469,12 @@ class Virtual:
     _last_render_error = float("-inf")
     # Its frames on the drawing thread, made at the first activate.
     _frames: Drawn | None = None
+    # When its next frame is due (time.perf_counter). Only draw_frame uses it.
+    _frame_due = float("-inf")
+    # When the frame that is drawn now was due, or MADE_UP_AT_MOST_S before it began if
+    # that is later. From one to the next is the time that the frame rate gives, unless
+    # one was missed or late. None before the first.
+    frame_at: float | None = None
     # Frames in a row that raised (_frame_failed).
     _failed_frames = 0
     # The last frame that was shown. Not a copy: nothing writes to it any more,
@@ -1719,11 +1730,13 @@ class Virtual:
         switching = self._switching
         if switching is not None and switching.is_drawn and not switching.on:
             # Dark: the loop stops it, and need not wait for one more frame.
-            return fps_to_sleep_interval(self.refresh_rate)
+            return self._between_two_frames()
         start_time = time.perf_counter()
         lock = self.lock
         if not lock.acquire(blocking=False):
             return LOCK_RETRY_S
+        frame_at = max(min(start_time, self._frame_due), start_time - MADE_UP_AT_MOST_S)
+        self.frame_at = frame_at
         try:
             switching = self._switching
             if switching is not None:
@@ -1784,9 +1797,15 @@ class Virtual:
             if self.lock is not lock:
                 call_on_loop(self._ledfx.loop, self._left_frame_ended, lock)
 
-        # adjust for the frame assemble time, min allowed sleep 1 ms
-        run_time = time.perf_counter() - start_time
-        return max(0.001, fps_to_sleep_interval(self.refresh_rate) - run_time)
+        # The least pause is 1 ms.
+        now = time.perf_counter()
+        due_in = max(0.001, frame_at + self._between_two_frames() - now)
+        self._frame_due = now + due_in
+        return due_in
+
+    def _between_two_frames(self) -> float:
+        """In seconds. Without a device it has no rate, and nothing draws."""
+        return 1 / (self.refresh_rate or FRAME_RATES[-1])
 
     def _has_something_to_draw(self) -> bool:
         """Whether a frame can be drawn now. The caller holds self.lock."""
@@ -2392,9 +2411,11 @@ class Virtual:
 
     @cached_property
     def refresh_rate(self):
+        """The frames a second that are drawn: as many as its slowest device takes, or
+        fewer (ledfx/beat.py)."""
         if not self._devices:
             return False
-        return min(device.max_refresh_rate for device in self._devices)
+        return frames_drawn(min(device.max_refresh_rate for device in self._devices))
 
     @property
     def led_count(self) -> int:

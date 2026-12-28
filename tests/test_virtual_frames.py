@@ -17,7 +17,6 @@ from ledfx.configuration.fields import VirtualId
 from ledfx.drawing import Drawing
 from ledfx.effects import EffectRegistry
 from ledfx.effects.temporal import TemporalEffect
-from ledfx.utils import fps_to_sleep_interval
 from ledfx.virtuals import FAILED_FRAMES_BEFORE_DARK, LOCK_RETRY_S, Virtual
 from tests.test_clone_lifecycle import capture
 from tests.test_utilities.fake_ledfx import fake_ledfx
@@ -223,7 +222,23 @@ def test_the_time_a_frame_takes_comes_off_the_pause(
     pause = virtual.draw_frame()
 
     assert pause is not None
-    assert pause <= max(0.001, fps_to_sleep_interval(virtual.refresh_rate) - 0.009)
+    assert pause <= 1 / virtual.refresh_rate - 0.009
+
+
+@pytest.mark.parametrize(
+    ("set_to", "drawn"), [(125, 120), (62, 60), (50, 40), (30, 30), (10, 10), (5, 5)]
+)
+def test_a_light_is_drawn_at_one_of_the_rates(
+    core: MagicMock, set_to: int, drawn: int
+) -> None:
+    virtual, device = red_light(core)
+    device.max_refresh_rate = set_to
+    virtual.invalidate_cached_props()
+
+    assert virtual.refresh_rate == drawn
+    pause = virtual.draw_frame()
+    assert pause is not None
+    assert pause <= 1 / drawn
 
 
 def test_many_lights_are_drawn_on_two_threads_at_most() -> None:

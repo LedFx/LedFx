@@ -208,8 +208,8 @@ async def test_the_answer_says_no_more_than_the_light_is_drawn_at(
     assert answers == {
         ("subscribe_virtual_preview", 125): 120,
         ("subscribe_device_preview", 125): 120,
-        ("subscribe_virtual_preview", 62): 62,
-        ("subscribe_device_preview", 62): 62,
+        ("subscribe_virtual_preview", 62): 60,
+        ("subscribe_device_preview", 62): 60,
     }
 
 

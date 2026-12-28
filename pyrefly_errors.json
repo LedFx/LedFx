@@ -7577,11 +7577,6 @@
     },
     {
       "path": "ledfx/utils.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`fps_to_sleep_interval` is missing an annotation for parameter `fps`"
-    },
-    {
-      "path": "ledfx/utils.py",
       "name": "bad-argument-type",
       "concise_description": "Argument `str` is not assignable to parameter `name` with type `Literal['monotonic', 'perf_counter', 'process_time', 'thread_time', 'time']` in function `time.get_clock_info`"
     },
