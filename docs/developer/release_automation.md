@@ -295,6 +295,10 @@ action on main in a pull request titled `fix(deps): ...`. Then:
 - **A final version or a patch from a branch such as `release/3.0`:** copy the update there, and
   release the next patch, which release-please proposes for that branch.
 
+The notes of the next version begin at the tag of the unpublished one. So, as the last step before
+you merge its release PR, copy the notes from the unpublished draft into the PR's description,
+between its two lines `---`. For a candidate you write the notes yourself.
+
 Publications of several tags wait for each other. A version `vMAJOR.MINOR.PATCH` becomes "latest"
 at GitHub and Docker only when no newer stable release exists, not even as a draft. So `v2.2.2`
 stays without "latest" once `v3.0.0` has a draft, and still gets its downloads and Docker tags. An
