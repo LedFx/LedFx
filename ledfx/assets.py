@@ -183,7 +183,7 @@ class AssetWork:
 
     def __init__(self) -> None:
         self._threads = ThreadPoolExecutor(
-            max_workers=self.THREADS, thread_name_prefix="pictures"
+            max_workers=self.THREADS, thread_name_prefix="Pictures"
         )
         # Hold it for work that takes _metadata_cache_lock (a list, a delete):
         # the others wait here, and not in a thread.

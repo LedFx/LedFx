@@ -376,6 +376,7 @@ def main():
         def setup_tray(icon: pystray.Icon) -> None:
             nonlocal exit_code, setup_thread
             setup_thread = threading.current_thread()
+            setup_thread.name = "Main loop"  # the tray needs the main thread
             exit_code = entry_point(icon)
 
         icon.run(setup=setup_tray)

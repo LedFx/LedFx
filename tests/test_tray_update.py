@@ -127,7 +127,7 @@ async def choose(tray: TrayUpdate) -> None:
 
 
 def questions() -> list[threading.Thread]:
-    return [each for each in threading.enumerate() if each.name == "update question"]
+    return [each for each in threading.enumerate() if each.name == "Update question"]
 
 
 async def no_more_questions() -> None:

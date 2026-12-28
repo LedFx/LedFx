@@ -163,13 +163,13 @@ async def install_update(
                 lambda percent: call_on_loop(ledfx.loop, tell_percent, percent),
                 given_up,
             ),
-            "update download",
+            "Update download",
         )
         # Without an await before it, so that nobody can cancel from here on.
         tell(InstallStep("checking"))
         ready = await on_a_daemon_thread(
             partial(_make_ready, package, downloaded, tell_from_thread, given_up),
-            "update install",
+            "Update install",
         )
     finally:
         given_up.set()

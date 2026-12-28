@@ -740,7 +740,7 @@ class SMTCNowPlayingProvider:
 
         try:
             return await asyncio.wait_for(
-                on_a_daemon_thread(read_and_tell, "SMTC"), timeout
+                on_a_daemon_thread(read_and_tell, f"Now playing: {app_id}"), timeout
             )
         except TimeoutError:
             self._slow_reads[app_id] = ended

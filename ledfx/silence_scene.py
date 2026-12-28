@@ -54,7 +54,7 @@ HOLDS_AFTER_SECONDS = 1.0
 # it. One thread for the whole process, so that nothing overtakes a write that was
 # given up: not its delete, and not the read of a LedFx that restarted in place.
 _JOURNAL_THREAD = ThreadPoolExecutor(
-    max_workers=1, thread_name_prefix="silence-journal"
+    max_workers=1, thread_name_prefix="Silence journal"
 )
 # How long a start waits for the disk before it goes on without the journal.
 READ_WITHIN_SECONDS = 10.0

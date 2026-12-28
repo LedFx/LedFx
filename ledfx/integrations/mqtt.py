@@ -4,6 +4,7 @@ import logging
 import os
 import socket
 import ssl
+import threading
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Annotated, NamedTuple, Protocol
@@ -416,6 +417,7 @@ class MqttClient:
             if not this_start.is_current():
                 return None
         client = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2)
+        client.on_pre_connect = _name_the_thread
         client.on_connect = self.on_connect
         client.on_connect_fail = self.on_connect_fail
         client.on_disconnect = self.on_disconnect
@@ -605,7 +607,12 @@ def _start_stopping(
         except Exception:  # it counts as stopped all the same
             _LOGGER.exception("The MQTT client did not stop cleanly")
 
-    return start_on_a_daemon_thread(loop, stop, "mqtt-stop")
+    return start_on_a_daemon_thread(loop, stop, "MQTT stop")
+
+
+def _name_the_thread(client: mqtt.Client, _userdata: object) -> None:
+    """paho network thread, which paho starts: before each attempt to connect."""
+    threading.current_thread().name = f"MQTT: {client.host}"
 
 
 def _hang_up(client: mqtt.Client, userdata: object, sock: "SocketLike") -> None:

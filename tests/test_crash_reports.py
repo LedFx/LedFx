@@ -257,8 +257,14 @@ def test_no_text_is_in_a_report(sent: list[Envelope]) -> None:
     sentry_sdk.capture_exception(ValueError("Anna 8"))
     _LOGGER.error("Anna 9")
     _LOGGER.error("Anna 10 %s", "Anna 11", stack_info=True)
+    sender = threading.Thread(
+        name="Sender: Anna 12",
+        target=lambda: _LOGGER.error("Anna 13", stack_info=True),
+    )
+    sender.start()
+    sender.join()
 
-    assert len(reports(sent)) == 4
+    assert len(reports(sent)) == 5
     text = json.dumps(reports(sent))
     for kind in ("RuntimeError", "OSError", "ExceptionGroup", "KeyError", "ValueError"):
         assert f'"type": "{kind}"' in text

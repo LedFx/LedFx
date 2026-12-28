@@ -1,6 +1,7 @@
 """A PortAudio whose devices a test plugs in and out. For one that only has to
 import, see fake_sounddevice.py."""
 
+import threading
 from collections.abc import Callable
 from typing import ClassVar
 from unittest.mock import MagicMock
@@ -131,6 +132,10 @@ def portaudio(monkeypatch: pytest.MonkeyPatch) -> FakePortAudio:
         audio_devices, "_portaudio_devices", audio_module._list_portaudio_devices()
     )
     no_stream_is_open(monkeypatch)
+    # LedFx names the thread that brings the first block. PortAudio has one of its
+    # own, but here it is often the test's, which gets its name back at the end.
+    this_thread = threading.current_thread()
+    monkeypatch.setattr(this_thread, "name", this_thread.name)
     return fake
 
 

@@ -293,7 +293,12 @@ class AudioService:
         with the error if it failed, but not once LedFx is stopping."""
         source = self._finished_source()
         if source is None:
-            off_the_loop(self._core.loop, self._refresh_without_a_source, on_done)
+            off_the_loop(
+                self._core.loop,
+                self._refresh_without_a_source,
+                on_done,
+                name="Audio devices",
+            )
             return
         source.handle_device_list_change_in_turn(on_done)
 

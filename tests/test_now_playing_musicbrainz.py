@@ -231,7 +231,7 @@ async def test_a_look_up_that_hangs_does_not_hold_the_next_release(
     finally:
         may_go_on.set()
         for thread in threading.enumerate():
-            if thread.name == "CoverDownload":  # it needs the fake web to the end
+            if thread.name == "Cover download":  # it needs the fake web to the end
                 await asyncio.to_thread(thread.join, 5)
     assert found == cover
 

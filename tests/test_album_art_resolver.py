@@ -161,7 +161,7 @@ async def test_a_cover_is_read_on_one_of_the_two_picture_threads(
     service.set_metadata("smtc", _track("A"))
     service.request_album_art_lookup("smtc")
 
-    assert (await asyncio.wait_for(read_on, 5)).startswith("pictures")
+    assert (await asyncio.wait_for(read_on, 5)).startswith("Pictures")
 
 
 async def test_a_cover_whose_track_is_over_leaves_nothing_behind(
