@@ -184,7 +184,9 @@ and with many lights that costs more than the drawing.
   (`WhenItHangs.IS_DROPPED`). A thread `Drawing watch` looks for hangs.
 - **Threads give way after 1 ms**, not Python's 5 (`SWITCH_INTERVAL_S`), in
   the whole process: the lights wait that long for the interpreter lock each
-  time they send while late work computes.
+  time they send while late work computes. Windows rounds this up to its next
+  clock tick, 15.6 ms at most, so it ticks every ms while something is drawn
+  (`short_tick` in `ledfx/windows_tick.py`).
 - **A draw that raises** is logged, and due again. After 10 failing frames
   in a row a virtual sends black until a frame works again.
 - **No error ends a drawing thread** or the watch, as the lights would then stand

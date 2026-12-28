@@ -9,7 +9,8 @@ import logging
 import sys
 import threading
 import time
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Generator, Iterator
+from contextlib import contextmanager
 from itertools import pairwise
 from pathlib import Path
 from types import SimpleNamespace
@@ -1296,6 +1297,107 @@ def test_the_others_go_on_when_the_thread_after_a_hang_starts_later(
     before = len(log.times("light"))
     log.wait_for(lambda: len(log.times("light")) >= before + 20)
     hang.let_go.set()
+
+
+class Ticks:
+    """Stands in for Windows' clock: what the drawing asked it for, in order."""
+
+    def __init__(self) -> None:
+        self.asked: list[str] = []
+        self._changed = threading.Condition()
+
+    @contextmanager
+    def short_tick(self) -> Generator[None]:
+        self._note("short")
+        try:
+            yield
+        finally:
+            self._note("long")
+
+    def _note(self, tick: str) -> None:
+        with self._changed:
+            self.asked.append(tick)
+            self._changed.notify_all()
+
+    def wait_for(self, *asked: str) -> None:
+        with self._changed:
+            assert self._changed.wait_for(lambda: self.asked == list(asked), WAIT_S), (
+                self.asked
+            )
+
+
+@pytest.fixture
+def ticks(monkeypatch: pytest.MonkeyPatch) -> Ticks:
+    ticks = Ticks()
+    monkeypatch.setattr(drawing, "short_tick", ticks.short_tick)
+    return ticks
+
+
+def test_windows_ticks_shortly_while_something_is_drawn(
+    real: Drawing, ticks: Ticks
+) -> None:
+    """Or a frame waits up to 15.6 ms there for the interpreter lock. It is asked for
+    once, not for each frame or light."""
+    log = Log(lambda: 0.0)
+    first = scripted(log, "first", [0.001] * 10_000)
+    second = scripted(log, "second", [0.001] * 10_000)
+    assert ticks.asked == []
+
+    real.add(first)
+    real.add(second)
+    log.wait_for(lambda: len(log.drawn) > 20)
+    real.remove(first, WAIT_S)
+    log.wait_for(lambda: log.drawn[-1][0] == "second")
+    ticks.wait_for("short")
+
+    real.remove(second, WAIT_S)
+    ticks.wait_for("short", "long")
+
+    real.add(first)
+    ticks.wait_for("short", "long", "short")
+
+
+def test_windows_ticks_as_before_once_the_drawing_has_stopped(
+    real: Drawing, ticks: Ticks
+) -> None:
+    real.add(scripted(Log(lambda: 0.0), "light", [0.001] * 10_000))
+    ticks.wait_for("short")
+
+    real.stop(WAIT_S)
+
+    ticks.wait_for("short", "long")
+
+
+def test_a_draw_that_raises_leaves_the_tick_short(real: Drawing, ticks: Ticks) -> None:
+    raised = threading.Event()
+
+    def failing() -> float | None:
+        if raised.is_set():
+            return None
+        raised.set()
+        raise RuntimeError("an effect's bug")
+
+    real.add(Drawn("failing", failing))
+    assert raised.wait(WAIT_S)
+
+    ticks.wait_for("short", "long")
+
+
+def test_an_error_of_the_watch_gives_the_short_tick_back(
+    real: Drawing, ticks: Ticks, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The watch goes on after it, and asks again."""
+    look_for_hangs = real._look_for_hangs
+
+    def fails_once() -> None:
+        monkeypatch.setattr(real, "_look_for_hangs", look_for_hangs)
+        raise RuntimeError("a bug of the watch")
+
+    monkeypatch.setattr(real, "_look_for_hangs", fails_once)
+
+    real.add(scripted(Log(lambda: 0.0), "light", [0.001] * 10_000))
+
+    ticks.wait_for("short", "long", "short")
 
 
 def test_the_threads_end_when_nothing_is_left(real: Drawing) -> None:

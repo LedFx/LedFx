@@ -30,6 +30,8 @@ import traceback
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 
+from ledfx.windows_tick import short_tick
+
 _LOGGER = logging.getLogger(__name__)
 
 # A draw that takes this long hangs: its lane gets a new thread.
@@ -78,7 +80,8 @@ LONGEST_SLEEP_S = 0.02
 # How long a thread may keep Python's interpreter lock while another waits for it
 # (LedFxCore sets it; Python's own is 5 ms). A frame gives the lock up when it
 # sends, and gets it back this much later while late work computes: with twelve
-# lights and 5 ms, that was 60 ms for one frame of each.
+# lights and 5 ms, that was 60 ms for one frame of each. On Windows it takes
+# short_tick() too, or the wait is up to 15.6 ms.
 SWITCH_INTERVAL_S = 0.001
 # How long after a draw that raised it is due again.
 AFTER_AN_ERROR_S = 0.1
@@ -583,24 +586,34 @@ class Drawing:
     # On the watch's thread.
 
     def _run_watch(self) -> None:
-        while True:
-            with self._changed:
-                if self._stopped or not self._entries:
-                    self._watch = None
-                    return
-                for lane in self._lanes.values():
-                    # Its thread could not be started when it got work.
-                    if lane.thread is None and self._next(lane) is not None:
-                        self._start_thread(lane)
-                hanging = self._hanging()
-            if not hanging:
-                self._rest(time.sleep, WATCH_EVERY_S)
-                continue
-            self._rest(time.sleep, LOOK_AGAIN_AFTER_S)
-            with self._changed:
-                for entry, since in hanging:
-                    if entry.drawing_since == since:
-                        self._hangs(entry)
+        # It runs for as long as something is drawn.
+        with short_tick():
+            while self._is_drawing():
+                self._look_for_hangs()
+
+    def _is_drawing(self) -> bool:
+        """Whether the watch goes on. If not, the next Drawn starts a new one."""
+        with self._changed:
+            if self._entries and not self._stopped:
+                return True
+            self._watch = None
+            return False
+
+    def _look_for_hangs(self) -> None:
+        with self._changed:
+            for lane in self._lanes.values():
+                # Its thread could not be started when it got work.
+                if lane.thread is None and self._next(lane) is not None:
+                    self._start_thread(lane)
+            hanging = self._hanging()
+        if not hanging:
+            self._rest(time.sleep, WATCH_EVERY_S)
+            return
+        self._rest(time.sleep, LOOK_AGAIN_AFTER_S)
+        with self._changed:
+            for entry, since in hanging:
+                if entry.drawing_since == since:
+                    self._hangs(entry)
 
     def _hanging(self) -> list[tuple[_Entry, float]]:
         """The draws on a lane's own thread that have taken HANG_AFTER_S, and
