@@ -102,6 +102,97 @@ def test_the_flames_look_as_if_added_one_by_one(
                 assert np.abs(shown - wanted).max() < 2  # whole numbers are cut
 
 
+# Of the next flame, for each color. Not 0: then flames would come due at whole numbers,
+# and a mere rounding would move them to the next frame.
+DUE_AT_FIRST = 0.31
+# A flame that is this close to its end, in seconds or as a share of the height, may be
+# gone a frame sooner or later: that is up to the rounding, which can differ between
+# kinds of processors. With this many flames there is always one.
+CLOSE_TO_ITS_END = 1e-4
+
+
+class ParticlesOneByOne:
+    """The particles of Flame, each moved and born by itself. The numbers are written
+    out, so that changing one of them in Flame shows here too."""
+
+    def __init__(self, rows: int, columns: int, seed: int) -> None:
+        self.rows = rows
+        self.columns = columns
+        self.chances = np.random.default_rng(seed)
+        self.particles: list[list[float]] = []
+        self.close_to_their_end: list[list[float]] = []
+        self.due = [DUE_AT_FIRST] * 3
+
+    def next(self, seconds: float, spawn_rate: float, velocity: float) -> None:
+        still_there = []
+        self.close_to_their_end = []
+        for x, y, age, lifespan, velocity_y, size, phase, group in self.particles:
+            age += seconds
+            y -= self.rows / velocity_y * seconds
+            particle = [x, y, age, lifespan, velocity_y, size, phase, group]
+            # They end in different rows, up to 40% below the top
+            left = min(lifespan - age, y / self.rows - 0.4 * phase / (2 * np.pi))
+            if left > -CLOSE_TO_ITS_END:
+                still_there.append(particle)
+            if abs(left) <= CLOSE_TO_ITS_END:
+                self.close_to_their_end.append(particle)
+        self.particles = still_there
+
+        for group in range(3):
+            self.due[group] += (
+                4 * self.columns * spawn_rate * seconds * (self.rows / 64) ** 0.5
+            )
+            count = int(self.due[group])
+            self.due[group] -= count
+            if count == 0:
+                continue
+            places = self.chances.integers(0, self.columns, size=count, dtype=np.int32)
+            lifespans = self.chances.uniform(2, 4, size=count)
+            speeds = velocity * self.chances.uniform(0.5, 1.2, size=count)
+            sizes = self.chances.integers(1, 4, size=count)
+            phases = self.chances.uniform(0, 2 * np.pi, size=count)
+            self.particles += [
+                [x, self.rows - 1, 0, lifespan, 1 / speed, size, phase, group]
+                for x, lifespan, speed, size, phase in zip(
+                    places, lifespans, speeds, sizes, phases
+                )
+            ]
+
+
+@pytest.mark.parametrize(("rows", "columns"), [(1, 60), (60, 1), (16, 16), (33, 64)])
+@pytest.mark.parametrize("velocity", [0.1, 0.3, 1.0])
+def test_flames_are_born_rise_and_end_as_if_moved_one_by_one(
+    effects: MatrixEffects, rows: int, columns: int, velocity: float
+) -> None:
+    effect = effects.start(Flame2d, rows, columns, velocity=velocity, spawn_rate=1.0)
+    frame_after(effect, 0.0)  # the first frame sets the effect up
+    effect.particles = effect.particles[:, :0]
+    effect.spawn_accumulator[:] = DUE_AT_FIRST
+    effect._rng = np.random.default_rng(1)
+    expected = ParticlesOneByOne(rows, columns, seed=1)
+    ended = 0
+    for frame in range(240):
+        seconds = 1 / 60 if frame % 7 else 0.1
+        spawn_rate = 1.0 if frame < 120 else 0.25
+        effect.spawn_rate = spawn_rate
+        effect.passed = seconds
+        before = len(expected.particles)
+
+        effect.render()
+
+        expected.next(seconds, spawn_rate, velocity)
+        ended += len(expected.particles) < before
+        close = np.array(expected.close_to_their_end, np.float32).reshape(-1, 8).T
+        wanted = np.array(expected.particles, np.float32).reshape(-1, 8).T
+        # No two flames have the same phase
+        wanted = wanted[:, ~np.isin(wanted[WOBBLE_PHASE], close[WOBBLE_PHASE])]
+        shown = effect.particles
+        shown = shown[:, ~np.isin(shown[WOBBLE_PHASE], close[WOBBLE_PHASE])]
+        assert shown.shape == wanted.shape
+        np.testing.assert_allclose(shown, wanted, rtol=1e-4, atol=1e-3)
+    assert ended
+
+
 def test_flames_whose_color_is_black_wait_for_their_color(
     effects: MatrixEffects,
 ) -> None:
