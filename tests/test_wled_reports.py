@@ -2,7 +2,7 @@
 
 import asyncio
 import gc
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Coroutine
 from dataclasses import dataclass, field
 from weakref import ref
 
@@ -157,14 +157,24 @@ async def stand_in(monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[StandInWled
 async def two_watch_for_a_minute(
     device: WLEDDevice, reports: WledReports, monkeypatch: pytest.MonkeyPatch
 ) -> WledReport:
-    """Each reads the report once a second. Returns the last one."""
+    """Each reads the report once a second. Returns the last one. The clock waits for
+    each answer, as the questions go over a real connection, which can be slow."""
+    under_way: list[asyncio.Task[None]] = []
+
+    def ask(
+        loop: asyncio.AbstractEventLoop, question: Coroutine[object, object, None]
+    ) -> None:
+        under_way.append(loop.create_task(question))
+
+    monkeypatch.setattr(wled_reports, "start_on_loop", ask)
     start = wled_reports.clock()
     report = reports.latest(device)
     for second in range(1, 61):
         monkeypatch.setattr(wled_reports, "clock", lambda now=start + second: now)
         reports.latest(device)
         report = reports.latest(device)
-        await asyncio.sleep(0.01)
+        while under_way:
+            await under_way.pop()
     return report
 
 
