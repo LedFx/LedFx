@@ -7,6 +7,7 @@
 	import LightPreview from '$lib/components/light-preview.svelte';
 	import MoreMenu from '$lib/components/more-menu.svelte';
 	import PageHeader from '$lib/components/page-header.svelte';
+	import PlaceLeds from '$lib/components/place-leds.svelte';
 	import RemoveLight from '$lib/components/remove-light.svelte';
 	import SettingsForm from '$lib/components/settings-form.svelte';
 	import SplitLight from '$lib/components/split-light.svelte';
@@ -76,12 +77,7 @@
 			{:else}
 				<LightParts {light} />
 				{#if !isCopied}
-					<p class="mt-3 text-sm text-muted-foreground">
-						{m.light_settings_matrix()}
-						<a href={href({ name: 'light-layout', id })} class="text-link">
-							{m.light_settings_place()}
-						</a>
-					</p>
+					<div class="mt-3"><PlaceLeds {id} /></div>
 				{/if}
 			{/if}
 		</PageSection>

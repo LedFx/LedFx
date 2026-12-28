@@ -15,9 +15,8 @@ you can try a matrix before you buy it.
    32.
 3. Press **Add**. Its light opens.
 
-For a matrix, press **Light settings**, then **Place them on a picture**. Type how many
-LEDs there are **Across** and **Down**, and press **Save**. Then choose an effect from
-**Matrix**.
+For a matrix, press **Place them on a picture** there. Type how many LEDs there are
+**Across** and **Down**, and press **Save**. Then choose an effect from **Matrix**.
 
 ![A matrix that shows Plasma2d](../_static/guide/light.jpg)
 

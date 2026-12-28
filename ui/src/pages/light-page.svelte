@@ -19,10 +19,12 @@
 	import OnScreenNote from '$lib/components/on-screen-note.svelte';
 	import PageHeader from '$lib/components/page-header.svelte';
 	import PartHead from '$lib/components/part-head.svelte';
+	import PlaceLeds from '$lib/components/place-leds.svelte';
 	import RemoveLight from '$lib/components/remove-light.svelte';
 	import StatusText from '$lib/components/status-text.svelte';
 	import Switcher from '$lib/components/switcher.svelte';
 	import { Button } from '$lib/components/ui/button';
+	import { rowsOf } from '$lib/layout/layout';
 	import { onScreenOnly } from '$lib/on-screen';
 	import { m } from '$lib/paraglide/messages.js';
 	import { partOf } from '$lib/parts';
@@ -50,6 +52,14 @@
 
 	const offline = $derived(light ? ledfx.devicesOf(light).filter(({ online }) => !online) : []);
 	const onScreen = $derived(light && onScreenOnly(ledfx, light));
+	/** Nothing runs on it yet, and to LedFx it is a strip. */
+	const hasToPlace = $derived(
+		!!light &&
+			!light.effect &&
+			light.led_count > 1 &&
+			rowsOf(light) === 1 &&
+			light.config.mapping !== 'copy'
+	);
 
 	/** A part of the effect that is open in place, such as the mask of a Blender. */
 	let opened = $state.raw<{ type: string; key: string }>();
@@ -283,6 +293,10 @@
 						: m.shared_effects()}
 				</h2>
 				{@render skip()}
+				<!-- For whoever has just added a device. Most have a strip, and choose an effect. -->
+				<ByItself when={hasToPlace}>
+					<div class="mb-3"><PlaceLeds {id} /></div>
+				</ByItself>
 				{#if !part?.isOwn}
 					<Button
 						variant="outline"

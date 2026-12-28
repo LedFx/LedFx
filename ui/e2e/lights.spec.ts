@@ -1,6 +1,6 @@
 import type { APIRequestContext } from '@playwright/test';
 import { startLedfx } from '../scripts/ledfx.ts';
-import { DESK, expect, PANEL, read, ROOM, SHELF, test } from './fixtures/ledfx';
+import { DESK, expect, lights, PANEL, read, ROOM, SHELF, test } from './fixtures/ledfx';
 import { isLit, pixels } from './fixtures/pixels';
 
 const effectOf = async (request: APIRequestContext, id: string) =>
@@ -171,6 +171,59 @@ test('an effect for a matrix says so on a light with one row, and leads to where
 	await expect(page.getByRole('region', { name: 'Presets' })).toBeVisible();
 	await expect(hint).toBeHidden();
 	await request.put(`/api/v2/virtuals/${PANEL}/effect`, { data: panel });
+});
+
+test('a light without an effect leads to where its LEDs are placed, also on a phone', async ({
+	page,
+	request
+}) => {
+	const add = async (name: string, config: object) =>
+		(
+			await request.post('/api/v2/devices', {
+				data: { type: 'dummy', config: { name, ...config } }
+			})
+		).json();
+	const [strip, bulb] = [
+		await add('New strip', { pixel_count: 60 }),
+		await add('New bulb', { pixel_count: 1 })
+	];
+	const lightOf = async ({ id }: { id: string }) =>
+		(await lights(request)).find(({ device_id }) => device_id === id)!.id;
+	const main = page.getByRole('main');
+	const way = main.getByRole('link', { name: 'Place them on a picture' });
+	const next = main.getByRole('link', { name: 'Make your own' });
+	const open = async (id: string) => {
+		await page.goto('about:blank');
+		await page.goto(`/#/lights/${id}`);
+		await expect(next).toBeVisible();
+	};
+	const light = await lightOf(strip);
+	for (const width of [390, 1280]) {
+		await page.setViewportSize({ width, height: 800 });
+		await request.delete(`/api/v2/virtuals/${light}/effect`);
+		await open(light);
+		await expect(way).toBeInViewport();
+		await way.click();
+		await expect(page).toHaveURL(new RegExp(`#/light-layout/${light}$`));
+
+		// The effects stay under the finger when one of them starts. On the next visit the line is gone.
+		await open(light);
+		const before = await next.boundingBox();
+		await request.put(`/api/v2/virtuals/${light}/effect`, { data: { type: 'rainbow' } });
+		await expect(way).toBeHidden();
+		expect(await next.boundingBox()).toEqual(before);
+		await open(light);
+		await expect(way).toBeHidden();
+	}
+
+	// It has its rows already, though no effect. And there is nothing to place on a bulb.
+	await request.delete(`/api/v2/virtuals/${light}/effect`);
+	await request.patch(`/api/v2/virtuals/${light}`, { data: { config: { rows: 6 } } });
+	for (const id of [light, await lightOf(bulb)]) {
+		await open(id);
+		await expect(way).toBeHidden();
+	}
+	for (const { id } of [strip, bulb]) await request.delete(`/api/v2/devices/${id}`);
 });
 
 test('a value LedFx refuses goes back, with the reason beside it', async ({ page, request }) => {
