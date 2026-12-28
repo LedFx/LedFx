@@ -406,6 +406,24 @@ def test_a_dear_light_leaves_the_quick_ones_their_frames(
     assert min(frames.values()) >= 3 / FRAME_S * 0.9, frames
 
 
+def test_it_comes_as_soon_after_a_quiet_time(clock: FakeClock, faked: Drawing) -> None:
+    """The pauses before don't count."""
+    log = Log(clock)
+
+    def takes() -> float:
+        cost = 0.0003 if clock() < 20 else 0.0015
+        clock.work(cost)
+        return cost
+
+    for number in range(10):
+        faked.add(light(log, str(number), takes))
+    clock.start()
+    log.wait_for(lambda: clock() > 22)
+
+    second = log.threads.index(next(t for t in log.threads if t != log.threads[0]))
+    assert 20.5 <= log.drawn[second][1] < 21.5
+
+
 def test_one_due_soon_doesnt_wait_for_the_thread_that_sleeps(
     clock: FakeClock, faked: Drawing
 ) -> None:

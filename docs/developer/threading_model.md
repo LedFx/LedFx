@@ -171,6 +171,11 @@ and with many lights that costs more than the drawing.
 - **With two threads a light's cost is its processor time**, or half the time by the
   clock if that is more (`Drawing._cost_of`). By the clock alone a draw that waits for
   the other thread's interpreter lock looks slow, and its light would become late work.
+- **Between two draws a thread waits, and doesn't sleep.** The wait is over when the
+  next one is due, or as soon as another one is due before that
+  (`_Lane.due_sooner`). Of two threads only one waits for the time; the other waits
+  for work. Windows ends such a wait at its next clock tick, so this needs the short
+  one (see below).
 - **A late frame is drawn once**, not made up for. When there is more to
   draw than the computer can, all lights slow down together. After 10 s
   without any time to spare, LedFx logs a warning, at most every 10 minutes.
@@ -206,9 +211,8 @@ and with many lights that costs more than the drawing.
 - **A draw that raises** is logged, and due again. After 10 failing frames
   in a row a virtual sends black until a frame works again.
 - **No error ends a drawing thread** or the watch, as the lights would then stand
-  still until LedFx starts again. It is logged, and the thread goes on. Windows can
-  refuse a sleep when its resources run out: then `Drawing._rest` waits in another
-  way. A lane whose thread could not be started gets one from the watch.
+  still until LedFx starts again. It is logged, and the thread goes on. A
+  lane whose thread could not be started gets one from the watch.
 - **Taking something off the list** (`Drawing.remove`) waits for a draw of
   it that is running, until it has run for as long as the caller says, and never
   for the pause between two draws. One that has hung for longer isn't waited for.
