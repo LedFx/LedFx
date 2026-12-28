@@ -589,6 +589,7 @@
 	"found_list_hide_ignored": "Hide what you ignore",
 	"found_list_ignored": "“{name}” isn’t offered any more",
 	"found_list_ignored_title": "Ignored",
+	"found_list_more": "LedFx found {names} on your network.",
 	"found_list_moved": "Has a new address: {address}",
 	"found_list_moved_done": "“{name}” is used at its new address",
 	"found_list_not_heard": "Not there now",

@@ -5,7 +5,7 @@
 	import { Button } from '$lib/components/ui/button';
 	import { m } from '$lib/paraglide/messages.js';
 	import { Submission } from '$lib/state/submission.svelte';
-	import { byName } from '$lib/text';
+	import { keptOrder } from '$lib/text';
 	import ErrorText from './error-text.svelte';
 
 	interface Props {
@@ -27,6 +27,8 @@
 		isAside?: boolean;
 		/** Not only on the button: it asks something of the user's own, not the network. */
 		searchesAtOnce?: boolean;
+		/** Until somebody searches it is as high as what was found: nothing comes to it by itself. */
+		isShort?: boolean;
 		keyOf: (found: Found) => string;
 		search: () => Promise<void>;
 		row: Snippet<[Found]>;
@@ -46,6 +48,7 @@
 		isSearching = false,
 		isAside = false,
 		searchesAtOnce = false,
+		isShort = false,
 		keyOf,
 		search,
 		row,
@@ -54,13 +57,25 @@
 	}: Props = $props();
 	const request = new Submission();
 	const searches = $derived(request.busy || isSearching);
+	/** Somebody searched here. */
+	let hasSearched = $state(false);
+	/** Its room is there from the press on, so that what comes in it moves nothing below. */
+	const hasRoom = $derived(hasSearched || (!isShort && (searches || found !== undefined)));
+	const inOrder = keptOrder<Found>({ idOf: (each) => keyOf(each) });
+	const rows = $derived(inOrder(found ?? []));
+
+	function begin() {
+		if (request.busy) return;
+		hasSearched = true;
+		void request.run(search);
+	}
 	onMount(() => {
-		if (searchesAtOnce) void request.run(search);
+		if (searchesAtOnce) begin();
 	});
 
 	function submit(event: SubmitEvent) {
 		event.preventDefault();
-		if (!request.busy) void request.run(search);
+		begin();
 	}
 </script>
 
@@ -83,27 +98,31 @@
 			</Button>
 		</div>
 	</form>
-	<ErrorText message={request.problem} class="mt-3" />
-	<div role="status">
-		{#each failures as failure (failure)}
-			<ErrorText message={failure} class="mt-3" />
-		{/each}
-		{#if note}
-			<p class="mt-3 text-sm">
-				{#if typeof note === 'string'}{note}{:else}{@render note()}{/if}
-			</p>
-		{/if}
-		{#if found?.length === 0 && !searches && !request.problem && failures.length === 0}
-			<p class="mt-3 text-sm">{nothing}</p>
-			{#each hints as hint (hint)}
-				<p class="mt-1 text-sm text-muted-foreground">{hint}</p>
+	<!-- With the focus, so that the arrow keys scroll it. -->
+	<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+	<div class={[hasRoom && 'mt-4 h-64 overflow-y-auto border-t']} tabindex={hasRoom ? 0 : undefined}>
+		<ErrorText message={request.problem} class="mt-3" />
+		<div role="status">
+			{#each failures as failure (failure)}
+				<ErrorText message={failure} class="mt-3" />
 			{/each}
+			{#if note}
+				<p class="mt-3 text-sm">
+					{#if typeof note === 'string'}{note}{:else}{@render note()}{/if}
+				</p>
+			{/if}
+			{#if found?.length === 0 && !searches && !request.problem && failures.length === 0}
+				<p class="mt-3 text-sm">{nothing}</p>
+				{#each hints as hint (hint)}
+					<p class="mt-1 text-sm text-muted-foreground">{hint}</p>
+				{/each}
+			{/if}
+		</div>
+		{#if rows.length > 0}
+			<ul class={['divide-y', !hasRoom && 'mt-4 border-t']} aria-label={m.find_panel_found()}>
+				{#each rows as each (keyOf(each))}{@render row(each)}{/each}
+			</ul>
 		{/if}
 	</div>
-	{#if found && found.length > 0}
-		<ul class="mt-4 divide-y border-t" aria-label={m.find_panel_found()}>
-			{#each found.toSorted(byName) as each (keyOf(each))}{@render row(each)}{/each}
-		</ul>
-	{/if}
 	{@render footer?.()}
 </section>
