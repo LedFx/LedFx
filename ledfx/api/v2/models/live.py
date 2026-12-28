@@ -199,8 +199,8 @@ class ResourceNotice(ServerMessage):
 
 class DeviceDiagnostics(ServerMessage):
     """A WLED that a virtual sends to. All but its device_id and sent_fps is what
-    it says of itself, and null while it has not answered or no longer does:
-    never the last known value."""
+    it says of itself, at most 15 seconds ago, and null while it has not answered or
+    no longer does."""
 
     device_id: str
     sent_fps: float | None = Field(
@@ -210,7 +210,10 @@ class DeviceDiagnostics(ServerMessage):
         " the light listening, which don't count here. Null until it is counted"
         " for a second, and while the device is offline."
     )
-    fps: int | None = Field(description="Frames a second that it shows")
+    fps: int | None = Field(
+        description="Frames a second that it shows. Null also until it was asked since"
+        " LedFx sends to it"
+    )
     firmware_version: str | None
     pixel_count: int | None
     name: str | None

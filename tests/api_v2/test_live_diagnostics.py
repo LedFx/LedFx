@@ -1,5 +1,6 @@
 """subscribe_virtual_diagnostics over the websocket."""
 
+import time
 from collections.abc import AsyncIterator
 from unittest.mock import MagicMock, patch
 
@@ -10,7 +11,6 @@ from ledfx.devices.wled_reports import WledReports
 from ledfx.drawing import Standing
 from ledfx.events import LedFxShutdownEvent
 from ledfx.frame_times import FrameTimer
-from ledfx.utils import WLED, WLEDNoAnswer
 from tests.api_v2.live_client import Json, LiveClient, greeted
 from tests.api_v2.virtuals_client import IDS, NO_VIRTUAL, Client
 from tests.test_utilities.device_context import device_context
@@ -89,22 +89,10 @@ async def test_any_effect_is_measured_while_someone_listens(
 
 
 async def test_each_wled_of_a_virtual_says_what_it_shows(
-    live: LiveClient, v2_ledfx: MagicMock, monkeypatch: pytest.MonkeyPatch
+    live: LiveClient, v2_ledfx: MagicMock
 ) -> None:
     """Also for a virtual that is not the device's own. The answer of one that
     is silent is null."""
-
-    async def get_info(wled: WLED) -> object:
-        if wled.ip_address != "192.0.2.1":
-            raise WLEDNoAnswer("silent")
-        return {
-            "ver": "0.15.3",
-            "name": "Wall",
-            "leds": {"fps": 55, "count": 30},
-            "wifi": {"rssi": -61, "signal": 78},
-        }
-
-    monkeypatch.setattr(WLED, "get_info", get_info)
     for number, device_id in enumerate((WALL, SHELF), start=1):
         wled = WLEDDevice(
             device_context(),
@@ -127,6 +115,13 @@ async def test_each_wled_of_a_virtual_says_what_it_shows(
     add_virtual(v2_ledfx, ROOM, "Room", segments)
 
     await live.ask("subscribe_virtual_diagnostics", 1, virtual_id=ROOM)
+    said = {
+        "ver": "0.15.3",
+        "name": "Wall",
+        "leds": {"fps": 55, "count": 30},
+        "wifi": {"rssi": -61, "signal": 78},
+    }
+    v2_ledfx.devices.get(WALL).keep_answer(said, time.monotonic())
     draw_a_second(v2_ledfx, ROOM, sends_frames=True)
 
     silent: Json = {
