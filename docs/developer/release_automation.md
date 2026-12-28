@@ -287,8 +287,13 @@ Don't move the tag or replace a published file.
 
 A rerun doesn't help when zizmor, in the job Lint (prek), names a fault in an action that became
 known after the tag: the tag keeps the old action. That version stays unpublished. Update the
-action on main in a pull request titled `fix(deps): ...`, so that release-please proposes the next
-version, and release that one. For a patch, cherry-pick the update to the release branch.
+action on main in a pull request titled `fix(deps): ...`. Then:
+
+- **A version from main:** release the next one, which release-please proposes.
+- **A candidate:** [copy the update](#copy-fixes-to-it) to its branch and
+  [make the next candidate](#make-the-candidate), such as `3.0.0rc2` after `3.0.0rc1`.
+- **A final version or a patch from a branch such as `release/3.0`:** copy the update there, and
+  release the next patch, which release-please proposes for that branch.
 
 Publications of several tags wait for each other. A version `vMAJOR.MINOR.PATCH` becomes "latest"
 at GitHub and Docker only when no newer stable release exists, not even as a draft. So `v2.2.2`
