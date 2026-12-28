@@ -296,6 +296,22 @@ def test_a_candidate_is_told_in_the_thread_of_the_repository_variable() -> None:
     assert env["DISCORD_CANDIDATES_THREAD"] == "${{ vars.DISCORD_CANDIDATES_THREAD }}"
 
 
+def test_what_waits_for_ci_passed_runs_though_jobs_before_it_were_skipped() -> None:
+    """A tag skips the job "docker". Without a status check of its own, a job is
+    skipped when any job before it was, also one that it doesn't name."""
+    jobs = mapping(workflow("ci.yml")["jobs"])
+    waiting = [
+        name
+        for name, job in jobs.items()
+        if "ci-passed" in str(mapping(job).get("needs"))
+    ]
+    assert waiting == ["docker-edge", "publish-release", "sentry"]
+    for name in waiting:
+        condition = text(path(jobs, name, "if"))
+        assert "!cancelled()" in condition, name
+        assert "needs.ci-passed.result == 'success'" in condition, name
+
+
 def test_shared_policy_and_same_run_inputs_are_explicit() -> None:
     job = path(workflow("ci.yml"), "jobs", "publish-release")
     condition = text(path(job, "if"))
