@@ -27,6 +27,8 @@ ATTEST = "actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6"
 
 
 SHARED = "LedFx/release-ci/actions/release@"
+NIGHTLY = "37 16 * * 1-6"
+WEEKLY = "37 16 * * 0"
 
 
 def mapping(value: object) -> dict[str, object]:
@@ -453,20 +455,29 @@ def planned(
     ref: str = "refs/heads/main",
     head_ref: str = "",
     complete_runs: tuple[str, ...] = (),
+    schedule: str = "",
+    failed_since: bool = False,
     queue: str = "",
     files: tuple[str, ...] = (),
     head_repo: str = "a-fork/LedFx",
 ) -> dict[str, str]:
     """What Plan answers. complete_runs: the events of the runs that passed on
-    the same commit. queue: how "CI passed" ended in the merge queue there.
-    files: what a PR changes. A PR from LedFx/LedFx has another one on top here:
+    the same commit. schedule: the line of cron that started it. failed_since:
+    whether the nightly run failed there after those. queue: how "CI passed"
+    ended in the merge queue there. files: what a PR changes. A PR from LedFx/LedFx has another one on top here:
     the stand-in for gh answers each question with these files."""
     plan = steps_for(path(workflow("ci.yml"), "jobs", "plan"))
     script = text(next(step for step in plan if step.get("id") == "plan")["run"])
     (tmp_path / "pyproject.toml").write_text('[project]\nversion = "3.0.0"\n')
     output = tmp_path / "output"
     output.unlink(missing_ok=True)
-    runs = [{"id": 1, "event": complete} for complete in complete_runs]
+    # GitHub names the newest first.
+    runs: list[dict[str, object]] = [
+        {"id": 1, "event": complete, "conclusion": "success"}
+        for complete in complete_runs
+    ]
+    if failed_since:
+        runs.insert(0, {"id": 1, "event": "schedule", "conclusion": "failure"})
     jobs = [{"id": 2, "name": "Lint (prek)", "conclusion": "success"}]
     if queue:
         runs.append({"id": 1, "event": "merge_group"})
@@ -483,6 +494,7 @@ def planned(
         | {
             "REF": ref,
             "EVENT": event,
+            "SCHEDULE": schedule,
             "PR": "1" if head_ref else "",
             "HEAD_REF": head_ref,
             "HEAD_REPO": head_repo,
@@ -891,9 +903,37 @@ def test_the_merge_queue_gets_no_secret_and_no_write_right() -> None:
 def test_the_nightly_run_does_nothing_when_main_has_not_changed(
     tmp_path: Path, complete: str
 ) -> None:
-    plan = planned(tmp_path, "schedule", complete_runs=("push", complete))
+    plan = planned(
+        tmp_path, "schedule", complete_runs=("push", complete), schedule=NIGHTLY
+    )
     kinds = [kind for kind in KINDS if kind != "macos"]  # alone it starts nothing
     assert {kind: plan[kind] for kind in kinds} == dict.fromkeys(kinds, "false")
+
+
+@needs_jq
+@on_linux
+def test_the_nightly_run_checks_an_unchanged_main_once_a_week(tmp_path: Path) -> None:
+    """A fault in an action can become known without a commit here. A night on which
+    nothing ran counts as a complete run too, so only the day can decide."""
+    crons = path(workflow("ci.yml"), "on", "schedule")
+    assert crons == [{"cron": NIGHTLY}, {"cron": WEEKLY}]
+    idle = ("schedule",) * 7
+    plan = planned(tmp_path, "schedule", complete_runs=idle, schedule=WEEKLY)
+    assert plan["code"] == plan["tests"] == "true"
+
+
+@needs_jq
+@on_linux
+def test_the_nightly_run_runs_again_after_it_failed(tmp_path: Path) -> None:
+    """Or a night on which nothing ran would close the issue about the failure."""
+    plan = planned(
+        tmp_path,
+        "schedule",
+        complete_runs=("schedule",),
+        failed_since=True,
+        schedule=NIGHTLY,
+    )
+    assert plan["code"] == plan["tests"] == "true"
 
 
 @needs_jq

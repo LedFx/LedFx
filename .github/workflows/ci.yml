@@ -13,7 +13,9 @@ on:
       - "v*"
   workflow_dispatch:
   schedule:
-    - cron: "37 16 * * *" # the nightly run (see plan)
+    # The nightly run (see plan). On Sundays it runs in any case.
+    - cron: "37 16 * * 1-6"
+    - cron: "37 16 * * 0"
 
 concurrency:
   # A new run takes the place of one that waits in its group. Each entry of the
@@ -48,8 +50,8 @@ jobs:
   # The push to main that follows has the commit that the queue tested, so it
   # only publishes Docker's edge. A push that didn't come through the queue runs
   # the queue's jobs first. The rest runs once a night (schedule), if main has
-  # changed since a run that had it all. When the nightly run fails,
-  # runner-retry.yml opens an issue.
+  # changed since a run that had it all, and on Sundays in any case. When the
+  # nightly run fails, runner-retry.yml opens an issue.
   #
   # A PR runs the macOS jobs only when it changes something macOS-specific
   # (see the case below) or a dependency with a macOS wheel, code or build
@@ -101,7 +103,7 @@ jobs:
       version: ${{ steps.plan.outputs.version }}
       release: ${{ steps.plan.outputs.release }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           sparse-checkout: |
@@ -121,6 +123,7 @@ jobs:
           REPO: ${{ github.repository }}
           REF: ${{ github.ref }}
           EVENT: ${{ github.event_name }}
+          SCHEDULE: ${{ github.event.schedule }}
         run: |
           version=$(python3 -c "import tomllib; print(tomllib.load(open('pyproject.toml', 'rb'))['project']['version'])")
           # PR-controlled on PR runs; it ends up in outputs, file names and NSIS defines.
@@ -168,9 +171,12 @@ jobs:
             # What a merge to main leaves out.
             docker=false home_assistant=false windows_update=false
             pythons='["3.12", "3.13", "3.14"]' windows_pythons='["3.11", "3.15"]' browsers='["firefox", "webkit"]'
-            complete=$(gh api -X GET "repos/$REPO/actions/workflows/ci.yml/runs" -f head_sha="$GITHUB_SHA" -f status=success \
-              --jq '[.workflow_runs[] | select(.event | IN("schedule", "workflow_dispatch"))] | length') || complete=0
-            if [ "$complete" != 0 ]; then
+            # How the newest of them ended: one that failed runs again.
+            complete=$(gh api -X GET "repos/$REPO/actions/workflows/ci.yml/runs" -f head_sha="$GITHUB_SHA" -f status=completed \
+              --jq '[.workflow_runs[] | select(.event | IN("schedule", "workflow_dispatch"))][0].conclusion // empty') || complete=
+            # On Sundays also when nothing changed: a fault in an action can
+            # become known without a commit here, and zizmor (lint) asks for them.
+            if [ "$complete" = success ] && [ "$SCHEDULE" != "37 16 * * 0" ]; then
               echo "::notice::main has not changed since the last complete run"
               code=false
             fi
@@ -292,7 +298,7 @@ jobs:
             echo "pythons=$pythons"
             echo "windows_pythons=$windows_pythons"
           } >> "$GITHUB_OUTPUT"
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         if: steps.plan.outputs.release == 'true'
         with:
           persist-credentials: false
@@ -317,7 +323,7 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
@@ -326,6 +332,8 @@ jobs:
       - run: uv sync --group dev
       - id: lint
         run: uv run prek run --all-files
+        env:
+          ZIZMOR_GITHUB_TOKEN: ${{ github.token }} # it may only read
       # Failure notification happens in lint-notify.yml (trusted workflow_run
       # context): fork PRs get a read-only token here and org secrets are not
       # injected into this workflow at all, so it stays credential-free.
@@ -346,7 +354,7 @@ jobs:
     env:
       LEDFX_CANONICAL_SPEC: "1"
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - name: Install system dependencies
@@ -437,7 +445,7 @@ jobs:
       run:
         working-directory: ui
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -494,7 +502,7 @@ jobs:
       run:
         working-directory: ui
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -522,7 +530,7 @@ jobs:
     env:
       UV_PYTHON: ${{ matrix.python }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - name: Install system dependencies
@@ -582,10 +590,10 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           repository: LedFx/home-assistant-integration
@@ -626,7 +634,7 @@ jobs:
     steps:
       - name: Enable long paths for git
         run: git config --system core.longpaths true
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
@@ -667,7 +675,7 @@ jobs:
       UV_PYTHON: ${{ matrix.python }}
       CFLAGS: -Wno-incompatible-function-pointer-types
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - &web-page
@@ -713,7 +721,7 @@ jobs:
     steps:
       - name: Enable long paths for git
         run: git config --system core.longpaths true
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - *web-page
@@ -768,7 +776,7 @@ jobs:
         with:
           path: portaudio.dll
           key: portaudio-${{ steps.image.outputs.os }}-${{ hashFiles('.github/workflows/ci.yml', '.github/scripts/check_loopback.py') }}
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         if: steps.portaudio.outputs.cache-hit != 'true'
         with:
           repository: PortAudio/portaudio
@@ -876,7 +884,7 @@ jobs:
       # What numpy needs. Without it, what has no wheel is compiled for the runner's macOS.
       MACOSX_DEPLOYMENT_TARGET: "14.0"
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - *web-page
@@ -937,7 +945,7 @@ jobs:
           7z x "LedFx-$VERSION-win-x64.zip"
           "LedFx-$VERSION/LedFx.exe" -vv --ci-smoke-test --offline
           test ! -e "LedFx-$VERSION/sq.version" # what makes it an installed one
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           path: source
@@ -1047,7 +1055,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - *web-page
@@ -1109,7 +1117,7 @@ jobs:
         run: |
           uv tool install ledfx-*."$KIND"
           "$(uv tool dir --bin)/ledfx" -vv --ci-smoke-test --offline
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         if: matrix.system == 'windows'
         with:
           persist-credentials: false
@@ -1134,7 +1142,7 @@ jobs:
     env:
       IMAGE: ${{ matrix.image }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           sparse-checkout: |
@@ -1167,7 +1175,7 @@ jobs:
             runner: ubuntu-24.04-arm
     steps:
       - &docker-checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - *web-page
@@ -1233,13 +1241,13 @@ jobs:
       - *web-page-is-there
       - *docker-buildx
       - name: Log in to GHCR
-        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
       - name: Log in to Docker Hub
-        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
@@ -1306,12 +1314,12 @@ jobs:
       contents: read # main's newest commit
       packages: write  # pushes the merged edge manifest to GHCR
     steps:
-      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
@@ -1336,7 +1344,7 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
@@ -1373,7 +1381,7 @@ jobs:
           name: windows-update
           path: windows-update/
       - &checkout-release-tools
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           sparse-checkout: |
@@ -1383,7 +1391,7 @@ jobs:
             ledfx/update_source.json
           sparse-checkout-cone-mode: false
           path: release-tools
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           path: source
@@ -1632,12 +1640,12 @@ jobs:
         with:
           packages-dir: pypi-dist/
           skip-existing: true  # Fresh shared checks require matching remote SHA-256.
-      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
@@ -1704,7 +1712,7 @@ jobs:
     timeout-minutes: 10
     steps:
       # Commit history for Sentry only; nothing is built.
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           persist-credentials: false
