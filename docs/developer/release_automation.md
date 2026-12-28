@@ -168,10 +168,10 @@ versions: take it out of the later one, in its release PR, as the last step.
 
 ## What CI runs
 
-Pull requests run the macOS jobs only when they change macOS packaging,
-macOS-only code, `ci.yml` or a dependency with a macOS wheel or macOS code,
-because GitHub's macOS runners are scarce. The merge queue and main leave jobs
-out as well:
+Pull requests to main run the macOS jobs only when they change macOS packaging,
+macOS-only code, the macOS jobs in `ci.yml` or a dependency with a macOS wheel or
+macOS code, because GitHub's macOS runners are scarce. The merge queue and main
+leave jobs out as well:
 
 | Run | Jobs |
 | --- | --- |
@@ -181,8 +181,8 @@ out as well:
 | Tag, manual run, release PR marked ready | Everything |
 
 A release branch has the same for its pull requests and its merge queue, but no nightly run and no `edge`.
-Macs, the other Pythons and the packages are tried there only by the run of a tag, or by hand with
-`--ref release/3.0`.
+Its pull requests never run the macOS jobs, as what they bring was in main first. Macs, the other Pythons and
+the packages are tried there only by the run of a tag, or by hand with `--ref release/3.0`.
 
 If the nightly run fails, an issue named "The nightly CI run on main fails" is
 opened or updated. The next nightly run that passes closes it. A run that failed
