@@ -15,7 +15,7 @@ import pytest
 from numpy.typing import NDArray
 
 from ledfx.configuration.fields import DeviceId, VirtualId
-from ledfx.configuration.models import Scene, Segment, replace_model
+from ledfx.configuration.models import Highlight, Scene, Segment, replace_model
 from ledfx.devices import Device, SegmentPixels
 from ledfx.drawing import Drawing
 from ledfx.effect_transition import Switching
@@ -41,6 +41,7 @@ RED = {"type": "single_color", "config": {"color": "#ff0000"}}
 BLUE = {"color": "#0000ff"}
 FRAME_S = 1 / 60
 FADE_S = 0.4
+LONG = 60
 # How far a fade goes from one frame to the next, and what rounding adds.
 STEP = FRAME_S / FADE_S + 1e-6
 
@@ -429,6 +430,67 @@ def test_a_calibration_pattern_fades_too(room: Room) -> None:
     levels = room.levels()
     assert levels == sorted(levels, reverse=True)
     assert 0 < levels[-1] < 0.6 * before
+
+
+def copied(room: Room, strip: Virtual) -> None:
+    strip.replace_config(strip.config.model_copy(update={"mapping": "copy"}))
+
+
+def on_many_short_segments(room: Room, strip: Virtual) -> None:
+    segments = [Segment(DeviceId("lamp"), i, i, i % 2 == 0) for i in range(LONG)]
+    room.core.virtuals.set_segments(STRIP, segments)
+    assert strip._device_remap  # they are sent all at once
+
+
+def with_a_highlight(room: Room, strip: Virtual) -> None:
+    strip.set_calibration(True)
+    lamp = Highlight(device_id=DeviceId("lamp"), start=0, end=LONG - 1, flip=False)
+    strip.set_highlight(lamp)
+
+
+@pytest.mark.parametrize("shown", [copied, on_many_short_segments, with_a_highlight])
+def test_it_fades_whichever_way_its_leds_get_their_colors(
+    room: Room, shown: Callable[[Room, Virtual], None]
+) -> None:
+    room.core.devices.get("lamp").update_config({"pixel_count": LONG})
+    strip = strip_of(room)
+    shown(room, strip)
+    room.draw(0.1)
+    before = room.levels()[-1]
+    assert before > 0
+
+    room.switch(False)
+    room.draw(FADE_S / 2)
+
+    levels = room.levels()
+    assert levels == sorted(levels, reverse=True)
+    assert 0 < levels[-1] < 0.6 * before
+
+
+def test_a_fade_that_is_cut_short_during_a_frame_is_dark_on_the_next_device(
+    room: Room, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    room.add_device("desk")
+    segments = [Segment(DeviceId(device), 0, 3, False) for device in ("lamp", "desk")]
+    room.core.virtuals.set_segments(STRIP, segments)
+    strip = strip_of(room)
+    room.switch(False)
+    room.draw(FADE_S / 4)
+    assert room.levels("desk")[-1] > 0
+    lamp = room.core.devices.get("lamp")
+    send = lamp.update_pixels
+
+    def cut_short_behind_it(
+        virtual_id: str, data: Sequence[SegmentPixels], *, copy_sent_frame: bool
+    ) -> Frame | None:
+        sent = send(virtual_id, data, copy_sent_frame=copy_sent_frame)
+        strip.hide_fade_out()
+        return sent
+
+    monkeypatch.setattr(lamp, "update_pixels", cut_short_behind_it)
+    room.draw(FRAME_S)
+
+    assert room.levels("desk") == [0]
 
 
 @pytest.mark.parametrize("nothing_shows", [pause, turn_lights_off, let_go])
