@@ -172,8 +172,9 @@ def test_a_light_knows_which_beat_its_frame_is_for(
 
     light = Drawn("light", draw)
     assert lights.drawing.beat_of(light) is None
-    lights.drawing.add(light)
-    assert lights.drawing.beat_of(light) is None
+    with lights.drawing._changed:  # its thread can't begin the first draw yet
+        lights.drawing.add(light)
+        assert lights.drawing.beat_of(light) is None
     lights.run(6)
     known = [number for number in numbers if number is not None]
     assert len(known) == len(numbers) == pytest.approx(2 * fps, abs=2)
