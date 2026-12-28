@@ -537,6 +537,14 @@ jobs:
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           enable-cache: ${{ needs.plan.outputs.release != 'true' }} # zizmor: ignore[cache-poisoning] off on release runs
+      # Some tests do otherwise in a candidate or in a final release. The tag's run would
+      # be the first to show it, as with 3.0.0rc1.
+      - name: Be a candidate, or a final release
+        if: github.event_name == 'schedule' && matrix.python != '3.14'
+        env:
+          VERSION: ${{ needs.plan.outputs.version }}
+          CANDIDATE: ${{ matrix.python == '3.12' && 'rc1' || '' }}
+        run: python3 .github/scripts/release_commit.py --write "${VERSION%-dev0}$CANDIDATE"
       - name: Install LedFx
         env:
           CFLAGS: -Wno-incompatible-function-pointer-types
