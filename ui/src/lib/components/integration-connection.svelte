@@ -1,12 +1,11 @@
 <!--
-	How it is going with a connection that isn't there: what LedFx says is wrong, and what to look at.
+	Why a connection isn't there: what LedFx says is wrong, and what to look at. While it only waits, the
+	status under the title says so.
 -->
 <script lang="ts">
-	import LoaderIcon from '@lucide/svelte/icons/loader-circle';
 	import type { Integration } from '$lib/api/types';
 	import { m } from '$lib/paraglide/messages.js';
 	import ByItself from './by-itself.svelte';
-	import NoticeBox from './notice-box.svelte';
 	import TroubleBox from './trouble-box.svelte';
 	import TroubleText from './trouble-text.svelte';
 
@@ -25,16 +24,7 @@
 	});
 </script>
 
-<!-- Its status says it too, so it waits for the next visit. -->
-<ByItself when={isWaiting && !hasFailed}>
-	<NoticeBox role="status" class="flex max-w-3xl items-center gap-3">
-		<LoaderIcon class="size-4 shrink-0 animate-spin text-muted-foreground" aria-hidden="true" />
-		{address
-			? m.integration_connection_connecting({ address })
-			: m.integration_connection_starting()}
-	</NoticeBox>
-</ByItself>
-<ByItself when={hasFailed} says={headline} isBad>
+<ByItself when={hasFailed} says={trouble?.reason ?? headline} isBad>
 	<TroubleBox aria-labelledby="no-connection" class="mb-6 grid max-w-3xl gap-2">
 		<h2 id="no-connection" class="font-medium">
 			{headline}

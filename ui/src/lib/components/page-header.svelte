@@ -1,6 +1,6 @@
 <script lang="ts">
 	import ChevronLeftIcon from '@lucide/svelte/icons/chevron-left';
-	import type { Snippet } from 'svelte';
+	import { untrack, type Snippet } from 'svelte';
 	import { m } from '$lib/paraglide/messages.js';
 	import StatusText from './status-text.svelte';
 
@@ -17,6 +17,8 @@
 		children?: Snippet;
 	}
 	let { title, summary, status, trouble, back, children }: Props = $props();
+	/** Its lines keep their room. What comes later has one, until the next visit. */
+	const atFirst = untrack(() => trouble);
 </script>
 
 <svelte:head><title>{m.page_header_title({ title })}</title></svelte:head>
@@ -38,7 +40,14 @@
 		{#if summary}
 			<div class="mt-0.5 in-turns text-sm">
 				<p class={['wrap-anywhere text-muted-foreground', trouble && 'invisible']}>{summary}</p>
-				{#if trouble}<div class="truncate"><StatusText tone="bad" text={trouble} /></div>{/if}
+				{#if atFirst}
+					<div class="invisible" aria-hidden="true"><StatusText tone="bad" text={atFirst} /></div>
+				{/if}
+				{#if trouble}
+					<div class={[trouble !== atFirst && 'truncate']}>
+						<StatusText tone="bad" text={trouble} />
+					</div>
+				{/if}
 			</div>
 		{/if}
 		{#if status}<div class="mt-0.5 min-h-5">{@render status()}</div>{/if}
