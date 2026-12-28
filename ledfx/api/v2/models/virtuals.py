@@ -361,9 +361,9 @@ class Virtual(BaseModel):
     )
     auto_generated: bool
     blender_helper: bool = Field(
-        description="Whether this virtual has no LEDs and is only there as the mask, "
-        "foreground or background of a Blender. One that the page of LedFx 2 made for "
-        "that stays a helper while no Blender uses it, until its name or icon changes"
+        description="Always false: a Blender runs its effects itself, and needs no other "
+        "virtuals for that. It is here for the integration for Home Assistant 1.0.0, "
+        "which reads it"
     )
     segments: list[VirtualSegmentView]
     pixel_count: int = Field(
@@ -417,7 +417,6 @@ class Virtual(BaseModel):
         virtual: "VirtualObject",
         effects: "EffectRegistry",
         *,
-        blender_helper: bool,
         dmx_mapped: bool,
         matching_preset_id: str | None,
         matching_part_preset_ids: dict[str, str | None],
@@ -431,7 +430,7 @@ class Virtual(BaseModel):
             device_id=virtual.is_device or None,
             part_of=_device_part(virtual),
             auto_generated=virtual.auto_generated,
-            blender_helper=blender_helper,
+            blender_helper=False,
             segments=_segments(virtual),
             pixel_count=virtual.pixel_count,
             led_count=virtual.led_count,

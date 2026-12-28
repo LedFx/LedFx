@@ -10,14 +10,6 @@ from ledfx.configuration.fields import CoercedFloat, InForms
 from ledfx.configuration.plugin import TypedConfig
 from ledfx.effects.parts import EffectWithParts
 
-# The parts, and the icon that the page of LedFx 2 gave the light it made for each. It
-# called that one "<light>-mask".
-HELPER_ICONS = {
-    "mask": "mdi:guy-fawkes-mask",
-    "foreground": "mdi:star",
-    "background": "mdi:wallpaper",
-}
-
 
 class Blender(EffectWithParts):
     NAME = "Blender"

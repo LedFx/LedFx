@@ -1,8 +1,7 @@
 """Says when a value that LedFx works out from others has changed: whether a
 scene is active, which presets the lights show, which virtuals are on a device,
 which lights don't show the pad that is on, what LedFx knows of its bridges and
-servers, which WLEDs that get LedFx's sound it also lights, and which virtuals are
-only there for a Blender.
+servers, and which WLEDs that get LedFx's sound it also lights.
 
 They follow the virtuals, which can change many times a second while somebody
 drags a slider. Most of those changes leave them as they are.
@@ -69,7 +68,6 @@ class DerivedChanges:
             Resource.HUB: self._hubs,
             Resource.INTEGRATION: self._integrations,
             Resource.PAD_SET: self._pad_sets,
-            Resource.VIRTUAL: self._virtuals,
         }
         self._watchers = dict.fromkeys(self._work_out, 0)
         # What the last look found, of what is watched.
@@ -81,7 +79,7 @@ class DerivedChanges:
     def watch(self, resources: Collection[Resource]) -> Callable[[], None]:
         """Say when a value of these resources changes from what it is now,
         until the returned function is called. Others than scenes, presets,
-        devices, hubs, integrations, sets of pads and virtuals have none."""
+        devices, hubs, integrations and sets of pads have none."""
         assert_loop_thread(self._ledfx.loop)
         watched = [r for r in self._work_out if r in resources]
         # All of them first: if one fails, nothing is watched.
@@ -237,8 +235,3 @@ class DerivedChanges:
         """The lights that don't show the pad that is on, and why."""
         venues = self._ledfx.venues
         return {id: venues.pad_not_shown_on(id) for id in venues.list_venues()}
-
-    def _virtuals(self) -> _Values:
-        """Whether each is a helper of a Blender."""
-        helpers = self._ledfx.virtuals.blender_helpers()
-        return {id: id in helpers for id in self._ledfx.virtuals.ids()}

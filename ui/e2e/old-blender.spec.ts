@@ -24,12 +24,19 @@ test('an old Blender has its effects after the update, and so do its scenes', as
 	await expect(part(page, 'Background')).toContainText('Plasma2d');
 });
 
-test('a light that two Blenders share stays, and nothing needs to be said', async ({ page }) => {
+test('a light that two Blenders shared is in both, and the page says so', async ({ page }) => {
 	await page.goto('/#/');
+	await expect(page.getByRole('link', { name: 'Shelf', exact: true })).toBeVisible();
+	await expect(page.getByRole('link', { name: /^Wall-/ })).toBeHidden();
+	await page.getByRole('button', { name: 'See what' }).click();
+	const changes = page.getByRole('dialog').getByRole('listitem');
+	const itself =
+		'has a Blender that took in effects of lights without LEDs. It can look a little different.';
+	await expect(changes).toContainText([`The light “Wall” ${itself}`, `The light “Desk” ${itself}`]);
+	await page.keyboard.press('Escape');
 	for (const name of ['Wall', 'Desk']) {
 		await page.getByRole('link', { name, exact: true }).click();
-		await expect(part(page, 'Foreground')).toContainText('Wall-foreground');
-		await expect(page.getByRole('button', { name: 'See what' })).toBeHidden();
+		await expect(part(page, 'Foreground')).toContainText('Rainbow');
 		await page.getByRole('link', { name: 'Lights', exact: true }).first().click();
 	}
 });

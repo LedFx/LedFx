@@ -132,7 +132,6 @@ def test_virtual_of_a_running_virtual(ledfx: MagicMock) -> None:
     view = Virtual.of(
         bird,
         ledfx.effects,
-        blender_helper=False,
         dmx_mapped=False,
         matching_preset_id=None,
         matching_part_preset_ids={},
@@ -153,7 +152,6 @@ def test_virtual_of_a_running_virtual(ledfx: MagicMock) -> None:
     view = Virtual.of(
         bird,
         ledfx.effects,
-        blender_helper=False,
         dmx_mapped=False,
         matching_preset_id=None,
         matching_part_preset_ids={},
@@ -166,7 +164,6 @@ def test_virtual_of_a_running_virtual(ledfx: MagicMock) -> None:
         Virtual.of(
             ledfx.virtuals.get_or_raise(VirtualId(IDS.matrix)),
             ledfx.effects,
-            blender_helper=False,
             dmx_mapped=False,
             matching_preset_id=None,
             matching_part_preset_ids={},
@@ -183,7 +180,6 @@ def test_a_stored_unregistered_effect_shows_as_unknown(ledfx: MagicMock) -> None
     view = Virtual.of(
         old,
         ledfx.effects,
-        blender_helper=False,
         dmx_mapped=False,
         matching_preset_id=None,
         matching_part_preset_ids={},
@@ -212,7 +208,6 @@ def test_a_response_says_which_settings_are_always_there(ledfx: MagicMock) -> No
             Virtual.of(
                 empty,
                 ledfx.effects,
-                blender_helper=False,
                 dmx_mapped=False,
                 matching_preset_id=None,
                 matching_part_preset_ids={},
@@ -232,7 +227,6 @@ def test_a_stored_virtual_beyond_the_request_bounds_is_shown(
     view = Virtual.of(
         old,
         ledfx.effects,
-        blender_helper=False,
         dmx_mapped=False,
         matching_preset_id=None,
         matching_part_preset_ids={},
@@ -254,7 +248,6 @@ def test_a_wrongly_typed_stored_effect_that_does_not_run(ledfx: MagicMock) -> No
     view = Virtual.of(
         old,
         ledfx.effects,
-        blender_helper=False,
         dmx_mapped=False,
         matching_preset_id=None,
         matching_part_preset_ids={},
@@ -279,7 +272,6 @@ def test_a_wrongly_typed_stored_effect_that_runs_is_repaired(
     view = Virtual.of(
         old,
         ledfx.effects,
-        blender_helper=False,
         dmx_mapped=False,
         matching_preset_id=None,
         matching_part_preset_ids={},

@@ -111,6 +111,37 @@ test('says that lights go dark now, and how to let another program have them', (
 	expect(text).toContain('under Advanced');
 });
 
+test('says which Blenders changed, once that lights went, and why one stays', () => {
+	const kept = [
+		{
+			...entry('light_of_a_blender_stays', thing('virtual', 'vrt_1')),
+			reason: 'It stays, as it follows the song that plays',
+			value: null
+		}
+	];
+	const removed = [
+		entry('unused_light_of_a_blender', thing('virtual', null)),
+		entry('unused_light_of_a_blender', thing('virtual', null)),
+		entry('blender_took_in_its_lights', thing('virtual', 'vrt_2', 'Wall')),
+		entry('blender_took_in_its_lights', thing('user_preset', 'pst_1', 'Party')),
+		entry('blender_can_light_up_again', thing('virtual', 'vrt_3', 'Shelf'))
+	];
+	const itself =
+		'has a Blender that took in effects of lights without LEDs. It can look a little different.';
+	expect(findingsOf({ ...NOTHING, kept, removed }, (id) => NAMES[id])).toEqual([
+		{
+			text: 'The light “Whole room”: It stays, as it follows the song that plays.',
+			opens: SETTINGS
+		},
+		{ text: 'LedFx removed lights without LEDs that old Blenders had left behind.' },
+		{ text: `The light “Wall” ${itself}` },
+		{ text: `The preset “Party” ${itself}` },
+		{
+			text: 'The light “Shelf” has a Blender that could stay dark, as a light without LEDs was switched off. It took in the effect of that light, so it can light up again, and look a little different.'
+		}
+	]);
+});
+
 test('says once that scenes start at moments of songs again, and leads to those', () => {
 	const kept = ['scn_1', 'scn_2'].map((id) => ({
 		...entry('song_moments_start_again', thing('scene', id, id)),

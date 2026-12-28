@@ -25,7 +25,7 @@
 	description={m.new_venue_about()}
 	taken={ledfx.venues.map(({ name }) => name)}
 	legend={m.shared_lights()}
-	items={ledfx.lights}
+	items={ledfx.virtuals}
 	noteOn={({ id }) => ledfx.venueOf(id)?.name ?? ''}
 	none={m.new_venue_none()}
 	{save}
