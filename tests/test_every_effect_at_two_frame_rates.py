@@ -105,7 +105,11 @@ def started(ledfx: MagicMock, effect_type: str, **settings: object) -> Effect:
 
 
 def pictures(
-    ledfx: MagicMock, monkeypatch: pytest.MonkeyPatch, effect_type: str, frame_rate: int
+    ledfx: MagicMock,
+    monkeypatch: pytest.MonkeyPatch,
+    effect_type: str,
+    frame_rate: int,
+    **settings: object,
 ) -> Pixels:
     """What the effect shows at each frame of the slow light."""
     # The same chance, sound and clock for both.
@@ -121,7 +125,7 @@ def pictures(
     player = Player()
     monkeypatch.setattr(player.source, "volume", player.volume)
     monkeypatch.setattr(player.source, "_audio_stream_active", True, raising=False)
-    effect = started(ledfx, effect_type)
+    effect = started(ledfx, effect_type, **settings)
     if isinstance(effect, AudioReactiveEffect):
         effect.audio = player.source
     blocks = iter(music())
@@ -147,14 +151,42 @@ def pictures(
     return np.array(shown)
 
 
-@pytest.mark.parametrize(
-    "effect_type", [name for name in effect_types() if name not in NOT_COMPARED]
-)
+COMPARED = [name for name in effect_types() if name not in NOT_COMPARED]
+
+
+def rolls_its_gradient(effect_type: str) -> bool:
+    effect_class = EffectRegistry(fake_ledfx()).get_class(effect_type)
+    return (
+        "gradient_roll" in effect_class.config_model().model_fields
+        and "gradient_roll" not in (effect_class.HIDDEN_KEYS or ())
+        # Each of its rows keeps the color of the last frame before it moved on, which
+        # is an older one on a slow light.
+        and effect_type != "waterfall2d"
+    )
+
+
+@pytest.mark.parametrize("effect_type", COMPARED)
 def test_an_effect_looks_the_same(
     ledfx: MagicMock, monkeypatch: pytest.MonkeyPatch, effect_type: str
 ) -> None:
-    slow = pictures(ledfx, monkeypatch, effect_type, SLOW)
-    fast = pictures(ledfx, monkeypatch, effect_type, FAST)
+    assert_looks_the_same(ledfx, monkeypatch, effect_type)
+
+
+@pytest.mark.parametrize("effect_type", filter(rolls_its_gradient, COMPARED))
+def test_a_gradient_rolls_as_fast(
+    ledfx: MagicMock, monkeypatch: pytest.MonkeyPatch, effect_type: str
+) -> None:
+    assert_looks_the_same(ledfx, monkeypatch, effect_type, gradient_roll=1)
+
+
+def assert_looks_the_same(
+    ledfx: MagicMock,
+    monkeypatch: pytest.MonkeyPatch,
+    effect_type: str,
+    **settings: object,
+) -> None:
+    slow = pictures(ledfx, monkeypatch, effect_type, SLOW, **settings)
+    fast = pictures(ledfx, monkeypatch, effect_type, FAST, **settings)
     apart = float(np.abs(slow - fast).mean())
     # How far the picture moves on from one frame of the slow light to the next.
     moves = float(np.abs(fast[1:] - fast[:-1]).mean())
