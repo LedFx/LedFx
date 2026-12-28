@@ -70,3 +70,11 @@ def test_an_unchanged_package_with_a_macos_part_runs_none(tmp_path: Path) -> Non
     other = package("other", "1.0", "py3-none-any")
     newer = package("other", "1.1", "py3-none-any")
     assert needs_macos(tmp_path, watcher + other, watcher + newer) is False
+
+
+def test_a_new_version_of_ledfx_itself_runs_none(tmp_path: Path) -> None:
+    lock = (
+        '[[package]]\nname = "ledfx"\nversion = "{}"\nsource = {{ editable = "." }}\n'
+    )
+    answer = needs_macos(tmp_path, lock.format("2.2.0"), lock.format("3.0.0"))
+    assert answer is False

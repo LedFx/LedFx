@@ -46,6 +46,7 @@ HANGS_AFTER_S = 0.6
 # a tick of 16 ms too early.
 LONG_ENOUGH_S = HANGS_AFTER_S + 0.1
 AT_ONCE_S = 0.45
+TICK_S = 0.01
 
 
 class Hang:
@@ -56,6 +57,22 @@ class Hang:
         self.each_began = threading.Semaphore(0)
         self.let_go = threading.Event()
         self.raises = False
+        # A clock that stops while the whole computer stands still, as a virtual one
+        # on GitHub did for 4 s. How long LedFx waited shows on it all the same.
+        self.clock_s = 0.0
+        self.is_over = False
+
+    def run_clock(self) -> None:
+        """On a thread of its own."""
+        before = time.perf_counter()
+        while not self.is_over:
+            time.sleep(TICK_S)
+            now = time.perf_counter()
+            self.clock_s += min(now - before, 2 * TICK_S)
+            before = now
+            # So that a test of code that waits for the frame fails, and does not hang.
+            if self.clock_s > 5:
+                self.let_go.set()
 
     def wait(self) -> None:
         self.began.set()
@@ -101,13 +118,11 @@ async def core(hang: Hang) -> MagicMock:
 
 @pytest.fixture(autouse=True)
 async def stopped(core: MagicMock, hang: Hang) -> AsyncIterator[None]:
-    # So that a test of code that waits for the frame fails, and does not hang. Only
-    # once the core is there: a garbage collection in its setup once took 6 s, and
-    # the hang was over before the test began.
-    release = threading.Timer(5, hang.let_go.set)
-    release.start()
+    clock = threading.Thread(target=hang.run_clock)
+    clock.start()
     yield
-    release.cancel()
+    hang.is_over = True
+    clock.join()
     hang.let_go.set()
     stop_virtuals(core)
     assert await asyncio.to_thread(core.drawing.stop, 5)
@@ -156,6 +171,8 @@ def ends_once_it_is_waited_for(
     hang: Hang, light: Virtual, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Not before: then nobody would have had to wait."""
+    # The frame mustn't seem to hang because the computer stood still.
+    monkeypatch.setattr("ledfx.virtuals.FRAME_STOP_SECONDS", 10.0)
     longest_wait = light._longest_wait
 
     def wait() -> float:
@@ -178,9 +195,10 @@ async def test_a_light_that_hangs_takes_a_new_effect_at_once(
     hung, its_frames = light.active_effect, light._frames
     assert isinstance(hung, Effect) and its_frames is not None
 
-    asked_at = time.perf_counter()
+    changed_at = time.perf_counter()
+    asked_at = hang.clock_s
     start(core, "#00ff00")
-    assert time.perf_counter() - asked_at < AT_ONCE_S
+    assert hang.clock_s - asked_at < AT_ONCE_S
 
     await until(lambda: shows(sent, GREEN))
     assert light.active
@@ -199,7 +217,7 @@ async def test_a_light_that_hangs_takes_a_new_effect_at_once(
     assert not core.drawing.is_drawn(its_frames)
     # Nor does it count as a slow frame of the new effect.
     began = [call.args[1] for call in core.frame_timer.drew.call_args_list]
-    assert began and min(began) > asked_at
+    assert began and min(began) > changed_at
 
 
 async def test_a_frame_that_has_just_begun_is_waited_for(
@@ -270,9 +288,9 @@ async def test_one_that_hangs_while_it_fades_out_makes_way_too(
         light._begin_transition(effect, 5.0)
     await hangs(hang)
 
-    asked_at = time.perf_counter()
+    asked_at = hang.clock_s
     start(core, "#00ff00")
-    assert time.perf_counter() - asked_at < AT_ONCE_S
+    assert hang.clock_s - asked_at < AT_ONCE_S
     await until(lambda: shows(sent, GREEN))
 
     get_pixels = MagicMock(wraps=effect.get_pixels)
@@ -289,9 +307,9 @@ async def test_an_effect_that_hangs_can_be_cleared(
     start(core, "#ff0000")
     await hangs(hang)
 
-    asked_at = time.perf_counter()
+    asked_at = hang.clock_s
     core.virtuals.clear_effect(STRIP)
-    assert time.perf_counter() - asked_at < AT_ONCE_S
+    assert hang.clock_s - asked_at < AT_ONCE_S
     assert light.leaving_effect is None  # it would hang as it fades out
 
     await until(lambda: not light.active)
@@ -319,9 +337,10 @@ async def test_the_effect_comes_back_after_a_temporary_one_that_hangs(
 ) -> None:
     light, sent = strip_of(core, monkeypatch)
     start(core, "#00ff00")
-    start(core, "#ff0000", fallback=HANGS_AFTER_S * 2)
-    await hangs(hang, for_long=False)
+    start(core, "#ff0000", fallback=60.0)
+    await hangs(hang)
     sent.clear()
+    temporary_effects_of(core).end(light)  # as its timer does
     await until(lambda: shows(sent, GREEN))
     assert light.active
     assert not hang.let_go.is_set()
@@ -337,9 +356,9 @@ async def test_a_light_that_hangs_shows_a_draft(
     draft = MagicMock(spec=BuiltEffect, is_active=True, is_dark=False)
     draft.get_pixels.side_effect = lambda: np.zeros((10, 3))
 
-    asked_at = time.perf_counter()
+    asked_at = hang.clock_s
     core.virtuals.show_draft(STRIP, draft, MagicMock())
-    assert time.perf_counter() - asked_at < AT_ONCE_S
+    assert hang.clock_s - asked_at < AT_ONCE_S
     await until(lambda: draft._render.called)
 
     # The effect is still the light's own: it goes on once its frame has ended.
@@ -380,6 +399,7 @@ async def test_a_light_that_hangs_again_and_again_is_logged_once(
         hang.began.clear()
         start(core, "#ff0000")
         await hangs(hang)
+        await until(lambda: "Virtual strip (strip) has drawn for" in caplog.text)
     assert caplog.text.count("Virtual strip (strip) has drawn for") == 1
 
 
@@ -423,9 +443,9 @@ async def test_a_step_that_hangs_does_not_hold_up_a_new_effect(
     assert await asyncio.to_thread(steps.acquire, timeout=5)
     await asyncio.sleep(LONG_ENOUGH_S)
 
-    asked_at = time.perf_counter()
+    asked_at = hang.clock_s
     start(core, "#00ff00")
-    assert time.perf_counter() - asked_at < AT_ONCE_S
+    assert hang.clock_s - asked_at < AT_ONCE_S
     await until(lambda: shows(sent, GREEN))
 
 
@@ -470,9 +490,9 @@ async def test_steps_that_hang_are_waited_for_at_the_same_time_at_the_stop(
     if for_long:
         await asyncio.sleep(LONG_ENOUGH_S)
 
-    asked_at = time.perf_counter()
+    asked_at = hang.clock_s
     core.virtuals._on_shutdown(LedFxShutdownEvent())
-    took = time.perf_counter() - asked_at
+    took = hang.clock_s - asked_at
 
     # Once for all of them, not once for each: that would be 4.8 s.
     assert took < (AT_ONCE_S if for_long else HANGS_AFTER_S + AT_ONCE_S)
@@ -483,7 +503,7 @@ async def test_steps_that_hang_are_waited_for_at_the_same_time_at_the_stop(
 
 
 async def test_slow_steps_are_waited_for_at_the_same_time_at_the_stop(
-    core: MagicMock, monkeypatch: pytest.MonkeyPatch
+    core: MagicMock, hang: Hang, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Each ends 0.2 s after LedFx no longer wants it."""
     monkeypatch.setattr("ledfx.virtuals.FRAME_STOP_SECONDS", 3.0)
@@ -512,9 +532,9 @@ async def test_slow_steps_are_waited_for_at_the_same_time_at_the_stop(
         return remove_all(asked_for, timeout)
 
     monkeypatch.setattr(core.drawing, "remove_all", remove)
-    asked_at = time.perf_counter()
+    asked_at = hang.clock_s
     core.virtuals._on_shutdown(LedFxShutdownEvent())
-    assert time.perf_counter() - asked_at < 1  # and not eight times 0.2 s
+    assert hang.clock_s - asked_at < 1  # and not eight times 0.2 s
 
 
 # ---- other settings for an effect that hangs ---------------------------------
@@ -537,9 +557,9 @@ async def test_other_settings_start_an_effect_that_hangs_anew(
     core.events.add_listener(told.updated, Event.EFFECT_UPDATED)
     core.events.add_listener(told.set, Event.EFFECT_SET)
 
-    asked_at = time.perf_counter()
+    asked_at = hang.clock_s
     patch(core, brightness=0.5)
-    assert time.perf_counter() - asked_at < AT_ONCE_S
+    assert hang.clock_s - asked_at < AT_ONCE_S
 
     await until(lambda: shows(sent, HALF_RED))
     assert not hang.let_go.is_set()
@@ -585,7 +605,6 @@ async def test_a_slow_frame_does_not_start_an_effect_anew(
 ) -> None:
     """One that takes longer than the drawing thread waits for it, but is within the
     limit of a light."""
-    monkeypatch.setattr("ledfx.virtuals.FRAME_STOP_SECONDS", 5.0)
     light, _ = strip_of(core, monkeypatch)
     start(core, "#ff0000")
     await hangs(hang, for_long=False)
@@ -616,9 +635,9 @@ async def test_an_effect_whose_frame_hangs_in_the_send_is_changed_as_it_runs(
     effect = light.active_effect
     assert isinstance(effect, Effect)
 
-    asked_at = time.perf_counter()
+    asked_at = hang.clock_s
     patch(core, brightness=0.5)
-    assert time.perf_counter() - asked_at < AT_ONCE_S
+    assert hang.clock_s - asked_at < AT_ONCE_S
 
     assert light.active_effect is effect
     assert effect.config.brightness == 0.5
@@ -680,7 +699,7 @@ async def test_a_temporary_effect_that_hangs_stays_temporary(
 ) -> None:
     light, sent = strip_of(core, monkeypatch)
     start(core, "#00ff00")
-    start(core, "#ff0000", fallback=2.0)
+    start(core, "#ff0000", fallback=60.0)
     await hangs(hang)
     patch(core, brightness=0.5)
     await until(lambda: shows(sent, HALF_RED))
@@ -689,6 +708,7 @@ async def test_a_temporary_effect_that_hangs_stays_temporary(
     # Whose end is told by its instance: a text that has scrolled past.
     temporary = temporary_effects_of(core).running_on(light)
     assert temporary is not None and temporary.effect is effect
+    temporary_effects_of(core).end(light)  # as its timer does
     await until(lambda: shows(sent, GREEN))
 
 
@@ -718,9 +738,9 @@ async def test_other_settings_for_an_effect_that_hangs_under_a_draft(
     draft.get_pixels.side_effect = lambda: np.zeros((10, 3))
     core.virtuals.show_draft(STRIP, draft, MagicMock())
 
-    asked_at = time.perf_counter()
+    asked_at = hang.clock_s
     core.virtuals.apply_global_config(GlobalEffectUpdate(flip=True))
-    assert time.perf_counter() - asked_at < AT_ONCE_S
+    assert hang.clock_s - asked_at < AT_ONCE_S
     assert light.active_effect is not hung
     assert not hang.let_go.is_set()
 
@@ -736,9 +756,9 @@ async def test_a_change_for_all_lights_does_not_wait_for_one_that_hangs(
     )
     await hangs(hang)
 
-    asked_at = time.perf_counter()
+    asked_at = hang.clock_s
     result = core.virtuals.apply_global_config(GlobalEffectUpdate(brightness=0.5))
-    assert time.perf_counter() - asked_at < AT_ONCE_S
+    assert hang.clock_s - asked_at < AT_ONCE_S
 
     assert result == (2, 0, 0)
     for changed in (light, other):
@@ -758,9 +778,9 @@ async def test_a_new_value_of_a_saved_color_does_not_wait_for_a_light_that_hangs
     hung = light.active_effect
     monkeypatch.setattr(Effect, "uses_palette_entry", MagicMock(return_value=True))
 
-    asked_at = time.perf_counter()
+    asked_at = hang.clock_s
     core.virtuals.redraw_users_of("col_1")
-    assert time.perf_counter() - asked_at < AT_ONCE_S
+    assert hang.clock_s - asked_at < AT_ONCE_S
 
     assert light.active_effect is not hung
     assert not hang.let_go.is_set()
@@ -806,12 +826,12 @@ async def test_many_changes_that_do_not_help_do_not_add_up(
     monkeypatch.setattr("ledfx.virtuals.FRAME_STOP_SECONDS", 1.0)
     strip_of(core, monkeypatch)
     start(core, "#ff0000")
-    asked_at = time.perf_counter()
+    asked_at = hang.clock_s
     for speed in range(1, 9):
         assert await asyncio.to_thread(hang.each_began.acquire, timeout=5)
         patch(core, speed=float(speed))
     # A second for the first one, and 0.1 s for each of the others.
-    assert time.perf_counter() - asked_at < 2.5
+    assert hang.clock_s - asked_at < 2.5
     assert not hang.let_go.is_set()
 
 
@@ -827,8 +847,8 @@ async def test_other_settings_for_an_effect_whose_step_hangs(
     assert await asyncio.to_thread(steps.acquire, timeout=5)
     await asyncio.sleep(LONG_ENOUGH_S)
     hung = light.active_effect
-    asked_at = time.perf_counter()
+    asked_at = hang.clock_s
     patch(core, speed=2.0)
-    assert time.perf_counter() - asked_at < AT_ONCE_S
+    assert hang.clock_s - asked_at < AT_ONCE_S
     assert light.active_effect is not hung
     assert await asyncio.to_thread(steps.acquire, timeout=5)

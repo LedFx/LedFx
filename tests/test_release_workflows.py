@@ -450,13 +450,17 @@ def github_answers(
     answer: dict[str, object] | list[dict[str, str]] | list[dict[str, object]],
 ) -> dict[str, str]:
     """The environment of a step whose `gh api ... --jq <filter>` gets answer.
-    Other gh commands are written to gh.log."""
+    Other gh commands are written to gh.log. base-ci.yml, if there is one, is the
+    base branch's workflow."""
     (tmp_path / "answer.json").write_text(json.dumps(answer))
     gh = tmp_path / "gh"
     gh.write_text(
         "#!/bin/sh\n"
         f'if [ "$1" != api ]; then echo "$@" >> {tmp_path / "gh.log"}; exit; fi\n'
         "for filter; do :; done\n"
+        'case "$filter" in\n'
+        f"  */ci.yml[?]ref=*) exec cat {tmp_path / 'base-ci.yml'} ;;\n"
+        "esac\n"
         f'exec jq -r "$filter" {tmp_path / "answer.json"}\n'
     )
     gh.chmod(0o755)
@@ -481,6 +485,8 @@ def planned(
     plan = steps_for(path(workflow("ci.yml"), "jobs", "plan"))
     script = text(next(step for step in plan if step.get("id") == "plan")["run"])
     (tmp_path / "pyproject.toml").write_text('[project]\nversion = "3.0.0"\n')
+    (tmp_path / ".github" / "workflows").mkdir(parents=True, exist_ok=True)
+    shutil.copy(WORKFLOWS / "ci.yml", tmp_path / ".github" / "workflows")
     output = tmp_path / "output"
     output.unlink(missing_ok=True)
     runs = [{"id": 1, "event": complete} for complete in complete_runs]
@@ -564,12 +570,19 @@ def kinds_for(tmp_path: Path, *files: str, head_repo: str = "a-fork/LedFx") -> s
 @needs_jq
 @on_linux
 @pytest.mark.parametrize(
-    "file", ["ledfx/core.py", "ledfx/mac_tray.py", "installer/ledfx.nsi", "docs/x.md"]
+    ("file", "on_a_mac"),
+    [
+        ("ledfx/core.py", "false"),
+        ("ledfx/mac_tray.py", "true"),
+        ("installer/ledfx.nsi", "false"),
+        ("docs/x.md", "false"),
+        ("uv.lock", "true"),
+    ],
 )
 def test_a_release_branch_tests_a_pull_request_as_main_does(
-    tmp_path: Path, file: str
+    tmp_path: Path, file: str, on_a_mac: str
 ) -> None:
-    """Its merge queue and the tag's run have the rest."""
+    """But for the Macs: it was in main first. The tag's run has the rest."""
     main, release = (
         planned(
             tmp_path,
@@ -581,8 +594,45 @@ def test_a_release_branch_tests_a_pull_request_as_main_does(
         )
         for base in ("main", "release/3.0")
     )
-    assert release == main
-    assert main["macos"] == str(file == "ledfx/mac_tray.py").lower()
+    assert release == main | {"macos": "false"}
+    assert main["macos"] == on_a_mac
+
+
+@needs_jq
+@on_linux
+@pytest.mark.parametrize(
+    ("job", "macs"),
+    [
+        ("plan", False),
+        ("sentry", False),
+        ("smoke-windows", False),
+        ("test-macos", True),
+        ("frozen-macos", True),
+        ("smoke-macos", True),
+    ],
+)
+def test_a_change_to_ci_runs_the_macs_only_when_it_is_about_them(
+    tmp_path: Path, job: str, macs: bool
+) -> None:
+    before, changes = re.subn(
+        rf"(\n  {job}:\n.*?\n    timeout-minutes: )[0-9]+",
+        r"\g<1>1",
+        (WORKFLOWS / "ci.yml").read_text(),
+        count=1,
+        flags=re.DOTALL,
+    )
+    assert changes == 1
+    (tmp_path / "base-ci.yml").write_text(before)
+    kinds = kinds_for(tmp_path, ".github/workflows/ci.yml")
+    assert kinds == set(KINDS) - {"windows_update"} - (set() if macs else {"macos"})
+
+
+@needs_jq
+@on_linux
+def test_the_macs_run_when_the_base_of_a_change_to_ci_is_unreadable(
+    tmp_path: Path,
+) -> None:
+    assert "macos" in kinds_for(tmp_path, ".github/workflows/ci.yml")
 
 
 @needs_jq
