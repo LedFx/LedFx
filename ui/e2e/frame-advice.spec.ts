@@ -14,7 +14,8 @@ test('says why a light is slow, once the numbers have said so for a while', asyn
 				sent_fps: 61,
 				fps: 60,
 				signal_percent: 40,
-				rssi_dbm: -80
+				rssi_dbm: -80,
+				wifi_sleeps: false
 			}
 		]
 	}));
@@ -66,7 +67,8 @@ test('never says that the light shows more than LedFx sends', async ({ page }) =
 		firmware_version: null,
 		pixel_count: null,
 		signal_percent: 80,
-		rssi_dbm: -50
+		rssi_dbm: -50,
+		wifi_sleeps: false
 	};
 	let measured = { fps: 30, devices: [{ ...wled, sent_fps: 29 as number | null, fps: 40 }] };
 	await measure(page, () => ({ target_fps: 30, ...measured }));
@@ -85,4 +87,29 @@ test('never says that the light shows more than LedFx sends', async ({ page }) =
 	await expect(rate).toContainText(/The light shows\s*25 a second/);
 	await asked.click();
 	await expect(rate).toBeHidden();
+});
+
+test('says that the Wi-Fi of a light sleeps, when it falls behind', async ({ page }) => {
+	await measure(page, () => ({
+		devices: [
+			{
+				device_id: 'dev_7h3k9m2qpx',
+				name: null,
+				firmware_version: null,
+				pixel_count: null,
+				sent_fps: 61,
+				fps: 38,
+				signal_percent: 80,
+				rssi_dbm: -50,
+				wifi_sleeps: true
+			}
+		]
+	}));
+	await page.goto(`/#/lights/${SHELF}`);
+	const advice = page.getByRole('status').filter({ hasText: 'What to do' });
+	await expect(advice).toContainText('switch on Disable WiFi sleep', { timeout: 25_000 });
+	await expect(advice.getByRole('link')).toHaveAttribute(
+		'href',
+		/network\.html#general-network-health$/
+	);
 });
