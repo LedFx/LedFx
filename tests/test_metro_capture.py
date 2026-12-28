@@ -102,6 +102,39 @@ def test_turning_capture_off_does_not_wait_for_the_graphs(
     ]
 
 
+@pytest.mark.timeout(UPDATE_TIMEOUT_SECONDS * 6)
+def test_measuring_again_while_the_first_graphs_are_drawn(
+    monkeypatch: pytest.MonkeyPatch, loop: asyncio.AbstractEventLoop, tmp_path: Path
+) -> None:
+    drawing, may_draw = threading.Event(), threading.Event()
+    at_work = threading.Lock()
+    drawn: list[Graph] = []
+
+    def slow_dump(graph: Graph, *_args: object, **_kw: object) -> None:
+        assert at_work.acquire(blocking=False), "two graphs were drawn at once"
+        drawing.set()
+        may_draw.wait(UPDATE_TIMEOUT_SECONDS * 4)
+        drawn.append(graph)
+        at_work.release()
+
+    monkeypatch.setattr(Graph, "dump_graph", slow_dump)
+    effect = metro(loop, tmp_path)
+    measured: list[Graph | None] = []
+    for _ in range(2):
+        assert update_config_in_thread(effect, {"capture": True})
+        measured += [effect.graph_callbacks, effect.graph_cpu]
+        assert update_config_in_thread(effect, {"capture": False})
+        assert drawing.wait(UPDATE_TIMEOUT_SECONDS)
+    assert drawn == []
+
+    may_draw.set()
+    wait_for_the_work_on(loop)
+
+    # The files have the same names, so those of the last measurement stay.
+    assert len(set(map(id, measured))) == 4
+    assert drawn == measured
+
+
 @pytest.mark.timeout(GRAPHS_TIMEOUT_SECONDS * 2)
 def test_the_graphs_go_into_the_folder_of_this_ledfx(
     monkeypatch: pytest.MonkeyPatch,

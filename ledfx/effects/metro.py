@@ -38,13 +38,21 @@ except ImportError:
 
 
 async def _write_graphs(
-    folder: str, callbacks: Graph, cpu: Graph | None, cpu_secs: float
+    turn: asyncio.Lock,
+    folder: str,
+    callbacks: Graph,
+    cpu: Graph | None,
+    cpu_secs: float,
 ) -> None:
     """Draw and write the graphs of a measurement in the executor: the first
-    one loads bokeh, and no light may wait for that."""
-    await asyncio.to_thread(callbacks.dump_graph, folder, only_jitter=True)
-    if cpu is not None:
-        await asyncio.to_thread(cpu.dump_graph, folder, f"{cpu_secs} secs", jitter=True)
+    one loads bokeh, and no light may wait for that. The next measurement has
+    the same files, so it waits for its turn."""
+    async with turn:
+        await asyncio.to_thread(callbacks.dump_graph, folder, only_jitter=True)
+        if cpu is not None:
+            await asyncio.to_thread(
+                cpu.dump_graph, folder, f"{cpu_secs} secs", jitter=True
+            )
 
 
 class MetroEffect(AudioReactiveEffect):
@@ -121,6 +129,7 @@ class MetroEffect(AudioReactiveEffect):
         self.was_flash = False
         self.graph_callbacks = None
         self.graph_cpu = None
+        self.turn_to_write = asyncio.Lock()
         self.cores = 0
         self.last_cpu = 0.0
         super().__init__(ledfx, config.with_values(capture=False))
@@ -157,6 +166,7 @@ class MetroEffect(AudioReactiveEffect):
             start_on_loop(
                 self._ledfx.loop,
                 _write_graphs(
+                    self.turn_to_write,
                     self._ledfx.config_dir,
                     self.graph_callbacks,
                     self.graph_cpu,
