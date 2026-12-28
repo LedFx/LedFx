@@ -17,7 +17,7 @@
 	import { Button } from '$lib/components/ui/button';
 	import { keepFocus } from '$lib/focus';
 	import { m } from '$lib/paraglide/messages.js';
-	import { href } from '$lib/router.svelte';
+	import { goTo, href } from '$lib/router.svelte';
 	import { keptOrder } from '$lib/text';
 	import { useLedFx } from '$lib/state/ledfx.svelte';
 	import { preferences } from '$lib/state/preferences.svelte';
@@ -62,15 +62,22 @@
 
 {#if ledfx.virtuals.length > 0}
 	<Player />
-	<!-- No message says it: it can come with each pause of the music. -->
-	<ByItself when={!!whyStill}>
-		<p class="mb-4 text-sm text-muted-foreground">
-			{whyStill}
-			{#if ledfx.paused}
-				<a href={href({ name: 'settings' })} class="text-link">{m.page_settings()}</a>
-			{/if}
-		</p>
-	</ByItself>
+	<!-- No message says that the music has stopped: it can do that often. -->
+	<div role="status">
+		<ByItself
+			when={!!whyStill}
+			says={ledfx.paused ? m.lights_paused() : undefined}
+			stays
+			action={{ label: m.page_settings(), onClick: () => goTo({ name: 'settings' }) }}
+		>
+			<p class="mb-4 text-sm text-muted-foreground">
+				{whyStill}
+				{#if ledfx.paused}
+					<a href={href({ name: 'settings' })} class="text-link">{m.page_settings()}</a>
+				{/if}
+			</p>
+		</ByItself>
+	</div>
 	<AllLights />
 	<ul class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
 		{#each lights as light (light.id)}

@@ -39,16 +39,18 @@
 	</Button>
 </PageHeader>
 
-<ByItself
-	when={!!ledfx.system?.restart_required}
-	says={m.settings_restart_needed()}
-	action={{ label: m.settings_restart_more(), onClick: () => (restarting = true) }}
->
-	<NoticeBox class="flex flex-wrap items-center gap-x-4 gap-y-2">
-		<p class="min-w-48 flex-1">{m.settings_restart_needed()}</p>
-		<Button onclick={() => (restarting = true)}>{m.settings_restart_more()}</Button>
-	</NoticeBox>
-</ByItself>
+<div role="status">
+	<ByItself
+		when={!!ledfx.system?.restart_required}
+		says={m.settings_restart_needed()}
+		action={{ label: m.settings_restart_more(), onClick: () => (restarting = true) }}
+	>
+		<NoticeBox class="flex flex-wrap items-center gap-x-4 gap-y-2">
+			<p class="min-w-48 flex-1">{m.settings_restart_needed()}</p>
+			<Button onclick={() => (restarting = true)}>{m.settings_restart_more()}</Button>
+		</NoticeBox>
+	</ByItself>
+</div>
 
 <div class="grid grid-cols-1 items-start gap-6 lg:grid-cols-2">
 	<PageSection title={m.shared_ledfx()}>

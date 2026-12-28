@@ -672,10 +672,8 @@
 	"imported_notes_secrets": "The file has no passwords or keys. Enter these again:",
 	"imported_notes_title": "After the import",
 	"integration_connection_cant_start": "It can’t start",
-	"integration_connection_connecting": "Connecting to {address}…",
 	"integration_connection_none": "No connection to {address}",
 	"integration_connection_not_yet": "Not connected yet",
-	"integration_connection_starting": "Starting…",
 	"integration_connection_stopped": "LedFx stopped trying. It tries again when you change the settings, or turn it off and on.",
 	"integration_connection_trying": "LedFx goes on trying.",
 	"integration_guide_copy": "Copy the command",
@@ -994,6 +992,7 @@
 			}
 		}
 	],
+	"lights_paused": "Your lights don’t get what LedFx shows now.",
 	"lights_silence": "The music has stopped. When it is back, your lights go on with what they did before.",
 	"limits_at_least": "Enter a number of at least {min}.",
 	"limits_at_most": "Enter a number of at most {max}.",
@@ -1569,7 +1568,7 @@
 	"speaker_choice_later": "Once LedFx is connected, you can choose the speaker whose song counts.",
 	"speaker_choice_none": "Music Assistant has no speakers yet. Once it has, you can choose the one whose song counts.",
 	"speaker_choice_plays": "Playing",
-	"speaker_choice_silent": "No speaker plays now.",
+	"speaker_choice_silent": "LedFx takes no song from Music Assistant now.",
 	"spectrum_nothing": "LedFx only listens while a light runs an effect that reacts to sound.",
 	"spectrum_silence": "LedFx takes this for silence.",
 	"spectrum_sound": "LedFx hears sound.",

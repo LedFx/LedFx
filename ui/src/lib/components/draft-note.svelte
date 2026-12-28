@@ -11,22 +11,24 @@
 	const ledfx = useLedFx();
 </script>
 
-<ByItself when={!!light.draft} says={m.draft_note_about()}>
-	{#if light.draft}
-		{const { id } = $derived(light.draft)}
-		<div class="mt-2 flex flex-wrap items-center justify-between gap-2 text-sm">
-			<p>{m.draft_note_about()}</p>
-			<Button
-				variant="outline"
-				class="max-w-full"
-				onclick={() => attempt(m.draft_note_failed(), () => ledfx.api.moveDraft(id, null))}
-			>
-				<span class="truncate">
-					{light.effect
-						? m.draft_bar_put_back({ name: ledfx.effectName(light.effect.type) })
-						: m.draft_bar_turn_off({ light: light.name })}
-				</span>
-			</Button>
-		</div>
-	{/if}
-</ByItself>
+<div role="status">
+	<ByItself when={!!light.draft} says={m.draft_note_about()}>
+		{#if light.draft}
+			{const { id } = $derived(light.draft)}
+			<div class="mt-2 flex flex-wrap items-center justify-between gap-2 text-sm">
+				<p>{m.draft_note_about()}</p>
+				<Button
+					variant="outline"
+					class="max-w-full"
+					onclick={() => attempt(m.draft_note_failed(), () => ledfx.api.moveDraft(id, null))}
+				>
+					<span class="truncate">
+						{light.effect
+							? m.draft_bar_put_back({ name: ledfx.effectName(light.effect.type) })
+							: m.draft_bar_turn_off({ light: light.name })}
+					</span>
+				</Button>
+			</div>
+		{/if}
+	</ByItself>
+</div>

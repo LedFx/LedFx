@@ -89,6 +89,22 @@ test('a line that goes leaves the focus where somebody put it, or on the title',
 	}
 });
 
+test('a message that is closed or used gives the focus to the title', async ({ page, request }) => {
+	const title = page.getByRole('heading', { name: 'Scenes', level: 1 });
+	for (const name of ['Close', 'Lights on']) {
+		await page.goto('about:blank');
+		await page.goto('/#/scenes');
+		await expect(title).toBeVisible();
+		await request.patch('/api/v2/system', { data: { lights_off: true } });
+		const message = page.getByRole('listitem').filter({ hasText: 'Your lights are off.' });
+		await message.getByRole('button', { name }).focus();
+		await page.keyboard.press('Enter');
+		await expect(message).toBeHidden();
+		await expect(title).toBeFocused();
+		await request.patch('/api/v2/system', { data: { lights_off: false } });
+	}
+});
+
 test('one press leads from an effect to its settings', async ({ page }) => {
 	await page.goto(`/#/lights/${PANEL}`);
 	const effects = page.getByRole('region', { name: 'Effects' });

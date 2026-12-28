@@ -4,7 +4,7 @@
 	import PlayIcon from '@lucide/svelte/icons/play';
 	import SunIcon from '@lucide/svelte/icons/sun';
 	import { mode, toggleMode } from 'mode-watcher';
-	import { onMount, type Snippet } from 'svelte';
+	import { onMount, untrack, type Snippet } from 'svelte';
 	import { Button } from '$lib/components/ui/button';
 	import { Skeleton } from '$lib/components/ui/skeleton';
 	import { keepFocus } from '$lib/focus';
@@ -87,6 +87,12 @@
 	$effect.pre(() => {
 		if (!saysOff && offLine?.contains(document.activeElement)) void keepFocus();
 	});
+	let lines = $state<(ByItself | undefined)[]>([]);
+	// A page opens with what there is to say.
+	$effect.pre(() => {
+		void [router.current, ledfx.loaded];
+		untrack(() => lines.forEach((line) => line?.settle()));
+	});
 	const isCurrent = (covers: readonly string[]) => covers.includes(router.current.name);
 </script>
 
@@ -158,49 +164,47 @@
 				<p class="bg-primary banner text-primary-foreground"><UpdateAway /></p>
 			{/if}
 		</div>
-		{#if ledfx.loaded}
-			{#key router.current}
-				<div role="status" inert={!connected}>
-					<ByItself
-						when={!!wrong}
-						says={wrong?.text}
-						isBad
-						action={wrong?.help && {
-							label: wrong.help.label,
-							onClick: () => goTo(wrong.help!.page)
-						}}
-					>
-						<p class="bg-destructive/15 banner text-destructive">
-							{wrong?.text}
-							{#if wrong?.help}
-								<a href={href(wrong.help.page)} class="underline underline-offset-4">
-									{wrong.help.label}
-								</a>
-							{/if}
-						</p>
-					</ByItself>
-					<ByItself
-						when={saysOff}
-						says={offText}
-						stays
-						action={{
-							label: m.lights_off_undo(),
-							onClick: () =>
-								void attempt(m.lights_off_cant_undo(), () => ledfx.api.setLightsOff(false))
-						}}
-					>
-						<div
-							bind:this={offLine}
-							class="flex flex-wrap items-center justify-center gap-x-4 gap-y-2 bg-muted banner"
-						>
-							<!-- The previews go on: they show what runs, not what is lit. -->
-							<p>{offText}</p>
-							{#if router.current.name !== 'lights'}<LightsOffButton size="sm" />{/if}
-						</div>
-					</ByItself>
+		<!-- It is there before its text, so that a screen reader hears it. -->
+		<div role="status" inert={ledfx.loaded && !connected}>
+			<ByItself
+				bind:this={lines[0]}
+				when={ledfx.loaded && !!wrong}
+				says={wrong?.text}
+				isBad
+				action={wrong?.help && {
+					label: wrong.help.label,
+					onClick: () => goTo(wrong.help!.page)
+				}}
+			>
+				<p class="bg-destructive/15 banner text-destructive">
+					{wrong?.text}
+					{#if wrong?.help}
+						<a href={href(wrong.help.page)} class="underline underline-offset-4">
+							{wrong.help.label}
+						</a>
+					{/if}
+				</p>
+			</ByItself>
+			<ByItself
+				bind:this={lines[1]}
+				when={ledfx.loaded && saysOff}
+				says={router.current.name === 'lights' ? undefined : offText}
+				stays
+				action={{
+					label: m.lights_off_undo(),
+					onClick: () => void attempt(m.lights_off_cant_undo(), () => ledfx.api.setLightsOff(false))
+				}}
+			>
+				<div
+					bind:this={offLine}
+					class="flex flex-wrap items-center justify-center gap-x-4 gap-y-2 bg-muted banner"
+				>
+					<!-- The previews go on: they show what runs, not what is lit. -->
+					<p>{offText}</p>
+					{#if router.current.name !== 'lights'}<LightsOffButton size="sm" />{/if}
 				</div>
-			{/key}
-		{/if}
+			</ByItself>
+		</div>
 		<ReloadNotice />
 		{#if ledfx.loaded && !isLive}<UpdateNotice />{/if}
 		<UpdateDone />

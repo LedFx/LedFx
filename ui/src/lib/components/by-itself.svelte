@@ -6,7 +6,7 @@
 <script lang="ts">
 	import { onDestroy, untrack, type Snippet } from 'svelte';
 	import { toast } from 'svelte-sonner';
-	import { focusTitle } from '$lib/focus';
+	import { focusTitle, keepFocus } from '$lib/focus';
 	import { m } from '$lib/paraglide/messages.js';
 
 	interface Props {
@@ -20,15 +20,20 @@
 		stays?: boolean;
 		/** What the message's button does. If nothing else, it shows this in its place. */
 		action?: { label: string; onClick: () => void };
+		/** Somebody closed the message. */
+		onclose?: () => void;
 		children?: Snippet;
 	}
-	let { when, says, isBad = false, stays = false, action, children }: Props = $props();
+	let { when, says, isBad = false, stays = false, action, onclose, children }: Props = $props();
 	const uid = $props.id();
 
 	/** It has its place: it was there when the page opened, or somebody asked for it. */
 	let isIn = $state(untrack(() => when && !!children));
+	let box = $state<HTMLElement>();
 	/** As high as it was, so that nothing comes up when it shrinks or goes. */
 	let room = $state(0);
+	const measure = () => (room = when ? (box?.offsetHeight ?? 0) : 0);
+	let width = innerWidth;
 	let pressedAt = -Infinity;
 	/** What goes this soon after a press in it went for that. */
 	const SOON_MS = 2000;
@@ -38,35 +43,62 @@
 	export function show() {
 		isIn = true;
 	}
+	/** For what stays when the page changes: the next one opens with it, or without. */
+	export function settle() {
+		isIn = when && !!children;
+		measure();
+	}
 
 	$effect.pre(() => {
 		if (!when && wasPressed()) isIn = false;
 	});
 
 	const message = $derived(when && !isIn ? says : undefined);
-	$effect(() => {
-		if (!message) return void toast.dismiss(uid);
-		untrack(() =>
-			(isBad ? toast.error : toast)(message, {
-				id: uid,
-				duration: isBad || stays ? Infinity : 10_000,
-				closeButton: true,
-				action: action ?? {
-					label: m.action_show(),
-					onClick: () => {
-						show();
-						void focusTitle();
-					}
+	/** The button that was pressed goes with the message. What it opened may have the focus already. */
+	function leave(options?: FocusOptions) {
+		(document.activeElement as HTMLElement | null)?.blur();
+		void keepFocus(() => focusTitle(options));
+	}
+	function tell(text: string) {
+		(isBad ? toast.error : toast)(text, {
+			id: uid,
+			duration: isBad || stays ? Infinity : 10_000,
+			closeButton: true,
+			action: {
+				label: action?.label ?? m.action_show(),
+				onClick: () => {
+					// It can still be pressed while it fades away.
+					if (message && action) action.onClick();
+					else if (message) show();
+					leave({ preventScroll: !!action });
 				}
-			})
-		);
+			},
+			onDismiss: () => {
+				if (isGone || !message) return; // it went by itself
+				leave({ preventScroll: true });
+				onclose?.();
+			}
+		});
+	}
+	$effect(() => {
+		if (message) untrack(() => tell(message));
+		else toast.dismiss(uid);
 	});
 	// Not at once: while a component goes, the list of messages reads as it was before.
-	onDestroy(() => queueMicrotask(() => toast.dismiss(uid)));
+	let isGone = false;
+	onDestroy(() => {
+		isGone = true;
+		queueMicrotask(() => toast.dismiss(uid));
+	});
 </script>
 
-<!-- On its side a phone needs less room for the same. -->
-<svelte:window onresize={() => (room = 0)} />
+<!-- On its side a phone needs less room for the same. Its keyboard and address bar change only the height. -->
+<svelte:window
+	onresize={() => {
+		if (width !== innerWidth) measure();
+		width = innerWidth;
+	}}
+/>
 {#if isIn}
 	<div
 		class="flow-root"
@@ -75,6 +107,7 @@
 	>
 		{#if when}
 			<div
+				bind:this={box}
 				class="flow-root"
 				bind:offsetHeight={
 					null, (height: number) => (room = wasPressed() ? height : Math.max(room, height))

@@ -107,7 +107,7 @@
 	{#if isChosen && (sound || isNew)}
 		<div
 			class={['grid content-start gap-2 pl-7', isNew && 'min-h-40']}
-			style:min-height={most && `${most}px`}
+			style:min-height={most ? `${most}px` : undefined}
 			bind:offsetHeight={null, (height: number) => (most = Math.max(most, height))}
 		>
 			{#if sound}

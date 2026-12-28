@@ -23,9 +23,9 @@ test('dim all lights at once, and switch them off', async ({ page, request }) =>
 	await all.getByRole('button', { name: 'Lights off' }).click();
 	await expect.poll(isOff).toBe(true);
 	const said = page.getByText('Your lights are off.');
-	await expect(said).toBeVisible();
 	// Someone else brings them back.
 	await expect(all.getByRole('button', { name: 'Lights on' })).toBeEnabled();
+	await expect(said).toBeHidden(); // the button says it
 	await request.patch('/api/v2/system', { data: { lights_off: false } });
 	await expect(all.getByRole('button', { name: 'Lights off' })).toBeVisible();
 	await expect(said).toBeHidden();

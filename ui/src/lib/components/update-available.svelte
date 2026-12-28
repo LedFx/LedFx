@@ -33,7 +33,7 @@
 	}
 </script>
 
-<ByItself when={!!failure || isNews} says={failure ?? title}>
+<ByItself when={!!failure || isNews} says={failure ?? title} isBad={!!failure} onclose={close}>
 	<NoticeBox
 		aria-labelledby="update-available"
 		close={{ label: release ? m.update_available_close() : m.action_close(), run: close }}
