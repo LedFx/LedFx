@@ -70,7 +70,7 @@ gh pr create --base release/2.2 --head release/2.2.2 \
   --title 'fix: backport fixes for 2.2.2' --body-file pr.txt
 ```
 
-Wait for its CI, which tests every Python and builds for every platform. No ruleset covers `release/*`: GitHub also merges there without `CI passed`, so look yourself. A push to the branch starts no CI. To test it without a pull request:
+Wait for its CI. On `release/2.2` that tests every Python and builds for every platform. From `release/3.0` on it does only what a pull request to main does, so run the rest by hand before the release. A push to the branch starts no CI. To test all of it, also without a pull request:
 
 ```bash
 gh workflow run ci.yml --ref release/2.2.2
