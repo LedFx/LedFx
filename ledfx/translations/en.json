@@ -637,7 +637,7 @@
 	"schemas_burst_title": "Burst",
 	"schemas_ca_certificate_help": "Used only over TLS: the path of a PEM file, on the computer LedFx runs on, with the authority that signed the broker's certificate. Leave it empty to trust the authorities that computer trusts.",
 	"schemas_ca_certificate_title": "Certificate authority",
-	"schemas_capture_help": "While it is on, LedFx notes how evenly it draws. Turned off, it shows that as a graph on the computer it runs on.",
+	"schemas_capture_help": "While it is on, LedFx notes how evenly it draws. Turned off, it writes that as graphs into the folder of its settings. The log says where they are.",
 	"schemas_capture_title": "Measure LedFx",
 	"schemas_category_2d": "2D",
 	"schemas_category_atmospheric": "Atmospheric",

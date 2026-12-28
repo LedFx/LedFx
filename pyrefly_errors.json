@@ -7757,21 +7757,6 @@
     },
     {
       "path": "ledfx/utils.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`dump_graph` is missing an annotation for parameter `sub_title`"
-    },
-    {
-      "path": "ledfx/utils.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`dump_graph` is missing an annotation for parameter `jitter`"
-    },
-    {
-      "path": "ledfx/utils.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`dump_graph` is missing an annotation for parameter `only_jitter`"
-    },
-    {
-      "path": "ledfx/utils.py",
       "name": "missing-attribute",
       "concise_description": "Object of class `Range` has no attribute `end`"
     },

@@ -11187,7 +11187,7 @@ export interface components {
             brightness?: number;
             /**
              * Measure LedFx
-             * @description While it is on, LedFx notes how evenly it draws. Turned off, it shows that as a graph on the computer it runs on.
+             * @description While it is on, LedFx notes how evenly it draws. Turned off, it writes that as graphs into the folder of its settings. The log says where they are.
              */
             capture?: boolean;
             /**
