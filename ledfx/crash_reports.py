@@ -7,7 +7,8 @@ A report is made from a list of what may be in it (clean_report), and nothing
 but reports is sent (_ReportSender), so nothing that a new version of sentry_sdk
 adds gets out by itself. No text is on that list, neither an error's nor a log
 line's: any of them can hold a name, an address or a password, and no pattern
-finds them all.
+finds them all. Of a thread's name, a report has only what the thread does, and
+only if that is in THREADS.
 """
 
 import errno
@@ -17,6 +18,7 @@ import platform
 import re
 import subprocess
 import sys
+import threading
 from typing import TYPE_CHECKING, cast
 
 import sentry_sdk
@@ -73,6 +75,43 @@ _MECHANISM = (
 )
 _FRAME = ("function", "module", "lineno", "in_app")
 _LOG_LINE = ("type", "level", "timestamp")
+# What LedFx's threads do: their names without the device, host or app that they work
+# for, and without a pool's number. What stands after a colon here is LedFx's own text. docs/developer/threading_model.md explains them.
+THREADS = frozenset(
+    {
+        "Audio: PortAudio",
+        "Audio: Sendspin",
+        "Audio: Snapcast",
+        "Audio change",
+        "Audio devices",
+        "Cover download",
+        "Drawing 1",
+        "Drawing 2",
+        "Drawing slow lights",
+        "Drawing watch",
+        "Ending workers",
+        "MIDI search",
+        "MQTT",
+        "MQTT stop",
+        "Main loop",
+        "MainThread",
+        "Name lookup",
+        "Now playing",
+        "Own name lookup",
+        "Pictures",
+        "Preview",
+        "Sender",
+        "Sendspin work",
+        "Silence journal",
+        "Update check",
+        "Update download",
+        "Update install",
+        "Update list",
+        "Update list wait",
+        "Update question",
+        "Worker",
+    }
+)
 
 
 def _only(parts: object, names: tuple[str, ...]) -> dict[str, object]:
@@ -87,6 +126,16 @@ def _where_it_was_logged(record: logging.LogRecord) -> str:
     a logger that is no module can hold the name or address of a device."""
     module = record.name if record.name in sys.modules else record.module
     return f"{module}, {record.funcName}, line {record.lineno}"
+
+
+def what_a_thread_does(name: str) -> str:
+    """The entry of THREADS for a thread's name: "Sender" for "Sender: Kitchen",
+    "Worker" for "Worker_3" and "Drawing 1" for "Drawing 1 after hang 2". "other" for
+    a thread that isn't LedFx's own, as its name can hold anything."""
+    does = name if name in THREADS else name.partition(":")[0]
+    if does not in THREADS:
+        does = re.sub(r"( after hang)?([ _]\d+)?$", "", does)
+    return does if does in THREADS else "other"
 
 
 def _system_error(error: dict[str, object]) -> str:
@@ -138,8 +187,12 @@ def clean_report(event: "Event", hint: "Hint") -> "Event":
         },
         "os": {"name": platform.system()},
     }
+    # The SDK calls this in the thread that has the error.
+    thread = threading.current_thread().name
     if (record := hint.get("log_record")) is not None:
         report["logentry"] = {"message": _where_it_was_logged(record)}
+        thread = record.threadName or ""
+    report["tags"] = {"thread": what_a_thread_does(thread)}
     if errors := event.get("exception", {}).get("values"):
         report["exception"] = {"values": [_clean_error(error) for error in errors]}
     if threads := _listed(whole.get("threads"), "values"):  # logged with stack_info

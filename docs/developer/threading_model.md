@@ -58,8 +58,10 @@ shows them with the name of the process.
 
 To see them:
 
-- **LedFx's log** names the thread when a method runs on the wrong one, or when a drawing
-  thread had an error.
+- **LedFx's log** names the thread when a method runs on the wrong one, when a drawing
+  thread had an error, and when any thread ended with an error that nobody caught.
+- **A crash report** says what the thread does, without the part after the colon: see
+  [Crash reports](crash_reports.md#what-is-in-a-report).
 - **`py-spy dump --pid <pid>`** shows the name and the stack of each thread that Python
   knows, with every version of Python.
 - **`top -H -p <pid>`** on Linux shows the processor time of each thread. It has the names
@@ -541,7 +543,8 @@ that is complete (`Twod.get_matrix`, `Virtual.undimmed_frame`).
   cancelling it is a plain `TimerHandle.cancel` there.
 - **A thread has a name** that says what it does, in the style of the
   [others](#the-names-of-the-threads), and differs from them within its first 15
-  characters. `tests/test_thread_names.py` fails for one without a name.
+  characters. `tests/test_thread_names.py` fails for one without a name, and
+  for one that isn't in `THREADS` in `ledfx/crash_reports.py`.
 - **Event payloads are copies.** An event carries values or copies,
   never a live list or array another thread may still change.
 - **Swap shared lists as tuples.** A list that another thread iterates is

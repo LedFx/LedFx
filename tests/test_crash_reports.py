@@ -6,8 +6,11 @@ import json
 import logging
 import os
 import socket
+import subprocess
+import sys
 import threading
 from collections.abc import Callable, Iterator
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -27,6 +30,7 @@ from sentry_sdk.transport import HttpTransport
 from sentry_sdk.types import Event
 from typing_extensions import override
 
+from ledfx.__main__ import log_the_end_of_a_thread
 from ledfx.api.config import ConfigEndpoint
 from ledfx.api.schema import SchemaEndpoint
 from ledfx.configuration.migrations import CURRENT_SCHEMA_VERSION
@@ -154,6 +158,7 @@ def test_a_report_holds_only_the_parts_that_are_named(sent: list[Envelope]) -> N
         "contexts.runtime.name",
         "contexts.runtime.version",
         "contexts.os.name",
+        "tags.thread",
         "logentry.message",
         f"{error}.type",
         f"{error}.module",
@@ -269,6 +274,139 @@ def test_no_text_is_in_a_report(sent: list[Envelope]) -> None:
     for kind in ("RuntimeError", "OSError", "ExceptionGroup", "KeyError", "ValueError"):
         assert f'"type": "{kind}"' in text
     assert "Anna" not in text
+
+
+def in_a_thread(name: str, work: Callable[[], object]) -> None:
+    thread = threading.Thread(target=work, name=name)
+    thread.start()
+    thread.join()
+
+
+@pytest.mark.parametrize(
+    ("name", "shown"),
+    [
+        ("Sender: Anna", "Sender"),
+        ("Name lookup: annas-nas", "Name lookup"),
+        ("Worker_3", "Worker"),
+        ("Main loop", "Main loop"),
+        ("Drawing 2", "Drawing 2"),
+        ("Audio: Sendspin", "Audio: Sendspin"),
+        ("Audio: Anna", "other"),
+        ("Drawing 1 after hang", "Drawing 1"),
+        ("Drawing 1 after hang 2", "Drawing 1"),
+        ("Drawing slow lights after hang", "Drawing slow lights"),
+        ("Drawing 3", "other"),
+        ("Dummy-1", "other"),
+        ("Anna: Sender", "other"),
+        ("Sender Anna", "other"),
+        ("", "other"),
+    ],
+)
+def test_a_report_says_what_the_thread_does_and_not_for_what(
+    sent: list[Envelope], name: str, shown: str
+) -> None:
+    start_crash_reports()
+    in_a_thread(name, lambda: fail(RuntimeError("logged")))
+    in_a_thread(name, lambda: sentry_sdk.capture_exception(RuntimeError("caught")))
+    assert [report["tags"] for report in reports(sent)] == [{"thread": shown}] * 2
+    assert "Anna" not in json.dumps(reports(sent))
+
+
+@pytest.mark.parametrize("started", ["before", "after"])
+def test_an_error_that_ends_a_thread_is_reported_once(
+    sent: list[Envelope], monkeypatch: pytest.MonkeyPatch, started: str
+) -> None:
+    """Sentry's SDK sees it only in threads that start after the user's yes, and LedFx
+    logs each."""
+    monkeypatch.setattr(threading, "excepthook", log_the_end_of_a_thread)
+    go = threading.Event()
+
+    def end() -> None:
+        go.wait(10)
+        raise RuntimeError("Anna 1")
+
+    thread = threading.Thread(target=end, name="Sender: Anna")
+    if started == "before":
+        thread.start()
+    start_crash_reports()
+    if started == "after":
+        thread.start()
+    go.set()
+    thread.join()
+
+    [report] = reports(sent)
+    assert report["tags"] == {"thread": "Sender"}
+    text = json.dumps(report)
+    assert '"type": "RuntimeError"' in text
+    assert '"function": "end"' in text
+    assert "Anna" not in text
+
+
+@pytest.mark.parametrize(
+    ("error", "logged"), [("RuntimeError", 1), ("KeyboardInterrupt", 0)]
+)
+def test_an_error_that_ends_the_main_thread_is_logged_and_reported_once(
+    tmp_path: Path, error: str, logged: int
+) -> None:
+    """In a Python of its own, as the SDK takes over sys.excepthook once for all."""
+    code = f"""
+from sentry_sdk.transport import HttpTransport
+from ledfx.__main__ import setup_logging
+from ledfx.crash_reports import start_crash_reports
+
+def keep(_sender, envelope):
+    print(envelope.get_event()["tags"])
+
+HttpTransport.capture_envelope = keep
+setup_logging(0, {str(tmp_path)!r})
+start_crash_reports()
+raise {error}("boom")
+"""
+    ended = subprocess.run(
+        [sys.executable, "-c", code],
+        capture_output=True,
+        text=True,
+        timeout=60,
+        check=False,
+    )
+    assert ended.returncode != 0
+    assert ended.stdout.splitlines() == ["{'thread': 'MainThread'}"]
+    assert ended.stderr.count(f"{error}: boom") == 1
+    log = (tmp_path / "ledfx.log").read_text(encoding="utf-8")
+    assert log.count("MainThread: an error, and the thread ended") == logged
+    assert log.count(f"{error}: boom") == logged
+
+
+def test_a_failed_callback_is_reported_with_the_thread_of_the_loop(
+    sent: list[Envelope], make_core: Callable[..., LedFxCore]
+) -> None:
+    core = make_core()
+    start_crash_reports()
+    core.loop.call_soon(int, "Anna")
+    in_a_thread("Main loop", lambda: let_listeners_run(core))
+
+    [report] = reports(sent)
+    assert report["tags"] == {"thread": "Main loop"}
+    assert '"type": "ValueError"' in json.dumps(report)
+
+
+def test_an_error_of_a_worker_shows_its_pool_in_the_stack(
+    sent: list[Envelope],
+) -> None:
+    """It is raised again in the thread that waits for the worker, and logged there."""
+    start_crash_reports()
+
+    def wait() -> None:
+        with ThreadPoolExecutor(1, thread_name_prefix="Worker") as pool:
+            try:
+                pool.submit(int, "Anna").result()
+            except ValueError:
+                _LOGGER.exception("It failed")
+
+    in_a_thread("Main loop", wait)
+    [report] = reports(sent)
+    assert report["tags"] == {"thread": "Main loop"}
+    assert "concurrent/futures/thread.py" in json.dumps(report)
 
 
 def test_the_name_of_a_logger_shows_only_when_it_is_a_module(
@@ -478,6 +616,7 @@ def test_one_report_is_all_that_goes_out(our_sentry: list[Request]) -> None:
     assert item.type == "event"
     assert set(item.headers) == {"type", "content_type", "length"}
     assert "Anna" not in request.body
+    assert '"tags":{"thread":"MainThread"}' in request.body
 
 
 def test_the_sdk_makes_nothing_but_reports(
