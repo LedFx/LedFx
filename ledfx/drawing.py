@@ -311,6 +311,8 @@ class _Lane:
     # work.
     sleeper: threading.Thread | None = None
     sleeps_until: float = 0.0
+    # When a light becomes due that wasn't yet when they were last put in order.
+    line_up_at: float = float("inf")
     # How many threads that hung have been replaced in each place.
     replaced: Counter[str] = field(default_factory=Counter)
     # While it has two threads: since when its work is counted, and how much it was.
@@ -665,8 +667,9 @@ class Drawing:
         those that still are from beats before. The caller holds the lock.
 
         While there is time for all, the one goes first whose next turn comes soonest: a
-        light at 24 has time while those at 120 have none. With too much to draw it is the
-        one drawn longest ago, so they all get as many frames."""
+        light at 24 has time while those at 120 have none. But not up to the last moment:
+        a long draw may be in its way then. With too much to draw it is the one drawn
+        longest ago, so they all get as many frames."""
         number = self._beat.number
         too_much = self._is_too_much(lane)
         waiting: list[tuple[tuple[int, int, bool, float], _Entry]] = []
@@ -685,12 +688,18 @@ class Drawing:
                 entry.due_at_number = number
                 entry.due = max(now, entry.soonest(goes_by))
             next_turn = entry.due_at_number + half_beats
+            if half_beats > 2:
+                next_turn -= 2
             if too_much:
                 next_turn = half_beats = 0
             # Of those with the same next turn, as the lights of one device have. One that
             # missed its turn doesn't let the others pass again and again.
             goes_last = goes_by.goes_last and entry.due_at_number == number
             waiting.append(((next_turn, half_beats, goes_last, entry.began), entry))
+        # One that was just drawn is due a little later. A long draw would go before it
+        # even then, had it the place of its time only.
+        not_yet = [] if too_much else [e.due for _, e in waiting if e.due > now]
+        lane.line_up_at = min(not_yet, default=float("inf"))
         if not waiting:
             return
         waiting.sort(key=lambda each: each[0])
@@ -717,6 +726,8 @@ class Drawing:
                 now = self._clock()
                 if now >= self._beat.next_at:
                     self._keep_beat(now)
+                if now >= lane.line_up_at:
+                    self._line_up(lane, now)
                 entry = self._next(lane)
                 due = float("inf") if entry is None else entry.due
                 if due > now:

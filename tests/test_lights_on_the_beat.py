@@ -8,7 +8,7 @@ import logging
 import threading
 from collections import Counter
 from collections.abc import Callable, Iterator, Sequence
-from itertools import pairwise
+from itertools import cycle, pairwise
 
 import pytest
 
@@ -58,13 +58,20 @@ class Lights:
         self._until = 0.0
 
     def add(
-        self, name: str, fps: int, takes: float = 0.0003, *, goes_last: bool = False
+        self,
+        name: str,
+        fps: int,
+        takes: float = 0.0003,
+        *,
+        goes_last: bool = False,
+        give_or_take: float = 0.0,
     ) -> Drawn:
         turn = OnTheBeat(half_beats_between_frames(fps), goes_last)
+        varies = cycle(give_or_take * part for part in (-1, 0.6, 1, -0.6, 0.2, -0.2))
 
         def draw() -> OnTheBeat | None:
             self.log.note(name)
-            self.clock.work(takes)
+            self.clock.work(takes + next(varies))
             return turn
 
         drawn = Drawn(name, draw)
@@ -253,6 +260,26 @@ def test_lights_at_different_rates_have_all_their_frames(
         assert frames >= 0.98 * 12 * int(who.split("-")[0]), lights.frames()
     assert set(lights.log.threads) == {"Drawing 1"}
     assert BEHIND not in caplog.text
+
+
+@pytest.mark.parametrize("give_or_take", [0.0, 0.001, 0.002])
+@pytest.mark.parametrize("cost", [0.007, 0.0075, 0.008])
+def test_quick_lights_beside_long_draws_have_their_frames(
+    lights_on: Callable[[int], Lights], cost: float, give_or_take: float
+) -> None:
+    """The two that take long fill 84 to 96% of the thread, and no draw takes exactly as
+    long as the one before."""
+    lights = lights_on(1)
+    lights.add("long", 60, cost, give_or_take=give_or_take)
+    lights.add("long too", 60, cost, give_or_take=give_or_take)
+    for fps in (120, 40, 24):
+        lights.add(str(fps), fps, 0.00005)
+    lights.run(10)
+    frames = lights.frames()
+    for name, fps in (("long", 60), ("long too", 60), ("40", 40), ("24", 24)):
+        assert frames[name] >= 0.98 * 6 * fps, frames
+    if not give_or_take:
+        assert frames["120"] >= 0.98 * 6 * 120, frames
 
 
 @pytest.mark.parametrize("load", [1.05, 1.1, 1.2, 1.5])
