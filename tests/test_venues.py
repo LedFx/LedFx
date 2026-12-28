@@ -347,6 +347,7 @@ def test_solid_override_matches_the_grouped_frame_size(
     virtual._color_override = None
     virtual._config = VirtualConfig(name="v", grouping=4, preview_only=True)
     virtual.lock = threading.Lock()
+    virtual._segments = []
     virtual._active_effect = MagicMock(is_active=True, pixels=None)
     virtual._paused = False
     virtual._dmx_wash = None

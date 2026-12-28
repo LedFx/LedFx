@@ -12,7 +12,7 @@ it names are in `ledfx/loop_thread.py`.
 | Main loop | `LedFxCore.loop` (`ledfx/core.py`): the API, WebSocket clients, integrations' handlers, timers | The registries (virtuals, devices, effects, scenes, integrations), `ConfigStore.data`, the Virtual and Device lifecycle (create, activate, update, delete), every asyncio object, and the now-playing state. |
 | Drawing thread | One for each `LedFxCore`, or two while one can't keep up: `LedFxCore.drawing` (`ledfx/drawing.py`), threads `Drawing 1` and `Drawing 2`. They run while something is drawn: see [Drawing](#drawing) | Produces frames only: runs the steps of time-based effects, assembles each virtual's frame, flushes it to the devices, submits previews. |
 | Sender threads | One per active device whose sends can wait (`Device.SENDS_CAN_WAIT`): `FrameSender` in `ledfx/devices/frame_sender.py`, thread `Sender: <device name>` | Send the newest frame through the device's output, so that a serial line, a TCP connection or a DTLS stream doesn't hold up the drawing. |
-| Audio producers | Whoever has a block of sound calls `AudioInputSource._audio_sample_callback` (`ledfx/effects/audio.py`): PortAudio's thread, or the thread of the Sendspin or Snapcast stream, which has a loop of its own (`ledfx/sendspin/stream.py`, `ledfx/snapcast/stream.py`). Sound from a browser comes on the main loop (`ledfx/api/web_audio.py`) | Analyse audio and notify subscribers (`_invoke_callbacks`), so an effect's `audio_data_updated` can run on any of these, or on the drawing thread: see [Sound and frames](#sound-and-frames). They report to the loop through a crossing, such as `SilenceSceneController.report_volume`. |
+| Audio producers | Whoever has a block of sound calls `AudioInputSource._audio_sample_callback` (`ledfx/effects/audio.py`): PortAudio's thread, or the thread of the Sendspin or Snapcast stream, which has a loop of its own (`ledfx/sendspin/stream.py`, `ledfx/snapcast/stream.py`). Sound from a browser comes on the main loop (`ledfx/api/web_audio.py`) | Analyse audio and notify subscribers (`_invoke_callbacks`), so an effect's `audio_data_updated` can run on any of these, or on the drawing thread: see [Sound and frames](#sound-and-frames). After that they wake the drawing (`Drawing.sound_came`). They report to the loop through a crossing, such as `SilenceSceneController.report_volume`. |
 | Foreign library threads | paho (`MqttClient` in `ledfx/integrations/mqtt.py`, used by the MQTT and MQTT_HASS integrations), WinRT events (`ledfx/nowplaying/providers/smtc.py`), pystray and Cocoa (`ledfx/__main__.py`, `ledfx/mac_tray.py`) | Adapters: copy the library's data and hand it to the loop. audio-hotplug is created with `loop=` (`LedFxCore._start_audio_device_monitor`), so its callback already runs on the loop. |
 | Executor | `LedFxCore.thread_executor`, also the loop's default executor (`run_in_executor`, `asyncio.to_thread`) | Blocking I/O: files, sockets, HTTP. The loop applies the result, after checking it is still current (a generation check): see [Blocking I/O off the loop](#blocking-io-off-the-loop). |
 | Small pools | `AssetWork` in `ledfx/assets.py` (two threads, `Pictures`), `PreviewSampler` in `ledfx/preview.py` (one, `Preview`), the silence scene's journal in `ledfx/silence_scene.py` (one, `Silence journal`) | Work that would fill the executor or slow the drawing down, or whose writes must stay in order. |
@@ -200,8 +200,9 @@ result does.
 `Drawn`: a virtual's frames (`Virtual.draw_frame`), a time-based effect's
 steps (`TemporalEffect.step`), a draft that is on no light
 (`Drafts._draw_on_screen`, while a preview wants it), or anything else with a
-function that draws once and returns the seconds until it is due again. One thread draws the
-most overdue first. Many threads would queue for Python's interpreter lock,
+function that draws once and says when it is due again: on a beat of the sound
+(`OnTheBeat`), as lights do, or in so many seconds, as steps and drafts do. One thread
+draws the most overdue first. Many threads would queue for Python's interpreter lock,
 and with many lights that costs more than the drawing.
 
 - **A second thread draws beside it while one can't keep up**, on a computer where
@@ -222,15 +223,41 @@ and with many lights that costs more than the drawing.
 - **With two threads a light's cost is its processor time**, or half the time by the
   clock if that is more (`Drawing._cost_of`). By the clock alone a draw that waits for
   the other thread's interpreter lock looks slow, and its light would become late work.
+- **All lights go by one beat**, 60 a second (`Beat` in `ledfx/beat.py`), and none has a
+  clock. The number of the beat counts in half beats: a light with 120 frames a second is
+  due at each of them, one with 60 at every second, one with 40 at every third.
+- **The sound gives the beat while it is steady.** Once all effects have heard a block, the
+  sound's thread calls `Drawing.sound_came`, one time for all lights. That takes only
+  Drawing's lock, so the sound never waits for a frame. Where the blocks come in lumps
+  (PulseAudio, a browser, Windows), too seldom or not at all, the drawing thread gives the
+  beat itself, evenly, and the blocks only pull it towards themselves. No sound input is
+  opened for the beat.
+- **What a light misses is left out.** It has one next frame, which shows the newest block.
+  Two frames of a light are at least half of its time apart.
+- **The light whose next turn comes soonest is drawn first.** Many are due at the same
+  moment. One with 24 frames a second has time then, while those with 120 have none.
+- **With too much to draw, the frames halfway between two beats go to the lights in
+  turns.** The one drawn longest ago is first then, so all get as many. It is too much when
+  the lights ask for more time than their threads have, had each all its frames
+  (`Drawing._is_too_much`), also if there are pauses at some beats.
+- **The one that sends for others goes last.** A light that sends the frames of others
+  too (`Device.sends_others_with`) is drawn after those with the same next turn, so its
+  device gets the others' newest pixels. Once it has missed a turn it keeps its place.
+- **Lights change places only with each other.** The steps of effects go by seconds and
+  keep theirs. At each beat the lights would else fall behind them again and again.
+- **An effect that moves in whole steps counts the beats** (`Virtual.frame_at`), not the
+  time: a frame that begins a little early or late takes as many steps as the others.
+- **A light is late only from its next turn on.** Twenty small lights that are due at the
+  same moment wait for each other, and still have all their frames
+  (`_Entry.is_late_by`).
 - **Between two draws a thread waits, and doesn't sleep.** The wait is over when the
   next one is due, or as soon as another one is due before that
   (`_Lane.due_sooner`). Of two threads only one waits for the time; the other waits
   for work. Windows would end the wait at its next clock tick, up to 15.6 ms late, so
   there it is one for a finer timer and an event (`ledfx/timed_condition.py`).
-- **A light keeps its frame rate** although each wait ends a little late: a
-  virtual's next frame counts from when the last one was due, not from when it began.
-- **A late frame is drawn once**, not made up for: of the time that a frame began
-  late, at most 1 ms comes off the pause before the next. When there is more to
+- **A light keeps its frame rate** although each wait ends a little late: the next beat
+  counts from when the last one was due, not from when it was given.
+- **A late frame is drawn once**, not made up for. When there is more to
   draw than the computer can, all lights slow down together. After 10 s
   without any time to spare, LedFx logs a warning, at most every 10 minutes.
 - **One slow light doesn't slow down the others.** What takes 25 ms or

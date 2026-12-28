@@ -1,5 +1,5 @@
 """How often a light is drawn, on a clock that the test moves: it keeps its frame rate
-although each sleep ends a little late, and makes up for no more than that."""
+although each wait ends a little late, and what it missed is left out."""
 
 from collections.abc import Callable, Iterator
 from itertools import pairwise
@@ -12,7 +12,7 @@ from numpy.typing import NDArray
 from typing_extensions import override
 
 from ledfx import virtuals
-from ledfx.virtuals import LOCK_RETRY_S, MADE_UP_AT_MOST_S, Virtual
+from ledfx.virtuals import Virtual
 from tests.test_drawing import WAIT_S, DrawingOnTheClock, FakeClock, Log
 from tests.test_utilities.fake_ledfx import fake_ledfx
 from tests.test_utilities.virtuals_core import (
@@ -116,17 +116,6 @@ def test_a_light_keeps_its_rate_when_each_wait_ends_late(
         assert drawn == pytest.approx(2 * fps, abs=1)
 
 
-def test_no_more_than_a_little_is_made_up_for(lights: Lights) -> None:
-    lights.clock.late_by = 0.003
-    lights.add("light", lambda: 0.0)
-
-    lights.draw_until(1)
-
-    expected = BETWEEN_TWO_S + 0.003 - MADE_UP_AT_MOST_S
-    after_the_first = pauses(lights.log.times("light"))[1:]
-    assert after_the_first == pytest.approx([expected] * len(after_the_first), abs=1e-5)
-
-
 def test_what_is_missed_while_all_stands_still_is_left_out(lights: Lights) -> None:
     stalled: list[float] = []
 
@@ -146,7 +135,7 @@ def test_what_is_missed_while_all_stands_still_is_left_out(lights: Lights) -> No
     for number in range(19):
         assert lights.frames_between(f"light {number}", goes_on, goes_on + 0.1) <= 13
         times = [when for when in lights.log.times(f"light {number}") if when > goes_on]
-        assert min(pauses(times)) >= BETWEEN_TWO_S - MADE_UP_AT_MOST_S - 1e-6
+        assert min(pauses(times)) >= BETWEEN_TWO_S / 2 - 1e-6
 
 
 def test_a_light_that_gets_another_rate(lights: Lights) -> None:
@@ -190,35 +179,6 @@ def test_with_too_much_work_all_slow_down_together(
     frames = [lights.frames_between(name, 0.1, 2.1) for name in names]
     assert max(frames) - min(frames) <= 1
     assert sum(frames) == pytest.approx(2000 / takes_ms, abs=1)
-
-
-def test_a_light_turned_on_again_before_its_frame_was_due(lights: Lights) -> None:
-    """Its next frame comes no later than after any other."""
-    light = lights.add("light", lambda: 0.0, fps=10)
-    lights.clock.start()
-    lights.core.drawing.stop(WAIT_S)
-
-    light.draw_frame()
-    lights.clock.move(0.02)
-
-    assert light.draw_frame() == pytest.approx(0.1)
-
-
-def test_a_frame_that_found_the_lock_taken_keeps_the_rate(lights: Lights) -> None:
-    light = lights.add("light", lambda: 0.0)
-    lights.clock.start()
-    lights.core.drawing.stop(WAIT_S)
-    due_in = light.draw_frame()
-    assert due_in is not None
-    lights.clock.move(due_in)
-
-    lock, light.lock = light.lock, MagicMock()
-    light.lock.acquire.return_value = False
-    assert light.draw_frame() == LOCK_RETRY_S
-    light.lock = lock
-    lights.clock.move(LOCK_RETRY_S)
-
-    assert light.draw_frame() == pytest.approx(BETWEEN_TWO_S - LOCK_RETRY_S)
 
 
 @pytest.mark.parametrize("fps", [60, 120])

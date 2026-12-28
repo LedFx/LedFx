@@ -166,6 +166,21 @@ def test_a_frame_that_is_sent_keeps_the_pixels_of_the_others(
     assert (sent[0] == (255, 0, 0)).all()
 
 
+def test_the_light_that_sends_for_the_other_is_drawn_after_it(
+    ledfx: MagicMock,
+) -> None:
+    start(ledfx, "left")
+    alone = ledfx.virtuals.get_or_raise("left")
+    assert kitchen(ledfx).priority_virtual is alone
+    assert not alone._goes_by().goes_last
+
+    start(ledfx, "right")
+    sends = kitchen(ledfx).priority_virtual
+    for virtual_id in ("left", "right"):
+        virtual = ledfx.virtuals.get_or_raise(virtual_id)
+        assert virtual._goes_by().goes_last is (virtual is sends)
+
+
 def test_all_segments_of_a_light_are_in_a_frame_or_none(ledfx: MagicMock) -> None:
     """The device takes its frame while another thread is between two segments."""
     start(ledfx, "left")

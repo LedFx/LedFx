@@ -1271,6 +1271,12 @@ class Device(BaseRegistry, Generic[OutputT]):
             self._priority_choice = (registered, chosen)
         return chosen
 
+    def sends_others_with(self, virtual: "Virtual") -> bool:
+        """Whether this device sends the frames of other virtuals too when it sends one
+        of virtual."""
+        registered, chosen = self._priority_choice
+        return chosen is virtual and registered is not None and len(registered) > 1
+
     @cached_property
     def _virtuals_objs(self):
         """The virtuals registered here, skipping any the VirtualManager no

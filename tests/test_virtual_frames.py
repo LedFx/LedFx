@@ -5,9 +5,7 @@ lights are drawn on the same few threads."""
 import logging
 import threading
 import time
-import timeit
 from collections.abc import Iterator
-from types import SimpleNamespace
 from unittest.mock import MagicMock
 
 import numpy as np
@@ -15,9 +13,8 @@ import pytest
 from numpy.typing import NDArray
 from typing_extensions import override
 
-from ledfx import virtuals
 from ledfx.configuration.fields import VirtualId
-from ledfx.drawing import Drawing
+from ledfx.drawing import Drawing, OnTheBeat
 from ledfx.effects import EffectRegistry
 from ledfx.effects.temporal import TemporalEffect
 from ledfx.virtuals import FAILED_FRAMES_BEFORE_DARK, LOCK_RETRY_S, Virtual
@@ -58,34 +55,31 @@ def core() -> Iterator[MagicMock]:
     """A core whose lights are drawn only when a test calls draw_frame."""
     ledfx = install_virtuals(fake_ledfx())
     ledfx.drawing = MagicMock(spec=Drawing)
+    ledfx.drawing.beat_of.return_value = None
     yield ledfx
     stop_virtuals(ledfx)
 
 
-def test_scroll_takes_a_step_in_each_frame_at_60(
-    core: MagicMock, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """Although each wait for the next frame ends a little late."""
-    now = 1000.0
-    clock = SimpleNamespace(perf_counter=lambda: now, monotonic=lambda: now)
-    monkeypatch.setattr(virtuals, "time", clock)
-    monkeypatch.setattr(timeit, "default_timer", lambda: now)
+def test_scroll_takes_a_step_in_each_frame_at_60(core: MagicMock) -> None:
+    """Also in one that begins so late that the moment halfway to the next beat has come."""
     device = RecordingDevice(core, "strip", 64)
     device.max_refresh_rate = 60
     core.devices = FakeDeviceManager(device)
     virtual = add_virtual(core, "strip", "strip", [["strip", 0, 63, False]])
+    assert virtual.frame_at is None
     core.virtuals.set_effect(VirtualId("strip"), "scroll", cfg({"speed": 1}))
     effect = virtual.active_effect
     assert effect is not None
     assert effect.pixels is not None
-    due_in = virtual.draw_frame()
-    effect._steps_due = 0.03  # a frame that counts as 1 ms shorter does none
+    beat_of = core.drawing.beat_of
+    beat_of.return_value = 0
+    virtual.draw_frame()
+    effect._steps_due = 0.25
     effect.pixels[0] = 255
     lit: list[int] = []
-    for late in (0.0009, 0.0, 0.0005, 0.0, 0.0009, 0.0002) * 5:
-        assert due_in is not None
-        now += due_in + late
-        due_in = virtual.draw_frame()
+    for beat in range(1, 31):
+        beat_of.return_value = 2 * beat + (beat % 3 == 1)
+        virtual.draw_frame()
         lit.append(int(effect.pixels.max(axis=1).argmax()))
     assert lit == list(range(1, 31))
 
@@ -238,38 +232,19 @@ def test_the_preview_shows_the_black_too(
     assert not shown.call_args.args[0].any()
 
 
-def test_the_time_a_frame_takes_comes_off_the_pause(
-    core: MagicMock, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    virtual, _ = red_light(core)
-    assemble_frame = virtual.assemble_frame
-
-    def takes_a_while() -> object:
-        time.sleep(0.01)
-        return assemble_frame()
-
-    monkeypatch.setattr(virtual, "assemble_frame", takes_a_while)
-
-    pause = virtual.draw_frame()
-
-    assert pause is not None
-    assert pause <= 1 / virtual.refresh_rate - 0.009
-
-
 @pytest.mark.parametrize(
-    ("set_to", "drawn"), [(125, 120), (62, 60), (50, 40), (30, 30), (10, 10), (5, 5)]
+    ("set_to", "half_beats", "drawn"),
+    [(125, 1, 120), (62, 2, 60), (50, 3, 40), (30, 4, 30), (10, 12, 10)],
 )
-def test_a_light_is_drawn_at_one_of_the_rates(
-    core: MagicMock, set_to: int, drawn: int
+def test_a_light_goes_by_the_beat(
+    core: MagicMock, set_to: int, half_beats: int, drawn: int
 ) -> None:
     virtual, device = red_light(core)
     device.max_refresh_rate = set_to
     virtual.invalidate_cached_props()
 
+    assert virtual.draw_frame() == OnTheBeat(half_beats)
     assert virtual.refresh_rate == drawn
-    pause = virtual.draw_frame()
-    assert pause is not None
-    assert pause <= 1 / drawn
 
 
 @pytest.mark.parametrize(

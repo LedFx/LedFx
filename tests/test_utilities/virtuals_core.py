@@ -80,6 +80,9 @@ class FakeDevice:
     def activate(self) -> None:
         self._active = True
 
+    def sends_others_with(self, virtual: Virtual) -> bool:
+        return False
+
     def turn_unused_pixels_black(self) -> None:
         """No pixel buffer, so nothing to turn black."""
 

@@ -2037,10 +2037,14 @@ class AudioInputSource:
                     self._raw_audio_sample = self.delay_queue.get_nowait()
                     self.delay_queue.put_nowait(delayed_sample)
                     self._analyse()
+                self._ledfx.drawing.sound_came()
         else:
             with self.block_lock:
                 self._raw_audio_sample = processed_audio_sample
                 self._analyse()
+            # Only now, and once for all lights: the drawing would keep the effects
+            # that haven't heard the block yet waiting.
+            self._ledfx.drawing.sound_came()
         self._blocks_done += 1
 
     def _analyse(self) -> None:

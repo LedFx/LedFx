@@ -32,6 +32,7 @@ from ledfx.drawing import (
     SWITCH_INTERVAL_S,
     Drawing,
     Drawn,
+    OnTheBeat,
     WhenItHangs,
     _Lane,
     _LaneName,
@@ -759,7 +760,7 @@ def test_lights_that_catch_up_in_between_are_not_warned_about(
     behind = light.draw
     pauses = iter([0.05])
 
-    def draw() -> float | None:
+    def draw() -> float | OnTheBeat | None:
         due_in = behind()
         return due_in if due_in is None or clock() < 8.0 else next(pauses, due_in)
 

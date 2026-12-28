@@ -15,7 +15,7 @@ from contextlib import contextmanager
 from contextvars import copy_context
 from dataclasses import dataclass, fields, replace
 from enum import StrEnum
-from functools import cached_property, partial
+from functools import cached_property, lru_cache, partial
 from typing import TYPE_CHECKING, Literal, Protocol
 
 import numpy as np
@@ -23,7 +23,7 @@ from numpy.typing import NDArray
 from pydantic import ValidationError
 
 from ledfx import now_playing_references
-from ledfx.beat import FRAME_RATES, frames_drawn
+from ledfx.beat import BEAT_S, frames_drawn, half_beats_between_frames
 from ledfx.color import (
     RGB,
     Gradient,
@@ -64,7 +64,7 @@ from ledfx.configuration.randomize import randomize_effect_config
 from ledfx.configuration.store import QUARANTINE_FILE_NAME
 from ledfx.devices import Device, MatrixShape, SegmentPixels, SubVirtual
 from ledfx.drafts import LightLost
-from ledfx.drawing import HANG_AFTER_S, ON_TIME, Drawn
+from ledfx.drawing import HANG_AFTER_S, ON_TIME, Drawn, OnTheBeat
 from ledfx.effect_builder.effect import BuiltEffect
 from ledfx.effect_transition import Switching, Transition
 from ledfx.effects import DummyEffect, Effect, settings_without_virtual
@@ -151,11 +151,6 @@ LOOK_AT_FRAMES_S = 0.02
 # How long the drawing thread waits before it tries a frame again whose
 # virtual's lock the loop holds: it never waits for the lock.
 LOCK_RETRY_S = 0.001
-# A frame that begins late takes at most this much off the pause before the next, so
-# that a light keeps its frame rate although each wait ends a little late. Making up
-# for more would give lights that wait for each other unequal shares, and devices
-# two frames at once.
-MADE_UP_AT_MOST_S = 0.001
 # How long after its time the last frame of a transition may come.
 LAST_FRAME_WITHIN_S = 0.25
 
@@ -437,6 +432,12 @@ class OffBecause:
     reason: Literal["same_leds", "same_device"]
 
 
+@lru_cache(maxsize=64)
+def _turn(frame_rate: int, goes_last: bool) -> OnTheBeat:
+    """The same one for each frame, as making it takes a while."""
+    return OnTheBeat(half_beats_between_frames(frame_rate), goes_last)
+
+
 class Virtual:
     # Set by VirtualManager.create.
     _id: VirtualId
@@ -469,12 +470,6 @@ class Virtual:
     _last_render_error = float("-inf")
     # Its frames on the drawing thread, made at the first activate.
     _frames: Drawn | None = None
-    # When its next frame is due (time.perf_counter). Only draw_frame uses it.
-    _frame_due = float("-inf")
-    # When the frame that is drawn now was due, or MADE_UP_AT_MOST_S before it began if
-    # that is later. From one to the next is the time that the frame rate gives, unless
-    # one was missed or late. None before the first.
-    frame_at: float | None = None
     # Frames in a row that raised (_frame_failed).
     _failed_frames = 0
     # The last frame that was shown. Not a copy: nothing writes to it any more,
@@ -1718,9 +1713,9 @@ class Virtual:
             if not self._active:
                 self._stop_frames()
 
-    def draw_frame(self) -> float | None:
+    def draw_frame(self) -> float | OnTheBeat | None:
         """Draw one frame and send it: Drawn.draw, on the drawing thread
-        (ledfx/drawing.py). Returns the seconds until the next frame is due,
+        (ledfx/drawing.py). Returns on which beat of the sound the next one is due,
         or None once the virtual no longer runs.
 
         Never waits for self.lock: while the loop holds it (a new effect, new
@@ -1730,13 +1725,11 @@ class Virtual:
         switching = self._switching
         if switching is not None and switching.is_drawn and not switching.on:
             # Dark: the loop stops it, and need not wait for one more frame.
-            return self._between_two_frames()
+            return self._goes_by()
         start_time = time.perf_counter()
         lock = self.lock
         if not lock.acquire(blocking=False):
             return LOCK_RETRY_S
-        frame_at = max(min(start_time, self._frame_due), start_time - MADE_UP_AT_MOST_S)
-        self.frame_at = frame_at
         try:
             switching = self._switching
             if switching is not None:
@@ -1797,15 +1790,13 @@ class Virtual:
             if self.lock is not lock:
                 call_on_loop(self._ledfx.loop, self._left_frame_ended, lock)
 
-        # The least pause is 1 ms.
-        now = time.perf_counter()
-        due_in = max(0.001, frame_at + self._between_two_frames() - now)
-        self._frame_due = now + due_in
-        return due_in
+        return self._goes_by()
 
-    def _between_two_frames(self) -> float:
-        """In seconds. Without a device it has no rate, and nothing draws."""
-        return 1 / (self.refresh_rate or FRAME_RATES[-1])
+    def _goes_by(self) -> OnTheBeat:
+        """On which beats it is drawn. A device sends the frames of several lights
+        together with one of them: drawn last, that one brings the others' newest."""
+        goes_last = any(device.sends_others_with(self) for device in self._devices)
+        return _turn(self.refresh_rate, goes_last)
 
     def _has_something_to_draw(self) -> bool:
         """Whether a frame can be drawn now. The caller holds self.lock."""
@@ -2416,6 +2407,15 @@ class Virtual:
         if not self._devices:
             return False
         return frames_drawn(min(device.max_refresh_rate for device in self._devices))
+
+    @property
+    def frame_at(self) -> float | None:
+        """When the beat was that its last frame is for, or the one that is drawn now: in
+        seconds, by the count of the beats. From one to the next is the time that the
+        frame rate gives, unless one was missed. None while nothing draws it."""
+        frames = self._frames
+        half_beats = None if frames is None else self._ledfx.drawing.beat_of(frames)
+        return None if half_beats is None else half_beats * BEAT_S / 2
 
     @property
     def led_count(self) -> int:

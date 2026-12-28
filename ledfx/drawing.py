@@ -33,6 +33,7 @@ from collections import Counter
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 
+from ledfx.beat import BEAT_S, Beat
 from ledfx.timed_condition import TimedCondition
 
 _LOGGER = logging.getLogger(__name__)
@@ -101,6 +102,8 @@ A_SECOND_THREAD_HELPS = (
 # (LedFxCore sets it; Python's own is 5 ms). A frame gives the lock up when it
 # sends, and gets it back this much later while late work computes: with twelve
 # lights and 5 ms, that was 60 ms for one frame of each.
+# The beat needs it as well: with 5 ms, a block of sound is often heard too late to
+# give it.
 SWITCH_INTERVAL_S = 0.001
 # How long after a draw that raised it is due again.
 AFTER_AN_ERROR_S = 0.1
@@ -157,12 +160,22 @@ class WhenItHangs(enum.Enum):
     IS_DROPPED = "is dropped"
 
 
+@dataclass(frozen=True)
+class OnTheBeat:
+    """What a draw returns that goes by the beat of the sound (ledfx/beat.py)."""
+
+    # It is due again when the number of the beat, in half beats, divides by this.
+    half_beats: int
+    # Of those that are due at the same time, it is drawn after the others.
+    goes_last: bool = False
+
+
 @dataclass(eq=False)
 class Drawn:
     """Something the drawing thread draws.
 
-    draw draws one frame or one step, and returns the seconds until it is due
-    again, counted from when it returns, or None when it is done. It runs on a
+    draw draws one frame or one step, and returns OnTheBeat, or the seconds until it is
+    due again, counted from when it returns, or None when it is done. It runs on a
     drawing thread and must not wait for long: not for a lock the loop may
     hold while it waits for the drawing (take Virtual.lock with a try), nor
     for a device (a device whose sends can wait has a sender thread).
@@ -171,7 +184,7 @@ class Drawn:
     hangs; it must return at once (hand the news to the loop)."""
 
     name: str
-    draw: Callable[[], float | None]
+    draw: Callable[[], float | OnTheBeat | None]
     when_it_hangs: WhenItHangs = WhenItHangs.MOVES
     on_dropped: Callable[[], None] | None = None
     # When the drawing last logged a hang of it. One that takes its place, as its
@@ -186,7 +199,8 @@ class Standing:
     # Whether it is on the lane for late work, as its draws are slow or the main
     # lane was behind.
     is_late_work: bool
-    # How long after it was due the draw that runs now began; 0 while none runs.
+    # How late the draw that runs now began; 0 while none runs. One that goes by the beat
+    # is late from its next turn on: all lights are due at once, and wait for each other.
     late_by_s: float
 
 
@@ -220,6 +234,16 @@ class _Entry:
     due: float
     # Bumped whenever the entry is pushed: older heap items are stale.
     pushed: int = 0
+    # Set while it goes by the beat. It isn't on the heap while it waits for one.
+    on_the_beat: OnTheBeat | None = None
+    waits_for_beat: bool = False
+    # The number of the beat that it became due at, and of the one its last draw showed.
+    due_at_number: int = 0
+    drawn_at_number: int = 0
+    # When its last draw began, how late that was, and when it ended.
+    began: float = float("-inf")
+    late_by: float = 0.0
+    ended: float = float("-inf")
     # Whether it should still be drawn (remove clears it).
     wanted: bool = True
     # When its draw began, while one runs, and the thread drawing it.
@@ -244,6 +268,25 @@ class _Entry:
     def is_slow(self) -> bool:
         """By itself, and not only too much together with others."""
         return self.average >= QUICK_DRAW_S
+
+    def has_its_turn(self, on_the_beat: OnTheBeat, number: int) -> bool:
+        """Whether a beat it goes by came since its last draw began. That may have been
+        a moment halfway to number which nobody gave, as all were busy."""
+        half_beats = on_the_beat.half_beats
+        return number // half_beats > self.drawn_at_number // half_beats
+
+    def soonest(self, on_the_beat: OnTheBeat) -> float:
+        """When it may be drawn again. Not at once, as two frames in a row are too much
+        for some lights, and the loop may wait for this one's lock."""
+        half_of_its_time = on_the_beat.half_beats * BEAT_S / 4
+        return max(self.began + half_of_its_time, self.ended + SHORTEST_PAUSE_S)
+
+    def is_late_by(self, now: float) -> float:
+        """How late a draw is that begins now."""
+        if self.on_the_beat is None:
+            return now - self.due
+        its_time = self.on_the_beat.half_beats * BEAT_S / 2
+        return max(0.0, now - max(self.due, self.began + its_time))
 
 
 @dataclass(eq=False)
@@ -304,6 +347,7 @@ class Drawing:
         lock = threading.RLock()
         self._changed = threading.Condition(lock)
         self._entries: dict[Drawn, _Entry] = {}
+        self._beat = Beat(clock())
         self._lanes = {
             name: _Lane(name, threading.Condition(lock), TimedCondition(lock))
             for name in _LaneName
@@ -390,10 +434,25 @@ class Drawing:
             if entry is not None:
                 entry.late_for = LATE_FOR_S
 
+    def sound_came(self) -> None:
+        """All effects have heard a block of sound. For the thread that brings it, which
+        never waits here for a draw."""
+        with self._changed:
+            now = self._clock()
+            if self._beat.sound_came(now):
+                self._begin_beat(now)
+
     def is_drawn(self, drawn: Drawn) -> bool:
         """Whether drawn is on the list (or its last draw still runs)."""
         with self._changed:
             return drawn in self._entries
+
+    def beat_of(self, drawn: Drawn) -> int | None:
+        """The number of the beat, in half beats, that the last draw of drawn began on.
+        None if it isn't on the list."""
+        with self._changed:
+            entry = self._entries.get(drawn)
+            return None if entry is None else entry.drawn_at_number
 
     def standing(self, drawn: Drawn) -> Standing:
         """How the drawing keeps up with drawn; ON_TIME if it isn't on the list.
@@ -402,10 +461,9 @@ class Drawing:
             entry = self._entries.get(drawn)
             if entry is None:
                 return ON_TIME
-            since = entry.drawing_since
             return Standing(
                 is_late_work=entry.lane is _LaneName.LATE,
-                late_by_s=0.0 if since is None else since - entry.due,
+                late_by_s=0.0 if entry.drawing_since is None else entry.late_by,
             )
 
     def stop(self, timeout: float) -> bool:
@@ -441,17 +499,21 @@ class Drawing:
     # On the drawing threads.
 
     def _push(self, entry: _Entry) -> None:
-        """Put entry on its lane's heap, and see that the lane has a thread.
-        The caller holds the lock."""
+        """Put entry on its lane's heap, unless it waits for the beat, and see that the
+        lane has a thread. The caller holds the lock."""
         entry.pushed += 1
         lane = self._lanes[entry.lane]
-        heapq.heappush(lane.heap, (entry.due, next(self._order), entry.pushed, entry))
-        if not lane.threads:
+        if entry.waits_for_beat and entry.on_the_beat is not None:
+            # When the others that wait need the next beat, a thread knows already.
+            halfway = entry.on_the_beat.half_beats % 2 == 1
+            due = self._beat.is_due_at(or_halfway=halfway)
+        else:
+            due = entry.due
+            self._put_on_heap(entry, lane, due)
+        if lane.threads:
+            self._wake(lane, due)
+        else:
             self._start_thread(lane)
-        elif lane.sleeper is None:
-            lane.work.notify()
-        elif entry.due < lane.sleeps_until:
-            lane.due_sooner.notify()
         if self._watch is None:
             watch = threading.Thread(
                 name="Drawing watch",
@@ -461,6 +523,19 @@ class Drawing:
             )
             watch.start()
             self._watch = watch
+
+    def _put_on_heap(self, entry: _Entry, lane: _Lane, at: float) -> None:
+        item = (at, next(self._order), entry.pushed, entry)
+        heapq.heappush(lane.heap, item)
+
+    def _wake(self, lane: _Lane, due: float) -> None:
+        """Something on lane is due then: have a thread see to it that has nothing to do
+        till then. The caller holds the lock."""
+        if lane.sleeper is None:
+            if len(lane.threads) > 1:  # one alone is awake, and looks itself
+                lane.work.notify()
+        elif due < lane.sleeps_until:
+            lane.due_sooner.notify()
 
     def _most_threads(self, lane: _Lane) -> int:
         """How many threads lane may have now. The caller holds the lock."""
@@ -552,6 +627,80 @@ class Drawing:
                 self._changed.notify_all()
         return None
 
+    def _has_work(self, lane: _Lane) -> bool:
+        """Whether something on lane is to be drawn, now or later, or waits for a beat
+        that one of its threads has to give. The caller holds the lock."""
+        return self._next(lane) is not None or self._beat_is_due_at(lane) < float("inf")
+
+    def _beat_is_due_at(self, lane: _Lane) -> float:
+        """When LedFx gives the beat itself that something on lane waits for; never if
+        nothing does. The caller holds the lock."""
+        waiting = [
+            entry.on_the_beat.half_beats
+            for entry in self._entries.values()
+            if entry.waits_for_beat and entry.on_the_beat and entry.lane is lane.name
+        ]
+        if not waiting:
+            return float("inf")
+        return self._beat.is_due_at(or_halfway=any(n % 2 for n in waiting))
+
+    def _keep_beat(self, now: float) -> None:
+        """Give LedFx's own beat if it is time: whichever thread comes by first. The
+        caller holds the lock."""
+        if self._beat.time_passed(now):
+            self._begin_beat(now)
+
+    def _begin_beat(self, now: float) -> None:
+        """What goes by this beat is due. The caller holds the lock.
+
+        That may be the sound's thread, so this starts none: if the computer refused a
+        lane its thread, the watch tries again."""
+        for lane in self._lanes.values():
+            self._line_up(lane, now)
+
+    def _line_up(self, lane: _Lane, now: float) -> None:
+        """Put the lights of lane on its list that are due at this beat, and in order with
+        those that still are from beats before. The caller holds the lock.
+
+        While there is time for all, the one goes first whose next turn comes soonest: a
+        light at 24 has time while those at 120 have none. With too much to draw it is the
+        one drawn longest ago, so they all get as many frames."""
+        number = self._beat.number
+        too_much = self._is_too_much(lane)
+        waiting: list[tuple[tuple[int, int, bool, float], _Entry]] = []
+        for entry in self._entries.values():
+            goes_by = entry.on_the_beat
+            if goes_by is None or entry.lane is not lane.name:
+                continue
+            if entry.drawing_since is not None:
+                continue  # its turn is looked at when that draw ends
+            # As has_its_turn: a call for each light and beat is a third of this loop.
+            half_beats = goes_by.half_beats
+            if number // half_beats <= entry.drawn_at_number // half_beats:
+                continue
+            if entry.waits_for_beat:
+                entry.waits_for_beat = False
+                entry.due_at_number = number
+                entry.due = max(now, entry.soonest(goes_by))
+            next_turn = entry.due_at_number + half_beats
+            if too_much:
+                next_turn = half_beats = 0
+            # Of those with the same next turn, as the lights of one device have. One that
+            # missed its turn doesn't let the others pass again and again.
+            goes_last = goes_by.goes_last and entry.due_at_number == number
+            waiting.append(((next_turn, half_beats, goes_last, entry.began), entry))
+        if not waiting:
+            return
+        waiting.sort(key=lambda each: each[0])
+        # They change places only with each other. Behind the steps of effects, which go
+        # by seconds and keep theirs, a light might never have its turn.
+        places = iter(sorted(e.due for _, e in waiting if e.due <= now))
+        for _, entry in waiting:
+            entry.pushed += 1
+            at = next(places) if entry.due <= now else entry.due
+            self._put_on_heap(entry, lane, at)
+        self._wake(lane, min(entry.due for _, entry in waiting))
+
     def _run(self, lane: _Lane) -> None:
         me = threading.current_thread()
         while True:
@@ -560,25 +709,33 @@ class Drawing:
                     lane.sleeper = None
                 if me not in lane.threads:
                     return  # its draw hung, and the lane went on without it
-                lane.needs_threads = min(lane.needs_threads, self._most_threads(lane))
+                if lane.needs_threads > 1:
+                    most = self._most_threads(lane)
+                    lane.needs_threads = min(lane.needs_threads, most)
+                now = self._clock()
+                if now >= self._beat.next_at:
+                    self._keep_beat(now)
                 entry = self._next(lane)
+                due = float("inf") if entry is None else entry.due
+                if due > now:
+                    due = min(due, self._beat_is_due_at(lane))
                 is_too_many = len(lane.threads) > lane.needs_threads
-                if entry is None or self._stopped or is_too_many:
+                if due == float("inf") or self._stopped or is_too_many:
                     self._leave(lane, me)
                     return
-                now = self._clock()
-                wait = entry.due - now
+                wait = due - now
                 # Only one waits for the time, also if this is due before that: whoever
                 # put it on the list has woken it.
                 if wait > 0 and lane.sleeper:
                     lane.work.wait()
                     continue
-                if wait > 0:
-                    lane.sleeper, lane.sleeps_until = me, entry.due
-                    if not entry.fills_its_time:
+                if wait > 0 or entry is None:
+                    lane.sleeper, lane.sleeps_until = me, due
+                    has_time = not self._is_too_much(lane)
+                    if has_time and (entry is None or not entry.fills_its_time):
                         lane.no_time_since = None
                     lane.due_sooner.wait(wait)
-                    if self._clock() - now > LONGEST_PAUSE_BEHIND_S:
+                    if has_time and self._clock() - now > LONGEST_PAUSE_BEHIND_S:
                         lane.behind_since = None
                     continue
                 self._take(entry, lane, now)
@@ -590,7 +747,7 @@ class Drawing:
                 cost = self._cost_of(ended - now, worked, lane)
                 if me in lane.threads:
                     self._warn_if_behind(lane, now, ended)
-                    lane.late_by += SHARE_OF_ONE_WAIT * (-wait - lane.late_by)
+                    lane.late_by += SHARE_OF_ONE_WAIT * (entry.late_by - lane.late_by)
                     self._count_work(lane, cost, ended)
                 self._drawn(entry, now, due_in, cost)
                 if me in lane.threads and lane.name is _LaneName.MAIN:
@@ -599,9 +756,11 @@ class Drawing:
     def _take(self, entry: _Entry, lane: _Lane, now: float) -> None:
         """This thread draws entry, the next one on lane. The caller holds the lock."""
         heapq.heappop(lane.heap)
+        entry.late_by, entry.began = entry.is_late_by(now), now
+        entry.drawn_at_number = self._beat.number
         entry.drawing_since, entry.drawing_on = now, threading.current_thread()
-        if self._next(lane) is None:
-            return
+        if lane.needs_threads == 1 or not self._has_work(lane):
+            return  # there is no other thread to do it, or nothing to do
         if len(lane.threads) < lane.needs_threads:
             self._start_second_thread(lane)  # the last one had nothing to do, and went
         else:
@@ -633,7 +792,7 @@ class Drawing:
             lane.work.notify_all()
         lane.counted_since, lane.worked = now, 0.0
 
-    def _draw(self, entry: _Entry, began: float) -> float | None:
+    def _draw(self, entry: _Entry, began: float) -> float | OnTheBeat | None:
         try:
             return entry.drawn.draw()
         except BaseException:  # a panic in a library is no Exception
@@ -643,7 +802,11 @@ class Drawing:
             return AFTER_AN_ERROR_S
 
     def _drawn(
-        self, entry: _Entry, began: float, due_in: float | None, cost: float
+        self,
+        entry: _Entry,
+        began: float,
+        due_in: float | OnTheBeat | None,
+        cost: float,
     ) -> None:
         """entry's draw has ended: put it back on the list, or take it off. The
         caller holds the lock."""
@@ -661,6 +824,10 @@ class Drawing:
             if not self._entries:
                 self._wake_all()
             return
+        entry.ended = ended
+        entry.on_the_beat = due_in if isinstance(due_in, OnTheBeat) else None
+        if isinstance(due_in, OnTheBeat):
+            due_in = self._beat_was_missed(entry, due_in)
         entry.due = ended + due_in
         took_most_of_it = took >= SHARE_DRAWING_BEHIND * (took + due_in)
         entry.fills_its_time = due_in <= SHORTEST_PAUSE_S and took_most_of_it
@@ -677,6 +844,17 @@ class Drawing:
             self._make_late(entry, began, ended)
         self._push(entry)
 
+    def _beat_was_missed(self, entry: _Entry, goes_by: OnTheBeat) -> float:
+        """The seconds until entry is due, whose turn came again while it was drawn: once,
+        however often that was. Or forever, as it waits for the beat. The caller holds
+        the lock."""
+        number = self._beat.number
+        entry.waits_for_beat = not entry.has_its_turn(goes_by, number)
+        if entry.waits_for_beat:
+            return float("inf")
+        entry.due_at_number = number
+        return max(SHORTEST_PAUSE_S, entry.soonest(goes_by) - entry.ended)
+
     def _make_late(self, entry: _Entry, slow_at: float, now: float) -> None:
         """The caller holds the lock, and pushes entry."""
         still_slow = slow_at - entry.back_since < STILL_SLOW_WITHIN_S
@@ -689,12 +867,11 @@ class Drawing:
         """If lane is behind, give it a second thread, or make its costliest light late
         work, so that the others get their frames. The caller holds the lock."""
         now = self._clock()
+        if self._behind_for(lane, now) < MAKE_ROOM_AFTER_S:
+            return
         may_have_another = lane.needs_threads < self._most_threads(lane)
         late_enough = LATE_ENOUGH_FOR_TWO_S if may_have_another else LATE_ENOUGH_S
-        if (
-            self._behind_for(lane, now) < MAKE_ROOM_AFTER_S
-            or lane.late_by < late_enough
-        ):
+        if lane.late_by < late_enough:
             return
         waiting = [
             entry
@@ -715,6 +892,18 @@ class Drawing:
         self._make_late(costliest, now, now)
         self._push(costliest)
         lane.behind_since = None
+
+    def _is_too_much(self, lane: _Lane) -> bool:
+        """Whether the lights on lane would take its threads longer than there is, had
+        each all its frames. There are pauses all the same: when many are due at once,
+        those at 120 lose frames that no pause makes up for. The caller holds the
+        lock."""
+        asks = sum(
+            entry.average / (entry.on_the_beat.half_beats * BEAT_S / 2)
+            for entry in self._entries.values()
+            if entry.on_the_beat is not None and entry.lane is lane.name
+        )
+        return asks > len(lane.threads)
 
     def _behind_for(self, lane: _Lane, now: float) -> float:
         """How long lane has been behind; 0 if it isn't. The caller holds the lock."""
@@ -766,7 +955,7 @@ class Drawing:
                     return
                 for lane in self._lanes.values():
                     # Its thread could not be started when it got work.
-                    if not lane.threads and self._next(lane) is not None:
+                    if not lane.threads and self._has_work(lane):
                         self._start_thread(lane)
                 hanging = self._hanging()
             if not hanging:

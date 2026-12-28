@@ -25,7 +25,8 @@ and closes when none does any more.
 
 ## From sound to light
 
-Two threads take part. One hears the sound. The other draws all lights, each at its own frame rate.
+One thread hears the sound. One draws all lights, or two while one can't keep up, on one beat of 60 a second
+that the sound gives: each light at every beat, at every second one, and so on, or also halfway between two.
 
 ```mermaid
 sequenceDiagram
@@ -38,6 +39,7 @@ sequenceDiagram
         Audio->>Audio: Analyse the block
         Audio->>Effect: audio_data_updated(data)
         Effect->>Effect: Keep what it needs
+        Audio->>Virtual: The beat, once all effects have heard the block
     end
     loop Each frame of a light, on the drawing thread
         Virtual->>Effect: render()
@@ -73,7 +75,7 @@ it asked for, and API v1's `visualisation_update` events, by the `visualisation_
 - The sampler keeps only the newest frame for each stream. Older ones that were not sent yet are
   dropped.
 - A tick on the event loop takes the frames that are due. The schedule advances on a fixed grid, so a
-  light with 62 frames a second still has a preview with 60, and one that was idle gets no burst of old
+  light whose frames come unevenly still has an even preview, and one that was idle gets no burst of old
   frames. Only that tick creates timers.
 - An event is encoded in the tick. The frames for API v2 can be large, so one thread makes them.
 - If a frame fails to encode, the others still go out. The failure is logged at most once a second for
