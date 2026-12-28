@@ -17,6 +17,9 @@ from ledfx.configuration.migrations.blender_parts import (
     CAN_BE_PARTS,
     give_blenders_parts,
 )
+from ledfx.configuration.migrations.leftover_blender_lights import (
+    take_in_leftover_lights,
+)
 from ledfx.configuration.migrations.report import MigrationReport
 from ledfx.configuration.models import VirtualEntry
 from ledfx.effects import Effect, clone
@@ -282,3 +285,26 @@ def test_a_dimmed_light_looks_the_same(
     before, after = both(ledfx, monkeypatch, raw)
     assert before.any()
     np.testing.assert_array_equal(before, after)
+
+
+@pytest.mark.parametrize(
+    ("effect_type", "settings"),
+    [
+        ("energy", {}),
+        ("scroll", {}),
+        ("gradient", {**GRADIENT, "blur": 3.0, "brightness": 0.7, "mirror": True}),
+        ("fire", {}),
+    ],
+)
+def test_the_next_step_keeps_the_brightness_of_a_light(
+    ledfx: MagicMock, monkeypatch: pytest.MonkeyPatch, effect_type: str, settings: Raw
+) -> None:
+    """leftover_blender_lights: it is the brightness of the effect then."""
+    raw = stored(effect_type, settings, {"max_brightness": 0.5})
+    stays = give_blenders_parts(raw, MigrationReport())
+    moves = take_in_leftover_lights(stays, MigrationReport())
+    assert (lights_in(stays), lights_in(moves)) == ([HELPER, LIGHT], [LIGHT])
+    before = frames(ledfx, monkeypatch, stays)
+    after = frames(ledfx, monkeypatch, moves)
+    assert before.any()
+    np.testing.assert_allclose(before, after, atol=1)
