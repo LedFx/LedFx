@@ -37,6 +37,7 @@ from tests.test_hubs_are_watched import (
     Bridge,
     Network,
 )
+from tests.test_utilities.clock import HandClock, set_wall_clock
 from tests.test_utilities.device_core import ADDRESS_OF_HOST, core_on_a_fake_network
 from tests.test_utilities.fake_openrgb import About, FakeOpenRGB, ServerDevice
 from tests.test_utilities.virtuals_core import add_virtual, enter_safe_mode
@@ -918,12 +919,19 @@ async def test_a_server_moves_with_its_devices_whoever_is_there(
     assert (board.config.ip_address, board.config.port) == ("127.0.0.2", 1)
 
 
-async def test_trouble_begins_anew_at_another_address(v2_client: Client) -> None:
+async def test_trouble_begins_anew_at_another_address(
+    v2_client: Client, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    clock = HandClock()
+    set_wall_clock(monkeypatch, "ledfx.trouble", clock)
+
     async def since_at(port: int) -> object:
         response = await v2_client.patch(SERVER, json={"port": port})
         return as_json((await response.json())["trouble"])["since"]
 
-    assert await since_at(1) != await since_at(2)
+    before = await since_at(1)
+    clock.now += 1
+    assert await since_at(2) != before
 
 
 async def test_a_new_address_is_stored_in_one_spelling(v2_client: Client) -> None:
