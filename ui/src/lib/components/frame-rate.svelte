@@ -63,6 +63,10 @@
 			text: m.frame_rate_advice_others,
 			page: 'troubleshoot/network.html#busy-with-others'
 		},
+		sleep: {
+			text: m.frame_rate_advice_sleep,
+			page: 'troubleshoot/network.html#general-network-health'
+		},
 		wifi: {
 			text: m.frame_rate_advice_wifi,
 			page: 'troubleshoot/network.html#general-network-health'

@@ -7,6 +7,8 @@ import time
 from dataclasses import dataclass
 from weakref import ReferenceType, WeakKeyDictionary, ref
 
+from pydantic import BaseModel, ConfigDict
+
 from ledfx.devices.native_packet import ConnectionlessOutput
 from ledfx.devices.wled import WledAnswer, WLEDDevice, WledInfo, WLEDSender
 from ledfx.loop_thread import assert_loop_thread, start_on_loop
@@ -18,6 +20,8 @@ _LOGGER = logging.getLogger(__name__)
 ASK_EVERY_S = 10.0
 # Until the next one is there, also when that takes a while.
 ANSWER_LASTS_S = 15.0
+# All its settings are a long answer, and people hardly ever change them.
+ASK_SETTINGS_EVERY_S = 600.0
 # LedFx's own count costs the WLED nothing. Whoever watches reads it about once a
 # second, not to the millisecond.
 COUNT_EVERY_S = 0.9
@@ -29,12 +33,27 @@ def clock() -> float:
     return time.monotonic()
 
 
+class _Part(BaseModel):
+    model_config = ConfigDict(frozen=True, strict=True)
+
+
+class WledWifiSettings(_Part):
+    sleep: bool | None = None
+
+
+class WledSettings(_Part):
+    """What LedFx shows of a WLED's /json/cfg."""
+
+    wifi: WledWifiSettings = WledWifiSettings()
+
+
 @dataclass(frozen=True)
 class WledReport:
     """What a WLED said in the last seconds, and what it was sent in the last one."""
 
     info: WledInfo | None  # None: it hasn't answered, or no longer does
     sent_fps: float | None  # None: not counted yet, or nothing is open
+    settings: WledSettings | None  # None: as info, or it doesn't tell them
 
 
 @dataclass(frozen=True)
@@ -56,6 +75,8 @@ class _Watched:
     sent_fps: float | None = None
     asked_at: float = -math.inf
     silent_since: float | None = None  # None: it answered, or wasn't asked yet
+    settings: WledSettings | None = None
+    settings_asked_at: float = -math.inf
 
     def count_again(self, counted: _Count) -> None:
         sent_fps = _sent_fps(self.counted, counted)
@@ -86,7 +107,8 @@ class _Watched:
         ):
             is_of_these_frames = answer.at >= self.since
             info = answer.info if is_of_these_frames else answer.info.without_fps()
-        return WledReport(info, self.sent_fps)
+        settings = None if info is None else self.settings
+        return WledReport(info, self.sent_fps, settings)
 
 
 class WledReports:
@@ -122,6 +144,20 @@ async def _ask(wled: WLEDDevice, watched: _Watched) -> None:
     except ValueError as error:
         _LOGGER.debug("WLED %s says nothing of itself: %s", wled.name, error)
         watched.silent_since = clock()
+        return
+    # After the other answer: a WLED that makes one refuses to make another.
+    if clock() - watched.settings_asked_at >= ASK_SETTINGS_EVERY_S:
+        watched.settings_asked_at = clock()
+        watched.settings = await _settings(wled)
+
+
+async def _settings(wled: WLEDDevice) -> WledSettings | None:
+    try:
+        return WledSettings.model_validate(await wled.wled.get_settings())
+    except ValueError:
+        # Without the error's text, which can quote what else is in them.
+        _LOGGER.debug("WLED %s doesn't tell its settings", wled.name)
+        return None
 
 
 def _count(wled: WLEDDevice, now: float) -> _Count:

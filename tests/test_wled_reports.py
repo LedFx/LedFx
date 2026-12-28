@@ -11,7 +11,7 @@ import pytest
 from ledfx.devices import wled_reports
 from ledfx.devices.wled import WLEDDevice
 from ledfx.devices.wled_reports import WledReport, WledReports
-from ledfx.utils import WLED, WLEDNoAnswer
+from ledfx.utils import WLED, WLEDNoAnswer, WLEDRefused
 from tests.test_utilities.device_context import device_context
 from tests.test_utilities.stand_in_wled import StandInWled, on_loopback
 
@@ -22,6 +22,9 @@ INFO = {
     "wifi": {"rssi": -61, "signal": 78},
     "brand": "WLED",
 }
+
+
+SETTINGS = {"wifi": {"sleep": True, "phy": False}, "ap": {"ssid": "WLED-AP"}}
 
 
 @dataclass(eq=False)
@@ -42,6 +45,8 @@ class Wall:
     now: float = 1000.0
     answers: object = field(default_factory=lambda: INFO)
     questions: int = 0
+    settings: object = field(default_factory=lambda: SETTINGS)
+    settings_questions: int = 0
     output: Output | None = field(default_factory=Output)
     answering: asyncio.Event = field(default_factory=asyncio.Event)
 
@@ -79,18 +84,27 @@ async def wall(monkeypatch: pytest.MonkeyPatch) -> Wall:
             raise wall.answers
         return wall.answers
 
+    async def get_settings(wled: WLED) -> object:
+        wall.settings_questions += 1
+        if isinstance(wall.settings, Exception):
+            raise wall.settings
+        return wall.settings
+
     def open_output(device: WLEDDevice) -> Output | None:
         return wall.output
 
     monkeypatch.setattr(WLED, "get_info", get_info)
+    monkeypatch.setattr(WLED, "get_settings", get_settings)
     monkeypatch.setattr(WLEDDevice, "open_output", property(open_output))
     monkeypatch.setattr(wled_reports, "clock", lambda: wall.now)
     return wall
 
 
 async def test_nothing_is_known_until_it_answers(wall: Wall) -> None:
-    assert await wall.after(0) == WledReport(info=None, sent_fps=None)
-    assert await wall.after(1) == WledReport(info=None, sent_fps=0)  # this one asks
+    assert await wall.after(0) == WledReport(info=None, sent_fps=None, settings=None)
+    assert await wall.after(1) == WledReport(
+        info=None, sent_fps=0, settings=None
+    )  # this one asks
     info = (await wall.after(1)).info
     assert info is not None
     assert (info.name, info.ver) == ("Wall", "0.15.3")
@@ -160,8 +174,8 @@ async def test_a_light_that_two_watch_is_asked_every_ten_seconds(
     reports = WledReports(asyncio.get_running_loop())
     report = await two_watch_for_a_minute(make_wled("127.0.0.1"), reports, monkeypatch)
     assert report.info is not None
-    assert set(stand_in.requests) == {"/json/info"}
-    assert 5 <= len(stand_in.requests) <= 7
+    assert stand_in.requests.count("/json/cfg") == 1
+    assert 5 <= stand_in.requests.count("/json/info") <= 7
 
 
 async def test_a_silent_one_is_left_alone_until_its_probe_reaches_it(
@@ -184,7 +198,7 @@ async def test_a_silent_one_is_left_alone_until_its_probe_reaches_it(
     assert report.info is not None
     assert len(stand_in.requests) == questions
     await two_watch_for_a_minute(device, reports, monkeypatch)
-    assert 5 <= len(stand_in.requests) - questions <= 7
+    assert 5 <= stand_in.requests.count("/json/info") - questions <= 7
 
 
 async def test_whoever_begins_to_watch_a_silent_one_asks_it_once_more(
@@ -209,6 +223,54 @@ async def test_what_its_probe_heard_is_there_at_once(
     assert report.info.leds.count == 60
     await asyncio.sleep(0.01)
     assert stand_in.requests == ["/json/info"]
+
+
+def sleeps(report: WledReport) -> bool | None:
+    return None if report.settings is None else report.settings.wifi.sleep
+
+
+async def test_its_settings_are_read_every_ten_minutes(wall: Wall) -> None:
+    assert sleeps(await wall.each_second(3)) is True
+    wall.settings = {"wifi": {"sleep": False}}
+    assert sleeps(await wall.each_second(500)) is True
+    assert wall.settings_questions == 1
+    assert sleeps(await wall.each_second(150)) is False
+    assert wall.settings_questions == 2
+
+
+async def test_its_settings_are_read_anew_for_who_comes_later(wall: Wall) -> None:
+    await wall.each_second(3)
+    wall.settings = {"wifi": {"sleep": False}}
+    wall.now += 60
+    assert sleeps(await wall.after(0)) is None
+    assert sleeps(await wall.each_second(3)) is False
+
+
+async def test_a_silent_one_tells_no_settings(wall: Wall) -> None:
+    await wall.each_second(3)
+    wall.answers = WLEDNoAnswer("WLED 192.0.2.7: Failed to connect")
+    assert (await wall.each_second(15)).settings is None
+
+
+@pytest.mark.parametrize(
+    "settings",
+    [
+        WLEDRefused("WLED 192.0.2.7: API Error - 401", 401),
+        WLEDNoAnswer("WLED 192.0.2.7: Failed to connect"),
+        {"wifi": {"sleep": "often"}},
+        {"wifi": None},
+        "a router's page",
+        {},
+    ],
+)
+async def test_one_that_does_not_tell_its_settings_still_says_the_rest(
+    wall: Wall, settings: object
+) -> None:
+    wall.settings = settings
+    report = await wall.each_second(30)
+    assert sleeps(report) is None
+    assert report.info is not None
+    assert wall.settings_questions == 1
 
 
 async def test_the_frames_that_went_out_are_counted(wall: Wall) -> None:

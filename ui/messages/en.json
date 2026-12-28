@@ -605,6 +605,7 @@
 	"frame_rate_advice_effect": "This computer is too slow for this effect at this size.",
 	"frame_rate_advice_light": "This light can’t take that many frames: lower its frames per second, or give it fewer LEDs.",
 	"frame_rate_advice_others": "This effect is quick to draw, but LedFx gets to it late: other lights, or other programs, keep the computer busy.",
+	"frame_rate_advice_sleep": "The Wi-Fi of this light sleeps between frames, so they can arrive in bunches. On the page of the WLED, open Config, WiFi & Network (WiFi Setup in older versions), and switch on Disable WiFi sleep.",
 	"frame_rate_advice_wifi": "The Wi-Fi signal to this light is weak.",
 	"frame_rate_draws": "LedFx draws",
 	"frame_rate_label": "Frames per second",
