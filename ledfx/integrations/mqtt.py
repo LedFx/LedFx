@@ -610,9 +610,13 @@ def _start_stopping(
     return start_on_a_daemon_thread(loop, stop, "MQTT stop")
 
 
-def _name_the_thread(client: mqtt.Client, _userdata: object) -> None:
+def _name_the_thread(_client: mqtt.Client, started: StartedClient) -> None:
     """paho network thread, which paho starts: before each attempt to connect."""
-    threading.current_thread().name = f"MQTT: {client.host}"
+    this_thread = threading.current_thread()
+    if started.shown_host is None:
+        this_thread.name = "MQTT"
+    else:
+        this_thread.name = f"MQTT: {started.shown_host}"
 
 
 def _hang_up(client: mqtt.Client, userdata: object, sock: "SocketLike") -> None:
