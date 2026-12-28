@@ -272,6 +272,35 @@ def test_a_light_is_drawn_at_one_of_the_rates(
     assert pause <= 1 / drawn
 
 
+@pytest.mark.parametrize(
+    ("one", "other", "drawn"), [(120, 60, 60), (40, 120, 40), (40, 25, 24)]
+)
+def test_a_light_on_two_devices_goes_by_the_slower_one(
+    core: MagicMock, one: int, other: int, drawn: int
+) -> None:
+    devices = [RecordingDevice(core, name, 8) for name in ("one", "other")]
+    for device, rate in zip(devices, (one, other), strict=True):
+        device.max_refresh_rate = rate
+    core.devices = FakeDeviceManager(*devices)
+    segments: list[list[object]] = [["one", 0, 7, False], ["other", 0, 7, False]]
+    assert add_virtual(core, "both", "both", segments).refresh_rate == drawn
+
+
+@pytest.mark.parametrize(("set_to", "drawn"), [(125, 120), (62, 60), (24, 24)])
+def test_a_light_aims_for_as_many_frames_as_are_drawn(
+    core: MagicMock, set_to: int, drawn: int
+) -> None:
+    """Or the page says that the computer is too slow for a light that is set to 125."""
+    virtual, device = red_light(core)
+    device.max_refresh_rate = set_to
+    virtual.invalidate_cached_props()
+
+    virtual.draw_frame()
+
+    core.frame_timer.drew.assert_called_once()
+    assert core.frame_timer.drew.call_args.kwargs["target_fps"] == drawn
+
+
 def test_many_lights_are_drawn_on_two_threads_at_most() -> None:
     core = install_virtuals(fake_ledfx())
     names = [f"strip-{number}" for number in range(LIGHTS)]

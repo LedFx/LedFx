@@ -22,7 +22,7 @@ from pydantic import (
 from pydantic.json_schema import JsonSchemaValue
 from pydantic_core import PydanticCustomError, PydanticUseDefault, core_schema
 
-from ledfx import utils as _utils
+from ledfx.beat import FRAME_RATES, frames_drawn
 from ledfx.color import (
     LEDFX_GRADIENT_IDS,
     GradientWithoutColors,
@@ -465,14 +465,11 @@ def palette_settings(model: type[BaseModel]) -> dict[str, PaletteSetting]:
 
 
 def fps_validator(value: object) -> int:
-    """Clamp an integer fps up to the nearest rate the clock can deliver."""
+    """The rate that can be chosen for a whole number: the next lower one, or the lowest."""
     if not isinstance(value, int):
         # A BeforeValidator: pydantic turns only ValueError into a ValidationError.
         raise BadValue(Message("frame_rate_not_a_number", "fps must be an integer"))
-    return next(
-        (f for f in _utils.AVAILABLE_FPS if f >= value),
-        list(_utils.AVAILABLE_FPS.keys())[-1],
-    )
+    return frames_drawn(max(value, FRAME_RATES[-1]))
 
 
 IP_ADDRESS_NOT_VALID = Sentence(
@@ -490,7 +487,7 @@ def validate_ipv4(value: str) -> str:
         ) from err
 
 
-register_enum_source("fps", EnumSource(options=lambda: list(_utils.AVAILABLE_FPS)))
+register_enum_source("fps", EnumSource(options=lambda: sorted(FRAME_RATES)))
 
 CoercedInt = Annotated[int, coerce(int)]
 CoercedFloat = Annotated[float, coerce(float)]
@@ -523,12 +520,12 @@ def picture_settings(model: type[BaseModel]) -> list[str]:
     ]
 
 
-# A platform constant, not an instance: any int is accepted and clamped up, so
-# the rates are examples (slider marks), not an enum.
+# Any int is accepted and becomes the next lower rate, so the rates are examples, not
+# an enum.
 Fps = Annotated[
     int,
     BeforeValidator(fps_validator),
-    Field(examples=list(_utils.AVAILABLE_FPS)),
+    Field(examples=sorted(FRAME_RATES)),
     JsonExtra({X_LEGACY_SOURCE: "fps"}),
 ]
 AudioDeviceIndex = Annotated[int | None, FromSource("audio_devices", legacy=True)]

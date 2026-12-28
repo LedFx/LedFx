@@ -14,7 +14,7 @@ from typing_extensions import TypedDict, override
 
 from ledfx.configuration.fields import X_REQUIRED, Fps, InForms, OutputSetting
 from ledfx.configuration.plugin import TypedConfig
-from ledfx.devices import FRAMES_PER_SECOND, NetworkedDevice
+from ledfx.devices import FRAMES_PER_SECOND, RATE_DESCRIPTION, NetworkedDevice
 from ledfx.devices.context import DeviceContext
 from ledfx.devices.output_supervisor import OpenAttempt, OutputLost, OutputNotReady
 from ledfx.devices.session_watch import SessionAnswer, SessionWatch
@@ -25,7 +25,6 @@ from ledfx.devices.utils.shared_udp_socket import (
 )
 from ledfx.govee_discovery import GOVEE_FINDER, REPLY_PORT
 from ledfx.messages import Message
-from ledfx.utils import AVAILABLE_FPS
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -301,11 +300,7 @@ class Govee(NetworkedDevice[GoveeOutput]):
             json_schema_extra={X_REQUIRED: True},
         )
         refresh_rate: Annotated[Fps, FRAMES_PER_SECOND] = Field(
-            next(
-                (f for f in AVAILABLE_FPS if f >= 30),
-                list(AVAILABLE_FPS)[-1],
-            ),
-            description="Target rate that pixels are sent to the device",
+            30, description=RATE_DESCRIPTION
         )
         ignore_status: Annotated[
             bool,

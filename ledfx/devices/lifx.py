@@ -26,6 +26,7 @@ from ledfx.configuration.fields import (
 from ledfx.configuration.plugin import TypedConfig
 from ledfx.devices import (
     FRAMES_PER_SECOND,
+    RATE_DESCRIPTION,
     MatrixShape,
     NetworkedDevice,
     Preparation,
@@ -44,7 +45,6 @@ from ledfx.lifx_discovery import LIFX_FINDER, LIFX_UDP_PORT, find_by_ip
 from ledfx.lifx_library import load_lifx
 from ledfx.loop_thread import start_on_loop
 from ledfx.messages import Message
-from ledfx.utils import AVAILABLE_FPS
 
 if TYPE_CHECKING:
     from lifx import Device as LifxApiDevice
@@ -543,11 +543,7 @@ class LifxDevice(NetworkedDevice[LifxOutput]):
             ),
         ] = Field(1, description="Number of pixels (auto-detected on connect)", ge=1)
         refresh_rate: Annotated[Fps, FRAMES_PER_SECOND] = Field(
-            next(
-                (f for f in AVAILABLE_FPS if f >= 30),
-                list(AVAILABLE_FPS)[-1],
-            ),
-            description="Target rate that pixels are sent to the device",
+            30, description=RATE_DESCRIPTION
         )
         # Detected before the first connect (_prepare_at). Shown, not edited.
         serial: Annotated[

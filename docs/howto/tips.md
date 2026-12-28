@@ -2,7 +2,7 @@
 
 (wled-and-pixel-counts)=
 
-The more LEDs there are on a controller, the fewer pictures it can show in a second. LedFx sends 62 a
+The more LEDs there are on a controller, the fewer pictures it can show in a second. LedFx sends 60 a
 second unless you change that.
 
 To see how many your light shows, look at [its frame rate](../troubleshoot/network.md#the-frame-rate-of-an-effect).
@@ -42,6 +42,7 @@ also has to arrive over the [Wi-Fi](../troubleshoot/network.md#general-network-h
 
 - Divide the LEDs over more pins, or over more controllers. LedFx can run
   [one effect across all of them](virtuals.md).
-- Lower **Frames per second** in the settings of the device, under **Advanced**, to about what the light shows.
+- Lower **Frames per second** in the settings of the device, under **Advanced**, to the highest one that
+  the light can show: 40 for 500 RGBW LEDs or 600 RGB LEDs on a pin, 30 for 1000 RGB LEDs.
   What it can't show is only work for LedFx, the network and the controller.
 - With an ESP8266, change to an ESP32.

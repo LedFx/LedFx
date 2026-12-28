@@ -11,8 +11,6 @@ import requests
 from requests.adapters import HTTPAdapter
 from urllib3.util.retry import Retry
 
-from ledfx.utils import AVAILABLE_FPS
-
 # Config dir of the live LedFx; its ledfx.log and ledfx-stdout.log land here.
 # CI sets LEDFX_TEST_CONFIG_DIR so it can upload them; each worker of
 # pytest-xdist has a LedFx of its own, so a folder of its own in there.
@@ -173,9 +171,3 @@ class HTTPSession:
         except Exception as e:  # noqa: BLE001
             pytest.fail(f"An error occurred while sending the API request: {e!s}")
         return response
-
-
-def default_refresh_rate(wanted: int = 60) -> int:
-    """The refresh rate of a device for which nobody sets one: the lowest of this
-    machine that is not under wanted."""
-    return next((fps for fps in AVAILABLE_FPS if fps >= wanted), max(AVAILABLE_FPS))

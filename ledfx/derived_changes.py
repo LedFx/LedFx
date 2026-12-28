@@ -13,6 +13,7 @@ from __future__ import annotations
 from collections.abc import Callable, Collection, Mapping
 from typing import TYPE_CHECKING
 
+from ledfx.beat import frames_drawn
 from ledfx.configuration.presets import look_of_running
 from ledfx.events import Event, Resource, ResourceChangedEvent
 from ledfx.integrations.wled_audio_sync import WledAudioSync
@@ -189,8 +190,8 @@ class DerivedChanges:
         return shown
 
     def _devices(self) -> _Values:
-        """The virtuals on each and whether they are active, its hub, and whether that
-        is in trouble."""
+        """The virtuals on each and whether they are active, its hub, whether that is in
+        trouble, and how many frames it gets, which the light itself may limit."""
         hubs = self._ledfx.hubs
         virtuals_on: dict[str, dict[str, bool]] = {
             id: {} for id in self._ledfx.devices.ids()
@@ -200,12 +201,13 @@ class DerivedChanges:
                 if device_id in virtuals_on:
                     virtuals_on[device_id][virtual.id] = virtual.active
         return {
-            id: (
-                virtuals,
-                hub_id := hubs.id_for_device(id),
+            device.id: (
+                virtuals_on[device.id],
+                hub_id := hubs.id_for_device(device.id),
                 None if hub_id is None else hubs.trouble_for_devices(hub_id),
+                frames_drawn(device.max_refresh_rate),
             )
-            for id, virtuals in virtuals_on.items()
+            for device in self._ledfx.devices.values()
         }
 
     def _integrations(self) -> _Values:

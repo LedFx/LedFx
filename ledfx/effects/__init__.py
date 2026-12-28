@@ -239,8 +239,9 @@ def smooth(x, sigma):
     return y
 
 
-# How often a second an effect draws at the default settings of a light. What an
-# effect does in each frame it does this often a second, at any frame rate.
+# How often a second an effect does what it does in each frame, at any frame rate. It is
+# no rate of a light: the speeds of the effects were made for it, when lights drew 62
+# frames a second.
 USUAL_FRAME_RATE = 62
 
 # How often a second an effect takes a step that it can only take whole

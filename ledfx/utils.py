@@ -11,7 +11,6 @@ import pkgutil
 import re
 import socket
 import sys
-import time
 import timeit
 import urllib.error
 import urllib.parse
@@ -40,6 +39,7 @@ import psutil
 from dotenv import load_dotenv
 from PIL import Image, ImageFile, ImageFont
 
+from ledfx.beat import FRAME_RATES
 from ledfx.consts import LEDFX_ASSETS_PATH
 from ledfx.errors import Invalid, LedFxError, NotFound, NotReady, RefusedConfig
 from ledfx.libraries.cache import ImageCache
@@ -75,35 +75,9 @@ if TYPE_CHECKING:
 _LOGGER = logging.getLogger(__name__)
 
 
-# perf_counter is high resolution everywhere, and since 3.11 sleep on
-# windows is perf based too (monotonic still reports ~15ms there)
-clock_source = "perf_counter"
-
-
-def calc_available_fps():
-    """
-    Calculates the available frames per second (FPS) based on the sleep resolution of the clock source.
-
-    Returns:
-            dict: A dictionary where the keys represent the FPS and the values represent the corresponding multiplier.
-    """
-    sleep_res = time.get_clock_info(clock_source).resolution
-
-    if sleep_res < 0.001:
-        mult = int(0.001 / sleep_res)
-    else:
-        mult = 1
-
-    max_fps_target = 126
-    min_fps_target = 10
-
-    max_fps_ticks = np.ceil((1 / max_fps_target) / (sleep_res * mult)).astype(int)
-    min_fps_ticks = np.ceil((1 / min_fps_target) / (sleep_res * mult)).astype(int)
-    tick_range = reversed(range(max_fps_ticks, min_fps_ticks))
-    return {int(1 / (sleep_res * mult * i)): i * mult for i in tick_range}
-
-
-AVAILABLE_FPS = calc_available_fps()
+# For device types from elsewhere, which looked for a rate in it: the nanoseconds between
+# two frames, by rate. LedFx itself takes the rates from ledfx.beat.
+AVAILABLE_FPS = {fps: 1_000_000_000 // fps for fps in sorted(FRAME_RATES)}
 
 
 def _outbound_ip() -> str:

@@ -401,8 +401,7 @@ The settings as JSON Schema (draft 2020-12): `audio`, `melbanks`, `melbank_colle
 `integrations` have such an entry for each type, with its `id`, `name` and more.
 `ledfx --dump-schemas <file>` writes the same to a file.
 
-The answer is the same each time, whatever is connected or set up. Only the frame rates
-depend on the clock of the computer.
+The answer is the same each time, whatever is connected or set up.
 
 An effect has `uses_melbank_range`: whether the `frequency_min` and `frequency_max` of its
 virtual do anything for it.
@@ -434,8 +433,9 @@ A field has these marks beside the usual ones of JSON Schema:
 - `writeOnly`: a secret, such as a password or a token. v1 does return its value. v2
   never does.
 
-A frame rate (`refresh_rate`) has the rates that this computer can deliver as
-`examples`. Any other number is rounded up to the next of them, or down to the fastest.
+A frame rate (`refresh_rate`) has the rates that LedFx draws as `examples`: 10, 12, 15, 20,
+24, 30, 40, 60 and 120. Any other number becomes the next lower one, or 10: a device that you
+send 94 answers 60.
 
 ## /api/schemas/{kind}
 
@@ -455,7 +455,7 @@ All devices, by id:
   "status": "success",
   "devices": {
     "dev_0c3r8t5hzn": {
-      "config": { "name": "Left", "pixel_count": 100, "refresh_rate": 62, "icon_name": "mdi:led-strip", "center_offset": 0 },
+      "config": { "name": "Left", "pixel_count": 100, "refresh_rate": 60, "icon_name": "mdi:led-strip", "center_offset": 0 },
       "id": "dev_0c3r8t5hzn",
       "type": "dummy",
       "online": true,

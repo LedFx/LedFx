@@ -21,7 +21,6 @@ from ledfx.effects.magnitude import MagnitudeAudioEffect
 from ledfx.effects.math import ExpFilter
 from ledfx.effects.scan import ScanAudioEffect
 from ledfx.effects.single_color import SingleColorEffect
-from ledfx.utils import AVAILABLE_FPS
 from tests.test_utilities.fake_ledfx import fake_ledfx
 
 EffectT = TypeVar("EffectT", bound=Effect)
@@ -48,10 +47,6 @@ def running(effect_type: type[EffectT], **config: object) -> EffectT:
     effect = effect_type(core, config)
     effect.activate(MagicMock(pixel_count=256, effective_pixel_count=256))
     return effect
-
-
-def test_the_usual_frame_rate_is_the_default_of_a_light() -> None:
-    assert next(fps for fps in AVAILABLE_FPS if fps >= 60) == USUAL_FRAME_RATE
 
 
 def test_a_pause_is_not_caught_up(wait: Callable[[float], None]) -> None:
