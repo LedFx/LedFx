@@ -3352,8 +3352,8 @@ class VirtualManager:
             self.add_sub_virtuals(device.id, sub_virtuals)
         except BaseException:
             config.virtuals = entries_before
-            for new_id in set(self._virtuals) - ids_before:
-                self.destroy(new_id)
+            for added_id in set(self._virtuals) - ids_before:
+                self.destroy(added_id)
             raise
 
     def _add_own_virtual(self, device: Device, wled_matrix: MatrixShape | None) -> None:
