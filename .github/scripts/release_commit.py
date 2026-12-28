@@ -3,7 +3,7 @@
 Usage: python3 .github/scripts/release_commit.py TAG
 In a checkout with the whole history. The commit of a tag has to be on main or on a
 maintenance branch, release/*. Only a candidate, such as v3.0.0rc1, may be one step
-beside main, with nothing changed but its version: release-please can't make those.
+beside them, with nothing changed but its version: release-please can't make those.
 
 It guards against mistakes. A tag brings its own copy of this script, so it can't stop
 somebody who may make tags: whoever approves the release has to look too.
@@ -50,7 +50,15 @@ def main(tag: str) -> None:
     candidate = CANDIDATE.fullmatch(tag)
     if candidate is None:
         sys.exit(f"{tag} is neither on main nor on a maintenance branch")
-    base = git("merge-base", "refs/remotes/origin/main", commit).strip()
+    branches = git(
+        *("for-each-ref", "--format=%(refname)"),
+        *("refs/remotes/origin/main", "refs/remotes/origin/release/"),
+    ).split()
+    # Where the candidate left its branch: the nearest commit that was merged
+    base = min(
+        (git("merge-base", branch, commit).strip() for branch in branches),
+        key=lambda merged: int(git("rev-list", "--count", f"{merged}..{commit}")),
+    )
     changed = set(git("diff", "--name-only", "--no-renames", base, commit).split("\n"))
     if changed - {""} != VERSION_IN.keys():
         sys.exit(
@@ -64,7 +72,7 @@ def main(tag: str) -> None:
         old, new = line.format(version_of(base)), line.format(candidate[1])
         if before.count(old) != 1 or after != before.replace(old, new):
             sys.exit(f"{tag} changes more in {path} than LedFx's version")
-    print(f"{tag} is main at {base} with another version, and nothing else")
+    print(f"{tag} is {base} with another version, and nothing else")
 
 
 if __name__ == "__main__":
