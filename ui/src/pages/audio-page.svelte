@@ -2,6 +2,7 @@
 	import PageSection from '$lib/components/page-section.svelte';
 	import PlusIcon from '@lucide/svelte/icons/plus';
 	import type { AudioInput } from '$lib/api/types';
+	import ByItself from '$lib/components/by-itself.svelte';
 	import ConfigSection from '$lib/components/config-section.svelte';
 	import EmptyState from '$lib/components/empty-state.svelte';
 	import PageHeader from '$lib/components/page-header.svelte';
@@ -17,9 +18,16 @@
 	import { href } from '$lib/router.svelte';
 	import { Choice } from '$lib/state/choice.svelte';
 	import { useLedFx } from '$lib/state/ledfx.svelte';
+	import { keptOrder } from '$lib/text';
 
 	const ledfx = useLedFx();
 	const audio = $derived(ledfx.audio);
+	const trouble = $derived.by(() => {
+		if (audio.reason && audio.state !== 'failed') return audio.reason;
+		if (audio.chosen?.available === false) return m.audio_input_gone({ name: audio.chosen.name });
+	});
+	const inOrder = keptOrder<AudioInput>({ by: () => 0 });
+	const inputs = $derived(inOrder(audio.inputs));
 	const choice = new Choice<AudioInput>(
 		({ name }) => m.audio_input_refused({ name }),
 		(input) => ledfx.api.chooseInput(input)
@@ -37,14 +45,12 @@
 <div class="grid gap-6 lg:grid-cols-2 lg:grid-rows-[auto_1fr]">
 	<PageSection title={m.audio_input()}>
 		<!-- When it hears nothing at all, the notice above every page says why. -->
-		{#if audio.reason && audio.state !== 'failed'}
-			<TroubleBox class="mb-3">{audio.reason}</TroubleBox>
-		{:else if audio.chosen?.available === false}
-			<TroubleBox class="mb-3">{m.audio_input_gone({ name: audio.chosen.name })}</TroubleBox>
-		{/if}
-		{#if audio.inputs.length > 0}
+		<ByItself when={!!trouble} says={audio.state === 'failed' ? undefined : trouble} isBad>
+			<TroubleBox class="mb-3">{trouble}</TroubleBox>
+		</ByItself>
+		{#if inputs.length > 0}
 			<ul class="max-h-[60dvh] divide-y overflow-y-auto panel">
-				{#each audio.inputs as input (input.id)}
+				{#each inputs as input (input.id)}
 					{const server = $derived(serverOf(input))}
 					<li class="flex items-center hover:bg-accent has-focus-visible:bg-accent">
 						<RadioRow

@@ -1,4 +1,4 @@
-<!-- The track that plays, as its source names it. -->
+<!-- The track that plays, as its source names it. As high with one as without, since songs come and go. -->
 <script lang="ts">
 	import { m } from '$lib/paraglide/messages.js';
 	import MusicIcon from '@lucide/svelte/icons/music';
@@ -34,7 +34,7 @@
 
 <div
 	bind:this={section}
-	class="flex min-w-0 items-center gap-4"
+	class="flex min-h-30 min-w-0 items-center gap-4"
 	role="group"
 	aria-label={m.page_now_playing()}
 >
@@ -50,21 +50,20 @@
 			<MusicIcon class="size-6 text-muted-foreground" aria-hidden="true" />
 		</span>
 	{/if}
-	{#if track}
-		<div class="min-w-0 flex-1">
-			<p class="truncate font-medium">{track.title}</p>
-			<p class="truncate text-sm text-muted-foreground">{track.about}</p>
-			<PlayTime progress={track.progress} isPaused={track.isPaused} />
-			{#if actions.length > 0 || track.spotifyUrl}
-				<div class="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1">
-					<Transport can={actions} isPaused={track.isPaused} labels={LABELS} {press} />
-					{#if track.spotifyUrl}<SpotifyLink url={track.spotifyUrl} />{/if}
-				</div>
-			{/if}
-		</div>
-	{:else}
-		<p class="text-sm text-muted-foreground">
-			{m.track_nothing()}
-		</p>
-	{/if}
+	<div class="in-turns flex-1 items-center">
+		<p class={['text-sm text-muted-foreground', track && 'invisible']}>{m.track_nothing()}</p>
+		{#if track}
+			<div>
+				<p class="truncate font-medium">{track.title}</p>
+				<p class="truncate text-sm text-muted-foreground">{track.about}</p>
+				<PlayTime progress={track.progress} isPaused={track.isPaused} />
+				{#if actions.length > 0 || track.spotifyUrl}
+					<div class="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1">
+						<Transport can={actions} isPaused={track.isPaused} labels={LABELS} {press} />
+						{#if track.spotifyUrl}<SpotifyLink url={track.spotifyUrl} />{/if}
+					</div>
+				{/if}
+			</div>
+		{/if}
+	</div>
 </div>

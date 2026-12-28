@@ -1,8 +1,8 @@
 <!-- What LedFx found by itself and doesn't have yet. Nothing is added until somebody says so. -->
 <script lang="ts">
 	import { ParaglideMessage } from '@inlang/paraglide-js-svelte';
-	import { onDestroy } from 'svelte';
-	import { SvelteMap } from 'svelte/reactivity';
+	import { onDestroy, untrack } from 'svelte';
+	import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 	import { toast } from 'svelte-sonner';
 	import { searchEach } from '$lib/api/v2/jobs';
 	import { pairingOf } from '$lib/api/v2/pairing';
@@ -14,7 +14,8 @@
 	import { goTo, href, router } from '$lib/router.svelte';
 	import { attempt } from '$lib/state/attempt';
 	import { useLedFx } from '$lib/state/ledfx.svelte';
-	import { byName, inWords } from '$lib/text';
+	import { byName, firstNames, inWords } from '$lib/text';
+	import ByItself from './by-itself.svelte';
 	import FindPanel from './find-panel.svelte';
 	import FoundDeviceRow from './found-device.svelte';
 	import FoundRow from './found-row.svelte';
@@ -40,8 +41,17 @@
 		// One that was added can be offered again, for another reason: it has a new address.
 		const now = ledfx.offers.filter(({ key, nextStep }) => nextStep !== 'add' || !kept.has(key));
 		const rest = [...kept.values()].filter(({ key }) => !now.some((offer) => offer.key === key));
-		return [...now, ...rest].filter(isOffered).toSorted(byName);
+		const all = [...now, ...rest].filter(isOffered).toSorted(byName);
+		return onlyOffers && !searched ? all.filter(({ key }) => asked.has(key)) : all;
 	});
+	let searched = $state(false);
+	/** Above the devices, what comes later waits until somebody asks for it, or comes back. */
+	const asked = new SvelteSet(untrack(() => ledfx.offers.map(({ key }) => key)));
+	const waiting = $derived(
+		onlyOffers && !searched
+			? ledfx.offers.filter((offer) => isOffered(offer) && !asked.has(offer.key))
+			: []
+	);
 	const ignored = $derived(
 		ledfx.onNetwork.offers.filter((offer) => offer.isIgnored && isOffered(offer)).toSorted(byName)
 	);
@@ -67,7 +77,6 @@
 
 	const searchable = $derived(ledfx.deviceTypes.filter(({ discoverable }) => discoverable));
 	let failures = $state.raw<string[]>([]);
-	let searched = $state(false);
 	/** LedFx, or somebody here, has looked. */
 	const hasLooked = $derived(searched || looking === 'listening' || offers.length > 0);
 	const page = new AbortController();
@@ -127,6 +136,7 @@
 		toast.success(m.found_list_moved_done({ name }));
 	}
 
+	let box = $state<ByItself>();
 	const place = ({ address, count }: Offer) =>
 		[
 			address ?? m.find_devices_plugged_in(),
@@ -144,7 +154,29 @@
 	</ParaglideMessage>
 {/snippet}
 
-{#if !onlyOffers || offers.length > 0}
+<ByItself
+	when={waiting.length > 0}
+	says={m.found_list_more({
+		names: firstNames(
+			waiting.map(({ name }) => name),
+			2
+		)
+	})}
+	action={{
+		label: m.action_show(),
+		onClick: () => {
+			waiting.forEach(({ key }) => asked.add(key));
+			box!.show();
+		}
+	}}
+/>
+{#if onlyOffers}
+	<ByItself bind:this={box} when={offers.length > 0}>{@render list()}</ByItself>
+{:else}
+	{@render list()}
+{/if}
+
+{#snippet list()}
 	<div class={['min-w-0', className]}>
 		<FindPanel
 			title={m.found_list_title()}
@@ -158,6 +190,7 @@
 			keyOf={({ key }) => key}
 			{search}
 			isAside
+			isShort={onlyOffers}
 		>
 			{#snippet row(offer)}
 				{#if offer.nextStep === 'add'}
@@ -193,8 +226,13 @@
 				{/if}
 			{/snippet}
 			{#snippet footer()}
-				{#if addable.length > 1 || addingAll}
-					<Button class="mt-3" disabled={addingAll} onclick={addAll}>
+				{#if !onlyOffers || addable.length > 1 || addingAll}
+					<!-- Its room is there before it. -->
+					<Button
+						class={['mt-3', addable.length < 2 && !addingAll && 'invisible']}
+						disabled={addingAll}
+						onclick={addAll}
+					>
 						{addingAll ? m.found_row_adding() : m.found_list_add_all({ count: addable.length })}
 					</Button>
 				{/if}
@@ -228,5 +266,5 @@
 			{/snippet}
 		</FindPanel>
 	</div>
-{/if}
+{/snippet}
 <PairDialog bind:this={pairing} />

@@ -1,5 +1,6 @@
 <script lang="ts">
 	import PlusIcon from '@lucide/svelte/icons/plus';
+	import type { Venue } from '$lib/api/types';
 	import EmptyState from '$lib/components/empty-state.svelte';
 	import NewVenue from '$lib/components/new-venue.svelte';
 	import PageHeader from '$lib/components/page-header.svelte';
@@ -8,10 +9,11 @@
 	import { m } from '$lib/paraglide/messages.js';
 	import { href } from '$lib/router.svelte';
 	import { useLedFx } from '$lib/state/ledfx.svelte';
-	import { byName } from '$lib/text';
+	import { keptOrder } from '$lib/text';
 
 	const ledfx = useLedFx();
-	const venues = $derived(ledfx.venues.toSorted(byName));
+	const inOrder = keptOrder<Venue>();
+	const venues = $derived(inOrder(ledfx.venues));
 	let making = $state(false);
 </script>
 

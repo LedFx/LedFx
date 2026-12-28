@@ -7,6 +7,7 @@
 	import WandIcon from '@lucide/svelte/icons/wand-sparkles';
 	import { type VirtualId } from '$lib/api/types';
 	import { copyAndTell } from '$lib/clipboard';
+	import ByItself from '$lib/components/by-itself.svelte';
 	import EffectPicker from '$lib/components/effect-picker.svelte';
 	import EffectSettings from '$lib/components/effect-settings.svelte';
 	import FrameRate from '$lib/components/frame-rate.svelte';
@@ -20,7 +21,6 @@
 	import PageHeader from '$lib/components/page-header.svelte';
 	import PartHead from '$lib/components/part-head.svelte';
 	import RemoveLight from '$lib/components/remove-light.svelte';
-	import StatusText from '$lib/components/status-text.svelte';
 	import Switcher from '$lib/components/switcher.svelte';
 	import { Button } from '$lib/components/ui/button';
 	import { onScreenOnly } from '$lib/on-screen';
@@ -39,6 +39,7 @@
 
 	const light = $derived(ledfx.virtual(id));
 	const other = $derived(light && tookOver(light, ledfx.virtuals));
+	const offBecause = $derived(other && whyOff(light!.off_because!.reason, other.name));
 	const summary = $derived.by(() => {
 		if (!light) return '';
 		const devices = ledfx.devicesOf(light).map(({ name }) => name);
@@ -49,6 +50,13 @@
 	});
 
 	const offline = $derived(light ? ledfx.devicesOf(light).filter(({ online }) => !online) : []);
+	const trouble = $derived.by(() => {
+		const count = offline.length;
+		if (count === 0) return;
+		if (count > 2) return m.shared_devices_offline({ count });
+		const names = inWords(offline.map(({ name }) => m.shared_quoted({ name })));
+		return m.light_page_offline({ count, names });
+	});
 	const onScreen = $derived(light && onScreenOnly(ledfx, light));
 
 	/** A part of the effect that is open in place, such as the mask of a Blender. */
@@ -189,18 +197,8 @@
 		back={{ to: href({ name: 'lights' }), label: m.page_lights() }}
 		title={light.name}
 		{summary}
+		{trouble}
 	>
-		{#if offline.length > 0}
-			<StatusText
-				tone="bad"
-				text={offline.length < 3
-					? m.light_page_offline({
-							count: offline.length,
-							names: inWords(offline.map(({ name }) => m.shared_quoted({ name })))
-						})
-					: m.shared_devices_offline({ count: offline.length })}
-			/>
-		{/if}
 		<Button
 			variant="ghost"
 			size="lg"
@@ -225,12 +223,12 @@
 	</PageHeader>
 	{#if canRemove}<RemoveLight bind:open={removing} {light} />{/if}
 	{#if onScreen}<OnScreenNote device={onScreen} />{/if}
-	{#if other}
+	<ByItself when={!!other} says={offBecause}>
 		<p class="mb-4 max-w-prose text-sm">
-			{whyOff(light.off_because!.reason, other.name)}
-			{m.light_page_switch_on({ name: other.name })}
+			{offBecause}
+			{m.light_page_switch_on({ name: other?.name ?? '' })}
 		</p>
-	{/if}
+	</ByItself>
 
 	<!-- When what stays at the top grows, the browser would scroll along, and so put it over the rest. -->
 	<div

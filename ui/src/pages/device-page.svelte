@@ -1,6 +1,7 @@
 <script lang="ts">
 	import PageSection from '$lib/components/page-section.svelte';
 	import type { DeviceId, Settings } from '$lib/api/types';
+	import ByItself from '$lib/components/by-itself.svelte';
 	import DeviceIntegrations from '$lib/components/device-integrations.svelte';
 	import DeviceStatus from '$lib/components/device-status.svelte';
 	import HubStatus from '$lib/components/hub-status.svelte';
@@ -24,6 +25,8 @@
 	const type = $derived(device && ledfx.deviceType(device.type));
 	const hub = $derived(device?.hub ? ledfx.hub(device.hub) : undefined);
 
+	const trouble = $derived(device?.isLoaded && !device.online ? device.trouble : undefined);
+
 	/** What the light says that it can show can be less than what is set. */
 	const rateNote = $derived(
 		device?.frameRate !== undefined && device.frameRate < Number(device.config.refresh_rate)
@@ -41,18 +44,19 @@
 		title={device.name}
 		summary={type?.name ?? device.type}
 	>
-		<DeviceStatus {device} />
+		{#snippet status()}<DeviceStatus {device} />{/snippet}
 		<MoreMenu name={device.name} remove={() => (removing = true)} />
 	</PageHeader>
 	<RemoveDevice bind:open={removing} {device} />
-	{#if device.isLoaded && !device.online && device.trouble}
+	<ByItself when={!!trouble} says={trouble?.reason} isBad>
 		<TroubleBox class="mb-6 max-w-xl">
-			<TroubleText trouble={device.trouble} />
+			<TroubleText trouble={trouble!} />
 			{#if !hub}<span class="text-muted-foreground">{m.device_tries_again()}</span>{/if}
 		</TroubleBox>
-	{:else if device.isSilent}
+	</ByItself>
+	<ByItself when={!trouble && device.isSilent} says={m.device_silent_about()}>
 		<p class="mb-6 max-w-xl text-sm text-muted-foreground">{m.device_silent_about()}</p>
-	{/if}
+	</ByItself>
 
 	<div class="grid max-w-xl grid-cols-1 gap-6">
 		<PageSection

@@ -43,6 +43,11 @@
 	const isRestarting = $derived(sound?.state === 'restarting');
 	const tone = $derived(sound ? toneOf(sound) : 'bad');
 
+	/** Chosen here: LedFx says a moment later how it is with it. */
+	let isNew = $state(false);
+	/** As high as it was, so that the rows below stay while this one is set up. */
+	let most = $state(0);
+
 	let choosing = $state(false);
 
 	const submission = new Submission();
@@ -79,7 +84,15 @@
 <li class="grid gap-2 p-4 text-sm md:px-5">
 	<div class="flex min-h-8 items-center justify-between gap-3">
 		<Label class="min-w-0 flex-1 gap-3">
-			<Checkbox bind:checked={() => isChosen, onchoose} />
+			<Checkbox
+				bind:checked={
+					() => isChosen,
+					(is) => {
+						isNew = is;
+						onchoose(is);
+					}
+				}
+			/>
 			<span id="{uid}-name" class="truncate">{device.name}</span>
 		</Label>
 		<a
@@ -91,51 +104,59 @@
 			{m.wled_with_sound_device()}
 		</a>
 	</div>
-	{#if isChosen && sound}
-		<div class="grid gap-2 pl-7">
-			<div role="status">
-				{#if isRestarting}
-					<StatusText tone="neutral" text={m.wled_with_sound_busy()} />
-					<p class="pl-4 text-muted-foreground">{sound.reason}</p>
-				{:else}
-					<StatusText {tone} text={sound.reason} />
+	{#if isChosen && (sound || isNew)}
+		<div
+			class={['grid content-start gap-2 pl-7', isNew && 'min-h-40']}
+			style:min-height={most ? `${most}px` : undefined}
+			bind:offsetHeight={null, (height: number) => (most = Math.max(most, height))}
+		>
+			{#if sound}
+				<div role="status">
+					{#if isRestarting}
+						<StatusText tone="neutral" text={m.wled_with_sound_busy()} />
+						<p class="pl-4 text-muted-foreground">{sound.reason}</p>
+					{:else}
+						<StatusText {tone} text={sound.reason} />
+					{/if}
+				</div>
+				{#if hasToDo}
+					{#if changes.length > 0}
+						<div class="text-muted-foreground">
+							<p>{m.wled_with_sound_changes()}</p>
+							<ul class="list-disc pl-5">
+								{#each changes as { setting, then } (setting)}<li>
+										{CHANGES[setting](then)}
+									</li>{/each}
+							</ul>
+						</div>
+					{/if}
+					<p class="text-muted-foreground">{m.wled_with_sound_restarts()}</p>
+					<Button
+						bind:ref={button}
+						variant="outline"
+						class="justify-self-start"
+						id="{uid}-set-up"
+						aria-labelledby="{uid}-set-up {uid}-name"
+						disabled={submission.busy}
+						onclick={setUp}
+					>
+						{wantsRestart ? m.wled_with_sound_restart() : m.wled_with_sound_set_up()}
+					</Button>
 				{/if}
-			</div>
-			{#if hasToDo}
-				{#if changes.length > 0}
-					<div class="text-muted-foreground">
-						<p>{m.wled_with_sound_changes()}</p>
-						<ul class="list-disc pl-5">
-							{#each changes as { setting, then } (setting)}<li>{CHANGES[setting](then)}</li>{/each}
-						</ul>
-					</div>
+				{#if tone !== 'bad' && !isRestarting}
+					<Button
+						variant="outline"
+						class="justify-self-start"
+						id="{uid}-effect"
+						aria-labelledby="{uid}-effect {uid}-name"
+						onclick={() => (choosing = true)}
+					>
+						{m.wled_with_sound_effect()}
+					</Button>
 				{/if}
-				<p class="text-muted-foreground">{m.wled_with_sound_restarts()}</p>
-				<Button
-					bind:ref={button}
-					variant="outline"
-					class="justify-self-start"
-					id="{uid}-set-up"
-					aria-labelledby="{uid}-set-up {uid}-name"
-					disabled={submission.busy}
-					onclick={setUp}
-				>
-					{wantsRestart ? m.wled_with_sound_restart() : m.wled_with_sound_set_up()}
-				</Button>
-			{/if}
-			{#if tone !== 'bad' && !isRestarting}
-				<Button
-					variant="outline"
-					class="justify-self-start"
-					id="{uid}-effect"
-					aria-labelledby="{uid}-effect {uid}-name"
-					onclick={() => (choosing = true)}
-				>
-					{m.wled_with_sound_effect()}
-				</Button>
-			{/if}
-			{#if ended.alsoChanged?.length}
-				<p role="alert">{m.wled_with_sound_also({ settings: listed(ended.alsoChanged) })}</p>
+				{#if ended.alsoChanged?.length}
+					<p role="alert">{m.wled_with_sound_also({ settings: listed(ended.alsoChanged) })}</p>
+				{/if}
 			{/if}
 			<ErrorText message={problem} />
 		</div>

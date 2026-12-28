@@ -1,14 +1,16 @@
 <!-- What LedFx is connected to besides lights. -->
 <script lang="ts">
+	import type { Integration } from '$lib/api/types';
 	import { m } from '$lib/paraglide/messages.js';
 	import { href } from '$lib/router.svelte';
 	import { useLedFx } from '$lib/state/ledfx.svelte';
-	import { byName } from '$lib/text';
+	import { keptOrder } from '$lib/text';
 	import IntegrationStatus from './integration-status.svelte';
 	import IntegrationSwitch from './integration-switch.svelte';
 
 	const ledfx = useLedFx();
-	const integrations = $derived(ledfx.integrations.toSorted(byName));
+	const inOrder = keptOrder<Integration>();
+	const integrations = $derived(inOrder(ledfx.integrations));
 </script>
 
 <ul class="divide-y overflow-hidden panel">

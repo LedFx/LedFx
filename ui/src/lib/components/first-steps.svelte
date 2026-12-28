@@ -63,7 +63,10 @@
 								{title}
 								{#if isDone}<span class="sr-only">{m.first_steps_done()}</span>{/if}
 							</p>
-							{#if !isDone}<p class="text-muted-foreground">{about}</p>{/if}
+							<!-- LedFx can find a device meanwhile, which takes more words. -->
+							{#if !isDone}
+								<p class={['text-muted-foreground', i === 0 && 'min-h-15 md:min-h-10']}>{about}</p>
+							{/if}
 						</div>
 						{#if isReady && !isDone}
 							{const variant = $derived(i === next ? 'default' : 'outline')}

@@ -102,6 +102,10 @@
 	<ReloadNotice />
 	{@render page()}
 {:else}
-	<Toaster position="top-center" containerAriaLabel={m.app_messages()} />
+	<Toaster
+		position="top-center"
+		containerAriaLabel={m.app_messages()}
+		closeButtonAriaLabel={m.action_close()}
+	/>
 	<AppShell>{@render page()}</AppShell>
 {/if}

@@ -57,9 +57,10 @@ test('a line that goes leaves the focus where somebody put it, or on the title',
 	await page.goto('/#/audio');
 	const audio = page.getByRole('heading', { name: 'Audio', level: 1 });
 	const scenes = page.getByRole('link', { name: 'Scenes' });
-	const on = page.getByRole('button', { name: 'Lights on' });
+	const on = page.getByRole('main').getByRole('button', { name: 'Lights on' });
 	for (const goesOn of [false, true]) {
 		await request.patch('/api/v2/system', { data: { lights_off: true } });
+		await page.reload(); // until then a message says it
 		let answer = () => {};
 		const answered = new Promise<void>((done) => (answer = done));
 		await page.route('**/api/v2/system', async (route) => {
@@ -79,11 +80,61 @@ test('a line that goes leaves the focus where somebody put it, or on the title',
 	// Also when somebody switches them on elsewhere.
 	for (const link of [undefined, scenes]) {
 		await request.patch('/api/v2/system', { data: { lights_off: true } });
+		await page.reload();
 		await on.focus();
 		await link?.focus();
 		await request.patch('/api/v2/system', { data: { lights_off: false } });
 		await expect(on).toBeHidden();
 		await expect(link ?? audio).toBeFocused();
+	}
+});
+
+test('a message that is closed or used gives the focus to the title', async ({ page, request }) => {
+	const title = page.getByRole('heading', { name: 'Scenes', level: 1 });
+	for (const name of ['Close', 'Lights on']) {
+		await page.goto('about:blank');
+		await page.goto('/#/scenes');
+		await expect(title).toBeVisible();
+		await request.patch('/api/v2/system', { data: { lights_off: true } });
+		const message = page.getByRole('listitem').filter({ hasText: 'Your lights are off.' });
+		await message.getByRole('button', { name }).focus();
+		await page.keyboard.press('Enter');
+		await expect(message).toBeHidden();
+		await expect(title).toBeFocused();
+		await request.patch('/api/v2/system', { data: { lights_off: false } });
+	}
+});
+
+test('a field keeps the focus when somebody closes a message', async ({ page, request }) => {
+	await page.goto('/#/add-device/e131');
+	const field = page.getByRole('main').getByRole('textbox').first();
+	await field.click();
+	await request.patch('/api/v2/system', { data: { lights_off: true } });
+	const message = page.getByRole('listitem').filter({ hasText: 'Your lights are off.' });
+	await message.getByRole('button', { name: 'Close' }).click();
+	await expect(message).toBeHidden();
+	await expect(field).toBeFocused();
+	await request.patch('/api/v2/system', { data: { lights_off: false } });
+});
+
+test('the keys lead to a message, and back when it is closed', async ({ page, request }) => {
+	const title = page.getByRole('heading', { level: 1 });
+	const field = page.getByRole('main').getByRole('textbox').first();
+	const message = page.getByRole('listitem').filter({ hasText: 'Your lights are off.' });
+	for (const from of [field, undefined]) {
+		await page.goto('about:blank');
+		await page.goto('/#/add-device/e131');
+		await expect(field).toBeVisible();
+		await from?.click();
+		await request.patch('/api/v2/system', { data: { lights_off: true } });
+		await expect(message).toBeVisible();
+		// To the messages, to this one, and to its first button.
+		for (const key of ['Alt+T', 'Tab', 'Tab']) await page.keyboard.press(key);
+		await expect(message.getByRole('button', { name: 'Close' })).toBeFocused();
+		await page.keyboard.press('Enter');
+		await expect(message).toBeHidden();
+		await expect.soft(from ?? title).toBeFocused();
+		await request.patch('/api/v2/system', { data: { lights_off: false } });
 	}
 });
 

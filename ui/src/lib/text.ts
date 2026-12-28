@@ -35,6 +35,23 @@ export const listed = (names: string[]) => names.join(', ');
 export const byName = (a: { name: string }, b: { name: string }) =>
 	a.name.localeCompare(b.name, undefined, { numeric: true });
 
+/**
+ * Sorts a list as it is when its page opens. What comes later comes last, and what gets another name
+ * stays where it is: nothing moves away from whoever is about to press it. Each page makes a new one.
+ */
+export function keptOrder<Item extends { name: string }>({
+	idOf = (item: Item) => (item as Item & { id: string }).id,
+	by = byName as (a: Item, b: Item) => number
+} = {}) {
+	const places = new Map<string, number>();
+	return (items: readonly Item[]): Item[] => {
+		for (const item of items.toSorted(by)) {
+			if (!places.has(idOf(item))) places.set(idOf(item), places.size);
+		}
+		return items.toSorted((a, b) => places.get(idOf(a))! - places.get(idOf(b))!);
+	};
+}
+
 /** What a select offers: each by its name, in that order, for its id. */
 export const optionsByName = <Id extends string>(items: readonly { id: Id; name: string }[]) =>
 	items.toSorted(byName).map(({ id, name }) => ({ value: id, label: name }));

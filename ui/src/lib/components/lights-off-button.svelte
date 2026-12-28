@@ -28,6 +28,10 @@
 	title={ledfx.lightsOff ? undefined : m.lights_off_about()}
 	onclick={toggle}
 >
-	{#if ledfx.lightsOff}<LightbulbIcon />{m.lights_off_undo()}{:else}<LightbulbOffIcon
-		/>{m.lights_off_button()}{/if}
+	{#if ledfx.lightsOff}<LightbulbIcon />{:else}<LightbulbOffIcon />{/if}
+	<!-- As wide with either, so that it stays under the finger. -->
+	<span class="in-turns text-left">
+		<span class={{ invisible: !ledfx.lightsOff }}>{m.lights_off_undo()}</span>
+		<span class={{ invisible: ledfx.lightsOff }}>{m.lights_off_button()}</span>
+	</span>
 </Button>

@@ -31,7 +31,7 @@
 		title={integration.name}
 		summary={type?.summary}
 	>
-		<IntegrationStatus {integration} />
+		{#snippet status()}<IntegrationStatus {integration} />{/snippet}
 		{#if integration.isLoaded}<IntegrationSwitch {integration} />{/if}
 		<MoreMenu name={integration.name} remove={() => (removing = true)} />
 	</PageHeader>

@@ -70,13 +70,14 @@
 		</li>
 	{/if}
 </ul>
-<div class="flex flex-wrap items-center justify-end gap-x-4 gap-y-2 border-t p-4 md:px-5">
+<!-- The button stays at its top: what is beside it can take another line. -->
+<div class="flex flex-wrap items-start justify-end gap-x-4 gap-y-2 border-t p-4 md:px-5">
 	{#if cantAdd}
-		<p class="flex-1 text-sm text-muted-foreground">
+		<p class="flex-1 py-1.5 text-sm text-muted-foreground">
 			{#if typeof cantAdd === 'string'}{cantAdd}{:else}{@render cantAdd()}{/if}
 		</p>
 	{:else if beside}
-		<div class="min-w-0 flex-1">{@render beside()}</div>
+		<div class="min-w-0 flex-1 self-center">{@render beside()}</div>
 	{/if}
 	<Button variant="outline" disabled={cantAdd !== undefined} onclick={() => edit()}>
 		<PlusIcon />{add}
