@@ -285,6 +285,11 @@ or a published package, and the rerun goes on from what it finds. Once the GitHu
 a rerun only verifies. If it finds other content under a version that is out, look for the cause.
 Don't move the tag or replace a published file.
 
+A rerun doesn't help when zizmor, in the job Lint (prek), names a fault in an action that became
+known after the tag: the tag keeps the old action. That version stays unpublished. Update the
+action on main in a pull request titled `fix(deps): ...`, so that release-please proposes the next
+version, and release that one. For a patch, cherry-pick the update to the release branch.
+
 Publications of several tags wait for each other. A version `vMAJOR.MINOR.PATCH` becomes "latest"
 at GitHub and Docker only when no newer stable release exists, not even as a draft. So `v2.2.2`
 stays without "latest" once `v3.0.0` has a draft, and still gets its downloads and Docker tags. An
