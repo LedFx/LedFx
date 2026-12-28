@@ -456,6 +456,7 @@ def planned(
     queue: str = "",
     files: tuple[str, ...] = (),
     head_repo: str = "a-fork/LedFx",
+    base: str = "main",
 ) -> dict[str, str]:
     """What Plan answers. complete_runs: the events of the runs that passed on
     the same commit. queue: how "CI passed" ended in the merge queue there.
@@ -486,7 +487,7 @@ def planned(
             "PR": "1" if head_ref else "",
             "HEAD_REF": head_ref,
             "HEAD_REPO": head_repo,
-            "BASE_REF": "main",
+            "BASE_REF": base,
             "REPO": "LedFx/LedFx",
             "GITHUB_SHA": "abc",
             "GITHUB_OUTPUT": str(output),
@@ -542,6 +543,30 @@ def kinds_for(tmp_path: Path, *files: str, head_repo: str = "a-fork/LedFx") -> s
         head_repo=head_repo,
     )
     return {kind for kind in KINDS if plan[kind] == "true"}
+
+
+@needs_jq
+@on_linux
+@pytest.mark.parametrize(
+    "file", ["ledfx/core.py", "ledfx/mac_tray.py", "installer/ledfx.nsi", "docs/x.md"]
+)
+def test_a_release_branch_tests_a_pull_request_as_main_does(
+    tmp_path: Path, file: str
+) -> None:
+    """Its merge queue and the tag's run have the rest."""
+    main, release = (
+        planned(
+            tmp_path,
+            "pull_request",
+            "refs/pull/1/merge",
+            "copy/release/3.0/1",
+            files=(file,),
+            base=base,
+        )
+        for base in ("main", "release/3.0")
+    )
+    assert release == main
+    assert main["macos"] == str(file == "ledfx/mac_tray.py").lower()
 
 
 @needs_jq
