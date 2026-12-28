@@ -39,7 +39,7 @@ jobs:
           permission-contents: write  # release branch, version tag, draft release
           permission-pull-requests: write  # the release PR
           permission-issues: write  # the autorelease labels on it
-      - uses: googleapis/release-please-action@45996ed1f6d02564a971a2fa1b5860e934307cf7 # v5.0.0
+      - uses: googleapis/release-please-action@668c1de704f17c706ec89857d41bc761a4835d9a # v5.0.2
         with:
           token: ${{ steps.mint.outputs.token }}
           target-branch: ${{ github.ref_name }}
