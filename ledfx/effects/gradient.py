@@ -131,7 +131,9 @@ class GradientEffect(Effect):
         pow_x = np.power(x, slope)
         return diff * pow_x / (pow_x + np.power(1 - x, slope)) + start_val
 
-    def _generate_gradient_curve(self, gradient, gradient_length):
+    def _generate_gradient_curve(
+        self, gradient, gradient_length
+    ) -> npt.NDArray[np.float64]:
         _LOGGER.debug("Generating new gradient curve: %s", gradient)
 
         try:
@@ -140,10 +142,7 @@ class GradientEffect(Effect):
             gradient = RGB(0, 0, 0)
 
         if isinstance(gradient, RGB):
-            self._gradient_curve = (
-                np.tile(gradient, (gradient_length, 1)).astype(float).T
-            )
-            return
+            return np.tile(gradient, (gradient_length, 1)).astype(float).T
 
         gradient_colors = stops_from_0_to_1(gradient)
 
@@ -178,14 +177,17 @@ class GradientEffect(Effect):
             segment[:, 1] = self._ease(segment_len, color_1[1], color_2[1])
             segment[:, 2] = self._ease(segment_len, color_1[2], color_2[2])
 
-        self._gradient_curve = gradient.T
+        return gradient.T
 
     @property
     def gradient_pixel_count(self):
         """Returns the number of pixels for the gradient"""
         return max(self.pixel_count, 256)
 
-    def _assert_gradient(self):
+    def _current_curve(self) -> npt.NDArray[np.float64]:
+        """The gradient's colors, made again if need be. Draw with what this returns:
+        a change of the settings clears _gradient_curve at any time, also while a step
+        of a TemporalEffect runs."""
         # Album mode is a live overlay. Never write the cover into the saved
         # gradient: it doubles as the fallback while artwork is unavailable.
         source = self.config.gradient
@@ -197,14 +199,16 @@ class GradientEffect(Effect):
                 source = service.get_current().current_gradient or source
         if self._gradient_override is not None:  # a venue's pad beats all
             source = self._gradient_override
+        curve = self._gradient_curve
         if (
-            self._gradient_curve is None  # Uninitialized gradient
+            curve is None  # Uninitialized gradient
             or self._curve_source != source
-            or len(self._gradient_curve[0])
-            != self.gradient_pixel_count  # Incorrect size
+            or len(curve[0]) != self.gradient_pixel_count  # Incorrect size
         ):
-            self._generate_gradient_curve(source, self.gradient_pixel_count)
+            curve = self._generate_gradient_curve(source, self.gradient_pixel_count)
+            self._gradient_curve = curve
             self._curve_source = source
+        return curve
 
     def set_gradient_override(self, gradient_str: str):
         """Inject a temporary gradient override; the effect continues animating."""
@@ -247,8 +251,7 @@ class GradientEffect(Effect):
         if self.config.gradient_roll == 0:
             return
 
-        self._assert_gradient()
-        assert self._gradient_curve is not None
+        curve = self._current_curve()
 
         increment = (
             self._roll_speed() / self._steps_per_gradient() * self.gradient_pixel_count
@@ -260,19 +263,14 @@ class GradientEffect(Effect):
             pixels_to_roll = np.floor(self._gradient_roll_counter)
             self._gradient_roll_counter -= pixels_to_roll
 
-            self._gradient_curve = np.roll(
-                self._gradient_curve,
-                int(pixels_to_roll),
-                axis=1,
-            )
+            self._gradient_curve = np.roll(curve, int(pixels_to_roll), axis=1)
 
     def _get_gradient_colors(self, points: npt.ArrayLike) -> npt.NDArray[np.float64]:
-        self._assert_gradient()
+        curve = self._current_curve()
         indices = indices_of(points, self.gradient_pixel_count)
 
-        assert self._gradient_curve is not None
         # Gather contiguous RGB triples, retaining the channel-first API.
-        return np.moveaxis(np.take(self._gradient_curve.T, indices, axis=0), -1, 0)
+        return np.moveaxis(np.take(curve.T, indices, axis=0), -1, 0)
 
     def get_gradient_color(self, point):
         return self._get_gradient_colors(point)
@@ -289,9 +287,7 @@ class GradientEffect(Effect):
         """get_gradient_color_vectorized2d(points).astype(np.uint8), but faster: the
         gradient has as many colors as the matrix has LEDs, and in whole numbers
         that is an eighth of the memory to look them up in."""
-        self._assert_gradient()
-        curve = self._gradient_curve
-        assert curve is not None
+        curve = self._current_curve()
         if self._rgb_table is None or self._rgb_table_of is not curve:
             self._rgb_table = curve.T.astype(np.uint8, order="C")
             self._rgb_table_of = curve
@@ -306,9 +302,6 @@ class GradientEffect(Effect):
         return colors.transpose(1, 0)
 
     def get_gradient(self) -> npt.NDArray[np.float64]:
-        self._assert_gradient()
-        assert self._gradient_curve is not None
-
         # For a single pixel, take the first value from the gradient
         if self.pixel_count == 1:
             return self._get_gradient_colors([0])
@@ -319,7 +312,7 @@ class GradientEffect(Effect):
             return self._get_gradient_colors(points)
 
         # For large pixel counts, the gradient corresponds to the number of pixels
-        return self._gradient_curve
+        return self._current_curve()
 
     def config_updated(self, config):
         """Invalidate the gradient"""
@@ -327,8 +320,6 @@ class GradientEffect(Effect):
         self._gradient_curve = None
 
     def apply_gradient(self, y):
-        self._assert_gradient()
-
         output = self.get_gradient() * y
         # Apply and roll the gradient if necessary
         self.roll_gradient()

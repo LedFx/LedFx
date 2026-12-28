@@ -101,9 +101,15 @@
 			</DropdownMenu.Root>
 		</div>
 	{/if}
-	{#if ledfx.player?.playlist === playlist.id}
-		<p class="pt-4 text-sm text-muted-foreground">{m.playlist_scenes_playing()}</p>
-	{/if}
+	<!-- Its room is there before it plays: "Save" is below. -->
+	<p
+		class={[
+			'pt-4 text-sm text-muted-foreground',
+			ledfx.player?.playlist !== playlist.id && 'invisible'
+		]}
+	>
+		{m.playlist_scenes_playing()}
+	</p>
 </SaveForm>
 
 {#snippet row({ seconds }: PlaylistItem, at: number, scene: Scene | undefined)}

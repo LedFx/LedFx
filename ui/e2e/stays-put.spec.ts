@@ -1,0 +1,223 @@
+// What comes or goes by itself moves nothing that somebody may be about to press.
+import type { APIRequestContext, Page } from '@playwright/test';
+import type { components } from '../src/lib/api/generated/v2';
+import { expect, PANEL, read, test } from './fixtures/ledfx';
+import { everyPage } from './fixtures/pages';
+import { answerFound, foundEntry, measureToo, noticesOf } from './fixtures/searches';
+
+type Schemas = components['schemas'];
+
+const NO_SOUND = 'The sound card is gone.';
+const TROUBLE = {
+	code: null,
+	message: null,
+	reason: 'It doesn’t answer.',
+	since: '2026-12-28T12:00:00Z'
+};
+const TRACK = {
+	title: 'Steady Beat',
+	artist: 'Test Bed',
+	album: 'Generated',
+	song_id: null,
+	url: null,
+	position_ms: 1000,
+	duration_ms: 90_000,
+	is_playing: true
+};
+
+/** What LedFx says of itself once everything happens at once, by where it is read and what tells of it. */
+async function everything(request: APIRequestContext) {
+	const [playlist] = await read(request, '/api/v2/playlists');
+	const scene = playlist.items[0].scene_id;
+	return [
+		[
+			'system',
+			'system',
+			(now: Schemas['SystemInfo']) => ({ ...now, lights_off: true, restart_required: true })
+		],
+		[
+			'audio/devices',
+			'audio_device',
+			(now: Schemas['AudioDevices']) => ({ ...now, state: 'failed', reason: NO_SOUND })
+		],
+		[
+			'devices',
+			'device',
+			(now: object[]) => now.map((device) => ({ ...device, online: false, trouble: TROUBLE }))
+		],
+		[
+			'integrations',
+			'integration',
+			(now: object[]) =>
+				now.map((each) => ({ ...each, active: true, status: 'failed', trouble: TROUBLE }))
+		],
+		[
+			'playlist-player',
+			'playlist_player',
+			(now: Schemas['PlaylistPlayer']) => ({
+				...now,
+				playlist_id: playlist.id,
+				scene_id: scene,
+				scene_ids: [scene],
+				position: 0,
+				duration_ms: 30_000,
+				remaining_ms: 20_000,
+				paused: true
+			})
+		],
+		[
+			'now-playing',
+			'now_playing',
+			(now: Schemas['NowPlaying']) => ({ ...now, source: 'mpris', track: TRACK })
+		]
+	] as const;
+}
+
+const PRESSED = ['a', 'button', 'input', '[role=button]', '[role=slider]', '[tabindex="0"]']
+	.flatMap((each) => [`nav ${each}`, `main ${each}`])
+	.join();
+
+/** Keeps where everything is that can be pressed. */
+const keepPlaces = (page: Page) =>
+	page.evaluate((selector) => {
+		const nameOf = (each: HTMLElement) =>
+			(each.getAttribute('aria-label') || each.innerText || each.id).trim();
+		const all = () =>
+			[...document.querySelectorAll<HTMLElement>(selector)].filter((each) =>
+				each.checkVisibility({ visibilityProperty: true })
+			);
+		const places = all().map((each) => [each, nameOf(each), each.getBoundingClientRect()] as const);
+		Object.assign(window, { places, nameOf, all });
+	}, PRESSED);
+
+/**
+ * What is no longer there, and by how many pixels to the right and down it moved. What holds on to the
+ * bottom goes down when the screen is so much higher.
+ */
+const moved = (page: Page, higher = 0) =>
+	page.evaluate(async (higher) => {
+		for (let i = 0; i < 2; i++) await new Promise(requestAnimationFrame);
+		const { places, nameOf, all } = window as unknown as {
+			places: [HTMLElement, string, DOMRect][];
+			nameOf: (each: HTMLElement) => string;
+			all: () => HTMLElement[];
+		};
+		const here = all();
+		const old = new Set(places.map(([each]) => each));
+		return places.flatMap(([each, name, was]) => {
+			// Another one can have taken its place, with the same name.
+			const same = here.filter((other) => !old.has(other) && nameOf(other) === name);
+			const now = here.includes(each) ? each : same.length === 1 ? same[0] : undefined;
+			if (!now) return [];
+			const { x, y } = now.getBoundingClientRect();
+			const by = [x - was.x, y - was.y].map(Math.round);
+			return by.some(Boolean) && !(higher && by[0] === 0 && by[1] === higher)
+				? [`${name.slice(0, 40)}: ${by}`]
+				: [];
+		});
+	}, higher);
+
+for (const width of [1280, 390, 320]) {
+	test(`nothing moves by itself on a page of ${width} pixels`, async ({ page, request }) => {
+		test.setTimeout(6 * test.info().timeout);
+		await page.setViewportSize({ width, height: 800 });
+		const pages = await everyPage(request);
+		const news = await everything(request);
+		let isBusy = false;
+		for (const [path, , change] of news) {
+			await page.route(`**/api/v2/${path}`, async (route) => {
+				if (route.request().method() !== 'GET') return route.fallback();
+				const response = await route.fetch();
+				const json = await response.json();
+				// The computer of a test has no sound, which its LedFx says at once.
+				const calm = path === 'audio/devices' ? { ...json, state: 'idle', reason: null } : json;
+				await route.fulfill({ json: isBusy ? change(json as never) : calm });
+			});
+		}
+		const tell = await noticesOf(page);
+		const find = await answerFound(page, {});
+		measureToo(page, () => (isBusy ? { fps: 22, render_ms_average: 40 } : {}));
+		/** LedFx says that all of it changed, and the page has read it. */
+		const turn = async (busy: boolean) => {
+			// It shows some of them only once it has read these two as well.
+			const paths = ['found-devices', 'virtuals', 'playlists', ...news.map(([path]) => path)];
+			const reads = paths.map((path) =>
+				page.waitForResponse((response) => response.url().endsWith(`/api/v2/${path}`))
+			);
+			isBusy = busy;
+			for (const [, resource] of news) tell(resource, null);
+			find({
+				items: busy ? ['Attic', 'Cellar'].map((key) => foundEntry({ key, type: 'wled' })) : []
+			});
+			await Promise.all(reads);
+			const isSaid = page.getByText(NO_SOUND).first();
+			// The page with nothing but the pixels says nothing.
+			if (!page.url().includes('/full-screen/'))
+				await expect(isSaid).toBeVisible({ visible: busy });
+		};
+
+		for (const address of pages.addresses) {
+			await page.goto('about:blank');
+			await page.goto(address);
+			await expect(page.getByRole('heading', { level: 1 }).first()).toBeAttached();
+			await expect(page.getByRole('main')).not.toContainText('Loading…');
+			await keepPlaces(page);
+			await turn(true);
+			if (address === `/#/lights/${PANEL}`) {
+				// The numbers have to say it for some seconds.
+				const slow = page.getByText('too slow for this effect');
+				await expect(slow).toBeVisible({ timeout: 15_000 });
+			}
+			expect.soft(await moved(page), `${address}, once it comes`).toEqual([]);
+
+			// Now it is in its place, which it keeps when it goes.
+			await page.reload();
+			await expect(page.getByRole('heading', { level: 1 }).first()).toBeAttached();
+			await expect(page.getByRole('main')).not.toContainText('Loading…');
+			await keepPlaces(page);
+			await turn(false);
+			expect.soft(await moved(page), `${address}, once it goes`).toEqual([]);
+			// As when a phone hides the bar with the address.
+			await page.setViewportSize({ width, height: 860 });
+			expect.soft(await moved(page, 60), `${address}, on a higher screen`).toEqual([]);
+			await page.setViewportSize({ width, height: 800 });
+		}
+		await pages.clear();
+	});
+}
+
+test('nothing moves on a phone when an integration connects, or loses its connection', async ({
+	page,
+	request
+}) => {
+	await page.setViewportSize({ width: 390, height: 800 });
+	let status = 'connecting';
+	await page.route('**/api/v2/integrations', async (route) => {
+		if (route.request().method() !== 'GET') return route.fallback();
+		const response = await route.fetch();
+		const all: object[] = await response.json();
+		await route.fulfill({ json: all.map((each) => ({ ...each, active: true, status })) });
+	});
+	const tell = await noticesOf(page);
+	for (const type of ['mqtt_hass', 'qlc']) {
+		const made = await request.post('/api/v2/integrations', {
+			data: { type, config: { name: type, ip_address: '127.0.0.1' }, active: false }
+		});
+		const address = `/integrations/${(await made.json()).id}`;
+		status = 'connecting';
+		await page.goto(`/#${address}`);
+		await expect(page.getByText('Connecting…', { exact: true })).toBeVisible();
+		await expect(page.getByRole('main')).not.toContainText('Loading…');
+		await keepPlaces(page);
+		for (const [next, word] of [
+			['connected', 'Connected'],
+			['connecting', 'Connecting…']
+		] as const) {
+			status = next;
+			tell('integration', null);
+			await expect(page.getByText(word, { exact: true })).toBeVisible();
+			expect.soft(await moved(page), `${type}, ${next}`).toEqual([]);
+		}
+		await request.delete(`/api/v2${address}`);
+	}
+});

@@ -98,9 +98,29 @@ test('the dialog does not open again by itself, once there was nothing to show',
 	await expect(dialog).toBeHidden();
 	change({ status: 'available' });
 	tell('update', null);
+	await page.getByRole('button', { name: 'Show', exact: true }).click();
 	await expect(whatsNew).toBeVisible();
 	await page.waitForTimeout(300); // for a dialog that must not come
 	await expect(dialog).toBeHidden();
+});
+
+test('news that somebody closed as a message is not there on the next visit', async ({ page }) => {
+	const tell = await noticesOf(page);
+	const change = await newer(page, 'docker');
+	change({ status: 'not_checked' });
+	await page.goto('/#/');
+	const title = (name: string) => page.getByRole('heading', { name, level: 1 });
+	await expect(title('Lights')).toBeVisible();
+	change({ status: 'available' });
+	tell('update', null);
+	const message = page.getByRole('listitem').filter({ hasText: 'LedFx 99.0.0 is out' });
+	await message.getByRole('button', { name: 'Close' }).click();
+	await expect(message).toBeHidden();
+	await page.getByRole('link', { name: 'Scenes' }).first().click();
+	await expect(title('Scenes')).toBeVisible();
+	await page.goBack();
+	await expect(title('Lights')).toBeVisible();
+	await expect(page.getByRole('region', { name: 'LedFx 99.0.0 is out' })).toBeHidden();
 });
 
 test('shows what a press found out, though nothing can be read after it', async ({ page }) => {

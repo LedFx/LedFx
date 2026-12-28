@@ -1,4 +1,4 @@
-<!-- Which part of a song LedFx hears: none of them while it is silent. -->
+<!-- Which part of a song LedFx hears: none of them while it is silent, or doesn't listen. -->
 <script lang="ts">
 	import type { SongPart } from '$lib/api/live';
 	import { m } from '$lib/paraglide/messages.js';

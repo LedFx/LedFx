@@ -77,7 +77,7 @@ Wide screens have a side bar; phones have a bar at the bottom with the same item
 - **Scenes:** *Save as scene* (on Lights and Scenes) → name it and pick its lights; one that is off goes dark in the scene → a card with a stripe per light, or with a picture that somebody chose for it → press
   to start. Playlists show before there is a scene, and say that they need one. The one the lights show now is marked, as LedFx says it (`active`). When a light didn't get its part, a message says which and why. Removing a scene, a light or a device first says by name what goes or changes with it, as LedFx works it out. Playlists put scenes in order, with times; their cards show the scenes side by side, or a picture that somebody chose. *Play live* shows that picture too, and an icon without one.
 - **Audio input:** Audio → choose the input → a live spectrum beside it, how loud it is, with a mark up to which it counts as silence, and in words whether LedFx hears sound, silence, or isn't listening because no light
-  needs sound → the minimum volume and the delay below, the analysis under *Advanced*. When LedFx can't listen, a banner on every page says why and links here.
+  needs sound → the minimum volume and the delay below, the analysis under *Advanced*. When LedFx can't listen, every page says why and links here.
   *Add a sound server* searches for Sendspin, or takes the address of a Sendspin server or a Snapserver, and LedFx listens to it at once. A server's settings are behind its input.
 - **Color pads:** a page of its own (`#/pads`), reached from the header of *Scenes* and from the lighting desk's dialog. *New set of pads* → name it and pick its lights → its page: the grid of pads, and beside it the lights, live. The pad that is on is marked, wherever it was pressed,
   and pressing it again gives the lights their own colors back. A light can be in one set, so choosing it moves it. The API calls it a pad set; the code, API v1 and config.json call it a venue, and no text shows that.
@@ -104,7 +104,7 @@ The same action is the same control, at the same place, with the same word, icon
 | Undo and redo | Two buttons, *Ctrl+Z* and *Ctrl+Shift+Z*, where changes aren’t saved yet | `undo-redo.svelte` |
 | Save | *Save*, which says *Saving…* until LedFx has it. Enter saves too | `save-form.svelte`, `confirm-dialog.svelte` |
 | Add | *New* for what a person makes, *Add* for what is there already. Filled in the header of the page that lists it, else with an outline. A form that adds is headed “Add WLED”, say, and its button says *Add* | |
-| Search the network | *Search*, then *Search again*, with an outline where the page’s main action is another one. What it finds are rows with *Add*, or with what else comes next | `find-panel.svelte`, `found-row.svelte` |
+| Search the network | *Search*, then *Search again*, with an outline where the page’s main action is another one. The search has a room of one height, in which what it finds comes last and scrolls. What it finds are rows with *Add*, or with what else comes next | `find-panel.svelte`, `found-row.svelte` |
 | Choose a type | A row each, which can have an icon, a sentence and a note such as *You have 2* | `type-list.svelte` |
 | Choose one of a list, which counts at once | A row each with a round mark, its name, and how it is. It counts at once, and the last one pressed stays | `radio-row.svelte`, `choice.svelte.ts` |
 | Choose a few by their looks | Pictures side by side | `choice.svelte` |
@@ -117,6 +117,7 @@ The same action is the same control, at the same place, with the same word, icon
 | Say how something is | A dot in its color, and a word | `status-text.svelte` |
 | Say what is wrong with a thing | A box with a red border above what is on its page | `trouble-box.svelte` |
 | Head a part of a page | A heading in medium weight above its box, and what acts on all of it at its right | `page-section.svelte` |
+| Say what comes or goes by itself, such as that LedFx hears nothing | It never moves what somebody is about to press. What is there when a page opens has its place above the rest, and its room stays when it goes. What comes later is a message over the page, or waits for the next visit | `by-itself.svelte` |
 | Offer something that LedFx can do | A box with its name, a sentence and a switch, and below them how | `switch-box.svelte` |
 | Tell what to know or to do | A box above what is on the page, with a button that closes it where nothing is lost by that | `notice-box.svelte` |
 | Read what only one part of a page needs | A placeholder, why it failed, and reading again after a change | `reading.svelte.ts` |
@@ -126,7 +127,7 @@ The same action is the same control, at the same place, with the same word, icon
 | Name a page in a text | A link to it | |
 | Link to another site | A link with a small arrow out of a box, which opens in a tab of its own | `outside-link.svelte` |
 | Say when | The time as people write it where the browser is, and the date when it wasn't today | `timeOfDay`, `trouble-text.svelte` |
-| Choose from a list | In the order of the alphabet, unless it has an order of its own | `byName` |
+| Choose from a list | In the order of the alphabet, unless it has an order of its own. What comes while a page is open comes last until the next visit | `byName`, `keptOrder` |
 
 The focus stays on a button that changes what it does. When a button goes with what it did, the page's title gets the focus (`keepFocus`).
 
@@ -196,7 +197,7 @@ v2 websocket ──► notices ──► which part of the store is stale → re
 - **After each connect:** subscribe to the changes, wait for LedFx's `ok`, then read everything. Nothing can fall between (`docs/api_v2.md`,
   "The websocket"). It is the same after a restart (1012) and an overflow (1013).
 - **A connection that died without a close**, as when a phone slept, is noticed: after 30 s without a message, and at once when the page shows again or the browser says it is online, `live-socket.ts` asks for something, and drops the connection without an answer in 5 s. A hidden page runs no timer for it.
-- **After an update of LedFx** the page is still the one of the old version. When LedFx comes back with another version or commit than it had when the page began, the page loads itself again, once. With something unsaved, a banner asks for it instead (`reload-notice.svelte`).
+- **After an update of LedFx** the page is still the one of the old version. When LedFx comes back with another version or commit than it had when the page began, the page loads itself again, once. With something unsaved, a message asks for it instead (`reload-notice.svelte`).
 - **Reconnect** after 0.5 s, doubling to 10 s, without end. The UI stays, marked *Reconnecting*, with its controls off.
 - **Edits** go into a draft at once, so a slider never jumps back. One request runs at a time; changes made meanwhile merge into the next.
   Only changed keys are sent (`PATCH`), because v2 refuses a whole config with an old out-of-range value in it. When a request is

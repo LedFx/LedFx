@@ -4,18 +4,20 @@
 	import PlayIcon from '@lucide/svelte/icons/play';
 	import SunIcon from '@lucide/svelte/icons/sun';
 	import { mode, toggleMode } from 'mode-watcher';
-	import { onMount, type Snippet } from 'svelte';
+	import { onMount, untrack, type Snippet } from 'svelte';
 	import { Button } from '$lib/components/ui/button';
 	import { Skeleton } from '$lib/components/ui/skeleton';
 	import { keepFocus } from '$lib/focus';
 	import { newsOf } from '$lib/newer';
 	import { m } from '$lib/paraglide/messages.js';
-	import { href, router } from '$lib/router.svelte';
+	import { goTo, href, router, type Address } from '$lib/router.svelte';
 	import { SECTIONS } from '$lib/sections';
+	import { attempt } from '$lib/state/attempt';
 	import { useLedFx } from '$lib/state/ledfx.svelte';
 	import { preferences } from '$lib/state/preferences.svelte';
 
 	import BrandMark from './brand-mark.svelte';
+	import ByItself from './by-itself.svelte';
 	import LightsOffButton from './lights-off-button.svelte';
 	import ReloadNotice from './reload-notice.svelte';
 	import UpdateAway from './update-away.svelte';
@@ -57,11 +59,39 @@
 	/** The page for playing live has the screen to itself, and is dark, as the room is. */
 	const isLive = $derived(router.current.name === 'live');
 
-	const saysOff = $derived(connected && ledfx.lightsOff && !isLive);
+	/** What is wrong with LedFx itself, the worst first, and the page that helps. */
+	const wrong = $derived.by(
+		(): { text: string; help?: { label: string; page: Address } } | undefined => {
+			const { audio, error, system } = ledfx;
+			if (system?.config_error) {
+				// With an id it has its config, and only can't write it now.
+				if (system.id !== null) return { text: system.config_error };
+				const help = {
+					label: m.app_shell_config_error_link(),
+					page: { name: 'settings' }
+				} as const;
+				return { text: m.app_shell_config_error({ reason: system.config_error }), help };
+			}
+			if (audio.state === 'failed') {
+				const help = { label: m.app_shell_choose_input(), page: { name: 'audio' } } as const;
+				return { text: m.app_shell_no_hearing({ reason: audio.reason ?? '' }), help };
+			}
+			if (connected && error) return { text: m.app_shell_out_of_date({ reason: error }) };
+		}
+	);
+
+	const saysOff = $derived(ledfx.lightsOff && !isLive);
+	const offText = $derived(ledfx.paused ? m.lights_off_only() : m.lights_off_now());
 	let offLine = $state<HTMLElement>();
 	// Its button goes with the line, also when somebody switches the lights on elsewhere.
 	$effect.pre(() => {
 		if (!saysOff && offLine?.contains(document.activeElement)) void keepFocus();
+	});
+	let lines = $state<(ByItself | undefined)[]>([]);
+	// A page opens with what there is to say.
+	$effect.pre(() => {
+		void [router.current, ledfx.loaded];
+		untrack(() => lines.forEach((line) => line?.settle()));
 	});
 	const isCurrent = (covers: readonly string[]) => covers.includes(router.current.name);
 </script>
@@ -110,11 +140,10 @@
 					class="mt-1 hidden rounded-md px-3 py-1 text-xs text-muted-foreground tabular-nums hover:text-foreground md:block"
 				>
 					{m.shared_ledfx_version({ version: ledfx.system.version })}
-					{#if newer}
-						<span class="block text-primary-strong">
-							{m.app_shell_newer({ version: newer.version })}
-						</span>
-					{/if}
+					<!-- Its room is there before it: the buttons above stand on it. -->
+					<span class="block min-h-4 text-primary-strong">
+						{newer && m.app_shell_newer({ version: newer.version })}
+					</span>
 				</a>
 			{/if}
 		</div>
@@ -129,47 +158,52 @@
 >
 	{#if !isLive}{@render menu()}{/if}
 	<main class={['min-w-0 flex-1', !isLive && 'pb-20 md:pb-0']}>
-		<div role="status" class="contents">
+		<!-- It lies over the page, which can't be used meanwhile. -->
+		<div role="status" class="sticky top-0 z-20 h-0">
 			{#if ledfx.loaded && !connected}
-				<p class="sticky top-0 z-10 bg-primary banner text-primary-foreground">
-					<UpdateAway />
-				</p>
-			{:else if ledfx.system?.config_error}
-				<p class="bg-destructive/15 banner text-destructive">
-					{#if ledfx.system.id === null}
-						{m.app_shell_config_error({ reason: ledfx.system.config_error })}
-						<a href={href({ name: 'settings' })} class="underline underline-offset-4">
-							{m.app_shell_config_error_link()}
-						</a>
-					{:else}
-						<!-- It has its config, and only can't write it now. -->
-						{ledfx.system.config_error}
-					{/if}
-				</p>
-			{:else if ledfx.loaded && (ledfx.audio.state === 'failed' || ledfx.error)}
-				<p class="bg-destructive/15 banner text-destructive">
-					{#if ledfx.audio.state === 'failed'}
-						{m.app_shell_no_hearing({ reason: ledfx.audio.reason ?? '' })}
-						<a href={href({ name: 'audio' })} class="underline underline-offset-4">
-							{m.app_shell_choose_input()}
-						</a>
-					{:else}
-						{m.app_shell_out_of_date({ reason: ledfx.error ?? '' })}
-					{/if}
-				</p>
+				<p class="bg-primary banner text-primary-foreground"><UpdateAway /></p>
 			{/if}
 		</div>
-		<div role="status" class="contents">
-			{#if saysOff}
+		<!-- It is there before its text, so that a screen reader hears it. -->
+		<div role="status" inert={ledfx.loaded && !connected}>
+			<ByItself
+				bind:this={lines[0]}
+				when={ledfx.loaded && !!wrong}
+				says={wrong?.text}
+				isBad
+				action={wrong?.help && {
+					label: wrong.help.label,
+					onClick: () => goTo(wrong.help!.page)
+				}}
+			>
+				<p class="bg-destructive/15 banner text-destructive">
+					{wrong?.text}
+					{#if wrong?.help}
+						<a href={href(wrong.help.page)} class="underline underline-offset-4">
+							{wrong.help.label}
+						</a>
+					{/if}
+				</p>
+			</ByItself>
+			<ByItself
+				bind:this={lines[1]}
+				when={ledfx.loaded && saysOff}
+				says={router.current.name === 'lights' ? undefined : offText}
+				stays
+				action={{
+					label: m.lights_off_undo(),
+					onClick: () => void attempt(m.lights_off_cant_undo(), () => ledfx.api.setLightsOff(false))
+				}}
+			>
 				<div
 					bind:this={offLine}
 					class="flex flex-wrap items-center justify-center gap-x-4 gap-y-2 bg-muted banner"
 				>
 					<!-- The previews go on: they show what runs, not what is lit. -->
-					<p>{ledfx.paused ? m.lights_off_only() : m.lights_off_now()}</p>
+					<p>{offText}</p>
 					{#if router.current.name !== 'lights'}<LightsOffButton size="sm" />{/if}
 				</div>
-			{/if}
+			</ByItself>
 		</div>
 		<ReloadNotice />
 		{#if ledfx.loaded && !isLive}<UpdateNotice />{/if}
