@@ -28,6 +28,9 @@ export async function measure(page: Page, answer: () => Partial<Measured>) {
 			};
 			timer = setInterval(() => socket.send(JSON.stringify({ ...well, ...answer() })), 1000);
 		});
-		socket.onClose(() => clearInterval(timer));
+		socket.onClose(() => {
+			clearInterval(timer);
+			void server.close();
+		});
 	});
 }

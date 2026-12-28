@@ -58,6 +58,38 @@ test('says that it isn’t the light’s own effect when LedFx is busy with some
 	expect(await leadsTo(advice)).toMatch(/network\.html#busy-with-others$/);
 });
 
+test('the advice has a place on the next visit, unless somebody closed it', async ({ page }) => {
+	await measure(page, () => ({ fps: 22, render_ms_average: 40 }));
+	const text = 'too slow for this effect';
+	const message = page.getByRole('listitem').filter({ hasText: text });
+	const place = page.getByRole('main').getByText(text);
+	const title = (name: string) => page.getByRole('heading', { name, level: 1 });
+	const comeBack = async () => {
+		await page.getByRole('link', { name: 'Scenes' }).first().click();
+		await expect(title('Scenes')).toBeVisible();
+		await expect(message).toBeHidden();
+		await page.goBack();
+		await expect(title('Shelf strip')).toBeVisible();
+	};
+	await page.goto(`/#/lights/${SHELF}`);
+	await expect(message).toBeVisible({ timeout: 10_000 });
+	await expect(place).toBeHidden();
+	await comeBack();
+	await expect(place).toBeVisible({ timeout: 1000 });
+	await expect(message).toBeHidden();
+	await expect(page.getByRole('main').getByRole('link', { name: 'What to do' })).toHaveAttribute(
+		'href',
+		/network\.html#underpowered-host$/
+	);
+
+	await page.reload();
+	await message.getByRole('button', { name: 'Close' }).click({ timeout: 10_000 });
+	await expect(title('Shelf strip')).toBeFocused();
+	await comeBack();
+	await expect(place).toBeHidden();
+	await expect(message).toBeHidden();
+});
+
 test('while all is well the numbers show only for whoever asked for them', async ({ page }) => {
 	await measure(page, () => ({}));
 	await page.goto(`/#/lights/${SHELF}`);
@@ -117,10 +149,7 @@ test('says that the Wi-Fi of a light sleeps, when it falls behind', async ({ pag
 		]
 	}));
 	await page.goto(`/#/lights/${SHELF}`);
-	const advice = page.getByRole('status').filter({ hasText: 'What to do' });
+	const advice = page.getByRole('listitem').filter({ hasText: 'What to do' });
 	await expect(advice).toContainText('switch on Disable WiFi sleep', { timeout: 25_000 });
-	await expect(advice.getByRole('link')).toHaveAttribute(
-		'href',
-		/network\.html#general-network-health$/
-	);
+	expect(await leadsTo(advice)).toMatch(/network\.html#general-network-health$/);
 });

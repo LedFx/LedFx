@@ -1,11 +1,22 @@
-<!-- Why a light is slow, in a message. The numbers are for whoever turned on the effect's diagnostics. -->
-<script lang="ts">
+<!-- Why a light is slow: in a message first, and in its place on the next visit. The numbers are for whoever turned on the effect's diagnostics. -->
+<script module lang="ts">
+	import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 	import type { FrameRate, VirtualId } from '$lib/api/types';
-	import { docsUrl } from '$lib/docs';
 	import { adviceFor, steady, type Cause, type Held } from '$lib/frame-advice';
+
+	/** Why each light was slow when it was last on the page. */
+	const known = new SvelteMap<VirtualId, Cause>();
+	/** The lights and causes whose message somebody closed, until the page loads again. */
+	const closed = new SvelteSet<string>();
+</script>
+
+<script lang="ts">
+	import { untrack } from 'svelte';
+	import { docsUrl } from '$lib/docs';
 	import { m } from '$lib/paraglide/messages.js';
 	import { useLedFx } from '$lib/state/ledfx.svelte';
 	import ByItself from './by-itself.svelte';
+	import OutsideLink from './outside-link.svelte';
 
 	let { light }: { light: VirtualId } = $props();
 	const ledfx = useLedFx();
@@ -13,7 +24,8 @@
 	/** It comes about once a second: after this long it has stopped. */
 	const STOPPED_MS = 3000;
 	let rate = $state.raw<FrameRate>();
-	let held = $state.raw<Held>({ since: 0 });
+	const cause = untrack(() => known.get(light));
+	let held = $state.raw<Held>({ shown: cause, next: cause, since: performance.now() });
 
 	$effect(() => {
 		let timer: ReturnType<typeof setTimeout> | undefined;
@@ -22,9 +34,12 @@
 			rate = undefined;
 			held = { since: 0 };
 		};
+		timer = setTimeout(forget, STOPPED_MS);
 		const stop = ledfx.onFrameRate(light, (next) => {
 			rate = next;
 			held = steady(held, adviceFor(next), performance.now());
+			if (held.shown) known.set(light, held.shown);
+			else known.delete(light);
 			clearTimeout(timer);
 			timer = setTimeout(forget, STOPPED_MS);
 		});
@@ -74,7 +89,8 @@
 			page: 'howto/tips.html#wled-and-pixel-counts'
 		}
 	};
-	const advice = $derived(held.shown && ADVICE[held.shown]);
+	const closing = $derived(`${light}/${held.shown}`);
+	const advice = $derived(held.shown && !closed.has(closing) ? ADVICE[held.shown] : undefined);
 </script>
 
 {#if showsNumbers}
@@ -101,12 +117,22 @@
 		{/if}
 	</dl>
 {/if}
-<ByItself
-	when={!!advice}
-	says={advice?.text()}
-	stays
-	action={{
-		label: m.frame_rate_what_to_do(),
-		onClick: () => window.open(docsUrl(ledfx.system, advice!.page), '_blank', 'noreferrer')
-	}}
-/>
+<div role="status">
+	<ByItself
+		when={!!advice}
+		says={advice?.text()}
+		stays
+		action={{
+			label: m.frame_rate_what_to_do(),
+			onClick: () => window.open(docsUrl(ledfx.system, advice!.page), '_blank', 'noreferrer')
+		}}
+		onclose={() => closed.add(closing)}
+	>
+		<p class="mt-2 text-sm">
+			{advice?.text()}
+			<OutsideLink href={docsUrl(ledfx.system, advice!.page)}>
+				{m.frame_rate_what_to_do()}
+			</OutsideLink>
+		</p>
+	</ByItself>
+</div>
