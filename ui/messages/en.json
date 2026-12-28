@@ -1566,6 +1566,7 @@
 	"speaker_choice_later": "Once LedFx is connected, you can choose the speaker whose song counts.",
 	"speaker_choice_none": "Music Assistant has no speakers yet. Once it has, you can choose the one whose song counts.",
 	"speaker_choice_plays": "Playing",
+	"speaker_choice_silent": "No speaker plays now.",
 	"spectrum_nothing": "LedFx only listens while a light runs an effect that reacts to sound.",
 	"spectrum_silence": "LedFx takes this for silence.",
 	"spectrum_sound": "LedFx hears sound.",

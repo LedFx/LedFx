@@ -40,16 +40,15 @@
 			</div>
 		{/each}
 	</dl>
-	{#if isConnected}
-		<div class="border-t p-4 md:px-5">
-			<Button
-				variant="outline"
-				href="https://my.home-assistant.io/redirect/integration/?domain=mqtt"
-				target="_blank"
-				rel="noreferrer"
-			>
-				{m.home_assistant_entities_open()}<ExternalLinkIcon />
-			</Button>
-		</div>
-	{/if}
+	<div class="border-t p-4 md:px-5">
+		<Button
+			variant="outline"
+			disabled={!isConnected}
+			href="https://my.home-assistant.io/redirect/integration/?domain=mqtt"
+			target="_blank"
+			rel="noreferrer"
+		>
+			{m.home_assistant_entities_open()}<ExternalLinkIcon />
+		</Button>
+	</div>
 </div>
