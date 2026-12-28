@@ -68,6 +68,12 @@ class GitHub:
         return self.latest
 
 
+@pytest.fixture(autouse=True)
+def running_3_0_0(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Whatever this LedFx is: it can be a candidate, or newer than what is offered here."""
+    monkeypatch.setattr(updates, "PROJECT_VERSION", "3.0.0")
+
+
 @pytest.fixture
 def github(monkeypatch: pytest.MonkeyPatch) -> GitHub:
     monkeypatch.setenv("IS_RELEASE", "true")
