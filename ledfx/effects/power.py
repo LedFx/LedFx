@@ -56,7 +56,7 @@ class PowerAudioEffect(AudioReactiveEffect, GradientEffect):
     def on_activate(self, pixel_count):
         self.sparks_overlay = np.zeros((pixel_count, 3))
         self.bass_overlay = np.zeros((pixel_count, 3))
-        self.bg = np.zeros((pixel_count, 3))
+        self.levels = np.zeros(pixel_count)
         self.onset = False
 
     def config_updated(self, config):
@@ -86,10 +86,10 @@ class PowerAudioEffect(AudioReactiveEffect, GradientEffect):
         bass_idx = int(bass * self.pixel_count)
         self.bass_overlay[:bass_idx] = self.get_gradient_color(bass)
 
-        # Grab the filtered melbank
-        r = self.melbank(filtered=True, size=self.pixel_count)
-        # Apply the melbank data to the gradient curve
-        self.bg = self.apply_gradient(r)
+        self.levels = self.melbank(filtered=True, size=self.pixel_count)
 
     def render(self):
-        self.pixels = self.bg + self.bass_overlay + self.sparks_overlay
+        # Here, not with the audio: it rolls the gradient by the time since the last
+        # frame.
+        bg = self.apply_gradient(self.levels)
+        self.pixels = bg + self.bass_overlay + self.sparks_overlay
