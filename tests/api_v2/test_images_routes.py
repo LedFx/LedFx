@@ -10,7 +10,6 @@ import threading
 import time
 import zlib
 from collections.abc import Awaitable, Callable, Iterator
-from datetime import UTC, datetime, tzinfo
 from pathlib import Path
 from typing import ParamSpec, TypeVar
 from unittest.mock import MagicMock
@@ -19,7 +18,6 @@ import pytest
 from aiohttp import FormData
 from PIL import Image
 from pydantic import TypeAdapter
-from typing_extensions import override
 
 import ledfx.assets
 import ledfx.images
@@ -31,6 +29,7 @@ from ledfx.messages import Message
 from ledfx.utilities.gradient_extraction import PictureGradients
 from ledfx.utils import get_image_cache, init_image_cache
 from tests.api_v2.conftest import Client
+from tests.test_utilities.clock import HandClock, set_wall_clock
 from tests.test_utilities.fake_ledfx import fake_ledfx
 from tests.test_utilities.fake_web import FakeWeb, fake_web
 from tests.test_utilities.jpegs import jpeg_with_scans
@@ -1157,15 +1156,7 @@ async def test_a_refresh_works_where_the_clock_stands_still(
 ) -> None:
     """On Windows before Python 3.13 the clock moves in steps of 15.6 ms, so
     the new picture can have the time of the old one."""
-    stopped = datetime(2026, 1, 1, tzinfo=UTC)
-
-    class StoppedClock(datetime):
-        @classmethod
-        @override
-        def now(cls, tz: tzinfo | None = None) -> "StoppedClock":
-            return cls.fromtimestamp(stopped.timestamp(), tz)
-
-    monkeypatch.setattr("ledfx.libraries.cache.datetime", StoppedClock)
+    set_wall_clock(monkeypatch, "ledfx.libraries.cache", HandClock())
     await download(v2_client)
     await picture_of(v2_client, "/images/thumbnail", src=WEB)
     web.images[WEB] = png("lime")

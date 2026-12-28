@@ -15,6 +15,7 @@ from PIL import Image
 
 from ledfx.libraries.cache import ImageCache
 from ledfx.utils import get_image_cache, init_image_cache, open_gif, open_image
+from tests.test_utilities.clock import HandClock, set_wall_clock
 
 
 @pytest.fixture
@@ -131,17 +132,19 @@ class TestCacheAccessTracking:
         entry = cache.metadata["cache_entries"][entry_key]
         assert entry["access_count"] == 6  # 1 from put + 5 gets
 
-    def test_last_accessed_updates(self, cache, sample_image_data):
+    def test_last_accessed_updates(
+        self, cache, sample_image_data, monkeypatch: pytest.MonkeyPatch
+    ):
         """Test last_accessed timestamp updates on cache hit."""
-        import time
-
+        clock = HandClock()
+        set_wall_clock(monkeypatch, "ledfx.libraries.cache", clock)
         url = "https://example.com/test.png"
         cache.put(url, sample_image_data, "image/png")
 
         entry_key = cache._generate_cache_key(url)
         first_access = cache.metadata["cache_entries"][entry_key]["last_accessed"]
 
-        time.sleep(0.01)  # Small delay
+        clock.now += 1
         cache.get(url)
 
         second_access = cache.metadata["cache_entries"][entry_key]["last_accessed"]

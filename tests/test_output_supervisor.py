@@ -22,6 +22,7 @@ from ledfx.devices.output_supervisor import (
     OutputSupervisor,
     OutputUnsupported,
 )
+from tests.test_utilities.clock import HandClock, set_wall_clock
 
 FAST_RETRIES = (0.05, 0.1, 0.2)
 # Long enough that no test sees an output stay healthy unless it waits.
@@ -1701,9 +1702,13 @@ async def test_a_retry_that_fails_keeps_the_time_and_takes_the_latest_reason() -
     assert latest.reason == "Busy" and latest.since == first.since
 
 
-async def test_a_failure_with_new_settings_starts_a_new_time() -> None:
+async def test_a_failure_with_new_settings_starts_a_new_time(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """Otherwise the new address would seem to have failed since before it
     was set."""
+    clock = HandClock()
+    set_wall_clock(monkeypatch, "ledfx.trouble", clock)
     device = FakeDevice()
     device.open_errors = [OutputNotReady("off"), OutputNotReady("off")]
     supervisor = make_supervisor(device, retry_delays=(60.0,))
@@ -1711,7 +1716,7 @@ async def test_a_failure_with_new_settings_starts_a_new_time() -> None:
     await settle(supervisor)
     before = supervisor.trouble
     device.address = "192.0.2.2"
-    await asyncio.sleep(0.01)
+    clock.now += 1
     supervisor.config_changed()
     await settle(supervisor)
     after = supervisor.trouble
