@@ -49,3 +49,19 @@ def test_the_setup_gets_the_same_version_as_the_program() -> None:
     assert '!define VERSION_NUMBER "3.0.0.0"' in lines
     assert '!define VERSION_SHOWN "3.0.0 (test build c7009bcd3)"' in lines
     assert '!define VERSION_LABEL " (test build)"' in lines
+
+
+@pytest.mark.parametrize(
+    ("version", "release", "docs"),
+    [
+        ("3.0.0", True, "stable"),
+        ("3.0.0rc1", True, "latest"),
+        ("3.0.0", False, "latest"),
+    ],
+)
+def test_the_setup_opens_the_docs_of_its_version(
+    version: str, release: bool, docs: str
+) -> None:
+    lines = nsis_defines(windows_version(version, COMMIT, release)).splitlines()
+
+    assert f'!define DOCS "{docs}"' in lines
