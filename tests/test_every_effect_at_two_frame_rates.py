@@ -12,11 +12,13 @@ from unittest.mock import MagicMock
 import numpy as np
 import pytest
 from numpy.typing import NDArray
+from PIL import Image
 
 from ledfx.configuration.fields import VirtualId
-from ledfx.effects import Effect, EffectRegistry
+from ledfx.effects import USUAL_FRAME_RATE, Effect, EffectRegistry
 from ledfx.effects.audio import AudioReactiveEffect
 from ledfx.effects.flame2d import GROUP, Flame2d, Y
+from ledfx.effects.keybeat2d import Keybeat2d
 from ledfx.effects.melbank import MIC_RATE
 from ledfx.effects.temporal import TemporalEffect
 from tests.test_on_demand_analysis import HOP, Player
@@ -46,7 +48,7 @@ NOT_COMPARED = {
     "frontend": "shows what the browser sends, and moves nothing itself",
     "gifplayer": "test_a_gif_plays_at_the_pace_set",
     "imagespin": "test_an_image_spins_as_fast",
-    "keybeat2d": "shows a GIF at the place in the beat, and moves nothing itself",
+    "keybeat2d": "test_the_test_beat_of_keybeat_is_as_fast",
     "radial": "shows another virtual, turned by each block of audio",
 }
 
@@ -196,6 +198,20 @@ def assert_looks_the_same(
 
 def test_each_effect_that_is_not_compared_is_there() -> None:
     assert set(NOT_COMPARED) <= set(effect_types())
+
+
+@pytest.mark.parametrize("frame_rate", [30, 60, 120])
+def test_the_test_beat_of_keybeat_is_as_fast(ledfx: MagicMock, frame_rate: int) -> None:
+    effect = started(ledfx, "keybeat2d", fake_beat=True)
+    assert isinstance(effect, Keybeat2d)
+    effect.matrix = Image.new("RGB", (8, 8))
+    effect.frames = [Image.new("RGB", (8, 8))]
+    effect.offset_x = effect.offset_y = 0
+    effect.passed = 1 / frame_rate
+    for _ in range(2 * frame_rate):
+        effect.draw()
+    # 200 usual frames, a little over three seconds, for a whole beat.
+    assert effect.beat == pytest.approx(2 * USUAL_FRAME_RATE / 200)
 
 
 def test_flame_burns_as_high_and_as_dense(ledfx: MagicMock) -> None:

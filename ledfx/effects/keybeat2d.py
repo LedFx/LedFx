@@ -534,9 +534,9 @@ class Keybeat2d(Twod, GifBase):
         beat_kick = False
         skip_beat = False
 
-        # fake beat for testing at 200 frames per beat
+        # fake beat for testing at 200 usual frames per beat
         if self.fake_beat:
-            self.f_beat = (self.f_beat + 0.005) % 1.0
+            self.f_beat = (self.f_beat + 0.005 * self.steps_passed) % 1.0
             self.beat = self.f_beat
 
         # if we see beat go from a larger number to a smaller one, we hit a beat
