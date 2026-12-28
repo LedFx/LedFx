@@ -105,6 +105,7 @@ from ledfx.frame_layers import (
     ColorOverride,
     FrameLayers,
     GradientOverride,
+    LedLayers,
     Recolor,
     Wash,
 )
@@ -2075,6 +2076,7 @@ class Virtual:
             return
 
         self._advance_oneshots()
+        layers = self._layers_over_the_frame()
 
         if self._config.mapping == "span":
             # In span mode we can calculate the final pixels once for all segments
@@ -2092,11 +2094,11 @@ class Virtual:
         if (
             self._config.mapping == "span"
             and self._device_remap
-            and not self._calibration
+            and not layers.shows_test_colors
         ):
-            self._flush_at_once(pixels)
+            self._flush_at_once(pixels, layers)
         else:
-            self._flush_by_segment(pixels)
+            self._flush_by_segment(pixels, layers)
 
         if debug_track:
             flush_time = time.perf_counter() - flush_start
@@ -2113,7 +2115,15 @@ class Virtual:
                 self._debug_flush_total = 0.0
                 self._debug_flush_frames = 0
 
-    def _flush_by_segment(self, pixels):
+    def _layers_over_the_frame(self) -> LedLayers:
+        """The caller holds self.lock."""
+        return LedLayers(
+            flashes=tuple(self._oneshots),
+            switching=self._switching,
+            shows_test_colors=self.calibrating,
+        )
+
+    def _flush_by_segment(self, pixels, layers: LedLayers) -> None:
         """
         Flush segment by segment.
         Handles calibration, span mode, and copy mode.
@@ -2122,10 +2132,10 @@ class Virtual:
             data = []
             device = self._ledfx.devices.get(device_id)
             if device is not None and device.is_active():
-                if self._calibration:
+                if layers.shows_test_colors:
                     # Reset color sequence for each device to maintain consistency
                     self._calibration_cache.reset_color_sequence()
-                    self.render_calibration(data, device, segments, device_id)
+                    self.render_calibration(data, device, segments, device_id, layers)
                 elif self._config.mapping == "span":
                     for (
                         start,
@@ -2135,10 +2145,8 @@ class Virtual:
                         device_end,
                     ) in segments:
                         seg = pixels[start:stop:step]
-                        # Where we override segment
-                        for oneshot in self._oneshots:
-                            oneshot.apply(seg, start, stop)
-                        data.append((self._dimmed(seg), device_start, device_end))
+                        layers.flash(seg, start, stop)
+                        data.append((layers.dimmed(seg), device_start, device_end))
                 elif self._config.mapping == "copy":
                     for (
                         start,
@@ -2158,12 +2166,11 @@ class Virtual:
                         seg = self._effective_to_physical_pixels(
                             seg, target_physical_len
                         )
-                        for oneshot in self._oneshots:
-                            oneshot.apply(seg, start, stop)
-                        data.append((self._dimmed(seg), device_start, device_end))
+                        layers.flash(seg, start, stop)
+                        data.append((layers.dimmed(seg), device_start, device_end))
                 self._send_to_device(device, data)
 
-    def _flush_at_once(self, pixels: NDArray[np.floating]) -> None:
+    def _flush_at_once(self, pixels: NDArray[np.floating], layers: LedLayers) -> None:
         """
         Flush all pixels of a device at once, through the precompiled device
         remap: the same pixels as _flush_by_segment, quicker with many short
@@ -2180,26 +2187,20 @@ class Virtual:
                     # Extract pixels using fancy indexing
                     seg = pixels[src_indices]
 
-                    # Apply oneshots to the entire device pixel set
-                    # Virtual range spans from min to max of src_indices
-                    for oneshot in self._oneshots:
+                    if layers.flashes:
+                        # Apply oneshots to the entire device pixel set
+                        # Virtual range spans from min to max of src_indices
                         virtual_start = int(src_indices.min())
                         virtual_end = int(src_indices.max())
-                        oneshot.apply(seg, virtual_start, virtual_end)
-                    if self._oneshots:
+                        layers.flash(seg, virtual_start, virtual_end)
                         # Segment by segment, a one-shot draws into the frame
                         # itself, which the preview shows afterwards.
                         pixels[src_indices] = seg
 
                     # Use new scatter mode: send pixels with dst indices
-                    data = [(self._dimmed(seg), dst_indices)]
+                    data = [(layers.dimmed(seg), dst_indices)]
 
                     self._send_to_device(device, data)
-
-    def _dimmed(self, pixels: NDArray[np.float64]) -> NDArray[np.float64]:
-        """What of pixels goes to the LEDs while the light is switched on or off."""
-        switching = self._switching  # once: the loop may end it meanwhile
-        return pixels if switching is None else pixels * switching.level
 
     def _send_to_device(self, device: Device, data: Sequence[SegmentPixels]) -> None:
         """Hand this virtual's segments to the device. When the device sends
@@ -2211,7 +2212,7 @@ class Virtual:
         if sent_frame is not None:
             self._device_frames.publish(device.id, sent_frame)
 
-    def render_calibration(self, data, device, segments, device_id):
+    def render_calibration(self, data, device, segments, device_id, layers: LedLayers):
         """
         Renders the calibration data to the virtual output
         """
@@ -2239,7 +2240,7 @@ class Virtual:
 
         # Append patterns to data
         for pattern, (device_start, device_end) in zip(patterns, device_positions):
-            data.append((self._dimmed(pattern), device_start, device_end))
+            data.append((layers.dimmed(pattern), device_start, device_end))
 
         # render the highlight
         if self._hl_state and device_id == self._hl_device:
@@ -2252,7 +2253,7 @@ class Virtual:
                 self._hl_step,
             )
 
-            data.append((self._dimmed(pattern), self._hl_start, self._hl_end))
+            data.append((layers.dimmed(pattern), self._hl_start, self._hl_end))
 
     def add_oneshot(self, oneshot: Oneshot) -> bool:
         """Start a one-shot. False if the virtual is not active, or already

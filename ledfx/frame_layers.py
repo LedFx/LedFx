@@ -1,11 +1,13 @@
 """What lies over the pixels that an effect draws, on their way to the LEDs."""
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 
 import numpy as np
 from numpy.typing import NDArray
 
-from ledfx.effect_transition import Transition
+from ledfx.effect_transition import Switching, Transition
+from ledfx.effects.oneshots.oneshot import Oneshot
 
 
 @dataclass(frozen=True)
@@ -91,3 +93,26 @@ class FrameLayers:
             np.multiply(frame, self.brightness, frame)
         if self.main_brightness != 1:
             np.multiply(frame, self.main_brightness, frame)
+
+
+@dataclass(frozen=True)
+class LedLayers:
+    """What lies over a frame on the LEDs only, as it is sent."""
+
+    flashes: Sequence[Oneshot]
+    # While the light gets brighter or darker, as it was switched on or off.
+    switching: Switching | None
+    # In place of the frame: a color for each segment, to find it.
+    shows_test_colors: bool
+
+    def flash(self, pixels: NDArray[np.floating], start: int, stop: int) -> None:
+        """Draw the flashes into pixels, which are the light's from start to stop."""
+        for flash in self.flashes:
+            flash.apply(pixels, start, stop)
+
+    def dimmed(self, pixels: NDArray[np.float64]) -> NDArray[np.float64]:
+        """What of pixels goes to the LEDs. The level is as it is now: the loop may
+        turn the light dark at once, also during a frame (Virtual.hide_fade_out)."""
+        if self.switching is None:
+            return pixels
+        return pixels * self.switching.level
