@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { tick } from 'svelte';
 	import PageSection from '$lib/components/page-section.svelte';
 	import { m } from '$lib/paraglide/messages.js';
 	import PlayIcon from '@lucide/svelte/icons/play';
@@ -11,7 +12,6 @@
 	import RemoveDialog from '$lib/components/remove-dialog.svelte';
 	import SettingsForm from '$lib/components/settings-form.svelte';
 	import { Button } from '$lib/components/ui/button';
-	import { keepFocus } from '$lib/focus';
 	import { href } from '$lib/router.svelte';
 	import { parseFields } from '$lib/schema/fields';
 	import { attempt } from '$lib/state/attempt';
@@ -65,26 +65,31 @@
 	}
 	/** The player has the button that pauses it and plays on, as on every page. */
 	const isLoaded = $derived(ledfx.player?.playlist === id);
+	let player = $state<Player>();
 	let button = $state<HTMLElement | null>(null);
 	$effect.pre(() => {
 		if (isLoaded && button && button === document.activeElement)
-			void keepFocus(() => document.querySelector<HTMLElement>('[data-plays]')?.focus());
+			void tick().then(() => document.querySelector<HTMLElement>('[data-plays]')?.focus());
 	});
 	let removing = $state(false);
 </script>
 
 {#if playlist}
 	<PageHeader back={{ to: href({ name: 'scenes' }), label: m.page_scenes() }} title={playlist.name}>
-		{#if !isLoaded}
-			<Button
-				bind:ref={button}
-				size="lg"
-				onclick={() =>
-					attempt(m.shared_not_started({ name: playlist.name }), () => togglePlaylist(ledfx, id))}
-			>
-				<PlayIcon />{m.playlist_page_play()}
-			</Button>
-		{/if}
+		<!-- It keeps its room: the menu beside it stays. -->
+		<Button
+			bind:ref={button}
+			size="lg"
+			class={{ invisible: isLoaded }}
+			onclick={() => {
+				player?.show();
+				void attempt(m.shared_not_started({ name: playlist.name }), () =>
+					togglePlaylist(ledfx, id)
+				);
+			}}
+		>
+			<PlayIcon />{m.playlist_page_play()}
+		</Button>
 		<MoreMenu name={playlist.name} remove={() => (removing = true)} />
 	</PageHeader>
 	<RemoveDialog
@@ -94,7 +99,7 @@
 		remove={() => ledfx.api.removePlaylist(id)}
 		next={{ name: 'scenes' }}
 	/>
-	<Player />
+	<Player bind:this={player} />
 
 	<div class="grid grid-cols-1 items-start gap-6 lg:grid-cols-2">
 		<PageSection title={m.shared_scenes()}>

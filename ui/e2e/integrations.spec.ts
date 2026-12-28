@@ -51,8 +51,13 @@ test('connect to Home Assistant, with a password that stays with LedFx', async (
 	await field.fill('wrong');
 	await form.getByRole('button', { name: 'Add', exact: true }).click();
 	await expect(page.getByRole('heading', { name: 'Home Assistant', level: 1 })).toBeVisible();
-	// The broker refuses it, and LedFx tries again.
+	// The broker refuses it, and LedFx tries again. A message says why, and shows more, unless it was
+	// refused before the page was there.
+	const why = page.getByRole('listitem').filter({ hasText: 'did not accept the user name' });
+	const show = why.getByRole('button', { name: 'Show', exact: true });
 	const help = page.getByRole('status', { name: 'No connection to 127.0.0.1' });
+	await expect(show.or(help)).toBeVisible({ timeout: 15_000 });
+	if (await show.isVisible()) await show.click();
 	await expect(help).toContainText('did not accept the user name or password. Since', {
 		timeout: 15_000
 	});

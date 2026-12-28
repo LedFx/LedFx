@@ -17,6 +17,7 @@
 	import { connection } from '$lib/state/connection.svelte';
 	import { useLedFx } from '$lib/state/ledfx.svelte';
 	import { hasUnsaved, saved } from '$lib/state/unsaved';
+	import ByItself from './by-itself.svelte';
 
 	const ledfx = useLedFx();
 
@@ -41,14 +42,10 @@
 	}
 </script>
 
-<div role="status" class="contents">
-	{#if isOther && asks}
-		<p class="bg-accent banner">
-			{m.reload_notice_updated()}
-			<!-- The browser asks when something is still unsaved. -->
-			<button type="button" class="underline underline-offset-4" onclick={() => location.reload()}>
-				{m.reload_notice_load()}
-			</button>
-		</p>
-	{/if}
-</div>
+<!-- The browser asks when something is still unsaved. -->
+<ByItself
+	when={isOther && asks}
+	says={m.reload_notice_updated()}
+	stays
+	action={{ label: m.reload_notice_load(), onClick: () => location.reload() }}
+/>

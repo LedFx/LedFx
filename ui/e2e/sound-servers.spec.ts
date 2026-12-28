@@ -1,10 +1,5 @@
-import type { Page } from '@playwright/test';
 import { expect, test, read, removeAndConfirm } from './fixtures/ledfx';
 import { answerSearches, type Search } from './fixtures/searches';
-
-/** No server is there. What says so comes at the top, and moves what a click is meant for. */
-const isMissed = (page: Page, address: string) =>
-	expect(page.getByRole('status').filter({ hasText: `${address} can't be reached` })).toBeVisible();
 
 test('add a Snapcast server, listen to it, move it, remove it', async ({ page, request }) => {
 	const server = async () => (await request.get('/api/v2/snapcast-servers')).json();
@@ -20,7 +15,6 @@ test('add a Snapcast server, listen to it, move it, remove it', async ({ page, r
 
 	const input = page.getByRole('radio', { name: 'Living Room' });
 	await expect(input).toBeChecked();
-	await isMissed(page, '127.0.0.1:1704');
 	await page.getByRole('link', { name: 'Settings of “Living Room”' }).click();
 	await expect(page.getByRole('heading', { name: 'Living Room', level: 1 })).toBeVisible();
 	await form.getByRole('textbox', { name: 'Name', exact: true }).fill('Lounge');
@@ -39,7 +33,6 @@ test('add a Snapcast server, listen to it, move it, remove it', async ({ page, r
 		}
 	]);
 	await expect(page.getByRole('heading', { name: 'Lounge', level: 1 })).toBeVisible();
-	await isMissed(page, '127.0.0.1:1');
 
 	await removeAndConfirm(page);
 	await expect(page.getByRole('heading', { name: 'Audio', level: 1 })).toBeVisible();
@@ -63,7 +56,6 @@ test('a Sendspin server that the search finds is added with a click', async ({ p
 	await page.getByRole('button', { name: 'Search again' }).click();
 	await page.getByRole('button', { name: 'Add Kitchen' }).click();
 	await expect(page.getByRole('radio', { name: 'Kitchen' })).toBeChecked();
-	await isMissed(page, address);
 
 	const [server] = await (await request.get('/api/v2/sendspin-servers')).json();
 	expect(server).toMatchObject({ server_url: address, client_name: 'LedFx' });

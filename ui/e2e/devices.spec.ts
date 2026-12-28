@@ -212,7 +212,8 @@ test.describe('what LedFx finds by itself', () => {
 		await expect(page.getByRole('link', { name: 'Desk', exact: true }).first()).toBeVisible();
 		await expect(page.getByRole('heading', { name: 'Found on your network' })).toBeHidden();
 
-		change({ items: [bulb, pad] }); // while the page is open
+		change({ items: [bulb, pad] }); // while the page is open: a message, which moves nothing
+		await page.getByRole('button', { name: 'Show', exact: true }).click();
 		await expect(list(page).getByRole('listitem')).toHaveText([/Bulb.*LIFX/, /Launchpad X/]);
 		await page.getByRole('switch', { name: 'Also make a light for each group of pads' }).click();
 		await page.getByRole('button', { name: 'Add Launchpad X' }).click();

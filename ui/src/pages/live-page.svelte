@@ -3,6 +3,7 @@
 	import PageSection from '$lib/components/page-section.svelte';
 	import ListMusicIcon from '@lucide/svelte/icons/list-music';
 	import XIcon from '@lucide/svelte/icons/x';
+	import type { Playlist, Scene, Venue } from '$lib/api/types';
 	import EmptyState from '$lib/components/empty-state.svelte';
 	import FlashButton from '$lib/components/flash-button.svelte';
 	import IconButton from '$lib/components/icon-button.svelte';
@@ -19,13 +20,17 @@
 	import { useLedFx } from '$lib/state/ledfx.svelte';
 	import { togglePlaylist } from '$lib/state/toggle-playlist';
 	import { startScene } from '$lib/state/start-scene';
-	import { byName } from '$lib/text';
+	import { keptOrder } from '$lib/text';
 
 	const ledfx = useLedFx();
-	const scenes = $derived(ledfx.scenes.toSorted(byName));
-	const playlists = $derived(ledfx.playlists.toSorted(byName));
-
-	const venues = $derived(ledfx.venues.toSorted(byName));
+	const [scenesInOrder, playlistsInOrder, venuesInOrder] = [
+		keptOrder<Scene>(),
+		keptOrder<Playlist>(),
+		keptOrder<Venue>()
+	];
+	const scenes = $derived(scenesInOrder(ledfx.scenes));
+	const playlists = $derived(playlistsInOrder(ledfx.playlists));
+	const venues = $derived(venuesInOrder(ledfx.venues));
 
 	const draft = new Draft((changes) => ledfx.api.updateConfig(changes));
 	const values = $derived(draft.over(ledfx.config));

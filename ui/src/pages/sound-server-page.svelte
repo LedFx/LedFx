@@ -5,7 +5,6 @@
 	import MoreMenu from '$lib/components/more-menu.svelte';
 	import RemoveDialog from '$lib/components/remove-dialog.svelte';
 	import SettingsForm from '$lib/components/settings-form.svelte';
-	import StatusText from '$lib/components/status-text.svelte';
 	import { m } from '$lib/paraglide/messages.js';
 	import { href } from '$lib/router.svelte';
 	import { useLedFx } from '$lib/state/ledfx.svelte';
@@ -14,6 +13,10 @@
 	let { id }: { id: string } = $props();
 	const ledfx = useLedFx();
 	const server = $derived(ledfx.soundServers.find((each) => each.key === id));
+	/** One that is there says nothing about its server: LedFx connects when it listens. */
+	const isThere = $derived(
+		ledfx.audio.inputs.find((input) => input.id === server?.input)?.available
+	);
 
 	const save = (changes: Settings) => ledfx.api.updateSoundServer(server!, changes);
 	let removing = $state(false);
@@ -25,11 +28,8 @@
 		back={{ to: href({ name: 'audio' }), label: m.page_audio() }}
 		title={server.name}
 		summary={kind?.name}
+		trouble={isThere ? undefined : m.shared_not_there()}
 	>
-		<!-- An input that is there says nothing about its server: LedFx connects when it listens. -->
-		{#if !ledfx.audio.inputs.find(({ id }) => id === server.input)?.available}
-			<StatusText tone="bad" text={m.shared_not_there()} />
-		{/if}
 		<MoreMenu name={server.name} remove={() => (removing = true)} />
 	</PageHeader>
 	<RemoveDialog

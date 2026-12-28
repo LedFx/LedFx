@@ -133,6 +133,7 @@ test('a page that is opened meanwhile sees it, and why it did not go', async ({ 
 	// It failed after LedFx had ended: the old one is back, and knows why.
 	const failure_reason = 'LedFx 99.0.0 couldn’t be installed.';
 	knows({ last_install: { ...LAST, succeeded: false, failure_reason } });
+	await page.getByRole('button', { name: 'Show', exact: true }).click();
 	await expect(box.getByRole('alert')).toHaveText(failure_reason);
 	await box.getByRole('button', { name: 'Close until the next version' }).click();
 	await page.reload();
@@ -145,6 +146,7 @@ test('a page that is opened meanwhile sees it, and why it did not go', async ({ 
 	const later = { ...LAST, started_at, succeeded: false, failure_reason };
 	knows({ status: 'check_failed', latest: null, last_install: later });
 	const alone = page.getByRole('region', { name: 'LedFx couldn’t update itself' });
+	await page.getByRole('button', { name: 'Show', exact: true }).click();
 	await expect(alone.getByRole('alert')).toHaveText(failure_reason);
 	await alone.getByRole('button', { name: 'Close' }).click();
 	await expect(alone).toBeHidden();

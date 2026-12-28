@@ -2,7 +2,7 @@
 	import PageSection from '$lib/components/page-section.svelte';
 	import { m } from '$lib/paraglide/messages.js';
 	import PlusIcon from '@lucide/svelte/icons/plus';
-	import type { SwatchKind } from '$lib/api/types';
+	import type { Swatch, SwatchKind } from '$lib/api/types';
 	import EmptyState from '$lib/components/empty-state.svelte';
 	import NewSwatch from '$lib/components/new-swatch.svelte';
 	import PageHeader from '$lib/components/page-header.svelte';
@@ -11,7 +11,7 @@
 	import { Button } from '$lib/components/ui/button';
 	import { href } from '$lib/router.svelte';
 	import { useLedFx } from '$lib/state/ledfx.svelte';
-	import { byName } from '$lib/text';
+	import { keptOrder } from '$lib/text';
 
 	const ledfx = useLedFx();
 
@@ -43,6 +43,8 @@
 	const of = (kind: SwatchKind, builtin: boolean) =>
 		ledfx.palette[kind].filter((swatch) => swatch.builtin === builtin);
 
+	const inOrder = { colors: keptOrder<Swatch>(), gradients: keptOrder<Swatch>() };
+
 	let making = $state(false);
 	let kindToMake = $state<SwatchKind>('colors');
 	/** The look to begin with. */
@@ -62,7 +64,7 @@
 
 <div class="grid gap-10">
 	{#each KINDS as { kind, yours, make: newLabel, none, about, ledfxs } (kind)}
-		{const own = $derived(of(kind, false).toSorted(byName))}
+		{const own = $derived(inOrder[kind](of(kind, false)))}
 		<PageSection title={yours()}>
 			{#snippet actions()}
 				<Button variant="outline" size="lg" onclick={() => make(kind)}>

@@ -12,6 +12,7 @@
 	import { connection } from '$lib/state/connection.svelte';
 	import { useLedFx } from '$lib/state/ledfx.svelte';
 	import { optionsByName } from '$lib/text';
+	import ByItself from './by-itself.svelte';
 	import ConfirmDialog from './confirm-dialog.svelte';
 	import ErrorText from './error-text.svelte';
 	import LinkList from './link-list.svelte';
@@ -89,18 +90,18 @@
 {/snippet}
 
 <div class="panel">
-	{#if integration && track}
-		<div bind:this={playing} class="grid grid-cols-1 gap-3 border-b p-4 md:px-5">
+	{#if integration}
+		<div bind:this={playing} class="border-b p-4 md:px-5">
 			<WhatPlays />
-			{#if ledfx.audio.state === 'silent' && !track.isPaused}
-				<p class="text-sm text-muted-foreground">
+			<ByItself when={ledfx.audio.state === 'silent' && !!track && !track.isPaused}>
+				<p class="pt-3 text-sm text-muted-foreground">
 					<ParaglideMessage message={m.song_moments_deaf}>
 						{#snippet link({ children })}
 							<a href={href({ name: 'audio' })} class="text-link">{@render children?.()}</a>
 						{/snippet}
 					</ParaglideMessage>
 				</p>
-			{/if}
+			</ByItself>
 		</div>
 	{/if}
 	<ErrorText message={reading.problem} class="p-4" />

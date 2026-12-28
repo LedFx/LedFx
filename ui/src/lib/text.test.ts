@@ -1,6 +1,15 @@
 import { afterEach, expect, test, vi } from 'vitest';
 import type { VirtualId } from './api/types';
-import { byName, firstNames, freeName, isFound, optionsByName, region, whyNot } from './text';
+import {
+	byName,
+	firstNames,
+	freeName,
+	isFound,
+	keptOrder,
+	optionsByName,
+	region,
+	whyNot
+} from './text';
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -61,4 +70,20 @@ test('a list goes by the numbers in its names', () => {
 		'strip 2',
 		'Strip 10'
 	]);
+});
+
+test('what comes later comes last, and what gets another name stays where it is', () => {
+	const inOrder = keptOrder<{ id: string; name: string }>();
+	const [desk, shelf, attic] = [
+		{ id: 'dev_1', name: 'Desk' },
+		{ id: 'dev_2', name: 'Shelf' },
+		{ id: 'dev_3', name: 'Attic' }
+	];
+	const names = (...items: { id: string; name: string }[]) =>
+		inOrder(items).map(({ name }) => name);
+	expect(names(shelf, desk)).toEqual(['Desk', 'Shelf']);
+	expect(names(attic, shelf, desk)).toEqual(['Desk', 'Shelf', 'Attic']);
+	expect(names(attic, shelf, { ...desk, name: 'Table' })).toEqual(['Table', 'Shelf', 'Attic']);
+	expect(names(attic, desk)).toEqual(['Desk', 'Attic']);
+	expect(names(attic, shelf, desk)).toEqual(['Desk', 'Shelf', 'Attic']);
 });
