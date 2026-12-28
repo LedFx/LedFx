@@ -282,6 +282,46 @@ def test_quick_lights_beside_long_draws_have_their_frames(
         assert frames["120"] >= 0.98 * 6 * 120, frames
 
 
+@pytest.mark.parametrize("load", [0.85, 0.92, 0.97])
+def test_quick_lights_keep_their_frames_beside_long_draws_at_a_lower_rate(
+    lights_on: Callable[[int], Lights], load: float
+) -> None:
+    """The long ones at 40 don't go before them, though their turn came earlier."""
+    lights = lights_on(1)
+    cost = load / 40 / 3
+    for number in range(3):
+        lights.add(f"long {number}", 40, cost, give_or_take=0.2 * cost)
+    for fps in (60, 40, 24):
+        lights.add(str(fps), fps, 0.00005)
+    lights.run(10)
+    frames = lights.frames()
+    for name in ("60", "40", "24"):
+        assert frames[name] >= 0.98 * 6 * int(name), frames
+    for number in range(3):
+        assert frames[f"long {number}"] >= 0.98 * 6 * 40, frames
+
+
+@pytest.mark.parametrize("cores", [1, 4])
+@pytest.mark.parametrize("load", [0.92, 0.94, 0.95, 0.96])
+def test_many_at_120_leave_the_slower_ones_their_frames(
+    lights_on: Callable[[int], Lights], cores: int, load: float
+) -> None:
+    """One that waits isn't passed at each beat by all those whose turn came later."""
+    lights = lights_on(cores)
+    cost = load * min(cores, 2) / 120 / 12
+    for number in range(12):
+        lights.add(f"many {number}", 120, cost, give_or_take=0.15 * cost)
+    slower = (60, 40, 30, 24, 20, 15, 12, 10)
+    for fps in slower:
+        lights.add(str(fps), fps, 0.0001)
+    lights.run(10)
+    frames = lights.frames()
+    for fps in slower:
+        assert frames[str(fps)] >= 0.96 * 6 * fps, frames
+    for number in range(12):
+        assert frames[f"many {number}"] >= 0.95 * 6 * 120, frames
+
+
 @pytest.mark.parametrize("load", [1.05, 1.1, 1.2, 1.5])
 def test_too_much_at_different_rates_gets_a_second_thread(
     lights_on: Callable[[int], Lights], caplog: pytest.LogCaptureFixture, load: float

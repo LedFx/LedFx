@@ -667,12 +667,14 @@ class Drawing:
         those that still are from beats before. The caller holds the lock.
 
         While there is time for all, the one goes first whose next turn comes soonest: a
-        light at 24 has time while those at 120 have none. But not up to the last moment:
-        a long draw may be in its way then. With too much to draw it is the one drawn
+        light at 24 has time while those at 120 have none. When that is the same beat for
+        several, a long draw waits for the short ones, which hardly delay it, and then the
+        one goes first whose turn came first: those at 120 have a new one at each beat, and
+        would pass one at 60 again and again. With too much to draw it is the one drawn
         longest ago, so they all get as many frames."""
         number = self._beat.number
         too_much = self._is_too_much(lane)
-        waiting: list[tuple[tuple[int, int, bool, float], _Entry]] = []
+        waiting: list[tuple[tuple[int, bool, int, bool, float], _Entry]] = []
         for entry in self._entries.values():
             goes_by = entry.on_the_beat
             if goes_by is None or entry.lane is not lane.name:
@@ -687,15 +689,17 @@ class Drawing:
                 entry.waits_for_beat = False
                 entry.due_at_number = number
                 entry.due = max(now, entry.soonest(goes_by))
-            next_turn = entry.due_at_number + half_beats
-            if half_beats > 2:
-                next_turn -= 2
-            if too_much:
-                next_turn = half_beats = 0
+            came = entry.due_at_number
+            next_turn = came + half_beats
             # Of those with the same next turn, as the lights of one device have. One that
             # missed its turn doesn't let the others pass again and again.
-            goes_last = goes_by.goes_last and entry.due_at_number == number
-            waiting.append(((next_turn, half_beats, goes_last, entry.began), entry))
+            goes_last = goes_by.goes_last and came == number
+            waits = goes_last or entry.average >= WORTH_MOVING_S
+            if too_much:
+                next_turn = came = 0
+                waits = False
+            order = (next_turn, waits, came, goes_last, entry.began)
+            waiting.append((order, entry))
         # One that was just drawn is due a little later. A long draw would go before it
         # even then, had it the place of its time only.
         not_yet = [] if too_much else [e.due for _, e in waiting if e.due > now]

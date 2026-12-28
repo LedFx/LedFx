@@ -235,8 +235,9 @@ and with many lights that costs more than the drawing.
 - **What a light misses is left out.** It has one next frame, which shows the newest block.
   Two frames of a light are at least half of its time apart.
 - **The light whose next turn comes soonest is drawn first.** Many are due at the same
-  moment. One with 24 frames a second has time then, while those with 120 have none. It
-  comes forward one beat before its last chance, as a long draw may be in its way then.
+  moment. One with 24 frames a second has time then, while those with 120 have none.
+  When several have their next turn at the same beat, the short draws go before the long
+  ones, and then the one whose turn came first (`Drawing._line_up`).
 - **With too much to draw, the frames halfway between two beats go to the lights in
   turns.** The one drawn longest ago is first then, so all get as many. It is too much when
   the lights ask for more time than their threads have, had each all its frames
