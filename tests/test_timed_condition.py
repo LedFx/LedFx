@@ -105,6 +105,33 @@ def test_it_works_if_windows_refuses_the_wait(handle: str) -> None:
 
 
 @only_windows
+def test_a_wake_isnt_lost_if_windows_refuses_the_wait(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """It comes before the wait without Windows' timer begins."""
+    condition = TimedCondition(threading.RLock())
+
+    class Refuses:
+        def __getattr__(self, name: str) -> object:
+            return getattr(kernel32, name)
+
+        def WaitForMultipleObjects(self, *_: object) -> int:
+            waker = threading.Thread(target=wake)
+            waker.start()
+            waker.join()
+            return 0xFFFFFFFF
+
+    def wake() -> None:
+        with condition:
+            condition.notify()
+
+    kernel32 = vars(timed_condition)["_kernel32"]
+    monkeypatch.setattr(timed_condition, "_kernel32", Refuses())
+    with condition:
+        assert condition.wait(WAIT_S)
+
+
+@only_windows
 def test_its_handles_are_closed() -> None:
     """Also those of a drawing that ran and was stopped."""
 

@@ -154,6 +154,8 @@ class DueSoonerOnTheClock(threading.Condition):
         super().__init__(lock)  # type: ignore[arg-type]
         self._clock = clock
         self._waiting: list[tuple[threading.Thread, list[float]]] = []
+        self._inside = 0
+        self.most_at_once = 0
 
     @override
     def wait(self, timeout: float | None = None) -> bool:
@@ -161,11 +163,14 @@ class DueSoonerOnTheClock(threading.Condition):
         woken: list[float] = []
         waits = threading.current_thread(), woken
         self._waiting.append(waits)
+        self._inside += 1
+        self.most_at_once = max(self.most_at_once, self._inside)
         self.release()
         try:
             self._clock.wait(timeout, woken)
         finally:
             self.acquire()
+            self._inside -= 1  # one that is woken is still in it until now
         if woken:
             return True
         self._waiting.remove(waits)
@@ -1398,6 +1403,26 @@ def test_the_threads_end_though_the_next_draw_is_far_off(real: Drawing) -> None:
     log.wait_for(lambda: len(log.drawn) == 1)
     assert real.remove(light, WAIT_S)
     wait_for_the_threads_to_end(real)
+
+
+def test_a_thread_ends_with_its_last_light_while_another_draws_on(
+    real: Drawing,
+) -> None:
+    log = Log(lambda: 0.0)
+    hang = Hang(log, "hangs")
+    hangs, light = Drawn("hangs", hang.draw), scripted(log, "light", [60.0])
+    real.add(hangs)
+    assert hang.hangs.wait(WAIT_S)
+    real.add(light)
+    log.wait_for(lambda: len(log.times("light")) == 1)
+    assert real.remove(light, WAIT_S)
+    try:
+        ends = time.monotonic() + WAIT_S / 5  # before the hang ends by itself
+        while real.thread_count() > 1 and time.monotonic() < ends:
+            time.sleep(0.001)
+        assert real.thread_count() == 1  # the one that hangs
+    finally:
+        hang.let_go.set()
 
 
 def test_the_threads_end_with_the_last_draw(real: Drawing) -> None:

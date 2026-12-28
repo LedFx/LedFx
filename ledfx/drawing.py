@@ -358,8 +358,8 @@ class Drawing:
                 elif entry.drawing_on is not threading.current_thread():
                     running.append(entry)
                 # Else drawn takes itself off while it draws: it ends with this draw.
-            if not self._entries:
-                self._wake_all()
+            # One that waited for one of these looks again: nothing may be left for it.
+            self._wake_all()
             # Worked out again whenever a draw ends: one that hangs doesn't keep the
             # caller waiting for as long as another one, which had just begun, could.
             while running:
@@ -447,7 +447,9 @@ class Drawing:
         heapq.heappush(lane.heap, (entry.due, next(self._order), entry.pushed, entry))
         if not lane.threads:
             self._start_thread(lane)
-        elif lane.sleeper is not None and entry.due < lane.sleeps_until:
+        elif lane.sleeper is None:
+            lane.work.notify()
+        elif entry.due < lane.sleeps_until:
             lane.due_sooner.notify()
         if self._watch is None:
             watch = threading.Thread(
@@ -565,7 +567,9 @@ class Drawing:
                     return
                 now = self._clock()
                 wait = entry.due - now
-                if wait > 0 and lane.sleeper and lane.sleeps_until <= entry.due:
+                # Only one waits for the time, also if this is due before that: whoever
+                # put it on the list has woken it.
+                if wait > 0 and lane.sleeper:
                     lane.work.wait()
                     continue
                 if wait > 0:

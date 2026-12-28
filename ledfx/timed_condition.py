@@ -34,7 +34,8 @@ if sys.platform == "win32":
     _kernel32.CloseHandle.argtypes = (wintypes.HANDLE,)
 
     class TimedCondition(threading.Condition):
-        """For one thread that waits, and holds the lock once.
+        """For one thread that waits, and holds the lock once: of two, the event and the
+        timer would let only one go on, and the other might wait forever.
 
         A Condition ends at a tick of Windows' clock, up to 15.6 ms late. This one waits
         for a timer that is good to less than 1 ms and for an event, whichever comes
@@ -46,6 +47,7 @@ if sys.platform == "win32":
             self._timer = _kernel32.CreateWaitableTimerExW(
                 None, None, _HIGH_RESOLUTION, _ALL_ACCESS
             )
+            self._was_told = False  # since the last wait began
             # Of the kind that is unset again by the wait that it ended.
             self._event = _kernel32.CreateEventW(None, False, False, None)
             for handle in (self._timer, self._event):
@@ -61,6 +63,7 @@ if sys.platform == "win32":
             # Nothing is lost between the caller's look and the wait: whoever
             # notifies holds the lock.
             _kernel32.ResetEvent(self._event)
+            self._was_told = False
             both = (wintypes.HANDLE * 2)(self._event, self._timer)
             self.release()
             try:
@@ -68,7 +71,7 @@ if sys.platform == "win32":
             finally:
                 self.acquire()
             if ended_by == _FAILED:
-                return super().wait(timeout)
+                return self._was_told or super().wait(timeout)
             return ended_by == _EVENT_ENDED_IT
 
         def _set_timer(self, seconds: float) -> bool:
@@ -86,6 +89,7 @@ if sys.platform == "win32":
         @override
         def notify(self, n: int = 1) -> None:
             super().notify(n)
+            self._was_told = True
             if self._event:
                 _kernel32.SetEvent(self._event)
 
