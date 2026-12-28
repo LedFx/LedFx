@@ -1864,8 +1864,11 @@ async def test_a_waiting_song_goes_on_and_keeps_its_cover(
 
 
 async def test_a_waiting_song_that_is_told_again_keeps_its_streamed_cover(
-    provider: SendspinNowPlayingProvider, ledfx: _DummyLedFx
+    provider: SendspinNowPlayingProvider,
+    ledfx: _DummyLedFx,
+    url_downloads: _UrlDownloads,
 ) -> None:
+    url_downloads.hold()
     service = ledfx.now_playing
     _tells_paused(provider, "First", _A)
     provider.on_artwork(0, encoded("PNG"))
