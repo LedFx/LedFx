@@ -440,7 +440,7 @@ def _run(core: MagicMock, version: Version, light: str = "matrix") -> BuiltEffec
     return effect
 
 
-def _frame(core: MagicMock, light: str = "matrix") -> NDArray[np.floating]:
+def _frame(core: MagicMock, light: str = "matrix") -> NDArray[np.number]:
     virtual: Virtual = core.virtuals.get_or_raise(VirtualId(light))
     with virtual.lock:
         frame = virtual.assemble_frame()
@@ -448,7 +448,7 @@ def _frame(core: MagicMock, light: str = "matrix") -> NDArray[np.floating]:
     return frame
 
 
-async def _until_lit(core: MagicMock, light: str = "matrix") -> NDArray[np.floating]:
+async def _until_lit(core: MagicMock, light: str = "matrix") -> NDArray[np.number]:
     async with asyncio.timeout(5):
         while not (frame := _frame(core, light)).any():
             await asyncio.sleep(0.005)

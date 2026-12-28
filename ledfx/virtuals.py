@@ -16,7 +16,7 @@ from contextvars import copy_context
 from dataclasses import dataclass, fields, replace
 from enum import StrEnum
 from functools import cached_property, partial
-from typing import TYPE_CHECKING, Literal, Protocol
+from typing import TYPE_CHECKING, Literal, Protocol, cast
 
 import numpy as np
 from numpy.typing import NDArray
@@ -103,6 +103,7 @@ from ledfx.events import (
 )
 from ledfx.frame_layers import (
     ColorOverride,
+    FinishedFrame,
     FrameLayers,
     GradientOverride,
     LedLayers,
@@ -166,6 +167,15 @@ LOCK_RETRY_S = 0.001
 MADE_UP_AT_MOST_S = 0.001
 # How long after its time the last frame of a transition may come.
 LAST_FRAME_WITHIN_S = 0.25
+
+# A light that another one shows (its assembled_frame or undimmed_frame) goes on making
+# frames with fractions for this long: a dimmed one in whole numbers has lost some of the
+# colors that it had before.
+READ_WITHIN_S = 1.0
+
+# From this many LEDs on, a frame that nothing lies over is made ready for them in one go
+# (_finished_frame). For fewer, asking whether it may be costs more than it saves.
+FINISHED_FROM_LEDS = 4096
 
 # From this many frames in a row that raised on, a light is black (it would
 # otherwise hold its last frame), until a frame works again.
@@ -451,9 +461,11 @@ class Virtual:
     _shown_frame: NDArray[np.floating] | None = None
     # assembled_frame, and the main brightness that is in it. One pair, as a Blender may
     # read it on another thread. Not there before the first frame.
-    _assembled: tuple[NDArray[np.floating] | None, float]
+    _assembled: tuple[NDArray[np.number] | None, float]
     # The main brightness that is in the frame that is drawn now.
     _dimmed_by: float = 1.0
+    # When something else last read a frame of it (time.perf_counter).
+    _read_at = float("-inf")
 
     def _checked_frequency_range(self, config: VirtualConfig) -> VirtualConfig:
         """Set frequency_range from config, repaired (see repaired_frequency);
@@ -604,6 +616,7 @@ class Virtual:
             "pixel_count",
             "refresh_rate",
             "_devices",
+            "_takes_finished_frames",
             "_segments_by_device",
             "effective_pixel_count",
             "group_size",
@@ -1191,10 +1204,9 @@ class Virtual:
         self.black_is_due = False
         with self.lock:  # as the drawing thread draws its frames
             # Not whole numbers: a flash is blended into it.
-            self.assembled_frame = np.full(
-                (self.effective_pixel_count, 3), color, dtype=float
-            )
-            self.flush(self.assembled_frame)
+            frame = np.full((self.effective_pixel_count, 3), color, dtype=float)
+            self.assembled_frame = frame
+            self.flush(frame)
             self._fire_update_event()
 
     _GRADIENT_LUT_SIZE = 1024
@@ -1405,8 +1417,8 @@ class Virtual:
         if frame is None:
             return None
         if not self.runs and self._ledfx.config.flush_on_deactivate:
-            return np.zeros_like(frame)  # its lights went dark when it stopped
-        return frame.copy()
+            return np.zeros(frame.shape)  # its lights went dark when it stopped
+        return frame.astype(np.float64)
 
     def shown_part(self, name: str) -> tuple[NDArray[np.uint8], int] | None:
         """What a part of the effect showed last, for a preview that starts: its pixels
@@ -1428,7 +1440,7 @@ class Virtual:
 
     def _fire_update_event(self, frame=None):
         if frame is None:
-            frame = self.assembled_frame
+            frame = self._assembled[0]
 
         physical = self._effective_to_physical_pixels(frame)
         self._shown_frame = physical
@@ -1444,7 +1456,7 @@ class Virtual:
                 )
         if self._ledfx.events.has_listeners(Event.VIRTUAL_UPDATE):
             self._ledfx.events.fire_event(
-                VirtualUpdateEvent(self.id, physical, rows=self.rows)
+                VirtualUpdateEvent(self.id, _with_fractions(physical), rows=self.rows)
             )
 
     def set_calibration(
@@ -1796,7 +1808,7 @@ class Virtual:
             _LOGGER.warning("Virtual %s: its effect draws again", self.log_name)
         self._failed_frames = 0
 
-    def _next_pixels(self) -> NDArray[np.floating] | None:
+    def _next_pixels(self) -> NDArray[np.floating] | FinishedFrame | None:
         """A draft that can't be drawn gives way to the effect in the same frame."""
         draft = self._draft
         if draft is not None and draft.is_active:
@@ -1812,9 +1824,33 @@ class Virtual:
         effect._render()
         if self._active_effect is not effect:
             return None  # it hung, and another one took its place
-        return effect.get_pixels()
+        return self._finished_frame(effect) or effect.get_pixels()
 
-    def _draw_effect(self) -> NDArray[np.floating] | None:
+    def _finished_frame(self, effect: Effect | DummyEffect) -> FinishedFrame | None:
+        """What effect drew, made ready for the LEDs in one go. None if something lies
+        over it, or somebody needs its fractions: then get_pixels gives it, and
+        assemble_frame lays the layers over it. The caller holds self.lock."""
+        if not self._takes_finished_frames or not isinstance(effect, Effect):
+            return None
+        if time.perf_counter() - self._read_at < READ_WITHIN_S:
+            return None
+        layers = self._layers_over_the_effect()
+        if not layers.only_dim or not self._layers_over_the_frame().is_empty:
+            return None
+        pixels = effect.finished_frame(layers.brightness * layers.main_brightness)
+        return None if pixels is None else FinishedFrame(pixels, layers.dimmed_by)
+
+    @cached_property
+    def _takes_finished_frames(self) -> bool:
+        """Whether it is worth it, and the pixels go to its devices one to one, in whole
+        numbers."""
+        return (
+            self.effective_pixel_count >= FINISHED_FROM_LEDS
+            and self._config.mapping == "span"
+            and all(device.TAKES_WHOLE_NUMBERS for device in self._devices)
+        )
+
+    def _draw_effect(self) -> NDArray[np.floating] | FinishedFrame | None:
         """The next pixels of the draft or the active effect, which the frame
         starts from, and how long they took. The caller holds self.lock."""
         began = time.perf_counter()
@@ -1856,16 +1892,20 @@ class Virtual:
         transition.is_drawn = True
         call_on_loop(self._ledfx.loop, self._transition_is_over, transition)
 
-    def assemble_frame(self):
+    def assemble_frame(self) -> NDArray[np.number] | None:
         """
         Assembles the frame to be flushed.
         """
         lock = self.lock  # another one once this frame hangs, and is left behind
-        frame = self._draw_effect()
-        if frame is None:
+        drawn = self._draw_effect()
+        if drawn is None:
             return None
+        if isinstance(drawn, FinishedFrame):
+            if self.lock is lock:
+                self._dimmed_by = drawn.dimmed_by
+            return drawn.pixels
         layers = self._layers_over_the_effect()
-        frame = layers.moved(frame)
+        frame = layers.moved(drawn)
         if layers.transition is not None and not self._mix_in_leaving(
             layers.transition, frame, layers
         ):
@@ -1948,10 +1988,12 @@ class Virtual:
     @property
     def assembled_frame(self) -> NDArray[np.floating] | None:
         """The last frame that was drawn. No such attribute before the first."""
-        return self._assembled[0]
+        frame = self._assembled[0]
+        self._read_at = time.perf_counter()
+        return None if frame is None else _with_fractions(frame)
 
     @assembled_frame.setter
-    def assembled_frame(self, frame: NDArray[np.floating] | None) -> None:
+    def assembled_frame(self, frame: NDArray[np.number] | None) -> None:
         self._assembled = (frame, 1)
 
     @property
@@ -1970,8 +2012,11 @@ class Virtual:
         shows it: that dims it itself. None before the first frame. Safe from any
         thread."""
         frame, brightness = getattr(self, "_assembled", (None, 1))
-        if frame is None or brightness in (0, 1):
-            return frame
+        self._read_at = time.perf_counter()
+        if frame is None:
+            return None
+        if brightness in (0, 1):
+            return _with_fractions(frame)
         # Rounded, or 200 * 0.3 / 0.3 is a little below 200, so 199 as a whole number.
         # No more than 255: a flash comes into the frame after the main brightness.
         return np.minimum(np.round(frame / brightness, 6), 255)
@@ -2069,7 +2114,7 @@ class Virtual:
         Flushes the provided data to the devices.
         """
         if pixels is None:
-            pixels = self.assembled_frame
+            pixels = self._assembled[0]
         if pixels is None:  # no frame yet
             return
 
@@ -2168,7 +2213,7 @@ class Virtual:
                         data.append((layers.dimmed(seg), device_start, device_end))
                 self._send_to_device(device, data)
 
-    def _flush_at_once(self, pixels: NDArray[np.floating], layers: LedLayers) -> None:
+    def _flush_at_once(self, pixels: NDArray[np.number], layers: LedLayers) -> None:
         """
         Flush all pixels of a device at once, through the precompiled device
         remap: the same pixels as _flush_by_segment, quicker with many short
@@ -6226,6 +6271,13 @@ class VirtualManager:
                 if device.id in active_devices
             ],
         )
+
+
+def _with_fractions(frame: NDArray[np.number]) -> NDArray[np.floating]:
+    """frame, to be read by whoever may want what is between two whole numbers."""
+    if frame.dtype == np.uint8:
+        return frame.astype(np.float64)
+    return cast("NDArray[np.floating]", frame)
 
 
 def _has_pixels(virtual: Virtual) -> bool:

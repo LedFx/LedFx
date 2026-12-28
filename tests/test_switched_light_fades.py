@@ -21,6 +21,7 @@ from ledfx.drawing import Drawing
 from ledfx.effect_transition import Switching
 from ledfx.effects.temporal import TemporalEffect
 from ledfx.events import LedFxShutdownEvent, VirtualPauseEvent
+from ledfx.frame_layers import FinishedFrame
 from ledfx.scenes import SceneManager
 from ledfx.virtuals import Virtual, VirtualChanges
 from tests.test_utilities.device_context import context_of_core
@@ -409,7 +410,7 @@ def test_a_frame_that_is_being_drawn_when_nothing_shows_any_more_is_dark(
     room.levels()
     draw_effect = strip._draw_effect
 
-    def draw_meanwhile() -> NDArray[np.floating] | None:
+    def draw_meanwhile() -> NDArray[np.floating] | FinishedFrame | None:
         turn_lights_off(room, True)
         turn_lights_off(room, False)
         return draw_effect()
@@ -557,7 +558,7 @@ def test_a_frame_that_is_being_drawn_does_not_flash(
     is_drawing, go_on = threading.Event(), threading.Event()
     draw_effect = strip._draw_effect
 
-    def wait_and_draw() -> NDArray[np.floating] | None:
+    def wait_and_draw() -> NDArray[np.floating] | FinishedFrame | None:
         is_drawing.set()
         go_on.wait(5)
         return draw_effect()

@@ -310,6 +310,16 @@ class OutputFilters:
             blur(pixels, kernel)
         return pixels
 
+    def finish(self, picture: NDArray[np.float32], dimmed: float) -> NDArray[np.uint8]:
+        """What apply makes of picture, no brighter than an LED can be, times dimmed (0
+        to 1), in whole numbers. For a picture in float32, which is twice as fast to
+        work with: the result is at most 1 away from the same steps in float64."""
+        frame = self.apply(picture)
+        np.clip(frame, 0, 255, out=frame)
+        if dimmed != 1:
+            np.multiply(frame, np.float32(dimmed), out=frame)
+        return frame.astype(np.uint8)
+
 
 # Weak: a saved effect gets a new model with each change.
 _DEFAULT_SETTINGS: WeakKeyDictionary[type[PluginConfig], Mapping[str, object]] = (
@@ -616,11 +626,34 @@ class Effect(BaseRegistry):
         Returns:
             numpy.ndarray: The modified pixel array.
         """
+        taken = self._take_picture()
+        pixels = None if taken is None else taken[1].apply(taken[0])
+        self._picture_is_taken()
+        return pixels
+
+    def finished_frame(self, dimmed: float) -> NDArray[np.uint8] | None:
+        """What get_pixels gives, made ready for the LEDs in one go: see
+        OutputFilters.finish. Nobody changes it any more: it is read-only. None if
+        get_pixels has to be asked, as an effect of an extension has its own."""
+        if type(self).get_pixels is not Effect.get_pixels:
+            return None
+        taken = self._take_picture(np.float32)
+        if taken is None:
+            return None
+        frame = taken[1].finish(taken[0], dimmed)
+        frame.flags.writeable = False
+        self._picture_is_taken()
+        return frame
+
+    def _take_picture(
+        self, dtype: type[np.float32] | None = None
+    ) -> tuple[NDArray[np.floating], OutputFilters] | None:
+        """A copy of what it drew, in this type if one is given, and what is still to be
+        done to it. A config change after that is for the next frame. The rest runs
+        without the lock, so that the audio thread need not wait for it."""
         with self.lock:
             if not hasattr(self, "pixels") or self.pixels is None:
                 return None
-            pixels = np.copy(self.pixels)
-            # Taken with the copy: a config change after it is for the next frame.
             filters = OutputFilters(
                 flip=self.flip,
                 mirror=self.mirror,
@@ -630,8 +663,10 @@ class Effect(BaseRegistry):
                 brightness=self.brightness,
                 blur=self.config.blur,
             )
-        # Outside the lock, so that the audio thread need not wait for it.
-        return filters.apply(pixels)
+            return np.array(self.pixels, dtype), filters
+
+    def _picture_is_taken(self) -> None:
+        """Called once for each frame, when nobody reads pixels any more."""
 
     @property
     def is_active(self):

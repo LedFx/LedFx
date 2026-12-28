@@ -223,6 +223,7 @@ class NativePacketDevice(NetworkedDevice[ConnectionlessOutput[NativeSenderT]]):
 
     # A UDP send never waits.
     SENDS_CAN_WAIT = False
+    TAKES_WHOLE_NUMBERS = True
 
     @property
     @override

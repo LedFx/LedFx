@@ -22,6 +22,7 @@ from typing import (
     Generic,
     TypeVar,
     TypeVarTuple,
+    cast,
     final,
 )
 
@@ -187,7 +188,7 @@ class MatrixShape:
 # (pixels, first device pixel, last device pixel) for a run of pixels, or
 # (pixels, device pixel indices) for a scatter (complex segments).
 SegmentPixels = (
-    tuple[NDArray[np.float64], int, int] | tuple[NDArray[np.float64], NDArray[np.intp]]
+    tuple[NDArray[np.number], int, int] | tuple[NDArray[np.number], NDArray[np.intp]]
 )
 
 
@@ -358,6 +359,9 @@ class Device(BaseRegistry, Generic[OutputT]):
     # without waiting for it. A UDP send never waits. Every device class
     # says which it is (tests/test_frame_sender.py checks).
     SENDS_CAN_WAIT: ClassVar[bool] = False
+    # Whether it sends whole numbers from 0 to 255, so that a frame of them can be sent
+    # as it is. Not for one that shows what is between two of them.
+    TAKES_WHOLE_NUMBERS: ClassVar[bool] = False
     # Seconds until take_back tries again, while a send holds device_lock.
     TAKE_BACK_AGAIN_S: ClassVar[float] = 0.02
     # Seconds between two log lines about sends that fail with a bug.
@@ -375,9 +379,11 @@ class Device(BaseRegistry, Generic[OutputT]):
             None,
             None,
         )
-        self._pixels = None
-        # Held while a light writes its pixels in there, and while they are copied to
-        # be sent: another thread may draw another light of this device. A leaf.
+        # What the virtuals drew last. A finished frame is kept as it came, read-only:
+        # whoever writes in there asks _own_pixels.
+        self._pixels: NDArray[np.float64] | NDArray[np.uint8] | None = None
+        # Held while _pixels changes, and while it is copied to be sent: another
+        # thread may draw another light of this device. A leaf.
         self._pixels_lock = threading.Lock()
         # Sent in place of _pixels while a test pattern shows (DevicePatterns).
         self._pattern: NDArray[np.float64] | None = None
@@ -528,8 +534,9 @@ class Device(BaseRegistry, Generic[OutputT]):
             self._supervisor.config_changed()
         # The pixel buffer is sized on activate; resize a live one here so
         # segment writes and clears match the new pixel count.
-        if self._pixels is not None and len(self._pixels) != self.pixel_count:
-            self._pixels = np.zeros((self.pixel_count, 3))
+        with self._pixels_lock:
+            if self._pixels is not None and len(self._pixels) != self.pixel_count:
+                self._pixels = np.zeros((self.pixel_count, 3))
 
     @contextmanager
     def _config_update_context(
@@ -611,41 +618,17 @@ class Device(BaseRegistry, Generic[OutputT]):
         senders convert the frame in place), when copy_sent_frame is set
         and this call sent a frame; otherwise None. The virtual publishes
         that copy (DeviceFrames.publish)."""
-        # Read once: a deactivate on another thread may drop the buffer
-        # after the check.
-        frame_buffer = self._pixels
-        if not self.is_active() or frame_buffer is None:
+        if not self.is_active() or self._pixels is None:
             _LOGGER.warning("Cannot update pixels of inactive device %s", self.name)
             return None
 
         # update each segment from this virtual, and nobody sends a part of them
         with self._pixels_lock:
-            for item in data:
-                if len(item) == 2:
-                    # New scatter mode: (pixels, dst_indices)
-                    pixels, dst_indices = item
-                    if pixels.shape[0] != 0:
-                        try:
-                            frame_buffer[dst_indices] = pixels
-                        except (IndexError, ValueError, TypeError) as e:
-                            _LOGGER.warning(
-                                "Device %s: scatter assignment failed - "
-                                "dst_indices shape: %s, "
-                                "pixels shape: %s, error: %s",
-                                self.name,
-                                np.shape(dst_indices),
-                                pixels.shape,
-                                e,
-                            )
-                else:
-                    # Legacy range mode: (pixels, start, end)
-                    pixels, start, end = item
-                    # protect against an empty race condition
-                    if pixels.shape[0] != 0 and (
-                        np.shape(pixels) == (3,)
-                        or np.shape(frame_buffer[start : end + 1]) == np.shape(pixels)
-                    ):
-                        frame_buffer[start : end + 1] = pixels
+            finished = self._finished_frame_in(data)
+            if finished is not None:
+                self._pixels = finished
+            else:
+                self._write(data)
 
         # Only the priority virtual should flush to prevent multiple virtuals
         # from fighting over the device buffer
@@ -662,7 +645,7 @@ class Device(BaseRegistry, Generic[OutputT]):
                 frame = self._frame_to_send()
                 if frame is None:  # deactivated by another thread meanwhile
                     return None
-                sent_frame = frame.copy() if copy_sent_frame else None
+                sent_frame = frame.astype(np.float64) if copy_sent_frame else None
                 self._flush_assembled(frame, is_pattern=pattern_in_frame)
                 self._blackouts_sent = blackouts_in_frame
                 return sent_frame
@@ -672,7 +655,65 @@ class Device(BaseRegistry, Generic[OutputT]):
             )
         return None
 
-    def _frame_to_send(self) -> NDArray[np.float64] | None:
+    def _finished_frame_in(
+        self, data: Sequence[SegmentPixels]
+    ) -> NDArray[np.uint8] | None:
+        """The frame in data, if all of the device shows it: from its only light, in
+        whole numbers, and read-only, so that nobody changes it any more. The caller
+        holds _pixels_lock."""
+        lights, _ = self._priority_choice
+        if self._pixels is None or lights is None or len(lights) > 1:
+            return None
+        if len(data) != 1 or len(data[0]) != 3:
+            return None
+        pixels = data[0][0]
+        if pixels.dtype != np.uint8 or pixels.flags.writeable:
+            return None
+        if pixels.shape != self._pixels.shape:
+            return None
+        return cast("NDArray[np.uint8]", pixels)
+
+    def _own_pixels(self) -> NDArray[np.float64] | None:
+        """_pixels to write into. The caller holds _pixels_lock."""
+        pixels = self._pixels
+        if pixels is None or pixels.flags.writeable:
+            return cast("NDArray[np.float64] | None", pixels)
+        self._pixels = own = pixels.astype(np.float64)
+        return own
+
+    def _write(self, data: Sequence[SegmentPixels]) -> None:
+        """Write a virtual's segments into the frame. The caller holds _pixels_lock."""
+        frame_buffer = self._own_pixels()
+        if frame_buffer is None:  # deactivated by another thread meanwhile
+            return
+        for item in data:
+            if len(item) == 2:
+                # New scatter mode: (pixels, dst_indices)
+                pixels, dst_indices = item
+                if pixels.shape[0] != 0:
+                    try:
+                        frame_buffer[dst_indices] = pixels
+                    except (IndexError, ValueError, TypeError) as e:
+                        _LOGGER.warning(
+                            "Device %s: scatter assignment failed - "
+                            "dst_indices shape: %s, "
+                            "pixels shape: %s, error: %s",
+                            self.name,
+                            np.shape(dst_indices),
+                            pixels.shape,
+                            e,
+                        )
+            else:
+                # Legacy range mode: (pixels, start, end)
+                pixels, start, end = item
+                # protect against an empty race condition
+                if pixels.shape[0] != 0 and (
+                    np.shape(pixels) == (3,)
+                    or np.shape(frame_buffer[start : end + 1]) == np.shape(pixels)
+                ):
+                    frame_buffer[start : end + 1] = pixels
+
+    def _frame_to_send(self) -> NDArray[np.number] | None:
         """The assembled frame, which no other light of this device changes while it
         is sent. None while no output is wanted."""
         registered, _ = self._priority_choice
@@ -683,7 +724,7 @@ class Device(BaseRegistry, Generic[OutputT]):
             frame = self.assemble_frame()
             return None if frame is None else frame.copy()
 
-    def _flush_assembled(self, frame: NDArray[np.float64], *, is_pattern: bool) -> None:
+    def _flush_assembled(self, frame: NDArray[np.number], *, is_pattern: bool) -> None:
         """Send frame, or black in its place while the light shows black. A test
         pattern always shows. A light that is let go gets nothing else, though it
         may be open for one."""
@@ -753,7 +794,7 @@ class Device(BaseRegistry, Generic[OutputT]):
         """A copy of what the device shows now, for a preview that starts. None
         while no output is wanted."""
         frame = self.assemble_frame()
-        return None if frame is None else frame.copy()
+        return None if frame is None else frame.astype(np.float64)
 
     @property
     def shows_pattern(self) -> bool:
@@ -820,7 +861,8 @@ class Device(BaseRegistry, Generic[OutputT]):
         # both change under device_lock, so a deactivate on another thread
         # cannot come between them. want only queues work on the loop.
         with self.device_lock:
-            self._pixels = np.zeros((self.pixel_count, 3))
+            with self._pixels_lock:
+                self._pixels = np.zeros((self.pixel_count, 3))
             if self._is_let_go:
                 self._used_while_let_go = True
             else:
@@ -849,7 +891,8 @@ class Device(BaseRegistry, Generic[OutputT]):
         with self.device_lock:
             self._used_while_let_go = False
             self._supervisor.unwant()
-            self._pixels = None
+            with self._pixels_lock:
+                self._pixels = None
             self._finish_frame_sender()
 
     @property
@@ -1362,23 +1405,29 @@ class Device(BaseRegistry, Generic[OutputT]):
 
     def turn_pixels_black_of(self, virtual_id: str) -> None:
         """They stay its own. The next frame shows it."""
-        pixels = self._pixels
-        if pixels is None:
-            return
-        for owner_id, start, end in self._segments:
-            if owner_id == virtual_id:
-                pixels[start : end + 1] = 0
+        with self._pixels_lock:
+            pixels = self._own_pixels()
+            if pixels is None:
+                return
+            for owner_id, start, end in self._segments:
+                if owner_id == virtual_id:
+                    pixels[start : end + 1] = 0
 
     def turn_unused_pixels_black(self) -> None:
         """With flush_on_deactivate, turn the pixels black that no virtual has.
         The next frame shows it, or flush_cleared_frame when none follows."""
-        pixels = self._pixels
-        if pixels is None or not self._context.settings.flush_on_deactivate:
+        if not self._context.settings.flush_on_deactivate:
             return
-        is_unused = np.ones(len(pixels), dtype=bool)
-        for _virtual_id, start, end in self._segments:
-            is_unused[start : end + 1] = False
-        if pixels[is_unused].any():
+        with self._pixels_lock:
+            if self._pixels is None:
+                return
+            is_unused = np.ones(len(self._pixels), dtype=bool)
+            for _virtual_id, start, end in self._segments:
+                is_unused[start : end + 1] = False
+            if not self._pixels[is_unused].any():
+                return
+            pixels = self._own_pixels()
+            assert pixels is not None
             pixels[is_unused] = 0
             # Counted after the zero fill, so a frame that reads this count
             # already holds the black pixels.
@@ -1430,10 +1479,12 @@ class Device(BaseRegistry, Generic[OutputT]):
         self._send_pixels(on_error=logging.DEBUG)
 
     def _turn_pixels_black(self) -> None:
-        if self._pixels is not None:
-            self._pixels[:] = 0
+        with self._pixels_lock:
+            pixels = self._own_pixels()
+            if pixels is not None:
+                pixels[:] = 0
 
-    def _send_pixels(self, *, on_error: int) -> NDArray[np.float64] | None:
+    def _send_pixels(self, *, on_error: int) -> NDArray[np.number] | None:
         """Send the pixels as they are, or the test pattern in their place, and
         return the frame. None for a device in no use, or after an error: that is
         logged at the level on_error, and costs no other device its frame. Waits

@@ -24,6 +24,7 @@ class OSCServerDevice(NativePacketDevice[PacedOutput[OSCSender]]):
 
     NAME = "OSC"
     SUMMARY = "Programs and stage gear that take colors as OSC messages."
+    TAKES_WHOLE_NUMBERS = False  # it sends each color as a fraction of 1
 
     class Config(NetworkedDevice.Config):
         port: Annotated[

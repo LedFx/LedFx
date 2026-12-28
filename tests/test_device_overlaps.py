@@ -164,7 +164,7 @@ def test_a_frame_that_is_sent_keeps_the_pixels_of_the_others(
 
     take_frame = device._frame_to_send
 
-    def forget_and_take_frame() -> NDArray[np.float64] | None:
+    def forget_and_take_frame() -> NDArray[np.number] | None:
         device.invalidate_cached_props()
         return take_frame()
 
@@ -208,7 +208,7 @@ def test_all_segments_of_a_light_are_in_a_frame_or_none(ledfx: MagicMock) -> Non
     start(ledfx, "right")
     device = kitchen(ledfx)
     assert device.priority_virtual is not None  # it has noted that there are two
-    taken: list[NDArray[np.float64] | None] = []
+    taken: list[NDArray[np.number] | None] = []
     taker = threading.Thread(target=lambda: taken.append(device._frame_to_send()))
     blue = np.full((5, 3), (0, 0, 255.0))
 
