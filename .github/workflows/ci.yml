@@ -5,7 +5,7 @@ on:
     # The default ones, and ready_for_review, with which the release PR's run
     # starts (see plan).
     types: [opened, synchronize, reopened, ready_for_review]
-  merge_group: # an entry of main's merge queue (see plan)
+  merge_group: # an entry of a merge queue, main's or a release branch's (see plan)
   push:
     branches:
       - main
@@ -50,6 +50,10 @@ jobs:
   # the queue's jobs first. The rest runs once a night (schedule), if main has
   # changed since a run that had it all. When the nightly run fails,
   # runner-retry.yml opens an issue.
+  #
+  # A PR to a release branch, release/*, runs what one to main does. That branch has a
+  # merge queue of its own, no nightly run and no edge: before a release, the tag's run
+  # or a manual one has everything.
   #
   # A PR runs the macOS jobs only when it changes something macOS-specific
   # (see the case below) or a dependency with a macOS wheel, code or build
@@ -212,7 +216,7 @@ jobs:
               meets="$deps"'|^(openapi|ledfx/(api/v2|configuration|effects|integrations))/|^ledfx/(api/client_messages|api/origin_policy|core|derived_changes|effect_transition|events|http_manager|palette|playlists|preset_manager|presets|scenes|temporary_effects|transitions|virtuals)\.py$'
               grep -qE "$meets" <<< "$files" || home_assistant=false
               packaging="$deps"'|^(hiddenimports\.py|[^/]+\.spec|\.dockerignore|ledfx/__main__\.py)$|^(installer|ledfx_docker|loopback)/|^\.github/scripts/check_install\.sh$'
-              if [ -n "$all_files" ] && [[ "$BASE_REF" != release/* ]]; then
+              if [ -n "$all_files" ]; then
                 grep -qE "$packaging" <<< "$all_files" || build=false
                 if ! grep -qE "$deps" <<< "$all_files"; then
                   # 3.14 on Windows, as in the Windows app: 3.11 leaves out the
@@ -236,17 +240,16 @@ jobs:
               else
                 # The scripts that only smoke-windows runs: nothing else tests them.
                 ! grep -qE '^\.github/scripts/(check_(setup|move)\.ps1|check_loopback\.py)$' <<< "$all_files" || windows_checks=true
-                if [ "$BASE_REF" != main ]; then
+                if [[ "$BASE_REF" != main && "$BASE_REF" != release/* ]]; then
                   code=true tests=true platform=true
                 fi
               fi
             fi
 
-            # macOS: see the comment above this job. A maintenance branch's
-            # PRs are release candidates and run it.
+            # macOS: see the comment above this job.
             docker=$build macos=false
             [ "$code" = true ] || docker=false
-            if [[ "$BASE_REF" == release/* || -z "$all_files" ]]; then
+            if [ -z "$all_files" ]; then
               macos=true
             fi
             mac_deps=false

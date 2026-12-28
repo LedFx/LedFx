@@ -7,6 +7,7 @@ import time
 import timeit
 from collections.abc import AsyncIterator, Awaitable, Callable, Mapping
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import MagicMock
 
 import numpy as np
@@ -2250,19 +2251,25 @@ async def test_one_that_gets_too_slow_on_no_light_stops(
 async def _drawn_with_long_frames(
     core: MagicMock, are_long: Callable[[int], bool], monkeypatch: pytest.MonkeyPatch
 ) -> tuple[Draft, list[Grid]]:
-    """A draft that somebody watches, and what its frames are drawn on: number n works
-    for a long time if are_long(n)."""
+    """A draft that somebody watches, and what its frames are drawn on: number n says
+    that it worked for a long time if are_long(n). On a busy computer, frames that really
+    work so long are also too slow for the pace of the effect, and that stops it too."""
     draft = await core.drafts.create(_solid("#ff0000"), duration_s=60, shape=STRIP)
     version, on = draft.effect.running, draft.effect.running.on
     asked: list[Grid] = []
+    worked_s = 0
 
     def works(grid: Grid) -> Program:
+        nonlocal worked_s
         asked.append(grid)
-        until = time.thread_time() + (0.12 if are_long(len(asked)) else 0)
-        while time.thread_time() < until:
-            pass
+        if are_long(len(asked)):
+            worked_s += 1
         return on(grid)
 
+    clock = SimpleNamespace(
+        perf_counter=time.perf_counter, thread_time=lambda: worked_s
+    )
+    monkeypatch.setattr(drafts, "time", clock)
     _draw_with(monkeypatch, version, works)
     _watch(core, draft)
     return draft, asked
