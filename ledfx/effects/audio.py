@@ -3375,11 +3375,9 @@ class AudioReactiveEffect(Effect):
         super()._render()
 
     @override
-    def get_pixels(self) -> np.ndarray | None:
-        pixels = super().get_pixels()
+    def _picture_is_taken(self) -> None:
         # Not sooner: some effects write what they hear into the picture itself.
         self._hear_what_came()
-        return pixels
 
     def audio_data_updated(self, data):
         """
