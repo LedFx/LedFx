@@ -24,6 +24,13 @@
 	const type = $derived(device && ledfx.deviceType(device.type));
 	const hub = $derived(device?.hub ? ledfx.hub(device.hub) : undefined);
 
+	/** What the light says that it can show can be less than what is set. */
+	const rateNote = $derived(
+		device?.frameRate !== undefined && device.frameRate < Number(device.config.refresh_rate)
+			? m.device_frame_rate({ count: device.frameRate })
+			: undefined
+	);
+
 	let removing = $state(false);
 	const save = (changes: Settings) => ledfx.api.updateDevice(id, changes);
 </script>
@@ -77,6 +84,7 @@
 					fields={ledfx.fieldsOf(type)}
 					config={device.config}
 					secrets={device.secrets}
+					notes={{ refresh_rate: rateNote }}
 					{save}
 				/>
 			</PageSection>
