@@ -2,6 +2,7 @@
 
 import copy
 import logging
+import queue
 
 import aubio
 import numpy as np
@@ -119,3 +120,22 @@ def test_a_failure_is_logged_once_until_the_subscriber_works_again(
     subscriber.failing = True
     play(source, 10)
     assert len(errors_in(caplog)) == 2
+
+
+@pytest.mark.parametrize("delay_blocks", [0, 3])
+def test_the_drawing_hears_of_a_block_once_all_have_heard_it(
+    source: AudioAnalysisSource, monkeypatch: pytest.MonkeyPatch, delay_blocks: int
+) -> None:
+    if delay_blocks:
+        source.delay_queue = queue.Queue(maxsize=delay_blocks)
+    happened: list[str] = []
+    monkeypatch.setattr(
+        source._ledfx.drawing, "sound_came", lambda: happened.append("drawing")
+    )
+    source._callbacks = tuple(
+        lambda name=name: happened.append(name) for name in ("a", "b")
+    )
+
+    play(source, 5 + delay_blocks)
+
+    assert happened == ["a", "b", "drawing"] * 5

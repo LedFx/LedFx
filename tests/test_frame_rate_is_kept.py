@@ -1,6 +1,9 @@
 """How often a light is drawn, on a clock that the test moves: it keeps its frame rate
-although each sleep ends a little late, and makes up for no more than that."""
+although each sleep ends a little late, and makes up for no more than that. And when: soon
+after a block of sound, if the thread has time."""
 
+import random
+import threading
 from collections.abc import Callable, Iterator
 from itertools import pairwise
 from types import SimpleNamespace
@@ -80,6 +83,22 @@ class Lights:
             lambda: bool(self.log.drawn) and self.log.drawn[-1][1] >= seconds
         )
         self.core.drawing.stop(WAIT_S)
+
+    def play(self, pauses: Iterator[float]) -> list[float]:
+        """Let blocks of sound come on a thread of their own, with these pauses between
+        them. Returns when they came."""
+        came: list[float] = []
+
+        def sound() -> None:
+            for pause in pauses:
+                self.clock.move(pause)
+                came.append(self.clock())
+                self.core.drawing.sound_came()
+
+        thread = threading.Thread(target=sound, daemon=True)
+        self.clock.begins(thread, 0.0)
+        thread.start()
+        return came
 
     def frames_between(self, name: str, start: float, end: float) -> int:
         return sum(start <= when < end for when in self.log.times(name))
@@ -241,3 +260,97 @@ def test_what_moves_in_steps_can_count_the_frames_by_their_time(
 
     between = pauses(shown[1:])
     assert between == pytest.approx([1 / fps] * len(between), abs=1e-9)
+
+
+# By then a light at 60 is in step with the sound.
+IN_STEP_S = 4.0
+
+
+def even_sound(seconds: float) -> Iterator[float]:
+    return iter([1 / 60] * int(60 * seconds))
+
+
+def uneven_sound(seconds: float) -> Iterator[float]:
+    """Blocks that come at any time, 60 a second."""
+    chance = random.Random(1)
+    return iter([chance.uniform(0, 2 / 60) for _ in range(int(60 * seconds))])
+
+
+def test_lights_show_a_block_soon_after_it_came(lights: Lights) -> None:
+    """Not up to a frame later, by a clock of their own."""
+    names = [f"light {number}" for number in range(5)]
+    for name in names:
+        lights.add(name, lambda: 0.0003, fps=60)
+    came = lights.play(even_sound(6))
+
+    lights.draw_until(5.9)
+
+    for block in (when for when in came if IN_STEP_S < when < 5.8):
+        for name in names:
+            shown = next(when for when in lights.log.times(name) if when >= block)
+            assert shown - block < 0.003
+
+
+@pytest.mark.parametrize("fps", [120, 60, 40, 24])
+def test_a_light_gets_in_step_without_an_uneven_pause(lights: Lights, fps: int) -> None:
+    lights.add("light", lambda: 0.0003, fps)
+    lights.play(even_sound(6))
+
+    lights.draw_until(5.9)
+
+    waited = pauses(lights.log.times("light"))[1:]
+    assert waited == pytest.approx([1 / fps] * len(waited), rel=0.005)
+    assert lights.frames_between("light", 0, 5) == pytest.approx(5 * fps, abs=1)
+
+
+def test_what_moves_in_steps_does_not_notice_that(lights: Lights) -> None:
+    light = lights.add("light", lambda: 0.0, fps=60)
+    shown: list[float] = []
+
+    def takes() -> float:
+        assert light.frame_at is not None
+        shown.append(light.frame_at)
+        return 0.0001
+
+    lights.takes_from("light", takes)
+    lights.play(even_sound(3))
+
+    lights.draw_until(2.9)
+
+    moved = pauses(lights.log.times("light"))[1:]
+    assert max(moved) - min(moved) > 5e-5
+    between = pauses(shown)
+    assert between == pytest.approx([1 / 60] * len(between), abs=1e-9)
+
+
+@pytest.mark.parametrize(
+    ("sound", "count", "takes_ms"),
+    [
+        (even_sound, 20, 0.9),
+        (even_sound, 20, 0.79),
+        (even_sound, 1, 4.5),
+        (uneven_sound, 1, 0.3),
+    ],
+    ids=["too much", "hardly time to spare", "long frames", "uneven sound"],
+)
+def test_lights_keep_to_their_own_clocks(
+    lights: Lights,
+    sound: Callable[[float], Iterator[float]],
+    count: int,
+    takes_ms: float,
+) -> None:
+    """Where getting in step would cost some of them frames, or bring nothing. With
+    hardly any time to spare, the first one moves by next to nothing, and now and then
+    changes places with the next."""
+    names = [f"light {number}" for number in range(count)]
+    for name in names:
+        lights.add(name, lambda: takes_ms / 1000, fps=60)
+    lights.play(sound(20))
+
+    lights.draw_until(19.9)
+
+    settled = [when for when in lights.log.times(names[0]) if when > 15]
+    waited = pauses(settled)
+    expected = max(1 / 60, count * takes_ms / 1000)
+    others = [pause for pause in waited if abs(pause - expected) > 1.2e-5]
+    assert len(others) <= 0.02 * len(waited)

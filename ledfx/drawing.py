@@ -33,6 +33,7 @@ from collections import Counter
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 
+from ledfx.beat import Beat
 from ledfx.timed_condition import TimedCondition
 
 _LOGGER = logging.getLogger(__name__)
@@ -102,6 +103,15 @@ A_SECOND_THREAD_HELPS = (
 # sends, and gets it back this much later while late work computes: with twelve
 # lights and 5 ms, that was 60 ms for one frame of each.
 SWITCH_INTERVAL_S = 0.001
+# Lights are drawn soon after a block of sound, so that they show it early: a frame that
+# is off moves by at most this share of the time between two. Nobody sees that, and a light
+# is there after 125 frames at the latest while the thread has little else to draw...
+MOVES_AT_MOST = 0.004
+# ...and of the time that the thread had nothing to do before this frame. So nothing moves
+# when there is much to draw: there each light takes its turn when it is due, as the
+# others do. Nor does a light of WORTH_MOVING_S: two of those at the same moment would
+# keep both threads from the others.
+MOVES_BY_PAUSE = 0.01
 # How long after a draw that raised it is due again.
 AFTER_AN_ERROR_S = 0.1
 # A lane is behind while it never has longer than this to wait (a light that
@@ -225,6 +235,8 @@ class _Entry:
     # When its draw began, while one runs, and the thread drawing it.
     drawing_since: float | None = None
     drawing_on: threading.Thread | None = None
+    # How long that thread had nothing to do just before.
+    after_pause: float = 0.0
     # When it last became late work, and for how long.
     late_since: float = float("-inf")
     late_for: float = LATE_FOR_S
@@ -309,6 +321,7 @@ class Drawing:
             for name in _LaneName
         }
         self._order = itertools.count()
+        self._beat = Beat()
         self._watch: threading.Thread | None = None
         self._stopped = False
         # What a thread waits for that only lets time pass: it never comes.
@@ -407,6 +420,21 @@ class Drawing:
                 is_late_work=entry.lane is _LaneName.LATE,
                 late_by_s=0.0 if since is None else since - entry.due,
             )
+
+    def sound_came(self) -> None:
+        """All effects have heard a new block of sound. For the sound's thread, which
+        never waits here: neither this nor sooner_by takes the lock."""
+        self._beat.block_came(self._clock())
+
+    def sooner_by(self, drawn: Drawn, due: float, between: float) -> float:
+        """How many seconds before due the next frame of drawn should come, to get closer
+        to the sound; below 0 if after it. between is the time between two of its frames.
+        For its own draw, as standing is."""
+        entry = self._entries.get(drawn)
+        if entry is None or entry.average >= WORTH_MOVING_S:
+            return 0.0
+        most = min(MOVES_AT_MOST * between, MOVES_BY_PAUSE * entry.after_pause)
+        return max(-most, min(most, self._beat.is_off_by(due, between)))
 
     def stop(self, timeout: float) -> bool:
         """Draw nothing from now on: take everything off, and wait, at most
@@ -554,6 +582,7 @@ class Drawing:
 
     def _run(self, lane: _Lane) -> None:
         me = threading.current_thread()
+        free_since = self._clock()
         while True:
             with self._changed:
                 if lane.sleeper is me:
@@ -582,11 +611,12 @@ class Drawing:
                         lane.behind_since = None
                     continue
                 self._take(entry, lane, now)
+                entry.after_pause = now - free_since
             worked_before = self._processor_time()
             due_in = self._draw(entry, now)
             worked = self._processor_time() - worked_before
             with self._changed:
-                ended = self._clock()
+                free_since = ended = self._clock()
                 cost = self._cost_of(ended - now, worked, lane)
                 if me in lane.threads:
                     self._warn_if_behind(lane, now, ended)

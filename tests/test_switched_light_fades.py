@@ -99,6 +99,7 @@ def room(monkeypatch: pytest.MonkeyPatch) -> Iterator[Room]:
     core.loop = loop = FakeLoop()
     core.drawing = MagicMock(spec=Drawing)
     core.drawing.has_run_for.return_value = 0.0
+    core.drawing.sooner_by.return_value = 0.0
     core.drawing.remove_all.return_value = list[object]()
     clock = SimpleNamespace(monotonic=loop.time, perf_counter=loop.time)
     monkeypatch.setattr("ledfx.virtuals.time", clock)
