@@ -2627,6 +2627,13 @@ class Virtual:
         """
         return self._config.rows
 
+    @property
+    def shape(self) -> MatrixShape:
+        """What its effects draw on. The rows are never more than the pixels: a light can
+        lose LEDs, or have groups that are longer than a row."""
+        rows = max(1, min(self._config.rows, self.effective_pixel_count))
+        return MatrixShape(rows, columns=max(1, self.effective_pixel_count // rows))
+
 
 class _ShrinkingVirtual:
     """A virtual that keeps its segments on the devices that stay, when a

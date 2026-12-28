@@ -8,6 +8,7 @@ from unittest.mock import MagicMock, patch
 import numpy as np
 
 from ledfx.configuration.models import VirtualConfig
+from ledfx.devices import MatrixShape
 from ledfx.effects.audio import AudioAnalysisSource
 from ledfx.effects.twod import Twod
 from tests.test_utilities.fake_ledfx import fake_ledfx, give_audio_source
@@ -25,6 +26,11 @@ class MatrixVirtual:
         self.refresh_rate = 62
         self.config = VirtualConfig.model_validate({"name": "matrix", "rows": rows})
         self.pixel_count = self.effective_pixel_count = rows * columns
+
+    @property
+    def shape(self) -> MatrixShape:
+        rows = self.config.rows
+        return MatrixShape(rows, self.pixel_count // rows)
 
 
 def matrix_of(effect: Twod) -> MatrixVirtual:

@@ -177,7 +177,7 @@ class Preparation:
 
 @dataclass(frozen=True)
 class MatrixShape:
-    """The grid that a device's LEDs form, as the device reports it."""
+    """The grid that LEDs form: a device's, as it reports it, or a virtual's."""
 
     rows: int
     columns: int

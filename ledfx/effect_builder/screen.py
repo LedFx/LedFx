@@ -3,6 +3,7 @@
 from dataclasses import dataclass
 
 from ledfx.configuration.models import VirtualConfig
+from ledfx.devices import MatrixShape
 from ledfx.effect_builder.effect import Canvas, grid_of
 from ledfx.effects.melbank import FrequencyRange
 
@@ -34,6 +35,7 @@ class Screen:
         # In a row, up to the last frame.
         self.long_frames = 0
         self.effective_pixel_count = shape.pixel_count
+        self.shape = MatrixShape(shape.rows, shape.pixel_count // shape.rows)
         self.config = VirtualConfig(name="Screen", rows=shape.rows)
         self.frequency_range = FrequencyRange(
             self.config.frequency_min, self.config.frequency_max
