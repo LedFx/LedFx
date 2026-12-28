@@ -141,11 +141,13 @@ def test_virtuals_side_by_side_run_together(ledfx: MagicMock) -> None:
     assert running(ledfx) == {"left", "right"}
 
 
+@pytest.mark.parametrize("forgotten_meanwhile", [False, True])
 def test_a_frame_that_is_sent_keeps_the_pixels_of_the_others(
-    ledfx: MagicMock, monkeypatch: pytest.MonkeyPatch
+    ledfx: MagicMock, monkeypatch: pytest.MonkeyPatch, forgotten_meanwhile: bool
 ) -> None:
     """Two threads may draw two lights on one device. The one whose frames the device
-    sends is still sending when the other one writes its next pixels."""
+    sends is still sending when the other one writes its next pixels. Meanwhile the
+    loop may forget which light that is, as the segments change."""
     start(ledfx, "left")
     start(ledfx, "right")
     device = kitchen(ledfx)
@@ -160,10 +162,44 @@ def test_a_frame_that_is_sent_keeps_the_pixels_of_the_others(
         device.update_pixels(other, [(blue, start_of_other, start_of_other + 24)])
         sent.append(frame.copy())
 
+    take_frame = device._frame_to_send
+
+    def forget_and_take_frame() -> NDArray[np.float64] | None:
+        device.invalidate_cached_props()
+        return take_frame()
+
     monkeypatch.setattr(device, "flush", flush)
+    if forgotten_meanwhile:
+        monkeypatch.setattr(device, "_frame_to_send", forget_and_take_frame)
     device.update_pixels(other, [(red, start_of_other, start_of_other + 24)])
     device.update_pixels(sends.id, [(red, start_of_sender, start_of_sender + 24)])
     assert (sent[0] == (255, 0, 0)).all()
+
+
+def test_the_other_light_sends_the_frames_when_the_first_leaves_the_device(
+    ledfx: MagicMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    start(ledfx, "left")
+    start(ledfx, "right")
+    device = kitchen(ledfx)
+    sends = device.priority_virtual
+    assert sends is not None
+    other, start_of_other = ("right", 25) if sends.id == "left" else ("left", 0)
+    ledfx.virtuals.set_segments(sends.id, [Segment(PORCH, 0, 9, False)])
+
+    sent: list[NDArray[np.float64]] = []
+
+    def flush(frame: NDArray[np.float64]) -> None:
+        sent.append(frame.copy())
+
+    monkeypatch.setattr(device, "flush", flush)
+    red = np.full((25, 3), (255.0, 0, 0))
+    device.update_pixels(other, [(red, start_of_other, start_of_other + 24)])
+
+    (frame,) = sent
+    shown = np.zeros((50, 3))
+    shown[start_of_other : start_of_other + 25] = red
+    np.testing.assert_array_equal(frame, shown)
 
 
 def test_all_segments_of_a_light_are_in_a_frame_or_none(ledfx: MagicMock) -> None:
@@ -280,6 +316,40 @@ def test_a_light_goes_on_when_another_on_its_device_stops_as_it_draws(
     drawing.join(5)
 
     assert draw_right() is not None
+
+
+def test_a_device_doesnt_keep_a_light_that_goes_as_it_draws(
+    ledfx: MagicMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The drawing thread works out whose frames the device sends, and the light is
+    removed meanwhile. The device would keep it, with its pictures."""
+    start(ledfx, "left")
+    start(ledfx, "right")
+    device = kitchen(ledfx)
+    left = ledfx.virtuals.get_or_raise(LEFT)
+    chooses, removed = threading.Event(), threading.Event()
+    chosen: list[Virtual | None] = []
+    drawing = threading.Thread(target=lambda: chosen.append(device.priority_virtual))
+    runs = Virtual.runs.fget
+    assert runs is not None
+
+    def runs_slowly(virtual: Virtual) -> bool:
+        if threading.current_thread() is drawing and not chooses.is_set():
+            chooses.set()
+            removed.wait(5)
+        return runs(virtual)
+
+    monkeypatch.setattr(Virtual, "runs", property(runs_slowly))
+    drawing.start()
+    assert chooses.wait(5)
+    ledfx.virtuals.remove(LEFT)
+    removed.set()
+    drawing.join(5)
+
+    assert len(chosen) == 1  # it had to choose, and has ended
+    chosen_from, kept = device._priority_choice
+    assert left not in (chosen_from or [])
+    assert kept is not left
 
 
 class RunningOnceRegistered:

@@ -18,6 +18,7 @@ from ledfx.configuration.models import (
     VirtualEntry,
     replace_model,
 )
+from ledfx.drawing import Drawn
 from ledfx.effects import DummyEffect, Effect
 from ledfx.effects.audio import AudioInputSource
 from ledfx.effects.rainbow import RainbowEffect
@@ -704,8 +705,11 @@ def test_an_effect_that_can_not_start_leaves_the_one_before(
     registered = set(ledfx.effects)
     start = RainbowEffect.activate
 
+    steps: list[Drawn] = []
+
     def refuse(effect: RainbowEffect, virtual: Virtual) -> None:
         start(effect, virtual)
+        steps.extend(effect.own_draws)
         raise ValueError("boom")
 
     monkeypatch.setattr(RainbowEffect, "activate", refuse)
@@ -716,9 +720,9 @@ def test_an_effect_that_can_not_start_leaves_the_one_before(
     assert virtual.active
     assert virtual.shown_effects() == [effect]
     assert set(ledfx.effects) == registered
-    refused = rejected.value.effect
-    assert isinstance(refused, RainbowEffect)
-    assert not ledfx.drawing.is_drawn(refused._steps), "half of it runs on"
+    assert isinstance(rejected.value.effect, RainbowEffect)
+    (its_steps,) = steps
+    assert not ledfx.drawing.is_drawn(its_steps), "half of it runs on"
 
 
 @pytest.mark.parametrize("transition_time", [0, 0.4])
@@ -731,13 +735,13 @@ def test_an_effect_that_does_not_stop_makes_way_all_the_same(
     )
     ledfx.virtuals.set_config(BIRD, config)
     stop = RainbowEffect.deactivate
-    stopped: list[RainbowEffect] = []
+    stopped: list[Drawn] = []
 
     def fails(effect: RainbowEffect) -> None:
         # What it does comes first: left out, the effect is drawn until the
         # test run ends, on a thread that sleeps during other tests.
+        stopped.extend(effect.own_draws)
         stop(effect)
-        stopped.append(effect)
         raise IndexError("boom")
 
     monkeypatch.setattr(RainbowEffect, "deactivate", fails)
@@ -747,8 +751,8 @@ def test_an_effect_that_does_not_stop_makes_way_all_the_same(
     assert virtual.active
     assert virtual.entry is not None and virtual.entry.effect is not None
     assert virtual.entry.effect.type == "scroll"
-    assert len(stopped) == 1
-    assert not ledfx.drawing.is_drawn(stopped[0]._steps)
+    (its_steps,) = stopped
+    assert not ledfx.drawing.is_drawn(its_steps)
 
 
 # ---- bulk actions and tools ------------------------------------------------

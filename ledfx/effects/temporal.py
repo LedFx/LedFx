@@ -42,9 +42,8 @@ class TemporalEffect(Effect):
 
     def __init__(self, ledfx, config):
         super().__init__(ledfx, config)
-        # One for the effect's whole life: adding it to the drawing again
-        # does nothing.
-        self._steps = Drawn(f"Effect {self.name}", self._planned_step)
+        # Its steps on the drawing thread, from on_activate until they have ended.
+        self._steps: Drawn | None = None
         # Held for a step by the drawing, or by the frame that takes the first one.
         # They can be on two threads. Nobody waits for it.
         self._stepping = threading.Lock()
@@ -60,7 +59,8 @@ class TemporalEffect(Effect):
     @property
     @override
     def own_draws(self) -> Sequence[Drawn]:
-        return (self._steps,)
+        steps = self._steps  # once: the loop may let go of it
+        return () if steps is None else (steps,)
 
     @override
     def _render(self) -> None:
@@ -155,13 +155,22 @@ class TemporalEffect(Effect):
         # on_activate of its own.
         self._last_step = None
         self._first_step_was_early = False
-        self._ledfx.drawing.add(self._steps)
+        if self._steps is None:
+            self._steps = Drawn(f"Effect {self.name}", self._planned_step)
+        self._ledfx.drawing.add(self._steps)  # again, that does nothing
 
     def deactivate(self):
         # The loop stops an effect that is replaced or has faded out, and may
         # hold the virtual's lock meanwhile: a step never takes it. Only a
         # step that runs at this moment is waited for.
-        if not self._ledfx.drawing.remove(self._steps, STEP_STOP_SECONDS):
+        steps = self._steps
+        if steps is None:
+            pass  # it never ran, or has ended before
+        elif self._ledfx.drawing.remove(steps, STEP_STOP_SECONDS):
+            # It names the effect too: with both, a replaced effect would stay until
+            # Python looks for such circles.
+            self._steps = None
+        else:
             self._step_outlived_stop = True
             _LOGGER.warning(
                 "Effect %s: its step did not end within %.1f s",

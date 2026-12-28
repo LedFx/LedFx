@@ -369,8 +369,8 @@ class Device(BaseRegistry, Generic[OutputT]):
         self._segments = []
         # Held while _virtuals_objs is worked out and kept, or forgotten.
         self._virtuals_objs_lock = threading.Lock()
-        # The _virtuals_objs that priority_virtual chose from, and its choice. The
-        # drawing thread can keep a choice from before a change: the list tells.
+        # The _virtuals_objs that priority_virtual chose from, and its choice. None
+        # after a change of the segments, until it chooses again.
         self._priority_choice: tuple[list[Virtual] | None, Virtual | None] = (
             None,
             None,
@@ -676,7 +676,8 @@ class Device(BaseRegistry, Generic[OutputT]):
         """The assembled frame, which no other light of this device changes while it
         is sent. None while no output is wanted."""
         registered, _ = self._priority_choice
-        if registered is None or len(registered) < 2:
+        # None: the segments changed just now, and there may be more lights.
+        if registered is not None and len(registered) < 2:
             return self.assemble_frame()
         with self._pixels_lock:
             frame = self.assemble_frame()
@@ -1268,7 +1269,10 @@ class Device(BaseRegistry, Generic[OutputT]):
                 key=lambda virtual: virtual.refresh_rate,
                 default=None,
             )
-            self._priority_choice = (registered, chosen)
+            with self._virtuals_objs_lock:
+                # Not after a change meanwhile: a light in there may be removed.
+                if self.__dict__.get("_virtuals_objs") is registered:
+                    self._priority_choice = (registered, chosen)
         return chosen
 
     @cached_property
@@ -1458,6 +1462,9 @@ class Device(BaseRegistry, Generic[OutputT]):
         with self._virtuals_objs_lock:
             for prop in ["_virtuals_objs", "virtuals"]:
                 self.__dict__.pop(prop, None)
+            # A light names its devices too: with both, a removed one would stay, with
+            # its pictures, until Python looks for such circles.
+            self._priority_choice = (None, None)
 
     async def find_sub_virtuals(self) -> list[SubVirtual]:
         """The parts of this new device that get a virtual of their own.

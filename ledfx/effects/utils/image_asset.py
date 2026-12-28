@@ -3,7 +3,7 @@
 The image effects (GIF Player, Image, Keybeat2d) used to open their image
 on the render thread, under Virtual.lock, or on the loop: a download, a
 cache read or a file read held up every frame of the virtual meanwhile.
-An ImageAsset reads the image in the executor and hands it to its effect
+An ImageAsset reads the image in the executor and hands it to the effect
 on the loop. Its frames, decoded and resized to the matrix by its
 FrameRecipe, are made there too, as part of the load. For other frames of an
 image it already has (new rows, say) nothing is read again.
@@ -144,14 +144,13 @@ class ImageAsset:
     thread nor the loop waits on the network or the disk, and hands the
     image to the effect on the loop, unless a newer request superseded it.
 
-    Every method runs holding the owner's lock.
+    Every method runs holding the owner's lock. The owner comes with each
+    request, and isn't kept: with a way back to it, an effect that is replaced
+    would stay, with all its frames, until Python looks for such circles.
     """
 
-    def __init__(
-        self, ledfx: "EffectHost", owner: ImageAssetOwner, fallback_path: str
-    ) -> None:
+    def __init__(self, ledfx: "EffectHost", fallback_path: str) -> None:
         self._ledfx = ledfx
-        self._owner = owner
         self._fallback_path = fallback_path
         self._requests = Generation()
         # What was asked for last, loading or loaded.
@@ -163,8 +162,13 @@ class ImageAsset:
         # Its location could not be opened, so the effect got its default.
         self._location_failed = False
 
-    def request(self, location: str, frame_recipe: FrameRecipe | None = None) -> None:
-        """Load the image at ``location`` and make its frames with
+    def request(
+        self,
+        owner: ImageAssetOwner,
+        location: str,
+        frame_recipe: FrameRecipe | None = None,
+    ) -> None:
+        """Load the image at ``location`` for ``owner`` and make its frames with
         ``frame_recipe``, unless that was the last thing asked for. An image
         the effect already has is not loaded again, only its frames are made.
         Call it from do_once, so only an effect that renders loads anything."""
@@ -189,7 +193,8 @@ class ImageAsset:
                 frame_recipe,
             )
         start_on_loop(
-            self._ledfx.loop, self._load(location, load, self._requests.next())
+            self._ledfx.loop,
+            self._load(owner, location, load, self._requests.next()),
         )
 
     def try_a_failed_location_again(self) -> None:
@@ -203,6 +208,7 @@ class ImageAsset:
 
     async def _load(
         self,
+        owner: ImageAssetOwner,
         location: str,
         load: Callable[[], LoadedImage],
         request: GenerationTicket,
@@ -211,20 +217,22 @@ class ImageAsset:
         # is LedFx's thread_executor.
         await apply_if_current(
             asyncio.to_thread(load),
-            lock=self._owner.lock,
+            lock=owner.lock,
             is_current=request.is_current,
-            apply=functools.partial(self._hand_over, location),
+            apply=functools.partial(self._hand_over, owner, location),
             failure=OSError,
             on_failure=functools.partial(self._report_failure, location),
             discard=LoadedImage.close,
         )
 
-    def _hand_over(self, location: str, loaded: LoadedImage) -> None:
+    def _hand_over(
+        self, owner: ImageAssetOwner, location: str, loaded: LoadedImage
+    ) -> None:
         # An empty location asks for the default: getting it is no failure.
         self._location_failed = loaded.is_fallback and location != ""
         self._held = loaded
         self._held_location = location
-        self._owner.image_loaded(loaded)
+        owner.image_loaded(loaded)
 
     def _report_failure(self, location: str, error: OSError) -> None:
         _LOGGER.warning("Could not load the image %r: %s", url_for_log(location), error)

@@ -224,7 +224,7 @@ class Keybeat2d(Twod, GifBase):
 
     def __init__(self, ledfx, config):
         # Before super().__init__, whose first config_updated uses them.
-        self.image = ImageAsset(ledfx, self, self.DEFAULT_GIF_PATH)
+        self.image = ImageAsset(ledfx, self.DEFAULT_GIF_PATH)
         self.loaded: LoadedImage | None = None  # none until the GIF arrives
         # The loaded frames to play, in order: references, not copies.
         self.frames: list[Image.Image] = []
@@ -427,6 +427,7 @@ class Keybeat2d(Twod, GifBase):
 
         # Blank or empty, or if it cannot be opened: the skull.
         self.image.request(
+            self,
             self.config.image_location,
             SizedFrames(
                 brightness=self.config.image_brightness,

@@ -467,7 +467,7 @@ class Virtual:
     _shows_pad_only = False
 
     _last_render_error = float("-inf")
-    # Its frames on the drawing thread, made at the first activate.
+    # Its frames on the drawing thread, while it is active.
     _frames: Drawn | None = None
     # When its next frame is due (time.perf_counter). Only draw_frame uses it.
     _frame_due = float("-inf")
@@ -2077,12 +2077,13 @@ class Virtual:
     def _stop_frames(self, *, frame_hangs: bool = False) -> None:
         """Draw no more, and give the pixels back. Waits for a frame that is
         drawn at this moment, not for the time between two frames."""
-        if (
-            not frame_hangs
-            and self._frames is not None
-            and not self._ledfx.drawing.remove(self._frames, FRAME_STOP_SECONDS)
-        ):
-            self._log_frame_hangs()
+        if not frame_hangs and self._frames is not None:
+            if self._ledfx.drawing.remove(self._frames, FRAME_STOP_SECONDS):
+                # They name the light too: with both, a removed one would stay, with its
+                # effect, until Python looks for such circles.
+                self._frames = None
+            else:
+                self._log_frame_hangs()
         self.deactivate_segments()
 
     def _log_frame_hangs(self) -> None:
