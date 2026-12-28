@@ -8,9 +8,7 @@ from ledfx.effects.gradient import GradientEffect
 
 def drawn(css: str, length: int = 5) -> list[list[int]]:
     effect = GradientEffect.__new__(GradientEffect)
-    effect._generate_gradient_curve(css, length)
-    curve = effect._gradient_curve
-    assert curve is not None
+    curve = effect._generate_gradient_curve(css, length)
     return np.round(curve.T).astype(int).tolist()
 
 
