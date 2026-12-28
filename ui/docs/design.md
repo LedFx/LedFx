@@ -162,7 +162,7 @@ LedFx publishes standard JSON Schema for every effect, device type, integration,
 | slider | number with both limits, in a range a slider can show | slider, number and reset, on one line |
 | number | any other number | number box |
 | (a percentage) | a slider or number with `x-ledfx-percent-of`: the value that is 100% | the same, with % behind the number. Only the controls convert (`schema/percent.ts`): a value, its limits and what is sent stay LedFx's |
-| choice | `enum`, with LedFx's `x-ledfx-labels` where its values say little | select |
+| choice | `enum`, with LedFx's `x-ledfx-labels` where its values say little; or a number with several `examples`: LedFx takes others too, and makes one of these of them | select |
 | reference | `x-ledfx-enum-source` (virtuals, scenes, audio devices...) | select of names that sends ids |
 | references | a list of those; `x-ledfx-enum-types` says which types fit | none: whoever uses it draws a list, such as `wled-sound.svelte` |
 | variant | a `discriminator`: one of several things, each with settings of its own | select, and below it the settings of the chosen one. It is sent once it has what it needs |

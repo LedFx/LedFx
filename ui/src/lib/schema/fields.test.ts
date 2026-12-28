@@ -23,6 +23,16 @@ describe('kinds', () => {
 			{ type: 'integer', minimum: 20, maximum: 15000 },
 			{ kind: 'number', min: 20, max: 15000, integer: true }
 		],
+		[
+			'a number whose values are suggested',
+			{ type: 'integer', minimum: 1, maximum: 100, examples: [10, 30, 60] },
+			{ kind: 'choice', options: [10, 30, 60] }
+		],
+		[
+			'a number with one example',
+			{ type: 'integer', minimum: 1, maximum: 100, examples: [10] },
+			{ kind: 'slider' }
+		],
 		['a number with one limit', { type: 'integer', minimum: 1 }, { kind: 'number', min: 1 }],
 		['an enum', { type: 'string', enum: ['a', 'b'] }, { kind: 'choice', options: ['a', 'b'] }],
 		[

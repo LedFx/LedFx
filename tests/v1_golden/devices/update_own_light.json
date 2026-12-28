@@ -153,7 +153,7 @@
           "name": "Desk",
           "icon_name": "mdi:led-strip",
           "center_offset": 2,
-          "refresh_rate": 62,
+          "refresh_rate": 60,
           "pixel_count": 12
         }
       },

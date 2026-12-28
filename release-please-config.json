@@ -5,6 +5,7 @@
   "draft": true,
   "draft-pull-request": true,
   "force-tag-creation": true,
+  "last-release-sha": "ba44cef30d65da7d370855ce1c9a5a502058af5c",
   "packages": {
     ".": {
       "package-name": "ledfx",

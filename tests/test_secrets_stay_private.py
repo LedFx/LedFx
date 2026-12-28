@@ -5,6 +5,7 @@ import asyncio
 import io
 import json
 import logging
+import sys
 import threading
 import urllib.request
 from collections.abc import Iterator, Mapping
@@ -130,7 +131,7 @@ def reports(monkeypatch: pytest.MonkeyPatch) -> Iterator[list[str]]:
 
 
 @pytest.fixture
-def log_file(tmp_path: Path) -> Iterator[Path]:
+def log_file(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]:
     """The log file of a LedFx started with -vv, which logs the most."""
     root = logging.getLogger()
     handlers = list(root.handlers)
@@ -144,6 +145,8 @@ def log_file(tmp_path: Path) -> Iterator[Path]:
             ),
         )
     }
+    monkeypatch.setattr(threading, "excepthook", threading.excepthook)
+    monkeypatch.setattr(sys, "excepthook", sys.excepthook)
     setup_logging(logging.DEBUG, str(tmp_path))
     yield Path(get_log_file_location(str(tmp_path)))
     for handler in [h for h in root.handlers if h not in handlers]:

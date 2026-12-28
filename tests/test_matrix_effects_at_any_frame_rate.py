@@ -9,8 +9,9 @@ import numpy as np
 import pytest
 from PIL import Image
 
+from ledfx.beat import FRAME_RATES
 from ledfx.configuration.fields import VirtualId
-from ledfx.effects import USUAL_FRAME_RATE, Effect
+from ledfx.effects import STEPS_A_SECOND, USUAL_FRAME_RATE, Effect
 from ledfx.effects.equalizer2d import Equalizer2d
 from ledfx.effects.game_of_life import GameOfLifeVisualiser
 from ledfx.effects.imagespin import Imagespin
@@ -148,8 +149,29 @@ def test_soap_smears_as_often(
     effect = _effect(ledfx, "soap2d")
     assert isinstance(effect, Soap2D)
     assert _smears_in_a_second(effect, frame_rate, monkeypatch) == pytest.approx(
-        62, abs=1
+        STEPS_A_SECOND, abs=1
     )
+
+
+@pytest.mark.parametrize("frame_rate", FRAME_RATES)
+def test_soap_takes_each_step_that_is_due(
+    matrix: MatrixEffects, monkeypatch: pytest.MonkeyPatch, frame_rate: int
+) -> None:
+    """At 40 frames a second they are one and two in turns, at 24 two and three."""
+    monkeypatch.setattr(timeit, "default_timer", lambda: 1000.0)
+    effect = matrix.start(Soap2D, 8, 8)
+    light = matrix_of(effect)
+    light.refresh_rate = frame_rate
+    light.frame_at = 1000.0
+    effect.whole_steps()
+    smear = MagicMock(side_effect=effect._smear_axis_signed_oob)
+    monkeypatch.setattr(effect, "_smear_axis_signed_oob", smear)
+    effect._smear_seconds = 0.001
+    for _ in range(2 * frame_rate):
+        light.frame_at += 1 / frame_rate
+        effect.passed = 1 / frame_rate
+        effect.render()
+    assert smear.call_count // 2 == 2 * STEPS_A_SECOND  # rows, then columns
 
 
 @pytest.mark.parametrize(
@@ -234,7 +256,7 @@ def test_many_lights_with_soap_do_not_slow_each_other_down(
     ("smear", "rest", "smears_a_second"),
     [
         # 77 frames a second at most, of the 125 it is to have.
-        pytest.param(0.008, 0.004, USUAL_FRAME_RATE, id="fast enough to flow"),
+        pytest.param(0.008, 0.004, STEPS_A_SECOND, id="fast enough to flow"),
         # A frame, and the pause of 1 ms after it.
         pytest.param(0.015, 0.005, 1 / 0.021, id="too slow"),
     ],
@@ -316,10 +338,12 @@ def test_the_noise_of_soap_follows_as_fast(
         effect, "_gen_noise_field01", MagicMock(return_value=np.ones(shape))
     )
     effect._noise = np.zeros(shape)
-    monkeypatch.setattr(effect._virtual, "refresh_rate", SLOW)
-    effect.passed = 1 / SLOW
+    monkeypatch.setattr(effect._virtual, "refresh_rate", 30)
+    effect.passed = 1 / 30
     effect.render()
-    np.testing.assert_allclose(effect._noise, 0.75)
+    # Half of the way in each usual frame.
+    left = 0.5 ** (USUAL_FRAME_RATE / 30)
+    np.testing.assert_allclose(effect._noise, 1 - left)
 
 
 @pytest.mark.parametrize("impulse", [0.2, 1.0])

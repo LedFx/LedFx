@@ -228,7 +228,7 @@ async def no_cover_is_fetched() -> None:
         while quiet < 3:
             await asyncio.sleep(0.01)
             names = {thread.name for thread in threading.enumerate()}
-            quiet = 0 if "CoverDownload" in names else quiet + 1
+            quiet = 0 if "Cover download" in names else quiet + 1
 
 
 class FakeMusicAssistant:

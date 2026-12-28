@@ -14984,15 +14984,28 @@
     }
    },
    "refresh_rate": {
-    "default": "<fps>",
-    "description": "Target rate that pixels are sent to the device",
-    "examples": "<fps>",
+    "default": 60,
+    "description": "How many frames a second the device gets, at most: 120, 60, 40, 30, 24, 20, 15, 12 or 10. Any other number becomes the next lower one of these, or the lowest",
+    "examples": [
+     10,
+     12,
+     15,
+     20,
+     24,
+     30,
+     40,
+     60,
+     120
+    ],
     "title": "Refresh Rate",
     "type": "integer",
     "x-ledfx-legacy-source": "fps",
     "x-ledfx-v2": {
-     "description": "How often LedFx sends new colors. More looks smoother; take fewer if the device can't keep up.",
-     "title": "Frames per second"
+     "description": "How many pictures a second LedFx sends, at most. More looks smoother. Take fewer if the light can't keep up.",
+     "title": "Frames per second",
+     "x-ledfx-choice-help": {
+      "120": "For effects that move by themselves. LedFx hears the music 60 times a second."
+     }
     }
    },
    "com_port": {
@@ -15090,15 +15103,28 @@
     }
    },
    "refresh_rate": {
-    "default": "<fps>",
-    "description": "Target rate that pixels are sent to the device",
-    "examples": "<fps>",
+    "default": 60,
+    "description": "How many frames a second the device gets, at most: 120, 60, 40, 30, 24, 20, 15, 12 or 10. Any other number becomes the next lower one of these, or the lowest",
+    "examples": [
+     10,
+     12,
+     15,
+     20,
+     24,
+     30,
+     40,
+     60,
+     120
+    ],
     "title": "Refresh Rate",
     "type": "integer",
     "x-ledfx-legacy-source": "fps",
     "x-ledfx-v2": {
-     "description": "How often LedFx sends new colors. More looks smoother; take fewer if the device can't keep up.",
-     "title": "Frames per second"
+     "description": "How many pictures a second LedFx sends, at most. More looks smoother. Take fewer if the light can't keep up.",
+     "title": "Frames per second",
+     "x-ledfx-choice-help": {
+      "120": "For effects that move by themselves. LedFx hears the music 60 times a second."
+     }
     }
    },
    "ip_address": {
@@ -15282,15 +15308,28 @@
     }
    },
    "refresh_rate": {
-    "default": "<fps>",
-    "description": "Target rate that pixels are sent to the device",
-    "examples": "<fps>",
+    "default": 60,
+    "description": "How many frames a second the device gets, at most: 120, 60, 40, 30, 24, 20, 15, 12 or 10. Any other number becomes the next lower one of these, or the lowest",
+    "examples": [
+     10,
+     12,
+     15,
+     20,
+     24,
+     30,
+     40,
+     60,
+     120
+    ],
     "title": "Refresh Rate",
     "type": "integer",
     "x-ledfx-legacy-source": "fps",
     "x-ledfx-v2": {
-     "description": "How often LedFx sends new colors. More looks smoother; take fewer if the device can't keep up.",
-     "title": "Frames per second"
+     "description": "How many pictures a second LedFx sends, at most. More looks smoother. Take fewer if the light can't keep up.",
+     "title": "Frames per second",
+     "x-ledfx-choice-help": {
+      "120": "For effects that move by themselves. LedFx hears the music 60 times a second."
+     }
     }
    },
    "ip_address": {
@@ -15380,15 +15419,28 @@
     }
    },
    "refresh_rate": {
-    "default": "<fps>",
-    "description": "Target rate that pixels are sent to the device",
-    "examples": "<fps>",
+    "default": 60,
+    "description": "How many frames a second the device gets, at most: 120, 60, 40, 30, 24, 20, 15, 12 or 10. Any other number becomes the next lower one of these, or the lowest",
+    "examples": [
+     10,
+     12,
+     15,
+     20,
+     24,
+     30,
+     40,
+     60,
+     120
+    ],
     "title": "Refresh Rate",
     "type": "integer",
     "x-ledfx-legacy-source": "fps",
     "x-ledfx-v2": {
-     "description": "How often LedFx sends new colors. More looks smoother; take fewer if the device can't keep up.",
-     "title": "Frames per second"
+     "description": "How many pictures a second LedFx sends, at most. More looks smoother. Take fewer if the light can't keep up.",
+     "title": "Frames per second",
+     "x-ledfx-choice-help": {
+      "120": "For effects that move by themselves. LedFx hears the music 60 times a second."
+     }
     }
    },
    "pixel_count": {
@@ -15442,15 +15494,28 @@
     }
    },
    "refresh_rate": {
-    "default": "<fps>",
-    "description": "Target rate that pixels are sent to the device",
-    "examples": "<fps>",
+    "default": 60,
+    "description": "How many frames a second the device gets, at most: 120, 60, 40, 30, 24, 20, 15, 12 or 10. Any other number becomes the next lower one of these, or the lowest",
+    "examples": [
+     10,
+     12,
+     15,
+     20,
+     24,
+     30,
+     40,
+     60,
+     120
+    ],
     "title": "Refresh Rate",
     "type": "integer",
     "x-ledfx-legacy-source": "fps",
     "x-ledfx-v2": {
-     "description": "How often LedFx sends new colors. More looks smoother; take fewer if the device can't keep up.",
-     "title": "Frames per second"
+     "description": "How many pictures a second LedFx sends, at most. More looks smoother. Take fewer if the light can't keep up.",
+     "title": "Frames per second",
+     "x-ledfx-choice-help": {
+      "120": "For effects that move by themselves. LedFx hears the music 60 times a second."
+     }
     }
    },
    "transmission": {
@@ -15610,15 +15675,28 @@
     }
    },
    "refresh_rate": {
-    "default": "<fps>",
-    "description": "Target rate that pixels are sent to the device",
-    "examples": "<fps>",
+    "default": 30,
+    "description": "How many frames a second the device gets, at most: 120, 60, 40, 30, 24, 20, 15, 12 or 10. Any other number becomes the next lower one of these, or the lowest",
+    "examples": [
+     10,
+     12,
+     15,
+     20,
+     24,
+     30,
+     40,
+     60,
+     120
+    ],
     "title": "Refresh Rate",
     "type": "integer",
     "x-ledfx-legacy-source": "fps",
     "x-ledfx-v2": {
-     "description": "How often LedFx sends new colors. More looks smoother; take fewer if the device can't keep up.",
-     "title": "Frames per second"
+     "description": "How many pictures a second LedFx sends, at most. More looks smoother. Take fewer if the light can't keep up.",
+     "title": "Frames per second",
+     "x-ledfx-choice-help": {
+      "120": "For effects that move by themselves. LedFx hears the music 60 times a second."
+     }
     }
    },
    "ignore_status": {
@@ -15681,15 +15759,28 @@
     }
    },
    "refresh_rate": {
-    "default": "<fps>",
-    "description": "Target rate that pixels are sent to the device",
-    "examples": "<fps>",
+    "default": 60,
+    "description": "How many frames a second the device gets, at most: 120, 60, 40, 30, 24, 20, 15, 12 or 10. Any other number becomes the next lower one of these, or the lowest",
+    "examples": [
+     10,
+     12,
+     15,
+     20,
+     24,
+     30,
+     40,
+     60,
+     120
+    ],
     "title": "Refresh Rate",
     "type": "integer",
     "x-ledfx-legacy-source": "fps",
     "x-ledfx-v2": {
-     "description": "How often LedFx sends new colors. More looks smoother; take fewer if the device can't keep up.",
-     "title": "Frames per second"
+     "description": "How many pictures a second LedFx sends, at most. More looks smoother. Take fewer if the light can't keep up.",
+     "title": "Frames per second",
+     "x-ledfx-choice-help": {
+      "120": "For effects that move by themselves. LedFx hears the music 60 times a second."
+     }
     }
    },
    "ip_address": {
@@ -15772,15 +15863,28 @@
     }
    },
    "refresh_rate": {
-    "default": "<fps>",
-    "description": "Target rate that pixels are sent to the device",
-    "examples": "<fps>",
+    "default": 60,
+    "description": "How many frames a second the device gets, at most: 120, 60, 40, 30, 24, 20, 15, 12 or 10. Any other number becomes the next lower one of these, or the lowest",
+    "examples": [
+     10,
+     12,
+     15,
+     20,
+     24,
+     30,
+     40,
+     60,
+     120
+    ],
     "title": "Refresh Rate",
     "type": "integer",
     "x-ledfx-legacy-source": "fps",
     "x-ledfx-v2": {
-     "description": "How often LedFx sends new colors. More looks smoother; take fewer if the device can't keep up.",
-     "title": "Frames per second"
+     "description": "How many pictures a second LedFx sends, at most. More looks smoother. Take fewer if the light can't keep up.",
+     "title": "Frames per second",
+     "x-ledfx-choice-help": {
+      "120": "For effects that move by themselves. LedFx hears the music 60 times a second."
+     }
     }
    },
    "pixel_count": {
@@ -15907,15 +16011,28 @@
     }
    },
    "refresh_rate": {
-    "default": "<fps>",
-    "description": "Target rate that pixels are sent to the device",
-    "examples": "<fps>",
+    "default": 30,
+    "description": "How many frames a second the device gets, at most: 120, 60, 40, 30, 24, 20, 15, 12 or 10. Any other number becomes the next lower one of these, or the lowest",
+    "examples": [
+     10,
+     12,
+     15,
+     20,
+     24,
+     30,
+     40,
+     60,
+     120
+    ],
     "title": "Refresh Rate",
     "type": "integer",
     "x-ledfx-legacy-source": "fps",
     "x-ledfx-v2": {
-     "description": "How often LedFx sends new colors. More looks smoother; take fewer if the device can't keep up.",
-     "title": "Frames per second"
+     "description": "How many pictures a second LedFx sends, at most. More looks smoother. Take fewer if the light can't keep up.",
+     "title": "Frames per second",
+     "x-ledfx-choice-help": {
+      "120": "For effects that move by themselves. LedFx hears the music 60 times a second."
+     }
     }
    },
    "serial": {
@@ -16068,15 +16185,28 @@
     }
    },
    "refresh_rate": {
-    "default": "<fps>",
-    "description": "Target rate that pixels are sent to the device",
-    "examples": "<fps>",
+    "default": 60,
+    "description": "How many frames a second the device gets, at most: 120, 60, 40, 30, 24, 20, 15, 12 or 10. Any other number becomes the next lower one of these, or the lowest",
+    "examples": [
+     10,
+     12,
+     15,
+     20,
+     24,
+     30,
+     40,
+     60,
+     120
+    ],
     "title": "Refresh Rate",
     "type": "integer",
     "x-ledfx-legacy-source": "fps",
     "x-ledfx-v2": {
-     "description": "How often LedFx sends new colors. More looks smoother; take fewer if the device can't keep up.",
-     "title": "Frames per second"
+     "description": "How many pictures a second LedFx sends, at most. More looks smoother. Take fewer if the light can't keep up.",
+     "title": "Frames per second",
+     "x-ledfx-choice-help": {
+      "120": "For effects that move by themselves. LedFx hears the music 60 times a second."
+     }
     }
    },
    "ip_address": {
@@ -16182,15 +16312,28 @@
     }
    },
    "refresh_rate": {
-    "default": "<fps>",
-    "description": "Target rate that pixels are sent to the device",
-    "examples": "<fps>",
+    "default": 60,
+    "description": "How many frames a second the device gets, at most: 120, 60, 40, 30, 24, 20, 15, 12 or 10. Any other number becomes the next lower one of these, or the lowest",
+    "examples": [
+     10,
+     12,
+     15,
+     20,
+     24,
+     30,
+     40,
+     60,
+     120
+    ],
     "title": "Refresh Rate",
     "type": "integer",
     "x-ledfx-legacy-source": "fps",
     "x-ledfx-v2": {
-     "description": "How often LedFx sends new colors. More looks smoother; take fewer if the device can't keep up.",
-     "title": "Frames per second"
+     "description": "How many pictures a second LedFx sends, at most. More looks smoother. Take fewer if the light can't keep up.",
+     "title": "Frames per second",
+     "x-ledfx-choice-help": {
+      "120": "For effects that move by themselves. LedFx hears the music 60 times a second."
+     }
     }
    },
    "ip_address": {
@@ -16284,15 +16427,28 @@
     }
    },
    "refresh_rate": {
-    "default": "<fps>",
-    "description": "Target rate that pixels are sent to the device",
-    "examples": "<fps>",
+    "default": 60,
+    "description": "How many frames a second the device gets, at most: 120, 60, 40, 30, 24, 20, 15, 12 or 10. Any other number becomes the next lower one of these, or the lowest",
+    "examples": [
+     10,
+     12,
+     15,
+     20,
+     24,
+     30,
+     40,
+     60,
+     120
+    ],
     "title": "Refresh Rate",
     "type": "integer",
     "x-ledfx-legacy-source": "fps",
     "x-ledfx-v2": {
-     "description": "How often LedFx sends new colors. More looks smoother; take fewer if the device can't keep up.",
-     "title": "Frames per second"
+     "description": "How many pictures a second LedFx sends, at most. More looks smoother. Take fewer if the light can't keep up.",
+     "title": "Frames per second",
+     "x-ledfx-choice-help": {
+      "120": "For effects that move by themselves. LedFx hears the music 60 times a second."
+     }
     }
    },
    "ip_address": {
@@ -16401,15 +16557,28 @@
     }
    },
    "refresh_rate": {
-    "default": "<fps>",
-    "description": "Target rate that pixels are sent to the device",
-    "examples": "<fps>",
+    "default": 60,
+    "description": "How many frames a second the device gets, at most: 120, 60, 40, 30, 24, 20, 15, 12 or 10. Any other number becomes the next lower one of these, or the lowest",
+    "examples": [
+     10,
+     12,
+     15,
+     20,
+     24,
+     30,
+     40,
+     60,
+     120
+    ],
     "title": "Refresh Rate",
     "type": "integer",
     "x-ledfx-legacy-source": "fps",
     "x-ledfx-v2": {
-     "description": "How often LedFx sends new colors. More looks smoother; take fewer if the device can't keep up.",
-     "title": "Frames per second"
+     "description": "How many pictures a second LedFx sends, at most. More looks smoother. Take fewer if the light can't keep up.",
+     "title": "Frames per second",
+     "x-ledfx-choice-help": {
+      "120": "For effects that move by themselves. LedFx hears the music 60 times a second."
+     }
     }
    },
    "ip_address": {
@@ -16537,15 +16706,28 @@
     }
    },
    "refresh_rate": {
-    "default": "<fps>",
-    "description": "Target rate that pixels are sent to the device",
-    "examples": "<fps>",
+    "default": 60,
+    "description": "How many frames a second the device gets, at most: 120, 60, 40, 30, 24, 20, 15, 12 or 10. Any other number becomes the next lower one of these, or the lowest",
+    "examples": [
+     10,
+     12,
+     15,
+     20,
+     24,
+     30,
+     40,
+     60,
+     120
+    ],
     "title": "Refresh Rate",
     "type": "integer",
     "x-ledfx-legacy-source": "fps",
     "x-ledfx-v2": {
-     "description": "How often LedFx sends new colors. More looks smoother; take fewer if the device can't keep up.",
-     "title": "Frames per second"
+     "description": "How many pictures a second LedFx sends, at most. More looks smoother. Take fewer if the light can't keep up.",
+     "title": "Frames per second",
+     "x-ledfx-choice-help": {
+      "120": "For effects that move by themselves. LedFx hears the music 60 times a second."
+     }
     }
    },
    "pixel_count": {
@@ -16651,15 +16833,28 @@
     }
    },
    "refresh_rate": {
-    "default": "<fps>",
-    "description": "Target rate that pixels are sent to the device",
-    "examples": "<fps>",
+    "default": 60,
+    "description": "How many frames a second the device gets, at most: 120, 60, 40, 30, 24, 20, 15, 12 or 10. Any other number becomes the next lower one of these, or the lowest",
+    "examples": [
+     10,
+     12,
+     15,
+     20,
+     24,
+     30,
+     40,
+     60,
+     120
+    ],
     "title": "Refresh Rate",
     "type": "integer",
     "x-ledfx-legacy-source": "fps",
     "x-ledfx-v2": {
-     "description": "How often LedFx sends new colors. More looks smoother; take fewer if the device can't keep up.",
-     "title": "Frames per second"
+     "description": "How many pictures a second LedFx sends, at most. More looks smoother. Take fewer if the light can't keep up.",
+     "title": "Frames per second",
+     "x-ledfx-choice-help": {
+      "120": "For effects that move by themselves. LedFx hears the music 60 times a second."
+     }
     }
    },
    "pixel_count": {
@@ -16762,15 +16957,28 @@
     }
    },
    "refresh_rate": {
-    "default": "<fps>",
-    "description": "Target rate that pixels are sent to the device",
-    "examples": "<fps>",
+    "default": 60,
+    "description": "How many frames a second the device gets, at most: 120, 60, 40, 30, 24, 20, 15, 12 or 10. Any other number becomes the next lower one of these, or the lowest",
+    "examples": [
+     10,
+     12,
+     15,
+     20,
+     24,
+     30,
+     40,
+     60,
+     120
+    ],
     "title": "Refresh Rate",
     "type": "integer",
     "x-ledfx-legacy-source": "fps",
     "x-ledfx-v2": {
-     "description": "How often LedFx sends new colors. More looks smoother; take fewer if the device can't keep up.",
-     "title": "Frames per second"
+     "description": "How many pictures a second LedFx sends, at most. More looks smoother. Take fewer if the light can't keep up.",
+     "title": "Frames per second",
+     "x-ledfx-choice-help": {
+      "120": "For effects that move by themselves. LedFx hears the music 60 times a second."
+     }
     }
    },
    "ip_address": {
@@ -16860,15 +17068,28 @@
     }
    },
    "refresh_rate": {
-    "default": "<fps>",
-    "description": "Target rate that pixels are sent to the device",
-    "examples": "<fps>",
+    "default": 60,
+    "description": "How many frames a second the device gets, at most: 120, 60, 40, 30, 24, 20, 15, 12 or 10. Any other number becomes the next lower one of these, or the lowest",
+    "examples": [
+     10,
+     12,
+     15,
+     20,
+     24,
+     30,
+     40,
+     60,
+     120
+    ],
     "title": "Refresh Rate",
     "type": "integer",
     "x-ledfx-legacy-source": "fps",
     "x-ledfx-v2": {
-     "description": "How often LedFx sends new colors. More looks smoother; take fewer if the device can't keep up.",
-     "title": "Frames per second"
+     "description": "How many pictures a second LedFx sends, at most. More looks smoother. Take fewer if the light can't keep up.",
+     "title": "Frames per second",
+     "x-ledfx-choice-help": {
+      "120": "For effects that move by themselves. LedFx hears the music 60 times a second."
+     }
     }
    },
    "ip_address": {
@@ -16934,15 +17155,28 @@
     }
    },
    "refresh_rate": {
-    "default": "<fps>",
-    "description": "Target rate that pixels are sent to the device",
-    "examples": "<fps>",
+    "default": 60,
+    "description": "How many frames a second the device gets, at most: 120, 60, 40, 30, 24, 20, 15, 12 or 10. Any other number becomes the next lower one of these, or the lowest",
+    "examples": [
+     10,
+     12,
+     15,
+     20,
+     24,
+     30,
+     40,
+     60,
+     120
+    ],
     "title": "Refresh Rate",
     "type": "integer",
     "x-ledfx-legacy-source": "fps",
     "x-ledfx-v2": {
-     "description": "How often LedFx sends new colors. More looks smoother; take fewer if the device can't keep up.",
-     "title": "Frames per second"
+     "description": "How many pictures a second LedFx sends, at most. More looks smoother. Take fewer if the light can't keep up.",
+     "title": "Frames per second",
+     "x-ledfx-choice-help": {
+      "120": "For effects that move by themselves. LedFx hears the music 60 times a second."
+     }
     }
    },
    "ip_address": {
@@ -17051,15 +17285,28 @@
     }
    },
    "refresh_rate": {
-    "default": "<fps>",
-    "description": "Target rate that pixels are sent to the device",
-    "examples": "<fps>",
+    "default": 60,
+    "description": "How many frames a second the device gets, at most: 120, 60, 40, 30, 24, 20, 15, 12 or 10. Any other number becomes the next lower one of these, or the lowest",
+    "examples": [
+     10,
+     12,
+     15,
+     20,
+     24,
+     30,
+     40,
+     60,
+     120
+    ],
     "title": "Refresh Rate",
     "type": "integer",
     "x-ledfx-legacy-source": "fps",
     "x-ledfx-v2": {
-     "description": "How often LedFx sends new colors. More looks smoother; take fewer if the device can't keep up.",
-     "title": "Frames per second"
+     "description": "How many pictures a second LedFx sends, at most. More looks smoother. Take fewer if the light can't keep up.",
+     "title": "Frames per second",
+     "x-ledfx-choice-help": {
+      "120": "For effects that move by themselves. LedFx hears the music 60 times a second."
+     }
     }
    },
    "ip_address": {
@@ -17156,15 +17403,28 @@
     }
    },
    "refresh_rate": {
-    "default": "<fps>",
-    "description": "Target rate that pixels are sent to the device",
-    "examples": "<fps>",
+    "default": 60,
+    "description": "How many frames a second the device gets, at most: 120, 60, 40, 30, 24, 20, 15, 12 or 10. Any other number becomes the next lower one of these, or the lowest",
+    "examples": [
+     10,
+     12,
+     15,
+     20,
+     24,
+     30,
+     40,
+     60,
+     120
+    ],
     "title": "Refresh Rate",
     "type": "integer",
     "x-ledfx-legacy-source": "fps",
     "x-ledfx-v2": {
-     "description": "How often LedFx sends new colors. More looks smoother; take fewer if the device can't keep up.",
-     "title": "Frames per second"
+     "description": "How many pictures a second LedFx sends, at most. More looks smoother. Take fewer if the light can't keep up.",
+     "title": "Frames per second",
+     "x-ledfx-choice-help": {
+      "120": "For effects that move by themselves. LedFx hears the music 60 times a second."
+     }
     }
    },
    "ip_address": {

@@ -9,7 +9,7 @@ from pyfastnoiselite import pyfastnoiselite as fnl
 
 from ledfx.configuration.fields import CoercedFloat, InForms
 from ledfx.configuration.plugin import TypedConfig
-from ledfx.effects import USUAL_FRAME_RATE
+from ledfx.effects import STEPS_A_SECOND, USUAL_FRAME_RATE, USUAL_FRAMES_IN_A_STEP
 from ledfx.effects.audio import FrequencyRange
 from ledfx.effects.gradient import GradientEffect
 from ledfx.effects.math import mod_1
@@ -356,11 +356,11 @@ class Soap2D(Twod, GradientEffect):
         new_field = self._gen_noise_field01(self._freq)
         assert self._virtual is not None  # it draws only while it is on a light
         refresh_rate = self._virtual.refresh_rate or USUAL_FRAME_RATE
-        steps_on_time = USUAL_FRAME_RATE / refresh_rate
+        steps_on_time = STEPS_A_SECOND / refresh_rate
         steps = self.whole_steps(at_most=max(1, steps_on_time * STILL_ON_TIME))
         if steps * self._smear_seconds > MOST_SMEAR_SECONDS:
             steps = max(1, int(MOST_SMEAR_SECONDS / self._smear_seconds))
-        smooth = self.smooth**steps
+        smooth = self.smooth ** (steps * USUAL_FRAMES_IN_A_STEP)
         self._noise = self._noise * smooth + new_field * (1.0 - smooth)
 
         # palette wrap like WLED (~3x) to use more of the gradient

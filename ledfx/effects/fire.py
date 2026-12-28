@@ -5,7 +5,7 @@ from pydantic import Field
 
 from ledfx.configuration.fields import CoercedFloat, CoercedInt, InForms
 from ledfx.configuration.plugin import TypedConfig
-from ledfx.effects import USUAL_FRAME_RATE
+from ledfx.effects import STEPS_A_SECOND, USUAL_FRAMES_IN_A_STEP
 from ledfx.effects.audio import AudioReactiveEffect
 from ledfx.effects.hsv_effect import HSVEffect
 
@@ -62,7 +62,10 @@ class Fire(AudioReactiveEffect, HSVEffect):
         super().config_updated(config)
         self.speed = self.config.speed
         self.cooling = 0.95
-        self.fade_chance = self.config.fade_chance / 10
+        # In a step, from that in a usual frame.
+        self.fade_chance = (
+            1 - (1 - self.config.fade_chance / 10) ** USUAL_FRAMES_IN_A_STEP
+        )
         self._lows_filter = self.create_filter(alpha_decay=0.05, alpha_rise=0.99)
 
         self.spark_count = self.config.intensity
@@ -76,11 +79,11 @@ class Fire(AudioReactiveEffect, HSVEffect):
         self.speed = self.config.speed + _lows_power * 0.01
 
     def _burn(self) -> None:
-        """One step of the fire, as long as a usual frame."""
-        delta_scaled = 1000 / USUAL_FRAME_RATE * self.speed
+        """One step of the fire."""
+        delta_scaled = 1000 / STEPS_A_SECOND * self.speed
 
         pixels = self.spark_pixels
-        np.multiply(pixels, self.cooling, out=pixels)
+        np.multiply(pixels, self.cooling**USUAL_FRAMES_IN_A_STEP, out=pixels)
 
         # Vectorized heat diffusion
         if self.pixel_count > 5:

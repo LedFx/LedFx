@@ -4297,7 +4297,7 @@ export interface components {
             check_for_updates?: boolean | null;
             /**
              * Crash reports
-             * @description Send a report to LedFx's developers, at sentry.io, when something goes wrong in LedFx. A report holds the version of LedFx and Python, the kind of system, the kind of error, where in the code it happened, and which steps in the code came before it. Messages are left out, as they can hold names of devices, addresses, files and settings. Until you choose, LedFx sends nothing.
+             * @description Send a report to LedFx's developers, at sentry.io, when something goes wrong in LedFx. A report holds the version of LedFx and Python, the kind of system, the kind of error, where in the code and in which thread it happened, and which steps in the code came before it. Messages are left out, as they can hold names of devices, addresses, files and settings. Until you choose, LedFx sends nothing.
              */
             crash_reports?: boolean | null;
             /**
@@ -4480,7 +4480,7 @@ export interface components {
             check_for_updates?: boolean | null;
             /**
              * Crash reports
-             * @description Send a report to LedFx's developers, at sentry.io, when something goes wrong in LedFx. A report holds the version of LedFx and Python, the kind of system, the kind of error, where in the code it happened, and which steps in the code came before it. Messages are left out, as they can hold names of devices, addresses, files and settings. Until you choose, LedFx sends nothing.
+             * @description Send a report to LedFx's developers, at sentry.io, when something goes wrong in LedFx. A report holds the version of LedFx and Python, the kind of system, the kind of error, where in the code and in which thread it happened, and which steps in the code came before it. Messages are left out, as they can hold names of devices, addresses, files and settings. Until you choose, LedFx sends nothing.
              * @default null
              */
             crash_reports?: boolean | null;
@@ -4620,7 +4620,7 @@ export interface components {
             check_for_updates?: boolean | null;
             /**
              * Crash reports
-             * @description Send a report to LedFx's developers, at sentry.io, when something goes wrong in LedFx. A report holds the version of LedFx and Python, the kind of system, the kind of error, where in the code it happened, and which steps in the code came before it. Messages are left out, as they can hold names of devices, addresses, files and settings. Until you choose, LedFx sends nothing.
+             * @description Send a report to LedFx's developers, at sentry.io, when something goes wrong in LedFx. A report holds the version of LedFx and Python, the kind of system, the kind of error, where in the code and in which thread it happened, and which steps in the code came before it. Messages are left out, as they can hold names of devices, addresses, files and settings. Until you choose, LedFx sends nothing.
              */
             crash_reports?: boolean | null;
             /**
@@ -4838,6 +4838,11 @@ export interface components {
              */
             contact: "answered" | "no_answer" | "unknown";
             /**
+             * Frame rate
+             * @description How many frames a second it gets at most: its refresh_rate, or fewer if the light says that it can't show so many. A virtual on several devices is drawn at the lowest of theirs.
+             */
+            frame_rate: number;
+            /**
              * Hub
              * @description The bridge or server that it is behind, which has its address. Null for one that LedFx reaches by itself
              */
@@ -4925,54 +4930,17 @@ export interface components {
             pixel_count?: number;
             /**
              * Frames per second
-             * @description How often LedFx sends new colors. More looks smoother; take fewer if the device can't keep up.
-             * @default 62
+             * @description How many pictures a second LedFx sends, at most. More looks smoother. Take fewer if the light can't keep up.
+             * @default 60
              * @example 10
-             * @example 11
              * @example 12
-             * @example 13
-             * @example 14
              * @example 15
-             * @example 16
-             * @example 17
-             * @example 18
-             * @example 19
              * @example 20
-             * @example 21
-             * @example 22
-             * @example 23
              * @example 24
-             * @example 25
-             * @example 26
-             * @example 27
-             * @example 28
-             * @example 29
              * @example 30
-             * @example 31
-             * @example 32
-             * @example 33
-             * @example 34
-             * @example 35
-             * @example 37
-             * @example 38
              * @example 40
-             * @example 41
-             * @example 43
-             * @example 45
-             * @example 47
-             * @example 50
-             * @example 52
-             * @example 55
-             * @example 58
-             * @example 62
-             * @example 66
-             * @example 71
-             * @example 76
-             * @example 83
-             * @example 90
-             * @example 100
-             * @example 111
-             * @example 125
+             * @example 60
+             * @example 120
              */
             refresh_rate?: number;
         };
@@ -5050,54 +5018,17 @@ export interface components {
             pre_amble?: string;
             /**
              * Frames per second
-             * @description How often LedFx sends new colors. More looks smoother; take fewer if the device can't keep up.
-             * @default 62
+             * @description How many pictures a second LedFx sends, at most. More looks smoother. Take fewer if the light can't keep up.
+             * @default 60
              * @example 10
-             * @example 11
              * @example 12
-             * @example 13
-             * @example 14
              * @example 15
-             * @example 16
-             * @example 17
-             * @example 18
-             * @example 19
              * @example 20
-             * @example 21
-             * @example 22
-             * @example 23
              * @example 24
-             * @example 25
-             * @example 26
-             * @example 27
-             * @example 28
-             * @example 29
              * @example 30
-             * @example 31
-             * @example 32
-             * @example 33
-             * @example 34
-             * @example 35
-             * @example 37
-             * @example 38
              * @example 40
-             * @example 41
-             * @example 43
-             * @example 45
-             * @example 47
-             * @example 50
-             * @example 52
-             * @example 55
-             * @example 58
-             * @example 62
-             * @example 66
-             * @example 71
-             * @example 76
-             * @example 83
-             * @example 90
-             * @example 100
-             * @example 111
-             * @example 125
+             * @example 60
+             * @example 120
              */
             refresh_rate?: number;
             /**
@@ -5165,54 +5096,17 @@ export interface components {
             port?: number;
             /**
              * Frames per second
-             * @description How often LedFx sends new colors. More looks smoother; take fewer if the device can't keep up.
-             * @default 62
+             * @description How many pictures a second LedFx sends, at most. More looks smoother. Take fewer if the light can't keep up.
+             * @default 60
              * @example 10
-             * @example 11
              * @example 12
-             * @example 13
-             * @example 14
              * @example 15
-             * @example 16
-             * @example 17
-             * @example 18
-             * @example 19
              * @example 20
-             * @example 21
-             * @example 22
-             * @example 23
              * @example 24
-             * @example 25
-             * @example 26
-             * @example 27
-             * @example 28
-             * @example 29
              * @example 30
-             * @example 31
-             * @example 32
-             * @example 33
-             * @example 34
-             * @example 35
-             * @example 37
-             * @example 38
              * @example 40
-             * @example 41
-             * @example 43
-             * @example 45
-             * @example 47
-             * @example 50
-             * @example 52
-             * @example 55
-             * @example 58
-             * @example 62
-             * @example 66
-             * @example 71
-             * @example 76
-             * @example 83
-             * @example 90
-             * @example 100
-             * @example 111
-             * @example 125
+             * @example 60
+             * @example 120
              */
             refresh_rate?: number;
         };
@@ -5243,54 +5137,17 @@ export interface components {
             pixel_count?: number;
             /**
              * Frames per second
-             * @description How often LedFx sends new colors. More looks smoother; take fewer if the device can't keep up.
-             * @default 62
+             * @description How many pictures a second LedFx sends, at most. More looks smoother. Take fewer if the light can't keep up.
+             * @default 60
              * @example 10
-             * @example 11
              * @example 12
-             * @example 13
-             * @example 14
              * @example 15
-             * @example 16
-             * @example 17
-             * @example 18
-             * @example 19
              * @example 20
-             * @example 21
-             * @example 22
-             * @example 23
              * @example 24
-             * @example 25
-             * @example 26
-             * @example 27
-             * @example 28
-             * @example 29
              * @example 30
-             * @example 31
-             * @example 32
-             * @example 33
-             * @example 34
-             * @example 35
-             * @example 37
-             * @example 38
              * @example 40
-             * @example 41
-             * @example 43
-             * @example 45
-             * @example 47
-             * @example 50
-             * @example 52
-             * @example 55
-             * @example 58
-             * @example 62
-             * @example 66
-             * @example 71
-             * @example 76
-             * @example 83
-             * @example 90
-             * @example 100
-             * @example 111
-             * @example 125
+             * @example 60
+             * @example 120
              */
             refresh_rate?: number;
         };
@@ -5339,54 +5196,17 @@ export interface components {
             pixel_count?: number;
             /**
              * Frames per second
-             * @description How often LedFx sends new colors. More looks smoother; take fewer if the device can't keep up.
-             * @default 62
+             * @description How many pictures a second LedFx sends, at most. More looks smoother. Take fewer if the light can't keep up.
+             * @default 60
              * @example 10
-             * @example 11
              * @example 12
-             * @example 13
-             * @example 14
              * @example 15
-             * @example 16
-             * @example 17
-             * @example 18
-             * @example 19
              * @example 20
-             * @example 21
-             * @example 22
-             * @example 23
              * @example 24
-             * @example 25
-             * @example 26
-             * @example 27
-             * @example 28
-             * @example 29
              * @example 30
-             * @example 31
-             * @example 32
-             * @example 33
-             * @example 34
-             * @example 35
-             * @example 37
-             * @example 38
              * @example 40
-             * @example 41
-             * @example 43
-             * @example 45
-             * @example 47
-             * @example 50
-             * @example 52
-             * @example 55
-             * @example 58
-             * @example 62
-             * @example 66
-             * @example 71
-             * @example 76
-             * @example 83
-             * @example 90
-             * @example 100
-             * @example 111
-             * @example 125
+             * @example 60
+             * @example 120
              */
             refresh_rate?: number;
             /**
@@ -5447,54 +5267,17 @@ export interface components {
             pixel_count?: number;
             /**
              * Frames per second
-             * @description How often LedFx sends new colors. More looks smoother; take fewer if the device can't keep up.
+             * @description How many pictures a second LedFx sends, at most. More looks smoother. Take fewer if the light can't keep up.
              * @default 30
              * @example 10
-             * @example 11
              * @example 12
-             * @example 13
-             * @example 14
              * @example 15
-             * @example 16
-             * @example 17
-             * @example 18
-             * @example 19
              * @example 20
-             * @example 21
-             * @example 22
-             * @example 23
              * @example 24
-             * @example 25
-             * @example 26
-             * @example 27
-             * @example 28
-             * @example 29
              * @example 30
-             * @example 31
-             * @example 32
-             * @example 33
-             * @example 34
-             * @example 35
-             * @example 37
-             * @example 38
              * @example 40
-             * @example 41
-             * @example 43
-             * @example 45
-             * @example 47
-             * @example 50
-             * @example 52
-             * @example 55
-             * @example 58
-             * @example 62
-             * @example 66
-             * @example 71
-             * @example 76
-             * @example 83
-             * @example 90
-             * @example 100
-             * @example 111
-             * @example 125
+             * @example 60
+             * @example 120
              */
             refresh_rate?: number;
             /**
@@ -5537,54 +5320,17 @@ export interface components {
             pixel_order?: "channel" | "position";
             /**
              * Frames per second
-             * @description How often LedFx sends new colors. More looks smoother; take fewer if the device can't keep up.
-             * @default 62
+             * @description How many pictures a second LedFx sends, at most. More looks smoother. Take fewer if the light can't keep up.
+             * @default 60
              * @example 10
-             * @example 11
              * @example 12
-             * @example 13
-             * @example 14
              * @example 15
-             * @example 16
-             * @example 17
-             * @example 18
-             * @example 19
              * @example 20
-             * @example 21
-             * @example 22
-             * @example 23
              * @example 24
-             * @example 25
-             * @example 26
-             * @example 27
-             * @example 28
-             * @example 29
              * @example 30
-             * @example 31
-             * @example 32
-             * @example 33
-             * @example 34
-             * @example 35
-             * @example 37
-             * @example 38
              * @example 40
-             * @example 41
-             * @example 43
-             * @example 45
-             * @example 47
-             * @example 50
-             * @example 52
-             * @example 55
-             * @example 58
-             * @example 62
-             * @example 66
-             * @example 71
-             * @example 76
-             * @example 83
-             * @example 90
-             * @example 100
-             * @example 111
-             * @example 125
+             * @example 60
+             * @example 120
              */
             refresh_rate?: number;
             /**
@@ -5639,54 +5385,17 @@ export interface components {
             pixel_count?: number;
             /**
              * Frames per second
-             * @description How often LedFx sends new colors. More looks smoother; take fewer if the device can't keep up.
-             * @default 62
+             * @description How many pictures a second LedFx sends, at most. More looks smoother. Take fewer if the light can't keep up.
+             * @default 60
              * @example 10
-             * @example 11
              * @example 12
-             * @example 13
-             * @example 14
              * @example 15
-             * @example 16
-             * @example 17
-             * @example 18
-             * @example 19
              * @example 20
-             * @example 21
-             * @example 22
-             * @example 23
              * @example 24
-             * @example 25
-             * @example 26
-             * @example 27
-             * @example 28
-             * @example 29
              * @example 30
-             * @example 31
-             * @example 32
-             * @example 33
-             * @example 34
-             * @example 35
-             * @example 37
-             * @example 38
              * @example 40
-             * @example 41
-             * @example 43
-             * @example 45
-             * @example 47
-             * @example 50
-             * @example 52
-             * @example 55
-             * @example 58
-             * @example 62
-             * @example 66
-             * @example 71
-             * @example 76
-             * @example 83
-             * @example 90
-             * @example 100
-             * @example 111
-             * @example 125
+             * @example 60
+             * @example 120
              */
             refresh_rate?: number;
             /**
@@ -5748,54 +5457,17 @@ export interface components {
             pixel_count?: number;
             /**
              * Frames per second
-             * @description How often LedFx sends new colors. More looks smoother; take fewer if the device can't keep up.
+             * @description How many pictures a second LedFx sends, at most. More looks smoother. Take fewer if the light can't keep up.
              * @default 30
              * @example 10
-             * @example 11
              * @example 12
-             * @example 13
-             * @example 14
              * @example 15
-             * @example 16
-             * @example 17
-             * @example 18
-             * @example 19
              * @example 20
-             * @example 21
-             * @example 22
-             * @example 23
              * @example 24
-             * @example 25
-             * @example 26
-             * @example 27
-             * @example 28
-             * @example 29
              * @example 30
-             * @example 31
-             * @example 32
-             * @example 33
-             * @example 34
-             * @example 35
-             * @example 37
-             * @example 38
              * @example 40
-             * @example 41
-             * @example 43
-             * @example 45
-             * @example 47
-             * @example 50
-             * @example 52
-             * @example 55
-             * @example 58
-             * @example 62
-             * @example 66
-             * @example 71
-             * @example 76
-             * @example 83
-             * @example 90
-             * @example 100
-             * @example 111
-             * @example 125
+             * @example 60
+             * @example 120
              */
             refresh_rate?: number;
             /**
@@ -5836,54 +5508,17 @@ export interface components {
             port?: number;
             /**
              * Frames per second
-             * @description How often LedFx sends new colors. More looks smoother; take fewer if the device can't keep up.
-             * @default 62
+             * @description How many pictures a second LedFx sends, at most. More looks smoother. Take fewer if the light can't keep up.
+             * @default 60
              * @example 10
-             * @example 11
              * @example 12
-             * @example 13
-             * @example 14
              * @example 15
-             * @example 16
-             * @example 17
-             * @example 18
-             * @example 19
              * @example 20
-             * @example 21
-             * @example 22
-             * @example 23
              * @example 24
-             * @example 25
-             * @example 26
-             * @example 27
-             * @example 28
-             * @example 29
              * @example 30
-             * @example 31
-             * @example 32
-             * @example 33
-             * @example 34
-             * @example 35
-             * @example 37
-             * @example 38
              * @example 40
-             * @example 41
-             * @example 43
-             * @example 45
-             * @example 47
-             * @example 50
-             * @example 52
-             * @example 55
-             * @example 58
-             * @example 62
-             * @example 66
-             * @example 71
-             * @example 76
-             * @example 83
-             * @example 90
-             * @example 100
-             * @example 111
-             * @example 125
+             * @example 60
+             * @example 120
              */
             refresh_rate?: number;
             /**
@@ -5944,54 +5579,17 @@ export interface components {
             port?: number;
             /**
              * Frames per second
-             * @description How often LedFx sends new colors. More looks smoother; take fewer if the device can't keep up.
-             * @default 62
+             * @description How many pictures a second LedFx sends, at most. More looks smoother. Take fewer if the light can't keep up.
+             * @default 60
              * @example 10
-             * @example 11
              * @example 12
-             * @example 13
-             * @example 14
              * @example 15
-             * @example 16
-             * @example 17
-             * @example 18
-             * @example 19
              * @example 20
-             * @example 21
-             * @example 22
-             * @example 23
              * @example 24
-             * @example 25
-             * @example 26
-             * @example 27
-             * @example 28
-             * @example 29
              * @example 30
-             * @example 31
-             * @example 32
-             * @example 33
-             * @example 34
-             * @example 35
-             * @example 37
-             * @example 38
              * @example 40
-             * @example 41
-             * @example 43
-             * @example 45
-             * @example 47
-             * @example 50
-             * @example 52
-             * @example 55
-             * @example 58
-             * @example 62
-             * @example 66
-             * @example 71
-             * @example 76
-             * @example 83
-             * @example 90
-             * @example 100
-             * @example 111
-             * @example 125
+             * @example 60
+             * @example 120
              */
             refresh_rate?: number;
             /**
@@ -6041,54 +5639,17 @@ export interface components {
             pixel_count?: number;
             /**
              * Frames per second
-             * @description How often LedFx sends new colors. More looks smoother; take fewer if the device can't keep up.
-             * @default 62
+             * @description How many pictures a second LedFx sends, at most. More looks smoother. Take fewer if the light can't keep up.
+             * @default 60
              * @example 10
-             * @example 11
              * @example 12
-             * @example 13
-             * @example 14
              * @example 15
-             * @example 16
-             * @example 17
-             * @example 18
-             * @example 19
              * @example 20
-             * @example 21
-             * @example 22
-             * @example 23
              * @example 24
-             * @example 25
-             * @example 26
-             * @example 27
-             * @example 28
-             * @example 29
              * @example 30
-             * @example 31
-             * @example 32
-             * @example 33
-             * @example 34
-             * @example 35
-             * @example 37
-             * @example 38
              * @example 40
-             * @example 41
-             * @example 43
-             * @example 45
-             * @example 47
-             * @example 50
-             * @example 52
-             * @example 55
-             * @example 58
-             * @example 62
-             * @example 66
-             * @example 71
-             * @example 76
-             * @example 83
-             * @example 90
-             * @example 100
-             * @example 111
-             * @example 125
+             * @example 60
+             * @example 120
              */
             refresh_rate?: number;
         };
@@ -6136,54 +5697,17 @@ export interface components {
             port?: number;
             /**
              * Frames per second
-             * @description How often LedFx sends new colors. More looks smoother; take fewer if the device can't keep up.
-             * @default 62
+             * @description How many pictures a second LedFx sends, at most. More looks smoother. Take fewer if the light can't keep up.
+             * @default 60
              * @example 10
-             * @example 11
              * @example 12
-             * @example 13
-             * @example 14
              * @example 15
-             * @example 16
-             * @example 17
-             * @example 18
-             * @example 19
              * @example 20
-             * @example 21
-             * @example 22
-             * @example 23
              * @example 24
-             * @example 25
-             * @example 26
-             * @example 27
-             * @example 28
-             * @example 29
              * @example 30
-             * @example 31
-             * @example 32
-             * @example 33
-             * @example 34
-             * @example 35
-             * @example 37
-             * @example 38
              * @example 40
-             * @example 41
-             * @example 43
-             * @example 45
-             * @example 47
-             * @example 50
-             * @example 52
-             * @example 55
-             * @example 58
-             * @example 62
-             * @example 66
-             * @example 71
-             * @example 76
-             * @example 83
-             * @example 90
-             * @example 100
-             * @example 111
-             * @example 125
+             * @example 60
+             * @example 120
              */
             refresh_rate?: number;
             /**
@@ -6241,54 +5765,17 @@ export interface components {
             pixel_count?: number;
             /**
              * Frames per second
-             * @description How often LedFx sends new colors. More looks smoother; take fewer if the device can't keep up.
-             * @default 62
+             * @description How many pictures a second LedFx sends, at most. More looks smoother. Take fewer if the light can't keep up.
+             * @default 60
              * @example 10
-             * @example 11
              * @example 12
-             * @example 13
-             * @example 14
              * @example 15
-             * @example 16
-             * @example 17
-             * @example 18
-             * @example 19
              * @example 20
-             * @example 21
-             * @example 22
-             * @example 23
              * @example 24
-             * @example 25
-             * @example 26
-             * @example 27
-             * @example 28
-             * @example 29
              * @example 30
-             * @example 31
-             * @example 32
-             * @example 33
-             * @example 34
-             * @example 35
-             * @example 37
-             * @example 38
              * @example 40
-             * @example 41
-             * @example 43
-             * @example 45
-             * @example 47
-             * @example 50
-             * @example 52
-             * @example 55
-             * @example 58
-             * @example 62
-             * @example 66
-             * @example 71
-             * @example 76
-             * @example 83
-             * @example 90
-             * @example 100
-             * @example 111
-             * @example 125
+             * @example 60
+             * @example 120
              */
             refresh_rate?: number;
             /**
@@ -6333,54 +5820,17 @@ export interface components {
             pixel_count?: number;
             /**
              * Frames per second
-             * @description How often LedFx sends new colors. More looks smoother; take fewer if the device can't keep up.
-             * @default 62
+             * @description How many pictures a second LedFx sends, at most. More looks smoother. Take fewer if the light can't keep up.
+             * @default 60
              * @example 10
-             * @example 11
              * @example 12
-             * @example 13
-             * @example 14
              * @example 15
-             * @example 16
-             * @example 17
-             * @example 18
-             * @example 19
              * @example 20
-             * @example 21
-             * @example 22
-             * @example 23
              * @example 24
-             * @example 25
-             * @example 26
-             * @example 27
-             * @example 28
-             * @example 29
              * @example 30
-             * @example 31
-             * @example 32
-             * @example 33
-             * @example 34
-             * @example 35
-             * @example 37
-             * @example 38
              * @example 40
-             * @example 41
-             * @example 43
-             * @example 45
-             * @example 47
-             * @example 50
-             * @example 52
-             * @example 55
-             * @example 58
-             * @example 62
-             * @example 66
-             * @example 71
-             * @example 76
-             * @example 83
-             * @example 90
-             * @example 100
-             * @example 111
-             * @example 125
+             * @example 60
+             * @example 120
              */
             refresh_rate?: number;
             /**
@@ -6431,54 +5881,17 @@ export interface components {
             name: string;
             /**
              * Frames per second
-             * @description How often LedFx sends new colors. More looks smoother; take fewer if the device can't keep up.
-             * @default 62
+             * @description How many pictures a second LedFx sends, at most. More looks smoother. Take fewer if the light can't keep up.
+             * @default 60
              * @example 10
-             * @example 11
              * @example 12
-             * @example 13
-             * @example 14
              * @example 15
-             * @example 16
-             * @example 17
-             * @example 18
-             * @example 19
              * @example 20
-             * @example 21
-             * @example 22
-             * @example 23
              * @example 24
-             * @example 25
-             * @example 26
-             * @example 27
-             * @example 28
-             * @example 29
              * @example 30
-             * @example 31
-             * @example 32
-             * @example 33
-             * @example 34
-             * @example 35
-             * @example 37
-             * @example 38
              * @example 40
-             * @example 41
-             * @example 43
-             * @example 45
-             * @example 47
-             * @example 50
-             * @example 52
-             * @example 55
-             * @example 58
-             * @example 62
-             * @example 66
-             * @example 71
-             * @example 76
-             * @example 83
-             * @example 90
-             * @example 100
-             * @example 111
-             * @example 125
+             * @example 60
+             * @example 120
              */
             refresh_rate?: number;
             /**
@@ -6521,54 +5934,17 @@ export interface components {
             panel_count?: number;
             /**
              * Frames per second
-             * @description How often LedFx sends new colors. More looks smoother; take fewer if the device can't keep up.
-             * @default 62
+             * @description How many pictures a second LedFx sends, at most. More looks smoother. Take fewer if the light can't keep up.
+             * @default 60
              * @example 10
-             * @example 11
              * @example 12
-             * @example 13
-             * @example 14
              * @example 15
-             * @example 16
-             * @example 17
-             * @example 18
-             * @example 19
              * @example 20
-             * @example 21
-             * @example 22
-             * @example 23
              * @example 24
-             * @example 25
-             * @example 26
-             * @example 27
-             * @example 28
-             * @example 29
              * @example 30
-             * @example 31
-             * @example 32
-             * @example 33
-             * @example 34
-             * @example 35
-             * @example 37
-             * @example 38
              * @example 40
-             * @example 41
-             * @example 43
-             * @example 45
-             * @example 47
-             * @example 50
-             * @example 52
-             * @example 55
-             * @example 58
-             * @example 62
-             * @example 66
-             * @example 71
-             * @example 76
-             * @example 83
-             * @example 90
-             * @example 100
-             * @example 111
-             * @example 125
+             * @example 60
+             * @example 120
              */
             refresh_rate?: number;
         };
@@ -6616,54 +5992,17 @@ export interface components {
             port?: number;
             /**
              * Frames per second
-             * @description How often LedFx sends new colors. More looks smoother; take fewer if the device can't keep up.
-             * @default 62
+             * @description How many pictures a second LedFx sends, at most. More looks smoother. Take fewer if the light can't keep up.
+             * @default 60
              * @example 10
-             * @example 11
              * @example 12
-             * @example 13
-             * @example 14
              * @example 15
-             * @example 16
-             * @example 17
-             * @example 18
-             * @example 19
              * @example 20
-             * @example 21
-             * @example 22
-             * @example 23
              * @example 24
-             * @example 25
-             * @example 26
-             * @example 27
-             * @example 28
-             * @example 29
              * @example 30
-             * @example 31
-             * @example 32
-             * @example 33
-             * @example 34
-             * @example 35
-             * @example 37
-             * @example 38
              * @example 40
-             * @example 41
-             * @example 43
-             * @example 45
-             * @example 47
-             * @example 50
-             * @example 52
-             * @example 55
-             * @example 58
-             * @example 62
-             * @example 66
-             * @example 71
-             * @example 76
-             * @example 83
-             * @example 90
-             * @example 100
-             * @example 111
-             * @example 125
+             * @example 60
+             * @example 120
              */
             refresh_rate?: number;
             /**
@@ -6712,54 +6051,17 @@ export interface components {
             name: string;
             /**
              * Frames per second
-             * @description How often LedFx sends new colors. More looks smoother; take fewer if the device can't keep up.
-             * @default 62
+             * @description How many pictures a second LedFx sends, at most. More looks smoother. Take fewer if the light can't keep up.
+             * @default 60
              * @example 10
-             * @example 11
              * @example 12
-             * @example 13
-             * @example 14
              * @example 15
-             * @example 16
-             * @example 17
-             * @example 18
-             * @example 19
              * @example 20
-             * @example 21
-             * @example 22
-             * @example 23
              * @example 24
-             * @example 25
-             * @example 26
-             * @example 27
-             * @example 28
-             * @example 29
              * @example 30
-             * @example 31
-             * @example 32
-             * @example 33
-             * @example 34
-             * @example 35
-             * @example 37
-             * @example 38
              * @example 40
-             * @example 41
-             * @example 43
-             * @example 45
-             * @example 47
-             * @example 50
-             * @example 52
-             * @example 55
-             * @example 58
-             * @example 62
-             * @example 66
-             * @example 71
-             * @example 76
-             * @example 83
-             * @example 90
-             * @example 100
-             * @example 111
-             * @example 125
+             * @example 60
+             * @example 120
              */
             refresh_rate?: number;
             /**
@@ -6808,54 +6110,17 @@ export interface components {
             pixel_count?: number;
             /**
              * Frames per second
-             * @description How often LedFx sends new colors. More looks smoother; take fewer if the device can't keep up.
-             * @default 62
+             * @description How many pictures a second LedFx sends, at most. More looks smoother. Take fewer if the light can't keep up.
+             * @default 60
              * @example 10
-             * @example 11
              * @example 12
-             * @example 13
-             * @example 14
              * @example 15
-             * @example 16
-             * @example 17
-             * @example 18
-             * @example 19
              * @example 20
-             * @example 21
-             * @example 22
-             * @example 23
              * @example 24
-             * @example 25
-             * @example 26
-             * @example 27
-             * @example 28
-             * @example 29
              * @example 30
-             * @example 31
-             * @example 32
-             * @example 33
-             * @example 34
-             * @example 35
-             * @example 37
-             * @example 38
              * @example 40
-             * @example 41
-             * @example 43
-             * @example 45
-             * @example 47
-             * @example 50
-             * @example 52
-             * @example 55
-             * @example 58
-             * @example 62
-             * @example 66
-             * @example 71
-             * @example 76
-             * @example 83
-             * @example 90
-             * @example 100
-             * @example 111
-             * @example 125
+             * @example 60
+             * @example 120
              */
             refresh_rate?: number;
         };
@@ -6899,53 +6164,16 @@ export interface components {
             pixel_count?: number;
             /**
              * Frames per second
-             * @description How often LedFx sends new colors. More looks smoother; take fewer if the device can't keep up.
+             * @description How many pictures a second LedFx sends, at most. More looks smoother. Take fewer if the light can't keep up.
              * @example 10
-             * @example 11
              * @example 12
-             * @example 13
-             * @example 14
              * @example 15
-             * @example 16
-             * @example 17
-             * @example 18
-             * @example 19
              * @example 20
-             * @example 21
-             * @example 22
-             * @example 23
              * @example 24
-             * @example 25
-             * @example 26
-             * @example 27
-             * @example 28
-             * @example 29
              * @example 30
-             * @example 31
-             * @example 32
-             * @example 33
-             * @example 34
-             * @example 35
-             * @example 37
-             * @example 38
              * @example 40
-             * @example 41
-             * @example 43
-             * @example 45
-             * @example 47
-             * @example 50
-             * @example 52
-             * @example 55
-             * @example 58
-             * @example 62
-             * @example 66
-             * @example 71
-             * @example 76
-             * @example 83
-             * @example 90
-             * @example 100
-             * @example 111
-             * @example 125
+             * @example 60
+             * @example 120
              */
             refresh_rate?: number;
         };
@@ -7013,53 +6241,16 @@ export interface components {
             pre_amble?: string;
             /**
              * Frames per second
-             * @description How often LedFx sends new colors. More looks smoother; take fewer if the device can't keep up.
+             * @description How many pictures a second LedFx sends, at most. More looks smoother. Take fewer if the light can't keep up.
              * @example 10
-             * @example 11
              * @example 12
-             * @example 13
-             * @example 14
              * @example 15
-             * @example 16
-             * @example 17
-             * @example 18
-             * @example 19
              * @example 20
-             * @example 21
-             * @example 22
-             * @example 23
              * @example 24
-             * @example 25
-             * @example 26
-             * @example 27
-             * @example 28
-             * @example 29
              * @example 30
-             * @example 31
-             * @example 32
-             * @example 33
-             * @example 34
-             * @example 35
-             * @example 37
-             * @example 38
              * @example 40
-             * @example 41
-             * @example 43
-             * @example 45
-             * @example 47
-             * @example 50
-             * @example 52
-             * @example 55
-             * @example 58
-             * @example 62
-             * @example 66
-             * @example 71
-             * @example 76
-             * @example 83
-             * @example 90
-             * @example 100
-             * @example 111
-             * @example 125
+             * @example 60
+             * @example 120
              */
             refresh_rate?: number;
             /**
@@ -7119,53 +6310,16 @@ export interface components {
             port?: number;
             /**
              * Frames per second
-             * @description How often LedFx sends new colors. More looks smoother; take fewer if the device can't keep up.
+             * @description How many pictures a second LedFx sends, at most. More looks smoother. Take fewer if the light can't keep up.
              * @example 10
-             * @example 11
              * @example 12
-             * @example 13
-             * @example 14
              * @example 15
-             * @example 16
-             * @example 17
-             * @example 18
-             * @example 19
              * @example 20
-             * @example 21
-             * @example 22
-             * @example 23
              * @example 24
-             * @example 25
-             * @example 26
-             * @example 27
-             * @example 28
-             * @example 29
              * @example 30
-             * @example 31
-             * @example 32
-             * @example 33
-             * @example 34
-             * @example 35
-             * @example 37
-             * @example 38
              * @example 40
-             * @example 41
-             * @example 43
-             * @example 45
-             * @example 47
-             * @example 50
-             * @example 52
-             * @example 55
-             * @example 58
-             * @example 62
-             * @example 66
-             * @example 71
-             * @example 76
-             * @example 83
-             * @example 90
-             * @example 100
-             * @example 111
-             * @example 125
+             * @example 60
+             * @example 120
              */
             refresh_rate?: number;
         };
@@ -7193,53 +6347,16 @@ export interface components {
             pixel_count?: number;
             /**
              * Frames per second
-             * @description How often LedFx sends new colors. More looks smoother; take fewer if the device can't keep up.
+             * @description How many pictures a second LedFx sends, at most. More looks smoother. Take fewer if the light can't keep up.
              * @example 10
-             * @example 11
              * @example 12
-             * @example 13
-             * @example 14
              * @example 15
-             * @example 16
-             * @example 17
-             * @example 18
-             * @example 19
              * @example 20
-             * @example 21
-             * @example 22
-             * @example 23
              * @example 24
-             * @example 25
-             * @example 26
-             * @example 27
-             * @example 28
-             * @example 29
              * @example 30
-             * @example 31
-             * @example 32
-             * @example 33
-             * @example 34
-             * @example 35
-             * @example 37
-             * @example 38
              * @example 40
-             * @example 41
-             * @example 43
-             * @example 45
-             * @example 47
-             * @example 50
-             * @example 52
-             * @example 55
-             * @example 58
-             * @example 62
-             * @example 66
-             * @example 71
-             * @example 76
-             * @example 83
-             * @example 90
-             * @example 100
-             * @example 111
-             * @example 125
+             * @example 60
+             * @example 120
              */
             refresh_rate?: number;
         };
@@ -7282,53 +6399,16 @@ export interface components {
             pixel_count?: number;
             /**
              * Frames per second
-             * @description How often LedFx sends new colors. More looks smoother; take fewer if the device can't keep up.
+             * @description How many pictures a second LedFx sends, at most. More looks smoother. Take fewer if the light can't keep up.
              * @example 10
-             * @example 11
              * @example 12
-             * @example 13
-             * @example 14
              * @example 15
-             * @example 16
-             * @example 17
-             * @example 18
-             * @example 19
              * @example 20
-             * @example 21
-             * @example 22
-             * @example 23
              * @example 24
-             * @example 25
-             * @example 26
-             * @example 27
-             * @example 28
-             * @example 29
              * @example 30
-             * @example 31
-             * @example 32
-             * @example 33
-             * @example 34
-             * @example 35
-             * @example 37
-             * @example 38
              * @example 40
-             * @example 41
-             * @example 43
-             * @example 45
-             * @example 47
-             * @example 50
-             * @example 52
-             * @example 55
-             * @example 58
-             * @example 62
-             * @example 66
-             * @example 71
-             * @example 76
-             * @example 83
-             * @example 90
-             * @example 100
-             * @example 111
-             * @example 125
+             * @example 60
+             * @example 120
              */
             refresh_rate?: number;
             /**
@@ -7382,53 +6462,16 @@ export interface components {
             pixel_count?: number;
             /**
              * Frames per second
-             * @description How often LedFx sends new colors. More looks smoother; take fewer if the device can't keep up.
+             * @description How many pictures a second LedFx sends, at most. More looks smoother. Take fewer if the light can't keep up.
              * @example 10
-             * @example 11
              * @example 12
-             * @example 13
-             * @example 14
              * @example 15
-             * @example 16
-             * @example 17
-             * @example 18
-             * @example 19
              * @example 20
-             * @example 21
-             * @example 22
-             * @example 23
              * @example 24
-             * @example 25
-             * @example 26
-             * @example 27
-             * @example 28
-             * @example 29
              * @example 30
-             * @example 31
-             * @example 32
-             * @example 33
-             * @example 34
-             * @example 35
-             * @example 37
-             * @example 38
              * @example 40
-             * @example 41
-             * @example 43
-             * @example 45
-             * @example 47
-             * @example 50
-             * @example 52
-             * @example 55
-             * @example 58
-             * @example 62
-             * @example 66
-             * @example 71
-             * @example 76
-             * @example 83
-             * @example 90
-             * @example 100
-             * @example 111
-             * @example 125
+             * @example 60
+             * @example 120
              */
             refresh_rate?: number;
             /**
@@ -7467,53 +6510,16 @@ export interface components {
             pixel_order?: "channel" | "position";
             /**
              * Frames per second
-             * @description How often LedFx sends new colors. More looks smoother; take fewer if the device can't keep up.
+             * @description How many pictures a second LedFx sends, at most. More looks smoother. Take fewer if the light can't keep up.
              * @example 10
-             * @example 11
              * @example 12
-             * @example 13
-             * @example 14
              * @example 15
-             * @example 16
-             * @example 17
-             * @example 18
-             * @example 19
              * @example 20
-             * @example 21
-             * @example 22
-             * @example 23
              * @example 24
-             * @example 25
-             * @example 26
-             * @example 27
-             * @example 28
-             * @example 29
              * @example 30
-             * @example 31
-             * @example 32
-             * @example 33
-             * @example 34
-             * @example 35
-             * @example 37
-             * @example 38
              * @example 40
-             * @example 41
-             * @example 43
-             * @example 45
-             * @example 47
-             * @example 50
-             * @example 52
-             * @example 55
-             * @example 58
-             * @example 62
-             * @example 66
-             * @example 71
-             * @example 76
-             * @example 83
-             * @example 90
-             * @example 100
-             * @example 111
-             * @example 125
+             * @example 60
+             * @example 120
              */
             refresh_rate?: number;
             /**
@@ -7561,53 +6567,16 @@ export interface components {
             pixel_count?: number;
             /**
              * Frames per second
-             * @description How often LedFx sends new colors. More looks smoother; take fewer if the device can't keep up.
+             * @description How many pictures a second LedFx sends, at most. More looks smoother. Take fewer if the light can't keep up.
              * @example 10
-             * @example 11
              * @example 12
-             * @example 13
-             * @example 14
              * @example 15
-             * @example 16
-             * @example 17
-             * @example 18
-             * @example 19
              * @example 20
-             * @example 21
-             * @example 22
-             * @example 23
              * @example 24
-             * @example 25
-             * @example 26
-             * @example 27
-             * @example 28
-             * @example 29
              * @example 30
-             * @example 31
-             * @example 32
-             * @example 33
-             * @example 34
-             * @example 35
-             * @example 37
-             * @example 38
              * @example 40
-             * @example 41
-             * @example 43
-             * @example 45
-             * @example 47
-             * @example 50
-             * @example 52
-             * @example 55
-             * @example 58
-             * @example 62
-             * @example 66
-             * @example 71
-             * @example 76
-             * @example 83
-             * @example 90
-             * @example 100
-             * @example 111
-             * @example 125
+             * @example 60
+             * @example 120
              */
             refresh_rate?: number;
             /**
@@ -7665,53 +6634,16 @@ export interface components {
             pixel_count?: number;
             /**
              * Frames per second
-             * @description How often LedFx sends new colors. More looks smoother; take fewer if the device can't keep up.
+             * @description How many pictures a second LedFx sends, at most. More looks smoother. Take fewer if the light can't keep up.
              * @example 10
-             * @example 11
              * @example 12
-             * @example 13
-             * @example 14
              * @example 15
-             * @example 16
-             * @example 17
-             * @example 18
-             * @example 19
              * @example 20
-             * @example 21
-             * @example 22
-             * @example 23
              * @example 24
-             * @example 25
-             * @example 26
-             * @example 27
-             * @example 28
-             * @example 29
              * @example 30
-             * @example 31
-             * @example 32
-             * @example 33
-             * @example 34
-             * @example 35
-             * @example 37
-             * @example 38
              * @example 40
-             * @example 41
-             * @example 43
-             * @example 45
-             * @example 47
-             * @example 50
-             * @example 52
-             * @example 55
-             * @example 58
-             * @example 62
-             * @example 66
-             * @example 71
-             * @example 76
-             * @example 83
-             * @example 90
-             * @example 100
-             * @example 111
-             * @example 125
+             * @example 60
+             * @example 120
              */
             refresh_rate?: number;
             /**
@@ -7754,53 +6686,16 @@ export interface components {
             port?: number;
             /**
              * Frames per second
-             * @description How often LedFx sends new colors. More looks smoother; take fewer if the device can't keep up.
+             * @description How many pictures a second LedFx sends, at most. More looks smoother. Take fewer if the light can't keep up.
              * @example 10
-             * @example 11
              * @example 12
-             * @example 13
-             * @example 14
              * @example 15
-             * @example 16
-             * @example 17
-             * @example 18
-             * @example 19
              * @example 20
-             * @example 21
-             * @example 22
-             * @example 23
              * @example 24
-             * @example 25
-             * @example 26
-             * @example 27
-             * @example 28
-             * @example 29
              * @example 30
-             * @example 31
-             * @example 32
-             * @example 33
-             * @example 34
-             * @example 35
-             * @example 37
-             * @example 38
              * @example 40
-             * @example 41
-             * @example 43
-             * @example 45
-             * @example 47
-             * @example 50
-             * @example 52
-             * @example 55
-             * @example 58
-             * @example 62
-             * @example 66
-             * @example 71
-             * @example 76
-             * @example 83
-             * @example 90
-             * @example 100
-             * @example 111
-             * @example 125
+             * @example 60
+             * @example 120
              */
             refresh_rate?: number;
             /**
@@ -7854,53 +6749,16 @@ export interface components {
             port?: number;
             /**
              * Frames per second
-             * @description How often LedFx sends new colors. More looks smoother; take fewer if the device can't keep up.
+             * @description How many pictures a second LedFx sends, at most. More looks smoother. Take fewer if the light can't keep up.
              * @example 10
-             * @example 11
              * @example 12
-             * @example 13
-             * @example 14
              * @example 15
-             * @example 16
-             * @example 17
-             * @example 18
-             * @example 19
              * @example 20
-             * @example 21
-             * @example 22
-             * @example 23
              * @example 24
-             * @example 25
-             * @example 26
-             * @example 27
-             * @example 28
-             * @example 29
              * @example 30
-             * @example 31
-             * @example 32
-             * @example 33
-             * @example 34
-             * @example 35
-             * @example 37
-             * @example 38
              * @example 40
-             * @example 41
-             * @example 43
-             * @example 45
-             * @example 47
-             * @example 50
-             * @example 52
-             * @example 55
-             * @example 58
-             * @example 62
-             * @example 66
-             * @example 71
-             * @example 76
-             * @example 83
-             * @example 90
-             * @example 100
-             * @example 111
-             * @example 125
+             * @example 60
+             * @example 120
              */
             refresh_rate?: number;
             /**
@@ -7944,53 +6802,16 @@ export interface components {
             pixel_count?: number;
             /**
              * Frames per second
-             * @description How often LedFx sends new colors. More looks smoother; take fewer if the device can't keep up.
+             * @description How many pictures a second LedFx sends, at most. More looks smoother. Take fewer if the light can't keep up.
              * @example 10
-             * @example 11
              * @example 12
-             * @example 13
-             * @example 14
              * @example 15
-             * @example 16
-             * @example 17
-             * @example 18
-             * @example 19
              * @example 20
-             * @example 21
-             * @example 22
-             * @example 23
              * @example 24
-             * @example 25
-             * @example 26
-             * @example 27
-             * @example 28
-             * @example 29
              * @example 30
-             * @example 31
-             * @example 32
-             * @example 33
-             * @example 34
-             * @example 35
-             * @example 37
-             * @example 38
              * @example 40
-             * @example 41
-             * @example 43
-             * @example 45
-             * @example 47
-             * @example 50
-             * @example 52
-             * @example 55
-             * @example 58
-             * @example 62
-             * @example 66
-             * @example 71
-             * @example 76
-             * @example 83
-             * @example 90
-             * @example 100
-             * @example 111
-             * @example 125
+             * @example 60
+             * @example 120
              */
             refresh_rate?: number;
         };
@@ -8033,53 +6854,16 @@ export interface components {
             port?: number;
             /**
              * Frames per second
-             * @description How often LedFx sends new colors. More looks smoother; take fewer if the device can't keep up.
+             * @description How many pictures a second LedFx sends, at most. More looks smoother. Take fewer if the light can't keep up.
              * @example 10
-             * @example 11
              * @example 12
-             * @example 13
-             * @example 14
              * @example 15
-             * @example 16
-             * @example 17
-             * @example 18
-             * @example 19
              * @example 20
-             * @example 21
-             * @example 22
-             * @example 23
              * @example 24
-             * @example 25
-             * @example 26
-             * @example 27
-             * @example 28
-             * @example 29
              * @example 30
-             * @example 31
-             * @example 32
-             * @example 33
-             * @example 34
-             * @example 35
-             * @example 37
-             * @example 38
              * @example 40
-             * @example 41
-             * @example 43
-             * @example 45
-             * @example 47
-             * @example 50
-             * @example 52
-             * @example 55
-             * @example 58
-             * @example 62
-             * @example 66
-             * @example 71
-             * @example 76
-             * @example 83
-             * @example 90
-             * @example 100
-             * @example 111
-             * @example 125
+             * @example 60
+             * @example 120
              */
             refresh_rate?: number;
             /**
@@ -8130,53 +6914,16 @@ export interface components {
             pixel_count?: number;
             /**
              * Frames per second
-             * @description How often LedFx sends new colors. More looks smoother; take fewer if the device can't keep up.
+             * @description How many pictures a second LedFx sends, at most. More looks smoother. Take fewer if the light can't keep up.
              * @example 10
-             * @example 11
              * @example 12
-             * @example 13
-             * @example 14
              * @example 15
-             * @example 16
-             * @example 17
-             * @example 18
-             * @example 19
              * @example 20
-             * @example 21
-             * @example 22
-             * @example 23
              * @example 24
-             * @example 25
-             * @example 26
-             * @example 27
-             * @example 28
-             * @example 29
              * @example 30
-             * @example 31
-             * @example 32
-             * @example 33
-             * @example 34
-             * @example 35
-             * @example 37
-             * @example 38
              * @example 40
-             * @example 41
-             * @example 43
-             * @example 45
-             * @example 47
-             * @example 50
-             * @example 52
-             * @example 55
-             * @example 58
-             * @example 62
-             * @example 66
-             * @example 71
-             * @example 76
-             * @example 83
-             * @example 90
-             * @example 100
-             * @example 111
-             * @example 125
+             * @example 60
+             * @example 120
              */
             refresh_rate?: number;
             /**
@@ -8216,53 +6963,16 @@ export interface components {
             pixel_count?: number;
             /**
              * Frames per second
-             * @description How often LedFx sends new colors. More looks smoother; take fewer if the device can't keep up.
+             * @description How many pictures a second LedFx sends, at most. More looks smoother. Take fewer if the light can't keep up.
              * @example 10
-             * @example 11
              * @example 12
-             * @example 13
-             * @example 14
              * @example 15
-             * @example 16
-             * @example 17
-             * @example 18
-             * @example 19
              * @example 20
-             * @example 21
-             * @example 22
-             * @example 23
              * @example 24
-             * @example 25
-             * @example 26
-             * @example 27
-             * @example 28
-             * @example 29
              * @example 30
-             * @example 31
-             * @example 32
-             * @example 33
-             * @example 34
-             * @example 35
-             * @example 37
-             * @example 38
              * @example 40
-             * @example 41
-             * @example 43
-             * @example 45
-             * @example 47
-             * @example 50
-             * @example 52
-             * @example 55
-             * @example 58
-             * @example 62
-             * @example 66
-             * @example 71
-             * @example 76
-             * @example 83
-             * @example 90
-             * @example 100
-             * @example 111
-             * @example 125
+             * @example 60
+             * @example 120
              */
             refresh_rate?: number;
             /**
@@ -8308,53 +7018,16 @@ export interface components {
             name?: string;
             /**
              * Frames per second
-             * @description How often LedFx sends new colors. More looks smoother; take fewer if the device can't keep up.
+             * @description How many pictures a second LedFx sends, at most. More looks smoother. Take fewer if the light can't keep up.
              * @example 10
-             * @example 11
              * @example 12
-             * @example 13
-             * @example 14
              * @example 15
-             * @example 16
-             * @example 17
-             * @example 18
-             * @example 19
              * @example 20
-             * @example 21
-             * @example 22
-             * @example 23
              * @example 24
-             * @example 25
-             * @example 26
-             * @example 27
-             * @example 28
-             * @example 29
              * @example 30
-             * @example 31
-             * @example 32
-             * @example 33
-             * @example 34
-             * @example 35
-             * @example 37
-             * @example 38
              * @example 40
-             * @example 41
-             * @example 43
-             * @example 45
-             * @example 47
-             * @example 50
-             * @example 52
-             * @example 55
-             * @example 58
-             * @example 62
-             * @example 66
-             * @example 71
-             * @example 76
-             * @example 83
-             * @example 90
-             * @example 100
-             * @example 111
-             * @example 125
+             * @example 60
+             * @example 120
              */
             refresh_rate?: number;
             /**
@@ -8393,53 +7066,16 @@ export interface components {
             panel_count?: number;
             /**
              * Frames per second
-             * @description How often LedFx sends new colors. More looks smoother; take fewer if the device can't keep up.
+             * @description How many pictures a second LedFx sends, at most. More looks smoother. Take fewer if the light can't keep up.
              * @example 10
-             * @example 11
              * @example 12
-             * @example 13
-             * @example 14
              * @example 15
-             * @example 16
-             * @example 17
-             * @example 18
-             * @example 19
              * @example 20
-             * @example 21
-             * @example 22
-             * @example 23
              * @example 24
-             * @example 25
-             * @example 26
-             * @example 27
-             * @example 28
-             * @example 29
              * @example 30
-             * @example 31
-             * @example 32
-             * @example 33
-             * @example 34
-             * @example 35
-             * @example 37
-             * @example 38
              * @example 40
-             * @example 41
-             * @example 43
-             * @example 45
-             * @example 47
-             * @example 50
-             * @example 52
-             * @example 55
-             * @example 58
-             * @example 62
-             * @example 66
-             * @example 71
-             * @example 76
-             * @example 83
-             * @example 90
-             * @example 100
-             * @example 111
-             * @example 125
+             * @example 60
+             * @example 120
              */
             refresh_rate?: number;
         };
@@ -8482,53 +7118,16 @@ export interface components {
             port?: number;
             /**
              * Frames per second
-             * @description How often LedFx sends new colors. More looks smoother; take fewer if the device can't keep up.
+             * @description How many pictures a second LedFx sends, at most. More looks smoother. Take fewer if the light can't keep up.
              * @example 10
-             * @example 11
              * @example 12
-             * @example 13
-             * @example 14
              * @example 15
-             * @example 16
-             * @example 17
-             * @example 18
-             * @example 19
              * @example 20
-             * @example 21
-             * @example 22
-             * @example 23
              * @example 24
-             * @example 25
-             * @example 26
-             * @example 27
-             * @example 28
-             * @example 29
              * @example 30
-             * @example 31
-             * @example 32
-             * @example 33
-             * @example 34
-             * @example 35
-             * @example 37
-             * @example 38
              * @example 40
-             * @example 41
-             * @example 43
-             * @example 45
-             * @example 47
-             * @example 50
-             * @example 52
-             * @example 55
-             * @example 58
-             * @example 62
-             * @example 66
-             * @example 71
-             * @example 76
-             * @example 83
-             * @example 90
-             * @example 100
-             * @example 111
-             * @example 125
+             * @example 60
+             * @example 120
              */
             refresh_rate?: number;
             /**
@@ -8572,53 +7171,16 @@ export interface components {
             name?: string;
             /**
              * Frames per second
-             * @description How often LedFx sends new colors. More looks smoother; take fewer if the device can't keep up.
+             * @description How many pictures a second LedFx sends, at most. More looks smoother. Take fewer if the light can't keep up.
              * @example 10
-             * @example 11
              * @example 12
-             * @example 13
-             * @example 14
              * @example 15
-             * @example 16
-             * @example 17
-             * @example 18
-             * @example 19
              * @example 20
-             * @example 21
-             * @example 22
-             * @example 23
              * @example 24
-             * @example 25
-             * @example 26
-             * @example 27
-             * @example 28
-             * @example 29
              * @example 30
-             * @example 31
-             * @example 32
-             * @example 33
-             * @example 34
-             * @example 35
-             * @example 37
-             * @example 38
              * @example 40
-             * @example 41
-             * @example 43
-             * @example 45
-             * @example 47
-             * @example 50
-             * @example 52
-             * @example 55
-             * @example 58
-             * @example 62
-             * @example 66
-             * @example 71
-             * @example 76
-             * @example 83
-             * @example 90
-             * @example 100
-             * @example 111
-             * @example 125
+             * @example 60
+             * @example 120
              */
             refresh_rate?: number;
             /**
@@ -8662,53 +7224,16 @@ export interface components {
             pixel_count?: number;
             /**
              * Frames per second
-             * @description How often LedFx sends new colors. More looks smoother; take fewer if the device can't keep up.
+             * @description How many pictures a second LedFx sends, at most. More looks smoother. Take fewer if the light can't keep up.
              * @example 10
-             * @example 11
              * @example 12
-             * @example 13
-             * @example 14
              * @example 15
-             * @example 16
-             * @example 17
-             * @example 18
-             * @example 19
              * @example 20
-             * @example 21
-             * @example 22
-             * @example 23
              * @example 24
-             * @example 25
-             * @example 26
-             * @example 27
-             * @example 28
-             * @example 29
              * @example 30
-             * @example 31
-             * @example 32
-             * @example 33
-             * @example 34
-             * @example 35
-             * @example 37
-             * @example 38
              * @example 40
-             * @example 41
-             * @example 43
-             * @example 45
-             * @example 47
-             * @example 50
-             * @example 52
-             * @example 55
-             * @example 58
-             * @example 62
-             * @example 66
-             * @example 71
-             * @example 76
-             * @example 83
-             * @example 90
-             * @example 100
-             * @example 111
-             * @example 125
+             * @example 60
+             * @example 120
              */
             refresh_rate?: number;
         };

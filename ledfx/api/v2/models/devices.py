@@ -33,6 +33,7 @@ from ledfx.api.v2.models.virtuals import (
     ToolSeconds,
     start_after_end,
 )
+from ledfx.beat import frames_drawn
 from ledfx.configuration.models import DeviceEntry
 from ledfx.messages import Told
 from ledfx.trouble import Contact
@@ -122,6 +123,11 @@ class DeviceBase(BaseModel):
     columns: int | None = Field(
         description="The columns of that grid. Null exactly when rows is."
     )
+    frame_rate: int = Field(
+        description="How many frames a second it gets at most: its refresh_rate, or "
+        "fewer if the light says that it can't show so many. A virtual on several "
+        "devices is drawn at the lowest of theirs."
+    )
     virtual_ids: list[str] = Field(description="The virtuals with pixels on the device")
     active_virtual_ids: list[str] = Field(
         description="The active virtuals on the device"
@@ -191,6 +197,7 @@ def shown_device(
         pixel_count=device.known_pixel_count,
         rows=matrix.rows if matrix is not None else None,
         columns=matrix.columns if matrix is not None else None,
+        frame_rate=frames_drawn(device.max_refresh_rate),
         virtual_ids=[virtual.id for virtual in virtuals],
         active_virtual_ids=[virtual.id for virtual in virtuals if virtual.active],
         own_virtual_id=own_virtual.id if own_virtual is not None else None,

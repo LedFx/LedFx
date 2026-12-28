@@ -554,7 +554,7 @@ async def test_what_fails_after_somebody_quit_ledfx_is_no_error(
     monkeypatch.setattr(self_update, "_give_to_velopack", files_are_gone)
     installing = asyncio.create_task(install_update(ledfx, PACKAGE, ignore))
     await asyncio.to_thread(at_it.wait, 5)
-    [thread] = [each for each in threading.enumerate() if each.name == "update install"]
+    [thread] = [each for each in threading.enumerate() if each.name == "Update install"]
     installing.cancel()
     with pytest.raises(asyncio.CancelledError):
         await installing
@@ -813,6 +813,7 @@ NUSPEC = """<?xml version="1.0"?>
     [
         ("99.1.0", "99.1.0", "LedFx-99.1.0-full.nupkg"),
         ("99.1.0rc1", "99.1.0-rc.1", "LedFx-99.1.0rc1-full.nupkg"),
+        ("99.1.0-dev0", "99.1.0-dev0", "LedFx-99.1.0-dev0-full.nupkg"),
     ],
 )
 async def test_velopack_takes_the_package_as_ledfx_gives_it(

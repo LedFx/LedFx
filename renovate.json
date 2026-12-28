@@ -35,6 +35,13 @@
       "enabled": false
     },
     {
+      "description": "It gets a token that can push and merge (copy.yml): a person reads each update. Never automerge.",
+      "matchPackageNames": [
+        "korthout/backport-action"
+      ],
+      "automerge": false
+    },
+    {
       "description": "Our own packages: released by us, so each release gets a PR at once, ahead of the others, and a person looks at it. bump: by default Renovate only acts on a version outside the range in pyproject.toml, so uv.lock kept audio-hotplug 0.1.0, which can't start on macOS, for months after 0.2.0 mended it. Keep the list the same as exclude-newer-package in pyproject.toml.",
       "matchPackageNames": [
         "aubio-ledfx",

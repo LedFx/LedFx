@@ -337,11 +337,17 @@ def with_latest(github: MagicMock, version: str) -> None:
 
 
 @pytest.mark.parametrize(
-    ("version", "status"), [("99.0.0", "available"), (PROJECT_VERSION, "up_to_date")]
+    ("version", "status"), [("99.0.0", "available"), ("3.0.0", "up_to_date")]
 )
 async def test_a_check_names_the_latest_release_and_ledfx_remembers_it(
-    v2_client: Client, github: MagicMock, version: str, status: str
+    v2_client: Client,
+    github: MagicMock,
+    version: str,
+    status: str,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    # A candidate would ask a second time.
+    monkeypatch.setattr("ledfx.updates.PROJECT_VERSION", "3.0.0")
     with_latest(github, version)
     before = datetime.datetime.now(UTC)
 

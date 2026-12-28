@@ -41,7 +41,7 @@ def start(effect_type: type[ScanEffect], *, bounce: bool) -> ScanEffect:
     core = fake_ledfx()
     core.audio_service = MagicMock()
     effect = effect_type(core, effect_type.config_model().model_validate(settings))
-    effect.activate(MagicMock(effective_pixel_count=PIXELS))
+    effect.activate(MagicMock(effective_pixel_count=PIXELS, frame_at=None))
     return effect
 
 

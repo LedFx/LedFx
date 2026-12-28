@@ -800,6 +800,33 @@ async def test_clients_use_paho_2s_callbacks() -> None:
     await owner.stop()
 
 
+@pytest.mark.parametrize(
+    ("address", "name"),
+    [
+        ("192.0.2.1", "MQTT: 192.0.2.1"),
+        ("mqtt://anna:s3cret@broker.local", "MQTT: broker.local"),
+        ("anna:s3cret@broker.local", "MQTT: broker.local"),
+        ("anna:s3cret", "MQTT"),
+    ],
+)
+async def test_the_name_of_pahos_thread_keeps_to_a_plain_address(
+    address: str, name: str
+) -> None:
+    owner, _ = _owner()
+    await owner.connect(address, 1883, "", "")
+    client = _the_only_client()
+    names: list[str] = []
+
+    def as_paho_connects() -> None:
+        assert client.on_pre_connect is not None
+        client.on_pre_connect(client, client.user_data_get())
+        names.append(threading.current_thread().name)
+
+    await asyncio.to_thread(as_paho_connects)
+    assert names == [name]
+    await owner.stop()
+
+
 async def test_an_accepted_connection_is_handed_to_the_integration() -> None:
     owner, heard = _owner()
     await owner.connect("192.0.2.1", 1883, "", "")

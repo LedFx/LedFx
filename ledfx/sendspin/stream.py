@@ -9,6 +9,7 @@ import logging
 import threading
 import time
 from collections.abc import Callable, Mapping
+from concurrent.futures import ThreadPoolExecutor
 from typing import TYPE_CHECKING, Protocol
 
 import numpy as np
@@ -425,7 +426,7 @@ class SendspinAudioStream:
 
         # Start background thread with asyncio event loop
         self._thread = threading.Thread(
-            target=self._run_client, daemon=True, name="SendspinAudioThread"
+            target=self._run_client, daemon=True, name="Audio: Sendspin"
         )
         self._thread.start()
 
@@ -506,6 +507,9 @@ class SendspinAudioStream:
         ensures clean shutdown even if stop() cancels the task mid-flight.
         """
         self._loop = LedFxLoop()
+        self._loop.set_default_executor(
+            ThreadPoolExecutor(thread_name_prefix="Sendspin work")
+        )
         asyncio.set_event_loop(self._loop)
 
         try:

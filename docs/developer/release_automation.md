@@ -61,9 +61,46 @@ or it would be 2.2.1.
 
 On main, release-please has to begin its next list of changes here. Without that it would offer 3.0.0 a
 second time. In a pull request to main, `.release-please-manifest.json` gets `"3.0.0"`, and
-`release-please-config.json` gets `"last-release-sha": "COMMIT"`. The last line of its description is
-`Release-As: 3.1.0`, or main would offer 3.0.1 until its first `feat`. The release PR of main is then the
-one of 3.1.0. It stays a draft too.
+`release-please-config.json` gets `"last-release-sha": "COMMIT"`. Without this block at the end of its
+description, main would offer 3.0.1 until its first `feat`:
+
+```
+BEGIN_COMMIT_OVERRIDE
+chore: main goes on to 3.1
+
+Release-As: 3.1.0
+END_COMMIT_OVERRIDE
+```
+
+`Release-As` alone is lost, as GitHub adds `Co-authored-by` after it. release-please reads the block from the
+pull request, so it can be mended after the merge too. The release PR of main is then the one of 3.1.0. It
+stays a draft too.
+
+The same pull request gives main the version that comes next. `-dev0` says that it isn't out:
+
+```bash
+python3 .github/scripts/release_commit.py --write 3.1.0-dev0
+```
+
+A pull request to the new branch does the same there with `3.0.0`, **without** `-dev0`. The release PR then
+changes only `CHANGELOG.md` and the manifest, and can be copied back to main.
+
+Then make the label for [the copies](#copy-fixes-to-it):
+
+```bash
+gh label create "copy to release/3.0" --description "Gets a copy on release/3.0 once it is on main"
+```
+
+An admin gives the new branch a merge queue like main's. The rules for `release/*` can't have one: GitHub
+wants the whole name of the branch. This copies main's settings:
+
+```bash
+QUEUE=$(gh api repos/LedFx/LedFx/rulesets --jq '.[] | select(.name == "main: merge queue") | .id')
+gh api repos/LedFx/LedFx/rulesets/$QUEUE --jq '{target, enforcement, bypass_actors, rules,
+    name: "release/3.0: merge queue",
+    conditions: {ref_name: {include: ["refs/heads/release/3.0"], exclude: []}}}' |
+  gh api -X POST repos/LedFx/LedFx/rulesets --input -
+```
 
 Docker's `edge` and [the docs of "latest"](https://docs.ledfx.app/en/latest/) follow main. From now on they
 show the next version, not the candidate.
@@ -71,29 +108,22 @@ show the next version, not the candidate.
 ### Copy fixes to it
 
 After the first candidate only fixes and texts go into the version. **Each goes to main first**, then is
-copied, so that the next version can't lack it. Collect them in one pull request for each candidate:
+copied, so that the next version can't lack it. Give its pull request to main the label
+`copy to release/3.0`, before the merge or after it. Once it is merged,
+[`copy.yml`](../../.github/workflows/copy.yml) opens a pull request with that one change to `release/3.0`. It
+goes into that branch's merge queue by itself when `CI passed` is green.
+
+What can't be copied gets the label `copy by hand`, and a comment there says why: it doesn't fit, or it
+changes a workflow, which our app may not. Copy it as the comment says, open the pull request to
+`release/3.0` yourself, and take the label off. If a fix only needed another one that wasn't there yet, take
+`copy to release/3.0` off and put it on again once that one is.
+
+Before a candidate, look at what is still open:
 
 ```bash
-git fetch origin
-git switch -c fixes/3.0.0rc2 origin/release/3.0
-git cherry-pick -x COMMIT COMMIT  # as many as there are, in main's order
-git push -u origin fixes/3.0.0rc2
-gh pr create --base release/3.0 --title "fix: fixes for 3.0.0rc2" --body-file fixes.md
+gh pr list --base release/3.0  # the release PR alone, or somebody has to help
+gh pr list --state merged --label "copy by hand"  # nothing
 ```
-
-If main has changed too much for a fix to fit, adapt it here, and say so in the pull request. CI runs
-the macOS jobs for it too. The branch has no merge queue.
-
-Merged with squash, all fixes are one line in the changelog. To give each its own, put them at the end of the
-pull request's description, between two lines `BEGIN_COMMIT_OVERRIDE` and `END_COMMIT_OVERRIDE`:
-
-```bash
-git log --reverse --format='%s%n' origin/release/3.0..HEAD
-```
-
-What is missing all the same, write into `CHANGELOG.md` and the description of the release PR, as
-[for a patch](releasing_a_patch.md#merge-the-release-please-pr). Merged with a rebase, each fix has its own
-line without that.
 
 ### Make the candidate
 
@@ -103,8 +133,7 @@ release PR stays as it is. Change nothing but the version:
 ```bash
 git fetch origin
 git switch -c candidate/3.0.0rc1 origin/release/3.0
-uv version --no-sync 3.0.0rc1
-sed -i 's/^PROJECT_VERSION = "[^"]*"/PROJECT_VERSION = "3.0.0rc1"/' ledfx/consts.py
+python3 .github/scripts/release_commit.py --write 3.0.0rc1
 git commit -am "chore: release 3.0.0rc1"
 git tag v3.0.0rc1
 python3 .github/scripts/release_commit.py v3.0.0rc1
@@ -137,19 +166,13 @@ version once it is out. All others hear only of final versions.
 ### Release the final version
 
 As [above](#before-merging-the-release-pr), with the release PR of `release/3.0`, and with `release/3.0`
-wherever it says main. Without a merge queue, merge once `CI passed` is green.
+wherever it says main.
 
-Afterwards bring the version and its list of changes to main, in a pull request. Do it before main releases
-anything newer, as this puts 3.0.0's files in the place of main's:
-
-```bash
-git fetch origin --tags
-git switch -c chore/after-3.0.0 origin/main
-git checkout v3.0.0 -- CHANGELOG.md
-uv version --no-sync 3.0.0
-sed -i 's/^PROJECT_VERSION = "[^"]*"/PROJECT_VERSION = "3.0.0"/' ledfx/consts.py
-git commit -am "chore: take over the changelog of 3.0.0"
-```
+Once it is published, bring its list of changes to main: give the merged release PR the label `copy to main`.
+[`copy.yml`](../../.github/workflows/copy.yml) then does the rest, as for a fix. Main keeps its own version,
+which is higher. Do it before main has the list of anything newer, or it doesn't fit and you do it by hand: put
+the section of the version into main's `CHANGELOG.md`, above the next older one. The list of a patch, such as
+3.0.1, mostly goes by hand.
 
 The branch stays, [for patches](releasing_a_patch.md). A fix that was copied is in the lists of both
 versions: take it out of the later one, in its release PR, as the last step.
@@ -165,8 +188,12 @@ out as well:
 | --- | --- |
 | [Merge queue](developer.md#the-merge-queue) | Lint, OpenAPI spec, the web UI's tests, Home Assistant's, tests on Ubuntu (Python 3.11 and 3.15) and Windows (3.14), and a Docker build that publishes nothing |
 | Merge to main | Docker, which publishes `edge`. The queue's other jobs run too if the queue hasn't tested that very commit |
-| Once a night, if main has changed, and on Sundays in any case | Lint, all macOS jobs, tests on Ubuntu (3.12, 3.13 and 3.14) and Windows (3.11 and 3.15), the web UI's browser tests in Firefox and WebKit (Safari's engine), the Windows build, the Python package and the install script |
+| Once a night, if main has changed, and on Sundays in any case | Lint, all macOS jobs, tests on Ubuntu (3.12 as a candidate, 3.13 as a final release, and 3.14) and Windows (3.11 and 3.15), the web UI's browser tests in Firefox and WebKit (Safari's engine), the Windows build, the Python package and the install script |
 | Tag, manual run, release PR marked ready | Everything |
+
+A release branch has the same for its pull requests and its merge queue, but no nightly run and no `edge`.
+Macs, the other Pythons and the packages are tried there only by the run of a tag, or by hand with
+`--ref release/3.0`.
 
 If the nightly run fails, an issue named "The nightly CI run on main fails" is
 opened or updated. The next nightly run that passes closes it. A run that failed
@@ -219,9 +246,9 @@ that it needs. For a release the App needs these:
 
 | Repository permission | Access | Used for |
 | --- | --- | --- |
-| Contents | Read/write | release-please's tag and draft, the publication, the state of the Discord messages |
+| Contents | Read/write | release-please's tag and draft, the publication, the state of the Discord messages, the branches of copies |
 | Attestations | Read/write | Store and verify the provenance |
-| Pull requests | Read/write | The release PR |
+| Pull requests | Read/write | The release PR, the copies |
 | Issues | Read/write | release-please's labels |
 | Metadata | Read (automatic) | |
 
@@ -232,6 +259,11 @@ installed on all repositories of the organization. Each token that these workflo
 
 The job `publish-release` also gives its workflow token `id-token: write`, for signing and for
 PyPI, and `packages: write`, for GHCR.
+
+GitHub blocks the event `pull_request_target` in public repositories. `copy.yml` needs it, for the pull requests
+of forks. So an admin has made a policy for it under **Settings > Actions > Policies**. It allows only that event,
+and only for that file. **Don't widen it:** in a workflow that runs the code of a pull request, the event would
+give our tokens away.
 
 These are secrets of the organization:
 
@@ -290,10 +322,10 @@ known after the tag: the tag keeps the old action. That version stays unpublishe
 action on main in a pull request titled `fix(deps): ...`. Then:
 
 - **A version from main:** release the next one, which release-please proposes.
-- **A candidate:** [copy the update](#copy-fixes-to-it) to its branch and
-  [make the next candidate](#make-the-candidate), such as `3.0.0rc2` after `3.0.0rc1`.
-- **A final version or a patch from a branch such as `release/3.0`:** copy the update there, and
-  release the next patch, which release-please proposes for that branch.
+- **A candidate:** [copy the update](#copy-fixes-to-it) to its branch by hand, as it changes a
+  workflow, and [make the next candidate](#make-the-candidate), such as `3.0.0rc2` after `3.0.0rc1`.
+- **A final version or a patch from a branch such as `release/3.0`:** copy the update there in the
+  same way, and release the next patch, which release-please proposes for that branch.
 
 The notes of the next version begin at the tag of the unpublished one. So, as the last step before
 you merge its release PR, copy the notes from the unpublished draft into the PR's description,

@@ -4,6 +4,7 @@ import io
 import logging
 import re
 import sys
+import threading
 from collections.abc import Iterator
 from pathlib import Path
 from typing import NamedTuple
@@ -32,6 +33,8 @@ def log(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Log]:
     root = logging.getLogger()
     # setup_logging changes the level of these, and adds its handlers.
     quiet = ("aiohttp.access", "zeroconf", "lifx", "PIL", "urllib3")
+    monkeypatch.setattr(threading, "excepthook", threading.excepthook)
+    monkeypatch.setattr(sys, "excepthook", sys.excepthook)
     loggers = [root, *map(logging.getLogger, quiet)]
     levels = [logger.level for logger in loggers]
     handlers = list(root.handlers)
@@ -86,3 +89,26 @@ def test_a_traceback_keeps_its_lines(log: Log) -> None:
     assert first.endswith("ERROR    It failed")
     assert second == "Traceback (most recent call last):"
     assert last == r"ValueError: no such light: \ud83d"
+
+
+@pytest.mark.parametrize(
+    ("error", "logged"),
+    [(RuntimeError("boom"), 1), (SystemExit(1), 0)],
+    ids=["an error", "a thread that ends itself"],
+)
+def test_the_log_says_which_thread_ended_with_an_error(
+    log: Log, error: BaseException, logged: int
+) -> None:
+    """LedFx on Windows has no console to show it on."""
+
+    def end() -> None:
+        raise error
+
+    thread = threading.Thread(target=end, name="Sender: Kitchen")
+    thread.start()
+    thread.join()
+    text = log.file.read_text(encoding="utf-8")
+    assert (
+        text.count("ERROR    Sender: Kitchen: an error, and the thread ended") == logged
+    )
+    assert text.count("RuntimeError: boom") == logged

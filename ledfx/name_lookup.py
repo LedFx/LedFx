@@ -41,8 +41,6 @@ AddressInfo = (
 
 _LOGGER = logging.getLogger(__name__)
 
-_THREAD_NAME = "name lookup"
-
 if sys.platform != "win32":
     _SystemLoop = asyncio.SelectorEventLoop
 elif sys.version_info >= (3, 15, 3) or (3, 14, 11) <= sys.version_info < (3, 15):
@@ -119,7 +117,9 @@ class LedFxLoop(_SystemLoop):
         lookup = self._lookups.get(question)
         if lookup is None:
             lookup = start_on_a_daemon_thread(
-                self, functools.partial(socket.getaddrinfo, *question), _THREAD_NAME
+                self,
+                functools.partial(socket.getaddrinfo, *question),
+                f"Name lookup: {host}",
             )
             self._lookups[question] = lookup
             lookup.add_done_callback(functools.partial(self._looked_up, question))
@@ -163,7 +163,7 @@ def look_up_blocking(
             raise _not_looked_up(host)
         _waited_for.add(answer)
     try:
-        threading.Thread(target=ask, name=_THREAD_NAME, daemon=True).start()
+        threading.Thread(target=ask, name=f"Name lookup: {host}", daemon=True).start()
         return answer.result()
     except CancelledError:
         raise _not_looked_up(host) from None

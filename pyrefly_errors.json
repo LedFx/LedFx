@@ -5166,11 +5166,6 @@
       "concise_description": "`+=` is not supported between `None` and `float`"
     },
     {
-      "path": "ledfx/effects/soap2d.py",
-      "name": "unsupported-operation",
-      "concise_description": "`*` is not supported between `None` and `float`"
-    },
-    {
       "path": "ledfx/effects/spectrum.py",
       "name": "implicit-any-parameter",
       "concise_description": "`on_activate` is missing an annotation for parameter `pixel_count`"
@@ -7569,21 +7564,6 @@
       "path": "ledfx/utilities/security_utils.py",
       "name": "missing-override-decorator",
       "concise_description": "Class member `_ValidatedHTTPHandler.http_open` overrides a member in a parent class but is missing an `@override` decorator"
-    },
-    {
-      "path": "ledfx/utils.py",
-      "name": "bad-argument-type",
-      "concise_description": "Argument `str` is not assignable to parameter `name` with type `Literal['monotonic', 'perf_counter', 'process_time', 'thread_time', 'time']` in function `time.get_clock_info`"
-    },
-    {
-      "path": "ledfx/utils.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`fps_to_sleep_interval` is missing an annotation for parameter `fps`"
-    },
-    {
-      "path": "ledfx/utils.py",
-      "name": "bad-argument-type",
-      "concise_description": "Argument `str` is not assignable to parameter `name` with type `Literal['monotonic', 'perf_counter', 'process_time', 'thread_time', 'time']` in function `time.get_clock_info`"
     },
     {
       "path": "ledfx/utils.py",

@@ -187,7 +187,7 @@ class _MachineNames:
     def __init__(self) -> None:
         self.known = _name_from(socket.gethostname)
         threading.Thread(
-            target=self._add_full_name, name="own name lookup", daemon=True
+            target=self._add_full_name, name="Own name lookup", daemon=True
         ).start()
 
     def _add_full_name(self) -> None:

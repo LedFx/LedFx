@@ -647,7 +647,7 @@ class MusicBrainzArtProvider(AlbumArtProvider):
         try:
             # The download's own limit doesn't hold for the look-up of the address.
             async with asyncio.timeout(_ART_TIMEOUT):
-                return (await on_a_daemon_thread(download, "CoverDownload")).data
+                return (await on_a_daemon_thread(download, "Cover download")).data
         except LedFxError as error:
             _LOGGER.debug("No cover of release %s: %s", mbid, error.detail)
         except TimeoutError:

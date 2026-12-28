@@ -5,6 +5,7 @@ from json import JSONDecodeError
 from aiohttp import web
 
 from ledfx.api import RestEndpoint
+from ledfx.devices.openrgb import OPENRGB_PORT
 from ledfx.openrgb_discovery import devices_of_server
 
 _LOGGER = logging.getLogger(__name__)
@@ -37,7 +38,7 @@ class FindOpenRGBDevicesEndpoint(RestEndpoint):
         Returns:
             web.Response: The HTTP response object containing either an error, or a dict of OpenRGB devices at localhost:6742.
         """
-        return await self._find("127.0.0.1", 6742)
+        return await self._find("127.0.0.1", OPENRGB_PORT)
 
     async def post(self, request: web.Request) -> web.Response:
         """
@@ -58,7 +59,7 @@ class FindOpenRGBDevicesEndpoint(RestEndpoint):
             data = {}
 
         server = data.get("server", "127.0.0.1")
-        port = data.get("port", "6742")
+        port = data.get("port", OPENRGB_PORT)
 
         try:
             port = int(port)

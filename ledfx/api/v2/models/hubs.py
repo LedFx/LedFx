@@ -13,12 +13,12 @@ from ledfx.api.v2.models.trouble import Trouble
 from ledfx.behind_hubs import BehindHub as KnownBehindHub
 from ledfx.configuration.models import HubEntry, HubType
 from ledfx.devices.addresses import host_as_typed, normalise_host
+from ledfx.devices.openrgb import OPENRGB_PORT
 from ledfx.trouble import Trouble as KnownTrouble
 from ledfx.trouble import TroubleCode
 from ledfx.utilities.security_utils import host_for_people
 
 _CLOSED = ConfigDict(extra="forbid", frozen=True)
-OPENRGB_PORT = 6742
 
 HubName = Annotated[str, MinLen(1), MaxLen(128), Field(title="Name")]
 HubAddress = Annotated[

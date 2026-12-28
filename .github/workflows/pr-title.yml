@@ -25,7 +25,7 @@ name: PR title
 on:
   pull_request:
     types: [opened, edited, reopened, synchronize]
-  merge_group: # an entry of main's merge queue
+  merge_group: # an entry of a merge queue
 
 permissions: {}
 

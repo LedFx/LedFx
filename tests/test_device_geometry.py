@@ -15,6 +15,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
+from ledfx.beat import frames_drawn
 from ledfx.configuration.fields import DeviceId, VirtualId
 from ledfx.devices.dummy import DummyDevice
 from ledfx.devices.lifx import LifxDevice
@@ -208,7 +209,7 @@ async def test_a_device_removed_before_the_event_is_heard(ledfx: MagicMock) -> N
 
 async def test_the_own_virtual_reads_a_new_refresh_rate(ledfx: MagicMock) -> None:
     own = ledfx.virtuals.get_or_raise(VirtualId("lamp"))
-    assert own.refresh_rate == lamp(ledfx).max_refresh_rate
+    assert own.refresh_rate == frames_drawn(lamp(ledfx).max_refresh_rate)
     lamp(ledfx).update_config({"refresh_rate": 30})
     await let_listeners_run()
     assert own.refresh_rate == 30

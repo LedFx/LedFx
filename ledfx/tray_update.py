@@ -61,7 +61,7 @@ class TrayUpdate:
     def ask(self) -> None:
         """Ask whether to update now. The tray goes on meanwhile."""
         threading.Thread(
-            target=self._ask_once, name="update question", daemon=True
+            target=self._ask_once, name="Update question", daemon=True
         ).start()
 
     def _ask_once(self) -> None:

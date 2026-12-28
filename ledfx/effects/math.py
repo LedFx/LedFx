@@ -61,7 +61,8 @@ def triangle(values: NDArray[np.floating]) -> NDArray[np.floating]:
     other. It looks much like a sine wave.
 
     It stays just below 1, as hues start again there: an LED at the top would get the
-    first color of the gradient, and those beside it the last."""
+    first color of the gradient, and those beside it the last. Give it float64: in
+    float32, what is just below 1 is 1."""
     from_the_middle = np.abs(values - np.floor(values) - 0.5)
     return 1 - 2 * np.maximum(from_the_middle, 1e-16)
 

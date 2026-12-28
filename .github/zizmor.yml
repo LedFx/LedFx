@@ -10,6 +10,9 @@
 # - dangerous-triggers/runner-retry.yml: workflow_run that checks out nothing
 #   and sends only run and job ids to the API; it re-runs CI jobs no hosted
 #   runner picked up.
+# - dangerous-triggers/copy.yml: pull_request_target that checks out main and runs
+#   nothing of the pull request. An action moves its merged commit with git. An
+#   Actions policy allows the event for this file alone.
 # - dangerous-triggers/hide-malware-comments.yml, take-an-issue.yml: they check
 #   out only the default branch. Nothing of a comment stands in a `run:`; the
 #   scripts read it from the event's file and hand it to no shell. The run's
@@ -21,6 +24,7 @@
 rules:
   dangerous-triggers:
     ignore:
+      - copy.yml
       - hide-malware-comments.yml
       - lint-notify.yml
       - runner-retry.yml
@@ -36,6 +40,8 @@ rules:
     #   pr-title.yml mints the same comment-only token.
     # - release-please.yml: contents/PR/label token for the release PR, tag
     #   and draft release only; publishing stays behind production in ci.yml.
+    # - copy.yml: contents/PR token for the copies of merged pull requests.
+    #   Publishing stays behind production in ci.yml.
     # - release-notifications.yml: published releases and default-branch manual
     #   retries only, with code checked out from the default branch. It needs
     #   no second production approval. App contents-write persists delivery
@@ -52,4 +58,5 @@ rules:
       - take-an-issue.yml
       - unanswered-questions.yml
       - release-please.yml
+      - copy.yml
       - release-notifications.yml

@@ -52,6 +52,7 @@ from ledfx.utilities.security_utils import (
     ALLOWED_IMAGE_EXTENSIONS,
     ALLOWED_PIL_FORMATS,
     MAX_IMAGE_PIXELS,
+    MAX_IMAGE_SIZE_BYTES,
     TooManyScans,
     refuse_too_many_scans,
     resolve_safe_path_in_directory,
@@ -99,7 +100,7 @@ BUILTIN_NAMES = {
 PICTURE_FILE_TOO_LARGE = Sentence(
     "picture_file_too_large", "This picture is larger than {most_mb} MB."
 )
-DEFAULT_MAX_ASSET_SIZE_BYTES = 10 * 1024 * 1024  # 10 MB
+DEFAULT_MAX_ASSET_SIZE_BYTES = MAX_IMAGE_SIZE_BYTES
 
 # Asset metadata cache filename (hidden file in assets directory)
 # Stores extracted image metadata (gradients, etc.) to avoid re-processing
@@ -183,7 +184,7 @@ class AssetWork:
 
     def __init__(self) -> None:
         self._threads = ThreadPoolExecutor(
-            max_workers=self.THREADS, thread_name_prefix="pictures"
+            max_workers=self.THREADS, thread_name_prefix="Pictures"
         )
         # Hold it for work that takes _metadata_cache_lock (a list, a delete):
         # the others wait here, and not in a thread.

@@ -464,10 +464,20 @@
      },
      "refresh_rate": {
       "type": "int",
-      "enum": "<fps>",
+      "enum": [
+       10,
+       12,
+       15,
+       20,
+       24,
+       30,
+       40,
+       60,
+       120
+      ],
       "title": "Refresh Rate",
-      "description": "Target rate that pixels are sent to the device",
-      "default": "<fps>"
+      "description": "How many frames a second the device gets, at most: 120, 60, 40, 30, 24, 20, 15, 12 or 10. Any other number becomes the next lower one of these, or the lowest",
+      "default": 60
      },
      "com_port": {
       "type": "string",
@@ -537,10 +547,20 @@
      },
      "refresh_rate": {
       "type": "int",
-      "enum": "<fps>",
+      "enum": [
+       10,
+       12,
+       15,
+       20,
+       24,
+       30,
+       40,
+       60,
+       120
+      ],
       "title": "Refresh Rate",
-      "description": "Target rate that pixels are sent to the device",
-      "default": "<fps>"
+      "description": "How many frames a second the device gets, at most: 120, 60, 40, 30, 24, 20, 15, 12 or 10. Any other number becomes the next lower one of these, or the lowest",
+      "default": 60
      },
      "ip_address": {
       "type": "string",
@@ -665,10 +685,20 @@
      },
      "refresh_rate": {
       "type": "int",
-      "enum": "<fps>",
+      "enum": [
+       10,
+       12,
+       15,
+       20,
+       24,
+       30,
+       40,
+       60,
+       120
+      ],
       "title": "Refresh Rate",
-      "description": "Target rate that pixels are sent to the device",
-      "default": "<fps>"
+      "description": "How many frames a second the device gets, at most: 120, 60, 40, 30, 24, 20, 15, 12 or 10. Any other number becomes the next lower one of these, or the lowest",
+      "default": 60
      },
      "ip_address": {
       "type": "string",
@@ -730,10 +760,20 @@
      },
      "refresh_rate": {
       "type": "int",
-      "enum": "<fps>",
+      "enum": [
+       10,
+       12,
+       15,
+       20,
+       24,
+       30,
+       40,
+       60,
+       120
+      ],
       "title": "Refresh Rate",
-      "description": "Target rate that pixels are sent to the device",
-      "default": "<fps>"
+      "description": "How many frames a second the device gets, at most: 120, 60, 40, 30, 24, 20, 15, 12 or 10. Any other number becomes the next lower one of these, or the lowest",
+      "default": 60
      },
      "pixel_count": {
       "type": "integer",
@@ -772,10 +812,20 @@
      },
      "refresh_rate": {
       "type": "int",
-      "enum": "<fps>",
+      "enum": [
+       10,
+       12,
+       15,
+       20,
+       24,
+       30,
+       40,
+       60,
+       120
+      ],
       "title": "Refresh Rate",
-      "description": "Target rate that pixels are sent to the device",
-      "default": "<fps>"
+      "description": "How many frames a second the device gets, at most: 120, 60, 40, 30, 24, 20, 15, 12 or 10. Any other number becomes the next lower one of these, or the lowest",
+      "default": 60
      },
      "transmission": {
       "type": "string",
@@ -872,10 +922,20 @@
      },
      "refresh_rate": {
       "type": "int",
-      "enum": "<fps>",
+      "enum": [
+       10,
+       12,
+       15,
+       20,
+       24,
+       30,
+       40,
+       60,
+       120
+      ],
       "title": "Refresh Rate",
-      "description": "Target rate that pixels are sent to the device",
-      "default": "<fps>"
+      "description": "How many frames a second the device gets, at most: 120, 60, 40, 30, 24, 20, 15, 12 or 10. Any other number becomes the next lower one of these, or the lowest",
+      "default": 30
      },
      "ignore_status": {
       "type": "boolean",
@@ -920,10 +980,20 @@
      },
      "refresh_rate": {
       "type": "int",
-      "enum": "<fps>",
+      "enum": [
+       10,
+       12,
+       15,
+       20,
+       24,
+       30,
+       40,
+       60,
+       120
+      ],
       "title": "Refresh Rate",
-      "description": "Target rate that pixels are sent to the device",
-      "default": "<fps>"
+      "description": "How many frames a second the device gets, at most: 120, 60, 40, 30, 24, 20, 15, 12 or 10. Any other number becomes the next lower one of these, or the lowest",
+      "default": 60
      },
      "ip_address": {
       "type": "string",
@@ -976,10 +1046,20 @@
      },
      "refresh_rate": {
       "type": "int",
-      "enum": "<fps>",
+      "enum": [
+       10,
+       12,
+       15,
+       20,
+       24,
+       30,
+       40,
+       60,
+       120
+      ],
       "title": "Refresh Rate",
-      "description": "Target rate that pixels are sent to the device",
-      "default": "<fps>"
+      "description": "How many frames a second the device gets, at most: 120, 60, 40, 30, 24, 20, 15, 12 or 10. Any other number becomes the next lower one of these, or the lowest",
+      "default": 60
      },
      "pixel_count": {
       "type": "integer",
@@ -1062,10 +1142,20 @@
      },
      "refresh_rate": {
       "type": "int",
-      "enum": "<fps>",
+      "enum": [
+       10,
+       12,
+       15,
+       20,
+       24,
+       30,
+       40,
+       60,
+       120
+      ],
       "title": "Refresh Rate",
-      "description": "Target rate that pixels are sent to the device",
-      "default": "<fps>"
+      "description": "How many frames a second the device gets, at most: 120, 60, 40, 30, 24, 20, 15, 12 or 10. Any other number becomes the next lower one of these, or the lowest",
+      "default": 30
      }
     },
     "required": [
@@ -1097,10 +1187,20 @@
      },
      "refresh_rate": {
       "type": "int",
-      "enum": "<fps>",
+      "enum": [
+       10,
+       12,
+       15,
+       20,
+       24,
+       30,
+       40,
+       60,
+       120
+      ],
       "title": "Refresh Rate",
-      "description": "Target rate that pixels are sent to the device",
-      "default": "<fps>"
+      "description": "How many frames a second the device gets, at most: 120, 60, 40, 30, 24, 20, 15, 12 or 10. Any other number becomes the next lower one of these, or the lowest",
+      "default": 60
      },
      "ip_address": {
       "type": "string",
@@ -1164,10 +1264,20 @@
      },
      "refresh_rate": {
       "type": "int",
-      "enum": "<fps>",
+      "enum": [
+       10,
+       12,
+       15,
+       20,
+       24,
+       30,
+       40,
+       60,
+       120
+      ],
       "title": "Refresh Rate",
-      "description": "Target rate that pixels are sent to the device",
-      "default": "<fps>"
+      "description": "How many frames a second the device gets, at most: 120, 60, 40, 30, 24, 20, 15, 12 or 10. Any other number becomes the next lower one of these, or the lowest",
+      "default": 60
      },
      "ip_address": {
       "type": "string",
@@ -1234,10 +1344,20 @@
      },
      "refresh_rate": {
       "type": "int",
-      "enum": "<fps>",
+      "enum": [
+       10,
+       12,
+       15,
+       20,
+       24,
+       30,
+       40,
+       60,
+       120
+      ],
       "title": "Refresh Rate",
-      "description": "Target rate that pixels are sent to the device",
-      "default": "<fps>"
+      "description": "How many frames a second the device gets, at most: 120, 60, 40, 30, 24, 20, 15, 12 or 10. Any other number becomes the next lower one of these, or the lowest",
+      "default": 60
      },
      "ip_address": {
       "type": "string",
@@ -1310,10 +1430,20 @@
      },
      "refresh_rate": {
       "type": "int",
-      "enum": "<fps>",
+      "enum": [
+       10,
+       12,
+       15,
+       20,
+       24,
+       30,
+       40,
+       60,
+       120
+      ],
       "title": "Refresh Rate",
-      "description": "Target rate that pixels are sent to the device",
-      "default": "<fps>"
+      "description": "How many frames a second the device gets, at most: 120, 60, 40, 30, 24, 20, 15, 12 or 10. Any other number becomes the next lower one of these, or the lowest",
+      "default": 60
      },
      "ip_address": {
       "type": "string",
@@ -1395,10 +1525,20 @@
      },
      "refresh_rate": {
       "type": "int",
-      "enum": "<fps>",
+      "enum": [
+       10,
+       12,
+       15,
+       20,
+       24,
+       30,
+       40,
+       60,
+       120
+      ],
       "title": "Refresh Rate",
-      "description": "Target rate that pixels are sent to the device",
-      "default": "<fps>"
+      "description": "How many frames a second the device gets, at most: 120, 60, 40, 30, 24, 20, 15, 12 or 10. Any other number becomes the next lower one of these, or the lowest",
+      "default": 60
      },
      "pixel_count": {
       "type": "integer",
@@ -1477,10 +1617,20 @@
      },
      "refresh_rate": {
       "type": "int",
-      "enum": "<fps>",
+      "enum": [
+       10,
+       12,
+       15,
+       20,
+       24,
+       30,
+       40,
+       60,
+       120
+      ],
       "title": "Refresh Rate",
-      "description": "Target rate that pixels are sent to the device",
-      "default": "<fps>"
+      "description": "How many frames a second the device gets, at most: 120, 60, 40, 30, 24, 20, 15, 12 or 10. Any other number becomes the next lower one of these, or the lowest",
+      "default": 60
      },
      "pixel_count": {
       "type": "integer",
@@ -1556,10 +1706,20 @@
      },
      "refresh_rate": {
       "type": "int",
-      "enum": "<fps>",
+      "enum": [
+       10,
+       12,
+       15,
+       20,
+       24,
+       30,
+       40,
+       60,
+       120
+      ],
       "title": "Refresh Rate",
-      "description": "Target rate that pixels are sent to the device",
-      "default": "<fps>"
+      "description": "How many frames a second the device gets, at most: 120, 60, 40, 30, 24, 20, 15, 12 or 10. Any other number becomes the next lower one of these, or the lowest",
+      "default": 60
      },
      "ip_address": {
       "type": "string",
@@ -1617,10 +1777,20 @@
      },
      "refresh_rate": {
       "type": "int",
-      "enum": "<fps>",
+      "enum": [
+       10,
+       12,
+       15,
+       20,
+       24,
+       30,
+       40,
+       60,
+       120
+      ],
       "title": "Refresh Rate",
-      "description": "Target rate that pixels are sent to the device",
-      "default": "<fps>"
+      "description": "How many frames a second the device gets, at most: 120, 60, 40, 30, 24, 20, 15, 12 or 10. Any other number becomes the next lower one of these, or the lowest",
+      "default": 60
      },
      "ip_address": {
       "type": "string",
@@ -1665,10 +1835,20 @@
      },
      "refresh_rate": {
       "type": "int",
-      "enum": "<fps>",
+      "enum": [
+       10,
+       12,
+       15,
+       20,
+       24,
+       30,
+       40,
+       60,
+       120
+      ],
       "title": "Refresh Rate",
-      "description": "Target rate that pixels are sent to the device",
-      "default": "<fps>"
+      "description": "How many frames a second the device gets, at most: 120, 60, 40, 30, 24, 20, 15, 12 or 10. Any other number becomes the next lower one of these, or the lowest",
+      "default": 60
      },
      "ip_address": {
       "type": "string",
@@ -1745,10 +1925,20 @@
      },
      "refresh_rate": {
       "type": "int",
-      "enum": "<fps>",
+      "enum": [
+       10,
+       12,
+       15,
+       20,
+       24,
+       30,
+       40,
+       60,
+       120
+      ],
       "title": "Refresh Rate",
-      "description": "Target rate that pixels are sent to the device",
-      "default": "<fps>"
+      "description": "How many frames a second the device gets, at most: 120, 60, 40, 30, 24, 20, 15, 12 or 10. Any other number becomes the next lower one of these, or the lowest",
+      "default": 60
      },
      "ip_address": {
       "type": "string",
@@ -1816,10 +2006,20 @@
      },
      "refresh_rate": {
       "type": "int",
-      "enum": "<fps>",
+      "enum": [
+       10,
+       12,
+       15,
+       20,
+       24,
+       30,
+       40,
+       60,
+       120
+      ],
       "title": "Refresh Rate",
-      "description": "Target rate that pixels are sent to the device",
-      "default": "<fps>"
+      "description": "How many frames a second the device gets, at most: 120, 60, 40, 30, 24, 20, 15, 12 or 10. Any other number becomes the next lower one of these, or the lowest",
+      "default": 60
      },
      "ip_address": {
       "type": "string",
@@ -1844,6 +2044,140 @@
   }
  },
  "effects": {
+  "blender": {
+   "schema": {
+    "properties": {
+     "blur": {
+      "type": "number",
+      "minimum": 0.0,
+      "maximum": 10,
+      "title": "Blur",
+      "description": "Amount to blur the effect",
+      "default": 0.0
+     },
+     "flip": {
+      "type": "boolean",
+      "title": "Flip",
+      "description": "Flip the effect",
+      "default": false
+     },
+     "mirror": {
+      "type": "boolean",
+      "title": "Mirror",
+      "description": "Mirror the effect",
+      "default": false
+     },
+     "brightness": {
+      "type": "number",
+      "minimum": 0.0,
+      "maximum": 1.0,
+      "title": "Brightness",
+      "description": "Brightness of strip",
+      "default": 1.0
+     },
+     "background_color": {
+      "type": "color",
+      "gradient": false,
+      "title": "Background Color",
+      "description": "Apply a background color",
+      "default": "#000000"
+     },
+     "background_brightness": {
+      "type": "number",
+      "minimum": 0.0,
+      "maximum": 1.0,
+      "title": "Background Brightness",
+      "description": "Brightness of the background color",
+      "default": 1.0
+     },
+     "diag": {
+      "type": "boolean",
+      "title": "Diag",
+      "description": "Enable diagnostic logging",
+      "default": false
+     },
+     "advanced": {
+      "type": "boolean",
+      "title": "Advanced",
+      "description": false
+     },
+     "mask_stretch": {
+      "type": "string",
+      "enum": [
+       "2d full",
+       "2d tile"
+      ],
+      "title": "Mask Stretch",
+      "description": "How to stretch the mask source pixles to the effect pixels",
+      "default": "2d full"
+     },
+     "background_stretch": {
+      "type": "string",
+      "enum": [
+       "2d full",
+       "2d tile"
+      ],
+      "title": "Background Stretch",
+      "description": "How to stretch the background source pixles to the effect pixels",
+      "default": "2d full"
+     },
+     "foreground_stretch": {
+      "type": "string",
+      "enum": [
+       "2d full",
+       "2d tile"
+      ],
+      "title": "Foreground Stretch",
+      "description": "How to stretch the foreground source pixles to the effect pixels",
+      "default": "2d full"
+     },
+     "mask": {
+      "type": "string",
+      "title": "Mask",
+      "description": "The virtual from which to source the mask",
+      "default": ""
+     },
+     "foreground": {
+      "type": "string",
+      "title": "Foreground",
+      "description": "The virtual from which to source the foreground",
+      "default": ""
+     },
+     "background": {
+      "type": "string",
+      "title": "Background",
+      "description": "The virtual from which to source the background",
+      "default": ""
+     },
+     "invert_mask": {
+      "type": "boolean",
+      "title": "Invert Mask",
+      "description": "Switch Foreground and Background",
+      "default": false
+     },
+     "mask_cutoff": {
+      "type": "number",
+      "minimum": 0.01,
+      "maximum": 1.0,
+      "title": "Mask Cutoff",
+      "description": "1 default = luminance as alpha, anything below 1 is mask cutoff",
+      "default": 1.0
+     }
+    }
+   },
+   "id": "blender",
+   "name": "Blender",
+   "category": "Matrix",
+   "uses_melbank_range": false,
+   "hidden_keys": [
+    "background_color",
+    "background_brightness",
+    "blur"
+   ],
+   "advanced_keys": [
+    "diag"
+   ]
+  },
   "gradient": {
    "schema": {
     "properties": {
@@ -2742,140 +3076,6 @@
     "flip_horizontal",
     "flip_vertical",
     "background_mode"
-   ]
-  },
-  "blender": {
-   "schema": {
-    "properties": {
-     "blur": {
-      "type": "number",
-      "minimum": 0.0,
-      "maximum": 10,
-      "title": "Blur",
-      "description": "Amount to blur the effect",
-      "default": 0.0
-     },
-     "flip": {
-      "type": "boolean",
-      "title": "Flip",
-      "description": "Flip the effect",
-      "default": false
-     },
-     "mirror": {
-      "type": "boolean",
-      "title": "Mirror",
-      "description": "Mirror the effect",
-      "default": false
-     },
-     "brightness": {
-      "type": "number",
-      "minimum": 0.0,
-      "maximum": 1.0,
-      "title": "Brightness",
-      "description": "Brightness of strip",
-      "default": 1.0
-     },
-     "background_color": {
-      "type": "color",
-      "gradient": false,
-      "title": "Background Color",
-      "description": "Apply a background color",
-      "default": "#000000"
-     },
-     "background_brightness": {
-      "type": "number",
-      "minimum": 0.0,
-      "maximum": 1.0,
-      "title": "Background Brightness",
-      "description": "Brightness of the background color",
-      "default": 1.0
-     },
-     "diag": {
-      "type": "boolean",
-      "title": "Diag",
-      "description": "Enable diagnostic logging",
-      "default": false
-     },
-     "advanced": {
-      "type": "boolean",
-      "title": "Advanced",
-      "description": false
-     },
-     "mask_stretch": {
-      "type": "string",
-      "enum": [
-       "2d full",
-       "2d tile"
-      ],
-      "title": "Mask Stretch",
-      "description": "How to stretch the mask source pixles to the effect pixels",
-      "default": "2d full"
-     },
-     "background_stretch": {
-      "type": "string",
-      "enum": [
-       "2d full",
-       "2d tile"
-      ],
-      "title": "Background Stretch",
-      "description": "How to stretch the background source pixles to the effect pixels",
-      "default": "2d full"
-     },
-     "foreground_stretch": {
-      "type": "string",
-      "enum": [
-       "2d full",
-       "2d tile"
-      ],
-      "title": "Foreground Stretch",
-      "description": "How to stretch the foreground source pixles to the effect pixels",
-      "default": "2d full"
-     },
-     "mask": {
-      "type": "string",
-      "title": "Mask",
-      "description": "The virtual from which to source the mask",
-      "default": ""
-     },
-     "foreground": {
-      "type": "string",
-      "title": "Foreground",
-      "description": "The virtual from which to source the foreground",
-      "default": ""
-     },
-     "background": {
-      "type": "string",
-      "title": "Background",
-      "description": "The virtual from which to source the background",
-      "default": ""
-     },
-     "invert_mask": {
-      "type": "boolean",
-      "title": "Invert Mask",
-      "description": "Switch Foreground and Background",
-      "default": false
-     },
-     "mask_cutoff": {
-      "type": "number",
-      "minimum": 0.01,
-      "maximum": 1.0,
-      "title": "Mask Cutoff",
-      "description": "1 default = luminance as alpha, anything below 1 is mask cutoff",
-      "default": 1.0
-     }
-    }
-   },
-   "id": "blender",
-   "name": "Blender",
-   "category": "Matrix",
-   "uses_melbank_range": false,
-   "hidden_keys": [
-    "background_color",
-    "background_brightness",
-    "blur"
-   ],
-   "advanced_keys": [
-    "diag"
    ]
   },
   "block_reflections": {

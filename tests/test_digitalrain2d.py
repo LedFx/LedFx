@@ -133,7 +133,8 @@ def test_the_lines_fall_in_front_of_what_is_there(
 
 
 def test_the_lines_come_fall_and_leave_one_by_one(effects: MatrixEffects) -> None:
-    effect = effects.start(DigitalRain2d, 16, 8, **SOME_COLORS, tail=30, run_seconds=1)
+    # Not 2 seconds, the default, and not 1, which would show as no division at all.
+    effect = effects.start(DigitalRain2d, 16, 8, **SOME_COLORS, tail=30, run_seconds=3)
     random.seed(8)
     chance = random.Random(8)  # the same numbers as the effect gets
     lines: list[list[float]] = []
@@ -154,7 +155,7 @@ def test_the_lines_come_fall_and_leave_one_by_one(effects: MatrixEffects) -> Non
                 lines.append([chance.random(), 0, 0.1 + offset * 0.9, offset, *color])
         for line in lines:
             pushed = 1 + effect.impulse[int(line[OFFSET] * 3)]
-            line[DOWN] += effect.passed / 1 * pushed * line[SPEED]
+            line[DOWN] += effect.passed / 3 * pushed * line[SPEED]
         still_there = [line for line in lines if line[DOWN] <= 1 + 0.3]
         left += len(lines) - len(still_there)
         lines = still_there

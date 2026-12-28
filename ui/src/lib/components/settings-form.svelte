@@ -24,6 +24,8 @@
 		/** What was entered stays after save, which only begins something with it. */
 		keeps?: boolean;
 		helpInSight?: boolean;
+		/** What came of a setting as it is saved, below it until somebody changes it. */
+		notes?: Readonly<Record<string, string | undefined>>;
 		/** Resolves when LedFx has them. */
 		save: (changes: Settings) => Promise<void>;
 	}
@@ -35,6 +37,7 @@
 		secrets,
 		keeps = false,
 		helpInSight,
+		notes = {},
 		save
 	}: Props = $props();
 	const ledfx = useLedFx();
@@ -133,6 +136,13 @@
 			errors={{ ...submission.fields, ...outside }}
 			values={{ ...config, ...changes }}
 			onchange={change}
-		/>
+		>
+			{#snippet wrap(field, row)}
+				{@render row()}
+				{#if notes[field.key] && !(field.key in changes)}
+					<p class="text-sm text-muted-foreground">{notes[field.key]}</p>
+				{/if}
+			{/snippet}
+		</SchemaForm>
 	</SaveForm>
 </div>

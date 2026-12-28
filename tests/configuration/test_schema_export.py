@@ -250,20 +250,14 @@ def test_com_port_is_a_plain_string_plus_marker(fake_ports: list[object]) -> Non
     }
 
 
-def test_fps_is_an_integer_with_examples_and_clamps_any_int() -> None:
-    from ledfx.utils import AVAILABLE_FPS
-
+def test_the_frame_rates_are_examples_as_other_numbers_are_taken_too() -> None:
     rate = export_schema(Demo)["properties"]["rate"]
     assert rate == {
         "type": "integer",
         "default": 60,
-        "examples": list(AVAILABLE_FPS),
+        "examples": [10, 12, 15, 20, 24, 30, 40, 60, 120],
         "title": "Rate",
     }
-    fps = list(AVAILABLE_FPS)
-    for value in (-5, 0, fps[0] + 1, 10**6):
-        clamped = Demo(name="x", rate=value).rate
-        assert clamped == next((f for f in fps if f >= value), fps[-1])
 
 
 def _served() -> str:

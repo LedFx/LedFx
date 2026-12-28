@@ -238,7 +238,7 @@ are in seconds:
   "type": "event",
   "event_type": "virtual_diag",
   "virtual_id": "vrt_7k2m9x4qwe",
-  "fps": 62,
+  "fps": 60,
   "r_avg": 0.000548,
   "r_min": 0.000292,
   "r_max": 0.001304,

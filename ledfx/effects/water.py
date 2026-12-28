@@ -6,7 +6,7 @@ from pydantic import Field
 
 from ledfx.configuration.fields import CoercedFloat, InForms
 from ledfx.configuration.plugin import TypedConfig
-from ledfx.effects import smooth
+from ledfx.effects import USUAL_FRAMES_IN_A_STEP, smooth
 from ledfx.effects.audio import AudioReactiveEffect
 from ledfx.effects.hsv_effect import HSVEffect
 from ledfx.effects.math import triangle
@@ -105,14 +105,19 @@ class Water(AudioReactiveEffect, HSVEffect):
             (0.875, -1.5),
         ]
         # Pre-compute config-dependent values
-        self._damp_factor = 2**self.config.viscosity
+        self._damp_factor = self._damp_in_a_step()
         self._speed_int = int(self.config.speed)
 
     def config_updated(self, config):
         """Cache computed config values to avoid repeated calculations"""
         super().config_updated(config)
-        self._damp_factor = 2**self.config.viscosity
+        self._damp_factor = self._damp_in_a_step()
         self._speed_int = int(self.config.speed)
+
+    def _damp_in_a_step(self) -> float:
+        """One in how many parts a ripple loses in a step, from that in a usual frame."""
+        left = (1 - 1 / 2**self.config.viscosity) ** USUAL_FRAMES_IN_A_STEP
+        return 1 / (1 - left)
 
     def deactivate(self):
         self.drops_queue.clear()

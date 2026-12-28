@@ -45,7 +45,8 @@ order of the cable.
   brightness, unless somebody else took it over or turned it off. If LedFx was killed
   or its computer lost power, the light may stay at full brightness: set it in the
   Twinkly app.
-- **Speed.** LedFx sends no more frames a second than the light says it can show.
+- **Speed.** LedFx sends no more frames a second than the light says it can show. The page of the
+  device says so when that is fewer than you chose.
 - **Groups.** Each light of a group is a device of its own in LedFx. Add them all, and
   [make one light of them](../howto/virtuals.md).
 - **A light that was mapped anew** in the app is read again the next time that LedFx

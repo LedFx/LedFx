@@ -11,7 +11,7 @@
       }
     ],
     "status": 200,
-    "body": "{\"status\": \"success\", \"payload\": {\"type\": \"success\", \"reason\": \"Created device Kitchen\"}, \"device\": {\"type\": \"wled\", \"config\": {\"name\": \"Kitchen\", \"center_offset\": 0, \"refresh_rate\": 62, \"ip_address\": \"wled.test\", \"sync_mode\": \"DDP\", \"timeout\": 1, \"create_segments\": false, \"icon_name\": \"wled\", \"pixel_count\": 30, \"rgbw_led\": false}, \"id\": \"dev_0000000001\", \"virtuals\": [], \"own_virtual_id\": \"vrt_0000000002\"}, \"nodes\": [{\"name\": \"Porch\", \"ip\": \"127.0.0.9\"}]}"
+    "body": "{\"status\": \"success\", \"payload\": {\"type\": \"success\", \"reason\": \"Created device Kitchen\"}, \"device\": {\"type\": \"wled\", \"config\": {\"name\": \"Kitchen\", \"center_offset\": 0, \"refresh_rate\": 60, \"ip_address\": \"wled.test\", \"sync_mode\": \"DDP\", \"timeout\": 1, \"create_segments\": false, \"icon_name\": \"wled\", \"pixel_count\": 30, \"rgbw_led\": false}, \"id\": \"dev_0000000001\", \"virtuals\": [], \"own_virtual_id\": \"vrt_0000000002\"}, \"nodes\": [{\"name\": \"Porch\", \"ip\": \"127.0.0.9\"}]}"
   },
   {
     "request": [
@@ -75,7 +75,7 @@
       null
     ],
     "status": 200,
-    "body": "{\"name\": \"Kitchen\", \"center_offset\": 0, \"refresh_rate\": 62, \"ip_address\": \"wled.test\", \"sync_mode\": \"DDP\", \"timeout\": 1, \"create_segments\": false, \"icon_name\": \"wled\", \"pixel_count\": 30, \"rgbw_led\": false}"
+    "body": "{\"name\": \"Kitchen\", \"center_offset\": 0, \"refresh_rate\": 60, \"ip_address\": \"wled.test\", \"sync_mode\": \"DDP\", \"timeout\": 1, \"create_segments\": false, \"icon_name\": \"wled\", \"pixel_count\": 30, \"rgbw_led\": false}"
   },
   {
     "request": [
@@ -145,7 +145,7 @@
         "config": {
           "name": "Kitchen",
           "center_offset": 0,
-          "refresh_rate": 62,
+          "refresh_rate": 60,
           "ip_address": "wled.test",
           "sync_mode": "DDP",
           "timeout": 1,

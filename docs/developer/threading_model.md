@@ -15,8 +15,59 @@ it names are in `ledfx/loop_thread.py`.
 | Audio producers | Whoever has a block of sound calls `AudioInputSource._audio_sample_callback` (`ledfx/effects/audio.py`): PortAudio's thread, or the thread of the Sendspin or Snapcast stream, which has a loop of its own (`ledfx/sendspin/stream.py`, `ledfx/snapcast/stream.py`). Sound from a browser comes on the main loop (`ledfx/api/web_audio.py`) | Analyse audio and notify subscribers (`_invoke_callbacks`), so an effect's `audio_data_updated` can run on any of these, or on the drawing thread: see [Sound and frames](#sound-and-frames). They report to the loop through a crossing, such as `SilenceSceneController.report_volume`. |
 | Foreign library threads | paho (`MqttClient` in `ledfx/integrations/mqtt.py`, used by the MQTT and MQTT_HASS integrations), WinRT events (`ledfx/nowplaying/providers/smtc.py`), pystray and Cocoa (`ledfx/__main__.py`, `ledfx/mac_tray.py`) | Adapters: copy the library's data and hand it to the loop. audio-hotplug is created with `loop=` (`LedFxCore._start_audio_device_monitor`), so its callback already runs on the loop. |
 | Executor | `LedFxCore.thread_executor`, also the loop's default executor (`run_in_executor`, `asyncio.to_thread`) | Blocking I/O: files, sockets, HTTP. The loop applies the result, after checking it is still current (a generation check): see [Blocking I/O off the loop](#blocking-io-off-the-loop). |
-| Small pools | `AssetWork` in `ledfx/assets.py` (two threads, `pictures`), `PreviewSampler` in `ledfx/preview.py` (one, `preview`), the silence scene's journal in `ledfx/silence_scene.py` (one, `silence-journal`) | Work that would fill the executor or slow the drawing down, or whose writes must stay in order. |
-| Name lookups | A daemon thread for each host name (`ledfx/name_lookup.py`), thread `name lookup` | Ask the system for a host's address. LedFx's exit waits for the executor, but not for these: see [Name lookups](#name-lookups). |
+| Small pools | `AssetWork` in `ledfx/assets.py` (two threads, `Pictures`), `PreviewSampler` in `ledfx/preview.py` (one, `Preview`), the silence scene's journal in `ledfx/silence_scene.py` (one, `Silence journal`) | Work that would fill the executor or slow the drawing down, or whose writes must stay in order. |
+| Name lookups | A daemon thread for each host name (`ledfx/name_lookup.py`), thread `Name lookup: <host>` | Ask the system for a host's address. LedFx's exit waits for the executor, but not for these: see [Name lookups](#name-lookups). |
+
+### The names of the threads
+
+A thread's name says what it does, and after a colon what it works for. A pool
+counts its threads: `Worker_0`, `Worker_1`.
+
+| Name | What it does | Where |
+| --- | --- | --- |
+| `MainThread` | The main loop, or the tray's icon if LedFx has one | `ledfx/__main__.py` |
+| `Main loop` | The main loop, beside the tray's icon | `ledfx/__main__.py` |
+| `Drawing 1`, `Drawing 2`, `Drawing slow lights`, `Drawing watch`. One that takes the place of a thread whose draw hangs: `Drawing 1 after hang` | See [Drawing](#drawing) | `ledfx/drawing.py` |
+| `Sender: <device>` | Sends the frames of a device whose sends can wait | `ledfx/devices/frame_sender.py` |
+| `Audio: PortAudio` | Hears an input of this computer. PortAudio starts it, and its first block names it | `ledfx/effects/audio.py` |
+| `Audio: Sendspin`, `Audio: Snapcast` | Hear a server on the network | `ledfx/sendspin/stream.py`, `ledfx/snapcast/stream.py` |
+| `Sendspin work_<n>` | Blocking work of the Sendspin library | `ledfx/sendspin/stream.py` |
+| `Audio change` | Opens or closes the audio input | `ledfx/effects/audio.py` |
+| `Audio devices` | Lists the audio devices anew when no input is in use | `ledfx/audio_service.py` |
+| `Worker_<n>` | Blocking work: files, sockets, HTTP | `LedFxCore.thread_executor` in `ledfx/core.py` |
+| `Ending workers_0` | Waits for the workers as LedFx stops | `ledfx/core.py` |
+| `Pictures_<n>` | Reads and scales pictures | `ledfx/assets.py` |
+| `Preview_0` | Makes the previews for the page | `ledfx/preview.py` |
+| `Silence journal_0` | Writes down what the silence scene changed | `ledfx/silence_scene.py` |
+| `Name lookup: <host>` | Asks the system for the address of a host | `ledfx/name_lookup.py` |
+| `Own name lookup` | Asks the system for this computer's full name | `ledfx/api/origin_policy.py` |
+| `MQTT: <broker>` | Talks to an MQTT broker. paho starts it. Only `MQTT` if no plain host can be read from the address | `ledfx/integrations/mqtt.py` |
+| `MQTT stop` | Ends that connection | `ledfx/integrations/mqtt.py` |
+| `MIDI search` | Looks for a Launchpad | `ledfx/launchpad_discovery.py` |
+| `Now playing: <app>` | Asks Windows for the song that an app plays | `ledfx/nowplaying/providers/smtc.py` |
+| `Cover download` | Fetches the cover of a song | `ledfx/nowplaying/` |
+| `Update check`, `Update list`, `Update list wait` | Look for a new version, check its signed list, and wait for that | `ledfx/updates.py` |
+| `Update question` | Asks from the tray whether to update | `ledfx/tray_update.py` |
+| `Update download`, `Update install` | Fetch an update and get it ready | `ledfx/self_update.py` |
+
+Libraries name some of their own: `AudioDeviceMonitor` (audio-hotplug),
+`sentry-sdk.BackgroundWorker` (crash reports) and `lifx-udp-discovery-coordinator`.
+`Dummy-<n>` is a thread of the system that called into LedFx. NumPy's OpenBLAS starts one
+thread less than the computer has processors. Python doesn't know those, and the system
+shows them with the name of the process.
+
+To see them:
+
+- **LedFx's log** names the thread when a method runs on the wrong one, when a drawing
+  thread had an error, and when any thread ended with an error that nobody caught.
+- **A crash report** says what the thread does, without the part after the colon: see
+  [Crash reports](crash_reports.md#what-is-in-a-report).
+- **`py-spy dump --pid <pid>`** shows the name and the stack of each thread that Python
+  knows, with every version of Python.
+- **`top -H -p <pid>`** on Linux shows the processor time of each thread. It has the names
+  with Python 3.14 or newer, which gives them to the system when a thread starts.
+  `/proc/<pid>/task/*/comm` has them too. Linux keeps 15 bytes: `Audio: PortAudi`.
+  The main thread has the name of the process there.
 
 ## Crossing to the loop
 
@@ -171,7 +222,15 @@ and with many lights that costs more than the drawing.
 - **With two threads a light's cost is its processor time**, or half the time by the
   clock if that is more (`Drawing._cost_of`). By the clock alone a draw that waits for
   the other thread's interpreter lock looks slow, and its light would become late work.
-- **A late frame is drawn once**, not made up for. When there is more to
+- **Between two draws a thread waits, and doesn't sleep.** The wait is over when the
+  next one is due, or as soon as another one is due before that
+  (`_Lane.due_sooner`). Of two threads only one waits for the time; the other waits
+  for work. Windows would end the wait at its next clock tick, up to 15.6 ms late, so
+  there it is one for a finer timer and an event (`ledfx/timed_condition.py`).
+- **A light keeps its frame rate** although each wait ends a little late: a
+  virtual's next frame counts from when the last one was due, not from when it began.
+- **A late frame is drawn once**, not made up for: of the time that a frame began
+  late, at most 1 ms comes off the pause before the next. When there is more to
   draw than the computer can, all lights slow down together. After 10 s
   without any time to spare, LedFx logs a warning, at most every 10 minutes.
 - **One slow light doesn't slow down the others.** What takes 25 ms or
@@ -206,9 +265,8 @@ and with many lights that costs more than the drawing.
 - **A draw that raises** is logged, and due again. After 10 failing frames
   in a row a virtual sends black until a frame works again.
 - **No error ends a drawing thread** or the watch, as the lights would then stand
-  still until LedFx starts again. It is logged, and the thread goes on. Windows can
-  refuse a sleep when its resources run out: then `Drawing._rest` waits in another
-  way. A lane whose thread could not be started gets one from the watch.
+  still until LedFx starts again. It is logged, and the thread goes on. A
+  lane whose thread could not be started gets one from the watch.
 - **Taking something off the list** (`Drawing.remove`) waits for a draw of
   it that is running, until it has run for as long as the caller says, and never
   for the pause between two draws. One that has hung for longer isn't waited for.
@@ -391,7 +449,7 @@ a name up (`ledfx/name_lookup.py`):
 - **A library that looks names up itself**, as `requests` does for the update
   check, runs in `on_a_daemon_thread`.
 - **The machine's own full name**, which requests may be addressed to, has the
-  daemon thread `own name lookup` (`ledfx/api/origin_policy.py`). The start
+  daemon thread `Own name lookup` (`ledfx/api/origin_policy.py`). The start
   doesn't wait for it either.
 
 ### Shutdown order
@@ -490,6 +548,10 @@ that is complete (`Twod.get_matrix`, `Virtual.undimmed_frame`).
 - **Timers that change state use `loop.call_later`**, armed on the loop,
   not `threading.Timer`: the callback then runs on the loop, and
   cancelling it is a plain `TimerHandle.cancel` there.
+- **A thread has a name** that says what it does, in the style of the
+  [others](#the-names-of-the-threads), and differs from them within its first 15
+  characters. `tests/test_thread_names.py` fails for one without a name, and
+  for one that isn't in `THREADS` in `ledfx/crash_reports.py`.
 - **Event payloads are copies.** An event carries values or copies,
   never a live list or array another thread may still change.
 - **Swap shared lists as tuples.** A list that another thread iterates is

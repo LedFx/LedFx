@@ -563,7 +563,8 @@ Settings schemas, for making forms (`?language=` for [their texts](#texts-for-pe
   shows them. `SchemaNode` in the [reference](#reference) says what each `x-ledfx-…`
   keyword in it means. `writeOnly` marks a secret, such as a password: `secrets_set` on
   the device or integration says whether it has a value. A `refresh_rate` has the rates
-  that LedFx's computer can deliver as `examples`.
+  that LedFx draws as `examples`. Any other number becomes the next lower one, or the lowest:
+  send 94, and the answer has 60.
 - MQTT's `topic` is required, and has no default. Its `examples` has a topic for a
   form to start with. Two LedFx on one broker need two topics: with the same one,
   each overwrites what the other publishes.

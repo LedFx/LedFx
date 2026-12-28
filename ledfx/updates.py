@@ -477,7 +477,7 @@ class Updates:
                 start_on_a_daemon_thread(
                     asyncio.get_running_loop(),
                     partial(self._look, look),
-                    "update check",
+                    "Update check",
                 ),
             )
         look, looking = self._looking
@@ -514,7 +514,7 @@ class Updates:
             self._checking_list = threading.Thread(
                 target=self._check_lists,
                 args=(version,),
-                name="update list",
+                name="Update list",
                 daemon=True,  # LedFx's exit doesn't wait for it
             )
             self._checking_list.start()
@@ -555,7 +555,7 @@ class Updates:
         if checking is not None:
             # A little longer than the check itself, which has its own limit.
             wait = partial(checking.join, LIST_SECONDS + 1)
-            await on_a_daemon_thread(wait, "wait for update list")
+            await on_a_daemon_thread(wait, "Update list wait")
         known = self.known()
         if known.package is None:
             raise Conflict(known.no_package or BEING_CHECKED)
@@ -567,7 +567,7 @@ class Updates:
         look runs on a thread of its own. Never ends by itself. Loop only."""
         while True:
             try:
-                await on_a_daemon_thread(look, "update check")
+                await on_a_daemon_thread(look, "Update check")
             except Exception:
                 _LOGGER.exception("The look for updates failed")
             with suppress(TimeoutError):

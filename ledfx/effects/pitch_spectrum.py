@@ -6,7 +6,7 @@ from pydantic import Field
 from ledfx.color import RGB
 from ledfx.configuration.fields import CoercedFloat, InForms
 from ledfx.configuration.plugin import TypedConfig
-from ledfx.effects import Mirror
+from ledfx.effects import USUAL_FRAMES_IN_A_STEP, Mirror
 from ledfx.effects.audio import MAX_MIDI, MIN_MIDI, AudioReactiveEffect
 from ledfx.effects.gradient import GradientEffect
 from ledfx.effects.settings import Blur
@@ -86,7 +86,8 @@ class PitchSpectrumAudioEffect(AudioReactiveEffect, GradientEffect):
         # Mix in the new color based on the filterbank information, and fade out
         # the old colors
         amount = self.filtered_melbank[:, np.newaxis]
+        left = (1 - self.config.fade_rate) ** USUAL_FRAMES_IN_A_STEP
         for _ in range(self.whole_steps()):
             mixed = self.pixels * (1 - amount) + np.multiply(note_color, amount)
-            self.pixels = mixed * (1 - self.config.fade_rate)
+            self.pixels = mixed * left
         self.roll_gradient()

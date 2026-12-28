@@ -16,12 +16,10 @@ import json
 import os
 import shutil
 import tempfile
-from unittest.mock import patch
 
 from pydantic import ValidationError
 from pydantic.json_schema import JsonSchemaValue
 
-import ledfx.utils
 from ledfx.api.v1_blender import model_in_v1, settings_in_v1
 from ledfx.configuration.hubs import all_settings
 from ledfx.configuration.models import LedFxConfig
@@ -50,8 +48,6 @@ CORE_KINDS = (
     "virtuals",
     "core",
 )
-# The Fps validator clamps to rates that depend on the clock resolution.
-_FIXED_FPS = dict.fromkeys(range(10, 127), 1)
 
 
 def _sha(text: str) -> str:
@@ -78,31 +74,28 @@ def _model_in_v1(cls: type[BaseRegistry]) -> type[PluginConfig]:
 def render_config_dumps() -> dict[str, dict[str, str]]:
     registries = {kind: dict(p) for kind, p in _registry_by_kind().items()}
     out: dict[str, dict[str, str]] = {}
-    with patch.object(ledfx.utils, "AVAILABLE_FPS", _FIXED_FPS):
-        for source in CORPUS:
-            with tempfile.TemporaryDirectory() as config_dir:
-                shutil.copy(source, os.path.join(config_dir, "config.json"))
-                data = ConfigStore.load(config_dir).data
-            data.migration_report = None  # it has the time in it
-            digests = {
-                "config": _sha(
-                    json.dumps(data.model_dump(mode="json"), ensure_ascii=False)
-                )
-            }
-            dumps: dict[str, list[str]] = {}
-            for kind, plugin_type, config in _plugin_entries(data):
-                cls = registries[kind].get(plugin_type)
-                if cls is None:
-                    continue
-                try:
-                    model = _model_in_v1(cls).model_validate(config)
-                except ValidationError:
-                    continue  # stored but invalid: v1 never dumps it either
-                dumps.setdefault(f"{kind}:{plugin_type}", []).append(
-                    json.dumps(model.model_dump(mode="json"), ensure_ascii=False)
-                )
-            digests.update({key: _sha("\n".join(v)) for key, v in dumps.items()})
-            out[os.path.basename(source)] = dict(sorted(digests.items()))
+    for source in CORPUS:
+        with tempfile.TemporaryDirectory() as config_dir:
+            shutil.copy(source, os.path.join(config_dir, "config.json"))
+            data = ConfigStore.load(config_dir).data
+        data.migration_report = None  # it has the time in it
+        digests = {
+            "config": _sha(json.dumps(data.model_dump(mode="json"), ensure_ascii=False))
+        }
+        dumps: dict[str, list[str]] = {}
+        for kind, plugin_type, config in _plugin_entries(data):
+            cls = registries[kind].get(plugin_type)
+            if cls is None:
+                continue
+            try:
+                model = _model_in_v1(cls).model_validate(config)
+            except ValidationError:
+                continue  # stored but invalid: v1 never dumps it either
+            dumps.setdefault(f"{kind}:{plugin_type}", []).append(
+                json.dumps(model.model_dump(mode="json"), ensure_ascii=False)
+            )
+        digests.update({key: _sha("\n".join(v)) for key, v in dumps.items()})
+        out[os.path.basename(source)] = dict(sorted(digests.items()))
     return out
 
 

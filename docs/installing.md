@@ -13,8 +13,9 @@ lights and that computer have to be on the same network.
 
 When LedFx runs, take the [first steps](guide/first_steps.md).
 
-Do you want to try what isn't released yet? Take the [Docker image](#docker) `edge`, or
-[run LedFx from its code](developer/developer.md).
+Do you want to try what isn't released yet? Take a candidate for the next version from
+[the releases](https://github.com/LedFx/LedFx/releases), if there is one. Or take what was changed last:
+the [Docker image](#docker) `edge`, or [LedFx's code](developer/developer.md).
 
 ## Windows Installation
 
@@ -100,8 +101,9 @@ This is for macOS 14 or newer.
     `osx-arm64.tar.gz` for a Mac with Apple silicon, or in `osx-intel.tar.gz` for one with an
     Intel processor.
 2.  Open the file to unpack it, and move the app into your **Applications** folder.
-3.  Open the app. Apple hasn't checked it, so macOS may refuse at first. Then open **System
-    Settings > Privacy & Security**, and press **Open Anyway** beside its name.
+3.  Open the app. It isn't signed by Apple yet, so macOS refuses at first, and says that Apple could not
+    verify it. Press **Done**, not **Move to Bin** (or **Trash**). Then open **System Settings > Privacy &
+    Security**, scroll down, press **Open Anyway** beside LedFx, and confirm.
 4.  From macOS 15 on, macOS asks whether LedFx may find devices on your local network: allow it, or
     your lights get nothing. It also asks [for the sound](settings/directing_audio.md#macos).
 5.  Open <http://localhost:8888> in your browser.
@@ -243,7 +245,8 @@ These steps are for Docker on Linux. The image is for Intel, AMD and 64-bit ARM 
 
 To update LedFx, run `docker compose pull`, then `docker compose up -d`.
 
-The tag `latest` is the newest release, and `edge` is what will be in the next one. The same image is on
+The tag `latest` is the newest release, and `edge` has the newest changes, which may come only with a later
+version. A candidate has its version as the tag, such as `3.0.0rc1`. The same image is on
 [Docker Hub](https://hub.docker.com/r/ledfxorg/ledfx) as `ledfxorg/ledfx`.
 
 **Where does the sound come from?** Easiest is [Music Assistant or

@@ -40,6 +40,7 @@ from ledfx.signed_update import NOT_ACCEPTED, server_of
 from ledfx.update_list import (
     PACKAGE_ID,
     SignedPackage,
+    checked_version,
     update_source,
 )
 from ledfx.utilities.security_utils import error_for_log, safe_urlopen_within
@@ -163,13 +164,13 @@ async def install_update(
                 lambda percent: call_on_loop(ledfx.loop, tell_percent, percent),
                 given_up,
             ),
-            "update download",
+            "Update download",
         )
         # Without an await before it, so that nobody can cancel from here on.
         tell(InstallStep("checking"))
         ready = await on_a_daemon_thread(
             partial(_make_ready, package, downloaded, tell_from_thread, given_up),
-            "update install",
+            "Update install",
         )
     finally:
         given_up.set()
@@ -512,8 +513,8 @@ def _read_note(config_dir: str) -> _Note | None:
         content = json.loads(_note_path(config_dir).read_text(encoding="utf-8"))
         started_at = datetime.datetime.fromisoformat(content["started_at"])
         versions = (
-            str(Version(content["from_version"])),
-            str(Version(content["to_version"])),
+            checked_version(content["from_version"]),
+            checked_version(content["to_version"]),
         )
         return _Note(
             StartedInstall(*versions, started_at.astimezone(UTC)), content["outcome"]

@@ -32,6 +32,8 @@ _LOGGER = logging.getLogger(__name__)
 
 # The OpenRGB SDK protocol version LedFx speaks.
 PROTOCOL_VERSION = 3
+# Where OpenRGB's SDK server listens unless it was changed there.
+OPENRGB_PORT = 6742
 # Seconds a frame's send may wait for the server to read: a send holds
 # the device lock, so a server that stops reading must not hold it (and
 # any config edit) for the 10 s the client library allows. A send that
@@ -254,7 +256,7 @@ class OpenRGB(NetworkedDevice[OpenRGBOutput]):
                 advanced=True,
             ),
         ] = Field(
-            6742,
+            OPENRGB_PORT,
             description="Port for the UDP device",
             ge=1,
             le=65535,

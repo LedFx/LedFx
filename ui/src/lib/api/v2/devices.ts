@@ -28,6 +28,8 @@ export interface Device {
 	/** The grid its LEDs form, as the device says. Null when it says none. */
 	rows: number | null;
 	columns: number | null;
+	/** How many frames a second it gets at most: fewer than are set if the light can't show those. */
+	frameRate?: number;
 	/** Without its secrets. */
 	config: Settings;
 	/** The secrets that it has. */
@@ -51,6 +53,7 @@ function read(device: Shown | NotLoaded): Device {
 		pixels: shown?.pixel_count ?? 0,
 		rows: shown?.rows ?? null,
 		columns: shown?.columns ?? null,
+		frameRate: shown?.frame_rate,
 		config: { ...shown?.config },
 		secrets: shown?.secrets_set ?? []
 	};
