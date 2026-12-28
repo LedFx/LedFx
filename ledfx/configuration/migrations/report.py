@@ -120,6 +120,9 @@ class GoneLight(NamedTuple):
 
 @dataclass
 class MigrationReport:
+    brightness: float  # its own
+    # Whether the Blender shows its last effect now, also if the light was off.
+    shows_when_off: bool = False
     """Filled in by the steps. Paths are those of the old file."""
 
     ids: ChangedIds = field(default_factory=no_changed_ids)
