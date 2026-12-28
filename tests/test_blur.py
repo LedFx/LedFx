@@ -22,13 +22,6 @@ def convolved(
     return np.stack(colors, axis=1).astype(pixels.dtype)
 
 
-@pytest.fixture
-def with_matrices(monkeypatch: pytest.MonkeyPatch) -> None:
-    """On every processor, also where LedFx doesn't use them."""
-    monkeypatch.setattr(module, "MATRICES_ARE_FASTER", True)
-
-
-@pytest.mark.usefixtures("with_matrices")
 @pytest.mark.parametrize("sigma", BLURS)
 @pytest.mark.parametrize("leds", MANY_LEDS)
 def test_many_leds_are_blurred_as_by_numpy(leds: int, sigma: float) -> None:
@@ -37,7 +30,21 @@ def test_many_leds_are_blurred_as_by_numpy(leds: int, sigma: float) -> None:
     # As they are, and turned round, as a light that is flipped has them.
     for pixels in (before.copy(), before[::-1].copy()[::-1]):
         blur(pixels, kernel)
-        np.testing.assert_allclose(pixels, convolved(before, kernel), atol=1e-10)
+        np.testing.assert_allclose(pixels, convolved(before, kernel), atol=0.001)
+
+
+@pytest.mark.parametrize("dtype", [np.float32, np.float64])
+@pytest.mark.parametrize("sigma", [1.5, 2.0, 3.0, 5.0, 10.0])
+def test_an_even_area_keeps_its_color(sigma: float, dtype: type[np.floating]) -> None:
+    """Devices cut colors to whole numbers: 199.99999999999997 is sent as 199."""
+    kernel = _gaussian_kernel1d(sigma, 0, FEW_LEDS)
+    side = len(kernel) // 2  # the light is dark beyond its ends
+    for red in range(0, 256, 3):
+        color = np.arange(red, red + 3) % 256
+        pixels = np.tile(color, (FEW_LEDS, 1)).astype(dtype)
+        blur(pixels, kernel)
+        middle = pixels[side:-side]
+        assert (middle.astype(int) == color).all()
 
 
 @pytest.mark.parametrize("sigma", BLURS)
@@ -50,19 +57,29 @@ def test_few_leds_are_blurred_by_numpy(leds: int, sigma: float) -> None:
     np.testing.assert_array_equal(pixels, expected)
 
 
-@pytest.mark.parametrize("sigma", BLURS)
-def test_numpy_blurs_where_matrices_are_slower(
-    monkeypatch: pytest.MonkeyPatch, sigma: float
+@pytest.mark.parametrize(
+    ("leds", "weights", "multiplied"),
+    [(1000, 13, True), (999, 13, False), (1000, 11, False), (16384, 11, False)],
+)
+@pytest.mark.parametrize("dtype", [np.float32, np.float64])
+def test_both_ways_agree_where_one_takes_over(
+    monkeypatch: pytest.MonkeyPatch,
+    leds: int,
+    weights: int,
+    multiplied: bool,
+    dtype: type[np.floating],
 ) -> None:
-    monkeypatch.setattr(module, "MATRICES_ARE_FASTER", False)
-    kernel = _gaussian_kernel1d(sigma, 0, 4096)
-    pixels = np.random.default_rng(1).uniform(0, 255, (4096, 3))
+    multiply = MagicMock(side_effect=np.matmul)
+    monkeypatch.setattr(module.np, "matmul", multiply)
+    kernel = np.arange(1.0, weights + 1)  # not the same from both sides
+    kernel /= kernel.sum()
+    pixels = np.random.default_rng(leds).uniform(0, 255, (leds, 3)).astype(dtype)
     expected = convolved(pixels, kernel)
     blur(pixels, kernel)
-    np.testing.assert_array_equal(pixels, expected)
+    assert multiply.called == multiplied
+    np.testing.assert_allclose(pixels, expected, atol=0.001 if multiplied else 0)
 
 
-@pytest.mark.usefixtures("with_matrices")
 @pytest.mark.parametrize("sigma", BLURS)
 def test_no_product_is_large_enough_for_threads(
     monkeypatch: pytest.MonkeyPatch, sigma: float
@@ -76,6 +93,7 @@ def test_no_product_is_large_enough_for_threads(
     for call in multiply.call_args_list:
         rows, matrix = call.args
         assert len(rows) * matrix.size < 125_000
+        assert rows.dtype == matrix.dtype == np.float32  # quicker, above all on ARM
         assert matrix.size < 8_100
 
 
