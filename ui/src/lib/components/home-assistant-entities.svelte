@@ -27,11 +27,10 @@
 </script>
 
 <div class="panel">
-	<p class="px-4 pt-4 text-sm text-muted-foreground md:px-5">
-		{isConnected
-			? m.home_assistant_entities_connected()
-			: m.home_assistant_entities_not_connected()}
-	</p>
+	<div class="in-turns px-4 pt-4 text-sm text-muted-foreground md:px-5">
+		<p class={{ invisible: !isConnected }}>{m.home_assistant_entities_connected()}</p>
+		<p class={{ invisible: isConnected }}>{m.home_assistant_entities_not_connected()}</p>
+	</div>
 	<dl class="divide-y px-4 text-sm md:px-5">
 		{#each entities as [name, use] (name)}
 			<div class="py-3">

@@ -57,6 +57,11 @@
 	}
 </script>
 
+<!-- As high as with the reason why none can be added. -->
+{#snippet room()}
+	<p class="invisible py-1.5 text-sm">{m.qlc_links_blocked()}</p>
+{/snippet}
+
 <div class="panel">
 	<ErrorText message={reading.problem} class="p-4" />
 	<LinkList
@@ -69,6 +74,7 @@
 		})}
 		empty={m.qlc_links_empty()}
 		blocked={isConnected ? undefined : m.qlc_links_blocked()}
+		beside={room}
 		turn={(link, on) => reading.change(ledfx.api.setQlcLinkActive(integration.id, link.id, on))}
 		{edit}
 		remove={(link) => reading.change(ledfx.api.removeQlcLink(integration.id, link.id))}

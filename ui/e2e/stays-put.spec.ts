@@ -49,7 +49,7 @@ async function everything(request: APIRequestContext) {
 			'integrations',
 			'integration',
 			(now: object[]) =>
-				now.map((each) => ({ ...each, active: true, state: 'failed', trouble: TROUBLE }))
+				now.map((each) => ({ ...each, active: true, status: 'failed', trouble: TROUBLE }))
 		],
 		[
 			'playlist-player',
@@ -185,3 +185,39 @@ for (const width of [1280, 390, 320]) {
 		await pages.clear();
 	});
 }
+
+test('nothing moves on a phone when an integration connects, or loses its connection', async ({
+	page,
+	request
+}) => {
+	await page.setViewportSize({ width: 390, height: 800 });
+	let status = 'connecting';
+	await page.route('**/api/v2/integrations', async (route) => {
+		if (route.request().method() !== 'GET') return route.fallback();
+		const response = await route.fetch();
+		const all: object[] = await response.json();
+		await route.fulfill({ json: all.map((each) => ({ ...each, active: true, status })) });
+	});
+	const tell = await noticesOf(page);
+	for (const type of ['mqtt_hass', 'qlc']) {
+		const made = await request.post('/api/v2/integrations', {
+			data: { type, config: { name: type, ip_address: '127.0.0.1' }, active: false }
+		});
+		const address = `/integrations/${(await made.json()).id}`;
+		status = 'connecting';
+		await page.goto(`/#${address}`);
+		await expect(page.getByText('Connecting…', { exact: true })).toBeVisible();
+		await expect(page.getByRole('main')).not.toContainText('Loading…');
+		await keepPlaces(page);
+		for (const [next, word] of [
+			['connected', 'Connected'],
+			['connecting', 'Connecting…']
+		] as const) {
+			status = next;
+			tell('integration', null);
+			await expect(page.getByText(word, { exact: true })).toBeVisible();
+			expect.soft(await moved(page), `${type}, ${next}`).toEqual([]);
+		}
+		await request.delete(`/api/v2${address}`);
+	}
+});
