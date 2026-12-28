@@ -912,9 +912,9 @@ Behaviour worth knowing:
   (`urn:ledfx:problem:needs-pairing`) whose `detail` says what to do. Then send the
   same request again. Behind a Hue bridge that doesn't accept LedFx it is the same
   409: pair with the bridge first.
-- `blender_helper` of a virtual is true for one without LEDs that is only there for the
-  Blender of another one, so a page needn't list it among the lights. When that changes, the
-  websocket names the virtual, also when the change was made to the one with the Blender.
+- `blender_helper` of a virtual is always false: a Blender runs its effects itself, and needs
+  no other virtuals for that. It is here for the integration for Home Assistant 1.0.0, which
+  reads it.
 - A Blender runs its `mask`, `foreground` and `background` itself. Its effect has
   `parts` beside `type` and `config`, with all three names, each `{"type", "config"}` or
   null. While one is null, the Blender is dark. `parts` of its entry in

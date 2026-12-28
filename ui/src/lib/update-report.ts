@@ -68,6 +68,13 @@ export function findingsOf(
 				};
 			case 'dark_when_a_light_stops':
 				return { text: m.update_report_dark_when_a_light_stops() };
+			case 'blender_took_in_its_lights':
+				return { text: m.update_report_blender({ subject }) };
+			case 'blender_can_light_up_again':
+				return { text: m.update_report_blender_lights_up({ subject }) };
+			case 'unused_light_of_a_blender':
+				// Once, however many there were: nobody saw them, so their names say nothing.
+				return { text: m.update_report_unused_lights() };
 			default:
 				return { text: m.update_report_other({ subject, reason }), opens };
 		}

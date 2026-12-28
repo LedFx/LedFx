@@ -965,8 +965,6 @@
 	"light_settings_remove_about": "Its devices and their own lights stay, and what is off stays off.",
 	"light_settings_size": "{across} across, {down} down, seen from the front",
 	"light_switch_no_effect": "Choose an effect first",
-	"lights_helpers": "Used by Blender ({count})",
-	"lights_helpers_about": "These are there for the Blender effect of another light, as its mask, foreground or background. They have no LEDs of their own.",
 	"lights_let_go": "The music has stopped, so LedFx has let go of your lights until it is back.",
 	"lights_none": "No lights yet",
 	"lights_none_about": "LedFx makes a light for each device.",
@@ -1669,6 +1667,8 @@
 	"update_report_another_gradient": "{subject} is the same as another, which lights follow now.",
 	"update_report_became_device": "{subject} has LEDs that may have been a gap before. Look at its parts.",
 	"update_report_became_gap": "{subject} has gaps that LedFx took for a device. They are empty now.",
+	"update_report_blender": "{subject} has a Blender that took in effects of lights without LEDs. It can look a little different.",
+	"update_report_blender_lights_up": "{subject} has a Blender that could stay dark, as a light without LEDs was switched off. It took in the effect of that light, so it can light up again, and look a little different.",
 	"update_report_dark_when_a_light_stops": "A light that stops goes black now: “Dark when a light stops” is on. With “Send to the lights” off, LedFx goes on sending black. If another program is to have the lights then, switch “Dark when a light stops” off in the settings, under Advanced.",
 	"update_report_gap_device": "{subject} only stood for gaps, so LedFx removed it.",
 	"update_report_now_playing": "What shows the song that plays",
@@ -1733,6 +1733,7 @@
 			}
 		}
 	],
+	"update_report_unused_lights": "LedFx removed lights without LEDs that old Blenders had left behind.",
 	"update_report_used_missing": [
 		{
 			"declarations": ["input missing", "input subject"],

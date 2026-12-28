@@ -249,7 +249,7 @@
 	sources={ledfx.sources}
 	{problems}
 	{draft}
-	onotherlight={ledfx.lights.some((each) => each.id !== lightId)
+	onotherlight={ledfx.virtuals.some((each) => each.id !== lightId)
 		? () => (dialog = 'light')
 		: undefined}
 	onputback={putBack}

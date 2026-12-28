@@ -15,7 +15,7 @@
 	);
 	// Also while it is switched off: one press doesn't replace what somebody chose.
 	const hasScene = $derived(silence?.action?.type === 'scene' && !!silence.action.scene_id);
-	const lights = $derived(warmLights(ledfx.lights));
+	const lights = $derived(warmLights(ledfx.virtuals));
 
 	let busy = $state(false);
 	/** Made by a press that couldn't set it for silence: the next press takes it. */

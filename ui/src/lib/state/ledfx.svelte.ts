@@ -345,11 +345,6 @@ export class LedFx {
 		return this.#live.onFrameRate(id, listener);
 	}
 
-	/** What a person sees as a light: all but those that are only there for a Blender. */
-	get lights(): Virtual[] {
-		return this.virtuals.filter(({ blender_helper }) => !blender_helper);
-	}
-
 	/** LedFx can't be reached, and that it installs an update is not why. */
 	get isLost(): boolean {
 		return this.status !== 'ready' && !this.install.mayBeAway;

@@ -642,7 +642,10 @@ jobs:
         run: |
           # LedFx runs without a network, in a user namespace, which Ubuntu's AppArmor refuses by default.
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
-          home-assistant-integration/scripts/try-ledfx "$GITHUB_WORKSPACE"
+          # This one test wants lights without LEDs to go while a Blender shows them. LedFx no longer hides
+          # those. The option goes with the integration's next release.
+          home-assistant-integration/scripts/try-ledfx "$GITHUB_WORKSPACE" \
+            --deselect tests/with_ledfx/test_follow.py::test_helpers_of_a_blender
 
   test-windows:
     name: Test (Windows, py${{ matrix.python }})

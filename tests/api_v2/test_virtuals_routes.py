@@ -338,20 +338,16 @@ async def test_a_part_names_its_device(v2_client: Client) -> None:
     assert body["part_of"] is None
 
 
-async def test_a_list_looks_for_the_helpers_of_blenders_once(
-    v2_client: Client, monkeypatch: pytest.MonkeyPatch
-) -> None:
+async def test_a_light_that_a_blender_shows_is_a_light(v2_client: Client) -> None:
+    """The integration for Home Assistant 1.0.0 reads blender_helper of each."""
     core = core_of(v2_client)
     core.devices.get(IDS.strip).type = "dummy"
     mask = {"mask": another_light(IDS.mirror)}
     core.virtuals.set_effect(IDS.matrix, "blender", cfg({}), parts=mask)
-    look = MagicMock(wraps=core.virtuals.blender_helpers)
-    monkeypatch.setattr(core.virtuals, "blender_helpers", look)
     listed = await (await v2_client.get(V)).json()
-    assert [v["id"] for v in listed if v["blender_helper"]] == [IDS.mirror]
-    look.assert_called_once_with()
+    assert {virtual["blender_helper"] for virtual in listed} == {False}
     mirror = await (await v2_client.get(f"{V}/{IDS.mirror}")).json()
-    assert mirror["blender_helper"] is True
+    assert mirror["blender_helper"] is False
 
 
 async def test_patch_takes_a_gap_and_refuses_one_past_the_limit(

@@ -14,7 +14,7 @@ from PIL import Image
 from typing_extensions import override
 
 from ledfx.configuration.fields import VirtualId
-from ledfx.configuration.models import EffectPart, Segment, replace_model
+from ledfx.configuration.models import EffectPart, replace_model
 from ledfx.effects import Effect, another_light
 from ledfx.effects.another_light import AnotherLight, picture_of
 from ledfx.effects.blender import Blender
@@ -340,15 +340,6 @@ def test_only_a_part(ledfx: MagicMock) -> None:
     assert "another_light" not in effects.types()
     with pytest.raises(Invalid, match="can only be a part of another effect"):
         ledfx.virtuals.set_effect(MATRIX, "another_light", cfg({"virtual_id": OTHER}))
-
-
-def test_a_light_that_a_blender_shows_is_its_helper(ledfx: MagicMock) -> None:
-    ledfx.devices.get("strip").type = "dummy"
-    assert ledfx.virtuals.blender_helpers() == set()
-    blend(ledfx, mask=shows_other())
-    assert ledfx.virtuals.blender_helpers() == {OTHER}
-    ledfx.virtuals.set_segments(OTHER, [Segment("matrix", 0, 9, False)])
-    assert ledfx.virtuals.blender_helpers() == set()
 
 
 def test_a_light_that_goes_is_chosen_nowhere(ledfx: MagicMock) -> None:

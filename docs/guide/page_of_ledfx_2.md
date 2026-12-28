@@ -21,18 +21,28 @@ days from what it kept. Reload the page (**F5**, or pull it down on a phone) and
 For each light with the effect **Blender**, the old page made three more, without LEDs: `wall-mask`,
 `wall-foreground` and `wall-background`, for example. The update puts their effects into
 [the Blender itself](effects.md#mix-effects-with-the-blender), also in your scenes and presets, and removes
-the three lights. The picture stays the same, but for three things:
+the three lights. The picture stays the same, but for these things:
 
 - With the main brightness below 100%, a Blender can be brighter than before, and mix its lights in
   another way. LedFx 2 dimmed some of them twice.
 - A scene that has the Blender but not its three lights always shows the effects that these had when you
   updated. In LedFx 2 it showed what they had just then.
 - If you gave such a light groups of LEDs, its picture can be a little sharper, or repeated in another way.
+- LedFx 2 never changed the size of the three. If you gave the Blender's light more LEDs or other rows
+  later, its effects were stretched. Now they draw at its size.
+- If you chose a frequency range for the Blender's light, its three effects follow that now.
+- If one of the three was switched off, the Blender could stay dark. Now it shows that effect.
 
-Such a light stays if something else uses it, a set of pads for example, or if the picture would change
-without it: when it has another size or a brightness of its own, for example. A light that you made or renamed
-yourself stays as well. The Blender goes on showing
-the lights that stay, so nothing looks different.
+For the last three, the page says which Blenders it was, under **What the update changed**.
+
+Such a light stays if something else needs it: when it follows the song that plays, or when a scene sets it
+without the Blender, for example. It also stays if you gave it a frequency range of its own, or shifted its
+effect. A light that you made yourself stays as well, and so does one with another icon or a name that
+doesn't end in `-mask`, `-foreground` or `-background`. All that stay are lights like any other now,
+in the list and in Home Assistant, and the Blender goes on showing them.
+
+**You don't need such a light any more?** Open it and press **Save as preset**. Then open the Blender, choose
+the same effect for that part, and the preset. Save your scenes and presets with this Blender again, and remove the light.
 
 ## What the new page doesn't have
 
