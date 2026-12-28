@@ -139,7 +139,7 @@ class Program:
             self._work_out(levels, seconds),
             self.palette,
             memory.pictures,
-            signals.levels.get("bar"),
+            signals.levels.get("bar") if signals.has_beat else None,
         )
         images: dict[str, Image] = {}
         for node in self.nodes:
