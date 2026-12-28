@@ -32,6 +32,7 @@ from ledfx.messages import Message, Told
 
 if TYPE_CHECKING:
     from ledfx.core import LedFxCore
+    from ledfx.devices import MatrixShape
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -78,6 +79,9 @@ class Canvas(Protocol):
     def effective_pixel_count(self) -> int: ...
 
     @property
+    def shape(self) -> "MatrixShape": ...
+
+    @property
     def refresh_rate(self) -> int: ...
 
     @property
@@ -87,11 +91,10 @@ class Canvas(Protocol):
 def grid_of(canvas: Canvas) -> Grid:
     """What an effect draws on for canvas: as it hangs on the wall, with the
     quarter turns of the light taken back."""
-    rows = max(1, canvas.config.rows)
-    columns = max(1, canvas.effective_pixel_count // rows)
+    shape = canvas.shape
     if _quarter_turns(canvas) % 2:
-        return Grid(columns, rows)
-    return Grid(rows, columns)
+        return Grid(shape.columns, shape.rows)
+    return Grid(shape.rows, shape.columns)
 
 
 def budget_of(canvas: Canvas) -> float:

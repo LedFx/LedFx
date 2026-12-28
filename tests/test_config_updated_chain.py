@@ -13,7 +13,7 @@ from numpy.typing import NDArray
 
 import ledfx.devices
 import ledfx.effects
-from ledfx.devices import Device
+from ledfx.devices import Device, MatrixShape
 from ledfx.effect_builder.saved_type import SavedEffect
 from ledfx.effects import Effect
 from ledfx.effects.gradient import GradientEffect
@@ -80,8 +80,9 @@ def number() -> Iterator[Number]:
     core = fake_ledfx()
     core.audio_service = MagicMock()
     effect = Number(core, {"gradient_roll": 5})
-    matrix = MagicMock(pixel_count=64, effective_pixel_count=64)
-    matrix.config.rows = 8
+    matrix = MagicMock(
+        pixel_count=64, effective_pixel_count=64, shape=MatrixShape(8, 8)
+    )
     effect.activate(matrix)
     yield effect
     effect._deactivate()

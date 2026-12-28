@@ -78,7 +78,7 @@ def picture(blender: Blender) -> NDArray[np.floating]:
         step(part)
     blender._render()
     assert blender.pixels is not None
-    return blender.pixels.reshape(blender.rows, blender.columns, 3)
+    return blender.pixels.reshape(blender.shape.rows, blender.shape.columns, 3)
 
 
 def in_two_halves(light: Virtual) -> None:

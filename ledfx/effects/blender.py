@@ -92,9 +92,7 @@ class Blender(EffectWithParts):
             self._take_shape()
 
     def _take_shape(self) -> None:
-        # TODO: refactor to shape tuples instead of rows and columns
-        self.rows = self._virtual.config.rows
-        self.columns = int(self.pixel_count / self.rows)
+        self.shape = self._virtual.shape
 
     def config_updated(self, config):
         super().config_updated(config)
@@ -103,7 +101,7 @@ class Blender(EffectWithParts):
 
     def render(self):
         mask_image, fore_image, back_image = (
-            self.picture_of_part(name, self.rows, self.columns) for name in self.PARTS
+            self.picture_of_part(name, self.shape) for name in self.PARTS
         )
         if mask_image is None or fore_image is None or back_image is None:
             self.pixels[:] = 0  # there is nothing to mix

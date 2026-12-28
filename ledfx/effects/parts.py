@@ -24,6 +24,7 @@ from ledfx.effects.temporal import TemporalEffect
 from ledfx.effects.twod import Twod, image_of
 
 if TYPE_CHECKING:
+    from ledfx.devices import MatrixShape
     from ledfx.plugin_host import EffectHost
     from ledfx.virtuals import Virtual
 
@@ -171,7 +172,7 @@ class EffectWithParts(Effect):
         any thread."""
         return self._shown
 
-    def picture_of_part(self, name: str, rows: int, columns: int) -> Image.Image | None:
+    def picture_of_part(self, name: str, shape: "MatrixShape") -> Image.Image | None:
         """The next frame of a part, as it hangs on the wall. None if there is no such
         part, or it is to show another light and has none to show. One that fails is
         black, and the log says so once until it gets other settings. Call it from
@@ -180,17 +181,17 @@ class EffectWithParts(Effect):
         if part is None:
             return None
         if isinstance(part, AnotherLight):
-            picture = part.picture(rows, columns)
+            picture = part.picture(shape.rows, shape.columns)
         else:
-            picture = self._next_picture(name, part, rows, columns)
-        shown = picture or Image.new("RGB", (columns, rows))
+            picture = self._next_picture(name, part, shape)
+        shown = picture or Image.new("RGB", (shape.columns, shape.rows))
         self._shown = {**self._shown, name: shown}
         return picture
 
     def _next_picture(
-        self, name: str, part: Effect, rows: int, columns: int
+        self, name: str, part: Effect, shape: "MatrixShape"
     ) -> Image.Image:
-        black = Image.new("RGB", (columns, rows))
+        black = Image.new("RGB", (shape.columns, shape.rows))
         if not part.is_active:
             return black  # it didn't start
         if isinstance(part, TemporalEffect) and not part.has_stepped:
@@ -208,7 +209,7 @@ class EffectWithParts(Effect):
                 return picture
             pixels = part.get_pixels()
             assert pixels is not None  # it is active
-            return image_of(np.clip(pixels, 0, 255), rows, columns)
+            return image_of(np.clip(pixels, 0, 255), shape.rows, shape.columns)
         except Exception:
             if self._fails_anew(name, part):
                 _LOGGER.exception(

@@ -10,6 +10,7 @@ import ledfx.effects.melbank as melbank_module
 import ledfx.effects.noise2d as noise2d_module
 import ledfx.effects.utils.logsec_helper as logsec_module
 from ledfx.configuration.models import AudioConfig
+from ledfx.devices import MatrixShape
 from ledfx.effects.melbank import Melbanks
 from ledfx.effects.noise2d import Noise2d
 from ledfx.effects.utils.logsec_helper import LogSecHelper
@@ -159,8 +160,7 @@ def test_noise2d_diag_skipped_without_listener(monkeypatch: pytest.MonkeyPatch):
         SimpleNamespace(events=events),
         Noise2d.config_model().model_validate({"test": True}),
     )
-    effect._virtual = MagicMock()
-    effect._virtual.config.rows = 4
+    effect._virtual = MagicMock(shape=MatrixShape(4, 4))
     effect._virtual.config.rotate = 0
     effect.pixels = np.zeros((16, 3))
     effect.on_activate(16)

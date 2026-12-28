@@ -2307,11 +2307,6 @@
     },
     {
       "path": "ledfx/effects/blender.py",
-      "name": "missing-attribute",
-      "concise_description": "Object of class `NoneType` has no attribute `config`"
-    },
-    {
-      "path": "ledfx/effects/blender.py",
       "name": "missing-override-decorator",
       "concise_description": "Class member `Blender.config_updated` overrides a member in a parent class but is missing an `@override` decorator"
     },
@@ -5517,11 +5512,6 @@
     },
     {
       "path": "ledfx/effects/twod.py",
-      "name": "missing-attribute",
-      "concise_description": "Object of class `NoneType` has no attribute `config`"
-    },
-    {
-      "path": "ledfx/effects/twod.py",
       "name": "missing-override-decorator",
       "concise_description": "Class member `Twod.config_updated` overrides a member in a parent class but is missing an `@override` decorator"
     },
@@ -5529,11 +5519,6 @@
       "path": "ledfx/effects/twod.py",
       "name": "implicit-any-parameter",
       "concise_description": "`config_updated` is missing an annotation for parameter `config`"
-    },
-    {
-      "path": "ledfx/effects/twod.py",
-      "name": "missing-attribute",
-      "concise_description": "Object of class `NoneType` has no attribute `config`"
     },
     {
       "path": "ledfx/effects/twod.py",

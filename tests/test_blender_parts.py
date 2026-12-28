@@ -11,6 +11,7 @@ from numpy.typing import NDArray
 
 from ledfx.configuration.fields import VirtualId
 from ledfx.configuration.models import replace_model
+from ledfx.devices import MatrixShape
 from ledfx.drawing import Drawing
 from ledfx.effects import Effect, EffectRegistry, parts
 from ledfx.effects.audio import AudioReactiveEffect
@@ -365,7 +366,7 @@ def test_parts_follow_the_shape_of_the_light(
 
 
 def foreground_picture(blender: Blender) -> NDArray[np.uint8]:
-    picture = blender.picture_of_part("foreground", blender.rows, blender.columns)
+    picture = blender.picture_of_part("foreground", blender.shape)
     assert picture is not None
     return np.asarray(picture)
 
@@ -373,7 +374,29 @@ def foreground_picture(blender: Blender) -> NDArray[np.uint8]:
 def test_a_blender_of_lights_follows_other_rows(ledfx: MagicMock) -> None:
     blender = blender_on(ledfx)
     change_light(ledfx, rows=8)
-    assert (blender.rows, blender.columns) == (8, 8)
+    assert blender.shape == MatrixShape(8, 8)
+
+
+@pytest.mark.parametrize("background", ["single_color", "plasma2d"])
+@pytest.mark.parametrize("too_few", [{"rows": 100}, {"grouping": 32}])
+def test_a_blender_with_fewer_pixels_than_rows_stays_lit(
+    ledfx: MagicMock, too_few: dict[str, int], background: str
+) -> None:
+    blender = with_plain_parts(ledfx)
+    # Behind the mask, but it has to be of the same size.
+    blender.put_part("background", part(ledfx, background))
+    change_light(ledfx, **too_few)
+    assert np.all(frame(blender) == RED)
+
+
+def test_the_rows_are_right_again_once_the_leds_are_back(ledfx: MagicMock) -> None:
+    blender = with_plain_parts(ledfx)
+    segments = light(ledfx).segments
+    device, first, _last, invert = segments[0]
+    light(ledfx).update_segments([[device, first, first + 1, invert]])
+    assert np.all(frame(blender) == RED)
+    light(ledfx).update_segments(segments)
+    assert blender.shape == MatrixShape(ROWS, COLUMNS)
 
 
 def test_a_blender_that_never_ran_takes_a_change_of_rows(ledfx: MagicMock) -> None:
