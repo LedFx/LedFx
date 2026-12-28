@@ -1,5 +1,5 @@
 # Keeps a release PR open while releasable commits (Conventional Commits; see
-# pr-title.yml) are on main or the maintenance branch, and releases when merged.
+# pr-title.yml) are on main or a release branch, and releases when merged.
 #
 # Merging the release PR bumps pyproject.toml, uv.lock and ledfx/consts.py,
 # writes CHANGELOG.md, and (on the push that follows) creates the v<version>
@@ -13,7 +13,7 @@ name: release-please
 
 on:
   push:
-    branches: [main, release/2.2]
+    branches: [main, "release/*"]
   workflow_dispatch:
 
 permissions: {}
@@ -26,7 +26,7 @@ jobs:
   release-please:
     name: Release PR, tag and draft release
     runs-on: ubuntu-latest
-    if: github.repository == 'LedFx/LedFx' && github.ref_type == 'branch' && (github.ref_name == 'main' || github.ref_name == 'release/2.2')
+    if: github.repository == 'LedFx/LedFx' && github.ref_type == 'branch' && (github.ref_name == 'main' || startsWith(github.ref_name, 'release/'))
     timeout-minutes: 10
     steps:
       # The app token, not GITHUB_TOKEN: CI must run on the release PR, and a

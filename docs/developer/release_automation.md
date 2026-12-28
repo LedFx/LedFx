@@ -55,15 +55,15 @@ git fetch origin
 git push origin COMMIT:refs/heads/release/3.0
 ```
 
-Then tell release-please, in two places:
+release-please opens a release PR for the new branch by itself. It stays a draft until 3.0.0. Leave out
+[`always-bump-patch`](releasing_a_patch.md#configure-release-please-for-the-maintenance-branch) until then,
+or it would be 2.2.1.
 
-- **On main**, so that its next list of changes begins here. Without this it would offer 3.0.0 a second
-  time. In a pull request, `.release-please-manifest.json` gets `"3.0.0"`, and `release-please-config.json`
-  gets `"last-release-sha": "COMMIT"`. The last line of its description is `Release-As: 3.1.0`, or main
-  would offer 3.0.1 until its first `feat`. The release PR of main is then the one of 3.1.0. It stays a draft.
-- **On the new branch**, so that it gets a release PR for 3.0.0: its workflow has to
-  [name the branch](releasing_a_patch.md#configure-release-please-for-the-maintenance-branch). Leave out
-  `always-bump-patch` until 3.0.0 is released, or it would be 2.2.1.
+On main, release-please has to begin its next list of changes here. Without that it would offer 3.0.0 a
+second time. In a pull request to main, `.release-please-manifest.json` gets `"3.0.0"`, and
+`release-please-config.json` gets `"last-release-sha": "COMMIT"`. The last line of its description is
+`Release-As: 3.1.0`, or main would offer 3.0.1 until its first `feat`. The release PR of main is then the
+one of 3.1.0. It stays a draft too.
 
 Docker's `edge` and [the docs of "latest"](https://docs.ledfx.app/en/latest/) follow main. From now on they
 show the next version, not the candidate.
