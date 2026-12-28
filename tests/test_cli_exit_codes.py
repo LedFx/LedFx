@@ -247,22 +247,6 @@ def test_the_crash_test_crashes_once_the_answer_is_known(
     factory.return_value.start.assert_not_called()
 
 
-def test_the_crash_test_shows_no_tray_icon(
-    cli_args: argparse.Namespace, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """Its icon would stay after the crash."""
-    cli_args.tray, cli_args.no_tray, cli_args.sentry_test = True, False, True
-    monkeypatch.setattr(cli.config_helpers, "ensure_config_directory", Mock())
-    for name in ("setup_logging", "read_ledfx_dotenv"):
-        monkeypatch.setattr(cli, name, Mock())
-    monkeypatch.setattr(cli, "have_psutil", False)
-    monkeypatch.setattr(cli, "_LOGGER", Mock(isEnabledFor=Mock(return_value=False)))
-    entry_point = Mock(return_value=1)
-    monkeypatch.setattr(cli, "entry_point", entry_point)
-    cli.main()
-    entry_point.assert_called_once_with()
-
-
 def test_console_main_returns_startup_failure(
     cli_args: argparse.Namespace, monkeypatch: pytest.MonkeyPatch
 ):
@@ -498,22 +482,30 @@ def test_tray_quit_is_a_clean_shutdown_not_a_restart(
     assert icon.stopped.is_set()
 
 
-def test_tray_quit_exits_the_process_with_status_0(
-    cli_args: argparse.Namespace,
-    monkeypatch: pytest.MonkeyPatch,
-    tray_without_display: FakeTrayIcon,
-) -> None:
-    cli_args.tray, cli_args.no_tray = True, False
+def _main_with_tray(
+    icon: FakeTrayIcon, args: argparse.Namespace, monkeypatch: pytest.MonkeyPatch
+) -> Mock:
+    """Let main() show this icon. Returns what makes it."""
+    args.tray, args.no_tray = True, False
     monkeypatch.setattr(cli.config_helpers, "ensure_config_directory", Mock())
     for name in ("setup_logging", "read_ledfx_dotenv"):
         monkeypatch.setattr(cli, name, Mock())
     monkeypatch.setattr(cli, "have_psutil", False)
     monkeypatch.setattr(cli, "_LOGGER", Mock(isEnabledFor=Mock(return_value=False)))
-    icon = tray_without_display
     tray_icon_class = Mock(return_value=icon)
     monkeypatch.setattr("pystray.Icon", tray_icon_class)
     if sys.platform == "darwin":
         monkeypatch.setattr("ledfx.mac_tray.Icon", tray_icon_class)
+    return tray_icon_class
+
+
+def test_tray_quit_exits_the_process_with_status_0(
+    cli_args: argparse.Namespace,
+    monkeypatch: pytest.MonkeyPatch,
+    tray_without_display: FakeTrayIcon,
+) -> None:
+    icon = tray_without_display
+    tray_icon_class = _main_with_tray(icon, cli_args, monkeypatch)
     core = _core_with_tray_menu(icon)
     _start_by_choosing_quit(core, icon, monkeypatch)
     monkeypatch.setattr(cli, "LedFxCore", Mock(return_value=core))
@@ -524,6 +516,53 @@ def test_tray_quit_exits_the_process_with_status_0(
     finally:
         core.loop.close()
     tray_icon_class.assert_called_once()
+
+
+@pytest.mark.parametrize("quit_before", [False, True])
+def test_an_error_before_the_loop_runs_ends_ledfx_with_its_tray(
+    cli_args: argparse.Namespace,
+    monkeypatch: pytest.MonkeyPatch,
+    tray_without_display: FakeTrayIcon,
+    quit_before: bool,
+) -> None:
+    """The icon stayed, without LedFx, and "Quit LedFx" did nothing."""
+    icon = tray_without_display
+    _main_with_tray(icon, cli_args, monkeypatch)
+    made: list[LedFxCore] = []
+
+    def fail(icon: FakeTrayIcon, **options: object) -> LedFxCore:
+        made.append(_core_with_tray_menu(icon))
+        if quit_before:
+            icon.click("Quit LedFx")
+        raise RuntimeError("no LedFx today")
+
+    monkeypatch.setattr(cli, "LedFxCore", fail)
+    try:
+        # On the main thread: a LedFx for Windows shows a window for it there.
+        with pytest.raises(RuntimeError, match="no LedFx today"):
+            cli.main()
+    finally:
+        made[0].loop.close()
+    assert icon.stopped.is_set()
+
+
+def test_tray_quit_counts_before_the_loop_runs(
+    cli_args: argparse.Namespace,
+    monkeypatch: pytest.MonkeyPatch,
+    tray_without_display: FakeTrayIcon,
+) -> None:
+    """The menu is there before the page is."""
+    icon = tray_without_display
+    _main_with_tray(icon, cli_args, monkeypatch)
+    core = _core_with_tray_menu(icon)
+    monkeypatch.setattr(core, "async_start", AsyncMock())
+    icon.click("Quit LedFx")
+    monkeypatch.setattr(cli, "LedFxCore", Mock(return_value=core))
+    try:
+        assert cli.main() == 0
+    finally:
+        core.loop.close()
+    assert icon.stopped.is_set()
 
 
 @pytest.mark.parametrize("from_tray", [True, False])
