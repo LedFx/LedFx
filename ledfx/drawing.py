@@ -23,6 +23,7 @@ import enum
 import heapq
 import itertools
 import logging
+import math
 import os
 import platform
 import sys
@@ -235,7 +236,7 @@ class _Entry:
     # When its draw began, while one runs, and the thread drawing it.
     drawing_since: float | None = None
     drawing_on: threading.Thread | None = None
-    # How long that thread had nothing to do just before.
+    # How long that thread waited just before.
     after_pause: float = 0.0
     # When it last became late work, and for how long.
     late_since: float = float("-inf")
@@ -322,7 +323,8 @@ class Drawing:
         }
         self._order = itertools.count()
         self._beat = Beat()
-        # Whether something on the main lane takes WORTH_MOVING_S or longer.
+        # Whether something on the main lane takes WORTH_MOVING_S or longer. Looked up
+        # before each wait, when there is time for it: without a wait no light moves.
         self._has_long_draws = False
         self._watch: threading.Thread | None = None
         self._stopped = False
@@ -432,11 +434,14 @@ class Drawing:
         """How many seconds before due the next frame of drawn should come, to get closer
         to the sound; below 0 if after it. between is the time between two of its frames.
         For its own draw, as standing is."""
+        best_at = self._beat.best_at
         entry = self._entries.get(drawn)
-        if entry is None or entry.lane is _LaneName.LATE or self._has_long_draws:
+        if best_at is None or entry is None or not entry.after_pause:
+            return 0.0
+        if entry.lane is _LaneName.LATE or self._has_long_draws:
             return 0.0
         most = min(MOVES_AT_MOST * between, MOVES_BY_PAUSE * entry.after_pause)
-        return max(-most, min(most, self._beat.is_off_by(due, between)))
+        return max(-most, min(most, math.remainder(due - best_at, between)))
 
     def stop(self, timeout: float) -> bool:
         """Draw nothing from now on: take everything off, and wait, at most
@@ -608,16 +613,18 @@ class Drawing:
                     lane.sleeper, lane.sleeps_until = me, entry.due
                     if not entry.fills_its_time:
                         lane.no_time_since = None
+                    if self._beat.best_at is not None:
+                        self._has_long_draws = any(
+                            each.average >= WORTH_MOVING_S
+                            and each.lane is _LaneName.MAIN
+                            for each in self._entries.values()
+                        )
                     lane.due_sooner.wait(wait)
                     if self._clock() - now > LONGEST_PAUSE_BEHIND_S:
                         lane.behind_since = None
                     continue
                 self._take(entry, lane, now)
-                entry.after_pause = now - free_since
-                self._has_long_draws = any(
-                    each.average >= WORTH_MOVING_S and each.lane is _LaneName.MAIN
-                    for each in self._entries.values()
-                )
+                entry.after_pause = now - free_since if entry.due > free_since else 0.0
             worked_before = self._processor_time()
             due_in = self._draw(entry, now)
             worked = self._processor_time() - worked_before

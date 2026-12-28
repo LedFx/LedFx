@@ -48,12 +48,14 @@ TOO_UNEVEN_S = 0.0055
 class Beat:
     """When the blocks of sound come: a beat that they pull along.
 
-    The sound's thread tells it of each block, and the drawing threads ask it, without a
-    lock: it is two numbers."""
+    The sound's thread tells it of each block, and the drawing threads read best_at,
+    without a lock."""
 
     def __init__(self) -> None:
-        # The time of any one beat; the others are whole beats away from it. None before
-        # the first block.
+        # The best moment for a frame, after any one beat; the others are whole beats away
+        # from it. None as long as there is none.
+        self.best_at: float | None = None
+        # The time of any one beat. None before the first block.
         self._at: float | None = None
         # How long after its beat most blocks have come.
         self._come_within = 0.0
@@ -64,12 +66,6 @@ class Beat:
         self._at = at + PULL_OF_ONE_BLOCK * off
         is_later = off > self._come_within
         self._come_within += ONE_STEP_S * (HAVE_COME - (not is_later))
-
-    def is_off_by(self, due: float, between: float) -> float:
-        """How long after the best moment a frame is that is due then, of a light with so
-        many seconds between two; below 0 if it is before. 0 as long as there is no best
-        moment."""
-        if self._at is None or self._come_within >= TOO_UNEVEN_S:
-            return 0.0
-        best = self._at + self._come_within + TO_BE_SURE_S
-        return math.remainder(due - best, between)
+        is_even = self._come_within < TOO_UNEVEN_S
+        best_at = self._at + self._come_within + TO_BE_SURE_S
+        self.best_at = best_at if is_even else None

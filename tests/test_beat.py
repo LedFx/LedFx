@@ -1,5 +1,6 @@
 """The frame rates that LedFx draws at, and the beat of the sound (ledfx/beat.py)."""
 
+import math
 import random
 
 import pytest
@@ -46,6 +47,12 @@ def test_a_device_that_takes_fewer_than_the_slowest_rate_gets_no_more() -> None:
 BETWEEN_TWO_S = 1 / BEATS_A_SECOND
 
 
+def off_by(beat: Beat, due: float) -> float:
+    """How long after the best moment that is; below 0 if it is before."""
+    assert beat.best_at is not None
+    return math.remainder(due - beat.best_at, BETWEEN_TWO_S)
+
+
 def beat_of(blocks: list[float]) -> Beat:
     beat = Beat()
     for when in blocks:
@@ -55,15 +62,15 @@ def beat_of(blocks: list[float]) -> Beat:
 
 def test_the_best_moment_is_soon_after_a_block() -> None:
     beat = beat_of([1000 + number * BETWEEN_TWO_S for number in range(600)])
-    for off_by in (-0.004, 0.0, 0.004):
-        due = 1000 + TO_BE_SURE_S + off_by
-        assert beat.is_off_by(due, BETWEEN_TWO_S) == pytest.approx(off_by, abs=0.0002)
+    for late in (-0.004, 0.0, 0.004):
+        due = 1000 + TO_BE_SURE_S + late
+        assert off_by(beat, due) == pytest.approx(late, abs=0.0002)
 
 
 @pytest.mark.parametrize("faster", [0.9995, 1.0005])
 def test_the_beat_follows_a_sound_card_with_a_clock_of_its_own(faster: float) -> None:
     blocks = [1000 + number * BETWEEN_TWO_S * faster for number in range(6000)]
-    after_it = -beat_of(blocks).is_off_by(blocks[-1], BETWEEN_TWO_S)
+    after_it = -off_by(beat_of(blocks), blocks[-1])
     assert 0 < after_it < 0.001
 
 
@@ -73,21 +80,21 @@ def test_most_blocks_have_come_at_the_best_moment() -> None:
     beat = beat_of(
         [1000 + number * BETWEEN_TWO_S + by for number, by in enumerate(late)]
     )
-    best = -beat.is_off_by(1000.0, BETWEEN_TWO_S)
+    best = -off_by(beat, 1000.0)
     assert 0.8 < sum(by <= best for by in late) / len(late) < 1
 
 
 def test_one_late_block_changes_little() -> None:
     blocks = [1000 + number * BETWEEN_TWO_S for number in range(600)]
-    before = beat_of(blocks).is_off_by(1000.0, BETWEEN_TWO_S)
+    before = off_by(beat_of(blocks), 1000.0)
     after = beat_of([*blocks, blocks[-1] + 0.007 + BETWEEN_TWO_S])
-    assert after.is_off_by(1000.0, BETWEEN_TWO_S) == pytest.approx(before, abs=0.001)
+    assert off_by(after, 1000.0) == pytest.approx(before, abs=0.001)
 
 
 def test_there_is_no_best_moment_before_the_first_block_nor_if_they_come_at_any_time() -> (
     None
 ):
-    assert Beat().is_off_by(1000.003, BETWEEN_TWO_S) == 0
+    assert Beat().best_at is None
     chance = random.Random(1)
     beat = beat_of(sorted(1000 + chance.uniform(0, 100) for _ in range(6000)))
-    assert beat.is_off_by(1000.003, BETWEEN_TWO_S) == 0
+    assert beat.best_at is None

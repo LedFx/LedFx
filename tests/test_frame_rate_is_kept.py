@@ -370,6 +370,33 @@ def test_a_long_draw_keeps_all_to_their_own_clocks(lights: Lights) -> None:
     assert waited == pytest.approx([1 / 60] * len(waited), abs=2e-6)
 
 
+def test_long_draws_that_come_and_go_while_the_thread_never_waits(
+    lights: Lights,
+) -> None:
+    """It looks for them only before a wait. Until then no light moves, whether it has
+    looked before or not, and at the first wait it knows."""
+    clock = lights.clock
+    drawn = [
+        lights.add(f"light {number}", lambda: 0.0006 if clock() < 2 else 0.0002, fps=60)
+        for number in range(20)
+    ]
+    moved: list[tuple[float, bool]] = []
+
+    def takes() -> float:
+        moved.append((clock(), any(light._sooner_by for light in drawn)))
+        return 0.0052 if clock() < 4 else 0.0002  # 17.2 ms in all until 2
+
+    lights.add("long", takes, fps=60)
+    lights.play(iter([0.008, *even_sound(6)]))
+
+    lights.draw_until(5.9)
+
+    while_busy = pauses([when for when in lights.log.times("light 0") if when < 2])
+    assert min(while_busy) > 1 / 60 + 1e-4
+    assert not any(has_moved for when, has_moved in moved if when < 4)
+    assert all(has_moved for when, has_moved in moved if when > 4.5)
+
+
 def test_late_work_does_not_keep_the_others_from_the_sound(lights: Lights) -> None:
     lights.add("late work", lambda: 0.03, fps=60)
     lights.add("quick", lambda: 0.0003, fps=60)
