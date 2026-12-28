@@ -20,6 +20,7 @@ import os
 import sys
 import threading
 from logging.handlers import RotatingFileHandler
+from types import TracebackType
 
 try:
     import psutil
@@ -56,6 +57,32 @@ def _whose_folder(config_dir: str) -> str:
         " container instead of ledfx, and then start the container again:\n"
         f"docker run --rm --volumes-from ledfx busybox chown -R {user} {config_dir}"
     )
+
+
+def _log_the_end(error: BaseException | None) -> None:
+    """Python itself writes such an error to the console, which LedFx on Windows
+    doesn't have."""
+    _LOGGER.error(
+        "%s: an error, and the thread ended",
+        threading.current_thread().name,
+        exc_info=error,
+    )
+
+
+def log_the_end_of_a_thread(args: threading.ExceptHookArgs) -> None:
+    """threading.excepthook"""
+    if not issubclass(args.exc_type, SystemExit):  # as Python's own one does
+        _log_the_end(args.exc_value)
+
+
+def log_the_end_of_the_main_thread(
+    kind: type[BaseException], error: BaseException, stack: TracebackType | None
+) -> None:
+    """sys.excepthook"""
+    if issubclass(kind, KeyboardInterrupt):
+        sys.__excepthook__(kind, error, stack)
+    else:
+        _log_the_end(error)
 
 
 def setup_logging(loglevel, config_dir):
@@ -95,6 +122,8 @@ def setup_logging(loglevel, config_dir):
     root_logger.setLevel(logging.DEBUG)
     root_logger.addHandler(console_handler)
     root_logger.addHandler(file_handler)
+    threading.excepthook = log_the_end_of_a_thread
+    sys.excepthook = log_the_end_of_the_main_thread
 
     # Suppress some of the overly verbose logs
     logging.getLogger("aiohttp.access").setLevel(logging.WARNING)
@@ -376,6 +405,7 @@ def main():
         def setup_tray(icon: pystray.Icon) -> None:
             nonlocal exit_code, setup_thread
             setup_thread = threading.current_thread()
+            setup_thread.name = "Main loop"  # the tray needs the main thread
             exit_code = entry_point(icon)
 
         icon.run(setup=setup_tray)

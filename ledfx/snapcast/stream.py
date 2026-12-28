@@ -190,7 +190,7 @@ class SnapcastAudioStream:
             return
         self._active = True
         self._thread = threading.Thread(
-            target=self._run, daemon=True, name="SnapcastAudioThread"
+            target=self._run, daemon=True, name="Audio: Snapcast"
         )
         self._thread.start()
 

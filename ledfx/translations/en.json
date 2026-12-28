@@ -752,7 +752,7 @@
 	"schemas_count_title": "Bars",
 	"schemas_cpu_secs_help": "How often LedFx notes how busy the processor is, while Measure LedFx is on.",
 	"schemas_cpu_secs_title": "Measure the CPU over (seconds)",
-	"schemas_crash_reports_help": "Send a report to LedFx's developers, at sentry.io, when something goes wrong in LedFx. A report holds the version of LedFx and Python, the kind of system, the kind of error, where in the code it happened, and which steps in the code came before it. Messages are left out, as they can hold names of devices, addresses, files and settings. Until you choose, LedFx sends nothing.",
+	"schemas_crash_reports_help": "Send a report to LedFx's developers, at sentry.io, when something goes wrong in LedFx. A report holds the version of LedFx and Python, the kind of system, the kind of error, where in the code and in which thread it happened, and which steps in the code came before it. Messages are left out, as they can hold names of devices, addresses, files and settings. Until you choose, LedFx sends nothing.",
 	"schemas_crash_reports_title": "Crash reports",
 	"schemas_create_segments_help": "Only when you add the Launchpad.",
 	"schemas_create_segments_title": "Also make a light for each group of pads",

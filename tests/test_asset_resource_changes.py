@@ -91,4 +91,4 @@ async def test_an_upload_is_checked_and_turned_on_the_threads_for_pictures(
     assets = Assets(ledfx)
     await assets.save("a.png", png)
     await assets.store("b.png", png)
-    assert [name.startswith("pictures") for name in threads] == [True, True]
+    assert [name.startswith("Pictures") for name in threads] == [True, True]

@@ -126,7 +126,7 @@ class PreviewSampler:
         # When the next tick runs: 0 when it is asked for, None without one.
         self._next_tick: float | None = None
         self._timer: asyncio.TimerHandle | None = None  # loop only
-        self._maker = ThreadPoolExecutor(1, thread_name_prefix="preview")
+        self._maker = ThreadPoolExecutor(1, thread_name_prefix="Preview")
         self._in_the_making: set[_Source] = set()  # loop only
         self._closed = False
         # Loop-only: (last report time, failures since) per exception class.

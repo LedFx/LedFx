@@ -299,9 +299,7 @@ def test_a_close_ends_the_thread_at_once(
 
     stream.close()
 
-    assert "SendspinAudioThread" not in [
-        thread.name for thread in threading.enumerate()
-    ]
+    assert "Audio: Sendspin" not in [thread.name for thread in threading.enumerate()]
     assert server.attempts == attempts
     # close() stops the loop by force after 7 seconds.
     assert "force-stopping" not in caplog.text

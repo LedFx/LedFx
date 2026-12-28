@@ -723,7 +723,7 @@ async def test_frames_are_made_on_the_threads_for_pictures(
     monkeypatch.setattr("ledfx.images.jpeg_frames", make_and_note)
     await v2_client.get(f"{V}/images/frames", params={"src": "moving.gif"})
     [thread] = threads
-    assert thread.startswith("pictures")
+    assert thread.startswith("Pictures")
 
 
 @pytest.mark.parametrize("path", ["/images/thumbnail", "/images/frames"])

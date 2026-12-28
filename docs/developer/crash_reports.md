@@ -16,12 +16,15 @@ So log what is no fault of LedFx, such as a lamp without power, as a warning at 
 - the time, the version of LedFx, and the commit if it isn't a release
 - the version of Python, and whether the system is Linux, macOS or Windows
 - the type of the error, and the functions and lines of code it went through
+- the thread it happened in, by what it does: `Sender` for the thread `Sender: Kitchen`. In Sentry it is the tag `thread`
 - the code of an error of the operating system, such as `ENOSPC`
 - where in the code the last lines of the log came from: `ledfx.devices, add_device, line 412`
 
 No text is in it, neither an error's nor a log line's, as any of them can hold the name of a device, an address, a path or a password. To read a line of the log, look up its place in the code of that release. The place starts with the name of the logger if that is a module, and with the name of the file if not, as a library can name a logger after a device.
 
 This has a consequence for errors that are logged without an exception: a report shows only the place. Where that doesn't say enough, log them with `exc_info`, or with `stack_info=True` for the way there.
+
+The thread is one of the list `THREADS` in `ledfx/crash_reports.py`, or `other`: a thread of a library or a plugin can have any name. It is the thread that logged the error, or that ended with it. An error in the work of a pool or a task is raised again in the thread that waits for it, so the tag can say `Main loop` or `MainThread`. Then the stack goes through `concurrent/futures/thread.py` if the work ran in a pool.
 
 ## Nothing but reports
 

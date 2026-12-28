@@ -202,7 +202,7 @@ class LedFxCore:
         self.loop: asyncio.AbstractEventLoop = LedFxLoop()
         _LOGGER.info("Using standard asyncio loop")
 
-        self.thread_executor = ThreadPoolExecutor()
+        self.thread_executor = ThreadPoolExecutor(thread_name_prefix="Worker")
         # Draws every light and every time-based effect. Each core has its
         # own: a frame of an older core that hangs can't draw for this one.
         self.drawing = Drawing()
@@ -917,7 +917,7 @@ class LedFxCore:
         cancelled, and it never joins a thread on the loop.
         """
         shutdown_thread = ThreadPoolExecutor(
-            max_workers=1, thread_name_prefix="executor-shutdown"
+            max_workers=1, thread_name_prefix="Ending workers"
         )
         try:
             shutdown = asyncio.get_running_loop().run_in_executor(

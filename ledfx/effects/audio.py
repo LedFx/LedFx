@@ -1362,7 +1362,7 @@ class AudioInputSource:
                 stream = self._audio.InputStream(
                     samplerate=int(device["default_samplerate"]),
                     device=device_idx,
-                    callback=self._audio_sample_callback,
+                    callback=self._portaudio_callback(),
                     dtype=np.float32,
                     latency="low",
                     blocksize=int(
@@ -1660,7 +1660,7 @@ class AudioInputSource:
             if self._changing_stream:
                 return
             self._changing_stream = True
-        off_the_loop(self._ledfx.loop, self._make_stream_changes)
+        off_the_loop(self._ledfx.loop, self._make_stream_changes, name="Audio change")
 
     def _make_stream_changes(self) -> None:
         """Make the stream changes asked for, in order, until none is left.
@@ -1934,7 +1934,14 @@ class AudioInputSource:
         self._stall_watch.stop()
         loop = asyncio.get_running_loop()
         closed = asyncio.Event()
-        off_the_loop(loop, self._change_stream, self._close_and_tell, loop, closed)
+        off_the_loop(
+            loop,
+            self._change_stream,
+            self._close_and_tell,
+            loop,
+            closed,
+            name="Audio change",
+        )
         try:
             await asyncio.wait_for(closed.wait(), SHUTDOWN_CLOSE_SECONDS)
         except TimeoutError:
@@ -1965,6 +1972,20 @@ class AudioInputSource:
             return
         if self._is_idle():
             self.deactivate()
+
+    def _portaudio_callback(self) -> Callable[..., None]:
+        """_audio_sample_callback for a new stream of PortAudio, which starts the
+        stream's thread itself. The first block names that."""
+        has_a_name = False
+
+        def callback(*block: object) -> None:
+            nonlocal has_a_name
+            if not has_a_name:
+                has_a_name = True
+                threading.current_thread().name = "Audio: PortAudio"
+            self._audio_sample_callback(*block)
+
+        return callback
 
     def _audio_sample_callback(self, in_data, frame_count, time_info, status):
         """Callback for when a new audio sample is acquired"""

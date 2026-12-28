@@ -40,7 +40,7 @@ class CoverDownloads:
     async def _get(self, url: str, download: Download) -> tuple[bytes, str] | None:
         failures = self._failures
         data, content_type = await on_a_daemon_thread(
-            partial(download, url), "CoverDownload"
+            partial(download, url), "Cover download"
         )
         if data and content_type is not None:
             return data, content_type

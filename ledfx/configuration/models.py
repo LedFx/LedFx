@@ -1608,8 +1608,8 @@ class LedFxConfig(HoldsSecrets):
             help="Send a report to LedFx's developers, at sentry.io, when "
             "something goes wrong in LedFx. A report holds the version of "
             "LedFx and Python, the kind of system, the kind of error, "
-            "where in the code it happened, and which steps in the code "
-            "came before it. Messages are left out, as they can hold "
+            "where in the code and in which thread it happened, and which "
+            "steps in the code came before it. Messages are left out, as they can hold "
             "names of devices, addresses, files and settings. Until you "
             "choose, LedFx sends nothing.",
         ),
@@ -1617,8 +1617,9 @@ class LedFxConfig(HoldsSecrets):
         None,
         description="Send a report to LedFx's developers, at sentry.io, when"
         " something goes wrong in LedFx. A report holds the version of LedFx and"
-        " Python, the kind of system, the kind of error, where in the code it"
-        " happened, and which steps in the code came before it. Messages are left"
+        " Python, the kind of system, the kind of error, where in the code and in"
+        " which thread it happened, and which steps in the code came before it."
+        " Messages are left"
         " out, as they can hold names of devices, addresses, files and settings."
         " Until you choose, LedFx sends nothing",
         json_schema_extra={X_LEGACY: {"omit": True}},

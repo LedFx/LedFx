@@ -4,7 +4,7 @@ LedFx runs on your computer and talks to the lights and devices in your network.
 
 It contacts others on the internet in these cases:
 
-- Crash reports: only if you agree. When something goes wrong in LedFx, it sends a report to its developers at Sentry (sentry.io). A report holds the version of LedFx and Python, the kind of system, the kind of error, where in the code it happened, and which steps in the code came before it. Messages are left out, as they can hold names of devices, addresses, files and settings.
+- Crash reports: only if you agree. When something goes wrong in LedFx, it sends a report to its developers at Sentry (sentry.io). A report holds the version of LedFx and Python, the kind of system, the kind of error, where in the code and in which thread it happened, and which steps in the code came before it. Messages are left out, as they can hold names of devices, addresses, files and settings.
 - New versions: only if you agree. LedFx then asks GitHub for the newest release when it starts, and about once a day while it runs. If you look for updates yourself, it asks once.
 - Album covers: only if you turn on Now Playing. LedFx then sends the artist, title and album of what plays to MusicBrainz and gets the cover from the Cover Art Archive.
 - Pictures, servers and services that you enter yourself, such as the web address of a GIF.

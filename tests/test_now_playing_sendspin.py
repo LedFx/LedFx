@@ -491,7 +491,7 @@ async def test_a_cover_is_read_on_one_of_the_two_picture_threads(
     provider.on_artwork(0, encoded("JPEG"))
     await covers_are_done(provider)
 
-    assert [name.partition("_")[0] for name in read_on] == ["pictures"]
+    assert [name.partition("_")[0] for name in read_on] == ["Pictures"]
 
 
 async def test_a_stop_does_not_wait_for_a_cover_server(
