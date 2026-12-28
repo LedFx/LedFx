@@ -12,7 +12,12 @@ from typing_extensions import TypedDict
 from ledfx.configuration.fields import DeviceId
 from ledfx.devices.addresses import Host, address_text
 from ledfx.devices.addresses import look_up as look_up_host
-from ledfx.devices.openrgb import PROTOCOL_VERSION, OpenRGB, has_direct_mode
+from ledfx.devices.openrgb import (
+    OPENRGB_PORT,
+    PROTOCOL_VERSION,
+    OpenRGB,
+    has_direct_mode,
+)
 from ledfx.devices.output_supervisor import OutputNotReady
 from ledfx.errors import Unavailable
 from ledfx.finding import Seen
@@ -98,7 +103,6 @@ class FoundOpenRGB:
 # Where OpenRGB listens on LedFx's own computer. LedFx looks nowhere else by
 # itself: OpenRGB doesn't announce itself.
 OWN_SERVER = "127.0.0.1"
-OPENRGB_PORT = 6742
 NO_OPENRGB_SERVER = Sentence(
     "openrgb_server_not_answering", "No OpenRGB server answers at {address}."
 )
