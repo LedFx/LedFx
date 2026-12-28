@@ -614,8 +614,8 @@ def test_one_that_cannot_be_read_does_not_hold_up_the_rest(
             raise TypeError("the password")
         return shape(light_to_read)
 
-    shape = blender_parts._shape
-    monkeypatch.setattr(blender_parts, "_shape", raises)
+    shape = blender_parts.shape_of
+    monkeypatch.setattr(blender_parts, "shape_of", raises)
     setup.scene("Party", wall=blender(), mask=FIRE, back=RAINBOW)
     out = setup.converted()
     kept = {"mask": another(MASK), "foreground": TEXT}
@@ -869,7 +869,7 @@ def test_a_damaged_light_in_the_file_of_the_silence_scene(
 ) -> None:
     lights = {WALL: saved(blender()), MASK: saved(FIRE), FRONT: saved(TEXT)}
     lights[MASK][part] = damage
-    gone = {light_id: GoneLight(0, None) for light_id in (MASK, FRONT)}
+    gone = {light_id: GoneLight(0, None, 1) for light_id in (MASK, FRONT)}
     out = recovery_with_parts({"virtuals": lights}, gone, {})
     assert at(out, "virtuals", WALL, "effect_parts", "foreground") == TEXT
 
