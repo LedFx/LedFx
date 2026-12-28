@@ -1415,9 +1415,11 @@ def test_a_thread_ends_with_its_last_light_while_another_draws_on(
     assert hang.hangs.wait(WAIT_S)
     real.add(light)
     log.wait_for(lambda: len(log.times("light")) == 1)
+    ends = time.monotonic() + WAIT_S / 5  # before the hang ends by itself
+    while real._lanes[_LaneName.MAIN].sleeper is None and time.monotonic() < ends:
+        time.sleep(0.001)
     assert real.remove(light, WAIT_S)
     try:
-        ends = time.monotonic() + WAIT_S / 5  # before the hang ends by itself
         while real.thread_count() > 1 and time.monotonic() < ends:
             time.sleep(0.001)
         assert real.thread_count() == 1  # the one that hangs

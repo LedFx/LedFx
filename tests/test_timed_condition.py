@@ -73,8 +73,10 @@ def test_others_get_the_lock_meanwhile() -> None:
     with condition:
         other = threading.Thread(target=take)
         other.start()
-        condition.wait(0.05)
-        other.join(WAIT_S)
+        ends = time.monotonic() + WAIT_S
+        while not got_it and time.monotonic() < ends:
+            condition.wait(0.05)
+    other.join(WAIT_S)
     assert got_it == [True]
 
 
