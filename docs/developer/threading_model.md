@@ -41,7 +41,7 @@ counts its threads: `Worker_0`, `Worker_1`.
 | `Silence journal_0` | Writes down what the silence scene changed | `ledfx/silence_scene.py` |
 | `Name lookup: <host>` | Asks the system for the address of a host | `ledfx/name_lookup.py` |
 | `Own name lookup` | Asks the system for this computer's full name | `ledfx/api/origin_policy.py` |
-| `MQTT: <broker>` | Talks to an MQTT broker. paho starts it | `ledfx/integrations/mqtt.py` |
+| `MQTT: <broker>` | Talks to an MQTT broker. paho starts it. Only `MQTT` if no plain host can be read from the address | `ledfx/integrations/mqtt.py` |
 | `MQTT stop` | Ends that connection | `ledfx/integrations/mqtt.py` |
 | `MIDI search` | Looks for a Launchpad | `ledfx/launchpad_discovery.py` |
 | `Now playing: <app>` | Asks Windows for the song that an app plays | `ledfx/nowplaying/providers/smtc.py` |
