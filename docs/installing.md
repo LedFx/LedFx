@@ -13,8 +13,9 @@ lights and that computer have to be on the same network.
 
 When LedFx runs, take the [first steps](guide/first_steps.md).
 
-Do you want to try what isn't released yet? Take the [Docker image](#docker) `edge`, or
-[run LedFx from its code](developer/developer.md).
+Do you want to try what isn't released yet? Take a candidate for the next version from
+[the releases](https://github.com/LedFx/LedFx/releases), if there is one. Or take what was changed last:
+the [Docker image](#docker) `edge`, or [LedFx's code](developer/developer.md).
 
 ## Windows Installation
 
@@ -243,7 +244,8 @@ These steps are for Docker on Linux. The image is for Intel, AMD and 64-bit ARM 
 
 To update LedFx, run `docker compose pull`, then `docker compose up -d`.
 
-The tag `latest` is the newest release, and `edge` is what will be in the next one. The same image is on
+The tag `latest` is the newest release, and `edge` has the newest changes, which may come only with a later
+version. A candidate has its version as the tag, such as `3.0.0rc1`. The same image is on
 [Docker Hub](https://hub.docker.com/r/ledfxorg/ledfx) as `ledfxorg/ledfx`.
 
 **Where does the sound come from?** Easiest is [Music Assistant or
