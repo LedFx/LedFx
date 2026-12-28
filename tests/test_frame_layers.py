@@ -1,6 +1,7 @@
 """What lies over the effect of a light, all of it at once: in which order, and what of
 it the LEDs show, the previews, and the lights that show this one."""
 
+import threading
 from collections.abc import Callable, Iterator
 from unittest.mock import MagicMock
 
@@ -144,3 +145,23 @@ def test_a_pause_that_ends_during_a_frame_shows_no_other_color(
     monkeypatch.setattr(leaving, "get_pixels", draw_while_the_pause_ends)
 
     np.testing.assert_allclose(next_frame(room, light), [shown] * 4, atol=0.01)
+
+
+def test_a_frame_that_was_left_behind_says_nothing_of_the_next_ones_brightness(
+    light: Virtual, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    light.set_dmx_wash((80, 40, 20))  # which the main brightness doesn't dim
+    effect = light.active_effect
+    assert effect is not None
+    draw = effect.get_pixels
+    brightness = light._dimmed_by = 0.5
+
+    def hang_until_left_behind() -> NDArray[np.floating] | None:
+        light.lock = threading.Lock()  # as Virtual._leave_frame_behind
+        return draw()
+
+    monkeypatch.setattr(effect, "get_pixels", hang_until_left_behind)
+
+    light.assemble_frame()
+
+    assert light._dimmed_by == brightness

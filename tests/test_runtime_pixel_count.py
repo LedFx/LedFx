@@ -1,6 +1,7 @@
 """Regressions for changing a device's pixel count while LedFx runs."""
 
 import asyncio
+import threading
 from collections.abc import Iterator
 from ipaddress import IPv4Address
 from unittest.mock import MagicMock, patch
@@ -96,6 +97,9 @@ def test_transition_follows_effective_pixel_count() -> None:
     virtual._config = VirtualConfig.model_validate({"name": "v"})
     virtual._segments = []
     virtual._paused = False
+    virtual.lock = threading.Lock()
+    virtual._dmx_wash = None
+    virtual._color_override_lut = virtual._color_override_frame = None
     virtual._active_effect = MagicMock()
     virtual._active_effect.get_pixels.return_value = np.zeros((1, 3))
     leaving = MagicMock(is_active=True)

@@ -79,6 +79,14 @@ class FrameLayers:
     # Of the light, and of all lights.
     brightness: float
     main_brightness: float
+    # Over all of them.
+    recolor: Recolor | None
+
+    @property
+    def dimmed_by(self) -> float:
+        """The main brightness that is in the frame. A wash light has the brightness
+        that DMX gives it."""
+        return 1 if isinstance(self.recolor, Wash) else self.main_brightness
 
     def moved(self, frame: NDArray[np.floating]) -> NDArray[np.floating]:
         """frame where the light shows it, and no brighter than an LED can be. frame is
@@ -88,11 +96,13 @@ class FrameLayers:
             frame = np.roll(frame, self.center_offset, axis=0)
         return frame
 
-    def dim(self, frame: NDArray[np.floating]) -> None:
+    def colored(self, frame: NDArray[np.floating]) -> NDArray[np.floating]:
+        """frame as bright as the light is, in its colors. frame is changed."""
         if self.brightness != 1:
             np.multiply(frame, self.brightness, frame)
         if self.main_brightness != 1:
             np.multiply(frame, self.main_brightness, frame)
+        return frame if self.recolor is None else self.recolor.over(frame)
 
 
 @dataclass(frozen=True)

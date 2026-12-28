@@ -354,11 +354,11 @@ def test_solid_override_matches_the_grouped_frame_size(
     virtual._last_render_error = 0.0
     monkeypatch.setattr(virtual, "_fire_update_event", MagicMock())
 
-    def assemble() -> np.ndarray:
+    def draw() -> np.ndarray:
         virtual._active = False  # render a single frame
         return np.full((virtual.effective_pixel_count, 3), 255.0)
 
-    monkeypatch.setattr(virtual, "assemble_frame", assemble)
+    monkeypatch.setattr(virtual, "_draw_effect", draw)
     with (
         patch.object(Virtual, "pixel_count", 10),
         patch.object(Virtual, "refresh_rate", 1000),

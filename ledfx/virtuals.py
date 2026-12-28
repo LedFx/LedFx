@@ -452,7 +452,7 @@ class Virtual:
     # assembled_frame, and the main brightness that is in it. One pair, as a Blender may
     # read it on another thread. Not there before the first frame.
     _assembled: tuple[NDArray[np.floating] | None, float]
-    # The main brightness as the frame that is drawn now has it.
+    # The main brightness that is in the frame that is drawn now.
     _dimmed_by: float = 1.0
 
     def _checked_frequency_range(self, config: VirtualConfig) -> VirtualConfig:
@@ -1715,12 +1715,8 @@ class Virtual:
                 frame = self.assemble_frame()
                 if self.lock is not lock:
                     return None  # it hung, and was left behind
-                recolor = self._recolor()
-                if frame is not None and recolor is not None:
-                    frame = recolor.over(frame)
                 # Only now, as it is: a Blender may read it on another thread.
-                is_dimmed = not isinstance(recolor, Wash)
-                self._assembled = (frame, self._dimmed_by if is_dimmed else 1)
+                self._assembled = (frame, self._dimmed_by)
                 if frame is not None and not self._paused:
                     if not self._config.preview_only:
                         self.flush()
@@ -1753,23 +1749,6 @@ class Virtual:
     def _between_two_frames(self) -> float:
         """In seconds. Without a device it has no rate, and nothing draws."""
         return 1 / (self.refresh_rate or FRAME_RATES[-1])
-
-    def _recolor(self) -> Recolor | None:
-        """The color that lies over what the effect draws now. The caller holds
-        self.lock."""
-        wash = self._dmx_wash  # once: the loop may take it off meanwhile
-        if wash is not None:
-            return Wash(wash)
-        # Nothing tints a draft: people see the colors they build. Nor a frame that is
-        # the pad's color itself.
-        shows_draft = self._draft is not None and not self._draft.is_dark
-        if self._shows_pad_only or shows_draft:
-            return None
-        if self._color_override_lut is not None:
-            return GradientOverride(self._color_override_lut)
-        if self._color_override_frame is not None:
-            return ColorOverride(self._color_override_frame)
-        return None
 
     def _has_something_to_draw(self) -> bool:
         """Whether a frame can be drawn now. The caller holds self.lock."""
@@ -1881,6 +1860,7 @@ class Virtual:
         """
         Assembles the frame to be flushed.
         """
+        lock = self.lock  # another one once this frame hangs, and is left behind
         frame = self._draw_effect()
         if frame is None:
             return None
@@ -1890,9 +1870,9 @@ class Virtual:
             layers.transition, frame, layers
         ):
             return None  # it hung, and is gone
-        layers.dim(frame)
-        self._dimmed_by = layers.main_brightness
-        return frame
+        if self.lock is lock:
+            self._dimmed_by = layers.dimmed_by
+        return layers.colored(frame)
 
     def _layers_over_the_effect(self) -> FrameLayers:
         """The caller holds self.lock."""
@@ -1901,7 +1881,25 @@ class Virtual:
             transition=self._transition_to_draw(),
             brightness=self._config.max_brightness,
             main_brightness=self._ledfx.config.global_brightness,
+            recolor=self._recolor(),
         )
+
+    def _recolor(self) -> Recolor | None:
+        """The color that lies over what the effect draws now. The caller holds
+        self.lock."""
+        wash = self._dmx_wash  # once: the loop may take it off meanwhile
+        if wash is not None:
+            return Wash(wash)
+        # Nothing tints a draft: people see the colors they build. Nor a frame that is
+        # the pad's color itself.
+        shows_draft = self._draft is not None and not self._draft.is_dark
+        if self._shows_pad_only or shows_draft:
+            return None
+        if self._color_override_lut is not None:
+            return GradientOverride(self._color_override_lut)
+        if self._color_override_frame is not None:
+            return ColorOverride(self._color_override_frame)
+        return None
 
     def _transition_to_draw(self) -> Transition | None:
         """The transition, while the effect that leaves still draws."""
