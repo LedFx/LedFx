@@ -234,9 +234,12 @@ and with many lights that costs more than the drawing.
   when most blocks have come (`Drawing.sooner_by`, `Beat` in `ledfx/beat.py`): by at most
   0.4% of the time between two frames, and by a hundredth of the pause before the frame.
   So with much to draw nothing moves, and the lights take turns as they are due. Nor does
-  a light move whose frames take 4 ms or longer, nor any while the blocks come too
-  unevenly, as from a browser. The sound's thread only notes when a block came
-  (`Drawing.sound_came`), and never waits for the drawing.
+  any while the blocks come too unevenly, as from a browser. The sound's thread only notes
+  when a block came (`Drawing.sound_came`), and never waits for the drawing.
+- **One long draw keeps all lights to their own clocks**: something that takes 4 ms or
+  longer on the first or second thread, however seldom it is drawn. A quick light that
+  moves could end up just behind it, and wait for it each time. On a slow computer one
+  large matrix is enough for that. Late work doesn't count, as it has a thread of its own.
 - **What moves in whole steps doesn't notice that**: `Virtual.frame_at` leaves out by how
   much the frames were moved.
 - **A late frame is drawn once**, not made up for: of the time that a frame began

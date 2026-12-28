@@ -354,3 +354,33 @@ def test_lights_keep_to_their_own_clocks(
     expected = max(1 / 60, count * takes_ms / 1000)
     others = [pause for pause in waited if abs(pause - expected) > 1.2e-5]
     assert len(others) <= 0.02 * len(waited)
+
+
+def test_a_long_draw_keeps_all_to_their_own_clocks(lights: Lights) -> None:
+    """A quick light that moved could end up just behind it, and wait each time."""
+    lights.add("quick", lambda: 0.0003, fps=60)
+    lights.add("long", lambda: 0.005, fps=60)
+    lights.play(iter([0.008, *even_sound(6)]))  # halfway between two of its frames
+
+    lights.draw_until(5.9)
+
+    # The first few draws of the long one don't make it one yet.
+    settled = [when for when in lights.log.times("quick") if when > 1]
+    waited = pauses(settled)
+    assert waited == pytest.approx([1 / 60] * len(waited), abs=2e-6)
+
+
+def test_late_work_does_not_keep_the_others_from_the_sound(lights: Lights) -> None:
+    lights.add("late work", lambda: 0.03, fps=60)
+    lights.add("quick", lambda: 0.0003, fps=60)
+    came = lights.play(even_sound(13))
+
+    lights.draw_until(12.9)
+
+    times = lights.log.times("quick")
+    delays = [
+        next(when for when in times if when >= block) - block
+        for block in came
+        if 10 < block < 12.8  # it has been late work since 7
+    ]
+    assert max(delays) < 0.003

@@ -109,8 +109,8 @@ SWITCH_INTERVAL_S = 0.001
 MOVES_AT_MOST = 0.004
 # ...and of the time that the thread had nothing to do before this frame. So nothing moves
 # when there is much to draw: there each light takes its turn when it is due, as the
-# others do. Nor does a light of WORTH_MOVING_S: two of those at the same moment would
-# keep both threads from the others.
+# others do. Nor does any light move while one of WORTH_MOVING_S is drawn on the same
+# threads: a quick one could end up just behind it, and wait for it each time.
 MOVES_BY_PAUSE = 0.01
 # How long after a draw that raised it is due again.
 AFTER_AN_ERROR_S = 0.1
@@ -322,6 +322,8 @@ class Drawing:
         }
         self._order = itertools.count()
         self._beat = Beat()
+        # Whether something on the main lane takes WORTH_MOVING_S or longer.
+        self._has_long_draws = False
         self._watch: threading.Thread | None = None
         self._stopped = False
         # What a thread waits for that only lets time pass: it never comes.
@@ -431,7 +433,7 @@ class Drawing:
         to the sound; below 0 if after it. between is the time between two of its frames.
         For its own draw, as standing is."""
         entry = self._entries.get(drawn)
-        if entry is None or entry.average >= WORTH_MOVING_S:
+        if entry is None or entry.lane is _LaneName.LATE or self._has_long_draws:
             return 0.0
         most = min(MOVES_AT_MOST * between, MOVES_BY_PAUSE * entry.after_pause)
         return max(-most, min(most, self._beat.is_off_by(due, between)))
@@ -612,6 +614,10 @@ class Drawing:
                     continue
                 self._take(entry, lane, now)
                 entry.after_pause = now - free_since
+                self._has_long_draws = any(
+                    each.average >= WORTH_MOVING_S and each.lane is _LaneName.MAIN
+                    for each in self._entries.values()
+                )
             worked_before = self._processor_time()
             due_in = self._draw(entry, now)
             worked = self._processor_time() - worked_before
