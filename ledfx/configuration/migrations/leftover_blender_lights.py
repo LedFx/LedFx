@@ -42,6 +42,7 @@ from ledfx.configuration.migrations.blender_parts import (
     light_shown_by,
     number_in,
     plain,
+    sets,
     shape_of,
 )
 from ledfx.configuration.migrations.report import (
@@ -173,9 +174,26 @@ class _Leftovers(IntoBlenders):
             return "it hears its own part of the sound"
         if self._is_repeated(light_id, blenders):
             return "a Blender repeats its picture"
+        if blenders and not users:
+            return self._scene_only_for_blenders(light_id)
         return self._scene_that_changes_it_alone(
             light_id, self._look_now(light_id), users
         )
+
+    def _scene_only_for_blenders(self, light_id: str) -> str | None:
+        """Only a preset has the Blender. A scene that changes the light, and otherwise
+        only such lights, is there to change that Blender."""
+        made_for_blenders = self._blenders_by_light().keys()
+        now = self._look_now(light_id)
+        for scene in self._scenes:
+            entries = dicts(scene.get("virtuals"))
+            lights = {other_id for other_id, entry in entries.items() if sets(entry)}
+            if lights <= made_for_blenders and self._look_in(scene, light_id) not in (
+                None,
+                now,
+            ):
+                return f'the scene "{plain(scene.get("name"))}" changes it'
+        return None
 
     @override
     def _used_elsewhere(self, light_id: str) -> str | None:

@@ -222,6 +222,27 @@ def test_only_a_preset_shows_it(setup: Setup) -> None:
     assert told(setup) == [("blender_took_in_its_lights", "pst_mix")]
 
 
+def test_a_scene_changes_what_only_a_preset_shows(setup: Setup) -> None:
+    """Somebody chooses the preset, and then the scene."""
+    setup.lights[WALL] = light(WALL, "Wall", RAINBOW)
+    setup.preset("blender", "pst_mix", blender()["config"])
+    setup.scene("Red mask", mask=RED)
+    setup.scene("All", wall=RAINBOW, mask=RAINBOW, front=RED, back=RAINBOW)
+    out = updated(setup)
+    assert parts_of(out.preset()) == {
+        "mask": another(MASK),
+        "foreground": TEXT,
+        "background": RED,
+    }
+    assert out.scene("Red mask") == {MASK: RED}
+    assert set(out.lights) == {WALL, STRIP, MASK}
+    assert told(setup) == [
+        ("light_of_a_blender_stays", MASK),
+        ("blender_took_in_its_lights", "pst_mix"),
+    ]
+    assert 'the scene "Red mask" changes it' in setup.report.kept[0]["reason"]
+
+
 def test_a_dimmed_effect_that_was_dimmed_itself(setup: Setup) -> None:
     """The brightness of a light never counted for an effect with rows."""
     setup.lights[MASK]["effect"] = {"type": "fire", "config": {"brightness": 0.5}}

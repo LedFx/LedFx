@@ -604,7 +604,7 @@ class IntoBlenders:
         for index in looks:
             entries = dicts(self._scenes[index].get("virtuals"))
             for user in users:
-                if not _sets(entries.get(str(user), {})):
+                if not sets(entries.get(str(user), {})):
                     scene = plain(self._scenes[index].get("name"))
                     return (
                         f'the scene "{scene}" changes that light, but not '
@@ -802,7 +802,7 @@ def _action(entry: RawEntry) -> object:
     return "activate" if has_effect else "ignore"
 
 
-def _sets(entry: RawEntry) -> bool:
+def sets(entry: RawEntry) -> bool:
     return _action(entry) in ("activate", "stop", "forceblack")
 
 
