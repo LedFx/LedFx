@@ -88,7 +88,8 @@ ONE_THREAD_IS_ENOUGH = 0.5
 # Fewer cores than this have none to spare: the sound and the web page need one too.
 CORES_FOR_TWO_THREADS = 3
 # Only where it was measured to help, on ARM with a server and not with a Raspberry Pi.
-# Windows and macOS haven't been measured well enough.
+# Windows and macOS haven't been measured well enough. With ordinary Python, Windows needs
+# a clock tick of 1 ms first (#3667), and then a measurement in a real LedFx.
 A_SECOND_THREAD_HELPS = (
     sys.platform == "linux"
     and platform.machine() in ("x86_64", "aarch64")
