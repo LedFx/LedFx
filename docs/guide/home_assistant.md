@@ -49,10 +49,11 @@ Home Assistant has a device called **LedFx** now, with:
 | **Audio Selector** | Chooses what LedFx listens to |
 | **Send to the lights** | Off, LedFx sends no more pictures, and all lights stay dark. With **Dark when a light stops** off in LedFx, a WLED shows its own effect, and others keep their last picture |
 
-Helpers aren't there: lights without LEDs, on a *Dummy* device, that the effect **Blender**
-of another light uses as its mask, foreground or background. Once no Blender uses one, it
-appears within half a minute. One that the page of LedFx 2 made for a Blender
-stays away until you change its name or its icon.
+A light with the effect **Blender** is one light, with the three effects that it
+[mixes](effects.md#mix-effects-with-the-blender). A light without LEDs, on a *Dummy* device,
+that it shows as **Another light** isn't there. Once no Blender shows that one, it appears
+within half a minute. One of the lights that the page of LedFx 2 made for a Blender, if the update
+[kept it](page_of_ledfx_2.md#your-blenders), stays away until you change its name or its icon.
 
 ## Start a scene from Home Assistant
 
