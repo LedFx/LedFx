@@ -220,6 +220,11 @@ class DeviceDiagnostics(ServerMessage):
     name: str | None
     rssi_dbm: int | None = Field(description="Strength of its Wi-Fi signal")
     signal_percent: int | None = Field(description="Quality of its Wi-Fi signal")
+    wifi_sleeps: bool | None = Field(
+        description="Its setting that lets its Wi-Fi sleep is on. The access point then"
+        " keeps frames back for a moment, and they can arrive in bunches. Read when"
+        " someone begins to listen, and then every 10 minutes"
+    )
 
 
 class VirtualDiagnostics(ServerMessage):

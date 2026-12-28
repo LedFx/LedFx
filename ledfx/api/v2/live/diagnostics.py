@@ -13,7 +13,7 @@ from ledfx.api.v2.models.live import (
     VirtualDiagnostics,
 )
 from ledfx.devices.wled import WLEDDevice, WledInfo
-from ledfx.devices.wled_reports import WledReport
+from ledfx.devices.wled_reports import WledReport, WledSettings
 from ledfx.frame_times import FrameTimes
 
 if TYPE_CHECKING:
@@ -79,6 +79,7 @@ def _devices(ledfx: "LedFxCore", virtual_id: str) -> list[DeviceDiagnostics]:
 
 def _shown(device_id: str, report: WledReport) -> DeviceDiagnostics:
     info = report.info or WledInfo()
+    settings = report.settings or WledSettings()
     return DeviceDiagnostics(
         device_id=device_id,
         sent_fps=None if report.sent_fps is None else round(report.sent_fps, 1),
@@ -88,4 +89,5 @@ def _shown(device_id: str, report: WledReport) -> DeviceDiagnostics:
         name=info.name,
         rssi_dbm=info.wifi.rssi,
         signal_percent=info.wifi.signal,
+        wifi_sleeps=settings.wifi.sleep,
     )

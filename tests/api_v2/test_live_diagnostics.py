@@ -132,6 +132,7 @@ async def test_each_wled_of_a_virtual_says_what_it_shows(
         "name": None,
         "rssi_dbm": None,
         "signal_percent": None,
+        "wifi_sleeps": None,
     }
     assert (await live.receive())["devices"] == [
         {"device_id": SHELF, **silent},
@@ -144,6 +145,7 @@ async def test_each_wled_of_a_virtual_says_what_it_shows(
             "name": "Wall",
             "rssi_dbm": -61,
             "signal_percent": 78,
+            "wifi_sleeps": None,
         },
     ]
 

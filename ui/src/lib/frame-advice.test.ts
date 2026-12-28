@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import { adviceFor, steady, type Held } from './frame-advice';
 
-const light = { sentFps: 60, fps: 60, signal: 80, rssi: -50 };
+const light = { sentFps: 60, fps: 60, signal: 80, rssi: -50, wifiSleeps: false };
 const rate = { fps: 60, targetFps: 62, drawMs: 1, lateMs: 0.5, devices: [light] };
 const withLight = (changes: object) =>
 	adviceFor({ ...rate, devices: [light, { ...light, ...changes }] });
@@ -51,6 +51,21 @@ describe('adviceFor', () => {
 	test('not of a device that shows nothing, or that is sent less, such as a still picture', () => {
 		expect(withLight({ fps: 0 })).toBeUndefined();
 		expect(withLight({ sentFps: 2, fps: 2 })).toBeUndefined();
+	});
+
+	test('its Wi-Fi sleeps, and it shows much less than it is sent', () => {
+		expect(withLight({ fps: 38, wifiSleeps: true })).toBe('sleep');
+		expect(withLight({ fps: 38, wifiSleeps: true, rssi: -80 })).toBe('sleep');
+		// Many lights run well with it.
+		expect(withLight({ fps: 58, wifiSleeps: true })).toBeUndefined();
+		// Never a guess.
+		expect(withLight({ fps: 38, wifiSleeps: null })).toBe('light');
+		// Another light's sleep is no reason.
+		const devices = [
+			{ ...light, wifiSleeps: true },
+			{ ...light, fps: 38 }
+		];
+		expect(adviceFor({ ...rate, devices })).toBe('light');
 	});
 
 	test('the effect first, and a weak signal before the light', () => {

@@ -52,6 +52,8 @@ export interface FrameRate {
 		/** How good its Wi-Fi is, in percent, and how strong in dBm. */
 		signal: number | null;
 		rssi: number | null;
+		/** Its setting that lets its Wi-Fi sleep is on: frames can then arrive in bunches. */
+		wifiSleeps: boolean | null;
 	}[];
 }
 
@@ -240,11 +242,12 @@ export class Live {
 						targetFps: target_fps,
 						drawMs: render_ms_average,
 						lateMs: late_ms_average,
-						devices: devices.map(({ sent_fps, fps, signal_percent, rssi_dbm }) => ({
+						devices: devices.map(({ sent_fps, fps, signal_percent, rssi_dbm, wifi_sleeps }) => ({
 							sentFps: sent_fps,
 							fps,
 							signal: signal_percent,
-							rssi: rssi_dbm
+							rssi: rssi_dbm,
+							wifiSleeps: wifi_sleeps
 						}))
 					})
 			}
