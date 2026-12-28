@@ -102,7 +102,9 @@ test('the choice is in order for a screen reader, and fits a phone', async ({ pa
 	const choice = await openRate(page, `devices/${DESK}`);
 	expect(await wider(page)).toBe(0);
 	await choice.click();
-	await expect(page.getByRole('option', { name: /^120/ })).toContainText('60 times a second');
+	const longest = page.getByRole('option', { name: /^120/ });
+	await expect(longest).toContainText('60 times a second');
+	await expect(longest).toBeInViewport({ ratio: 1 });
 	// What opens over a page is in no landmark, wherever it is.
 	const found = await faults(page);
 	expect(found.filter((fault) => !fault.startsWith('region:'))).toEqual([]);
