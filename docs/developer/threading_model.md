@@ -174,8 +174,8 @@ and with many lights that costs more than the drawing.
 - **Between two draws a thread waits, and doesn't sleep.** The wait is over when the
   next one is due, or as soon as another one is due before that
   (`_Lane.due_sooner`). Of two threads only one waits for the time; the other waits
-  for work. Windows ends such a wait at its next clock tick, so this needs the short
-  one (see below).
+  for work. Windows would end the wait at its next clock tick, up to 15.6 ms late, so
+  there it is one for a finer timer and an event (`ledfx/timed_condition.py`).
 - **A late frame is drawn once**, not made up for. When there is more to
   draw than the computer can, all lights slow down together. After 10 s
   without any time to spare, LedFx logs a warning, at most every 10 minutes.

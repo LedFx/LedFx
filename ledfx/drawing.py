@@ -33,6 +33,8 @@ from collections import Counter
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 
+from ledfx.timed_condition import TimedCondition
+
 _LOGGER = logging.getLogger(__name__)
 
 # A draw that takes this long hangs: its lane gets a new thread.
@@ -302,7 +304,7 @@ class Drawing:
         self._changed = threading.Condition(lock)
         self._entries: dict[Drawn, _Entry] = {}
         self._lanes = {
-            name: _Lane(name, threading.Condition(lock), threading.Condition(lock))
+            name: _Lane(name, threading.Condition(lock), TimedCondition(lock))
             for name in _LaneName
         }
         self._order = itertools.count()
