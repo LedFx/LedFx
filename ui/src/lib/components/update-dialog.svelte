@@ -91,7 +91,7 @@
 						</div>
 					{:else if how.to === 'guide'}
 						<p>
-							<OutsideLink href={docsUrl(ledfx.system?.is_release ?? false, 'installing.html')}>
+							<OutsideLink href={docsUrl(ledfx.system, 'installing.html')}>
 								{m.update_dialog_guide()}
 							</OutsideLink>
 						</p>
