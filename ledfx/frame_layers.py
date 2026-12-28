@@ -5,6 +5,8 @@ from dataclasses import dataclass
 import numpy as np
 from numpy.typing import NDArray
 
+from ledfx.effect_transition import Transition
+
 
 @dataclass(frozen=True)
 class Wash:
@@ -61,3 +63,31 @@ class GradientOverride:
 
 
 Recolor = Wash | ColorOverride | GradientOverride
+
+
+@dataclass(frozen=True)
+class FrameLayers:
+    """What lies over the effect in one frame. The previews show it, and so do the
+    lights that draw with this one."""
+
+    # By how many pixels the picture is moved.
+    center_offset: int
+    # To this effect, from one that still draws.
+    transition: Transition | None
+    # Of the light, and of all lights.
+    brightness: float
+    main_brightness: float
+
+    def moved(self, frame: NDArray[np.floating]) -> NDArray[np.floating]:
+        """frame where the light shows it, and no brighter than an LED can be. frame is
+        changed."""
+        np.clip(frame, 0, 255, out=frame)
+        if self.center_offset:
+            frame = np.roll(frame, self.center_offset, axis=0)
+        return frame
+
+    def dim(self, frame: NDArray[np.floating]) -> None:
+        if self.brightness != 1:
+            np.multiply(frame, self.brightness, frame)
+        if self.main_brightness != 1:
+            np.multiply(frame, self.main_brightness, frame)

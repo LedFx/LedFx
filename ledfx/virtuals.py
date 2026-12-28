@@ -101,7 +101,13 @@ from ledfx.events import (
     VirtualUpdateEvent,
     is_automated,
 )
-from ledfx.frame_layers import ColorOverride, GradientOverride, Recolor, Wash
+from ledfx.frame_layers import (
+    ColorOverride,
+    FrameLayers,
+    GradientOverride,
+    Recolor,
+    Wash,
+)
 from ledfx.ids import IdKind, is_id, new_id
 from ledfx.keep_sending import Repeater
 from ledfx.loop_thread import assert_loop_thread, call_on_loop
@@ -1875,61 +1881,70 @@ class Virtual:
         Assembles the frame to be flushed.
         """
         frame = self._draw_effect()
-        if frame is not None:
-            np.clip(frame, 0, 255, out=frame)
-
-            if self._config.center_offset:
-                frame = np.roll(frame, self._config.center_offset, axis=0)
-
-            # This part handles blending two effects together
-            transition = self._transition
-            leaving = None if transition is None else transition.leaving
-            transition_frame = None
-            if (
-                transition is not None
-                and not transition.is_drawn
-                and leaving is not None
-                and leaving.is_active
-                and hasattr(leaving, "pixels")
-            ):
-                transition_frame = self._draw_leaving(leaving)
-                if transition.leaving is not leaving:
-                    return None  # it hung, and is gone
-                if transition_frame is None:
-                    self._transition_is_drawn(transition)
-            if transition is not None and transition_frame is not None:
-                np.clip(transition_frame, 0, 255, out=transition_frame)
-
-                if self._config.center_offset:
-                    transition_frame = np.roll(
-                        transition_frame,
-                        self._config.center_offset,
-                        axis=0,
-                    )
-
-                # 0 = previous effect and 1 = next effect
-                weight = transition.progress(time.perf_counter())
-
-                # the effective pixel count can change without _reactivate_effect,
-                # so rebuild the masks when they no longer fit the frame
-                if self.transitions.pixel_count != len(frame):
-                    self.transitions = Transitions(len(frame))
-
-                # we will pre validate the transition, which will generate a sentry report if it fails and return False
-                if self.transitions.pre_validate(frame, transition_frame):
-                    # only call the transition effect if it will not crash
-                    mix = self.transitions[self._config.transition_mode]
-                    mix(self.transitions, frame, transition_frame, weight)
-                if weight == 1:
-                    self._transition_is_drawn(transition)
-
-            if self._config.max_brightness != 1:
-                np.multiply(frame, self._config.max_brightness, frame)
-            main_brightness = self._ledfx.config.global_brightness
-            if main_brightness != 1:
-                np.multiply(frame, main_brightness, frame)
-            self._dimmed_by = main_brightness
+        if frame is None:
+            return None
+        layers = self._layers_over_the_effect()
+        frame = layers.moved(frame)
+        if layers.transition is not None and not self._mix_in_leaving(
+            layers.transition, frame, layers
+        ):
+            return None  # it hung, and is gone
+        layers.dim(frame)
+        self._dimmed_by = layers.main_brightness
         return frame
+
+    def _layers_over_the_effect(self) -> FrameLayers:
+        """The caller holds self.lock."""
+        return FrameLayers(
+            center_offset=self._config.center_offset,
+            transition=self._transition_to_draw(),
+            brightness=self._config.max_brightness,
+            main_brightness=self._ledfx.config.global_brightness,
+        )
+
+    def _transition_to_draw(self) -> Transition | None:
+        """The transition, while the effect that leaves still draws."""
+        transition = self._transition
+        if transition is None or transition.is_drawn:
+            return None
+        leaving = transition.leaving
+        draws = leaving is not None and leaving.is_active and hasattr(leaving, "pixels")
+        return transition if draws else None
+
+    def _mix_in_leaving(
+        self,
+        transition: Transition,
+        frame: NDArray[np.floating],
+        layers: FrameLayers,
+    ) -> bool:
+        """Mix the effect that leaves into frame. False if it hung, and is gone."""
+        leaving = transition.leaving
+        if leaving is None:
+            return True  # the loop has just let go of it
+        leaving_frame = self._draw_leaving(leaving)
+        if transition.leaving is not leaving:
+            return False
+        if leaving_frame is None:
+            self._transition_is_drawn(transition)
+            return True
+        leaving_frame = layers.moved(leaving_frame)
+
+        # 0 = previous effect and 1 = next effect
+        weight = transition.progress(time.perf_counter())
+
+        # the effective pixel count can change without _reactivate_effect,
+        # so rebuild the masks when they no longer fit the frame
+        if self.transitions.pixel_count != len(frame):
+            self.transitions = Transitions(len(frame))
+
+        # we will pre validate the transition, which will generate a sentry report if it fails and return False
+        if self.transitions.pre_validate(frame, leaving_frame):
+            # only call the transition effect if it will not crash
+            mix = self.transitions[self._config.transition_mode]
+            mix(self.transitions, frame, leaving_frame, weight)
+        if weight == 1:
+            self._transition_is_drawn(transition)
+        return True
 
     @property
     def assembled_frame(self) -> NDArray[np.floating] | None:
