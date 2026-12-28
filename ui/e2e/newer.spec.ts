@@ -98,6 +98,7 @@ test('the dialog does not open again by itself, once there was nothing to show',
 	await expect(dialog).toBeHidden();
 	change({ status: 'available' });
 	tell('update', null);
+	await page.getByRole('button', { name: 'Show', exact: true }).click();
 	await expect(whatsNew).toBeVisible();
 	await page.waitForTimeout(300); // for a dialog that must not come
 	await expect(dialog).toBeHidden();

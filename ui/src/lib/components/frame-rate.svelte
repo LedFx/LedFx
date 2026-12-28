@@ -1,11 +1,11 @@
-<!-- Why a light is slow, with the numbers. While all is well only for whoever turned on the effect's diagnostics. -->
+<!-- Why a light is slow, in a message. The numbers are for whoever turned on the effect's diagnostics. -->
 <script lang="ts">
 	import type { FrameRate, VirtualId } from '$lib/api/types';
 	import { docsUrl } from '$lib/docs';
 	import { adviceFor, steady, type Cause, type Held } from '$lib/frame-advice';
 	import { m } from '$lib/paraglide/messages.js';
 	import { useLedFx } from '$lib/state/ledfx.svelte';
-	import OutsideLink from './outside-link.svelte';
+	import ByItself from './by-itself.svelte';
 
 	let { light }: { light: VirtualId } = $props();
 	const ledfx = useLedFx();
@@ -34,9 +34,7 @@
 		};
 	});
 
-	const showsNumbers = $derived(
-		held.shown !== undefined || ledfx.virtual(light)?.effect?.config.diag === true
-	);
+	const showsNumbers = $derived(ledfx.virtual(light)?.effect?.config.diag === true);
 	/** None shows more than it is sent: WLED counts too many when the frames reach it unevenly. */
 	const devices = $derived.by(() => {
 		if (!rate) return [];
@@ -76,11 +74,13 @@
 			page: 'howto/tips.html#wled-and-pixel-counts'
 		}
 	};
+	const advice = $derived(held.shown && ADVICE[held.shown]);
 </script>
 
-{#if rate && showsNumbers}
+{#if showsNumbers}
+	<!-- Its room is there before the first numbers. -->
 	<dl
-		class="mt-3 flex flex-wrap gap-x-6 gap-y-1 text-sm tabular-nums"
+		class="mt-3 flex min-h-5 flex-wrap gap-x-6 gap-y-1 text-sm tabular-nums"
 		aria-label={m.frame_rate_label()}
 	>
 		{#snippet fact(name: string, value: string)}
@@ -89,8 +89,10 @@
 				<dd>{value}</dd>
 			</div>
 		{/snippet}
-		{@render fact(m.frame_rate_draws(), m.frame_rate_per_second({ fps: Math.round(rate.fps) }))}
-		{@render fact(m.frame_rate_takes(), m.frame_rate_ms({ ms: rate.drawMs.toFixed(1) }))}
+		{#if rate}
+			{@render fact(m.frame_rate_draws(), m.frame_rate_per_second({ fps: Math.round(rate.fps) }))}
+			{@render fact(m.frame_rate_takes(), m.frame_rate_ms({ ms: rate.drawMs.toFixed(1) }))}
+		{/if}
 		{#if shownFps !== undefined}
 			{@render fact(m.frame_rate_shows(), m.frame_rate_per_second({ fps: Math.round(shownFps) }))}
 		{/if}
@@ -99,12 +101,12 @@
 		{/if}
 	</dl>
 {/if}
-<!-- There before it says anything, so that a screen reader hears it. -->
-<p class="text-sm" role="status">
-	{#if held.shown}
-		{ADVICE[held.shown].text()}
-		<OutsideLink href={docsUrl(ledfx.system, ADVICE[held.shown].page)}>
-			{m.frame_rate_what_to_do()}
-		</OutsideLink>
-	{/if}
-</p>
+<ByItself
+	when={!!advice}
+	says={advice?.text()}
+	stays
+	action={{
+		label: m.frame_rate_what_to_do(),
+		onClick: () => window.open(docsUrl(ledfx.system, advice!.page), '_blank', 'noreferrer')
+	}}
+/>

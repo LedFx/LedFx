@@ -57,9 +57,10 @@ test('a line that goes leaves the focus where somebody put it, or on the title',
 	await page.goto('/#/audio');
 	const audio = page.getByRole('heading', { name: 'Audio', level: 1 });
 	const scenes = page.getByRole('link', { name: 'Scenes' });
-	const on = page.getByRole('button', { name: 'Lights on' });
+	const on = page.getByRole('main').getByRole('button', { name: 'Lights on' });
 	for (const goesOn of [false, true]) {
 		await request.patch('/api/v2/system', { data: { lights_off: true } });
+		await page.reload(); // until then a message says it
 		let answer = () => {};
 		const answered = new Promise<void>((done) => (answer = done));
 		await page.route('**/api/v2/system', async (route) => {
@@ -79,6 +80,7 @@ test('a line that goes leaves the focus where somebody put it, or on the title',
 	// Also when somebody switches them on elsewhere.
 	for (const link of [undefined, scenes]) {
 		await request.patch('/api/v2/system', { data: { lights_off: true } });
+		await page.reload();
 		await on.focus();
 		await link?.focus();
 		await request.patch('/api/v2/system', { data: { lights_off: false } });

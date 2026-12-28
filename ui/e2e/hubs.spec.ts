@@ -13,6 +13,8 @@ test('an OpenRGB server that isn’t there is added, renamed and removed', async
 	await expect(page.getByText('Turn on the SDK server in OpenRGB first.')).toBeVisible();
 	await page.getByRole('textbox', { name: 'Address' }).fill('127.0.0.1');
 	await page.getByRole('button', { name: 'Add', exact: true }).click();
+	await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+	await page.reload(); // what comes while a page is open has its place from the next visit on
 	const status = page.getByRole('status').filter({ hasText: 'since' });
 	await expect(status).toContainText('LedFx tries again every minute.');
 

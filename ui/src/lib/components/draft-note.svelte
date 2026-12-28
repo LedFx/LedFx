@@ -5,12 +5,13 @@
 	import { m } from '$lib/paraglide/messages.js';
 	import { attempt } from '$lib/state/attempt';
 	import { useLedFx } from '$lib/state/ledfx.svelte';
+	import ByItself from './by-itself.svelte';
 
 	let { light }: { light: Virtual } = $props();
 	const ledfx = useLedFx();
 </script>
 
-<div role="status" class="empty:hidden">
+<ByItself when={!!light.draft} says={m.draft_note_about()}>
 	{#if light.draft}
 		{const { id } = $derived(light.draft)}
 		<div class="mt-2 flex flex-wrap items-center justify-between gap-2 text-sm">
@@ -28,4 +29,4 @@
 			</Button>
 		</div>
 	{/if}
-</div>
+</ByItself>

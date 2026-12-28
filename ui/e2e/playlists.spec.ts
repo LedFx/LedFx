@@ -225,6 +225,7 @@ test('the time of a scene goes on where it was when you change pages', async ({
 
 	await page.goto('/#/scenes');
 	await page.getByRole('button', { name: 'Friday', exact: true }).click();
+	await page.getByRole('button', { name: 'Show', exact: true }).click();
 	await expect.poll(passed).toBeGreaterThan(0.15);
 	await page.getByRole('link', { name: 'Lights' }).first().click();
 	await expect(page.getByRole('heading', { name: 'Lights', level: 1 })).toBeVisible();

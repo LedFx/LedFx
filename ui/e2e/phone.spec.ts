@@ -61,7 +61,7 @@ test('a note that comes over the settings covers none of them', async ({ page, r
 	await page.goto(`/#/lights/${SHELF}`);
 	const top = page.getByRole('group', { name: 'Show' });
 	const settings = page.getByRole('region', { name: 'Settings' });
-	const note = page.getByRole('status').filter({ hasText: 'too slow for this effect' });
+	const note = page.getByRole('listitem').filter({ hasText: 'too slow for this effect' });
 	const between = async () => {
 		const { y, height } = (await top.boundingBox())!;
 		return Math.round((await settings.boundingBox())!.y - y - height);
