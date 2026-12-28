@@ -101,6 +101,7 @@ from ledfx.events import (
     VirtualUpdateEvent,
     is_automated,
 )
+from ledfx.frame_layers import ColorOverride, GradientOverride, Recolor, Wash
 from ledfx.ids import IdKind, is_id, new_id
 from ledfx.keep_sending import Repeater
 from ledfx.loop_thread import assert_loop_thread, call_on_loop
@@ -385,45 +386,6 @@ def repaired_config(config: VirtualConfig) -> VirtualConfig:
     if config.rows <= 1 and config.rotate != 0:
         config = replace_model(config, rotate=0)
     return config
-
-
-def _apply_gradient_override(
-    frame: np.ndarray, lut: np.ndarray, lut_size: int
-) -> np.ndarray:
-    """Recolor *frame* using a gradient LUT indexed by per-pixel hue.
-
-    The effect's per-pixel **brightness** (HSV value = max RGB channel) is
-    preserved so beats, scrolls, and animations continue to show motion.
-    The *hue* of each pixel is used to select which gradient color to use,
-    so a scrolling rainbow remaps cleanly to the override gradient palette.
-
-    Args:
-        frame:    N×3 float array (0–255), the assembled effect output.
-        lut:      L×3 float array (0–255), pre-sampled gradient at L positions.
-        lut_size: number of LUT entries (L).
-
-    Returns:
-        N×3 float array with gradient colors scaled by the effect's brightness.
-    """
-    f = frame / 255.0  # (N, 3) in [0, 1]
-    r, g, b = f[:, 0], f[:, 1], f[:, 2]
-    maxc = np.maximum(np.maximum(r, g), b)  # HSV value (brightness)
-    minc = np.minimum(np.minimum(r, g), b)
-    diff = maxc - minc
-
-    hue = np.zeros(len(frame), dtype=float)
-    chromatic = diff > 1e-6
-    mr = chromatic & (r == maxc)
-    mg = chromatic & (g == maxc) & ~mr
-    mb = chromatic & (b == maxc) & ~mr & ~mg
-    hue[mr] = ((g[mr] - b[mr]) / diff[mr]) % 6
-    hue[mg] = (b[mg] - r[mg]) / diff[mg] + 2
-    hue[mb] = (r[mb] - g[mb]) / diff[mb] + 4
-    hue /= 6.0  # normalise to [0, 1]
-
-    indices = np.clip((hue * (lut_size - 1)).astype(int), 0, lut_size - 1)
-    # Scale gradient color by the effect's per-pixel brightness
-    return lut[indices] * maxc[:, np.newaxis]
 
 
 @dataclass(frozen=True)
@@ -1746,34 +1708,12 @@ class Virtual:
                 frame = self.assemble_frame()
                 if self.lock is not lock:
                     return None  # it hung, and was left behind
-                wash = None if self._paused else self._dmx_wash
-                if frame is not None and not self._paused:
-                    # DMX wash takeover (fixture mode) wins over everything:
-                    # replace the frame with a solid color × dimmer.
-                    if wash is not None:
-                        frame = np.tile(wash, (len(frame), 1))
-                    # Nothing tints a draft: people see the colors they build. Nor
-                    # a frame that is the pad's color itself.
-                    elif self._shows_pad_only or (
-                        self._draft is not None and not self._draft.is_dark
-                    ):
-                        pass
-                    # Apply color override as a gel/tint keeping the effect's animation.
-                    elif self._color_override_lut is not None:
-                        # Gradient override: map each pixel's hue to the gradient LUT,
-                        # preserving the effect's per-pixel brightness (animation).
-                        frame = _apply_gradient_override(
-                            frame,
-                            self._color_override_lut,
-                            self._GRADIENT_LUT_SIZE,
-                        )
-                    elif self._color_override_frame is not None:
-                        # Solid color override: tint by per-pixel luminance so the
-                        # effect's brightness pattern (beats, pulses) is preserved.
-                        luminance = np.max(frame, axis=1, keepdims=True) / 255.0
-                        frame = self._color_override_frame * luminance
+                recolor = self._recolor()
+                if frame is not None and recolor is not None:
+                    frame = recolor.over(frame)
                 # Only now, as it is: a Blender may read it on another thread.
-                self._assembled = (frame, self._dimmed_by if wash is None else 1)
+                is_dimmed = not isinstance(recolor, Wash)
+                self._assembled = (frame, self._dimmed_by if is_dimmed else 1)
                 if frame is not None and not self._paused:
                     if not self._config.preview_only:
                         self.flush()
@@ -1806,6 +1746,23 @@ class Virtual:
     def _between_two_frames(self) -> float:
         """In seconds. Without a device it has no rate, and nothing draws."""
         return 1 / (self.refresh_rate or FRAME_RATES[-1])
+
+    def _recolor(self) -> Recolor | None:
+        """The color that lies over what the effect draws now. The caller holds
+        self.lock."""
+        wash = self._dmx_wash  # once: the loop may take it off meanwhile
+        if wash is not None:
+            return Wash(wash)
+        # Nothing tints a draft: people see the colors they build. Nor a frame that is
+        # the pad's color itself.
+        shows_draft = self._draft is not None and not self._draft.is_dark
+        if self._shows_pad_only or shows_draft:
+            return None
+        if self._color_override_lut is not None:
+            return GradientOverride(self._color_override_lut)
+        if self._color_override_frame is not None:
+            return ColorOverride(self._color_override_frame)
+        return None
 
     def _has_something_to_draw(self) -> bool:
         """Whether a frame can be drawn now. The caller holds self.lock."""
