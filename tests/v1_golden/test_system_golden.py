@@ -21,7 +21,6 @@ from ledfx.api.log import LogEndpoint
 from ledfx.api.notification import NotifyEndpoint
 from ledfx.api.power import InfoEndpoint as PowerEndpoint
 from ledfx.api.websocket import WebsocketConnection
-from ledfx.consts import PROJECT_VERSION
 from ledfx.events import ClientSyncEvent
 from ledfx.messages import Message
 from ledfx.silence_scene import SilenceSceneController
@@ -201,7 +200,7 @@ def release(tag: str) -> bytes:
 
 UPDATE_ANSWERS: dict[str, bytes | OSError] = {
     "updates_available": release("v99.0.0"),
-    "updates_none": release(f"v{PROJECT_VERSION}"),
+    "updates_none": release("v3.0.0"),
     "updates_offline": OSError("no network"),
 }
 
@@ -211,6 +210,8 @@ async def test_v1_updates_are_unchanged(
     name: str, ledfx: MagicMock, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setenv("IS_RELEASE", "true")
+    # A candidate would ask a second time.
+    monkeypatch.setattr("ledfx.updates.PROJECT_VERSION", "3.0.0")
     ledfx.config.check_for_updates = True
     download = MagicMock(side_effect=[UPDATE_ANSWERS[name]])
     monkeypatch.setattr("ledfx.updates.download_from_github", download)

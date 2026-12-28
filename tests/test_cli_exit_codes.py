@@ -18,7 +18,6 @@ from ledfx import __main__ as cli
 from ledfx.assets import AssetWork
 from ledfx.audio_service import AudioService
 from ledfx.configuration.models import LedFxConfig
-from ledfx.consts import PROJECT_VERSION
 from ledfx.core import LedFxCore
 from ledfx.drawing import Drawing
 from ledfx.log_queue import LogQueue
@@ -543,7 +542,7 @@ def test_tray_quit_exits_the_process_with_status_0(
         (None, "Unable to get update information", []),
         (
             {
-                "tag_name": f"v{PROJECT_VERSION}",
+                "tag_name": "v3.0.0",
                 "published_at": "2026-01-02T03:04:05Z",
                 "html_url": "https://github.com/LedFx/LedFx/releases/tag/current",
             },
@@ -561,6 +560,8 @@ def test_an_update_shows_in_the_tray_and_the_rest_only_on_request(
     tray_without_display: FakeTrayIcon,
 ) -> None:
     monkeypatch.setenv("IS_RELEASE", "true")
+    # A candidate would ask a second time.
+    monkeypatch.setattr("ledfx.updates.PROJECT_VERSION", "3.0.0")
     response = json.dumps(answer).encode() if answer else OSError("no network")
     monkeypatch.setattr(
         "ledfx.updates.download_from_github", Mock(side_effect=[response])
