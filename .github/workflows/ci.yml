@@ -622,7 +622,7 @@ jobs:
         with:
           persist-credentials: false
           repository: LedFx/home-assistant-integration
-          ref: c4792ffeda37164667581f9a8973eea17de90907
+          ref: ff5efac429412abdd1c9a2d81c6e334b0538c015 # 1.0.0rc1
           path: home-assistant-integration
       - name: Install system dependencies
         timeout-minutes: 10
@@ -638,7 +638,7 @@ jobs:
       - name: Try the integration with this LedFx
         env:
           UV_PYTHON: "3.14" # Home Assistant's
-          UV_EXCLUDE_NEWER: "2026-12-27T00:00:00Z" # no newer Home Assistant than the integration
+          UV_EXCLUDE_NEWER: "2026-12-28T00:00:00Z" # no newer Home Assistant than the integration
         run: |
           # LedFx runs without a network, in a user namespace, which Ubuntu's AppArmor refuses by default.
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
