@@ -25,17 +25,14 @@ A tag runs the workflows of its own commit, so main's don't help.
 
 ## Configure release please for the maintenance branch
 
-`release/2.2` is set up. The first patch of another version needs a branch from its tag:
+`release/2.2` is set up. A version that had candidates [has its branch](release_automation.md#cut-the-branch) already. Another one needs a branch from its tag before its first patch:
 
 ```bash
 git branch release/3.0 v3.0.0
 git push origin release/3.0
 ```
 
-Its first backport pull request also changes two files, on that branch only:
-
-- `.github/workflows/release-please.yml` names the branches twice, in `push.branches` and in the `if` of the job. Both need the new one: for any other branch the job is skipped, also in a manual run.
-- `release-please-config.json` gets `"versioning": "always-bump-patch"`. Main keeps the default. This only sets the number: it doesn't make a breaking change safe.
+Its first backport pull request also changes `release-please-config.json`, on that branch only: it gets `"versioning": "always-bump-patch"`. Main keeps the default. This only sets the number: it doesn't make a breaking change safe.
 
 Leave `draft: true`, `force-tag-creation: true` and the token of the GitHub App as they are. The tag has to be there while the release is still a draft, and what the default `GITHUB_TOKEN` creates starts no other workflow, so neither CI for the release PR nor the tag run. More is in the documentation of release-please on [several branches](https://github.com/googleapis/release-please-action#supporting-multiple-release-branches).
 
