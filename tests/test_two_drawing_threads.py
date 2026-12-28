@@ -128,21 +128,21 @@ def test_there_is_a_second_thread_only_with_the_interpreter_lock(
     for number in range(10):
         shared.add(light(log, str(number), computes(clock, 0.0012)))
     clock.start()
-    log.wait_for(lambda: clock() > 2)
-    assert set(log.threads) == {"Drawing 1"}
+    try:
+        log.wait_for(lambda: clock() > 2)
+        assert set(log.threads) == {"Drawing 1"}
 
-    gil_is_on = True
-    switched_on = clock()  # it runs on while this thread waits for its turn
-    log.wait_for(lambda: clock() > switched_on + 2)
-    assert set(log.threads) == {"Drawing 1", "Drawing 2"}
+        gil_is_on = True
+        switched_on = clock()  # it runs on while this thread waits for its turn
+        log.wait_for(lambda: clock() > switched_on + 2)
+        assert set(log.threads) == {"Drawing 1", "Drawing 2"}
 
-    gil_is_on = False
-    switched_off = clock()
-    log.wait_for(lambda: clock() > switched_off + 0.1)
-    before = len(log.threads)
-    log.wait_for(lambda: clock() > switched_off + 2)
-    assert len(set(log.threads[before:])) == 1
-    assert shared.stop(WAIT_S)
+        gil_is_on = False
+        switched_off = clock()
+        log.wait_for(lambda: clock() > switched_off + 2)
+        assert len(threads_since(log, switched_off + 0.1)) == 1
+    finally:
+        assert shared.stop(WAIT_S)
 
 
 def test_there_is_one_thread_while_that_is_enough(
