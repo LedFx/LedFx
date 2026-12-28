@@ -1,6 +1,7 @@
 """What Windows shows about LedFx.exe and its setup: the Details
 tab of a file's properties, the Task Manager and SmartScreen."""
 
+import re
 from typing import NamedTuple
 
 from packaging.version import Version
@@ -43,5 +44,7 @@ def nsis_defines(version: WindowsVersion) -> str:
         "VERSION_NUMBER": version.dotted,
         "VERSION_SHOWN": version.shown,
         "VERSION_LABEL": version.label,
+        # The docs called "stable" are those of the newest final version.
+        "DOCS": "stable" if re.fullmatch(r"[0-9.]+", version.shown) else "latest",
     }
     return "".join(f'!define {name} "{value}"\n' for name, value in defines.items())
