@@ -879,10 +879,9 @@ def test_a_file_of_the_silence_scene_that_it_cannot_read(snapshot: object) -> No
     assert recovery_with_parts(snapshot, {}, {}) == snapshot
 
 
-def test_loading_stores_the_parts_and_says_nothing(
+def test_loading_stores_the_parts_and_says_why_one_stays(
     tmp_path: Path, setup: Setup
 ) -> None:
-    """Without a report the page has no banner, although one light stays."""
     shifted(setup)
     loaded = store(tmp_path, setup)
     assert loaded.error is None
@@ -895,8 +894,9 @@ def test_loading_stores_the_parts_and_says_nothing(
     effect = loaded.data.virtuals[0].effect
     assert effect is not None
     assert effect.parts["foreground"].type == "texter2d"
-    assert loaded.data.migration_report is None
-    assert not list(tmp_path.glob("config_migration_*"))
+    [report] = tmp_path.glob("config_migration_*")
+    kept = json.loads(report.read_text("utf-8"))["kept"]
+    assert [entry["code"] for entry in kept] == ["light_of_a_blender_stays"]
     stored = (tmp_path / "config.json").read_text("utf-8")
     assert json.loads(stored)["schema_version"] == CURRENT_SCHEMA_VERSION
     ConfigStore.load(str(tmp_path))

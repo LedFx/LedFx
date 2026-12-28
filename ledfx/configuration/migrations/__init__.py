@@ -20,6 +20,9 @@ from ledfx.configuration.migrations.hubs import give_devices_hubs
 from ledfx.configuration.migrations.hyperhdr_limit import (
     give_long_hyperhdr_lights_dnrgb,
 )
+from ledfx.configuration.migrations.leftover_blender_lights import (
+    take_in_leftover_lights,
+)
 from ledfx.configuration.migrations.legacy import legacy_to_v1
 from ledfx.configuration.migrations.new_ids import give_new_ids
 from ledfx.configuration.migrations.no_default_yes_to_updates import (
@@ -91,6 +94,7 @@ MIGRATIONS: list[Step | ReportingStep] = [
     ReportingStep(17, go_dark_when_a_light_stops),
     Step(18, forget_the_default_yes_to_updates),
     ReportingStep(19, give_blenders_parts),
+    ReportingStep(20, take_in_leftover_lights),
 ]
 CURRENT_SCHEMA_VERSION = MIGRATIONS[-1].to
 

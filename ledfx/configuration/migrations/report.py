@@ -30,6 +30,10 @@ ReportCode = Literal[
     "song_moments_start_again",
     "too_many_leds_for_hyperhdr",
     "dark_when_a_light_stops",
+    "blender_took_in_its_lights",
+    "blender_can_light_up_again",
+    "unused_light_of_a_blender",
+    "light_of_a_blender_stays",
 ]
 """Why an entry is in the report, for a program: the reason is for people."""
 
@@ -116,13 +120,13 @@ class GoneLight(NamedTuple):
 
     turn: int  # its "rotate"
     effect: dict[str, object] | None  # the last that it showed
+    brightness: float  # its own
+    # Whether the Blender shows its last effect now, also if the light was off.
+    shows_when_off: bool = False
 
 
 @dataclass
 class MigrationReport:
-    brightness: float  # its own
-    # Whether the Blender shows its last effect now, also if the light was off.
-    shows_when_off: bool = False
     """Filled in by the steps. Paths are those of the old file."""
 
     ids: ChangedIds = field(default_factory=no_changed_ids)
