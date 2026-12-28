@@ -6,7 +6,7 @@ An effect that is new here is compared too. One that can't be says why below."""
 import random
 import time
 import timeit
-from collections.abc import Iterator
+from collections.abc import Iterator, Sequence
 from unittest.mock import MagicMock
 
 import numpy as np
@@ -21,6 +21,7 @@ from ledfx.effects.flame2d import GROUP, Flame2d, Y
 from ledfx.effects.keybeat2d import Keybeat2d
 from ledfx.effects.melbank import MIC_RATE
 from ledfx.effects.temporal import TemporalEffect
+from ledfx.virtuals import Virtual
 from tests.test_on_demand_analysis import HOP, Player
 from tests.test_utilities.fake_ledfx import fake_ledfx
 from tests.test_utilities.virtuals_core import cfg, running_core
@@ -28,6 +29,30 @@ from tests.test_utilities.virtuals_core import cfg, running_core
 SLOW, FAST = 31, 124
 BLOCKS_A_SECOND = 60
 SECONDS = 3
+
+
+def evenly(frame_rate: int) -> list[float]:
+    """When a light draws, in seconds."""
+    return [frame / frame_rate for frame in range(1, SECONDS * frame_rate + 1)]
+
+
+def now_and_then_halfway() -> list[float]:
+    """A frame with each block of audio, and between some of them one more."""
+    chance = random.Random(0)
+    return [
+        at
+        for number, at in enumerate(evenly(2 * BLOCKS_A_SECOND), start=1)
+        if number % 2 == 0 or chance.random() < 0.5
+    ]
+
+
+# Pairs of lights that both draw whenever the slower one does.
+LIGHTS = {
+    "beside the blocks": (evenly(SLOW), evenly(FAST)),
+    "every other block": (evenly(BLOCKS_A_SECOND // 2), evenly(2 * BLOCKS_A_SECOND)),
+    "each block": (evenly(BLOCKS_A_SECOND), evenly(2 * BLOCKS_A_SECOND)),
+    "unevenly": (now_and_then_halfway(), evenly(2 * BLOCKS_A_SECOND)),
+}
 
 Pixels = NDArray[np.floating]
 
@@ -50,6 +75,18 @@ NOT_COMPARED = {
     "imagespin": "test_an_image_spins_as_fast",
     "keybeat2d": "test_the_test_beat_of_keybeat_is_as_fast",
     "radial": "shows another virtual, turned by each block of audio",
+}
+
+# How far apart two pictures of an effect may be, as a share of how far it moves from
+# one to the next. These need more than the others.
+MAY_BE_APART = {
+    # Each step burns with the bass of the last block that was heard.
+    "fire": 0.8,
+    # It adds up the bass of the newest block for all the time since the last frame. So
+    # a light that skips blocks is a little ahead or behind, but no faster.
+    "plasmawled": 1.1,
+    # The color of a new LED is that of the block with which it came in.
+    "scroll_plus": 0.8,
 }
 
 
@@ -110,10 +147,12 @@ def pictures(
     ledfx: MagicMock,
     monkeypatch: pytest.MonkeyPatch,
     effect_type: str,
-    frame_rate: int,
+    frames: Sequence[float],
+    shown_at: Sequence[float],
     **settings: object,
 ) -> Pixels:
-    """What the effect shows at each frame of the slow light."""
+    """What the effect shows at each time in shown_at, on a light that draws at each in
+    frames."""
     # The same chance, sound and clock for both.
     np.random.seed(0)
     random.seed(0)
@@ -132,20 +171,21 @@ def pictures(
         effect.audio = player.source
     blocks = iter(music())
     heard = 0
+    to_show = set(shown_at)
     shown = []
-    for frame in range(1, SECONDS * frame_rate + 1):
-        drawn_at = start + frame / frame_rate
-        while start + (heard + 1) / BLOCKS_A_SECOND <= drawn_at:
+    for frame in frames:
+        while (heard + 1) / BLOCKS_A_SECOND <= frame:
             heard += 1
             clock.now = start + heard / BLOCKS_A_SECOND
             block = next(blocks)
             player.play(block, level=float(np.abs(block).max()))
             if isinstance(effect, AudioReactiveEffect):
                 effect._audio_data_updated()
-        clock.now = drawn_at
+        clock.now = start + frame
+        monkeypatch.setattr(Virtual, "frame_at", frame)
         effect.log_sec()
         effect.render()
-        if frame % (frame_rate // SLOW) == 0:
+        if frame in to_show:
             pixels = effect.get_pixels()
             assert pixels is not None
             shown.append(np.clip(pixels, 0, 255))
@@ -167,33 +207,41 @@ def rolls_its_gradient(effect_type: str) -> bool:
     )
 
 
+@pytest.mark.parametrize("lights", LIGHTS)
 @pytest.mark.parametrize("effect_type", COMPARED)
 def test_an_effect_looks_the_same(
-    ledfx: MagicMock, monkeypatch: pytest.MonkeyPatch, effect_type: str
+    ledfx: MagicMock, monkeypatch: pytest.MonkeyPatch, effect_type: str, lights: str
 ) -> None:
-    assert_looks_the_same(ledfx, monkeypatch, effect_type)
+    assert_looks_the_same(ledfx, monkeypatch, effect_type, lights)
 
 
 @pytest.mark.parametrize("effect_type", filter(rolls_its_gradient, COMPARED))
 def test_a_gradient_rolls_as_fast(
     ledfx: MagicMock, monkeypatch: pytest.MonkeyPatch, effect_type: str
 ) -> None:
-    assert_looks_the_same(ledfx, monkeypatch, effect_type, gradient_roll=1)
+    assert_looks_the_same(
+        ledfx, monkeypatch, effect_type, "each block", gradient_roll=1
+    )
 
 
 def assert_looks_the_same(
     ledfx: MagicMock,
     monkeypatch: pytest.MonkeyPatch,
     effect_type: str,
+    lights: str,
     **settings: object,
 ) -> None:
-    slow = pictures(ledfx, monkeypatch, effect_type, SLOW, **settings)
-    fast = pictures(ledfx, monkeypatch, effect_type, FAST, **settings)
+    slow_frames, fast_frames = LIGHTS[lights]
+    in_both = sorted(set(slow_frames) & set(fast_frames))
+    slow, fast = (
+        pictures(ledfx, monkeypatch, effect_type, frames, in_both, **settings)
+        for frames in (slow_frames, fast_frames)
+    )
     apart = float(np.abs(slow - fast).mean())
-    # How far the picture moves on from one frame of the slow light to the next.
+    # How far the picture moves on from one of these frames to the next.
     moves = float(np.abs(fast[1:] - fast[:-1]).mean())
     assert moves > 0
-    assert apart <= 0.7 * moves
+    assert apart <= MAY_BE_APART.get(effect_type, 0.7) * moves
 
 
 def test_each_effect_that_is_not_compared_is_there() -> None:
