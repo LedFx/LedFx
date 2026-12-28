@@ -65,6 +65,17 @@ second time. In a pull request to main, `.release-please-manifest.json` gets `"3
 `Release-As: 3.1.0`, or main would offer 3.0.1 until its first `feat`. The release PR of main is then the
 one of 3.1.0. It stays a draft too.
 
+An admin gives the new branch a merge queue like main's. The rules for `release/*` can't have one: GitHub
+wants the whole name of the branch. This copies main's settings:
+
+```bash
+QUEUE=$(gh api repos/LedFx/LedFx/rulesets --jq '.[] | select(.name == "main: merge queue") | .id')
+gh api repos/LedFx/LedFx/rulesets/$QUEUE --jq '{target, enforcement, bypass_actors, rules,
+    name: "release/3.0: merge queue",
+    conditions: {ref_name: {include: ["refs/heads/release/3.0"], exclude: []}}}' |
+  gh api -X POST repos/LedFx/LedFx/rulesets --input -
+```
+
 Docker's `edge` and [the docs of "latest"](https://docs.ledfx.app/en/latest/) follow main. From now on they
 show the next version, not the candidate.
 
@@ -81,8 +92,9 @@ git push -u origin fixes/3.0.0rc2
 gh pr create --base release/3.0 --title "fix: fixes for 3.0.0rc2" --body-file fixes.md
 ```
 
-If main has changed too much for a fix to fit, adapt it here, and say so in the pull request. CI runs
-the macOS jobs for it too. The branch has no merge queue.
+If main has changed too much for a fix to fit, adapt it here, and say so in the pull request. CI and the
+merge queue test it as they do for main. [The queue's page](https://github.com/LedFx/LedFx/queue/release/3.0)
+shows what waits.
 
 Merged with squash, all fixes are one line in the changelog. To give each its own, put them at the end of the
 pull request's description, between two lines `BEGIN_COMMIT_OVERRIDE` and `END_COMMIT_OVERRIDE`:
@@ -137,7 +149,7 @@ version once it is out. All others hear only of final versions.
 ### Release the final version
 
 As [above](#before-merging-the-release-pr), with the release PR of `release/3.0`, and with `release/3.0`
-wherever it says main. Without a merge queue, merge once `CI passed` is green.
+wherever it says main.
 
 Afterwards bring the version and its list of changes to main, in a pull request. Do it before main releases
 anything newer, as this puts 3.0.0's files in the place of main's:
@@ -167,6 +179,10 @@ out as well:
 | Merge to main | Docker, which publishes `edge`. The queue's other jobs run too if the queue hasn't tested that very commit |
 | Once a night, if main has changed | Lint, all macOS jobs, tests on Ubuntu (3.12, 3.13 and 3.14) and Windows (3.11 and 3.15), the web UI's browser tests in Firefox and WebKit (Safari's engine), the Windows build, the Python package and the install script |
 | Tag, manual run, release PR marked ready | Everything |
+
+A release branch has the same for its pull requests and its merge queue, but no nightly run and no `edge`.
+Macs, the other Pythons and the packages are tried there only by the run of a tag, or by hand with
+`--ref release/3.0`.
 
 If the nightly run fails, an issue named "The nightly CI run on main fails" is
 opened or updated. The next nightly run that passes closes it. A run that failed
