@@ -98,7 +98,7 @@
 				<Button type="submit" variant="outline" size="lg" disabled={submission.busy}>
 					{m.action_save()}
 				</Button>
-				<OutsideLink href={docsUrl(ledfx.system?.is_release ?? false, 'privacy.html')}>
+				<OutsideLink href={docsUrl(ledfx.system, 'privacy.html')}>
 					{m.first_questions_privacy()}
 				</OutsideLink>
 			</div>

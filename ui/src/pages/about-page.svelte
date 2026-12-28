@@ -28,7 +28,7 @@
 			icon: BookOpenIcon,
 			name: m.about_link_guide(),
 			about: m.about_link_guide_about(),
-			url: docsUrl(system.is_release)
+			url: docsUrl(system)
 		},
 		{
 			icon: MessagesSquareIcon,

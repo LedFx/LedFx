@@ -90,7 +90,7 @@
 <p class="text-sm" role="status">
 	{#if held.shown}
 		{ADVICE[held.shown].text()}
-		<OutsideLink href={docsUrl(ledfx.system?.is_release ?? false, ADVICE[held.shown].page)}>
+		<OutsideLink href={docsUrl(ledfx.system, ADVICE[held.shown].page)}>
 			{m.frame_rate_what_to_do()}
 		</OutsideLink>
 	{/if}
