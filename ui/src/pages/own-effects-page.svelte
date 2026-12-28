@@ -22,7 +22,7 @@
 	const ledfx = useLedFx();
 
 	const light = $derived(id ? ledfx.virtual(id) : undefined);
-	const canRun = $derived(!!light || ledfx.lights.length > 0);
+	const canRun = $derived(!!light || ledfx.virtuals.length > 0);
 	const saved = $derived(ledfx.savedEffects.toSorted(byName));
 	const taken = $derived([...ledfx.effectTypes, ...ledfx.savedEffects].map(({ name }) => name));
 	const recipes = ledfx.api.effectRecipes();

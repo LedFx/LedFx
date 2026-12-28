@@ -18,7 +18,6 @@ from ledfx.api.v2.models.virtuals import (
 )
 from ledfx.configuration.models import Segment, VirtualConfig
 from ledfx.errors import ensure_writable
-from ledfx.events import Resource
 from ledfx.integrations.dmx_input import compute_dmx_mapped
 from ledfx.virtuals import VirtualChanges
 
@@ -30,19 +29,11 @@ router = Router(tag="virtuals")
 
 
 def _shown(ledfx: "LedFxCore", virtual: "VirtualObject") -> Virtual:
-    ledfx.derived_changes.look_at(Resource.VIRTUAL)  # it shows blender_helper
-    return _with_helpers_known(ledfx, virtual, ledfx.virtuals.blender_helpers())
-
-
-def _with_helpers_known(
-    ledfx: "LedFxCore", virtual: "VirtualObject", blender_helpers: set[str]
-) -> Virtual:
     mapped_virtuals, _ = compute_dmx_mapped(ledfx)
     preset = ledfx.presets.matching_running_effect(virtual.id)
     return Virtual.of(
         virtual,
         ledfx.effects,
-        blender_helper=virtual.id in blender_helpers,
         matching_preset_id=preset.id if preset else None,
         matching_part_preset_ids={
             name: preset.id if preset else None
@@ -61,12 +52,7 @@ def _to_store(segments: list[VirtualSegment]) -> list[Segment]:
 @router.get("/virtuals")
 async def list_virtuals(ledfx: LedFxDep) -> list[Virtual]:
     """List the virtuals."""
-    ledfx.derived_changes.look_at(Resource.VIRTUAL)  # they show blender_helper
-    blender_helpers = ledfx.virtuals.blender_helpers()
-    return [
-        _with_helpers_known(ledfx, virtual, blender_helpers)
-        for virtual in ledfx.virtuals.values()
-    ]
+    return [_shown(ledfx, virtual) for virtual in ledfx.virtuals.values()]
 
 
 @router.post("/virtuals", status=201)

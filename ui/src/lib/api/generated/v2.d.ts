@@ -21725,7 +21725,7 @@ export interface components {
             auto_generated: boolean;
             /**
              * Blender helper
-             * @description Whether this virtual has no LEDs and is only there as the mask, foreground or background of a Blender. One that the page of LedFx 2 made for that stays a helper while no Blender uses it, until its name or icon changes
+             * @description Always false: a Blender runs its effects itself, and needs no other virtuals for that. It is here for the integration for Home Assistant 1.0.0, which reads it
              */
             blender_helper: boolean;
             /**
@@ -22140,7 +22140,7 @@ export interface components {
             auto_generated: boolean;
             /**
              * Blender helper
-             * @description Whether this virtual has no LEDs and is only there as the mask, foreground or background of a Blender. One that the page of LedFx 2 made for that stays a helper while no Blender uses it, until its name or icon changes
+             * @description Always false: a Blender runs its effects itself, and needs no other virtuals for that. It is here for the integration for Home Assistant 1.0.0, which reads it
              */
             blender_helper: boolean;
             /**

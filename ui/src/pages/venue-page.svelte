@@ -102,9 +102,7 @@
 	>
 		<Checklist
 			legend={m.shared_lights()}
-			items={ledfx.virtuals.filter(
-				({ id: light, blender_helper }) => !blender_helper || venue.lights.includes(light)
-			)}
+			items={ledfx.virtuals}
 			{isIn}
 			onpick={(light, value) => (picked[light.id] = value)}
 			noteOn={(light) => ledfx.venueOf(light.id)?.name ?? ''}

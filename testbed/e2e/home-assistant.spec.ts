@@ -68,7 +68,7 @@ test('a sound server that is added later can be chosen there, until it is remove
 	await expect.poll(attic).toBeUndefined();
 });
 
-test('Home Assistant gets a light whatever its name is, but not those that a Blender shows', async ({
+test('Home Assistant gets a light whatever its name is, also one that a Blender shows', async ({
 	page,
 	ledfx
 }) => {
@@ -86,15 +86,9 @@ test('Home Assistant gets a light whatever its name is, but not those that a Ble
 	const shelf = await ledfx.addShelf();
 	await ledfx.setEffect(shelf, 'blender', {}, parts);
 	await connectToBroker(page, 'mqtt_hass');
-	const shown = async () =>
-		Promise.all(['Circle', 'Fire', 'Sky'].map(async (name) => (await light(name)) !== undefined));
-	await expect.poll(async () => (await light('Shelf'))?.entity_id).toBeDefined();
-	await expect.poll(async () => (await light('Scuba-mask'))?.entity_id).toBeDefined();
-	expect(await shown()).toEqual([false, false, false]);
-
-	// Lights like any other, once no Blender uses them. LedFx waits half a minute for that.
-	await ledfx.setEffect(shelf, 'single_color', COLOR);
-	await expect.poll(shown, { timeout: 45_000 }).toEqual([true, true, true]);
+	for (const name of ['Shelf', 'Scuba-mask', 'Circle', 'Fire', 'Sky']) {
+		await expect.poll(async () => (await light(name))?.entity_id).toBeDefined();
+	}
 });
 
 test('a scene is started from Home Assistant', async ({ page, ledfx, wall }) => {

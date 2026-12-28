@@ -1,12 +1,10 @@
 <script lang="ts">
 	import PaletteIcon from '@lucide/svelte/icons/palette';
 	import PlusIcon from '@lucide/svelte/icons/plus';
-	import type { Virtual } from '$lib/api/types';
 	import AllLights from '$lib/components/all-lights.svelte';
 	import EmptyState from '$lib/components/empty-state.svelte';
 	import FirstQuestions from '$lib/components/first-questions.svelte';
 	import FirstSteps from '$lib/components/first-steps.svelte';
-	import Fold from '$lib/components/fold.svelte';
 	import LightCard from '$lib/components/light-card.svelte';
 	import NewLight from '$lib/components/new-light.svelte';
 	import PageHeader from '$lib/components/page-header.svelte';
@@ -25,20 +23,9 @@
 	const ledfx = useLedFx();
 	let saving = $state(false);
 	let making = $state(false);
-	const lights = $derived(ledfx.lights.toSorted(byName));
-	const helpers = $derived(
-		ledfx.virtuals.filter(({ blender_helper }) => blender_helper).toSorted(byName)
-	);
+	const lights = $derived(ledfx.virtuals.toSorted(byName));
 	const on = $derived(lights.filter((light) => light.active).length);
 </script>
-
-{#snippet cards(some: Virtual[])}
-	<ul class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
-		{#each some as light (light.id)}
-			<li><LightCard {light} /></li>
-		{/each}
-	</ul>
-{/snippet}
 
 <PageHeader
 	title={m.page_lights()}
@@ -47,8 +34,7 @@
 	<Button variant="ghost" size="lg" class="text-muted-foreground" href={href({ name: 'colors' })}>
 		<PaletteIcon />{m.page_colors()}
 	</Button>
-	<!-- A scene keeps the helpers too. -->
-	{#if ledfx.virtuals.some(({ active }) => active)}
+	{#if on > 0}
 		<Button variant="outline" size="lg" onclick={() => (saving = true)}>
 			{m.shared_save_scene()}
 		</Button>
@@ -78,18 +64,11 @@
 		<p role="status" class="mb-4 text-sm text-muted-foreground">{m.lights_silence()}</p>
 	{/if}
 	<AllLights />
-	{@render cards(lights)}
-	{#if helpers.length > 0}
-		<Fold
-			title={m.lights_helpers({ count: helpers.length })}
-			class="mt-6"
-			titleClass="min-h-10 font-medium text-muted-foreground hover:text-foreground"
-			contentClass="pt-2"
-		>
-			<p class="mb-4 text-sm text-muted-foreground">{m.lights_helpers_about()}</p>
-			{@render cards(helpers)}
-		</Fold>
-	{/if}
+	<ul class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+		{#each lights as light (light.id)}
+			<li><LightCard {light} /></li>
+		{/each}
+	</ul>
 {:else if preferences.firstStepsClosed}
 	<EmptyState title={m.lights_none()}>
 		{m.lights_none_about()}
