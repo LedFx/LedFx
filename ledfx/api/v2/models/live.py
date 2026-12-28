@@ -16,7 +16,7 @@ from pydantic import (
     StringConstraints,
 )
 
-from ledfx.api.client_messages import BroadcastType, ClientType
+from ledfx.api.client_messages import MAX_NAME_LENGTH, BroadcastType, ClientType
 from ledfx.api.v2.core.problem import Problem
 from ledfx.api.v2.models.dmx_input import Universe
 from ledfx.effect_builder.follow import Signals
@@ -29,7 +29,6 @@ MAX_ID = 2**32 - 1  # it has 4 bytes in a binary message
 StreamId = Annotated[int, Field(ge=0, le=MAX_ID)]
 
 
-MAX_NAME_LENGTH = 64
 # What people call a client, or a stream that it opens.
 GivenName = Annotated[
     str,
