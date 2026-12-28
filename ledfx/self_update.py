@@ -40,6 +40,7 @@ from ledfx.signed_update import NOT_ACCEPTED, server_of
 from ledfx.update_list import (
     PACKAGE_ID,
     SignedPackage,
+    checked_version,
     update_source,
 )
 from ledfx.utilities.security_utils import error_for_log, safe_urlopen_within
@@ -512,8 +513,8 @@ def _read_note(config_dir: str) -> _Note | None:
         content = json.loads(_note_path(config_dir).read_text(encoding="utf-8"))
         started_at = datetime.datetime.fromisoformat(content["started_at"])
         versions = (
-            str(Version(content["from_version"])),
-            str(Version(content["to_version"])),
+            checked_version(content["from_version"]),
+            checked_version(content["to_version"]),
         )
         return _Note(
             StartedInstall(*versions, started_at.astimezone(UTC)), content["outcome"]

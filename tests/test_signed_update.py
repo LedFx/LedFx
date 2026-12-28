@@ -148,6 +148,8 @@ def check(
     [
         ("3.1.0", "3.0.0", "3.1.0"),
         ("3.1.0", "3.1.0rc1", "3.1.0"),
+        ("3.1.0rc1", "3.1.0-dev0", "3.1.0-rc.1"),
+        ("3.1.0-dev0", "3.0.0", "3.1.0-dev0"),
         ("3.1.0rc10", "3.1.0rc9", "3.1.0-rc.10"),
         ("3.10.0", "3.9.0", "3.10.0"),
     ],
@@ -457,7 +459,17 @@ def test_a_candidate_is_not_its_release() -> None:
 
 @pytest.mark.parametrize(
     "version",
-    ["", "3.1", "3.1.0.1", "v3.1.0", "3.1.0-rc.1", "3.01.0", "3.1.0\n", "3.1.0/../x"],
+    [
+        "",
+        "3.1",
+        "3.1.0.1",
+        "v3.1.0",
+        "3.1.0-rc.1",
+        "3.1.0.dev0",
+        "3.01.0",
+        "3.1.0\n",
+        "3.1.0/../x",
+    ],
 )
 def test_only_versions_of_releases_get_into_names(version: str) -> None:
     for use in (velopack_version, list_name, package_name):

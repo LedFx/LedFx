@@ -113,8 +113,7 @@ release PR stays as it is. Change nothing but the version:
 ```bash
 git fetch origin
 git switch -c candidate/3.0.0rc1 origin/release/3.0
-uv version --no-sync 3.0.0rc1
-sed -i 's/^PROJECT_VERSION = "[^"]*"/PROJECT_VERSION = "3.0.0rc1"/' ledfx/consts.py
+python3 .github/scripts/release_commit.py --write 3.0.0rc1
 git commit -am "chore: release 3.0.0rc1"
 git tag v3.0.0rc1
 python3 .github/scripts/release_commit.py v3.0.0rc1
