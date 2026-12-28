@@ -75,9 +75,13 @@
 {/snippet}
 
 <div class="panel">
-	{#if isTheirs}
-		<div bind:this={playing} class="border-b p-4 md:px-5"><WhatPlays /></div>
-	{/if}
+	<!-- As high without a song: the choice below stays where it is. -->
+	<div bind:this={playing} class="in-turns border-b p-4 md:px-5">
+		<div class={{ invisible: !isTheirs }}><WhatPlays /></div>
+		{#if !isTheirs}
+			<p class="text-sm text-muted-foreground">{m.speaker_choice_silent()}</p>
+		{/if}
+	</div>
 	<p class="p-4 text-sm text-muted-foreground md:px-5">
 		{#if speakers?.length === 0}
 			{m.speaker_choice_none()}
@@ -87,7 +91,7 @@
 	</p>
 	<ErrorText message={problem} class="px-4 pb-4 md:px-5" />
 	{#if speakers}
-		<ul class="max-h-[60dvh] divide-y overflow-y-auto border-t">
+		<ul class="h-64 divide-y overflow-y-auto border-t">
 			{@render row(ANY, m.speaker_choice_any())}
 			{#each speakers as speaker (speaker.id)}
 				{@render row(speaker.id, speaker.name, speaker)}
@@ -97,7 +101,7 @@
 			{/if}
 		</ul>
 	{:else if isConnected && !problem}
-		<div class="border-t p-4 md:px-5">
+		<div class="h-64 border-t p-4 md:px-5">
 			<Skeleton class="h-10" />
 			<span class="sr-only">{m.shared_loading()}</span>
 		</div>

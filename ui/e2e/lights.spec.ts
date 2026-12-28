@@ -316,6 +316,7 @@ test('says when silence has changed the lights', async ({ page, request }) => {
 	// A change of anything about LedFx makes the page read it again, as silence does.
 	letGo = true;
 	await request.patch('/api/v2/system', { data: { lights_off: true } });
+	await page.reload(); // it waits for the next visit, and moves nothing
 	await expect(line).toBeVisible();
 	letGo = false;
 	await request.patch('/api/v2/system', { data: { lights_off: false } });

@@ -6,6 +6,7 @@
 	import PlusIcon from '@lucide/svelte/icons/plus';
 	import RotateCwIcon from '@lucide/svelte/icons/rotate-cw';
 	import type { Settings } from '$lib/api/types';
+	import ByItself from '$lib/components/by-itself.svelte';
 	import ConfigBackup from '$lib/components/config-backup.svelte';
 	import ConfirmDialog from '$lib/components/confirm-dialog.svelte';
 	import LanguageChoice from '$lib/components/language-choice.svelte';
@@ -39,12 +40,16 @@
 </PageHeader>
 
 <div role="status">
-	{#if ledfx.system?.restart_required}
+	<ByItself
+		when={!!ledfx.system?.restart_required}
+		says={m.settings_restart_needed()}
+		action={{ label: m.settings_restart_more(), onClick: () => (restarting = true) }}
+	>
 		<NoticeBox class="flex flex-wrap items-center gap-x-4 gap-y-2">
 			<p class="min-w-48 flex-1">{m.settings_restart_needed()}</p>
 			<Button onclick={() => (restarting = true)}>{m.settings_restart_more()}</Button>
 		</NoticeBox>
-	{/if}
+	</ByItself>
 </div>
 
 <div class="grid grid-cols-1 items-start gap-6 lg:grid-cols-2">

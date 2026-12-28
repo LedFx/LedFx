@@ -1,6 +1,18 @@
+import type { Locator } from '@playwright/test';
 import { expect, SHELF, test } from './fixtures/ledfx';
 import { faults } from './fixtures/faults';
 import { measure } from './fixtures/frame-rate';
+
+/** The page that "What to do" opens. */
+async function leadsTo(advice: Locator) {
+	const context = advice.page().context();
+	await context.route(/docs\.ledfx\.app/, (route) => route.fulfill({ body: 'The docs' }));
+	const opened = context.waitForEvent('page');
+	await advice.getByRole('button', { name: 'What to do' }).click();
+	const docs = await opened;
+	await docs.waitForURL(/docs\.ledfx\.app/);
+	return docs.url();
+}
 
 // A dummy light has no Wi-Fi: the measurements here are made up.
 test('says why a light is slow, once the numbers have said so for a while', async ({ page }) => {
@@ -21,19 +33,18 @@ test('says why a light is slow, once the numbers have said so for a while', asyn
 	}));
 	await page.goto(`/#/lights/${SHELF}`);
 	const rate = page.getByLabel('Frames per second', { exact: true });
-	const advice = page.getByRole('status').filter({ hasText: 'Wi-Fi signal' });
+	const advice = page.getByRole('listitem').filter({ hasText: 'Wi-Fi signal to this light' });
 	await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
 	await expect(advice).toBeHidden();
 	await expect(rate).toBeHidden();
 	await expect(advice).toContainText('The Wi-Fi signal to this light is weak.', {
 		timeout: 25_000
 	});
-	await expect(rate).toContainText('61 a second');
-	await expect(advice.getByRole('link', { name: 'What to do' })).toHaveAttribute(
-		'href',
+	await expect(rate).toBeHidden();
+	expect(await faults(page)).toEqual([]);
+	expect(await leadsTo(advice)).toMatch(
 		/docs\.ledfx\.app\/en\/(stable|latest)\/troubleshoot\/network\.html/
 	);
-	expect(await faults(page)).toEqual([]);
 });
 
 test('says that it isn’t the light’s own effect when LedFx is busy with something else', async ({
@@ -41,10 +52,42 @@ test('says that it isn’t the light’s own effect when LedFx is busy with some
 }) => {
 	await measure(page, () => ({ fps: 27, render_ms_average: 0.2, late_ms_average: 20 }));
 	await page.goto(`/#/lights/${SHELF}`);
-	const advice = page.getByRole('status').filter({ hasText: 'What to do' });
+	const advice = page.getByRole('listitem').filter({ hasText: 'What to do' });
 	await expect(advice).toContainText('LedFx gets to it late', { timeout: 10_000 });
 	await expect(advice).not.toContainText('too slow for this effect');
-	await expect(advice.getByRole('link')).toHaveAttribute('href', /network\.html#busy-with-others$/);
+	expect(await leadsTo(advice)).toMatch(/network\.html#busy-with-others$/);
+});
+
+test('the advice has a place on the next visit, unless somebody closed it', async ({ page }) => {
+	await measure(page, () => ({ fps: 22, render_ms_average: 40 }));
+	const text = 'too slow for this effect';
+	const message = page.getByRole('listitem').filter({ hasText: text });
+	const place = page.getByRole('main').getByText(text);
+	const title = (name: string) => page.getByRole('heading', { name, level: 1 });
+	const comeBack = async () => {
+		await page.getByRole('link', { name: 'Scenes' }).first().click();
+		await expect(title('Scenes')).toBeVisible();
+		await expect(message).toBeHidden();
+		await page.goBack();
+		await expect(title('Shelf strip')).toBeVisible();
+	};
+	await page.goto(`/#/lights/${SHELF}`);
+	await expect(message).toBeVisible({ timeout: 10_000 });
+	await expect(place).toBeHidden();
+	await comeBack();
+	await expect(place).toBeVisible({ timeout: 1000 });
+	await expect(message).toBeHidden();
+	await expect(page.getByRole('main').getByRole('link', { name: 'What to do' })).toHaveAttribute(
+		'href',
+		/network\.html#underpowered-host$/
+	);
+
+	await page.reload();
+	await message.getByRole('button', { name: 'Close' }).click({ timeout: 10_000 });
+	await expect(title('Shelf strip')).toBeFocused();
+	await comeBack();
+	await expect(place).toBeHidden();
+	await expect(message).toBeHidden();
 });
 
 test('while all is well the numbers show only for whoever asked for them', async ({ page }) => {
@@ -106,10 +149,7 @@ test('says that the Wi-Fi of a light sleeps, when it falls behind', async ({ pag
 		]
 	}));
 	await page.goto(`/#/lights/${SHELF}`);
-	const advice = page.getByRole('status').filter({ hasText: 'What to do' });
+	const advice = page.getByRole('listitem').filter({ hasText: 'What to do' });
 	await expect(advice).toContainText('switch on Disable WiFi sleep', { timeout: 25_000 });
-	await expect(advice.getByRole('link')).toHaveAttribute(
-		'href',
-		/network\.html#general-network-health$/
-	);
+	expect(await leadsTo(advice)).toMatch(/network\.html#general-network-health$/);
 });

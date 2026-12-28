@@ -18,10 +18,9 @@
 	const TEXT = {
 		running: m.spectrum_sound(),
 		silent: m.spectrum_silence(),
-		idle: m.spectrum_nothing(),
-		failed: undefined
+		idle: m.spectrum_nothing()
 	};
-	const said = $derived(heard && TEXT[heard]);
+	const said = $derived(heard && heard !== 'failed' ? TEXT[heard] : undefined);
 </script>
 
 <div class="flex h-28 items-end gap-0.5 rounded-lg bg-stage p-3" aria-hidden="true">
@@ -33,7 +32,12 @@
 	{/each}
 </div>
 <SoundLevel />
-<div role="status" class="mt-2 min-h-5">
-	{#if said}<StatusText tone={heard === 'running' ? 'good' : 'neutral'} text={said} />{/if}
+<div class="mt-2 in-turns">
+	<div role="status">
+		{#if said}<StatusText tone={heard === 'running' ? 'good' : 'neutral'} text={said} />{/if}
+	</div>
+	{#each Object.values(TEXT) as text (text)}
+		<div class="invisible" aria-hidden="true"><StatusText tone="neutral" {text} /></div>
+	{/each}
 </div>
-{#if isListening}<SongPart />{/if}
+<SongPart />

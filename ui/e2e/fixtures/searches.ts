@@ -1,6 +1,7 @@
 // The answers to LedFx's searches, so that a test never looks at a network or a USB port.
 import type { Page, WebSocketRoute } from '@playwright/test';
 import type { components } from '../../src/lib/api/generated/v2';
+import { sendMeasured } from './frame-rate';
 
 type Job = components['schemas']['Job'];
 
@@ -26,6 +27,12 @@ export function noticesOf(page: Page) {
 	return tellers.get(page)!;
 }
 
+type Answer = Parameters<typeof sendMeasured>[2];
+const measured = new WeakMap<Page, Answer>();
+
+/** Makes up how fast a light is, on a page that has noticesOf. */
+export const measureToo = (page: Page, answer: Answer) => void measured.set(page, answer);
+
 /** Of the pages whose LedFx is gone. */
 const alone = new WeakSet<Page>();
 const sockets = new WeakMap<Page, WebSocketRoute>();
@@ -43,8 +50,19 @@ async function routeNotices(page: Page) {
 		if (alone.has(page)) return void socket.close();
 		sockets.set(page, socket);
 		const server = socket.connectToServer();
+		let timer: ReturnType<typeof setInterval>;
+		socket.onClose(() => {
+			clearInterval(timer);
+			void server.close();
+		});
 		socket.onMessage((message) => {
 			const { type, id } = JSON.parse(String(message));
+			const answer = measured.get(page);
+			if (answer && type === 'subscribe_virtual_diagnostics') {
+				clearInterval(timer);
+				timer = sendMeasured(socket, id, answer);
+				return;
+			}
 			if (type === 'subscribe_changes') {
 				tell = (resource, changed) => {
 					const changes = [{ resource, id: changed, change: 'changed' }];

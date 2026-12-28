@@ -1,9 +1,9 @@
 import { tick } from 'svelte';
 
 /** Puts the focus on the page's title, when what had it is gone. */
-export async function focusTitle(): Promise<void> {
+export async function focusTitle(options?: FocusOptions): Promise<void> {
 	await tick();
-	document.querySelector('h1')?.focus();
+	document.querySelector('h1')?.focus(options);
 }
 
 /** After a dialog, for when the button that opened it is gone. What is in it goes just after it closes. */
