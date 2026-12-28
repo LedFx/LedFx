@@ -41,13 +41,57 @@ CI as drafts too, and once more when they are marked ready: GitHub looks for
 
 ## Release a candidate
 
-A candidate, such as `3.0.0rc1`, lets people try a version before it is final. release-please can't
-make one: it reads `3.0.0rc1` as `3.0.0`. So an admin makes it by hand, and the release PR
-stays as it is. Take a commit of main that has passed the full CI, and change nothing but the version:
+A candidate, such as `3.0.0rc1`, lets people try a version before it is final. At its first candidate,
+a version gets a branch of its own: `release/3.0` for 3.0.0. All its candidates come from there, and so
+does the final version. **Main stays open** and goes on to the next version, so nobody's work has to wait.
+A version without candidates needs no branch.
+
+### Cut the branch
+
+Take a commit of main that has passed the full CI:
 
 ```bash
 git fetch origin
-git switch -c candidate/3.0.0rc1 origin/main
+git push origin COMMIT:refs/heads/release/3.0
+```
+
+Then tell release-please, in two places:
+
+- **On main**, so that its next list of changes begins here. Without this it would offer 3.0.0 a second
+  time. In a pull request, `.release-please-manifest.json` gets `"3.0.0"`, and `release-please-config.json`
+  gets `"last-release-sha": "COMMIT"`. The release PR of main becomes that of the next version with the
+  next `feat` or `fix`. It stays a draft.
+- **On the new branch**, so that it gets a release PR for 3.0.0: its workflow has to
+  [name the branch](releasing_a_patch.md#configure-release-please-for-the-maintenance-branch). Leave out
+  `always-bump-patch` until 3.0.0 is released, or it would be 2.2.1.
+
+Docker's `edge` and [the docs of "latest"](https://docs.ledfx.app/en/latest/) follow main. From now on they
+show the next version, not the candidate.
+
+### Copy fixes to it
+
+After the first candidate only fixes and texts go into the version. **Each goes to main first**, then is
+copied, so that the next version can't lack it. Collect them in one pull request for each candidate:
+
+```bash
+git fetch origin
+git switch -c fixes/3.0.0rc2 origin/release/3.0
+git cherry-pick -x COMMIT COMMIT  # as many as there are, in main's order
+git push -u origin fixes/3.0.0rc2
+gh pr create --base release/3.0 --title "fix: fixes for 3.0.0rc2" --body-file fixes.md
+```
+
+If main has changed too much for a fix to fit, adapt it here, and say so in the pull request. CI runs
+the macOS jobs for it too. The branch has no merge queue.
+
+### Make the candidate
+
+release-please can't make one: it reads `3.0.0rc1` as `3.0.0`. So an admin makes it by hand, and the
+release PR stays as it is. Change nothing but the version:
+
+```bash
+git fetch origin
+git switch -c candidate/3.0.0rc1 origin/release/3.0
 uv version --no-sync 3.0.0rc1
 sed -i 's/^PROJECT_VERSION = "[^"]*"/PROJECT_VERSION = "3.0.0rc1"/' ledfx/consts.py
 git commit -am "chore: release 3.0.0rc1"
@@ -56,9 +100,12 @@ python3 .github/scripts/release_commit.py v3.0.0rc1
 ```
 
 The last command is the check that the tag run makes too. It refuses a tag whose commit is neither
-on main nor on a maintenance branch, `release/*`. Only a candidate may be beside main, with nothing
-changed but the version in `pyproject.toml`, `ledfx/consts.py` and `uv.lock`. It guards against
-mistakes, not against an admin: a tag brings its own copy of the workflow and of the check.
+on main nor on `release/*`. Only a candidate may be beside them, with nothing changed but the version in
+`pyproject.toml`, `ledfx/consts.py` and `uv.lock`. It guards against mistakes, not against an admin: a
+tag brings its own copy of the workflow and of the check.
+
+Don't merge the candidate's branch, not even into `release/3.0`: release-please couldn't make
+`3.0.0` out of `3.0.0rc1` in `ledfx/consts.py`.
 
 Write the notes into a file, with what to try and what may go wrong. Then push the tag, and make the
 draft that release-please would make for a final release:
@@ -73,10 +120,27 @@ The tag run then builds and tests everything, and waits for the approval, as for
 candidate goes to GitHub as a prerelease, to PyPI, and to both Docker registries, where `latest`
 stays. On Discord it gets one message in the thread for candidates.
 
-For the next candidate, start again from main. The branch isn't merged.
-
 A LedFx that is a candidate finds the next candidate of the same version by itself, and the final
 version once it is out. All others hear only of final versions.
+
+### Release the final version
+
+As [above](#before-merging-the-release-pr), with the release PR of `release/3.0`, and with `release/3.0`
+wherever it says main. Without a merge queue, merge once `CI passed` is green.
+
+Afterwards bring the version and its list of changes to main, in a pull request:
+
+```bash
+git fetch origin --tags
+git switch -c chore/after-3.0.0 origin/main
+git checkout v3.0.0 -- CHANGELOG.md
+uv version --no-sync 3.0.0
+sed -i 's/^PROJECT_VERSION = "[^"]*"/PROJECT_VERSION = "3.0.0"/' ledfx/consts.py
+git commit -am "chore: take over the changelog of 3.0.0"
+```
+
+The branch stays, [for patches](releasing_a_patch.md). A fix that was copied is in the lists of both
+versions: take it out of the later one, in its release PR, as the last step.
 
 ## What CI runs
 

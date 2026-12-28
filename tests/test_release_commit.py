@@ -1,4 +1,4 @@
-"""A release tag is on main, or it is a candidate that changes the version alone."""
+"""A release tag was merged, or it is a candidate that changes the version alone."""
 
 import subprocess
 import sys
@@ -162,6 +162,37 @@ def test_the_real_files_have_the_version_where_the_check_looks(
         repository.write(path, content.replace(before + old, before + new))
     repository.commit("candidate")
     assert repository.check("v99.0.0rc1") == ""
+
+
+@pytest.fixture
+def second_candidate(repository: Repository) -> Repository:
+    """Beside a release branch with a fix of its own. Main has moved on too."""
+    repository.git("switch", "-q", "-c", "release/3.0")
+    repository.write("fix", "")
+    repository.commit("fix")
+    repository.push("release/3.0")
+    repository.git("switch", "-q", "main")
+    repository.write("later", "")
+    repository.commit("later")
+    repository.push("main")
+    repository.git("switch", "-q", "-c", "candidate", "release/3.0")
+    repository.version("3.0.0rc2")
+    return repository
+
+
+def test_a_candidate_may_be_beside_a_release_branch(
+    second_candidate: Repository,
+) -> None:
+    second_candidate.commit("candidate")
+    assert second_candidate.check("v3.0.0rc2") == ""
+
+
+def test_a_fix_that_is_only_in_the_candidate_is_refused(
+    second_candidate: Repository,
+) -> None:
+    second_candidate.write("fix", "another")
+    second_candidate.commit("candidate")
+    assert "may change only" in second_candidate.check("v3.0.0rc2")
 
 
 def test_a_change_that_was_undone_again_is_no_change(candidate: Repository) -> None:
