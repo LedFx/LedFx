@@ -13,6 +13,9 @@
 # - dangerous-triggers/runner-retry.yml: workflow_run that checks out nothing
 #   and sends only run and job ids to the API; it re-runs CI jobs no hosted
 #   runner picked up.
+# - dangerous-triggers/copy.yml: pull_request_target that checks out main and runs
+#   nothing of the pull request. An action moves its merged commit with git. An
+#   Actions policy allows the event for this file alone.
 rules:
   superfluous-actions:
     disable: true
@@ -20,6 +23,7 @@ rules:
     ignore:
       - runner-retry.yml
       - lint-notify.yml
+      - copy.yml
   secrets-outside-env:
     # Deliberate, not an oversight:
     # - ci.yml (docker-publish / docker-edge): they publish edge after every
@@ -30,6 +34,8 @@ rules:
     #   pr-title.yml mints the same comment-only token.
     # - release-please.yml: contents/PR/label token for the release PR, tag
     #   and draft release only; publishing stays behind production in ci.yml.
+    # - copy.yml: contents/PR token for the copies of merged pull requests.
+    #   Publishing stays behind production in ci.yml.
     # - release-notifications.yml: published releases and default-branch manual
     #   retries only, with code checked out from the default branch. It needs
     #   no second production approval. App contents-write persists delivery
@@ -46,4 +52,5 @@ rules:
       - take-an-issue.yml
       - unanswered-questions.yml
       - release-please.yml
+      - copy.yml
       - release-notifications.yml

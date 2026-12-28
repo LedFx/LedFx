@@ -1,0 +1,58 @@
+# Copies a merged pull request to the branch that its label names: "copy to release/3.0".
+# "copy to main" on a merged release PR brings its changelog back to main.
+# What can't be copied gets the label "copy by hand", and a comment says why.
+#
+# pull_request_target, as a pull request from a fork gets no secret otherwise. GitHub
+# blocks that event; an Actions policy allows it for this file alone. Nothing of the
+# pull request is run here: git only moves its merged commit. Never add a step that
+# builds, installs or tests.
+name: Copy to another branch
+
+on:
+  pull_request_target:
+    types: [closed, labeled]
+
+permissions: {}
+
+jobs:
+  copy:
+    name: Copy a merged pull request
+    if: >-
+      github.repository == 'LedFx/LedFx' && github.event.pull_request.merged &&
+      ((github.event.action == 'labeled' && startsWith(github.event.label.name, 'copy to ')) ||
+      (github.event.action == 'closed' && contains(toJSON(github.event.pull_request.labels.*.name), '"copy to ')))
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      # The app token, not GITHUB_TOKEN: a PR made with that one starts no CI.
+      - name: Mint the ledfx-automation token
+        id: bot-token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ secrets.AUTOMATION_APP_CLIENT_ID }}
+          private-key: ${{ secrets.AUTOMATION_APP_PRIVATE_KEY }}
+          permission-contents: write # the copy's branch
+          permission-pull-requests: write # the copy, its auto-merge, the comment and the label
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          token: ${{ steps.bot-token.outputs.token }}
+          persist-credentials: true # the action pushes with them
+      - name: Copy it
+        id: copy
+        uses: korthout/backport-action@9dce6d167545b056008566103faa694b173d3b3f # v5.1.0
+        with:
+          github_token: ${{ steps.bot-token.outputs.token }}
+          label_pattern: ^copy to (main|release/[0-9.]+)$
+          branch_name: copy/${target_branch}/${pull_number}
+          pull_title: ${pull_title} (#${pull_number})
+          pull_description: A copy of #${pull_number} for `${target_branch}`.
+          auto_merge_enabled: true
+          auto_merge_method: squash
+          comment_style: summary
+      - name: Say that it needs a person
+        if: failure() || steps.copy.outputs.was_successful != 'true'
+        env:
+          GH_TOKEN: ${{ steps.bot-token.outputs.token }}
+          LABELS: repos/${{ github.repository }}/issues/${{ github.event.pull_request.number }}/labels
+        run: gh api "$LABELS" -f 'labels[]=copy by hand' --silent
