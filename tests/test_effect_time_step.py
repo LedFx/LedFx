@@ -9,7 +9,13 @@ from unittest.mock import MagicMock
 import numpy as np
 import pytest
 
-from ledfx.effects import LONGEST_STEP_SECONDS, USUAL_FRAME_RATE, Effect
+from ledfx.effect_builder.screen import Screen, Shape
+from ledfx.effects import (
+    LONGEST_STEP_SECONDS,
+    STEPS_A_SECOND,
+    USUAL_FRAME_RATE,
+    Effect,
+)
 from ledfx.effects.gradient import GradientEffect
 from ledfx.effects.magnitude import MagnitudeAudioEffect
 from ledfx.effects.math import ExpFilter
@@ -164,24 +170,92 @@ def test_what_fades_is_as_dark_after_a_second_at_any_frame_rate() -> None:
     assert after_a_second == pytest.approx([0.95**USUAL_FRAME_RATE] * 3)
 
 
-@pytest.mark.parametrize("frame_rate", FRAME_RATES)
+@pytest.mark.parametrize("frame_rate", [24, 30, 40, 50, 60, 62.5, 100, 120, 125])
 def test_a_simulation_does_as_many_steps_at_any_frame_rate(frame_rate: float) -> None:
     effect = MagnitudeAudioEffect(fake_ledfx(), {})
     effect.passed = 1 / frame_rate
-    steps = [effect.whole_steps() for _ in range(round(frame_rate))]
-    assert sum(steps) == pytest.approx(USUAL_FRAME_RATE, abs=1)
+    steps = [effect.whole_steps() for _ in range(round(20 * frame_rate))]
+    assert sum(steps) == pytest.approx(20 * STEPS_A_SECOND, abs=1)
 
 
-def test_a_simulation_does_one_step_in_a_usual_frame_early_or_late() -> None:
+@pytest.mark.parametrize("frame_rate", [60, 120])
+def test_without_sound_each_step_has_its_frame(frame_rate: int) -> None:
+    """Also when the frames are up to 4 ms early or late."""
     effect = MagnitudeAudioEffect(fake_ledfx(), {})
+    off = np.random.default_rng(0).uniform(-0.004, 0.004, 10 * frame_rate)
     steps = []
-    for early_or_late in (0.9, 1.1, 1.1, 0.8, 1.0, 1.2, 0.9):
-        effect.passed = early_or_late / USUAL_FRAME_RATE
+    for passed in np.diff(np.arange(1, off.size + 1) / frame_rate + off, prepend=0):
+        effect.passed = float(passed)
         steps.append(effect.whole_steps())
-    assert steps == [1] * 7
+    assert steps == ([1] if frame_rate == 60 else [0, 1]) * 600
+
+
+# How many steps each frame does, over and over.
+STEPS_OF_FRAMES = {120: [0, 1], 60: [1], 40: [1, 2], 30: [2], 24: [2, 3], 20: [3]}
+
+
+@pytest.mark.parametrize("fps", STEPS_OF_FRAMES)
+def test_a_step_goes_by_when_its_frame_was_due(fps: int) -> None:
+    """However early or late it is drawn: each waits for those of other lights."""
+    light = MagicMock(frame_at=1000.0)
+    effect = MagnitudeAudioEffect(fake_ledfx(), {})
+    effect._virtual = light
+    effect.whole_steps()
+    chance = np.random.default_rng(0)
+    steps = []
+    for _ in range(100 * fps):
+        light.frame_at += 1 / fps
+        effect.passed = float(chance.uniform(0.001, 0.05))
+        steps.append(effect.whole_steps())
+    pattern = STEPS_OF_FRAMES[fps]
+    assert steps == pattern * (len(steps) // len(pattern))
+
+
+def test_steps_on_the_screen_go_by_the_time(wait: Callable[[float], None]) -> None:
+    core = fake_ledfx()
+    core.audio_service = MagicMock()
+    effect = MagnitudeAudioEffect(core, {})
+    effect.activate(Screen(Shape(pixel_count=64, rows=1)))
+    steps = []
+    for _ in range(30):
+        wait(1 / 30)
+        effect._render()
+        steps.append(effect.whole_steps())
+    assert steps == [2] * 30
+
+
+def test_the_steps_count_from_the_activation(wait: Callable[[float], None]) -> None:
+    """Lights that were grouped anew, or off for a while, start the same effect again:
+    what they missed is no jump."""
+    light = MagicMock(effective_pixel_count=64, frame_at=1000.0)
+    effect = MagnitudeAudioEffect(fake_ledfx(), {})
+    effect._ledfx.audio_service = MagicMock()
+    steps = []
+    for _ in range(2):
+        effect.activate(light)
+        for _ in range(3):
+            wait(1 / 60)
+            light.frame_at += 1 / 60
+            effect._render()
+            steps.append(effect.whole_steps())
+        effect.deactivate()
+        wait(5)
+        light.frame_at += 5
+    assert steps == [1] * 6
+
+
+def test_after_a_pause_the_steps_make_up_for_no_more_than_the_longest_one() -> None:
+    light = MagicMock(frame_at=1000.0)
+    effect = MagnitudeAudioEffect(fake_ledfx(), {})
+    effect._virtual = light
+    effect.whole_steps()
+    light.frame_at += 60
+    assert effect.whole_steps() == round(LONGEST_STEP_SECONDS * STEPS_A_SECOND)
+    light.frame_at += 1 / 60
+    assert effect.whole_steps() == 1
 
 
 def test_a_late_frame_counts_for_no_more_steps_than_the_effect_allows() -> None:
     effect = MagnitudeAudioEffect(fake_ledfx(), {})
-    effect.passed = 6 / USUAL_FRAME_RATE
-    assert [effect.whole_steps(at_most=1.5) for _ in range(4)] == [2, 1, 2, 1]
+    effect.passed = 6 / STEPS_A_SECOND
+    assert [effect.whole_steps(at_most=1.5) for _ in range(4)] == [1, 2, 1, 2]

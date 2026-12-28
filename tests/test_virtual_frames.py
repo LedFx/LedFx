@@ -5,7 +5,9 @@ lights are drawn on the same few threads."""
 import logging
 import threading
 import time
+import timeit
 from collections.abc import Iterator
+from types import SimpleNamespace
 from unittest.mock import MagicMock
 
 import numpy as np
@@ -13,6 +15,7 @@ import pytest
 from numpy.typing import NDArray
 from typing_extensions import override
 
+from ledfx import virtuals
 from ledfx.configuration.fields import VirtualId
 from ledfx.drawing import Drawing
 from ledfx.effects import EffectRegistry
@@ -57,6 +60,34 @@ def core() -> Iterator[MagicMock]:
     ledfx.drawing = MagicMock(spec=Drawing)
     yield ledfx
     stop_virtuals(ledfx)
+
+
+def test_scroll_takes_a_step_in_each_frame_at_60(
+    core: MagicMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Although each wait for the next frame ends a little late."""
+    now = 1000.0
+    clock = SimpleNamespace(perf_counter=lambda: now, monotonic=lambda: now)
+    monkeypatch.setattr(virtuals, "time", clock)
+    monkeypatch.setattr(timeit, "default_timer", lambda: now)
+    device = RecordingDevice(core, "strip", 64)
+    device.max_refresh_rate = 60
+    core.devices = FakeDeviceManager(device)
+    virtual = add_virtual(core, "strip", "strip", [["strip", 0, 63, False]])
+    core.virtuals.set_effect(VirtualId("strip"), "scroll", cfg({"speed": 1}))
+    effect = virtual.active_effect
+    assert effect is not None
+    assert effect.pixels is not None
+    due_in = virtual.draw_frame()
+    effect._steps_due = 0.03  # a frame that counts as 1 ms shorter does none
+    effect.pixels[0] = 255
+    lit: list[int] = []
+    for late in (0.0009, 0.0, 0.0005, 0.0, 0.0009, 0.0002) * 5:
+        assert due_in is not None
+        now += due_in + late
+        due_in = virtual.draw_frame()
+        lit.append(int(effect.pixels.max(axis=1).argmax()))
+    assert lit == list(range(1, 31))
 
 
 @pytest.mark.parametrize("effect_type", sorted(EffectRegistry(fake_ledfx()).classes()))

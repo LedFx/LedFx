@@ -32,6 +32,8 @@ class Screen:
 
     def __init__(self, shape: Shape) -> None:
         self.refresh_rate = SCREEN_FPS
+        # Nothing says when a frame of it is due: it is drawn when somebody watches it.
+        self.frame_at: float | None = None
         # In a row, up to the last frame.
         self.long_frames = 0
         self.effective_pixel_count = shape.pixel_count

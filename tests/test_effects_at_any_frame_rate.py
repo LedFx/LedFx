@@ -9,7 +9,7 @@ import numpy as np
 import pytest
 from numpy.typing import NDArray
 
-from ledfx.effects import USUAL_FRAME_RATE, Effect
+from ledfx.effects import STEPS_A_SECOND, USUAL_FRAME_RATE, Effect
 from ledfx.effects.blade_power_plus import BladePowerPlus
 from ledfx.effects.energy import EnergyAudioEffect
 from ledfx.effects.fire import Fire
@@ -35,7 +35,7 @@ def running(effect_type: type[EffectT], **config: object) -> EffectT:
     core = fake_ledfx()
     core.audio_service = MagicMock()
     effect = effect_type(core, config)
-    effect.activate(MagicMock(effective_pixel_count=PIXELS))
+    effect.activate(MagicMock(effective_pixel_count=PIXELS, frame_at=None))
     effect.now = 1000.0
     return effect
 
@@ -223,6 +223,52 @@ def test_a_flare_moves_as_far_both_ways(frame_rate: int, speed: float) -> None:
     assert flare.pos - 500 == pytest.approx(speed / 2, rel=0.05)
 
 
+def scroll_that_goes_out() -> tuple[Effect, Callable[[], float]]:
+    effect = running(ScrollAudioEffect, speed=1, decay=0.97)
+    pixels_of(effect)[:] = 100
+    return effect, lambda: float(pixels_of(effect)[-1, 0] / 100)
+
+
+def note_that_goes_out() -> tuple[Effect, Callable[[], float]]:
+    effect = running(PitchSpectrumAudioEffect, fade_rate=0.03)
+    pixels_of(effect)[:] = 100
+    effect.filtered_melbank = np.zeros(PIXELS)
+    effect.avg_midi = 0
+    return effect, lambda: float(pixels_of(effect)[0, 0] / 100)
+
+
+def fire_that_goes_out() -> tuple[Effect, Callable[[], float]]:
+    effect = running(Fire, speed=0.00001)
+    effect.cooling = 0.97
+    effect.spark_pixels[:] = 1
+    return effect, lambda: float(effect.spark_pixels[-1])
+
+
+@pytest.mark.parametrize(
+    "goes_out", [scroll_that_goes_out, note_that_goes_out, fire_that_goes_out]
+)
+@pytest.mark.parametrize("frame_rate", [30, 60, 120])
+def test_what_fades_in_whole_steps_fades_as_much_in_a_second_as_in_usual_frames(
+    goes_out: Callable[[], tuple[Effect, Callable[[], float]]], frame_rate: int
+) -> None:
+    effect, left = goes_out()
+    draw(effect, frame_rate, frame_rate)
+    assert left() == pytest.approx(0.97**USUAL_FRAME_RATE, rel=1e-3)
+
+
+def test_sparks_of_fire_live_as_long_as_in_usual_frames() -> None:
+    effect = running(Fire, fade_chance=0.5)
+    left = (1 - effect.fade_chance) ** STEPS_A_SECOND
+    assert left == pytest.approx((1 - 0.5 / 10) ** USUAL_FRAME_RATE)
+
+
+def test_water_calms_down_as_much_in_a_second_as_in_usual_frames() -> None:
+    effect = running(Water, viscosity=6)
+    assert effect._damp_factor is not None
+    left = (1 - 1 / effect._damp_factor) ** STEPS_A_SECOND
+    assert left == pytest.approx((1 - 1 / 2**6) ** USUAL_FRAME_RATE)
+
+
 def test_flares_start_as_often() -> None:
     def start() -> ScanAndFlareAudioEffect:
         effect = running(ScanAndFlareAudioEffect, sparkles_max=20, sparkles_time=1.0)
@@ -234,17 +280,17 @@ def test_flares_start_as_often() -> None:
         draw(effect, round(seconds * frame_rate), frame_rate)
         return sorted(flare.pos for flare in effect.sparkles)
 
-    slow, usual, fast = (flares_after(4 / 31, rate) for rate in (31, 62, 124))
+    slow, usual, fast = (flares_after(4 / 30, rate) for rate in (30, 60, 120))
     assert len(slow) == len(usual) == len(fast) == 8
 
 
 def test_flares_that_start_in_one_frame_are_apart_as_if_each_had_its_own() -> None:
     effect = running(ScanAndFlareAudioEffect, sparkles_max=20, sparkles_time=1.0)
     effect.power = 2.0
-    draw(effect, 1, 31)
+    draw(effect, 1, 30)
     first, second = (flare.pos for flare in effect.sparkles)
     speed = effect.sparkles[0].speed
-    assert second - first == pytest.approx(speed / USUAL_FRAME_RATE)
+    assert second - first == pytest.approx(speed / STEPS_A_SECOND)
 
 
 def test_a_long_frame_starts_no_more_flares_than_the_most() -> None:

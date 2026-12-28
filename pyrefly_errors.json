@@ -5166,11 +5166,6 @@
       "concise_description": "`+=` is not supported between `None` and `float`"
     },
     {
-      "path": "ledfx/effects/soap2d.py",
-      "name": "unsupported-operation",
-      "concise_description": "`*` is not supported between `None` and `float`"
-    },
-    {
       "path": "ledfx/effects/spectrum.py",
       "name": "implicit-any-parameter",
       "concise_description": "`on_activate` is missing an annotation for parameter `pixel_count`"
