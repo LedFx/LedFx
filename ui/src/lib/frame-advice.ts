@@ -39,9 +39,13 @@ export interface Held {
 
 /** How long a cause has to hold, or to stay away, before the advice changes. */
 const HOLD_MS = 5000;
+/** LedFx asks a light for its own numbers every ten seconds: one from before a change has to be gone. */
+const HOLD_LIGHTS_NUMBERS_MS = 15_000;
+const isFromLight = (cause: Cause | undefined) => cause === 'wifi' || cause === 'light';
 
 export function steady({ shown, next, since }: Held, cause: Cause | undefined, now: number): Held {
 	if (cause === shown) return { shown, next: cause, since: now };
 	if (cause !== next) return { shown, next: cause, since: now };
-	return now - since >= HOLD_MS ? { shown: cause, next, since: now } : { shown, next, since };
+	const hold = isFromLight(cause) || isFromLight(shown) ? HOLD_LIGHTS_NUMBERS_MS : HOLD_MS;
+	return now - since >= hold ? { shown: cause, next, since: now } : { shown, next, since };
 }

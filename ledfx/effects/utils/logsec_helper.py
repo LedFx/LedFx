@@ -1,9 +1,13 @@
 import logging
 import timeit
+from typing import TYPE_CHECKING
 
-from ledfx.effects.utils.get_info import WledInfo, get_info_async
 from ledfx.events import Event, PhysicalLight, VirtualDiagEvent
 from ledfx.utils import Teleplot
+
+if TYPE_CHECKING:
+    from ledfx.devices.wled import WledAnswer, WLEDDevice
+    from ledfx.virtuals import Virtual
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -60,29 +64,29 @@ class LogSecHelper:
         self.r_min = 1.0
         self.r_max = 0.0
         self.phy = Phy()
+        self._phy_from: WledAnswer | None = None
         self.log = False
         self.diag = False
         self.current_time = timeit.default_timer()
         self.lasttime = int(self.current_time)
 
-    def handle_info_response(self, data: WledInfo) -> None:
-        """Keep and log a WLED's answer, unless the effect has stopped since."""
-        virtual = self.effect._virtual if self.effect else None
-        if virtual is None:
+    def _read_last_answer(self, virtual: "Virtual", device: "WLEDDevice") -> None:
+        """Keep and log what the WLED last said. It isn't asked for this: LedFx's probe
+        asks it every half a minute anyway."""
+        answer = device.last_answer
+        if answer is None or answer is self._phy_from:
             return
-        self.phy.fps = data.get("leds", {}).get("fps")
-        self.phy.ver = data.get("ver")
-        self.phy.n = data.get("leds", {}).get("count")
-        self.phy.name = data.get("name")
-        self.phy.rssi = data.get("wifi", {}).get("rssi")
-        self.phy.qual = data.get("wifi", {}).get("signal")
-
-        _LOGGER.info(
-            "%s:%s wled info: %s",
-            virtual.name,
-            self.effect.name,
-            self.phy,
+        self._phy_from = answer
+        info = answer.info
+        self.phy = Phy(
+            fps=info.leds.fps,
+            ver=info.ver,
+            n=info.leds.count,
+            name=info.name,
+            rssi=info.wifi.rssi,
+            qual=info.wifi.signal,
         )
+        _LOGGER.info("%s:%s wled info: %s", virtual.name, self.effect.name, self.phy)
 
     def log_sec(self, current_time):
         self.current_time = current_time
@@ -93,15 +97,11 @@ class LogSecHelper:
             if nowint != self.lasttime:
                 self.fps = self.frame
                 self.frame = 1  # this one, the first of the new second
-                if self.effect._virtual and self.effect._virtual.is_device:
-                    device_id = self.effect._virtual.is_device
-                    device = self.effect._ledfx.devices.get(device_id)
+                virtual = self.effect._virtual
+                if virtual and virtual.is_device:
+                    device = self.effect._ledfx.devices.get(virtual.is_device)
                     if device and device.type == "wled":
-                        get_info_async(
-                            self.effect._ledfx.loop,
-                            device._destination,
-                            self.handle_info_response,
-                        )
+                        self._read_last_answer(virtual, device)
                 result = True
             else:
                 self.frame += 1
@@ -158,7 +158,6 @@ class LogSecHelper:
                             self.r_max,
                             cycle_sec,
                             sleep_sec,
-                            # handle_info_response rewrites phy while this waits.
                             self.phy.snapshot(),
                         )
                     )

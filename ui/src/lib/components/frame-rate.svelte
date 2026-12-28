@@ -37,9 +37,18 @@
 	const showsNumbers = $derived(
 		held.shown !== undefined || ledfx.virtual(light)?.effect?.config.diag === true
 	);
+	/** None shows more than it is sent: WLED counts too many when the frames reach it unevenly. */
+	const devices = $derived.by(() => {
+		if (!rate) return [];
+		const { fps: drawn, devices } = rate;
+		return devices.map(({ fps, sentFps, signal }) => ({
+			fps: fps === null ? null : Math.min(fps, sentFps ?? drawn),
+			signal
+		}));
+	});
 	/** The lowest that its devices say: it is as good as the worst. */
 	const lowest = (key: 'fps' | 'signal') => {
-		const known = (rate?.devices ?? []).flatMap((device) => device[key] ?? []);
+		const known = devices.flatMap((device) => device[key] ?? []);
 		return known.length > 0 ? Math.min(...known) : undefined;
 	};
 	const shownFps = $derived(lowest('fps'));

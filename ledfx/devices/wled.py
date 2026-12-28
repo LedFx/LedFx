@@ -2,15 +2,24 @@ import json
 import logging
 import math
 import os
+import time
 from abc import ABC, abstractmethod
 from collections.abc import Generator
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 from dataclasses import dataclass, field
 from ipaddress import IPv4Address
 from typing import Annotated, Literal, NotRequired, assert_never
 
 from ledfx_senders import DDPSender, UDPRealtimeSender
-from pydantic import Field, JsonValue, StrictInt, TypeAdapter, ValidationError
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    JsonValue,
+    StrictInt,
+    TypeAdapter,
+    ValidationError,
+)
 from pydantic.json_schema import SkipJsonSchema
 from typing_extensions import TypedDict, override
 
@@ -81,6 +90,41 @@ def reported_matrix(leds: dict[str, JsonValue]) -> MatrixShape | None:
     except ValidationError:
         return None
     return MatrixShape(rows=matrix["h"], columns=matrix["w"])
+
+
+class _Part(BaseModel):
+    model_config = ConfigDict(frozen=True, strict=True)
+
+
+class WledLeds(_Part):
+    fps: int | None = None
+    count: int | None = None
+
+
+class WledWifi(_Part):
+    rssi: int | None = None
+    signal: int | None = None
+
+
+class WledInfo(_Part):
+    """What LedFx shows of a WLED's /json/info."""
+
+    ver: str | None = None
+    name: str | None = None
+    leds: WledLeds = WledLeds()
+    wifi: WledWifi = WledWifi()
+
+    def without_fps(self) -> "WledInfo":
+        leds = self.leds.model_copy(update={"fps": None})
+        return self.model_copy(update={"leds": leds})
+
+
+@dataclass(frozen=True)
+class WledAnswer:
+    """What a WLED said of itself, and when, on time.monotonic()'s clock."""
+
+    info: WledInfo
+    at: float
 
 
 class WLEDSegment(TypedDict):
@@ -391,6 +435,8 @@ class WLEDDevice(NativePacketDevice[WLEDSender]):
         self._matrix_read_at: IPv4Address | None = None
         # Whether the last probe found another light at its address.
         self._is_another_light = False
+        # Set on the loop, whole, so any thread can read it.
+        self._last_answer: WledAnswer | None = None
 
     @property
     def wled(self) -> WLED:
@@ -403,6 +449,17 @@ class WLEDDevice(NativePacketDevice[WLEDSender]):
         if destination is None:
             return WLED(host)
         return WLED(address_text(destination))
+
+    @property
+    def last_answer(self) -> WledAnswer | None:
+        """What it last said of itself, to whichever part of LedFx asked: its probe
+        does while it streams. It may have stopped answering since."""
+        return self._last_answer
+
+    def keep_answer(self, said: object, at: float) -> None:
+        """Keep what it answered to /json/info. Loop only. Raises ValueError if that
+        isn't what a WLED says."""
+        self._last_answer = WledAnswer(WledInfo.model_validate(said), at)
 
     @property
     def open_output(self) -> ConnectionlessOutput[WLEDSender] | None:
@@ -486,6 +543,8 @@ class WLEDDevice(NativePacketDevice[WLEDSender]):
             matrix_changed = matrix_shape != self.matrix_shape
             self._matrix_shape = matrix_shape
             self._matrix_read_at = destination
+            with suppress(ValueError):
+                self.keep_answer(wled_config, time.monotonic())
             if mac is not None and mac != self.hardware_id:
                 self.store_hardware_id(mac)
         if has_new_board:

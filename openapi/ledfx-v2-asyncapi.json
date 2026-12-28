@@ -460,7 +460,7 @@
         "summary": "Hear how loud each band of the sound is."
       },
       "SubscribeVirtualDiagnostics": {
-        "description": "It is measured while someone listens, for every effect, whatever its setting\ndiag says. Nothing is sent while the virtual is not drawn: it is off, or has\nno effect.",
+        "description": "It is measured while someone listens, for every effect, whatever its setting\ndiag says. What a WLED says of itself is up to 15 seconds old: LedFx asks each at\nmost every 10 seconds, however many listen. Nothing is sent while the virtual is\nnot drawn: it is off, or has no effect.",
         "name": "subscribe_virtual_diagnostics",
         "payload": {
           "$ref": "#/components/schemas/SubscribeVirtualDiagnostics"
@@ -699,7 +699,7 @@
         "type": "object"
       },
       "DeviceDiagnostics": {
-        "description": "A WLED that a virtual sends to. All but its device_id and sent_fps is what\nit says of itself, and null while it has not answered or no longer does:\nnever the last known value.",
+        "description": "A WLED that a virtual sends to. All but its device_id and sent_fps is what\nit says of itself, at most 15 seconds ago, and null while it has not answered or\nno longer does.",
         "properties": {
           "device_id": {
             "title": "Device",
@@ -725,7 +725,7 @@
                 "type": "null"
               }
             ],
-            "description": "Frames a second that it shows",
+            "description": "Frames a second that it shows. Null also until it was asked since LedFx sends to it",
             "title": "FPS"
           },
           "name": {
@@ -2055,7 +2055,7 @@
       },
       "SubscribeVirtualDiagnostics": {
         "additionalProperties": false,
-        "description": "Hear about once a second how fast a virtual is drawn.\n\nIt is measured while someone listens, for every effect, whatever its setting\ndiag says. Nothing is sent while the virtual is not drawn: it is off, or has\nno effect.",
+        "description": "Hear about once a second how fast a virtual is drawn.\n\nIt is measured while someone listens, for every effect, whatever its setting\ndiag says. What a WLED says of itself is up to 15 seconds old: LedFx asks each at\nmost every 10 seconds, however many listen. Nothing is sent while the virtual is\nnot drawn: it is off, or has no effect.",
         "properties": {
           "id": {
             "description": "Chosen by the client. It names what this message opens until a close or the end of the connection; used again, it replaces that.",

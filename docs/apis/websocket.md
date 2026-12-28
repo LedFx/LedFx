@@ -252,9 +252,9 @@ are in seconds:
 - `r_avg`, `r_min`, `r_max`: how long the effect took to draw one of them
 - `cycle`: from the end of the last frame but one to the end of the last one
 - `sleep`: the part of `cycle` before the effect began to draw
-- `phy`: what the WLED says of itself, if the virtual is that of a WLED device: its frames a second,
-  version, number of LEDs, name, signal in dBm and signal quality in percent. Each is `null` when it
-  isn't known.
+- `phy`: what the WLED last said of itself, if the virtual is that of a WLED device: its frames a second,
+  version, number of LEDs, name, signal in dBm and signal quality in percent. LedFx asks it about
+  every 30 seconds. Each is `null` when it isn't known.
 
 `general_diag` has a text for developers. Only the Noise effect (`noise2d`) sends it, with each frame
 while its setting `test` is on. Its fields are `debug`, the text, which can have several lines, and
