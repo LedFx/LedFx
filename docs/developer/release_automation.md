@@ -65,6 +65,12 @@ second time. In a pull request to main, `.release-please-manifest.json` gets `"3
 `Release-As: 3.1.0`, or main would offer 3.0.1 until its first `feat`. The release PR of main is then the
 one of 3.1.0. It stays a draft too.
 
+Then make the label for [the copies](#copy-fixes-to-it):
+
+```bash
+gh label create "copy to release/3.0" --description "Gets a copy on release/3.0 once it is on main"
+```
+
 An admin gives the new branch a merge queue like main's. The rules for `release/*` can't have one: GitHub
 wants the whole name of the branch. This copies main's settings:
 
@@ -82,30 +88,22 @@ show the next version, not the candidate.
 ### Copy fixes to it
 
 After the first candidate only fixes and texts go into the version. **Each goes to main first**, then is
-copied, so that the next version can't lack it. Collect them in one pull request for each candidate:
+copied, so that the next version can't lack it. Give its pull request to main the label
+`copy to release/3.0`, before the merge or after it. Once it is merged,
+[`copy.yml`](../../.github/workflows/copy.yml) opens a pull request with that one change to `release/3.0`. It
+goes into that branch's merge queue by itself when `CI passed` is green.
+
+What can't be copied gets the label `copy by hand`, and a comment there says why: it doesn't fit, or it
+changes a workflow, which our app may not. Copy it as the comment says, open the pull request to
+`release/3.0` yourself, and take the label off. If a fix only needed another one that wasn't there yet, take
+`copy to release/3.0` off and put it on again once that one is.
+
+Before a candidate, look at what is still open:
 
 ```bash
-git fetch origin
-git switch -c fixes/3.0.0rc2 origin/release/3.0
-git cherry-pick -x COMMIT COMMIT  # as many as there are, in main's order
-git push -u origin fixes/3.0.0rc2
-gh pr create --base release/3.0 --title "fix: fixes for 3.0.0rc2" --body-file fixes.md
+gh pr list --base release/3.0  # the release PR alone, or somebody has to help
+gh pr list --state merged --label "copy by hand"  # nothing
 ```
-
-If main has changed too much for a fix to fit, adapt it here, and say so in the pull request. CI and the
-merge queue test it as they do for main. [The queue's page](https://github.com/LedFx/LedFx/queue/release/3.0)
-shows what waits.
-
-Merged with squash, all fixes are one line in the changelog. To give each its own, put them at the end of the
-pull request's description, between two lines `BEGIN_COMMIT_OVERRIDE` and `END_COMMIT_OVERRIDE`:
-
-```bash
-git log --reverse --format='%s%n' origin/release/3.0..HEAD
-```
-
-What is missing all the same, write into `CHANGELOG.md` and the description of the release PR, as
-[for a patch](releasing_a_patch.md#merge-the-release-please-pr). Merged with a rebase, each fix has its own
-line without that.
 
 ### Make the candidate
 
@@ -235,9 +233,9 @@ that it needs. For a release the App needs these:
 
 | Repository permission | Access | Used for |
 | --- | --- | --- |
-| Contents | Read/write | release-please's tag and draft, the publication, the state of the Discord messages |
+| Contents | Read/write | release-please's tag and draft, the publication, the state of the Discord messages, the branches of copies |
 | Attestations | Read/write | Store and verify the provenance |
-| Pull requests | Read/write | The release PR |
+| Pull requests | Read/write | The release PR, the copies |
 | Issues | Read/write | release-please's labels |
 | Metadata | Read (automatic) | |
 
@@ -248,6 +246,11 @@ installed on all repositories of the organization. Each token that these workflo
 
 The job `publish-release` also gives its workflow token `id-token: write`, for signing and for
 PyPI, and `packages: write`, for GHCR.
+
+GitHub blocks the event `pull_request_target` in public repositories. `copy.yml` needs it, for the pull requests
+of forks. So an admin has made a policy for it under **Settings > Actions > Policies**. It allows only that event,
+and only for that file. **Don't widen it:** in a workflow that runs the code of a pull request, the event would
+give our tokens away.
 
 These are secrets of the organization:
 
