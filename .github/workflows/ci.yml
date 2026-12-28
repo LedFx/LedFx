@@ -55,12 +55,13 @@ jobs:
   #
   # A PR to a release branch, release/*, runs what one to main does. That branch has a
   # merge queue of its own, no nightly run and no edge: before a release, the tag's run
-  # or a manual one has everything.
+  # or a manual one has everything. Its PRs run no macOS jobs: what they bring was in
+  # main first, or is LedFx's version.
   #
-  # A PR runs the macOS jobs only when it changes something macOS-specific
-  # (see the case below) or a dependency with a macOS wheel, code or build
-  # (.github/scripts/macos_deps.py). GitHub's macOS arm64 runners are scarce:
-  # in December 2026 PRs waited one to two hours for one and were cancelled
+  # A PR to main runs the macOS jobs only when it changes something macOS-specific
+  # (see the case below), those jobs themselves, or a dependency with a macOS wheel,
+  # code or build (.github/scripts/macos_deps.py). GitHub's macOS arm64 runners are
+  # scarce: in December 2026 PRs waited one to two hours for one and were cancelled
   # before any ran, and no macOS job failed on code.
   #
   # A PR that changes one of the scripts that check the Windows app builds and
@@ -114,6 +115,7 @@ jobs:
             pyproject.toml
             uv.lock
             .github/scripts/macos_deps.py
+            .github/workflows/ci.yml
           sparse-checkout-cone-mode: false
       - id: plan
         env:
@@ -207,7 +209,7 @@ jobs:
             # docs/**/*.py is type-checked by the Pyrefly lint hook, so it counts as code.
             grep -qv '^docs/' <<< "$files" \
               || grep -qE '^docs/.*\.py$' <<< "$files" || code=false
-            # A change to this workflow runs all of it.
+            # A change to this workflow runs all of it, but for the macOS jobs (see below).
             if ! grep -qx '.github/workflows/ci.yml' <<< "$files"; then
               # Repo metadata (other workflows, bot and editor config, top-level
               # prose) is checked by lint (actionlint, zizmor); nothing to test.
@@ -258,19 +260,29 @@ jobs:
             if [ -z "$all_files" ]; then
               macos=true
             fi
-            mac_deps=false
+            mac_deps=false workflow=false
             while IFS= read -r f; do
               case "$f" in
-                # this workflow and its macOS planner; the macOS PyInstaller
+                # this workflow's macOS planner; the macOS PyInstaller
                 # spec and the hidden imports it reads; app bundle resources;
                 # macOS-only code (the tray's AppKit shim, the launcher's
                 # darwin branch)
-                .github/workflows/ci.yml|.github/scripts/macos_deps.py \
+                .github/scripts/macos_deps.py \
                   |osx-binary.spec|hiddenimports.py|*.icns|*.plist|*.entitlements \
                   |ledfx/mac_tray.py|ledfx/__main__.py) macos=true ;;
                 pyproject.toml|uv.lock) mac_deps=true ;;
+                .github/workflows/ci.yml) workflow=true ;;
               esac
             done <<< "$all_files"
+            if [ "$macos" = false ] && [ "$workflow" = true ]; then
+              # The jobs with macos in their name, without comments. When the
+              # base's copy can't be read, they differ.
+              mac_jobs='/^  [a-z]/ { on = /macos/ } on && !/^ *#/'
+              after=$(awk "$mac_jobs" .github/workflows/ci.yml)
+              before=$(gh api -H "Accept: application/vnd.github.raw" "repos/$REPO/contents/.github/workflows/ci.yml?ref=$base" \
+                | awk "$mac_jobs") || before=
+              [ "$before" = "$after" ] || macos=true
+            fi
             if [ "$macos" = false ] && [ "$mac_deps" = true ]; then
               # The base's copies; a missing one makes the script answer true.
               for f in pyproject.toml uv.lock; do
@@ -280,6 +292,8 @@ jobs:
               macos=$(python3 .github/scripts/macos_deps.py "$RUNNER_TEMP/base-pyproject.toml" "$RUNNER_TEMP/base-uv.lock") || macos=true
               [ "$macos" = false ] || macos=true
             fi
+            # Everything there was in main first; the tag's run has them.
+            [[ "$BASE_REF" != release/* ]] || macos=false
           fi
           [ "$code" = true ] || tests=false
           [ "$tests" = true ] || platform=false home_assistant=false
