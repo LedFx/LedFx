@@ -1,7 +1,7 @@
 """The drawing thread (ledfx/drawing.py): what is due when, what happens to a
 draw that raises or hangs, and taking things off.
 
-Timing and order run on a clock the test moves: the drawing thread's sleeps
+Timing and order run on a clock the test moves: the drawing thread's waits
 move it, and a draw moves it to take time. Hangs run on real threads and
 events."""
 
@@ -9,7 +9,7 @@ import logging
 import sys
 import threading
 import time
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterator, Sequence
 from itertools import pairwise
 from pathlib import Path
 from types import SimpleNamespace
@@ -34,6 +34,7 @@ from ledfx.drawing import (
     Drawn,
     WhenItHangs,
     _Lane,
+    _LaneName,
 )
 from ledfx.log_queue import LogQueue
 
@@ -42,7 +43,7 @@ WAIT_S = 10.0
 
 
 class FakeClock:
-    """A clock that only the drawing threads' sleeps, and draws, move. It stands
+    """A clock that only the drawing threads' waits, and draws, move. It stands
     until start: a test adds all that is drawn at the time 0.
 
     Each drawing thread has a time of its own, and only the one whose time is the
@@ -82,24 +83,37 @@ class FakeClock:
         self._worked[me] = self._worked.get(me, 0.0) + seconds
         self.move(seconds)
 
-    def sleep(self, seconds: float) -> None:
-        if not self._started.is_set():
-            # Something due sooner may have been added meanwhile: the drawing
-            # thread looks again.
+    def wait(self, seconds: float, woken: list[float]) -> None:
+        """Move on by seconds, or only until the time that comes into woken."""
+        if self._started.is_set():
+            self.move(seconds, woken)
+        else:
+            # Something due sooner may be added meanwhile: the thread looks again.
             self._started.wait(WAIT_S)
-            return
-        self.move(seconds)
 
-    def move(self, seconds: float) -> None:
+    def move(self, seconds: float, woken: Sequence[float] = ()) -> None:
         self._started.wait(WAIT_S)
         me = threading.current_thread()
         with self._changed:
-            self._times[me] = self._times.get(me, self._now) + seconds
+            began = self._times.get(me, self._now)
+            self._times[me] = began + seconds
             self._changed.notify_all()
             # A thread that ends tells nobody.
-            while not self._is_first(me):
+            while not woken and not self._is_first(me):
                 self._changed.wait(0.001)
-            self._now = self._times[me]
+            if woken:
+                self._times[me] = min(max(began, woken[0]), began + seconds)
+            self._now = max(self._now, self._times[me])
+
+    def wakes(self, thread: threading.Thread, woken: list[float]) -> None:
+        """End its wait. Its time is this one's from now on, and not only once it runs:
+        the others would go on without it meanwhile."""
+        with self._changed:
+            now = self._times.get(threading.current_thread(), self._now)
+            woken.append(now)
+            if thread in self._times:
+                self._times[thread] = min(now, self._times[thread])
+            self._changed.notify_all()
 
     def _is_first(self, me: threading.Thread) -> bool:
         for thread in [t for t in self._times if not t.is_alive()]:
@@ -133,6 +147,46 @@ class WorkOnTheClock(threading.Condition):
         super().notify(n)
 
 
+class DueSoonerOnTheClock(threading.Condition):
+    """What the thread of a lane waits for that waits until something is due."""
+
+    def __init__(self, clock: FakeClock, lock: threading.Condition) -> None:
+        super().__init__(lock)  # type: ignore[arg-type]
+        self._clock = clock
+        self._waiting: list[tuple[threading.Thread, list[float]]] = []
+        self._inside = 0
+        self.most_at_once = 0
+
+    @override
+    def wait(self, timeout: float | None = None) -> bool:
+        assert timeout is not None
+        woken: list[float] = []
+        waits = threading.current_thread(), woken
+        self._waiting.append(waits)
+        self._inside += 1
+        self.most_at_once = max(self.most_at_once, self._inside)
+        self.release()
+        try:
+            self._clock.wait(timeout, woken)
+        finally:
+            self.acquire()
+            self._inside -= 1  # one that is woken is still in it until now
+        if woken:
+            return True
+        self._waiting.remove(waits)
+        return False
+
+    @override
+    def notify(self, n: int = 1) -> None:
+        for thread, woken in self._waiting[:n]:
+            self._clock.wakes(thread, woken)
+        del self._waiting[:n]
+
+    @override
+    def notify_all(self) -> None:
+        self.notify(len(self._waiting))
+
+
 class DrawingOnTheClock(Drawing):
     """Its threads go by a FakeClock."""
 
@@ -142,10 +196,11 @@ class DrawingOnTheClock(Drawing):
         cores: int = 1,
         gil_is_on: Callable[[], bool] = lambda: True,
     ) -> None:
-        super().__init__(clock, clock.sleep, clock.processor_time, gil_is_on, cores)
+        super().__init__(clock, clock.processor_time, gil_is_on, cores)
         self._fake_clock = clock
         for lane in self._lanes.values():
             lane.work = WorkOnTheClock(clock, self._changed)
+            lane.due_sooner = DueSoonerOnTheClock(clock, self._changed)
 
     @override
     def _start_thread(
@@ -818,14 +873,17 @@ def test_a_computer_that_slept_is_not_warned_about(
 ) -> None:
     """The clock goes on in some systems, and the next frame is an hour late."""
     slept: list[float] = []
+    due_sooner = faked._lanes[_LaneName.MAIN].due_sooner
+    wait = due_sooner.wait
 
-    def sleep(seconds: float) -> None:
-        clock.sleep(seconds)
+    def wait_and_sleep(seconds: float) -> bool:
+        was_woken = wait(seconds)
         if clock() > 1.0 and not slept:
             slept.append(clock())
             clock.move(3600.0)
+        return was_woken
 
-    monkeypatch.setattr(faked, "_sleep", sleep)
+    monkeypatch.setattr(due_sooner, "wait", wait_and_sleep)
     light, over = light_that_takes(clock, 0.01, due_in=0.006, until=3603.0)
     with caplog.at_level(logging.WARNING, logger="ledfx.drawing"):
         faked.add(light)
@@ -939,15 +997,15 @@ def test_a_draw_that_ends_before_the_second_look_did_not_hang(
         looks_again.wait(WAIT_S)
         return 0.0
 
-    def sleep(seconds: float) -> None:
-        """The watch's sleeps: the draw ends during the one before its second look."""
+    def wait(seconds: float) -> None:
+        """The watch's: the draw ends during the one before its second look."""
         if seconds != LOOK_AGAIN_AFTER_S:
             time.sleep(seconds)
             return
         looks_again.set()
         log.wait_for(lambda: len(log.drawn) == 2)
 
-    monkeypatch.setattr(drawing, "time", SimpleNamespace(sleep=sleep))
+    monkeypatch.setattr(faked, "_never", SimpleNamespace(wait=wait))
     with caplog.at_level(logging.WARNING, logger="ledfx.drawing"):
         faked.add(Drawn("light", draw))
         clock.start()
@@ -1140,7 +1198,7 @@ def test_several_are_taken_off_together(real: Drawing) -> None:
 
 
 def wait_for_the_threads_to_end(real: Drawing) -> None:
-    """A thread ends after its last sleep, and tells nobody."""
+    """A thread that ends tells nobody."""
     give_up_at = time.perf_counter() + WAIT_S
     while real.thread_count():
         assert time.perf_counter() < give_up_at, "a drawing thread goes on"
@@ -1199,44 +1257,16 @@ class Refusing:
             raise self.error
 
 
-ALWAYS = 1_000_000
-NO_RESOURCES = OSError(22, "Insufficient system resources")
-
-
-@pytest.mark.parametrize("times", [1, ALWAYS])
-def test_lights_go_on_when_a_sleep_fails(
-    times: int, caplog: pytest.LogCaptureFixture
-) -> None:
-    refuse = Refusing(NO_RESOURCES, times)
-
-    def sleep(seconds: float) -> None:
-        refuse()
-        time.sleep(seconds)
-
-    lights = Drawing(sleep=sleep)
-    log = Log(time.perf_counter)
-    with caplog.at_level(logging.WARNING, logger="ledfx.drawing"):
-        lights.add(scripted(log, "light", [0.02] * 10_000))
-        log.wait_for(lambda: len(log.drawn) >= 30)
-    asked = refuse.asked
-    lights.stop(WAIT_S)
-
-    assert log.drawn[-1][1] - log.drawn[0][1] < 5
-    assert asked < 5 * 30, "it waits, and doesn't ask again and again"
-    assert len(caplog.records) == 1
-
-
-@pytest.mark.parametrize("error", [NO_RESOURCES, RuntimeError("a bug")])
 def test_a_hang_is_noticed_after_an_error_on_the_watch(
-    real: Drawing, monkeypatch: pytest.MonkeyPatch, error: Exception
+    real: Drawing, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    refuse = Refusing(error)
+    refuse = Refusing(RuntimeError("a bug"))
 
-    def sleep(seconds: float) -> None:
+    def wait(seconds: float) -> None:
         refuse()
         time.sleep(seconds)
 
-    monkeypatch.setattr(drawing, "time", SimpleNamespace(sleep=sleep))
+    monkeypatch.setattr(real, "_never", SimpleNamespace(wait=wait))
     log = Log(lambda: 0.0)
     real.add(scripted(log, "light", [0.01] * 10_000))
     assert refuse.has_refused.wait(WAIT_S)
@@ -1249,14 +1279,19 @@ def test_a_hang_is_noticed_after_an_error_on_the_watch(
     hang.let_go.set()
 
 
-def test_no_error_ends_a_drawing_thread(caplog: pytest.LogCaptureFixture) -> None:
+def test_no_error_ends_a_drawing_thread(
+    caplog: pytest.LogCaptureFixture, monkeypatch: pytest.MonkeyPatch
+) -> None:
     refuse = Refusing(RuntimeError("a bug"), 3)
+    lights = Drawing()
+    due_sooner = lights._lanes[_LaneName.MAIN].due_sooner
+    wait = due_sooner.wait
 
-    def sleep(seconds: float) -> None:
+    def refuse_or_wait(seconds: float) -> bool:
         refuse()
-        time.sleep(seconds)
+        return wait(seconds)
 
-    lights = Drawing(sleep=sleep)
+    monkeypatch.setattr(due_sooner, "wait", refuse_or_wait)
     log = Log(lambda: 0.0)
     with caplog.at_level(logging.WARNING, logger="ledfx.drawing"):
         lights.add(scripted(log, "light", [0.01] * 10_000))
@@ -1344,6 +1379,68 @@ def test_the_others_go_on_when_the_thread_after_a_hang_starts_later(
     before = len(log.times("light"))
     log.wait_for(lambda: len(log.times("light")) >= before + 20)
     hang.let_go.set()
+
+
+# ---- a wait that ends early
+
+
+def test_one_due_sooner_ends_the_wait(real: Drawing) -> None:
+    """However the thread that draws and the one that adds meet."""
+    log = Log(time.perf_counter)
+    real.add(scripted(log, "waits", [60.0]))
+    log.wait_for(lambda: len(log.drawn) == 1)
+    for number in range(200):
+        real.add(scripted(log, str(number), [None]))
+        if number % 2:  # it may not wait yet, or do so for a while
+            time.sleep(0.001)
+        log.wait_for(lambda n=str(number): len(log.times(n)) == 1)
+
+
+def test_the_threads_end_though_the_next_draw_is_far_off(real: Drawing) -> None:
+    log = Log(lambda: 0.0)
+    light = scripted(log, "light", [60.0])
+    real.add(light)
+    log.wait_for(lambda: len(log.drawn) == 1)
+    assert real.remove(light, WAIT_S)
+    wait_for_the_threads_to_end(real)
+
+
+def test_a_thread_ends_with_its_last_light_while_another_draws_on(
+    real: Drawing,
+) -> None:
+    log = Log(lambda: 0.0)
+    hang = Hang(log, "hangs")
+    hangs, light = Drawn("hangs", hang.draw), scripted(log, "light", [60.0])
+    real.add(hangs)
+    assert hang.hangs.wait(WAIT_S)
+    real.add(light)
+    log.wait_for(lambda: len(log.times("light")) == 1)
+    ends = time.monotonic() + WAIT_S / 5  # before the hang ends by itself
+    while real._lanes[_LaneName.MAIN].sleeper is None and time.monotonic() < ends:
+        time.sleep(0.001)
+    assert real.remove(light, WAIT_S)
+    try:
+        while real.thread_count() > 1 and time.monotonic() < ends:
+            time.sleep(0.001)
+        assert real.thread_count() == 1  # the one that hangs
+    finally:
+        hang.let_go.set()
+
+
+def test_the_threads_end_with_the_last_draw(real: Drawing) -> None:
+    """One of them still waits for a light that was taken off before that."""
+    log = Log(lambda: 0.0)
+    hang = Hang(log, "hangs")
+    hangs, light = Drawn("hangs", hang.draw), scripted(log, "light", [60.0])
+    real.add(hangs)
+    assert hang.hangs.wait(WAIT_S)
+    real.add(light)  # drawn on a new thread, once the first one hangs
+    log.wait_for(lambda: len(log.times("light")) == 1)
+    assert real.remove(light, WAIT_S)
+    assert not real.remove(hangs, 0)
+
+    hang.let_go.set()
+    wait_for_the_threads_to_end(real)
 
 
 def test_the_threads_end_when_nothing_is_left(real: Drawing) -> None:

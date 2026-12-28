@@ -26,7 +26,14 @@ from ledfx.drawing import (
     _LaneName,
     most_threads,
 )
-from tests.test_drawing import WAIT_S, DrawingOnTheClock, FakeClock, Log, is_late
+from tests.test_drawing import (
+    WAIT_S,
+    DrawingOnTheClock,
+    DueSoonerOnTheClock,
+    FakeClock,
+    Log,
+    is_late,
+)
 
 FRAME_S = 0.008  # 125 a second
 
@@ -406,6 +413,24 @@ def test_a_dear_light_leaves_the_quick_ones_their_frames(
     assert min(frames.values()) >= 3 / FRAME_S * 0.9, frames
 
 
+def test_it_comes_as_soon_after_a_quiet_time(clock: FakeClock, faked: Drawing) -> None:
+    """The pauses before don't count."""
+    log = Log(clock)
+
+    def takes() -> float:
+        cost = 0.0003 if clock() < 20 else 0.0015
+        clock.work(cost)
+        return cost
+
+    for number in range(10):
+        faked.add(light(log, str(number), takes))
+    clock.start()
+    log.wait_for(lambda: clock() > 22)
+
+    second = log.threads.index(next(t for t in log.threads if t != log.threads[0]))
+    assert 20.5 <= log.drawn[second][1] < 21.5
+
+
 def test_one_due_soon_doesnt_wait_for_the_thread_that_sleeps(
     clock: FakeClock, faked: Drawing
 ) -> None:
@@ -431,6 +456,55 @@ def test_one_due_soon_doesnt_wait_for_the_thread_that_sleeps(
 
     after_the_second_came = late_by[len(late_by) // 2 :]
     assert max(after_the_second_came) < 0.004
+
+
+def test_only_one_thread_waits_for_the_time(clock: FakeClock, faked: Drawing) -> None:
+    """What Windows waits for lets one thread go on, and the other would wait forever."""
+
+    def draw() -> float:
+        clock.work(0.0015)
+        return FRAME_S - 0.0015 if clock() < 1 else 60.0
+
+    for number in range(8):
+        faked.add(Drawn(str(number), draw))
+    log = Log(clock)
+    faked.add(light(log, "often", computes(clock, 0.002)))
+    clock.start()
+    # One waits for those that are far off, while the other draws what is due before.
+    log.wait_for(lambda: clock() > 1.5)
+
+    assert set(log.threads) == {"Drawing 1", "Drawing 2"}
+    waits_for_the_time = faked._lanes[_LaneName.MAIN].due_sooner
+    assert isinstance(waits_for_the_time, DueSoonerOnTheClock)
+    assert waits_for_the_time.most_at_once == 1
+
+
+def test_a_light_that_is_added_is_drawn_at_once_beside_a_long_draw(
+    clock: FakeClock, faked: Drawing
+) -> None:
+    """The other thread waits for work, as nothing else was on the list."""
+    log = Log(clock)
+
+    def ends() -> float | None:
+        clock.work(0.0015)
+        return FRAME_S - 0.0015 if clock() < 2 else None
+
+    for number in range(8):
+        faked.add(Drawn(str(number), ends))
+
+    def draw_long() -> float | None:
+        if clock() < 2.2:
+            return 2.2
+        assert faked.thread_count() == 2
+        log.note("long")
+        faked.add(Drawn("added", lambda: log.note("added")))
+        clock.work(0.02)
+        return None
+
+    faked.add(Drawn("long", draw_long))
+    clock.start()
+    log.wait_for(lambda: len(log.drawn) == 2)
+    assert log.times("added") == log.times("long")
 
 
 def test_no_second_thread_can_be_started(
