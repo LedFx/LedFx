@@ -24,6 +24,7 @@ import heapq
 import itertools
 import logging
 import os
+import platform
 import sys
 import threading
 import time
@@ -86,6 +87,13 @@ COUNT_WORK_FOR_S = 2.0
 ONE_THREAD_IS_ENOUGH = 0.5
 # Fewer cores than this have none to spare: the sound and the web page need one too.
 CORES_FOR_TWO_THREADS = 3
+# Only where it was measured to help, on ARM with a server and not with a Raspberry Pi.
+# Windows and macOS haven't been measured well enough.
+A_SECOND_THREAD_HELPS = (
+    sys.platform == "linux"
+    and platform.machine() in ("x86_64", "aarch64")
+    and sys.maxsize > 2**32  # a 32-bit Python runs on these too
+)
 # The longest sleep while something is due later: a wait on a condition is
 # only good to about 16 ms on Windows, a sleep to about 1 ms.
 LONGEST_SLEEP_S = 0.02
@@ -198,7 +206,8 @@ def most_threads(lane: _LaneName, gil_is_on: bool, cores: int) -> int:
     brings: much of what an effect does needs Python's interpreter lock. A Python
     without that lock keeps to one: nobody has measured more there."""
     if lane is _LaneName.MAIN:
-        return 2 if gil_is_on and cores >= CORES_FOR_TWO_THREADS else 1
+        has_room = gil_is_on and cores >= CORES_FOR_TWO_THREADS
+        return 2 if has_room and A_SECOND_THREAD_HELPS else 1
     return 1
 
 

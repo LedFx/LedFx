@@ -161,6 +161,10 @@ and with many lights that costs more than the drawing.
   thread busy for less than half of the time. A light is never drawn on both at once,
   but one frame can be drawn on the one and the next on the other. No third one: much
   of what an effect does needs Python's interpreter lock.
+- **Only with Linux and a 64-bit Python on x86-64 or ARM is there a second one.** It
+  was measured to help there, on ARM with a server and not with a Raspberry Pi. LedFx
+  counts the processors it may run on, not a limit of processor time that a container
+  may have: with about one processor's time two threads can be slower than one.
 - **Their names say what they do**: `Drawing 1`, `Drawing 2` and `Drawing slow
   lights`. Either of the first two may be the one that goes. A thread in place of one
   whose draw hangs says so: `Drawing 1 after hang`, then `Drawing 1 after hang 2`.
@@ -478,6 +482,9 @@ that is complete (`Twod.get_matrix`, `Virtual.undimmed_frame`).
 - **A thread that another one joins waits on a `threading.Event`**, which
   the stop sets, not in a long `time.sleep`: whoever stops it, often the
   loop, would wait out the sleep.
+- **What an effect changes belongs in `self`**, also in a plugin: two lights can be
+  drawn at the same time. A buffer or a list in the class or the module, changed by
+  each light that has the effect, gives wrong pictures.
 - **What draws again and again goes on the drawing thread** as a `Drawn`,
   not on a thread of its own.
 - **Timers that change state use `loop.call_later`**, armed on the loop,

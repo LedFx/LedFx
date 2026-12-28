@@ -14,6 +14,7 @@ from unittest.mock import MagicMock
 
 import pytest
 
+from ledfx import drawing
 from ledfx.drawing import (
     HANG_AFTER_S,
     MAKE_ROOM_AFTER_S,
@@ -27,6 +28,12 @@ from ledfx.drawing import (
 from tests.test_drawing import WAIT_S, DrawingOnTheClock, FakeClock, Log, is_late
 
 FRAME_S = 0.008  # 125 a second
+
+
+@pytest.fixture(autouse=True)
+def on_any_system(monkeypatch: pytest.MonkeyPatch) -> None:
+    """What two threads do is tested also where LedFx keeps to one."""
+    monkeypatch.setattr(drawing, "A_SECOND_THREAD_HELPS", True)
 
 
 @pytest.fixture
@@ -89,6 +96,18 @@ def test_a_small_computer_keeps_to_one_thread(cores: int, threads: int) -> None:
     assert most_threads(_LaneName.MAIN, True, cores) == threads
     assert most_threads(_LaneName.MAIN, False, cores) == 1
     assert most_threads(_LaneName.LATE, True, cores) == 1
+
+
+def test_a_system_where_it_doesnt_help_keeps_to_one_thread(
+    clock: FakeClock, faked: Drawing, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(drawing, "A_SECOND_THREAD_HELPS", False)
+    log = Log(clock)
+    for number in range(10):
+        faked.add(light(log, str(number), computes(clock, 0.0012)))
+    clock.start()
+    log.wait_for(lambda: clock() > 3)
+    assert set(log.threads) == {"Drawing 1"}
 
 
 def test_there_is_a_second_thread_only_with_the_interpreter_lock(
