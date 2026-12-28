@@ -124,8 +124,8 @@ export interface components {
         /**
          * DeviceDiagnostics
          * @description A WLED that a virtual sends to. All but its device_id and sent_fps is what
-         *     it says of itself, and null while it has not answered or no longer does:
-         *     never the last known value.
+         *     it says of itself, at most 15 seconds ago, and null while it has not answered or
+         *     no longer does.
          */
         DeviceDiagnostics: {
             /** Device */
@@ -134,7 +134,7 @@ export interface components {
             firmware_version: string | null;
             /**
              * FPS
-             * @description Frames a second that it shows
+             * @description Frames a second that it shows. Null also until it was asked since LedFx sends to it
              */
             fps: number | null;
             /** Name */
@@ -900,8 +900,9 @@ export interface components {
          * @description Hear about once a second how fast a virtual is drawn.
          *
          *     It is measured while someone listens, for every effect, whatever its setting
-         *     diag says. Nothing is sent while the virtual is not drawn: it is off, or has
-         *     no effect.
+         *     diag says. What a WLED says of itself is up to 15 seconds old: LedFx asks each at
+         *     most every 10 seconds, however many listen. Nothing is sent while the virtual is
+         *     not drawn: it is off, or has no effect.
          */
         SubscribeVirtualDiagnostics: {
             /**

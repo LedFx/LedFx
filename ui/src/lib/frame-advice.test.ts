@@ -67,24 +67,43 @@ describe('steady', () => {
 	};
 
 	test('shows a cause once it has held for five seconds', () => {
-		expect(run(Array(7).fill('wifi'))).toEqual([
+		expect(run(Array(7).fill('effect'))).toEqual([
 			undefined,
 			undefined,
 			undefined,
 			undefined,
 			undefined,
-			'wifi',
-			'wifi'
+			'effect',
+			'effect'
 		]);
 	});
 
 	test('one that comes and goes is never shown', () => {
-		expect(run(['wifi', 'wifi', undefined, 'wifi', 'wifi', undefined]).filter(Boolean)).toEqual([]);
+		expect(
+			run(['effect', 'effect', undefined, 'effect', 'effect', undefined]).filter(Boolean)
+		).toEqual([]);
 	});
 
 	test('a shown one stays through a moment without it, and goes after five seconds', () => {
-		const shown = run([...Array(6).fill('wifi'), undefined, 'wifi', ...Array(6).fill(undefined)]);
-		expect(shown.slice(5, 13)).toEqual(Array(8).fill('wifi'));
+		const shown = run([
+			...Array(6).fill('effect'),
+			undefined,
+			'effect',
+			...Array(6).fill(undefined)
+		]);
+		expect(shown.slice(5, 13)).toEqual(Array(8).fill('effect'));
 		expect(shown.at(-1)).toBeUndefined();
+	});
+
+	test('what the light says of itself has to hold longer than one answer lasts', () => {
+		expect(run(Array(15).fill('light')).filter(Boolean)).toEqual([]);
+		expect(run(Array(16).fill('light')).at(-1)).toBe('light');
+		// As after somebody raised the frames per second: the answer is from before.
+		expect(run([...Array(12).fill('light'), ...Array(8).fill(undefined)]).filter(Boolean)).toEqual(
+			[]
+		);
+		// The Wi-Fi was good for one answer only.
+		const shown = run([...Array(16).fill('wifi'), ...Array(10).fill(undefined), 'wifi']);
+		expect(shown.at(-1)).toBe('wifi');
 	});
 });

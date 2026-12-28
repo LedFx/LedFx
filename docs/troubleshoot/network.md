@@ -54,7 +54,9 @@ Open the light. In the settings of its effect, under **Advanced**, switch on **S
 rate**. The page then shows:
 
 - **LedFx draws**: how many pictures a second LedFx makes
-- **The light shows**: how many the light gets to show. Only WLED tells
+- **The light shows**: how many the light gets to show. Only WLED tells, and LedFx
+  asks it every 10 seconds. The number on WLED's own page can be higher than what LedFx sends, when the
+  pictures reach it unevenly
 - **Each takes**: how long LedFx needs for one, and how much of the time it has that is
 - **Wi-Fi signal**: of the light, if it tells
 

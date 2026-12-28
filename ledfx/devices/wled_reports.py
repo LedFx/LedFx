@@ -2,54 +2,36 @@
 
 import asyncio
 import logging
+import math
 import time
 from dataclasses import dataclass
 from weakref import ReferenceType, WeakKeyDictionary, ref
 
-from pydantic import BaseModel, ConfigDict
-
 from ledfx.devices.native_packet import ConnectionlessOutput
-from ledfx.devices.wled import WLEDDevice, WLEDSender
+from ledfx.devices.wled import WledAnswer, WLEDDevice, WledInfo, WLEDSender
 from ledfx.loop_thread import assert_loop_thread, start_on_loop
 
 _LOGGER = logging.getLogger(__name__)
 
-# Whoever watches asks about once a second, not to the millisecond.
-ASK_EVERY_S = 0.9
-# An answer older than this says nothing of the light now.
-ANSWER_LASTS_S = 3.0
+# A small controller that is busy with frames, maybe on a bad Wi-Fi. It has answered, or
+# LedFx has given up, long before the next question.
+ASK_EVERY_S = 10.0
+# Until the next one is there, also when that takes a while.
+ANSWER_LASTS_S = 15.0
+# LedFx's own count costs the WLED nothing. Whoever watches reads it about once a
+# second, not to the millisecond.
+COUNT_EVERY_S = 0.9
+# Whoever hasn't read for longer has stopped watching.
+WATCHED_FOR_S = 3.0
 
 
 def clock() -> float:
     return time.monotonic()
 
 
-class _Part(BaseModel):
-    model_config = ConfigDict(frozen=True, strict=True)
-
-
-class WledLeds(_Part):
-    fps: int | None = None
-    count: int | None = None
-
-
-class WledWifi(_Part):
-    rssi: int | None = None
-    signal: int | None = None
-
-
-class WledInfo(_Part):
-    """What LedFx shows of a WLED's /json/info."""
-
-    ver: str | None = None
-    name: str | None = None
-    leds: WledLeds = WledLeds()
-    wifi: WledWifi = WledWifi()
-
-
 @dataclass(frozen=True)
 class WledReport:
-    """Of the last second or so."""
+    """What a WLED said in the last seconds, and what it was sent in the last one."""
 
     info: WledInfo | None  # None: it hasn't answered, or no longer does
     sent_fps: float | None  # None: not counted yet, or nothing is open
@@ -66,12 +48,45 @@ class _Count:
 
 
 @dataclass
-class _Asked:
+class _Watched:
     counted: _Count
+    # Since somebody watches, and LedFx has sent for a second: what the WLED said before
+    # of its frames isn't about these.
+    since: float
     sent_fps: float | None = None
-    asking: bool = False
-    info: WledInfo | None = None
-    answered_at: float = 0.0
+    asked_at: float = -math.inf
+    silent_since: float | None = None  # None: it answered, or wasn't asked yet
+
+    def count_again(self, counted: _Count) -> None:
+        sent_fps = _sent_fps(self.counted, counted)
+        if self.sent_fps is None and sent_fps is not None:
+            self.since = counted.at
+        self.sent_fps = sent_fps
+        self.counted = counted
+
+    def is_question_due(self, answer: WledAnswer | None, now: float) -> bool:
+        if now - self.asked_at < ASK_EVERY_S or self._is_silent(answer):
+            return False
+        if answer is None or answer.at < self.since:
+            return True
+        return now - answer.at >= ASK_EVERY_S
+
+    def _is_silent(self, answer: WledAnswer | None) -> bool:
+        """Whether its probe hasn't reached it either since it didn't answer."""
+        if self.silent_since is None:
+            return False
+        return answer is None or answer.at <= self.silent_since
+
+    def report(self, answer: WledAnswer | None, now: float) -> WledReport:
+        info = None
+        if (
+            answer is not None
+            and now - answer.at <= ANSWER_LASTS_S
+            and not self._is_silent(answer)
+        ):
+            is_of_these_frames = answer.at >= self.since
+            info = answer.info if is_of_these_frames else answer.info.without_fps()
+        return WledReport(info, self.sent_fps)
 
 
 class WledReports:
@@ -79,39 +94,34 @@ class WledReports:
 
     def __init__(self, loop: asyncio.AbstractEventLoop) -> None:
         self._loop = loop
-        self._asked: WeakKeyDictionary[WLEDDevice, _Asked] = WeakKeyDictionary()
+        self._watched: WeakKeyDictionary[WLEDDevice, _Watched] = WeakKeyDictionary()
 
     def latest(self, wled: WLEDDevice) -> WledReport:
-        """What is known of the WLED now. It is asked again, for the next one
-        who reads, when the last question was about a second ago. Loop only."""
+        """What is known of the WLED now. It is asked again, for the next one who
+        reads, when its last answer was about ten seconds ago. One that doesn't
+        answer is left alone until its probe has reached it. Loop only."""
         assert_loop_thread(self._loop)
         now = clock()
-        asked = self._asked.get(wled)
-        if asked is None:
-            asked = self._asked[wled] = _Asked(_count(wled, now))
-            self._ask(wled, asked)
-        elif now - asked.counted.at >= ASK_EVERY_S:
-            counted = _count(wled, now)
-            asked.sent_fps = _sent_fps(asked.counted, counted)
-            asked.counted = counted
-            if not asked.asking:
-                self._ask(wled, asked)
-        fresh = now - asked.answered_at <= ANSWER_LASTS_S
-        return WledReport(asked.info if fresh else None, asked.sent_fps)
+        watched = self._watched.get(wled)
+        if watched is None or now - watched.counted.at > WATCHED_FOR_S:
+            asked_at = -math.inf if watched is None else watched.asked_at
+            watched = _Watched(_count(wled, now), since=now, asked_at=asked_at)
+            self._watched[wled] = watched
+        elif now - watched.counted.at >= COUNT_EVERY_S:
+            watched.count_again(_count(wled, now))
+            if watched.is_question_due(wled.last_answer, now):
+                watched.asked_at = now
+                start_on_loop(self._loop, _ask(wled, watched))
+        return watched.report(wled.last_answer, now)
 
-    def _ask(self, wled: WLEDDevice, asked: _Asked) -> None:
-        asked.asking = True
-        start_on_loop(self._loop, self._keep_answer(wled, asked))
 
-    async def _keep_answer(self, wled: WLEDDevice, asked: _Asked) -> None:
-        try:
-            asked.info = WledInfo.model_validate(await wled.wled.get_info())
-        except ValueError as error:
-            _LOGGER.debug("WLED %s says nothing of itself: %s", wled.name, error)
-            asked.info = None
-        finally:
-            asked.asking = False
-        asked.answered_at = clock()
+async def _ask(wled: WLEDDevice, watched: _Watched) -> None:
+    try:
+        said = await wled.wled.get_info()
+        wled.keep_answer(said, clock())
+    except ValueError as error:
+        _LOGGER.debug("WLED %s says nothing of itself: %s", wled.name, error)
+        watched.silent_since = clock()
 
 
 def _count(wled: WLEDDevice, now: float) -> _Count:
@@ -122,10 +132,7 @@ def _count(wled: WLEDDevice, now: float) -> _Count:
 
 
 def _sent_fps(before: _Count, now: _Count) -> float | None:
-    """None when the output is another one, or the count before is too old."""
-    elapsed = now.at - before.at
+    """None when the output is another one."""
     if now.output is None or now.output != before.output:
         return None
-    if elapsed > ANSWER_LASTS_S:
-        return None
-    return (now.frames - before.frames) / elapsed
+    return (now.frames - before.frames) / (now.at - before.at)
