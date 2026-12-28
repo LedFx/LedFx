@@ -1,0 +1,32 @@
+# Tells LedFx's app for Home Assistant that a new LedFx is out. Its own workflow then
+# builds, tests and publishes the app with it. ci.yml publishes a release last, so its
+# Docker image is there by now. A candidate goes to the app by hand only.
+# If this fails, nothing is lost: the app looks for a new LedFx once a day too.
+name: Home Assistant app
+
+on:
+  release:
+    types: [published]
+
+permissions: {}
+
+jobs:
+  tell:
+    name: Tell the Home Assistant app
+    if: github.repository == 'LedFx/LedFx' && !github.event.release.prerelease
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Mint a token for the app's repository
+        id: mint
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ secrets.AUTOMATION_APP_CLIENT_ID }}
+          private-key: ${{ secrets.AUTOMATION_APP_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          repositories: home-assistant-app
+          permission-contents: write # what GitHub asks for to start a workflow there
+      - name: Say that LedFx has a release
+        env:
+          GH_TOKEN: ${{ steps.mint.outputs.token }}
+        run: gh api repos/LedFx/home-assistant-app/dispatches -f event_type=ledfx-released

@@ -6,7 +6,9 @@ The tag's CI run builds and smoke-tests everything, and one approval of the envi
 [`ci.yml`](../../.github/workflows/ci.yml) checks the files, publishes the Python package and
 the versioned Docker images, verifies the signed provenance, uploads the archives and makes the
 GitHub release public last. `release: published` then starts the messages to Discord in a
-workflow of their own, so a fault there can't publish anything again.
+workflow of their own, so a fault there can't publish anything again. A final version also
+starts the release of [LedFx's app for Home Assistant](https://github.com/LedFx/home-assistant-app),
+with [`home-assistant-app.yml`](../../.github/workflows/home-assistant-app.yml).
 
 ## Before merging the release PR
 
