@@ -2940,6 +2940,18 @@
             "title": "ID",
             "type": "string"
           },
+          "mac_address": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its MAC address, as aa:bb:cc:dd:ee:ff in lower case. Another program can tell by it that it has the same light. A WLED tells LedFx that of its Wi-Fi, also when it is on a cable. Null while LedFx doesn't know it, as before it first reached the device at its address, and for a type that LedFx can't be sure of: at present all but WLED.",
+            "title": "Mac address"
+          },
           "name": {
             "title": "Name",
             "type": "string"
@@ -3022,6 +3034,7 @@
           "contact",
           "trouble",
           "address",
+          "mac_address",
           "pixel_count",
           "rows",
           "columns",
@@ -6660,6 +6673,18 @@
             "title": "ID",
             "type": "string"
           },
+          "mac_address": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its MAC address, as aa:bb:cc:dd:ee:ff in lower case. Another program can tell by it that it has the same light. A WLED tells LedFx that of its Wi-Fi, also when it is on a cable. Null while LedFx doesn't know it, as before it first reached the device at its address, and for a type that LedFx can't be sure of: at present all but WLED.",
+            "title": "Mac address"
+          },
           "message": {
             "anyOf": [
               {
@@ -6691,6 +6716,7 @@
           "type",
           "available",
           "hub_id",
+          "mac_address",
           "reason",
           "message"
         ],

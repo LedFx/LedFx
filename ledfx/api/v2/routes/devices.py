@@ -102,7 +102,11 @@ def _no_such_hub(body: DeviceCreate) -> Invalid:
 
 
 def _not_loaded(ledfx: LedFxCore, entry: DeviceEntry) -> Device:
-    return DeviceNotLoaded.because(entry, ledfx.devices.why_not_loaded(entry))
+    return DeviceNotLoaded.because(
+        entry,
+        ledfx.devices.why_not_loaded(entry),
+        mac_address=ledfx.devices.mac_address_of_stored(entry),
+    )
 
 
 def _refuse_what_is_not_filled_in(

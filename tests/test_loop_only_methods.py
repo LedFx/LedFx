@@ -71,6 +71,7 @@ NOT_LOOP_ONLY: dict[type, set[str]] = {
         "is_osc_port_path_separated",
         "is_universe_separated",
         "is_wled_duplicate",
+        "mac_address_of_stored",
         "names",
         "not_loaded",
         "registered_device_at",

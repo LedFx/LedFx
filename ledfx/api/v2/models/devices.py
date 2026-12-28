@@ -47,6 +47,14 @@ _CLOSED = ConfigDict(extra="forbid", frozen=True)
 # As in models/virtuals.py: built on first use, after the plugins have loaded.
 _LAZY = ConfigDict(extra="forbid", frozen=True, defer_build=True)
 
+MAC_ADDRESS = (
+    "Its MAC address, as aa:bb:cc:dd:ee:ff in lower case. Another program can tell by "
+    "it that it has the same light. A WLED tells LedFx that of its Wi-Fi, also when it "
+    "is on a cable. Null while LedFx doesn't know it, as before it first reached the "
+    "device at its address, and for a type that LedFx can't be sure of: at present all "
+    "but WLED."
+)
+
 
 class DeviceCreate(BaseModel):
     """POST /devices. LedFx makes the id."""
@@ -111,6 +119,7 @@ class DeviceBase(BaseModel):
         "host name, a serial port, or the universes it listens to. Null when "
         "there is nothing to tell."
     )
+    mac_address: str | None = Field(description=MAC_ADDRESS)
     pixel_count: int | None = Field(
         description="Null while LedFx has yet to read it from the device"
     )
@@ -150,17 +159,21 @@ class DeviceNotLoaded(PluginNotLoaded):
     hub_id: str | None = Field(
         description="The bridge or server that it is behind, which can be gone, or null"
     )
+    mac_address: str | None = Field(description=MAC_ADDRESS)
     reason: str = Field(description="Why LedFx could not load it, for people")
     message: MessageKey | None = Field(description=WHICH_SENTENCE.format("reason"))
 
     @classmethod
-    def because(cls, entry: DeviceEntry, reason: Told) -> Self:
+    def because(
+        cls, entry: DeviceEntry, reason: Told, *, mac_address: str | None
+    ) -> Self:
         return cls(
             id=entry.id,
             name=shown_name(entry),
             type=entry.type,
             available=False,
             hub_id=entry.hub_id,
+            mac_address=mac_address,
             reason=str(reason),
             message=message_key(reason),
         )
@@ -194,6 +207,7 @@ def shown_device(
         contact=device.contact,
         trouble=Trouble.of(trouble),
         address=device.address,
+        mac_address=device.mac_address,
         pixel_count=device.known_pixel_count,
         rows=matrix.rows if matrix is not None else None,
         columns=matrix.columns if matrix is not None else None,
