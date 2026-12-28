@@ -52,6 +52,7 @@ class FakeDevice:
     """Enough of a Device for virtuals: segments, activation, pixel writes."""
 
     type = "fake"
+    TAKES_WHOLE_NUMBERS = False
     shows_pattern = False
     matrix_shape: MatrixShape | None = None
 

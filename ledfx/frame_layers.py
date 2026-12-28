@@ -83,6 +83,13 @@ class FrameLayers:
     recolor: Recolor | None
 
     @property
+    def only_dim(self) -> bool:
+        """Whether the frame is the effect's own, but for its brightness."""
+        return (
+            not self.center_offset and self.transition is None and self.recolor is None
+        )
+
+    @property
     def dimmed_by(self) -> float:
         """The main brightness that is in the frame. A wash light has the brightness
         that DMX gives it."""
@@ -115,6 +122,11 @@ class LedLayers:
     # In place of the frame: a color for each segment, to find it.
     shows_test_colors: bool
 
+    @property
+    def is_empty(self) -> bool:
+        """Whether the LEDs show the frame as it is."""
+        return not (self.flashes or self.switching or self.shows_test_colors)
+
     def flash(self, pixels: NDArray[np.floating], start: int, stop: int) -> None:
         """Draw the flashes into pixels, which are the light's from start to stop."""
         for flash in self.flashes:
@@ -126,3 +138,13 @@ class LedLayers:
         if self.switching is None:
             return pixels
         return pixels * self.switching.level
+
+
+@dataclass(frozen=True)
+class FinishedFrame:
+    """A frame that nothing lies over, as the LEDs get it: in whole numbers, and
+    read-only."""
+
+    pixels: NDArray[np.uint8]
+    # The main brightness that is in it.
+    dimmed_by: float
