@@ -446,6 +446,10 @@ frame, so code holding a device or effect lock must not call into a
 virtual. It never waits for that lock: the loop may hold it while it waits
 for a step of an effect to end.
 
+A frame that shows another light doesn't wait for the `Effect.lock` of that light's
+effect, which is held for as long as a frame of it takes. It takes the last picture
+that is complete (`Twod.get_matrix`, `Virtual.undimmed_frame`).
+
 ## Rules for contributors
 
 - **No threading lock across an `await`.** The loop could run anything

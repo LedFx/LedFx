@@ -8,9 +8,10 @@ from unittest.mock import MagicMock
 import numpy as np
 import pytest
 
-from ledfx.effects import LONGEST_STEP_SECONDS
+from ledfx.effects import LONGEST_STEP_SECONDS, Effect
 from ledfx.effects.fade import FadeEffect
 from ledfx.effects.gradient import TemporalGradientEffect
+from ledfx.effects.pixels import PixelsEffect
 from ledfx.effects.rainbow import RainbowEffect
 from ledfx.effects.random_flash import RandomFlashEffect
 from ledfx.effects.single_color import SingleColorEffect
@@ -278,3 +279,41 @@ def test_a_first_step_that_raises_costs_no_frame(
     effect._render()
     assert broken.call_count == 1
     assert caplog.text.count("a step failed") == 1
+
+
+@pytest.mark.parametrize(
+    ("effect_type", "config"),
+    [
+        (PixelsEffect, {}),
+        (PixelsEffect, {"build_up": True}),
+        (RandomFlashEffect, {}),
+    ],
+)
+def test_a_frame_sees_no_half_done_step(
+    wait: Callable[[float], None],
+    monkeypatch: pytest.MonkeyPatch,
+    effect_type: type[TemporalEffect],
+    config: dict[str, object],
+) -> None:
+    """The light can be drawn on another thread meanwhile."""
+    seen: list[tuple[np.ndarray, np.ndarray]] = []
+
+    @Effect.no_registration
+    class Watched(effect_type):  # type: ignore[misc, valid-type]
+        def __setattr__(self, name: str, value: object) -> None:
+            if name == "pixels" and isinstance(value, np.ndarray):
+                seen.append((value, value.copy()))
+            super().__setattr__(name, value)
+
+    # Every step flashes.
+    monkeypatch.setattr(np.random, "random", lambda: 0.0)
+    effect = running(effect_type, **config)
+    monkeypatch.setattr(effect, "__class__", Watched)
+    effect.pixels = effect.pixels
+    for _ in range(5):
+        wait(1.5)
+        effect.step()
+
+    assert any(shown.any() for shown, _ in seen)
+    for shown, as_it_was_first in seen:
+        np.testing.assert_array_equal(shown, as_it_was_first)

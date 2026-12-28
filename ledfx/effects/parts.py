@@ -206,7 +206,7 @@ class EffectWithParts(Effect):
                 if isinstance(part, AudioReactiveEffect):
                     # The sound that came while it was drawn. get_pixels does this too.
                     part._hear_what_came()
-                return picture
+                return picture or black
             pixels = part.get_pixels()
             assert pixels is not None  # it is active
             return image_of(np.clip(pixels, 0, 255), shape.rows, shape.columns)

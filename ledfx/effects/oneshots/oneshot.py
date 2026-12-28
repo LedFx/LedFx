@@ -150,6 +150,6 @@ class Flash(Oneshot):
 
     def apply(self, seg, start, stop):
         weight = self._weight  # once, as another thread may change it
-        blend = np.multiply(self._color, weight)
-        np.multiply(seg, 1 - weight, seg)
-        np.add(seg, blend, seg)
+        # Written once: another light may copy the frame meanwhile, and dimmed without
+        # the color it is black.
+        seg[:] = seg * (1 - weight) + self._color * weight

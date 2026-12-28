@@ -1,11 +1,16 @@
 """A part of a Blender that shows another light (ledfx/effects/another_light.py)."""
 
+import sys
+import threading
 from collections.abc import Iterator
+from types import FrameType
+from typing import TYPE_CHECKING
 from unittest.mock import MagicMock
 
 import numpy as np
 import pytest
 from numpy.typing import NDArray
+from PIL import Image
 from typing_extensions import override
 
 from ledfx.configuration.fields import VirtualId
@@ -13,10 +18,14 @@ from ledfx.configuration.models import EffectPart, Segment, replace_model
 from ledfx.effects import Effect
 from ledfx.effects.another_light import AnotherLight
 from ledfx.effects.blender import Blender
+from ledfx.effects.oneshots.oneshot import Flash
 from ledfx.effects.temporal import TemporalEffect
 from ledfx.errors import Invalid
 from ledfx.virtuals import GlobalEffectUpdate, Virtual
 from tests.test_utilities.virtuals_core import add_virtual, cfg, running_core
+
+if TYPE_CHECKING:
+    from _typeshed import TraceFunction
 
 MATRIX = VirtualId("matrix")
 OTHER = VirtualId("other")
@@ -214,6 +223,51 @@ def test_nobody_sees_a_frame_before_it_has_its_color(
     assert len(seen) == 1
     np.testing.assert_allclose(seen[0], [[127.5, 0, 0]] * 16)
     np.testing.assert_allclose(undimmed_until_then[0], 255)
+
+
+def test_nobody_sees_half_a_flash(ledfx: MagicMock) -> None:
+    """It comes into the frame that this light shows already. Looked at before each
+    line of Flash.apply, as another thread may do."""
+    ledfx.virtuals.set_effect(OTHER, "single_color", cfg(WHITE))
+    other = ledfx.virtuals.get(OTHER)
+    draw(other)
+    other.add_oneshot(Flash([255, 255, 255], 0, 60_000, 0, 1))
+    seen: list[float] = []
+
+    def look(frame: FrameType, event: str, arg: object) -> "TraceFunction | None":
+        if frame.f_code is not Flash.apply.__code__:
+            return None
+        assert other.assembled_frame is not None
+        seen.append(float(other.assembled_frame.min()))
+        return look
+
+    traced_before = sys.gettrace()
+    sys.settrace(look)
+    try:
+        other.flush()
+    finally:
+        sys.settrace(traced_before)
+
+    assert set(seen) == {255.0}
+
+
+def test_it_doesnt_wait_for_a_frame_of_the_other_light(ledfx: MagicMock) -> None:
+    """That is drawn at the same time on another thread, may take long, or hang."""
+    ledfx.virtuals.set_effect(OTHER, "texter2d", cfg({"test": True}))
+    other = ledfx.virtuals.get(OTHER)
+    draw(other)
+    blender = blend(ledfx, foreground=shows_other())
+    shown: list[NDArray[np.floating]] = []
+    drawing = threading.Thread(
+        target=lambda: shown.append(picture(blender)), daemon=True
+    )
+    with other.active_effect.lock:  # as its frame has it
+        other.active_effect.matrix = Image.new("RGB", (8, 2))
+        drawing.start()
+        drawing.join(5)
+        assert not drawing.is_alive()
+    # Its last picture, not the black one it has just begun.
+    assert shown[0].any()
 
 
 def test_a_flash_on_the_other_light_stays_white(ledfx: MagicMock) -> None:
