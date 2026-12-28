@@ -2246,6 +2246,10 @@ def known_tempo_method(name: str) -> str:
 # tracker starts afresh with the next sound.
 TEMPO_RESTART_SILENCE_S = 1.0
 
+# Where in a beat the oscillators rest when no more beats come: just before the
+# next one.
+_END_OF_BEAT = 0.999
+
 # Analysis settings a running analysis takes without being rebuilt. A rebuild
 # starts a new tempo tracker, which needs a few seconds to find the beat again.
 _LIVE_ANALYSIS_KEYS = frozenset(
@@ -2556,6 +2560,7 @@ class AudioAnalysisSource(AudioInputSource):
         # beat oscillator
         self.beat_timestamp = timeit.default_timer()  # on block_time's clock
         self.beat_period = 2
+        self._beat_rests = True
         self._phase_oscillator = phase_oscillator_enabled(self._config)
         self._last_phase: float | None = None
         self._phase_shown: float | None = None
@@ -2818,6 +2823,11 @@ class AudioAnalysisSource(AudioInputSource):
         self._tempo = aubio.tempo(self._tempo_method, *fft_params)
         apply_tempo_prior(self._tempo, self._config)
         self._tempo_waiting = True
+        # The oscillators finish the beat that they are in, and rest.
+        beats = int(self._beats_since_counted())
+        self.beat_counter = (self.beat_counter + beats) % 4
+        self.beat_timestamp += beats * self.beat_period
+        self._beat_rests = True
         # The drums' running means would carry the silence over too.
         self._reset_drums()
 
@@ -3095,6 +3105,18 @@ class AudioAnalysisSource(AudioInputSource):
         """
         return self.get_freq_power(3, filtered)
 
+    def has_beat(self) -> bool:
+        """Whether the oscillators move with a beat. After TEMPO_RESTART_SILENCE_S of
+        silence, and before the first sound, they finish the beat that they are in and
+        rest at its end, until the tracker finds the next one."""
+        return not self._beat_rests
+
+    def _beats_since_counted(self) -> float:
+        """How many beats ago, at the last tempo, beat_counter moved on. At rest it
+        stays below 1."""
+        beats = (self.block_time() - self.beat_timestamp) / self.beat_period
+        return min(beats, _END_OF_BEAT) if self._beat_rests else beats
+
     @cache  # noqa: B019
     def bar_oscillator(self):
         """
@@ -3107,7 +3129,7 @@ class AudioAnalysisSource(AudioInputSource):
         NOTE: currently this makes no attempt to guess which beat is the first
         in the bar. It simple counts to four with each beat that is detected.
         The actual value of the current beat in the bar is completely arbitrary,
-        but in time with each beat.
+        but in time with each beat. Without a beat it rests: see has_beat().
 
         0           1           2           3
         {----------time for one bar---------}
@@ -3122,15 +3144,13 @@ class AudioAnalysisSource(AudioInputSource):
             if oscillator is not None:
                 return oscillator
         if beat_now:
+            self._beat_rests = False
             self.beat_counter = (self.beat_counter + 1) % 4
             self.beat_period = self._tempo.get_period_s()
             self.beat_timestamp = self.block_time()
             oscillator = self.beat_counter
         else:
-            time_since_beat = self.block_time() - self.beat_timestamp
-            oscillator = (
-                1 - (self.beat_period - time_since_beat) / self.beat_period
-            ) + self.beat_counter
+            oscillator = self._beats_since_counted() + self.beat_counter
             # ensure it's between [0 and 4). useful when audio cuts
             oscillator = oscillator % 4
         return oscillator
@@ -3166,6 +3186,9 @@ class AudioAnalysisSource(AudioInputSource):
         last = self._last_phase
         if last is None:
             self._phase_count = self.beat_counter
+            if self._beat_rests and self._beats_since_counted() - phase > 0.5:
+                # From the end of a beat it goes on with the next, not back.
+                self._phase_count = (self._phase_count + 1) % 4
         elif last - phase > 0.5:
             self._phase_count = (self._phase_count + 1) % 4
         elif phase - last > 0.5:
@@ -3181,6 +3204,7 @@ class AudioAnalysisSource(AudioInputSource):
                 self.beat_timestamp = self.block_time() - since_beat
                 return shown
         self._phase_shown = position
+        self._beat_rests = False
         self.beat_counter = self._phase_count
         # Where the counting fallback starts from if the phase drops out.
         self.beat_period = self._tempo.get_period_s()

@@ -1,0 +1,188 @@
+"""What moves with the beat stops soon after the music has, and follows it again when
+it is back."""
+
+import copy
+from collections.abc import Callable, Iterator
+from dataclasses import dataclass, field
+from itertools import pairwise
+
+import aubio
+import numpy as np
+import pytest
+
+from ledfx.color import LEDFX_GRADIENT_IDS, LEDFX_GRADIENTS
+from ledfx.effect_builder.description import read_description
+from ledfx.effect_builder.frame import Floats, Grid
+from ledfx.effect_builder.listen import Listener
+from ledfx.effect_builder.program import Memory, compile_program
+from ledfx.effect_builder.recipes import RECIPES
+from ledfx.effects.audio import AudioAnalysisSource, AudioInputSource
+from ledfx.effects.melbank import FFT_SIZE, MIC_RATE
+from ledfx.effects.strobe import Strobe
+from tests.test_utilities.audio_core import HOP, keep_config
+from tests.test_utilities.fake_ledfx import fake_ledfx
+
+FPS = MIC_RATE // HOP
+BEAT_S = 0.5
+MUSIC_S = 8
+EACH_WAY = pytest.mark.parametrize("follows", ["beats", "phase"])
+
+
+@dataclass
+class Song:
+    """A source that hears a click on each beat, or silence, as its clock goes on."""
+
+    source: AudioAnalysisSource
+    clock: list[float]
+    bars: list[float] = field(default_factory=list)
+
+    def _blocks(self, sound: Floats) -> Iterator[None]:
+        for start in range(0, len(sound), HOP):
+            self.clock[0] += 1 / FPS
+            self.source._audio_sample_callback(
+                sound[start : start + HOP], HOP, None, None
+            )
+            self.bars.append(self.source.bar_oscillator())
+            yield
+
+    def play(self, seconds: float = MUSIC_S) -> Iterator[None]:
+        times = np.arange(int(BEAT_S * MIC_RATE)) / MIC_RATE
+        click = 0.8 * np.sin(2 * np.pi * 1000 * times) * np.exp(-60 * times)
+        beats = round(seconds / BEAT_S)
+        return self._blocks(np.tile(click.astype(np.float32), beats))
+
+    def silence(self, seconds: float) -> Iterator[None]:
+        return self._blocks(np.zeros(round(seconds * FPS) * HOP, np.float32))
+
+
+@pytest.fixture
+def song_of(monkeypatch: pytest.MonkeyPatch) -> Callable[[str], Song]:
+    """A song with this beat_oscillator_source, on a source that opens no device."""
+
+    def make(follows: str) -> Song:
+        clock = [1000.0]
+        monkeypatch.setattr("timeit.default_timer", lambda: clock[0])
+        monkeypatch.setattr(
+            AudioInputSource,
+            "_volume_filter",
+            copy.deepcopy(AudioInputSource._volume_filter),
+        )
+        monkeypatch.setattr(AudioInputSource, "update_config", keep_config)
+        monkeypatch.setattr(AudioInputSource, "_audio_stream_active", True)
+        core = fake_ledfx({})
+        source = AudioAnalysisSource(
+            core, {"beat_oscillator_source": follows}, core.audio_service
+        )
+        # What _activate_inner sets up for a stream.
+        source.delay_queue = None
+        source.pre_emphasis = None
+        source._phase_vocoder = aubio.pvoc(FFT_SIZE, HOP)
+        source._frequency_domain_null = aubio.cvec(FFT_SIZE)
+        return Song(source, clock)
+
+    return make
+
+
+def _hear(sound: Iterator[None]) -> None:
+    for _ in sound:
+        pass
+
+
+def _beats_moved(bars: list[float]) -> list[float]:
+    """How far each block moved the oscillator, in beats: less than 0 is back."""
+    return [(after - before + 2) % 4 - 2 for before, after in pairwise(bars)]
+
+
+@EACH_WAY
+def test_it_rests_at_the_end_of_a_beat(
+    song_of: Callable[[str], Song], follows: str
+) -> None:
+    song = song_of(follows)
+    _hear(song.play())
+    _hear(song.silence(2))
+    at_rest = song.bars[-1]
+    assert at_rest % 1 == pytest.approx(0.999)
+
+    _hear(song.silence(3))
+    assert set(song.bars[-3 * FPS :]) == {at_rest}
+
+
+@EACH_WAY
+def test_it_goes_on_with_the_next_beat(
+    song_of: Callable[[str], Song], follows: str
+) -> None:
+    song = song_of(follows)
+    _hear(song.play())
+    _hear(song.silence(5))
+    before = len(song.bars) - 1
+    _hear(song.play())
+
+    # Less than one beat at a time, and then one with each of the music's.
+    moved = _beats_moved(song.bars[before:])
+    assert -0.5 <= min(moved) and max(moved) < 1
+    assert sum(moved[-4 * FPS :]) == pytest.approx(4 / BEAT_S, abs=0.3)
+
+
+@EACH_WAY
+def test_a_short_break_keeps_the_beat(
+    song_of: Callable[[str], Song], follows: str
+) -> None:
+    song = song_of(follows)
+    _hear(song.play())
+    before = len(song.bars) - 1
+    _hear(song.silence(0.5))
+
+    assert sum(_beats_moved(song.bars[before:])) == pytest.approx(1, abs=0.3)
+
+
+@EACH_WAY
+def test_without_any_music_no_beat_is_counted(
+    song_of: Callable[[str], Song], follows: str
+) -> None:
+    song = song_of(follows)
+    _hear(song.silence(10))
+    assert max(song.bars) < 1
+
+
+@EACH_WAY
+def test_dancing_colors_stops_with_the_music(
+    song_of: Callable[[str], Song], follows: str
+) -> None:
+    [recipe] = [recipe for recipe in RECIPES if recipe.id == "dancing-colors"]
+    palette = {
+        LEDFX_GRADIENT_IDS[name]: LEDFX_GRADIENTS[name] for name in LEDFX_GRADIENTS
+    }
+    program = compile_program(read_description(recipe.definition), Grid(1, 1), palette)
+    song, listener, memory = song_of(follows), Listener(), Memory()
+
+    def changes(sound: Iterator[None]) -> int:
+        """In how many frames the light takes another color."""
+        frames = [
+            program.draw(
+                memory,
+                1 / FPS,
+                listener.hear(song.source, program.sources, np.zeros(24, np.float32)),
+            )
+            for _ in sound
+        ]
+        return sum(not np.array_equal(a, b) for a, b in pairwise(frames))
+
+    assert changes(song.silence(5)) == 0
+    assert changes(song.play()) > 10
+    changes(song.silence(1.1))
+    assert changes(song.silence(5)) == 0
+    assert changes(song.play()) > 10
+
+
+@EACH_WAY
+def test_strobe_rests_dark(song_of: Callable[[str], Song], follows: str) -> None:
+    song = song_of(follows)
+    strobe = Strobe(fake_ledfx({}), {})
+    strobe.pixels = np.zeros((1, 3))
+    strobe.on_activate(1)
+    _hear(song.play())
+    _hear(song.silence(2))
+    for _ in song.silence(5):
+        strobe.audio_data_updated(song.source)
+        strobe.render()
+        assert strobe.pixels.max() < 1

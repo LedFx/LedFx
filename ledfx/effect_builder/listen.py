@@ -81,6 +81,7 @@ class Listener:
             spectrum=np.nan_to_num(spectrum, nan=0, posinf=1, neginf=0).astype(
                 np.float32
             ),
+            has_beat=audio.has_beat(),
         )
 
 
