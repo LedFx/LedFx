@@ -374,9 +374,7 @@ def main():
             )
         # p.ionice(psutil.IOPRIO_HIGH)
 
-    # A crash in the tray's thread would leave the icon there.
-    no_tray = args.no_tray or args.sentry_test
-    if (args.tray or currently_frozen()) and not no_tray:
+    if (args.tray or currently_frozen()) and not args.no_tray:
         # If pystray is imported on a device that can't display it, it explodes. Catch it
         try:
             import pystray
@@ -400,19 +398,28 @@ def main():
 
     if icon:
         exit_code = 1
+        crash: BaseException | None = None
         setup_thread: threading.Thread | None = None
 
         def setup_tray(icon: pystray.Icon) -> None:
-            nonlocal exit_code, setup_thread
+            nonlocal exit_code, crash, setup_thread
             setup_thread = threading.current_thread()
             setup_thread.name = "Main loop"  # the tray needs the main thread
-            exit_code = entry_point(icon)
+            try:
+                exit_code = entry_point(icon)
+            except BaseException as error:  # noqa: BLE001 - raised again below
+                crash = error
+                # Or the icon stays, and the process with it.
+                icon.stop()
 
         icon.run(setup=setup_tray)
         # pystray discards setup's result, and stop can release the tray loop
         # before the setup thread has returned its exit code.
         if setup_thread is not None:
             setup_thread.join(timeout=icon.SETUP_THREAD_TIMEOUT)
+        if crash is not None:
+            # On the main thread, a LedFx for Windows shows a window with it.
+            raise crash
         return exit_code
     else:
         return entry_point()
