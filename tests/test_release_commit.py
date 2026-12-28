@@ -102,6 +102,18 @@ def test_a_candidate_changes_the_version_alone(candidate: Repository) -> None:
     assert candidate.check("v3.0.0rc1") == ""
 
 
+def test_the_branch_may_have_the_version_that_comes_next(
+    repository: Repository,
+) -> None:
+    repository.version("3.0.0-dev0")
+    repository.write("uv.lock", FILES["uv.lock"].replace("{}", "3.0.0.dev0"))
+    repository.commit("go on")
+    repository.push("release/3.0")
+    repository.version("3.0.0rc2")
+    repository.commit("candidate")
+    assert repository.check("v3.0.0rc2") == ""
+
+
 @pytest.mark.parametrize("tag", ["v3.0.0", "v3.0.0-rc.1", "v3.0.0b1", "v3.0.0rc1x"])
 def test_no_other_tag_may_be_beside_main(candidate: Repository, tag: str) -> None:
     candidate.version(tag[1:])
@@ -152,16 +164,46 @@ def test_the_real_files_have_the_version_where_the_check_looks(
         repository.write(path, (ROOT / path).read_text(encoding="utf-8"))
     repository.commit("the real files")
     repository.push("main")
-    old, new = f'"{PROJECT_VERSION}"', '"99.0.0rc1"'
-    for path, before in {
-        "ledfx/consts.py": "PROJECT_VERSION = ",
-        "pyproject.toml": "\nversion = ",
-        "uv.lock": '\nname = "ledfx"\nversion = ',
-    }.items():
+    in_lock = PROJECT_VERSION.replace("-dev", ".dev")  # as uv writes it
+    for path, before, version in (
+        ("ledfx/consts.py", "PROJECT_VERSION = ", PROJECT_VERSION),
+        ("pyproject.toml", "\nversion = ", PROJECT_VERSION),
+        ("uv.lock", '\nname = "ledfx"\nversion = ', in_lock),
+    ):
         content = (ROOT / path).read_text(encoding="utf-8")
-        repository.write(path, content.replace(before + old, before + new))
+        old, new = f'{before}"{version}"', f'{before}"99.0.0rc1"'
+        assert content.count(old) == 1
+        repository.write(path, content.replace(old, new))
     repository.commit("candidate")
     assert repository.check("v99.0.0rc1") == ""
+
+
+@pytest.mark.parametrize(
+    ("version", "in_lock"), [("99.0.0rc1", "99.0.0rc1"), ("99.0.0-dev0", "99.0.0.dev0")]
+)
+def test_it_writes_a_version_into_the_real_files(
+    repository: Repository, version: str, in_lock: str
+) -> None:
+    for path in FILES:
+        repository.write(path, (ROOT / path).read_text(encoding="utf-8"))
+    repository.commit("the real files")
+    subprocess.run(
+        [sys.executable, SCRIPT, "--write", version], cwd=repository.folder, check=True
+    )
+    for path, line in {
+        "ledfx/consts.py": f'\nPROJECT_VERSION = "{version}"  # x-release-please-version\n',
+        "pyproject.toml": f'\nversion = "{version}"\n',
+        "uv.lock": f'\nname = "ledfx"\nversion = "{in_lock}"\n',
+    }.items():
+        assert line in (repository.folder / path).read_text(encoding="utf-8")
+    changed = subprocess.run(
+        ["git", "diff", "--shortstat"],
+        cwd=repository.folder,
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout
+    assert "3 files changed, 3 insertions(+), 3 deletions(-)" in changed
 
 
 @pytest.fixture

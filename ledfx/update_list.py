@@ -37,7 +37,8 @@ _PRIVATE_HALF = re.compile(
     "-----BEGIN PRIVATE KEY-----.+?-----END PRIVATE KEY-----", re.DOTALL
 )
 _NUMBER = "(0|[1-9][0-9]{0,4})"
-_RELEASE = re.compile(rf"{_NUMBER}\.{_NUMBER}\.{_NUMBER}(rc{_NUMBER})?")
+# "-dev0" is what main has between two releases. Test builds make a package with it.
+_RELEASE = re.compile(rf"{_NUMBER}\.{_NUMBER}\.{_NUMBER}(rc{_NUMBER}|-dev0)?")
 _SHA256 = re.compile("[0-9A-Fa-f]{64}")
 
 
@@ -105,7 +106,8 @@ def checked_version(version: str) -> str:
 
 
 def velopack_version(version: str) -> str:
-    """LedFx's version as Velopack writes it: 3.1.0rc1 is 3.1.0-rc.1 there."""
+    """LedFx's version as Velopack writes it: 3.1.0rc1 is 3.1.0-rc.1 there, and
+    3.1.0-dev0 stays as it is."""
     return checked_version(version).replace("rc", "-rc.")
 
 

@@ -813,6 +813,7 @@ NUSPEC = """<?xml version="1.0"?>
     [
         ("99.1.0", "99.1.0", "LedFx-99.1.0-full.nupkg"),
         ("99.1.0rc1", "99.1.0-rc.1", "LedFx-99.1.0rc1-full.nupkg"),
+        ("99.1.0-dev0", "99.1.0-dev0", "LedFx-99.1.0-dev0-full.nupkg"),
     ],
 )
 async def test_velopack_takes_the_package_as_ledfx_gives_it(
