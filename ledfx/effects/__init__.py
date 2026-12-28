@@ -468,8 +468,8 @@ class Effect(BaseRegistry):
         # At 60 and at 120 frames a second a quarter or three quarters of a step are then
         # over after each: a frame a few ms early or late does as many as the others.
         self._steps_due = 0.25
-        # When the frame of the last whole steps was due.
-        self._stepped_at: float | None = None
+        # The number of the beat at the last whole steps.
+        self._stepped_at: int | None = None
         self._last_frame_time = timeit.default_timer()
         self.now = self._last_frame_time
         self.background_mode = "additive"
@@ -674,13 +674,16 @@ class Effect(BaseRegistry):
         at_most is how many steps the time since the last frame counts for at
         most, for an effect whose steps are too dear to make up for all of it."""
         frame_at = None if self._virtual is None else self._virtual.frame_at
-        last, self._stepped_at = self._stepped_at, frame_at
-        passed = self.passed
-        if frame_at is not None and last is not None:
+        # On the beat, where a new block of sound is shown, and not halfway to the next.
+        # A quarter is room for rounding: frames come on beats and halfway between two.
+        beat = None if frame_at is None else int(frame_at * STEPS_A_SECOND + 0.25)
+        last, self._stepped_at = self._stepped_at, beat
+        due = self.passed * STEPS_A_SECOND
+        if beat is not None and last is not None:
             # By the time at which it is drawn, a frame that is a little early or late
             # would now and then do one step less or more than the others.
-            passed = min(frame_at - last, LONGEST_STEP_SECONDS)
-        self._steps_due += min(passed * STEPS_A_SECOND, at_most)
+            due = min(beat - last, LONGEST_STEP_SECONDS * STEPS_A_SECOND)
+        self._steps_due += min(due, at_most)
         whole = int(self._steps_due)
         self._steps_due -= whole
         return whole

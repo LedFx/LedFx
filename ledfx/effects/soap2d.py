@@ -1,4 +1,5 @@
 import logging
+import math
 import timeit
 from typing import Annotated
 
@@ -357,7 +358,10 @@ class Soap2D(Twod, GradientEffect):
         assert self._virtual is not None  # it draws only while it is on a light
         refresh_rate = self._virtual.refresh_rate or USUAL_FRAME_RATE
         steps_on_time = STEPS_A_SECOND / refresh_rate
-        steps = self.whole_steps(at_most=max(1, steps_on_time * STILL_ON_TIME))
+        # Rounded up: at 40 frames a second they are one and two in turns.
+        steps = self.whole_steps(
+            at_most=max(math.ceil(steps_on_time), steps_on_time * STILL_ON_TIME)
+        )
         if steps * self._smear_seconds > MOST_SMEAR_SECONDS:
             steps = max(1, int(MOST_SMEAR_SECONDS / self._smear_seconds))
         smooth = self.smooth ** (steps * USUAL_FRAMES_IN_A_STEP)

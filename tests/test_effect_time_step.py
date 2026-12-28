@@ -206,6 +206,23 @@ def test_a_step_goes_by_when_its_frame_was_due(fps: int) -> None:
     assert steps == pattern * (len(steps) // len(pattern))
 
 
+@pytest.mark.parametrize("begins_at", [0, 1])
+@pytest.mark.parametrize("since_the_start", [0.001, 0.006, 0.0125, 0.2])
+def test_at_120_all_lights_step_on_the_beat(
+    begins_at: int, since_the_start: float
+) -> None:
+    """Whenever they were started: halfway between two beats there is no new sound."""
+    light = MagicMock()
+    effect = MagnitudeAudioEffect(fake_ledfx(), {})
+    effect._virtual = light
+    effect.passed = since_the_start
+    light.frame_at = begins_at / 120
+    effect.whole_steps()
+    for half_beat in range(begins_at + 1, 1000):
+        light.frame_at = half_beat / 120
+        assert effect.whole_steps() == (half_beat % 2 == 0)
+
+
 def test_steps_on_the_screen_go_by_the_time(wait: Callable[[float], None]) -> None:
     core = fake_ledfx()
     core.audio_service = MagicMock()
