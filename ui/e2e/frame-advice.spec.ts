@@ -58,3 +58,31 @@ test('while all is well the numbers show only for whoever asked for them', async
 	await asked.click();
 	await expect(rate).toBeHidden();
 });
+
+test('never says that the light shows more than LedFx sends', async ({ page }) => {
+	const wled = {
+		device_id: 'dev_7h3k9m2qpx',
+		name: null,
+		firmware_version: null,
+		pixel_count: null,
+		signal_percent: 80,
+		rssi_dbm: -50
+	};
+	let measured = { fps: 30, devices: [{ ...wled, sent_fps: 29 as number | null, fps: 40 }] };
+	await measure(page, () => ({ target_fps: 30, ...measured }));
+	await page.goto(`/#/lights/${SHELF}`);
+	const settings = page.getByRole('region', { name: 'Settings' });
+	await settings.getByRole('button', { name: 'Advanced' }).click();
+	const asked = settings.getByRole('switch', { name: 'Show the frame rate' });
+	const rate = page.getByLabel('Frames per second', { exact: true });
+	await asked.click();
+	await expect(rate).toContainText(/The light shows\s*29 a second/);
+	// Not counted yet: then it is at most what LedFx draws.
+	measured = { fps: 28, devices: [{ ...wled, sent_fps: null, fps: 40 }] };
+	await expect(rate).toContainText(/The light shows\s*28 a second/);
+	// Fewer is what the number is for.
+	measured = { fps: 30, devices: [{ ...wled, sent_fps: 30, fps: 25 }] };
+	await expect(rate).toContainText(/The light shows\s*25 a second/);
+	await asked.click();
+	await expect(rate).toBeHidden();
+});
