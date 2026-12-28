@@ -1,9 +1,9 @@
 // What comes or goes by itself moves nothing that somebody may be about to press.
 import type { APIRequestContext, Page } from '@playwright/test';
 import type { components } from '../src/lib/api/generated/v2';
-import { expect, read, test } from './fixtures/ledfx';
+import { expect, PANEL, read, test } from './fixtures/ledfx';
 import { everyPage } from './fixtures/pages';
-import { answerFound, foundEntry, noticesOf } from './fixtures/searches';
+import { answerFound, foundEntry, measureToo, noticesOf } from './fixtures/searches';
 
 type Schemas = components['schemas'];
 
@@ -73,31 +73,49 @@ async function everything(request: APIRequestContext) {
 	] as const;
 }
 
+const PRESSED = ['a', 'button', 'input', '[role=button]', '[role=slider]', '[tabindex="0"]']
+	.flatMap((each) => [`nav ${each}`, `main ${each}`])
+	.join();
+
 /** Keeps where everything is that can be pressed. */
 const keepPlaces = (page: Page) =>
-	page.evaluate(() => {
-		const all = [...document.querySelectorAll('nav, main')].flatMap((part) => [
-			...part.querySelectorAll('a, button, input, [role=button], [role=slider], [tabindex="0"]')
-		]);
-		const places = all
-			.filter((each) => each.checkVisibility({ visibilityProperty: true }))
-			.map((each) => [each, each.getBoundingClientRect()] as const);
-		Object.assign(window, { places });
-	});
+	page.evaluate((selector) => {
+		const nameOf = (each: HTMLElement) =>
+			(each.getAttribute('aria-label') || each.innerText || each.id).trim();
+		const all = () =>
+			[...document.querySelectorAll<HTMLElement>(selector)].filter((each) =>
+				each.checkVisibility({ visibilityProperty: true })
+			);
+		const places = all().map((each) => [each, nameOf(each), each.getBoundingClientRect()] as const);
+		Object.assign(window, { places, nameOf, all });
+	}, PRESSED);
 
-/** What is no longer there, and by how many pixels to the right and down it moved. */
-const moved = (page: Page) =>
-	page.evaluate(async () => {
+/**
+ * What is no longer there, and by how many pixels to the right and down it moved. What holds on to the
+ * bottom goes down when the screen is so much higher.
+ */
+const moved = (page: Page, higher = 0) =>
+	page.evaluate(async (higher) => {
 		for (let i = 0; i < 2; i++) await new Promise(requestAnimationFrame);
-		const { places } = window as unknown as { places: [HTMLElement, DOMRect][] };
-		return places.flatMap(([each, was]) => {
-			if (!each.checkVisibility({ visibilityProperty: true })) return [];
-			const now = each.getBoundingClientRect();
-			const by = [now.x - was.x, now.y - was.y].map(Math.round);
-			const name = each.getAttribute('aria-label') || each.innerText || each.id;
-			return by.some(Boolean) ? [`${name.trim().slice(0, 40)}: ${by}`] : [];
+		const { places, nameOf, all } = window as unknown as {
+			places: [HTMLElement, string, DOMRect][];
+			nameOf: (each: HTMLElement) => string;
+			all: () => HTMLElement[];
+		};
+		const here = all();
+		const old = new Set(places.map(([each]) => each));
+		return places.flatMap(([each, name, was]) => {
+			// Another one can have taken its place, with the same name.
+			const same = here.filter((other) => !old.has(other) && nameOf(other) === name);
+			const now = here.includes(each) ? each : same.length === 1 ? same[0] : undefined;
+			if (!now) return [];
+			const { x, y } = now.getBoundingClientRect();
+			const by = [x - was.x, y - was.y].map(Math.round);
+			return by.some(Boolean) && !(higher && by[0] === 0 && by[1] === higher)
+				? [`${name.slice(0, 40)}: ${by}`]
+				: [];
 		});
-	});
+	}, higher);
 
 for (const width of [1280, 390, 320]) {
 	test(`nothing moves by itself on a page of ${width} pixels`, async ({ page, request }) => {
@@ -118,9 +136,11 @@ for (const width of [1280, 390, 320]) {
 		}
 		const tell = await noticesOf(page);
 		const find = await answerFound(page, {});
+		measureToo(page, () => (isBusy ? { fps: 22, render_ms_average: 40 } : {}));
 		/** LedFx says that all of it changed, and the page has read it. */
 		const turn = async (busy: boolean) => {
-			const paths = ['found-devices', ...news.map(([path]) => path)];
+			// It shows some of them only once it has read these two as well.
+			const paths = ['found-devices', 'virtuals', 'playlists', ...news.map(([path]) => path)];
 			const reads = paths.map((path) =>
 				page.waitForResponse((response) => response.url().endsWith(`/api/v2/${path}`))
 			);
@@ -143,6 +163,11 @@ for (const width of [1280, 390, 320]) {
 			await expect(page.getByRole('main')).not.toContainText('Loading…');
 			await keepPlaces(page);
 			await turn(true);
+			if (address === `/#/lights/${PANEL}`) {
+				// The numbers have to say it for some seconds.
+				const slow = page.getByText('too slow for this effect');
+				await expect(slow).toBeVisible({ timeout: 15_000 });
+			}
 			expect.soft(await moved(page), `${address}, once it comes`).toEqual([]);
 
 			// Now it is in its place, which it keeps when it goes.
@@ -152,6 +177,10 @@ for (const width of [1280, 390, 320]) {
 			await keepPlaces(page);
 			await turn(false);
 			expect.soft(await moved(page), `${address}, once it goes`).toEqual([]);
+			// As when a phone hides the bar with the address.
+			await page.setViewportSize({ width, height: 860 });
+			expect.soft(await moved(page, 60), `${address}, on a higher screen`).toEqual([]);
+			await page.setViewportSize({ width, height: 800 });
 		}
 		await pages.clear();
 	});
