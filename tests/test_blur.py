@@ -37,7 +37,22 @@ def test_many_leds_are_blurred_as_by_numpy(leds: int, sigma: float) -> None:
     # As they are, and turned round, as a light that is flipped has them.
     for pixels in (before.copy(), before[::-1].copy()[::-1]):
         blur(pixels, kernel)
-        np.testing.assert_allclose(pixels, convolved(before, kernel), atol=1e-10)
+        np.testing.assert_allclose(pixels, convolved(before, kernel), atol=0.0005)
+
+
+@pytest.mark.usefixtures("with_matrices")
+@pytest.mark.parametrize("dtype", [np.float32, np.float64])
+@pytest.mark.parametrize("sigma", [1.5, 2.0, 3.0, 5.0, 10.0])
+def test_an_even_area_keeps_its_color(sigma: float, dtype: type[np.floating]) -> None:
+    """Devices cut colors to whole numbers: 199.99999999999997 is sent as 199."""
+    kernel = _gaussian_kernel1d(sigma, 0, FEW_LEDS)
+    side = len(kernel) // 2  # the light is dark beyond its ends
+    for red in range(0, 256, 3):
+        color = np.arange(red, red + 3) % 256
+        pixels = np.tile(color, (FEW_LEDS, 1)).astype(dtype)
+        blur(pixels, kernel)
+        middle = pixels[side:-side]
+        assert (middle.astype(int) == color).all()
 
 
 @pytest.mark.parametrize("sigma", BLURS)

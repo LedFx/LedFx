@@ -16,6 +16,11 @@ MOST_MULTIPLICATIONS = 100_000
 # A row of a product is this many LEDs.
 LEDS_A_ROW = 16
 
+# Devices cut a color to whole numbers, and the rounding in the sums could make 200 into
+# 199.99999999999997, which is sent as 199. So the weights add up to this. It is more
+# than the rounding takes away, and raises no color by more than 0.0005.
+SUM_OF_WEIGHTS = 1 + 2**-19
+
 # On ARM, products of matrices were faster than np.convolve on one computer, and took up
 # to twice as long on another with the same processor. The cause isn't known. With
 # OpenBLAS's code for older ARM processors they were slower too, for a small blur.
@@ -28,7 +33,7 @@ NARROW = 11
 
 def blur(pixels: NDArray[np.floating], kernel: NDArray[np.float64]) -> None:
     """Change each color to np.convolve(color, kernel, mode="same"). For many LEDs
-    the last digits can differ, as the same products are added up in another order.
+    a color can differ by up to 0.0005 (SUM_OF_WEIGHTS).
     The kernel is of an odd length, and not longer than pixels."""
     many = len(pixels) >= FEW_LEDS and len(kernel) > NARROW
     if not (many and MATRICES_ARE_FASTER):
@@ -57,7 +62,7 @@ def blur(pixels: NDArray[np.floating], kernel: NDArray[np.float64]) -> None:
 @lru_cache(maxsize=64)
 def _matrix_of(kernel: bytes) -> NDArray[np.float64]:
     """What a row and the LEDs on both sides of it are multiplied with."""
-    weights = np.frombuffer(kernel)[::-1]
+    weights = np.frombuffer(kernel)[::-1] * SUM_OF_WEIGHTS
     matrix = np.zeros((LEDS_A_ROW + len(weights) - 1, LEDS_A_ROW))
     for led in range(LEDS_A_ROW):
         matrix[led : led + len(weights), led] = weights
