@@ -101,8 +101,9 @@ This is for macOS 14 or newer.
     `osx-arm64.tar.gz` for a Mac with Apple silicon, or in `osx-intel.tar.gz` for one with an
     Intel processor.
 2.  Open the file to unpack it, and move the app into your **Applications** folder.
-3.  Open the app. Apple hasn't checked it, so macOS may refuse at first. Then open **System
-    Settings > Privacy & Security**, and press **Open Anyway** beside its name.
+3.  Open the app. It isn't signed by Apple yet, so macOS refuses at first, and says that Apple could not
+    verify it. Press **Done**, not **Move to Bin** (or **Trash**). Then open **System Settings > Privacy &
+    Security**, scroll down, press **Open Anyway** beside LedFx, and confirm.
 4.  From macOS 15 on, macOS asks whether LedFx may find devices on your local network: allow it, or
     your lights get nothing. It also asks [for the sound](settings/directing_audio.md#macos).
 5.  Open <http://localhost:8888> in your browser.
