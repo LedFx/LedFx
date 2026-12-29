@@ -3,6 +3,7 @@ import { v2 } from '../http';
 import {
 	addPicture,
 	getPictures,
+	isAt,
 	isCover,
 	namesakeOf,
 	nameOfPicture,
@@ -17,7 +18,8 @@ const asset = (path: string, source = 'user') => ({
 	name: `The ${path}`,
 	source,
 	animated: false,
-	modified_at: '2026-12-22T10:00:00Z'
+	modified_at: '2026-12-22T10:00:00Z',
+	replaces: source === 'user' ? [] : ['builtin://old.gif']
 });
 /** The forms that were sent. */
 const sent = () =>
@@ -43,6 +45,18 @@ test('the list says which are your own, under the names that LedFx gives', async
 		['Cat.gif', 'The Cat.gif', true],
 		['builtin://skull.gif', 'The skull.gif', false]
 	]);
+});
+
+test('a setting with the name of an older picture shows the one in its place', async () => {
+	const pictures = await getPictures();
+	const at = (path: string) => pictures.find((each) => isAt(path, each))?.name;
+	expect(at('builtin://old.gif')).toBe('The skull.gif');
+	expect(at('builtin://skull.gif')).toBe('The skull.gif');
+	expect(at('./ledfx_assets/gifs/old.gif')).toBe('The skull.gif');
+	expect(at('/usr/lib/ledfx_assets/gifs/old.gif')).toBe('The skull.gif');
+	expect(at('C:\\LedFx\\ledfx_assets\\gifs\\old.gif')).toBe('The skull.gif');
+	expect(at('old.gif')).toBeUndefined();
+	expect(at('photos/ledfx_assets/gifs/old.gif')).toBeUndefined();
 });
 
 test('a new picture is sent under its own name, and LedFx says what it became', async () => {

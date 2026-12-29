@@ -101,7 +101,7 @@ test('a light that shows the cover says so, and shows it in its settings', async
 	const artwork = { src, hash: 'a1', gradients: {} };
 	await play(page, () => ({ track: {}, artwork }));
 	const image = await (
-		await request.get('/api/v2/images/thumbnail?src=builtin://skull.gif')
+		await request.get('/api/v2/images/thumbnail?src=builtin://flame.webp')
 	).body();
 	await page.route(/thumbnail\?.*now_playing/, (route) =>
 		route.fulfill({ body: image, contentType: 'image/webp' })

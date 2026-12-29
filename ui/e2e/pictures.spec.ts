@@ -14,13 +14,13 @@ test('choose a picture for an effect, add your own, and remove it', async ({ pag
 	await field.click();
 	const dialog = page.getByRole('dialog', { name: 'Choose a picture' });
 	const theirs = dialog.getByRole('region', { name: 'From LedFx' });
-	await theirs.getByRole('button', { name: 'Burning skull' }).click();
-	await expect.poll(source).toBe('builtin://skull.gif');
-	await expect(theirs.getByRole('button', { name: 'Burning skull' })).toHaveAttribute(
+	await theirs.getByRole('button', { name: 'Flame' }).click();
+	await expect.poll(source).toBe('builtin://flame.webp');
+	await expect(theirs.getByRole('button', { name: 'Flame' })).toHaveAttribute(
 		'aria-pressed',
 		'true'
 	);
-	const thumbnail = theirs.getByRole('button', { name: 'Burning skull' }).locator('img');
+	const thumbnail = theirs.getByRole('button', { name: 'Flame' }).locator('img');
 	await expect
 		.poll(() => thumbnail.evaluate((img: HTMLImageElement) => img.naturalWidth))
 		.toBeGreaterThan(0);
@@ -91,17 +91,32 @@ test('a picture from the web stays until another is chosen, and none can be type
 	await expect(field).toContainText('From the web');
 	await field.click();
 	const dialog = page.getByRole('dialog', { name: 'Choose a picture' });
-	await expect(dialog.getByRole('button', { name: 'Burning skull' })).toBeVisible();
+	await expect(dialog.getByRole('button', { name: 'Flame' })).toBeVisible();
 	await expect(dialog.getByRole('textbox')).toHaveCount(0);
 	await page.keyboard.press('Escape');
 	await expect(dialog).toBeHidden();
 	expect(await source()).toBe(address);
 
 	await field.click();
-	await dialog.getByRole('button', { name: 'Burning skull' }).click();
-	await expect.poll(source).toBe('builtin://skull.gif');
+	await dialog.getByRole('button', { name: 'Flame' }).click();
+	await expect.poll(source).toBe('builtin://flame.webp');
 	await page.keyboard.press('Escape');
 	await expect(field).not.toContainText('From the web');
+	await request.put(effect, { data: { type: before.type, config: before.config } });
+});
+
+test('a picture that LedFx had before shows as the one in its place', async ({ page, request }) => {
+	const effect = `/api/v2/virtuals/${PANEL}/effect`;
+	const before = await read(request, effect);
+	const config = { image_location: 'builtin://moonman.gif' };
+	await request.put(effect, { data: { type: 'keybeat2d', config } });
+	await page.goto(`/#/lights/${PANEL}`);
+	const field = page.getByRole('button', { name: /^Picture/ });
+	await expect(field).toContainText('Rising moon');
+	await field.click();
+	const dialog = page.getByRole('dialog', { name: 'Choose a picture' });
+	const moon = dialog.getByRole('button', { name: 'Rising moon' });
+	await expect(moon).toHaveAttribute('aria-pressed', 'true');
 	await request.put(effect, { data: { type: before.type, config: before.config } });
 });
 
