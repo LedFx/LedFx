@@ -973,7 +973,7 @@ class LedFxCore:
         closing_integrations: asyncio.Task[None] | None = None
         try:
             try:
-                _LOGGER.info(self.EXIT_CODES.get(exit_code, "Unknown exit code."))
+                _LOGGER.info("%s", self.EXIT_CODES.get(exit_code, "Unknown exit code."))
                 self.preview_sampler.close()
                 # Before the lights go dark: its next scene would be refused.
                 await self._stop_playlist()

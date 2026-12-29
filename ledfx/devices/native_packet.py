@@ -82,7 +82,7 @@ class PeerReports(Protocol):
     """Where a ConnectionlessOutput reports whether its peer takes frames:
     the device's OutputSupervisor."""
 
-    def report_unreachable(self, reason: str) -> None: ...
+    def report_unreachable(self, reason: str | Exception) -> None: ...
 
     def report_reachable(self) -> None: ...
 
@@ -165,7 +165,7 @@ class ConnectionlessOutput(Generic[NativeSenderT]):
                 self._every_send_failing_since = failed_at
             if not self.failing:
                 self.failing = True
-                self._peer_reports.report_unreachable(str(error))
+                self._peer_reports.report_unreachable(error)
             failing_for = failed_at - self._every_send_failing_since
             if failing_for >= self._failing_before_lost:
                 raise OutputLost(

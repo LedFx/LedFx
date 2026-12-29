@@ -1808,7 +1808,7 @@ def log_packages():
     _LOGGER.debug("Packages")
     named = [dist for dist in metadata.distributions() if _package_name(dist)]
     for dist in sorted(named, key=lambda dist: dist.name):
-        _LOGGER.debug("Package %s has version %s", dist.name, dist.version)
+        _LOGGER.debug("%s : %s", dist.name, dist.version)
 
 
 # pre stuff this to prevent per frame

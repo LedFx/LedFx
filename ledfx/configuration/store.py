@@ -366,7 +366,7 @@ class ConfigStore:
     def _save_nothing(self, error: str, told: Message) -> None:
         """From now on, changes are kept in memory only."""
         self.error, self.told = error, told
-        _LOGGER.error(error)
+        _LOGGER.error("%s", error)
 
     def _enter_safe_mode(self, reason: str | None, message: str, told: Message) -> None:
         if reason is not None:

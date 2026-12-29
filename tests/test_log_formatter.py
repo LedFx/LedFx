@@ -17,7 +17,7 @@ _LOGGER = logging.getLogger("ledfx.test_log_format")
 
 # Where a record starts, in the file and on the console. The lines after it,
 # up to the next record, are its own: those of a traceback.
-_RECORD_START = re.compile(r"\d{4}-\d\d-\d\d \d\d:\d\d:\d\d\.\d{3} |\[[A-Z]+ *\] ")
+_RECORD_START = re.compile(r"\d{4}-\d\d-\d\d \d\d:\d\d:\d\d,\d{3} |\[[A-Z]+ *\] ")
 
 
 class Log(NamedTuple):

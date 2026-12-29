@@ -132,7 +132,7 @@ class VirtualPresetsEndpoint(RestEndpoint):
         except Conflict as err:
             # v1-compat: the refusal text v1 has always answered with.
             error_message = f"Unable to set effect on virtual {virtual_id}: {err}"
-            _LOGGER.warning(error_message)
+            _LOGGER.warning("%s", error_message)
             return await self.invalid_request(error_message)
 
         effect = virtual.active_effect

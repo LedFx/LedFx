@@ -38,7 +38,8 @@ except ImportError:
 import ledfx.configuration.paths as config_helpers
 from ledfx.consts import PROJECT_VERSION
 from ledfx.core import LedFxCore
-from ledfx.log_formatter import FileLogFormatter, LogFormatter
+from ledfx.log_formatter import LogFormatter
+from ledfx.log_records import RecordHandler
 from ledfx.power import UPDATE_EXIT_CODE
 from ledfx.self_update import hand_over
 from ledfx.utils import (
@@ -96,6 +97,7 @@ def setup_logging(loglevel, config_dir):
     console_logformat = "[%(levelname)-8s] %(name)-30s : %(message)s"
 
     file_loglevel = loglevel or logging.INFO
+    file_logformat = "%(asctime)-8s %(name)-30s %(levelname)-8s %(message)s"
 
     root_logger = logging.getLogger()
 
@@ -113,7 +115,11 @@ def setup_logging(loglevel, config_dir):
             raise
         sys.exit(_whose_folder(os.path.abspath(config_dir)))
     file_handler.setLevel(file_loglevel)  # set loglevel
-    file_handler.setFormatter(FileLogFormatter())
+    file_formatter = LogFormatter(file_logformat)
+    file_handler.setFormatter(file_formatter)
+
+    record_handler = RecordHandler(config_helpers.get_log_file_location(config_dir))
+    record_handler.setLevel(file_loglevel)
 
     console_handler = logging.StreamHandler()
     console_handler.setLevel(console_loglevel)  # set loglevel
@@ -126,6 +132,7 @@ def setup_logging(loglevel, config_dir):
     root_logger.setLevel(logging.DEBUG)
     root_logger.addHandler(console_handler)
     root_logger.addHandler(file_handler)
+    root_logger.addHandler(record_handler)
     threading.excepthook = log_the_end_of_a_thread
     sys.excepthook = log_the_end_of_the_main_thread
 
@@ -399,7 +406,7 @@ def main():
             import pystray
         except Exception as Error:  # noqa: BLE001
             msg = f"Unable to create tray icon. Error: {Error}. Try launching LedFx via --no-tray option."
-            _LOGGER.critical(msg)
+            _LOGGER.critical("%s", msg)
             # Exit with code 3 to indicate that there was an error creating the tray icon.
             sys.exit(3)
 

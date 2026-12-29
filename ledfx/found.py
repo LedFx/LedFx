@@ -848,7 +848,7 @@ class FoundList:
     def _log_once(self, message: str) -> None:
         if message not in self._logged:
             self._logged.add(message)
-            _LOGGER.warning(message)
+            _LOGGER.warning("%s", message)
 
 
 def _key_of(type_id: str, id: str) -> str:

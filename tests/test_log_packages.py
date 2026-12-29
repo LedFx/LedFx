@@ -23,5 +23,5 @@ def test_a_package_that_pip_left_half_removed_is_left_out(
 
     log_packages()
 
-    assert "Package whole has version 1.2" in caplog.messages
+    assert "whole : 1.2" in caplog.messages
     assert not any("None" in message for message in caplog.messages)

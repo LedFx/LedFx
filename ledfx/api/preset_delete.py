@@ -29,7 +29,7 @@ class PresetDeleteEndpoint(RestEndpoint):
             self._ledfx.effects.get_class(effect_id)
         except KeyError:
             error_message = f"Effect {effect_id} does not exist"
-            _LOGGER.warning(error_message)
+            _LOGGER.warning("%s", error_message)
             return await self.invalid_request(error_message)
 
         # Check if effect has any user presets

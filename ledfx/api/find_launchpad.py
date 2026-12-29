@@ -26,7 +26,7 @@ class FindLaunchpadDevicesEndpoint(RestEndpoint):
             found = await asyncio.to_thread(find_launchpad)
         except Exception as msg:  # noqa: BLE001
             error_message = f"Error checking for launchpad: {msg}"
-            _LOGGER.warning(error_message)
+            _LOGGER.warning("%s", error_message)
             return await self.internal_error(error_message, "error")
 
         if found is None:
