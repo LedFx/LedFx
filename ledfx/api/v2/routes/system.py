@@ -22,9 +22,11 @@ from ledfx.api.v2.models.system import (
     Notification,
     SerialPort,
     StopRequest,
+    SupportPackage,
     SystemInfo,
     SystemUpdate,
 )
+from ledfx.api.v2.support_package import support_package
 from ledfx.client_log import RateLimited
 from ledfx.crash_reports import example_report
 from ledfx.devices import serial_ports
@@ -158,6 +160,25 @@ async def get_crash_report_example() -> CrashReport:
     did not happen, and LedFx does not send it.
     """
     return CrashReport.model_validate(await asyncio.to_thread(example_report))
+
+
+@router.get("/system/support-package", keep=False)
+async def get_support_package(ledfx: LedFxDep, jobs: JobsDep) -> SupportPackage:
+    """Make the file that people add to a report about a problem.
+
+    It has the log, the settings, the state of the lights and the version. Passwords
+    and keys are left out. Names, ids and addresses are replaced, the same one by the
+    same word everywhere, such as [Light 1]. No program finds everything: show the
+    texts in files before somebody saves the zip, and say that everybody can read what
+    is posted.
+
+    LedFx sends it nowhere and keeps no copy, and the zip holds exactly the texts in
+    files. It can take some seconds. While one is being made, another request gets the
+    same one. It also works in safe mode.
+    """
+    package = await support_package(ledfx, jobs)
+    # In a thread: it can be some megabytes.
+    return await asyncio.to_thread(SupportPackage.of, package)
 
 
 @router.post("/system/shutdown", status=202)

@@ -41,4 +41,5 @@ translations
 releasing_a_patch
 release_automation
 crash_reports
+support_package
 ```

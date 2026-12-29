@@ -1,5 +1,6 @@
 """System models: LedFx as a program, its clients and its computer."""
 
+import base64
 import datetime
 import os
 from datetime import UTC
@@ -21,6 +22,7 @@ from ledfx.power import MAX_STOP_DELAY_S
 from ledfx.self_update import LastInstall as KnownLastInstall
 from ledfx.sendspin import SENDSPIN_AVAILABLE
 from ledfx.silence_scene import SilenceSceneState
+from ledfx.support_package import SupportPackage as MadeSupportPackage
 from ledfx.updates import KnownUpdate, UpdateStatus, is_release
 from ledfx.utils import currently_frozen, runs_in_container
 
@@ -385,6 +387,47 @@ class CrashReport(BaseModel):
     """A crash report, in Sentry's format."""
 
     model_config = ConfigDict(extra="allow", frozen=True)
+
+
+class SupportPackageFile(BaseModel):
+    """One of the files in a support package."""
+
+    model_config = _CLOSED
+
+    name: Annotated[str, Field(description="Such as ledfx.log")]
+    text: Annotated[str, Field(description="All that is in it")]
+
+
+class SupportPackage(BaseModel):
+    """What others need to help with a problem, as one file to save."""
+
+    model_config = _CLOSED
+
+    file_name: Annotated[
+        str,
+        Field(description="What to save it as, such as ledfx-support-2026-12-29.zip"),
+    ]
+    files: Annotated[
+        list[SupportPackageFile],
+        Field(
+            description="What is in the zip, in the order to show it. A later LedFx can "
+            "add a file"
+        ),
+    ]
+    zip_base64: Annotated[
+        str, Field(description="The zip with exactly these files, in base64")
+    ]
+
+    @classmethod
+    def of(cls, package: MadeSupportPackage) -> Self:
+        return cls(
+            file_name=package.file_name,
+            files=[
+                SupportPackageFile(name=file.name, text=file.text)
+                for file in package.files
+            ],
+            zip_base64=base64.b64encode(package.zipped).decode(),
+        )
 
 
 class StopRequest(BaseModel):

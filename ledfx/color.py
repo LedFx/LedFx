@@ -340,7 +340,7 @@ def parse_gradient(gradient: str):
         except Exception:  # noqa: BLE001, S112
             continue
     refusal = not_a_gradient(gradient)
-    _LOGGER.warning(str(refusal))
+    _LOGGER.warning("%s", refusal)
     raise refusal
 
 

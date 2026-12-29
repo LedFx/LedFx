@@ -33,6 +33,7 @@ from ledfx.consts import PROJECT_VERSION
 from ledfx.errors import Conflict, NotReady
 from ledfx.fsutil import write_atomically
 from ledfx.installation import installation_kind
+from ledfx.log_records import VersionText
 from ledfx.loop_thread import call_on_loop, on_a_daemon_thread
 from ledfx.messages import Message, Sentence
 from ledfx.power import RESTART_EXIT_CODE, UPDATE_EXIT_CODE, stop_later
@@ -173,7 +174,7 @@ async def install_update(
         )
     finally:
         given_up.set()
-    _LOGGER.warning("LedFx ends for the update to %s.", package.version)
+    _LOGGER.warning("LedFx ends for the update to %s.", VersionText(package.version))
     ledfx.ready_update = ready
     stop_later(ledfx, UPDATE_EXIT_CODE, SECONDS_TO_THE_END)
     return ready.started
@@ -375,7 +376,9 @@ def _make_ready(
             raise
         if no_space is not None:
             raise no_space from error
-        _LOGGER.exception("The update to %s couldn't be started", package.version)
+        _LOGGER.exception(
+            "The update to %s couldn't be started", VersionText(package.version)
+        )
         raise NotReady(_NOT_STARTED(version=package.version)) from error
     finally:
         shutil.rmtree(downloaded.parent, ignore_errors=True)
@@ -485,7 +488,9 @@ def last_install(config_dir: str) -> LastInstall | None:
                 "%s The updater's own log says more: %s", failure, _log_of_velopack()
             )
         else:
-            _LOGGER.info("LedFx is %s now, after an update.", install.to_version)
+            _LOGGER.info(
+                "LedFx is %s now, after an update.", VersionText(install.to_version)
+            )
     return LastInstall(install, failure, is_news)
 
 

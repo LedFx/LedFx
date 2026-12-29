@@ -271,6 +271,8 @@ class BoundRoute:
         response = web.Response(
             status=self.spec.status, body=body, content_type="application/json"
         )
+        if not self.spec.keep:
+            response.headers[hdrs.CACHE_CONTROL] = "no-store"
         item_id = getattr(result, "id", None)
         if self.below_collection is not None and item_id is not None:
             segments = request.rel_url.raw_path.rstrip("/").split("/")

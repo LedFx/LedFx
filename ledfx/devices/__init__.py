@@ -1043,7 +1043,7 @@ class Device(BaseRegistry, Generic[OutputT]):
         except FrameDropped:
             return False
         except OutputLost as error:
-            self._supervisor.report_lost(output, str(error), told=error.told)
+            self._supervisor.report_lost(output, error, told=error.told)
         return True
 
     async def wait_until_output_settles(self, timeout: float) -> bool:
@@ -3029,7 +3029,7 @@ class DeviceManager(RegistryLoader[Device]):
                     f"Ignoring multicast: sends to universes {sorted(shared)} with "
                     f"existing device {existing_device.name}"
                 )
-                _LOGGER.info(msg)
+                _LOGGER.info("%s", msg)
                 raise AddressInUse(
                     Message(
                         "e131_universes_in_use",
@@ -3082,7 +3082,7 @@ class DeviceManager(RegistryLoader[Device]):
 
         # No test explicitly approved coexistence - reject by default
         msg = f"Ignoring {new_config.get('ip_address', 'unknown')}: Shares IP with existing device {pre_device.name} and no coexistence rule matched"
-        _LOGGER.info(msg)
+        _LOGGER.info("%s", msg)
         raise AddressInUse(
             Message(
                 "device_address_taken",
@@ -3101,7 +3101,7 @@ class DeviceManager(RegistryLoader[Device]):
         """
         if new_type == "wled" and pre_device.type == "wled":
             msg = f"Ignoring {new_config['ip_address']}: WLED device already exists as {pre_device.name}"
-            _LOGGER.info(msg)
+            _LOGGER.info("%s", msg)
             raise AddressInUse(
                 Message(
                     "wled_added_already",
@@ -3125,7 +3125,7 @@ class DeviceManager(RegistryLoader[Device]):
             if new_config["universe"] == pre_device.config.universe:
                 target = new_config.get("ip_address") or "multicast"
                 msg = f"Ignoring {target}: Shares IP and port {new_config.get('port', DEFAULT_PORT)} and starting universe with existing device {pre_device.name}"
-                _LOGGER.info(msg)
+                _LOGGER.info("%s", msg)
                 raise AddressInUse(
                     Message(
                         "device_universe_taken",
@@ -3146,7 +3146,7 @@ class DeviceManager(RegistryLoader[Device]):
         if new_type == "openrgb" and pre_device.type == "openrgb":
             if new_config["openrgb_id"] == pre_device.config.openrgb_id:
                 msg = f"Ignoring {new_config['ip_address']}: Shares IP and OpenRGB ID with existing device {pre_device.name}"
-                _LOGGER.info(msg)
+                _LOGGER.info("%s", msg)
                 raise AddressInUse(
                     Message(
                         "openrgb_device_added_already",
@@ -3171,7 +3171,7 @@ class DeviceManager(RegistryLoader[Device]):
                 and new_config["starting_addr"] == pre_device.config.starting_addr
             ):
                 msg = f"Ignoring {new_config['ip_address']}: Shares IP, Port, Path and starting address with existing device {pre_device.name}"
-                _LOGGER.info(msg)
+                _LOGGER.info("%s", msg)
                 raise AddressInUse(
                     Message(
                         "osc_destination_taken",
@@ -3196,7 +3196,7 @@ class DeviceManager(RegistryLoader[Device]):
                 == pre_device.config.destination_id
             ):
                 msg = f"Ignoring {new_config['ip_address']}: Shares IP, port {new_config['port']} and destination_id with existing device {pre_device.name}"
-                _LOGGER.info(msg)
+                _LOGGER.info("%s", msg)
                 raise AddressInUse(
                     Message(
                         "ddp_destination_taken",
@@ -3217,7 +3217,7 @@ class DeviceManager(RegistryLoader[Device]):
         if new_type == "hue" and pre_device.type == "hue":
             if new_config["group_name"] == pre_device.config.group_name:
                 msg = f"Ignoring {new_config['ip_address']}: Shares IP and group_name with existing device {pre_device.name}"
-                _LOGGER.info(msg)
+                _LOGGER.info("%s", msg)
                 raise AddressInUse(
                     Message(
                         "hue_area_added_already",
@@ -3250,7 +3250,7 @@ class DeviceManager(RegistryLoader[Device]):
         if new_port is not None and pre_port is not None:
             if new_port == pre_port:
                 msg = f"Ignoring {new_config['ip_address']}: Shares IP and port with existing device {pre_device.name}"
-                _LOGGER.info(msg)
+                _LOGGER.info("%s", msg)
                 raise AddressInUse(
                     Message(
                         "device_port_taken",

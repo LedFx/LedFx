@@ -14,6 +14,7 @@ from packaging.version import Version
 
 from ledfx.consts import PROJECT_VERSION
 from ledfx.errors import Conflict, NotReady
+from ledfx.log_records import VersionText
 from ledfx.messages import Message, Sentence
 from ledfx.update_list import (
     MAX_LIST_BYTES,
@@ -66,10 +67,10 @@ def signed_package(version: str) -> SignedPackage:
             answer, source.keys, wanted=version, running=PROJECT_VERSION
         )
     except UpdateRefused as error:
-        _LOGGER.warning("Refused the update to %r: %s", version, error)
+        _LOGGER.warning("Refused the update to %r: %s", VersionText(version), error)
         raise NotReady(NOT_ACCEPTED(version=version)) from error
     except (ImportError, UnsupportedAlgorithm) as error:
-        _LOGGER.warning("Can't check the update to %r: %s", version, error)
+        _LOGGER.warning("Can't check the update to %r: %s", VersionText(version), error)
         raise Conflict(
             Message(
                 "update_check_missing",
@@ -78,7 +79,9 @@ def signed_package(version: str) -> SignedPackage:
             )
         ) from error
     except (OSError, HTTPException, ValueError) as error:
-        _LOGGER.warning("No signed list of %r: %s", version, error_for_log(error))
+        _LOGGER.warning(
+            "No signed list of %r: %s", VersionText(version), error_for_log(error)
+        )
         raise NotReady(NOT_DOWNLOADED(version=version)) from error
 
 

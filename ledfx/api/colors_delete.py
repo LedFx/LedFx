@@ -31,12 +31,12 @@ class ColorDeleteEndpoint(RestEndpoint):
                 entries.delete_by_name(color_id)
             except Conflict as err:
                 error_message = f"Failed to delete {entries.kind} {color_id}: {err}"
-                _LOGGER.warning(error_message)
+                _LOGGER.warning("%s", error_message)
                 return await self.invalid_request(error_message)
             return await self.request_success(
                 "success", f"Deleted {entries.kind} {color_id}"
             )
 
         error_message = f"Color or gradient {color_id} not found"
-        _LOGGER.warning(error_message)
+        _LOGGER.warning("%s", error_message)
         return await self.invalid_request(error_message)

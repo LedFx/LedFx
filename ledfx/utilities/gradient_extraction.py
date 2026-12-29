@@ -823,7 +823,7 @@ def extract_gradient_metadata(
         return _extract_gradient_metadata_from_image(image_source, start_time)
     else:
         error_msg = f"Invalid image_source type: {type(image_source)}. Expected str (path), BytesIO or PIL Image."
-        _LOGGER.warning(error_msg)
+        _LOGGER.warning("%s", error_msg)
         return _gradient_fallback_metadata(None, start_time)
 
 

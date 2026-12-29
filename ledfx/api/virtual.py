@@ -121,7 +121,7 @@ class VirtualEndpoint(RestEndpoint):
             error_message = (
                 f"Unable to set virtual {virtual.id} status: {err.__cause__ or err}"
             )
-            _LOGGER.warning(error_message)
+            _LOGGER.warning("%s", error_message)
             return await self.invalid_request(error_message)
 
         response = {"status": "success", "active": virtual.active}
@@ -158,7 +158,7 @@ class VirtualEndpoint(RestEndpoint):
             error_message = (
                 f"Unable to set virtual segments {virtual_segments}: {detail}"
             )
-            _LOGGER.warning(error_message)
+            _LOGGER.warning("%s", error_message)
             return await self.invalid_request(error_message)
 
         response = {"status": "success", "segments": virtual.segments}

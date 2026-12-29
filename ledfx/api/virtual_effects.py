@@ -152,7 +152,7 @@ class EffectsEndpoint(RestEndpoint):
             error_message = (
                 f"Unable to set effect: Virtual {virtual_id} being streamed to"
             )
-            _LOGGER.warning(error_message)
+            _LOGGER.warning("%s", error_message)
             return await self.invalid_request(error_message, "error", resp_code=409)
 
         # The same type updates the running effect; another type replaces it.
@@ -207,7 +207,7 @@ class EffectsEndpoint(RestEndpoint):
             return await self.validation_error(err)
         except (Invalid, Conflict) as err:
             error_message = f"Unable to set effect: {err}"
-            _LOGGER.warning(error_message)
+            _LOGGER.warning("%s", error_message)
             return await self.invalid_request(error_message, "warning")
 
         effect = virtual.active_effect
@@ -279,11 +279,11 @@ class EffectsEndpoint(RestEndpoint):
             return await self.validation_error(err)
         except EffectRejected as err:
             error_message = f"Unable to set effect {err.effect} on {virtual_id}: {err}"
-            _LOGGER.warning(error_message)
+            _LOGGER.warning("%s", error_message)
             return await self.invalid_request(error_message)
         except Conflict as err:
             error_message = f"Unable to set effect: {err}"
-            _LOGGER.warning(error_message)
+            _LOGGER.warning("%s", error_message)
             return await self.invalid_request(error_message, "error", resp_code=409)
 
         effect = virtual.active_effect

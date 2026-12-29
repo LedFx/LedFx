@@ -104,6 +104,7 @@ import numpy as np
 from numpy.typing import NDArray
 from typing_extensions import TypeVar
 
+from ledfx.log_records import Said
 from ledfx.loop_thread import Generation, GenerationTicket, call_on_loop
 from ledfx.messages import Message, Sentence, Told
 from ledfx.trouble import (
@@ -485,7 +486,7 @@ class OutputSupervisor(Generic[OutputT]):
         self._nudge()
 
     def report_lost(
-        self, output: OutputT, reason: str, *, told: Told | None = None
+        self, output: OutputT, reason: str | Exception, *, told: Told | None = None
     ) -> None:
         """A send on output failed for good: take it out of service, and
         reopen with backoff. reason is for the log, told for people (see
@@ -516,12 +517,12 @@ class OutputSupervisor(Generic[OutputT]):
             trouble_changed = self._trouble != before
         call_on_loop(self._loop, self._lost_on_loop, reason, trouble_changed)
 
-    def report_unreachable(self, reason: str) -> None:
+    def report_unreachable(self, reason: str | Exception) -> None:
         """A send on the open output failed, and the output stays open (a
         connectionless output whose peer stopped taking frames): show the
         device offline. Warned about once with the output's other trouble
         (_warn_about_trouble). Safe from any thread."""
-        self._warn_about_trouble(f"cannot send: {reason}", error=None)
+        self._warn_about_trouble(Said("cannot send: %s", reason), error=None)
         self._set_reachable(PeerCheck.SENDS, unreachable_because=self._no_answer())
 
     def report_reachable(self) -> None:
@@ -769,10 +770,10 @@ class OutputSupervisor(Generic[OutputT]):
             self._retry.cancel()
             self._retry = None
 
-    def _lost_on_loop(self, reason: str, trouble_changed: bool) -> None:
+    def _lost_on_loop(self, reason: str | Exception, trouble_changed: bool) -> None:
         with self._lock:
             self._loss_pending = False
-        what = f"output lost: {reason}"
+        what = Said("output lost: %s", reason)
         if self._failures == 0 and self._run_continues():
             # The connection dropped again soon after counting healthy: the
             # same run of failures, so not warned about.
@@ -968,11 +969,11 @@ class OutputSupervisor(Generic[OutputT]):
                     await self._hooks.prepare_published(attempt)
             except OutputNotReady as reason:
                 bug = None
-                what = f"preparing it failed: {reason}"
+                what = Said("preparing it failed: %s", reason)
                 told = self._told(reason)
             except Exception as error:  # noqa: BLE001 - a bug, retried
                 bug = error
-                what = "preparing it failed"
+                what = Said("preparing it failed")
                 told = self._told(error)
             else:
                 # It answers: again, or for the first time since it was
@@ -1013,7 +1014,7 @@ class OutputSupervisor(Generic[OutputT]):
         finally:
             timer.cancel()
 
-    def _warn_about_trouble(self, what: str, error: Exception | None) -> None:
+    def _warn_about_trouble(self, what: Said, error: Exception | None) -> None:
         """Log trouble behind a published output: a send that failed
         (report_unreachable), or the first failure of a background
         prepare. One device that stops answering trips both, and every
@@ -1089,11 +1090,12 @@ class OutputSupervisor(Generic[OutputT]):
             return
         expected = isinstance(error, OutputNotReady)
         self._log_failure(
-            f"opening its output failed: {error}", error=None if expected else error
+            Said("opening its output failed: %s", error),
+            error=None if expected else error,
         )
         self._schedule_retry()
 
-    def _log_failure(self, what: str, error: Exception | None) -> None:
+    def _log_failure(self, what: Said, error: Exception | None) -> None:
         """Warn about the first failure in a row only: the ones after it
         log at debug, except the first failed reopen after a loss that was
         not warned about. error, if given, is a bug: logged with its

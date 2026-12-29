@@ -27,6 +27,7 @@ from urllib.parse import urlsplit
 
 from aiohttp import hdrs, web
 
+from ledfx.log_records import Said
 from ledfx.messages import Message
 
 _LOGGER = logging.getLogger(__name__)
@@ -225,11 +226,11 @@ def _add_cors_headers(headers, origin: str) -> None:
     headers.add(hdrs.VARY, hdrs.ORIGIN)
 
 
-def _report(key: str, message: str, origin: str) -> None:
+def _report(key: str, what: Said) -> None:
     # One log line per origin; bounded because the value comes from the client.
     if key not in _reported_origins and len(_reported_origins) < 100:
         _reported_origins.add(key)
-        _LOGGER.warning(message, origin)
+        _LOGGER.warning("%s", what)
 
 
 def origin_middleware(ledfx, listens_on: str = ""):
@@ -256,9 +257,11 @@ def origin_middleware(ledfx, listens_on: str = ""):
             name = _host_name(request.host) or request.host
             _report(
                 f"host {name}",
-                "Rejected request for host %s. Add it to "
-                "allowed_hosts in the LedFx config to allow it.",
-                name,
+                Said(
+                    "Rejected request for host %s. Add it to "
+                    "allowed_hosts in the LedFx config to allow it.",
+                    name,
+                ),
             )
             return _forbidden(
                 request,
@@ -314,9 +317,11 @@ def origin_middleware(ledfx, listens_on: str = ""):
                 return await handler(request)
             _report(
                 f"origin {origin}",
-                "Rejected request from origin %s. Add it to allowed_origins "
-                "in the LedFx config to allow it.",
-                origin,
+                Said(
+                    "Rejected request from origin %s. Add it to allowed_origins "
+                    "in the LedFx config to allow it.",
+                    origin,
+                ),
             )
             return _forbidden(
                 request,
@@ -331,10 +336,12 @@ def origin_middleware(ledfx, listens_on: str = ""):
         if allow_null and origin.strip().lower() == "null":
             _report(
                 "accepted null",
-                "Accepted a request with Origin %s because allow_null_origin is "
-                "on. Sandboxed frames on any website send this origin; turn the "
-                "setting off once no client needs it.",
-                origin,
+                Said(
+                    "Accepted a request with Origin %s because allow_null_origin is "
+                    "on. Sandboxed frames on any website send this origin; turn the "
+                    "setting off once no client needs it.",
+                    origin,
+                ),
             )
 
         if preflight:

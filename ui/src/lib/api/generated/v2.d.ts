@@ -2765,6 +2765,34 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v2/system/support-package": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Make the file that people add to a report about a problem.
+         * @description It has the log, the settings, the state of the lights and the version. Passwords
+         *     and keys are left out. Names, ids and addresses are replaced, the same one by the
+         *     same word everywhere, such as [Light 1]. No program finds everything: show the
+         *     texts in files before somebody saves the zip, and say that everybody can read what
+         *     is posted.
+         *
+         *     LedFx sends it nowhere and keeps no copy, and the zip holds exactly the texts in
+         *     files. It can take some seconds. While one is being made, another request gets the
+         *     same one. It also works in safe mode.
+         */
+        get: operations["get_support_package"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v2/system/update": {
         parameters: {
             query?: never;
@@ -21410,6 +21438,43 @@ export interface components {
          */
         Suits: "strip" | "matrix" | "both";
         /**
+         * SupportPackage
+         * @description What others need to help with a problem, as one file to save.
+         */
+        SupportPackage: {
+            /**
+             * File name
+             * @description What to save it as, such as ledfx-support-2026-12-29.zip
+             */
+            file_name: string;
+            /**
+             * Files
+             * @description What is in the zip, in the order to show it. A later LedFx can add a file
+             */
+            files: components["schemas"]["SupportPackageFile"][];
+            /**
+             * Zip base64
+             * @description The zip with exactly these files, in base64
+             */
+            zip_base64: string;
+        };
+        /**
+         * SupportPackageFile
+         * @description One of the files in a support package.
+         */
+        SupportPackageFile: {
+            /**
+             * Name
+             * @description Such as ledfx.log
+             */
+            name: string;
+            /**
+             * Text
+             * @description All that is in it
+             */
+            text: string;
+        };
+        /**
          * SwitchedOff
          * @description A light that LedFx switched off, as another one took its place. It keeps
          *     its effect: active true switches it on again, and the other one off.
@@ -35657,6 +35722,53 @@ export interface operations {
             };
             /** @description Unsupported Media Type */
             415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_support_package: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupportPackage"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

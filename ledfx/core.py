@@ -50,6 +50,7 @@ from ledfx.http_manager import HttpServer
 from ledfx.hubs import HubManager
 from ledfx.integrations import IntegrationManager
 from ledfx.log_queue import LogQueue
+from ledfx.log_records import VersionText
 from ledfx.loop_thread import (
     raise_off_the_loop_in_dev_mode,
     start_on_loop,
@@ -85,6 +86,7 @@ from ledfx.smoke_test import (
     check_license,
     check_licenses,
     check_modules,
+    check_support_package,
     check_windows_media,
 )
 from ledfx.snapcast_servers import SnapcastServers
@@ -166,6 +168,7 @@ class LedFxCore:
         """crash_reports and check_for_updates are the answers of --crash-reports
         and --check-for-updates, which are stored; None leaves the stored one."""
 
+        _LOGGER.info("This is LedFx %s", VersionText(PROJECT_VERSION))
         self.audio_service = AudioService(self)
         self.silence_scene: SilenceSceneController | None = None
         self.icon = icon
@@ -781,6 +784,7 @@ class LedFxCore:
         if self.ci_testing:
             check_modules()
             check_license()
+            check_support_package()
             await asyncio.to_thread(check_licenses)
             if sys.platform == "win32":
                 await check_windows_media()
@@ -961,7 +965,7 @@ class LedFxCore:
         closing_integrations: asyncio.Task[None] | None = None
         try:
             try:
-                _LOGGER.info(self.EXIT_CODES.get(exit_code, "Unknown exit code."))
+                _LOGGER.info("%s", self.EXIT_CODES.get(exit_code, "Unknown exit code."))
                 self.preview_sampler.close()
                 # Before the lights go dark: its next scene would be refused.
                 await self._stop_playlist()

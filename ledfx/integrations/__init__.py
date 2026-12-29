@@ -190,7 +190,7 @@ class Integration(BaseRegistry):
         """
         self._set_state(Status.CONNECTED, None)
         if msg:
-            _LOGGER.info(msg)
+            _LOGGER.info("%s", msg)
 
     def _show_connected(self, connected: bool) -> None:
         """Loop only: the service accepted the connection, or the connection
@@ -292,7 +292,7 @@ class Integration(BaseRegistry):
         if not self._active:  # else switched on again meanwhile
             self._set_status(Status.DISCONNECTED)
         if msg:
-            _LOGGER.info(msg)
+            _LOGGER.info("%s", msg)
 
     @property
     def name(self) -> str:
