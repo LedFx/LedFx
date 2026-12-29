@@ -17,9 +17,31 @@
       ],
       "depNameTemplate": "@scalar/api-reference",
       "datasourceTemplate": "npm"
+    },
+    {
+      "customType": "regex",
+      "description": "The release of the integration for Home Assistant that ci.yml tests LedFx with.",
+      "managerFilePatterns": [
+        "/^\\.github/workflows/ci\\.yml$/"
+      ],
+      "matchStrings": [
+        "repository: (?<depName>LedFx/home-assistant-integration)\\s+ref: (?<currentDigest>[a-f0-9]{40}) # (?<currentValue>\\S+)"
+      ],
+      "datasourceTemplate": "github-releases",
+      "versioningTemplate": "pep440"
     }
   ],
   "packageRules": [
+    {
+      "description": "Its release is ours, and what people have from then on: no wait. CI runs its tests with LedFx before this merges itself.",
+      "matchPackageNames": [
+        "LedFx/home-assistant-integration"
+      ],
+      "minimumReleaseAge": null,
+      "schedule": [
+        "at any time"
+      ]
+    },
     {
       "description": "The Scalar bundle runs on the LedFx origin: a person reviews each bump. Never automerge.",
       "matchPackageNames": [
