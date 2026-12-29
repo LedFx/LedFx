@@ -13,26 +13,40 @@ const HOW: Record<Updates['installation'], () => string> = {
 	source: m.installed_source
 };
 
-/** How this LedFx was installed. Undefined until LedFx has said it. */
-export function howInstalled(
-	{ container }: Pick<System, 'container'>,
+/** What the form asks about this LedFx. The names are ids in .github/ISSUE_TEMPLATE/bug_report.yml. */
+interface Known {
+	version: string;
+	system: string;
+	/** Undefined until LedFx has said it. */
+	install?: string;
+}
+
+export function knownOf(
+	system: Pick<System, 'container' | 'is_release' | 'platform' | 'version'>,
 	updates: Pick<Updates, 'installation'> | null
-): string | undefined {
-	if (!updates) return undefined;
-	const { installation } = updates;
+): Known {
+	const { version } = system;
+	return {
+		version: system.is_release ? version : m.about_version_unreleased({ version }),
+		system: system.platform,
+		install: updates ? howInstalled(system.container, updates.installation) : undefined
+	};
+}
+
+function howInstalled(inContainer: boolean, installation: Updates['installation']): string {
 	const how = HOW[installation]();
 	// Those two always run in one.
 	const says = installation === 'docker' || installation === 'home_assistant';
-	return container && !says ? m.installed_in_container({ how }) : how;
+	return inContainer && !says ? m.installed_in_container({ how }) : how;
 }
 
 /**
- * The form with these fields filled in: ids in .github/ISSUE_TEMPLATE/bug_report.yml. GitHub gets
- * them on the click already, so there is nothing in it that names anybody or anything.
+ * The form with these fields filled in. GitHub gets them on the click already, so there is nothing
+ * in it that names anybody or anything.
  */
-export function reportUrl(about: { version: string; system: string; install?: string }): string {
+export function reportUrl(known: Known): string {
 	const address = new URL('https://github.com/LedFx/LedFx/issues/new?template=bug_report.yml');
-	for (const [field, value] of Object.entries(about)) {
+	for (const [field, value] of Object.entries(known)) {
 		if (value) address.searchParams.set(field, value);
 	}
 	return address.href;

@@ -11,6 +11,7 @@
 	import { LedFx, provideLedFx } from '$lib/state/ledfx.svelte';
 	import AboutPage from './pages/about-page.svelte';
 	import LicensesPage from './pages/licenses-page.svelte';
+	import ReportFilePage from './pages/report-file-page.svelte';
 	import AddDevicePage from './pages/add-device-page.svelte';
 	import AudioPage from './pages/audio-page.svelte';
 	import ColorsPage from './pages/colors-page.svelte';
@@ -69,6 +70,7 @@
 		log: LogPage,
 		about: AboutPage,
 		licenses: LicensesPage,
+		'report-file': ReportFilePage,
 		'not-found': NotFoundPage
 	};
 

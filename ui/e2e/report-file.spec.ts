@@ -1,0 +1,86 @@
+import { readFileSync } from 'node:fs';
+import { faults } from './fixtures/faults';
+import { expect, test } from './fixtures/ledfx';
+
+test('everything in the file for a report shows before somebody saves it', async ({ page }) => {
+	const [answer] = await Promise.all([
+		page.waitForResponse('**/api/v2/system/support-package'),
+		page.goto('/#/log').then(() => page.getByRole('link', { name: 'File for a report' }).click())
+	]);
+	const { file_name, files, zip_base64 } = await answer.json();
+	expect(files.length).toBeGreaterThan(0);
+	for (const { name, text } of files) {
+		await page.getByRole('button', { name }).click();
+		const shown = page.getByRole('region', { name, exact: true });
+		// It stands there in blocks, and a line break between two is no text.
+		const all = (await shown.textContent())!;
+		expect(all.replaceAll('\n', ''), name).toBe(text.replaceAll('\n', ''));
+		await page.getByRole('button', { name }).click();
+	}
+	expect(await faults(page)).toEqual([]);
+
+	const download = page.waitForEvent('download');
+	await page.getByRole('button', { name: 'Save the file' }).click();
+	expect((await download).suggestedFilename()).toBe(file_name);
+	const saved = readFileSync(await (await download).path());
+	expect(saved.equals(Buffer.from(zip_base64, 'base64'))).toBe(true);
+	await expect(page.getByRole('link', { name: 'a report on GitHub' })).toHaveAttribute(
+		'href',
+		/template=bug_report\.yml&version=/
+	);
+});
+
+test('the file for a report waits for LedFx, and nothing moves when it comes', async ({ page }) => {
+	const made = Promise.withResolvers<void>();
+	await page.route('**/api/v2/system/support-package', async (route) => {
+		await made.promise;
+		await route.continue();
+	});
+	await page.goto('/#/report-file');
+	await expect(page.getByText('That can take some seconds.')).toBeVisible();
+	const save = page.getByRole('button', { name: 'Save the file' });
+	await expect(save).toBeDisabled();
+	const place = await save.boundingBox();
+	made.resolve();
+	await expect(save).toBeEnabled();
+	expect(await save.boundingBox()).toEqual(place);
+});
+
+test('the file is made again after somebody did again what doesn’t work', async ({ page }) => {
+	await page.setViewportSize({ width: 390, height: 844 }); // a phone, where the time needs two lines
+	await page.goto('/#/report-file');
+	const again = page.getByRole('button', { name: 'Make it again' });
+	const save = page.getByRole('button', { name: 'Save the file' });
+	const made = page.getByText(/^Made on /);
+	await expect(made).toBeVisible();
+	const before = await made.innerText();
+	await page.getByRole('button', { name: 'ledfx.log' }).click();
+	const log = page.getByRole('region', { name: 'ledfx.log' });
+	await expect(log).toBeVisible();
+	const place = await save.boundingBox();
+
+	const url = '**/api/v2/system/support-package';
+	await page.route(url, (route) => route.abort());
+	await again.click();
+	await expect(page.getByText('The file wasn’t made again.')).toBeVisible();
+	await expect(made).toHaveText(before);
+	await expect(save).toBeEnabled();
+
+	await page.unroute(url);
+	const mayCome = Promise.withResolvers<void>();
+	await page.route(url, async (route) => {
+		await mayCome.promise;
+		const response = await route.fetch();
+		const all = await response.json();
+		const { files } = all as { files: { name: string; text: string }[] };
+		files.find(({ name }) => name === 'ledfx.log')!.text = 'It has the fault now.';
+		await route.fulfill({ response, json: all });
+	});
+	await again.click();
+	await expect(save).toBeDisabled();
+	expect(await save.boundingBox()).toEqual(place);
+	mayCome.resolve();
+	await expect(log).toHaveText('It has the fault now.');
+	await expect(made).not.toHaveText(before);
+	expect(await save.boundingBox()).toEqual(place);
+});
