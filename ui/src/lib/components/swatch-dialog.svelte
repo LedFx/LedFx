@@ -36,10 +36,10 @@
 			</Dialog.Description>
 		</Dialog.Header>
 		<!-- A refused look starts the editor again, from what LedFx has. -->
-		{#key draft.errors.css}
+		{#key draft.errors.css ?? draft.past.css}
 			<LookEditor {kind} {css} onchange={(css) => draft.set('css', css)} />
 		{/key}
-		<ErrorText message={draft.errors.css} />
+		<ErrorText message={draft.errors.css} over={draft.past.css} />
 		{#if lights.length > 0}
 			<ul class="grid gap-3" aria-label={m.swatch_dialog_lights()}>
 				{#each lights as light (light.id)}

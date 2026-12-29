@@ -132,14 +132,18 @@ test('that LedFx did not answer goes once it is back, and a refusal stays', asyn
 	expect(draft.errors).toEqual({ speed: 'LedFx doesn’t answer.', blur: 'At least 0.' });
 	connection.times++;
 	expect(draft.errors).toEqual({ blur: 'At least 0.' });
+	expect(draft.past).toEqual({ speed: 'LedFx doesn’t answer.' });
 	draft.set('speed', 5);
+	expect(draft.past).toEqual({});
 	await requests[2]!.refuse(new ApiError(0, 'LedFx doesn’t answer.'));
 	expect(draft.errors).toHaveProperty('speed');
 
-	// It was back before the request had failed.
+	// It was back before the request had failed: that isn't kept quiet. It goes with the next connection.
 	draft.set('speed', 6);
 	connection.times++;
 	await requests[3]!.refuse(new ApiError(0, 'LedFx doesn’t answer.'));
+	expect(draft.errors).toHaveProperty('speed');
+	connection.times++;
 	expect(draft.errors).not.toHaveProperty('speed');
 });
 
