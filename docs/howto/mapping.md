@@ -8,6 +8,8 @@ its rows. If you change it in WLED later, change it here too.
 
 ## Open it
 
+- For a device that you have just added, press **Place them on a picture** on the page of its
+  light, below the picture. It is there until you choose an effect.
 - For a new light of several devices, press **New light** on the **Lights** page and
   choose **As one picture**.
 - For a light you have, open its **Light settings**. Under **Where the LEDs are**, press
