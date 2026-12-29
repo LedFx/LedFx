@@ -1061,7 +1061,7 @@ class TestAssetsAPIThumbnail:
 
     def test_thumbnail_builtin_animated(self):
         """Test generating animated thumbnail from builtin animated asset."""
-        # Test with a known builtin animated GIF (skull.gif exists in ledfx_assets)
+        # Test with a known builtin animated GIF (one that replaced this)
         resp = requests.post(
             ASSETS_THUMBNAIL_API_URL,
             json={"path": "builtin://skull.gif", "size": 64, "animated": True},

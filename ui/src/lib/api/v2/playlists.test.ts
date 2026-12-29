@@ -64,10 +64,10 @@ test('no picture is empty here, and null in LedFx', async () => {
 	vi.mocked(v2.GET).mockResolvedValueOnce([{ ...stored, image: null }] as never);
 	await expect(getPlaylists()).resolves.toMatchObject([{ picture: '' }]);
 	vi.mocked(v2.PATCH).mockResolvedValue(stored as never);
-	await savePlaylist({ picture: 'builtin://skull.gif' }, id);
+	await savePlaylist({ picture: 'builtin://flame.webp' }, id);
 	await savePlaylist({ picture: '' }, id);
 	expect(vi.mocked(v2.PATCH).mock.calls.map((call) => call[1])).toEqual(
-		['builtin://skull.gif', null].map((image) => ({ ...at, body: { image } }))
+		['builtin://flame.webp', null].map((image) => ({ ...at, body: { image } }))
 	);
 });
 

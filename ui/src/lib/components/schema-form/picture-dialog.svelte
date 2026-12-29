@@ -7,7 +7,7 @@
 	import UploadIcon from '@lucide/svelte/icons/upload';
 	import { messageOf } from '$lib/api/errors';
 	import type { AcceptedPictures, Picture, Use } from '$lib/api/types';
-	import { namesakeOf } from '$lib/api/v2/pictures';
+	import { isAt, namesakeOf } from '$lib/api/v2/pictures';
 	import { Button } from '$lib/components/ui/button';
 	import * as Dialog from '$lib/components/ui/dialog';
 	import { keepFocus } from '$lib/focus';
@@ -67,7 +67,7 @@
 	/** The button that was pressed is gone, or was off for a while. */
 	const goOn = () => (tileOfChosen() ?? adder)?.focus();
 
-	const chosen = $derived(pictures.find((each) => each.path === path));
+	const chosen = $derived(pictures.find((each) => isAt(path, each)));
 	let search = $state('');
 	let field = $state<SearchField>();
 	function showAll() {
@@ -203,14 +203,14 @@
 							<PictureTile
 								small
 								name={item.name}
-								current={item.path === path}
+								current={item === chosen}
 								onclick={() => onchange(item.path)}
 							>
 								<!-- Only the chosen one moves: a page full of moving pictures is hard to look at. -->
 								<Thumbnail
 									path={item.path}
 									version={item.version}
-									moving={item.isMoving && item.path === path && !preferences.previewsPaused}
+									moving={item.isMoving && item === chosen && !preferences.previewsPaused}
 									class="aspect-square w-full"
 								/>
 							</PictureTile>

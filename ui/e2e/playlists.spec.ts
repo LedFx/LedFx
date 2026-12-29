@@ -244,14 +244,14 @@ test('a playlist shows the picture that somebody chose for it, and it can be cha
 	const scene = await addScene(request, 'Calm', SHELF, 'rainbow');
 	const made = await request.post('/api/v2/playlists', {
 		data: {
-			name: 'Skull night',
+			name: 'Flame night',
 			items: [{ scene_id: scene }, { scene_id: scene }],
-			image: 'builtin://skull.gif'
+			image: 'builtin://flame.webp'
 		}
 	});
 	const { id } = await made.json();
 	const image = async () => (await read(request, `/api/v2/playlists/${id}`)).image;
-	const card = page.getByRole('article').filter({ hasText: 'Skull night' });
+	const card = page.getByRole('article').filter({ hasText: 'Flame night' });
 	const picture = card.locator('img');
 	const areScenesSideBySide = () =>
 		card.locator('[style*="background"]').evaluateAll((all) => {
@@ -259,27 +259,27 @@ test('a playlist shows the picture that somebody chose for it, and it can be cha
 			if (!first || !second || first.width === 0) return false;
 			return first.right <= second.left && first.top === second.top;
 		});
-	const tile = page.getByRole('button', { name: 'Skull night' });
+	const tile = page.getByRole('button', { name: 'Flame night' });
 
 	await page.goto('/#/live');
-	await expect(tile.locator('img')).toHaveAttribute('src', /skull\.gif/);
+	await expect(tile.locator('img')).toHaveAttribute('src', /flame\.webp/);
 	await page.goto('/#/scenes');
 	await expect
 		.poll(() => picture.evaluate((img: HTMLImageElement) => img.naturalWidth).catch(() => 0))
 		.toBeGreaterThan(0);
-	await expect(picture).toHaveAttribute('src', /skull\.gif/);
+	await expect(picture).toHaveAttribute('src', /flame\.webp/);
 	expect(await areScenesSideBySide()).toBe(false);
 
-	await card.getByRole('button', { name: 'More for “Skull night”' }).click();
+	await card.getByRole('button', { name: 'More for “Flame night”' }).click();
 	await page.getByRole('menuitem', { name: 'Picture…' }).click();
 	const dialog = page.getByRole('dialog', { name: 'Choose a picture' });
 	const theirs = dialog.getByRole('region', { name: 'From LedFx' });
-	const skull = theirs.getByRole('button', { name: 'Burning skull' });
-	await expect(skull).toHaveAttribute('aria-pressed', 'true');
+	const flame = theirs.getByRole('button', { name: 'Flame' });
+	await expect(flame).toHaveAttribute('aria-pressed', 'true');
 	await theirs.getByRole('button', { pressed: false }).first().click();
-	await expect.poll(image).toMatch(/^builtin:(?!.*skull)/);
-	await expect(skull).toHaveAttribute('aria-pressed', 'false');
-	await expect(picture).not.toHaveAttribute('src', /skull\.gif/);
+	await expect.poll(image).toMatch(/^builtin:(?!.*flame)/);
+	await expect(flame).toHaveAttribute('aria-pressed', 'false');
+	await expect(picture).not.toHaveAttribute('src', /flame\.webp/);
 	await dialog.getByRole('button', { name: 'Its scenes side by side' }).click();
 	await expect.poll(image).toBeNull();
 	await page.keyboard.press('Escape');

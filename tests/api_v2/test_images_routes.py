@@ -102,7 +102,7 @@ def v2_ledfx(
 ) -> MagicMock:
     built_in = tmp_path / "built_in"
     (built_in / "pixelart").mkdir(parents=True)
-    (built_in / "pixelart" / "dj_bird.gif").write_bytes(gif("red", "blue"))
+    (built_in / "pixelart" / "bird.gif").write_bytes(gif("red", "blue"))
     monkeypatch.setattr("ledfx.assets.BUILTIN_ASSETS_DIRECTORY", str(built_in))
     init_image_cache(str(tmp_path))
     core = fake_ledfx()
@@ -161,9 +161,9 @@ async def test_the_list_has_the_users_pictures_and_then_the_built_in_ones(
         ("user", "moving.gif", "moving.gif", "moving.gif"),
         (
             "builtin",
-            "pixelart/dj_bird.gif",
-            "builtin://pixelart/dj_bird.gif",
-            "DJ bird",
+            "pixelart/bird.gif",
+            "builtin://pixelart/bird.gif",
+            "bird.gif",
         ),
     ]
     assert assets[1] == Asset(
@@ -178,6 +178,7 @@ async def test_the_list_has_the_users_pictures_and_then_the_built_in_ones(
         format="GIF",
         frame_count=3,
         animated=True,
+        replaces=[],
     )
 
 
@@ -620,7 +621,7 @@ async def test_a_picture_is_deleted(v2_client: Client, pictures: Path) -> None:
     [
         "../config.json",
         "icons/../led.png",
-        "builtin://pixelart/dj_bird.gif",
+        "builtin://pixelart/bird.gif",
         "notes.txt",
         "./notes.txt ",
         ".asset_metadata_cache.json",
@@ -666,7 +667,7 @@ async def test_the_content_is_the_stored_picture(
     await download(v2_client)
     for src, type_, data in (
         ("icons/led.png", "image/png", png()),
-        ("builtin://pixelart/dj_bird.gif", "image/gif", gif("red", "blue")),
+        ("builtin://pixelart/bird.gif", "image/gif", gif("red", "blue")),
         (WEB, "image/png", png("blue")),
     ):
         response = await v2_client.get(f"{V}/images/content", params={"src": src})
@@ -781,9 +782,7 @@ async def test_small_frames_keep_their_size(v2_client: Client) -> None:
     assert Image.open(io.BytesIO(base64.b64decode(frames[0]))).size == (32, 16)
 
 
-@pytest.mark.parametrize(
-    "src", ["icons/led.png", "builtin://pixelart/dj_bird.gif", WEB]
-)
+@pytest.mark.parametrize("src", ["icons/led.png", "builtin://pixelart/bird.gif", WEB])
 async def test_a_picture_has_gradients(v2_client: Client, src: str) -> None:
     await download(v2_client)
     response = await v2_client.get(f"{V}/images/gradients", params={"src": src})
@@ -860,7 +859,7 @@ async def test_a_scheme_may_be_in_capitals(
     v2_client: Client, web: FakeWeb, path: str
 ) -> None:
     await download(v2_client)
-    for src in (WEB.replace("https", "HTTPS"), WEB, "Builtin://pixelart/dj_bird.gif"):
+    for src in (WEB.replace("https", "HTTPS"), WEB, "Builtin://pixelart/bird.gif"):
         response = await v2_client.get(V + path, params={"src": src})
         assert response.status == 200, await response.text()
     assert web.fetched == [WEB]

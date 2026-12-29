@@ -1594,7 +1594,7 @@ def open_gif(
     Supports:
     - URLs: http://, https:// (with caching)
     - Built-in assets: builtin://path (from LEDFX_ASSETS_PATH/gifs/)
-    - Legacy built-in: ./ledfx_assets/gifs/path or ledfx_assets/gifs/path (converted to builtin://)
+    - Legacy built-in: a path that has ledfx_assets/gifs/ in it (converted to builtin://)
     - User assets: plain paths like "my_animation.gif" (from config_dir/assets/) - requires config_dir
     - Legacy: absolute/relative local file paths (validated within config directory)
 
@@ -1608,18 +1608,31 @@ def open_gif(
 
     Examples:
         "https://example.com/image.gif" -> Downloads and caches
-        "builtin://skull.gif" -> Built-in asset from LEDFX_ASSETS_PATH/gifs/
-        "builtin://pixelart/dj_bird.gif" -> Nested built-in asset
-        "./ledfx_assets/gifs/skull.gif" -> Legacy format, converted to builtin://skull.gif
+        "builtin://flame.webp" -> Built-in asset from LEDFX_ASSETS_PATH/gifs/
+        "./ledfx_assets/gifs/flame.webp" -> Legacy format, converted to builtin://flame.webp
         "my_animation.gif" -> User asset from config_dir/assets/my_animation.gif (when config_dir provided)
         "subfolder/animation.gif" -> User asset from config_dir/assets/subfolder/animation.gif
     """
-    gif_path = gif_path.strip()
-    # Old configs have paths such as "./ledfx_assets/gifs/skull.gif".
-    path_in_ledfx = gif_path.removeprefix("./")
-    if path_in_ledfx.startswith("ledfx_assets/gifs/"):
-        gif_path = "builtin://" + path_in_ledfx.removeprefix("ledfx_assets/gifs/")
-    return _open_picture(gif_path, "gifs", force_refresh, config_dir)
+    return _open_picture(builtin_src(gif_path), force_refresh, config_dir)
+
+
+def builtin_src(picture: str) -> str:
+    """A picture as a setting has it. Old configs name one of LedFx's own by its file,
+    "./ledfx_assets/gifs/skull.gif" or the whole path of that: then "builtin://…"."""
+    picture = picture.strip()
+    is_from_web = picture.startswith(("http://", "https://"))
+    path = picture.replace("\\", "/")
+    # Not the whole config folder: installer/install.sh puts LedFx itself there too.
+    is_the_users = _config_dir is not None and path.startswith(
+        _config_dir.replace("\\", "/") + "/assets/"
+    )
+    before, folder, name = path.rpartition("ledfx_assets/gifs/")
+    # Another relative path is one in the user's own folder of pictures.
+    is_whole_path = before.endswith("/") and re.match(r"/|[A-Za-z]:/", before)
+    is_in_ledfx = folder != "" and (before in ("", "./") or is_whole_path)
+    if is_in_ledfx and not is_from_web and not is_the_users:
+        return "builtin://" + name
+    return picture
 
 
 def on_black(picture: Image.Image) -> Image.Image:
@@ -1640,7 +1653,7 @@ def open_image(image_path, force_refresh=False, config_dir=None):
 
     Supports:
     - URLs: http://, https:// (with caching)
-    - Built-in assets: builtin://path (from LEDFX_ASSETS_PATH/test_images/)
+    - Built-in assets: builtin://path (from LEDFX_ASSETS_PATH/gifs/)
     - User assets: plain paths like "my_image.png" (from config_dir/assets/) - requires config_dir
     - Legacy: absolute/relative local file paths (validated within config directory)
 
@@ -1654,18 +1667,17 @@ def open_image(image_path, force_refresh=False, config_dir=None):
 
     Examples:
         "https://example.com/image.png" -> Downloads and caches
-        "builtin://pattern.png" -> Built-in asset from LEDFX_ASSETS_PATH/test_images/
+        "builtin://test-pattern.png" -> Built-in asset from LEDFX_ASSETS_PATH/gifs/
         "my_image.png" -> User asset from config_dir/assets/my_image.png (when config_dir provided)
         "subfolder/image.png" -> User asset from config_dir/assets/subfolder/image.png
     """
-    return _open_picture(image_path.strip(), "test_images", force_refresh, config_dir)
+    return _open_picture(image_path.strip(), force_refresh, config_dir)
 
 
 def _open_picture(
-    image_path: str, builtin_folder: str, force_refresh: bool, config_dir: str | None
+    image_path: str, force_refresh: bool, config_dir: str | None
 ) -> ImageFile.ImageFile | None:
-    """For open_gif and open_image. LedFx's own pictures (builtin://) are in
-    builtin_folder of LEDFX_ASSETS_PATH, a folder for each of the two."""
+    """For open_gif and open_image."""
     try:
         if image_path.startswith(("http://", "https://")):
             return image_from_url(image_path, force_refresh=force_refresh)
@@ -1674,9 +1686,7 @@ def _open_picture(
 
         is_builtin = image_path.startswith(BUILTIN_PREFIX)
         if is_builtin:
-            resolved_path = find_builtin_asset(
-                image_path.removeprefix(BUILTIN_PREFIX), folder=builtin_folder
-            )
+            resolved_path = find_builtin_asset(image_path.removeprefix(BUILTIN_PREFIX))
         else:
             # Local file or user asset
             # Reject any URL schemes (file://, ftp://, etc.)

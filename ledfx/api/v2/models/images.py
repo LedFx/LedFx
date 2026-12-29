@@ -16,6 +16,7 @@ from ledfx.assets import (
     PICTURE_FILE_TOO_LARGE,
     AssetSource,
     ListedAsset,
+    replaced_by,
 )
 from ledfx.images import (
     CONTENT_TYPES,
@@ -62,7 +63,7 @@ PictureSrc = Annotated[
         min_length=1,
         max_length=_MAX_SRC_LENGTH,
         description="A picture: `icons/led.png` in the user's assets,"
-        " `builtin://skull.gif`, or the http(s) URL of one that LedFx has a copy of.",
+        " `builtin://flame.webp`, or the http(s) URL of one that LedFx has a copy of.",
     ),
     BeforeValidator(_with_plain_scheme),
     AfterValidator(_no_folder_above),
@@ -120,8 +121,11 @@ class Asset(BaseModel):
     source: AssetSource
     path: str
     name: str = Field(
-        description="For people: `Burning skull`, or the file name of one of the "
-        "user's."
+        description="For people: `Flame`, or the file name of one of the user's."
+    )
+    replaces: list[str] = Field(
+        description="The src of each picture of an older LedFx that this one shows in"
+        " place of. A setting can still have one of them."
     )
     size_bytes: int
     modified_at: datetime
@@ -141,6 +145,7 @@ class Asset(BaseModel):
             name=file_name
             if source == "user"
             else BUILTIN_NAMES.get(asset.path, file_name),
+            replaces=[] if source == "user" else replaced_by(asset.path),
             size_bytes=asset.size,
             modified_at=datetime.fromisoformat(asset.modified),
             width=asset.width or None,

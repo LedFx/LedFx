@@ -13,6 +13,7 @@ from ledfx.effects.gifbase import GifBase
 from ledfx.effects.twod import Twod
 from ledfx.effects.utils.image_asset import ImageAsset, LoadedImage
 from ledfx.utils import (
+    builtin_src,
     clip_at_limit,
     extract_positive_integers,
     get_mono_font,
@@ -20,6 +21,37 @@ from ledfx.utils import (
 )
 
 _LOGGER = logging.getLogger(__name__)
+
+# The frames on the beat of LedFx's own animations, all of which are as long
+OWN_BEAT_FRAMES = "0 8 16 24"
+# Those of older ones that LedFx's presets had until 3.0.0rc1. Another animation shows
+# in place of each now, and these numbers don't fit it.
+_OLD_BEAT_FRAMES = {
+    "builtin://blade.webp": "0 10 20 30 40 54 65 75 83 92 103 110 120 130 140 150 "
+    "159 170 178 188 198 213 222 225 228 231",
+    "builtin://bruces1.gif": "0 12 20 30 41 57 72 82 96 107 119 127",
+    "builtin://bumble.gif": "0 9 19 29 39 49 57",
+    "builtin://caddy.gif": "8 18 29 41 50 60 70 80 90 98 106 114 125 135 142 150 160 "
+    "170 180 190 197 207",
+    "builtin://cat-space.gif": "3 8",
+    "builtin://catfixed.gif": "2 7 12 18 23 29 33 38 42 47 51 57 61",
+    "builtin://dancing.gif": "4 0",
+    "builtin://moonman.gif": "0 7 13",
+    "builtin://phoebe.gif": "3  15",
+    "builtin://saturday.webp": "0 9 19 27 37 47 57 66 75 85 95 105 113 124 134 145 "
+    "155 165 176 186 196 205 214 224 234 246 257 267 276",
+    "builtin://snoopy.gif": "7 17 27 36 45",
+    "builtin://sponge.gif": "0 4",
+    "builtin://zilla1.gif": "2 7 10 15 21",
+}
+
+
+def beat_frames_now(picture: str, beat_frames: str) -> str:
+    """The frames on the beat, but for those of an old preset of LedFx: the numbers
+    that somebody chose stay."""
+    if beat_frames and _OLD_BEAT_FRAMES.get(builtin_src(picture)) == beat_frames:
+        return OWN_BEAT_FRAMES
+    return beat_frames
 
 
 @dataclass(frozen=True)
@@ -62,7 +94,7 @@ class SizedFrames:
 
 
 def fills_the_matrix(force_fit: bool, loaded: LoadedImage) -> bool:
-    """Whether the GIF is fitted to the matrix. The default skull always is."""
+    """Whether the GIF is fitted to the matrix. The default flame always is."""
     return force_fit or loaded.is_fallback
 
 
@@ -220,7 +252,7 @@ class Keybeat2d(Twod, GifBase):
 
     config = TypedConfig(Config)
 
-    DEFAULT_GIF_PATH = os.path.join(LEDFX_ASSETS_PATH, "gifs", "skull.gif")
+    DEFAULT_GIF_PATH = os.path.join(LEDFX_ASSETS_PATH, "gifs", "flame.webp")
 
     def __init__(self, ledfx, config):
         # Before super().__init__, whose first config_updated uses them.
@@ -270,7 +302,11 @@ class Keybeat2d(Twod, GifBase):
 
         self.framecount = len(loaded_frames)
         self.beat_frames = clip_at_limit(
-            sorted(extract_positive_integers(self.config.beat_frames)),
+            sorted(
+                extract_positive_integers(
+                    beat_frames_now(self.config.image_location, self.config.beat_frames)
+                )
+            ),
             len(loaded_frames),
         )
         self.skip_frames = clip_at_limit(
@@ -425,7 +461,7 @@ class Keybeat2d(Twod, GifBase):
             stretch_v, stretch_h = stretch_h, stretch_v
             center_v, center_h = center_h, center_v
 
-        # Blank or empty, or if it cannot be opened: the skull.
+        # Blank or empty, or if it cannot be opened: the flame.
         self.image.request(
             self.config.image_location,
             SizedFrames(

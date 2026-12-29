@@ -192,38 +192,38 @@ test('a scene shows the picture that somebody chose for it, and it can be change
 	page,
 	request
 }) => {
-	const id = await addScene(request, 'Skull party', PANEL, 'rainbow');
+	const id = await addScene(request, 'Flame party', PANEL, 'rainbow');
 	const image = async () => (await read(request, `/api/v2/scenes/${id}`)).image;
 	const give = (image: string) => request.patch(`/api/v2/scenes/${id}`, { data: { image } });
-	const card = page.getByRole('article').filter({ hasText: 'Skull party' });
+	const card = page.getByRole('article').filter({ hasText: 'Flame party' });
 	const picture = card.locator('img');
 	const isShown = () =>
 		expect
 			.poll(() => picture.evaluate((img: HTMLImageElement) => img.naturalWidth).catch(() => 0))
 			.toBeGreaterThan(0);
 
-	await give('builtin://skull.gif');
+	await give('builtin://flame.webp');
 	await page.goto('/#/scenes');
 	await isShown();
-	await expect(picture).toHaveAttribute('src', /skull\.gif/);
+	await expect(picture).toHaveAttribute('src', /flame\.webp/);
 	await page.goto('/#/live');
-	await expect(page.getByRole('button', { name: 'Skull party' }).locator('img')).toBeVisible();
+	await expect(page.getByRole('button', { name: 'Flame party' }).locator('img')).toBeVisible();
 	await page.goto('/#/scenes');
 
 	const choose = async () => {
-		await card.getByRole('button', { name: 'More for “Skull party”' }).click();
+		await card.getByRole('button', { name: 'More for “Flame party”' }).click();
 		await page.getByRole('menuitem', { name: 'Picture…' }).click();
 	};
 	await choose();
 	const dialog = page.getByRole('dialog', { name: 'Choose a picture' });
 	const theirs = dialog.getByRole('region', { name: 'From LedFx' });
-	await expect(theirs.getByRole('button', { name: 'Burning skull' })).toHaveAttribute(
+	await expect(theirs.getByRole('button', { name: 'Flame' })).toHaveAttribute(
 		'aria-pressed',
 		'true'
 	);
 	await theirs.getByRole('button', { pressed: false }).first().click();
-	await expect.poll(image).toMatch(/^builtin:(?!.*skull)/);
-	await expect(theirs.getByRole('button', { name: 'Burning skull' })).toHaveAttribute(
+	await expect.poll(image).toMatch(/^builtin:(?!.*flame)/);
+	await expect(theirs.getByRole('button', { name: 'Flame' })).toHaveAttribute(
 		'aria-pressed',
 		'false'
 	);
@@ -245,7 +245,7 @@ test('a scene shows the picture that somebody chose for it, and it can be change
 	await upload();
 	await give('party.gif');
 	await page.goto('/#/live');
-	const tile = page.getByRole('button', { name: 'Skull party' }).locator('img');
+	const tile = page.getByRole('button', { name: 'Flame party' }).locator('img');
 	await expect(tile).toHaveAttribute('src', /party\.gif/);
 	const first = await tile.getAttribute('src');
 	await upload();
