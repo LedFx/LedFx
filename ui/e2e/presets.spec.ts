@@ -1,4 +1,5 @@
-import { expect, SHELF, test, read, choose } from './fixtures/ledfx';
+import type { Locator } from '@playwright/test';
+import { expect, PANEL, SHELF, test, read, choose } from './fixtures/ledfx';
 
 test('use a preset, change it, save it, rename it, remove it', async ({ page, request }) => {
 	await page.goto(`/#/lights/${SHELF}`);
@@ -97,4 +98,172 @@ test('of two presets that are alike, the one that was chosen can be removed', as
 	}
 	await preset('Default').click();
 	await expect(preset('Default')).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('what is changed in a preset of your own can be kept in it', async ({ page, request }) => {
+	const { type } = (await read(request, `/api/v2/virtuals/${SHELF}`)).effect;
+	const all = `/api/v2/effects/${type}/presets`;
+	const made = await request.post(all, { data: { name: 'Party', config: { speed: 6 } } });
+	const { id } = await made.json();
+	const kept = async () => (await read(request, `${all}/${id}`)).effect.config.speed;
+	await page.goto(`/#/lights/${SHELF}`);
+	const presets = page.getByRole('region', { name: 'Presets' });
+	const preset = (name: string) => presets.getByRole('button', { name, exact: true });
+	const update = presets.getByRole('button', { name: /^Update/ });
+	const speed = page.getByRole('spinbutton', { name: 'Speed' });
+	const setSpeed = async (to: string) => {
+		await speed.fill(to);
+		await speed.press('Enter');
+	};
+
+	// LedFx's own stay as they are.
+	await preset('Cascade').click();
+	await expect(preset('Cascade')).toHaveAttribute('aria-pressed', 'true');
+	await setSpeed('7');
+	await expect(preset('Cascade')).toHaveAttribute('aria-pressed', 'false');
+	await expect(update).toBeHidden();
+
+	await preset('Party').click();
+	await expect(preset('Party')).toHaveAttribute('aria-pressed', 'true');
+	await expect(update).toBeHidden();
+	await setSpeed('8');
+	await expect(update).toHaveText('Update “Party”');
+	await setSpeed('6');
+	await expect(update).toBeHidden();
+
+	// If LedFx refuses it, it says so, and the button stays.
+	await setSpeed('8');
+	await page.route('**/save-preset', (route) => route.abort());
+	await update.click();
+	await expect(page.getByText('“Party” wasn’t saved')).toBeVisible();
+	await expect(update).toBeEnabled();
+	expect(await kept()).toBe(6);
+	await page.unroute('**/save-preset');
+
+	await update.press('Enter');
+	await expect(page.getByText('“Party” is saved')).toBeVisible();
+	await expect(update).toBeHidden();
+	await expect(preset('Party')).toHaveAttribute('aria-pressed', 'true');
+	await expect(presets.getByRole('heading', { name: 'Presets' })).toBeFocused();
+	expect(await kept()).toBe(8);
+
+	// Also when it was applied before the page opened, and after it got another name elsewhere.
+	await page.reload();
+	await expect(preset('Party')).toHaveAttribute('aria-pressed', 'true');
+	await setSpeed('9');
+	await expect(update).toHaveText('Update “Party”');
+	await request.patch(`${all}/${id}`, { data: { name: 'Feast' } });
+	await expect(update).toHaveText('Update “Feast”');
+	await update.click();
+	await expect(preset('Feast')).toHaveAttribute('aria-pressed', 'true');
+	expect(await kept()).toBe(9);
+
+	// One that is gone can't be updated.
+	await setSpeed('10');
+	await expect(update).toBeVisible();
+	await request.delete(`${all}/${id}`);
+	await expect(update).toBeHidden();
+	await preset('Default').click();
+	await expect(preset('Default')).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('no preset gets the settings of another one that starts meanwhile', async ({
+	page,
+	request
+}) => {
+	const { type } = (await read(request, `/api/v2/virtuals/${SHELF}`)).effect;
+	const all = `/api/v2/effects/${type}/presets`;
+	const made = await request.post(all, { data: { name: 'Party', config: { speed: 6 } } });
+	const { id } = await made.json();
+	const kept = async () => await read(request, `${all}/${id}`);
+	await page.goto(`/#/lights/${SHELF}`);
+	const presets = page.getByRole('region', { name: 'Presets' });
+	const preset = (name: string) => presets.getByRole('button', { name, exact: true });
+	const update = presets.getByRole('button', { name: /^Update/ });
+	const setSpeed = async (to: string) => {
+		const speed = page.getByRole('spinbutton', { name: 'Speed' });
+		await speed.fill(to);
+		await speed.press('Enter');
+	};
+	const asked: string[] = [];
+	page.on('request', (each) => {
+		if (/(apply|save)-preset$/.test(each.url())) asked.push(each.url().split('/').at(-1)!);
+	});
+	/** Presses the second one while LedFx still has the first one's request. */
+	const pressBoth = async (first: Locator, second: Locator, what: string) => {
+		asked.length = 0;
+		let goOn = () => {};
+		const held = new Promise<void>((done) => (goOn = done));
+		await page.route(`**/${what}`, async (route) => {
+			await held;
+			await route.continue();
+		});
+		await first.click();
+		await expect.poll(() => asked).toEqual([what]);
+		await second.dispatchEvent('click');
+		goOn();
+		await expect(update).toBeHidden();
+		await page.unroute(`**/${what}`);
+		expect(asked).toEqual([what]);
+	};
+
+	await preset('Party').click();
+	await expect(preset('Party')).toHaveAttribute('aria-pressed', 'true');
+	await setSpeed('8');
+	await pressBoth(update, preset('Cascade'), 'save-preset');
+	await expect(preset('Party')).toHaveAttribute('aria-pressed', 'true');
+	expect((await kept()).effect.config.speed).toBe(8);
+
+	await setSpeed('9');
+	await expect(update).toBeVisible();
+	await pressBoth(preset('Cascade'), update, 'apply-preset');
+	await expect(preset('Cascade')).toHaveAttribute('aria-pressed', 'true');
+	expect((await kept()).effect.config.speed).toBe(8);
+
+	// One that gets another name before LedFx has the last change is still the same one.
+	await preset('Party').click();
+	await expect(preset('Party')).toHaveAttribute('aria-pressed', 'true');
+	let goOn = () => {};
+	const held = new Promise<void>((done) => (goOn = done));
+	await setSpeed('9');
+	await expect(update).toBeVisible();
+	await page.route(`**/virtuals/${SHELF}/effect`, async (route) => {
+		await held;
+		await route.continue();
+	});
+	await setSpeed('10');
+	await update.click();
+	await request.patch(`${all}/${id}`, { data: { name: 'Feast' } });
+	await expect(preset('Feast')).toBeVisible();
+	goOn();
+	await expect(preset('Feast')).toHaveAttribute('aria-pressed', 'true');
+	await expect(preset('Party')).toBeHidden();
+	expect(await kept()).toMatchObject({ name: 'Feast', effect: { config: { speed: 10 } } });
+
+	await request.delete(`${all}/${id}`);
+	await preset('Default').click();
+	await expect(preset('Default')).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('a preset of a part of a Blender can be updated too', async ({ page, request }) => {
+	const effect = `/api/v2/virtuals/${PANEL}/effect`;
+	const before = await read(request, effect);
+	const parts = { mask: { type: 'rainbow', config: {} } };
+	await request.put(effect, { data: { type: 'blender', config: {}, parts } });
+	const all = '/api/v2/effects/rainbow/presets';
+	const made = await request.post(all, { data: { name: 'Mist', config: { speed: 6 } } });
+	const { id } = await made.json();
+	await page.goto(`/#/lights/${PANEL}`);
+	await page.getByRole('button', { name: /^Mask:/ }).click();
+	const presets = page.getByRole('region', { name: 'Presets' });
+	await presets.getByRole('button', { name: 'Mist', exact: true }).click();
+	const speed = page.getByRole('spinbutton', { name: 'Speed' });
+	await expect(speed).toHaveValue('6');
+	await speed.fill('8');
+	await speed.press('Enter');
+	await presets.getByRole('button', { name: 'Update “Mist”' }).click();
+	await expect(page.getByText('“Mist” is saved')).toBeVisible();
+	expect((await read(request, `${all}/${id}`)).effect.config.speed).toBe(8);
+	await request.delete(`${all}/${id}`);
+	await request.put(effect, { data: { type: before.type, config: before.config } });
 });

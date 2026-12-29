@@ -1,7 +1,9 @@
 <!-- The presets of an effect that runs. Make a new one ({#key}) for another effect. -->
 <script lang="ts">
+	import { tick } from 'svelte';
 	import { m } from '$lib/paraglide/messages.js';
 	import PlusIcon from '@lucide/svelte/icons/plus';
+	import { toast } from 'svelte-sonner';
 	import type { Place, Preset, PresetId } from '$lib/api/types';
 	import { Button } from '$lib/components/ui/button';
 	import { colorsOf } from '$lib/schema/look';
@@ -39,6 +41,7 @@
 	/** The one that LedFx named for it. Another, when several are alike. */
 	let lastAs = $state.raw<PresetId>();
 	let saving = $state(false);
+	let updating = $state(false);
 	let renaming = $state(false);
 	let removing = $state(false);
 	/** The one that is being removed. Once it is gone, none of the person's own is chosen. */
@@ -50,6 +53,10 @@
 	const now = $derived(matching && matching === lastAs ? last?.id : matching);
 	const current = $derived(presets.find(({ id }) => id === now));
 	const own = $derived(current && !current.builtin ? current : undefined);
+	/** The person's own that was applied last, once the settings are no preset's any more. */
+	const changed = $derived(
+		current ? undefined : presets.find(({ id, builtin }) => !builtin && id === last?.id)
+	);
 	// Without colors every preset would have the same picture.
 	const pictured = $derived(presets.some(({ effect }) => colorsOf(fields, effect.config)));
 	const shown = $derived(all ? presets : presets.slice(0, FEW));
@@ -58,7 +65,12 @@
 		last = preset;
 		lastAs = matching;
 	}
+	// The one that the effect has as the page opens was applied before.
+	$effect(() => {
+		if (!last && current) remember(current);
+	});
 	async function apply(preset: Preset) {
+		if (updating) return; // or its settings would be saved in the other one
 		starting = preset;
 		await attempt(m.shared_not_started({ name: preset.name }), async () => {
 			tellSwitchedOff(ledfx, await ledfx.api.applyPreset(place, type, preset.id));
@@ -72,13 +84,24 @@
 	const named = (name: string) =>
 		presets.find((preset) => !preset.builtin && isSameName(preset.name, name));
 
-	async function save(name: string) {
+	async function save(name: string, id = named(name)?.id) {
 		// LedFx saves the settings it has.
 		await settled();
 		// LedFx would take the name as typed now; one that is replaced keeps its own.
-		const saved = await ledfx.api.savePreset(place, named(name)?.name ?? name);
+		const as = presets.find((preset) => preset.id === id)?.name ?? name;
+		const saved = await ledfx.api.savePreset(place, as);
 		await reader.read();
 		remember(saved);
+	}
+	let heading = $state<HTMLElement>();
+	async function update({ id, name }: Preset) {
+		if (starting) return;
+		updating = true;
+		if (await attempt(m.preset_picker_not_saved({ name }), () => save(name, id)))
+			toast.success(m.preset_picker_saved({ name }));
+		updating = false;
+		await tick();
+		if (document.activeElement === document.body) heading?.focus(); // its button went
 	}
 	async function rename(name: string) {
 		if (own) await ledfx.api.renamePreset(type, own.id, name);
@@ -91,8 +114,17 @@
 </script>
 
 <section aria-label={m.shared_presets()}>
-	<div class="mb-2 flex h-8 items-center gap-1">
-		<h3 class="mr-auto text-sm text-muted-foreground">{m.shared_presets()}</h3>
+	<div class="mb-2 flex h-8 items-center justify-end gap-1">
+		<h3
+			bind:this={heading}
+			tabindex="-1"
+			class={[
+				'mr-auto shrink-0 text-sm text-muted-foreground outline-none',
+				changed && 'max-[22rem]:sr-only' // no room for both
+			]}
+		>
+			{m.shared_presets()}
+		</h3>
 		{#if own}
 			<MoreMenu
 				name={own.name}
@@ -102,6 +134,17 @@
 					removing = true;
 				}}
 			/>
+		{:else if changed}
+			<!-- In the room that is free, so nothing moves. The end of a long name is cut off. -->
+			<Button
+				variant="ghost"
+				class="min-w-20 shrink"
+				title={m.action_update_name({ name: changed.name })}
+				disabled={updating}
+				onclick={() => update(changed)}
+			>
+				<span class="truncate">{m.action_update_name({ name: changed.name })}</span>
+			</Button>
 		{/if}
 		<Button variant="ghost" onclick={() => (saving = true)}>
 			<PlusIcon />{m.preset_picker_save_as()}

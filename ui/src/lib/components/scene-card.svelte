@@ -54,7 +54,7 @@
 	start={() => startScene(ledfx, scene)}
 	menu={{
 		change: () => (changing = true),
-		changeLabel: m.scene_card_change_more(),
+		changeLabel: m.scene_card_update_more(),
 		rename: () => (renaming = true),
 		picture: () => (picturing = true),
 		remove: () => (removing = true)

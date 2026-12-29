@@ -1,4 +1,4 @@
-import { DESK, expect, PANEL, read, SHELF, test } from './fixtures/ledfx';
+import { DESK, expect, PANEL, read, ROOM, SHELF, test } from './fixtures/ledfx';
 import { addScene, removeScene, startScene } from './fixtures/scenes';
 
 const PIXEL = Buffer.from('R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7', 'base64');
@@ -60,9 +60,13 @@ test('save the lights as a scene, get them back, change it, remove it', async ({
 	await change('energy');
 	await expect(evening).toHaveAttribute('aria-pressed', 'false');
 	await page.getByRole('button', { name: 'More for “Evening”' }).click();
-	await page.getByRole('menuitem', { name: 'Change to' }).click();
+	await page.getByRole('menuitem', { name: 'Update scene…' }).click();
+	await expect(dialog.getByRole('heading', { name: 'Update “Evening”' })).toBeVisible();
+	await expect(dialog).toContainText(
+		'Overwrites this scene with how the selected lights look now.'
+	);
 	await expect(dialog.getByRole('checkbox', { name: 'Whole room' })).not.toBeChecked();
-	await dialog.getByRole('button', { name: 'Save' }).click();
+	await dialog.getByRole('button', { name: 'Update', exact: true }).click();
 	await expect(evening).toHaveAttribute('aria-pressed', 'true');
 
 	await page.getByRole('button', { name: 'More for “Evening”' }).click();
@@ -94,6 +98,59 @@ test('save the lights as a scene, get them back, change it, remove it', async ({
 	await dialog.getByRole('button', { name: 'Remove' }).click();
 	await expect(page.getByRole('heading', { name: 'No scenes yet' })).toBeVisible();
 	await request.put(effect, { data: { type, config } });
+});
+
+test('says of a light that is off when the scene switches it on', async ({ page, request }) => {
+	const shelf = `/api/v2/virtuals/${SHELF}`;
+	const isOn = async () => (await read(request, shelf)).active;
+	const setAllOff = (lights_off: boolean) =>
+		request.patch('/api/v2/system', { data: { lights_off } });
+	await request.patch(shelf, { data: { active: false } });
+	await page.goto('/#/scenes');
+	await page.getByRole('button', { name: 'Save as scene' }).click();
+	const dialog = page.getByRole('dialog');
+	const light = (name: string) => dialog.getByRole('checkbox', { name });
+	const row = (name: string) => dialog.locator('label', { has: page.getByText(name) });
+	const comesOn = 'Off now, but on in the scene';
+	await expect(row('Shelf strip')).toContainText(comesOn);
+	await expect(row('Desk')).toHaveText(/Desk\s*Off$/); // it has no effect
+	await expect(row('Panel')).not.toContainText('Off');
+
+	// Nothing moves when it is taken out.
+	const place = await light('Whole room').boundingBox();
+	await light('Shelf strip').click();
+	await expect(row('Shelf strip')).toHaveText(/Shelf strip\s*Off$/);
+	expect(await light('Whole room').boundingBox()).toEqual(place);
+	await light('Shelf strip').click();
+	await expect(row('Shelf strip')).toContainText(comesOn);
+
+	// It is the same while all lights are off.
+	await setAllOff(true);
+	await expect(page.getByText('Your lights are off.')).toBeAttached();
+	await expect(row('Shelf strip')).toContainText(comesOn);
+	await expect(row('Panel')).not.toContainText('Off');
+	await setAllOff(false);
+
+	await dialog.getByRole('textbox', { name: 'Name' }).fill('Noon');
+	await dialog.getByRole('button', { name: 'Save' }).click();
+	await expect(dialog).toBeHidden();
+	expect(await isOn()).toBe(false);
+	await page.getByRole('button', { name: 'Noon', exact: true }).click();
+	await expect.poll(isOn).toBe(true);
+
+	// Another light on the same LEDs that the scene starts after it keeps it off.
+	const room = `/api/v2/virtuals/${ROOM}/effect`;
+	await request.put(room, { data: { type: 'rainbow' } });
+	await page.getByRole('button', { name: 'Save as scene' }).click();
+	await expect(row('Shelf strip')).toHaveText(/Shelf strip\s*Off$/);
+	await light('Whole room').click();
+	await expect(row('Shelf strip')).toContainText(comesOn);
+	await dialog.getByRole('button', { name: 'Cancel' }).click();
+
+	await request.delete(room);
+	await request.patch(shelf, { data: { active: true } });
+	const [{ id }] = await read(request, '/api/v2/scenes');
+	await removeScene(request, id);
 });
 
 test('says which lights a scene missed, and what goes when it is removed', async ({
