@@ -24,6 +24,11 @@ describe('kinds', () => {
 			{ kind: 'number', min: 20, max: 15000, integer: true }
 		],
 		[
+			'the channels of a universe, too many for a slider',
+			{ type: 'integer', minimum: 1, maximum: 512 },
+			{ kind: 'number', min: 1, max: 512, integer: true }
+		],
+		[
 			'a number whose values are suggested',
 			{ type: 'integer', minimum: 1, maximum: 100, examples: [10, 30, 60] },
 			{ kind: 'choice', options: [10, 30, 60] }
