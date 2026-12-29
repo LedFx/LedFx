@@ -242,6 +242,15 @@ and with many lights that costs more than the drawing.
   large matrix is enough for that. One that is late work only to make room counts too: it
   is soon tried again, and holds up lights that lie in a row for longer. Late work of
   25 ms or longer doesn't count, as it stays on a thread of its own.
+- **A light at 120 beside many at 60 is less even for it, and that misses the bar** that
+  no light at mixed rates gets worse, evenness included. Those at 60 lie in a row after
+  the block, and every second frame of the quick one falls into it and waits, for up to
+  about 0.9 ms. Of its pauses, 99 of 100 are within 1.09 to 1.12 of the time between two
+  frames, and were within 1.02 (drawing alone, on two threads). In a whole LedFx that is
+  1.14 to 1.15 for 1.12 to 1.13, about 0.2 ms, and hardly a frame is lost. It was taken
+  all the same: nobody sees that, and what the lights gain is more. Leaving those at 120
+  alone didn't help one beside 20 at 60. Moving none while two threads draw does help, but
+  then many lights show the sound as late as before.
 - **What moves in whole steps doesn't notice that**: `Virtual.frame_at` leaves out by how
   much the frames were moved.
 - **A late frame is drawn once**, not made up for: of the time that a frame began
