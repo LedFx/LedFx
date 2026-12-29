@@ -11,7 +11,9 @@ LedFx runs on your computer and talks to the lights and devices in your network.
 | **Services you connect** | The address you enter: an MQTT broker, Home Assistant, QLC+, Music Assistant, a Sendspin or Snapcast server | While you use them | What the service is for, such as the names of your scenes. For Music Assistant: the access token that you made there, which goes to no other address, and play, pause and skip when you press them. It tells LedFx what plays, and gives the covers | Remove them from LedFx. Most run in your own network |
 
 LedFx's web page, in your browser, asks nobody but LedFx. A link to another website opens it only when you
-press the link.
+press the link. **Report a problem**, under **About**, tells GitHub three things with that press: the version
+of LedFx, the system of its computer, such as `Windows-11-10.0.26100-SP0`, and how it was installed. They are
+in the form that opens, where you can change them. Nobody else sees them until you send it.
 
 As with every request on the internet, the other side sees your IP address.
 
