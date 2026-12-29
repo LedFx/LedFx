@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest';
 import { ApiError } from '$lib/api/errors';
+import { connection } from './connection.svelte';
 import { Submission } from './submission.svelte';
 
 test('keeps the reasons until the next answer', async () => {
@@ -61,4 +62,46 @@ test('an answer from before a dialog opened again does not count', async () => {
 		expect(await before).toBe(false);
 		expect(submission.problem).toBe('Required');
 	}
+});
+
+test('that LedFx did not answer goes once it is back, and that it failed stays known', async () => {
+	const submission = new Submission();
+	const unanswered = () => Promise.reject(new ApiError(0, 'LedFx doesn’t answer.'));
+	await submission.run(unanswered);
+	expect(submission.problem).toBe('LedFx doesn’t answer.');
+	expect(submission.over).toBeUndefined();
+	connection.times++;
+	expect(submission.problem).toBeUndefined();
+	expect(submission.over).toBe('LedFx doesn’t answer.');
+	expect(submission.failed).toBe(true);
+
+	// The next try is about the connection there is now.
+	await submission.run(unanswered);
+	expect(submission.problem).toBe('LedFx doesn’t answer.');
+
+	// It was back before the request had failed.
+	await submission.run(() => {
+		connection.times++;
+		return unanswered();
+	});
+	expect(submission.problem).toBeUndefined();
+	expect(submission.failed).toBe(true);
+
+	expect(await submission.run(() => Promise.resolve())).toBe(true);
+	expect(submission.over).toBeUndefined();
+	expect(submission.failed).toBe(false);
+});
+
+test('a refusal stays when LedFx has been away', async () => {
+	const submission = new Submission();
+	await submission.run(() => Promise.reject(new ApiError(0, 'LedFx doesn’t answer.')));
+	await submission.run(() => Promise.reject(new ApiError(422, 'No', { name: 'Required' })));
+	connection.times++;
+	expect(submission.problem).toBe('No');
+	expect(submission.fields).toEqual({ name: 'Required' });
+
+	await submission.run(() => Promise.reject(new ApiError(0, 'LedFx doesn’t answer.')));
+	connection.times++;
+	submission.problem = 'The picture is too large.';
+	expect(submission.problem).toBe('The picture is too large.');
 });

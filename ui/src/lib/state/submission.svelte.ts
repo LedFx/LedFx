@@ -1,19 +1,46 @@
 import { ApiError, messageOf, reasonsOf } from '$lib/api/errors';
+import { connection } from './connection.svelte';
 
 /** Something the user submits: whether it is on its way, and why LedFx refused it. */
 export class Submission {
 	busy = $state(false);
-	problem = $state<string>();
 	/** The reasons by setting. */
 	fields = $state.raw<Readonly<Record<string, string>>>({});
 
+	#problem = $state<string>();
+	/** When LedFx didn't answer: which connection that was. */
+	#unanswered = $state<number>();
 	/** Another number once a dialog has opened again. */
 	#opening = 0;
+
+	/** Why LedFx refused it. That it didn't answer goes once it is back. */
+	get problem(): string | undefined {
+		return this.#isOver ? undefined : this.#problem;
+	}
+	set problem(reason: string | undefined) {
+		this.#problem = reason;
+		this.#unanswered = undefined;
+	}
+
+	/** What `problem` said until LedFx was back. It keeps its room: somebody may be about to press. */
+	get over(): string | undefined {
+		return this.#isOver ? this.#problem : undefined;
+	}
+
+	/** Whether the last try failed, also once LedFx is back. */
+	get failed(): boolean {
+		return this.#problem !== undefined;
+	}
+
+	get #isOver(): boolean {
+		return this.#unanswered !== undefined && this.#unanswered !== connection.times;
+	}
 
 	/** The last refusal shows until there is a new answer: nothing moves while a button is pressed. */
 	async run(action: () => Promise<unknown>): Promise<boolean> {
 		const opening = this.#opening;
 		const counts = () => opening === this.#opening;
+		const { times } = connection; // LedFx can be back before this has failed
 		this.busy = true;
 		try {
 			await action();
@@ -22,6 +49,7 @@ export class Submission {
 		} catch (error) {
 			if (!counts()) return false;
 			this.problem = messageOf(error);
+			if (error instanceof ApiError && error.status === 0) this.#unanswered = times;
 			this.fields = error instanceof ApiError ? error.fields : {};
 			return false;
 		} finally {

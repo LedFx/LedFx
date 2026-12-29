@@ -72,7 +72,7 @@
 				<span class="block break-all">{report.backup}</span>
 			</p>
 		{/if}
-		<ErrorText message={submission.problem} />
+		<ErrorText message={submission.problem} over={submission.over} />
 		<Dialog.Footer>
 			<Button size="lg" disabled={submission.busy} onclick={dismiss}>
 				{m.update_notice_dismiss()}

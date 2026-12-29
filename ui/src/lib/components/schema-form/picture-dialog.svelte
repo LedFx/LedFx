@@ -185,7 +185,7 @@
 				</Button>
 			{/if}
 		</div>
-		<ErrorText message={submission.problem} />
+		<ErrorText message={submission.problem} over={submission.over} />
 		{#if pictures.length > MANY || search}
 			<SearchField
 				bind:this={field}

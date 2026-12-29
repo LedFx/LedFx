@@ -157,7 +157,7 @@
 			{/each}
 		</ol>
 
-		<ErrorText message={submission.problem} />
+		<ErrorText message={submission.problem} over={submission.over} />
 		<Dialog.Footer>
 			<Button variant="outline" size="lg" onclick={onclose}>{m.action_cancel()}</Button>
 			<Button type="submit" size="lg" disabled={submission.busy || problems.some(Boolean)}>

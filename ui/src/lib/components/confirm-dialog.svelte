@@ -83,7 +83,7 @@
 				<Dialog.Description>{description}</Dialog.Description>
 			</Dialog.Header>
 			{@render children?.()}
-			<ErrorText message={submission.problem} />
+			<ErrorText message={submission.problem} over={submission.over} />
 			<Dialog.Footer>
 				<Button variant="outline" size="lg" onclick={() => (open = false)}>
 					{cancel}

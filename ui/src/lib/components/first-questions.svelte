@@ -93,7 +93,7 @@
 			{#if asksUpdates}{@render choice('updates', m.first_questions_updates(), aboutUpdates)}{/if}
 			{#if asksReports}{@render choice('reports', m.first_questions_reports(), aboutReports)}{/if}
 			<p class="max-w-prose text-muted-foreground">{m.first_questions_no()}</p>
-			<ErrorText message={submission.problem} />
+			<ErrorText message={submission.problem} over={submission.over} />
 			<div class="flex flex-wrap items-center gap-x-5 gap-y-2">
 				<Button type="submit" variant="outline" size="lg" disabled={submission.busy}>
 					{m.action_save()}

@@ -91,12 +91,14 @@
 				{whatToDo ?? m.pair_asking()}
 			{/if}
 		</p>
-		<ErrorText message={submission.busy ? undefined : submission.problem} />
+		{#if !submission.busy}
+			<ErrorText message={submission.problem} over={submission.over} />
+		{/if}
 		<Dialog.Footer>
 			<Button variant="outline" size="lg" onclick={cancel}>
 				{m.action_cancel()}
 			</Button>
-			{#if !submission.busy && submission.problem}
+			{#if !submission.busy && submission.failed}
 				<!-- Why it can't begin again shows here too. -->
 				<Button size="lg" onclick={() => pair(last!).catch(() => {})}>
 					{m.action_try_again()}

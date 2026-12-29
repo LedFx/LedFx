@@ -37,7 +37,7 @@
 	const updates = $derived(ledfx.updates);
 	const release = $derived(newerOf(updates));
 	const text = $derived.by(() => {
-		if (request.problem) return request.problem;
+		if (request.failed) return request.problem; // none once LedFx is back: that look found nothing out
 		const status = updates?.last_check_failed ? 'check_failed' : updates?.status;
 		return status && TEXTS[status];
 	});
@@ -52,7 +52,7 @@
 	</Button>
 	<div role="status" class="text-sm">
 		{#if release}<p>{m.shared_update_out({ version: release.version })}</p>{/if}
-		{#if text}<p>{text}</p>{/if}
+		{#if text}<p>{text}</p>{:else if request.over}<p class="invisible">{request.over}</p>{/if}
 	</div>
 	{#if looksByItself(ledfx) === false || looksByItself(ledfx) === null}
 		<p class="basis-full text-sm text-muted-foreground">
