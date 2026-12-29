@@ -15,17 +15,19 @@
 	let report = $state.raw<string>();
 
 	let open = $state(false);
-	const load = () =>
-		request.run(async () => {
+	function load(opens: boolean) {
+		if (!opens || report || request.busy) return;
+		void request.run(async () => {
 			report = JSON.stringify(await ledfx.api.crashReportExample(), null, 2);
 		});
+	}
 	$effect(() => {
-		// Also once LedFx is back: its problem is gone then.
-		if (open && !report && !request.busy && !request.problem) void untrack(load);
+		// LedFx didn't answer, and is back.
+		if (request.over) untrack(() => load(open));
 	});
 </script>
 
-<Dialog.Root bind:open onOpenChange={() => request.startOver()}>
+<Dialog.Root bind:open onOpenChange={load}>
 	<Dialog.Content class="sm:max-w-2xl">
 		<Dialog.Header>
 			<Dialog.Title>{m.crash_report_example_title()}</Dialog.Title>

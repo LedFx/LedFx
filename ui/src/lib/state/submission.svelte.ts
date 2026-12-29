@@ -1,4 +1,3 @@
-import { untrack } from 'svelte';
 import { ApiError, messageOf, reasonsOf } from '$lib/api/errors';
 import { connection } from './connection.svelte';
 
@@ -41,8 +40,6 @@ export class Submission {
 	async run(action: () => Promise<unknown>): Promise<boolean> {
 		const opening = this.#opening;
 		const counts = () => opening === this.#opening;
-		// LedFx can be back before this has failed. An effect that submits doesn't run again for it.
-		const times = untrack(() => connection.times);
 		this.busy = true;
 		try {
 			await action();
@@ -51,7 +48,8 @@ export class Submission {
 		} catch (error) {
 			if (!counts()) return false;
 			this.problem = messageOf(error);
-			if (error instanceof ApiError && error.status === 0) this.#unanswered = times;
+			// The connection there is now: also when LedFx is back already, somebody has to read it.
+			if (error instanceof ApiError && error.status === 0) this.#unanswered = connection.times;
 			this.fields = error instanceof ApiError ? error.fields : {};
 			return false;
 		} finally {

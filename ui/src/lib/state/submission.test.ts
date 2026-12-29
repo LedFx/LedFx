@@ -79,11 +79,13 @@ test('that LedFx did not answer goes once it is back, and that it failed stays k
 	await submission.run(unanswered);
 	expect(submission.problem).toBe('LedFx doesn’t answer.');
 
-	// It was back before the request had failed.
+	// It was back before the request had failed: that isn't kept quiet. It goes with the next connection.
 	await submission.run(() => {
 		connection.times++;
 		return unanswered();
 	});
+	expect(submission.problem).toBe('LedFx doesn’t answer.');
+	connection.times++;
 	expect(submission.problem).toBeUndefined();
 	expect(submission.failed).toBe(true);
 

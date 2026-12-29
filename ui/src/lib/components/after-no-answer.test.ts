@@ -67,9 +67,21 @@ test('the example of a crash report is asked for once at a time', async () => {
 	await isBack();
 	expect(api.crashReportExample).toHaveBeenCalledTimes(1);
 	refuse(new ApiError(0, SENTENCE));
+	expect(await screen.findByRole('alert')).toHaveTextContent(SENTENCE);
+	expect(api.crashReportExample).toHaveBeenCalledTimes(1);
+
+	await isBack();
 	expect(await screen.findByRole('region')).toHaveTextContent('"level": "error"');
 	expect(api.crashReportExample).toHaveBeenCalledTimes(2);
-	expect(screen.queryByRole('alert')).toBeNull();
+});
+
+test('an example of a crash report without content is not asked for in a loop', async () => {
+	api.crashReportExample.mockResolvedValue(undefined);
+	const children = createRawSnippet(() => ({ render: () => '<span>what it holds</span>' }));
+	render(CrashReportExample, { children });
+	await userEvent.click(screen.getByRole('button'));
+	await new Promise((done) => setTimeout(done, 50));
+	expect(api.crashReportExample).toHaveBeenCalledTimes(1);
 });
 
 test('the example of a crash report is asked for again', async () => {
