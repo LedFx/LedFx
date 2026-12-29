@@ -39,6 +39,7 @@ SINGLETONS = {
     "now-playing",
     "playlist-player",
     "removal",
+    "support-package",
     "system",
     "test-pattern",
     "thumbnail",

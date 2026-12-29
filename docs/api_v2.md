@@ -409,6 +409,7 @@ LedFx itself:
 | `POST /system/update/check` | Look now, because the user wants to know, and answer the same. Never send it by itself: LedFx asks GitHub then, whatever the setting `check_for_updates` says. Not with `--offline`, nor when this LedFx is no release |
 | `POST /system/update/install` | Update LedFx to its newest release; answers 202 with a job. LedFx ends when it is done, and the new one starts. Only when a person asks for it |
 | `GET /system/crash-report-example` | A crash report as LedFx would send it, for an error that did not happen, to show before you ask |
+| `GET /system/support-package` | One zip file for a report about a problem, without passwords, names and addresses: see below |
 | `POST /system/shutdown`, `/system/restart` | Stop or restart, at once or after `{"delay_s": 5}` |
 | `GET /clients` | The clients that said who they are over the websocket, of v2 or of v1 |
 | `GET /serial-ports` | The serial ports of LedFx's computer; a device's `com_port` takes the `id` |
@@ -428,6 +429,18 @@ While LedFx installs an update:
   job. Read `last_install` then: `succeeded`, or why the LedFx before it goes on.
 - A restart in that second installs the update too. A shutdown before or in that second
   doesn't, and LedFx stays off.
+
+The support package is for people to add to a report, where everybody can read it:
+
+- `files` has the `name` and the `text` of each file in it: show them before somebody saves
+  it, and say that no program finds everything. `zip_base64` is the zip with exactly these
+  texts, to save as `file_name`. LedFx sends it nowhere and keeps no copy.
+- A name, an address or a folder is replaced by a word such as `[Light 1]`, the same one in
+  every file. `[...]` stands where something was left out.
+- It can take some seconds. A second request meanwhile gets the same one. The answer can have
+  some megabytes, and says `Cache-Control: no-store`.
+- It works in safe mode too. For a LedFx that doesn't start, `ledfx --support-package` writes
+  the same file.
 
 LedFx sends crash reports to its developers only when the user agrees. The
 setting `crash_reports` in `GET /config` is `null` until somebody chooses: ask

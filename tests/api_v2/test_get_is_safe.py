@@ -125,6 +125,8 @@ READ_CALLS = frozenset(
         "serialise",
         "is_running",  # assert_loop_thread asks the loop
         "look_at",  # DerivedChanges compares, and changes none of what it reads
+        "watch",  # FrameTimer measures how fast a light is drawn
+        "watch()",  # until that is called
         "look_soon",  # the same, when a hub that was asked has another answer now
         "__iter__",
         "__contains__",
