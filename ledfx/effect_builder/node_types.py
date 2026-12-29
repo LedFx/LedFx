@@ -128,7 +128,7 @@ class StepsParams(GeneratorParams):
     count: Annotated[int, Field(ge=2, le=24), IS_PLAIN] = Field(
         8,
         title="How many colors",
-        description="It takes so many from the gradient, evenly spread",
+        description="How many to take from the gradient, evenly spread",
     )
     beats: Annotated[Beats, JsonExtra({X_LABELS: dict(_BEATS)})] = Field(
         "1",
@@ -237,7 +237,9 @@ class SpectrumParams(GeneratorParams):
         "place", title="Colors by", description="What decides which color a tone has"
     )
     bands: Annotated[int, Field(ge=0, le=128), IS_PLAIN] = Field(
-        0, title="Bands", description="How many tones apart. 0: as many as fit"
+        0,
+        title="Bands",
+        description="How many separate tones it shows. 0: as many as fit",
     )
     mirrored: bool = Field(
         False, title="Mirrored", description="Low tones in the middle"
@@ -324,8 +326,8 @@ class TextParams(GeneratorParams):
         0.25,
         title="Speed",
         description="How many widths of the light it moves in a second. Below 0 it"
-        " runs backwards. 0: it stands at its place. A speed that follows the sound or is"
-        " a formula stops it where it is",
+        " runs backwards. 0: it stays in its place. If the speed follows the sound or a"
+        " formula, 0 stops it where it is",
     )
     gap: Annotated[Setting, share(0, 4)] = Field(
         1.0,

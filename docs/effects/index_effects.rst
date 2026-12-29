@@ -26,7 +26,7 @@ For a matrix
    matrix/texter
    matrix/waterfall
 
-For strips and lamps
+For strips and bulbs
 --------------------
 
 .. toctree::

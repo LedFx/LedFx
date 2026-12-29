@@ -11,7 +11,7 @@ parts of a computer. LedFx reaches them through OpenRGB's server.
    computer as LedFx, it can be under **Found on your network** already: press **Choose**.
    Otherwise choose **OpenRGB**, type the address of the computer that OpenRGB runs on, and
    press **Add**. `127.0.0.1` is the computer that LedFx runs on.
-3. The page of the server opens. **What is behind it** lists what OpenRGB sees: press
+3. The page of the server opens. **What you can add from it** lists what OpenRGB sees: press
    **Add** at what you want. LedFx makes a light for each. **Also make a light for each
    zone** gives the parts of it, such as each fan on a controller, a light of their own.
 

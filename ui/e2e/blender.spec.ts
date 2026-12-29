@@ -161,7 +161,9 @@ test('a part of a Blender can show another light', async ({ page, request }) => 
 
 	await request.patch(`/api/v2/virtuals/${SHELF}`, { data: { active: false } });
 	try {
-		await expect(row(page, 'Mask')).toContainText('“Shelf strip” is off: it stands still here');
+		await expect(row(page, 'Mask')).toContainText(
+			'“Shelf strip” is off, so its picture is frozen here'
+		);
 	} finally {
 		await request.patch(`/api/v2/virtuals/${SHELF}`, { data: { active: true } });
 	}
@@ -204,7 +206,7 @@ test('says where else a change shows, and that a light is off', async ({ page, r
 	await back(page).click();
 
 	await request.patch(`/api/v2/virtuals/${clouds}`, { data: { active: false } });
-	await expect(source(page)).toContainText('Off: it stands still here');
+	await expect(source(page)).toContainText('Off, so its picture is frozen here');
 	await source(page).click();
 	await settings(page)
 		.getByRole('switch', { name: /Clouds/ })

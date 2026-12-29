@@ -95,7 +95,7 @@ test('has words for each code that it knows', () => {
 			]
 		})
 	).toEqual([
-		'The gradient “Sea” is the same as “Ocean”, which lights follow now.',
+		'The gradient “Sea” is the same as “Ocean”. Lights use that one now.',
 		// Only LedFx knows the numbers.
 		'The device “Govee”: words of LedFx.',
 		'A device only stood for gaps, so LedFx removed it.',
@@ -127,7 +127,7 @@ test('says which Blenders changed, once that lights went, and why one stays', ()
 		entry('blender_can_light_up_again', thing('virtual', 'vrt_3', 'Shelf'))
 	];
 	const itself =
-		'has a Blender that took in effects of lights without LEDs. It can look a little different.';
+		'has a Blender that used lights without LEDs. Their effects are part of it now, so it can look a little different.';
 	expect(findingsOf({ ...NOTHING, kept, removed }, (id) => NAMES[id])).toEqual([
 		{
 			text: 'The light “Whole room”: It stays, as it follows the song that plays.',

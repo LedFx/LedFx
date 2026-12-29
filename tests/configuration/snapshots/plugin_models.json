@@ -8717,7 +8717,7 @@
     "title": "Whole Digits",
     "type": "integer",
     "x-ledfx-v2": {
-     "description": "The text has room for so many, and so keeps its size when the number changes.",
+     "description": "The text has room for this many, and so keeps its size when the number changes.",
      "title": "Digits before the point"
     }
    },
@@ -10043,7 +10043,7 @@
     "title": "Edges",
     "type": "integer",
     "x-ledfx-v2": {
-     "description": "0: a circle. 1: straight lines. 2: an oval. From 3 on: a shape with so many corners."
+     "description": "0: a circle. 1: straight lines. 2: an oval. From 3 on: a shape with that many corners."
     }
    },
    "x_offset": {
@@ -14212,7 +14212,7 @@
     "title": "Peak Decay",
     "type": "number",
     "x-ledfx-v2": {
-     "description": "How fast the marks go back to the volume of now.",
+     "description": "How fast the marks go back to the current volume.",
      "title": "Fall speed of the peak marks"
     }
    },
@@ -16073,7 +16073,7 @@
     },
     "x-ledfx-omit-default": true,
     "x-ledfx-v2": {
-     "description": "What LedFx's library for LIFX takes the light for.",
+     "description": "The type of light that LedFx's LIFX library found.",
      "title": "LIFX class"
     }
    },
@@ -16610,7 +16610,7 @@
     "type": "integer",
     "x-ledfx-required": true,
     "x-ledfx-v2": {
-     "description": "For how many LEDs or lamps LedFx sends colors.",
+     "description": "For how many LEDs or bulbs LedFx sends colors.",
      "title": "Number of lights"
     }
    },
@@ -17796,7 +17796,7 @@
     "title": "Speaker",
     "type": "string",
     "x-ledfx-v2": {
-     "description": "The one whose song counts. Leave it empty for whichever plays.",
+     "description": "The speaker to follow. Leave it empty for whichever plays.",
      "title": "Speaker"
     }
    }

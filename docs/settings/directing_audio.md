@@ -60,7 +60,7 @@ Switch on **Change the lights when the sound stops**, and choose **What to do**:
 - **Make the lights dark**
 - **Start a scene**. **Make a warm light**, below, makes one for this: a soft, warm light for
   when nobody plays anything. You can change it like any other scene.
-- **Let go of the lights**: they show their own effects, or another program. The rest goes
+- **Stop sending to the lights**, so WLED or another program can light them. The rest go
   dark.
 
 **Time of silence (seconds)** is how long LedFx waits before that. When the sound is back, the

@@ -50,7 +50,7 @@ test('make a gradient of your own, keep it, and remove it', async ({ page, reque
 
 	await page.getByRole('button', { name: 'Remove “Harbour”' }).click();
 	const asks = page.getByRole('dialog', { name: 'Remove “Harbour”?' });
-	await expect(asks).toContainText('This setting keeps its look.');
+	await expect(asks).toContainText('This setting stays as it is');
 	await asks.getByRole('button', { name: 'Remove', exact: true }).click();
 	await expect(asks).toBeHidden();
 	await expect(trigger).toHaveText('Custom');
@@ -397,7 +397,7 @@ test('a gradient takes the colors of a picture', async ({ page, request }) => {
 	await dialog.getByRole('textbox', { name: 'Name' }).fill('Flame');
 	await dialog.getByRole('button', { name: 'Take the colors of a picture…' }).click();
 	const pictures = page.getByRole('dialog', { name: 'Choose a picture' });
-	await expect(pictures.getByRole('button', { name: 'The effect’s own' })).toBeHidden();
+	await expect(pictures.getByRole('button', { name: 'The effect’s own picture' })).toBeHidden();
 	await pictures.getByRole('button', { name: 'Flame' }).click();
 	await expect(pictures).toBeHidden();
 	const styles = dialog.getByRole('group', { name: 'How strong the colors are' });

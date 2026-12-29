@@ -38,7 +38,7 @@ test('LedFx knows the song on another speaker of Music Assistant, and pauses it'
 	await form.getByRole('button', { name: 'Save' }).click();
 	await expect(page.getByText('Connected', { exact: true })).toBeVisible({ timeout: 15_000 });
 
-	const choice = page.getByRole('region', { name: 'Whose song counts' });
+	const choice = page.getByRole('region', { name: 'Which speaker to follow' });
 	await expect(choice.getByRole('radio', { name: 'Whichever plays' })).toBeChecked();
 	await music.playOn(KITCHEN);
 	const plays = choice.getByRole('group', { name: 'What plays' });
