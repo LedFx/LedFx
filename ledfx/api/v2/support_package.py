@@ -10,12 +10,25 @@ from weakref import WeakKeyDictionary
 
 from ledfx.api.v2.core.jobs import Jobs
 from ledfx.api.v2.models.devices import DeviceBase
+from ledfx.api.v2.models.integrations import IntegrationBase
+from ledfx.api.v2.models.trouble import Trouble
 from ledfx.api.v2.routes.devices import list_devices
+from ledfx.api.v2.routes.integrations import list_integrations
 from ledfx.api.v2.routes.virtuals import list_virtuals
 from ledfx.devices.wled import WLEDDevice
+from ledfx.effects import Effect
 from ledfx.frame_times import FrameTimes
+from ledfx.log_records import VersionText
 from ledfx.settings import ConfigNotLoaded
-from ledfx.support_package import Facts, Plain, SupportPackage, build
+from ledfx.support_package import (
+    Facts,
+    Named,
+    Plain,
+    SupportPackage,
+    build,
+    name_of,
+)
+from ledfx.support_package.shipped import is_shipped
 
 if TYPE_CHECKING:
     from ledfx.core import LedFxCore
@@ -36,18 +49,18 @@ async def support_package(ledfx: "LedFxCore", jobs: Jobs) -> SupportPackage:
     keeps nothing of it. Loop only."""
     task = _being_made.get(jobs)
     if task is None:
-        task = asyncio.create_task(_make(ledfx))
+        task = asyncio.create_task(_make(ledfx, jobs))
         _being_made[jobs] = task
         task.add_done_callback(lambda _done: _being_made.pop(jobs, None))
     return await asyncio.shield(task)
 
 
-async def _make(ledfx: "LedFxCore") -> SupportPackage:
-    facts = await _facts(ledfx)
+async def _make(ledfx: "LedFxCore", jobs: Jobs) -> SupportPackage:
+    facts = await _facts(ledfx, jobs)
     return await asyncio.to_thread(build, ledfx.config_dir, facts)
 
 
-async def _facts(ledfx: "LedFxCore") -> Facts:
+async def _facts(ledfx: "LedFxCore", jobs: Jobs) -> Facts:
     frame_times = await _measured(ledfx)
     sound = ledfx.audio_service.input_status()
     inputs = [*sound.inputs, *([] if sound.missing is None else [sound.missing])]
@@ -65,7 +78,7 @@ async def _facts(ledfx: "LedFxCore") -> Facts:
             "sound": Plain(sound.state),
             "sound_inputs": [
                 {
-                    "input": known.full_name,
+                    "input": Named(known.full_name),
                     "kind": Plain(known.kind),
                     "chosen": known.id == sound.chosen_id,
                     "open": known.id == sound.active_id,
@@ -77,6 +90,7 @@ async def _facts(ledfx: "LedFxCore") -> Facts:
         lights={
             "lights": await _or_why_not(lambda: _lights(ledfx, frame_times)),
             "devices": await _or_why_not(lambda: _devices(ledfx)),
+            "connections": await _or_why_not(lambda: _connections(ledfx, jobs)),
         },
         config=config,
         sound_inputs=[known.full_name for known in inputs],
@@ -91,7 +105,7 @@ async def _or_why_not(
         return await ask()
     except Exception as error:
         _LOGGER.exception("A part of the support package is missing")
-        return {"not_known": Plain(type(error).__name__)}
+        return {"not_known": name_of(error)}
 
 
 async def _measured(ledfx: "LedFxCore") -> dict[str, FrameTimes]:
@@ -121,15 +135,36 @@ async def _measured(ledfx: "LedFxCore") -> dict[str, FrameTimes]:
     return measured
 
 
+def _said_by(plugin: type | None, text: str) -> str:
+    """A type or a key that a plugin gave, as LedFx's own if the plugin is."""
+    is_ours = plugin is not None and is_shipped(plugin.__module__)
+    return Plain(text) if is_ours else text
+
+
+def _trouble(trouble: Trouble | None, plugin: type | None) -> dict[str, object]:
+    if trouble is None:
+        return {}
+    told = trouble.message
+    since = trouble.since.astimezone().replace(tzinfo=None)
+    return {
+        "trouble": Plain("without a key")
+        if told is None
+        else _said_by(plugin, told.key),
+        "trouble_code": None if trouble.code is None else Plain(trouble.code),
+        "trouble_since": Plain(since.isoformat(" ", "seconds")),
+    }
+
+
 async def _lights(
     ledfx: "LedFxCore", frame_times: Mapping[str, FrameTimes]
 ) -> list[Mapping[str, object]]:
     shown: list[Mapping[str, object]] = []
     for light in await list_virtuals(ledfx):
+        effect = getattr(light.effect, "type", None)
         about: dict[str, object] = {
-            "light": light.id,
+            "light": Named(light.id),
             "active": light.active,
-            "effect": getattr(light.effect, "type", None),
+            "effect": effect and _said_by(Effect.registry().get(effect), effect),
             "leds": light.led_count,
         }
         if (times := frame_times.get(light.id)) is not None:
@@ -150,19 +185,35 @@ async def _devices(ledfx: "LedFxCore") -> list[Mapping[str, object]]:
             continue
         running = ledfx.devices.get(device.id)
         about: dict[str, object] = {
-            "device": device.id,
-            "type": None if running is None else running.type,
+            "device": Named(device.id),
+            "type": running and _said_by(type(running), running.type),
             "leds": device.pixel_count,
             "online": device.online,
             "contact": Plain(device.contact),
+            **_trouble(device.trouble, None if running is None else type(running)),
         }
-        if device.trouble is not None:
-            told = device.trouble.message
-            since = device.trouble.since.astimezone().replace(tzinfo=None)
-            about["trouble"] = Plain(told.key if told else "without a key")
-            about["trouble_since"] = Plain(since.isoformat(" ", "seconds"))
         if isinstance(running, WLEDDevice) and running.last_answer is not None:
-            about["wled_version"] = running.last_answer.info.ver
+            version = running.last_answer.info.ver
+            about["wled_version"] = VersionText(version)
             about["wled_answered_s_ago"] = time.monotonic() - running.last_answer.at
         shown.append(about)
+    return shown
+
+
+async def _connections(ledfx: "LedFxCore", jobs: Jobs) -> list[Mapping[str, object]]:
+    shown: list[Mapping[str, object]] = []
+    for integration in await list_integrations(ledfx, jobs):
+        running = ledfx.integrations.get(getattr(integration, "id", ""))
+        if not isinstance(integration, IntegrationBase) or running is None:
+            shown.append({"loaded": False})
+            continue
+        shown.append(
+            {
+                "connection": Named(integration.id),
+                "type": _said_by(type(running), running.type),
+                "active": integration.active,
+                "status": Plain(integration.status),
+                **_trouble(integration.trouble, type(running)),
+            }
+        )
     return shown

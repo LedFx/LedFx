@@ -7,6 +7,7 @@ import json
 import logging
 import threading
 import zipfile
+from datetime import UTC, datetime
 from pathlib import Path
 from unittest.mock import MagicMock
 
@@ -15,8 +16,11 @@ from aiohttp import web
 from aiohttp.test_utils import TestClient
 
 from ledfx.api.v2 import support_package as made_here
+from ledfx.integrations.mqtt import MQTT
 from ledfx.log_records import RecordHandler
+from ledfx.messages import Message
 from ledfx.support_package import Facts, SupportPackage, build
+from ledfx.trouble import Trouble, TroubleCode
 from ledfx.virtuals import Virtual
 from tests.test_utilities.fake_ledfx import fake_ledfx
 
@@ -82,6 +86,44 @@ async def test_it_is_made_when_a_part_of_ledfx_is_broken(
     lights = json.loads(said["files"][2]["text"])
     assert lights["devices"] == {"not_known": "RuntimeError"}
     assert "Zoes" not in json.dumps(said)
+
+
+async def test_a_connection_says_why_it_does_not_work(
+    v2_client: Client, v2_ledfx: MagicMock
+) -> None:
+    settings = {"name": "Zoes broker", "password": "Zoes key"}
+    mqtt = MQTT(v2_ledfx, MQTT.config_model().model_validate(settings), True, {})
+    mqtt._id, mqtt._type = "int_0000000001", "mqtt"
+    refused = Message("a_key", "{name} refused the login.", name="Zoes broker")
+    mqtt._trouble = Trouble(refused, datetime.now(UTC), TroubleCode.WRONG_LOGIN)
+    v2_ledfx.integrations.values.return_value = [mqtt]
+    v2_ledfx.integrations.get.return_value = mqtt
+    v2_ledfx.integrations.not_loaded.return_value = list[object]()
+
+    said = await (await v2_client.get(PATH)).json()
+
+    [shown] = json.loads(said["files"][2]["text"])["connections"]
+    assert shown.pop("trouble_since")
+    assert shown == {
+        "connection": "[...]",  # it is in no setting here
+        "type": "mqtt",
+        "active": True,
+        "status": "failed",
+        "trouble": "a_key",
+        "trouble_code": "wrong_login",
+    }
+    assert "Zoes" not in json.dumps(said)
+
+
+async def test_what_ones_own_device_says_is_not_shown(
+    v2_client: Client, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    class ZoesError(Exception):
+        pass
+
+    monkeypatch.setattr(made_here, "list_devices", MagicMock(side_effect=ZoesError))
+    said = await (await v2_client.get(PATH)).json()
+    assert json.loads(said["files"][2]["text"])["devices"] == {"not_known": "[...]"}
 
 
 @pytest.fixture
