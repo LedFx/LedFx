@@ -10,7 +10,7 @@ from unittest.mock import MagicMock
 import pytest
 from pydantic import ValidationError
 
-from ledfx.configuration.migrations import Step
+from ledfx.configuration.migrations import CURRENT_SCHEMA_VERSION, Step
 from ledfx.configuration.models import IntegrationEntry, LedFxConfig
 from ledfx.configuration.store import ConfigStore
 from ledfx.errors import Invalid
@@ -273,6 +273,30 @@ async def test_a_fresh_export_can_be_imported(core: MagicMock) -> None:
     file = core.settings.export(include_secrets=False)
 
     await core.settings.import_config(file, take_access_settings=False)
+
+
+@pytest.mark.parametrize(
+    ("file", "method"),
+    [
+        (FRESH_2_0_58, "beatnn"),
+        ({"schema_version": 19}, "beatnn"),  # of 3.0.0rc1
+        ({"schema_version": CURRENT_SCHEMA_VERSION}, "default"),
+    ],
+)
+async def test_an_import_of_an_older_config_switches_to_beatnn(
+    core: MagicMock, file: dict[str, object], method: str
+) -> None:
+    audio = {"audio_device": 1, "tempo_method": "default"}
+    await core.settings.import_config(
+        {**file, "audio": audio}, take_access_settings=False
+    )
+    assert core.config.audio.tempo_method == method
+
+
+async def test_a_reset_brings_beatnn_back(core: MagicMock) -> None:
+    core.settings.update({"audio": {"tempo_method": "default"}})
+    await core.settings.reset()
+    assert core.config.audio.tempo_method == "beatnn"
 
 
 OTHER_FILES: dict[str, dict[str, object]] = {
