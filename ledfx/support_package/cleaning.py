@@ -123,7 +123,9 @@ class Cleaner:
                 word = self.add_name(kind, thing.get("name"), name, *ids)
                 if word in given:  # an old config can have two of the same name
                     word = self._new_word(kind)
-                    self._words |= {_key(one): word for one in ids if one}
+                    self._words |= {
+                        _key(one): word for one in ids if isinstance(one, str)
+                    }
                 given.add(word)
             else:
                 self.add_name(kind, key)
