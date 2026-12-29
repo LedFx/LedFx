@@ -63,7 +63,7 @@ class RecordedReports:
     def __init__(self) -> None:
         self.reports: list[str] = []
 
-    def report_unreachable(self, reason: str) -> None:
+    def report_unreachable(self, reason: str | Exception) -> None:
         self.reports.append(f"unreachable: {reason}")
 
     def report_reachable(self) -> None:

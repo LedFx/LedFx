@@ -16,6 +16,7 @@ LedFx needs no options. With them, you can change how it starts.
 | `--crash-reports yes`, or `no` | Whether LedFx sends [crash reports](privacy.md#crash-reports) to its developers. LedFx remembers the answer. In a shortcut, it counts again at each start |
 | `--check-for-updates yes`, or `no` | Whether LedFx [looks for a new version](privacy.md#the-look-for-a-new-version) by itself, when it starts and about once a day. The same goes for this answer |
 | `--tray`, `--no-tray` | With or without the icon beside the clock, or in the menu bar of a Mac. The downloads for Windows and Mac have it by themselves |
+| `--support-package` | Writes a zip file for a [report about a problem](howto/report.md) into your home folder, or in a container into the folder with the settings, says where it is, and stops. It has the log and the settings, without passwords and names. Works when LedFx doesn't start. For another folder, add it: `--support-package D:\Files` |
 | `-v`, `-vv` | Writes more into the log, or everything |
 | `--version` | Says which version this is, and stops |
 

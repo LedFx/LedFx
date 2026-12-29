@@ -1,0 +1,190 @@
+"""LedFx's log once more, in parts: ledfx.log.json, beside ledfx.log.
+
+A line of ledfx.log is one text, in which nobody can tell LedFx's own words from the
+name of a light any more. The logger still knows them apart, so this file keeps them
+apart: the text as it stands in the code, and each value. A support package is made from
+it (ledfx.support_package), and it is as private as ledfx.log itself.
+
+That only holds if the text is never put together before it is logged.
+tests/test_log_texts.py checks all of LedFx's code for that.
+"""
+
+import json
+import logging
+import sys
+from collections.abc import Mapping
+from logging.handlers import RotatingFileHandler
+from numbers import Real
+from pathlib import Path
+
+from typing_extensions import override
+
+from ledfx.messages import Message
+from ledfx.utilities.security_utils import without_url_secrets
+
+_LOGGER = logging.getLogger(__name__)
+
+_MOST_BYTES = 500_000
+_OLDER_FILES = 3
+_LONGEST_LINE = 20_000
+_LONGEST_TEXT = 300
+_LONGEST_LIST = 50
+_MOST_FRAMES = 12
+_MOST_CAUSES = 4
+
+
+class Said:
+    """A text with its values that is itself a value of a line in the log:
+
+    _LOGGER.warning("Device %s: %s", name, Said("cannot send: %s", error))"""
+
+    def __init__(self, text: str, *values: object) -> None:
+        self.text = text
+        self.values = values
+
+    @override
+    def __str__(self) -> str:
+        return self.text % self.values if self.values else self.text
+
+
+class VersionText(str):
+    """The version of a program, as a value of a line in the log. A support package shows
+    only what is marked as one: "7.5.2016" can also be the name of a light."""
+
+    __slots__ = ()
+
+
+def _value(value: object) -> object:
+    if value is None or isinstance(value, (bool, int, float)):
+        return value
+    if isinstance(value, Real):
+        return float(value)  # one of numpy's
+    if isinstance(value, Said):
+        return {"text": value.text, "values": [_value(one) for one in value.values]}
+    if isinstance(value, VersionText):
+        return {"version": value[:_LONGEST_TEXT]}
+    if isinstance(value, Message):
+        return _message(value)
+    if isinstance(value, BaseException):
+        return _error(value)
+    if isinstance(value, (list, tuple, set, frozenset)):
+        return [_value(one) for one in list(value)[:_LONGEST_LIST]]
+    return without_url_secrets(str(value))[:_LONGEST_TEXT]
+
+
+def _message(message: Message) -> dict[str, object]:
+    values = {name: _value(value) for name, value in message.values.items()}
+    return {"text": message.english, "values": values}
+
+
+def _error(error: BaseException, causes: int = _MOST_CAUSES) -> dict[str, object]:
+    """What an error is and where it came from. Its own text is there only if it is a
+    Message: any other can quote anything."""
+    kind = type(error)
+    frames: list[tuple[str, int]] = []
+    at = error.__traceback__
+    while at is not None:
+        frames.append((str(at.tb_frame.f_globals.get("__name__")), at.tb_lineno))
+        at = at.tb_next
+    parts: dict[str, object] = {
+        "error": kind.__name__,
+        "of": kind.__module__,
+        "frames": frames[-_MOST_FRAMES:],
+    }
+    if isinstance(error, OSError) and isinstance(error.errno, int):
+        parts["errno"] = error.errno
+    for told in (getattr(error, "told", None), getattr(error, "message", None)):
+        if isinstance(told, Message):
+            parts["said"] = _message(told)
+            break
+    cause = error.__cause__ or (
+        None if error.__suppress_context__ else error.__context__
+    )
+    if cause is not None and causes:
+        parts["cause"] = _error(cause, causes - 1)
+    if isinstance(error, BaseExceptionGroup) and causes:
+        some = error.exceptions[:_MOST_CAUSES]
+        parts["errors"] = [_error(one, causes - 1) for one in some]
+    return parts
+
+
+def records_file(log_file: str) -> str:
+    return f"{log_file}.json"
+
+
+class RecordHandler(RotatingFileHandler):
+    """Writes each line as one JSON object. LedFx runs without this file too, so a disk
+    that is full or read-only is told once, and stops nothing."""
+
+    def __init__(self, log_file: str) -> None:
+        super().__init__(
+            records_file(log_file),
+            maxBytes=_MOST_BYTES,
+            backupCount=_OLDER_FILES,
+            encoding="utf8",
+            delay=True,  # a file that can't be opened is told as one that is full
+        )
+        self._has_failed = False
+
+    @override
+    def format(self, record: logging.LogRecord) -> str:
+        # Of a library, a support package shows no text, and it can have a login in it.
+        is_ours = record.name.partition(".")[0] in ("ledfx", "__main__")
+        args = (record.args or ()) if is_ours else ()
+        parts: dict[str, object] = {
+            "time": record.created,
+            "module": record.name,
+            "file": record.module,
+            "line": record.lineno,
+            "level": record.levelname,
+            "text": without_url_secrets(str(record.msg)) if is_ours else "",
+            "values": {name: _value(value) for name, value in args.items()}
+            if isinstance(args, Mapping)
+            else [_value(value) for value in args],
+        }
+        if record.exc_info and record.exc_info[1] is not None:
+            parts["error"] = _error(record.exc_info[1])
+        line = json.dumps(parts)
+        if len(line) > _LONGEST_LINE:  # lists in lists
+            parts |= {"text": "a line that is too long", "values": [], "error": None}
+            return json.dumps(parts)
+        return line
+
+    @override
+    def shouldRollover(self, record: logging.LogRecord) -> bool:
+        # Not as the one of Python, which formats each line a second time for this.
+        if self.stream is None:
+            self.stream = self._open()
+        return self.stream.tell() >= self.maxBytes
+
+    @override
+    def handleError(self, record: logging.LogRecord) -> None:
+        if not self._has_failed:
+            self._has_failed = True
+            error = sys.exc_info()[1]
+            _LOGGER.warning("Can't write %s: %s", self.baseFilename, error)
+
+
+def read_records(log_file: str) -> list[bytes]:
+    """The lines from old to new. LedFx begins no new file meanwhile: Windows can't
+    rename one that is open."""
+    file = Path(records_file(log_file))
+    files = [
+        *(file.with_name(f"{file.name}.{n}") for n in range(_OLDER_FILES, 0, -1)),
+        file,
+    ]
+    writing = [
+        one for one in logging.getLogger().handlers if type(one) is RecordHandler
+    ]
+    for handler in writing:
+        handler.acquire()
+    try:
+        return [
+            line
+            for one in files
+            if one.is_file()
+            for line in one.read_bytes().splitlines()
+        ]
+    finally:
+        for handler in writing:
+            handler.release()

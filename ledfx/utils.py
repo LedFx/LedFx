@@ -43,6 +43,7 @@ from ledfx.beat import FRAME_RATES
 from ledfx.consts import LEDFX_ASSETS_PATH
 from ledfx.errors import Invalid, LedFxError, NotFound, NotReady, RefusedConfig
 from ledfx.libraries.cache import ImageCache
+from ledfx.log_records import VersionText
 from ledfx.loop_thread import assert_loop_thread
 from ledfx.messages import Message, Sentence
 from ledfx.names import stored_name_and_id
@@ -1811,14 +1812,14 @@ def log_packages():
     _LOGGER.debug("%s : %s : %s", system(), release(), processor())
     _LOGGER.debug(
         "%s : %s : %s",
-        python_version(),
+        VersionText(python_version()),
         python_build(),
         python_implementation(),
     )
     _LOGGER.debug("Packages")
     named = [dist for dist in metadata.distributions() if _package_name(dist)]
     for dist in sorted(named, key=lambda dist: dist.name):
-        _LOGGER.debug("%s : %s", dist.name, dist.version)
+        _LOGGER.debug("%s : %s", dist.name, VersionText(dist.version))
 
 
 # pre stuff this to prevent per frame

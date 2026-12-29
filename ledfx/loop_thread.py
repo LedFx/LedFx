@@ -88,7 +88,7 @@ def assert_loop_thread(loop: asyncio.AbstractEventLoop | None) -> None:
         if place in _places_reported:
             return
         _places_reported.add(place)
-    _LOGGER.error(message, stack_info=True)
+    _LOGGER.error("%s", message, stack_info=True)
 
 
 def off_the_loop(

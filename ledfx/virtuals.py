@@ -586,7 +586,7 @@ class Virtual:
     def validate_segment(self, segment):
         format_problem = segment_format_problem(segment)
         if format_problem is not None:
-            _LOGGER.warning(format_problem)
+            _LOGGER.warning("%s", format_problem)
             raise ValueError(format_problem)
 
         device_id, start_pixel, end_pixel, invert = segment

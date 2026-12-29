@@ -79,6 +79,7 @@ __pycache__/
 !/installer/icons
 !/installer/icons/**
 !/installer/licenses.py
+!/installer/own_modules.py
 
 # AI stuff
 .claude/

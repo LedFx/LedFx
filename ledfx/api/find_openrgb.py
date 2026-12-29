@@ -65,7 +65,7 @@ class FindOpenRGBDevicesEndpoint(RestEndpoint):
             port = int(port)
         except (TypeError, ValueError, OverflowError):
             error_message = f"Unable to convert {port} to int."
-            _LOGGER.warning(error_message)
+            _LOGGER.warning("%s", error_message)
             return await self.invalid_request(error_message)
 
         return await self._find(server, port)
@@ -77,7 +77,7 @@ class FindOpenRGBDevicesEndpoint(RestEndpoint):
             error_message = (
                 f"Unable to connect to OpenRGB server at {server}:{port}, {e}."
             )
-            _LOGGER.warning(error_message)
+            _LOGGER.warning("%s", error_message)
             return await self.request_success(
                 "warning",
                 error_message,

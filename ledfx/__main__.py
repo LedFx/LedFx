@@ -19,6 +19,12 @@ import logging
 import os
 import sys
 import threading
+
+if any(option.partition("=")[0] == "--support-package" for option in sys.argv):
+    # Or the imports below start PortAudio, which can be why LedFx doesn't start. The
+    # support package needs no sound.
+    os.environ["LEDFX_SENDSPIN_ONLY"] = "1"
+
 from logging.handlers import RotatingFileHandler
 from types import TracebackType
 
@@ -33,6 +39,7 @@ import ledfx.configuration.paths as config_helpers
 from ledfx.consts import PROJECT_VERSION
 from ledfx.core import LedFxCore
 from ledfx.log_formatter import LogFormatter
+from ledfx.log_records import RecordHandler
 from ledfx.power import UPDATE_EXIT_CODE
 from ledfx.self_update import hand_over
 from ledfx.utils import (
@@ -111,6 +118,9 @@ def setup_logging(loglevel, config_dir):
     file_formatter = LogFormatter(file_logformat)
     file_handler.setFormatter(file_formatter)
 
+    record_handler = RecordHandler(config_helpers.get_log_file_location(config_dir))
+    record_handler.setLevel(file_loglevel)
+
     console_handler = logging.StreamHandler()
     console_handler.setLevel(console_loglevel)  # set loglevel
     console_formatter = LogFormatter(console_logformat)  # a simple console format
@@ -122,6 +132,7 @@ def setup_logging(loglevel, config_dir):
     root_logger.setLevel(logging.DEBUG)
     root_logger.addHandler(console_handler)
     root_logger.addHandler(file_handler)
+    root_logger.addHandler(record_handler)
     threading.excepthook = log_the_end_of_a_thread
     sys.excepthook = log_the_end_of_the_main_thread
 
@@ -233,6 +244,15 @@ def parse_args():
         dest="check_for_updates",
         choices=("yes", "no"),
         help="Look for a new version of LedFx at the start and once a day, or don't. LedFx stores the answer: once is enough",
+    )
+    parser.add_argument(
+        "--support-package",
+        dest="support_package",
+        metavar="FOLDER",
+        nargs="?",
+        const="",
+        help="Write a zip file for a report about a problem into FOLDER, or else into your home folder (in a container: into the folder of the settings), and exit. It has the log and the settings, without passwords and names. Works when LedFx doesn't start",
+        default=None,
     )
     parser.add_argument(
         "--sentry-crash-test",
@@ -354,6 +374,12 @@ def main():
 
         _dump_document(build_standalone_asyncapi(), args.dump_asyncapi)
         return 0
+    if args.support_package is not None:
+        from ledfx.support_package import write_support_package
+
+        read_ledfx_dotenv()  # whether it is a release, and its commit
+        # Before setup_logging: this LedFx writes nothing into the log.
+        return write_support_package(args.config, args.support_package)
     config_helpers.ensure_config_directory(args.config)
     setup_logging(args.loglevel, config_dir=args.config)
     if VELOPACK_PROBLEM is not None:
@@ -380,7 +406,7 @@ def main():
             import pystray
         except Exception as Error:  # noqa: BLE001
             msg = f"Unable to create tray icon. Error: {Error}. Try launching LedFx via --no-tray option."
-            _LOGGER.critical(msg)
+            _LOGGER.critical("%s", msg)
             # Exit with code 3 to indicate that there was an error creating the tray icon.
             sys.exit(3)
 

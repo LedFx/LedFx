@@ -119,6 +119,7 @@ NO_NOTICE = frozenset(
         "/colors/{color_id}/usage",  # it follows virtuals, scenes and presets
         "/effects/{effect_id}/usage",  # the same
         "/config/export",  # it holds everything
+        "/system/support-package",  # the same, and the log
         "/devices/{device_id}/removal",  # it follows the device and the virtuals
         "/effects/{effect_id}/presets/{preset_id}",  # the notice has the type
         "/gradients/{gradient_id}/usage",  # it follows virtuals, scenes and presets
