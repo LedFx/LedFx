@@ -51,8 +51,8 @@ def largest_font_size(
             return size
         size = min(
             size - 1,
-            (width + spare) * size // max(text_width, 1),
-            (height + spare) * size // max(text_height, 1),
+            int((width + spare) * size // max(text_width, 1)),
+            int((height + spare) * size // max(text_height, 1)),
         )
     return SMALLEST_FONT
 

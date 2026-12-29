@@ -16,12 +16,14 @@ SPACES = [
 
 
 @cache
-def text_size(font_path, text, size):
+def text_size(font_path: str, text: str, size: int) -> tuple[float, float]:
     left, top, right, bottom = ImageFont.truetype(font_path, size).getbbox(text)
     return right - left, bottom - top
 
 
-def size_by_trying_all(font_path, text, largest, space):
+def size_by_trying_all(
+    font_path: str, text: str, largest: int, space: tuple[int, int]
+) -> int:
     for size in range(largest, number.SMALLEST_FONT - 1, -1):
         width, height = text_size(font_path, text, size)
         if width <= space[0] and height <= space[1]:
@@ -30,21 +32,21 @@ def size_by_trying_all(font_path, text, largest, space):
 
 
 @pytest.fixture
-def tries(monkeypatch):
-    sizes = []
+def tries(monkeypatch: pytest.MonkeyPatch) -> list[int]:
+    sizes: list[int] = []
     truetype = ImageFont.truetype
 
-    def counted(font, size):
+    def counted(font: str, size: int) -> ImageFont.FreeTypeFont:
         sizes.append(size)
         return truetype(font, size)
 
-    monkeypatch.setattr(number.ImageFont, "truetype", counted)
+    monkeypatch.setattr(ImageFont, "truetype", counted)
     return sizes
 
 
 @pytest.mark.parametrize("text", TEXTS)
 @pytest.mark.parametrize("font", FONT_MAPPINGS)
-def test_the_size_is_the_largest_that_fits(font, text):
+def test_the_size_is_the_largest_that_fits(font: str, text: str) -> None:
     path = FONT_MAPPINGS[font]
     for space in SPACES:
         for largest in (space[1], space[1] // 2):
@@ -54,19 +56,23 @@ def test_the_size_is_the_largest_that_fits(font, text):
 
 @pytest.mark.parametrize("space", [(1, 4096), (256, 256), (60, 4096)])
 @pytest.mark.parametrize("font", FONT_MAPPINGS)
-def test_a_few_tries_are_enough(tries, font, space):
+def test_a_few_tries_are_enough(
+    tries: list[int], font: str, space: tuple[int, int]
+) -> None:
     number.largest_font_size(FONT_MAPPINGS[font], "-999.99", space[1], space)
     assert len(tries) <= 12
 
 
-def test_a_size_the_font_cannot_have_is_skipped(monkeypatch):
+def test_a_size_the_font_cannot_have_is_skipped(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     truetype = ImageFont.truetype
 
-    def only_small(font, size):
+    def only_small(font: str, size: int) -> ImageFont.FreeTypeFont:
         if size > 20:
             raise OSError("too large")
         return truetype(font, size)
 
-    monkeypatch.setattr(number.ImageFont, "truetype", only_small)
+    monkeypatch.setattr(ImageFont, "truetype", only_small)
     path = FONT_MAPPINGS["Roboto Regular"]
     assert number.largest_font_size(path, "9", 25, (100, 100)) == 20
