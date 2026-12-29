@@ -99,6 +99,8 @@ NEVER_CHANGES = frozenset(
         "/assets/accepted-types",
         "/effect-node-types",
         "/effect-recipes",
+        "/licenses",
+        "/licenses/{license_id}",
         "/system/crash-report-example",
         "/translations",
         "/translations/{language}",
