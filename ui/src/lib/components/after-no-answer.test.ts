@@ -55,6 +55,23 @@ test('a search that got no answer has not found nothing', async () => {
 	expect(screen.queryByText('Nothing was found.')).toBeNull();
 });
 
+test('the example of a crash report is asked for once at a time', async () => {
+	let refuse: (reason: ApiError) => void = () => {};
+	api.crashReportExample.mockReturnValueOnce(new Promise((_, fail) => (refuse = fail)));
+	api.crashReportExample.mockResolvedValue({ level: 'error' });
+	const children = createRawSnippet(() => ({ render: () => '<span>what it holds</span>' }));
+	render(CrashReportExample, { children });
+	await userEvent.click(screen.getByRole('button'));
+
+	// LedFx is back while the first request still waits.
+	await isBack();
+	expect(api.crashReportExample).toHaveBeenCalledTimes(1);
+	refuse(new ApiError(0, SENTENCE));
+	expect(await screen.findByRole('region')).toHaveTextContent('"level": "error"');
+	expect(api.crashReportExample).toHaveBeenCalledTimes(2);
+	expect(screen.queryByRole('alert')).toBeNull();
+});
+
 test('the example of a crash report is asked for again', async () => {
 	api.crashReportExample.mockImplementationOnce(unanswered);
 	api.crashReportExample.mockResolvedValue({ level: 'error' });

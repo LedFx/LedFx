@@ -1,3 +1,4 @@
+import { untrack } from 'svelte';
 import { ApiError, messageOf, reasonsOf } from '$lib/api/errors';
 import { connection } from './connection.svelte';
 
@@ -40,7 +41,8 @@ export class Submission {
 	async run(action: () => Promise<unknown>): Promise<boolean> {
 		const opening = this.#opening;
 		const counts = () => opening === this.#opening;
-		const { times } = connection; // LedFx can be back before this has failed
+		// LedFx can be back before this has failed. An effect that submits doesn't run again for it.
+		const times = untrack(() => connection.times);
 		this.busy = true;
 		try {
 			await action();

@@ -3,7 +3,6 @@
 	import { untrack, type Snippet } from 'svelte';
 	import * as Dialog from '$lib/components/ui/dialog';
 	import { m } from '$lib/paraglide/messages.js';
-	import { connection } from '$lib/state/connection.svelte';
 	import { useLedFx } from '$lib/state/ledfx.svelte';
 	import { Submission } from '$lib/state/submission.svelte';
 	import CopyButton from './copy-button.svelte';
@@ -21,12 +20,12 @@
 			report = JSON.stringify(await ledfx.api.crashReportExample(), null, 2);
 		});
 	$effect(() => {
-		void connection.times; // what LedFx didn't answer goes again
-		if (open && !untrack(() => report)) void untrack(load);
+		// Also once LedFx is back: its problem is gone then.
+		if (open && !report && !request.busy && !request.problem) void untrack(load);
 	});
 </script>
 
-<Dialog.Root bind:open>
+<Dialog.Root bind:open onOpenChange={() => request.startOver()}>
 	<Dialog.Content class="sm:max-w-2xl">
 		<Dialog.Header>
 			<Dialog.Title>{m.crash_report_example_title()}</Dialog.Title>
