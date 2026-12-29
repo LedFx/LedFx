@@ -22,6 +22,41 @@ NUMBER_VALUE_SOURCES: dict[str, str] = {
     "Time (HH:MM:SS)": "update_time_hhmmss",
 }
 
+# In pixels. Smaller text can't be read, so Number doesn't look for a size below it.
+SMALLEST_FONT = 4
+
+
+def largest_font_size(
+    font_path: str, text: str, largest: int, space: tuple[int, int]
+) -> int:
+    """
+    Return the largest font size, from `largest` down, at which `text` fits in `space`.
+
+    Text grows almost evenly with its size, so one that is too large tells which sizes
+    can't fit either. Hinting makes each character less than two pixels wider or narrower
+    than that, and the line less than three pixels taller or lower, at either size. The
+    spare pixels leave room for both.
+    """
+    width, height = space
+    spare_width, spare_height = 2 * (len(text) + 1), 3
+    size = largest
+    while size >= SMALLEST_FONT:
+        try:
+            box = ImageFont.truetype(font_path, size).getbbox(text)
+        except Exception:  # noqa: BLE001
+            size -= 1
+            continue
+        text_width = box[2] - box[0]
+        text_height = box[3] - box[1]
+        if text_width <= width and text_height <= height:
+            return size
+        size = min(
+            size - 1,
+            int((width + spare_width) * size // max(text_width - spare_width, 1)),
+            int((height + spare_height) * size // max(text_height - spare_height, 1)),
+        )
+    return SMALLEST_FONT
+
 
 class Number(Texter2d):
     """
@@ -234,22 +269,12 @@ class Number(Texter2d):
                 template_text = "-" + template_text
 
         target_height = round(self.r_height * self.config.height_percent / 100)
-        min_size = 4
-        max_size = target_height
-        best_size = min_size
-        font_path = FONT_MAPPINGS[self.config.font]
-        for size in range(max_size, min_size - 1, -1):
-            try:
-                font = ImageFont.truetype(font_path, size)
-                bbox = font.getbbox(template_text)
-                text_width = bbox[2] - bbox[0]
-                text_height = bbox[3] - bbox[1]
-                if text_width <= self.r_width and text_height <= self.r_height:
-                    best_size = size
-                    break
-            except Exception:  # noqa: BLE001, S112
-                continue
-        return best_size
+        return largest_font_size(
+            FONT_MAPPINGS[self.config.font],
+            template_text,
+            target_height,
+            (self.r_width, self.r_height),
+        )
 
     def do_once(self):
         # override here to keep text centered and avoid config reset preset matching issues
