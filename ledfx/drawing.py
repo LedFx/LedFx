@@ -111,7 +111,8 @@ MOVES_AT_MOST = 0.004
 # ...and of the time that the thread had nothing to do before this frame. So nothing moves
 # when there is much to draw: there each light takes its turn when it is due, as the
 # others do. Nor does any light move while one of WORTH_MOVING_S is drawn on the same
-# threads: a quick one could end up just behind it, and wait for it each time.
+# threads: a quick one could end up just behind it, and wait for it each time. If that one
+# has made room, it is soon back, and holds up lights in a row for longer.
 MOVES_BY_PAUSE = 0.01
 # How long after a draw that raised it is due again.
 AFTER_AN_ERROR_S = 0.1
@@ -323,7 +324,8 @@ class Drawing:
         }
         self._order = itertools.count()
         self._beat = Beat()
-        # Whether something on the main lane takes WORTH_MOVING_S or longer. Looked up
+        # Whether something takes WORTH_MOVING_S or longer that belongs on the main lane,
+        # also while it has made room there (what is slow is only tried on it). Looked up
         # before each wait, when there is time for it: without a wait no light moves.
         self._has_long_draws = False
         self._watch: threading.Thread | None = None
@@ -615,8 +617,7 @@ class Drawing:
                         lane.no_time_since = None
                     if self._beat.best_at is not None:
                         self._has_long_draws = any(
-                            each.average >= WORTH_MOVING_S
-                            and each.lane is _LaneName.MAIN
+                            each.average >= WORTH_MOVING_S and not each.is_slow
                             for each in self._entries.values()
                         )
                     lane.due_sooner.wait(wait)

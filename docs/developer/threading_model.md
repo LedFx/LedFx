@@ -239,7 +239,9 @@ and with many lights that costs more than the drawing.
 - **One long draw keeps all lights to their own clocks**: something that takes 4 ms or
   longer on the first or second thread, however seldom it is drawn. A quick light that
   moves could end up just behind it, and wait for it each time. On a slow computer one
-  large matrix is enough for that. Late work doesn't count, as it has a thread of its own.
+  large matrix is enough for that. One that is late work only to make room counts too: it
+  is soon tried again, and holds up lights that lie in a row for longer. Late work of
+  25 ms or longer doesn't count, as it stays on a thread of its own.
 - **What moves in whole steps doesn't notice that**: `Virtual.frame_at` leaves out by how
   much the frames were moved.
 - **A late frame is drawn once**, not made up for: of the time that a frame began

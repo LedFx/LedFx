@@ -397,6 +397,28 @@ def test_long_draws_that_come_and_go_while_the_thread_never_waits(
     assert all(has_moved for when, has_moved in moved if when > 4.5)
 
 
+def test_a_light_that_only_made_room_still_keeps_all_to_their_own_clocks(
+    lights: Lights,
+) -> None:
+    """It is soon tried beside them again. Were they in a row by then, it would hold them
+    up for longer each time, until it makes room again."""
+    others = [lights.add(f"light {number}", lambda: 0.0005, 60) for number in range(20)]
+    while_late: list[bool] = []
+
+    def takes() -> float:
+        if threading.current_thread().name == "Drawing slow lights":
+            while_late.append(any(light._sooner_by for light in others))
+        return 0.012  # 22 ms in all, of the 16.7 between two frames
+
+    lights.add("long", takes, fps=60)
+    lights.play(iter([0.008, *even_sound(6)]))
+
+    lights.draw_until(5.9)
+
+    assert len(while_late) > 60
+    assert not any(while_late)
+
+
 def test_late_work_does_not_keep_the_others_from_the_sound(lights: Lights) -> None:
     lights.add("late work", lambda: 0.03, fps=60)
     lights.add("quick", lambda: 0.0003, fps=60)
