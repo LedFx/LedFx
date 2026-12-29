@@ -19,6 +19,8 @@ As with every request on the internet, the other side sees your IP address.
 
 **What stays on your computer:** the [moments in songs](guide/spotify.md) that you chose, with the title and the artist of each song. LedFx sends them to nobody.
 
+**The support package**, a file for a [report about a problem](howto/report.md), stays there too until you post it. LedFx makes it when you ask for it, takes out passwords, names and addresses as far as it knows them, and sends it to nobody. Everybody can read what you post on GitHub, so look through it first.
+
 Looking for devices, and sending to them, stays in your own network, unless you enter the address of a device somewhere else. LedFx looks for devices while it runs; **Look for devices** under **Settings** (`find_devices`) turns that off. **Look for WLEDs at the start** (`scan_on_startup`) is another: with it on, LedFx also adds the WLEDs that it finds after its start.
 
 ## Nothing at all: `--offline`

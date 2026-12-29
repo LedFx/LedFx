@@ -7,6 +7,11 @@ from typing_extensions import override
 
 from ledfx.utilities.security_utils import without_url_secrets
 
+# The time at the start of a line in ledfx.log. LedFx 2 wrote a comma where the point
+# is, and passwords and keys. So a line says by itself which of them it is from, and a
+# support package has only those with a point (ledfx.support_package.log).
+FILE_LINE_START = r"(?P<time>\d{4}-\d\d-\d\d \d\d:\d\d:\d\d\.\d{3}) "
+
 # What would end or garble a line: control characters such as a line break,
 # the line and paragraph separators, and half an emoji, which UTF-8 has no
 # bytes for.
@@ -35,3 +40,12 @@ class LogFormatter(logging.Formatter):
     @override
     def formatMessage(self, record: logging.LogRecord) -> str:
         return _NOT_ON_A_LINE.sub(_as_python_writes_it, super().formatMessage(record))
+
+
+class FileLogFormatter(LogFormatter):
+    """Formats a record for ledfx.log: see FILE_LINE_START."""
+
+    default_msec_format = "%s.%03d"
+
+    def __init__(self) -> None:
+        super().__init__("%(asctime)-8s %(name)-30s %(levelname)-8s %(message)s")
