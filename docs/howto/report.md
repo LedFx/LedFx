@@ -25,7 +25,64 @@ private](https://github.com/LedFx/LedFx/security/advisories/new).
   **Your LedFx**, and paste it into your post. On an older LedFx, add which computer it runs on, and how
   you installed it, such as with the Windows setup, as the Mac app or with Docker.
 - **Your lights**: the make, how many LEDs, and the version of WLED if they have it.
-- **The log**, and often **your settings**. How to get them is below.
+- **The log**, and often **your settings**: the file below has both.
+
+## One file with everything
+
+1. Do again what doesn't work, so that the log has it.
+2. Open **Settings**, then **About**, and press **File for a report**. It is under **Log** too.
+3. Look through it: press a part to read it.
+4. Press **Save the file**, and drop it into your report or your post.
+
+If you do it again while the page is open, press **Make it again** before you save: the page says when the file
+was made.
+
+In it are the log, your settings, your lights, the version of LedFx and the system of its computer. LedFx
+leaves passwords and keys out, and puts words such as `[Light 1]` or `[Address 2]` in place of names and
+addresses, the same word each time. But no program finds everything, so look through it before you
+post it. The log has the times at which LedFx ran, which can show when you are at home. LedFx sends the file
+to nobody. Lines that a LedFx before 3.0.0 wrote into the log are left out.
+
+### If LedFx doesn't start
+
+A command makes the same file, says where it is, and stops. It works with a damaged `config.json` too, and
+can take some seconds.
+
+- **Windows, installed with the setup:** in PowerShell:
+  ```powershell
+  & "$env:LOCALAPPDATA\LedFx\current\LedFx.exe" --support-package
+  ```
+  You can type again at once, but LedFx is still at work: wait until it says where the file is.
+- **Windows, from the zip file:** in PowerShell, in the folder of `LedFx.exe`:
+  ```powershell
+  .\LedFx.exe --support-package
+  ```
+- **Mac app:** in Terminal:
+  ```bash
+  /Applications/LedFx.app/Contents/MacOS/LedFx --support-package
+  ```
+- **uv or pip:**
+  ```bash
+  ledfx --support-package
+  ```
+- **Docker,** with the name of your container in place of `ledfx`, and the image that you use:
+  ```bash
+  docker run --rm --volumes-from ledfx --entrypoint ledfx ghcr.io/ledfx/ledfx:latest -c /home/ledfx/ledfx-config --support-package
+  ```
+  Then get the file out, with the name that LedFx said:
+  ```bash
+  docker cp ledfx:/home/ledfx/ledfx-config/ledfx-support-2026-12-29.zip .
+  ```
+- **Home Assistant:** there is no command. Copy what the tab **Log** of the app says in Home Assistant.
+  Nothing is taken out of that, so look through it for names, addresses and passwords first.
+
+Without Docker, the file is in your home folder. If you start LedFx with `-c` and a folder, put the same before
+`--support-package`. Unpack the file and look through it before you post it.
+
+### On a LedFx before 3.0.0
+
+There is no such file. Get the log and your settings one by one, as below. They have the names and addresses
+in them.
 
 ## The log
 

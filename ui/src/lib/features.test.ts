@@ -31,7 +31,7 @@ test('every page is in the menu or in Explore, so a new one is not forgotten', (
 	const reached = [...SECTIONS.map(({ route }) => route), ...features().map(({ to }) => to!)];
 	const names = new Set(reached.map(({ name }) => name));
 	// Forms and details of a page that is there: of Devices, of Settings, and of About.
-	const PARTS = ['add-device', 'about', 'licenses'];
+	const PARTS = ['add-device', 'about', 'licenses', 'report-file'];
 	expect(PLAIN_PAGES.filter((name) => !names.has(name) && !PARTS.includes(name))).toEqual([]);
 });
 

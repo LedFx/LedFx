@@ -3,6 +3,8 @@
 	import BookOpenIcon from '@lucide/svelte/icons/book-open';
 	import BugIcon from '@lucide/svelte/icons/bug';
 	import CodeIcon from '@lucide/svelte/icons/code-xml';
+	import ChevronRightIcon from '@lucide/svelte/icons/chevron-right';
+	import FileArchiveIcon from '@lucide/svelte/icons/file-archive';
 	import ExternalLinkIcon from '@lucide/svelte/icons/external-link';
 	import MessagesSquareIcon from '@lucide/svelte/icons/messages-square';
 	import ScaleIcon from '@lucide/svelte/icons/scale';
@@ -16,17 +18,14 @@
 	import { ParaglideMessage } from '@inlang/paraglide-js-svelte';
 	import { docsUrl } from '$lib/docs';
 	import { m } from '$lib/paraglide/messages.js';
-	import { howInstalled, reportUrl } from '$lib/problem-report';
+	import { knownOf, reportUrl } from '$lib/problem-report';
 	import { href } from '$lib/router.svelte';
 	import { useLedFx } from '$lib/state/ledfx.svelte';
 
 	const ledfx = useLedFx();
 	const system = $derived(ledfx.system!); // read before any page shows
 
-	const version = $derived(
-		system.is_release ? system.version : m.about_version_unreleased({ version: system.version })
-	);
-	const install = $derived(howInstalled(system, ledfx.updates));
+	const known = $derived(knownOf(system, ledfx.updates));
 
 	const GITHUB = 'https://github.com/LedFx/LedFx';
 	const links = $derived([
@@ -46,7 +45,14 @@
 			icon: BugIcon,
 			name: m.about_link_problem(),
 			about: m.about_link_problem_about(),
-			url: reportUrl({ version, system: system.platform, install })
+			url: reportUrl(known)
+		},
+		{
+			icon: FileArchiveIcon,
+			name: m.page_report_file(),
+			about: m.about_link_report_file_about(),
+			url: href({ name: 'report-file' }),
+			isHere: true
 		},
 		{
 			icon: SparklesIcon,
@@ -66,10 +72,10 @@
 
 	/** What it is, its value, and whether that is the same in every language. */
 	const details = $derived<[string, string, boolean?][]>([
-		[m.about_version(), version],
+		[m.about_version(), known.version],
 		[m.about_commit(), system.github_sha?.slice(0, 9) ?? m.about_unknown(), !!system.github_sha],
-		[m.about_system(), system.platform, true],
-		[m.about_installed(), install ?? m.about_unknown()],
+		[m.about_system(), known.system, true],
+		[m.about_installed(), known.install ?? m.about_unknown()],
 		[m.about_python(), system.python_version, true],
 		[m.about_sendspin(), system.features.sendspin ? m.about_available() : m.about_not_available()],
 		[m.about_flac(), system.features.snapcast_flac ? m.about_available() : m.about_not_available()],
@@ -113,11 +119,12 @@
 	<div class="grid items-start gap-6 md:grid-cols-2">
 		<PageSection title={m.about_links()}>
 			<ul class="divide-y overflow-hidden panel">
-				{#each links as { icon: Icon, name, about, url } (name)}
+				{#each links as { icon: Icon, name, about, url, isHere } (name)}
+					{const Beside = $derived(isHere ? ChevronRightIcon : ExternalLinkIcon)}
 					<li>
 						<a
 							href={url}
-							target="_blank"
+							target={isHere ? undefined : '_blank'}
 							rel="noreferrer"
 							class="flex min-h-14 items-center gap-3 px-4 py-2.5 hover:bg-accent focus-visible:bg-accent"
 						>
@@ -126,7 +133,7 @@
 								<span class="block font-medium">{name}</span>
 								<span class="block text-muted-foreground">{about}</span>
 							</span>
-							<ExternalLinkIcon class="size-3.5 text-muted-foreground" aria-hidden="true" />
+							<Beside class="size-3.5 text-muted-foreground" aria-hidden="true" />
 						</a>
 					</li>
 				{/each}
