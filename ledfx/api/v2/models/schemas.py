@@ -3,18 +3,19 @@ section of LedFx's own config.
 
 The schemas are v1's (ledfx/configuration/schema.py exports them for both), but
 for the audio input, which v2 chooses by its id, for the settings that only v1
-has, for a setting that v2 needs and v1 leaves empty (MQTT's topic), and for those
-that v1 has no schema of (the audio servers and now playing). They describe the
-stored settings, which may hold keys no schema names; v2 requests refuse such
-keys.
+has, for a setting that v2 needs and v1 leaves empty (MQTT's topic), for the limits
+that v2 adds to numbers, and for those that v1 has no schema of (the audio servers
+and now playing). They describe the stored settings, which may hold keys no schema
+names; v2 requests refuse such keys.
 """
 
 import logging
-from collections.abc import Callable, Container, Mapping
+from collections.abc import Callable, Container, Mapping, Sequence
 from dataclasses import dataclass, field
 from functools import cache
 from typing import Annotated, Literal, Required, Self
 
+from annotated_types import Ge, Le
 from pydantic import (
     BaseModel,
     ConfigDict,
@@ -262,15 +263,19 @@ def _schema_of_settings(
     model: type[PluginConfig],
     to_fill_in: Container[str] = (),
 ) -> ObjectSchema:
-    """The schema of a plugin's settings, without those that a hub has. One whose
-    default v2 refuses in a request is required, and has no default, and so is one
-    in to_fill_in."""
+    """The schema of a plugin's settings, without those that a hub has. Its numbers
+    have the limits that a request is checked with. One whose default v2 refuses in a
+    request is required, and has no default, and so is one in to_fill_in."""
     schema = schema_of(model)
     for name in settings_of_hub(kind, type_id):
         schema["properties"].pop(name, None)
+    checked = plugin_variant(kind, type_id, model).model_fields
+    for name, setting in schema["properties"].items():
+        if name in checked:
+            _limit_number(setting, checked[name].metadata)
     required = [
         name
-        for name, setting in plugin_variant(kind, type_id, model).model_fields.items()
+        for name, setting in checked.items()
         if setting.is_required() or name in to_fill_in
     ]
     for name in required:
@@ -279,6 +284,19 @@ def _schema_of_settings(
     if required:
         schema["required"] = required
     return schema
+
+
+def _limit_number(setting: SchemaNode, checks: Sequence[object]) -> None:
+    """Give setting the limits in checks. As pydantic does, the last one counts."""
+    number = next(
+        (each for each in setting.get("anyOf", ()) if each.get("type") != "null"),
+        setting,
+    )
+    for check in checks:
+        if isinstance(check, Ge) and isinstance(check.ge, int | float):
+            number["minimum"] = check.ge
+        elif isinstance(check, Le) and isinstance(check.le, int | float):
+            number["maximum"] = check.le
 
 
 def _core_schema() -> ObjectSchema:

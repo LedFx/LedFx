@@ -94,7 +94,7 @@ test('one press adds or saves after a number was refused', async ({ page, reques
 	await page.goto('/#/add-device/dummy');
 	const leds = page.getByRole('spinbutton', { name: 'Number of LEDs' });
 	const add = page.getByRole('button', { name: 'Add', exact: true });
-	const reason = page.getByText('Enter a number of at least 1.');
+	const reason = page.getByText('Enter a number from 1 to 1,000,000.');
 	await page.getByRole('textbox', { name: 'Name' }).fill('Ledge');
 	await leds.fill('0');
 	await add.click();
@@ -117,6 +117,40 @@ test('one press adds or saves after a number was refused', async ({ page, reques
 	await expect(page.getByText('Saved', { exact: true })).toBeVisible();
 	expect((await lightNamed(request, 'Ledge')).led_count).toBe(45);
 	await request.delete(`/api/v2/devices/${device_id}`);
+});
+
+test('a number that a device can’t take is refused at once, and one it has already stops nothing', async ({
+	page,
+	request
+}) => {
+	// API v1 takes a center that is further away than the page and API v2 do.
+	const config = { name: 'Stage', ip_address: '127.0.0.1', center_offset: 2_000_000 };
+	const data = { type: 'e131', config: { ...config, pixel_count: 10 } };
+	const { device } = await (await request.post('/api/devices', { data })).json();
+	const stored = async () => (await read(request, `/api/v2/devices/${device.id}`)).config;
+	await page.goto(`/#/devices/${device.id}`);
+	const settings = page.getByRole('form', { name: 'Device settings' });
+	const save = settings.getByRole('button', { name: 'Save' });
+	await settings.getByRole('button', { name: 'Advanced' }).click();
+
+	const channels = settings.getByRole('spinbutton', { name: 'Channels in a universe' });
+	await channels.fill('5111');
+	await channels.press('Tab');
+	await expect(settings.locator('[data-field=universe_size]').getByRole('alert')).toHaveText(
+		'Enter a number from 1 to 512.'
+	);
+	await expect(save).toBeDisabled();
+
+	await expect(settings.locator('[data-field=center_offset]').getByRole('spinbutton')).toHaveValue(
+		'2000000'
+	);
+	await channels.fill('512');
+	await channels.press('Tab');
+	await expect(settings.getByRole('alert')).toHaveCount(0);
+	await save.click();
+	await expect(page.getByText('Saved', { exact: true })).toBeVisible();
+	expect(await stored()).toMatchObject({ universe_size: 512, center_offset: 2_000_000 });
+	await request.delete(`/api/v2/devices/${device.id}`);
 });
 
 test('an address is marked as needed only while the way of sending needs one', async ({ page }) => {
