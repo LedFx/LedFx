@@ -4,38 +4,49 @@ A zip file that people add to a report on GitHub: `GET /api/v2/system/support-pa
 
 ## What is in it
 
-| File | What it has | Made in |
-|---|---|---|
-| `read-me.txt` | What was replaced and left out, and that people should look through it | `ledfx/support_package/__init__.py` |
-| `about.json` | The version, the system, how LedFx was installed, the sound | the same, and `ledfx/api/v2/support_package.py` |
-| `lights.json` | The state of the lights, devices, hubs and integrations. Only from a LedFx that runs | `ledfx/api/v2/support_package.py` |
-| `settings.json` | The settings | `ledfx/support_package/settings.py` |
-| `ledfx.log` | The log with its older files | `ledfx/support_package/log.py` |
+| File | What it has |
+|---|---|
+| `read-me.txt` | What was replaced and left out, and that people should look through it |
+| `about.json` | The version, the system, how LedFx was installed, the sound |
+| `lights.json` | The state of the lights and devices, how fast they are drawn, and what is wrong. Only from a LedFx that runs |
+| `settings.json` | The settings |
+| `ledfx.log` | The log, made from `ledfx.log.json` |
 
-## What stays in a text
+## The log
 
-A line of the log has a text of LedFx's own code with values in it: `Device %s: %s`. LedFx reads such texts from its compiled modules (`own_texts.py`), finds the one that a line was made from, and cleans only the values. In a value (`cleaning.py`), this stays:
+A line of `ledfx.log` is one text: nobody can tell LedFx's words from the name of a light any more. So LedFx writes each line a second time, into `ledfx.log.json` beside it, with its parts apart (`ledfx/log_records.py`): the text as it stands in the code, each value, and of an error its type, its number, where it came from and what caused it. It has 2 MB at most, and is as private as `ledfx.log`.
 
-- a sentence of at least three words that is in LedFx's code or a library's
-- words of a short list, the names of settings, types and choices, and numbers of up to six digits
-- the word for a name or an address
+The support package shows the text, and cleans the values (`ledfx/support_package/log.py`). **So a text must never be put together before it is logged.** `tests/test_log_texts.py` checks every module for that:
 
-All else becomes `[...]`. If something useful is missing, make it a part of the logged text, and not a value: `_LOGGER.info("The sender of %s is closed", name)`. A text that is put together before it is logged can't be known again.
+``` python
+_LOGGER.warning("Device %s: %s", name, error)  # yes
+_LOGGER.warning(f"Device {name}: {error}")  # no: the name would be shown to everybody
+```
 
-## Names
+- Log an error itself, and not `str(error)`: then its type, place and cause are shown. Its own text is not, as it can quote anything.
+- A sentence with values that is itself a value: `Said("cannot send: %s", error)`.
+- An error with a `Message` (`told`, or `message`) is shown with that sentence.
 
-`private_values.py` collects the names, secrets and texts from `config.json`, its backups and the computer. A name and the id of the same thing get one word, such as `[Light 1]`. It is found in each way that a log writes it: with `\xfc` or `%C3%BC` for ü, in upper and lower case, as an id of LedFx 2. An address gets its word wherever it comes up.
+Of a library's line, only the module, the level and the type of an error are shown. Of an effect or a device that somebody added to LedFx's folders, only the type of an error, if it is Python's or LedFx's (`ledfx/support_package/shipped.py`).
 
-At the end, `still_private` looks through the finished files for all of them once more. It should find nothing: if it does, it takes it out, and LedFx logs how often.
+## What stays of a value
+
+`ledfx/support_package/cleaning.py` decides:
+
+- a number below a million, a version, and an address that every computer has, such as `127.0.0.1`
+- the names of LedFx's settings and types, and what one can choose there
+- for a name, an id or an address in the settings, a word such as `[Light 1]`, the same one in every file
+
+All else becomes `[...]`.
 
 ## Settings
 
-`settings.py` shows a setting if its type says that it can't be private: a switch, a number, a choice, a color. A new text setting is left out by itself. **A number is shown.** If you add one that says something about a person, such as a place, mark it as `Secret()`, or add it to `_NOT_SHOWN`.
+`ledfx/support_package/settings.py` shows a setting if its schema says that it can't be private: a switch, a number, a choice, a color. A new text setting is left out by itself. **A number is shown.** If you add one that says something about a person, such as a place, mark it as `Secret()`, or add it to `_NOT_SHOWN`.
 
-## Which lines of the log
+## The last check
 
-LedFx 2 wrote passwords and keys into its log, in the same file. LedFx 3 writes the time with a point, `10:00:00.123`, where LedFx 2 has a comma (`FILE_LINE_START` in `ledfx/log_formatter.py`). Only lines with a point are taken. Don't change that format without a look here. The first development versions of 3.0.0 wrote a comma too, so their lines are left out as well.
+At the end, LedFx looks for every text of the settings, and for the names of the computer and its user, in all that is shown. It should find nothing. If it does, the line is left out, and `read-me.txt` says how many were.
 
 ## Tests
 
-`tests/test_support_package.py` fills every setting there is with a private text, puts all of them into a log in each way to write them, and looks for them in the file. The settings come from the models, so a new one is tested without a change there.
+`tests/test_support_package.py` fills every setting there is with a private text, logs all of them in each way there is, and looks for them in the file. The settings come from the models, so a new one is tested without a change there.

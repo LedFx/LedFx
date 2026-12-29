@@ -167,8 +167,8 @@ async def get_support_package(ledfx: LedFxDep, jobs: JobsDep) -> SupportPackage:
     """Make the file that people add to a report about a problem.
 
     It has the log, the settings, the state of the lights and the version. Passwords
-    and keys are left out. Names, addresses and folders are replaced, the same one by
-    the same word everywhere, such as [Light 1]. No program finds everything: show the
+    and keys are left out. Names, ids and addresses are replaced, the same one by the
+    same word everywhere, such as [Light 1]. No program finds everything: show the
     texts in files before somebody saves the zip, and say that everybody can read what
     is posted.
 

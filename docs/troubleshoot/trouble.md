@@ -215,6 +215,7 @@ If you start LedFx with `-c`, it uses the folder that you name there.
 | `config.json` | Everything you made: devices, lights, scenes, presets and settings, with your passwords |
 | `config_backup_….json` | [Copies](#copies-that-ledfx-makes) of it |
 | `ledfx.log` | What LedFx did. Older ones end in `.1` to `.5` |
+| `ledfx.log.json` | The same for a [support package](../launch.md), in parts. Don't post it: it isn't cleaned |
 | `assets` | [Pictures](../settings/asset_workflow.md) that you added |
 
 On Windows, the program itself is in `%LocalAppData%\LedFx` if you used the setup. An update replaces what is

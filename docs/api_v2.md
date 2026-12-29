@@ -435,9 +435,9 @@ The support package is for people to add to a report, where everybody can read i
 - `files` has the `name` and the `text` of each file in it: show them before somebody saves
   it, and say that no program finds everything. `zip_base64` is the zip with exactly these
   texts, to save as `file_name`. LedFx sends it nowhere and keeps no copy.
-- A name, an address or a folder is replaced by a word such as `[Light 1]`, the same one in
+- A name, an id or an address of the user's is replaced by a word such as `[Light 1]`, the same one in
   every file. `[...]` stands where something was left out.
-- It can take some seconds. A second request meanwhile gets the same one. The answer can have
+- It takes some seconds, on a small computer more. A second request meanwhile gets the same one. The answer can have
   some megabytes, and says `Cache-Control: no-store`.
 - It works in safe mode too. For a LedFx that doesn't start, `ledfx --support-package` writes
   the same file.

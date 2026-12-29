@@ -1,10 +1,9 @@
 """One file with what others need to help with a problem: the zip that people drop into
 a report on GitHub, where everybody can read it.
 
-LedFx sends it nowhere, and keeps no copy. It is made from what may be in it: see
-ledfx.support_package.cleaning for texts, and ledfx.support_package.settings for the
-settings. build() needs no running LedFx. docs/developer/support_package.md explains
-the whole.
+LedFx sends it nowhere, and keeps no copy. It is made from what may be in it, and all
+else is left out: ledfx.support_package.cleaning. build() needs no running LedFx.
+docs/developer/support_package.md explains the whole.
 """
 
 import datetime
@@ -31,127 +30,34 @@ from ledfx.configuration.migrations import (
 )
 from ledfx.configuration.migrations.v2 import strip_envelope
 from ledfx.configuration.paths import get_log_file_location
-from ledfx.configuration.store import CONFIG_FILE_NAME, QUARANTINE_FILE_NAME
-from ledfx.consts import PROJECT_VERSION, SILENCE_RECOVERY_FILE_NAME
+from ledfx.configuration.store import CONFIG_FILE_NAME
+from ledfx.consts import PROJECT_VERSION
 from ledfx.installation import installation_kind
-from ledfx.support_package.cleaning import Cleaner
-from ledfx.support_package.log import ReadLog, clean_log, read_log
-from ledfx.support_package.own_texts import OwnTexts
-from ledfx.support_package.private_values import LEFT_OUT, PrivateValues
-from ledfx.support_package.settings import (
-    SettingsShown,
-    is_public_text,
-    names_and_choices,
-    names_of_plugins,
-    secret_settings,
-)
+from ledfx.log_records import read_records
+from ledfx.support_package.cleaning import LEFT_OUT, Cleaner
+from ledfx.support_package.log import Line, shown_lines
+from ledfx.support_package.settings import KnownSettings, settings_shown
 from ledfx.updates import is_release
 from ledfx.utils import currently_frozen, runs_in_container
 
 _LOGGER = logging.getLogger(__name__)
 
-# The names that many computers have. In a text they are only words.
-_NAMES_OF_MANY = frozenset({"admin", "home", "ledfx", "pi", "root", "user"})
-# Of MessageBoxW: OK, the sign for information, and in front of other windows.
-_INFORMATION = 0x40 | 0x10000
-_MOST_BACKUPS = 30
+# Of MessageBoxW: OK, the sign for information, and above all other windows. Without the
+# last one it opens behind PowerShell, which doesn't wait for LedFx.
+_INFORMATION = 0x40 | 0x10000 | 0x40000
 _MOST_BYTES_OF_A_CONFIG = 20_000_000
-# What the names of audio inputs are made of, beside the names of people and products.
-_OF_SOUND = frozenset(
-    [
-        "Aggregate",
-        "Analog",
-        "Audio",
-        "BlackHole",
-        "Built",
-        "CABLE",
-        "Cable",
-        "Capture",
-        "Default",
-        "Device",
-        "Digital",
-        "Focusrite",
-        "HDMI",
-        "Headset",
-        "High",
-        "Input",
-        "Interface",
-        "Line",
-        "Loopback",
-        "Mic",
-        "Microphone",
-        "Mix",
-        "Mono",
-        "Monitor",
-        "Output",
-        "PipeWire",
-        "Playback",
-        "PnP",
-        "Pulse",
-        "PulseAudio",
-        "Realtek",
-        "Scarlett",
-        "SoundCard",
-        "Speakers",
-        "Stereo",
-        "USB",
-        "VB",
-        "Virtual",
-        "VoiceMeeter",
-        "Voicemeeter",
-        "Webcam",
-        "hw",
-        "input",
-        "loopback",
-        "mic",
-        "mono",
-        "monitor",
-        "output",
-        "pipewire",
-        "pulse",
-        "speakers",
-        "stereo",
-        "sysdefault",
-        "usb",
-        "ALSA",
-        "ASIO",
-        "Core",
-        "Direct",
-        "DirectSound",
-        "JACK",
-        "KS",
-        "MME",
-        "OSS",
-        "SENDSPIN",
-        "SNAPCAST",
-        "WASAPI",
-        "WDM",
-        "WEB",
-        "AUDIO",
-        "Windows",
-    ]
-)
 _DISTRIBUTIONS = frozenset(
     [
         "alpine",
         "arch",
         "debian",
-        "elementary",
-        "endeavouros",
         "fedora",
-        "gentoo",
-        "kali",
         "linuxmint",
         "manjaro",
         "nixos",
-        "opensuse-leap",
-        "opensuse-tumbleweed",
         "pop",
         "raspbian",
-        "rhel",
-        "rocky",
         "ubuntu",
-        "void",
     ]
 )
 
@@ -160,14 +66,6 @@ class Plain(str):
     """A text that LedFx's own code has written, and no user or device."""
 
     __slots__ = ()
-
-
-def made_of(sound_input: str) -> Plain:
-    """What an input is, by the words in its name that are no person's or product's:
-    "ALSA: Anna's USB Mic" is "ALSA [...] USB Mic"."""
-    words = re.findall(r"\w+", sound_input)
-    shown = [word if word in _OF_SOUND else LEFT_OUT for word in words]
-    return Plain(re.sub(r"\[\.\.\.\]( \[\.\.\.\])+", LEFT_OUT, " ".join(shown)))
 
 
 @dataclass(frozen=True)
@@ -193,83 +91,97 @@ class SupportPackage:
     zipped: bytes
 
 
-class _StoredConfig(NamedTuple):
-    config: Mapping[str, object] | None  # one that this LedFx can show
-    said: Plain
-
-
 def build(config_dir: str, running: Facts | None = None) -> SupportPackage:
-    """The support package of the LedFx whose folder this is. It reads files, and works
-    for seconds: not on the loop. running: None if there is no LedFx to ask."""
+    """The support package of the LedFx whose folder this is. It reads files: not on
+    the loop. running: None if there is no LedFx to ask."""
     now = datetime.datetime.now()
-    choices = names_and_choices()
-    private = PrivateValues(
-        secret_settings(), lambda text: text in choices or is_public_text(text)
+    known = KnownSettings()
+    cleaner = Cleaner(known.words())
+    facts = running or Facts()
+    config, settings_file = (
+        (facts.config, "loaded") if facts.config else _stored_config(config_dir)
     )
-    raw, stored = _stored_config(config_dir, private, may_migrate=running is None)
-    if running is not None and running.config is not None:
-        private.add_config(running.config)
-        stored = _StoredConfig(running.config, Plain("loaded"))
-    elif stored.config is not None:
-        private.add_config(stored.config)
-    private.add_config(raw)
-    _add_other_configs(config_dir, private)
-    _add_computer(config_dir, private)
-    facts = Facts() if running is None else running
+    if config is not None:
+        cleaner.add_config(config)
     for name in facts.sound_inputs:
-        private.add_sound_input(name)
+        cleaner.add_sound_input(name)
+    _add_computer(cleaner)
 
-    log = read_log(Path(get_log_file_location(config_dir)))
-    own = OwnTexts(
-        (choice for choice in choices if re.fullmatch(r"\w+", choice)),
-        names_of_plugins(),
-    )
-    cleaner = Cleaner(
-        private,
-        own,
-        [
-            *log.lines,
-            *_texts_in(facts.about),
-            *_texts_in(facts.lights),
-            *_texts_in(stored.config),
-        ],
-    )
     about = {
         "made_at": Plain(now.isoformat(" ", "seconds")),
         "made_by": Plain("LedFx while it ran" if running else "the command"),
         **_about_this_installation(),
-        "settings_file": stored.said,
+        "settings_file": Plain(settings_file),
         **facts.about,
     }
-    finished = [
-        PackedFile("about.json", _as_json(_cleaned(about, cleaner))),
-        PackedFile(
-            "lights.json",
-            _as_json(
-                _cleaned(facts.lights, cleaner)
-                if running is not None
-                else {"note": "LedFx did not run. settings.json has the stored lights."}
-            ),
-        ),
-        PackedFile("settings.json", _settings_text(stored, cleaner)),
-        PackedFile("ledfx.log", _log_text(log, cleaner, own)),
+    lines, not_shown = _checked_lines(
+        shown_lines(read_records(get_log_file_location(config_dir)), cleaner), cleaner
+    )
+    documents: dict[str, object] = {
+        "about.json": _cleaned(about, cleaner),
+        "lights.json": _cleaned(facts.lights, cleaner)
+        if running
+        else {"note": "LedFx did not run. settings.json has the stored lights."},
+        "settings.json": {"note": f"No settings to show. config.json: {settings_file}"}
+        if config is None
+        else settings_shown(config, known, cleaner),
+    }
+    # There should be none, but this does not trust the rest.
+    leaking = cleaner.leaks(set(_texts_in(list(documents.values()))), ())
+    not_shown += len(leaking)
+    documents = {name: _without(shown, leaking) for name, shown in documents.items()}
+    files = [
+        *(PackedFile(name, _as_json(shown)) for name, shown in documents.items()),
+        PackedFile("ledfx.log", "".join(f"{line}\n" for line in lines)),
     ]
-    checked: list[PackedFile] = []
-    slipped = 0
-    for file in finished:
-        text, found = cleaner.still_private(file.text)
-        slipped += found
-        checked.append(PackedFile(file.name, text))
-    if slipped:
-        # A fault in LedFx, for its tests and developers. Not what it was.
-        _LOGGER.warning("The last check of a support package found %s texts", slipped)
-    files = (
-        PackedFile("read-me.txt", _read_me(now, private, log, stored, slipped)),
-        *checked,
-    )
+    read_me = _read_me(now, cleaner, lines, not_shown)
+    packed = (PackedFile("read-me.txt", read_me), *files)
     return SupportPackage(
-        f"ledfx-support-{now:%Y-%m-%d}.zip", files, _zipped(files, now)
+        f"ledfx-support-{now:%Y-%m-%d}.zip", packed, _zipped(packed, now)
     )
+
+
+def _checked_lines(lines: Iterable[Line], cleaner: Cleaner) -> tuple[list[str], int]:
+    """The lines without those that have something private in them after all, and how
+    many those were."""
+    made = list(lines)
+    leaking = cleaner.leaks(
+        {value for line in made for value in line.values},
+        {text for line in made for text in line.own_texts},
+    )
+    shown = [
+        line.shown
+        for line in made
+        if not leaking or leaking.isdisjoint((*line.values, *line.own_texts))
+    ]
+    return shown, len(made) - len(shown)
+
+
+def _texts_in(shown: object) -> Iterator[str]:
+    if isinstance(shown, str):
+        yield shown
+    elif isinstance(shown, Mapping):
+        yield from shown
+        for one in shown.values():
+            yield from _texts_in(one)
+    elif isinstance(shown, list):
+        for one in shown:
+            yield from _texts_in(one)
+
+
+def _without(shown: object, leaking: set[str]) -> object:
+    if isinstance(shown, Mapping):
+        return {
+            LEFT_OUT if name in leaking else name: _without(one, leaking)
+            for name, one in shown.items()
+        }
+    if isinstance(shown, list):
+        return [_without(one, leaking) for one in shown]
+    return LEFT_OUT if isinstance(shown, str) and shown in leaking else shown
+
+
+def _as_json(value: object) -> str:
+    return json.dumps(value, indent=2, ensure_ascii=False) + "\n"
 
 
 def _zipped(files: Iterable[PackedFile], now: datetime.datetime) -> bytes:
@@ -283,109 +195,49 @@ def _zipped(files: Iterable[PackedFile], now: datetime.datetime) -> bytes:
     return zipped.getvalue()
 
 
-# ---- what is private ----
-
-
-def _stored_config(
-    config_dir: str, private: PrivateValues, *, may_migrate: bool
-) -> tuple[object, _StoredConfig]:
-    """config.json as it is, and as this LedFx can show it. may_migrate: the steps
-    from an older version write to the log, which is not for a running LedFx."""
-    path = Path(config_dir, CONFIG_FILE_NAME)
-    if not path.is_file():
-        return None, _StoredConfig(None, Plain("missing"))
+def _stored_config(config_dir: str) -> tuple[Mapping[str, object] | None, str]:
+    """config.json as this LedFx can show it, if it can, and what it is."""
     try:
-        text = path.read_bytes()[:_MOST_BYTES_OF_A_CONFIG].decode("utf-8", "replace")
+        with Path(config_dir, CONFIG_FILE_NAME).open("rb") as file:
+            raw = json.loads(file.read(_MOST_BYTES_OF_A_CONFIG))
+    except FileNotFoundError:
+        return None, "missing"
     except OSError as error:
-        reason = type(error).__name__
-        return None, _StoredConfig(None, Plain(f"could not be read: {reason}"))
-    try:
-        raw = json.loads(text)
+        return None, f"could not be read: {type(error).__name__}"
     except json.JSONDecodeError as error:
-        private.add_broken_config(text)
-        return None, _StoredConfig(
-            None, Plain(f"not valid JSON: line {error.lineno}, column {error.colno}")
-        )
+        return None, f"not valid JSON: line {error.lineno}, column {error.colno}"
     except (ValueError, RecursionError):
-        private.add_broken_config(text)
-        return None, _StoredConfig(None, Plain("not valid JSON"))
+        return None, "not valid JSON"
     if not isinstance(raw, dict):
-        private.add_broken_config(text)
-        return raw, _StoredConfig(None, Plain("not a config of LedFx"))
+        return None, "not a config of LedFx"
     version = schema_version_on_disk(raw)
     said = f"schema version {version}, and this LedFx has {CURRENT_SCHEMA_VERSION}"
-    if version < CURRENT_SCHEMA_VERSION:
-        config = _migrated(raw, version) if may_migrate else None
-        if config is None:
-            return raw, _StoredConfig(None, Plain(said))
-        return raw, _StoredConfig(config, Plain(said))
-    strip_envelope(shown := dict(raw))
-    return raw, _StoredConfig(shown, Plain(said))
-
-
-def _migrated(raw: dict[str, object], version: int) -> Mapping[str, object] | None:
-    disabled = logging.root.manager.disable
-    logging.disable(logging.CRITICAL)
     try:
-        config = run_migrations(raw, version)
-        strip_envelope(config)
+        if version < CURRENT_SCHEMA_VERSION:
+            raw = run_migrations(raw, version)
+        strip_envelope(raw)
     except Exception:  # noqa: BLE001 - LedFx itself says at its start what is wrong
-        return None
-    finally:
-        logging.disable(disabled)
-    return config
+        return None, said
+    return raw, said
 
 
-def _add_other_configs(config_dir: str, private: PrivateValues) -> None:
-    """The names and secrets of the backups, and of what LedFx put aside: a light that
-    is gone can still be in the log."""
-    folder = Path(config_dir)
-    backups = sorted(folder.glob("config_backup_*.json"), key=_changed_at, reverse=True)
-    others = [folder / QUARANTINE_FILE_NAME, folder / SILENCE_RECOVERY_FILE_NAME]
-    for path in (*backups[:_MOST_BACKUPS], *others):
-        try:
-            text = path.read_bytes()[:_MOST_BYTES_OF_A_CONFIG].decode(
-                "utf-8", "replace"
-            )
-        except OSError:
-            continue
-        try:
-            private.add_config(json.loads(text))
-        except (ValueError, RecursionError):
-            private.add_broken_config(text)
-
-
-def _changed_at(path: Path) -> float:
-    try:
-        return path.stat().st_mtime
-    except OSError:
-        return 0.0
-
-
-def _add_computer(config_dir: str, private: PrivateValues) -> None:
-    folder = os.path.abspath(config_dir)
+def _add_computer(cleaner: Cleaner) -> None:
+    """The names of the computer and its user, for the last check."""
     home = os.path.expanduser("~")
-    for path in (folder, home):
-        if len(path) > 3:  # not "/" or "C:\\"
-            private.word_for("Folder", path, path.replace("\\", "/"))
-    users = [os.path.basename(home)]
+    names = {home, os.path.basename(home), socket.gethostname(), platform.node()}
     with suppress(Exception):  # it needs a user that the system knows
-        users.append(getpass.getuser())
-    for name in users:
-        if name.casefold() not in _NAMES_OF_MANY:
-            private.word_for("User", name)
-    for computer in {socket.gethostname(), platform.node()}:
-        if computer.casefold() not in _NAMES_OF_MANY | {"localhost"}:
-            private.word_for("Computer", computer, computer.partition(".")[0])
-
-
-# ---- the files ----
+        names.add(getpass.getuser())
+    for name in names - {"ledfx", "root", "user"}:
+        cleaner.add_private(name)
 
 
 def _about_this_installation() -> dict[str, object]:
+    commit = os.getenv("GITHUB_SHA", "")
     return {
         "version": Plain(PROJECT_VERSION),
-        "commit": Plain(_commit()),
+        "commit": Plain(
+            commit if re.fullmatch(r"[0-9a-f]{7,40}", commit) else "unknown"
+        ),
         "release": is_release(),
         "installation": Plain(installation_kind()),
         "app": currently_frozen(),
@@ -403,26 +255,15 @@ def _system() -> str:
     release = platform.version() if sys.platform == "win32" else platform.release()
     if sys.platform == "darwin":
         release = platform.mac_ver()[0]
-    number = re.match(r"[\d.]+", release)
-    said = [platform.system(), number[0] if number is not None else ""]
+    said = [platform.system(), *re.findall(r"^[\d.]+", release)]
     with suppress(OSError):
         distribution = platform.freedesktop_os_release()
         if distribution["ID"] in _DISTRIBUTIONS:
-            version = re.match(r"[\d.]+", distribution.get("VERSION_ID", ""))
-            said += [distribution["ID"], version[0] if version is not None else ""]
+            version = re.findall(r"^[\d.]+", distribution.get("VERSION_ID", ""))
+            said += [distribution["ID"], *version]
     if "microsoft" in release.lower():
         said.append("WSL")
-    if re.fullmatch(
-        r"(?i)x86_64|amd64|x86|i[36]86|arm64|aarch64|armv\dl?",
-        machine := platform.machine(),
-    ):
-        said.append(machine)
-    return " ".join(part for part in said if part)
-
-
-def _commit() -> str:
-    commit = os.getenv("GITHUB_SHA", "")
-    return commit if re.fullmatch(r"[0-9a-f]{7,40}", commit) else "unknown"
+    return " ".join((*said, platform.machine()))
 
 
 def _memory_gb() -> float | None:
@@ -434,86 +275,31 @@ def _memory_gb() -> float | None:
         return None
 
 
-def _texts_in(value: object) -> Iterator[str]:
-    if isinstance(value, str):
-        yield value
-    elif isinstance(value, Mapping):
-        for key, one in value.items():
-            yield str(key)
-            yield from _texts_in(one)
-    elif isinstance(value, (list, tuple)):
-        for one in value:
-            yield from _texts_in(one)
-
-
 def _cleaned(value: object, cleaner: Cleaner) -> object:
     """Facts with their texts cleaned, but for those that are Plain. The names of the
     facts are LedFx's own."""
     if isinstance(value, Plain):
-        return cleaner.own_text(str(value))
-    if isinstance(value, str):
-        return cleaner.value(value)
+        return str(value)
     if isinstance(value, Mapping):
-        return {
-            cleaner.own_text(str(key)): _cleaned(one, cleaner)
-            for key, one in value.items()
-        }
+        return {str(key): _cleaned(one, cleaner) for key, one in value.items()}
     if isinstance(value, (list, tuple)):
         return [_cleaned(one, cleaner) for one in value]
-    if value is None or isinstance(value, bool | int | float):
-        return value
-    return LEFT_OUT
-
-
-def _as_json(value: object) -> str:
-    return json.dumps(value, indent=2, ensure_ascii=False) + "\n"
-
-
-def _settings_text(stored: _StoredConfig, cleaner: Cleaner) -> str:
-    if stored.config is None:
-        return _as_json({"note": f"No settings to show. config.json: {stored.said}"})
-    return _as_json(SettingsShown(cleaner).config(stored.config))
-
-
-def _log_text(log: ReadLog, cleaner: Cleaner, own: OwnTexts) -> str:
-    return "\n".join([*clean_log(log.lines, cleaner, own), ""])
+    return cleaner.value(value)
 
 
 def _read_me(
-    now: datetime.datetime,
-    private: PrivateValues,
-    log: ReadLog,
-    stored: _StoredConfig,
-    slipped: int,
+    now: datetime.datetime, cleaner: Cleaner, lines: Sequence[str], not_shown: int
 ) -> str:
-    replaced = [
-        f"  [{kind} 1] ...: {count}" for kind, count in private.counted().items()
-    ]
-    left_out = [
-        "  passwords, keys, and the user names that belong to them",
-        "  texts that you typed, titles of songs, and names of files",
-        "  every other text that LedFx doesn't know to be its own",
-    ]
-    if log.of_older:
-        left_out.append(
-            f"  {log.of_older} lines of the log: a LedFx older than 3.0.0 wrote them, and"
-            " that could write passwords there"
-        )
-    if log.not_read:
-        left_out.append(
-            f"  {log.not_read} files of the log, which LedFx could not read"
-        )
-    if stored.config is None:
-        left_out.append(f"  the settings. config.json: {stored.said}")
-    if slipped:
-        left_out.append(f"  {slipped} more places, which only the last check found")
+    begins = f"The log begins on {lines[0][:16]}." if lines else "The log is empty."
+    replaced = [f"  [{kind} 1] ...: {n}" for kind, n in cleaner.counted.items()]
+    checked = [f"  {not_shown} lines or texts, which only the last check found"]
     return "\n".join(
         [
             "LedFx support package",
             f"Made on {now:%Y-%m-%d} by LedFx {PROJECT_VERSION}. LedFx sent it to nobody.",
             "",
             "LOOK THROUGH THE FILES BEFORE YOU POST THIS. Everybody can read what is on",
-            "GitHub. LedFx takes out what it knows, but no program finds everything.",
+            "GitHub. LedFx shows only what it knows, but no program is perfect.",
             "",
             "The files",
             "  about.json     the version, the computer's system, and the sound",
@@ -521,14 +307,17 @@ def _read_me(
             "  settings.json  the settings",
             "  ledfx.log      what LedFx did, from old to new",
             "",
-            "Replaced, the same one by the same word in every file. How many there are,",
-            "also of those that are gone and only in a backup:",
+            f"{begins} What was before is not in it: LedFx writes the log that",
+            "this is made from only since version 3.0.0. Times are the computer's own.",
+            "",
+            "Replaced, the same one by the same word in every file, and how many there are",
             *(replaced or ["  nothing"]),
             "",
             f"Left out. Where something was, there is {LEFT_OUT}",
-            *left_out,
-            "",
-            "Times are those of the computer's own clock.",
+            "  passwords and keys, and the user names that belong to them",
+            "  texts that you typed, titles of songs, and names of files",
+            "  every other text that LedFx doesn't know to be its own",
+            *(checked if not_shown else []),
             "",
         ]
     )
@@ -582,14 +371,18 @@ def _tell(text: str) -> None:
 def _write_new(folder: Path, package: SupportPackage) -> Path:
     """Writes the zip under a name that is free."""
     plain = Path(package.file_name)
-    number = 1
-    path = folder / plain
+    path, number = folder / plain, 1
     while True:
         try:
-            with path.open("xb") as file:
-                file.write(package.zipped)
+            file = path.open("xb")
         except FileExistsError:
             number += 1
             path = folder / f"{plain.stem}-{number}{plain.suffix}"
-        else:
-            return path.absolute()
+            continue
+        try:
+            with file:
+                file.write(package.zipped)
+        except OSError:
+            path.unlink(missing_ok=True)  # a full disk: half a zip helps nobody
+            raise
+        return path.absolute()

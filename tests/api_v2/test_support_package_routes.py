@@ -4,6 +4,7 @@ import asyncio
 import base64
 import io
 import json
+import logging
 import threading
 import zipfile
 from pathlib import Path
@@ -14,6 +15,7 @@ from aiohttp import web
 from aiohttp.test_utils import TestClient
 
 from ledfx.api.v2 import support_package as made_here
+from ledfx.log_records import RecordHandler
 from ledfx.support_package import Facts, SupportPackage, build
 from ledfx.virtuals import Virtual
 from tests.test_utilities.fake_ledfx import fake_ledfx
@@ -32,9 +34,13 @@ def v2_ledfx(tmp_path: Path) -> MagicMock:
     ledfx.config_store.not_saved = None
     ledfx.devices.lights_off = False
     ledfx.virtuals.values.return_value = list[Virtual]()
-    (tmp_path / "ledfx.log").write_text(
-        "2026-12-29 10:00:00.123 ledfx.core  INFO  Stopping LedFx.\n"
+    handler = RecordHandler(str(tmp_path / "ledfx.log"))
+    handler.handle(
+        logging.makeLogRecord(
+            {"name": "ledfx.core", "module": "core", "msg": "Stopping LedFx."}
+        )
     )
+    handler.close()
     return ledfx
 
 
@@ -70,11 +76,11 @@ async def test_the_zip_has_the_files_that_are_shown(v2_client: Client) -> None:
 async def test_it_is_made_when_a_part_of_ledfx_is_broken(
     v2_client: Client, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    broken = MagicMock(side_effect=RuntimeError("Zoes hub"))
-    monkeypatch.setattr(made_here, "list_hubs", broken)
+    broken = MagicMock(side_effect=RuntimeError("Zoes light"))
+    monkeypatch.setattr(made_here, "list_devices", broken)
     said = await (await v2_client.get(PATH)).json()
     lights = json.loads(said["files"][2]["text"])
-    assert lights["hubs"] == {"not_known": "RuntimeError"}
+    assert lights["devices"] == {"not_known": "RuntimeError"}
     assert "Zoes" not in json.dumps(said)
 
 
