@@ -423,7 +423,7 @@ A field has these marks beside the usual ones of JSON Schema:
 
 - `x-ledfx-enum-types`: only the devices of these types, such as `["wled"]`.
 - `x-ledfx-picture`: `true` for a picture. It is a path in the user's [assets](assets.md)
-  (`icons/led.png`), a built-in one (`builtin://skull.gif`) or an http(s) URL. `""` means
+  (`icons/led.png`), a built-in one (`builtin://flame.webp`) or an http(s) URL. `""` means
   none.
 - `x-ledfx-required-when`: another setting and a value. While that one has the value,
   given or by default, this one can't be left out, `null` or `""`. The `ip_address` of an E1.31 device has

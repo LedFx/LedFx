@@ -19,13 +19,13 @@
       "/api/assets",
       {
         "form": {
-          "path": "skull.gif",
-          "file": "skull.gif"
+          "path": "flame.webp",
+          "file": "flame.webp"
         }
       }
     ],
     "status": 200,
-    "body": "{\"status\": \"success\", \"payload\": {\"type\": \"success\", \"reason\": \"Asset uploaded: skull.gif\"}, \"data\": {\"path\": \"skull.gif\"}}"
+    "body": "{\"status\": \"success\", \"payload\": {\"type\": \"success\", \"reason\": \"Asset uploaded: flame.webp\"}, \"data\": {\"path\": \"flame.webp\"}}"
   },
   {
     "request": [
@@ -70,22 +70,22 @@
   {
     "request": [
       "GET",
-      "/api/assets/thumbnail?path=skull.gif&size=32",
+      "/api/assets/thumbnail?path=flame.webp&size=32",
       null
     ],
     "status": 200,
     "content_type": "image/webp",
-    "picture": "WEBP 23x32, frames: 36 of 100 ms, loop: 0"
+    "picture": "WEBP 32x32, frames: 32 of 80 ms, loop: 0"
   },
   {
     "request": [
       "GET",
-      "/api/assets/thumbnail?path=skull.gif&size=32&animated=false",
+      "/api/assets/thumbnail?path=flame.webp&size=32&animated=false",
       null
     ],
     "status": 200,
     "content_type": "image/png",
-    "picture": "PNG 23x32, frames: 1"
+    "picture": "PNG 32x32, frames: 1"
   },
   {
     "request": [
@@ -95,7 +95,7 @@
     ],
     "status": 200,
     "content_type": "image/webp",
-    "picture": "WEBP 23x32, frames: 36 of 100 ms, loop: 0"
+    "picture": "WEBP 32x32, frames: 32 of 80 ms, loop: 0"
   },
   {
     "request": [
@@ -145,14 +145,14 @@
       "POST",
       "/api/assets/thumbnail",
       {
-        "path": "skull.gif",
+        "path": "flame.webp",
         "size": 32,
         "animated": false
       }
     ],
     "status": 200,
     "content_type": "image/png",
-    "picture": "PNG 23x32, frames: 1"
+    "picture": "PNG 32x32, frames: 1"
   },
   {
     "request": [
@@ -170,34 +170,34 @@
   {
     "request": [
       "GET",
-      "/api/assets/thumbnail?path=skull.gif&size=16&animated=TRUE",
+      "/api/assets/thumbnail?path=flame.webp&size=16&animated=TRUE",
       null
     ],
     "status": 200,
     "content_type": "image/webp",
-    "picture": "WEBP 11x16, frames: 36 of 100 ms, loop: 0"
+    "picture": "WEBP 16x16, frames: 32 of 80 ms, loop: 0"
   },
   {
     "request": [
       "GET",
-      "/api/assets/thumbnail?path=skull.gif&size=16&animated=yes",
+      "/api/assets/thumbnail?path=flame.webp&size=16&animated=yes",
       null
     ],
     "status": 200,
     "content_type": "image/png",
-    "picture": "PNG 11x16, frames: 1"
+    "picture": "PNG 16x16, frames: 1"
   },
   {
     "request": [
       "POST",
       "/api/assets/thumbnail",
       {
-        "path": "skull.gif",
+        "path": "flame.webp",
         "size": 32
       }
     ],
     "status": 200,
     "content_type": "image/webp",
-    "picture": "WEBP 23x32, frames: 36 of 100 ms, loop: 0"
+    "picture": "WEBP 32x32, frames: 32 of 80 ms, loop: 0"
   }
 ]

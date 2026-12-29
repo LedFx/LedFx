@@ -22,7 +22,7 @@ for (const colorScheme of ['dark', 'light'] as const) {
 
 		await page.goto(`/#/lights/${PANEL}`);
 		await page.getByRole('button', { name: /^Picture/ }).click();
-		await expect(page.getByRole('button', { name: 'skull' })).toBeVisible();
+		await expect(page.getByRole('button', { name: 'Beating heart' })).toBeVisible();
 		expect.soft(await faults(page), 'the pictures').toEqual([]);
 
 		await page.goto('/#/colors');

@@ -19,24 +19,24 @@
       "/api/assets",
       {
         "form": {
-          "path": "skull.gif",
-          "file": "skull.gif"
+          "path": "flame.webp",
+          "file": "flame.webp"
         }
       }
     ],
     "status": 200,
-    "body": "{\"status\": \"success\", \"payload\": {\"type\": \"success\", \"reason\": \"Asset uploaded: skull.gif\"}, \"data\": {\"path\": \"skull.gif\"}}"
+    "body": "{\"status\": \"success\", \"payload\": {\"type\": \"success\", \"reason\": \"Asset uploaded: flame.webp\"}, \"data\": {\"path\": \"flame.webp\"}}"
   },
   {
     "request": [
       "POST",
       "/api/get_gif_frames",
       {
-        "path_url": "skull.gif"
+        "path_url": "flame.webp"
       }
     ],
     "status": 200,
-    "body": "{\"status\": \"success\", \"frame_count\": 36, \"frames\": [\"JPEG 128x171, frames: 1\", \"JPEG 128x171, frames: 1\", \"JPEG 128x171, frames: 1\", \"JPEG 128x171, frames: 1\", \"JPEG 128x171, frames: 1\", \"JPEG 128x171, frames: 1\", \"JPEG 128x171, frames: 1\", \"JPEG 128x171, frames: 1\", \"JPEG 128x171, frames: 1\", \"JPEG 128x171, frames: 1\", \"JPEG 128x171, frames: 1\", \"JPEG 128x171, frames: 1\", \"JPEG 128x171, frames: 1\", \"JPEG 128x171, frames: 1\", \"JPEG 128x171, frames: 1\", \"JPEG 128x171, frames: 1\", \"JPEG 128x171, frames: 1\", \"JPEG 128x171, frames: 1\", \"JPEG 128x171, frames: 1\", \"JPEG 128x171, frames: 1\", \"JPEG 128x171, frames: 1\", \"JPEG 128x171, frames: 1\", \"JPEG 128x171, frames: 1\", \"JPEG 128x171, frames: 1\", \"JPEG 128x171, frames: 1\", \"JPEG 128x171, frames: 1\", \"JPEG 128x171, frames: 1\", \"JPEG 128x171, frames: 1\", \"JPEG 128x171, frames: 1\", \"JPEG 128x171, frames: 1\", \"JPEG 128x171, frames: 1\", \"JPEG 128x171, frames: 1\", \"JPEG 128x171, frames: 1\", \"JPEG 128x171, frames: 1\", \"JPEG 128x171, frames: 1\", \"JPEG 128x171, frames: 1\"]}"
+    "body": "{\"status\": \"success\", \"frame_count\": 32, \"frames\": [\"JPEG 128x128, frames: 1\", \"JPEG 128x128, frames: 1\", \"JPEG 128x128, frames: 1\", \"JPEG 128x128, frames: 1\", \"JPEG 128x128, frames: 1\", \"JPEG 128x128, frames: 1\", \"JPEG 128x128, frames: 1\", \"JPEG 128x128, frames: 1\", \"JPEG 128x128, frames: 1\", \"JPEG 128x128, frames: 1\", \"JPEG 128x128, frames: 1\", \"JPEG 128x128, frames: 1\", \"JPEG 128x128, frames: 1\", \"JPEG 128x128, frames: 1\", \"JPEG 128x128, frames: 1\", \"JPEG 128x128, frames: 1\", \"JPEG 128x128, frames: 1\", \"JPEG 128x128, frames: 1\", \"JPEG 128x128, frames: 1\", \"JPEG 128x128, frames: 1\", \"JPEG 128x128, frames: 1\", \"JPEG 128x128, frames: 1\", \"JPEG 128x128, frames: 1\", \"JPEG 128x128, frames: 1\", \"JPEG 128x128, frames: 1\", \"JPEG 128x128, frames: 1\", \"JPEG 128x128, frames: 1\", \"JPEG 128x128, frames: 1\", \"JPEG 128x128, frames: 1\", \"JPEG 128x128, frames: 1\", \"JPEG 128x128, frames: 1\", \"JPEG 128x128, frames: 1\"]}"
   },
   {
     "request": [
@@ -47,7 +47,7 @@
       }
     ],
     "status": 200,
-    "body": "{\"status\": \"success\", \"frame_count\": 36, \"frames\": [\"JPEG 128x171, frames: 1\", \"JPEG 128x171, frames: 1\", \"JPEG 128x171, frames: 1\", \"JPEG 128x171, frames: 1\", \"JPEG 128x171, frames: 1\", \"JPEG 128x171, frames: 1\", \"JPEG 128x171, frames: 1\", \"JPEG 128x171, frames: 1\", \"JPEG 128x171, frames: 1\", \"JPEG 128x171, frames: 1\", \"JPEG 128x171, frames: 1\", \"JPEG 128x171, frames: 1\", \"JPEG 128x171, frames: 1\", \"JPEG 128x171, frames: 1\", \"JPEG 128x171, frames: 1\", \"JPEG 128x171, frames: 1\", \"JPEG 128x171, frames: 1\", \"JPEG 128x171, frames: 1\", \"JPEG 128x171, frames: 1\", \"JPEG 128x171, frames: 1\", \"JPEG 128x171, frames: 1\", \"JPEG 128x171, frames: 1\", \"JPEG 128x171, frames: 1\", \"JPEG 128x171, frames: 1\", \"JPEG 128x171, frames: 1\", \"JPEG 128x171, frames: 1\", \"JPEG 128x171, frames: 1\", \"JPEG 128x171, frames: 1\", \"JPEG 128x171, frames: 1\", \"JPEG 128x171, frames: 1\", \"JPEG 128x171, frames: 1\", \"JPEG 128x171, frames: 1\", \"JPEG 128x171, frames: 1\", \"JPEG 128x171, frames: 1\", \"JPEG 128x171, frames: 1\", \"JPEG 128x171, frames: 1\"]}"
+    "body": "{\"status\": \"success\", \"frame_count\": 32, \"frames\": [\"JPEG 128x128, frames: 1\", \"JPEG 128x128, frames: 1\", \"JPEG 128x128, frames: 1\", \"JPEG 128x128, frames: 1\", \"JPEG 128x128, frames: 1\", \"JPEG 128x128, frames: 1\", \"JPEG 128x128, frames: 1\", \"JPEG 128x128, frames: 1\", \"JPEG 128x128, frames: 1\", \"JPEG 128x128, frames: 1\", \"JPEG 128x128, frames: 1\", \"JPEG 128x128, frames: 1\", \"JPEG 128x128, frames: 1\", \"JPEG 128x128, frames: 1\", \"JPEG 128x128, frames: 1\", \"JPEG 128x128, frames: 1\", \"JPEG 128x128, frames: 1\", \"JPEG 128x128, frames: 1\", \"JPEG 128x128, frames: 1\", \"JPEG 128x128, frames: 1\", \"JPEG 128x128, frames: 1\", \"JPEG 128x128, frames: 1\", \"JPEG 128x128, frames: 1\", \"JPEG 128x128, frames: 1\", \"JPEG 128x128, frames: 1\", \"JPEG 128x128, frames: 1\", \"JPEG 128x128, frames: 1\", \"JPEG 128x128, frames: 1\", \"JPEG 128x128, frames: 1\", \"JPEG 128x128, frames: 1\", \"JPEG 128x128, frames: 1\", \"JPEG 128x128, frames: 1\"]}"
   },
   {
     "request": [

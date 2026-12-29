@@ -112,7 +112,7 @@ def animation(frames: int, durations: list[int] | None) -> bytes:
 
 FLAG = flag(60, 30, "red", "lime", "blue")
 OTHER_FLAG = flag(30, 40, "yellow", "cyan", "magenta")
-SKULL = (Path(LEDFX_ASSETS_PATH) / "gifs" / "skull.gif").read_bytes()
+FLAME = (Path(LEDFX_ASSETS_PATH) / "gifs" / "flame.webp").read_bytes()
 WEB = {
     FLAG_URL: FLAG,
     HTTP_URL: FLAG,
@@ -143,7 +143,7 @@ def download(path: str) -> Step:
 
 
 FLAG_IN_A_FOLDER = upload("icons/flag.png", "flag.png", FLAG)
-ANIMATED = upload("skull.gif", "skull.gif", SKULL)
+ANIMATED = upload("flame.webp", "flame.webp", FLAME)
 
 SCENARIOS: dict[str, list[Step]] = {
     "assets": [
@@ -155,7 +155,7 @@ SCENARIOS: dict[str, list[Step]] = {
         upload("icons/flag.png", "other_flag.png", OTHER_FLAG),
         ("GET", ASSETS, None),
         ("DELETE", f"{ASSETS}?path=icons/flag.png", None),
-        ("DELETE", ASSETS, {"path": "skull.gif"}),
+        ("DELETE", ASSETS, {"path": "flame.webp"}),
         ("GET", ASSETS, None),
     ],
     "upload_refused": [
@@ -267,19 +267,19 @@ SCENARIOS: dict[str, list[Step]] = {
         thumbnail(path="icons/flag.png", size="32"),
         thumbnail(path="icons/flag.png", size="32", dimension="height"),
         thumbnail(path="icons/flag.png", size="32", dimension="width"),
-        thumbnail(path="skull.gif", size="32"),
-        thumbnail(path="skull.gif", size="32", animated="false"),
+        thumbnail(path="flame.webp", size="32"),
+        thumbnail(path="flame.webp", size="32", animated="false"),
         thumbnail(path="builtin://skull.gif", size="32"),
         thumbnail(path=FLAG_URL, size="32"),
         # The cached one, and a new one in its place.
         thumbnail(path="icons/flag.png", size="32"),
         thumbnail(path="icons/flag.png", size="32", force_refresh="true"),
         post(THUMBNAIL, {"path": "icons/flag.png", "size": 32}),
-        post(THUMBNAIL, {"path": "skull.gif", "size": 32, "animated": False}),
+        post(THUMBNAIL, {"path": "flame.webp", "size": 32, "animated": False}),
         post(THUMBNAIL, {"path": "icons/flag.png", "size": "32"}),
-        thumbnail(path="skull.gif", size="16", animated="TRUE"),
-        thumbnail(path="skull.gif", size="16", animated="yes"),
-        post(THUMBNAIL, {"path": "skull.gif", "size": 32}),
+        thumbnail(path="flame.webp", size="16", animated="TRUE"),
+        thumbnail(path="flame.webp", size="16", animated="yes"),
+        post(THUMBNAIL, {"path": "flame.webp", "size": 32}),
     ],
     "thumbnail_refused": [
         FLAG_IN_A_FOLDER,
@@ -303,7 +303,7 @@ SCENARIOS: dict[str, list[Step]] = {
     "frames": [
         FLAG_IN_A_FOLDER,
         ANIMATED,
-        post(FRAMES, {"path_url": "skull.gif"}),
+        post(FRAMES, {"path_url": "flame.webp"}),
         post(FRAMES, {"path_url": "builtin://skull.gif"}),
         post(FRAMES, {"path_url": "icons/flag.png"}),
         post(FRAMES, {"path_url": FLAG_URL}),

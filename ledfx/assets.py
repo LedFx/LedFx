@@ -57,7 +57,7 @@ from ledfx.utilities.security_utils import (
     resolve_safe_path_in_directory,
     validate_pil_image,
 )
-from ledfx.utils import get_image_cache
+from ledfx.utils import builtin_src, get_image_cache
 
 if TYPE_CHECKING:
     from ledfx.core import LedFxCore
@@ -72,26 +72,39 @@ BUILTIN_ASSETS_DIRECTORY = os.path.join(LEDFX_ASSETS_PATH, "gifs")
 BUILTIN_PREFIX = "builtin://"
 # What people call them, by path in that folder
 BUILTIN_NAMES = {
-    "TVTestPattern.png": "Test card",
-    "blade.webp": "Sword fight",
-    "bruces1.gif": "Kung fu",
-    "bumble.gif": "Robot",
-    "caddy.gif": "Dancing gopher",
-    "cat-space.gif": "Rainbow cat",
-    "catfixed.gif": "Nodding cat",
-    "dancing.gif": "Dancer",
-    "moonman.gif": "Moon landing",
-    "phoebe.gif": "Kitchen dance",
-    "pixelart/akemi_resized.gif": "Akemi",
-    "pixelart/chicken.gif": "Chicken",
-    "pixelart/dj_bird.gif": "DJ bird",
-    "pixelart/fireworks.gif": "Fireworks",
-    "pixelart/moon_rainbow.gif": "Rainbow moon",
-    "saturday.webp": "Disco",
-    "skull.gif": "Burning skull",
-    "snoopy.gif": "Dancing dog",
-    "sponge.gif": "Dancing sponge",
-    "zilla1.gif": "Monster",
+    "dancer.webp": "Dancer",
+    "disc.webp": "Spinning disc",
+    "fireworks.webp": "Fireworks",
+    "flame.webp": "Flame",
+    "heart.webp": "Beating heart",
+    "moonrise.webp": "Rising moon",
+    "rain.webp": "Rain on water",
+    "test-pattern.png": "Test pattern",
+    "waves.webp": "Rolling waves",
+}
+# Those that LedFx had until 3.0.0rc1, and the one that shows in place of each. A
+# setting keeps the old name, so that an older LedFx finds its picture again.
+_REPLACED_BUILTINS = {
+    "TVTestPattern.png": "test-pattern.png",
+    "blade.webp": "disc.webp",
+    "bruces1.gif": "dancer.webp",
+    "bumble.gif": "dancer.webp",
+    "caddy.gif": "dancer.webp",
+    "cat-space.gif": "waves.webp",
+    "catfixed.gif": "heart.webp",
+    "dancing.gif": "dancer.webp",
+    "moonman.gif": "moonrise.webp",
+    "phoebe.gif": "dancer.webp",
+    "pixelart/akemi_resized.gif": "dancer.webp",
+    "pixelart/chicken.gif": "rain.webp",
+    "pixelart/dj_bird.gif": "disc.webp",
+    "pixelart/fireworks.gif": "fireworks.webp",
+    "pixelart/moon_rainbow.gif": "moonrise.webp",
+    "saturday.webp": "fireworks.webp",
+    "skull.gif": "flame.webp",
+    "snoopy.gif": "dancer.webp",
+    "sponge.gif": "waves.webp",
+    "zilla1.gif": "flame.webp",
 }
 
 # Maximum file size for uploaded assets (10MB default)
@@ -548,11 +561,32 @@ def is_same_asset(config_dir: str, src: str, path: str) -> bool:
     return file_of(src) == file_of(path)
 
 
+def _plain_src(src: str) -> str:
+    """src, with "builtin://…" for the file of one of LedFx's own in an old config. A
+    user's picture can have been uploaded to a folder of that name."""
+    return src if src.startswith("ledfx_assets/") else builtin_src(src)
+
+
 def listed_src(src: str) -> str:
     """What find_asset() finds a picture by, as the list shows it."""
+    src = _plain_src(src)
     if src.startswith(BUILTIN_PREFIX):
-        return BUILTIN_PREFIX + listed_path(src.removeprefix(BUILTIN_PREFIX))
+        return BUILTIN_PREFIX + _builtin_path(src.removeprefix(BUILTIN_PREFIX))
     return listed_path(src)
+
+
+def _builtin_path(path: str) -> str:
+    """The path of one of LedFx's own pictures as the list shows it, also for one
+    that another has replaced."""
+    path = listed_path(path)
+    return _REPLACED_BUILTINS.get(path, path)
+
+
+def replaced_by(path: str) -> list[str]:
+    """The src of each older picture that the built-in one at path stands in for."""
+    return [
+        BUILTIN_PREFIX + old for old, new in _REPLACED_BUILTINS.items() if new == path
+    ]
 
 
 @dataclass(frozen=True)
@@ -1196,21 +1230,18 @@ def find_user_asset(config_dir: str, relative_path: str) -> str:
     return _find_file("Asset", get_assets_directory(config_dir), relative_path)
 
 
-def find_builtin_asset(relative_path: str, *, folder: str = "gifs") -> str:
-    """The absolute path of one of LedFx's own pictures, in folder of
-    LEDFX_ASSETS_PATH. Raises as find_user_asset() does."""
-    root = (
-        BUILTIN_ASSETS_DIRECTORY
-        if folder == "gifs"
-        else os.path.join(LEDFX_ASSETS_PATH, folder)
-    )
-    return _find_file("Built-in asset", root, relative_path)
+def find_builtin_asset(relative_path: str) -> str:
+    """The absolute path of one of LedFx's own pictures, or of the one that has
+    replaced it. Raises as find_user_asset() does."""
+    path = _REPLACED_BUILTINS.get(listed_path(relative_path), relative_path)
+    return _find_file("Built-in asset", BUILTIN_ASSETS_DIRECTORY, path)
 
 
 def find_asset(config_dir: str, src: str) -> str:
     """The absolute path of a picture of the user's ("backgrounds/galaxy.jpg")
-    or of LedFx's own ("builtin://pixelart/dj_bird.gif"). Raises as
+    or of LedFx's own ("builtin://flame.webp"). Raises as
     find_user_asset() does."""
+    src = _plain_src(src)
     if src.startswith(BUILTIN_PREFIX):
         return find_builtin_asset(src.removeprefix(BUILTIN_PREFIX))
     return find_user_asset(config_dir, src)
