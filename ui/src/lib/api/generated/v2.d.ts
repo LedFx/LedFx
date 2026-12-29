@@ -4544,7 +4544,7 @@ export interface components {
             /**
              * Dark when a light stops
              * @description The LEDs of a light that stops go black, also on a device that other lights still use. One that is switched off fades out first. Pausing the sending turns all lights black, too.
-             * @default false
+             * @default true
              */
             flush_on_deactivate?: boolean;
             /**

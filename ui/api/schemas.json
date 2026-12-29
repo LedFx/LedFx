@@ -17146,7 +17146,7 @@
           "title": "Dark when a light stops",
           "description": "The LEDs of a light that stops go black, also on a device that other lights still use. One that is switched off fades out first. Pausing the sending turns all lights black, too.",
           "type": "boolean",
-          "default": false
+          "default": true
         },
         "wled_preferences": {
           "title": "WLED preferences",
