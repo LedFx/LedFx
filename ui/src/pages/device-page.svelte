@@ -3,6 +3,7 @@
 	import type { DeviceId, Settings } from '$lib/api/types';
 	import ByItself from '$lib/components/by-itself.svelte';
 	import DeviceIntegrations from '$lib/components/device-integrations.svelte';
+	import DeviceMap from '$lib/components/device-map.svelte';
 	import DeviceStatus from '$lib/components/device-status.svelte';
 	import HubStatus from '$lib/components/hub-status.svelte';
 	import LightChip from '$lib/components/light-chip.svelte';
@@ -13,6 +14,7 @@
 	import MoreMenu from '$lib/components/more-menu.svelte';
 	import RemoveDevice from '$lib/components/remove-device.svelte';
 	import SettingsForm from '$lib/components/settings-form.svelte';
+	import { lengthOf } from '$lib/layout/layout';
 	import { m } from '$lib/paraglide/messages.js';
 	import { href } from '$lib/router.svelte';
 	import { useLedFx } from '$lib/state/ledfx.svelte';
@@ -32,6 +34,15 @@
 		device?.frameRate !== undefined && device.frameRate < Number(device.config.refresh_rate)
 			? m.device_frame_rate({ count: device.frameRate })
 			: undefined
+	);
+
+	/** A light has only a part of it, so no light's own preview shows the whole. */
+	const isShared = $derived(
+		!!device &&
+			ledfx.lightsOn(device).some(({ segments }) => {
+				const own = segments.filter(({ device_id }) => device_id === device.id);
+				return own.reduce((sum, each) => sum + lengthOf(each), 0) < device.pixels;
+			})
 	);
 
 	let removing = $state(false);
@@ -59,18 +70,22 @@
 	</ByItself>
 
 	<div class="grid max-w-xl grid-cols-1 gap-6">
-		<PageSection
-			title={m.device_lights_heading()}
-			aria-label={m.shared_lights_on({ name: device.name })}
-		>
-			<ul class="flex flex-wrap gap-1.5">
-				{#each ledfx.lightsOn(device) as light (light.id)}
-					<li class="max-w-full"><LightChip {light} /></li>
-				{:else}
-					<li class="text-sm">{m.device_no_lights()}</li>
-				{/each}
-			</ul>
-		</PageSection>
+		{#if isShared}
+			<DeviceMap {device} />
+		{:else}
+			<PageSection
+				title={m.device_lights_heading()}
+				aria-label={m.shared_lights_on({ name: device.name })}
+			>
+				<ul class="flex flex-wrap gap-1.5">
+					{#each ledfx.lightsOn(device) as light (light.id)}
+						<li class="max-w-full"><LightChip {light} /></li>
+					{:else}
+						<li class="text-sm">{m.device_no_lights()}</li>
+					{/each}
+				</ul>
+			</PageSection>
+		{/if}
 		{#if hub}
 			<!-- It has the address, and the login. -->
 			<PageSection title={ledfx.hubType(hub.type)?.name ?? ''}>

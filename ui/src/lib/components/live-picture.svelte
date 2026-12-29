@@ -29,6 +29,8 @@
 		full?: boolean;
 		/** One of several beside a large one, which must not be slower for them. */
 		small?: boolean;
+		/** With something that belongs to it below a strip, or beside a matrix. */
+		slim?: boolean;
 	}
 	let {
 		of,
@@ -41,7 +43,8 @@
 		low = false,
 		large = low,
 		full = false,
-		small = false
+		small = false,
+		slim = false
 	}: Props = $props();
 	const ledfx = useLedFx();
 
@@ -131,7 +134,8 @@
 		'relative grid place-items-center overflow-hidden bg-stage',
 		full && 'h-dvh',
 		small && 'aspect-[8/5] rounded-sm p-1',
-		!large && !full && !small && 'h-28 p-4',
+		slim && (isMatrix ? 'size-44 p-4' : 'h-12 px-4'),
+		!large && !full && !small && !slim && 'h-28 p-4',
 		large && 'rounded-xl',
 		low && 'h-20 p-3 md:h-32 md:p-5',
 		large && !low && 'p-5 sm:p-8',
