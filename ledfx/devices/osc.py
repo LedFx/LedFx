@@ -42,7 +42,7 @@ class OSCServerDevice(NativePacketDevice[PacedOutput[OSCSender]]):
             OutputSetting(),
             InForms(
                 title="Number of lights",
-                help="For how many LEDs or lamps LedFx sends colors.",
+                help="For how many LEDs or bulbs LedFx sends colors.",
             ),
         ] = Field(
             1,

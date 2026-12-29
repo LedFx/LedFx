@@ -50,7 +50,7 @@ test('make a gradient of your own, keep it, and remove it', async ({ page, reque
 
 	await page.getByRole('button', { name: 'Remove “Harbour”' }).click();
 	const asks = page.getByRole('dialog', { name: 'Remove “Harbour”?' });
-	await expect(asks).toContainText('This setting keeps its colors');
+	await expect(asks).toContainText('This setting stays as it is');
 	await asks.getByRole('button', { name: 'Remove', exact: true }).click();
 	await expect(asks).toBeHidden();
 	await expect(trigger).toHaveText('Custom');

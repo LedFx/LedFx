@@ -2,7 +2,10 @@ import { startDesk } from '../scripts/services.ts';
 import { expect, SHELF, test, read, removeAndConfirm, choose } from './fixtures/ledfx';
 import { isGreen } from './fixtures/pixels';
 
-test('a lighting desk presses a pad, and its faders are a lamp', async ({ page, request }) => {
+test('a lighting desk presses a pad, and its faders set a plain color', async ({
+	page,
+	request
+}) => {
 	const made = await request.post('/api/v2/pad-sets', { data: { name: 'Stage' } });
 	const venue = await made.json();
 	const grid = { rows: 1, columns: 2, pads: [{ color: '#ff0000' }, { color: '#00ff00' }] };
@@ -90,12 +93,12 @@ test('a lighting desk presses a pad, and its faders are a lamp', async ({ page, 
 	expect(await presses()).toBe(true);
 	await page.goBack();
 
-	// The same link becomes a lamp: a dimmer, and three colors after it.
+	// The same link becomes a plain color: a dimmer, and three colors after it.
 	const [desks] = await read(request, '/api/v2/integrations');
 	const mappings = `/api/v2/integrations/${desks.id}/mappings`;
 	const [{ id: kept }] = await read(request, mappings);
 	await choose(page, 'Pad 2 of Stage', 'Change…', part);
-	await dialog.getByRole('button', { name: 'Use as lamp' }).click();
+	await dialog.getByRole('button', { name: 'Plain color' }).click();
 	await dialog.getByLabel('Lights').click();
 	await page.getByRole('option', { name: 'Shelf strip' }).click();
 	desk.set(11, 255);
@@ -109,7 +112,7 @@ test('a lighting desk presses a pad, and its faders are a lamp', async ({ page, 
 	await box('Blue').fill('14');
 	// Enter saves, as in every dialog with a “Save”.
 	await box('Blue').press('Enter');
-	await expect(part.getByRole('switch', { name: 'Shelf strip as a lamp' })).toBeChecked();
+	await expect(part.getByRole('switch', { name: 'Shelf strip: plain color' })).toBeChecked();
 	expect(await read(request, mappings)).toMatchObject([{ id: kept, type: 'fixture' }]);
 	desk.set(13, 255);
 	await page.getByRole('link', { name: 'Lights' }).first().click();
@@ -127,8 +130,8 @@ test('a lighting desk presses a pad, and its faders are a lamp', async ({ page, 
 	await page.goBack();
 
 	await page.goBack();
-	await choose(page, 'Shelf strip as a lamp', 'Remove…', part);
-	const asks = page.getByRole('dialog', { name: 'Remove “Shelf strip as a lamp”?' });
+	await choose(page, 'Shelf strip: plain color', 'Remove…', part);
+	const asks = page.getByRole('dialog', { name: 'Remove “Shelf strip: plain color”?' });
 	await expect(asks).toContainText('The lighting desk no longer does this with the lights.');
 	await asks.getByRole('button', { name: 'Remove' }).click();
 	await expect(part).toContainText('Nothing yet.');

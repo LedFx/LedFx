@@ -1334,7 +1334,7 @@ async def test_a_draft_can_lose_its_name(core: MagicMock) -> None:
 
 async def test_a_light_of_gaps_only_can_not_show_a_draft(core: MagicMock) -> None:
     add_virtual(core, "gaps", "Gaps", [["gap", 0, 9, False]])
-    with pytest.raises(Conflict, match="no lamps to light"):
+    with pytest.raises(Conflict, match="no LED that can light up"):
         await _start(core, virtual_id=VirtualId("gaps"))
 
 

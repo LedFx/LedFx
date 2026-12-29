@@ -5762,7 +5762,7 @@ export interface components {
             path?: string;
             /**
              * Number of lights
-             * @description For how many LEDs or lamps LedFx sends colors.
+             * @description For how many LEDs or bulbs LedFx sends colors.
              * @default 1
              */
             pixel_count?: number;
@@ -6921,7 +6921,7 @@ export interface components {
             path?: string;
             /**
              * Number of lights
-             * @description For how many LEDs or lamps LedFx sends colors.
+             * @description For how many LEDs or bulbs LedFx sends colors.
              */
             pixel_count?: number;
             /**
@@ -17791,7 +17791,7 @@ export interface components {
             port?: number;
             /**
              * Speaker
-             * @description The one whose song counts. Leave it empty for whichever plays.
+             * @description The speaker to follow. Leave it empty for whichever plays.
              * @default
              */
             speaker?: string;
@@ -18082,7 +18082,7 @@ export interface components {
             port?: number;
             /**
              * Speaker
-             * @description The one whose song counts. Leave it empty for whichever plays.
+             * @description The speaker to follow. Leave it empty for whichever plays.
              */
             speaker?: string;
             /**

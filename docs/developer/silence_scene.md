@@ -150,7 +150,7 @@ off: `DeviceManager.set_lights_off`. It is no part of the silence, and wins over
 
 - Every light that LedFx lights, or comes to light meanwhile, is sent black in place of its frames
   (`Device.show_black`), and again every `RESEND_S`. A light that LedFx doesn't use stays as it is: it
-  may be somebody's lamp. One that may still show the last picture that LedFx sent
+  may light somebody's room. One that may still show the last picture that LedFx sent
   (`Device.may_show_the_last_frame`) is opened for one black frame.
 - Effects, playlists, triggers and the previews go on. Nothing that starts turns the lights on. Only
   a test pattern shows.

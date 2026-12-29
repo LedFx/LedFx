@@ -5335,7 +5335,7 @@ class VirtualManager:
             raise Conflict(
                 Message(
                     "light_without_lamps",
-                    '"{light}" has no lamps to light',
+                    '"{light}" has no LED that can light up',
                     light=virtual.name,
                 )
             )

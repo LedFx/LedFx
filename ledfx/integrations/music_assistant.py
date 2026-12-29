@@ -171,7 +171,7 @@ class MusicAssistant(Integration):
             str,
             InForms(
                 title="Speaker",
-                help="The one whose song counts. Leave it empty for whichever plays.",
+                help="The speaker to follow. Leave it empty for whichever plays.",
             ),
         ] = Field("", description="Id of the player to follow; empty for any")
 

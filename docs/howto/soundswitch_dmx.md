@@ -6,7 +6,7 @@ are three ways to use them together:
 | You want | Who has the LEDs |
 |---|---|
 | Buttons and faders of the desk to change what LedFx shows: [the desk controls LedFx](#the-desk-controls-ledfx) | LedFx, all the time |
-| Your other lamps to follow LedFx's scenes: [LedFx controls QLC+](#ledfx-controls-qlc) | LedFx has the LEDs, QLC+ has its lamps |
+| Your DMX lights to follow LedFx's scenes: [LedFx controls QLC+](#ledfx-controls-qlc) | LedFx has the LEDs, QLC+ has the DMX lights |
 | Now the desk to light a WLED, now LedFx: [both send to the same WLED](#both-send-to-the-same-wled) | Whoever sends. You have to hand them over by hand |
 
 Choose one of the first two if you can: each light then always gets its colors from one
@@ -31,7 +31,7 @@ to that Art-Net stream and maps DMX channels to LedFx actions.
   the lights of its set get that color until the button is let go.
 - **Give a color**: faders for red, green and blue give your effects their color, while
   they go on.
-- **Use as lamp**: a light shows the desk's color instead of its effect, with a dimmer. A
+- **Plain color**: a light shows only the desk's color and brightness, without its effect. A
   dimmer at 0 is black. The effect is back when the desk stops sending. The light needs an
   effect that runs, or it shows nothing.
 
@@ -40,12 +40,12 @@ to that Art-Net stream and maps DMX channels to LedFx actions.
 #### From SoundSwitch
 
 SoundSwitch can send Art-Net [from version 2.1 on](https://support.soundswitch.com/en/support/solutions/articles/69000847590-soundswitch-connecting-third-party-visualizers-using-art-net).
-Turn that on in its settings, beside your USB-DMX interface, and leave the interface on: your real lamps then go on
+Turn that on in its settings, beside your USB-DMX interface, and leave the interface on: your DMX lights then go on
 as before.
 
 - **Where to send it:** `127.0.0.1` if LedFx runs on the same computer. Otherwise the IP address of LedFx's
   computer.
-- **Universe:** the ones with your lamps and buttons. LedFx counts from 0. A program that counts from 1 has
+- **Universe:** the ones with your DMX lights and buttons. LedFx counts from 0. A program that counts from 1 has
   one more.
 
 #### From QLC+
@@ -61,7 +61,7 @@ Give a universe of QLC+ an output of its [Art-Net plugin](https://docs.qlcplus.o
 
 QLC+ goes on sending as long as it runs, also when nothing changes. So **Press a pad** is the
 best choice for it in step 3: the lights are back to their own colors when the button is off.
-With **Give a color** and **Use as lamp** they keep the desk's color, or stay black, until you close
+With **Give a color** and **Plain color** they keep the desk's color, or stay black, until you close
 QLC+ or switch **Lighting desk** off in LedFx.
 
 ### Step 2 &mdash; Add the lighting desk in LedFx
@@ -82,13 +82,13 @@ QLC+ or switch **Lighting desk** off in LedFx.
 
 On the page of the integration, add something for the desk to do. Choose one of these, and
 then press that button on the desk, or move the first of its faders up: the one for red, or
-for a lamp the dimmer. The numbers fill in by themselves.
+for a plain color the dimmer. The numbers fill in by themselves.
 
 | What it does | On the desk | In LedFx |
 |---|---|---|
 | **Press a pad** | A button | A set of [color pads](../guide/color_pads.md) and one of its pads. The pad is on as long as the button is |
 | **Give a color** | The faders for red, green and blue | A light or a set of pads. The effects go on, in the color that the desk sends |
-| **Use as lamp** | A dimmer, and red, green and blue | A light. It shows the desk's color instead of its effect, as long as the desk sends |
+| **Plain color** | A dimmer, and red, green and blue | A light. It shows only the desk's color and brightness, without its effect, as long as the desk sends |
 
 The numbers of the faders after the first one are taken to follow it, unless you change
 them. If nothing comes from the desk yet, you can type the numbers.
@@ -113,7 +113,7 @@ them. If nothing comes from the desk yet, you can type the numbers.
 ## LedFx controls QLC+
 
 A scene or an effect that starts in LedFx presses buttons and moves sliders in QLC+, so your DMX
-lamps go along with your LEDs.
+lights go along with your LEDs.
 
 1. Start QLC+ 5.2 or newer with its web interface: `qlcplus5 --web`. Leave out `--web-auth`, as
    LedFx can't log in. Without a login, everybody on your network can use that page, so don't do
