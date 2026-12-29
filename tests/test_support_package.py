@@ -163,8 +163,8 @@ def test_no_text_of_any_setting_is_in_it(
 
 
 def test_a_number_that_says_where_or_who_somebody_is_would_be_noticed() -> None:
-    """Numbers are shown. A setting with one of these names needs a look first: mark it
-    as Secret, or leave it out in ledfx.support_package.settings."""
+    """Numbers are shown. A setting with one of these names needs a look first: if it
+    tells something about a person, mark it as Secret."""
     models = [LedFxConfig]
     for registry in (Device, Effect, Integration):
         models += [plugin.config_model() for plugin in registry.registry().values()]

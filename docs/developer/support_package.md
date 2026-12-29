@@ -42,7 +42,7 @@ All else becomes `[...]`.
 
 ## Settings
 
-`ledfx/support_package/settings.py` shows a setting if its schema says that it can't be private: a switch, a number, a choice, a color. Colors and gradients that people made themselves are shown too, without their names. A new text setting is left out by itself. **A number is shown.** If you add one that says something about a person, such as a place, mark it as `Secret()`, or add it to `_NOT_SHOWN`.
+`ledfx/support_package/settings.py` shows a setting if its schema says that it can't be private: a switch, a number, a choice, a color. Colors and gradients that people made themselves are shown too, without their names. A new text setting is left out by itself. **A number is shown.** If you add one that says something about a person, such as a place, mark it as `Secret()`.
 
 ## The last check
 
