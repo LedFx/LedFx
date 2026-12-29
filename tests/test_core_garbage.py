@@ -1,5 +1,6 @@
 """LedFx keeps what it started with out of the garbage collector's sight."""
 
+import asyncio
 import gc
 import weakref
 from collections.abc import Iterator
@@ -158,3 +159,23 @@ def test_python_collects_garbage_again_after_a_start_that_failed(
 
     stop.assert_called_once_with(1)
     assert gc.isenabled()
+
+
+def test_a_stop_in_the_middle_of_the_start_leaves_the_collections_on(
+    core: LedFxCore, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def start_that_never_ends(**_options: bool) -> None:
+        core.loop.call_soon(core.loop.stop)
+        await core.loop.create_future()
+
+    monkeypatch.setattr(core, "async_start", start_that_never_ends)
+    try:
+        core.start()
+
+        assert gc.isenabled()
+    finally:
+        for task in asyncio.all_tasks(core.loop):
+            task.cancel()
+        core.loop.stop()
+        core.loop.run_forever()  # one round, for the cancelled start
+        gc.enable()

@@ -656,6 +656,8 @@ class LedFxCore:
         finally:
             restore_all(signal_handlers)
             self.loop.stop()
+            # A start that was cut short never came to its own.
+            gc.enable()
 
         return self.exit_code
 
