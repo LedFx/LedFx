@@ -5,7 +5,6 @@ from pathlib import Path
 
 import pytest
 
-from ledfx.configuration.migrations import CURRENT_SCHEMA_VERSION
 from ledfx.configuration.models import replace_model
 from ledfx.configuration.store import ConfigStore
 
@@ -26,7 +25,7 @@ def _method_after_loading(tmp_path: Path, config: dict[str, object]) -> str:
         LEDFX_2,
         {**LEDFX_2, "schema_version": 20, "hosts": []},  # LedFx 2, after a newer one
         {"schema_version": 19},  # 3.0.0rc1, which offered beatnn
-        {"schema_version": CURRENT_SCHEMA_VERSION - 1},
+        {"schema_version": 20},
     ],
 )
 @pytest.mark.parametrize(

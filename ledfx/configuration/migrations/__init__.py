@@ -34,6 +34,7 @@ from ledfx.configuration.migrations.palette import give_the_palette_ids
 from ledfx.configuration.migrations.qlc_effect_types import name_effects_by_type
 from ledfx.configuration.migrations.real_strobe import keep_real_strobe_trigger
 from ledfx.configuration.migrations.report import MigrationReport, where_it_failed
+from ledfx.configuration.migrations.sacn_universe_size import fit_sacn_universes
 from ledfx.configuration.migrations.song_moments import give_ledfx_the_song_moments
 from ledfx.configuration.migrations.v2 import v1_to_v2
 from ledfx.configuration.migrations.v3 import v2_to_v3
@@ -97,6 +98,7 @@ MIGRATIONS: list[Step | ReportingStep] = [
     ReportingStep(19, give_blenders_parts),
     ReportingStep(20, take_in_leftover_lights),
     Step(21, find_beats_with_beatnn),
+    ReportingStep(22, fit_sacn_universes),
 ]
 CURRENT_SCHEMA_VERSION = MIGRATIONS[-1].to
 
