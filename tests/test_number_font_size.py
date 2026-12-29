@@ -68,7 +68,11 @@ def test_a_space_as_wide_as_the_text_is_filled(font: str, text: str) -> None:
 def test_hinting_at_the_first_size_skips_no_size_that_fits() -> None:
     """Technique is wide for its size at 438 and narrow at 412."""
     path = FONT_MAPPINGS["Technique"]
-    assert number.largest_font_size(path, "88:88:88", 438, (2260, 438)) == 412
+    width, _ = text_size(path, "88:88:88", 412)
+    space = (int(width), 438)
+    found = number.largest_font_size(path, "88:88:88", 438, space)
+    # The width depends on the version of FreeType, so 412 need not be the largest.
+    assert found == size_by_trying_all(path, "88:88:88", 438, space) >= 412
 
 
 @pytest.mark.parametrize("space", [(1, 4096), (256, 256), (60, 4096)])
