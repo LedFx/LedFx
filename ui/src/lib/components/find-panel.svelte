@@ -101,7 +101,7 @@
 	<!-- With the focus, so that the arrow keys scroll it. -->
 	<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
 	<div class={[hasRoom && 'mt-4 h-64 overflow-y-auto border-t']} tabindex={hasRoom ? 0 : undefined}>
-		<ErrorText message={request.problem} class="mt-3" />
+		<ErrorText message={request.problem} over={request.over} class="mt-3" />
 		<div role="status">
 			{#each failures as failure (failure)}
 				<ErrorText message={failure} class="mt-3" />
@@ -111,7 +111,7 @@
 					{#if typeof note === 'string'}{note}{:else}{@render note()}{/if}
 				</p>
 			{/if}
-			{#if found?.length === 0 && !searches && !request.problem && failures.length === 0}
+			{#if found?.length === 0 && !searches && !request.failed && failures.length === 0}
 				<p class="mt-3 text-sm">{nothing}</p>
 				{#each hints as hint (hint)}
 					<p class="mt-1 text-sm text-muted-foreground">{hint}</p>

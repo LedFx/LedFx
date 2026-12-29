@@ -86,7 +86,7 @@
 		<p role="status" class="w-full text-sm empty:hidden">
 			{#if isStale}{m.save_form_changed_elsewhere()}{/if}
 		</p>
-		<ErrorText message={problem} class="w-full" />
+		<ErrorText message={problem} over={submission.over} class="w-full" />
 		<Button type="submit" size="lg" disabled={submission.busy || !(canSave || isTyping)}>
 			{submission.busy ? m.action_saving() : action}
 		</Button>

@@ -1,8 +1,9 @@
 // What comes or goes by itself moves nothing that somebody may be about to press.
 import type { APIRequestContext, Page } from '@playwright/test';
 import type { components } from '../src/lib/api/generated/v2';
-import { expect, PANEL, read, test } from './fixtures/ledfx';
+import { choose, expect, PANEL, read, SHELF, test } from './fixtures/ledfx';
 import { everyPage } from './fixtures/pages';
+import { addScene, removeScene } from './fixtures/scenes';
 import { answerFound, foundEntry, measureToo, noticesOf } from './fixtures/searches';
 
 type Schemas = components['schemas'];
@@ -220,4 +221,54 @@ test('nothing moves on a phone when an integration connects, or loses its connec
 		}
 		await request.delete(`/api/v2${address}`);
 	}
+});
+
+/** Its connection breaks, and the page is connected again at once. */
+async function breaksOff(page: Page) {
+	let connections = 0;
+	let drop = () => {};
+	await page.routeWebSocket('**/api/v2/websocket', (socket) => {
+		connections++;
+		socket.connectToServer();
+		drop = () => void socket.close();
+	});
+	return async () => {
+		const before = connections;
+		drop();
+		await expect.poll(() => connections).toBeGreaterThan(before);
+	};
+}
+
+test('no dialog moves when LedFx is back, and none still says that it doesn’t answer', async ({
+	page,
+	request
+}) => {
+	const breakOff = await breaksOff(page);
+	const scene = await addScene(request, 'Morning', SHELF, 'rain');
+	const noAnswer = page.getByRole('dialog').getByText('LedFx doesn’t answer.');
+
+	/** Presses the button while LedFx is gone. */
+	const isStill = async (name: string) => {
+		const button = page.getByRole('dialog').getByRole('button', { name, exact: true });
+		await page.route('**/api/v2/**', (route) => route.abort());
+		await button.click();
+		await expect(noAnswer).toBeVisible();
+		const place = await button.boundingBox();
+		await page.unroute('**/api/v2/**');
+		await breakOff();
+		await expect(noAnswer).toBeHidden();
+		expect(await button.boundingBox(), name).toEqual(place);
+		await expect(button).toBeEnabled();
+		await page.keyboard.press('Escape');
+		await expect(page.getByRole('dialog')).toBeHidden();
+	};
+
+	await page.goto('/#/scenes');
+	await page.getByRole('button', { name: 'Save as scene' }).click();
+	await page.getByRole('dialog').getByRole('textbox', { name: 'Name' }).fill('Evening');
+	await isStill('Save');
+
+	await choose(page, 'Morning', 'Remove…');
+	await isStill('Remove');
+	await removeScene(request, scene);
 });

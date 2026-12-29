@@ -82,7 +82,10 @@
 			{m.own_swatch_changes({ name: namesake.name })}
 		</p>
 	{/if}
-	<ErrorText message={namesake?.builtin ? m.shared_name_taken() : submission.problem} />
+	<ErrorText
+		message={namesake?.builtin ? m.shared_name_taken() : submission.problem}
+		over={submission.over}
+	/>
 {:else if !chosen.builtin}
 	<Button
 		variant="ghost"

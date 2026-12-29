@@ -1,6 +1,6 @@
 <!-- What a crash report holds, for whoever is asked whether LedFx may send them. -->
 <script lang="ts">
-	import type { Snippet } from 'svelte';
+	import { untrack, type Snippet } from 'svelte';
 	import * as Dialog from '$lib/components/ui/dialog';
 	import { m } from '$lib/paraglide/messages.js';
 	import { useLedFx } from '$lib/state/ledfx.svelte';
@@ -14,21 +14,26 @@
 	const request = new Submission();
 	let report = $state.raw<string>();
 
-	function load(open: boolean) {
-		if (!open || report) return;
+	let open = $state(false);
+	function load(opens: boolean) {
+		if (!opens || report || request.busy) return;
 		void request.run(async () => {
 			report = JSON.stringify(await ledfx.api.crashReportExample(), null, 2);
 		});
 	}
+	$effect(() => {
+		// LedFx didn't answer, and is back.
+		if (request.over) untrack(() => load(open));
+	});
 </script>
 
-<Dialog.Root onOpenChange={load}>
+<Dialog.Root bind:open onOpenChange={load}>
 	<Dialog.Content class="sm:max-w-2xl">
 		<Dialog.Header>
 			<Dialog.Title>{m.crash_report_example_title()}</Dialog.Title>
 			<Dialog.Description>{m.crash_report_example_about()}</Dialog.Description>
 		</Dialog.Header>
-		<ErrorText message={request.problem} />
+		<ErrorText message={request.problem} over={request.over} />
 		{#if report}
 			<!-- It scrolls, so the keyboard has to reach it. -->
 			<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
