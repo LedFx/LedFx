@@ -3,8 +3,14 @@
   "extends": [
     "github>LedFx/renovate-config"
   ],
-  "description": "Rebase a branch only on a conflict. The default rebases every automerging branch whenever main moves, and each rebase restarts its CI. main does not require branches to be up to date, so GitHub still merges them once CI is green.",
+  "description": [
+    "rebaseWhen: rebase a branch only on a conflict. The default rebases every automerging branch whenever main moves, and each rebase restarts its CI. main does not require branches to be up to date, so GitHub still merges them once CI is green.",
+    "constraints: npm 12 can't make ui/package-lock.json anew. It refuses @tailwindcss/oxide-wasm32-wasi from the npm registry with EALLOWREMOTE. Take this out once Renovate uses an npm with https://github.com/npm/cli/pull/9819."
+  ],
   "rebaseWhen": "conflicted",
+  "constraints": {
+    "npm": "^11"
+  },
   "customManagers": [
     {
       "customType": "regex",
