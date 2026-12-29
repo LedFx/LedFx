@@ -73,6 +73,15 @@ def base_url(tmp_path_factory: pytest.TempPathFactory) -> Iterator[str]:
 
 
 @pytest.fixture(scope="module")
+def session() -> Iterator[requests.Session]:
+    """Keeps its connection to LedFx for the next request. With a new one for each of
+    the 1200, Windows can choose a port again that it still keeps for a closed one,
+    and refuses to connect (WinError 10048)."""
+    with requests.Session() as session:
+        yield session
+
+
+@pytest.fixture(scope="module")
 def live_v2_schema(base_url: str) -> schemathesis.BaseSchema:
     # The coverage phase sends ~30,000 requests for the schema-heavy effect
     # routes (about 50 s on manager-clients); fuzzing finds the same server
@@ -110,9 +119,11 @@ def _request_line(case: "OpenApiCase", base_url: str) -> str:
 @pytest.mark.timeout(180)
 @schema.parametrize()
 @settings(max_examples=5, deadline=None, derandomize=True, database=None)
-def test_v2_contract(case: "OpenApiCase", base_url: str) -> None:
+def test_v2_contract(
+    case: "OpenApiCase", base_url: str, session: requests.Session
+) -> None:
     # A query value that can be repeated can make one too long.
     assume(len(_request_line(case, base_url)) <= LONGEST_REQUEST_LINE)
-    response = case.call(base_url=base_url)
+    response = case.call(base_url=base_url, session=session)
     assume(len(str(response.request.url)) < MAX_URL_LENGTH)
     case.validate_response(response, checks=CHECKS)
