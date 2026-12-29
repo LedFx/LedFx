@@ -11,6 +11,11 @@ lights and that computer have to be on the same network.
 | A Raspberry Pi | [The same, with two packages more](#raspberry-pi-installation) |
 | A server or a NAS with Docker | [The Docker image](#docker) |
 
+The official downloads of LedFx are on
+[github.com/LedFx/LedFx/releases](https://github.com/LedFx/LedFx/releases), where
+[download.ledfx.app](https://download.ledfx.app) also leads, and the Docker image is on GitHub as
+`ghcr.io/ledfx/ledfx` and on [Docker Hub](https://hub.docker.com/r/ledfxorg/ledfx).
+
 When LedFx runs, take the [first steps](guide/first_steps.md).
 
 Do you want to try what isn't released yet? Take a candidate for the next version from
