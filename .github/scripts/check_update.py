@@ -4,8 +4,9 @@ Only for CI: it installs LedFx, and deletes nothing.
 
 Usage: uv run python .github/scripts/check_update.py VERSION PACKAGE OLDER
 PACKAGE is the folder with the package of the new build and Velopack's list of it. The
-LedFx that gets updated is the newest release before VERSION that can update itself. As
-long as there is none, it is the one whose setup is in the folder OLDER.
+LedFx that gets updated is the newest release before VERSION that can update itself. If
+there is none, or VERSION is a dev version, which no release gets, it is the one whose
+setup is in the folder OLDER.
 
 This computer stands in for GitHub: the installed LedFx is told to ask a server here, and
 to trust a key that is made here. First comes what LedFx must not install.
@@ -306,7 +307,10 @@ def gh(*args: str) -> str:
 
 
 def published_setup(version: str, folder: Path) -> Path | None:
-    """The setup of the newest release before this version that can update itself."""
+    """The setup of the newest release before this version that can update itself. None
+    for a dev version, such as 3.1.0-dev0: no release gets that, and 3.0 refuses it."""
+    if Version(version).is_devrelease:
+        return None
     releases = json.loads(gh("api", f"repos/{REPOSITORY}/releases?per_page=100"))
     older = [
         found
@@ -362,6 +366,12 @@ def check_update(
         expect("the LedFx that runs", running_version(), old)
         expect("it never ended", ledfx.processes() == was_running, True)
 
+    # The page's sentence is the same for all of them.
+    for log in settings.glob("*.log"):
+        for line in log.read_text(encoding="utf-8", errors="replace").splitlines():
+            if " Refused " in line:
+                print(f"LedFx's log: {line}", flush=True)
+
     github.offer = right
     if (sentence := press_update_now()) is not None:
         sys.exit(f"LedFx refuses the right update: {sentence}")
@@ -384,7 +394,7 @@ def main(version: str, package: Path, older: Path) -> None:
     kind = "the newest release before this one"
     if setup is None:
         (setup,) = older.glob("*.exe")
-        kind = f"made from this code, as no release before {version} updates itself"
+        kind = f"made from this code, as no release would update itself to {version}"
     print(f"Starting from {setup.name}, {kind}.", flush=True)
     settings = work / "My lights"
     ledfx = Installation(setup)

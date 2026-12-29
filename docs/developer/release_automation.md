@@ -215,8 +215,8 @@ all of them pass.
 
 Before a release, in its pull request and in a manual run, an installed LedFx also updates itself to the new
 build, as with the button on its page: `.github/scripts/check_update.py`. First it is offered what it must
-refuse, such as a wrong signature. It is the newest release before this one that can update itself, or, as
-long as there is none, an older LedFx made from the same code. The run's notice says which.
+refuse, such as a wrong signature. It is the newest release before this one that can update itself. No
+release gets a dev version such as `3.1.0-dev0`, so on main it is an older LedFx made from the same code. The run's notice says which.
 
 `CI passed` compares each job with what the run planned, and its log lists every
 result. It also fails when a job got no machine and GitHub cancelled it.

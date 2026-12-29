@@ -865,9 +865,9 @@ jobs:
           path: windows-update/
           if-no-files-found: error
           compression-level: 0
-      # update-windows starts from a published release. Until one can update itself, it
-      # needs this LedFx: the same but for its version, which is in LedFx.exe. These
-      # steps, and the last argument of check_update.py, can go once 3.0.0 is out.
+      # update-windows starts from a published release. But no release gets a dev version,
+      # which main has between two releases. For that it needs this LedFx: the same but
+      # for its version, which is in LedFx.exe.
       - name: Build an older LedFx
         if: needs.plan.outputs.windows_update == 'true'
         run: |

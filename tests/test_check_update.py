@@ -55,6 +55,7 @@ OLD = [release("2.2.1", updates=False), release("2.2.0", updates=False)]
             id="draft",
         ),
         pytest.param("3.0.0", [release("2.9.0", draft=True)], None, id="only a draft"),
+        pytest.param("3.1.0-dev0", [release("3.0.0")], None, id="to a dev version"),
     ],
 )
 def test_the_update_starts_from_the_newest_release_before_it(
