@@ -2,6 +2,7 @@
 
 import sys
 from collections.abc import Callable, Iterator
+from fnmatch import fnmatch
 from pathlib import Path
 
 import pytest
@@ -11,6 +12,52 @@ from ledfx import licenses as module
 from ledfx.licenses import by_hand, licenses
 
 Install = Callable[..., Path]
+
+# The fonts, pictures and films that LedFx's own people made. Those of others have a
+# file in ledfx/licenses.
+LEDFXS_OWN = {
+    "installer/icons/install_icon.ico",
+    "installer/icons/install_icon.png",
+    "ledfx_assets/animated.gif",
+    "ledfx_assets/animated.mp4",
+    "ledfx_assets/animated_frames/Synfig Animation *.png",
+    "ledfx_assets/banner.png",
+    "ledfx_assets/banner.xcf",
+    "ledfx_assets/demo_setup.png",
+    "ledfx_assets/discord.gif",
+    "ledfx_assets/discord.ico",
+    "ledfx_assets/discord.mp4",
+    "ledfx_assets/discord.png",
+    "ledfx_assets/discord_small.gif",
+    "ledfx_assets/discord_square.png",
+    "ledfx_assets/favicon.ico",
+    "ledfx_assets/fonts/Blade-5x8.ttf",
+    "ledfx_assets/fx_black.png",
+    "ledfx_assets/fx_white.png",
+    # tools/draw_pictures.py draws these.
+    "ledfx_assets/gifs/dancer.webp",
+    "ledfx_assets/gifs/disc.webp",
+    "ledfx_assets/gifs/fireworks.webp",
+    "ledfx_assets/gifs/flame.webp",
+    "ledfx_assets/gifs/heart.webp",
+    "ledfx_assets/gifs/moonrise.webp",
+    "ledfx_assets/gifs/rain.webp",
+    "ledfx_assets/gifs/test-pattern.png",
+    "ledfx_assets/gifs/waves.webp",
+    "ledfx_assets/icon_source.xcf",
+    "ledfx_assets/insta.png",
+    "ledfx_assets/ios/apple-touch-icon.png",
+    "ledfx_assets/ios/apple-touch-startup-image.png",
+    "ledfx_assets/ios/square-120.png",
+    "ledfx_assets/ios/square-152.png",
+    "ledfx_assets/ios/square-167.png",
+    "ledfx_assets/ios/square-180.png",
+    "ledfx_assets/logo.icns",
+    "ledfx_assets/logo_path.svg",
+    "ledfx_assets/palette.png",
+    "ledfx_assets/ring.png",
+    "ledfx_assets/tray.png",
+}
 
 
 @pytest.fixture
@@ -113,6 +160,29 @@ def test_each_text_by_hand_says_what_it_is_for_and_where_it_is_from() -> None:
         assert each.license.url.startswith("https://"), each.license.name
         assert bool(each.package) != bool(each.files), each.license.name
         assert len(each.license.text or "") > 500, each.license.name
+
+
+def test_each_font_and_picture_is_ledfxs_own_or_has_a_license() -> None:
+    files = {
+        path.relative_to(ROOT).as_posix()
+        for folder in ("ledfx_assets", "installer/icons")
+        for path in (ROOT / folder).rglob("*")
+        if path.suffix not in ("", ".py", ".pyc")
+    }
+    own = {file for file in files if any(fnmatch(file, each) for each in LEDFXS_OWN)}
+    of_others = {
+        file for file in files if any(each.is_of(Path(file).name) for each in by_hand())
+    }
+
+    unknown = sorted(files - own - of_others)
+    assert not unknown, (
+        f"Nothing says who made {', '.join(unknown)}. If somebody else did, their "
+        "license has to let LedFx pass it on: add a file with its text to "
+        "ledfx/licenses, as ledfx/licenses/__init__.py says. If it was made for LedFx, "
+        "add it to LEDFXS_OWN in tests/test_licenses.py. If you don't know, leave it out."
+    )
+    gone = [each for each in LEDFXS_OWN if not any(fnmatch(f, each) for f in files)]
+    assert not gone, "take them out of LEDFXS_OWN"
 
 
 def test_an_app_gets_what_its_packages_say_of_themselves(
