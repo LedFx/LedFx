@@ -121,6 +121,8 @@ class RemovedReference(BaseModel):
             "Blender, and none used it any more. "
             "light_of_a_blender_stays: LedFx 2 made this virtual for a Blender. The "
             "reason says why it is still there. "
+            "too_many_channels_in_a_universe: an E1.31 device had more than a universe "
+            "has. It has 512 now. "
             "A later version can have more codes: "
             "show the reason for one you don't know."
         )

@@ -34,6 +34,7 @@ ReportCode = Literal[
     "blender_can_light_up_again",
     "unused_light_of_a_blender",
     "light_of_a_blender_stays",
+    "too_many_channels_in_a_universe",
 ]
 """Why an entry is in the report, for a program: the reason is for people."""
 
