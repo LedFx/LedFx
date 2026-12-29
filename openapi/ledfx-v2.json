@@ -2355,7 +2355,7 @@
             "type": "boolean"
           },
           "flush_on_deactivate": {
-            "default": false,
+            "default": true,
             "description": "The LEDs of a light that stops go black, also on a device that other lights still use. One that is switched off fades out first. Pausing the sending turns all lights black, too.",
             "title": "Dark when a light stops",
             "type": "boolean"
