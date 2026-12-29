@@ -136,8 +136,8 @@ Intel processor, take the app: with uv, parts of LedFx would have to be compiled
 
 ## Raspberry Pi Installation
 
-This is for the 64-bit Raspberry Pi OS. For the 32-bit one, see
-[below](#with-the-32-bit-raspberry-pi-os). We tried it on an emulated Debian for ARM, not yet on a real Pi.
+This is for the 64-bit Raspberry Pi OS, which runs on a Pi 3, 4, 5 and Zero 2. We tried it on an emulated Debian
+for ARM, not yet on a real Pi. The 32-bit one [isn't supported](#with-the-32-bit-raspberry-pi-os).
 
 1.  Install PortAudio, which brings LedFx the sound, and a compiler for the library that drives an LED
     strip on the Pi's own pins:
@@ -154,7 +154,10 @@ This is for the 64-bit Raspberry Pi OS. For the 32-bit one, see
 
 ### With the 32-bit Raspberry Pi OS
 
-uv can't install LedFx there. Take our script, on Raspberry Pi OS 12 (Bookworm) or newer:
+LedFx doesn't support it: we don't test LedFx there, and don't fix problems that only happen there. Take the
+64-bit one if your Pi can run it.
+
+uv can't install LedFx on the 32-bit one. Our script may still work, on Raspberry Pi OS 12 (Bookworm) or newer:
 
 ``` console
 $ curl -sSL https://install.ledfx.app/ | bash
