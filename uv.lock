@@ -21,7 +21,6 @@ exclude-newer = "0001-01-01T00:00:00Z" # This has no effect and is included for 
 exclude-newer-span = "P14D"
 
 [options.exclude-newer-package]
-aiosendspin = "2026-12-14T17:05:00Z"
 aubio-ledfx = false
 audio-hotplug = false
 ledfx-senders = false
@@ -31,7 +30,6 @@ python-dotenv = "2026-12-26T03:56:00Z"
 samplerate-ledfx = false
 soupsieve = "2026-12-19T16:48:00Z"
 starlette = "2026-12-19T14:20:00Z"
-urllib3 = "2026-12-15T06:59:00Z"
 
 [manifest]
 constraints = [
