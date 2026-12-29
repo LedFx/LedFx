@@ -381,6 +381,7 @@ def nothing_is_frozen(monkeypatch: pytest.MonkeyPatch) -> None:
     This one also holds what thousands of tests left behind: collecting that
     first takes seconds, and frozen it would stay."""
     monkeypatch.setattr("ledfx.core.freeze_what_stays", lambda: None)
+    monkeypatch.setattr("ledfx.core.freeze_what_came_since", lambda: None)
 
 
 @pytest.fixture

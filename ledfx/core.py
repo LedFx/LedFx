@@ -125,6 +125,13 @@ def freeze_what_stays() -> None:
     gc.freeze()
 
 
+def freeze_what_came_since() -> None:
+    """The same for what was made after freeze_what_stays, but without a
+    collection: the lights run by now, and it would stop them. What little
+    garbage there is stays until LedFx stops or restarts."""
+    gc.freeze()
+
+
 class LedFxCore:
     EXIT_CODES: ClassVar[dict[int, str]] = {
         1: "LedFx encountered an error - Shutting down.",
@@ -517,7 +524,11 @@ class LedFxCore:
                 pass
 
     async def _start_or_stop_on_failure(self, open_ui: bool, pause_all: bool) -> None:
-        """Start LedFx, and stop it with exit code 1 if starting fails."""
+        """Start LedFx, and stop it with exit code 1 if starting fails.
+
+        Python collects no garbage by itself meanwhile: the many new objects of a
+        start made it look at everything while the first lights ran."""
+        gc.disable()
         try:
             await self.async_start(open_ui=open_ui, pause_all=pause_all)
         except Exception as error:  # noqa: BLE001 - any startup failure stops LedFx
@@ -525,6 +536,8 @@ class LedFxCore:
                 self.loop, {"message": "LedFx startup failed", "exception": error}
             )
             self.stop(1)
+        finally:
+            gc.enable()
 
     @property
     def stopping(self) -> bool:
@@ -643,6 +656,8 @@ class LedFxCore:
         finally:
             restore_all(signal_handlers)
             self.loop.stop()
+            # A start that was cut short never came to its own.
+            gc.enable()
 
         return self.exit_code
 
@@ -742,6 +757,8 @@ class LedFxCore:
 
         self.wled_discovery = WLEDDiscovery(self)
         self.virtuals.keep_own_virtuals_whole(pixel_counts_before)
+        # Before the first light runs, as it stops every thread for a moment.
+        freeze_what_stays()
         self.virtuals.create_from_config(self.config.virtuals, pause_all=pause_all)
         self.virtuals.add_missing_own_virtuals()
         self.integrations.create_from_config(self.config.integrations)
@@ -771,7 +788,7 @@ class LedFxCore:
 
         # The schemas stay too.
         await schemas_generated
-        freeze_what_stays()
+        freeze_what_came_since()
 
         if self.ci_testing:
             check_modules()

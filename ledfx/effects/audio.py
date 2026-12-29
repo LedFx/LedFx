@@ -1954,6 +1954,9 @@ class AudioInputSource:
             # open still under way closes its own (open_audio_stream).
             with self._stream_lock:
                 self._stream_changes.clear()
+        # The caches are the class's, and would keep this source, and through it the
+        # LedFx that stops, until the next one has heard something.
+        self._invalidate_caches()
 
     def _close_and_tell(
         self, loop: asyncio.AbstractEventLoop, closed: asyncio.Event

@@ -48,7 +48,7 @@ def test_ledfx_generates_the_schemas_off_the_loop_before_it_freezes(
 
     monkeypatch.setattr("ledfx.core.generate_schemas", generate)
     monkeypatch.setattr(
-        "ledfx.core.freeze_what_stays", lambda: happened.append("frozen")
+        "ledfx.core.freeze_what_came_since", lambda: happened.append("frozen")
     )
 
     core.loop.run_until_complete(core.async_start())
