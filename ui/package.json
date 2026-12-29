@@ -75,6 +75,7 @@
 		"ws": "^8.23.1"
 	},
 	"overrides": {
+		"inline-style-parser": "^0.2.11",
 		"openapi-typescript": {
 			"typescript": "$typescript"
 		}
