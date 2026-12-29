@@ -38,6 +38,7 @@ export type Route =
 	| { name: 'log' }
 	| { name: 'about' }
 	| { name: 'licenses' }
+	| { name: 'report-file' }
 	| { name: 'integration'; id: IntegrationId }
 	| { name: 'add-integration'; type?: string }
 	| { name: 'not-found' };
@@ -74,6 +75,7 @@ const ROUTES: { name: Address['name']; section: string; params?: (typeof PARAMS)
 	{ name: 'log', section: 'log' },
 	{ name: 'about', section: 'about' },
 	{ name: 'licenses', section: 'licenses' },
+	{ name: 'report-file', section: 'report-file' },
 	{ name: 'integration', section: 'integrations', params: ['id'] },
 	{ name: 'add-integration', section: 'add-integration' },
 	{ name: 'add-integration', section: 'add-integration', params: ['type'] },

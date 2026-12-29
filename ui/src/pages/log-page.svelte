@@ -1,5 +1,6 @@
 <script lang="ts">
 	import DownloadIcon from '@lucide/svelte/icons/download';
+	import FileArchiveIcon from '@lucide/svelte/icons/file-archive';
 	import type { LogLine } from '$lib/api/types';
 	import NoMatch from '$lib/components/no-match.svelte';
 	import PageHeader from '$lib/components/page-header.svelte';
@@ -71,6 +72,9 @@
 			downloadText('ledfx-log', 'txt', shown.toReversed().map(asText).join('\n') + '\n')}
 	>
 		<DownloadIcon />{m.log_save()}
+	</Button>
+	<Button variant="outline" size="lg" href={href({ name: 'report-file' })}>
+		<FileArchiveIcon />{m.page_report_file()}
 	</Button>
 </PageHeader>
 

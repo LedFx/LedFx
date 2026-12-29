@@ -13,6 +13,13 @@ export type Release = components['schemas']['Release'];
 export const getCrashReportExample = (): Promise<components['schemas']['CrashReport']> =>
 	answer(v2.GET('/api/v2/system/crash-report-example'));
 
+/** The files that others need to find a problem, and one zip file with just these in it. */
+export type SupportPackage = components['schemas']['SupportPackage'];
+
+/** LedFx makes it anew each time, which can take some seconds. */
+export const getSupportPackage = (signal: AbortSignal): Promise<SupportPackage> =>
+	answer(v2.GET('/api/v2/system/support-package', { signal }));
+
 export const getSystem = (): Promise<System> => answer(v2.GET('/api/v2/system'));
 
 /** All that LedFx lights is dark, whatever runs, or shows what runs by then. */
