@@ -186,6 +186,57 @@ for (const width of [1280, 390, 320]) {
 	});
 }
 
+for (const width of [1280, 390, 320]) {
+	test(`nothing moves on a page of ${width} pixels when a preset can be updated`, async ({
+		page,
+		request
+	}) => {
+		await page.setViewportSize({ width, height: 800 });
+		const effect = `/api/v2/virtuals/${PANEL}/effect`;
+		const { type, config } = await read(request, effect);
+		await request.put(effect, { data: { type: 'rainbow', config: { speed: 6 } } });
+		const all = '/api/v2/effects/rainbow/presets';
+		const name = 'The long evening with everybody in the garden';
+		const { id } = await (await request.post(all, { data: { name, config: { speed: 6 } } })).json();
+		await page.goto(`/#/lights/${PANEL}`);
+		if (width < 1024) await page.getByRole('button', { name: 'Settings', exact: true }).click();
+		const presets = page.getByRole('region', { name: 'Presets' });
+		await expect(presets.getByRole('button', { name, exact: true })).toHaveAttribute(
+			'aria-pressed',
+			'true'
+		);
+		// The handles of the sliders find their place just after they show.
+		const isMoving = async () => {
+			await keepPlaces(page);
+			return await moved(page);
+		};
+		await expect.poll(isMoving).toEqual([]);
+		await request.patch(effect, { data: { config: { speed: 8 } } });
+		const update = presets.getByRole('button', { name: `Update “${name}”` });
+		await expect(update).toBeVisible();
+		// The handle of the slider shows the new speed.
+		const others = async () => (await moved(page)).filter((each) => !each.startsWith('Speed'));
+		expect(await others()).toEqual([]);
+		const [own, save, row] = await Promise.all(
+			[update, presets.getByRole('button', { name: 'Save as preset' }), presets].map((each) =>
+				each.boundingBox()
+			)
+		);
+		expect(own!.x).toBeGreaterThanOrEqual(row!.x);
+		expect(own!.x + own!.width).toBeLessThanOrEqual(save!.x);
+		expect(save!.x + save!.width).toBeLessThanOrEqual(row!.x + row!.width);
+
+		// Or the click scrolls, as on a phone the bar at the bottom lies over it.
+		await update.evaluate((each) => each.scrollIntoView({ block: 'center' }));
+		await keepPlaces(page);
+		await update.click();
+		await expect(update).toBeHidden();
+		expect(await others()).toEqual([]);
+		await request.delete(`${all}/${id}`);
+		await request.put(effect, { data: { type, config } });
+	});
+}
+
 test('nothing moves on a phone when an integration connects, or loses its connection', async ({
 	page,
 	request

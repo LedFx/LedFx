@@ -41,6 +41,10 @@ the effects, and then the light.
 A preset is an effect with its settings, under a name. Many come with LedFx. Press
 **Save as preset** to keep yours: every light that uses this effect can then have it.
 
+If you change the settings of one of your own presets, press **Update** and its name, beside
+**Save as preset**, to save the changes to it. The presets that come with LedFx can't be
+changed.
+
 ## Your own colors
 
 Press **Colors** on the **Lights** page to keep colors and gradients under a name. You

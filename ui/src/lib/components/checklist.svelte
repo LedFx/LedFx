@@ -22,7 +22,8 @@
 			<Label class="flex min-h-10 items-center gap-3 px-3 font-normal">
 				<Checkbox bind:checked={() => isIn(item), (value) => onpick(item, value)} />
 				<span class="min-w-0 flex-1 truncate">{item.name}</span>
-				<span class="text-muted-foreground">{noteOn(item)}</span>
+				<!-- Two lines of it are no higher than the row. -->
+				<span class="max-w-28 text-right text-balance text-muted-foreground">{noteOn(item)}</span>
 			</Label>
 		{/each}
 	</div>

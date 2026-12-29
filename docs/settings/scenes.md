@@ -28,11 +28,12 @@ These can start your scenes too:
 - [Home Assistant](../guide/home_assistant.md), or anything that sends an MQTT message
 - the silence, when the music stops: see [Sound and silence](directing_audio.md)
 
-## Change one
+## Update one
 
-Start the scene and change your lights. Then open the menu of the scene (**⋯**) and choose
-**Change to what's on now…**. The menu also has **Rename…** and **Remove…**. If you
-remove a scene, your lights stay as they are.
+Start the scene and change your lights. Then open the menu of the scene (**⋯**). Choose
+**Update scene…** and select the lights. This overwrites the scene with how those lights look
+now. The menu also has **Rename…** and **Remove…**. If you remove a scene, your lights stay
+as they are.
 
 Its card shows what its lights will do. **Picture…** in the same menu puts a picture there
 instead: one of LedFx's, or your own.
