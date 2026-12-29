@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="774" height="208" viewBox="0 0 774 208" fill="#f0f1f2">
+	<rect width="774" height="208" fill="#191a1c" />
+	<text x="40" y="42"><tspan font-weight="600">One device:</tspan> “Living room strip”, 300 LEDs on one wire</text>
+	<rect x="34" y="68" width="706" height="36" rx="18" fill="none" stroke="#a3a7ae" stroke-width="2" />
+	<circle cx="52" cy="86" r="7.5" fill="#ff5a5a" />
+	<circle cx="75" cy="86" r="7.5" fill="#ffb03a" />
+	<circle cx="98" cy="86" r="7.5" fill="#6fdc6f" />
+	<circle cx="121" cy="86" r="7.5" fill="#3ac8ff" />
+	<circle cx="144" cy="86" r="7.5" fill="#7a7aff" />
+	<circle cx="167" cy="86" r="7.5" fill="#ff5a5a" />
+	<circle cx="190" cy="86" r="7.5" fill="#ffb03a" />
+	<circle cx="213" cy="86" r="7.5" fill="#6fdc6f" />
+	<circle cx="236" cy="86" r="7.5" fill="#3ac8ff" />
+	<circle cx="259" cy="86" r="7.5" fill="#7a7aff" />
+	<circle cx="282" cy="86" r="7.5" fill="#22b8ff" />
+	<circle cx="305" cy="86" r="7.5" fill="#22b8ff" />
+	<circle cx="328" cy="86" r="7.5" fill="#22b8ff" />
+	<circle cx="351" cy="86" r="7.5" fill="#22b8ff" />
+	<circle cx="374" cy="86" r="7.5" fill="#22b8ff" />
+	<circle cx="397" cy="86" r="7.5" fill="#22b8ff" />
+	<circle cx="420" cy="86" r="7.5" fill="#22b8ff" />
+	<circle cx="443" cy="86" r="7.5" fill="#22b8ff" />
+	<circle cx="466" cy="86" r="7.5" fill="#ff8a1f" />
+	<circle cx="489" cy="86" r="7.5" fill="#ff8a1f" />
+	<circle cx="512" cy="86" r="7.5" fill="#ff8a1f" />
+	<circle cx="535" cy="86" r="7.5" fill="#ff8a1f" />
+	<circle cx="558" cy="86" r="7.5" fill="#ff8a1f" />
+	<circle cx="581" cy="86" r="7.5" fill="#ff8a1f" />
+	<circle cx="604" cy="86" r="7.5" fill="#ff8a1f" />
+	<circle cx="627" cy="86" r="7.5" fill="#ff8a1f" />
+	<circle cx="650" cy="86" r="7.5" fill="#ff8a1f" />
+	<circle cx="673" cy="86" r="7.5" fill="#ff8a1f" />
+	<circle cx="696" cy="86" r="7.5" fill="#3a3d41" />
+	<circle cx="719" cy="86" r="7.5" fill="#3a3d41" />
+	<path d="M42 116v10h226v-10" fill="none" stroke="#f8b240" stroke-width="2" />
+	<text x="155" y="150" text-anchor="middle" font-weight="600">Sofa</text>
+	<path d="M272 116v10h180v-10" fill="none" stroke="#f8b240" stroke-width="2" />
+	<text x="362" y="150" text-anchor="middle" font-weight="600">TV</text>
+	<path d="M456 116v10h226v-10" fill="none" stroke="#f8b240" stroke-width="2" />
+	<text x="569" y="150" text-anchor="middle" font-weight="600">Bookshelf</text>
+	<text x="40" y="180"><tspan font-weight="600">Three lights on it:</tspan> each shows its own effect on its part</text>
+</svg>
