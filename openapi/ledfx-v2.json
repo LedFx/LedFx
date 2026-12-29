@@ -2379,7 +2379,7 @@
             "type": "boolean"
           },
           "flush_on_deactivate": {
-            "default": false,
+            "default": true,
             "description": "The LEDs of a light that stops go black, also on a device that other lights still use. One that is switched off fades out first. Pausing the sending turns all lights black, too.",
             "title": "Dark when a light stops",
             "type": "boolean"
@@ -30232,6 +30232,135 @@
         "title": "LetGo",
         "type": "object"
       },
+      "License": {
+        "description": "Something by others that is part of this LedFx, such as a Python package.",
+        "properties": {
+          "has_text": {
+            "description": "Whether GET /licenses/{license_id} has the text",
+            "title": "Has text",
+            "type": "boolean"
+          },
+          "id": {
+            "description": "Lower case, without spaces or slashes",
+            "title": "ID",
+            "type": "string"
+          },
+          "license": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its short name, as its author wrote it, such as MIT or BSD License. null when they didn't",
+            "title": "License"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "url": {
+            "description": "Where it is from. Always https",
+            "title": "URL",
+            "type": "string"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null when LedFx doesn't know it",
+            "title": "Version"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "version",
+          "license",
+          "url",
+          "has_text"
+        ],
+        "title": "License",
+        "type": "object"
+      },
+      "LicenseWithText": {
+        "description": "The same, with the whole text.",
+        "properties": {
+          "has_text": {
+            "description": "Whether GET /licenses/{license_id} has the text",
+            "title": "Has text",
+            "type": "boolean"
+          },
+          "id": {
+            "description": "Lower case, without spaces or slashes",
+            "title": "ID",
+            "type": "string"
+          },
+          "license": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its short name, as its author wrote it, such as MIT or BSD License. null when they didn't",
+            "title": "License"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Plain text, which can be longer than 100 kB. null when has_text is false",
+            "title": "Text"
+          },
+          "url": {
+            "description": "Where it is from. Always https",
+            "title": "URL",
+            "type": "string"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null when LedFx doesn't know it",
+            "title": "Version"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "version",
+          "license",
+          "url",
+          "has_text",
+          "text"
+        ],
+        "title": "LicenseWithText",
+        "type": "object"
+      },
       "LightLost": {
         "description": "Why a draft no longer shows on its light, though nobody took it off.",
         "enum": [
@@ -53389,6 +53518,134 @@
         ]
       }
     },
+    "/api/v2/licenses": {
+      "get": {
+        "description": "These are Python packages, libraries, fonts and pictures. What is in the web page\nalone isn't among them. The list doesn't change while LedFx runs, and can be another\non another computer.",
+        "operationId": "list_licenses",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/License"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "List the work of others in this LedFx, with its licenses, by name.",
+        "tags": [
+          "licenses"
+        ]
+      }
+    },
+    "/api/v2/licenses/{license_id}": {
+      "get": {
+        "operationId": "get_license",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "license_id",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LicenseWithText"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Get one of them with the text of its license.",
+        "tags": [
+          "licenses"
+        ]
+      }
+    },
     "/api/v2/logs": {
       "post": {
         "description": "LedFx keeps the printable ASCII characters of the text, and refuses a text\nwithout any. Each address can write one line a second.",
@@ -64608,6 +64865,9 @@
     },
     {
       "name": "jobs"
+    },
+    {
+      "name": "licenses"
     },
     {
       "name": "meta"

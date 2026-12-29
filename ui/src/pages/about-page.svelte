@@ -16,11 +16,17 @@
 	import { ParaglideMessage } from '@inlang/paraglide-js-svelte';
 	import { docsUrl } from '$lib/docs';
 	import { m } from '$lib/paraglide/messages.js';
+	import { howInstalled, reportUrl } from '$lib/problem-report';
 	import { href } from '$lib/router.svelte';
 	import { useLedFx } from '$lib/state/ledfx.svelte';
 
 	const ledfx = useLedFx();
 	const system = $derived(ledfx.system!); // read before any page shows
+
+	const version = $derived(
+		system.is_release ? system.version : m.about_version_unreleased({ version: system.version })
+	);
+	const install = $derived(howInstalled(system, ledfx.updates));
 
 	const GITHUB = 'https://github.com/LedFx/LedFx';
 	const links = $derived([
@@ -40,7 +46,7 @@
 			icon: BugIcon,
 			name: m.about_link_problem(),
 			about: m.about_link_problem_about(),
-			url: `${GITHUB}/issues/new/choose`
+			url: reportUrl({ version, system: system.platform, install })
 		},
 		{
 			icon: SparklesIcon,
@@ -60,15 +66,11 @@
 
 	/** What it is, its value, and whether that is the same in every language. */
 	const details = $derived<[string, string, boolean?][]>([
-		[
-			m.about_version(),
-			system.is_release ? system.version : m.about_version_unreleased({ version: system.version })
-		],
-		[
-			m.about_commit(),
-			system.github_sha?.slice(0, 9) ?? m.about_commit_unknown(),
-			!!system.github_sha
-		],
+		[m.about_version(), version],
+		[m.about_commit(), system.github_sha?.slice(0, 9) ?? m.about_unknown(), !!system.github_sha],
+		[m.about_system(), system.platform, true],
+		[m.about_installed(), install ?? m.about_unknown()],
+		[m.about_python(), system.python_version, true],
 		[m.about_sendspin(), system.features.sendspin ? m.about_available() : m.about_not_available()],
 		[m.about_flac(), system.features.snapcast_flac ? m.about_available() : m.about_not_available()],
 		[m.about_browser(), navigator.userAgent, true]
@@ -187,7 +189,7 @@
 					<OutsideLink href="{GITHUB}/blob/main/LICENSE.txt">{@render children?.()}</OutsideLink>
 				{/snippet}
 				{#snippet others({ children })}
-					<OutsideLink href="./static/licenses.txt">{@render children?.()}</OutsideLink>
+					<a href={href({ name: 'licenses' })} class="text-link">{@render children?.()}</a>
 				{/snippet}
 			</ParaglideMessage>
 		</span>

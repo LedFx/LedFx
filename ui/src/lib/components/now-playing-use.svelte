@@ -103,7 +103,7 @@
 			{/if}
 		</div>
 	{/if}
-	{#each Object.entries(draft.errors) as [key, message] (key)}
-		<ErrorText {message} class="px-4 pb-4 md:px-5" />
+	{#each Object.keys({ ...draft.past, ...draft.errors }) as key (key)}
+		<ErrorText message={draft.errors[key]} over={draft.past[key]} class="px-4 pb-4 md:px-5" />
 	{/each}
 </SwitchBox>

@@ -10,8 +10,10 @@ import pkgutil
 import platform
 import sys
 from collections.abc import Iterator
+from pathlib import Path
 
 from ledfx.effects.audio import SENDSPIN_ONLY
+from ledfx.licenses import licenses
 from ledfx.utils import currently_frozen
 
 _LOGGER = logging.getLogger(__name__)
@@ -68,6 +70,26 @@ def check_modules() -> None:
             _LOGGER.info("%s doesn't work here: %s", name, error)
     if missing:
         raise RuntimeError("This LedFx is incomplete. " + "; ".join(missing))
+
+
+def check_license() -> None:
+    """Raise when an app lacks LedFx's license where people look for it: beside
+    LedFx.exe, and on a Mac among the app's resources."""
+    if not currently_frozen():
+        return
+    folder = Path(sys.executable).parent
+    if sys.platform == "darwin":
+        folder = folder.parent / "Resources"
+    if not (folder / "LICENSE.txt").is_file():
+        raise RuntimeError(f"This LedFx has no LICENSE.txt in {folder}")
+
+
+def check_licenses() -> None:
+    """Raise when LedFx can't show the licenses of the work of others in it."""
+    texts = {each.name: each.text for each in licenses().values()}
+    without = [name for name, text in texts.items() if not text]
+    if without or "aiohttp" not in texts:
+        raise RuntimeError(f"Of {len(texts)} licenses, these have no text: {without}")
 
 
 async def check_windows_media() -> None:

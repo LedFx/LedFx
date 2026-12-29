@@ -18,7 +18,7 @@ Client = TestClient[web.Request, web.Application]
 NEW_FILES = {
     "index.html": '<!doctype html><div id="app"></div>',
     "static/index-1.js": "new script",
-    "static/licenses.txt": "MIT License",
+    "static/licenses.json": '[{"license": "MIT"}]',
     "manifest.json": '{"name": "new"}',
     "serviceWorker.js": "new worker",
     "service-worker.js": "new worker",
@@ -148,8 +148,8 @@ async def test_the_smoke_test_fails_without_a_built_page(
 async def test_the_smoke_test_fails_without_the_licenses(
     client: Client, web_folder: Path
 ) -> None:
-    (web_folder / "static" / "licenses.txt").unlink()
-    with pytest.raises(RuntimeError, match=r"/static/licenses\.txt .*404"):
+    (web_folder / "static" / "licenses.json").unlink()
+    with pytest.raises(RuntimeError, match=r"/static/licenses\.json .*404"):
         await check_web_page(str(client.make_url("")))
 
 

@@ -41,7 +41,7 @@
 <Button variant="outline" class="w-fit" disabled={submission.busy} onclick={() => (open = true)}>
 	<ImageIcon />{m.picture_colors_choose()}
 </Button>
-<ErrorText message={submission.problem} />
+<ErrorText message={submission.problem} over={submission.over} />
 {#if gradients}
 	<CoverStylePicker {gradients} chosen={style} onchoose={choose} />
 {/if}

@@ -120,7 +120,7 @@
 			<FilterChips label={m.wled_effects_show()} options={[FOLLOWING]} bind:value={only} />
 		{/if}
 	</div>
-	<ErrorText message={submission.problem} />
+	<ErrorText message={submission.problem} over={submission.over} />
 	<ul
 		bind:this={list}
 		class="-mx-2 min-h-32 flex-1 overflow-y-auto"
@@ -156,7 +156,7 @@
 {:else if submission.busy}
 	<p class="text-sm text-muted-foreground" role="status">{m.wled_effects_asking()}</p>
 {:else}
-	<ErrorText message={submission.problem} />
+	<ErrorText message={submission.problem} over={submission.over} />
 	<Button variant="outline" class="justify-self-start" onclick={read}>
 		{m.action_try_again()}
 	</Button>

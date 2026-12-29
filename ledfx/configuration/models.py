@@ -1538,6 +1538,7 @@ class LedFxConfig(HoldsSecrets):
             help="The LEDs of a light that stops go black, also on a device that other "
             "lights still use. One that is switched off fades out first. Pausing the "
             "sending turns all lights black, too.",
+            default=True,
             advanced=True,
         ),
     ] = False

@@ -36,6 +36,11 @@ def make_garbage() -> weakref.ref[Part]:
     return weakref.ref(part)
 
 
+def parts_in_sight() -> int:
+    """How many parts the collector still looks at: it leaves out the frozen ones."""
+    return sum(type(thing) is Part for thing in gc.get_objects())
+
+
 def test_it_collects_the_garbage_of_the_start_first() -> None:
     garbage = make_garbage()
 
@@ -66,9 +71,9 @@ def test_what_came_since_is_frozen_without_a_collection() -> None:
         collections.append(phase)
 
     freeze_what_stays()
-    frozen = gc.get_freeze_count()
     gc.disable()
     new = [Part() for _ in range(100)]
+    before = parts_in_sight()
     gc.callbacks.append(count)
     try:
         freeze_what_came_since()
@@ -76,7 +81,7 @@ def test_what_came_since_is_frozen_without_a_collection() -> None:
         gc.callbacks.remove(count)
         gc.enable()
 
-    assert gc.get_freeze_count() >= frozen + len(new)
+    assert (before, parts_in_sight()) == (len(new), 0)
     assert collections == []
 
 

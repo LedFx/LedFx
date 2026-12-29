@@ -288,6 +288,7 @@
 	"ledfx_is_stopping": "LedFx is stopping.",
 	"less_than": "Input should be less than {lt}",
 	"less_than_equal": "Input should be less than or equal to {le}",
+	"license_not_found": "LedFx has no license '{id}'",
 	"lifx_strip_not_supported": "This LIFX strip has no extended multizone mode, which LedFx needs.",
 	"lifx_tiles_not_found": "The LIFX device has not found its tiles yet.",
 	"lifx_tiles_of_different_size": "LedFx can't drive LIFX tiles of different sizes together.",

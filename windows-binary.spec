@@ -1,6 +1,8 @@
 # -*- mode: python ; coding: utf-8 -*-
 import os
+import shutil
 from hiddenimports import hiddenimports
+from installer.licenses import license_datas
 from installer.windows_version import COPYRIGHT, PUBLISHER, nsis_defines, windows_version
 from ledfx.consts import PROJECT_VERSION
 from PyInstaller.utils.hooks import collect_dynamic_libs, collect_data_files, collect_submodules, copy_metadata
@@ -87,6 +89,7 @@ a = Analysis([f'{spec_root}\\ledfx\\__main__.py'],
              win_private_assemblies=False,
              cipher=block_cipher,
              noarchive=False)
+a.datas += license_datas(a.scripts + a.pure + a.binaries + a.datas)
 pyz = PYZ(a.pure, a.zipped_data,
              cipher=block_cipher)
 exe = EXE(pyz,
@@ -108,6 +111,9 @@ coll = COLLECT(exe,
                strip=False,
                upx=False,
                name='LedFx')
+
+# As one of the datas it would go into _internal, where nobody looks.
+shutil.copy(f'{spec_root}/LICENSE.txt', os.path.join(DISTPATH, 'LedFx'))
 
 # ledfx.nsi gives the setup the same version
 with open(os.path.join(DISTPATH, 'version.nsh'), 'w', encoding='utf-8') as file:

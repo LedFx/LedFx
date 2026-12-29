@@ -80,5 +80,5 @@
 		{/if}
 	</div>
 	{#if !to}{@render children?.()}{/if}
-	<ErrorText message={submission.problem} class="mt-1" />
+	<ErrorText message={submission.problem} over={submission.over} class="mt-1" />
 </li>
