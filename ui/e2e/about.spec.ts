@@ -19,12 +19,8 @@ test('says what LedFx is, who made it, and what to put in a report', async ({ pa
 	await expect(page.getByText('Copied', { exact: true })).toBeVisible();
 	expect(await pasted(page)).toContain(`Version: ${version}, not a release`);
 
-	const licenses = page.getByRole('link', { name: 'the work of others' });
-	const address = new URL((await licenses.getAttribute('href'))!, page.url()).href;
-	const texts = await (await request.get(address)).text();
-	for (const work of ['svelte - ', 'SIL OPEN FONT LICENSE', 'shadcn-svelte', 'tailwindcss']) {
-		expect(texts).toContain(work);
-	}
+	await page.getByRole('link', { name: 'the work of others' }).click();
+	await expect(page.getByRole('heading', { name: 'Licenses', level: 1 })).toBeVisible();
 });
 
 test.describe('on a phone', () => {

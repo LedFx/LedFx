@@ -52,6 +52,6 @@ export const SECTIONS: {
 		name: m.page_settings,
 		route: { name: 'settings' },
 		icon: SettingsIcon,
-		covers: ['settings', 'integration', 'add-integration', 'log', 'about']
+		covers: ['settings', 'integration', 'add-integration', 'log', 'about', 'licenses']
 	}
 ];
