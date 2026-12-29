@@ -7,7 +7,7 @@ build ends here when one is missing, so nothing new gets in without its license.
 
 import os
 import sys
-from collections.abc import Collection
+from collections.abc import Collection, Iterable, Mapping
 from importlib import metadata
 from pathlib import Path
 
@@ -22,20 +22,28 @@ PackedFile = tuple[str, str, str]
 def license_datas(packed: Collection[PackedFile]) -> list[PackedFile]:
     """What the packed packages say of themselves, and their license texts. Ends the
     build with the names of all that have no text."""
-    package_of = {
-        _same(package.locate_file(path)): package
+    installed = [
+        package
         for package in metadata.distributions()
         # Those in setuptools are setuptools' files too, and it has their texts.
         if "_vendor" not in Path(str(package.locate_file(""))).parts
+    ]
+    package_of = {
+        _same(package.locate_file(path)): package
+        for package in installed
         for path in package.files or []
     }
+    packages_in = _packages_by_folder(installed)
     packages: dict[str, metadata.Distribution] = {}
     missing: dict[str, str] = {}
     for _, source, kind in packed:
         if not os.path.isabs(source):
             continue  # a link to another file of the app
         name = os.path.basename(source)
-        if package := package_of.get(_same(source)):
+        package = package_of.get(_same(source))
+        if package is None and kind != "BINARY":
+            package = _only_package_in_folder_of(source, packages_in)
+        if package is not None:
             if package.name in packages:
                 continue
             packages[package.name] = package
@@ -59,6 +67,29 @@ def license_datas(packed: Collection[PackedFile]) -> list[PackedFile]:
         for path in _to_pack(package)
         if (destination := os.path.normpath(path)) not in there
     ]
+
+
+def _packages_by_folder(
+    packages: Iterable[metadata.Distribution],
+) -> dict[str, list[metadata.Distribution]]:
+    """Which packages have files in each folder beside the packages, such as comtypes."""
+    found: dict[str, list[metadata.Distribution]] = {}
+    for package in packages:
+        folders = {path.parts[0] for path in package.files or [] if path.parts[1:]}
+        for folder in folders - {".."}:  # a program goes to ../../../bin
+            found.setdefault(_same(package.locate_file(folder)), []).append(package)
+    return found
+
+
+def _only_package_in_folder_of(
+    source: str, packages_in: Mapping[str, list[metadata.Distribution]]
+) -> metadata.Distribution | None:
+    """The package that has the folder of this file for itself, though it doesn't list the
+    file. comtypes writes modules there when it first runs, so a second build has them."""
+    for folder in Path(_same(source)).parents:
+        if packages := packages_in.get(str(folder)):
+            return packages[0] if len(packages) == 1 else None
+    return None
 
 
 def _to_pack(package: metadata.Distribution) -> list[metadata.PackagePath]:

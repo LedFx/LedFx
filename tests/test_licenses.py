@@ -201,6 +201,54 @@ def test_an_app_gets_what_its_packages_say_of_themselves(
     assert license_datas([packed(there), *datas]) == []
 
 
+def in_folder(module: Path, folder: str) -> None:
+    """Moves the module of a package into a folder."""
+    record = module.with_name(f"{module.stem}-1.2.dist-info") / "RECORD"
+    files = record.read_text().replace(module.name, f"{folder}/{module.name}")
+    record.write_text(files)
+    module.with_name(folder).mkdir(exist_ok=True)
+    module.rename(module.with_name(folder) / module.name)
+
+
+def test_a_file_that_a_package_wrote_into_its_own_folder_is_the_packages(
+    install: Install, tmp_path: Path
+) -> None:
+    in_folder(install("comtypes", "Take it."), "comtypes")
+    written = tmp_path / "comtypes" / "gen" / "new.py"
+
+    datas = license_datas([packed(written)])
+
+    assert "comtypes-1.2.dist-info" in {Path(to).parent.name for to, _, _ in datas}
+
+
+def test_a_file_in_the_folder_of_a_package_without_a_text_ends_the_build(
+    install: Install, tmp_path: Path
+) -> None:
+    in_folder(install("brand_new"), "brand_new")
+
+    with pytest.raises(SystemExit, match="- the package brand_new, from "):
+        license_datas([packed(tmp_path / "brand_new" / "new.py")])
+
+
+@pytest.mark.parametrize(
+    ("place", "kind"),
+    [
+        pytest.param("new.py", "PYMODULE", id="outside every package"),
+        pytest.param("shared/new.py", "PYMODULE", id="in a folder of two packages"),
+        pytest.param("alone/new.dll", "BINARY", id="a library"),
+    ],
+)
+def test_other_files_that_no_package_lists_end_the_build(
+    install: Install, tmp_path: Path, place: str, kind: str
+) -> None:
+    in_folder(install("one", "Take it."), "shared")
+    in_folder(install("two", "Take it too."), "shared")
+    in_folder(install("three", "And this."), "alone")
+
+    with pytest.raises(SystemExit, match=r"- the library new\.(py|dll), from "):
+        license_datas([packed(tmp_path / place, kind)])
+
+
 def test_the_build_ends_with_the_names_of_what_has_no_text(install: Install) -> None:
     library = Path(sys.base_prefix, "lib", "libnew.dylib")
     with pytest.raises(SystemExit) as ended:
