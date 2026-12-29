@@ -2,35 +2,14 @@
 import tailwindcss from '@tailwindcss/vite';
 import { paraglideVitePlugin } from '@inlang/paraglide-js';
 import { svelte } from '@sveltejs/vite-plugin-svelte';
-import { appendFileSync, globSync, readFileSync, writeFileSync } from 'node:fs';
+import { globSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
 import { defineConfig, type Plugin } from 'vite';
+import { LICENSES, licenses } from './scripts/licenses.ts';
 
 const here = (path: string) => fileURLToPath(new URL(path, import.meta.url));
-
-/** Vite lists the packages whose code is in the scripts. These come in another way. */
-const ALSO_IN_IT = {
-	'@inlang/paraglide-js (MIT)': 'node_modules/@inlang/paraglide-js/LICENSE',
-	'@fontsource-variable/geist (OFL-1.1)': 'node_modules/@fontsource-variable/geist/LICENSE',
-	'shadcn-svelte (MIT)': 'src/lib/components/ui/LICENSE.md',
-	'tailwindcss (MIT)': 'node_modules/tailwindcss/LICENSE',
-	'tw-animate-css (MIT)': 'node_modules/tw-animate-css/LICENSE'
-};
-function otherLicenses(): Plugin {
-	return {
-		name: 'other-licenses',
-		enforce: 'post',
-		writeBundle({ dir }) {
-			const texts = Object.entries(ALSO_IN_IT).map(
-				([name, path]) => `\n## ${name}\n\n${readFileSync(path, 'utf8').trim()}\n`
-			);
-			appendFileSync(join(dir!, LICENSES), texts.join(''));
-		}
-	};
-}
-const LICENSES = 'static/licenses.txt';
 
 /** LedFx's web server sends the .gz beside a file to every browser that takes it. */
 function compressed(): Plugin {
@@ -38,7 +17,7 @@ function compressed(): Plugin {
 		name: 'compressed',
 		enforce: 'post',
 		writeBundle({ dir }) {
-			for (const name of globSync('static/*.{js,css,txt}', { cwd: dir })) {
+			for (const name of globSync('static/*.{js,css,json}', { cwd: dir })) {
 				const path = join(dir!, name);
 				writeFileSync(`${path}.gz`, gzipSync(readFileSync(path), { level: 9 }));
 			}
@@ -78,7 +57,7 @@ export default defineConfig(({ mode }) => ({
 		// From here, whichever folder Vite starts in.
 		paraglideVitePlugin({ project: `${testLanguage ?? here('.')}/project.inlang` }),
 		svelte(),
-		otherLicenses(),
+		licenses(),
 		compressed(), // last, as the licences are written late too
 		noSearches()
 	],
@@ -96,7 +75,7 @@ export default defineConfig(({ mode }) => ({
 		// LedFx serves the page from there, and of it only fixed paths: /static is for us.
 		outDir: testLanguage ? `${testLanguage}/page` : '../ledfx/web',
 		assetsDir: 'static',
-		// What the licences of the packages in it ask for. The about page links to it.
+		// What the licences of the packages in it ask for. scripts/licenses.ts makes it whole.
 		license: { fileName: LICENSES },
 		emptyOutDir: true
 	},
