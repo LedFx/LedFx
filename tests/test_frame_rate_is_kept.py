@@ -2,9 +2,11 @@
 although each sleep ends a little late, and makes up for no more than that. And when: soon
 after a block of sound, if the thread has time."""
 
+import math
 import random
 import threading
 from collections.abc import Callable, Iterator
+from functools import partial
 from itertools import pairwise
 from types import SimpleNamespace
 from unittest.mock import MagicMock
@@ -77,12 +79,18 @@ class Lights:
         self._takes[name] = takes
 
     def draw_until(self, seconds: float) -> None:
-        """Draw until then, and nothing after that."""
+        """Draw until then, and nothing after that. Each second on the clock has WAIT_S
+        for itself: a slow computer may take longer for all of them, but one that never
+        comes fails."""
         self.clock.start()
-        self.log.wait_for(
-            lambda: bool(self.log.drawn) and self.log.drawn[-1][1] >= seconds
-        )
-        self.core.drawing.stop(WAIT_S)
+        try:
+            for until in [*range(1, math.ceil(seconds)), seconds]:
+                self.log.wait_for(partial(self._has_drawn_until, until))
+        finally:
+            self.core.drawing.stop(WAIT_S)
+
+    def _has_drawn_until(self, seconds: float) -> bool:
+        return bool(self.log.drawn) and self.log.drawn[-1][1] >= seconds
 
     def play(self, pauses: Iterator[float]) -> list[float]:
         """Let blocks of sound come on a thread of their own, with these pauses between
@@ -323,6 +331,7 @@ def test_what_moves_in_steps_does_not_notice_that(lights: Lights) -> None:
     assert between == pytest.approx([1 / 60] * len(between), abs=1e-9)
 
 
+@pytest.mark.timeout(120)  # tens of thousands of frames
 @pytest.mark.parametrize(
     ("sound", "count", "takes_ms"),
     [
