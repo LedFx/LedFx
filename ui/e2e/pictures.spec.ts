@@ -10,7 +10,7 @@ test('choose a picture for an effect, add your own, and remove it', async ({ pag
 
 	await page.goto(`/#/lights/${PANEL}`);
 	const field = page.getByRole('button', { name: /^Picture/ });
-	await expect(field).toContainText('The effect’s own');
+	await expect(field).toContainText('The effect’s own picture');
 	await field.click();
 	const dialog = page.getByRole('dialog', { name: 'Choose a picture' });
 	const theirs = dialog.getByRole('region', { name: 'From LedFx' });
@@ -68,7 +68,7 @@ test('choose a picture for an effect, add your own, and remove it', async ({ pag
 	expect(sent).toEqual([]);
 	await page.keyboard.press('Escape');
 	await expect(dialog).toBeHidden();
-	await expect(field).toContainText('The effect’s own');
+	await expect(field).toContainText('The effect’s own picture');
 
 	await request.delete('/api/v2/assets?path=my_dot.gif');
 	await request.put(effect, { data: { type: before.type, config: before.config } });

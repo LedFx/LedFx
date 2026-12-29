@@ -54,13 +54,13 @@ test('LedFx can leave the lights to another program', async ({ page, request }) 
 	await expect.poll(sends).toBe(true);
 });
 
-test('change a setting that counts after a restart', async ({ page, request }) => {
+test('change a setting that takes effect after a restart', async ({ page, request }) => {
 	await page.goto('/#/settings');
 	const form = page.getByRole('form', { name: 'LedFx settings' });
 	await form.getByRole('button', { name: 'Advanced' }).click();
 	const setting = form.getByRole('switch', { name: 'One transition for all lights' });
 	await setting.click();
-	const waits = page.getByText('counts after a restart');
+	const waits = page.getByText('takes effect after a restart');
 	await expect(waits).toBeHidden();
 	await form.getByRole('button', { name: 'Save' }).click();
 	await expect(waits).toBeVisible();

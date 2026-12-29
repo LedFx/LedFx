@@ -55,7 +55,7 @@ class Radial2d(Twod):
             CoercedInt,
             InForms(
                 help="0: a circle. 1: straight lines. 2: an oval. From 3 on: a shape "
-                "with so many corners."
+                "with that many corners."
             ),
         ] = Field(0, description="Edges count of mapping", ge=0, le=8)
         x_offset: Annotated[

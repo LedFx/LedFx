@@ -13,7 +13,7 @@
 </p>
 
 LedFx is a free program for a computer in your home. It listens to your music and sends live
-effects to your LED strips, panels and lamps over the network. You control it in a browser, also from
+effects to your LED strips, panels and bulbs over the network. You control it in a browser, also from
 your phone.
 
 ![Five lights on LedFx's page, each with an effect that moves with the music](https://raw.githubusercontent.com/LedFx/LedFx/main/docs/_static/guide/lights.webp)

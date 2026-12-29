@@ -1,6 +1,6 @@
 # Filter
 
-The whole light in one color, which gets brighter with the sound. It suits single lamps and spots, where
+The whole light in one color, which gets brighter with the sound. It suits single bulbs and spots, where
 there is no room for a pattern.
 
 :::{warning}
@@ -9,7 +9,7 @@ A whole light that flashes can harm people with photosensitive epilepsy.
 
 ## Settings
 
-- **Frequency range** is the part of the sound that makes it bright. Give three lamps one part each, and
+- **Frequency range** is the part of the sound that makes it bright. Give three lights one part each, and
   they show the bass, the mids and the highs. The presets **Red Low**, **Green Mid** and
   **Bright High** are made for that.
 - **Color** is the color, unless **Use the gradient** is on. Then the light goes through the

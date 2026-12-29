@@ -7526,7 +7526,7 @@
         },
         "whole_digits": {
           "title": "Digits before the point",
-          "description": "The text has room for so many, and so keeps its size when the number changes.",
+          "description": "The text has room for this many, and so keeps its size when the number changes.",
           "type": "integer",
           "default": 3,
           "minimum": 1,
@@ -8718,7 +8718,7 @@
         },
         "edges": {
           "title": "Edges",
-          "description": "0: a circle. 1: straight lines. 2: an oval. From 3 on: a shape with so many corners.",
+          "description": "0: a circle. 1: straight lines. 2: an oval. From 3 on: a shape with that many corners.",
           "type": "integer",
           "default": 0,
           "minimum": 0,
@@ -12341,7 +12341,7 @@
         },
         "peak_decay": {
           "title": "Fall speed of the peak marks",
-          "description": "How fast the marks go back to the volume of now.",
+          "description": "How fast the marks go back to the current volume.",
           "type": "number",
           "default": 0.1,
           "minimum": 0.01,
@@ -14004,7 +14004,7 @@
         },
         "lifx_class": {
           "title": "LIFX class",
-          "description": "What LedFx's library for LIFX takes the light for.",
+          "description": "The type of light that LedFx's LIFX library found.",
           "default": null,
           "readOnly": true,
           "anyOf": [
@@ -14483,7 +14483,7 @@
         },
         "pixel_count": {
           "title": "Number of lights",
-          "description": "For how many LEDs or lamps LedFx sends colors.",
+          "description": "For how many LEDs or bulbs LedFx sends colors.",
           "type": "integer",
           "default": 1,
           "minimum": 1,
@@ -15605,7 +15605,7 @@
         },
         "speaker": {
           "title": "Speaker",
-          "description": "The one whose song counts. Leave it empty for whichever plays.",
+          "description": "The speaker to follow. Leave it empty for whichever plays.",
           "type": "string",
           "default": ""
         }
@@ -17196,7 +17196,7 @@
         },
         "preview_max_fps": {
           "title": "Most preview frames per second",
-          "description": "In API v2, also when a page asks for more. A lower value saves work on a small computer; the lights keep their own frame rate.",
+          "description": "The limit for previews in API v2, even if a page asks for more. A lower value saves work on a small computer; the lights keep their own frame rate.",
           "type": "integer",
           "default": 120,
           "minimum": 1,
@@ -19426,11 +19426,11 @@
               "description": "LedFx does it once the silence has lasted for the time you set.",
               "x-ledfx-labels": {
                 "dark": "Make the lights dark",
-                "let_go": "Let go of the lights",
+                "let_go": "Stop sending to the lights",
                 "scene": "Start a scene"
               },
               "x-ledfx-choice-help": {
-                "let_go": "They show their own effects, or another program. The rest goes dark."
+                "let_go": "So WLED or another program can light them. The rest go dark."
               },
               "oneOf": [
                 {

@@ -69,8 +69,8 @@ rainbow on every beat. **Beats for each color** makes it slower, or faster with 
 beat, and **Fade** softer.
 
 Your effects are in the list of every light, under **Your effects**. What you change on a
-light stays with that light. To use it elsewhere too, save it as a preset, or press **Keep
-these settings in it**: every light that runs the effect gets them then, except where you
+light stays with that light. To use it elsewhere too, save it as a preset, or press **Save
+these settings to the effect**: every light that runs the effect gets them then, except where you
 have set one otherwise on that light.
 
 ### Change its layers
@@ -87,7 +87,7 @@ saving.
   the kick, how far it goes and how quickly.
 - **Test beat** plays a beat that only this effect hears, to see what follows the sound
   while no music plays.
-- **Settings on the light…** chooses which settings every light offers that runs the effect,
+- **Choose settings to show…** says which settings every light offers that runs the effect,
   each with values of its own.
 - **Undo** takes back one thing at a time.
 - **Save** changes the effect for every light that runs it. **Save as new…** leaves the old

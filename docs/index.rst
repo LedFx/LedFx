@@ -2,7 +2,7 @@ LedFx
 =====
 
 LedFx makes your LEDs dance to your music. It is a free program for a computer in your home: it
-listens to the music and sends live effects to your LED strips, panels and lamps. You control it
+listens to the music and sends live effects to your LED strips, panels and bulbs. You control it
 in a browser.
 
 .. image:: /_static/guide/lights.webp

@@ -83,7 +83,7 @@ test('a scene starts when the sound stops, and goes when it is back', async ({
 	const stored = async () => (await read(request, '/api/v2/config')).silence_scene;
 	const what = silence.getByRole('combobox', { name: 'What to do' });
 	await what.click();
-	await page.getByRole('option', { name: 'Let go of the lights' }).click();
+	await page.getByRole('option', { name: 'Stop sending to the lights' }).click();
 	await expect.poll(async () => (await stored()).action).toEqual({ type: 'let_go' });
 	await what.click();
 	await page.getByRole('option', { name: 'Start a scene' }).click();
