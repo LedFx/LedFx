@@ -8,6 +8,7 @@ import subprocess
 import sys
 import zipfile
 from collections.abc import Iterable, Iterator
+from errno import ECONNREFUSED, errorcode
 from pathlib import Path
 
 import pytest
@@ -373,6 +374,13 @@ def test_two_of_the_same_name_are_two(tmp_path: Path) -> None:
     assert list(settings["scenes"]) == ["[Scene 1]", "[Scene 2]"]
 
 
+def test_an_id_that_is_a_number_does_not_stop_it(tmp_path: Path) -> None:
+    """In a config that somebody has changed by hand."""
+    lights = [{"id": number, "config": {"name": "Decke"}} for number in (1, 2)]
+    write_home(tmp_path, config(devices=lights), record("%s", "Decke"))
+    assert log_of(tmp_path) == ["[Light 1]"]
+
+
 def test_a_letter_with_an_accent_is_the_same_taken_apart(tmp_path: Path) -> None:
     write_home(
         tmp_path, config(virtuals=[light("K\u00fcche")]), record("%s", "Ku\u0308che")
@@ -467,7 +475,7 @@ def test_the_text_is_as_in_ledfx_log(tmp_path: Path) -> None:
 def test_an_error_says_what_it_is_and_where_it_came_from(tmp_path: Path) -> None:
     def fail() -> None:
         try:
-            raise ConnectionRefusedError(111, "Annas text", "Annas file")
+            raise ConnectionRefusedError(ECONNREFUSED, "Annas text", "Annas file")
         except OSError as error:
             told = Message("a_key", "{name} did not answer.", name="Hall")
             raise OutputNotReady("Annas text", told=told) from error
@@ -482,7 +490,9 @@ def test_an_error_says_what_it_is_and_where_it_came_from(tmp_path: Path) -> None
         ]
     write_home(tmp_path, config(virtuals=[light("Hall")]), *lines)
     first, second, *frames, last = log_of(tmp_path)
-    said = "OutputNotReady from ConnectionRefusedError [Errno 111] ECONNREFUSED"
+    # Windows has another number for it.
+    number = f"[Errno {ECONNREFUSED}] {errorcode[ECONNREFUSED]}"
+    said = f"OutputNotReady from ConnectionRefusedError {number}"
     # The test is no module of LedFx's, so its line and its text are not shown.
     assert first == f"Light [Light 1]: cannot send: {said}"
     assert second == "Failed"
