@@ -32,13 +32,20 @@ from pathlib import Path
 DOCS = Path(__file__).resolve().parent.parent / "ledfx" / "api" / "v2" / "docs"
 # The registry's metadata carries dist.tarball and dist.integrity (sha512 of
 # the tarball), so the bundle is verified against npm, not trusted from a CDN.
-REGISTRY = "https://registry.npmjs.org/@scalar/api-reference/{version}"
+REGISTRY = "https://registry.npmjs.org/{name}/{version}"
+SCALAR = "@scalar/api-reference"
 MEMBER = "package/dist/browser/standalone.js"
 # The npm package ships no LICENSE file and the scalar repo has no per-package
 # release tags, so the text comes from the repo; the verified tarball's own
 # package.json must declare MIT.
 LICENSE = "https://raw.githubusercontent.com/scalar/scalar/main/LICENSE"
 MANIFEST = "package/package.json"
+# A folder in the source maps: that of a package that is packed into the bundle.
+PACKED = re.compile(
+    r"node_modules/\.pnpm/[^/]+?@(\d[^_/]*)[^/]*/node_modules/((?:@[^/]+/)?[^/]+)/"
+)
+# Also in a package's folders: some have code of others in them.
+LICENSE_FILE = re.compile(r"/licen[cs]e(-[\w.]+)?(\.md|\.txt)?$", re.IGNORECASE)
 MAX_BYTES = 20 * 1024 * 1024
 
 
@@ -53,9 +60,9 @@ def fetch(url: str) -> bytes:
     return data
 
 
-def fetch_bundle(version: str) -> bytes:
-    """standalone.js from the registry tarball, after checking dist.integrity."""
-    url = REGISTRY.format(version=version)
+def fetch_package(name: str, version: str) -> dict[str, bytes]:
+    """The files of a package's registry tarball, after checking dist.integrity."""
+    url = REGISTRY.format(name=name, version=version)
     try:
         dist = json.loads(fetch(url))["dist"]
         tarball, integrity = dist["tarball"], dist["integrity"]
@@ -74,23 +81,55 @@ def fetch_bundle(version: str) -> bytes:
         raise SystemExit(
             f"{tarball}: sha512 does not match the registry; not vendoring"
         )
+    files: dict[str, bytes] = {}
     try:
         with tarfile.open(fileobj=io.BytesIO(data)) as archive:
-            member = archive.extractfile(MEMBER)
-            if member is None:
-                raise KeyError(MEMBER)
-            bundle = member.read(MAX_BYTES + 1)
-            manifest = archive.extractfile(MANIFEST)
-            if manifest is None:
-                raise KeyError(MANIFEST)
-            declared = json.loads(manifest.read(MAX_BYTES)).get("license")
-    except (tarfile.TarError, KeyError, ValueError) as exc:
-        raise SystemExit(f"{tarball}: no {MEMBER} or {MANIFEST}: {exc}") from exc
+            for member in archive:
+                if content := archive.extractfile(member):
+                    files[member.name] = content.read(MAX_BYTES + 1)
+    except tarfile.TarError as exc:
+        raise SystemExit(f"{tarball}: {exc}") from exc
+    return files
+
+
+def bundle_of(scalar: dict[str, bytes]) -> bytes:
+    try:
+        bundle, manifest = scalar[MEMBER], json.loads(scalar[MANIFEST])
+    except (KeyError, ValueError) as exc:
+        raise SystemExit(f"{SCALAR}: no {MEMBER} or {MANIFEST}: {exc}") from exc
+    declared = manifest.get("license")
     if declared != "MIT":
-        raise SystemExit(f"{tarball}: package.json declares {declared!r}, not MIT")
+        raise SystemExit(f"{SCALAR}: package.json declares {declared!r}, not MIT")
     if len(bundle) > MAX_BYTES:
         raise SystemExit(f"{MEMBER} is larger than {MAX_BYTES} bytes; refusing")
     return bundle
+
+
+def licenses_of_packed(scalar: dict[str, bytes]) -> str:
+    """The licenses of the packages in the bundle, which its source maps name."""
+    packed = {
+        (name, version)
+        for path, content in scalar.items()
+        if path.endswith(".map")
+        for source in json.loads(content)["sources"]
+        for version, name in PACKED.findall(source)
+    }
+    sections = []
+    for name, version in sorted(packed):
+        files = fetch_package(name, version)
+        texts = [
+            content.decode("utf-8", "replace")
+            for path, content in files.items()
+            if LICENSE_FILE.search(path)
+        ]
+        manifest = next(p for p in files if re.fullmatch(r"[^/]+/package\.json", p))
+        kind = json.loads(files[manifest]).get("license")
+        text = "\n\n".join(texts) or "The package has no license text."
+        sections.append(f"\n## {name} - {version} ({kind})\n\n{text}\n")
+    if not sections:
+        return ""
+    lines = "\n# Packed in scalar.standalone.js\n" + "".join(sections)
+    return "\n".join(line.rstrip() for line in lines.splitlines()) + "\n"
 
 
 SCRIPT_TAG = r"(scalar\.standalone\.js\?v=)\d+\.\d+\.\d+"
@@ -100,12 +139,14 @@ def main(version: str) -> None:
     if not re.fullmatch(r"\d+\.\d+\.\d+", version):
         raise SystemExit(f"not a version: {version!r}")
     # Fetch everything before writing anything, so a bad fetch leaves the tree intact.
-    bundle = fetch_bundle(version)
+    scalar = fetch_package(SCALAR, version)
+    bundle = bundle_of(scalar)
     license_text = fetch(LICENSE)
     if not license_text.startswith(b"MIT License"):
         raise SystemExit(
             "licence text does not start with 'MIT License'; not vendoring"
         )
+    license_text += licenses_of_packed(scalar).encode()
     html = (DOCS / "docs.html").read_text(encoding="utf-8")
     html, count = re.subn(SCRIPT_TAG, rf"\g<1>{version}", html)
     if count != 1:

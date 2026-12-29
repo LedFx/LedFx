@@ -40,14 +40,15 @@ FILES = (
 )
 
 
-def tarball(bundle: bytes, license: str = "MIT") -> bytes:
-    """A registry-shaped package tarball: standalone.js and a package.json."""
+def tarball(bundle: bytes, license: str = "MIT", **more: bytes) -> bytes:
+    """A registry-shaped package tarball: standalone.js, a package.json and more."""
     out = io.BytesIO()
     manifest = json.dumps({"license": license}).encode()
     with tarfile.open(fileobj=out, mode="w:gz") as archive:
         for name, data in (
             ("package/dist/browser/standalone.js", bundle),
             ("package/package.json", manifest),
+            *((f"package/{name}", data) for name, data in more.items()),
         ):
             info = tarfile.TarInfo(name)
             info.size = len(data)
@@ -116,6 +117,44 @@ def test_sync_rebuilds_when_the_target_moves(tool: Tool) -> None:
     assert 'scalar.standalone.js?v=9.9.9"' in (tool.docs / "docs.html").read_text(
         encoding="utf-8"
     )
+
+
+def test_the_licenses_of_what_is_packed_in_the_bundle_are_kept(
+    tool: Tool, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    folder = "../node_modules/.pnpm/@vue+shared@3.5.46_x@1.0.0/node_modules/@vue/shared"
+    sources = json.dumps({"sources": [f"{folder}/a.js", f"{folder}/b.js", "own.js"]})
+    packed = {
+        "@scalar/api-reference/9.9.9": tarball(
+            b"new", **{"a.js.map": sources.encode()}
+        ),
+        "@vue/shared/3.5.46": tarball(
+            b"",
+            **{
+                "LICENSE": b"Copyright Evan  \r\nTake it.",
+                "src/copied/LICENSE.md": b"Copyright another",
+                "src/license.js": b"code",
+            },
+        ),
+    }
+
+    def registry(url: str) -> bytes:
+        name = url.removeprefix("https://registry.npmjs.org/").removesuffix(".tgz")
+        if name not in packed:
+            return b"MIT License\n"
+        if url.endswith(".tgz"):
+            return packed[name]
+        dist = {"tarball": f"{url}.tgz", "integrity": integrity(packed[name])}
+        return json.dumps({"dist": dist}).encode()
+
+    monkeypatch.setattr(tool.module, "fetch", registry)
+    tool.module.main("9.9.9")
+
+    text = (tool.docs / "SCALAR_LICENSE").read_text(encoding="utf-8")
+    assert text.startswith("MIT License\n")
+    assert text.count("## ") == 1
+    assert "\n## @vue/shared - 3.5.46 (MIT)\n\nCopyright Evan\nTake it.\n" in text
+    assert text.endswith("\n\nCopyright another\n")
 
 
 def test_non_mit_license_writes_nothing(
