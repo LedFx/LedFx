@@ -217,6 +217,12 @@ def _retire_pitch_method(value: object) -> object:
     return value
 
 
+# On 611 clips of all kinds of music (2026-12-29), beatnn found the beat clearly better
+# than "default" on 191 and clearly worse on 43. v1 is frozen, so its schema goes on
+# with "default", which is what a config of this version has that leaves the setting out.
+TEMPO_METHOD_OF_A_NEW_CONFIG = "beatnn"
+
+
 class AudioAnalysisConfig(LedFxModel):
     model_config = ConfigDict(extra="allow")
 
@@ -257,8 +263,16 @@ class AudioAnalysisConfig(LedFxModel):
         JsonExtra({X_LEGACY_SOURCE: "tempo_methods"}),
         InForms(
             title="How to find the beat",
-            help="Try the other one if the lights miss the beat. beatnn has the help "
-            "of a small neural network: better on most music, but worse on some songs.",
+            help="Try the other one if the lights miss the beat.",
+            labels={
+                "default": "As in LedFx 2",
+                "beatnn": "With a small neural network (beatnn)",
+            },
+            choice_help={
+                "default": "Better for some songs.",
+                "beatnn": "Better for most music.",
+            },
+            default=TEMPO_METHOD_OF_A_NEW_CONFIG,
             advanced=True,
         ),
     ] = Field(
@@ -433,6 +447,8 @@ class AudioConfig(AudioInputConfig, AudioAnalysisConfig):
 
     model_config = ConfigDict(extra="allow", frozen=True)
 
+
+AUDIO_OF_A_NEW_CONFIG = AudioConfig(tempo_method=TEMPO_METHOD_OF_A_NEW_CONFIG)
 
 # What LedFx does in silence: activate a scene, clear every virtual, or stop sending
 # to the lights, so that a WLED or another program lights them.
@@ -1375,7 +1391,8 @@ class LedFxConfig(HoldsSecrets):
     audio: Annotated[
         AudioConfig,
         InForms(
-            help="Where the music comes from, and how LedFx finds beats and notes in it."
+            help="Where the music comes from, and how LedFx finds beats and notes in it.",
+            default=AUDIO_OF_A_NEW_CONFIG.model_dump(mode="json"),
         ),
     ] = Field(AudioConfig(), json_schema_extra=_legacy_type("dict", {}))
     silence_scene: Annotated[

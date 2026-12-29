@@ -33,7 +33,12 @@ from ledfx.configuration.migrations.new_ids import recovery_with_new_ids
 from ledfx.configuration.migrations.real_strobe import recovery_with_saved_trigger
 from ledfx.configuration.migrations.report import MigrationReport
 from ledfx.configuration.migrations.v2 import strip_envelope
-from ledfx.configuration.models import DeviceEntry, LedFxConfig, VirtualEntry
+from ledfx.configuration.models import (
+    AUDIO_OF_A_NEW_CONFIG,
+    DeviceEntry,
+    LedFxConfig,
+    VirtualEntry,
+)
 from ledfx.consts import LEGACY_CONFIGURATION_VERSION, SILENCE_RECOVERY_FILE_NAME
 from ledfx.fsutil import HALF_AN_EMOJI_AS_JSON, fsync_directory, write_atomically
 from ledfx.loop_thread import assert_loop_thread, call_on_loop, on_loop_thread
@@ -68,7 +73,11 @@ def new_config(instance_id: str = "") -> LedFxConfig:
     """What LedFx starts with when it has no config, or loses it. API v1 shows the
     model's defaults and is frozen, so one that is better by now is given here, and to
     whoever updates by a migration."""
-    return LedFxConfig(instance_id=instance_id, flush_on_deactivate=True)
+    return LedFxConfig(
+        instance_id=instance_id,
+        flush_on_deactivate=True,
+        audio=AUDIO_OF_A_NEW_CONFIG,
+    )
 
 
 def _newest_backup_if_same(config_dir: str, reason: str) -> str | None:

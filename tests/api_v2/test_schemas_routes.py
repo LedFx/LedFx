@@ -686,7 +686,7 @@ async def test_a_form_goes_back_to_what_a_new_config_has(v2_client: Client) -> N
         for place, value in _set_anew(new_config(), LedFxConfig()).items()
         if place[0] not in V1_ONLY_SETTINGS
     }
-    assert ("flush_on_deactivate",) in set_anew
+    assert {("flush_on_deactivate",), ("audio", "tempo_method")} <= set(set_anew)
     for section, model in CONFIG_SECTIONS.items():
         for name, said in in_forms(model).items():
             place = (name,) if section == "core" else (section, name)
@@ -709,10 +709,11 @@ def _check_choice_help(setting: dict[str, object]) -> None:
 
 
 def _choices(setting: dict[str, object]) -> set[object]:
-    """The values of a choice, or the types of a union."""
+    """The values of a choice, or the types of a union. Of a text that LedFx offers
+    some values for, those."""
     if "discriminator" in setting:
         return set(as_dict(as_dict(setting["discriminator"])["mapping"]))
-    return set(as_list(setting["enum"]))
+    return set(as_list(setting.get("enum", setting.get("examples"))))
 
 
 # Their values are names already: of colors in an order, of fonts, of algorithms that
@@ -1518,6 +1519,18 @@ def test_the_spec_says_that_kind_is_always_sent(kind: str) -> None:
     components = as_dict(as_dict(build_standalone_spec()["components"])["schemas"])
     schema = as_dict(components[f"{kind.title().replace('_', '')}Schema"])
     assert "kind" in as_list(schema["required"])
+
+
+def test_a_patch_says_what_the_value_default_is() -> None:
+    """It has no default, but still says what the value "default" means."""
+    openapi = Path(__file__).parents[2] / "openapi" / "ledfx-v2.json"
+    spec = as_dict(json.loads(openapi.read_text(encoding="utf-8")))
+    parts = as_dict(as_dict(spec["components"])["schemas"])
+    audio = as_dict(as_dict(parts["AudioSettingsUpdatePartial"])["properties"])
+    method = as_dict(audio["tempo_method"])
+    assert "default" not in method
+    assert "default" in as_dict(method[X_LABELS])
+    assert "default" in as_dict(method[X_CHOICE_HELP])
 
 
 async def test_settings_that_people_did_not_get_say_what_they_do(

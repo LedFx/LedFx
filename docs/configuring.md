@@ -7,9 +7,14 @@ something looks wrong, change one, and watch your lights with music that you kno
 
 Effects such as **Bar**, **BPM Strobe** and **Keybeat2d** follow the beat.
 
-**How to find the beat** has two choices. **beatnn** has the help of a small neural network. It follows most
-music better than **default**, but some songs worse. After a change, LedFx takes a few seconds to find
-the beat again.
+**How to find the beat** has two choices:
+
+- **With a small neural network (beatnn)** follows most music better, but some songs worse. LedFx uses it
+  unless you choose the other one.
+- **As in LedFx 2** is the older way. Try it if the lights miss the beat in the music you play.
+
+Change it whenever you like. LedFx then takes a few seconds to find the beat again. The update to
+3.0.0 switches everybody from the older way to **beatnn** once. If you go back after it, that stays.
 
 **Tempo range** helps if the lights flash twice as fast as the beat, or half as fast. LedFx expects about
 120 beats a minute. Drum and bass, at 174, can then look like 87, and slow hip-hop, at 85, like 170.

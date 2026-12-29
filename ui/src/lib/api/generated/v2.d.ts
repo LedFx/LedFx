@@ -3786,8 +3786,8 @@ export interface components {
             tempo_bpm?: number;
             /**
              * How to find the beat
-             * @description Try the other one if the lights miss the beat. beatnn has the help of a small neural network: better on most music, but worse on some songs.
-             * @default default
+             * @description Try the other one if the lights miss the beat.
+             * @default beatnn
              * @example default
              * @example beatnn
              */
@@ -3867,8 +3867,8 @@ export interface components {
             tempo_bpm?: number;
             /**
              * How to find the beat
-             * @description Try the other one if the lights miss the beat. beatnn has the help of a small neural network: better on most music, but worse on some songs.
-             * @default default
+             * @description Try the other one if the lights miss the beat.
+             * @default beatnn
              * @example default
              * @example beatnn
              */
@@ -3939,7 +3939,7 @@ export interface components {
             tempo_bpm?: number;
             /**
              * How to find the beat
-             * @description Try the other one if the lights miss the beat. beatnn has the help of a small neural network: better on most music, but worse on some songs.
+             * @description Try the other one if the lights miss the beat.
              * @example default
              * @example beatnn
              */

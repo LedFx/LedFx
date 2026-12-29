@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from ledfx.configuration.migrations import CURRENT_SCHEMA_VERSION, run_migrations
+from ledfx.configuration.migrations import run_migrations
 from ledfx.configuration.migrations.blender_parts import give_blenders_parts
 from ledfx.configuration.migrations.leftover_blender_lights import (
     take_in_leftover_lights,
@@ -86,11 +86,8 @@ def updated(setup: Setup) -> Converted:
     out = take_in_leftover_lights(before, setup.report)
     assert before == kept
     assert take_in_leftover_lights(out, MigrationReport()) == out
-    # Who comes from LedFx 2 gets the same, from both steps in one go.
-    assert run_migrations(setup.raw()) == {
-        **out,
-        "schema_version": CURRENT_SCHEMA_VERSION,
-    }
+    # Who comes from LedFx 2 gets the same, from all steps in one go.
+    assert run_migrations(setup.raw()) == run_migrations({**out, "schema_version": 20})
     return Converted(out)
 
 

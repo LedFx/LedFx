@@ -16207,13 +16207,21 @@
         },
         "tempo_method": {
           "title": "How to find the beat",
-          "description": "Try the other one if the lights miss the beat. beatnn has the help of a small neural network: better on most music, but worse on some songs.",
+          "description": "Try the other one if the lights miss the beat.",
           "type": "string",
-          "default": "default",
+          "default": "beatnn",
           "examples": [
             "default",
             "beatnn"
-          ]
+          ],
+          "x-ledfx-labels": {
+            "beatnn": "With a small neural network (beatnn)",
+            "default": "As in LedFx 2"
+          },
+          "x-ledfx-choice-help": {
+            "beatnn": "Better for most music.",
+            "default": "Better for some songs."
+          }
         },
         "onset_method": {
           "title": "How to find a new sound",
@@ -16978,7 +16986,7 @@
           "description": "Where the music comes from, and how LedFx finds beats and notes in it.",
           "default": {
             "pitch_method": "pyinfft",
-            "tempo_method": "default",
+            "tempo_method": "beatnn",
             "onset_method": "hfc",
             "onset_low_latency": "auto",
             "pitch_tolerance": 0.8,
@@ -17381,13 +17389,21 @@
             },
             "tempo_method": {
               "title": "How to find the beat",
-              "description": "Try the other one if the lights miss the beat. beatnn has the help of a small neural network: better on most music, but worse on some songs.",
+              "description": "Try the other one if the lights miss the beat.",
               "type": "string",
-              "default": "default",
+              "default": "beatnn",
               "examples": [
                 "default",
                 "beatnn"
-              ]
+              ],
+              "x-ledfx-labels": {
+                "beatnn": "With a small neural network (beatnn)",
+                "default": "As in LedFx 2"
+              },
+              "x-ledfx-choice-help": {
+                "beatnn": "Better for most music.",
+                "default": "Better for some songs."
+              }
             },
             "onset_method": {
               "title": "How to find a new sound",

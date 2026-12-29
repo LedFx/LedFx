@@ -49,6 +49,25 @@ test('choose an input, see that LedFx hears it, set what counts as silence', asy
 	await request.delete(`/api/v2/virtuals/${DESK}/effect`);
 });
 
+test('the beat is found with beatnn, and somebody can go back to the older way', async ({
+	page,
+	request
+}) => {
+	const stored = async () =>
+		((await sectionOf(request, 'audio')) as { tempo_method: string }).tempo_method;
+	await request.patch('/api/v2/config', { data: { audio: { tempo_method: 'beatnn' } } });
+	await page.goto('/#/audio');
+	await page.getByRole('button', { name: 'Advanced' }).first().click();
+	const method = page.getByRole('combobox', { name: 'How to find the beat' });
+	await expect(method).toHaveText('With a small neural network (beatnn)');
+	await method.click();
+	await page.getByRole('option', { name: 'As in LedFx 2' }).click();
+	await expect.poll(stored).toBe('default');
+	await page.getByRole('button', { name: 'Reset How to find the beat' }).click();
+	await expect.poll(stored).toBe('beatnn');
+	await expect(method).toHaveText('With a small neural network (beatnn)');
+});
+
 test('a scene starts when the sound stops, and goes when it is back', async ({
 	page,
 	request,
