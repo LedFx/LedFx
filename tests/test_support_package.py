@@ -21,9 +21,16 @@ from ledfx.devices import Device
 from ledfx.devices.output_supervisor import OutputNotReady
 from ledfx.effects import Effect
 from ledfx.integrations import Integration
-from ledfx.log_records import RecordHandler, Said
+from ledfx.log_records import RecordHandler, Said, VersionText
 from ledfx.messages import Message
-from ledfx.support_package import Facts, SupportPackage, build, write_support_package
+from ledfx.support_package import (
+    Facts,
+    Named,
+    Plain,
+    SupportPackage,
+    build,
+    write_support_package,
+)
 from ledfx.support_package.cleaning import Cleaner, _forms_of
 from ledfx.support_package.shipped import is_shipped
 from tests.test_utilities.private_home import MARK, PrivateHome, numbers_in
@@ -279,6 +286,49 @@ def test_a_light_called_like_an_effect_or_a_color_does_not_show_by_that(
     assert names == ["[Light 1]", "[Light 2]"]
 
 
+def test_a_password_like_a_word_of_the_file_makes_no_hole_in_it(tmp_path: Path) -> None:
+    """The names of the facts, and what LedFx itself says, are nobody's."""
+    words = ["light", "version", "devices", "answered", "energy", "note", "settings"]
+    mqtt = [
+        {"id": f"int_{n}", "type": "mqtt", "config": {"name": "M", "password": word}}
+        for n, word in enumerate(words)
+    ]
+    write_home(tmp_path, config(integrations=mqtt, virtuals=[light("energy")]))
+    facts = Facts(
+        about={"offline": False},
+        lights={
+            "lights": [{"light": Named("energy"), "effect": Plain("energy")}],
+            "devices": [{"contact": Plain("answered")}],
+        },
+    )
+    package = build(str(tmp_path), facts)
+    assert json.loads(text_of(package, "lights.json")) == {
+        "lights": [{"light": "[Light 1]", "effect": "energy"}],
+        "devices": [{"contact": "answered"}],
+    }
+    assert "[...]" not in text_of(package, "about.json")
+    assert "which only the last check found" not in text_of(package, "read-me.txt")
+
+
+def test_a_color_of_ones_own_is_shown_without_its_name(tmp_path: Path) -> None:
+    gradient = "linear-gradient(90deg, rgb(1, 2, 3) 0%, rgb(4, 5, 6) 100%)"
+    effect = {"type": "energy", "config": {"color_lows": "#a1b2c3"}}
+    write_home(
+        tmp_path,
+        config(
+            virtuals=[light("Hall", effect=effect)],
+            user_colors={"Annas pink": "#a1b2c4"},
+            user_gradients={"Annas evening": gradient},
+        ),
+    )
+    package = build(str(tmp_path))
+    settings = json.loads(text_of(package, "settings.json"))
+    assert settings["virtuals"][0]["effect"] == effect
+    assert settings["user_colors"] == {"[Color 1]": "#a1b2c4"}
+    assert settings["user_gradients"] == {"[Gradient 1]": gradient}
+    assert "which only the last check found" not in text_of(package, "read-me.txt")
+
+
 # ---- names and other values ----
 
 
@@ -307,6 +357,15 @@ def test_a_name_and_its_id_get_the_same_word_everywhere(
     assert names == [("[Light 1]", "[Light 1]"), ("[Light 2]", "[Light 2]")]
 
 
+def test_two_of_the_same_name_are_two(tmp_path: Path) -> None:
+    """LedFx refuses that since version 3, but an old config can have it."""
+    scenes = {"scn_1": {"name": "Hall"}, "scn_2": {"name": "Hall"}}
+    write_home(tmp_path, config(scenes=scenes), record("%s, %s", "scn_1", "scn_2"))
+    assert log_of(tmp_path) == ["[Scene 1], [Scene 2]"]
+    settings = json.loads(text_of(build(str(tmp_path)), "settings.json"))
+    assert list(settings["scenes"]) == ["[Scene 1]", "[Scene 2]"]
+
+
 def test_a_letter_with_an_accent_is_the_same_taken_apart(tmp_path: Path) -> None:
     write_home(
         tmp_path, config(virtuals=[light("K\u00fcche")]), record("%s", "Ku\u0308che")
@@ -315,7 +374,18 @@ def test_a_letter_with_an_accent_is_the_same_taken_apart(tmp_path: Path) -> None
 
 
 @pytest.mark.parametrize(
-    "name", ["Kitchen [Light 2]", "[Light 1]", "[...]", "[", "Light 1", "a", "7", "%s"]
+    "name",
+    [
+        "Kitchen [Light 2]",
+        "[Light 1]",
+        "[...]",
+        "[",
+        "[]:80",
+        "Light 1",
+        "a",
+        "7",
+        "%s",
+    ],
 )
 def test_a_strange_name_is_a_name(tmp_path: Path, name: str) -> None:
     write_home(
@@ -343,7 +413,13 @@ def test_a_strange_name_is_a_name(tmp_path: Path, name: str) -> None:
         ("other.lan", "[...]"),
         ("anna@example.org", "[...]"),
         ("/home/anna/Music/x.mp3", "[...]"),
-        ("0.15.0-b3", "0.15.0-b3"),
+        (VersionText("0.15.0-b3"), "0.15.0-b3"),
+        (VersionText("4.10.0.84"), "4.10.0.84"),
+        (VersionText("0.15.0-Anna"), "[...]"),
+        ("24.12.1987", "[...]"),  # what somebody called a light that is gone
+        ("7.5.2016", "[...]"),
+        ("0664.1234567", "[...]"),
+        ("48.2082", "[...]"),
         ("4917012345678", "[...]"),
         (4917012345678, "[...]"),
         (60, "60"),
@@ -407,6 +483,12 @@ def test_an_error_says_what_it_is_and_where_it_came_from(tmp_path: Path) -> None
     assert {frame.strip() for frame in frames} == {"[...]"}
 
 
+def test_a_group_of_errors_says_what_is_in_it(tmp_path: Path) -> None:
+    group = ExceptionGroup("Annas group", [ValueError("Anna"), OSError(5, "Anna")])
+    write_home(tmp_path, config(), record("%s", raised(group)))
+    assert log_of(tmp_path) == ["ExceptionGroup of ValueError; OSError [Errno 5] EIO"]
+
+
 def test_an_error_from_ledfx_has_its_sentence_and_its_line(tmp_path: Path) -> None:
     written = {
         "error": "OutputNotReady",
@@ -466,6 +548,40 @@ def test_half_a_line_is_passed_over(tmp_path: Path) -> None:
     whole = file.read_bytes()
     file.write_bytes(b'"Anna"\n[]\n{"time": 1}\n\xff\n' + whole + whole[:40])
     assert log_of(tmp_path) == ["Fine"]
+
+
+def test_what_a_library_says_is_not_stored(tmp_path: Path) -> None:
+    """Nobody would see it, and it can have a login in a URL."""
+    of_a_library = record(
+        "Asked %s", "http://anna:pw@nas/?a=b", module="aiohttp.client"
+    )
+    of_ledfx = record("Asked http://anna:pw@nas/?a=b")
+    write_home(tmp_path, config(), of_a_library, of_ledfx)
+    stored = (tmp_path / "ledfx.log.json").read_text()
+    assert "aiohttp.client" in stored
+    assert "anna" not in stored
+
+
+def test_a_line_that_is_too_long_is_not_stored_whole(tmp_path: Path) -> None:
+    write_home(tmp_path, config(), record("Many: %s", [["x" * 300] * 50] * 50))
+    assert (tmp_path / "ledfx.log.json").stat().st_size < 1000
+    assert log_of(tmp_path) == ["a line that is too long"]
+
+
+def test_a_log_that_cannot_be_read_is_left_out(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    write_home(tmp_path, config(), record("Fine"))
+
+    def refused(_path: Path) -> bytes:
+        raise PermissionError(13, "Permission denied")
+
+    monkeypatch.setattr(Path, "read_bytes", refused)
+    package = build(str(tmp_path))
+    assert text_of(package, "ledfx.log") == ""
+    assert "The log could not be read: PermissionError." in text_of(
+        package, "read-me.txt"
+    )
 
 
 def test_the_log_can_begin_a_new_file_meanwhile(tmp_path: Path) -> None:
@@ -635,6 +751,23 @@ def test_the_command_of_a_release_says_that_it_is_one(
     assert (about["release"], about["commit"]) == (True, "0123456789abcdef")
 
 
+def test_the_command_works_beside_a_broken_effect(
+    command_home: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """With one, LedFx doesn't start, and the file is there to say so."""
+
+    def broken() -> None:
+        raise SyntaxError("Annas effect")
+
+    monkeypatch.setattr("ledfx.api.v2.core.registry.load_plugin_registries", broken)
+    assert write_support_package(str(command_home), str(tmp_path)) == 0
+    [made] = tmp_path.glob("*.zip")
+    with zipfile.ZipFile(made) as archive:
+        about = json.loads(archive.read("about.json"))
+        assert b"Annas" not in archive.read("ledfx.log")
+    assert about["effects_and_devices"] == "not all could be loaded: SyntaxError"
+
+
 def test_the_command_says_what_it_can_not_do(
     command_home: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -696,7 +829,8 @@ def test_half_a_file_does_not_stay_on_a_full_disk(
 ) -> None:
     package = build(str(command_home))
 
-    def made(_folder: str) -> SupportPackage:
+    def made(_folder: str, not_loaded: Exception | None) -> SupportPackage:
+        assert not_loaded is None
         return package
 
     monkeypatch.setattr("ledfx.support_package.build", made)

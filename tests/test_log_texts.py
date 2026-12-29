@@ -68,6 +68,13 @@ def problems(source: str) -> Iterator[str]:
             and not _is_text(_first(node))
         ):
             yield f"{node.lineno}: {ast.unparse(node)}"
+        if (
+            isinstance(node, ast.Call)
+            and ast.unparse(node.func) == "VersionText"
+            and "version" not in ast.unparse(node.args[0]).lower()
+        ):
+            # A support package shows it. "7.5.2016" can be the name of a light.
+            yield f"{node.lineno}: {ast.unparse(node)} is no version"
         if not is_logger(node):
             continue
         if not isinstance(parent, ast.Attribute):
@@ -122,6 +129,7 @@ def test_no_text_is_put_together_before_it_is_logged(path: Path) -> None:
         "def _log(text):\n    _LOGGER.info(text)",
         "Said(f'cannot send: {error}')",
         "Said(text, error)",
+        "VersionText(name)",
     ],
 )
 def test_it_finds(line: str) -> None:
@@ -137,6 +145,7 @@ def test_it_finds(line: str) -> None:
         "_LOGGER.log(level, 'Light %s', name, exc_info=error)",
         "_LOGGER.warning('%s', Said('cannot send: %s', error))",
         "logging.getLogger('PIL').setLevel(logging.WARNING)",
+        "_LOGGER.info('Now %s', VersionText(package.version))",
         "if _LOGGER.isEnabledFor(logging.DEBUG): pass",
     ],
 )

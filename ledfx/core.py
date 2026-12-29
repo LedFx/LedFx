@@ -50,6 +50,7 @@ from ledfx.http_manager import HttpServer
 from ledfx.hubs import HubManager
 from ledfx.integrations import IntegrationManager
 from ledfx.log_queue import LogQueue
+from ledfx.log_records import VersionText
 from ledfx.loop_thread import (
     raise_off_the_loop_in_dev_mode,
     start_on_loop,
@@ -174,7 +175,7 @@ class LedFxCore:
         """crash_reports and check_for_updates are the answers of --crash-reports
         and --check-for-updates, which are stored; None leaves the stored one."""
 
-        _LOGGER.info("This is LedFx %s", PROJECT_VERSION)
+        _LOGGER.info("This is LedFx %s", VersionText(PROJECT_VERSION))
         self.audio_service = AudioService(self)
         self.silence_scene: SilenceSceneController | None = None
         self.icon = icon

@@ -26,6 +26,7 @@ _LOGGER = logging.getLogger(__name__)
 
 _MOST_BYTES = 500_000
 _OLDER_FILES = 3
+_LONGEST_LINE = 20_000
 _LONGEST_TEXT = 300
 _LONGEST_LIST = 50
 _MOST_FRAMES = 12
@@ -46,6 +47,13 @@ class Said:
         return self.text % self.values if self.values else self.text
 
 
+class VersionText(str):
+    """The version of a program, as a value of a line in the log. A support package shows
+    only what is marked as one: "7.5.2016" can also be the name of a light."""
+
+    __slots__ = ()
+
+
 def _value(value: object) -> object:
     if value is None or isinstance(value, (bool, int, float)):
         return value
@@ -53,6 +61,8 @@ def _value(value: object) -> object:
         return float(value)  # one of numpy's
     if isinstance(value, Said):
         return {"text": value.text, "values": [_value(one) for one in value.values]}
+    if isinstance(value, VersionText):
+        return {"version": value[:_LONGEST_TEXT]}
     if isinstance(value, Message):
         return _message(value)
     if isinstance(value, BaseException):
@@ -92,6 +102,9 @@ def _error(error: BaseException, causes: int = _MOST_CAUSES) -> dict[str, object
     )
     if cause is not None and causes:
         parts["cause"] = _error(cause, causes - 1)
+    if isinstance(error, BaseExceptionGroup) and causes:
+        some = error.exceptions[:_MOST_CAUSES]
+        parts["errors"] = [_error(one, causes - 1) for one in some]
     return parts
 
 
@@ -115,21 +128,27 @@ class RecordHandler(RotatingFileHandler):
 
     @override
     def format(self, record: logging.LogRecord) -> str:
-        args = record.args or ()
+        # Of a library, a support package shows no text, and it can have a login in it.
+        is_ours = record.name.partition(".")[0] in ("ledfx", "__main__")
+        args = (record.args or ()) if is_ours else ()
         parts: dict[str, object] = {
             "time": record.created,
             "module": record.name,
             "file": record.module,
             "line": record.lineno,
             "level": record.levelname,
-            "text": str(record.msg),
+            "text": without_url_secrets(str(record.msg)) if is_ours else "",
             "values": {name: _value(value) for name, value in args.items()}
             if isinstance(args, Mapping)
             else [_value(value) for value in args],
         }
         if record.exc_info and record.exc_info[1] is not None:
             parts["error"] = _error(record.exc_info[1])
-        return json.dumps(parts)
+        line = json.dumps(parts)
+        if len(line) > _LONGEST_LINE:  # lists in lists
+            parts |= {"text": "a line that is too long", "values": [], "error": None}
+            return json.dumps(parts)
+        return line
 
     @override
     def shouldRollover(self, record: logging.LogRecord) -> bool:

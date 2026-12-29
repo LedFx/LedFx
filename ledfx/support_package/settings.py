@@ -16,7 +16,12 @@ from ledfx.configuration.models import HubLogin, LedFxConfig
 from ledfx.devices import Device
 from ledfx.effects import Effect
 from ledfx.integrations import Integration
-from ledfx.support_package.cleaning import ADDRESSES, LEFT_OUT, Cleaner
+from ledfx.support_package.cleaning import (
+    ADDRESSES,
+    COLOR_OR_GRADIENT,
+    LEFT_OUT,
+    Cleaner,
+)
 from ledfx.support_package.shipped import is_shipped
 
 SECRET = "[a password or key]"
@@ -30,10 +35,6 @@ _COLORS = {*LEDFX_COLORS, *LEDFX_COLOR_IDS.values()} | {
     *LEDFX_GRADIENTS,
     *LEDFX_GRADIENT_IDS.values(),
 }
-_COLOR_OR_GRADIENT = re.compile(
-    r"#[0-9A-Fa-f]{3,8}|(rgba?|linear-gradient|radial-gradient)"
-    r"\((rgba?|deg|#[0-9A-Fa-f]{3,8}|[\d\s.,%()])+\)"
-)
 
 
 class KnownSettings:
@@ -121,7 +122,7 @@ def settings_shown(
         if setting not in _NEVER_A_CHOICE | _NOT_SHOWN:
             if value in known.choices.get(setting, ()):
                 return value
-            is_color = value in _COLORS or _COLOR_OR_GRADIENT.fullmatch(value)
+            is_color = value in _COLORS or COLOR_OR_GRADIENT.fullmatch(value)
             if _HOLDS_A_COLOR.search(setting) and is_color:
                 return value
         return cleaner.word(value) or LEFT_OUT

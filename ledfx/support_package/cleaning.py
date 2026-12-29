@@ -1,8 +1,9 @@
 """Which part of a value everybody may see, for a support package.
 
-A value stays if it is a short number, a version or a word that LedFx ships. A name, an
-id or an address that is in the settings becomes its word, such as [Light 1], the same
-one everywhere. All else becomes [...]: so what nobody thought of is left out.
+A value stays if it is a short number or a word that LedFx ships, and a version where
+LedFx says that it is one. A name, an id or an address that is in the settings becomes
+its word, such as [Light 1], the same one everywhere. All else becomes [...]: so what
+nobody thought of is left out.
 
 leaks() looks at the finished texts in another way, as a last check.
 """
@@ -50,7 +51,11 @@ _OF_EVERYBODY = frozenset(
     {"0.0.0.0", "127.0.0.1", "255.255.255.255", "::", "::1", "*", "localhost"}
 )
 _NAME_AND_ID = re.compile(r".* \(([^()]+)\)", re.DOTALL)  # ledfx.names.name_and_id
-_VERSION = re.compile(r"v?\d+\.\d+(\.\d+)?([-.]?(dev|rc|alpha|beta|post|a|b)\.?\d*)?")
+_VERSION = re.compile(r"v?\d+(\.\d+){1,3}([-.]?(dev|rc|alpha|beta|post|a|b)\.?\d*)?")
+COLOR_OR_GRADIENT = re.compile(
+    r"#[0-9A-Fa-f]{3,8}|(rgba?|linear-gradient|radial-gradient)"
+    r"\((rgba?|deg|#[0-9A-Fa-f]{3,8}|[\d\s.,%()])+\)"
+)
 _WORD = re.compile(r"\[[A-Z][a-z ]+ \d+\]|\[\.\.\.\]|\[a password or key\]")
 _MOST_OF_A_NUMBER = 1_000_000  # a longer one can be a serial number, or a phone's
 _SHORTEST_TO_LOOK_FOR = 3
@@ -66,7 +71,7 @@ def _address_key(text: str) -> str:
     host = re.sub(r"^[a-z][a-z0-9+.-]*://", "", _key(text))
     host = re.split(r"[/?#]", host, maxsplit=1)[0].rpartition("@")[2]
     if (found := re.fullmatch(r"\[(.*)\](?::\d+)?|([^:]*):\d+", host)) is not None:
-        host = found[1] or found[2]
+        host = found[2] if found[1] is None else found[1]
     host = host.partition("%")[0].rstrip(".")
     try:
         return str(ipaddress.ip_address(host))
@@ -109,11 +114,17 @@ class Cleaner:
             pairs = list(things.items())
         else:
             pairs = [(None, one) for one in things] if isinstance(things, list) else []
+        given: set[str] = set()
         for key, thing in pairs:
             if isinstance(thing, dict):
                 inner = thing.get("config")
                 name = inner.get("name") if isinstance(inner, dict) else None
-                self.add_name(kind, thing.get("name"), name, thing.get("id"), key)
+                ids = (thing.get("id"), key)
+                word = self.add_name(kind, thing.get("name"), name, *ids)
+                if word in given:  # an old config can have two of the same name
+                    word = self._new_word(kind)
+                    self._words |= {_key(one): word for one in ids if one}
+                given.add(word)
             else:
                 self.add_name(kind, key)
 
@@ -137,6 +148,7 @@ class Cleaner:
             len(text.strip()) >= _SHORTEST_TO_LOOK_FOR
             and text not in self._own_words
             and _address_key(text) not in _OF_EVERYBODY
+            and not COLOR_OR_GRADIENT.fullmatch(text)  # it is shown, and tells nothing
         ):
             self._private.add(text)
 
@@ -152,11 +164,14 @@ class Cleaner:
             return LEFT_OUT if not keys else keys[0]
         word = next((self._words[key] for key in keys if key in self._words), None)
         if word is None:
-            self.counted[kind] += 1
-            word = f"[{kind} {self.counted[kind]}]"
+            word = self._new_word(kind)
         for key in keys:
             self._words.setdefault(key, word)
         return word
+
+    def _new_word(self, kind: str) -> str:
+        self.counted[kind] += 1
+        return f"[{kind} {self.counted[kind]}]"
 
     # ---- what everybody may see ----
 
@@ -174,6 +189,10 @@ class Cleaner:
         except ValueError:
             return self._words.get(address)
         return self.add_name("Address", address)  # one that is in no setting
+
+    def version(self, text: str) -> str:
+        """For a text that is a version by the place it is from."""
+        return text if _VERSION.fullmatch(text) else LEFT_OUT
 
     def value(self, value: object) -> object:
         if value is None or isinstance(value, bool):
@@ -193,8 +212,6 @@ class Cleaner:
                 # A light that is called "rain": its word in the place of an effect
                 # would tell what it is called.
                 return value if word is None else LEFT_OUT
-            if word is None and _VERSION.fullmatch(value):
-                return value
             return word or LEFT_OUT
         if isinstance(value, list):
             return [self.value(one) for one in value]

@@ -59,12 +59,16 @@ class _Writer:
         if isinstance(value, Mapping):
             if "error" in value:
                 return self.error(value)
+            if "version" in value:
+                return self._keep(self._cleaner.version(str(value["version"])))
             if "text" in value:
                 return self.text(value["text"], value.get("values"))
             return LEFT_OUT
         if isinstance(value, list):
             return f"[{', '.join(self.value(one) for one in value)}]"
-        shown = str(self._cleaner.value(value))
+        return self._keep(str(self._cleaner.value(value)))
+
+    def _keep(self, shown: str) -> str:
         self.values.append(shown)
         return shown
 
@@ -96,7 +100,7 @@ class _Writer:
     def error(self, error: Mapping[str, object]) -> str:
         """Its type, where in LedFx it came from, and what caused it."""
         of = str(error.get("of"))
-        said = str(error.get("error")) if _is_known(of) else LEFT_OUT
+        said = str(error.get("error")) if is_known(of) else LEFT_OUT
         number = error.get("errno")
         if isinstance(number, int):
             said += f" [Errno {number}] {errno.errorcode.get(number, '')}".rstrip()
@@ -111,10 +115,14 @@ class _Writer:
         cause = error.get("cause")
         if isinstance(cause, Mapping):
             said += f" from {self.error(cause)}"
+        if isinstance(inner := error.get("errors"), list):
+            said += f" of {'; '.join(self.value(one) for one in inner)}"
         return said
 
 
-def _is_known(module: str) -> bool:
+def is_known(module: str) -> bool:
+    """Whether it is LedFx's, Python's or a library's: what its errors are called is
+    nobody's secret."""
     top = module.partition(".")[0]
     return top in sys.stdlib_module_names or top in _LIBRARIES or is_shipped(module)
 
@@ -147,7 +155,7 @@ def _line(parts: Mapping[str, object], when: str, cleaner: Cleaner) -> Line:
     if is_ours:
         said = writer.text(parts["text"], parts["values"])
         place = f"{module}:{parts['line']}"
-    elif _is_known(module) and not module.startswith("ledfx."):
+    elif is_known(module) and not module.startswith("ledfx."):
         said, place = "a line of a library", module
     else:
         said, place = LEFT_OUT, LEFT_OUT
@@ -155,7 +163,7 @@ def _line(parts: Mapping[str, object], when: str, cleaner: Cleaner) -> Line:
     error = parts.get("error")
     if isinstance(error, Mapping):
         lines += [
-            f"    {name}:{number}" if _is_known(name) else f"    {LEFT_OUT}"
+            f"    {name}:{number}" if is_known(name) else f"    {LEFT_OUT}"
             for name, number in _frames(error)
         ]
         lines.append(f"    {writer.error(error)}")

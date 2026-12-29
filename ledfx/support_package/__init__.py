@@ -33,9 +33,9 @@ from ledfx.configuration.paths import get_log_file_location
 from ledfx.configuration.store import CONFIG_FILE_NAME
 from ledfx.consts import PROJECT_VERSION
 from ledfx.installation import installation_kind
-from ledfx.log_records import read_records
+from ledfx.log_records import VersionText, read_records
 from ledfx.support_package.cleaning import LEFT_OUT, Cleaner
-from ledfx.support_package.log import Line, shown_lines
+from ledfx.support_package.log import Line, is_known, shown_lines
 from ledfx.support_package.settings import KnownSettings, settings_shown
 from ledfx.updates import is_release
 from ledfx.utils import currently_frozen, runs_in_container
@@ -69,6 +69,18 @@ class Plain(str):
     __slots__ = ()
 
 
+def name_of(error: Exception) -> Plain:
+    """The type of an error. Somebody's own effect can have one with a telling name."""
+    kind = type(error)
+    return Plain(kind.__name__ if is_known(kind.__module__) else LEFT_OUT)
+
+
+class Named(str):
+    """The name or the id of something of the user's, also if it is a word of LedFx's."""
+
+    __slots__ = ()
+
+
 @dataclass(frozen=True)
 class Facts:
     """What a running LedFx knows beside its files. The texts are not cleaned yet."""
@@ -92,9 +104,12 @@ class SupportPackage:
     zipped: bytes
 
 
-def build(config_dir: str, running: Facts | None = None) -> SupportPackage:
+def build(
+    config_dir: str, running: Facts | None = None, not_loaded: Exception | None = None
+) -> SupportPackage:
     """The support package of the LedFx whose folder this is. It reads files: not on
-    the loop. running: None if there is no LedFx to ask."""
+    the loop. running: None if there is no LedFx to ask. not_loaded: why not all effects
+    and devices are there to say what their settings are."""
     now = datetime.datetime.now()
     known = KnownSettings()
     cleaner = Cleaner(known.words())
@@ -115,27 +130,37 @@ def build(config_dir: str, running: Facts | None = None) -> SupportPackage:
         "settings_file": Plain(settings_file),
         **facts.about,
     }
-    lines, not_shown = _checked_lines(
-        shown_lines(read_records(get_log_file_location(config_dir)), cleaner), cleaner
-    )
+    if not_loaded is not None:
+        about["effects_and_devices"] = Plain(
+            f"not all could be loaded: {name_of(not_loaded)}"
+        )
+    no_lights = "LedFx did not run. settings.json has the stored lights."
+    no_settings = f"No settings to show. config.json: {settings_file}"
+    try:
+        records, no_log = read_records(get_log_file_location(config_dir)), ""
+    except OSError as error:
+        records, no_log = list[bytes](), f"The log could not be read: {name_of(error)}."
+    lines, not_shown = _checked_lines(shown_lines(records, cleaner), cleaner)
     documents: dict[str, object] = {
         "about.json": _cleaned(about, cleaner),
-        "lights.json": _cleaned(facts.lights, cleaner)
-        if running
-        else {"note": "LedFx did not run. settings.json has the stored lights."},
-        "settings.json": {"note": f"No settings to show. config.json: {settings_file}"}
+        "lights.json": _cleaned(
+            facts.lights if running else {"note": Plain(no_lights)}, cleaner
+        ),
+        "settings.json": _cleaned({"note": Plain(no_settings)}, cleaner)
         if config is None
         else settings_shown(config, known, cleaner),
     }
     # There should be none, but this does not trust the rest.
-    leaking = cleaner.leaks(set(_texts_in(list(documents.values()))), ())
+    texts = set(_texts_in(list(documents.values())))
+    own_texts = {text for text in texts if isinstance(text, Plain)}
+    leaking = cleaner.leaks(texts - own_texts, own_texts)
     not_shown += len(leaking)
     documents = {name: _without(shown, leaking) for name, shown in documents.items()}
     files = [
         *(PackedFile(name, _as_json(shown)) for name, shown in documents.items()),
         PackedFile("ledfx.log", "".join(f"{line}\n" for line in lines)),
     ]
-    read_me = _read_me(now, cleaner, lines, not_shown)
+    read_me = _read_me(now, cleaner, lines, not_shown, no_log)
     packed = (PackedFile("read-me.txt", read_me), *files)
     return SupportPackage(
         f"ledfx-support-{now:%Y-%m-%d}.zip", packed, _zipped(packed, now)
@@ -159,10 +184,11 @@ def _checked_lines(lines: Iterable[Line], cleaner: Cleaner) -> tuple[list[str], 
 
 
 def _texts_in(shown: object) -> Iterator[str]:
+    """All but the names of LedFx's own facts."""
     if isinstance(shown, str):
         yield shown
     elif isinstance(shown, Mapping):
-        yield from shown
+        yield from (name for name in shown if not isinstance(name, Plain))
         for one in shown.values():
             yield from _texts_in(one)
     elif isinstance(shown, list):
@@ -173,7 +199,9 @@ def _texts_in(shown: object) -> Iterator[str]:
 def _without(shown: object, leaking: set[str]) -> object:
     if isinstance(shown, Mapping):
         return {
-            LEFT_OUT if name in leaking else name: _without(one, leaking)
+            LEFT_OUT
+            if name in leaking and not isinstance(name, Plain)
+            else name: _without(one, leaking)
             for name, one in shown.items()
         }
     if isinstance(shown, list):
@@ -280,18 +308,28 @@ def _cleaned(value: object, cleaner: Cleaner) -> object:
     """Facts with their texts cleaned, but for those that are Plain. The names of the
     facts are LedFx's own."""
     if isinstance(value, Plain):
-        return str(value)
+        return value
+    if isinstance(value, Named):
+        return cleaner.word(value) or LEFT_OUT
+    if isinstance(value, VersionText):
+        return cleaner.version(value)
     if isinstance(value, Mapping):
-        return {str(key): _cleaned(one, cleaner) for key, one in value.items()}
+        return {Plain(key): _cleaned(one, cleaner) for key, one in value.items()}
     if isinstance(value, (list, tuple)):
         return [_cleaned(one, cleaner) for one in value]
     return cleaner.value(value)
 
 
 def _read_me(
-    now: datetime.datetime, cleaner: Cleaner, lines: Sequence[str], not_shown: int
+    now: datetime.datetime,
+    cleaner: Cleaner,
+    lines: Sequence[str],
+    not_shown: int,
+    no_log: str,
 ) -> str:
-    begins = f"The log begins on {lines[0][:16]}." if lines else "The log is empty."
+    begins = no_log or (
+        f"The log begins on {lines[0][:16]}." if lines else "The log is empty."
+    )
     replaced = [f"  [{kind} 1] ...: {n}" for kind, n in cleaner.counted.items()]
     checked = [f"  {not_shown} lines or texts, which only the last check found"]
     return "\n".join(
@@ -304,12 +342,13 @@ def _read_me(
             "",
             "The files",
             "  about.json     the version, the computer's system, and the sound",
-            "  lights.json    the lights and devices, and what was wrong with them",
+            "  lights.json    the lights, devices and connections, and what was wrong",
             "  settings.json  the settings",
             "  ledfx.log      what LedFx did, from old to new",
             "",
             f"{begins} What was before is not in it: LedFx writes the log that",
-            "this is made from only since version 3.0.0. Times are the computer's own.",
+            "this is made from only since version 3.0.0. Times are the computer's own, and",
+            "tell when LedFx ran.",
             "",
             "Replaced, the same one by the same word in every file, and how many there are",
             *(replaced or ["  nothing"]),
@@ -340,9 +379,13 @@ def write_support_package(config_dir: str, folder: str) -> int:
     from ledfx.api.v2.core.registry import load_plugin_registries
 
     logging.disable(logging.CRITICAL)  # a console shows what only LedFx's log is for
+    not_loaded: Exception | None = None
     try:
-        load_plugin_registries()
-        package = build(config_dir)
+        try:
+            load_plugin_registries()
+        except Exception as error:  # noqa: BLE001 - LedFx doesn't start with it either
+            not_loaded = error
+        package = build(config_dir, not_loaded=not_loaded)
     finally:
         logging.disable(logging.NOTSET)
     try:
