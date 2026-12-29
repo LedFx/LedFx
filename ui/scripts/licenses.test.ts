@@ -2,6 +2,7 @@ import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { afterEach, beforeEach, expect, test } from 'vitest';
 
 let root: string;
@@ -24,9 +25,10 @@ afterEach(() => rmSync(root, { recursive: true }));
 
 /** In a process of its own: Vite can't build within Vitest. */
 function build(plugins = '') {
+	const plugin = pathToFileURL(join(import.meta.dirname, 'licenses.ts')).href;
 	put(
 		'vite.config.mjs',
-		`import { LICENSES, licenses } from '${join(import.meta.dirname, 'licenses.ts')}';
+		`import { LICENSES, licenses } from ${JSON.stringify(plugin)};
 		export default {
 			plugins: [${plugins} licenses(() => [])],
 			build: { license: { fileName: LICENSES }, modulePreload: false }
@@ -40,11 +42,13 @@ function build(plugins = '') {
 }
 
 test('whatever is packed into the page is in the list', () => {
-	install('a-script', { 'index.js': 'export default "from a script";' });
+	// It has a style of its own too, and is in the list once.
+	const both = { 'index.js': 'export default "from a script";', 'index.css': 'b { color: red; }' };
+	install('a-script', both);
 	install('@a/style', { 'index.css': 'p { color: red; }' });
 	install('not-used', { 'index.js': '' });
 	put('src/main.js', "import text from 'a-script';\nimport './app.css';\nconsole.log(text);");
-	put('src/app.css', "@import '@a/style';");
+	put('src/app.css', "@import '@a/style';\n@import 'a-script';");
 
 	expect(build()).toEqual({ status: 0, stderr: '' });
 	const list = JSON.parse(readFileSync(join(root, 'dist/static/licenses.json'), 'utf8'));

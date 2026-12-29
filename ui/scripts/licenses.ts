@@ -95,9 +95,11 @@ export function licenses(inSrc = IN_SRC): Plugin {
 					text: text ?? null
 				})
 			);
-			const all = [...inScripts, ...others, ...inSrc()].toSorted((a, b) =>
-				a.name.localeCompare(b.name, 'en')
+			// A package can be in the scripts and in the styles. The page lists each version once.
+			const once = new Map(
+				[...inScripts, ...others, ...inSrc()].map((each) => [`${each.name} ${each.version}`, each])
 			);
+			const all = [...once.values()].toSorted((a, b) => a.name.localeCompare(b.name, 'en'));
 			writeFileSync(path, JSON.stringify(all));
 		}
 	};
