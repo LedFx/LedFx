@@ -98,7 +98,7 @@
 					void draft.set(String(place), plain(value));
 				}}
 			/>
-			<ErrorText message={draft.errors[place]} />
+			<ErrorText message={draft.errors[place]} over={draft.past[place]} />
 		</section>
 	{/if}
 </div>

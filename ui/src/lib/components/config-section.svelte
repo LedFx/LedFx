@@ -18,6 +18,7 @@
 	sources={ledfx.sources}
 	values={draft.over((ledfx.config[section] ?? {}) as Settings)}
 	errors={draft.errors}
+	past={draft.past}
 	helpInSight
 	onchange={(key, value) => draft.set(key, value)}
 />

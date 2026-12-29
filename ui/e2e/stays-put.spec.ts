@@ -2,6 +2,7 @@
 import type { APIRequestContext, Page } from '@playwright/test';
 import type { components } from '../src/lib/api/generated/v2';
 import { choose, expect, PANEL, read, SHELF, test } from './fixtures/ledfx';
+import { online } from './fixtures/online';
 import { everyPage } from './fixtures/pages';
 import { addScene, removeScene } from './fixtures/scenes';
 import { answerFound, foundEntry, measureToo, noticesOf } from './fixtures/searches';
@@ -238,6 +239,80 @@ async function breaksOff(page: Page) {
 		await expect.poll(() => connections).toBeGreaterThan(before);
 	};
 }
+
+test('no setting moves when LedFx is back, and none still says that it doesn’t answer', async ({
+	page,
+	request
+}) => {
+	const effect = `/api/v2/virtuals/${SHELF}/effect`;
+	const { type, config } = await read(request, effect);
+	await request.put(effect, { data: { type: 'rainbow' } });
+	const breakOff = await breaksOff(page);
+	await page.goto(`/#/lights/${SHELF}`);
+	const sliders = page.getByRole('region', { name: 'Settings' }).getByRole('slider');
+	await expect(sliders.first()).toBeVisible();
+
+	await page.route('**/api/v2/**', (route) => route.abort());
+	await sliders.first().press('ArrowRight');
+	const noAnswer = page.getByText('LedFx doesn’t answer.');
+	await expect(noAnswer).toBeVisible();
+	const places = () =>
+		sliders.evaluateAll((all) => all.map((each) => each.getBoundingClientRect().y));
+	const before = await places();
+	expect(before.length).toBeGreaterThan(1);
+	await page.unroute('**/api/v2/**');
+	await breakOff();
+	await expect(noAnswer).toBeHidden();
+	expect(await places()).toEqual(before);
+	await request.put(effect, { data: { type, config } });
+});
+
+test('a gradient that LedFx didn’t take can be changed again without losing hold of it', async ({
+	page,
+	request
+}) => {
+	const data = {
+		name: 'Tide',
+		value: 'linear-gradient(90deg, #ff0000 0%, #00ff00 50%, #0000ff 100%)'
+	};
+	const tide = await (await request.post('/api/v2/gradients', { data })).json();
+	const breakOff = await breaksOff(page);
+	await page.goto('/#/colors');
+	await page.getByRole('button', { name: 'Tide', exact: true }).click();
+	const middle = page.getByRole('dialog').getByRole('slider').nth(1);
+	await page.route('**/api/v2/gradients/**', (route) => route.abort());
+	await middle.press('ArrowRight');
+	const noAnswer = page.getByText('LedFx doesn’t answer.');
+	await expect(noAnswer).toBeVisible();
+	await expect(middle).toHaveValue('50');
+
+	await page.unroute('**/api/v2/gradients/**');
+	await breakOff();
+	await expect(noAnswer).toBeHidden();
+	await middle.press('ArrowRight');
+	await page.keyboard.press('ArrowRight');
+	await expect(middle).toHaveValue('52');
+	await expect(middle).toBeFocused();
+	await expect
+		.poll(async () => (await read(request, `/api/v2/gradients/${tide.id}`)).value)
+		.toContain('52%');
+	await request.delete(`/api/v2/gradients/${tide.id}`);
+});
+
+test('the example of a crash report is as high before LedFx is back', async ({ page, request }) => {
+	await online(page, request);
+	const breakOff = await breaksOff(page);
+	await page.goto('/#/');
+	await page.route('**/crash-report-example', (route) => route.abort());
+	await page.getByRole('button', { name: 'an example' }).click();
+	const dialog = page.getByRole('dialog');
+	await expect(dialog.getByText('LedFx doesn’t answer.')).toBeVisible();
+	const place = await dialog.boundingBox();
+	await page.unroute('**/crash-report-example');
+	await breakOff();
+	await expect(dialog.getByRole('region', { name: 'The example report' })).toBeVisible();
+	expect(await dialog.boundingBox()).toEqual(place);
+});
 
 test('no dialog moves when LedFx is back, and none still says that it doesn’t answer', async ({
 	page,

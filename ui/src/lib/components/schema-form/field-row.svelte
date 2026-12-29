@@ -23,6 +23,8 @@
 		field: Field;
 		value: unknown;
 		error?: string;
+		/** What it said until LedFx was back. */
+		past?: string;
 		sources: Sources;
 		/** For a secret: LedFx has one. For text: it holds one that LedFx doesn't show. */
 		isStored?: boolean;
@@ -34,6 +36,7 @@
 		field,
 		value,
 		error: refused,
+		past,
 		sources,
 		isStored = false,
 		helpInSight = false,
@@ -243,5 +246,5 @@
 			{field.help}
 		</p>
 	{/if}
-	<ErrorText id="{uid}-error" message={error} />
+	<ErrorText id="{uid}-error" message={error} over={past && (outside ?? past)} />
 </div>

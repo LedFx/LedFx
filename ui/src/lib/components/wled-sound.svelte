@@ -35,6 +35,7 @@
 				fields={sendTo}
 				{values}
 				errors={draft.errors}
+				past={draft.past}
 				onchange={(key, value) => draft.set(key, value)}
 			/>
 			{#if values.send_to === 'all'}
@@ -55,7 +56,11 @@
 					<li class="p-4 text-sm text-muted-foreground md:px-5">{m.wled_sound_none()}</li>
 				{/each}
 			</ul>
-			<ErrorText message={draft.errors.device_ids} class="px-4 pb-4 md:px-5" />
+			<ErrorText
+				message={draft.errors.device_ids}
+				over={draft.past.device_ids}
+				class="px-4 pb-4 md:px-5"
+			/>
 		{/if}
 	</div>
 	{#if values.send_to === 'chosen'}

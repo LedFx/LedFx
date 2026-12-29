@@ -21,8 +21,10 @@
 	let { open = $bindable(), kind, swatch, lights }: Props = $props();
 	const ledfx = useLedFx();
 
-	const draft = new Draft(({ css }) =>
-		ledfx.api.updateSwatch(kind, swatch.id, { css: css as string })
+	let refusals = $state(0);
+	const draft = new Draft(
+		({ css }) => ledfx.api.updateSwatch(kind, swatch.id, { css: css as string }),
+		() => refusals++
 	);
 	const css = $derived(draft.over({ css: swatch.css }).css as string);
 </script>
@@ -35,11 +37,11 @@
 				{m.swatch_dialog_about()}
 			</Dialog.Description>
 		</Dialog.Header>
-		<!-- A refused look starts the editor again, from what LedFx has. -->
-		{#key draft.errors.css}
+		<!-- A refused look starts the editor again, from what LedFx has. The next change doesn't. -->
+		{#key refusals}
 			<LookEditor {kind} {css} onchange={(css) => draft.set('css', css)} />
 		{/key}
-		<ErrorText message={draft.errors.css} />
+		<ErrorText message={draft.errors.css} over={draft.past.css} />
 		{#if lights.length > 0}
 			<ul class="grid gap-3" aria-label={m.swatch_dialog_lights()}>
 				{#each lights as light (light.id)}
