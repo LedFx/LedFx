@@ -75,7 +75,9 @@
 		if (field.kind === 'reference') return sources[field.source];
 		if (field.kind !== 'choice' && field.kind !== 'variant') return undefined;
 		const { labels, optionHelp } = field;
-		return field.options.map((option) => ({
+		const own = field.kind === 'choice' && field.takesOthers && typeof value === 'string';
+		const all = new Set([...field.options, ...(own ? [value] : [])]);
+		return [...all].map((option) => ({
 			value: option,
 			label: labels[option] ?? String(option),
 			help: optionHelp[option]

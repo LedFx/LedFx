@@ -9,6 +9,7 @@ import copy
 from collections.abc import Callable
 from dataclasses import dataclass
 
+from ledfx.configuration.migrations.beats_with_beatnn import find_beats_with_beatnn
 from ledfx.configuration.migrations.blender_parts import give_blenders_parts
 from ledfx.configuration.migrations.dark_when_a_light_stops import (
     go_dark_when_a_light_stops,
@@ -95,6 +96,7 @@ MIGRATIONS: list[Step | ReportingStep] = [
     Step(18, forget_the_default_yes_to_updates),
     ReportingStep(19, give_blenders_parts),
     ReportingStep(20, take_in_leftover_lights),
+    Step(21, find_beats_with_beatnn),
 ]
 CURRENT_SCHEMA_VERSION = MIGRATIONS[-1].to
 
