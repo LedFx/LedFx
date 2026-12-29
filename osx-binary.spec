@@ -1,6 +1,7 @@
 # -*- mode: python ; coding: utf-8 -*-
 import os
 from hiddenimports import hiddenimports
+from installer.licenses import license_datas
 from ledfx.consts import PROJECT_VERSION
 from PyInstaller.utils.hooks import collect_dynamic_libs, collect_data_files, collect_submodules, copy_metadata
 
@@ -63,6 +64,7 @@ a = Analysis([f'{spec_root}/ledfx/__main__.py'],
              win_private_assemblies=False,
              cipher=block_cipher,
              noarchive=False)
+a.datas += license_datas(a.scripts + a.pure + a.binaries + a.datas)
 pyz = PYZ(a.pure, a.zipped_data,
              cipher=block_cipher)
 exe = EXE(pyz,

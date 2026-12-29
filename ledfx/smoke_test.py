@@ -13,6 +13,7 @@ from collections.abc import Iterator
 from pathlib import Path
 
 from ledfx.effects.audio import SENDSPIN_ONLY
+from ledfx.licenses import licenses
 from ledfx.utils import currently_frozen
 
 _LOGGER = logging.getLogger(__name__)
@@ -81,6 +82,14 @@ def check_license() -> None:
         folder = folder.parent / "Resources"
     if not (folder / "LICENSE.txt").is_file():
         raise RuntimeError(f"This LedFx has no LICENSE.txt in {folder}")
+
+
+def check_licenses() -> None:
+    """Raise when LedFx can't show the licenses of the work of others in it."""
+    texts = {each.name: each.text for each in licenses().values()}
+    without = [name for name, text in texts.items() if not text]
+    if without or "aiohttp" not in texts:
+        raise RuntimeError(f"Of {len(texts)} licenses, these have no text: {without}")
 
 
 async def check_windows_media() -> None:

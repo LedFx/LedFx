@@ -1,0 +1,5 @@
+Name: Scalar, which shows the API's documents
+License: MIT and others
+From: https://github.com/scalar/scalar/blob/main/LICENSE
+Files: scalar.standalone.js
+Text: api/v2/docs/SCALAR_LICENSE
