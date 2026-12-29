@@ -82,6 +82,7 @@ PATH_PARAM_FIXTURES: dict[str, str] = {
     "integration_id": "int_br0ker0000",
     # Built in, so they need no seeding.
     "language": "en",
+    "license_id": "aiohttp",
     "color_id": LEDFX_COLOR_IDS["red"],
     "gradient_id": LEDFX_GRADIENT_IDS["Rainbow"],
     "mapping_id": "dmx_0123456789",

@@ -78,6 +78,7 @@ __pycache__/
 !/installer/windows_version.py
 !/installer/icons
 !/installer/icons/**
+!/installer/licenses.py
 
 # AI stuff
 .claude/

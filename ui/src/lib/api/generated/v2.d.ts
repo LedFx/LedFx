@@ -1793,6 +1793,45 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v2/licenses": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the work of others in this LedFx, with its licenses, by name.
+         * @description These are Python packages, libraries, fonts and pictures. What is in the web page
+         *     alone isn't among them. The list doesn't change while LedFx runs, and can be another
+         *     on another computer.
+         */
+        get: operations["list_licenses"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/licenses/{license_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get one of them with the text of its license. */
+        get: operations["get_license"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v2/logs": {
         parameters: {
             query?: never;
@@ -18570,6 +18609,77 @@ export interface components {
             type: "let_go";
         };
         /**
+         * License
+         * @description Something by others that is part of this LedFx, such as a Python package.
+         */
+        License: {
+            /**
+             * Has text
+             * @description Whether GET /licenses/{license_id} has the text
+             */
+            has_text: boolean;
+            /**
+             * ID
+             * @description Lower case, without spaces or slashes
+             */
+            id: string;
+            /**
+             * License
+             * @description Its short name, as its author wrote it, such as MIT or BSD License. null when they didn't
+             */
+            license: string | null;
+            /** Name */
+            name: string;
+            /**
+             * URL
+             * @description Where it is from. Always https
+             */
+            url: string;
+            /**
+             * Version
+             * @description null when LedFx doesn't know it
+             */
+            version: string | null;
+        };
+        /**
+         * LicenseWithText
+         * @description The same, with the whole text.
+         */
+        LicenseWithText: {
+            /**
+             * Has text
+             * @description Whether GET /licenses/{license_id} has the text
+             */
+            has_text: boolean;
+            /**
+             * ID
+             * @description Lower case, without spaces or slashes
+             */
+            id: string;
+            /**
+             * License
+             * @description Its short name, as its author wrote it, such as MIT or BSD License. null when they didn't
+             */
+            license: string | null;
+            /** Name */
+            name: string;
+            /**
+             * Text
+             * @description Plain text, which can be longer than 100 kB. null when has_text is false
+             */
+            text: string | null;
+            /**
+             * URL
+             * @description Where it is from. Always https
+             */
+            url: string;
+            /**
+             * Version
+             * @description null when LedFx doesn't know it
+             */
+            version: string | null;
+        };
+        /**
          * LightLost
          * @description Why a draft no longer shows on its light, though nobody took it off.
          * @enum {string}
@@ -30602,6 +30712,111 @@ export interface operations {
             };
             /** @description Unsupported Media Type */
             415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    list_licenses: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["License"][];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_license: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                license_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LicenseWithText"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
