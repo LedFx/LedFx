@@ -39529,6 +39529,57 @@
         "title": "Suits",
         "type": "string"
       },
+      "SupportPackage": {
+        "description": "What others need to help with a problem, as one file to save.",
+        "properties": {
+          "file_name": {
+            "description": "What to save it as, such as ledfx-support-2026-12-29.zip",
+            "title": "File name",
+            "type": "string"
+          },
+          "files": {
+            "description": "What is in the zip, in the order to show it. A later LedFx can add a file",
+            "items": {
+              "$ref": "#/components/schemas/SupportPackageFile"
+            },
+            "title": "Files",
+            "type": "array"
+          },
+          "zip_base64": {
+            "description": "The zip with exactly these files, in base64",
+            "title": "Zip base64",
+            "type": "string"
+          }
+        },
+        "required": [
+          "file_name",
+          "files",
+          "zip_base64"
+        ],
+        "title": "SupportPackage",
+        "type": "object"
+      },
+      "SupportPackageFile": {
+        "description": "One of the files in a support package.",
+        "properties": {
+          "name": {
+            "description": "Such as ledfx.log",
+            "title": "Name",
+            "type": "string"
+          },
+          "text": {
+            "description": "All that is in it",
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "text"
+        ],
+        "title": "SupportPackageFile",
+        "type": "object"
+      },
       "SwitchedOff": {
         "description": "A light that LedFx switched off, as another one took its place. It keeps\nits effect: active true switches it on again, and the other one off.",
         "properties": {
@@ -59450,6 +59501,58 @@
           }
         },
         "summary": "Shut LedFx down, at once or after delay_s.",
+        "tags": [
+          "system"
+        ]
+      }
+    },
+    "/api/v2/system/support-package": {
+      "get": {
+        "description": "It has the log, the settings, the state of the lights and the version. Passwords\nand keys are left out. Names, ids and addresses are replaced, the same one by the\nsame word everywhere, such as [Light 1]. No program finds everything: show the\ntexts in files before somebody saves the zip, and say that everybody can read what\nis posted.\n\nLedFx sends it nowhere and keeps no copy, and the zip holds exactly the texts in\nfiles. It can take some seconds. While one is being made, another request gets the\nsame one. It also works in safe mode.",
+        "operationId": "get_support_package",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupportPackage"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Make the file that people add to a report about a problem.",
         "tags": [
           "system"
         ]

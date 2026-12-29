@@ -32,6 +32,7 @@ class RouteSpec:
     in_schema: bool = True
     etag: bool = False  # answer with an ETag, and 304 to a client that has it
     localised: bool = False  # say in Content-Language what language came
+    keep: bool = True  # False: tell browsers and proxies to store no copy
 
 
 class Router:
@@ -49,6 +50,7 @@ class Router:
         in_schema: bool = True,
         etag: bool = False,
         localised: bool = False,
+        keep: bool = True,
     ) -> Callable[[F], F]:
         # Paths are relative to /api/v2; "/api..." means the prefix was repeated.
         if not path.startswith("/") or path == "/api" or path.startswith("/api/"):
@@ -69,6 +71,7 @@ class Router:
                     in_schema=in_schema,
                     etag=etag,
                     localised=localised,
+                    keep=keep,
                 )
             )
             return fn
@@ -85,11 +88,13 @@ class Router:
         in_schema: bool = True,
         etag: bool = False,
         localised: bool = False,
+        keep: bool = True,
     ) -> Callable[[F], F]:
         """localised: the handler's parameter language says in which language its
-        answer has the texts for people."""
+        answer has the texts for people. keep=False: no browser or proxy may store
+        the answer, as it says much about a person's setup."""
         return self._route(
-            "GET", path, status, responses, errors, in_schema, etag, localised
+            "GET", path, status, responses, errors, in_schema, etag, localised, keep
         )
 
     def post(

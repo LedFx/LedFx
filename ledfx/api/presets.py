@@ -85,7 +85,7 @@ class PresetsEndpoint(RestEndpoint):
 
         """
         error_message = f"Effect {effect_id} does not exist"
-        _LOGGER.warning(error_message)
+        _LOGGER.warning("%s", error_message)
         return await self.invalid_request(error_message)
 
     async def get(self, effect_id: str) -> web.Response:

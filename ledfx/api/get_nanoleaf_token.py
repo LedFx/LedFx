@@ -118,12 +118,12 @@ class GetNanoleadTokenEndpoint(RestEndpoint):
         try:
             body = await loop.run_in_executor(executor, fetch)
             if not body:
-                _LOGGER.warning(pairing_hint)
+                _LOGGER.warning("%s", pairing_hint)
                 return await self.internal_error(pairing_hint, "error")
             token = json.loads(body)
         except urllib.error.HTTPError:
             # Nanoleaf answers 403 when it is not in pairing mode.
-            _LOGGER.warning(pairing_hint)
+            _LOGGER.warning("%s", pairing_hint)
             return await self.internal_error(pairing_hint, "error")
         except (OSError, ValueError) as error:
             reason = str(error)
@@ -135,5 +135,5 @@ class GetNanoleadTokenEndpoint(RestEndpoint):
         else:
             return await self.bare_request_success(token)
         error_message = f"Error getting Nanoleaf token from {ip}:{port}: {reason}"
-        _LOGGER.warning(error_message)
+        _LOGGER.warning("%s", error_message)
         return await self.internal_error(error_message, "error")

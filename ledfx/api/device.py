@@ -67,7 +67,7 @@ class DeviceEndpoint(RestEndpoint):
             return await self.validation_error(err)
         except ValueError as msg:
             error_message = f"Error updating device {device_id}: {msg}"
-            _LOGGER.warning(error_message)
+            _LOGGER.warning("%s", error_message)
             return await self.invalid_request(error_message)
         return await self.request_success()
 
@@ -87,7 +87,7 @@ class DeviceEndpoint(RestEndpoint):
         device = self._ledfx.devices.get(device_id)
         if device is None:
             error_message = f"Device with ID {device_id} not found"
-            _LOGGER.info(error_message)
+            _LOGGER.info("%s", error_message)
             return await self.invalid_request(error_message)
 
         try:
@@ -100,7 +100,7 @@ class DeviceEndpoint(RestEndpoint):
 
         except ValueError as msg:  # includes pydantic's ValidationError
             error_message = f"Error creating device {device_id}: {msg}"
-            _LOGGER.warning(error_message)
+            _LOGGER.warning("%s", error_message)
             return await self.internal_error(error_message, "error")
 
         device.activate()
@@ -121,7 +121,7 @@ class DeviceEndpoint(RestEndpoint):
         device = self._ledfx.devices.get(device_id)
         if device is None:
             error_message = f"Device with ID {device_id} not found"
-            _LOGGER.info(error_message)
+            _LOGGER.info("%s", error_message)
             return await self.invalid_request(error_message)
 
         # The manager refuses in safe mode; the handler answers its error with

@@ -108,7 +108,7 @@ class ScenesEndpoint(RestEndpoint):
 
         if self._ledfx.scenes.get(scene_id) is None:
             error_message = f"Scene {scene_id} does not exist"
-            _LOGGER.warning(error_message)
+            _LOGGER.warning("%s", error_message)
             return await self.invalid_request(error_message)
 
         await self._ledfx.scenes.destroy(scene_id)
@@ -237,14 +237,14 @@ class ScenesEndpoint(RestEndpoint):
             # ID provided - must be an update
             if self._ledfx.scenes.get(scene_id) is None:
                 error_message = f"Scene with id '{scene_id}' does not exist. To create a new scene, omit the 'id' field."
-                _LOGGER.warning(error_message)
+                _LOGGER.warning("%s", error_message)
                 return await self.invalid_request(error_message)
             is_update = True
         else:
             # No ID - create operation, name is required
             if scene_name is None or scene_name == "":
                 error_message = "Required attribute 'name' was not provided"
-                _LOGGER.warning(error_message)
+                _LOGGER.warning("%s", error_message)
                 return await self.invalid_request(error_message)
             is_update = False
 

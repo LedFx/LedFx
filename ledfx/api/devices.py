@@ -87,7 +87,7 @@ class DevicesEndpoint(RestEndpoint):
             if isinstance(msg.__cause__, ValidationError):
                 return await self.validation_error(msg.__cause__)
             error_message = f"Error creating device: {msg}"
-            _LOGGER.warning(error_message)
+            _LOGGER.warning("%s", error_message)
             return await self.invalid_request(error_message)
 
         response = {

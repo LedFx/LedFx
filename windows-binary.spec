@@ -3,6 +3,7 @@ import os
 import shutil
 from hiddenimports import hiddenimports
 from installer.licenses import license_datas
+from installer.own_modules import own_modules_data
 from installer.windows_version import COPYRIGHT, PUBLISHER, nsis_defines, windows_version
 from ledfx.consts import PROJECT_VERSION
 from PyInstaller.utils.hooks import collect_dynamic_libs, collect_data_files, collect_submodules, copy_metadata
@@ -80,7 +81,7 @@ version_info = VSVersionInfo(
 a = Analysis([f'{spec_root}\\ledfx\\__main__.py'],
              pathex=[f'{spec_root}', f'{spec_root}\\ledfx'],
              binaries=numpy_binaries,
-             datas=[(f'{spec_root}/ledfx/', 'ledfx/'), (f'{spec_root}/ledfx_assets/tray.png','.'), (f'{spec_root}/ledfx.env','.')] + ledfx_assets_datas + numpy_datas + lifx_metadata,
+             datas=[(f'{spec_root}/ledfx/', 'ledfx/'), (f'{spec_root}/ledfx_assets/tray.png','.'), (f'{spec_root}/ledfx.env','.')] + [own_modules_data(workpath)] + ledfx_assets_datas + numpy_datas + lifx_metadata,
              hiddenimports=hiddenimports + numpy_hiddenimports,
              hookspath=[f'{venv_root}\\lib\\site-packages\\pyupdater\\hooks'],
              runtime_hooks=[],

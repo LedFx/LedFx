@@ -26,6 +26,7 @@ from ledfx.installation import (
     installation_kind,
     is_home_assistant_app,
 )
+from ledfx.log_records import VersionText
 from ledfx.loop_thread import (
     assert_loop_thread,
     on_a_daemon_thread,
@@ -211,7 +212,9 @@ def check_for_update(*, offline: bool, turned_on: bool) -> UpdateCheck:
     status = _status_with(latest)
     if status == "available":
         _LOGGER.warning(
-            "New version of LedFx available: %s - %s", latest.version, latest.url
+            "New version of LedFx available: %s - %s",
+            VersionText(latest.version),
+            latest.url,
         )
     else:
         _LOGGER.info("LedFx is up to date.")
@@ -332,7 +335,7 @@ def _check_list(version: str) -> _CheckedList:
     except LedFxError as error:
         return _CheckedList(version, None, error.told)
     except Exception:
-        _LOGGER.exception("The check of the update to %s failed", version)
+        _LOGGER.exception("The check of the update to %s failed", VersionText(version))
         return _CheckedList(version, None, NOT_DOWNLOADED(version=version))
 
 
