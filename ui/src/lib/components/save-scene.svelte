@@ -4,6 +4,7 @@
 	import { toast } from 'svelte-sonner';
 	import type { Scene, Virtual, VirtualId } from '$lib/api/types';
 	import { useLedFx } from '$lib/state/ledfx.svelte';
+	import { comesOn } from '$lib/switched-off';
 	import Checklist from './checklist.svelte';
 	import NameDialog from './name-dialog.svelte';
 
@@ -20,7 +21,8 @@
 	const isIn = (light: Virtual) =>
 		picked[light.id] ??
 		(scene ? scene.virtuals.some((entry) => entry.virtual_id === light.id) : true);
-	const lights = $derived(ledfx.virtuals.filter(isIn).map(({ id }) => id));
+	const chosen = $derived(ledfx.virtuals.filter(isIn));
+	const lights = $derived(chosen.map(({ id }) => id));
 
 	async function save(name: string) {
 		if (scene) await ledfx.api.retakeScene(scene.id, name, lights);
@@ -31,8 +33,9 @@
 
 <NameDialog
 	bind:open
-	title={scene ? m.save_scene_change({ name: scene.name }) : m.shared_save_scene()}
-	description={m.save_scene_about()}
+	title={scene ? m.action_update_name({ name: scene.name }) : m.shared_save_scene()}
+	description={scene ? m.save_scene_update_about() : m.save_scene_about()}
+	action={scene && m.action_update()}
 	initial={scene?.name}
 	taken={ledfx.scenes.filter(({ id }) => id !== scene?.id).map(({ name }) => name)}
 	missing={lights.length > 0 ? undefined : m.save_scene_none()}
@@ -47,6 +50,6 @@
 		items={ledfx.virtuals}
 		{isIn}
 		onpick={(light, value) => (picked[light.id] = value)}
-		noteOn={ledfx.doing}
+		noteOn={(light) => (comesOn(light, chosen) ? m.save_scene_off_now() : ledfx.doing(light))}
 	/>
 </NameDialog>
