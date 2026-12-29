@@ -102,6 +102,14 @@ def test_an_app_has_the_license_where_people_look(
     smoke_test.check_license()
 
 
+def test_a_license_without_its_text_is_a_fault(monkeypatch: pytest.MonkeyPatch) -> None:
+    smoke_test.check_licenses()
+
+    monkeypatch.setattr(smoke_test, "licenses", dict)
+    with pytest.raises(RuntimeError, match="Of 0 licenses"):
+        smoke_test.check_licenses()
+
+
 async def test_windows_that_never_answers_ends_the_check(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -148,7 +156,8 @@ def test_an_app_knows_its_own_modules(
 
 
 @pytest.mark.parametrize(
-    "name", ["check_modules", "check_license", "check_support_package"]
+    "name",
+    ["check_modules", "check_license", "check_licenses", "check_support_package"],
 )
 def test_the_smoke_test_of_an_incomplete_ledfx_ends_with_1(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, name: str

@@ -15,6 +15,8 @@
 		fields: Field[];
 		values: Settings;
 		errors?: Readonly<Record<string, string>>;
+		/** What they said until LedFx was back: `Draft.past`. */
+		past?: Readonly<Record<string, string>>;
 		sources?: Sources;
 		/** The secrets that LedFx has. */
 		secrets?: string[];
@@ -28,6 +30,7 @@
 		fields,
 		values,
 		errors = {},
+		past = {},
 		sources = {},
 		secrets = [],
 		helpInSight,
@@ -55,7 +58,7 @@
 	const main = $derived(group(shown.filter((field) => !field.advanced)));
 	const advanced = $derived(shown.filter((field) => field.advanced));
 	// A refused setting must not hide in a closed section.
-	const advancedRefused = $derived(advanced.some(({ key }) => key in errors));
+	const advancedRefused = $derived(advanced.some(({ key }) => key in errors || key in past));
 	let open = $state(false);
 	/** Help in sight stands nearer to its own setting than to the next. */
 	const between = $derived(helpInSight === true ? 'gap-4' : 'gap-2');
@@ -71,6 +74,7 @@
 				isStored={secrets.includes(field.key)}
 				value={values[field.key] ?? field.default}
 				error={errors[field.key]}
+				past={past[field.key]}
 				onchange={(value) => onchange(field.key, value)}
 			/>
 		{/snippet}

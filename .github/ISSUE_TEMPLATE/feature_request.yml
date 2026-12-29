@@ -1,0 +1,32 @@
+name: Feature request
+description: Something you'd like LedFx to do
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for the idea! Only the first question needs an answer.
+
+        Somebody may have asked for it already: [look through the open requests](https://github.com/LedFx/LedFx/issues?q=is%3Aissue+is%3Aopen+label%3Aenhancement). If so, a 👍 there helps more than a new one.
+  - type: textarea
+    id: wish
+    attributes:
+      label: What would you like to do with LedFx?
+      description: Tell us what you're after, not only the button you'd add. "My lights should calm down when the music stops" helps more than "add a slider".
+    validations:
+      required: true
+  - type: textarea
+    id: today
+    attributes:
+      label: How do you do it today?
+      description: Or what gets in the way.
+  - type: textarea
+    id: setup
+    attributes:
+      label: What is it for?
+      description: Your lights, or the programs and devices it should work with.
+  - type: textarea
+    id: more
+    attributes:
+      label: Anything else?
+      description: A picture, a video, or a link to something that does it well.

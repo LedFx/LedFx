@@ -33,7 +33,7 @@
 			<Dialog.Title>{m.crash_report_example_title()}</Dialog.Title>
 			<Dialog.Description>{m.crash_report_example_about()}</Dialog.Description>
 		</Dialog.Header>
-		<ErrorText message={request.problem} over={request.over} />
+		<!-- As high from the start: it can come by itself, once LedFx is back. -->
 		{#if report}
 			<!-- It scrolls, so the keyboard has to reach it. -->
 			<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
@@ -41,11 +41,16 @@
 				role="region"
 				aria-label={m.crash_report_example_report()}
 				tabindex="0"
-				class="max-h-[50dvh] min-w-0 overflow-auto rounded-md bg-muted p-3 text-xs">{report}</pre>
-			<div class="justify-self-end">
-				<CopyButton label={m.crash_report_example_copy()} text={report} />
+				class="h-[50dvh] min-w-0 overflow-auto rounded-md bg-muted p-3 text-xs">{report}</pre>
+		{:else}
+			<div class="grid h-[50dvh] place-content-center rounded-md bg-muted p-3 text-center">
+				<ErrorText message={request.problem} />
+				{#if !request.problem}<p class="sr-only" role="status">{m.shared_loading()}</p>{/if}
 			</div>
 		{/if}
+		<div class={['justify-self-end', !report && 'invisible']}>
+			<CopyButton label={m.crash_report_example_copy()} text={report ?? ''} />
+		</div>
 	</Dialog.Content>
 	<!-- Last, as a space after it would be one in the sentence. -->
 	<Dialog.Trigger class="text-link">{@render children?.()}</Dialog.Trigger>

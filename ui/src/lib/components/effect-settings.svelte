@@ -140,6 +140,7 @@
 		{sources}
 		{values}
 		errors={draft.errors}
+		past={draft.past}
 		onchange={(key, value) => draft.set(key, value)}
 		helpInSight={(field) => takesLight(field) && !partFrom(ledfx, light, field, values[field.key])}
 	>

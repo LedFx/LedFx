@@ -20,6 +20,7 @@
 			fields={ledfx.fieldsOf(ledfx.settings.lights)}
 			values={draft.over(ledfx.config)}
 			errors={draft.errors}
+			past={draft.past}
 			onchange={(key, value) => draft.set(key, value)}
 		/>
 	</div>

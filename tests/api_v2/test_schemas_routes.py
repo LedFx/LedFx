@@ -63,6 +63,7 @@ from ledfx.configuration.labels import labels_for
 from ledfx.configuration.models import (
     HUB_SETTINGS,
     RESTART_FIELDS,
+    LedFxConfig,
     MelbankConfig,
     NowPlayingConfig,
     SilenceSceneConfig,
@@ -75,6 +76,7 @@ from ledfx.configuration.schema import (
     export_schema,
     registered,
 )
+from ledfx.configuration.store import new_config
 from ledfx.devices import Device
 from ledfx.effects import FLASHING_NOTE, Effect
 from ledfx.effects.audio import AudioReactiveEffect
@@ -218,6 +220,7 @@ def _as_v2_says(v1_schema: object, model: type[BaseModel]) -> dict[str, object]:
         said: dict[str, object] = {
             "title": shown.title,
             "description": shown.help,
+            "default": shown.default,
             X_LABELS: shown.labels,
             X_CHOICE_HELP: shown.choice_help,
             X_LEADS: shown.leads or None,
@@ -643,6 +646,56 @@ async def test_the_config_shows_the_everyday_settings_first(v2_client: Client) -
         "core"
     ]
     assert everyday["core"].isdisjoint({"host", "port", "allowed_origins"})
+
+
+def _set_anew(new: BaseModel, model: BaseModel) -> dict[tuple[str, ...], object]:
+    """What a new config has where the model has another default: each value by its
+    place, and what holds it too, as the audio of a method in it."""
+    found: dict[tuple[str, ...], object] = {}
+    for name in type(model).model_fields:
+        ours, theirs = getattr(new, name), getattr(model, name)
+        if ours == theirs:
+            continue
+        not_in_v2 = {name: set(V1_ONLY_SETTINGS)}
+        found[(name,)] = new.model_dump(mode="json", exclude=not_in_v2)[name]
+        if isinstance(ours, BaseModel) and type(ours) is type(theirs):
+            inner = _set_anew(ours, theirs)
+            found |= {(name, *place): value for place, value in inner.items()}
+    return found
+
+
+def _default_at(form: dict[str, object], place: tuple[str, ...]) -> object:
+    """The default that a form shows for the setting there."""
+    settings = as_dict(form["properties"])
+    for name in place[:-1]:
+        definition = str(as_dict(settings[name])["$ref"]).rpartition("/")[2]
+        settings = as_dict(as_dict(as_dict(form["$defs"])[definition])["properties"])
+    return as_dict(settings[place[-1]]).get("default")
+
+
+async def test_a_form_goes_back_to_what_a_new_config_has(v2_client: Client) -> None:
+    """The page offers the default beside a setting that has another value. v1 is
+    frozen, and says what a config that leaves the setting out has."""
+    forms = {
+        str(item["type"]): as_dict(item["schema"])
+        for item in await _get(v2_client, f"{SCHEMAS}/config")
+    }
+    core = forms["core"]
+    set_anew = {
+        place: value
+        for place, value in _set_anew(new_config(), LedFxConfig()).items()
+        if place[0] not in V1_ONLY_SETTINGS
+    }
+    assert ("flush_on_deactivate",) in set_anew
+    for section, model in CONFIG_SECTIONS.items():
+        for name, said in in_forms(model).items():
+            place = (name,) if section == "core" else (section, name)
+            assert said.default is None or place in set_anew, place
+    for place, value in set_anew.items():
+        shown = {"core": _default_at(core, place)}
+        if len(place) > 1 and place[0] in forms:  # it has a form of its own too
+            shown[place[0]] = _default_at(forms[place[0]], place[1:])
+        assert shown == dict.fromkeys(shown, value), place
 
 
 def _check_choice_help(setting: dict[str, object]) -> None:
