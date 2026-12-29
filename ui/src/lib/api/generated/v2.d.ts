@@ -4433,7 +4433,7 @@ export interface components {
             port_s?: number;
             /**
              * Most preview frames per second
-             * @description In API v2, also when a page asks for more. A lower value saves work on a small computer; the lights keep their own frame rate.
+             * @description The limit for previews in API v2, even if a page asks for more. A lower value saves work on a small computer; the lights keep their own frame rate.
              */
             preview_max_fps?: number;
             /**
@@ -4628,7 +4628,7 @@ export interface components {
             port_s?: number;
             /**
              * Most preview frames per second
-             * @description In API v2, also when a page asks for more. A lower value saves work on a small computer; the lights keep their own frame rate.
+             * @description The limit for previews in API v2, even if a page asks for more. A lower value saves work on a small computer; the lights keep their own frame rate.
              * @default 120
              */
             preview_max_fps?: number;
@@ -4756,7 +4756,7 @@ export interface components {
             port_s?: number;
             /**
              * Most preview frames per second
-             * @description In API v2, also when a page asks for more. A lower value saves work on a small computer; the lights keep their own frame rate.
+             * @description The limit for previews in API v2, even if a page asks for more. A lower value saves work on a small computer; the lights keep their own frame rate.
              */
             preview_max_fps?: number;
             /**
@@ -5503,7 +5503,7 @@ export interface components {
             ip_address: string;
             /**
              * LIFX class
-             * @description What LedFx's library for LIFX takes the light for.
+             * @description The type of light that LedFx's LIFX library found.
              */
             readonly lifx_class?: string | null;
             /**
@@ -6681,7 +6681,7 @@ export interface components {
             ip_address?: string;
             /**
              * LIFX class
-             * @description What LedFx's library for LIFX takes the light for.
+             * @description The type of light that LedFx's LIFX library found.
              */
             readonly lifx_class?: string | null;
             /**
@@ -11713,7 +11713,7 @@ export interface components {
             value_source?: "BPM" | "BPM Confidence" | "Time (HH:MM)" | "Time (HH:MM:SS)";
             /**
              * Digits before the point
-             * @description The text has room for so many, and so keeps its size when the number changes.
+             * @description The text has room for this many, and so keeps its size when the number changes.
              */
             whole_digits?: number;
         };
@@ -12252,7 +12252,7 @@ export interface components {
             dump?: boolean;
             /**
              * Edges
-             * @description 0: a circle. 1: straight lines. 2: an oval. From 3 on: a shape with so many corners.
+             * @description 0: a circle. 1: straight lines. 2: an oval. From 3 on: a shape with that many corners.
              */
             edges?: number;
             /**
@@ -14119,7 +14119,7 @@ export interface components {
             mirror?: boolean;
             /**
              * Fall speed of the peak marks
-             * @description How fast the marks go back to the volume of now.
+             * @description How fast the marks go back to the current volume.
              */
             peak_decay?: number;
             /**
@@ -15211,7 +15211,7 @@ export interface components {
         "EffectNodeParams_spectrum-Input": {
             /**
              * Bands
-             * @description How many tones apart. 0: as many as fit
+             * @description How many separate tones it shows. 0: as many as fit
              */
             bands?: number;
             /**
@@ -15251,7 +15251,7 @@ export interface components {
         "EffectNodeParams_spectrum-Output": {
             /**
              * Bands
-             * @description How many tones apart. 0: as many as fit
+             * @description How many separate tones it shows. 0: as many as fit
              */
             bands?: number;
             /**
@@ -15302,7 +15302,7 @@ export interface components {
             brightness?: number | components["schemas"]["FollowsSound"] | components["schemas"]["ByFormula"];
             /**
              * How many colors
-             * @description It takes so many from the gradient, evenly spread
+             * @description How many to take from the gradient, evenly spread
              */
             count?: number;
             /**
@@ -15332,7 +15332,7 @@ export interface components {
             brightness?: number | components["schemas"]["FollowsSound"] | components["schemas"]["ByFormula"];
             /**
              * How many colors
-             * @description It takes so many from the gradient, evenly spread
+             * @description How many to take from the gradient, evenly spread
              */
             count?: number;
             /**
@@ -15378,7 +15378,7 @@ export interface components {
             size?: number;
             /**
              * Speed
-             * @description How many widths of the light it moves in a second. Below 0 it runs backwards. 0: it stands at its place. A speed that follows the sound or is a formula stops it where it is
+             * @description How many widths of the light it moves in a second. Below 0 it runs backwards. 0: it stays in its place. If the speed follows the sound or a formula, 0 stops it where it is
              */
             speed?: number | components["schemas"]["FollowsSound"] | components["schemas"]["ByFormula"];
             /**
@@ -15428,7 +15428,7 @@ export interface components {
             size?: number;
             /**
              * Speed
-             * @description How many widths of the light it moves in a second. Below 0 it runs backwards. 0: it stands at its place. A speed that follows the sound or is a formula stops it where it is
+             * @description How many widths of the light it moves in a second. Below 0 it runs backwards. 0: it stays in its place. If the speed follows the sound or a formula, 0 stops it where it is
              */
             speed?: number | components["schemas"]["FollowsSound"] | components["schemas"]["ByFormula"];
             /**

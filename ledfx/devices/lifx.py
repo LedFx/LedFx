@@ -556,7 +556,7 @@ class LifxDevice(NetworkedDevice[LifxOutput]):
             str | None,
             InForms(
                 title="LIFX class",
-                help="What LedFx's library for LIFX takes the light for.",
+                help="The type of light that LedFx's LIFX library found.",
             ),
         ] = Field(
             None,

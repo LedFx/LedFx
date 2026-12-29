@@ -31,7 +31,7 @@ to that Art-Net stream and maps DMX channels to LedFx actions.
   the lights of its set get that color until the button is let go.
 - **Give a color**: faders for red, green and blue give your effects their color, while
   they go on.
-- **Be a lamp**: a light shows the desk's color instead of its effect, with a dimmer. A
+- **Use as lamp**: a light shows the desk's color instead of its effect, with a dimmer. A
   dimmer at 0 is black. The effect is back when the desk stops sending. The light needs an
   effect that runs, or it shows nothing.
 
@@ -61,7 +61,7 @@ Give a universe of QLC+ an output of its [Art-Net plugin](https://docs.qlcplus.o
 
 QLC+ goes on sending as long as it runs, also when nothing changes. So **Press a pad** is the
 best choice for it in step 3: the lights are back to their own colors when the button is off.
-With **Give a color** and **Be a lamp** they keep the desk's color, or stay black, until you close
+With **Give a color** and **Use as lamp** they keep the desk's color, or stay black, until you close
 QLC+ or switch **Lighting desk** off in LedFx.
 
 ### Step 2 &mdash; Add the lighting desk in LedFx
@@ -88,7 +88,7 @@ for a lamp the dimmer. The numbers fill in by themselves.
 |---|---|---|
 | **Press a pad** | A button | A set of [color pads](../guide/color_pads.md) and one of its pads. The pad is on as long as the button is |
 | **Give a color** | The faders for red, green and blue | A light or a set of pads. The effects go on, in the color that the desk sends |
-| **Be a lamp** | A dimmer, and red, green and blue | A light. It shows the desk's color instead of its effect, as long as the desk sends |
+| **Use as lamp** | A dimmer, and red, green and blue | A light. It shows the desk's color instead of its effect, as long as the desk sends |
 
 The numbers of the faders after the first one are taken to follow it, unless you change
 them. If nothing comes from the desk yet, you can type the numbers.
@@ -120,7 +120,7 @@ lamps go along with your LEDs.
    this on a network that you share with strangers.
 2. In LedFx, open **Settings**, press **Add an integration** and choose **QLC+**. Type the
    **Address** of the computer that QLC+ runs on, and press **Add**.
-3. Under **What starts what**, press **Add**. Choose under **When** what happens in LedFx, such as
+3. Under **What QLC+ does**, press **Add**. Choose under **When** what happens in LedFx, such as
    a scene that starts.
 4. Under **QLC+ gets**, tick the buttons and sliders of its Virtual Console, and say what each one
    gets. Press **Save**.

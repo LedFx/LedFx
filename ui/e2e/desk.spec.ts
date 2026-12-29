@@ -79,7 +79,7 @@ test('a lighting desk presses a pad, and its faders are a lamp', async ({ page, 
 
 	// One venue can be left out, on its own page.
 	await page.goto(`/#/pads/${venue.id}`);
-	const here = page.getByRole('switch', { name: 'The lighting desk has a say in “Stage”' });
+	const here = page.getByRole('switch', { name: 'Let the lighting desk control “Stage”' });
 	await here.click();
 	await expect(here).not.toBeChecked();
 	const venuePaused = async () => (await read(request, `/api/v2/pad-sets/${venue.id}`)).dmx_paused;
@@ -95,7 +95,7 @@ test('a lighting desk presses a pad, and its faders are a lamp', async ({ page, 
 	const mappings = `/api/v2/integrations/${desks.id}/mappings`;
 	const [{ id: kept }] = await read(request, mappings);
 	await choose(page, 'Pad 2 of Stage', 'Change…', part);
-	await dialog.getByRole('button', { name: 'Be a lamp' }).click();
+	await dialog.getByRole('button', { name: 'Use as lamp' }).click();
 	await dialog.getByLabel('Lights').click();
 	await page.getByRole('option', { name: 'Shelf strip' }).click();
 	desk.set(11, 255);
@@ -118,7 +118,7 @@ test('a lighting desk presses a pad, and its faders are a lamp', async ({ page, 
 	desk.stop();
 	// The light can be kept from the desk on its own page, and so can a light of a venue.
 	await page.goto(`/#/lights/${SHELF}`);
-	const light = page.getByRole('switch', { name: 'The lighting desk has a say in “Shelf strip”' });
+	const light = page.getByRole('switch', { name: 'Let the lighting desk control “Shelf strip”' });
 	await light.click();
 	const lightPaused = async () => (await read(request, `/api/v2/virtuals/${SHELF}`)).dmx_paused;
 	await expect.poll(lightPaused).toBe(true);
@@ -174,10 +174,10 @@ test('a link that an older LedFx stored says what has to change, at the control'
 	const stored = async (at: number) => read(request, `${mappings}/${ids[at]}`);
 
 	// It can be switched off as it is. Changing it says what is wrong.
-	const loose = part.getByRole('switch', { name: 'Pad 4 of no set' });
+	const loose = part.getByRole('switch', { name: 'Pad 4: no set chosen' });
 	await loose.click();
 	await expect.poll(async () => (await stored(0)).active).toBe(false);
-	await choose(page, 'Pad 4 of no set', 'Change…', part);
+	await choose(page, 'Pad 4: no set chosen', 'Change…', part);
 	await expect(dialog.getByRole('alert')).toHaveText('A pad belongs to a set of pads. Choose one.');
 	await dialog.getByLabel('Set of pads').click();
 	await page.getByRole('option', { name: 'Stage', exact: true }).click();

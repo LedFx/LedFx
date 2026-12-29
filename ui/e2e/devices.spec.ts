@@ -290,7 +290,7 @@ test.describe('what LedFx finds by itself', () => {
 
 		await page.getByRole('button', { name: 'Ignore Shelf WLED' }).click();
 		await page.getByRole('button', { name: 'Show 1 ignored' }).click();
-		await page.getByRole('button', { name: 'Offer again Shelf WLED' }).click();
+		await page.getByRole('button', { name: 'Stop ignoring Shelf WLED' }).click();
 		await expect(list(page).getByRole('listitem')).toHaveCount(2);
 		await expect(page.getByText('ignored', { exact: false })).toBeHidden();
 	});
