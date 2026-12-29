@@ -310,6 +310,13 @@ def test_a_password_like_a_word_of_the_file_makes_no_hole_in_it(tmp_path: Path) 
     assert "which only the last check found" not in text_of(package, "read-me.txt")
 
 
+def test_the_version_of_the_settings_is_nobodys_secret(tmp_path: Path) -> None:
+    said = "Migrating a pre-2.3.6 config to the current format."
+    write_home(tmp_path, config(), record(said))
+    running = Facts(config={"configuration_version": "2.3.6", "virtuals": []})
+    assert said in text_of(build(str(tmp_path), running), "ledfx.log")
+
+
 def test_a_color_of_ones_own_is_shown_without_its_name(tmp_path: Path) -> None:
     gradient = "linear-gradient(90deg, rgb(1, 2, 3) 0%, rgb(4, 5, 6) 100%)"
     effect = {"type": "energy", "config": {"color_lows": "#a1b2c3"}}

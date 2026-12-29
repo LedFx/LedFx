@@ -114,9 +114,11 @@ def build(
     known = KnownSettings()
     cleaner = Cleaner(known.words())
     facts = running or Facts()
-    config, settings_file = (
-        (facts.config, "loaded") if facts.config else _stored_config(config_dir)
-    )
+    if facts.config:
+        config, settings_file = dict(facts.config), "loaded"
+        strip_envelope(config)  # LedFx's own version of the file is no setting
+    else:
+        config, settings_file = _stored_config(config_dir)
     if config is not None:
         cleaner.add_config(config)
     for name in facts.sound_inputs:
@@ -224,7 +226,7 @@ def _zipped(files: Iterable[PackedFile], now: datetime.datetime) -> bytes:
     return zipped.getvalue()
 
 
-def _stored_config(config_dir: str) -> tuple[Mapping[str, object] | None, str]:
+def _stored_config(config_dir: str) -> tuple[dict[str, object] | None, str]:
     """config.json as this LedFx can show it, if it can, and what it is."""
     try:
         with Path(config_dir, CONFIG_FILE_NAME).open("rb") as file:
