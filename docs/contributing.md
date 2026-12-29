@@ -13,7 +13,7 @@ want to mend it yourself? [Report it](howto/report.md), or, if somebody could do
 - Looking for something to do? [CONTRIBUTING.md](https://github.com/LedFx/LedFx/blob/main/CONTRIBUTING.md)
   has the list of free issues, and how to take one with `/assign`.
 - Open an issue first, unless the change is small and plainly right. You can also ask in
-  [#dev_chat on Discord](https://discord.com/channels/469985374052286474/469985374601084958).
+  [#dev_chat on Discord](https://discord.com/channels/469985374052286474/775680769066401813).
 - Put fixes that belong together in one pull request, rather than many tiny ones.
 - You can have two pull requests open at a time, drafts included. GitHub refuses a third until one is merged
   or closed. Regular contributors have no such limit.

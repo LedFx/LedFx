@@ -37,4 +37,4 @@ Did you change the limits, the default or the name of a setting? Then tests with
 - AI tools are fine. Say in the pull request that you used one, and understand what you send: you will be asked about it.
 - Did you find a security problem? Please don't open an issue: [SECURITY.md](SECURITY.md) says how to report it privately.
 - Everybody here follows the [Code of Conduct](CODE_OF_CONDUCT.md).
-- Are you stuck? Ask in the issue, or in [#dev_chat on Discord](https://discord.com/channels/469985374052286474/469985374601084958).
+- Are you stuck? Ask in the issue, or in [#dev_chat on Discord](https://discord.com/channels/469985374052286474/775680769066401813).
