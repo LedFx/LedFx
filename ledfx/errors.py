@@ -93,6 +93,7 @@ _NOT_FOUND = {
     "Language": Sentence(
         "language_not_found", "LedFx has no texts in the language '{id}'"
     ),
+    "License": Sentence("license_not_found", "LedFx has no license '{id}'"),
     "Listener": Sentence("qlc_listener_not_found", "Listener '{id}' not found"),
     "Mapping": Sentence("dmx_mapping_not_found", "Mapping '{id}' not found"),
     "Part": Sentence("effect_part_not_found", "The effect has no part '{id}'"),
