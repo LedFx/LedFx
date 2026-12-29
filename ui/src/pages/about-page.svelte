@@ -189,7 +189,7 @@
 					<OutsideLink href="{GITHUB}/blob/main/LICENSE.txt">{@render children?.()}</OutsideLink>
 				{/snippet}
 				{#snippet others({ children })}
-					<OutsideLink href="./static/licenses.txt">{@render children?.()}</OutsideLink>
+					<a href={href({ name: 'licenses' })} class="text-link">{@render children?.()}</a>
 				{/snippet}
 			</ParaglideMessage>
 		</span>

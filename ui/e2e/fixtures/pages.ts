@@ -61,6 +61,7 @@ export async function everyPage(request: APIRequestContext, named = (name: strin
 		`integrations/${integration.id}`,
 		'log',
 		'about',
+		'licenses',
 		'nowhere'
 	].map((address) => `/#/${address}`);
 

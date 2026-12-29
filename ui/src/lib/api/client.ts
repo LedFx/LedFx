@@ -69,6 +69,7 @@ import {
 	startPlaylist
 } from './v2/playlists';
 import { chooseInput, getAudio } from './v2/audio';
+import { getLicenses } from './v2/licenses';
 import { exportConfig, getConfig, importConfig, resetConfig, updateConfig } from './v2/config';
 import { controlSong, getNowPlaying, setPlayersAsked, updateNowPlaying } from './v2/now-playing';
 import {
@@ -309,6 +310,7 @@ export const api = {
 	resetConfig,
 	system: getSystem,
 	crashReportExample: getCrashReportExample,
+	licenses: getLicenses,
 	setLightsOff,
 	startFlash,
 	holdFlash,
