@@ -10,7 +10,7 @@ from unittest.mock import MagicMock
 import pytest
 from pydantic import ValidationError
 
-from ledfx.configuration.migrations import Step
+from ledfx.configuration.migrations import CURRENT_SCHEMA_VERSION, Step
 from ledfx.configuration.models import IntegrationEntry, LedFxConfig
 from ledfx.configuration.store import ConfigStore
 from ledfx.errors import Invalid
@@ -276,9 +276,14 @@ async def test_a_fresh_export_can_be_imported(core: MagicMock) -> None:
 
 
 @pytest.mark.parametrize(
-    ("file", "method"), [(FRESH_2_0_58, "beatnn"), ({"schema_version": 19}, "default")]
+    ("file", "method"),
+    [
+        (FRESH_2_0_58, "beatnn"),
+        ({"schema_version": 19}, "beatnn"),  # of 3.0.0rc1
+        ({"schema_version": CURRENT_SCHEMA_VERSION}, "default"),
+    ],
 )
-async def test_an_import_from_before_beatnn_is_an_update(
+async def test_an_import_of_an_older_config_switches_to_beatnn(
     core: MagicMock, file: dict[str, object], method: str
 ) -> None:
     audio = {"audio_device": 1, "tempo_method": "default"}

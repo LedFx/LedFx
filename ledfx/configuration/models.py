@@ -219,7 +219,7 @@ def _retire_pitch_method(value: object) -> object:
 
 # On 611 clips of all kinds of music (2026-12-29), beatnn found the beat clearly better
 # than "default" on 191 and clearly worse on 43. v1 is frozen, so its schema goes on
-# with "default", which is what a config has that leaves the setting out.
+# with "default", which is what a config of this version has that leaves the setting out.
 TEMPO_METHOD_OF_A_NEW_CONFIG = "beatnn"
 
 

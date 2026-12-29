@@ -13,8 +13,8 @@ Effects such as **Bar**, **BPM Strobe** and **Keybeat2d** follow the beat.
   unless you choose the other one.
 - **As in LedFx 2** is the older way. Try it if the lights miss the beat in the music you play.
 
-Change it whenever you like. LedFx then takes a few seconds to find the beat again. If you come from
-LedFx 2, the update has changed it to **beatnn**. If you had 3.0.0rc1, yours stays as it was.
+Change it whenever you like. LedFx then takes a few seconds to find the beat again. The update to
+3.0.0 switches everybody from the older way to **beatnn** once. If you go back after it, that stays.
 
 **Tempo range** helps if the lights flash twice as fast as the beat, or half as fast. LedFx expects about
 120 beats a minute. Drum and bass, at 174, can then look like 87, and slow hip-hop, at 85, like 170.

@@ -34,7 +34,7 @@ def migrate_to(version: int, raw: dict[str, object]) -> dict[str, object]:
     data = copy.deepcopy(raw)
     for step in MIGRATIONS:
         if schema_version_of(raw) < step.to <= version:
-            data = step.run(data, MigrationReport(), schema_version_of(raw))
+            data = step.run(data, MigrationReport())
     return data
 
 

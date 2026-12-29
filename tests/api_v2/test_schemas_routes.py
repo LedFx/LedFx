@@ -686,7 +686,7 @@ async def test_a_form_goes_back_to_what_a_new_config_has(v2_client: Client) -> N
         for place, value in _set_anew(new_config(), LedFxConfig()).items()
         if place[0] not in V1_ONLY_SETTINGS
     }
-    assert ("flush_on_deactivate",) in set_anew
+    assert {("flush_on_deactivate",), ("audio", "tempo_method")} <= set(set_anew)
     for section, model in CONFIG_SECTIONS.items():
         for name, said in in_forms(model).items():
             place = (name,) if section == "core" else (section, name)
@@ -1521,34 +1521,14 @@ def test_the_spec_says_that_kind_is_always_sent(kind: str) -> None:
     assert "kind" in as_list(schema["required"])
 
 
-async def test_a_form_goes_back_to_the_beat_method_of_a_new_config(
-    v2_client: Client,
-) -> None:
-    """v1 is frozen, and says what a config that leaves it out has."""
-    new = new_config().audio.tempo_method
-    audio = as_dict(as_dict(await _get_one(v2_client, "config/audio"))["schema"])
-    core = as_dict(as_dict(await _get_one(v2_client, "config/core"))["schema"])
-    v1 = as_dict(as_dict(build_schemas()["audio"])["schema"])
-
-    method = as_dict(as_dict(audio["properties"])["tempo_method"])
-    assert method["default"] == new == "beatnn"
-    # "default" is aubio's name for it, and says nothing to people.
-    assert "default" in as_dict(method[X_LABELS])
-    in_core = as_dict(as_dict(core["properties"])["audio"])
-    assert as_dict(in_core["default"])["tempo_method"] == new
-    old = as_dict(as_dict(v1["properties"])["tempo_method"])
-    assert old["default"] == "default"
-
-
-def test_a_patch_names_no_default() -> None:
-    """A setting that it leaves out stays as it is."""
+def test_a_patch_says_what_the_value_default_is() -> None:
+    """It has no default, but still says what the value "default" means."""
     openapi = Path(__file__).parents[2] / "openapi" / "ledfx-v2.json"
     spec = as_dict(json.loads(openapi.read_text(encoding="utf-8")))
     parts = as_dict(as_dict(spec["components"])["schemas"])
     audio = as_dict(as_dict(parts["AudioSettingsUpdatePartial"])["properties"])
     method = as_dict(audio["tempo_method"])
     assert "default" not in method
-    # But it still says what the value "default" is.
     assert "default" in as_dict(method[X_LABELS])
     assert "default" in as_dict(method[X_CHOICE_HELP])
 

@@ -9,10 +9,7 @@ import copy
 from collections.abc import Callable
 from dataclasses import dataclass
 
-from ledfx.configuration.migrations.beats_with_beatnn import (
-    OFFERED_SINCE,
-    find_beats_with_beatnn,
-)
+from ledfx.configuration.migrations.beats_with_beatnn import find_beats_with_beatnn
 from ledfx.configuration.migrations.blender_parts import give_blenders_parts
 from ledfx.configuration.migrations.dark_when_a_light_stops import (
     go_dark_when_a_light_stops,
@@ -57,18 +54,12 @@ RawConfig = dict[str, object]
 
 @dataclass(frozen=True)
 class Step:
-    """A step to schema version `to` that has nothing to report. With older_than, it
-    leaves a file alone that had that version, or a newer one, before any step ran."""
+    """A step to schema version `to` that has nothing to report."""
 
     to: int
     migrate: Callable[[RawConfig], RawConfig]
-    older_than: int | None = None
 
-    def run(
-        self, raw: RawConfig, _report: MigrationReport, from_version: int
-    ) -> RawConfig:
-        if self.older_than is not None and from_version >= self.older_than:
-            return raw
+    def run(self, raw: RawConfig, _report: MigrationReport) -> RawConfig:
         return self.migrate(raw)
 
 
@@ -79,9 +70,7 @@ class ReportingStep:
     to: int
     migrate: Callable[[RawConfig, MigrationReport], RawConfig]
 
-    def run(
-        self, raw: RawConfig, report: MigrationReport, _from_version: int
-    ) -> RawConfig:
+    def run(self, raw: RawConfig, report: MigrationReport) -> RawConfig:
         return self.migrate(raw, report)
 
 
@@ -107,7 +96,7 @@ MIGRATIONS: list[Step | ReportingStep] = [
     Step(18, forget_the_default_yes_to_updates),
     ReportingStep(19, give_blenders_parts),
     ReportingStep(20, take_in_leftover_lights),
-    Step(21, find_beats_with_beatnn, older_than=OFFERED_SINCE),
+    Step(21, find_beats_with_beatnn),
 ]
 CURRENT_SCHEMA_VERSION = MIGRATIONS[-1].to
 
@@ -143,6 +132,6 @@ def run_migrations(
     data = copy.deepcopy(raw)
     for step in MIGRATIONS:
         if step.to > version:
-            data = step.run(data, report, version)
+            data = step.run(data, report)
             data["schema_version"] = step.to
     return data
