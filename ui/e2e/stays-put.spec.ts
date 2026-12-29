@@ -267,6 +267,38 @@ test('no setting moves when LedFx is back, and none still says that it doesn’t
 	await request.put(effect, { data: { type, config } });
 });
 
+test('a gradient that LedFx didn’t take can be changed again without losing hold of it', async ({
+	page,
+	request
+}) => {
+	const data = {
+		name: 'Tide',
+		value: 'linear-gradient(90deg, #ff0000 0%, #00ff00 50%, #0000ff 100%)'
+	};
+	const tide = await (await request.post('/api/v2/gradients', { data })).json();
+	const breakOff = await breaksOff(page);
+	await page.goto('/#/colors');
+	await page.getByRole('button', { name: 'Tide', exact: true }).click();
+	const middle = page.getByRole('dialog').getByRole('slider').nth(1);
+	await page.route('**/api/v2/gradients/**', (route) => route.abort());
+	await middle.press('ArrowRight');
+	const noAnswer = page.getByText('LedFx doesn’t answer.');
+	await expect(noAnswer).toBeVisible();
+	await expect(middle).toHaveValue('50');
+
+	await page.unroute('**/api/v2/gradients/**');
+	await breakOff();
+	await expect(noAnswer).toBeHidden();
+	await middle.press('ArrowRight');
+	await page.keyboard.press('ArrowRight');
+	await expect(middle).toHaveValue('52');
+	await expect(middle).toBeFocused();
+	await expect
+		.poll(async () => (await read(request, `/api/v2/gradients/${tide.id}`)).value)
+		.toContain('52%');
+	await request.delete(`/api/v2/gradients/${tide.id}`);
+});
+
 test('the example of a crash report is as high before LedFx is back', async ({ page, request }) => {
 	await online(page, request);
 	const breakOff = await breaksOff(page);
