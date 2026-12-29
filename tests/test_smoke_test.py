@@ -4,14 +4,14 @@ import asyncio
 import importlib
 import logging
 import sys
-from collections.abc import Callable
-from importlib.machinery import SourceFileLoader
+from collections.abc import Callable, Iterator
 from pathlib import Path
 from types import ModuleType, SimpleNamespace
 from unittest.mock import Mock
 
 import pytest
 
+from installer.own_modules import own_modules_data
 from ledfx import core, smoke_test
 from ledfx.core import LedFxCore
 from ledfx.log_queue import LogQueue
@@ -131,28 +131,41 @@ async def test_windows_that_never_answers_ends_the_check(
     assert isinstance(check.exception(), TimeoutError)
 
 
-@pytest.mark.parametrize("file_loader", [False, True])
-def test_an_app_knows_its_own_modules(
-    monkeypatch: pytest.MonkeyPatch, file_loader: bool
-) -> None:
-    """In an app they come from its archive. One from a file was added by somebody."""
-    loader = SourceFileLoader("a", "a.py") if file_loader else object()
-    monkeypatch.setattr(smoke_test, "currently_frozen", lambda: True)
-    monkeypatch.setattr(shipped, "currently_frozen", lambda: True)
-    monkeypatch.setattr(
-        shipped, "find_spec", Mock(return_value=SimpleNamespace(loader=loader))
-    )
+@pytest.fixture
+def app(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]:
+    """The folder of a packed app, which has no list of its modules yet."""
+    monkeypatch.setattr(sys, "frozen", True, raising=False)
+    monkeypatch.setattr(sys, "_MEIPASS", str(tmp_path), raising=False)
+    monkeypatch.setattr(shipped, "_ROOT", tmp_path)
+    shipped._shipped_files.cache_clear()
     shipped.is_shipped.cache_clear()
-    try:
-        if file_loader:
-            with pytest.raises(RuntimeError, match=r"ledfx\.core"):
-                smoke_test.check_support_package()
-        else:
-            smoke_test.check_support_package()
-        assert shipped.is_shipped("ledfx.__main__")
-        assert not shipped.is_shipped("annas_module")
-    finally:
-        shipped.is_shipped.cache_clear()
+    yield tmp_path
+    shipped._shipped_files.cache_clear()
+    shipped.is_shipped.cache_clear()
+
+
+def test_an_app_knows_its_own_modules(app: Path) -> None:
+    """By the list that it was built with. Its effects are read from files, as one is
+    that somebody added."""
+    own_modules_data(str(app))
+
+    smoke_test.check_support_package()
+    assert shipped.is_shipped("ledfx.__main__")
+    # A folder without an __init__.py: an app finds it as a module, a checkout doesn't.
+    assert shipped.is_shipped("ledfx.effects.utils")
+    assert not shipped.is_shipped("ledfx.effects.annas_effect")
+    assert not shipped.is_shipped("annas_effect")
+
+
+def test_an_app_without_the_list_is_incomplete(app: Path) -> None:
+    with pytest.raises(RuntimeError, match=r"'ledfx\.effects\.rainbow'"):
+        smoke_test.check_support_package()
+
+
+@pytest.mark.parametrize("spec", ["windows-binary.spec", "osx-binary.spec"])
+def test_each_app_is_built_with_the_list(spec: str) -> None:
+    text = (Path(__file__).parents[1] / spec).read_text(encoding="utf-8")
+    assert "[own_modules_data(workpath)]" in text
 
 
 @pytest.mark.parametrize(

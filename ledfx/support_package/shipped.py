@@ -4,18 +4,28 @@ LedFx's folders: its texts and names are theirs, and not for everybody."""
 import subprocess
 from functools import cache
 from importlib import metadata
-from importlib.machinery import SourceFileLoader, SourcelessFileLoader
-from importlib.util import find_spec
 from pathlib import Path
 
 from ledfx.utils import currently_frozen
 
+# Of the checkout, or where an app keeps its files.
+_ROOT = Path(__file__).parents[2]
 _PLACES_FOR_PLUGINS = ("ledfx.api.", "ledfx.devices.", "ledfx.effects.")
+# An app has no list of its files otherwise. Where Python loads a module from doesn't tell:
+# LedFx's own effects and devices are read from files too.
+LIST_IN_AN_APP = "ledfx_modules.txt"
 
 
 @cache
 def _shipped_files() -> frozenset[str]:
-    """What the package lists as its files, or git for a checkout. Empty if neither does."""
+    """What an app or the package lists as its files, or git for a checkout. Empty if
+    there is no list."""
+    if currently_frozen():
+        try:
+            text = (_ROOT / LIST_IN_AN_APP).read_text(encoding="utf-8")
+        except OSError:
+            return frozenset()
+        return frozenset(text.splitlines())
     try:
         listed = frozenset(str(file) for file in metadata.files("ledfx") or ())
     except metadata.PackageNotFoundError:
@@ -25,7 +35,7 @@ def _shipped_files() -> frozenset[str]:
     try:
         done = subprocess.run(
             ["git", "ls-files", "ledfx"],
-            cwd=Path(__file__).parents[2],
+            cwd=_ROOT,
             capture_output=True,
             text=True,
             timeout=5,
@@ -40,20 +50,9 @@ def _shipped_files() -> frozenset[str]:
 def is_shipped(module: str) -> bool:
     if module.partition(".")[0] != "ledfx":
         return False
-    if currently_frozen():
-        # The app has its modules in an archive. A module that Python reads from a file
-        # was added. (LedFx's own files are there as well, but nothing reads them.)
-        if module == "ledfx.__main__":
-            return True  # the program itself, which is no module of the archive
-        try:
-            spec = find_spec(module)
-        except (ImportError, ValueError):
-            return False
-        return spec is not None and not isinstance(
-            spec.loader, (SourceFileLoader, SourcelessFileLoader)
-        )
     files = _shipped_files()
     if not files:
         return not module.startswith((*_PLACES_FOR_PLUGINS, "ledfx.integrations."))
     path = module.replace(".", "/")
-    return f"{path}.py" in files or f"{path}/__init__.py" in files
+    # Or a folder, which can be without an __init__.py.
+    return f"{path}.py" in files or any(one.startswith(f"{path}/") for one in files)
