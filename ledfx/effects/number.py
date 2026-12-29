@@ -33,11 +33,12 @@ def largest_font_size(
     Return the largest font size, from `largest` down, at which `text` fits in `space`.
 
     Text grows almost evenly with its size, so one that is too large tells which sizes
-    can't fit either. Whole pixels make each character up to about one pixel wider or
-    narrower than that, and `spare` leaves room for it twice.
+    can't fit either. Hinting makes each character less than two pixels wider or narrower
+    than that, and the line less than three pixels taller or lower, at either size. The
+    spare pixels leave room for both.
     """
     width, height = space
-    spare = 2 * (len(text) + 1)
+    spare_width, spare_height = 2 * (len(text) + 1), 3
     size = largest
     while size >= SMALLEST_FONT:
         try:
@@ -51,8 +52,8 @@ def largest_font_size(
             return size
         size = min(
             size - 1,
-            int((width + spare) * size // max(text_width, 1)),
-            int((height + spare) * size // max(text_height, 1)),
+            int((width + spare_width) * size // max(text_width - spare_width, 1)),
+            int((height + spare_height) * size // max(text_height - spare_height, 1)),
         )
     return SMALLEST_FONT
 

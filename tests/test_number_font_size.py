@@ -54,6 +54,23 @@ def test_the_size_is_the_largest_that_fits(font: str, text: str) -> None:
             assert found == size_by_trying_all(path, text, largest, space), space
 
 
+@pytest.mark.parametrize("text", TEXTS)
+@pytest.mark.parametrize("font", FONT_MAPPINGS)
+def test_a_space_as_wide_as_the_text_is_filled(font: str, text: str) -> None:
+    path = FONT_MAPPINGS[font]
+    for size in range(5, 440, 29):
+        width, _ = text_size(path, text, size)
+        space = (int(width), 438)
+        found = number.largest_font_size(path, text, 438, space)
+        assert found == size_by_trying_all(path, text, 438, space), space
+
+
+def test_hinting_at_the_first_size_skips_no_size_that_fits() -> None:
+    """Technique is wide for its size at 438 and narrow at 412."""
+    path = FONT_MAPPINGS["Technique"]
+    assert number.largest_font_size(path, "88:88:88", 438, (2260, 438)) == 412
+
+
 @pytest.mark.parametrize("space", [(1, 4096), (256, 256), (60, 4096)])
 @pytest.mark.parametrize("font", FONT_MAPPINGS)
 def test_a_few_tries_are_enough(
