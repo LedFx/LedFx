@@ -133,6 +133,8 @@ class InForms:
     description. labels: what people call the values of a choice, by value.
     choice_help: a line about a value that needs one, by value. It stands under the
     label: under 80 characters, and without the label's words.
+    default: what a new config has (new_config), where v1 goes on saying what a config
+    that leaves the setting out has.
     advanced: show it on request only. hidden: don't show it.
     leads: the other settings only matter while this one is on.
     percent_of: for a share of a whole, or a strength from nothing to full. People see
@@ -142,6 +144,7 @@ class InForms:
     help: str | None = None
     labels: Mapping[str, str] | None = field(default=None, hash=False)
     choice_help: Mapping[str, str] | None = field(default=None, hash=False)
+    default: object = field(default=None, hash=False)
     advanced: bool = False
     hidden: bool = False
     leads: bool = False
@@ -159,6 +162,8 @@ class InForms:
             said[X_LABELS] = dict(self.labels)
         if self.choice_help is not None:
             said[X_CHOICE_HELP] = dict(self.choice_help)
+        if self.default is not None:
+            said["default"] = self.default
         if self.leads:
             said[X_LEADS] = True
         if self.percent_of is not None:

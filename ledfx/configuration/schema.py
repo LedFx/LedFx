@@ -158,7 +158,10 @@ def _with_v2_keywords(node: object) -> object:
         settings = own.get("properties")
         if isinstance(settings, dict):
             own["properties"] = {k: _in_words(k, v) for k, v in settings.items()}
-        return {**own, **_obj(node.get(X_V2))}
+        said = _obj(node.get(X_V2))
+        if "default" not in own:  # as in a PATCH, where a setting left out stays
+            said = {k: v for k, v in said.items() if k != "default"}
+        return {**own, **said}
     if isinstance(node, list):
         return [_with_v2_keywords(v) for v in node]
     return node
