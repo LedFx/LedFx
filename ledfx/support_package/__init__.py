@@ -42,9 +42,10 @@ from ledfx.utils import currently_frozen, runs_in_container
 
 _LOGGER = logging.getLogger(__name__)
 
-# Of MessageBoxW: OK, the sign for information, and above all other windows. Without the
-# last one it opens behind PowerShell, which doesn't wait for LedFx.
-_INFORMATION = 0x40 | 0x10000 | 0x40000
+# Of MessageBoxW: OK, the sign for information, and in front of other windows.
+_INFORMATION = 0x40 | 0x10000
+# Of AttachConsole: that of the program which started this one.
+_CONSOLE_OF_THE_PARENT = -1
 _MOST_BYTES_OF_A_CONFIG = 20_000_000
 _DISTRIBUTIONS = frozenset(
     [
@@ -357,7 +358,9 @@ def write_support_package(config_dir: str, folder: str) -> int:
 
 
 def _tell(text: str) -> None:
-    """On the console, or in a window: a released LedFx for Windows has no console."""
+    """On the console, or in a window. A released LedFx for Windows has no console of its
+    own: it writes into the PowerShell that it was typed into, as that doesn't wait, and
+    a window would open behind it. There is none for one started by an icon."""
     if sys.stdout is not None:
         # The path can have letters that a console of Windows doesn't.
         encoding = sys.stdout.encoding or "utf-8"
@@ -365,7 +368,11 @@ def _tell(text: str) -> None:
     elif sys.platform == "win32":
         import ctypes
 
-        ctypes.windll.user32.MessageBoxW(None, text, "LedFx", _INFORMATION)
+        if ctypes.windll.kernel32.AttachConsole(_CONSOLE_OF_THE_PARENT):
+            with open("CONOUT$", "w", encoding="utf-8") as console:
+                console.write(f"\n{text}\n")
+        else:
+            ctypes.windll.user32.MessageBoxW(None, text, "LedFx", _INFORMATION)
 
 
 def _write_new(folder: Path, package: SupportPackage) -> Path:

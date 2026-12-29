@@ -83,6 +83,20 @@ def check_license() -> None:
         raise RuntimeError(f"This LedFx has no LICENSE.txt in {folder}")
 
 
+def check_support_package() -> None:
+    """Raise when an app doesn't know its own modules: the log in a support package
+    would only have [...] then."""
+    from ledfx.support_package.shipped import is_shipped  # it imports most of LedFx
+
+    if not currently_frozen():
+        return  # somebody can work on an effect of their own
+    foreign = [
+        name for name in ("ledfx.core", *_plugin_modules()) if not is_shipped(name)
+    ]
+    if foreign:
+        raise RuntimeError(f"This LedFx takes its own modules for others: {foreign}")
+
+
 async def check_windows_media() -> None:
     """Ask Windows for its media players, as Now Playing does. winrt's compiled
     code imports winrt.windows.foundation only then. Raises TimeoutError when

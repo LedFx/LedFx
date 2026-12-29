@@ -5,6 +5,7 @@ import importlib
 import logging
 import sys
 from collections.abc import Callable
+from importlib.machinery import SourceFileLoader
 from pathlib import Path
 from types import ModuleType, SimpleNamespace
 from unittest.mock import Mock
@@ -14,6 +15,7 @@ import pytest
 from ledfx import core, smoke_test
 from ledfx.core import LedFxCore
 from ledfx.log_queue import LogQueue
+from ledfx.support_package import shipped
 
 FailImport = Callable[[str, Exception], None]
 
@@ -121,7 +123,33 @@ async def test_windows_that_never_answers_ends_the_check(
     assert isinstance(check.exception(), TimeoutError)
 
 
-@pytest.mark.parametrize("name", ["check_modules", "check_license"])
+@pytest.mark.parametrize("file_loader", [False, True])
+def test_an_app_knows_its_own_modules(
+    monkeypatch: pytest.MonkeyPatch, file_loader: bool
+) -> None:
+    """In an app they come from its archive. One from a file was added by somebody."""
+    loader = SourceFileLoader("a", "a.py") if file_loader else object()
+    monkeypatch.setattr(smoke_test, "currently_frozen", lambda: True)
+    monkeypatch.setattr(shipped, "currently_frozen", lambda: True)
+    monkeypatch.setattr(
+        shipped, "find_spec", Mock(return_value=SimpleNamespace(loader=loader))
+    )
+    shipped.is_shipped.cache_clear()
+    try:
+        if file_loader:
+            with pytest.raises(RuntimeError, match=r"ledfx\.core"):
+                smoke_test.check_support_package()
+        else:
+            smoke_test.check_support_package()
+        assert shipped.is_shipped("ledfx.__main__")
+        assert not shipped.is_shipped("annas_module")
+    finally:
+        shipped.is_shipped.cache_clear()
+
+
+@pytest.mark.parametrize(
+    "name", ["check_modules", "check_license", "check_support_package"]
+)
 def test_the_smoke_test_of_an_incomplete_ledfx_ends_with_1(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, name: str
 ) -> None:
