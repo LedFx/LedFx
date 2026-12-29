@@ -1,5 +1,5 @@
 import { toast } from 'svelte-sonner';
-import type { SwitchedOff, Virtual, VirtualId } from './api/types';
+import { GAP, type SwitchedOff, type Virtual, type VirtualId } from './api/types';
 import { m } from './paraglide/messages.js';
 import { attempt } from './state/attempt';
 import type { LedFx } from './state/ledfx.svelte';
@@ -9,6 +9,28 @@ import { inWords } from './text';
 export function tookOver(light: Virtual, lights: readonly Virtual[]): Virtual | undefined {
 	const by = light.off_because?.by_virtual_id;
 	return light.active ? undefined : lights.find(({ id, active }) => id === by && active);
+}
+
+/** Whether only one of two lights can be on: they share LEDs, or one is a device's own and the other is on it too. */
+const exclude = (one: Virtual, other: Virtual): boolean =>
+	one.segments.some((a) =>
+		other.segments.some(
+			(b) =>
+				a.device_id !== GAP &&
+				a.device_id === b.device_id &&
+				((a.start <= b.end && b.start <= a.end) ||
+					[one.device_id, other.device_id].includes(a.device_id))
+		)
+	);
+
+/**
+ * Whether a light is off now, and on in a scene that is made of what these lights do. It keeps its
+ * effect while it is off, and the scene starts that. Of two that exclude each other, the later one stays on.
+ */
+export function comesOn(light: Virtual, inScene: readonly Virtual[]): boolean {
+	const at = inScene.indexOf(light);
+	const later = inScene.slice(at + 1).filter(({ effect }) => effect);
+	return at >= 0 && !light.active && !!light.effect && !later.some((each) => exclude(light, each));
 }
 
 export const whyOff = (reason: SwitchedOff['reason'], name: string) =>
