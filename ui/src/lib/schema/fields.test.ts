@@ -60,6 +60,11 @@ describe('kinds', () => {
 			{ kind: 'text', suggestions: ['a', 'b'] }
 		],
 		[
+			'several examples with labels, beside which other values work too',
+			{ type: 'string', examples: ['a', 'b'], 'x-ledfx-labels': { a: 'First', b: 'Second' } },
+			{ kind: 'choice', options: ['a', 'b'], labels: { a: 'First' }, takesOthers: true }
+		],
+		[
 			'a reference',
 			{ type: 'string', 'x-ledfx-enum-source': 'virtuals' },
 			{ kind: 'reference', source: 'virtuals' }

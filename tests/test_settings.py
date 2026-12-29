@@ -275,6 +275,25 @@ async def test_a_fresh_export_can_be_imported(core: MagicMock) -> None:
     await core.settings.import_config(file, take_access_settings=False)
 
 
+@pytest.mark.parametrize(
+    ("file", "method"), [(FRESH_2_0_58, "beatnn"), ({"schema_version": 19}, "default")]
+)
+async def test_an_import_from_before_beatnn_is_an_update(
+    core: MagicMock, file: dict[str, object], method: str
+) -> None:
+    audio = {"audio_device": 1, "tempo_method": "default"}
+    await core.settings.import_config(
+        {**file, "audio": audio}, take_access_settings=False
+    )
+    assert core.config.audio.tempo_method == method
+
+
+async def test_a_reset_brings_beatnn_back(core: MagicMock) -> None:
+    core.settings.update({"audio": {"tempo_method": "default"}})
+    await core.settings.reset()
+    assert core.config.audio.tempo_method == "beatnn"
+
+
 OTHER_FILES: dict[str, dict[str, object]] = {
     "nothing": {},
     "one unknown name": {"zz": 1},

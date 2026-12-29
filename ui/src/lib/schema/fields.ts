@@ -36,6 +36,8 @@ export type Field = FieldBase &
 				labels: Record<string, string>;
 				/** What some of the options mean. */
 				optionHelp: Record<string, string>;
+				/** LedFx may have another value, and takes it. */
+				takesOthers?: boolean;
 		  }
 		| { kind: 'reference'; source: string }
 		/** Several of a source, at most max. types: only those of these types fit. */
@@ -194,6 +196,10 @@ function shapeOf(property: Json, ownSource: unknown): Shape {
 		case 'string':
 			if (isDrawn(property.format)) {
 				return { kind: property.format };
+			}
+			if (property['x-ledfx-labels']) {
+				const options = asList(property.examples).map(String);
+				return { kind: 'choice', options, takesOthers: true, ...wordsOf(property) };
 			}
 			return textShape(asList(property.examples).map(String));
 		case 'array':

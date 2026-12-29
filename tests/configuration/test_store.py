@@ -63,6 +63,15 @@ def test_without_a_readable_config_ledfx_runs_as_a_new_installation(
     assert ConfigStore.load(str(tmp_path)).data.flush_on_deactivate is True
 
 
+def test_a_new_installation_finds_beats_with_beatnn(tmp_path: Path) -> None:
+    assert ConfigStore.load(str(tmp_path)).data.audio.tempo_method == "beatnn"
+    # And after a restart.
+    assert ConfigStore.load(str(tmp_path)).data.audio.tempo_method == "beatnn"
+    # And when config.json can't be read.
+    _write(tmp_path, "{not json")
+    assert ConfigStore.load(str(tmp_path)).data.audio.tempo_method == "beatnn"
+
+
 def test_saved_file_keeps_legacy_version_marker_for_downgrades(tmp_path: Path) -> None:
     # Pre-overhaul builds must see configuration_version 2.3.6.
     _write(tmp_path, {"schema_version": CURRENT_SCHEMA_VERSION, "port": 1})

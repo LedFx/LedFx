@@ -821,14 +821,22 @@
             "type": "integer"
           },
           "tempo_method": {
-            "default": "default",
-            "description": "Try the other one if the lights miss the beat. beatnn has the help of a small neural network: better on most music, but worse on some songs.",
+            "default": "beatnn",
+            "description": "Try the other one if the lights miss the beat.",
             "examples": [
               "default",
               "beatnn"
             ],
             "title": "How to find the beat",
-            "type": "string"
+            "type": "string",
+            "x-ledfx-choice-help": {
+              "beatnn": "Better for most music.",
+              "default": "Better for some songs."
+            },
+            "x-ledfx-labels": {
+              "beatnn": "With a small neural network (beatnn)",
+              "default": "As in LedFx 2"
+            }
           },
           "tempo_range": {
             "default": "auto",
@@ -1000,8 +1008,8 @@
             "type": "integer"
           },
           "tempo_method": {
-            "default": "default",
-            "description": "Try the other one if the lights miss the beat. beatnn has the help of a small neural network: better on most music, but worse on some songs.",
+            "default": "beatnn",
+            "description": "Try the other one if the lights miss the beat.",
             "examples": [
               "default",
               "beatnn"
@@ -1009,7 +1017,15 @@
             "maxLength": 64,
             "minLength": 1,
             "title": "How to find the beat",
-            "type": "string"
+            "type": "string",
+            "x-ledfx-choice-help": {
+              "beatnn": "Better for most music.",
+              "default": "Better for some songs."
+            },
+            "x-ledfx-labels": {
+              "beatnn": "With a small neural network (beatnn)",
+              "default": "As in LedFx 2"
+            }
           },
           "tempo_range": {
             "default": "auto",
@@ -1175,7 +1191,7 @@
             "type": "integer"
           },
           "tempo_method": {
-            "description": "Try the other one if the lights miss the beat. beatnn has the help of a small neural network: better on most music, but worse on some songs.",
+            "description": "Try the other one if the lights miss the beat.",
             "examples": [
               "default",
               "beatnn"
@@ -1183,7 +1199,15 @@
             "maxLength": 64,
             "minLength": 1,
             "title": "How to find the beat",
-            "type": "string"
+            "type": "string",
+            "x-ledfx-choice-help": {
+              "beatnn": "Better for most music.",
+              "default": "Better for some songs."
+            },
+            "x-ledfx-labels": {
+              "beatnn": "With a small neural network (beatnn)",
+              "default": "As in LedFx 2"
+            }
           },
           "tempo_range": {
             "description": "So that the beat is found at the right speed, not at double or half of it.",

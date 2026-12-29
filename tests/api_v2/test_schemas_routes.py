@@ -75,6 +75,7 @@ from ledfx.configuration.schema import (
     export_schema,
     registered,
 )
+from ledfx.configuration.store import new_config
 from ledfx.devices import Device
 from ledfx.effects import FLASHING_NOTE, Effect
 from ledfx.effects.audio import AudioReactiveEffect
@@ -218,6 +219,7 @@ def _as_v2_says(v1_schema: object, model: type[BaseModel]) -> dict[str, object]:
         said: dict[str, object] = {
             "title": shown.title,
             "description": shown.help,
+            "default": shown.default,
             X_LABELS: shown.labels,
             X_CHOICE_HELP: shown.choice_help,
             X_LEADS: shown.leads or None,
@@ -656,10 +658,11 @@ def _check_choice_help(setting: dict[str, object]) -> None:
 
 
 def _choices(setting: dict[str, object]) -> set[object]:
-    """The values of a choice, or the types of a union."""
+    """The values of a choice, or the types of a union. Of a text that LedFx offers
+    some values for, those."""
     if "discriminator" in setting:
         return set(as_dict(as_dict(setting["discriminator"])["mapping"]))
-    return set(as_list(setting["enum"]))
+    return set(as_list(setting.get("enum", setting.get("examples"))))
 
 
 # Their values are names already: of colors in an order, of fonts, of algorithms that
@@ -1465,6 +1468,38 @@ def test_the_spec_says_that_kind_is_always_sent(kind: str) -> None:
     components = as_dict(as_dict(build_standalone_spec()["components"])["schemas"])
     schema = as_dict(components[f"{kind.title().replace('_', '')}Schema"])
     assert "kind" in as_list(schema["required"])
+
+
+async def test_a_form_goes_back_to_the_beat_method_of_a_new_config(
+    v2_client: Client,
+) -> None:
+    """v1 is frozen, and says what a config that leaves it out has."""
+    new = new_config().audio.tempo_method
+    audio = as_dict(as_dict(await _get_one(v2_client, "config/audio"))["schema"])
+    core = as_dict(as_dict(await _get_one(v2_client, "config/core"))["schema"])
+    v1 = as_dict(as_dict(build_schemas()["audio"])["schema"])
+
+    method = as_dict(as_dict(audio["properties"])["tempo_method"])
+    assert method["default"] == new == "beatnn"
+    # "default" is aubio's name for it, and says nothing to people.
+    assert "default" in as_dict(method[X_LABELS])
+    in_core = as_dict(as_dict(core["properties"])["audio"])
+    assert as_dict(in_core["default"])["tempo_method"] == new
+    old = as_dict(as_dict(v1["properties"])["tempo_method"])
+    assert old["default"] == "default"
+
+
+def test_a_patch_names_no_default() -> None:
+    """A setting that it leaves out stays as it is."""
+    openapi = Path(__file__).parents[2] / "openapi" / "ledfx-v2.json"
+    spec = as_dict(json.loads(openapi.read_text(encoding="utf-8")))
+    parts = as_dict(as_dict(spec["components"])["schemas"])
+    audio = as_dict(as_dict(parts["AudioSettingsUpdatePartial"])["properties"])
+    method = as_dict(audio["tempo_method"])
+    assert "default" not in method
+    # But it still says what the value "default" is.
+    assert "default" in as_dict(method[X_LABELS])
+    assert "default" in as_dict(method[X_CHOICE_HELP])
 
 
 async def test_settings_that_people_did_not_get_say_what_they_do(

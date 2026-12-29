@@ -18,6 +18,16 @@ test('something else can stand around a setting, or in its place', () => {
 	expect(screen.queryByRole('slider')).toBeNull();
 });
 
+test('a choice that takes other values too shows the one it has', () => {
+	const words = { title: 'Method', 'x-ledfx-labels': { a: 'First' } };
+	const method = { type: 'string', examples: ['a', 'b'], ...words };
+	const fields = parseFields({ properties: { method } });
+	const { rerender } = render(SchemaForm, { fields, values: { method: 'a' }, onchange: () => {} });
+	expect(screen.getByRole('combobox', { name: 'Method' })).toHaveTextContent('First');
+	rerender({ fields, values: { method: 'hfc' }, onchange: () => {} });
+	expect(screen.getByRole('combobox', { name: 'Method' })).toHaveTextContent('hfc');
+});
+
 const SLIDERS = schemas
 	.map(({ kind, type, schema }) => {
 		const fields = parseFields(schema).filter((field) => field.kind === 'slider');
