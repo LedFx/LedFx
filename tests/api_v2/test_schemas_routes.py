@@ -288,11 +288,58 @@ def _with_what_is_not_told_required(type_id: str, schema: dict[str, object]) -> 
     return {**schema, "properties": settings, "required": required}
 
 
+def _number_in(setting: object) -> dict[str, object]:
+    """The part of a setting's schema that has its limits, if it is a number."""
+    branches = as_list(as_dict(setting).get("anyOf")) or [setting]
+    return next(b for b in map(as_dict, branches) if b.get("type") != "null")
+
+
+def _limits_of(setting: object) -> dict[str, object]:
+    number = _number_in(setting)
+    return {key: number[key] for key in ("minimum", "maximum") if key in number}
+
+
+def _limits_of_a_request(kind: str, type_id: str) -> dict[str, dict[str, object]]:
+    """What v2 checks each number with as it saves, by setting."""
+    request = _request_for({"kind": kind, "type": type_id})
+    checked = as_dict(export_schema(request, api="v2")["properties"])
+    return {name: _limits_of(setting) for name, setting in checked.items()}
+
+
+async def test_a_form_has_the_limits_that_saving_checks(v2_client: Client) -> None:
+    """Or people only hear of one when they save."""
+    forms: dict[object, dict[str, dict[str, object]]] = {}
+    for kind in ("device", "integration"):
+        for item in await _get(v2_client, f"{SCHEMAS}/{kind}"):
+            type_id = str(item["type"])
+            settings = as_dict(as_dict(item["schema"])["properties"])
+            checked = _limits_of_a_request(kind, type_id)
+            shown = {name: _limits_of(setting) for name, setting in settings.items()}
+            assert shown == {name: checked[name] for name in shown}, type_id
+            forms[type_id] = shown
+    assert set(forms) == {*registered(Device), *registered(Integration)}
+    assert forms["e131"]["universe_size"] == {"minimum": 1, "maximum": 512}
+    # It can be null, and only LedFx sets it.
+    assert forms["lifx"]["matrix_width"] == {"minimum": 1, "maximum": 4096}
+
+
+def _with_the_limits_of_v2(
+    kind: str, type_id: str, schema: dict[str, object]
+) -> dict[str, object]:
+    """v1's schema, with the limits that v2 adds to numbers."""
+    schema = as_dict(json.loads(json.dumps(schema)))
+    limits = _limits_of_a_request(kind, type_id)
+    for name, setting in as_dict(schema["properties"]).items():
+        if name in limits:  # but for what a hub has
+            _number_in(setting).update(limits[name])
+    return schema
+
+
 async def test_every_schema_says_what_v1_says(v2_client: Client) -> None:
-    """But for MQTT's topic (test_mqtt_needs_a_topic), the Blender, which has settings in
-    place of parts there, and what v1 has no schemas for: parts, hubs, audio servers and
-    now playing. A keyword that SchemaNode doesn't have is a
-    500 here: add it."""
+    """But for the limits of numbers (test_a_form_has_the_limits_that_saving_checks),
+    MQTT's topic (test_mqtt_needs_a_topic), the Blender, which has settings in place of
+    parts there, and what v1 has no schemas for: parts, hubs, audio servers and now
+    playing. A keyword that SchemaNode doesn't have is a 500 here: add it."""
     v1 = build_schemas()
     listed = [
         item
@@ -317,6 +364,8 @@ async def test_every_schema_says_what_v1_says(v2_client: Client) -> None:
     expected["integration", "mqtt"] = {**mqtt, "required": ["topic"]}
     for item, (key, schema) in zip(listed, expected.items(), strict=True):
         sent = as_dict(item["schema"])
+        if key[0] in ("device", "integration"):
+            schema = _with_the_limits_of_v2(*key, as_dict(schema))
         if key[0] == "device" or key == ("integration", "music_assistant"):
             schema = _with_the_address_required(key[1], as_dict(schema))
         if key[0] == "device":

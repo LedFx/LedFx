@@ -13010,7 +13010,9 @@
           "title": "Shift along the device",
           "description": "By how many LEDs the picture moves along the device. Below 0 it moves the other way.",
           "type": "integer",
-          "default": 0
+          "default": 0,
+          "minimum": -1000000,
+          "maximum": 1000000
         },
         "refresh_rate": {
           "title": "Frames per second",
@@ -13028,6 +13030,8 @@
             60,
             120
           ],
+          "minimum": 1,
+          "maximum": 1000,
           "x-ledfx-choice-help": {
             "120": "For effects that move by themselves. LedFx hears the music 60 times a second."
           }
@@ -13044,13 +13048,15 @@
           "description": "How many bits per second LedFx sends. The device has to be set to the same number.",
           "type": "integer",
           "default": 500000,
-          "minimum": 115200
+          "minimum": 115200,
+          "maximum": 10000000
         },
         "pixel_count": {
           "title": "Number of LEDs",
           "description": "How many LEDs the device has. With too low a number, the last ones stay dark.",
           "type": "integer",
-          "minimum": 1
+          "minimum": 1,
+          "maximum": 1000000
         },
         "color_order": {
           "title": "Color order",
@@ -13112,7 +13118,9 @@
           "title": "Shift along the device",
           "description": "By how many LEDs the picture moves along the device. Below 0 it moves the other way.",
           "type": "integer",
-          "default": 0
+          "default": 0,
+          "minimum": -1000000,
+          "maximum": 1000000
         },
         "refresh_rate": {
           "title": "Frames per second",
@@ -13130,6 +13138,8 @@
             60,
             120
           ],
+          "minimum": 1,
+          "maximum": 1000,
           "x-ledfx-choice-help": {
             "120": "For effects that move by themselves. LedFx hears the music 60 times a second."
           }
@@ -13144,14 +13154,16 @@
           "title": "Number of LEDs",
           "description": "How many LEDs the device has. With too low a number, the last ones stay dark.",
           "type": "integer",
-          "minimum": 1
+          "minimum": 1,
+          "maximum": 1000000
         },
         "universe": {
           "title": "Universe",
           "description": "The first universe that the device listens to.",
           "type": "integer",
           "default": 0,
-          "minimum": 0
+          "minimum": 0,
+          "maximum": 63999
         },
         "packet_size": {
           "title": "Channels in a universe",
@@ -13178,7 +13190,8 @@
           "description": "If several devices share these LEDs: how many each one has. The channels before and after the LEDs are sent for each. 0: one device has them all.",
           "type": "integer",
           "default": 0,
-          "minimum": 0
+          "minimum": 0,
+          "maximum": 1000000
         },
         "dmx_start_address": {
           "title": "First channel",
@@ -13230,7 +13243,9 @@
           "title": "Port",
           "description": "Where the device listens. It is 6454 unless you changed it there.",
           "type": "integer",
-          "default": 6454
+          "default": 6454,
+          "minimum": 1,
+          "maximum": 65535
         }
       },
       "required": [
@@ -13286,7 +13301,9 @@
           "title": "Shift along the device",
           "description": "By how many LEDs the picture moves along the device. Below 0 it moves the other way.",
           "type": "integer",
-          "default": 0
+          "default": 0,
+          "minimum": -1000000,
+          "maximum": 1000000
         },
         "refresh_rate": {
           "title": "Frames per second",
@@ -13304,6 +13321,8 @@
             60,
             120
           ],
+          "minimum": 1,
+          "maximum": 1000,
           "x-ledfx-choice-help": {
             "120": "For effects that move by themselves. LedFx hears the music 60 times a second."
           }
@@ -13318,7 +13337,8 @@
           "title": "Number of LEDs",
           "description": "How many LEDs the device has. With too low a number, the last ones stay dark.",
           "type": "integer",
-          "minimum": 1
+          "minimum": 1,
+          "maximum": 1000000
         },
         "port": {
           "title": "Port",
@@ -13385,7 +13405,9 @@
           "title": "Shift along the device",
           "description": "By how many LEDs the picture moves along the device. Below 0 it moves the other way.",
           "type": "integer",
-          "default": 0
+          "default": 0,
+          "minimum": -1000000,
+          "maximum": 1000000
         },
         "refresh_rate": {
           "title": "Frames per second",
@@ -13403,6 +13425,8 @@
             60,
             120
           ],
+          "minimum": 1,
+          "maximum": 1000,
           "x-ledfx-choice-help": {
             "120": "For effects that move by themselves. LedFx hears the music 60 times a second."
           }
@@ -13411,7 +13435,8 @@
           "title": "Number of LEDs",
           "description": "How many LEDs the device has. With too low a number, the last ones stay dark.",
           "type": "integer",
-          "minimum": 1
+          "minimum": 1,
+          "maximum": 1000000
         }
       },
       "required": [
@@ -13459,7 +13484,9 @@
           "title": "Shift along the device",
           "description": "By how many LEDs the picture moves along the device. Below 0 it moves the other way.",
           "type": "integer",
-          "default": 0
+          "default": 0,
+          "minimum": -1000000,
+          "maximum": 1000000
         },
         "refresh_rate": {
           "title": "Frames per second",
@@ -13477,6 +13504,8 @@
             60,
             120
           ],
+          "minimum": 1,
+          "maximum": 1000,
           "x-ledfx-choice-help": {
             "120": "For effects that move by themselves. LedFx hears the music 60 times a second."
           }
@@ -13512,28 +13541,32 @@
           "title": "Number of LEDs",
           "description": "How many LEDs the device has. With too low a number, the last ones stay dark.",
           "type": "integer",
-          "minimum": 1
+          "minimum": 1,
+          "maximum": 1000000
         },
         "universe": {
           "title": "Universe",
           "description": "The first universe that the device listens to.",
           "type": "integer",
           "default": 1,
-          "minimum": 1
+          "minimum": 1,
+          "maximum": 63999
         },
         "universe_size": {
           "title": "Channels in a universe",
           "description": "How many channels of each universe the device uses. 510 is enough for 170 LEDs.",
           "type": "integer",
           "default": 510,
-          "minimum": 1
+          "minimum": 1,
+          "maximum": 512
         },
         "channel_offset": {
           "title": "Channels to skip",
           "description": "How many channels of the first universe come before the LEDs.",
           "type": "integer",
           "default": 0,
-          "minimum": 0
+          "minimum": 0,
+          "maximum": 3000000
         },
         "packet_priority": {
           "title": "Priority",
@@ -13610,7 +13643,9 @@
           "title": "Shift along the device",
           "description": "By how many LEDs the picture moves along the device. Below 0 it moves the other way.",
           "type": "integer",
-          "default": 0
+          "default": 0,
+          "minimum": -1000000,
+          "maximum": 1000000
         },
         "ip_address": {
           "title": "Address",
@@ -13641,6 +13676,8 @@
             60,
             120
           ],
+          "minimum": 1,
+          "maximum": 1000,
           "x-ledfx-choice-help": {
             "120": "For effects that move by themselves. LedFx hears the music 60 times a second."
           }
@@ -13706,7 +13743,9 @@
           "title": "Shift along the device",
           "description": "By how many LEDs the picture moves along the device. Below 0 it moves the other way.",
           "type": "integer",
-          "default": 0
+          "default": 0,
+          "minimum": -1000000,
+          "maximum": 1000000
         },
         "refresh_rate": {
           "title": "Frames per second",
@@ -13724,6 +13763,8 @@
             60,
             120
           ],
+          "minimum": 1,
+          "maximum": 1000,
           "x-ledfx-choice-help": {
             "120": "For effects that move by themselves. LedFx hears the music 60 times a second."
           }
@@ -13737,7 +13778,9 @@
           "title": "Port",
           "description": "Where the bridge takes the colors. It is always 2100 on a Hue bridge.",
           "type": "integer",
-          "default": 2100
+          "default": 2100,
+          "minimum": 1,
+          "maximum": 65535
         },
         "pixel_order": {
           "title": "Order of the lamps",
@@ -13792,7 +13835,9 @@
           "title": "Shift along the device",
           "description": "By how many LEDs the picture moves along the device. Below 0 it moves the other way.",
           "type": "integer",
-          "default": 0
+          "default": 0,
+          "minimum": -1000000,
+          "maximum": 1000000
         },
         "refresh_rate": {
           "title": "Frames per second",
@@ -13810,6 +13855,8 @@
             60,
             120
           ],
+          "minimum": 1,
+          "maximum": 1000,
           "x-ledfx-choice-help": {
             "120": "For effects that move by themselves. LedFx hears the music 60 times a second."
           }
@@ -13819,14 +13866,16 @@
           "description": "How many pads and buttons light up.",
           "type": "integer",
           "default": 81,
-          "minimum": 1
+          "minimum": 1,
+          "maximum": 1000000
         },
         "rows": {
           "title": "Rows",
           "description": "How many rows of pads it has.",
           "type": "integer",
           "default": 9,
-          "minimum": 1
+          "minimum": 1,
+          "maximum": 4096
         },
         "icon_name": {
           "title": "Icon",
@@ -13899,7 +13948,9 @@
           "title": "Shift along the device",
           "description": "By how many LEDs the picture moves along the device. Below 0 it moves the other way.",
           "type": "integer",
-          "default": 0
+          "default": 0,
+          "minimum": -1000000,
+          "maximum": 1000000
         },
         "ip_address": {
           "title": "Address",
@@ -13912,7 +13963,8 @@
           "description": "LedFx asks the light for it when it connects.",
           "type": "integer",
           "default": 1,
-          "minimum": 1
+          "minimum": 1,
+          "maximum": 1000000
         },
         "refresh_rate": {
           "title": "Frames per second",
@@ -13930,6 +13982,8 @@
             60,
             120
           ],
+          "minimum": 1,
+          "maximum": 1000,
           "x-ledfx-choice-help": {
             "120": "For effects that move by themselves. LedFx hears the music 60 times a second."
           }
@@ -13983,7 +14037,9 @@
           "readOnly": true,
           "anyOf": [
             {
-              "type": "integer"
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 4096
             },
             {
               "type": "null"
@@ -13997,7 +14053,9 @@
           "readOnly": true,
           "anyOf": [
             {
-              "type": "integer"
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 4096
             },
             {
               "type": "null"
@@ -14048,7 +14106,9 @@
           "title": "Shift along the device",
           "description": "By how many LEDs the picture moves along the device. Below 0 it moves the other way.",
           "type": "integer",
-          "default": 0
+          "default": 0,
+          "minimum": -1000000,
+          "maximum": 1000000
         },
         "refresh_rate": {
           "title": "Frames per second",
@@ -14066,6 +14126,8 @@
             60,
             120
           ],
+          "minimum": 1,
+          "maximum": 1000,
           "x-ledfx-choice-help": {
             "120": "For effects that move by themselves. LedFx hears the music 60 times a second."
           }
@@ -14080,13 +14142,17 @@
           "title": "Port",
           "description": "Where the panels listen. For a Nanoleaf it is 16021.",
           "type": "integer",
-          "default": 16021
+          "default": 16021,
+          "minimum": 1,
+          "maximum": 65535
         },
         "udp_port": {
           "title": "Port for colors",
           "description": "Where the panels take colors over UDP. It is 60222 on nearly all of them.",
           "type": "integer",
-          "default": 60222
+          "default": 60222,
+          "minimum": 1,
+          "maximum": 65535
         },
         "auth_token": {
           "title": "Access token",
@@ -14164,7 +14230,9 @@
           "title": "Shift along the device",
           "description": "By how many LEDs the picture moves along the device. Below 0 it moves the other way.",
           "type": "integer",
-          "default": 0
+          "default": 0,
+          "minimum": -1000000,
+          "maximum": 1000000
         },
         "refresh_rate": {
           "title": "Frames per second",
@@ -14182,6 +14250,8 @@
             60,
             120
           ],
+          "minimum": 1,
+          "maximum": 1000,
           "x-ledfx-choice-help": {
             "120": "For effects that move by themselves. LedFx hears the music 60 times a second."
           }
@@ -14196,7 +14266,8 @@
           "title": "Number of LEDs",
           "description": "How many LEDs the device has. With too low a number, the last ones stay dark.",
           "type": "integer",
-          "minimum": 1
+          "minimum": 1,
+          "maximum": 1000000
         },
         "sync_mode": {
           "title": "How LedFx sends",
@@ -14272,7 +14343,9 @@
           "title": "Shift along the device",
           "description": "By how many LEDs the picture moves along the device. Below 0 it moves the other way.",
           "type": "integer",
-          "default": 0
+          "default": 0,
+          "minimum": -1000000,
+          "maximum": 1000000
         },
         "refresh_rate": {
           "title": "Frames per second",
@@ -14290,6 +14363,8 @@
             60,
             120
           ],
+          "minimum": 1,
+          "maximum": 1000,
           "x-ledfx-choice-help": {
             "120": "For effects that move by themselves. LedFx hears the music 60 times a second."
           }
@@ -14304,14 +14379,16 @@
           "description": "Which of the OpenRGB server's devices this is. The first is 0.",
           "type": "integer",
           "default": 0,
-          "minimum": 0
+          "minimum": 0,
+          "maximum": 65535
         },
         "pixel_count": {
           "title": "Number of LEDs",
           "description": "LedFx asks OpenRGB for it when you add the device. If it changes in OpenRGB later, change it here, too.",
           "type": "integer",
           "default": 1,
-          "minimum": 1
+          "minimum": 1,
+          "maximum": 1000000
         },
         "create_segments": {
           "title": "Also make a light for each zone",
@@ -14364,7 +14441,9 @@
           "title": "Shift along the device",
           "description": "By how many LEDs the picture moves along the device. Below 0 it moves the other way.",
           "type": "integer",
-          "default": 0
+          "default": 0,
+          "minimum": -1000000,
+          "maximum": 1000000
         },
         "refresh_rate": {
           "title": "Frames per second",
@@ -14382,6 +14461,8 @@
             60,
             120
           ],
+          "minimum": 1,
+          "maximum": 1000,
           "x-ledfx-choice-help": {
             "120": "For effects that move by themselves. LedFx hears the music 60 times a second."
           }
@@ -14405,7 +14486,8 @@
           "description": "For how many LEDs or lamps LedFx sends colors.",
           "type": "integer",
           "default": 1,
-          "minimum": 1
+          "minimum": 1,
+          "maximum": 1000000
         },
         "send_type": {
           "title": "Send type",
@@ -14436,7 +14518,8 @@
           "description": "The number that {address} in the path starts with. It goes up by one with each message.",
           "type": "integer",
           "default": 0,
-          "minimum": 0
+          "minimum": 0,
+          "maximum": 1000000
         },
         "path": {
           "title": "Path",
@@ -14488,7 +14571,9 @@
           "title": "Shift along the device",
           "description": "By how many LEDs the picture moves along the device. Below 0 it moves the other way.",
           "type": "integer",
-          "default": 0
+          "default": 0,
+          "minimum": -1000000,
+          "maximum": 1000000
         },
         "refresh_rate": {
           "title": "Frames per second",
@@ -14506,6 +14591,8 @@
             60,
             120
           ],
+          "minimum": 1,
+          "maximum": 1000,
           "x-ledfx-choice-help": {
             "120": "For effects that move by themselves. LedFx hears the music 60 times a second."
           }
@@ -14514,7 +14601,8 @@
           "title": "Number of LEDs",
           "description": "How many LEDs the device has. With too low a number, the last ones stay dark.",
           "type": "integer",
-          "minimum": 1
+          "minimum": 1,
+          "maximum": 1000000
         },
         "gpio_pin": {
           "title": "GPIO pin",
@@ -14607,7 +14695,9 @@
           "title": "Shift along the device",
           "description": "By how many LEDs the picture moves along the device. Below 0 it moves the other way.",
           "type": "integer",
-          "default": 0
+          "default": 0,
+          "minimum": -1000000,
+          "maximum": 1000000
         },
         "refresh_rate": {
           "title": "Frames per second",
@@ -14625,6 +14715,8 @@
             60,
             120
           ],
+          "minimum": 1,
+          "maximum": 1000,
           "x-ledfx-choice-help": {
             "120": "For effects that move by themselves. LedFx hears the music 60 times a second."
           }
@@ -14633,7 +14725,8 @@
           "title": "Number of LEDs",
           "description": "How many LEDs the device has. With too low a number, the last ones stay dark.",
           "type": "integer",
-          "minimum": 1
+          "minimum": 1,
+          "maximum": 1000000
         },
         "spi_bus": {
           "title": "SPI bus",
@@ -14723,7 +14816,9 @@
           "title": "Shift along the device",
           "description": "By how many LEDs the picture moves along the device. Below 0 it moves the other way.",
           "type": "integer",
-          "default": 0
+          "default": 0,
+          "minimum": -1000000,
+          "maximum": 1000000
         },
         "refresh_rate": {
           "title": "Frames per second",
@@ -14741,6 +14836,8 @@
             60,
             120
           ],
+          "minimum": 1,
+          "maximum": 1000,
           "x-ledfx-choice-help": {
             "120": "For effects that move by themselves. LedFx hears the music 60 times a second."
           }
@@ -14829,7 +14926,9 @@
           "title": "Shift along the device",
           "description": "By how many LEDs the picture moves along the device. Below 0 it moves the other way.",
           "type": "integer",
-          "default": 0
+          "default": 0,
+          "minimum": -1000000,
+          "maximum": 1000000
         },
         "refresh_rate": {
           "title": "Frames per second",
@@ -14847,6 +14946,8 @@
             60,
             120
           ],
+          "minimum": 1,
+          "maximum": 1000,
           "x-ledfx-choice-help": {
             "120": "For effects that move by themselves. LedFx hears the music 60 times a second."
           }
@@ -14862,7 +14963,8 @@
           "description": "How many Twinkly Squares hang together, each with 8 by 8 LEDs.",
           "type": "integer",
           "default": 1,
-          "minimum": 1
+          "minimum": 1,
+          "maximum": 4096
         }
       },
       "required": [
@@ -14908,7 +15010,9 @@
           "title": "Shift along the device",
           "description": "By how many LEDs the picture moves along the device. Below 0 it moves the other way.",
           "type": "integer",
-          "default": 0
+          "default": 0,
+          "minimum": -1000000,
+          "maximum": 1000000
         },
         "refresh_rate": {
           "title": "Frames per second",
@@ -14926,6 +15030,8 @@
             60,
             120
           ],
+          "minimum": 1,
+          "maximum": 1000,
           "x-ledfx-choice-help": {
             "120": "For effects that move by themselves. LedFx hears the music 60 times a second."
           }
@@ -14940,7 +15046,8 @@
           "title": "Number of LEDs",
           "description": "How many LEDs the device has. With too low a number, the last ones stay dark.",
           "type": "integer",
-          "minimum": 1
+          "minimum": 1,
+          "maximum": 1000000
         },
         "port": {
           "title": "Port",
@@ -15029,7 +15136,9 @@
           "title": "Shift along the device",
           "description": "By how many LEDs the picture moves along the device. Below 0 it moves the other way.",
           "type": "integer",
-          "default": 0
+          "default": 0,
+          "minimum": -1000000,
+          "maximum": 1000000
         },
         "refresh_rate": {
           "title": "Frames per second",
@@ -15047,6 +15156,8 @@
             60,
             120
           ],
+          "minimum": 1,
+          "maximum": 1000,
           "x-ledfx-choice-help": {
             "120": "For effects that move by themselves. LedFx hears the music 60 times a second."
           }
@@ -15141,7 +15252,9 @@
           "title": "Shift along the device",
           "description": "By how many LEDs the picture moves along the device. Below 0 it moves the other way.",
           "type": "integer",
-          "default": 0
+          "default": 0,
+          "minimum": -1000000,
+          "maximum": 1000000
         },
         "refresh_rate": {
           "title": "Frames per second",
@@ -15159,6 +15272,8 @@
             60,
             120
           ],
+          "minimum": 1,
+          "maximum": 1000,
           "x-ledfx-choice-help": {
             "120": "For effects that move by themselves. LedFx hears the music 60 times a second."
           }
@@ -15174,7 +15289,8 @@
           "description": "1 is enough: the whole bulb shows one color.",
           "type": "integer",
           "default": 1,
-          "minimum": 1
+          "minimum": 1,
+          "maximum": 1000000
         }
       },
       "required": [
