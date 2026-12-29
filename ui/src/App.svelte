@@ -10,6 +10,7 @@
 	import { router, type Route } from '$lib/router.svelte';
 	import { LedFx, provideLedFx } from '$lib/state/ledfx.svelte';
 	import AboutPage from './pages/about-page.svelte';
+	import LicensesPage from './pages/licenses-page.svelte';
 	import AddDevicePage from './pages/add-device-page.svelte';
 	import AudioPage from './pages/audio-page.svelte';
 	import ColorsPage from './pages/colors-page.svelte';
@@ -67,6 +68,7 @@
 		settings: SettingsPage,
 		log: LogPage,
 		about: AboutPage,
+		licenses: LicensesPage,
 		'not-found': NotFoundPage
 	};
 

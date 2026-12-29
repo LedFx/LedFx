@@ -85,7 +85,7 @@ async def _not_built(_request: web.Request) -> web.Response:
 
 async def check_web_page(address: str) -> None:
     """Raise unless LedFx at this address serves its page, with the licenses."""
-    marks = {"/": '<div id="app">', "/static/licenses.txt": "MIT"}
+    marks = {"/": '<div id="app">', "/static/licenses.json": '"MIT"'}
     async with aiohttp.ClientSession() as session:
         for path, mark in marks.items():
             async with session.get(address.rstrip("/") + path) as response:
