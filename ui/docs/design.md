@@ -86,6 +86,7 @@ Wide screens have a side bar; phones have a bar at the bottom with the same item
 - **Log:** from *Settings*. The newest line is at the bottom and stays in sight. It connects again by itself after LedFx was gone.
 - **Settings:** groups of rows from the core schema. A setting that needs a restart says so (LedFx lists them beside the schema), and one restart button collects them.
  - **Backup:** an export leaves passwords and keys out unless asked. After an import, the page names what has to be entered again, and which settings LedFx kept. When LedFx couldn't read its config, every page says so and leads here.
+- **File for a report:** from *About* and *Log*. LedFx puts it together, without passwords, keys, names and addresses (`GET …/system/support-package`). The page shows every part of it first, then saves the same zip file, and says where to drop it. It sends nothing.
 - **Licenses:** *About* → *the work of others* → everything that LedFx and this page are built with, each with its version and license. A row opens in place and shows the text, which LedFx tells only then. The page's half is written down by its build (`scripts/licenses.ts`), which stops at code it can't name.
 - **Migration to opaque ids:** when LedFx has a migration report, a banner says so and links to the report: a line of counts, then only what
   needs the user (names that got a number, references that lead nowhere), and the name of the backup. *Done* acknowledges it for every browser.
@@ -115,7 +116,7 @@ The same action is the same control, at the same place, with the same word, icon
 | Change a part of an effect, such as the mask of a Blender | A row with its picture, its effect and *Change*, or *Choose an effect*. It opens the effects and settings of the part in place. The arrow above them, or Back, closes it. The parts come from `parts` in the effect’s schema. A setting that names a light, as Radial has, gets the same row below it. In a part of a part, *Change* leads to that light’s page | `part-row.svelte`, `part-head.svelte`, `parts.ts` |
 | Fill the screen with a light’s picture | A button on it, or a double click with a mouse. Both open a page of its own (`#/full-screen/<light>`) with nothing but the pixels, which OBS can show too: no message, and *Pause previews* doesn’t stop it. Escape, the button or a double click leads back | `full-screen-page.svelte` |
 | Keep what few need out of the way | A title with an arrow, closed until somebody opens it, as *Advanced* in a form | `fold.svelte` |
-| Show long texts, such as those of licenses | A list of rows that open in place, each with its text in a box that scrolls | `open-row.svelte`, `scroll-text.svelte` |
+| Show long texts, such as those of licenses, or a log | A list of rows that open in place, each with its text in a box that scrolls | `open-row.svelte`, `scroll-text.svelte` |
 | Say how something is | A dot in its color, and a word | `status-text.svelte` |
 | Say what is wrong with a thing | A box with a red border above what is on its page | `trouble-box.svelte` |
 | Head a part of a page | A heading in medium weight above its box, and what acts on all of it at its right | `page-section.svelte` |
@@ -128,7 +129,7 @@ The same action is the same control, at the same place, with the same word, icon
 | A list that LedFx hasn’t told yet | A placeholder, and no “nothing yet” until LedFx has said so | `link-list.svelte` |
 | Name a page in a text | A link to it | |
 | Link to another site | A link with a small arrow out of a box, which opens in a tab of its own | `outside-link.svelte` |
-| Say when | The time as people write it where the browser is, and the date when it wasn't today | `timeOfDay`, `trouble-text.svelte` |
+| Say when | The time as people write it where the browser is, and the date when it wasn't today, or on a page that can stay open for days | `timeOfDay`, `dayAndTime`, `trouble-text.svelte` |
 | Choose from a list | In the order of the alphabet, unless it has an order of its own. What comes while a page is open comes last until the next visit | `byName`, `keptOrder` |
 
 The focus stays on a button that changes what it does. When a button goes with what it did, the page's title gets the focus (`keepFocus`).

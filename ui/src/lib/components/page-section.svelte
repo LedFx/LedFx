@@ -18,7 +18,7 @@
 <section aria-labelledby={rest['aria-label'] ? undefined : `${uid}-title`} {...rest}>
 	<div class={['flex flex-wrap items-center justify-between gap-2', !about && 'mb-3']}>
 		<h2 id="{uid}-title" class="text-base font-medium">{title}</h2>
-		{#if actions}<div class="-my-1.5">{@render actions()}</div>{/if}
+		{#if actions}<div class={['-mt-1.5', !about && '-mb-1.5']}>{@render actions()}</div>{/if}
 	</div>
 	{#if about}<p class="mb-3 max-w-prose text-sm text-muted-foreground">{about}</p>{/if}
 	{@render children()}

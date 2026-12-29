@@ -24,6 +24,10 @@ export const region = () =>
 export const timeOfDay = (date: Date) =>
 	date.toLocaleTimeString(region(), { hour: '2-digit', minute: '2-digit', second: '2-digit' });
 
+/** For what stays on a page that somebody can leave open for days. */
+export const dayAndTime = (date: Date) =>
+	date.toLocaleString(region(), { dateStyle: 'medium', timeStyle: 'medium' });
+
 /** A sentence of LedFx's with a mark at its end, so that another can follow it. */
 export const withStop = (sentence: string) =>
 	/[.!?…。！？]$/.test(sentence) ? sentence : `${sentence}.`;

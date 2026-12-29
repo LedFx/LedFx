@@ -61,7 +61,9 @@ body:
     attributes:
       label: Log and settings
       description: |
-        The log is under **Settings**, then **Log**: press **Save as a file**, and drop the file in here. If LedFx doesn't start, it is `ledfx.log` in [LedFx's folder](https://docs.ledfx.app/en/latest/troubleshoot/trouble.html#where-ledfx-keeps-its-files). Add your settings if they matter: [how to get them](https://docs.ledfx.app/en/latest/howto/report.html#your-settings).
+        In LedFx 3.0.0 and later, one file has both: open **Settings**, then **About**, then **File for a report**. Look through it, save it, and drop it in here.
+
+        Or one by one: the log is under **Settings**, then **Log**. Press **Save as a file**, and drop the file in here. If LedFx doesn't start, it is `ledfx.log` in [LedFx's folder](https://docs.ledfx.app/en/latest/troubleshoot/trouble.html#where-ledfx-keeps-its-files). Add your settings if they matter: [how to get them](https://docs.ledfx.app/en/latest/howto/report.html#your-settings).
 
         **Everybody can read this.** Don't add `config.json`: your passwords and keys are in it. Use **Settings**, then **Export…** under **Backup**, with **With passwords and keys** off.
 

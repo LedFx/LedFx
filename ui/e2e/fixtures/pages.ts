@@ -62,6 +62,7 @@ export async function everyPage(request: APIRequestContext, named = (name: strin
 		'log',
 		'about',
 		'licenses',
+		'report-file',
 		'nowhere'
 	].map((address) => `/#/${address}`);
 
