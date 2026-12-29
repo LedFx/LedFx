@@ -15,7 +15,7 @@ router = Router(tag="licenses")
 async def list_licenses() -> list[License]:
     """List the work of others in this LedFx, with its licenses, by name.
 
-    These are Python packages, libraries, fonts and pictures. What is in the web page
+    These are Python packages, libraries and fonts. What is in the web page
     alone isn't among them. The list doesn't change while LedFx runs, and can be another
     on another computer.
     """

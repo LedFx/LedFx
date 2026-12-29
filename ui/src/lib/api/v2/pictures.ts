@@ -13,7 +13,21 @@ export interface Picture {
 	isMoving: boolean;
 	/** Changes when another takes its place. */
 	version: string;
+	/** What settings call it that were saved when LedFx had another in its place. */
+	oldPaths: string[];
 }
+
+/** Whether it is what a setting with this path shows. */
+export function isAt(path: string, picture: Picture): boolean {
+	const src = withoutLedFxFolder(path);
+	return picture.path === src || picture.oldPaths.includes(src);
+}
+
+/** Old configs name one of LedFx's own by its file: "./ledfx_assets/gifs/…" or the whole path of it. */
+const withoutLedFxFolder = (path: string) =>
+	path
+		.replaceAll('\\', '/')
+		.replace(/^(\.\/|(\/|[a-z]:\/)(.*\/)?)?ledfx_assets\/gifs\//i, 'builtin://');
 
 /** What to call one that LedFx doesn't list: its file. Of an address, without what comes after it. */
 export function nameOfPicture(path: string): string {
@@ -39,12 +53,13 @@ export const isCover = (path: string) =>
 
 export async function getPictures(): Promise<Picture[]> {
 	const assets = await answer(v2.GET('/api/v2/assets'));
-	return assets.map(({ src, name, source, animated, modified_at }) => ({
+	return assets.map(({ src, name, source, animated, modified_at, replaces }) => ({
 		path: src,
 		name,
 		isMine: source === 'user',
 		isMoving: animated,
-		version: modified_at
+		version: modified_at,
+		oldPaths: replaces
 	}));
 }
 

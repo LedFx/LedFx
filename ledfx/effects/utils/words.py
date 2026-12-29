@@ -23,7 +23,6 @@ FONT_MAPPINGS = {
     "Roboto Regular": os.path.join(LEDFX_ASSETS_PATH, "fonts", "Roboto-Regular.ttf"),
     "Roboto Bold": os.path.join(LEDFX_ASSETS_PATH, "fonts", "Roboto-Bold.ttf"),
     "Roboto Black": os.path.join(LEDFX_ASSETS_PATH, "fonts", "Roboto-Black.ttf"),
-    "Stop": os.path.join(LEDFX_ASSETS_PATH, "fonts", "Stop.ttf"),
     "Technique": os.path.join(LEDFX_ASSETS_PATH, "fonts", "technique.ttf"),
     "8bitOperatorPlus8": os.path.join(
         LEDFX_ASSETS_PATH, "fonts", "8bitOperatorPlus8-Regular.ttf"
@@ -31,6 +30,13 @@ FONT_MAPPINGS = {
     "Press Start 2P": os.path.join(LEDFX_ASSETS_PATH, "fonts", "PressStart2P.ttf"),
     "Blade-5x8": os.path.join(LEDFX_ASSETS_PATH, "fonts", "Blade-5x8.ttf"),
 }
+# Those that LedFx had until 3.0.0rc1, and the most similar one that it has
+_REPLACED_FONTS = {"Stop": "Roboto Black"}
+
+
+def font_now(name: object) -> object:
+    """The font that has replaced this one, if one has."""
+    return _REPLACED_FONTS.get(name, name) if isinstance(name, str) else name
 
 
 class Textblock:

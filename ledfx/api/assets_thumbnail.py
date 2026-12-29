@@ -41,7 +41,7 @@ class AssetsThumbnailEndpoint(RestEndpoint):
 
     Supports user-uploaded assets, built-in assets, and remote URLs:
     - User assets: "icons/led.png" (no prefix)
-    - Built-in assets: "builtin://skull.gif" (builtin:// prefix)
+    - Built-in assets: "builtin://flame.webp" (builtin:// prefix)
     - Remote URLs: "https://example.com/image.gif" (automatically fetched and cached)
 
     Supports both GET and POST methods:
@@ -61,7 +61,7 @@ class AssetsThumbnailEndpoint(RestEndpoint):
         Query Parameters:
             path (required): Asset identifier
                 - User assets: "icons/led.png" (no prefix)
-                - Built-in assets: "builtin://skull.gif" (builtin:// prefix)
+                - Built-in assets: "builtin://flame.webp" (builtin:// prefix)
                 - Cached URLs: "https://example.com/image.gif" (http:// or https://)
             size (optional): Dimension size in pixels (default 128, range 16-512)
             dimension (optional): Which dimension to apply size to (default "max")
@@ -129,7 +129,7 @@ class AssetsThumbnailEndpoint(RestEndpoint):
         Request Body (JSON):
             path (required): Asset identifier
                 - User assets: "icons/led.png" (no prefix)
-                - Built-in assets: "builtin://skull.gif" (builtin:// prefix)
+                - Built-in assets: "builtin://flame.webp" (builtin:// prefix)
                 - Cached URLs: "https://example.com/image.gif" (http:// or https://)
             size (optional): Dimension size in pixels (default 128, range 16-512)
             dimension (optional): Which dimension to apply size to (default "max")
