@@ -73,6 +73,33 @@ def test_a_ledfx_for_sendspin_only_needs_no_sounddevice(
     smoke_test.check_modules()
 
 
+@pytest.mark.parametrize(
+    ("system", "program", "license_file"),
+    [
+        ("win32", "LedFx.exe", "LICENSE.txt"),
+        ("darwin", "Contents/MacOS/LedFx", "Contents/Resources/LICENSE.txt"),
+    ],
+)
+def test_an_app_has_the_license_where_people_look(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    system: str,
+    program: str,
+    license_file: str,
+) -> None:
+    monkeypatch.setattr(smoke_test, "currently_frozen", lambda: True)
+    monkeypatch.setattr(sys, "platform", system)
+    monkeypatch.setattr(sys, "executable", str(tmp_path / program))
+
+    with pytest.raises(RuntimeError, match="no LICENSE.txt"):
+        smoke_test.check_license()
+
+    where = tmp_path / license_file
+    where.parent.mkdir(parents=True, exist_ok=True)
+    where.touch()
+    smoke_test.check_license()
+
+
 async def test_windows_that_never_answers_ends_the_check(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -94,20 +121,21 @@ async def test_windows_that_never_answers_ends_the_check(
     assert isinstance(check.exception(), TimeoutError)
 
 
+@pytest.mark.parametrize("name", ["check_modules", "check_license"])
 def test_the_smoke_test_of_an_incomplete_ledfx_ends_with_1(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, name: str
 ) -> None:
     monkeypatch.setattr(LogQueue, "install", Mock())
     # Its failure would end the start with 1 too, before the check.
     monkeypatch.setattr(core, "create_monitor", Mock())
-    check_modules = Mock(side_effect=RuntimeError("incomplete"))
-    monkeypatch.setattr(core, "check_modules", check_modules)
+    check = Mock(side_effect=RuntimeError("incomplete"))
+    monkeypatch.setattr(core, name, check)
     ledfx = LedFxCore(
         str(tmp_path), host="127.0.0.1", port=0, ci_testing=True, offline_mode=True
     )
 
     assert ledfx.start() == 1
-    check_modules.assert_called_once_with()
+    check.assert_called_once_with()
 
 
 def refuses_to_start(**_: object) -> Mock:
