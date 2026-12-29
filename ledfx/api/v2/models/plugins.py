@@ -77,6 +77,7 @@ from ledfx.configuration.fields import (
 from ledfx.configuration.models import HUB_SETTINGS, EffectPart
 from ledfx.configuration.plugin import PluginConfig
 from ledfx.devices.addresses import empty_text_as_no_host, host_as_typed
+from ledfx.effects.utils.words import font_now
 from ledfx.errors import Invalid, unknown_type
 from ledfx.ids import IdKind, id_pattern
 from ledfx.left_out_secrets import secrets_to_send_again
@@ -167,8 +168,8 @@ def _strict_metadata(metadata: Sequence[object]) -> list[object]:
             func = item.func
             if isinstance(func, Coercion) and func.target in _TYPE_COERCIONS:
                 continue  # a type coercion: strict validation replaces it
-            if func is empty_text_as_no_host:
-                kept.append(item)  # "" stays a way to say null
+            if func in (empty_text_as_no_host, font_now):
+                kept.append(item)  # "" stays a way to say null, and an old font works
                 continue
             # A check: run it on the strictly typed value.
             item = AfterValidator(func)

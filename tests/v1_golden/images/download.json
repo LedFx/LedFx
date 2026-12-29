@@ -30,8 +30,8 @@
       null
     ],
     "status": 200,
-    "content_type": "image/gif",
-    "picture": "GIF 128x171, frames: 36 of 100 ms, loop: 0"
+    "content_type": "image/webp",
+    "picture": "WEBP 128x128, frames: 32 of 80 ms, loop: 0"
   },
   {
     "request": [
@@ -40,8 +40,8 @@
       null
     ],
     "status": 200,
-    "content_type": "image/gif",
-    "picture": "GIF 320x320, frames: 22 of 250 ms, loop: 0"
+    "content_type": "image/webp",
+    "picture": "WEBP 128x128, frames: 32 of 80 ms, loop: 0"
   },
   {
     "request": [

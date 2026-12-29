@@ -7,7 +7,7 @@ from typing import Annotated, Literal
 
 import numpy as np
 from PIL import Image
-from pydantic import Field
+from pydantic import BeforeValidator, Field
 from typing_extensions import override
 
 from ledfx.color import parse_color
@@ -26,7 +26,12 @@ from ledfx.effects.twod import Twod
 from ledfx.effects.utils.overlay import Overlay
 from ledfx.effects.utils.pose import interpolate_to_length, tween
 from ledfx.effects.utils.song_text import names_the_song
-from ledfx.effects.utils.words import FONT_MAPPINGS, Sentence, reads_right_to_left
+from ledfx.effects.utils.words import (
+    FONT_MAPPINGS,
+    Sentence,
+    font_now,
+    reads_right_to_left,
+)
 from ledfx.events import EffectCycleCompleteEvent
 
 _LOGGER = logging.getLogger(__name__)
@@ -101,6 +106,7 @@ class Texter2d(Twod, GradientEffect):
         )
         font: Annotated[
             str,
+            BeforeValidator(font_now),
             OneOf(list(FONT_MAPPINGS.keys())),
             InForms(help="What the letters look like."),
         ] = Field("Press Start 2P", description="Font to render text with")

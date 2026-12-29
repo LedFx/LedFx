@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from enum import StrEnum
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, BeforeValidator, Field
 
 from ledfx.configuration.fields import X_LABELS, JsonExtra
 from ledfx.effect_builder.parameters import (
@@ -26,6 +26,7 @@ from ledfx.effect_builder.parameters import (
     Varies,
     share,
 )
+from ledfx.effects.utils.words import font_now
 
 NODE_ID_PATTERN = r"^[A-Za-z0-9_-]{1,32}$"
 NodeId = Annotated[str, Field(pattern=NODE_ID_PATTERN)]
@@ -293,7 +294,6 @@ Font = Literal[
     "Roboto Regular",
     "Roboto Bold",
     "Roboto Black",
-    "Stop",
     "Technique",
 ]
 _FONTS: Mapping[str, Choice] = {
@@ -303,14 +303,13 @@ _FONTS: Mapping[str, Choice] = {
     "Roboto Regular": Choice("Roboto", "Plain letters, for many rows"),
     "Roboto Bold": Choice("Roboto Bold", "Plain letters, thicker"),
     "Roboto Black": Choice("Roboto Black", "Plain letters, very thick"),
-    "Stop": Choice("Stop", "Heavy letters with gaps in them"),
     "Technique": Choice("Technique", "Round, technical letters"),
 }
 
 
 class TextParams(GeneratorParams):
     text: TextLine = Field("LedFx", title="Text", description="One line of it")
-    font: Annotated[Font, Choices(_FONTS)] = Field(
+    font: Annotated[Font, BeforeValidator(font_now), Choices(_FONTS)] = Field(
         "Press Start 2P", title="Font", description="How the letters look"
     )
     size: Annotated[float, share(0.1, 4, Varies.NEVER)] = Field(
@@ -355,7 +354,7 @@ _Place = share(-0.5, 1.5)
 
 class PictureParams(GeneratorParams):
     image: OwnPictureSrc = Field(
-        "builtin://skull.gif",
+        "builtin://flame.webp",
         title="Picture",
         description="One of yours or a built-in one, also one that moves",
     )

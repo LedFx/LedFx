@@ -1802,7 +1802,7 @@ export interface paths {
         };
         /**
          * List the work of others in this LedFx, with its licenses, by name.
-         * @description These are Python packages, libraries, fonts and pictures. What is in the web page
+         * @description These are Python packages, libraries and fonts. What is in the web page
          *     alone isn't among them. The list doesn't change while LedFx runs, and can be another
          *     on another computer.
          */
@@ -3567,11 +3567,16 @@ export interface components {
             modified_at: string;
             /**
              * Name
-             * @description For people: `Burning skull`, or the file name of one of the user's.
+             * @description For people: `Flame`, or the file name of one of the user's.
              */
             name: string;
             /** Path */
             path: string;
+            /**
+             * Replaces
+             * @description The src of each picture of an older LedFx that this one shows in place of. A setting can still have one of them.
+             */
+            replaces: string[];
             /** Size bytes */
             size_bytes: number;
             /**
@@ -11560,7 +11565,7 @@ export interface components {
              * @description What the letters look like.
              * @enum {string}
              */
-            font?: "Roboto Regular" | "Roboto Bold" | "Roboto Black" | "Stop" | "Technique" | "8bitOperatorPlus8" | "Press Start 2P" | "Blade-5x8";
+            font?: "Roboto Regular" | "Roboto Bold" | "Roboto Black" | "Technique" | "8bitOperatorPlus8" | "Press Start 2P" | "Blade-5x8";
             /**
              * Gradient
              * Format: gradient
@@ -13802,7 +13807,7 @@ export interface components {
              * @description What the letters look like.
              * @enum {string}
              */
-            font?: "Roboto Regular" | "Roboto Bold" | "Roboto Black" | "Stop" | "Technique" | "8bitOperatorPlus8" | "Press Start 2P" | "Blade-5x8";
+            font?: "Roboto Regular" | "Roboto Bold" | "Roboto Black" | "Technique" | "8bitOperatorPlus8" | "Press Start 2P" | "Blade-5x8";
             /**
              * Gradient
              * Format: gradient
@@ -15326,7 +15331,7 @@ export interface components {
              * @description How the letters look
              * @enum {string}
              */
-            font?: "Press Start 2P" | "8bitOperatorPlus8" | "Blade-5x8" | "Roboto Regular" | "Roboto Bold" | "Roboto Black" | "Stop" | "Technique";
+            font?: "Press Start 2P" | "8bitOperatorPlus8" | "Blade-5x8" | "Roboto Regular" | "Roboto Bold" | "Roboto Black" | "Technique";
             /**
              * Gap
              * @description How much of the light is free before the text comes again
@@ -15376,7 +15381,7 @@ export interface components {
              * @description How the letters look
              * @enum {string}
              */
-            font?: "Press Start 2P" | "8bitOperatorPlus8" | "Blade-5x8" | "Roboto Regular" | "Roboto Bold" | "Roboto Black" | "Stop" | "Technique";
+            font?: "Press Start 2P" | "8bitOperatorPlus8" | "Blade-5x8" | "Roboto Regular" | "Roboto Bold" | "Roboto Black" | "Technique";
             /**
              * Gap
              * @description How much of the light is free before the text comes again

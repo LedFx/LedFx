@@ -17,7 +17,7 @@ and its frames on the beat.
    picture.
 2. Press the button beside **Picture**, then **Add your own…**, and choose the file.
    [Pictures](../settings/asset_workflow.md) says which kinds LedFx takes. Until you choose one, you see a
-   skull.
+   flame.
 3. Switch on **Fill the matrix** to make it as large as the matrix. **Keep the proportions** then keeps
    it from being squeezed.
 4. If the picture jumps when it starts again, switch on **Bounce**: it plays to its end, and then

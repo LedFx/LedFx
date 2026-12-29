@@ -385,13 +385,21 @@
             "type": "string"
           },
           "name": {
-            "description": "For people: `Burning skull`, or the file name of one of the user's.",
+            "description": "For people: `Flame`, or the file name of one of the user's.",
             "title": "Name",
             "type": "string"
           },
           "path": {
             "title": "Path",
             "type": "string"
+          },
+          "replaces": {
+            "description": "The src of each picture of an older LedFx that this one shows in place of. A setting can still have one of them.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Replaces",
+            "type": "array"
           },
           "size_bytes": {
             "title": "Size bytes",
@@ -427,6 +435,7 @@
           "source",
           "path",
           "name",
+          "replaces",
           "size_bytes",
           "modified_at",
           "width",
@@ -13162,7 +13171,6 @@
               "Roboto Regular",
               "Roboto Bold",
               "Roboto Black",
-              "Stop",
               "Technique",
               "8bitOperatorPlus8",
               "Press Start 2P",
@@ -16506,7 +16514,6 @@
               "Roboto Regular",
               "Roboto Bold",
               "Roboto Black",
-              "Stop",
               "Technique",
               "8bitOperatorPlus8",
               "Press Start 2P",
@@ -20186,7 +20193,6 @@
               "Roboto Regular",
               "Roboto Bold",
               "Roboto Black",
-              "Stop",
               "Technique"
             ],
             "title": "Font",
@@ -20198,7 +20204,6 @@
               "Roboto Black": "Plain letters, very thick",
               "Roboto Bold": "Plain letters, thicker",
               "Roboto Regular": "Plain letters, for many rows",
-              "Stop": "Heavy letters with gaps in them",
               "Technique": "Round, technical letters"
             },
             "x-ledfx-labels": {
@@ -20208,7 +20213,6 @@
               "Roboto Black": "Roboto Black",
               "Roboto Bold": "Roboto Bold",
               "Roboto Regular": "Roboto",
-              "Stop": "Stop",
               "Technique": "Technique"
             }
           },
@@ -20349,7 +20353,6 @@
               "Roboto Regular",
               "Roboto Bold",
               "Roboto Black",
-              "Stop",
               "Technique"
             ],
             "title": "Font",
@@ -20361,7 +20364,6 @@
               "Roboto Black": "Plain letters, very thick",
               "Roboto Bold": "Plain letters, thicker",
               "Roboto Regular": "Plain letters, for many rows",
-              "Stop": "Heavy letters with gaps in them",
               "Technique": "Round, technical letters"
             },
             "x-ledfx-labels": {
@@ -20371,7 +20373,6 @@
               "Roboto Black": "Roboto Black",
               "Roboto Bold": "Roboto Bold",
               "Roboto Regular": "Roboto",
-              "Stop": "Stop",
               "Technique": "Technique"
             }
           },
@@ -33020,7 +33021,7 @@
           "image": {
             "anyOf": [
               {
-                "description": "A picture: `icons/led.png` in the user's assets, `builtin://skull.gif`, or the http(s) URL of one that LedFx has a copy of.",
+                "description": "A picture: `icons/led.png` in the user's assets, `builtin://flame.webp`, or the http(s) URL of one that LedFx has a copy of.",
                 "maxLength": 2048,
                 "minLength": 1,
                 "type": "string"
@@ -33408,7 +33409,7 @@
           "image": {
             "anyOf": [
               {
-                "description": "A picture: `icons/led.png` in the user's assets, `builtin://skull.gif`, or the http(s) URL of one that LedFx has a copy of.",
+                "description": "A picture: `icons/led.png` in the user's assets, `builtin://flame.webp`, or the http(s) URL of one that LedFx has a copy of.",
                 "maxLength": 2048,
                 "minLength": 1,
                 "type": "string"
@@ -33495,7 +33496,7 @@
           "image": {
             "anyOf": [
               {
-                "description": "A picture: `icons/led.png` in the user's assets, `builtin://skull.gif`, or the http(s) URL of one that LedFx has a copy of.",
+                "description": "A picture: `icons/led.png` in the user's assets, `builtin://flame.webp`, or the http(s) URL of one that LedFx has a copy of.",
                 "maxLength": 2048,
                 "minLength": 1,
                 "type": "string"
@@ -37156,7 +37157,7 @@
           "image": {
             "anyOf": [
               {
-                "description": "A picture: `icons/led.png` in the user's assets, `builtin://skull.gif`, or the http(s) URL of one that LedFx has a copy of.",
+                "description": "A picture: `icons/led.png` in the user's assets, `builtin://flame.webp`, or the http(s) URL of one that LedFx has a copy of.",
                 "maxLength": 2048,
                 "minLength": 1,
                 "type": "string"
@@ -37776,7 +37777,7 @@
           "image": {
             "anyOf": [
               {
-                "description": "A picture: `icons/led.png` in the user's assets, `builtin://skull.gif`, or the http(s) URL of one that LedFx has a copy of.",
+                "description": "A picture: `icons/led.png` in the user's assets, `builtin://flame.webp`, or the http(s) URL of one that LedFx has a copy of.",
                 "maxLength": 2048,
                 "minLength": 1,
                 "type": "string"
@@ -37858,7 +37859,7 @@
           "image": {
             "anyOf": [
               {
-                "description": "A picture: `icons/led.png` in the user's assets, `builtin://skull.gif`, or the http(s) URL of one that LedFx has a copy of.",
+                "description": "A picture: `icons/led.png` in the user's assets, `builtin://flame.webp`, or the http(s) URL of one that LedFx has a copy of.",
                 "maxLength": 2048,
                 "minLength": 1,
                 "type": "string"
@@ -53496,7 +53497,7 @@
     },
     "/api/v2/licenses": {
       "get": {
-        "description": "These are Python packages, libraries, fonts and pictures. What is in the web page\nalone isn't among them. The list doesn't change while LedFx runs, and can be another\non another computer.",
+        "description": "These are Python packages, libraries and fonts. What is in the web page\nalone isn't among them. The list doesn't change while LedFx runs, and can be another\non another computer.",
         "operationId": "list_licenses",
         "responses": {
           "200": {

@@ -1,7 +1,7 @@
 """Pictures, their thumbnails, frames and colors.
 
 A picture is named by its src: a path in the user's asset folder
-("icons/led.png"), a built-in picture ("builtin://skull.gif") or an http(s) URL.
+("icons/led.png"), a built-in picture ("builtin://flame.webp") or an http(s) URL.
 
 The coroutines answer within TIME_LIMIT_S. The other functions read files and
 decode pictures, so they run off the event loop (AssetWork.decode)."""
@@ -92,7 +92,7 @@ def image_of(picture: str | None) -> str:
 
 def find_picture(config_dir: str, src: str) -> str:
     """The file of a picture: the user's ("icons/led.png"), a built-in one
-    ("builtin://skull.gif"), or LedFx's copy of one from the web. Raises as
+    ("builtin://flame.webp"), or LedFx's copy of one from the web. Raises as
     assets.find_asset() does, and NotFound without a copy: looking at a picture
     downloads nothing."""
     if not is_url(src):

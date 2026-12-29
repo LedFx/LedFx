@@ -106,8 +106,8 @@ def test_a_grey_picture_with_a_transparent_grey_has_a_thumbnail_on_black() -> No
 
 
 def test_an_animated_thumbnail_stays_see_through() -> None:
-    akemi = os.path.join(LEDFX_ASSETS_PATH, "gifs", "pixelart", "akemi_resized.gif")
-    with open(akemi, "rb") as file:
+    heart = os.path.join(LEDFX_ASSETS_PATH, "gifs", "heart.webp")
+    with open(heart, "rb") as file:
         picture = io.BytesIO(file.read())
 
     thumbnail = _make_thumbnail(picture, STILL._replace(animated=True))

@@ -255,11 +255,7 @@ def test_a_built_in_gif_opens_without_a_config_folder(path: str) -> None:
 
 
 def test_a_built_in_picture_opens_without_a_config_folder() -> None:
-    assert open_image("builtin://TVTestPattern.png") is not None
-
-
-def test_a_picture_is_not_looked_for_among_the_built_in_gifs() -> None:
-    assert open_image("builtin://skull.gif") is None
+    assert open_image("builtin://test-pattern.png") is not None
 
 
 class TestSSRFProtection:
