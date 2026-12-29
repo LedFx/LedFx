@@ -1,4 +1,3 @@
-import os
 from dataclasses import dataclass
 from typing import Annotated, ClassVar
 
@@ -7,7 +6,6 @@ from pydantic import Field
 
 from ledfx.configuration.fields import CoercedFloat, InForms, PictureSrc
 from ledfx.configuration.plugin import TypedConfig
-from ledfx.consts import LEDFX_ASSETS_PATH
 from ledfx.effects.audio import FrequencyRange
 from ledfx.effects.twod import Twod
 from ledfx.effects.utils.image_asset import ImageAsset, LoadedImage
@@ -155,9 +153,7 @@ class Imagespin(Twod):
     def do_once(self):
         super().do_once()
         if self.config.pattern:
-            location = os.path.join(
-                LEDFX_ASSETS_PATH, "test_images", "TVTestPattern.png"
-            )
+            location = "builtin://test-pattern.png"
         else:
             # Blank or empty: the LedFx tray icon.
             location = self.config.image_source

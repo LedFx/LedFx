@@ -75,7 +75,7 @@ The answer has no `status`, unless it failed.
 
 A picture in the [assets](assets.md) is not in the cache itself, but its thumbnails are. Its
 URL there is `asset://` and its path, such as `asset://backgrounds/galaxy.jpg` or
-`asset://builtin://skull.gif`:
+`asset://builtin://flame.webp`:
 
 ```bash
 curl -X DELETE "http://localhost:8888/api/cache/images?url=asset://backgrounds/galaxy.jpg&all_variants=true"
@@ -106,7 +106,7 @@ The frames of a GIF or another picture, each as a JPEG in base64.
 
 ```bash
 curl -X POST http://localhost:8888/api/get_gif_frames \
-  -d '{"path_url": "builtin://skull.gif"}'
+  -d '{"path_url": "builtin://flame.webp"}'
 ```
 
 ```json

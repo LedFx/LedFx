@@ -22,7 +22,6 @@ from ledfx.assets import (
     delete_asset,
     ensure_assets_directory,
     find_asset,
-    find_builtin_asset,
     find_user_asset,
     get_assets_directory,
     list_assets,
@@ -1334,10 +1333,10 @@ class TestFindAsset:
         _, saved_path, _ = save_asset(temp_config_dir, "test.png", sample_png_data)
         assert find_asset(temp_config_dir, "test.png") == saved_path
 
-    @pytest.mark.parametrize("name", ["skull.gif", "pixelart/chicken.gif"])
-    def test_a_built_in_asset(self, temp_config_dir: str, name: str) -> None:
-        path = find_asset(temp_config_dir, f"builtin://{name}")
-        assert os.path.samefile(path, os.path.join(BUILTIN_ASSETS_DIRECTORY, name))
+    def test_a_built_in_asset(self, temp_config_dir: str) -> None:
+        path = find_asset(temp_config_dir, "builtin://flame.webp")
+        in_ledfx = os.path.join(BUILTIN_ASSETS_DIRECTORY, "flame.webp")
+        assert os.path.samefile(path, in_ledfx)
 
     @pytest.mark.parametrize("src", ["doesnotexist.png", "builtin://doesnotexist.gif"])
     def test_an_asset_that_is_not_there(self, temp_config_dir: str, src: str) -> None:
@@ -1350,11 +1349,3 @@ class TestFindAsset:
     ) -> None:
         with pytest.raises(Invalid):
             find_asset(temp_config_dir, src)
-
-    def test_a_built_in_asset_in_another_folder(self) -> None:
-        path = find_builtin_asset("TVTestPattern.png", folder="test_images")
-        assert os.path.isfile(path)
-        with pytest.raises(NotFound, match=r"skull\.gif"):
-            find_builtin_asset("skull.gif", folder="test_images")
-        with pytest.raises(Invalid):
-            find_builtin_asset("../../../etc/passwd", folder="test_images")

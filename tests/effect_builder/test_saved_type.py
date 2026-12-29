@@ -129,7 +129,7 @@ def test_a_text_and_its_font() -> None:
     dials: list[Json] = [{"param": "text"}, {"param": "font"}]
     model = (saved_type := _type(_document("text", {}, *dials))).config_model()
     assert _schema(saved_type, "text")["maxLength"] == 200
-    assert "Stop" in _schema(saved_type, "font")["enum"]  # type: ignore[operator]
+    assert "Roboto Black" in _schema(saved_type, "font")["enum"]  # type: ignore[operator]
     runtime = {"runtime": 1}
     assert model.model_validate({"text": "Hello"}, context=runtime)
     with pytest.raises(ValidationError, match="one line"):

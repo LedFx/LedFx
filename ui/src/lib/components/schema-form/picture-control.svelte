@@ -1,7 +1,7 @@
 <!-- Shows a picture that an effect uses, and opens the others. -->
 <script lang="ts">
 	import { m } from '$lib/paraglide/messages.js';
-	import { isCover, isFromWeb, nameOfPicture } from '$lib/api/v2/pictures';
+	import { isAt, isCover, isFromWeb, nameOfPicture } from '$lib/api/v2/pictures';
 	import { connection } from '$lib/state/connection.svelte';
 	import { useLedFx } from '$lib/state/ledfx.svelte';
 	import { PictureList } from '$lib/state/picture-list.svelte';
@@ -28,7 +28,7 @@
 	const isOfSong = $derived(isCover(path));
 	const cover = $derived(isOfSong ? ledfx.nowPlaying?.cover : undefined);
 
-	const chosen = $derived(pictures?.find((each) => each.path === path));
+	const chosen = $derived(pictures?.find((each) => isAt(path, each)));
 	let isMissing = $state(false);
 	const note = $derived.by(() => {
 		// An older page or another client gave it. It stays until another is chosen.

@@ -28,7 +28,7 @@ body that is not valid JSON, and HTTP 500 for an asset that LedFx can't read or 
 | Picture | Path | Example |
 |---------|------|---------|
 | The user's | in the folder `assets` | `backgrounds/galaxy.jpg` |
-| LedFx's own | `builtin://` and the path from its list | `builtin://pixelart/dj_bird.gif` |
+| LedFx's own | `builtin://` and the path from its list | `builtin://flame.webp` |
 | From the web | its URL | `https://example.com/image.gif` |
 
 Uploading and deleting take only the first kind. `download` and `thumbnail` take all three.
@@ -152,7 +152,7 @@ Returns the file of a picture. GET takes [`path`](#paths) as a query parameter, 
 JSON body.
 
 ```bash
-curl "http://localhost:8888/api/assets/download?path=builtin://skull.gif" --output skull.gif
+curl "http://localhost:8888/api/assets/download?path=builtin://flame.webp" --output flame.webp
 
 curl -X POST http://localhost:8888/api/assets/download \
   -H "Content-Type: application/json" \
@@ -189,8 +189,8 @@ The answer is a WebP (`image/webp`) for an animation, see-through where the pict
 Otherwise it is a PNG (`image/png`), on black where the picture is see-through.
 
 ```bash
-curl "http://localhost:8888/api/assets/thumbnail?path=builtin://skull.gif&size=64" \
-  --output skull.webp
+curl "http://localhost:8888/api/assets/thumbnail?path=builtin://flame.webp&size=64" \
+  --output small-flame.webp
 
 curl -X POST http://localhost:8888/api/assets/thumbnail \
   -H "Content-Type: application/json" \
