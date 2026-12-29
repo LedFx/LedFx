@@ -4,8 +4,10 @@ Ask on [Discord](https://discord.gg/xyyHEquZKQ), in the channel **#help_and_supp
 aren't sure what is wrong. Make a post of your own there, so that others with the same problem
 find it.
 
-If you found a mistake in LedFx, open an
-[issue on GitHub](https://github.com/LedFx/LedFx/issues). It asks you for what is below.
+If you found a mistake in LedFx, open **Settings**, then **About**, and press **Report a problem**. A
+form opens on GitHub, where you need an account. It asks you for what is below, and has the version of
+LedFx, the system of its computer and how you installed it filled in. If LedFx doesn't start, [open the
+form yourself](https://github.com/LedFx/LedFx/issues/new?template=bug_report.yml).
 
 :::{warning}
 Scammers answer reports too, and sound helpful. Never run a command that a stranger posts, whatever it
@@ -19,8 +21,9 @@ private](https://github.com/LedFx/LedFx/security/advisories/new).
 
 - **What you did**, step by step, so that somebody else can do the same.
 - **What happened**, and what you expected. A screenshot or a short video helps.
-- **Your version and computer.** Open **Settings**, then **About**, and press **Copy** beside **Your
-  LedFx**. Add how you installed LedFx, such as the Windows setup, the Mac app or Docker.
+- **Your version and computer.** On Discord: open **Settings**, then **About**, press **Copy** beside
+  **Your LedFx**, and paste it into your post. On an older LedFx, add which computer it runs on, and how
+  you installed it, such as with the Windows setup, as the Mac app or with Docker.
 - **Your lights**: the make, how many LEDs, and the version of WLED if they have it.
 - **The log**, and often **your settings**. How to get them is below.
 
