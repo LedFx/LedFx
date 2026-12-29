@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { breaksOff } from './fixtures/connection';
 import { faults } from './fixtures/faults';
 import { expect, test } from './fixtures/ledfx';
 
@@ -83,4 +84,43 @@ test('the file is made again after somebody did again what doesn’t work', asyn
 	await expect(log).toHaveText('It has the fault now.');
 	await expect(made).not.toHaveText(before);
 	expect(await save.boundingBox()).toEqual(place);
+});
+
+test('whoever got no file tries again, and nothing moves', async ({ page }) => {
+	const url = '**/api/v2/system/support-package';
+	await page.route(url, (route) => route.fulfill({ status: 500 }));
+	await page.goto('/#/report-file');
+	const problem = page.getByRole('main').getByRole('alert');
+	await expect(problem).toBeVisible();
+	const save = page.getByRole('button', { name: 'Save the file' });
+	await expect(save).toBeDisabled();
+	const place = await save.boundingBox();
+
+	await page.unroute(url);
+	await page.getByRole('button', { name: 'Try again' }).click();
+	await expect(save).toBeEnabled();
+	await expect(page.getByRole('button', { name: 'Make it again' })).toBeEnabled();
+	await expect(problem).toBeHidden();
+	expect(await save.boundingBox()).toEqual(place);
+});
+
+test('LedFx makes the file once when the connection breaks meanwhile', async ({ page }) => {
+	let asked = 0;
+	const made = Promise.withResolvers<void>();
+	await page.route('**/api/v2/system/support-package', async (route) => {
+		asked++;
+		await made.promise;
+		await route.continue();
+	});
+	const breakOff = await breaksOff(page);
+	await page.goto('/#/report-file');
+	await expect.poll(() => asked).toBe(1);
+	const isBack = page.waitForResponse('**/api/v2/virtuals');
+	await breakOff();
+	await isBack;
+	made.resolve();
+	await expect(page.getByText(/^Made on /)).toBeVisible();
+	// What was asked for before it would come after it, and take its place.
+	await page.evaluate(() => new Promise(requestAnimationFrame));
+	expect(asked).toBe(1);
 });

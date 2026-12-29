@@ -1,6 +1,7 @@
 // What comes or goes by itself moves nothing that somebody may be about to press.
 import type { APIRequestContext, Page } from '@playwright/test';
 import type { components } from '../src/lib/api/generated/v2';
+import { breaksOff } from './fixtures/connection';
 import { choose, expect, PANEL, read, SHELF, test } from './fixtures/ledfx';
 import { online } from './fixtures/online';
 import { everyPage } from './fixtures/pages';
@@ -223,22 +224,6 @@ test('nothing moves on a phone when an integration connects, or loses its connec
 		await request.delete(`/api/v2${address}`);
 	}
 });
-
-/** Its connection breaks, and the page is connected again at once. */
-async function breaksOff(page: Page) {
-	let connections = 0;
-	let drop = () => {};
-	await page.routeWebSocket('**/api/v2/websocket', (socket) => {
-		connections++;
-		socket.connectToServer();
-		drop = () => void socket.close();
-	});
-	return async () => {
-		const before = connections;
-		drop();
-		await expect.poll(() => connections).toBeGreaterThan(before);
-	};
-}
 
 test('no setting moves when LedFx is back, and none still says that it doesn’t answer', async ({
 	page,

@@ -24,13 +24,17 @@
 
 	const ledfx = useLedFx();
 	let made = $state.raw<SupportPackage & { at: Date }>();
-	let isMakingAgain = $state(false);
+	/** Somebody asked for it: the first one is made without that. */
+	let isMaking = $state(false);
 	const page = new AbortController();
 	onDestroy(() => page.abort());
 	const make = async () => {
 		made = { ...(await ledfx.api.supportPackage(page.signal)), at: new Date() };
 	};
-	const reading = new Reading(make);
+	// Asked twice while the connection broke: what comes second mustn't replace a newer one.
+	const reading = new Reading(async () => {
+		if (!made) await make();
+	});
 	$effect(() => {
 		void connection.times; // what LedFx didn't answer goes again
 		if (!made) void reading.read();
@@ -38,14 +42,18 @@
 
 	/** After somebody did again what doesn't work: the log has it only now. */
 	async function makeAgain() {
-		isMakingAgain = true;
 		await attempt(m.report_file_not_made(), () =>
 			// Whoever left the page doesn't wait for it any more.
 			make().catch((error: unknown) => {
 				if (!page.signal.aborted) throw error;
 			})
 		);
-		isMakingAgain = false;
+	}
+
+	async function press() {
+		isMaking = true;
+		await (made ? makeAgain() : reading.read());
+		isMaking = false;
 	}
 
 	const inKilobytes = new Intl.NumberFormat(getLocale(), { style: 'unit', unit: 'kilobyte' });
@@ -66,8 +74,15 @@
 <div class="grid max-w-4xl grid-cols-1 gap-6">
 	<PageSection title={m.report_file_look()} about={m.report_file_look_about()}>
 		{#snippet actions()}
-			<Button variant="outline" disabled={!made || isMakingAgain} onclick={makeAgain}>
-				<RotateCwIcon />{isMakingAgain ? m.report_file_making_again() : m.report_file_again()}
+			<Button variant="outline" disabled={isMaking || !(made || reading.problem)} onclick={press}>
+				<RotateCwIcon />
+				{#if isMaking}
+					{m.report_file_making_again()}
+				{:else if reading.problem}
+					{m.action_try_again()}
+				{:else}
+					{m.report_file_again()}
+				{/if}
 			</Button>
 		{/snippet}
 		{#if made}
@@ -80,22 +95,21 @@
 					</li>
 				{/each}
 			</ul>
-		{:else if reading.problem}
-			<ErrorText message={reading.problem} />
 		{:else}
 			<!-- As high as the list will be: "Save" is below. -->
-			<p
-				role="status"
-				class="grid h-61.5 place-content-center panel p-4 text-center text-sm text-muted-foreground"
-			>
-				{m.report_file_making()}
-			</p>
+			<div class="grid h-61.5 place-content-center panel p-4 text-center">
+				{#if reading.problem && !isMaking}
+					<ErrorText message={reading.problem} />
+				{:else}
+					<p role="status" class="text-sm text-muted-foreground">{m.report_file_making()}</p>
+				{/if}
+			</div>
 		{/if}
 	</PageSection>
 
 	<PageSection title={m.report_file_save()}>
 		<div class="flex items-center gap-3">
-			<Button size="lg" disabled={!made || isMakingAgain} onclick={() => save(made!)}>
+			<Button size="lg" disabled={!made || isMaking} onclick={() => save(made!)}>
 				<DownloadIcon />{m.report_file_save_button()}
 			</Button>
 			<!-- With the day: a page can stay open over night. Two lines have room, so nothing moves. -->
@@ -103,7 +117,7 @@
 				role="status"
 				class="flex min-h-10 min-w-0 flex-1 items-center text-sm text-muted-foreground"
 			>
-				{#if made && !isMakingAgain}{m.report_file_made({ when: dayAndTime(made.at) })}{/if}
+				{#if made && !isMaking}{m.report_file_made({ when: dayAndTime(made.at) })}{/if}
 			</p>
 		</div>
 		<p class="mt-3 max-w-prose text-sm">
