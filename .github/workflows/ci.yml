@@ -601,10 +601,10 @@ jobs:
 
   # LedFx's integration for Home Assistant, with this LedFx: Home Assistant's test
   # kit controls its lights, and follows what changes. It is the integration that
-  # people have, or a commit of its main until its first release, so a change in its
-  # repository never fails here. After a release of it, move both: ref to the commit
-  # of the release, UV_EXCLUDE_NEWER to its date. From the first release on, never to
-  # one that isn't released: green here, and broken for people.
+  # people have, so a change in its repository never fails here. Renovate moves ref to
+  # each release of it. Never move it to a commit that isn't released: green here, and
+  # broken for people.
+  # UV_EXCLUDE_NEWER is for 1.0.0rc1. The next release has a uv.lock, and it can go.
   # On your computer: docs/developer/developer.md.
   home-assistant:
     name: Home Assistant
