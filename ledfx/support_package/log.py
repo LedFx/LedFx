@@ -18,6 +18,7 @@ _LIBRARIES = frozenset(
         "PIL",
         "aiohttp",
         "aiosendspin",
+        "audio_hotplug",
         "flux_led",
         "ledfx_senders",
         "lifx",
