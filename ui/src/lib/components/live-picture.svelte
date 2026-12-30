@@ -5,7 +5,7 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
 	import { m } from '$lib/paraglide/messages.js';
-	import { Painter, paintGlow, pixelsIn, type Frame } from '$lib/preview/frame';
+	import { Painter, paintGlow, pixelsIn, rearranged, type Frame } from '$lib/preview/frame';
 	import type { Pictured } from '$lib/preview/previews';
 	import { useLedFx } from '$lib/state/ledfx.svelte';
 	import { preferences } from '$lib/state/preferences.svelte';
@@ -29,6 +29,10 @@
 		full?: boolean;
 		/** One of several beside a large one, which must not be slower for them. */
 		small?: boolean;
+		/** With what belongs to its LEDs below a strip, or beside a matrix. */
+		slim?: boolean;
+		/** For each place, which LED of LedFx's frames it shows, if they come in another order. */
+		wire?: readonly (number | undefined)[];
 	}
 	let {
 		of,
@@ -41,13 +45,17 @@
 		low = false,
 		large = low,
 		full = false,
-		small = false
+		small = false,
+		slim = false,
+		wire
 	}: Props = $props();
 	const ledfx = useLedFx();
 
 	/** Below this size, separate LEDs would blur into a pattern of their own. */
 	const SMALLEST_LED_PX = 7;
 	const GUESS_PX = 500;
+	/** The most that LedFx lets anybody ask for: a frame then comes with every LED. */
+	const EVERY_LED = 2 ** 24;
 
 	let leds = $state<HTMLCanvasElement>();
 	let glow = $state<HTMLCanvasElement>();
@@ -90,6 +98,7 @@
 	});
 	const maxPixels = $derived.by(() => {
 		if (!stage?.width || !stage.height) return;
+		if (wire) return EVERY_LED;
 		const columns = Math.max(Math.ceil(pixels / rows), 1);
 		const { density, most } = quality;
 		const room = { width: stage.width * density, height: stage.height * density };
@@ -108,7 +117,8 @@
 	});
 
 	const painter = $derived(leds && new Painter(leds));
-	function draw(frame: Frame) {
+	function draw(sent: Frame) {
+		const frame = wire ? rearranged(sent, wire, rows) : sent;
 		if (size?.rows !== frame.rows || size.columns !== frame.columns) {
 			size = { rows: frame.rows, columns: frame.columns };
 		}
@@ -131,7 +141,8 @@
 		'relative grid place-items-center overflow-hidden bg-stage',
 		full && 'h-dvh',
 		small && 'aspect-[8/5] rounded-sm p-1',
-		!large && !full && !small && 'h-28 p-4',
+		slim && (isMatrix ? 'size-44 p-4' : 'h-12 px-4'),
+		!large && !full && !small && !slim && 'h-28 p-4',
 		large && 'rounded-xl',
 		low && 'h-20 p-3 md:h-32 md:p-5',
 		large && !low && 'p-5 sm:p-8',

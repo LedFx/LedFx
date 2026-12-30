@@ -1,0 +1,200 @@
+// Which LEDs of a device each light uses, as somebody sees them: along a strip, or on the rows and
+// columns of a matrix.
+import type { Device, Segment, Virtual } from '$lib/api/types';
+import { lengthOf, rowsOf, totalOf } from './layout';
+
+/** Where the LEDs of a device are. */
+export interface Grid {
+	across: number;
+	/** 1 for a strip. */
+	down: number;
+	/** The LED in each place, along the rows from the top left. They count from 0. */
+	leds: readonly (number | undefined)[];
+}
+
+/** From one place, LED, row or column to another, both of them included. */
+export interface Stretch {
+	start: number;
+	end: number;
+}
+
+/** What to say of the LEDs that a light uses. */
+export type Where =
+	| { kind: 'leds' | 'rows' | 'columns'; stretches: Stretch[] }
+	| { kind: 'block'; rows: Stretch; columns: Stretch }
+	| { kind: 'many'; count: number };
+
+export interface Use {
+	light: Virtual;
+	/** Of the grid. */
+	places: ReadonlySet<number>;
+	where: Where;
+	/** The light has all LEDs of the device. */
+	isWhole: boolean;
+}
+
+type Shared = Pick<Device, 'id' | 'pixels'>;
+
+const ownLight = (device: Shared, lights: readonly Virtual[]) =>
+	lights.find(({ device_id }) => device_id === device.id);
+
+const range = (length: number) => Array.from({ length }, (_, i) => i);
+const ledsOf = ({ start, end, invert }: Segment) =>
+	range(lengthOf({ start, end })).map((i) => (invert ? end - i : start + i));
+
+/** The LEDs of a device that a light uses. */
+const ledsOn = ({ id, pixels }: Shared, { segments }: Virtual) =>
+	new Set(
+		segments
+			.filter(({ device_id }) => device_id === id)
+			.flatMap(ledsOf)
+			.filter((led) => led < pixels)
+	);
+
+/** Whether a light has a part of the device only: then no light's own preview shows the whole. */
+export const isShared = (device: Shared, lights: readonly Virtual[]) =>
+	lights.some((light) => {
+		const { size } = ledsOn(device, light);
+		return size > 0 && size < device.pixels;
+	});
+
+/**
+ * A matrix as its own light has it, which knows how it is wired. Anything else is a strip, and so is a
+ * matrix with LEDs in use that its own light has no place for.
+ */
+export function gridOf(device: Shared, lights: readonly Virtual[]): Grid {
+	const strip = { across: device.pixels, down: 1, leds: range(device.pixels) };
+	const own = ownLight(device, lights);
+	const down = own ? rowsOf(own) : 1;
+	if (!own || down <= 1) return strip;
+
+	const { segments, config } = own;
+	const total = totalOf(segments);
+	const repeats = config.mapping === 'copy' && segments.length > 1;
+	if (repeats || total % down) return strip;
+	const leds = segments.flatMap((segment) =>
+		segment.device_id === device.id
+			? ledsOf(segment)
+			: Array<undefined>(lengthOf(segment)).fill(undefined)
+	);
+	const inPlace = leds.filter((led) => led !== undefined);
+	const placed = new Set(inPlace);
+	const hasAll = lights.every((light) =>
+		[...ledsOn(device, light)].every((led) => placed.has(led))
+	);
+	return hasAll && placed.size === inPlace.length ? { across: total / down, down, leds } : strip;
+}
+
+/**
+ * Where to find the LED of each place in a preview of the device, which has them in the order of the
+ * wire: center_offset lets that begin at another LED. Undefined when the preview is right as it is.
+ */
+export function wireOf(
+	{ down, leds }: Grid,
+	device: Shared & Pick<Device, 'config'>,
+	lights: readonly Virtual[]
+): (number | undefined)[] | undefined {
+	const { pixels, config } = device;
+	const offset = Number(config.center_offset ?? 0) % pixels;
+	const wire = leds.map((led) =>
+		led === undefined ? undefined : (led + offset + pixels) % pixels
+	);
+	const own = ownLight(device, lights);
+	const isRight = down === (own ? rowsOf(own) : 1) && wire.every((led, place) => led === place);
+	return isRight ? undefined : wire;
+}
+
+/** What goes on without a break, of the numbers from 0 to before count. */
+export function stretchesOf(count: number, has: (at: number) => boolean): Stretch[] {
+	const found: Stretch[] = [];
+	for (let at = 0; at < count; at++) {
+		if (!has(at)) continue;
+		const last = found.at(-1);
+		if (last?.end === at - 1) last.end = at;
+		else found.push({ start: at, end: at });
+	}
+	return found;
+}
+
+/** Nobody reads more ranges than this: then it is how many LEDs there are. */
+const MOST_STRETCHES = 3;
+
+export function whereOf({ across, down, leds }: Grid, places: ReadonlySet<number>): Where {
+	const many: Where = { kind: 'many', count: places.size };
+	if (down === 1) {
+		const stretches = stretchesOf(across, (place) => places.has(place));
+		return stretches.length <= MOST_STRETCHES ? { kind: 'leds', stretches } : many;
+	}
+	const rowOf = (place: number) => Math.floor(place / across);
+	const columnOf = (place: number) => place % across;
+	const inRow = new Set([...places].map(rowOf));
+	const inColumn = new Set([...places].map(columnOf));
+	/** Whether the light has every LED there. */
+	const hasAll = (isThere: (place: number) => boolean) =>
+		leds.every((led, place) => led === undefined || places.has(place) || !isThere(place));
+
+	const rows = stretchesOf(down, (row) => inRow.has(row));
+	const columns = stretchesOf(across, (column) => inColumn.has(column));
+	if (rows.length <= MOST_STRETCHES && hasAll((place) => inRow.has(rowOf(place)))) {
+		return { kind: 'rows', stretches: rows };
+	}
+	if (columns.length <= MOST_STRETCHES && hasAll((place) => inColumn.has(columnOf(place)))) {
+		return { kind: 'columns', stretches: columns };
+	}
+	const isBlock =
+		rows.length === 1 &&
+		columns.length === 1 &&
+		hasAll((place) => inRow.has(rowOf(place)) && inColumn.has(columnOf(place)));
+	if (!isBlock) return many;
+	return { kind: 'block', rows: rows[0]!, columns: columns[0]! };
+}
+
+/**
+ * What each light uses, in the order of the device, and first the lights that have all of it. The
+ * device's own light has all of it too: while it is off, that says nothing about the others.
+ */
+export function usesOf(device: Shared, grid: Grid, lights: readonly Virtual[]): Use[] {
+	const first = ({ places: [place = 0] }: Use) => place; // they are in order
+	return lights
+		.map((light) => {
+			const leds = ledsOn(device, light);
+			const places = new Set(
+				range(grid.leds.length).filter((place) => leds.has(grid.leds[place] ?? -1))
+			);
+			const isWhole = leds.size === device.pixels;
+			return { light, places, where: whereOf(grid, places), isWhole };
+		})
+		.filter(({ places }) => places.size > 0)
+		.filter(({ light, isWhole }) => light.device_id !== device.id || light.active || !isWhole)
+		.toSorted((a, b) => Number(b.isWhole) - Number(a.isWhole) || first(a) - first(b));
+}
+
+/** The places that no light uses. Where there is no LED, nothing is missing. */
+export const unusedOf = ({ leds }: Grid, uses: readonly Use[]): ReadonlySet<number> =>
+	new Set(
+		range(leds.length).filter(
+			(place) => leds[place] !== undefined && !uses.some(({ places }) => places.has(place))
+		)
+	);
+
+const both = (a: Use, b: Use) => new Set([...a.places].filter((place) => b.places.has(place)));
+
+/** Pairs of lights on the same LEDs, which can't be on at once. */
+export const pairsOf = (uses: readonly Use[]) =>
+	uses.flatMap((a, i) =>
+		uses
+			.slice(i + 1)
+			.map((b) => ({ a, b, places: both(a, b) }))
+			.filter(({ places }) => places.size > 0)
+	);
+
+/** Lights on the same LEDs lie in lanes beside each other. */
+export function lanesOf(uses: readonly Use[]): Use[][] {
+	const lanes: Use[][] = [];
+	for (const use of uses) {
+		const free = lanes.find((lane) => lane.every((other) => both(use, other).size === 0));
+		if (free) free.push(use);
+		else lanes.push([use]);
+	}
+	return lanes;
+}

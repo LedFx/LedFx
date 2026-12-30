@@ -24,6 +24,9 @@ Open the light, then **Light settings**, and press **Split into several lights**
 Choose how many, and drag the borders. Each part becomes a new light, and the old one stays. A part
 takes over once you give it an effect.
 
+To see which light uses which LEDs, and which are left, open the device on the **Devices** page. It
+also shows live what the whole device shows.
+
 ## Change the parts
 
 **Where the LEDs are**, in the light settings, lists the parts of a light in their order.

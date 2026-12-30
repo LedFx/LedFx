@@ -19,6 +19,19 @@ export function readFrame(message: ArrayBuffer): Frame | null {
 	return rgb.length > 0 && rgb.length === rows * columns * 3 ? { rows, columns, rgb } : null;
 }
 
+/** The same picture with its LEDs in other places: for each place, which LED of the frame it has. */
+export function rearranged(
+	{ rgb }: Frame,
+	leds: readonly (number | undefined)[],
+	rows: number
+): Frame {
+	const placed = new Uint8Array(leds.length * 3); // black where there is no LED
+	leds.forEach((led, place) => {
+		if (led !== undefined) placed.set(rgb.subarray(led * 3, led * 3 + 3), place * 3);
+	});
+	return { rows, columns: leds.length / rows, rgb: placed };
+}
+
 interface Room {
 	width: number;
 	height: number;

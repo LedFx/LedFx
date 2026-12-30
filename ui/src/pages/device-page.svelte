@@ -3,6 +3,7 @@
 	import type { DeviceId, Settings } from '$lib/api/types';
 	import ByItself from '$lib/components/by-itself.svelte';
 	import DeviceIntegrations from '$lib/components/device-integrations.svelte';
+	import DeviceLights from '$lib/components/device-lights.svelte';
 	import DeviceStatus from '$lib/components/device-status.svelte';
 	import HubStatus from '$lib/components/hub-status.svelte';
 	import LightChip from '$lib/components/light-chip.svelte';
@@ -13,6 +14,7 @@
 	import MoreMenu from '$lib/components/more-menu.svelte';
 	import RemoveDevice from '$lib/components/remove-device.svelte';
 	import SettingsForm from '$lib/components/settings-form.svelte';
+	import { isShared } from '$lib/layout/device-lights';
 	import { m } from '$lib/paraglide/messages.js';
 	import { href } from '$lib/router.svelte';
 	import { useLedFx } from '$lib/state/ledfx.svelte';
@@ -24,6 +26,8 @@
 	const device = $derived(ledfx.device(id));
 	const type = $derived(device && ledfx.deviceType(device.type));
 	const hub = $derived(device?.hub ? ledfx.hub(device.hub) : undefined);
+
+	const lights = $derived(device ? ledfx.lightsOn(device) : []);
 
 	const trouble = $derived(device?.isLoaded && !device.online ? device.trouble : undefined);
 
@@ -59,18 +63,22 @@
 	</ByItself>
 
 	<div class="grid max-w-xl grid-cols-1 gap-6">
-		<PageSection
-			title={m.device_lights_heading()}
-			aria-label={m.shared_lights_on({ name: device.name })}
-		>
-			<ul class="flex flex-wrap gap-1.5">
-				{#each ledfx.lightsOn(device) as light (light.id)}
-					<li class="max-w-full"><LightChip {light} /></li>
-				{:else}
-					<li class="text-sm">{m.device_no_lights()}</li>
-				{/each}
-			</ul>
-		</PageSection>
+		{#if isShared(device, lights)}
+			<DeviceLights {device} />
+		{:else}
+			<PageSection
+				title={m.device_lights_heading()}
+				aria-label={m.shared_lights_on({ name: device.name })}
+			>
+				<ul class="flex flex-wrap gap-1.5">
+					{#each lights as light (light.id)}
+						<li class="max-w-full"><LightChip {light} /></li>
+					{:else}
+						<li class="text-sm">{m.device_no_lights()}</li>
+					{/each}
+				</ul>
+			</PageSection>
+		{/if}
 		{#if hub}
 			<!-- It has the address, and the login. -->
 			<PageSection title={ledfx.hubType(hub.type)?.name ?? ''}>

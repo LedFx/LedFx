@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { pixelsIn, readFrame, toImage, type Frame } from './frame';
+import { pixelsIn, readFrame, rearranged, toImage, type Frame } from './frame';
 
 const twoLeds = [255, 0, 10, 0, 128, 20];
 /** As LedFx's openapi/ledfx-v2-asyncapi.json describes it: one row of two LEDs, for the id 7. */
@@ -30,6 +30,13 @@ test.each([
 ])('asks for as much as shows of %s', (_, light, pixels) => {
 	expect(pixelsIn({ width: 400, height: 100 }, light)).toBe(pixels);
 	expect(pixelsIn({ width: 395, height: 99 }, light)).toBe(pixels);
+});
+
+test('puts the LEDs where they are, with black where there is none', () => {
+	const frame = { rows: 1, columns: 3, rgb: new Uint8Array([1, 2, 3, 4, 5, 6, 7, 8, 9]) };
+	const placed = rearranged(frame, [2, undefined, 0, 1], 2);
+	expect(placed).toMatchObject({ rows: 2, columns: 2 });
+	expect([...placed.rgb]).toEqual([7, 8, 9, 0, 0, 0, 1, 2, 3, 4, 5, 6]);
 });
 
 /** A frame of greys. */
