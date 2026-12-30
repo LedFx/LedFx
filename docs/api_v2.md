@@ -198,7 +198,7 @@ Presets:
 | `DELETE …/presets/{preset_id}` | Delete a preset of the user's |
 | `GET /virtuals/{virtual_id}/presets` | List the presets of the effect a virtual runs, each with `active`. With `?part=mask` those of that part of it |
 | `POST /virtuals/{virtual_id}/apply-preset` | Start an effect with a preset's settings (`{"type": "rainbow", "preset_id": "cascade"}`), also as a `part` of the running one |
-| `POST /virtuals/{virtual_id}/save-preset` | Save the settings of the running effect, or of a `part` of it, under a name (`{"name": "Slow"}`), or update the user's preset of that name |
+| `POST /virtuals/{virtual_id}/save-preset` | Save the settings of the running effect, or of a `part` of it, under a name (`{"name": "Slow"}`), or update the user's preset of that name. With `"type": "rainbow"` only if that effect runs |
 
 Scenes:
 
@@ -996,6 +996,9 @@ Behaviour worth knowing:
   defaults. Every effect type has a built-in preset `reset`, its defaults, so
   `apply-preset` takes the type too. A built-in preset cannot be changed or
   deleted: that is a 409.
+- `save-preset` with a `type` saves only an effect of that type. If another one runs by
+  then, that is a 409 and nothing is saved. Send it when somebody chose what to save, as
+  a scene or another person can start an effect in between.
 - `save-preset` goes by the name that a preset has now. Under a name that it had before,
   it makes a second preset.
 - `PATCH` on a preset merges `config` into its settings: one you leave out keeps

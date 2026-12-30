@@ -46,13 +46,13 @@ export async function applyPreset(
 
 /**
  * Saves the settings that the effect has now. The user's preset of that name, if there is one, gets them
- * instead of a new one.
+ * instead of a new one. If an effect of another type runs by now, LedFx saves nothing and says so.
  */
-export async function savePreset(place: Place, name: string): Promise<Preset> {
+export async function savePreset(place: Place, type: string, name: string): Promise<Preset> {
 	return (await answer(
 		v2.POST('/api/v2/virtuals/{virtual_id}/save-preset', {
 			...on(place),
-			body: { name, part: place.part }
+			body: { name, type, part: place.part }
 		})
 	)) as unknown as Preset;
 }

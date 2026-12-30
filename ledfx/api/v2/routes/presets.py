@@ -196,9 +196,9 @@ async def save_preset(
 
     With part, those of the effect that it runs itself there. It replaces the settings of
     the user's preset that has the name, ignoring case and surrounding spaces. 409 when
-    the virtual runs no effect.
+    the virtual runs no effect, and with type when it runs one of another type.
     """
     ensure_writable(ledfx)  # safe mode answers before a 404 or a 409
-    effect = ledfx.virtuals.running(virtual_id, body.part)
+    effect = ledfx.virtuals.running(virtual_id, body.part, of_type=body.type)
     preset_id = ledfx.presets.save_running_effect(virtual_id, body.name, part=body.part)
     return _shown(ledfx, effect.type, preset_id)

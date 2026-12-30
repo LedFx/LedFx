@@ -245,6 +245,42 @@ test('no preset gets the settings of another one that starts meanwhile', async (
 	await expect(preset('Default')).toHaveAttribute('aria-pressed', 'true');
 });
 
+test('no preset gets the settings of another effect that starts meanwhile', async ({
+	page,
+	request
+}) => {
+	const effect = `/api/v2/virtuals/${SHELF}/effect`;
+	const { type } = await read(request, effect);
+	const all = `/api/v2/effects/${type}/presets`;
+	const made = await request.post(all, { data: { name: 'Party', config: { speed: 6 } } });
+	const { id } = await made.json();
+	const names = async (of: string) =>
+		(await read(request, `/api/v2/effects/${of}/presets`)).map(
+			(each: { name: string }) => each.name
+		);
+	await page.goto(`/#/lights/${SHELF}`);
+	const presets = page.getByRole('region', { name: 'Presets' });
+	await presets.getByRole('button', { name: 'Party', exact: true }).click();
+	const speed = page.getByRole('spinbutton', { name: 'Speed' });
+	await expect(speed).toHaveValue('6');
+	await speed.fill('8');
+	await speed.press('Enter');
+
+	const others = await names('gradient');
+	await page.route('**/save-preset', async (route) => {
+		await request.put(effect, { data: { type: 'gradient' } });
+		await route.continue();
+	});
+	await presets.getByRole('button', { name: 'Update “Party”' }).click();
+	await expect(page.getByText('“Party” wasn’t saved')).toBeVisible();
+	expect(await names('gradient')).toEqual(others);
+	expect((await read(request, `${all}/${id}`)).effect.config.speed).toBe(6);
+
+	await page.unroute('**/save-preset');
+	await request.delete(`${all}/${id}`);
+	await request.put(effect, { data: { type } });
+});
+
 test('a preset of a part of a Blender can be updated too', async ({ page, request }) => {
 	const effect = `/api/v2/virtuals/${PANEL}/effect`;
 	const before = await read(request, effect);
