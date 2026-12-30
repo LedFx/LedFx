@@ -257,7 +257,10 @@ that it needs. For a release the App needs these:
 What strangers can start acts as a second App, `ledfx-helper` (LedFx Helper): the answers to `/assign`
 and the reminders on issues. It can read and write Issues and Pull requests, nothing else. It is
 installed on all repositories of the organization. Each token that these workflows make is for
-`LedFx/LedFx` alone.
+`LedFx/LedFx` alone. [LedFx Helper on Discord](https://github.com/LedFx/discord-bot) acts as the same App,
+with a key of its own: it makes issues for people without a GitHub account. When one of them takes a
+report down, `take-down-report.yml` moves it to the private repository `LedFx/taken-down`, as
+`ledfx-automation`.
 
 The job `publish-release` also gives its workflow token `id-token: write`, for signing and for
 PyPI, and `packages: write`, for GHCR.

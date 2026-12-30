@@ -1,0 +1,48 @@
+# Moves a report out of sight when the person who made it takes it down.
+#
+# LedFx Helper makes issues here for people on Discord who have no GitHub account.
+# When one of them takes a report down, it puts the label "take down" on the issue.
+# This moves the issue to a private repository, with its history, and strangers then
+# read here only that it has moved. It can't come back: GitHub moves no issue from a
+# private repository to a public one. So it moves only what the helper made, whoever
+# sets the label.
+#
+# The helper can't do it itself. To move an issue, GitHub asks an app for the right to
+# write contents, and the helper's key is outside of GitHub.
+
+name: Take down a report
+
+on:
+  issues:
+    types: [labeled]
+
+permissions: {}
+
+jobs:
+  take-down:
+    name: Move it to the private repository
+    if: >-
+      github.event.label.name == 'take down' &&
+      github.event.issue.user.login == 'ledfx-helper[bot]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Mint the ledfx-automation token
+        id: app-token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ secrets.AUTOMATION_APP_CLIENT_ID }} # see zizmor.yml
+          private-key: ${{ secrets.AUTOMATION_APP_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          repositories: ${{ github.event.repository.name }},taken-down
+          permission-contents: write # GitHub asks for it to move an issue
+          permission-issues: write
+
+      - name: Move the issue
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          REPO: ${{ github.repository }}
+          ISSUE: ${{ github.event.issue.number }}
+          TO: ${{ github.repository_owner }}/taken-down
+        run: gh issue transfer "$ISSUE" "$TO" --repo "$REPO"

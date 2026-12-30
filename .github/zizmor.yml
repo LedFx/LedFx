@@ -56,11 +56,15 @@ rules:
     #   reviewer for each answer would defeat its purpose. The key goes only
     #   into the step that makes the token, and the token is for this
     #   repository alone.
+    # - take-down-report.yml: checks out nothing, and only moves an issue that LedFx
+    #   Helper made to a private repository. A reviewer would keep in public what
+    #   its writer wants gone.
     ignore:
       - ci.yml
       - lint-notify.yml
       - pr-title.yml
       - take-an-issue.yml
+      - take-down-report.yml
       - unanswered-questions.yml
       - release-please.yml
       - copy.yml
