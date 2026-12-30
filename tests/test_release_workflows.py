@@ -279,6 +279,27 @@ def test_only_a_final_version_starts_the_release_of_the_home_assistant_app() -> 
     assert "repos/LedFx/home-assistant-app/dispatches" in text(say["run"])
 
 
+def test_docker_rc_moves_only_after_a_release_is_out() -> None:
+    config = workflow("docker-rc.yml")
+    assert config["on"] == {
+        "release": {"types": ["published"]},
+        "workflow_dispatch": "",
+    }
+    assert config["permissions"] == {}
+    [job] = mapping(config["jobs"]).values()
+    assert path(job, "permissions") == {"contents": "read", "packages": "write"}
+    # It would wait for a second approval.
+    assert "environment" not in mapping(job)
+    assert path(config, "concurrency", "cancel-in-progress") == "false"
+    # The images that a release has
+    pyproject = mapping(tomllib.loads((ROOT / "pyproject.toml").read_text()))
+    images = path(pyproject, "tool", "release-ci", "oci")
+    assert isinstance(images, list)
+    assert text(path(steps_for(job)[-1], "env", "IMAGES")).split() == [
+        path(image, "image") for image in images
+    ]
+
+
 def test_title_checks_of_one_pr_all_finish_and_read_the_newest_title() -> None:
     """GitHub can hold a PR back for a cancelled run although another is green."""
     config = workflow("pr-title.yml")
@@ -972,6 +993,85 @@ def test_a_rerun_moves_edge_only_for_the_newest_commit(
             check=True,
         )
         assert output.read_text() == ("stays=true\n" if stays else "")
+
+
+def newest_version(tmp_path: Path, releases: dict[str, bool]) -> str:
+    """What docker-rc.yml finds among these tags. True: still a draft."""
+    find = steps_for(path(workflow("docker-rc.yml"), "jobs", "move"))[0]
+    answer: list[dict[str, object]] = [
+        {"tag_name": tag, "draft": draft} for tag, draft in releases.items()
+    ]
+    output = tmp_path / "output"
+    subprocess.run(
+        ["bash", "-e", "-c", text(find["run"])],
+        env=github_answers(tmp_path, answer)
+        | {"REPO": "LedFx/LedFx", "GITHUB_OUTPUT": str(output)},
+        check=True,
+    )
+    return output.read_text().removeprefix("version=").strip()
+
+
+@needs_jq
+@on_linux
+@pytest.mark.parametrize(
+    ("releases", "newest"),
+    [
+        pytest.param(["v3.0.0rc2", "v3.0.0rc1", "v2.2.1"], "3.0.0rc2", id="candidate"),
+        pytest.param(["v3.0.0rc9", "v3.0.0rc10"], "3.0.0rc10", id="tenth candidate"),
+        pytest.param(["v3.0.0rc3", "v3.0.0", "v3.0.0rc1"], "3.0.0", id="final"),
+        pytest.param(["v2.2.2", "v3.0.0rc2", "v2.2.1"], "3.0.0rc2", id="old patch"),
+        pytest.param(["v3.0.1", "v3.0.0"], "3.0.1", id="patch"),
+        pytest.param(["v3.0.2", "v3.1.0rc1"], "3.1.0rc1", id="next candidate"),
+        pytest.param(["v2.0.111", "v2.1.0", "v2.0.99"], "2.1.0", id="as numbers"),
+        pytest.param(["nightly", "v2.2.1", "v9"], "2.2.1", id="other tags"),
+    ],
+)
+def test_docker_rc_is_the_newest_version(
+    tmp_path: Path, releases: list[str], newest: str
+) -> None:
+    assert newest_version(tmp_path, dict.fromkeys(releases, False)) == newest
+
+
+@needs_jq
+@on_linux
+def test_docker_rc_is_never_a_draft(tmp_path: Path) -> None:
+    releases = {"v3.0.0": True, "v3.0.0rc2": False}
+    assert newest_version(tmp_path, releases) == "3.0.0rc2"
+
+
+@on_linux
+@pytest.mark.parametrize(("moved_to", "passes"), [("sha256:abc", True), ("x", False)])
+def test_docker_rc_gets_the_digest_of_the_version(
+    tmp_path: Path, moved_to: str, passes: bool
+) -> None:
+    move = steps_for(path(workflow("docker-rc.yml"), "jobs", "move"))[-1]
+    log = tmp_path / "docker.log"
+    docker = tmp_path / "docker"
+    docker.write_text(
+        "#!/bin/sh\n"
+        'case "$3 $4" in\n'
+        '  "inspect "*:3.0.0rc2) echo sha256:abc ;;\n'
+        f'  "inspect "*:rc) echo {moved_to} ;;\n'
+        f'  *) echo "$@" >> {log} ;;\n'
+        "esac\n"
+    )
+    docker.chmod(0o755)
+    result = subprocess.run(
+        ["bash", "-e", "-c", text(move["run"])],
+        env=os.environ
+        | {
+            "PATH": f"{tmp_path}{os.pathsep}{os.environ['PATH']}",
+            "IMAGES": text(path(move, "env", "IMAGES")),
+            "VERSION": "3.0.0rc2",
+        },
+        check=False,
+    )
+    assert (result.returncode == 0) is passes
+    if passes:
+        assert log.read_text().splitlines() == [
+            f"buildx imagetools create --tag {image}:rc {image}@sha256:abc"
+            for image in ("ghcr.io/ledfx/ledfx", "docker.io/ledfxorg/ledfx")
+        ]
 
 
 @on_linux

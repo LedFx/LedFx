@@ -255,6 +255,14 @@ To update LedFx, run `docker compose pull`, then `docker compose up -d`.
 The tag `latest` is the newest release, and `edge` is what will be in the next one. The same image is on
 [Docker Hub](https://hub.docker.com/r/ledfxorg/ledfx) as `ledfxorg/ledfx`.
 
+Do you want to help test the next version? Write `rc` in place of `latest`: that is always the newest
+version, candidates too, and later the finished one. First copy the folder with your settings, in case you
+want to go back:
+
+``` console
+$ docker cp ledfx:/home/ledfx/ledfx-config ledfx-config-copy
+```
+
 **Where does the sound come from?** Easiest is [Music Assistant or
 Snapcast](guide/where_is_your_music.md#music-assistant-or-snapcast-plays-it): it comes through the
 network, and the container needs nothing more. For other ways, see [PulseAudio](#pulseaudio).
