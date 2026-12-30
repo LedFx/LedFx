@@ -11,7 +11,6 @@ import pytest
 from ledfx.configuration.models import AudioAnalysisConfig, AudioConfig
 from ledfx.effects import audio as audio_module
 from ledfx.effects.audio import (
-    LOW_LATENCY_THRESHOLDS,
     ONSET_THRESHOLDS,
     ONSET_WINDOW,
     SUPERFLUX_MIN_WINDOW,
@@ -58,10 +57,10 @@ def test_onset_uses_its_own_short_window(monkeypatch: pytest.MonkeyPatch) -> Non
     # Pitch and tempo keep the long window.
     assert built["pitch"] == [("pyinfft", FFT_SIZE, HOP, MIC_RATE)]
     assert built["tempo"] == [("default", FFT_SIZE, HOP, MIC_RATE)]
-    # hfc on "auto" runs the low-latency picker, with its threshold for the window.
-    assert source._onset.get_threshold() == pytest.approx(
-        LOW_LATENCY_THRESHOLDS[ONSET_WINDOW]["hfc"]
-    )
+    # hfc on "auto" is as aubio builds it: the low-latency picker, with its threshold.
+    stock = aubio.onset("hfc", ONSET_WINDOW, HOP, MIC_RATE)
+    assert source._onset.get_low_latency() == 1
+    assert source._onset.get_threshold() == stock.get_threshold()
 
 
 @pytest.mark.parametrize("method", ["phase", "wphase", "specdiff"])
@@ -186,8 +185,9 @@ ONSET_METHODS: tuple[str, ...] = typing.get_args(
 @pytest.mark.parametrize("method", ONSET_METHODS)
 def test_onset_threshold_follows_the_peak_picker(method: str, low_latency: str) -> None:
     """The detector initialise_analysis builds with the real aubio: the
-    method's window, its peak picker, and the threshold LedFx chose for that
-    picker and window, or aubio's own for that picker when LedFx has none."""
+    method's window, the peak picker ("auto": aubio's choice), and aubio's
+    threshold and delay for it. Only the default picker takes one of LedFx's
+    thresholds."""
     source = AudioAnalysisSource.__new__(AudioAnalysisSource)
     source._ledfx = fake_ledfx({})
     source._config = AudioConfig.model_validate(
@@ -198,17 +198,16 @@ def test_onset_threshold_follows_the_peak_picker(method: str, low_latency: str) 
 
     onset = source._onset
     window = SUPERFLUX_MIN_WINDOW if method == "superflux" else ONSET_WINDOW
-    picker_on = low_latency == "on" or (
-        low_latency == "auto" and method not in {"energy", "wphase"}
-    )
     stock = aubio.onset(method, window, HOP, MIC_RATE)
-    stock.set_low_latency(int(picker_on))
-    chosen = (LOW_LATENCY_THRESHOLDS[window] if picker_on else ONSET_THRESHOLDS).get(
-        method, stock.get_threshold()
-    )
+    if low_latency != "auto":
+        stock.set_low_latency(int(low_latency == "on"))
+    threshold = stock.get_threshold()
+    if not stock.get_low_latency():
+        threshold = ONSET_THRESHOLDS.get(method, threshold)
     assert (onset.method, onset.buf_size, onset.hop_size) == (method, window, HOP)
-    assert onset.get_low_latency() == int(picker_on)
-    assert onset.get_threshold() == pytest.approx(chosen)
+    assert onset.get_low_latency() == stock.get_low_latency()
+    assert onset.get_threshold() == pytest.approx(threshold)
+    assert onset.get_delay() == stock.get_delay()
 
 
 def test_every_new_option_runs_through_the_installed_aubio(

@@ -2341,70 +2341,6 @@ DRUMS_IDLE_S = 1.0
 # kept it quiet on sustained pads without losing most drum onsets (2026-12-17).
 SUPERFLUX_MIN_WINDOW = 4096
 
-# Thresholds for the low-latency peak picker, by onset window and method. Its
-# own defaults report up to 600 onsets a minute on sustained pads (detuned
-# chords, no drums) at the shorter windows. Each value is the one with the best
-# F (reports within -10/+100 ms) on five MDB Drums full mixes among those that
-# report at most 5 a minute on the pads; hfc 0.15 and specflux 0.3 at 1024 were
-# also checked on an LED matrix with a camera. A method missing for a window
-# keeps aubio's own threshold, which already meets that. Offline at 30 kHz,
-# hop 500, aubio-ledfx 0.5.0 (2026-12-17).
-LOW_LATENCY_THRESHOLDS: dict[int, dict[str, float]] = {
-    1024: {
-        "hfc": 0.15,
-        "specflux": 0.3,
-        "energy": 0.6,
-        "complex": 0.12,
-        "kl": 0.2,
-        "mkl": 0.12,
-        "phase": 0.25,
-        "wphase": 0.6,
-        "specdiff": 0.4,
-    },
-    2048: {
-        "hfc": 0.1,
-        "specflux": 0.2,
-        "energy": 0.6,
-        "complex": 0.08,
-        "kl": 0.1,
-        "mkl": 0.08,
-        "phase": 0.25,
-        "wphase": 0.6,
-        "specdiff": 0.25,
-    },
-    4096: {
-        "hfc": 0.12,
-        "specflux": 0.15,
-        "superflux": 0.2,
-        "energy": 0.6,
-        "complex": 0.05,
-        "kl": 0.08,
-        "phase": 0.1,
-        "wphase": 0.6,
-        "specdiff": 0.3,
-    },
-}
-
-
-def low_latency_threshold(method: str, window: int) -> float | None:
-    """The low-latency picker's threshold for method at window, or None for
-    aubio's own. A window not in the table uses the nearest one that is."""
-    nearest = min(LOW_LATENCY_THRESHOLDS, key=lambda w: abs(math.log2(w / window)))
-    return LOW_LATENCY_THRESHOLDS[nearest].get(method)
-
-
-# Methods that keep aubio's default peak picker on "auto", as aubio-ledfx
-# 0.6.0 does (src/onset/onset.c, aubio_onset_set_default_parameters): the
-# low-latency picker gained nothing for energy and wphase. Every other method
-# gets the low-latency picker; with it, hfc at LedFx's settings went from F
-# 0.28 to 0.68 (within 50 ms) on 45 annotated recordings (LedFx#2242).
-DEFAULT_PICKER_METHODS = frozenset({"energy", "wphase"})
-
-
-def low_latency_on_auto(method: str) -> bool:
-    """Whether "auto" runs method with the low-latency peak picker."""
-    return method not in DEFAULT_PICKER_METHODS
-
 
 def create_onset(
     method: str,
@@ -2415,29 +2351,20 @@ def create_onset(
     thresholds: Mapping[str, float] | None = None,
 ):
     """aubio's onset detector for method, with the low-latency peak picker on
-    or off as low_latency says ("auto": low_latency_on_auto).
+    or off as low_latency says ("auto": as aubio chooses for the method).
 
-    With the low-latency picker on, the threshold comes from
-    LOW_LATENCY_THRESHOLDS for the method actually built and its window. With
-    aubio's default picker, it comes from thresholds (by method) when given,
-    else aubio's own. The threshold is set last, since set_low_latency resets it.
+    The low-latency picker keeps aubio's threshold for the method and window:
+    a copy here would undo what a newer aubio tunes. The default picker takes
+    its threshold from thresholds (by method) when given, else aubio's own.
     """
     if method == "superflux":
         window = max(window, SUPERFLUX_MIN_WINDOW)
     onset = aubio.onset(method, window, hop, samplerate)
-    # set_low_latency resets the threshold and delay to the mode's defaults.
-    if low_latency == "auto":
-        on = low_latency_on_auto(method)
-        if bool(onset.get_low_latency()) != on:
-            onset.set_low_latency(int(on))
-    else:
+    if low_latency != "auto":
+        # Before the threshold: it resets that to the picker's default.
         onset.set_low_latency(int(low_latency == "on"))
-    if onset.get_low_latency():
-        threshold = low_latency_threshold(method, window)
-    else:
-        threshold = (thresholds or {}).get(method)
-    if threshold is not None:
-        onset.set_threshold(threshold)
+    if thresholds and method in thresholds and not onset.get_low_latency():
+        onset.set_threshold(thresholds[method])
     return onset
 
 
@@ -2538,8 +2465,8 @@ class AudioAnalysisSource(AudioInputSource):
         )
         # Onsets use a short window of their own: with the 4096-sample one,
         # most onsets were reported more than 100 ms late. ONSET_THRESHOLDS
-        # applies with aubio's default peak picker only; create_onset picks the
-        # low-latency picker's own threshold when that is on.
+        # applies with aubio's default peak picker only; the low-latency one has
+        # aubio's own threshold.
         self._onset = create_onset(
             self._config.onset_method,
             self._config.onset_low_latency,

@@ -91,7 +91,7 @@
       "off"
      ],
      "title": "Onset Low Latency",
-     "description": "Report each onset on the frame of its peak instead of waiting to confirm it: 40-60 ms sooner. auto: on for every method but energy and wphase, which gain nothing from it.",
+     "description": "Report each onset on the frame of its peak instead of waiting to confirm it: 40-60 ms sooner. auto: on for each method that gains from it.",
      "default": "auto"
     },
     "pitch_tolerance": {
