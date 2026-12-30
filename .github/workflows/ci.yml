@@ -604,7 +604,6 @@ jobs:
   # people have, so a change in its repository never fails here. Renovate moves ref to
   # each release of it. Never move it to a commit that isn't released: green here, and
   # broken for people.
-  # UV_EXCLUDE_NEWER is for 1.0.0rc1. The next release has a uv.lock, and it can go.
   # On your computer: docs/developer/developer.md.
   home-assistant:
     name: Home Assistant
@@ -622,7 +621,7 @@ jobs:
         with:
           persist-credentials: false
           repository: LedFx/home-assistant-integration
-          ref: ff5efac429412abdd1c9a2d81c6e334b0538c015 # 1.0.0rc1
+          ref: b47dfa04d50ce0c40ad617d9af722d2dc9f75305 # 1.0.0rc2
           path: home-assistant-integration
       - name: Install system dependencies
         timeout-minutes: 10
@@ -638,14 +637,10 @@ jobs:
       - name: Try the integration with this LedFx
         env:
           UV_PYTHON: "3.14" # Home Assistant's
-          UV_EXCLUDE_NEWER: "2026-12-28T00:00:00Z" # no newer Home Assistant than the integration
         run: |
           # LedFx runs without a network, in a user namespace, which Ubuntu's AppArmor refuses by default.
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
-          # This one test wants lights without LEDs to go while a Blender shows them. LedFx no longer hides
-          # those. The option goes with the integration's next release.
-          home-assistant-integration/scripts/try-ledfx "$GITHUB_WORKSPACE" \
-            --deselect tests/with_ledfx/test_follow.py::test_helpers_of_a_blender
+          home-assistant-integration/scripts/try-ledfx "$GITHUB_WORKSPACE"
 
   test-windows:
     name: Test (Windows, py${{ matrix.python }})

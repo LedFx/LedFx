@@ -766,8 +766,6 @@ def test_a_change_in_the_integration_fails_nothing_here() -> None:
     others = [mapping(s["with"]) for s in steps if "repository" in str(s.get("with"))]
     [ref] = [text(other["ref"]) for other in others]
     assert re.fullmatch("[0-9a-f]{40}", ref)
-    [tries] = [mapping(s["env"]) for s in steps if "try-ledfx" in str(s.get("run"))]
-    assert "UV_EXCLUDE_NEWER" in tries
 
 
 @on_linux
