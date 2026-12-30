@@ -1251,7 +1251,7 @@
 	"schemas_integration_dmx_input_summary": "Buttons and faders of a lighting desk color your lights.",
 	"schemas_integration_mqtt_hass_description_help": "Internal Description",
 	"schemas_integration_mqtt_hass_ip_address_help": "The host name or IP address of the MQTT broker. With Home Assistant's own broker, that of Home Assistant. 127.0.0.1 is the computer LedFx runs on.",
-	"schemas_integration_mqtt_hass_summary": "Your lights and scenes appear in Home Assistant.",
+	"schemas_integration_mqtt_hass_summary": "Your lights and scenes appear in Home Assistant, through an MQTT broker.",
 	"schemas_integration_mqtt_hass_topic_help": "Change it only if you changed it in Home Assistant.",
 	"schemas_integration_mqtt_hass_topic_title": "Discovery prefix",
 	"schemas_integration_mqtt_ip_address_help": "The host name or IP address of the MQTT broker. 127.0.0.1 is the computer LedFx runs on.",
