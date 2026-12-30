@@ -638,6 +638,8 @@ class Virtual:
             "group_size",
         ]:
             self.__dict__.pop(prop, None)
+        if self._frames is not None:
+            self._ledfx.drawing.has_changed(self._frames)
 
     def _reactivate_effect(self):
         self._cut_transition()
@@ -1093,7 +1095,10 @@ class Virtual:
         assert_loop_thread(self._ledfx.loop)
         if self._has_hanging_step(effect):
             return False
-        return effect.update_config(changes, timeout=self._longest_wait())
+        has_changed = effect.update_config(changes, timeout=self._longest_wait())
+        if has_changed and self._frames is not None:
+            self._ledfx.drawing.has_changed(self._frames)
+        return has_changed
 
     def try_to_put_part(
         self, effect: EffectWithParts, name: str, part: Effect | None
@@ -1103,7 +1108,10 @@ class Virtual:
         assert_loop_thread(self._ledfx.loop)
         if self._has_hanging_step(effect):
             return False
-        return effect.put_part(name, part, timeout=self._longest_wait())
+        is_put = effect.put_part(name, part, timeout=self._longest_wait())
+        if is_put and self._frames is not None:
+            self._ledfx.drawing.has_changed(self._frames)
+        return is_put
 
     def _has_hanging_step(self, effect: Effect) -> bool:
         """A step holds no lock, but goes on hanging."""
