@@ -311,8 +311,8 @@ class AudioAnalysisConfig(LedFxModel):
             "on most music, use hfc (with onset_low_latency on or auto)."
         ),
     )
-    # A choice, not a bool: "auto" follows the method (off for energy and
-    # wphase, on for the rest), which a switch in the settings UI could not show.
+    # A choice, not a bool: "auto" follows the method, as aubio chooses, which a
+    # switch in the settings UI could not show.
     onset_low_latency: Annotated[
         Literal["auto", "on", "off"],
         InForms(
@@ -326,8 +326,8 @@ class AudioAnalysisConfig(LedFxModel):
         "auto",
         description=(
             "Report each onset on the frame of its peak instead of waiting to "
-            "confirm it: 40-60 ms sooner. auto: on for every method but energy "
-            "and wphase, which gain nothing from it."
+            "confirm it: 40-60 ms sooner. auto: on for each method that gains "
+            "from it."
         ),
     )
     pitch_tolerance: Annotated[
