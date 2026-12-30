@@ -16,7 +16,10 @@
 	const ledfx = useLedFx();
 
 	const id = $derived(device.id);
-	const of = $derived({ device: id });
+	const wire = $derived(wireOf(grid, device));
+	/** In one row LedFx sends every LED, also those that don't fill the rows of a matrix. */
+	const rows = $derived(wire ? 1 : grid.down);
+	const of = $derived({ device: id, rows });
 	const lights = $derived(ledfx.lightsOn(device));
 </script>
 
@@ -27,7 +30,7 @@
 		label={m.light_preview_label({ name: device.name })}
 		pixels={grid.leds.length}
 		rows={grid.down}
-		wire={wireOf(grid, device, lights)}
+		{wire}
 		off={lights.some(isLit) ? undefined : m.shared_off()}
 		waiting={ledfx.paused ? m.light_preview_ledfx_paused() : undefined}
 		{...size}

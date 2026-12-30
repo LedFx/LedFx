@@ -5,6 +5,7 @@ import {
 	isShared,
 	lanesOf,
 	pairsOf,
+	stretchesIn,
 	unusedOf,
 	usesOf,
 	whereOf,
@@ -80,16 +81,23 @@ describe('where the LEDs are', () => {
 		['its rows aren’t whole', own([part(0, 14)], { rows: 4 }), 15],
 		['it has an LED twice', own([part(0, 7), part(0, 7)], { rows: 4 }), 8],
 		['each part of it shows the same', own(ZIGZAG, { rows: 4, mapping: 'copy' }), 16],
-		['another light has LEDs that it lacks', own([part(0, 7)], { rows: 2 }), 16]
+		['it lacks LEDs that another light has', own([part(0, 7)], { rows: 2 }), 16]
 	])('a matrix is shown as a strip when %s', (_, matrix, pixels) => {
 		const other = light('other', [part(0, pixels - 1)]);
 		expect(gridOf(strip(pixels), [matrix, other])).toMatchObject({ across: pixels, down: 1 });
+	});
+
+	test('LEDs that no light has are not forgotten either', () => {
+		const lights = [own([part(0, 7)], { rows: 2 }), light('left', [part(0, 3)])];
+		const grid = gridOf(strip(16), lights);
+		expect(grid).toMatchObject({ across: 16, down: 1 });
+		expect(unusedOf(grid, usesOf(strip(16), grid, lights)).size).toBe(8);
 	});
 });
 
 describe('a preview comes in the order of the wire', () => {
 	const wire = (device: ReturnType<typeof strip>, ...lights: Virtual[]) =>
-		wireOf(gridOf(device, lights), device, lights);
+		wireOf(gridOf(device, lights), device);
 
 	test('which is right as it is for most', () => {
 		expect(wire(strip(4), own([part(0, 3)]))).toBeUndefined();
@@ -104,10 +112,6 @@ describe('a preview comes in the order of the wire', () => {
 	test('and for a device that begins at another LED', () => {
 		expect(wire(strip(4, { center_offset: 1 }))).toEqual([1, 2, 3, 0]);
 		expect(wire(strip(4, { center_offset: -5 }))).toEqual([3, 0, 1, 2]);
-	});
-
-	test('and for a matrix that is shown as a strip: LedFx sends its rows', () => {
-		expect(wire(strip(15), own([part(0, 14)], { rows: 4 }))).toHaveLength(15);
 	});
 });
 
@@ -128,6 +132,11 @@ describe('says where', () => {
 		['a shape', matrix, places(0, 5, 10), { kind: 'many', count: 3 }]
 	])('%s', (_, grid, of, where) => {
 		expect(whereOf(grid, of)).toEqual(where);
+	});
+
+	test('a row that begins without an LED is still one', () => {
+		const cut = own([part(0, 0, false, GAP), part(0, 6)], { rows: 2 });
+		expect(stretchesIn(gridOf(strip(7), [cut]), places(1, 2, 3))).toEqual([from(0, 0)]);
 	});
 
 	test('rows with a cut corner are whole rows', () => {

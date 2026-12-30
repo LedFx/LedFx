@@ -14,6 +14,7 @@ from ledfx.beat import frames_drawn
 from ledfx.effect_builder.screen import SCREEN_FPS
 from ledfx.preview import (
     MAX_FPS,
+    MAX_SIDE,
     PreviewFrame,
     PreviewKind,
     PreviewStream,
@@ -94,6 +95,12 @@ class SubscribeDevicePreview(_SubscribePreview):
 
     type: Literal["subscribe_device_preview"]
     device_id: DeviceIdParam
+    rows: Annotated[int, Field(ge=1, le=MAX_SIDE)] | None = Field(
+        default=None,
+        description="How many rows the pixels are cut into, in the order in which"
+        " the device gets them. Pixels that don't fill the last row are left out,"
+        " so 1 has them all. Null for the rows of the device's own virtual.",
+    )
 
 
 @live.on(sends=[PREVIEW_FRAME])
@@ -137,7 +144,11 @@ def subscribe_device_preview(
 ) -> Ok:
     device = ledfx.devices.get_or_raise(message.device_id)
     stream = PreviewStream(
-        PreviewKind.DEVICE, message.device_id, message.max_pixels, message.fps
+        PreviewKind.DEVICE,
+        message.device_id,
+        message.max_pixels,
+        message.fps,
+        message.rows,
     )
     light_fps = frames_drawn(device.max_refresh_rate)
     answer = _send_frames(message, stream, light_fps, connection, ledfx)

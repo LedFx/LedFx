@@ -220,6 +220,55 @@ test.describe('a matrix', () => {
 	});
 });
 
+test('a matrix with a cut corner has a light beside every row, and shows its last LED', async ({
+	page,
+	request
+}) => {
+	// Three rows of three, without an LED at the top left: LedFx's eight don't fill the rows.
+	const { address, ids, device } = await share(request, {
+		config: { pixel_count: 8 },
+		parts: [
+			{ name: 'Top', leds: [[0, 1]], color: RED },
+			{ name: 'Middle', leds: [[2, 4]], color: GREEN },
+			{ name: 'Bottom', leds: [[5, 7]], color: BLUE }
+		]
+	});
+	const gap = { device_id: 'gap', start: 0, end: 0, invert: false };
+	const data = { config: { rows: 3 }, segments: [gap, ...segmentsOn(device, [[0, 7]])] };
+	expect(await request.patch(`/api/v2/virtuals/${ids.Attic}`, { data })).toBeOK();
+	await page.goto(address);
+	await expect.poll(() => shown(page)).toBe('.rr' + 'ggg' + 'bbb');
+	const picture = (await panel(page).getByTestId('preview').boundingBox())!;
+	for (const [i, name] of ['Top', 'Middle', 'Bottom'].entries()) {
+		const link = panel(page).getByRole('link', { name: new RegExp(`^${name} Row ${i + 1} on$`) });
+		const box = (await link.boundingBox())!;
+		expect(Math.abs(box.y - picture.y - (i * picture.height) / 3)).toBeLessThan(2);
+	}
+});
+
+test('a matrix is a strip once its own light says nothing about all of its LEDs', async ({
+	page,
+	request
+}) => {
+	const { address, ids, device } = await share(request, {
+		config: { pixel_count: 32 },
+		own: { rows: 4 },
+		parts: [{ name: 'Clock', leds: [[0, 7]], color: RED }]
+	});
+	const all = 'r'.repeat(8) + '.'.repeat(24);
+	const [other] = await read(request, '/api/v2/devices');
+	for (const segments of [segmentsOn(device, [[0, 15]]), segmentsOn(other.id, [[0, 31]])]) {
+		const own = `/api/v2/virtuals/${ids.Attic}`;
+		expect(await request.patch(own, { data: { segments } })).toBeOK();
+		await page.goto('/#/about');
+		await page.goto(address);
+		await expect.poll(() => shown(page)).toBe(all);
+		await expect(panel(page).getByRole('link', { name: /^Clock/ })).toBeVisible();
+		const { width, height } = (await panel(page).getByTestId('preview').boundingBox())!;
+		expect(width).toBeGreaterThan(10 * height);
+	}
+});
+
 test('a device that begins at another LED still shows each light above its name', async ({
 	page,
 	request

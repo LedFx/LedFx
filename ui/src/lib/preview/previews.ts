@@ -12,9 +12,9 @@ export interface Wanted {
 
 /**
  * An effect that somebody makes has a picture of its own, for when no light shows it. That of a device
- * has what all its lights show.
+ * has what all its lights show, in as many rows as are wanted.
  */
-export type Pictured = Place | { draft: string } | { device: DeviceId };
+export type Pictured = Place | { draft: string } | { device: DeviceId; rows: number };
 
 interface Source {
 	onFrame(of: Pictured, wanted: Wanted, listener: Watcher): () => void;

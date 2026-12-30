@@ -54,7 +54,7 @@
 	/** Below this size, separate LEDs would blur into a pattern of their own. */
 	const SMALLEST_LED_PX = 7;
 	const GUESS_PX = 500;
-	/** The most that LedFx lets anybody ask for: a frame then comes with every LED. */
+	/** The most that LedFx lets anybody ask for: then it makes no frame smaller. */
 	const EVERY_LED = 2 ** 24;
 
 	let leds = $state<HTMLCanvasElement>();

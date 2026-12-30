@@ -35,9 +35,6 @@ export interface Use {
 
 type Shared = Pick<Device, 'id' | 'pixels'>;
 
-const ownLight = (device: Shared, lights: readonly Virtual[]) =>
-	lights.find(({ device_id }) => device_id === device.id);
-
 const range = (length: number) => Array.from({ length }, (_, i) => i);
 const ledsOf = ({ start, end, invert }: Segment) =>
 	range(lengthOf({ start, end })).map((i) => (invert ? end - i : start + i));
@@ -60,11 +57,11 @@ export const isShared = (device: Shared, lights: readonly Virtual[]) =>
 
 /**
  * A matrix as its own light has it, which knows how it is wired. Anything else is a strip, and so is a
- * matrix with LEDs in use that its own light has no place for.
+ * matrix with LEDs that its own light has no place for.
  */
 export function gridOf(device: Shared, lights: readonly Virtual[]): Grid {
 	const strip = { across: device.pixels, down: 1, leds: range(device.pixels) };
-	const own = ownLight(device, lights);
+	const own = lights.find(({ device_id }) => device_id === device.id);
 	const down = own ? rowsOf(own) : 1;
 	if (!own || down <= 1) return strip;
 
@@ -79,10 +76,8 @@ export function gridOf(device: Shared, lights: readonly Virtual[]): Grid {
 	);
 	const inPlace = leds.filter((led) => led !== undefined);
 	const placed = new Set(inPlace);
-	const hasAll = lights.every((light) =>
-		[...ledsOn(device, light)].every((led) => placed.has(led))
-	);
-	return hasAll && placed.size === inPlace.length ? { across: total / down, down, leds } : strip;
+	const hasEachOnce = placed.size === device.pixels && inPlace.length === device.pixels;
+	return hasEachOnce ? { across: total / down, down, leds } : strip;
 }
 
 /**
@@ -90,22 +85,18 @@ export function gridOf(device: Shared, lights: readonly Virtual[]): Grid {
  * wire: center_offset lets that begin at another LED. Undefined when the preview is right as it is.
  */
 export function wireOf(
-	{ down, leds }: Grid,
-	device: Shared & Pick<Device, 'config'>,
-	lights: readonly Virtual[]
+	{ leds }: Grid,
+	{ pixels, config }: Pick<Device, 'pixels' | 'config'>
 ): (number | undefined)[] | undefined {
-	const { pixels, config } = device;
 	const offset = Number(config.center_offset ?? 0) % pixels;
 	const wire = leds.map((led) =>
 		led === undefined ? undefined : (led + offset + pixels) % pixels
 	);
-	const own = ownLight(device, lights);
-	const isRight = down === (own ? rowsOf(own) : 1) && wire.every((led, place) => led === place);
-	return isRight ? undefined : wire;
+	return wire.every((led, place) => led === place) ? undefined : wire;
 }
 
 /** What goes on without a break, of the numbers from 0 to before count. */
-export function stretchesOf(count: number, has: (at: number) => boolean): Stretch[] {
+function stretchesOf(count: number, has: (at: number) => boolean): Stretch[] {
 	const found: Stretch[] = [];
 	for (let at = 0; at < count; at++) {
 		if (!has(at)) continue;
@@ -116,13 +107,22 @@ export function stretchesOf(count: number, has: (at: number) => boolean): Stretc
 	return found;
 }
 
+/** What a light has without a break, of the LEDs of a strip or of the rows of a matrix. */
+export function stretchesIn({ across, down }: Grid, places: ReadonlySet<number>): Stretch[] {
+	if (down === 1) return stretchesOf(across, (place) => places.has(place));
+	// Any of its places: a row can begin without an LED.
+	const rows = new Set([...places].map((place) => Math.floor(place / across)));
+	return stretchesOf(down, (row) => rows.has(row));
+}
+
 /** Nobody reads more ranges than this: then it is how many LEDs there are. */
 const MOST_STRETCHES = 3;
 
-export function whereOf({ across, down, leds }: Grid, places: ReadonlySet<number>): Where {
+export function whereOf(grid: Grid, places: ReadonlySet<number>): Where {
+	const { across, down, leds } = grid;
 	const many: Where = { kind: 'many', count: places.size };
 	if (down === 1) {
-		const stretches = stretchesOf(across, (place) => places.has(place));
+		const stretches = stretchesIn(grid, places);
 		return stretches.length <= MOST_STRETCHES ? { kind: 'leds', stretches } : many;
 	}
 	const rowOf = (place: number) => Math.floor(place / across);
@@ -133,7 +133,7 @@ export function whereOf({ across, down, leds }: Grid, places: ReadonlySet<number
 	const hasAll = (isThere: (place: number) => boolean) =>
 		leds.every((led, place) => led === undefined || places.has(place) || !isThere(place));
 
-	const rows = stretchesOf(down, (row) => inRow.has(row));
+	const rows = stretchesIn(grid, places);
 	const columns = stretchesOf(across, (column) => inColumn.has(column));
 	if (rows.length <= MOST_STRETCHES && hasAll((place) => inRow.has(rowOf(place)))) {
 		return { kind: 'rows', stretches: rows };

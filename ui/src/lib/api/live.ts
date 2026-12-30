@@ -264,7 +264,7 @@ export class Live {
 		};
 		if ('device' in of) {
 			return this.#socket.open(
-				{ type: 'subscribe_device_preview', device_id: of.device, ...size },
+				{ type: 'subscribe_device_preview', device_id: of.device, rows: of.rows, ...size },
 				{ onMessage }
 			);
 		}

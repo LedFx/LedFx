@@ -6,7 +6,7 @@
 	import {
 		gridOf,
 		lanesOf,
-		stretchesOf,
+		stretchesIn,
 		unusedOf,
 		usesOf,
 		type Stretch,
@@ -39,8 +39,6 @@
 	const isMatrix = $derived(grid.down > 1);
 	/** A light goes along the LEDs of a strip, or down the rows of a matrix. */
 	const units = $derived(isMatrix ? grid.down : grid.across);
-	const stretchesIn = (places: ReadonlySet<number>) =>
-		stretchesOf(units, (at) => places.has(isMatrix ? at * grid.across : at));
 
 	// All in pixels.
 	const BETWEEN = 2;
@@ -57,7 +55,7 @@
 	const lengthIn = (room: number, stretch: Stretch) => (lengthOf(stretch) / units) * room - BETWEEN;
 	const allFit = (fits: (stretch: Stretch, needs: number) => boolean) =>
 		uses.every(({ light, places }) =>
-			stretchesIn(places).every((stretch) => fits(stretch, needed[light.id] ?? 0))
+			stretchesIn(grid, places).every((stretch) => fits(stretch, needed[light.id] ?? 0))
 		);
 	/** A name that is cut says nothing. Then all lights have a number, and the names are below. */
 	const areNamed = $derived(
@@ -149,7 +147,7 @@
 
 <!-- Each light at its LEDs. Lights on the same LEDs are beside each other. -->
 {#snippet inPlace(content: typeof numbered, isListedBelow = false)}
-	{#each stretchesIn(unused) as stretch (stretch.start)}
+	{#each stretchesIn(grid, unused) as stretch (stretch.start)}
 		<div
 			class={['absolute rounded-md border border-dashed border-input', !isMatrix && 'h-7']}
 			style={placeOf(stretch, 0)}
@@ -161,7 +159,7 @@
 	>
 		{#each uses as use (use.light.id)}
 			{const lane = $derived(lanes.findIndex((each) => each.includes(use)))}
-			{#each stretchesIn(use.places) as stretch, i (stretch.start)}
+			{#each stretchesIn(grid, use.places) as stretch, i (stretch.start)}
 				{const isAgain = $derived(isListedBelow || i > 0)}
 				<li class="absolute" style={placeOf(stretch, lane)} aria-hidden={isAgain || undefined}>
 					<a
