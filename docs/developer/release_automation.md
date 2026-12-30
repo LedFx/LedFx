@@ -349,8 +349,8 @@ checks again before each step, but neither GitHub nor the registries can check a
 
 [`docker-rc.yml`](../../.github/workflows/docker-rc.yml) moves it once the GitHub release is public. It
 builds nothing: `rc` gets the digest of that version's image, so the image's provenance holds for it too.
-If the run fails, the release is out all the same, and `rc` stays where it was. Then start it by hand. It
-finds the version itself:
+If the run fails, the release is out all the same, but `rc` may still be the version before, in one registry
+or in both. Then start it by hand. It finds the version itself, and moves `rc` in both:
 
 ```bash
 gh workflow run docker-rc.yml --repo LedFx/LedFx --ref main
