@@ -185,10 +185,10 @@ Python for LedFx too, and doesn't change one that you have.
 2.  Install LedFx:
 
     ``` console
-    $ uv tool install --python 3.12 ledfx
+    $ uv tool install --python 3.14 ledfx
     ```
 
-    Leave `--python 3.12` in. Without it, uv may take a Python that is too new for LedFx, or 3.11, with
+    Leave `--python 3.14` in. Without it, uv may take a Python that is too new for LedFx, or 3.11, with
     which LedFx can't get the sound from Music Assistant.
 
 3.  Start LedFx. Its page opens in your browser:
@@ -203,7 +203,7 @@ Python for LedFx too, and doesn't change one that you have.
 |---|---|
 | Update LedFx | `uv tool upgrade ledfx` |
 | Remove LedFx. Your settings stay | `uv tool uninstall ledfx` |
-| Try LedFx without installing it | `uvx --python 3.12 ledfx --open-ui` |
+| Try LedFx without installing it | `uvx --python 3.14 ledfx --open-ui` |
 
 To have it start with the computer, see
 [Start LedFx with the computer](launch.md#start-ledfx-with-the-computer).
