@@ -3,6 +3,8 @@
 	import PlugIcon from '@lucide/svelte/icons/plug';
 	import type { Settings } from '$lib/api/types';
 	import IntegrationGuide from '$lib/components/integration-guide.svelte';
+	import NoticeBox from '$lib/components/notice-box.svelte';
+	import OutsideLink from '$lib/components/outside-link.svelte';
 	import PageHeader from '$lib/components/page-header.svelte';
 	import SettingsForm from '$lib/components/settings-form.svelte';
 	import TypeList from '$lib/components/type-list.svelte';
@@ -52,6 +54,14 @@
 		title={m.action_add_name({ name: type.name })}
 		summary={type.summary}
 	/>
+	{#if guide?.better}
+		{const { title, text, link } = $derived(guide.better)}
+		<NoticeBox class="grid max-w-xl gap-1" aria-labelledby="better-way">
+			<h2 id="better-way" class="font-medium">{title()}</h2>
+			<p class="text-muted-foreground">{text()}</p>
+			{#if link}<p><OutsideLink href={link.url}>{link.label()}</OutsideLink></p>{/if}
+		</NoticeBox>
+	{/if}
 	<div class="grid max-w-5xl grid-cols-1 items-start gap-8 lg:grid-cols-2">
 		{#if guide}<IntegrationGuide {guide} />{/if}
 		<PageSection title={m.shared_connection()}>

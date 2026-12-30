@@ -51,7 +51,7 @@ Wide screens have a side bar; phones have a bar at the bottom with the same item
   each time where you see it: three answers cover all 16 wirings of a panel. *Check* lights the LED you press. *Around a screen or window* makes the four sides from their counts.
   LedFx stores segments only, so `src/lib/layout/layout.ts` finds the blocks in them again. What no wiring explains stays as it is, and can still be moved. The words segment, matrix
   rows, virtual and calibration don't appear.
-- **Integrations:** Settings → *Add an integration* → what it is good for, a type to choose, with its icon and sentence → a page that says what you get and what has to be there first, with the maker's own steps, beside a short form. For MQTT, Home Assistant and Music Assistant a search above the form fills in the address and port → its
+- **Integrations:** Settings → *Add an integration* → what it is good for, a type to choose, with its icon and sentence → a page that says what you get and what has to be there first, with the maker's own steps, beside a short form. If another way suits most people better, as LedFx's own integration does for Home Assistant, the page says so first. For MQTT, Home Assistant and Music Assistant a search above the form fills in the address and port → its
   page, which says how the connection goes, what to look at when there is none, and what to do next. The texts are in `src/lib/integration-guides.ts`.
 - **A second light like one:** *Light settings* → ⋯ → *Duplicate…* → a name → the copy opens, with the same parts, settings and effect, and off. Starting it turns off the lights on the same LEDs, and the dialog says so.
   LedFx makes the copy in one request.

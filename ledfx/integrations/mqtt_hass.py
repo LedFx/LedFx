@@ -135,7 +135,7 @@ class MQTT_HASS(MqttIntegration):
     NAME = "Home Assistant MQTT"
     DESCRIPTION = "MQTT Integration for Home Assistant"
     TITLE = "Home Assistant"
-    SUMMARY = "Your lights and scenes appear in Home Assistant."
+    SUMMARY = "Your lights and scenes appear in Home Assistant, through an MQTT broker."
 
     class Config(PluginConfig):
         name: Annotated[
