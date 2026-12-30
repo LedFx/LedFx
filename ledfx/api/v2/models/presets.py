@@ -110,6 +110,11 @@ class SavePreset(BaseModel):
     model_config = _CLOSED
 
     name: Name
+    type: TypeId | None = Field(
+        None,
+        description="The effect type that the preset is for. If another one runs by "
+        "then, that is a 409 and nothing is saved",
+    )
     part: PartName | None = Field(
         None, description="Save this part of the running effect, not the whole effect"
     )

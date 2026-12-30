@@ -447,6 +447,22 @@ async def test_a_preset_may_be_called_as_a_builtin_one(
     assert builtin["builtin"] is True
 
 
+async def test_save_only_the_type_that_is_asked_for(v2_client: Client) -> None:
+    """Another effect can start between the choice and the request."""
+    await _apply(v2_client, "rainbow", SLOW)
+    await v2_client.patch(f"{BIRD}/effect", json={"config": {"speed": 0.75}})
+    body = {"name": "Slow", "type": "rainbow"}
+    resp = await v2_client.post(f"{BIRD}/save-preset", json=body)
+    assert (await resp.json())["id"] == SLOW
+    assert _stored(v2_client)[SLOW].config["speed"] == 0.75
+
+    await _apply(v2_client, "gradient", "reset")
+    before = core_of(v2_client).config.model_dump()["user_presets"]
+    resp = await v2_client.post(f"{BIRD}/save-preset", json=body)
+    await expect_problem(resp, 409, "conflict")
+    assert core_of(v2_client).config.model_dump()["user_presets"] == before
+
+
 async def test_save_needs_a_running_effect(v2_client: Client) -> None:
     resp = await v2_client.post(f"{BIRD}/save-preset", json={"name": "Mine"})
     await expect_problem(resp, 409, "conflict")

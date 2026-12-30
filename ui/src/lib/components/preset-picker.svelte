@@ -85,11 +85,12 @@
 		presets.find((preset) => !preset.builtin && isSameName(preset.name, name));
 
 	async function save(name: string, id = named(name)?.id) {
+		const of = type; // the effect that is shown now, not one that starts meanwhile
 		// LedFx saves the settings it has.
 		await settled();
 		// LedFx would take the name as typed now; one that is replaced keeps its own.
 		const as = presets.find((preset) => preset.id === id)?.name ?? name;
-		const saved = await ledfx.api.savePreset(place, as);
+		const saved = await ledfx.api.savePreset(place, of, as);
 		await reader.read();
 		remember(saved);
 	}

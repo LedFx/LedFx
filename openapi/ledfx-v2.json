@@ -36997,6 +36997,20 @@
             ],
             "description": "Save this part of the running effect, not the whole effect",
             "title": "Part"
+          },
+          "type": {
+            "anyOf": [
+              {
+                "maxLength": 128,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The effect type that the preset is for. If another one runs by then, that is a 409 and nothing is saved",
+            "title": "Type"
           }
         },
         "required": [
@@ -64818,7 +64832,7 @@
     },
     "/api/v2/virtuals/{virtual_id}/save-preset": {
       "post": {
-        "description": "With part, those of the effect that it runs itself there. It replaces the settings of\nthe user's preset that has the name, ignoring case and surrounding spaces. 409 when\nthe virtual runs no effect.",
+        "description": "With part, those of the effect that it runs itself there. It replaces the settings of\nthe user's preset that has the name, ignoring case and surrounding spaces. 409 when\nthe virtual runs no effect, and with type when it runs one of another type.",
         "operationId": "save_preset",
         "parameters": [
           {

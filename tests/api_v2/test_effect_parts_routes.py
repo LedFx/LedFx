@@ -373,6 +373,12 @@ async def test_a_part_has_presets(v2_client: Client) -> None:
     saved = await resp.json()
     assert saved["effect"]["type"] == "texter2d"
 
+    # The type is that of the part, not of the effect that runs it.
+    for type_id, status in (("texter2d", 200), ("blender", 409)):
+        body = {"name": "Hi", "type": type_id, "part": "mask"}
+        resp = await v2_client.post(f"{V}/{MATRIX}/save-preset", json=body)
+        assert resp.status == status, await resp.text()
+
     await v2_client.patch(MASK, json={"config": {"text": "Ho"}})
     shown = await _json(v2_client, f"{V}/{MATRIX}/presets?part=mask")
     assert {p["id"]: p["active"] for p in shown}[saved["id"]] is False

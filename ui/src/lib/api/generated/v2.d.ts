@@ -3422,7 +3422,7 @@ export interface paths {
          * Save the running effect's settings and parts as a preset of its type.
          * @description With part, those of the effect that it runs itself there. It replaces the settings of
          *     the user's preset that has the name, ignoring case and surrounding spaces. 409 when
-         *     the virtual runs no effect.
+         *     the virtual runs no effect, and with type when it runs one of another type.
          */
         post: operations["save_preset"];
         delete?: never;
@@ -20517,6 +20517,11 @@ export interface components {
              * @description Save this part of the running effect, not the whole effect
              */
             part?: string | null;
+            /**
+             * Type
+             * @description The effect type that the preset is for. If another one runs by then, that is a 409 and nothing is saved
+             */
+            type?: string | null;
         };
         /**
          * SavedEffect
