@@ -25,25 +25,11 @@
             "label": "Build Docs",
             "type": "shell",
             "command": "uv",
-            "args": ["run", "sphinx-build","-a", "-b", "html", ".", "build"],
+            "args": ["run", "--isolated", "--only-group", "docs", "sphinx-build", "-a", "docs", "docs/build"],
             "group": {
                 "kind": "build",
                 "isDefault": true
             },
-            "options": {
-                "cwd": "${workspaceFolder}/docs",
-                "statusbar": {
-                    "hide": true
-                }
-            },
-            "problemMatcher": [],
-            "dependsOn": "Install Docs Dependencies"
-        },
-        {
-            "label": "Install Docs Dependencies",
-            "type": "shell",
-            "command": "uv",
-            "args": ["sync", "--all-groups"],
             "options": {
                 "cwd": "${workspaceFolder}",
                 "statusbar": {

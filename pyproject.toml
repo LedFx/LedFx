@@ -143,6 +143,9 @@ exclude-newer = "14 days"
 # newer one. security-fixes.yml adds these and takes them out after 14 days.
 exclude-newer-package = { ledfx-senders = false, aubio-ledfx = false, audio-hotplug = false, pyfastnoiselite-ledfx = false, samplerate-ledfx = false, linkify-it-py = "2026-12-19T07:02:00Z", soupsieve = "2026-12-19T16:48:00Z", starlette = "2026-12-19T14:20:00Z", python-dotenv = "2026-12-26T03:56:00Z" }
 default-groups = []
+# The Sphinx for an older Python doesn't take docutils 0.23. .readthedocs.yml has
+# the same version.
+dependency-groups.docs.requires-python = ">=3.13"
 # The sender is distributed separately; never bootstrap Rust in the application.
 no-build-package = ["ledfx-senders"]
 # cryptography 49 dropped x86_64 macOS. Built from source there it links

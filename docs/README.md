@@ -11,14 +11,16 @@ and nothing else: LedFx itself isn't installed for this.
 ``` console
 $ git clone https://github.com/LedFx/LedFx.git
 $ cd LedFx
-$ uv run --only-group docs sphinx-build -a docs docs/build
+$ uv run --isolated --only-group docs sphinx-build -a docs docs/build
 ```
+
+The docs need Python 3.13 or newer. uv gets one if you have none, and with `--isolated` the environment
+in which you run LedFx stays as it is.
 
 Then open `docs/build/index.html`. The build should end without a warning.
 
 In VS Code, the task **Build and Open Docs** does this too: press Ctrl+Shift+P, choose **Tasks: Run
-Task**, then the task. It installs LedFx as well, so first follow the
-[development setup](developer/developer.md).
+Task**, then the task.
 
 ## Good to know
 
