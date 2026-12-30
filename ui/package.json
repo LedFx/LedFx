@@ -75,6 +75,10 @@
 		"ws": "^8.23.1"
 	},
 	"overrides": {
+		"@lix-js/sdk": {
+			"@bytecodealliance/jco-transpile": "^0.16.0"
+		},
+		"inline-style-parser": "^0.2.11",
 		"openapi-typescript": {
 			"typescript": "$typescript"
 		}
