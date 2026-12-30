@@ -23,7 +23,6 @@ LEDFXS_OWN = {
     "ledfx_assets/animated_frames/Synfig Animation *.png",
     "ledfx_assets/banner.png",
     "ledfx_assets/banner.xcf",
-    "ledfx_assets/demo_setup.png",
     "ledfx_assets/discord.gif",
     "ledfx_assets/discord.ico",
     "ledfx_assets/discord.mp4",
