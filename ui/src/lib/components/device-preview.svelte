@@ -2,7 +2,7 @@
 <script lang="ts">
 	import type { ComponentProps } from 'svelte';
 	import type { Device } from '$lib/api/types';
-	import { wireOf, type Grid } from '$lib/layout/device-lights';
+	import { rowsForEveryLed, wireOf, type Grid } from '$lib/layout/device-lights';
 	import { m } from '$lib/paraglide/messages.js';
 	import { useLedFx } from '$lib/state/ledfx.svelte';
 	import { isLit } from './light-preview.svelte';
@@ -17,8 +17,8 @@
 
 	const id = $derived(device.id);
 	const wire = $derived(wireOf(grid, device));
-	/** In one row LedFx sends every LED, also those that don't fill the rows of a matrix. */
-	const rows = $derived(wire ? 1 : grid.down);
+	/** LedFx leaves out LEDs that don't fill the rows, and the wire has to find each of them. */
+	const rows = $derived(wire ? rowsForEveryLed(device.pixels) : grid.down);
 	const of = $derived({ device: id, rows });
 	const lights = $derived(ledfx.lightsOn(device));
 </script>

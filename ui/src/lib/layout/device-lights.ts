@@ -95,6 +95,20 @@ export function wireOf(
 	return wire.every((led, place) => led === place) ? undefined : wire;
 }
 
+/** LedFx makes a preview smaller that has more rows or columns than this. */
+const MOST_COLUMNS = 65_535;
+
+/**
+ * In how many rows LedFx has to send a device so that each of its LEDs comes as it is: one, or for a
+ * very large device the fewest that it fills.
+ */
+export function rowsForEveryLed(pixels: number): number {
+	for (let rows = 1; rows <= MOST_COLUMNS; rows++) {
+		if (pixels % rows === 0 && pixels / rows <= MOST_COLUMNS) return rows;
+	}
+	return 1;
+}
+
 /** What goes on without a break, of the numbers from 0 to before count. */
 function stretchesOf(count: number, has: (at: number) => boolean): Stretch[] {
 	const found: Stretch[] = [];

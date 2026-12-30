@@ -5,6 +5,7 @@ import {
 	isShared,
 	lanesOf,
 	pairsOf,
+	rowsForEveryLed,
 	stretchesIn,
 	unusedOf,
 	usesOf,
@@ -107,6 +108,16 @@ describe('a preview comes in the order of the wire', () => {
 
 	test('and is put right for a zigzag', () => {
 		expect(wire(strip(16), zigzag)?.slice(4, 8)).toEqual([7, 6, 5, 4]);
+	});
+
+	test.each([
+		[7, 1],
+		[65_535, 1],
+		[65_536, 2], // 256 × 256
+		[512 * 512, 8], // 4 rows would have 65,536 each
+		[196_605, 3]
+	])('every one of %i LEDs comes in %i rows', (pixels, rows) => {
+		expect(rowsForEveryLed(pixels)).toBe(rows);
 	});
 
 	test('and for a device that begins at another LED', () => {
