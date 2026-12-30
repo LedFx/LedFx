@@ -735,6 +735,12 @@ export interface components {
              */
             max_pixels?: number | null;
             /**
+             * Rows
+             * @description How many rows the pixels are cut into, in the order in which the device gets them. Pixels that don't fill the last row are left out, so 1 has them all. Null for the rows of the device's own virtual.
+             * @default null
+             */
+            rows?: number | null;
+            /**
              * Type
              * @constant
              */

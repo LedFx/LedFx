@@ -231,7 +231,104 @@
 	"desk_switch_paused": "The desk doesn’t control this now.",
 	"device_frame_rate": "This light can’t show that many, so LedFx sends {count} pictures a second.",
 	"device_integrations_set_up": "Set this up",
+	"device_lights_all_leds": "“{#link}{name}{/link}” uses all {count} LEDs. It is off.",
+	"device_lights_block": [
+		{
+			"declarations": [
+				"input rows",
+				"input rowCount",
+				"input columns",
+				"input columnCount",
+				"local manyRows = rowCount: plural",
+				"local manyColumns = columnCount: plural"
+			],
+			"selectors": ["manyRows", "manyColumns"],
+			"match": {
+				"manyRows=one, manyColumns=one": "Row {rows}, column {columns}",
+				"manyRows=one, manyColumns=other": "Row {rows}, columns {columns}",
+				"manyRows=other, manyColumns=one": "Rows {rows}, column {columns}",
+				"manyRows=other, manyColumns=other": "Rows {rows}, columns {columns}"
+			}
+		}
+	],
+	"device_lights_clash": "“{first}” and “{second}” share some LEDs, so only one of them can be on.",
+	"device_lights_clash_leds": "“{first}” and “{second}” both use LEDs {ranges}, so only one of them can be on.",
+	"device_lights_clashes": "Two lights on the same LEDs can’t be on at once.",
+	"device_lights_columns": [
+		{
+			"declarations": ["input count", "input ranges", "local many = count: plural"],
+			"selectors": ["many"],
+			"match": {
+				"many=one": "Column {ranges}",
+				"many=other": "Columns {ranges}"
+			}
+		}
+	],
 	"device_lights_heading": "Lights on this device",
+	"device_lights_leds": [
+		{
+			"declarations": ["input count", "input ranges", "local many = count: plural"],
+			"selectors": ["many"],
+			"match": {
+				"many=one": "LED {ranges}",
+				"many=other": "LEDs {ranges}"
+			}
+		}
+	],
+	"device_lights_one": "“{name}” uses {used} of the {count} LEDs of this device.",
+	"device_lights_rows": [
+		{
+			"declarations": ["input count", "input ranges", "local many = count: plural"],
+			"selectors": ["many"],
+			"match": {
+				"many=one": "Row {ranges}",
+				"many=other": "Rows {ranges}"
+			}
+		}
+	],
+	"device_lights_share": "{lights} lights share the {count} LEDs of this device.",
+	"device_lights_unused_columns": [
+		{
+			"declarations": ["input count", "input ranges", "local many = count: plural"],
+			"selectors": ["many"],
+			"match": {
+				"many=one": "Column {ranges} is not used.",
+				"many=other": "Columns {ranges} are not used."
+			}
+		}
+	],
+	"device_lights_unused_leds": [
+		{
+			"declarations": ["input count", "input ranges", "local many = count: plural"],
+			"selectors": ["many"],
+			"match": {
+				"many=one": "LED {ranges} is not used.",
+				"many=other": "LEDs {ranges} are not used."
+			}
+		}
+	],
+	"device_lights_unused_many": [
+		{
+			"declarations": ["input count", "local many = count: plural"],
+			"selectors": ["many"],
+			"match": {
+				"many=one": "{count} LED is not used.",
+				"many=other": "{count} LEDs are not used."
+			}
+		}
+	],
+	"device_lights_unused_rows": [
+		{
+			"declarations": ["input count", "input ranges", "local many = count: plural"],
+			"selectors": ["many"],
+			"match": {
+				"many=one": "Row {ranges} is not used.",
+				"many=other": "Rows {ranges} are not used."
+			}
+		}
+	],
+	"device_lights_which": "Which light uses which LEDs",
+	"device_lights_whole": "“{name}” is on and uses all {count} LEDs, so the others are off.",
 	"device_no_lights": "None",
 	"device_silent_about": "Check that it has power, and that its address is right. LedFx asks it again when a light on it starts.",
 	"device_status_offline": "Offline",
@@ -859,7 +956,10 @@
 		{
 			"declarations": ["input count", "local many = count: plural"],
 			"selectors": ["many"],
-			"match": { "many=one": "Search {count} license", "many=other": "Search {count} licenses" }
+			"match": {
+				"many=one": "Search {count} license",
+				"many=other": "Search {count} licenses"
+			}
 		}
 	],
 	"licenses_page_summary": "What others made, and LedFx is built with. Press one to see what its license says.",

@@ -1,0 +1,273 @@
+<!-- What a device shows, live, and which of its LEDs each light uses. For a device that lights share. -->
+<script lang="ts">
+	import { ParaglideMessage } from '@inlang/paraglide-js-svelte';
+	import type { Device, Virtual } from '$lib/api/types';
+	import { rangesOf, sayClash, sayShare, sayWhere } from '$lib/device-lights';
+	import {
+		gridOf,
+		lanesOf,
+		stretchesIn,
+		unusedOf,
+		usesOf,
+		type Stretch,
+		type Use
+	} from '$lib/layout/device-lights';
+	import { lengthOf, pathOver } from '$lib/layout/layout';
+	import { m } from '$lib/paraglide/messages.js';
+	import { href } from '$lib/router.svelte';
+	import { useLedFx } from '$lib/state/ledfx.svelte';
+	import DevicePreview from './device-preview.svelte';
+	import LightChip from './light-chip.svelte';
+	import PageSection from './page-section.svelte';
+
+	let { device }: { device: Device } = $props();
+	const ledfx = useLedFx();
+
+	const lights = $derived(ledfx.lightsOn(device));
+	const grid = $derived(gridOf(device, lights));
+	const uses = $derived(usesOf(device, grid, lights));
+	const lanes = $derived(lanesOf(uses));
+	const unused = $derived(unusedOf(grid, uses));
+	const clash = $derived(sayClash(grid, uses));
+	/** The device's own light, while it isn't among them: it is off then. */
+	const ownLight = $derived(
+		lights.find(
+			(light) => light.device_id === device.id && !uses.some((use) => use.light === light)
+		)
+	);
+
+	const isMatrix = $derived(grid.down > 1);
+	/** A light goes along the LEDs of a strip, or down the rows of a matrix. */
+	const units = $derived(isMatrix ? grid.down : grid.across);
+
+	// All in pixels.
+	const BETWEEN = 2;
+	const STRIP_PADDING = 32;
+	const PICTURE = 144;
+	/** The picture of a matrix with its padding, and that of the lights beside it. */
+	const NOT_BESIDE = 204;
+	/** Enough for a finger. */
+	const LEAST_HEIGHT = 40;
+
+	let width = $state(0);
+	/** How wide each light has to be for its name. */
+	const needed = $state<Record<string, number>>({});
+	const lengthIn = (room: number, stretch: Stretch) => (lengthOf(stretch) / units) * room - BETWEEN;
+	const allFit = (fits: (stretch: Stretch, needs: number) => boolean) =>
+		uses.every(({ light, places }) =>
+			stretchesIn(grid, places).every((stretch) => fits(stretch, needed[light.id] ?? 0))
+		);
+	/** A name that is cut says nothing. Then all lights have a number, and the names are below. */
+	const areNamed = $derived(
+		allFit((stretch, needs) => needs <= lengthIn(width - STRIP_PADDING, stretch))
+	);
+	const areBeside = $derived(
+		grid.down >= grid.across &&
+			uses.every(({ where }) => where.kind === 'rows') &&
+			allFit(
+				(stretch, needs) =>
+					lengthIn(PICTURE, stretch) >= LEAST_HEIGHT &&
+					needs <= (width - NOT_BESIDE) / lanes.length - BETWEEN
+			)
+	);
+
+	const laneHeight = $derived(areNamed ? 54 : 34);
+	function placeOf(stretch: Stretch, lane: number): string {
+		const start = `${(stretch.start / units) * 100}%`;
+		const length = `calc(${(lengthOf(stretch) / units) * 100}% - ${BETWEEN}px)`;
+		if (!isMatrix) return `left:${start};width:${length};top:${lane * laneHeight}px`;
+		const left = `${(lane / lanes.length) * 100}%`;
+		return `top:${start};height:${length};left:${left};width:calc(${100 / lanes.length}% - ${BETWEEN}px)`;
+	}
+	const linkTo = (light: Virtual) => href({ name: 'light', id: light.id });
+	/** The page has this link already. It is for those who press what they see. */
+	const again = { tabindex: -1, 'aria-hidden': true } as const;
+	/** What there is room for within its border: the dot takes 14, and a digit 8, or 6.4 if it is small. */
+	const roomFor = (stretch: Stretch, number: string) => {
+		const room = lengthIn(width - STRIP_PADDING, stretch) - 2;
+		return { dot: room >= 14 + 8 * number.length + 4, number: room >= 6.4 * number.length };
+	};
+</script>
+
+{#snippet dot(light: Virtual)}
+	<span class={['size-2 shrink-0 rounded-full', light.active ? 'bg-primary' : 'bg-input']}></span>
+{/snippet}
+
+{#snippet facts({ light, where }: Use)}
+	{#if where.kind === 'leds'}
+		<!-- Right below the LEDs, the numbers alone say it. -->
+		<span aria-hidden="true">{rangesOf(where.stretches)}</span>
+		<span class="sr-only">{sayWhere(where)}</span>
+	{:else}
+		{sayWhere(where)}
+	{/if}
+	{#if light.active}
+		<span class="sr-only">{m.light_chip_on()}</span>
+	{:else}
+		<span aria-hidden="true">·</span>
+		{m.light_chip_off()}
+	{/if}
+{/snippet}
+
+{#snippet named(use: Use)}
+	{#if isMatrix}
+		<span
+			class="flex h-full flex-col justify-center rounded-md border border-input bg-card px-3 whitespace-nowrap group-hover:bg-accent"
+		>
+			<span class="flex items-center gap-2 text-sm">{@render dot(use.light)}{use.light.name}</span>
+			<span class="pl-4 text-xs text-muted-foreground tabular-nums">{@render facts(use)}</span>
+		</span>
+	{:else}
+		<span
+			class="flex h-7 items-center justify-center gap-1.5 rounded-md border border-input bg-card px-2 text-sm whitespace-nowrap group-hover:bg-accent"
+		>
+			{@render dot(use.light)}{use.light.name}
+		</span>
+		<span
+			class="mt-1 block text-center text-xs whitespace-nowrap text-muted-foreground tabular-nums"
+		>
+			{@render facts(use)}
+		</span>
+	{/if}
+{/snippet}
+
+{#snippet numbered(use: Use, stretch: Stretch)}
+	{@const number = `${uses.indexOf(use) + 1}`}
+	{@const room = roomFor(stretch, number)}
+	<span
+		class={[
+			'flex h-7 items-center justify-center gap-1.5 overflow-hidden rounded-md border border-input bg-card tabular-nums group-hover:bg-accent',
+			room.dot ? 'text-sm' : 'text-[0.6875rem]'
+		]}
+	>
+		{#if room.dot}{@render dot(use.light)}{/if}
+		{#if room.number}{number}{/if}
+	</span>
+{/snippet}
+
+<!-- Each light at its LEDs. Lights on the same LEDs are beside each other. -->
+{#snippet inPlace(content: typeof numbered, isListedBelow = false)}
+	{#each stretchesIn(grid, unused) as stretch (stretch.start)}
+		<div
+			class={['absolute rounded-md border border-dashed border-input', !isMatrix && 'h-7']}
+			style={placeOf(stretch, 0)}
+		></div>
+	{/each}
+	<ul
+		aria-label={m.shared_lights_on({ name: device.name })}
+		aria-hidden={isListedBelow || undefined}
+	>
+		{#each uses as use (use.light.id)}
+			{const lane = $derived(lanes.findIndex((each) => each.includes(use)))}
+			{#each stretchesIn(grid, use.places) as stretch, i (stretch.start)}
+				{const isAgain = $derived(isListedBelow || i > 0)}
+				<li class="absolute" style={placeOf(stretch, lane)} aria-hidden={isAgain || undefined}>
+					<a
+						href={linkTo(use.light)}
+						class="group block h-full rounded-md outline-offset-2"
+						{...isAgain ? again : {}}
+					>
+						{@render content(use, stretch)}
+					</a>
+				</li>
+			{/each}
+		{/each}
+	</ul>
+{/snippet}
+
+{#snippet alongStrip()}
+	<div class="grid gap-3 px-4 py-3">
+		<div class="relative" style:height="{lanes.length * laneHeight - 6}px">
+			{@render inPlace(areNamed ? named : numbered, !areNamed)}
+		</div>
+		{#if !areNamed}
+			<ul
+				class="grid grid-cols-2 gap-x-4 sm:grid-cols-3"
+				aria-label={m.shared_lights_on({ name: device.name })}
+			>
+				{#each uses as use, i (use.light.id)}
+					<li class="min-w-0">
+						<a
+							href={linkTo(use.light)}
+							class="grid min-h-10 grid-cols-[1.25rem_minmax(0,1fr)] content-center items-baseline rounded-md hover:bg-accent"
+						>
+							<span class="text-sm text-muted-foreground tabular-nums" aria-hidden="true">
+								{i + 1}
+							</span>
+							<span class="truncate text-sm">{use.light.name}</span>
+							<span class="col-start-2 text-xs text-muted-foreground tabular-nums">
+								{@render facts(use)}
+							</span>
+						</a>
+					</li>
+				{/each}
+			</ul>
+		{/if}
+	</div>
+{/snippet}
+
+<!-- For lights that have no place beside it, such as some of the columns. -->
+{#snippet belowMatrix()}
+	<ul aria-label={m.shared_lights_on({ name: device.name })}>
+		{#each uses as use (use.light.id)}
+			<li class="flex items-center gap-4 border-t px-4 py-3">
+				<svg
+					viewBox="0 0 {grid.across} {grid.down}"
+					class="size-10 shrink-0 rounded-sm bg-stage"
+					aria-hidden="true"
+				>
+					<path
+						d={pathOver(grid, (place) => use.places.has(place))}
+						class={use.light.active ? 'fill-primary' : 'fill-stage-foreground'}
+					/>
+				</svg>
+				<div class="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-x-3 gap-y-1">
+					<LightChip light={use.light} />
+					<span class="text-sm text-muted-foreground tabular-nums">
+						{sayWhere(use.where)}
+						<!-- The chip tells a screen reader. -->
+						{#if !use.light.active}<span aria-hidden="true">· {m.light_chip_off()}</span>{/if}
+					</span>
+				</div>
+			</li>
+		{/each}
+	</ul>
+{/snippet}
+
+<PageSection title={m.device_lights_which()} about={sayShare(grid, uses, device.pixels)}>
+	<div class="relative overflow-hidden panel">
+		<div bind:clientWidth={width}>
+			{#if !isMatrix}
+				<DevicePreview {device} {grid} slim />
+				{@render alongStrip()}
+			{:else if areBeside}
+				<div class="flex">
+					<div class="shrink-0"><DevicePreview {device} {grid} slim /></div>
+					<div class="relative my-4 mr-4 ml-3 flex-1">{@render inPlace(named)}</div>
+				</div>
+			{:else}
+				<div class="bg-stage"><DevicePreview {device} {grid} large /></div>
+				{@render belowMatrix()}
+			{/if}
+		</div>
+		{#if clash}<p class="border-t px-4 py-2.5 text-sm">{clash}</p>{/if}
+		{#if ownLight}
+			<p class="border-t px-4 py-2.5 text-sm">
+				<ParaglideMessage
+					message={m.device_lights_all_leds}
+					inputs={{ name: ownLight.name, count: device.pixels }}
+				>
+					{#snippet link({ children })}
+						<a href={linkTo(ownLight)} class="text-link">{@render children?.()}</a>
+					{/snippet}
+				</ParaglideMessage>
+			</p>
+		{/if}
+		<!-- Only to see how wide each is. -->
+		<div class="invisible absolute flex h-0" aria-hidden="true">
+			{#each uses as use (use.light.id)}
+				<div class="shrink-0" bind:offsetWidth={needed[use.light.id]}>{@render named(use)}</div>
+			{/each}
+		</div>
+	</div>
+</PageSection>

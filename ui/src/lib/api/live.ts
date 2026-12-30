@@ -262,6 +262,12 @@ export class Live {
 			const frame = readFrame(message);
 			if (frame) listener(frame);
 		};
+		if ('device' in of) {
+			return this.#socket.open(
+				{ type: 'subscribe_device_preview', device_id: of.device, rows: of.rows, ...size },
+				{ onMessage }
+			);
+		}
 		return 'light' in of
 			? this.#socket.open(
 					{ type: 'subscribe_virtual_preview', virtual_id: of.light, part: of.part, ...size },

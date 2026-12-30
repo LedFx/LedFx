@@ -31,6 +31,7 @@ _LOGGER = logging.getLogger(__name__)
 
 _Source = tuple["PreviewKind", str]  # what it is, and its id
 _Frame = tuple[NDArray[np.generic], int]  # pixels and rows, as submitted
+_Size = tuple[int | None, int | None]  # the rows and max_pixels of a stream
 
 
 MAX_FPS = 120  # the most frames a second of a preview
@@ -60,6 +61,11 @@ class PreviewStream:
     source_id: str
     max_pixels: int | None  # None for as many as the light has
     fps: int  # at most: see PreviewSampler.fps_of()
+    rows: int | None = None  # None for those that the source has
+
+    @property
+    def size(self) -> _Size:
+        return self.rows, self.max_pixels
 
 
 @dataclass(frozen=True)
@@ -347,13 +353,19 @@ class PreviewSampler:
     ) -> None:
         """In the maker's thread: make the frame in each size that streams want,
         and hand them to the loop."""
-        made: dict[int | None, PreviewFrame] = {}
+        made: dict[_Size, PreviewFrame] = {}
         error: Exception | None = None
+        pixels, rows_of_source = frame
+        in_rows: dict[int | None, _WholeFrame] = {}
         try:
-            whole = _WholeFrame(*frame)
             for stream in streams:
-                if stream.max_pixels not in made:
-                    made[stream.max_pixels] = whole.to_fit(stream.max_pixels)
+                if stream.size in made:
+                    continue
+                if stream.rows not in in_rows:
+                    rows = stream.rows or rows_of_source
+                    in_rows[stream.rows] = _WholeFrame(pixels, rows)
+                whole = in_rows[stream.rows]
+                made[stream.size] = whole.to_fit(stream.max_pixels)
         except Exception as err:  # noqa: BLE001 - the loop reports it
             error = err
         if not self._closed:
@@ -362,7 +374,7 @@ class PreviewSampler:
     def _send(
         self,
         source: _Source,
-        made: Mapping[int | None, PreviewFrame],
+        made: Mapping[_Size, PreviewFrame],
         streams: list[PreviewStream],
         error: Exception | None,
     ) -> None:
@@ -377,9 +389,9 @@ class PreviewSampler:
         with self._lock:
             watched = self._watched.get(source, {})
             deliveries = [
-                (deliver, made[stream.max_pixels])
+                (deliver, made[stream.size])
                 for stream in streams
-                if stream.max_pixels in made
+                if stream.size in made
                 for deliver in watched.get(stream, ())
             ]
         for deliver, frame in deliveries:

@@ -16,6 +16,11 @@ export async function everyPage(request: APIRequestContext, named = (name: strin
 	});
 	const venue = await make('/api/v2/pad-sets', { name: named('Stage') });
 	const [device] = await read(request, '/api/v2/devices');
+	// A light on a part of it, for what its page then shows.
+	const part = await make('/api/v2/virtuals', {
+		config: { name: named('Left end') },
+		segments: [{ device_id: device.id, start: 0, end: 9, invert: false }]
+	});
 	const [recipe] = await read(request, '/api/v2/effect-recipes');
 	const effect = await make('/api/v2/effects', {
 		name: named('Mine'),
@@ -72,6 +77,7 @@ export async function everyPage(request: APIRequestContext, named = (name: strin
 			await request.delete(`/api/v2/playlists/${playlist.id}`);
 			await removeScene(request, scene);
 			await request.delete(`/api/v2/pad-sets/${venue.id}`);
+			await request.delete(`/api/v2/virtuals/${part.id}`);
 			await request.delete(`/api/v2/effects/${effect.id}`);
 			await request.delete(`/api/v2/integrations/${integration.id}`);
 		}

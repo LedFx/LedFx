@@ -1368,7 +1368,7 @@ The messages and their fields are in an AsyncAPI 3.1 document, at
 | `send_client_message` | `topic`, `to`, `payload` | Send a message to other clients that joined, of v2 or of v1. | - |
 | `subscribe_audio_level` | - | Hear ten times a second how loud the sound is. | `audio_level` |
 | `subscribe_changes` | `resources` | Hear which resources change. | `changes` |
-| `subscribe_device_preview` | `max_pixels`, `fps`, `device_id` | Watch what a device is sent, or would be if the lights weren't off. | `PreviewFrame` |
+| `subscribe_device_preview` | `max_pixels`, `fps`, `device_id`, `rows` | Watch what a device is sent, or would be if the lights weren't off. | `PreviewFrame` |
 | `subscribe_dmx` | `integration_id` | Follow the DMX that a DMX input hears. | `dmx` |
 | `subscribe_draft_preview` | `max_pixels`, `fps`, `draft_id` | Watch an effect that is being made, on a light or on none. | `PreviewFrame` |
 | `subscribe_log` | - | Hear what LedFx logs, from the level info up. | `log` |

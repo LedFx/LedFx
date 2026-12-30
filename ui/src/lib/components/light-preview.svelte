@@ -1,4 +1,10 @@
 <!-- The live picture of a light, or of a part that its effect runs itself. -->
+<script module lang="ts">
+	/** What somebody tries out, and a pad's color, show also on a light that has no effect. */
+	export const isLit = (light: Virtual) =>
+		light.active || !!light.draft || (!light.effect && light.color_override !== null);
+</script>
+
 <script lang="ts">
 	import type { ComponentProps } from 'svelte';
 	import { GAP, type Virtual } from '$lib/api/types';
@@ -21,10 +27,6 @@
 	const id = $derived(light.id);
 	const key = $derived(part?.key);
 	const of = $derived({ light: id, part: key });
-	/** What somebody tries out, and a pad's color, show also on a light that has no effect. */
-	const isLit = $derived(
-		light.active || !!light.draft || (!light.effect && light.color_override !== null)
-	);
 
 	/** LedFx sends what the effect draws, also where there is no LED. */
 	const gaps = $derived.by(() => {
@@ -49,7 +51,7 @@
 		label={m.light_preview_label({ name: part?.label ?? light.name })}
 		pixels={light.pixel_count}
 		rows={rowsOf(light)}
-		off={isLit ? undefined : m.shared_off()}
+		off={isLit(light) ? undefined : m.shared_off()}
 		waiting={ledfx.paused ? m.light_preview_ledfx_paused() : undefined}
 		{gaps}
 		{...size}

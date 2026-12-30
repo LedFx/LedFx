@@ -107,6 +107,30 @@ async def test_a_device_shows_what_it_sent(
     assert rgb == bytes([7]) * 48
 
 
+async def test_a_device_comes_in_the_rows_that_are_asked_for(
+    live: LiveClient, v2_ledfx: MagicMock
+) -> None:
+    """In one row it has every pixel, also those that don't fill the rows of its
+    own virtual."""
+    v2_ledfx.virtuals.set_device_rows(DeviceId(IDS.matrix_device), 5)
+    for message_id, rows in enumerate((None, 1, 8)):
+        await live.ask(
+            "subscribe_device_preview",
+            message_id,
+            device_id=IDS.matrix_device,
+            rows=rows,
+        )
+    pixels = np.repeat(np.arange(64.0), 3).reshape(64, 3)
+
+    v2_ledfx.preview_sampler.submit_device(IDS.matrix_device, pixels)
+
+    shapes = {}
+    for _ in range(3):
+        header, rgb = await receive_frame(live)
+        shapes[header[-1]] = (header[2], header[3], rgb[-1])
+    assert shapes == {0: (5, 12, 59), 1: (1, 64, 63), 2: (8, 8, 63)}
+
+
 async def test_two_previews_of_one_light_each_have_their_size(
     live: LiveClient, v2_ledfx: MagicMock
 ) -> None:
@@ -138,6 +162,12 @@ async def test_the_same_id_again_changes_the_size(
         ("subscribe_draft_preview", {"draft_id": "drf_0000000000"}, 404, None),
         ("subscribe_device_preview", {"device_id": NO_DEVICE}, 404, None),
         ("subscribe_virtual_preview", {}, 422, ["virtual_id"]),
+        (
+            "subscribe_device_preview",
+            {"device_id": IDS.matrix_device, "rows": 0},
+            422,
+            ["rows"],
+        ),
         *(
             (
                 "subscribe_virtual_preview",

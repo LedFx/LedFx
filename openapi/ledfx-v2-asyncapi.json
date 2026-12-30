@@ -1812,6 +1812,21 @@
             "description": "The most pixels in a frame. A larger light is scaled down in its own proportions; a smaller one is never enlarged. Null for as many as the light has.",
             "title": "Max pixels"
           },
+          "rows": {
+            "anyOf": [
+              {
+                "maximum": 65535,
+                "minimum": 1,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "How many rows the pixels are cut into, in the order in which the device gets them. Pixels that don't fill the last row are left out, so 1 has them all. Null for the rows of the device's own virtual.",
+            "title": "Rows"
+          },
           "type": {
             "const": "subscribe_device_preview",
             "title": "Type",
