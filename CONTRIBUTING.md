@@ -25,7 +25,7 @@ The API's documents, the list of all texts, the web page's types and a few other
 Do you want to do it yourself? One command writes all of them, on Linux or in WSL, with [Node.js](docs/developer/developer.md#get-ledfx-running). Commit what it changes:
 
 ```console
-$ uv run --locked --python 3.12 --all-extras --dev python tools/generated_files.py
+$ uv run --locked --python 3.14 --all-extras --dev python tools/generated_files.py
 ```
 
 If one is out of date, the check OpenAPI spec, Web UI, Test or Lint (prek) is red.

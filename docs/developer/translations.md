@@ -15,7 +15,7 @@ colors, by key. A tool makes it from the code and the schemas. After you change 
 it again:
 
 ```shell
-uv run --isolated --locked --python 3.12 --all-extras --dev python -m tests.catalogue
+uv run --isolated --locked --python 3.14 --all-extras --dev python -m tests.catalogue
 ```
 
 Run it on Linux: with these options it has every plugin, as CI has. If you forget it, the

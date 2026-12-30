@@ -37,7 +37,7 @@ from tests.test_utilities.fake_ledfx import fake_ledfx
 KINDS: tuple[PluginKind, ...] = ("effect", "device", "integration")
 PREFIX = {"effect": "Effect", "device": "Device", "integration": "Integration"}
 BASES = {"effect": Effect, "device": Device, "integration": Integration}
-# The registry sizes in the canonical environment (Linux, Python 3.12, every
+# The registry sizes in the canonical environment (Linux, Python 3.14, every
 # extra); elsewhere plugins with a missing optional dependency don't load.
 COUNTS = {"effect": 67, "device": 20, "integration": 7}
 CANONICAL = os.environ.get("LEDFX_CANONICAL_SPEC") == "1"

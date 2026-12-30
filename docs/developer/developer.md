@@ -19,10 +19,10 @@ From nothing to a LedFx that runs your change. These steps were tried on a fresh
    ```console
    $ git clone https://github.com/LedFx/LedFx.git
    $ cd LedFx
-   $ uv sync --python 3.12 --all-extras --dev
+   $ uv sync --python 3.14 --all-extras --dev
    ```
 
-   LedFx runs on Python 3.11 to 3.15. To try another one, put its number in place of 3.12.
+   LedFx runs on Python 3.11 to 3.15. To try another one, put its number in place of 3.14.
 
 4. Build the web page. You need Node.js 24.2 or newer:
 
@@ -71,7 +71,7 @@ schemas, and pyrefly's list of old errors. After you change a setting, a text or
 Linux (WSL works) and with Node.js:
 
 ```console
-$ uv run --locked --python 3.12 --all-extras --dev python tools/generated_files.py
+$ uv run --locked --python 3.14 --all-extras --dev python tools/generated_files.py
 ```
 
 On a pull request from a fork, a bot does that and commits the result. The sections below say what each file
@@ -120,7 +120,7 @@ Before you add or rename a route, read [how API v2 is designed](api_design.md).
 
 `openapi/ledfx-v2.json` is the committed contract of `/api/v2`, built from the
 route table. Regenerate it whenever you change a v2 route or model, on Linux
-(WSL works) with Python 3.12 and every extra, as [above](#get-ledfx-running). The CI
+(WSL works) with Python 3.14 and every extra, as [above](#get-ledfx-running). The CI
 `openapi` job checks it there:
 
 ``` console

@@ -3,7 +3,7 @@ of texts, the web page's types and schemas, the texts in the snapshot of the plu
 models, and pyrefly's list of old errors, which only gets shorter.
 
 Usage, on Linux or in WSL, with Node.js for the web page's files:
-    uv run --locked --python 3.12 --all-extras --dev python tools/generated_files.py
+    uv run --locked --python 3.14 --all-extras --dev python tools/generated_files.py
 
 autofix.yml runs this on pull requests from forks and commits the result. What tests/
 records of API v1 isn't written here. It proves that v1 stays the same, so a person
@@ -31,7 +31,7 @@ STEPS: list[tuple[list[str], Path]] = [
     # pyrefly finds other errors.
     (
         [
-            *("uv", "run", "--isolated", "--locked", "--python", "3.12"),
+            *("uv", "run", "--isolated", "--locked", "--python", "3.14"),
             *("--group", "dev", "python", "tools/pyrefly_check.py", "--prune-baseline"),
         ],
         ROOT,

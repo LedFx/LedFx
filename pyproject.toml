@@ -185,7 +185,7 @@ extend-select = [
 preset = "strict"
 # Match CI so diagnostics do not depend on the contributor's OS.
 python-platform = "linux"
-# Run via tools/pyrefly_check.py in the locked Python 3.12 dev environment.
+# Run via tools/pyrefly_check.py in the locked Python 3.14 dev environment.
 # Existing errors are baselined; new errors must be fixed.
 project-includes = [
     "ledfx",
