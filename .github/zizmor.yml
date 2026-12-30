@@ -49,6 +49,8 @@ rules:
     # - home-assistant-app.yml: runs once a release is out, checks out nothing, and
     #   only starts the workflow of LedFx/home-assistant-app, for whose repository
     #   alone the token is.
+    # - docker-rc.yml: only moves the tag "rc" to the image of a version that is
+    #   out, and builds nothing. That version had its approval.
     # - take-an-issue.yml, unanswered-questions.yml: HELPER_APP_* is LedFx
     #   Helper's, an app that can write only issues and pull requests. A
     #   reviewer for each answer would defeat its purpose. The key goes only
@@ -64,3 +66,4 @@ rules:
       - copy.yml
       - release-notifications.yml
       - home-assistant-app.yml
+      - docker-rc.yml

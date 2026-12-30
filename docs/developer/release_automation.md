@@ -160,7 +160,7 @@ gh release create v3.0.0rc1 --repo LedFx/LedFx --verify-tag --draft --prerelease
 
 The tag run then builds and tests everything, and waits for the approval, as for every release. The
 candidate goes to GitHub as a prerelease, to PyPI, and to both Docker registries, where `latest`
-stays. On Discord it gets one message in the thread for candidates.
+stays and [`rc`](#dockers-tag-rc) moves to it. On Discord it gets one message in the thread for candidates.
 
 A LedFx that is a candidate finds the next candidate of the same version by itself, and the final
 version once it is out. All others hear only of final versions.
@@ -341,6 +341,20 @@ become "latest", and don't hold it back.
 
 Don't edit the draft, move the tag or push these Docker tags while a publication runs. The action
 checks again before each step, but neither GitHub nor the registries can check and write in one.
+
+### Docker's tag `rc`
+
+`rc` is for testers. In both registries it is the newest version that is out, candidates included:
+`3.0.0rc2`, then `3.0.0rc3`, then `3.0.0`. A patch of an older version doesn't move it back.
+
+[`docker-rc.yml`](../../.github/workflows/docker-rc.yml) moves it once the GitHub release is public. It
+builds nothing: `rc` gets the digest of that version's image, so the image's provenance holds for it too.
+If the run fails, the release is out all the same, and `rc` stays where it was. Then start it by hand. It
+finds the version itself:
+
+```bash
+gh workflow run docker-rc.yml --repo LedFx/LedFx --ref main
+```
 
 ## The signature of an update
 
