@@ -1,0 +1,68 @@
+# Points Docker's tag "rc" at the newest version that is out, candidates included.
+# ci.yml publishes a release last, so the version's image is there by now, and a fault
+# here can't harm the release. Nothing is built: "rc" gets the digest of that image.
+# It finds the version itself, so a rerun, a manual run or a patch of an older version
+# doesn't move "rc" back.
+name: Docker rc
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: docker-rc
+  cancel-in-progress: false
+
+jobs:
+  move:
+    name: Move rc to the newest version
+    if: github.repository == 'LedFx/LedFx'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read # the list of releases
+      packages: write # moves the tag at GHCR
+    steps:
+      - name: Find the newest version
+        id: newest
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          tags=$(gh api --paginate "repos/$REPO/releases?per_page=100" --jq '.[] | select(.draft | not) | .tag_name')
+          # The final version comes after all of its candidates.
+          version=$(jq -nRr '
+            [inputs
+              | capture("^v(?<version>(?<major>[0-9]+)\\.(?<minor>[0-9]+)\\.(?<patch>[0-9]+)(rc(?<rc>[0-9]+))?)$")]
+            | max_by([(.major, .minor, .patch | tonumber), (.rc // infinite | tonumber)])
+            | .version
+          ' <<< "$tags")
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+      - name: Point rc at its image
+        env:
+          IMAGES: ghcr.io/ledfx/ledfx docker.io/ledfxorg/ledfx
+          VERSION: ${{ steps.newest.outputs.version }}
+        run: |
+          digest_of() { docker buildx imagetools inspect "$1" --format '{{.Manifest.Digest}}'; }
+          for image in $IMAGES; do
+            digest=$(digest_of "$image:$VERSION")
+            docker buildx imagetools create --tag "$image:rc" "$image@$digest"
+            moved=$(digest_of "$image:rc")
+            if [ "$moved" != "$digest" ]; then
+              echo "::error::$image:rc is $moved, not $digest of $VERSION"
+              exit 1
+            fi
+            echo "::notice::$image:rc is $VERSION, $digest"
+          done
