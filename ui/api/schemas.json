@@ -15541,7 +15541,7 @@
     "kind": "integration",
     "type": "mqtt_hass",
     "name": "Home Assistant",
-    "summary": "Your lights and scenes appear in Home Assistant.",
+    "summary": "Your lights and scenes appear in Home Assistant, through an MQTT broker.",
     "can_add": true,
     "beta": true,
     "discoverable_with": "mqtt",

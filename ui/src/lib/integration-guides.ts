@@ -36,6 +36,8 @@ export interface Need {
 
 export interface Guide {
 	icon: Component;
+	/** Another way that suits most people better. The page says it first. */
+	better?: Need;
 	/** What you get from it. */
 	gives: Text[];
 	/** What has to be there before it can connect. */
@@ -61,6 +63,14 @@ export const GUIDES: Partial<Record<string, Guide>> = {
 	// https://github.com/home-assistant/addons/blob/master/mosquitto/DOCS.md
 	mqtt_hass: {
 		icon: HouseIcon,
+		better: {
+			title: m.integration_guides_hass_better_title,
+			text: m.integration_guides_hass_better_text,
+			link: {
+				label: m.integration_guides_hass_better_link,
+				url: 'https://github.com/LedFx/home-assistant-integration#readme'
+			}
+		},
 		search: BrokerSearch,
 		gives: [
 			m.integration_guides_hass_gives_lights,
