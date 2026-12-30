@@ -164,11 +164,11 @@ test('chooses which settings every light offers', async ({ page, request }) => {
 	};
 	await add(/^Waves/);
 	await add(/^Sparks/);
-	const button = page.getByRole('button', { name: 'Settings on the light…' });
+	const button = page.getByRole('button', { name: 'Choose settings to show…' });
 	const none = page.getByText('None yet: a light that runs this has nothing to set.');
 	await expect(none).toBeVisible();
 	await button.click();
-	const dialog = page.getByRole('dialog', { name: 'Settings on the light' });
+	const dialog = page.getByRole('dialog', { name: 'Settings to show on the light' });
 	const box = (name: string) => dialog.getByRole('checkbox', { name, exact: true });
 	for (const name of ['Width Waves', 'Colors Waves', 'Colors Sparks']) await box(name).click();
 	await dialog.getByRole('button', { name: 'Done' }).click();
@@ -207,8 +207,8 @@ test('a light offers no more settings than LedFx takes', async ({ page }) => {
 		await page.getByRole('button', { name: 'Add a layer' }).click();
 		await page.getByRole('menuitem', { name: /^Waves/ }).click();
 	}
-	await page.getByRole('button', { name: 'Settings on the light…' }).click();
-	const dialog = page.getByRole('dialog', { name: 'Settings on the light' });
+	await page.getByRole('button', { name: 'Choose settings to show…' }).click();
+	const dialog = page.getByRole('dialog', { name: 'Settings to show on the light' });
 	const done = dialog.getByRole('button', { name: 'Done' });
 	const boxes = dialog.getByRole('checkbox');
 	for (let i = 0; i < 25; i++) await boxes.nth(i).click();
@@ -292,7 +292,7 @@ test('the light is somebody else’s too: it is taken, given back, and left', as
 	await page.getByRole('button', { name: 'Put it on “Shelf strip” again' }).click();
 	await expect(isTrying).toBeVisible();
 	await page.getByRole('button', { name: 'Put back “Rainbow”' }).click();
-	await expect(page.getByText('“Shelf strip” does its own effect again.')).toBeVisible();
+	await expect(page.getByText('“Shelf strip” runs its own effect again.')).toBeVisible();
 	// The page goes on showing what is made, now by itself.
 	await expect(page.getByText('You see it on this screen only.')).toBeVisible();
 	const own = page.getByLabel('Live preview of what you make');
@@ -336,21 +336,21 @@ test('settings that a light has can be kept in the effect, for every light that 
 }) => {
 	await run(request, DESK, mine);
 	await page.goto(`/#/lights/${SHELF}`);
-	const keep = page.getByRole('button', { name: 'Keep these settings in it' });
+	const keep = page.getByRole('button', { name: 'Save these settings to the effect' });
 	const speed = page.getByRole('spinbutton', { name: 'Speed' });
 	await expect(speed).toBeVisible();
 	await expect(keep).toBeHidden();
 	await speed.fill('2');
 	await speed.press('Tab');
 	await keep.click();
-	const dialog = page.getByRole('dialog', { name: 'Keep these settings in “Mine”?' });
+	const dialog = page.getByRole('dialog', { name: 'Save these settings to “Mine”?' });
 	await expect(dialog.getByRole('listitem')).toHaveText(['Desk']);
 	// What somebody else sets meanwhile isn’t what was asked about.
 	const config = { waves_speed: 3 };
 	const url = `/api/v2/virtuals/${SHELF}/effect`;
 	expect(await request.patch(url, { data: { config } })).toBeOK();
 	await expect(speed).toHaveValue('3');
-	await dialog.getByRole('button', { name: 'Keep them' }).click();
+	await dialog.getByRole('button', { name: 'Save them' }).click();
 	await expect(dialog).toBeHidden();
 	await expect(keep).toBeVisible();
 	expect((await saved(request)).waves).toMatchObject({ speed: 2 });
@@ -544,7 +544,7 @@ test('a version that is saved elsewhere while the page asks is not lost either',
 	await page.getByRole('button', { name: 'Hide “Waves”' }).click();
 	await page.getByRole('button', { name: 'Save', exact: true }).click();
 	const dialog = page.getByRole('dialog', { name: 'Save “Mine”?' });
-	await expect(dialog).toContainText('It changes here too:');
+	await expect(dialog).toContainText('This also changes it here:');
 	await expect(dialog).not.toContainText('Somebody saved another version meanwhile.');
 	await saveElsewhere(request, 0.7);
 	await expect(dialog).toContainText('Somebody saved another version meanwhile.');

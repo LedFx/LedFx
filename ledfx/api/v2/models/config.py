@@ -158,10 +158,10 @@ _ACTION_IN_FORMS = InForms(
     labels={
         "scene": "Start a scene",
         "dark": "Make the lights dark",
-        "let_go": "Let go of the lights",
+        "let_go": "Stop sending to the lights",
     },
     choice_help={
-        "let_go": "They show their own effects, or another program. The rest goes dark."
+        "let_go": "So WLED or another program can light them. The rest go dark."
     },
 )
 _Action = Annotated[ActivateScene | GoDark | LetGo, _ACTION, _ACTION_IN_FORMS]

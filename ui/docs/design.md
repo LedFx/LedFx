@@ -57,7 +57,7 @@ Wide screens have a side bar; phones have a bar at the bottom with the same item
   LedFx makes the copy in one request.
 - **One strip, several effects:** *Light settings* → *Split into several lights* → how many, on a picture of the light in its order, with borders to move and names → one new light for each, with the same settings and its slice of the segments, off and without an effect. A matrix is cut between rows. The original stays. LedFx has no request for this, so the UI makes them one by one and removes them again when one is refused. A light with a device that LedFx doesn't have can't be split, as LedFx takes no new light with one.
 - **QLC+:** what can start something is what LedFx offers (`GET …/event-types`), with its scenes and effects. `src/lib/happenings.ts` only has clearer words for the events it knows; a new one shows with LedFx's.
-- **Lighting desk:** *Add* → what it does (press a pad, give a color, be a lamp) → which lights → press that button or move that fader on the desk, and its numbers fill in. The channel that rises most counts; of a lamp the others are the ones after it.
+- **Lighting desk:** *Add* → what it does (press a pad, give a color, show a plain color) → which lights → press that button or move that fader on the desk, and its numbers fill in. The channel that rises most counts; of a plain color the others are the ones after it.
   Above the list: which universes come in, and one switch that gives the lights back to LedFx.
   A link that an older LedFx stored and can't use can only be removed. One that it shows but no longer takes opens with the reason at the control when you change or switch it.
 - **Make your own:** a light's effects lead to a page with LedFx's ready-made ones (`GET …/effect-recipes`) and, above them, the saved ones: run on a light, rename, duplicate, remove. Choosing a ready-made one saves a copy at once under a free name and offers a light; only the one whose page led there is chosen already. A saved effect is an effect type, so presets and scenes work as for any other. The ready-made ones show a short film; saved ones have no picture.
@@ -138,7 +138,7 @@ The focus stays on a button that changes what it does. When a button goes with w
 
 - **Neutral, and dark first.** Graphite surfaces with borders instead of shadows, so the LEDs carry the color. The light theme is equal in
   function. The theme follows the system until the user chooses.
-- **One accent: lamp amber.** For what is on, chosen, or the main action. Never decoration. Green and red only mean online and failed,
+- **One accent: amber.** For what is on, chosen, or the main action. Never decoration. Green and red only mean online and failed,
   always with a word or an icon.
 - **Type:** Geist, bundled (a LedFx box often has no internet). Numbers use tabular figures, so a moving value doesn't shift its neighbours.
 - **Shape:** radius 10 px, a 4 px grid, touch targets of at least 40 px on phones.

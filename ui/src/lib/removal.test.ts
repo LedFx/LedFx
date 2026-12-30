@@ -77,6 +77,6 @@ test('says what a scene takes with it', () => {
 		'3 triggers of “DESK” are removed with it.',
 		'LedFx starts with this scene now, and will start with none.',
 		'LedFx starts with that playlist now, and will start with none.',
-		'It plays when the sound goes silent, which is then switched off.'
+		'This is your scene for silence. Once it is removed, your lights won’t switch to a scene when the sound stops.'
 	]);
 });

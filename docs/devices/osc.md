@@ -1,7 +1,7 @@
 # OSC
 
 OSC is a way for programs and stage gear to talk to each other over the network. With this device, LedFx sends
-its colors as OSC messages, to a program of yours that can do something with them. For LED strips and lamps
+its colors as OSC messages, to a program of yours that can do something with them. For LED strips and lights
 that take [DDP](ddp.md) or [Art-Net](artnet.md), use those instead.
 
 ## Set it up
@@ -10,7 +10,7 @@ Open **Devices**, press **Add a device** and choose **OSC**.
 
 - **Address** and **Port**: the computer that your program runs on, and the port where it listens for OSC. Keep it in your
   own network: OSC has no password.
-- **Number of lights**: for how many LEDs or lamps LedFx sends colors.
+- **Number of lights**: for how many LEDs or bulbs LedFx sends colors.
 - **Path**: where the messages go, such as `/0/dmx/{address}`. LedFx puts a number in place of `{address}`.
 - **First number**: the one it starts with. It goes up by one with each message.
 - **Send type**: what your program expects. See below.

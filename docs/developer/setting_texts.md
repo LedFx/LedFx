@@ -60,5 +60,5 @@ After a change, make [the catalogue](translations.md#the-catalogue) and
 | **Grow from the middle** | To both sides, in place of from one end |
 | **Detail** | Higher shows more and smaller shapes |
 | **Blur** | How far LEDs beside each other run into one another |
-| **LED** | One lamp of a strip or a matrix |
+| **LED** | One of the small lights of a strip or a matrix |
 | **Pixel** | A dot of a picture or a screen, before it gets to the LEDs |

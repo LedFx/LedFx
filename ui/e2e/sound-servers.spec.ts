@@ -103,7 +103,7 @@ test('a login in the address stays when something else changes', async ({ page, 
 	page.on('request', (asked) => asked.method() === 'PATCH' && sent.push(asked.postDataJSON()));
 	await page.goto(`/#/sound-servers/sendspin:${id}`);
 	const form = page.getByRole('form', { name: 'Server settings' });
-	await expect(form).toContainText('LedFx keeps a login with it');
+	await expect(form).toContainText('This address has a login that isn’t shown.');
 	await form.getByRole('button', { name: 'Advanced' }).click();
 	await form.getByRole('textbox', { name: "LedFx's name there" }).fill('Lights');
 	await form.getByRole('button', { name: 'Save' }).click();

@@ -1,7 +1,7 @@
 # Lights off
 
 To make it dark, press **Lights off** on the **Lights** page. Everything that LedFx
-lights goes dark. Lamps that LedFx doesn't use stay as they are.
+lights goes dark. Lights that LedFx doesn't use stay as they are.
 
 What runs on your lights goes on meanwhile, as the previews show. **Lights on** brings
 them back.

@@ -44,7 +44,7 @@ Home Assistant has a device called **LedFx** now, with:
 | Name | What it does |
 |---|---|
 | Your lights | On and off, a color, an effect. New ones appear by themselves |
-| **Lights** | Turns off the lights that LedFx lights, and on again with what runs then |
+| **Lights** | Turns off the lights that LedFx is using. When you turn them on again, they show whatever is running |
 | **Scene Selector** | Starts one of your scenes |
 | **Audio Selector** | Chooses what LedFx listens to |
 | **Send to the lights** | Off, LedFx sends no more pictures, and all lights stay dark. With **Dark when a light stops** off in LedFx, a WLED shows its own effect, and others keep their last picture |
@@ -86,7 +86,7 @@ another one. When you rename a scene in LedFx, change its name here too.
 ## Do something else when a scene starts
 
 Home Assistant knows which scene started last. So an automation can switch on something that LedFx doesn't
-control, such as a lamp or a fan:
+control, such as the ceiling light or a fan:
 
 1. Under **When**, choose LedFx's **Scene Selector**, and that its state changes **to** the name of your scene.
 2. Under **Then do**, choose what is to happen.

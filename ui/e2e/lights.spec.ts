@@ -362,7 +362,7 @@ test('says when silence has changed the lights', async ({ page, request }) => {
 		await route.fulfill({ json: system });
 	});
 	await page.goto('/#/');
-	const line = page.getByText('LedFx has let go of your lights');
+	const line = page.getByText('LedFx isn’t sending anything to your lights');
 	await expect(page.getByRole('link', { name: 'Shelf strip' }).first()).toBeVisible();
 	await expect(line).toBeHidden();
 

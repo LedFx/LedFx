@@ -1458,7 +1458,7 @@ class LedFxConfig(HoldsSecrets):
         int,
         InForms(
             title="Most preview frames per second",
-            help="In API v2, also when a page asks for more. A lower value saves work on a small computer; the lights keep their own frame rate.",
+            help="The limit for previews in API v2, even if a page asks for more. A lower value saves work on a small computer; the lights keep their own frame rate.",
             advanced=True,
         ),
     ] = Field(

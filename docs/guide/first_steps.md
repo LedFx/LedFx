@@ -34,7 +34,7 @@ it, and whether it may look for new versions by itself. It does neither until yo
 | **Scenes** | What several lights do together, playlists and color pads |
 | **Audio** | What LedFx listens to, and what happens in silence |
 | **Devices** | The hardware behind your lights |
-| **Explore** | All that LedFx can do, and the way there |
+| **Explore** | All that LedFx can do, and where to find it |
 | **Settings** | LedFx itself, Home Assistant and other programs, backup |
 
 A *device* is the hardware, such as a WLED. A *light* is what you give an effect to.

@@ -36,10 +36,10 @@ universe and half in the next.
 
 ### Channels before and after the LEDs
 
-Some lamps want something else beside the colors, such as a channel for the brightness. Type the values from
+Some DMX lights want something else beside the colors, such as a channel for the brightness. Type the values from
 0 to 255, with a comma between them. They always stay the same.
 
-| The lamp wants | Channels before the LEDs | Channels after the LEDs | LedFx sends |
+| The light wants | Channels before the LEDs | Channels after the LEDs | LedFx sends |
 |---|---|---|---|
 | Brightness, then the color | `255` | | `255, R, G, B` |
 | The color, then brightness | | `255` | `R, G, B, 255` |
@@ -47,15 +47,15 @@ Some lamps want something else beside the colors, such as a channel for the brig
 
 ### LEDs for each device
 
-Several lamps of the same kind can share a universe, one after the other. Each wants its own channels before and
-after the color. Add them as one device, and type how many LEDs each lamp has under **LEDs for each device**. With
-0, one lamp has all of them.
+Several DMX lights of the same kind can share a universe, one after the other. Each wants its own channels before and
+after the color. Add them as one device, and type how many LEDs each of them has under **LEDs for each device**. With
+0, one light has all of them.
 
 For example, with 6 LEDs, `255` before and `0, 0` after them:
 
 | LEDs for each device | LedFx sends |
 |---|---|
 | 0 | `255, RGB1, RGB2, RGB3, RGB4, RGB5, RGB6, 0, 0` |
-| 1 | `255, RGB1, 0, 0, 255, RGB2, 0, 0, 255, RGB3, 0, 0,` and so on, for six lamps |
+| 1 | `255, RGB1, 0, 0, 255, RGB2, 0, 0, 255, RGB3, 0, 0,` and so on, for six lights |
 | 3 | `255, RGB1, RGB2, RGB3, 0, 0, 255, RGB4, RGB5, RGB6, 0, 0` |
-| 4 | `255, RGB1, RGB2, RGB3, RGB4, 0, 0`. LEDs 5 and 6 don't fill a lamp, so they are left out |
+| 4 | `255, RGB1, RGB2, RGB3, RGB4, 0, 0`. LEDs 5 and 6 don't fill a light, so they are left out |

@@ -22,7 +22,7 @@ test('a Nanoleaf that LedFx found lets it in, and leads to its light', async ({
 	await answerFound(page, { items: [entry] });
 	await page.goto('/#/devices');
 	await page.getByRole('button', { name: `Set up ${name}` }).click();
-	const dialog = page.getByRole('dialog', { name: 'Let LedFx in' });
+	const dialog = page.getByRole('dialog', { name: 'Pair with LedFx' });
 	// What to do is in LedFx's own words, and about this light.
 	await expect(dialog.getByRole('status')).toContainText('Hold the Nanoleaf');
 	expect(await dialog.textContent()).not.toMatch(/bridge/i);

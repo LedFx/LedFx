@@ -87,7 +87,7 @@ test('connect to Home Assistant, with a password that stays with LedFx', async (
 	expect(await password()).toBe('open sesame');
 
 	await form.getByRole('button', { name: 'Remove the stored “Password”' }).click();
-	await expect(field).toHaveAttribute('placeholder', 'Goes when you save');
+	await expect(field).toHaveAttribute('placeholder', 'Will be removed when you save');
 	await form.getByRole('button', { name: 'Discard' }).click();
 	await expect(field).toHaveAttribute('placeholder', 'Stored');
 
@@ -142,7 +142,7 @@ test('a scene sets buttons and sliders in QLC+', async ({ page, request }) => {
 	await page.getByRole('button', { name: 'Add', exact: true }).click();
 	await expect(page.getByText('Connected', { exact: true })).toBeVisible({ timeout: 15_000 });
 
-	const links = page.getByRole('region', { name: 'What starts what' }).getByRole('listitem');
+	const links = page.getByRole('region', { name: 'What QLC+ does' }).getByRole('listitem');
 	const add = page.getByRole('button', { name: 'Add', exact: true });
 	const dialog = page.getByRole('dialog');
 	const save = dialog.getByRole('button', { name: 'Save' });
@@ -296,7 +296,7 @@ test('Music Assistant: found, let in with a token, and a speaker chosen', async 
 
 	await page.goto('about:blank'); // what was filled in isn't sent
 	await page.goto(`/#/integrations/${id}`);
-	const choice = page.getByRole('region', { name: 'Whose song counts' });
+	const choice = page.getByRole('region', { name: 'Which speaker to follow' });
 	await expect(choice).toContainText('Once LedFx is connected');
 	await expect(choice.getByRole('radio')).toHaveCount(0);
 

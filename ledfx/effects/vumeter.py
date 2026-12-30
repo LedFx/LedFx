@@ -28,7 +28,7 @@ class VuMeterAudioEffect(AudioReactiveEffect):
             CoercedFloat,
             InForms(
                 title="Fall speed of the peak marks",
-                help="How fast the marks go back to the volume of now.",
+                help="How fast the marks go back to the current volume.",
             ),
         ] = Field(
             0.1,
