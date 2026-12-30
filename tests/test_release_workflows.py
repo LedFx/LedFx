@@ -1295,6 +1295,27 @@ def test_the_helpers_key_makes_a_token_just_before_it_is_used(name: str) -> None
     assert "HELPER_APP" in (WORKFLOWS.parent / "zizmor.yml").read_text("utf-8")
 
 
+def test_only_a_report_of_the_helper_is_moved_out_of_sight() -> None:
+    """The issue can't come back, and the token could change LedFx's code."""
+    config = workflow("take-down-report.yml")
+    assert config["on"] == {"issues": {"types": ["labeled"]}}
+    job = mapping(path(config, "jobs", "take-down"))
+    assert text(job["if"]).split(" && ") == [
+        "github.event.label.name == 'take down'",
+        "github.event.issue.user.login == 'ledfx-helper[bot]'",
+    ]
+    mint, move = steps_for(job)
+    assert "secrets." not in json.dumps(move)
+    assert (
+        path(mint, "with", "repositories")
+        == "${{ github.event.repository.name }},taken-down"
+    )
+    assert text(move["run"]) == 'gh issue transfer "$ISSUE" "$TO" --repo "$REPO"'
+    # The title and the text are a stranger's.
+    whole = json.dumps(config)
+    assert "issue.title" not in whole and "issue.body" not in whole
+
+
 def test_a_comment_of_a_bot_takes_no_runner() -> None:
     """What an app writes starts workflows, unlike what github.token writes. So two
     of them could go on answering each other."""
