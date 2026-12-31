@@ -128,6 +128,7 @@ def test_defaults_leave_aubio_alone() -> None:
     assert config.tempo_bpm == 120
     assert config.beat_oscillator_source == "beats"
     assert config.beat_advance_ms == 0
+    assert config.beat_hold_s == 2
     assert tempo_prior_bpm(config) is None
 
 
@@ -159,6 +160,8 @@ def test_tempo_bpm_is_ignored_unless_custom() -> None:
         {"beat_oscillator_source": True},
         {"beat_advance_ms": -1},
         {"beat_advance_ms": 201},
+        {"beat_hold_s": 0.4},
+        {"beat_hold_s": 10.1},
     ],
 )
 def test_bad_values_are_rejected(changes: dict[str, object]) -> None:
@@ -172,6 +175,7 @@ def test_the_new_settings_are_settable_through_the_api() -> None:
         "tempo_bpm",
         "beat_oscillator_source",
         "beat_advance_ms",
+        "beat_hold_s",
     ):
         assert key in PERMITTED_KEYS["audio"]
 

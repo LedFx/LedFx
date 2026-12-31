@@ -421,6 +421,7 @@ async def test_a_form_chooses_the_audio_input_as_patch_config_takes_it(
         assert by_id["default"] is None
         assert by_id["anyOf"] == [{"type": "string"}, {"type": "null"}]
         del v1_audio["audio_device"]
+        del audio["beat_hold_s"]  # v1 doesn't have it
         assert audio == v1_audio
 
         settings = as_dict(as_dict(schema)["properties"])
