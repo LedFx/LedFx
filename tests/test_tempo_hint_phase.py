@@ -533,7 +533,7 @@ def test_real_tracker_takes_the_advance(advance_ms: int) -> None:
 
 def test_real_tracker_keeps_aubios_fast_response() -> None:
     """LedFx leaves fast_response to aubio, whichever way its default goes."""
-    stock = aubio.tempo("default", *FFT_PARAMS)
+    stock = aubio.tempo("specflux", *FFT_PARAMS)
 
     variants: list[dict[str, object]] = [
         {},

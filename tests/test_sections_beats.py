@@ -12,7 +12,6 @@ import pytest
 from ledfx.configuration.models import AudioConfig
 from ledfx.effects import audio as audio_module
 from ledfx.effects.audio import (
-    SECTIONS_TEMPO_NAMES,
     SECTIONS_WIN,
     TEMPO_RESTART_SILENCE_S,
     AudioAnalysisSource,
@@ -254,23 +253,25 @@ def test_another_rate_starts_the_sections_tracker_again(
     assert (own.method, own.params) == ("specflux", (FFT_SIZE, 750, MIC_RATE))
 
 
-def test_the_names_of_the_sections_tracker_give_the_same_beats() -> None:
-    """LedFx takes the lights' tracker for the sections when it has one of these
-    names. In aubio-ledfx 1.2.0, "default" becomes another tracker."""
+def test_the_beats_of_ledfx_2_stay_whatever_aubio_calls_default(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """From aubio-ledfx 1.2.0 on, its "default" is another beat tracker."""
+    make = aubio.tempo
 
-    def beats(method: str) -> list[tuple[float, ...]]:
-        tempo = aubio.tempo(method, FFT_SIZE, MIC_RATE // FPS, MIC_RATE)
-        out = []
-        for block in _music(12):
-            tempo(block)
-            out.append(_found(tempo))
-        return out
+    def tempo(method: str, *params: int) -> aubio.tempo:
+        return make("beatnn" if method == "default" else method, *params)
 
-    specflux = beats("specflux")
-    assert beats("beatnn") != specflux  # this sound tells two trackers apart
-    for name in SECTIONS_TEMPO_NAMES:
-        assert beats(name) == specflux, (
-            f'aubio.tempo("{name}") no longer finds the beats of "specflux". Take '
-            f'"{name}" out of SECTIONS_TEMPO_NAMES in ledfx/effects/audio.py, so '
-            "that the song sections get a tracker of their own with it."
-        )
+    monkeypatch.setattr(audio_module.aubio, "tempo", tempo)
+    source = _source(monkeypatch, tempo_method="default")
+    alone = make("specflux", FFT_SIZE, MIC_RATE // FPS, MIC_RATE)
+    other = make("beatnn", FFT_SIZE, MIC_RATE // FPS, MIC_RATE)
+
+    music = _music(12)
+    _play(source, music + _silence(TEMPO_RESTART_SILENCE_S + 1), read=False)
+    for block in music:
+        _play(source, [block], read=False)
+        alone(block)
+        other(block)
+        assert _found(source._tempo) == _found(alone)
+    assert _found(other) != _found(alone)  # this sound tells the two apart
