@@ -673,7 +673,8 @@ def test_with_offline_the_tray_asks_nobody_and_opens_nothing(
         core.loop.close()
     download.assert_not_called()
     browser.open.assert_not_called()
-    assert len(icon.notifications) == 1
+    [said] = icon.notifications
+    assert "--offline" in said
 
 
 @pytest.mark.parametrize("answer", [None, False])

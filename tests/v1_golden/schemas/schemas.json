@@ -339,6 +339,18 @@
             }
           },
           {
+            "chunchun": {
+              "schema": "57f482e3241138a34ec09daba443286097b698e8f8b111468302fe0e1a91147b",
+              "id": "chunchun",
+              "name": "Chunchun",
+              "category": "Atmospheric",
+              "uses_melbank_range": false,
+              "advanced_keys": [
+                "diag"
+              ]
+            }
+          },
+          {
             "clone": {
               "schema": "22be337bc3362f2cf140cc38806f720c3ff8ae602f30b763577b1d210ad20c5a",
               "id": "clone",

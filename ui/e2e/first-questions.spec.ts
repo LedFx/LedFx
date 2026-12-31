@@ -2,6 +2,7 @@ import type { APIRequestContext, Page } from '@playwright/test';
 import { pasted } from './fixtures/clipboard';
 import { faults } from './fixtures/faults';
 import { expect, read, test } from './fixtures/ledfx';
+import { newer } from './fixtures/newer';
 import { online } from './fixtures/online';
 import { m } from '../src/lib/paraglide/messages.js';
 
@@ -117,6 +118,20 @@ test('About says that LedFx does not look by itself, and turns it on', async ({
 	await turnOn.click();
 	await expect(turnOn).toBeHidden();
 	expect((await stored(request)).check_for_updates).toBe(true);
+});
+
+test('About says why turning that on failed, also while a newer LedFx is out', async ({
+	page,
+	request
+}) => {
+	await online(page, request);
+	await newer(page, 'windows_setup');
+	await page.route('**/api/v2/config', (route) =>
+		route.request().method() === 'PATCH' ? route.abort() : route.fallback()
+	);
+	await page.goto('/#/about');
+	await page.getByText(m.update_check_not_by_itself()).getByRole('button').click();
+	await expect(page.getByText(m.errors_no_answer())).toBeVisible();
 });
 
 test.describe('on a phone', () => {

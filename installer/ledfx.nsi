@@ -588,6 +588,6 @@ FunctionEnd
 
 ; Section descriptions
 !insertmacro MUI_FUNCTION_DESCRIPTION_BEGIN
-  !insertmacro MUI_DESCRIPTION_TEXT ${SEC01} ""
-  !insertmacro MUI_DESCRIPTION_TEXT ${SEC02} ""
+  !insertmacro MUI_DESCRIPTION_TEXT ${SEC01} "Installs LedFx, with icons on the desktop and in the Start menu. This part is always installed."
+  !insertmacro MUI_DESCRIPTION_TEXT ${SEC02} "Starts LedFx whenever you sign in to Windows. You can switch this off later in Windows Settings, under Apps, then Startup."
 !insertmacro MUI_FUNCTION_DESCRIPTION_END
