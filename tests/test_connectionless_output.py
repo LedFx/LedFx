@@ -6,6 +6,7 @@ import errno
 
 import numpy as np
 import pytest
+from ledfx_senders import DDPSender
 from numpy.typing import NDArray
 
 from ledfx.devices.native_packet import ConnectionlessOutput, PacedOutput
@@ -30,7 +31,7 @@ class FlakySender:
     """A sender whose next sends raise the errors queued, in order."""
 
     def __init__(self) -> None:
-        self.failures: list[OSError] = []
+        self.failures: list[OSError | ValueError] = []
         self.sent = 0
 
     def send(self, frame: NDArray[np.generic], /) -> None:
@@ -162,6 +163,43 @@ def test_a_sender_whose_every_send_fails_is_given_up_on() -> None:
     clock.now += 0.1
     with pytest.raises(OutputLost, match="every send failed for 10 s"):
         output.send(FRAME)
+
+
+# As ledfx-senders raises the "invalid argument" of Linux and that of Windows.
+@pytest.mark.parametrize(
+    ("number", "reason"),
+    [(22, "Invalid argument"), (10022, "An invalid argument was supplied.")],
+)
+def test_an_invalid_argument_is_a_failed_send(number: int, reason: str) -> None:
+    sender, reports, clock = FlakySender(), RecordedReports(), FakeClock()
+    output = output_with(sender, reports, clock)
+    invalid = ValueError(f"{reason} (os error {number})")
+    sender.failures = [invalid]
+    output.send(FRAME)
+    unreachable = f"unreachable: {OSError(number, reason)}"
+    assert reports.reports == [unreachable]
+    send_for(output, clock, QUIET_S + 0.2)
+    assert reports.reports == [unreachable, "reachable"]
+    sender.failures = [invalid] * 2
+    output.send(FRAME)
+    clock.now += LOST_S
+    with pytest.raises(OutputLost):
+        output.send(FRAME)
+
+
+@pytest.mark.parametrize("frame", [np.full((2, 3), np.nan), np.zeros((3, 3))])
+def test_a_frame_that_the_sender_does_not_take_says_nothing_about_the_peer(
+    frame: NDArray[np.float64],
+) -> None:
+    reports = RecordedReports()
+    sender = DDPSender(6, destination="127.0.0.1")
+    output = ConnectionlessOutput(sender, reports, "strip")
+    try:
+        with pytest.raises(ValueError):
+            output.send(frame)
+    finally:
+        output.close()
+    assert reports.reports == []
 
 
 def test_a_send_that_succeeds_starts_the_failing_spell_again() -> None:
