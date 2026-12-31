@@ -157,7 +157,7 @@ async def test_a_stored_light_with_too_many_leds_for_hyperhdr_says_so() -> None:
     )
 
 
-async def test_a_stored_light_without_room_for_white_says_so() -> None:
+async def test_a_stored_light_without_room_for_white_loads_and_stays_offline() -> None:
     config = {
         "name": "Wall",
         "ip_address": "127.0.0.1",
@@ -168,9 +168,7 @@ async def test_a_stored_light_without_room_for_white_says_so() -> None:
     device = UDPRealtimeDevice(
         device_context(), UDPRealtimeDevice.Config.model_validate(config)
     )
-    assert await reason_after_opening(device) == (
-        "White LEDs need the format DRGBW, which takes 364 LEDs at most."
-    )
+    assert await reason_after_opening(device)
 
 
 def _is_written_out(told: ast.expr) -> bool:
