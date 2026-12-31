@@ -1,7 +1,6 @@
 """Devices whose output is one native packet sender (ledfx_senders)."""
 
 import logging
-import re
 import time
 from collections.abc import Callable
 from ipaddress import IPv4Address
@@ -72,22 +71,6 @@ QUIET_BEFORE_REACHABLE_S = 4.0
 # connected from: after the host's own address changes (a DHCP renew),
 # every send fails until a new socket is made, which a reopen does.
 FAILING_BEFORE_LOST_S = 10.0
-
-
-# How Rust ends the text of the system's own errors, on every system and in every
-# language: with the error's number.
-SYSTEM_ERROR_NUMBER = re.compile(r" \(os error (\d+)\)$")
-
-
-def refused_by_the_system(error: ValueError) -> OSError | None:
-    """The system's error, if that is what a native sender raised as a ValueError:
-    ledfx-senders does so for "invalid argument". None for the sender's own check
-    of the frame, which has no number."""
-    text = str(error)
-    number = SYSTEM_ERROR_NUMBER.search(text)
-    if number is None:
-        return None
-    return OSError(int(number[1]), text[: number.start()])
 
 
 def reachability_clock() -> float:
@@ -176,7 +159,7 @@ class ConnectionlessOutput(Generic[NativeSenderT]):
     def send(self, frame: NDArray[np.generic]) -> None:
         self.frames_sent += 1
         try:
-            self._send_or_raise_os_error(frame)
+            self.sender.send(frame)
         except OSError as error:
             failed_at = self._clock()
             self._last_failure_at = failed_at
@@ -204,17 +187,6 @@ class ConnectionlessOutput(Generic[NativeSenderT]):
             # No send failed for the whole quiet spell.
             self._every_send_failing_since = None
             self._peer_reports.report_reachable()
-
-    def _send_or_raise_os_error(self, frame: NDArray[np.generic]) -> None:
-        """Send the frame. Raises OSError for every error of the system, and
-        ValueError only for a frame that the sender doesn't take."""
-        try:
-            self.sender.send(frame)
-        except ValueError as error:
-            system_error = refused_by_the_system(error)
-            if system_error is None:
-                raise
-            raise system_error from error
 
     def _forget_repeat_that_failed(self, frame: NDArray[np.generic]) -> None:
         """After the send of frame failed: if it repeated the last frame

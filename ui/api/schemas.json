@@ -13440,7 +13440,7 @@
         },
         "even_packet_size": {
           "title": "Even number of channels",
-          "description": "Some devices only accept an even number, so LedFx adds a channel when the number is odd. Switch it off only if that causes trouble.",
+          "description": "Some devices only accept an even number, so LedFx adds a channel when the number is odd. Switch it off only if that causes trouble. If devices share a universe, it's enough that one of them has it on.",
           "type": "boolean",
           "default": true
         },
@@ -13838,7 +13838,7 @@
         },
         "packet_priority": {
           "title": "Priority",
-          "description": "If several programs send to the device, it follows the one with the highest number. 100 is the standard value.",
+          "description": "If several programs send to the device, it follows the one with the highest number. 100 is the standard value. If devices share a universe, LedFx uses the highest of their numbers for all of them.",
           "type": "integer",
           "default": 100,
           "minimum": 0,

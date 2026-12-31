@@ -51,11 +51,11 @@ class CaptureArtNet(ArtNetDevice):
         self.built: list[SharedArtNetSender] = []
 
     @override
-    def _open_sender(self, destination: IPv4Address) -> SharedArtNetSender:
+    def _open_sender(self, destination: IPv4Address, sync: bool) -> SharedArtNetSender:
         sender = SharedArtNetSender._test_sender(
             destination=destination,
             port=self.config.port,
-            sync=self.config.sync,
+            sync=sync,
             mode="capture",
         )
         self.built.append(sender)
@@ -172,10 +172,12 @@ class CaptureE131(E131Device):
         self.built: list[SharedE131Sender] = []
 
     @override
-    def _open_sender(self, destination: IPv4Address | None) -> SharedE131Output:
+    def _open_sender(
+        self, destination: IPv4Address | None, priority: int
+    ) -> SharedE131Output:
         senders = CapturedE131Senders()
         with patch("ledfx.devices.e131.SharedE131Sender", senders):
-            output = super()._open_sender(destination)
+            output = super()._open_sender(destination, priority)
         self.built += senders.built
         return output
 
@@ -249,8 +251,8 @@ class RecordingArtNet(ArtNetDevice):
         self.built: list[SharedArtNetSender] = []
 
     @override
-    def _open_sender(self, destination: IPv4Address) -> SharedArtNetSender:
-        sender = super()._open_sender(destination)
+    def _open_sender(self, destination: IPv4Address, sync: bool) -> SharedArtNetSender:
+        sender = super()._open_sender(destination, sync)
         self.built.append(sender)
         return sender
 

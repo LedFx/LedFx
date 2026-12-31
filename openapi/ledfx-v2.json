@@ -3186,7 +3186,7 @@
           },
           "even_packet_size": {
             "default": true,
-            "description": "Some devices only accept an even number, so LedFx adds a channel when the number is odd. Switch it off only if that causes trouble.",
+            "description": "Some devices only accept an even number, so LedFx adds a channel when the number is odd. Switch it off only if that causes trouble. If devices share a universe, it's enough that one of them has it on.",
             "title": "Even number of channels",
             "type": "boolean"
           },
@@ -3496,7 +3496,7 @@
           },
           "packet_priority": {
             "default": 100,
-            "description": "If several programs send to the device, it follows the one with the highest number. 100 is the standard value.",
+            "description": "If several programs send to the device, it follows the one with the highest number. 100 is the standard value. If devices share a universe, LedFx uses the highest of their numbers for all of them.",
             "maximum": 200,
             "minimum": 0,
             "title": "Priority",
@@ -5042,7 +5042,7 @@
             "type": "integer"
           },
           "even_packet_size": {
-            "description": "Some devices only accept an even number, so LedFx adds a channel when the number is odd. Switch it off only if that causes trouble.",
+            "description": "Some devices only accept an even number, so LedFx adds a channel when the number is odd. Switch it off only if that causes trouble. If devices share a universe, it's enough that one of them has it on.",
             "title": "Even number of channels",
             "type": "boolean"
           },
@@ -5354,7 +5354,7 @@
             "type": "string"
           },
           "packet_priority": {
-            "description": "If several programs send to the device, it follows the one with the highest number. 100 is the standard value.",
+            "description": "If several programs send to the device, it follows the one with the highest number. 100 is the standard value. If devices share a universe, LedFx uses the highest of their numbers for all of them.",
             "maximum": 200,
             "minimum": 0,
             "title": "Priority",

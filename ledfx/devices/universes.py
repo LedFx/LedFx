@@ -6,7 +6,6 @@ from typing import Generic
 from ledfx_senders.sharing import (
     ChannelsTaken,
     UniverseLayout,
-    UniverseSettingsDiffer,
     check_can_share,
     shared_universes,
 )
@@ -29,9 +28,10 @@ class UniverseUse(Generic[LayoutT_co]):
     frame_size: int
     # Where it listens.
     port: int
-    # Only sACN has one.
-    priority: int | None = None
-    # Whether the device wants all its universes shown at once, with ArtSync.
+    # Only sACN has one. Devices that share a universe are sent with the highest.
+    priority: int = 0
+    # Whether the device wants all its universes shown at once, with ArtSync. Devices
+    # that share a universe all get it if one wants it.
     sync: bool = False
 
 
@@ -46,18 +46,6 @@ def why_not_beside(use: UniverseUse, other: UniverseUse, name: str) -> Message |
         check_can_share(use.layout, other.layout)
     except ChannelsTaken as taken:
         return _taken(taken, use, name)
-    except UniverseSettingsDiffer as differ:
-        return _other_settings(differ, use, name)
-    shared = shared_universes(use.layout, other.layout)
-    if shared and use.priority != other.priority:
-        return Message(
-            "universe_priority_differs",
-            '"{name}" uses priority {priority} in universe {universe}. Devices that '
-            "share a universe need the same priority.",
-            name=name,
-            universe=shared[0],
-            priority=str(other.priority),
-        )
     return None
 
 
@@ -77,26 +65,4 @@ def _taken(taken: ChannelsTaken, use: UniverseUse, name: str) -> Message:
         last=taken.last,
         universe=taken.universe,
         name=name,
-    )
-
-
-def _other_settings(
-    differ: UniverseSettingsDiffer, use: UniverseUse, name: str
-) -> Message:
-    channels = differ.layout.universe_settings[0]
-    if channels != use.layout.universe_settings[0]:
-        return Message(
-            "universe_size_differs",
-            '"{name}" is in universe {universe} too, with {channels} under "Channels in '
-            'a universe". Devices that share a universe need the same number.',
-            name=name,
-            channels=channels,
-            universe=differ.universe,
-        )
-    return Message(
-        "universe_even_channels_differ",
-        '"{name}" is in universe {universe} too. "Even number of channels" has to be '
-        "the same for both.",
-        name=name,
-        universe=differ.universe,
     )

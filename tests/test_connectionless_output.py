@@ -165,28 +165,6 @@ def test_a_sender_whose_every_send_fails_is_given_up_on() -> None:
         output.send(FRAME)
 
 
-# As ledfx-senders raises the "invalid argument" of Linux and that of Windows.
-@pytest.mark.parametrize(
-    ("number", "reason"),
-    [(22, "Invalid argument"), (10022, "An invalid argument was supplied.")],
-)
-def test_an_invalid_argument_is_a_failed_send(number: int, reason: str) -> None:
-    sender, reports, clock = FlakySender(), RecordedReports(), FakeClock()
-    output = output_with(sender, reports, clock)
-    invalid = ValueError(f"{reason} (os error {number})")
-    sender.failures = [invalid]
-    output.send(FRAME)
-    unreachable = f"unreachable: {OSError(number, reason)}"
-    assert reports.reports == [unreachable]
-    send_for(output, clock, QUIET_S + 0.2)
-    assert reports.reports == [unreachable, "reachable"]
-    sender.failures = [invalid] * 2
-    output.send(FRAME)
-    clock.now += LOST_S
-    with pytest.raises(OutputLost):
-        output.send(FRAME)
-
-
 @pytest.mark.parametrize("frame", [np.full((2, 3), np.nan), np.zeros((3, 3))])
 def test_a_frame_that_the_sender_does_not_take_says_nothing_about_the_peer(
     frame: NDArray[np.float64],
