@@ -608,7 +608,7 @@ class DMXInput(Integration):
         stale_timeout: Annotated[
             CoercedFloat,
             InForms(
-                title="A desk is gone after (seconds)",
+                title="Desk timeout (seconds)",
                 help="0: never. Some desks only repeat themselves every 4 seconds.",
                 advanced=True,
             ),

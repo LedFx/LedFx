@@ -17,7 +17,7 @@ class BandsMatrixAudioEffect(AudioReactiveEffect, GradientEffect):
     CATEGORY = "2D"
     SUMMARY = (
         "Columns in the colors of a gradient, one for each range from bass to treble, "
-        "that grow as that range gets louder."
+        "that grow as it gets louder."
     )
     SEARCH_WORDS = ("equalizer", "spectrum", "bars", "frequency")
     USES_MELBANK_RANGE = True

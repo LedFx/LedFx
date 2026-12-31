@@ -374,7 +374,7 @@ class HueDevice(NetworkedDevice[HueOutput]):
             Literal["channel", "position"],
             OutputSetting(),
             InForms(
-                title="Order of the lamps",
+                title="Order of the lights",
                 help="Which Hue light comes first in this light, and which comes last.",
                 labels={
                     "channel": "As they were added in the Hue app",

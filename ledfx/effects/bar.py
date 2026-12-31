@@ -54,8 +54,8 @@ class BarAudioEffect(AudioReactiveEffect, GradientEffect):
             bool,
             InForms(
                 title="Swap the two halves",
-                help="Runs the two beats of the movement in the other order, so that "
-                "this light and another one move against each other.",
+                help="Runs the two beats of the movement in the other order. Of two "
+                "Bars that start together, one then fills while the other empties.",
             ),
         ] = Field(
             False,

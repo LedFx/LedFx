@@ -63,7 +63,7 @@ class MetroEffect(AudioReactiveEffect):
         "whatever the music does. "
         f"{FLASHING_NOTE}"
     )
-    SEARCH_WORDS = ("metronome", "sync", "delay", "latency", "diagnostic")
+    SEARCH_WORDS = ("metronome", "delay", "latency", "diagnostic")
     HIDDEN_KEYS: ClassVar[list[str]] = ["background_brightness", "blur", "mirror"]
     if not bokeh_available or not psutil_available:
         HIDDEN_KEYS.append("capture")

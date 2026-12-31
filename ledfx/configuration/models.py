@@ -401,7 +401,7 @@ class AudioAnalysisConfig(LedFxModel):
             help="How LedFx tells the time between beats.",
             choice_help={
                 "beats": "Starts exactly when the tempo tracker reports it.",
-                "phase": "Closer to the music, but can be half off for a while after a drum fill.",
+                "phase": "Closer to the music, but can be half a beat off for a few beats after a drum fill.",
             },
             advanced=True,
         ),
@@ -1496,7 +1496,7 @@ class LedFxConfig(HoldsSecrets):
     scan_on_startup: Annotated[
         bool,
         InForms(
-            title="Look for WLEDs at the start", help="LedFx adds each one it finds."
+            title="Look for WLEDs at startup", help="LedFx adds each one it finds."
         ),
     ] = False
     find_devices: Annotated[
@@ -1560,7 +1560,7 @@ class LedFxConfig(HoldsSecrets):
     startup_scene_id: Annotated[
         SceneIdSetting,
         InForms(
-            title="Scene at the start",
+            title="Scene at startup",
             help="Without one, the lights carry on with what they showed when LedFx "
             "stopped.",
         ),
@@ -1568,8 +1568,8 @@ class LedFxConfig(HoldsSecrets):
     startup_playlist_id: Annotated[
         PlaylistIdSetting,
         InForms(
-            title="Playlist at the start",
-            help="It starts right after the scene at the start, and can change the "
+            title="Playlist at startup",
+            help="It starts right after the scene at startup, and can change the "
             "same lights.",
         ),
     ] = PlaylistId("")

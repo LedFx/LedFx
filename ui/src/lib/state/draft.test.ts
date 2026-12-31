@@ -107,8 +107,8 @@ test('a refusal that names no setting is shown at each, and nothing is tried aga
 	const { requests, send } = makeServer();
 	const draft = new Draft(send);
 	draft.set('speed', 2);
-	await requests[0]!.refuse(new ApiError(0, "LedFx isn't responding."));
-	expect(draft.errors).toEqual({ speed: "LedFx isn't responding." });
+	await requests[0]!.refuse(new ApiError(0, "LedFx doesn't answer."));
+	expect(draft.errors).toEqual({ speed: "LedFx doesn't answer." });
 	expect(requests).toHaveLength(1);
 });
 
@@ -126,22 +126,22 @@ test('that LedFx did not answer goes once it is back, and a refusal stays', asyn
 	const { requests, send } = makeServer();
 	const draft = new Draft(send);
 	draft.set('speed', 5);
-	await requests[0]!.refuse(new ApiError(0, 'LedFx isn’t responding.'));
+	await requests[0]!.refuse(new ApiError(0, 'LedFx doesn’t answer.'));
 	draft.set('blur', -1);
 	await requests[1]!.refuse(new ApiError(422, 'No', { blur: 'At least 0.' }));
-	expect(draft.errors).toEqual({ speed: 'LedFx isn’t responding.', blur: 'At least 0.' });
+	expect(draft.errors).toEqual({ speed: 'LedFx doesn’t answer.', blur: 'At least 0.' });
 	connection.times++;
 	expect(draft.errors).toEqual({ blur: 'At least 0.' });
-	expect(draft.past).toEqual({ speed: 'LedFx isn’t responding.' });
+	expect(draft.past).toEqual({ speed: 'LedFx doesn’t answer.' });
 	draft.set('speed', 5);
 	expect(draft.past).toEqual({});
-	await requests[2]!.refuse(new ApiError(0, 'LedFx isn’t responding.'));
+	await requests[2]!.refuse(new ApiError(0, 'LedFx doesn’t answer.'));
 	expect(draft.errors).toHaveProperty('speed');
 
 	// It was back before the request had failed: that isn't kept quiet. It goes with the next connection.
 	draft.set('speed', 6);
 	connection.times++;
-	await requests[3]!.refuse(new ApiError(0, 'LedFx isn’t responding.'));
+	await requests[3]!.refuse(new ApiError(0, 'LedFx doesn’t answer.'));
 	expect(draft.errors).toHaveProperty('speed');
 	connection.times++;
 	expect(draft.errors).not.toHaveProperty('speed');

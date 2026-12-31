@@ -159,7 +159,7 @@ class Texter2d(Twod, GradientEffect):
                     "Carousel": "The words sit in a turning ring. The one in front is "
                     "the largest.",
                     "Pulse": "One word at a time, which grows with the bass.",
-                    "Fade": "One word at a time. Each one slowly fades into the next.",
+                    "Fade": "One word at a time. Each one slowly blends into the next.",
                 },
             ),
         ] = Field("Side Scroll", description="Text effect to apply to configuration")

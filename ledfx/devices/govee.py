@@ -306,7 +306,7 @@ class Govee(NetworkedDevice[GoveeOutput]):
             bool,
             OutputSetting(),
             InForms(
-                title="Send without an answer",
+                title="Send without waiting for a reply",
                 help="LedFx keeps sending colors even when the light doesn't answer. "
                 "It then can't tell whether the light is there.",
                 advanced=True,
@@ -368,7 +368,7 @@ class Govee(NetworkedDevice[GoveeOutput]):
                 told=Message(
                     "govee_port_not_opened",
                     "LedFx couldn't open the port that Govee lights reply on. To use "
-                    'the light anyway, switch on "Send without an answer".',
+                    'the light anyway, switch on "Send without waiting for a reply".',
                 ),
             ) from error
         output = GoveeOutput(udp, str(destination), stretch_to_fit)

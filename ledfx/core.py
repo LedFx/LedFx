@@ -443,7 +443,7 @@ class LedFxCore:
             pystray.MenuItem(f"LedFx - {PROJECT_VERSION}", None, enabled=False),
             pystray.Menu.SEPARATOR,
             pystray.MenuItem("Open", self.open_ui, default=True),
-            pystray.MenuItem("Check for Update", self.check_for_updates_from_tray),
+            pystray.MenuItem("Check for updates", self.check_for_updates_from_tray),
             self.tray_update.menu_item(),
             pystray.MenuItem("Quit LedFx", self.quit_from_tray),
         )
