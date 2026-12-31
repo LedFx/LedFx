@@ -1,4 +1,4 @@
-# The page of LedFx 2
+# Coming from LedFx 2
 
 LedFx 3.0.0 has a new web page, which replaces the old one. YeonV made the previous page and looked after
 it for years, with bigredfrog and others. For most people, that page was LedFx, and the new one builds on
