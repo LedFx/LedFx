@@ -56,7 +56,7 @@ for an **Access token** if something in front of LedFx requires one. LedFx itsel
 
 The integration's lights are new entities, so choose them again in your automations and
 dashboards. Instead of the **Scene Selector**, each LedFx scene is now a scene in Home
-Assistant, and the **Scene** sensor shows which one is on. A connection to an MQTT broker
+Assistant, and the **Scene** sensor shows which one is active. A connection to an MQTT broker
 that isn't for Home Assistant stays.
 
 ### If you used another integration for LedFx
@@ -205,7 +205,8 @@ tap_action:
     entity_id: scene.ledfx_evening
 ```
 
-With MQTT, use the same `perform_action`, `target` and `data` as in the automation above.
+With MQTT, use `perform_action: select.select_option`, with the `target` and `data` from the
+automation above.
 When you rename a scene in LedFx, the integration renames it in Home Assistant too. With MQTT,
 change its name in your automations and cards as well.
 
