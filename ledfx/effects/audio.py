@@ -2252,10 +2252,6 @@ def known_tempo_method(name: str) -> str:
     return name
 
 
-# Seconds of silence (volume at or below min_volume) after which the beat
-# tracker starts afresh with the next sound.
-TEMPO_RESTART_SILENCE_S = 1.0
-
 # Where in a beat the oscillators rest when no more beats come: just before the
 # next one.
 _END_OF_BEAT = 0.999
@@ -2269,6 +2265,7 @@ _LIVE_ANALYSIS_KEYS = frozenset(
         "tempo_bpm",
         "beat_oscillator_source",
         "beat_advance_ms",
+        "beat_hold_s",
     }
 )
 
@@ -2470,9 +2467,6 @@ class AudioAnalysisSource(AudioInputSource):
         # A new tracker waits for sound: it hears no silence before it.
         self._tempo_waiting = True
         self._silent_frames = 0
-        self._tempo_restart_frames = max(
-            1, round(TEMPO_RESTART_SILENCE_S * self._config.sample_rate)
-        )
         # Onsets use a short window of their own: with the 4096-sample one,
         # most onsets were reported more than 100 ms late. ONSET_THRESHOLDS
         # applies with aubio's default peak picker only; the low-latency one has
@@ -2687,7 +2681,7 @@ class AudioAnalysisSource(AudioInputSource):
     def _run_sections_tempo(self) -> aubio.tempo:
         """The beat tracker for the section tracker, run on this block: self._tempo
         if it suits, else one of its own. That one waits for sound and starts afresh
-        with self._tempo, but takes none of the settings for the lights' beats."""
+        with self._tempo, but takes none of the other settings for the lights' beats."""
         self.bpm_beat_now()  # runs self._tempo, or finds that it waits for sound
         if self._tempo_suits_sections():
             self._sections_tempo = None
@@ -2731,9 +2725,9 @@ class AudioAnalysisSource(AudioInputSource):
         the section, its intensity, the riser before an expected drop, and
         whether a drop starts on this block. None when a block is longer than
         the tracker's window, which it does not take (an audio sample_rate under
-        30). Its beats don't depend on the settings for the lights' beats
-        (_run_sections_tempo). Built on the first read, and only fed while
-        something reads it."""
+        30). Its beats don't depend on the settings for the lights' beats, but for
+        beat_hold_s (_run_sections_tempo). Built on the first read, and only fed
+        while something reads it."""
         if self._sections is None:
             hop = MIC_RATE // self._config.sample_rate
             if hop > SECTIONS_WIN:
@@ -2901,6 +2895,10 @@ class AudioAnalysisSource(AudioInputSource):
         drums = self._read_drums()
         return drums is not None and drums.get_hat() > 0
 
+    def _frames_to_hold_the_beat(self) -> int:
+        """How many silent frames in a row end the beat."""
+        return round(self._config.beat_hold_s * self._config.sample_rate)
+
     @cache  # noqa: B019
     def bpm_beat_now(self):
         """
@@ -2911,8 +2909,9 @@ class AudioAnalysisSource(AudioInputSource):
         before it: the same clip, after a different length of silence, was
         tracked on the beat or off it. So a tracker hears no silence before
         the sound it follows: a new one waits for sound, and after
-        TEMPO_RESTART_SILENCE_S of silence the tracker is replaced by a new
-        one. A shorter gap, a break in a song, keeps the beat it has found.
+        config.beat_hold_s of silence (volume at or below min_volume) the
+        tracker is replaced by a new one. A shorter gap, a break in a song,
+        keeps the beat it has found.
         """
         if self.is_loud():
             self._silent_frames = 0
@@ -2921,7 +2920,7 @@ class AudioAnalysisSource(AudioInputSource):
             self._silent_frames += 1
             if (
                 not self._tempo_waiting
-                and self._silent_frames >= self._tempo_restart_frames
+                and self._silent_frames >= self._frames_to_hold_the_beat()
             ):
                 self._restart_tempo()
             if self._tempo_waiting:
@@ -3073,7 +3072,7 @@ class AudioAnalysisSource(AudioInputSource):
         return self.get_freq_power(3, filtered)
 
     def has_beat(self) -> bool:
-        """Whether the oscillators move with a beat. After TEMPO_RESTART_SILENCE_S of
+        """Whether the oscillators move with a beat. After config.beat_hold_s of
         silence, and before the first sound, they finish the beat that they are in and
         rest at its end, until the tracker finds the next one."""
         return not self._beat_rests

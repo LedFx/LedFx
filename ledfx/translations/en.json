@@ -586,6 +586,8 @@
 	"schemas_beat_decay_title": "Fade speed within a beat",
 	"schemas_beat_frames_help": "The numbers of the frames to show on the beat, such as 0 8 16. The first frame is 0. If it's empty, each beat shows the next frame.",
 	"schemas_beat_frames_title": "Frames on the beat",
+	"schemas_beat_hold_s_help": "How long beat effects keep going after the sound stops. Raise it if they stop during a break in a song. Lower it if they go on for too long when the music is over.",
+	"schemas_beat_hold_s_title": "Keep the beat during silence (seconds)",
 	"schemas_beat_inject_help": "Each beat puts a few more cells on the matrix.",
 	"schemas_beat_inject_title": "New cells on the beat",
 	"schemas_beat_offset_help": "Shows everything earlier: at 50%, by half a beat.",
