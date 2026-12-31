@@ -38,6 +38,21 @@ test('the questions come before the first steps', async ({ page, request }) => {
 	]);
 });
 
+test('an answer in another browser moves no step', async ({ page, request }) => {
+	await online(page, request);
+	await page.goto('/#/');
+	const questions = page.getByRole('region', { name: m.first_questions_title({ count: 2 }) });
+	const steps = page.getByRole('region', { name: m.first_steps_title() });
+	await expect(questions).toBeVisible();
+	const before = await steps.boundingBox();
+	const answered = { check_for_updates: false, crash_reports: false };
+	await request.patch('/api/v2/config', { data: answered });
+	await expect(questions).toBeHidden();
+	expect(await steps.boundingBox()).toEqual(before);
+	const none = { check_for_updates: null, crash_reports: null };
+	await request.patch('/api/v2/config', { data: none });
+});
+
 test('without a sound input the steps go on, and once done they stay away', async ({
 	page,
 	request
