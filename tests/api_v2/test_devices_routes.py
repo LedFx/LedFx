@@ -759,6 +759,20 @@ async def test_an_unused_device_says_whether_it_answered(
             },
             ["body", "config", "white_mode"],
         ),
+        # 256 is no value of a channel. Left out, it would move all colors.
+        (
+            {
+                "type": "e131",
+                "config": {
+                    "name": "New",
+                    "transmission": "multicast",
+                    "universe": 99,
+                    "pixel_count": 5,
+                    "pre_amble": "255, 256, 7",
+                },
+            },
+            ["body", "config", "pre_amble"],
+        ),
         (
             {"type": "adalight", "config": {"name": "New", "com_port": "nosuch"}},
             ["body", "config", "com_port"],

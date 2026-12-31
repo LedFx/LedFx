@@ -5,6 +5,7 @@
 	import { m } from '$lib/paraglide/messages.js';
 	import type { Submission } from '$lib/state/submission.svelte';
 	import { watchUnsaved } from '$lib/state/unsaved';
+	import BusyText from './busy-text.svelte';
 	import ErrorText from './error-text.svelte';
 
 	interface Props {
@@ -88,7 +89,7 @@
 		</p>
 		<ErrorText message={problem} over={submission.over} class="w-full" />
 		<Button type="submit" size="lg" disabled={submission.busy || !(canSave || isTyping)}>
-			{submission.busy ? m.action_saving() : action}
+			<BusyText busy={submission.busy} text={action} meanwhile={m.action_saving()} />
 		</Button>
 		{#if ondiscard && isUnsaved}
 			<Button

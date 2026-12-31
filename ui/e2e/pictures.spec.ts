@@ -63,7 +63,9 @@ test('choose a picture for an effect, add your own, and remove it', async ({ pag
 	page.on('request', (asked) => asked.method() === 'POST' && sent.push(asked.url()));
 	const huge = { ...file, name: 'huge.gif', buffer: Buffer.alloc(11 * 1024 * 1024) };
 	await page.getByLabel('Picture file').setInputFiles(huge);
-	await expect(dialog.getByRole('alert')).toContainText('huge.gif');
+	await expect(dialog.getByRole('alert')).toHaveText(
+		m.picture_dialog_too_large({ name: 'huge.gif', megabytes: 10 })
+	);
 	expect(sent).toEqual([]);
 	await page.keyboard.press('Escape');
 	await expect(dialog).toBeHidden();

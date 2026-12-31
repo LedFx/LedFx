@@ -4,6 +4,7 @@ import asyncio
 import errno
 import io
 import ipaddress
+import logging
 import os
 import time
 from collections.abc import Callable
@@ -25,7 +26,7 @@ from ledfx.core import LedFxCore
 from ledfx.effects import DummyEffect, Effect
 from ledfx.effects.audio import AudioInputSource
 from ledfx.effects.gradient import GradientEffect
-from ledfx.errors import Invalid
+from ledfx.errors import Invalid, LedFxError
 from ledfx.events import (
     EffectSetEvent,
     EffectUpdatedEvent,
@@ -557,12 +558,15 @@ class TestCoverWithoutAUrl:
         blocked = [ipaddress.ip_network("192.0.2.0/24")]
         monkeypatch.setattr(security_utils, "ALWAYS_BLOCKED_IP_NETWORKS", blocked)
         monkeypatch.setattr("ledfx.nowplaying.service.ARTWORK_DOWNLOAD_SECONDS", 0.3)
+        caplog.set_level(logging.DEBUG)
         started = time.monotonic()
 
-        with slow_server(HEADERS + b"x", drip=b"x") as port:
-            image = service._download_image(f"http://127.0.0.1:{port}/a.png")
+        with (
+            slow_server(HEADERS + b"x", drip=b"x") as port,
+            pytest.raises(LedFxError),
+        ):
+            service._download_image(f"http://127.0.0.1:{port}/a.png")
 
-        assert image == (None, None)
         assert time.monotonic() - started < 3
         assert "Not done within 0.3 s" in caplog.text
 
@@ -585,11 +589,13 @@ class TestCoverWithoutAUrl:
 
         with slow_server(headers + cover, hangs_up=True) as port:
             whole = service._download_image(f"http://127.0.0.1:{port}/a.png")
-        with slow_server(half, hangs_up=True) as port:
-            cut_short = service._download_image(f"http://127.0.0.1:{port}/a.png")
-
         assert whole == (cover, "image/png")
-        assert cut_short == (None, None)
+
+        with (
+            slow_server(half, hangs_up=True) as port,
+            pytest.raises(LedFxError),
+        ):
+            service._download_image(f"http://127.0.0.1:{port}/a.png")
 
     @pytest.mark.parametrize(
         ("active", "early", "published"),

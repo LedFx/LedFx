@@ -11,7 +11,6 @@ from typing import TYPE_CHECKING, Protocol
 from pydantic import BaseModel
 from yarl import URL
 
-from ledfx.errors import LedFxError
 from ledfx.loop_thread import log_failure_of
 from ledfx.nowplaying.album_art.resolver import prepare_off_the_loop
 from ledfx.nowplaying.cover_downloads import CoverDownloads
@@ -306,17 +305,17 @@ class MusicAssistantProvider:
             if self._getting_cover is asyncio.current_task():
                 self._getting_cover = None
 
-    def _download(self, url: str) -> tuple[bytes, str] | tuple[None, None]:
-        """Only the server itself may be in the user's network. Any thread."""
+    def _download(self, url: str) -> tuple[bytes, str]:
+        """Only the server itself may be in the user's network. Raises a LedFxError.
+        Any thread."""
         host, port = self._server.host, self._server.port
         own_server = None if host is None or port is None else (host, port)
-        try:
-            picture = download_picture(
-                url, timeout=ARTWORK_DOWNLOAD_SECONDS, own_server=own_server
-            )
-        except LedFxError as error:
-            _LOGGER.warning("No cover: %s", error.detail)
-            return None, None
+        picture = download_picture(
+            url,
+            timeout=ARTWORK_DOWNLOAD_SECONDS,
+            own_server=own_server,
+            log_level=logging.DEBUG,  # CoverDownloads warns, once
+        )
         return picture.data, picture.content_type
 
     def _stop_getting_cover(self) -> None:

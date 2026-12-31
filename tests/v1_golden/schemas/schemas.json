@@ -61,7 +61,7 @@
           },
           {
             "e131": {
-              "schema": "022dc26b6d29deb86e99b1d1045c4b892aa7754aaa91c9a2fa0757d56269cbd8",
+              "schema": "e1dba9511dc4f956995f26aa6a7b36b5150ab7a9c78bb6f6f9be0ef5b54884c9",
               "id": "e131"
             }
           },
@@ -333,6 +333,18 @@
               "name": "Blocks",
               "category": "2D",
               "uses_melbank_range": true,
+              "advanced_keys": [
+                "diag"
+              ]
+            }
+          },
+          {
+            "chunchun": {
+              "schema": "57f482e3241138a34ec09daba443286097b698e8f8b111468302fe0e1a91147b",
+              "id": "chunchun",
+              "name": "Chunchun",
+              "category": "Atmospheric",
+              "uses_melbank_range": false,
               "advanced_keys": [
                 "diag"
               ]

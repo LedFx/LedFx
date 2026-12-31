@@ -1498,6 +1498,198 @@
             }
           ]
         },
+        "gradient_source": {
+          "title": "When a track with a cover plays",
+          "description": "LedFx needs to know what's playing.",
+          "type": "string",
+          "default": "auto",
+          "enum": [
+            "auto",
+            "manual",
+            "album"
+          ],
+          "x-ledfx-labels": {
+            "album": "Take the colors of the cover",
+            "auto": "As set for now playing",
+            "manual": "Keep this gradient"
+          }
+        },
+        "gradient": {
+          "title": "Gradient",
+          "description": "The colors that the effect uses.",
+          "type": "string",
+          "format": "gradient",
+          "default": "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(255, 120, 0) 14%, rgb(255, 200, 0) 28%, rgb(0, 255, 0) 42%, rgb(0, 199, 140) 56%, rgb(0, 0, 255) 70%, rgb(128, 0, 128) 84%, rgb(255, 0, 178) 98%)"
+        },
+        "gradient_roll": {
+          "title": "Color speed",
+          "description": "How fast the colors of the gradient move along. At 0 they stay in place.",
+          "type": "number",
+          "default": 0,
+          "minimum": 0,
+          "maximum": 10
+        },
+        "gradient_roll_bass": {
+          "title": "Extra color speed with the bass",
+          "description": "How much faster the colors move while the bass is loud: at 1 up to twice as fast. Only while Color speed is above 0.",
+          "type": "number",
+          "default": 0,
+          "minimum": 0,
+          "maximum": 10
+        },
+        "speed": {
+          "title": "Speed",
+          "description": "How fast the birds fly when it is quiet. At 1 they are back after about 5 seconds.",
+          "type": "number",
+          "default": 1.0,
+          "minimum": 0.1,
+          "maximum": 10.0
+        },
+        "gap_size": {
+          "title": "Gap size",
+          "description": "How far apart the birds are. At 0% they all fly as one, and at 100% they are spread over the whole wave.",
+          "type": "number",
+          "default": 0.5,
+          "minimum": 0.0,
+          "maximum": 1.0,
+          "x-ledfx-percent-of": 1
+        },
+        "trail": {
+          "title": "Afterglow",
+          "description": "How long the light behind each bird glows. At 0% it goes out at once.",
+          "type": "number",
+          "default": 0.2,
+          "minimum": 0.0,
+          "maximum": 0.95,
+          "x-ledfx-percent-of": 1
+        },
+        "frequency_range": {
+          "title": "Frequency range",
+          "description": "The part of the sound that the effect follows.",
+          "type": "string",
+          "default": "Lows (beat+bass)",
+          "enum": [
+            "Beat",
+            "Bass",
+            "Lows (beat+bass)",
+            "Mids",
+            "High"
+          ],
+          "x-ledfx-labels": {
+            "Beat": "Deep bass",
+            "Bass": "Upper bass",
+            "Lows (beat+bass)": "All of the bass",
+            "Mids": "Mids",
+            "High": "Highs"
+          }
+        },
+        "reactivity": {
+          "title": "Reactivity",
+          "description": "How much faster the birds fly when the sound is louder. At 0 they ignore it.",
+          "type": "number",
+          "default": 2.0,
+          "minimum": 0.0,
+          "maximum": 5.0
+        }
+      },
+      "additionalProperties": true
+    },
+    "kind": "effect",
+    "type": "chunchun",
+    "name": "Chunchun",
+    "summary": "Little birds that fly back and forth in a wave, faster with the bass.",
+    "search_words": [
+      "flock",
+      "swarm",
+      "dots",
+      "pendulum",
+      "wled"
+    ],
+    "category": "Atmospheric",
+    "category_name": "Atmospheric",
+    "uses_melbank_range": false,
+    "uses_rows": false,
+    "parts": [],
+    "usable_as_part": true,
+    "advanced": [
+      "diag",
+      "gradient_source",
+      "gradient_roll_bass"
+    ],
+    "hidden": [
+      "advanced"
+    ]
+  },
+  {
+    "schema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "title": "Config",
+      "type": "object",
+      "properties": {
+        "blur": {
+          "title": "Blur",
+          "description": "Blends neighboring LEDs into each other, for soft edges. 0: sharp.",
+          "type": "number",
+          "default": 0.0,
+          "minimum": 0.0,
+          "maximum": 10
+        },
+        "flip": {
+          "title": "Turn around",
+          "description": "The effect starts at the other end of the light.",
+          "type": "boolean",
+          "default": false
+        },
+        "mirror": {
+          "title": "Mirror",
+          "description": "Both halves of the light show the same thing, and what would start at one end starts in the middle.",
+          "type": "boolean",
+          "default": false
+        },
+        "brightness": {
+          "title": "Brightness",
+          "description": "At 50%, everything the effect shows is half as bright.",
+          "type": "number",
+          "default": 1.0,
+          "minimum": 0.0,
+          "maximum": 1.0,
+          "x-ledfx-percent-of": 1
+        },
+        "background_color": {
+          "title": "Background color",
+          "description": "Mixed into the picture, and shown on its own where the effect draws nothing. Black means no background.",
+          "type": "string",
+          "format": "color",
+          "default": "#000000"
+        },
+        "background_brightness": {
+          "title": "Background brightness",
+          "description": "How bright the background color is. It has no effect while that color is black.",
+          "type": "number",
+          "default": 1.0,
+          "minimum": 0.0,
+          "maximum": 1.0,
+          "x-ledfx-percent-of": 1
+        },
+        "diag": {
+          "title": "Show the frame rate",
+          "description": "And how long LedFx takes to draw. It also writes them to its log.",
+          "type": "boolean",
+          "default": false
+        },
+        "advanced": {
+          "title": "Advanced",
+          "description": "LedFx itself doesn't use this. A page can store here whether it shows the advanced settings.",
+          "default": null,
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "flip_horizontal": {
           "title": "Flip horizontal",
           "description": "Swaps left and right.",
@@ -13174,13 +13366,13 @@
         },
         "pre_amble": {
           "title": "Channels before the LEDs",
-          "description": "Values from 0 to 255 for a device that needs something before the colors, such as 255 for a dimmer. Put a comma between them.",
+          "description": "For devices that need something before the colors, such as 255 for a dimmer. Enter values from 0 to 255, separated by commas. Check the device's manual, because a wrong value can make the light flash constantly.",
           "type": "string",
           "default": ""
         },
         "post_amble": {
           "title": "Channels after the LEDs",
-          "description": "The same, for a device that needs something after the colors.",
+          "description": "The same, for devices that need something after the colors.",
           "type": "string",
           "default": ""
         },
@@ -13608,6 +13800,58 @@
           "default": 100,
           "minimum": 0,
           "maximum": 200
+        },
+        "pre_amble": {
+          "title": "Channels before the LEDs",
+          "description": "For devices that need something before the colors, such as 255 for a dimmer. Enter values from 0 to 255, separated by commas. Check the device's manual, because a wrong value can make the light flash constantly.",
+          "type": "string",
+          "default": ""
+        },
+        "post_amble": {
+          "title": "Channels after the LEDs",
+          "description": "The same, for devices that need something after the colors.",
+          "type": "string",
+          "default": ""
+        },
+        "pixels_per_device": {
+          "title": "LEDs for each device",
+          "description": "If several devices share these LEDs: how many each one has. The channels before and after the LEDs are sent for each. 0: one device has them all.",
+          "type": "integer",
+          "default": 0,
+          "minimum": 0,
+          "maximum": 1000000
+        },
+        "rgb_order": {
+          "title": "Color order",
+          "description": "The order in which the LEDs expect red, green and blue. Try another one if colors are swapped.",
+          "type": "string",
+          "default": "RGB",
+          "enum": [
+            "RGB",
+            "RBG",
+            "GRB",
+            "GBR",
+            "BRG",
+            "BGR"
+          ]
+        },
+        "white_mode": {
+          "title": "White LEDs",
+          "description": "What the white LEDs of an RGBW strip do.",
+          "type": "string",
+          "default": "None",
+          "enum": [
+            "None",
+            "Zero",
+            "Brighter",
+            "Accurate"
+          ],
+          "x-ledfx-labels": {
+            "None": "The strip has no white",
+            "Zero": "White stays off",
+            "Brighter": "White on top of the colors",
+            "Accurate": "White instead of mixed white"
+          }
         }
       },
       "required": [
@@ -13643,7 +13887,12 @@
       "refresh_rate",
       "universe_size",
       "channel_offset",
-      "packet_priority"
+      "packet_priority",
+      "pre_amble",
+      "post_amble",
+      "pixels_per_device",
+      "rgb_order",
+      "white_mode"
     ],
     "hidden": [],
     "secret": [],

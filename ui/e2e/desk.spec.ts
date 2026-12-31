@@ -192,7 +192,7 @@ test('a link that an older LedFx stored says what has to change, at the control'
 	expect(await stored(0)).toMatchObject({ pad_set_id: venue.id, pad_index: 0 });
 
 	await choose(page, m.dmx_links_color_gone(), 'Change…', part);
-	await expect(dialog.getByRole('alert')).toBeVisible();
+	await expect(dialog.getByRole('alert')).toHaveText(m.dmx_link_dialog_light_gone());
 	await expect(save).toBeDisabled();
 	await dialog.getByLabel('Lights').click();
 	await page.getByRole('option', { name: 'Shelf strip', exact: true }).click();

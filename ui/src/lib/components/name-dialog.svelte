@@ -8,6 +8,7 @@
 	import { m } from '$lib/paraglide/messages.js';
 	import { Submission } from '$lib/state/submission.svelte';
 	import { isSameName } from '$lib/text';
+	import BusyText from './busy-text.svelte';
 
 	interface Props {
 		open: boolean;
@@ -115,11 +116,11 @@
 						isTaken ||
 						(!optional && name.trim() === '')}
 				>
-					{submission.busy
-						? m.action_saving()
-						: typeof action === 'function'
-							? action(name.trim())
-							: action}
+					<BusyText
+						busy={submission.busy}
+						text={typeof action === 'function' ? action(name.trim()) : action}
+						meanwhile={m.action_saving()}
+					/>
 				</Button>
 			</Dialog.Footer>
 		</form>
