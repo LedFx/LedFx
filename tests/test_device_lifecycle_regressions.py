@@ -27,6 +27,7 @@ from tests.test_utilities.device_output import settle
 from tests.test_utilities.fake_ledfx import fake_ledfx
 from tests.test_utilities.fake_mdns import Advertised, FakeMdns
 from tests.test_utilities.fake_wled import fake_wled
+from tests.test_utilities.logged import logged
 
 
 def test_render_thread_survives_frame_exception(
@@ -339,7 +340,8 @@ async def test_mdns_adds_a_wled_with_a_space_in_its_host_name_by_its_address(
     core.devices.add_new_device.assert_awaited_once_with(
         "wled", {"ip_address": "127.0.0.4"}
     )
-    assert "its host name 'lamp .local.' is not" in caplog.text
+    (warning,) = logged(caplog, "ledfx.wled_discovery")
+    assert "lamp .local." in warning.getMessage()
 
 
 async def test_mdns_does_not_report_a_device_it_already_has(

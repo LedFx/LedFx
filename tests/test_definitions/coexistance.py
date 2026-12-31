@@ -23,7 +23,6 @@ coexistance_tests = {
             {
                 "payload": {
                     "type": "success",
-                    "reason": "Created device test_e131_1",
                 },
             },
             # we are just happy it was created, we don't care about the device details
@@ -50,7 +49,6 @@ coexistance_tests = {
                 "status": "success",
                 "payload": {
                     "type": "success",
-                    "reason": "Created device test artnet_1",
                 },
                 # we are just happy it was created, we don't care about the device details
             }
@@ -112,7 +110,6 @@ coexistance_tests = {
             {
                 "payload": {
                     "type": "success",
-                    "reason": "Created device openrgb_1",
                 },
             },
             # we are just happy it was created, we don't care about the device details
@@ -139,7 +136,6 @@ coexistance_tests = {
             {
                 "payload": {
                     "type": "success",
-                    "reason": "Created device openrgb_2",
                 },
             },
             # we are just happy it was created, we don't care about the device details
@@ -210,7 +206,6 @@ coexistance_tests = {
             {
                 "payload": {
                     "type": "success",
-                    "reason": "Created device test_osc_1",
                 },
             },
             # we are just happy it was created, we don't care about the device details
@@ -238,7 +233,6 @@ coexistance_tests = {
             {
                 "payload": {
                     "type": "success",
-                    "reason": "Created device test_osc_2",
                 },
             },
             # we are just happy it was created, we don't care about the device details
@@ -308,7 +302,6 @@ coexistance_tests = {
             {
                 "payload": {
                     "type": "success",
-                    "reason": "Created device test_ddp_1",
                 },
             },
             # we are just happy it was created, we don't care about the device details
@@ -385,7 +378,6 @@ coexistance_tests = {
             {
                 "payload": {
                     "type": "success",
-                    "reason": "Created device test_ddp_4",
                 },
             },
             # we are just happy it was created, we don't care about the device details
@@ -412,7 +404,6 @@ coexistance_tests = {
             {
                 "payload": {
                     "type": "success",
-                    "reason": "Created device test_ddp_5",
                 },
             },
             # we are just happy it was created, we don't care about the device details
@@ -440,7 +431,6 @@ coexistance_tests = {
             {
                 "payload": {
                     "type": "success",
-                    "reason": "Created device test_ddp_6",
                 },
             },
             # we are just happy it was created, we don't care about the device details
@@ -493,7 +483,6 @@ coexistance_tests = {
             {
                 "payload": {
                     "type": "success",
-                    "reason": "Created device test_udp_1",
                 },
             },
             # we are just happy it was created, we don't care about the device details

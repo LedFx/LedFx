@@ -32,12 +32,11 @@ from ledfx.effect_builder.screen import Screen, Shape, shape_of
 from ledfx.effect_builder.version import TooHeavy, Version, version_of
 from ledfx.errors import Conflict, Invalid, NotFound, SafeMode
 from ledfx.events import Events, Resource, ResourceChangedEvent, is_automated
-from ledfx.messages import Message
 from ledfx.preview import PreviewFrame, PreviewKind, PreviewSampler, PreviewStream
 from ledfx.saved_effects import Holder
 from ledfx.virtuals import Virtual
 from tests.test_utilities.clock import HandClock
-from tests.test_utilities.sentences import refused_with
+from tests.test_utilities.sentences import key_of, refused_with
 from tests.test_utilities.virtuals_core import (
     add_virtual,
     cfg,
@@ -56,6 +55,7 @@ STRIP = Shape(pixel_count=10, rows=1)
 # running_core stops the drawing thread from calling it: here a test asks for each
 # frame.
 draw_frame = Virtual.draw_frame
+TOO_SLOW_AT_THIS_SIZE = "effect_too_slow_at_size"
 
 
 @pytest.fixture
@@ -839,7 +839,7 @@ async def test_the_light_that_it_is_on_is_no_new_one(
 ) -> None:
     """A client can send it each time, and nobody asks again whether it is free."""
     draft = await _start(core)
-    refusal = MagicMock(side_effect=Conflict("is being streamed to"))
+    refusal = MagicMock(side_effect=Conflict("taken"))
     monkeypatch.setattr(core.virtuals, "can_show_draft", refusal)
     blue = _solid("#0000ff")
     await core.drafts.change(draft.id, description=blue, virtual_id=BIRD)
@@ -908,7 +908,7 @@ async def test_a_shape_of_its_own_that_goes_takes_its_problem_along(
     await core.drafts.change(draft.id, shape=STRIP)
     monkeypatch.setattr(drafts, "try_out", MagicMock(side_effect=TooHeavy("a")))
     await core.drafts.change(draft.id, description=_solid("#0000ff"))
-    assert draft.screen_problem == _too_slow_at_this_size()
+    assert key_of(draft.screen_problem) == TOO_SLOW_AT_THIS_SIZE
     await core.drafts.change(draft.id, shape=None)
     assert draft.screen_problem is None
     await core.drafts.change(draft.id, virtual_id=None)
@@ -1335,7 +1335,7 @@ async def test_a_draft_can_lose_its_name(core: MagicMock) -> None:
 
 async def test_a_light_of_gaps_only_can_not_show_a_draft(core: MagicMock) -> None:
     add_virtual(core, "gaps", "Gaps", [["gap", 0, 9, False]])
-    with pytest.raises(Conflict, match="no LED that can light up"):
+    with refused_with(Conflict, "light_without_lamps"):
         await _start(core, virtual_id=VirtualId("gaps"))
 
 
@@ -1635,7 +1635,7 @@ async def test_a_definition_that_fails_gives_way_to_the_one_before(
     assert (draft.revision, status.revision) == (2, 1)
     assert status.failure is not None
     assert draft.virtual_id == BIRD
-    with pytest.raises(Conflict, match="can't be drawn"):
+    with refused_with(Conflict, "tried_out_effect_not_drawable"):
         core.drafts.save(draft.id, name="Broken")
     assert _light(core).draft is draft.effect
 
@@ -1977,12 +1977,6 @@ async def test_nothing_of_a_draft_is_stored(core: MagicMock) -> None:
 # ---- on no light ---------------------------------------------------------------
 
 
-def _too_slow_at_this_size() -> Message:
-    return Message(
-        "effect_too_slow_at_size", "This effect takes too long to draw at this size"
-    )
-
-
 def _watch(core: MagicMock, draft: Draft, fps: int = 60) -> list[PreviewFrame]:
     """Every frame that a preview of the draft gets from now on."""
     frames: list[PreviewFrame] = []
@@ -2120,7 +2114,7 @@ async def test_a_shape_that_takes_too_long_changes_nothing(
             draft.id, **definition, shape=Shape(pixel_count=1_000_000, rows=1000)
         )
     assert refused.value.loc == loc
-    assert refused.value.told == _too_slow_at_this_size()
+    assert key_of(refused.value.told) == TOO_SLOW_AT_THIS_SIZE
     assert draft.end_timer is end
     assert draft.effect.status.shape == STRIP
     await _until_drawn(_watch(core, draft), _all_of(1, 10, RED))
@@ -2196,7 +2190,7 @@ async def test_a_shape_is_tried_while_the_draft_is_on_a_light(
         with pytest.raises(Invalid) as refused:
             await sent
         assert refused.value.loc == ("body", "shape")
-        assert refused.value.told == _too_slow_at_this_size()
+        assert key_of(refused.value.told) == TOO_SLOW_AT_THIS_SIZE
     assert core.drafts.all() == [draft]
     assert (draft.revision, draft.name, draft.own_shape) == (1, None, None)
     assert _next_color(_light(core)) == RED
@@ -2216,7 +2210,7 @@ async def test_a_definition_that_only_its_light_can_draw(
     await core.drafts.change(draft.id, virtual_id=None)
     frames = _watch(core, draft)
     assert (draft.frames, draft.shape) == (None, STRIP)
-    assert draft.screen_problem == _too_slow_at_this_size()
+    assert key_of(draft.screen_problem) == TOO_SLOW_AT_THIS_SIZE
     await core.drafts.change(draft.id)  # only renews it
     assert draft.frames is None
     with pytest.raises(Invalid):
@@ -2238,7 +2232,7 @@ async def test_one_that_gets_too_slow_on_no_light_stops(
         slow.setattr(BuiltEffect, "too_slow", True)
         frames = _watch(core, draft)
         await _until(lambda: draft.frames is None)
-    assert draft.screen_problem == _too_slow_at_this_size()
+    assert key_of(draft.screen_problem) == TOO_SLOW_AT_THIS_SIZE
     assert not draft.effect.is_active
     assert _notices(core, draft)[-1] == "changed"
 
@@ -2285,7 +2279,7 @@ async def test_three_long_frames_in_a_row_stop_it(
     )
     draft.effect._pace = PaceKeeper(pace)
     await _until(lambda: draft.frames is None)
-    assert draft.screen_problem == _too_slow_at_this_size()
+    assert key_of(draft.screen_problem) == TOO_SLOW_AT_THIS_SIZE
     assert len(asked) == 4
 
 
@@ -2392,7 +2386,7 @@ async def test_a_definition_refused_on_no_light_does_not_name_one(
     _refuse(monkeypatch, TooHeavy("a"))
     with pytest.raises(Invalid) as refused:
         await core.drafts.change(draft.id, description=_solid("#0000ff"))
-    assert refused.value.told == _too_slow_at_this_size()
+    assert key_of(refused.value.told) == TOO_SLOW_AT_THIS_SIZE
     assert refused.value.loc == ("body", "definition", "nodes", 0)
 
 

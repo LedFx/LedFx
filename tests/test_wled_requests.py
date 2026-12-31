@@ -10,15 +10,19 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 import requests
+from pydantic import ValidationError
 
 from ledfx.api.devices import DevicesEndpoint
 from ledfx.devices import DeviceManager
 from ledfx.devices.wled import WLEDDevice
-from ledfx.utils import WLED
+from ledfx.errors import AddressInUse, field_error
+from ledfx.messages import BadValue
+from ledfx.utils import WLED, WLEDNoAnswer, WLEDRefused
 from ledfx.wled_discovery import WLED_FINDER
 from tests.test_utilities.device_context import context_of_core, device_context
 from tests.test_utilities.fake_ledfx import fake_ledfx
 from tests.test_utilities.fake_wled_http import http_answered_by
+from tests.test_utilities.sentences import key_of, refused_with
 from tests.test_utilities.v1_requests import call_v1
 from tests.test_utilities.virtuals_core import install_virtuals, stop_virtuals
 
@@ -92,22 +96,24 @@ async def test_an_answer_that_never_ends_is_given_up(
 ) -> None:
     monkeypatch.setattr("ledfx.utils.WLED_ANSWER_LIMIT_S", 0.5)
     async with wled_that(answer) as wled, asyncio.timeout(10):
-        with pytest.raises(ValueError, match="Failed to connect"):
+        with pytest.raises(WLEDNoAnswer):
             await wled.get_config()
 
 
 @pytest.mark.parametrize(
-    ("answer", "reason"),
+    ("answer", "error"),
     [
-        (json_nested_deeply, "nested too deeply"),
-        (nothing, "Failed to connect"),
-        (an_error, "API Error - 501"),
+        (json_nested_deeply, ValueError),
+        (nothing, WLEDNoAnswer),
+        (an_error, WLEDRefused),
     ],
 )
 @pytest.mark.usefixtures("collects_no_garbage")
-async def test_a_bad_answer_is_a_value_error(answer: Answer, reason: str) -> None:
+async def test_a_bad_answer_is_a_value_error(
+    answer: Answer, error: type[ValueError]
+) -> None:
     async with wled_that(answer) as wled:
-        with pytest.raises(ValueError, match=reason):
+        with pytest.raises(error):
             await wled.get_config()
 
 
@@ -131,7 +137,7 @@ async def test_a_wled_that_says_nothing_is_not_given_the_whole_time(
     monkeypatch.setattr("ledfx.utils.WLED_INFO_TIMEOUT_S", 0.1)
     monkeypatch.setattr("ledfx.utils.WLED_ANSWER_LIMIT_S", 60.0)
     async with wled_that(silence) as wled, asyncio.timeout(5):
-        with pytest.raises(ValueError, match="Failed to connect"):
+        with pytest.raises(WLEDNoAnswer):
             await wled.get_config()
 
 
@@ -154,7 +160,7 @@ async def test_an_endless_answer_is_cut_off_at_its_size_limit(
     monkeypatch.setattr("ledfx.utils.WLED_ANSWER_LIMIT_S", 60.0)
     monkeypatch.setattr("ledfx.utils.WLED_ANSWER_LIMIT_BYTES", 100_000)
     async with wled_that(a_body_without_end) as wled, asyncio.timeout(5):
-        with pytest.raises(ValueError, match="Failed to connect"):
+        with pytest.raises(WLEDNoAnswer):
             await wled.get_config()
 
 
@@ -214,7 +220,8 @@ async def test_two_adds_of_one_wled_address_register_one_device() -> None:
     refusals = [
         outcome
         for outcome in outcomes
-        if isinstance(outcome, ValueError) and "already exists" in str(outcome)
+        if isinstance(outcome, AddressInUse)
+        and key_of(outcome.told) == "wled_added_already"
     ]
     assert len(refusals) == 1, outcomes
     assert [device.name for device in core.devices.values()] == ["Kitchen"]
@@ -255,11 +262,9 @@ class LedCountReply:
 
 
 # true: bool subclasses int, and the config would store it as 1.
-@pytest.mark.parametrize(
-    ("count_json", "reported"), [("null", "None"), ("true", "True")]
-)
+@pytest.mark.parametrize("count_json", ["null", "true"])
 async def test_a_wled_that_reports_no_leds_is_not_added(
-    count_json: str, reported: str
+    count_json: str,
 ) -> None:
     core = install_virtuals(fake_ledfx())
     core.loop = asyncio.get_running_loop()
@@ -268,7 +273,7 @@ async def test_a_wled_that_reports_no_leds_is_not_added(
         patch("ledfx.utils.WLED._http", http_answered_by(LedCountReply(count_json))),
         patch("ledfx.devices.context.look_up", side_effect=resolve_to_one_address),
         patch.object(WLEDDevice, "async_initialize", AsyncMock()),
-        pytest.raises(ValueError, match=f"reported {reported} LEDs"),
+        refused_with(BadValue, "wled_led_count_not_usable"),
     ):
         await core.devices.add_new_device("wled", {"ip_address": "192.0.2.7"})
     assert list(core.devices.values()) == []
@@ -314,7 +319,7 @@ async def test_a_wled_add_compares_the_host_as_it_is_stored() -> None:
         patch.object(WLEDDevice, "async_initialize", AsyncMock()),
     ):
         await core.devices.add_new_device("wled", {"ip_address": "wled.local"})
-        with pytest.raises(ValueError, match="already exists"):
+        with refused_with(AddressInUse, "wled_added_already"):
             await core.devices.add_new_device("wled", {"ip_address": "WLED.Local."})
     stop_virtuals(core)
 
@@ -324,8 +329,10 @@ async def test_a_wled_add_at_an_ipv6_address_gets_the_ipv4_guidance() -> None:
     core.loop = asyncio.get_running_loop()
     core.thread_executor = None
     core.devices = DeviceManager(core, context_of_core(core))
-    with pytest.raises(ValueError, match="IPv4 addresses only"):
+    with pytest.raises(ValidationError) as refused:
         await core.devices.add_new_device("wled", {"ip_address": "::1"})
+    [error] = refused.value.errors()
+    assert field_error(error).type == "address_is_ipv6"
     stop_virtuals(core)
 
 

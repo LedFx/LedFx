@@ -1,5 +1,6 @@
 """A time-based effect moves as far when its steps come late."""
 
+import logging
 import threading
 import time
 from collections.abc import Callable
@@ -21,6 +22,7 @@ from ledfx.effects.temporal import (
     TemporalEffect,
 )
 from tests.test_utilities.fake_ledfx import fake_ledfx
+from tests.test_utilities.logged import logged
 
 # How far Rainbow, Fade and a modulated Single Color move in a step.
 HUE, FADE, SINE = 0.01, 0.0015, 0.1 * 0.5 / 3.141592653589793
@@ -278,7 +280,7 @@ def test_a_first_step_that_raises_costs_no_frame(
     effect._render()
     effect._render()
     assert broken.call_count == 1
-    assert caplog.text.count("a step failed") == 1
+    assert len(logged(caplog, "ledfx.effects.temporal", logging.ERROR)) == 1
 
 
 @pytest.mark.parametrize(

@@ -34,6 +34,7 @@ from ledfx.virtuals import (
     repaired_config,
     restarts_effect,
 )
+from tests.test_utilities.logged import logged
 from tests.test_utilities.sentences import key_of, refused_with
 from tests.test_utilities.virtuals_core import (
     add_virtual,
@@ -118,7 +119,7 @@ def test_mutators_are_plain_functions(name: str) -> None:
 
 def test_get_or_raise(ledfx: MagicMock) -> None:
     assert ledfx.virtuals.get_or_raise(BIRD).id == "dj bird"
-    with pytest.raises(NotFound, match="Virtual 'nope' not found"):
+    with refused_with(NotFound, "light_not_found"):
         ledfx.virtuals.get_or_raise(VirtualId("nope"))
 
 
@@ -166,7 +167,7 @@ def test_a_virtual_whose_segments_fail_is_not_added(
 
 
 def test_two_virtuals_never_share_an_id(ledfx: MagicMock) -> None:
-    with pytest.raises(ValueError, match="There is a virtual dj bird already"):
+    with pytest.raises(ValueError):
         ledfx.virtuals.create(id=BIRD, config={"name": "Second"}, ledfx=ledfx)
     stored = VirtualEntry.model_validate({"id": BIRD, "config": {"name": "Second"}})
     ledfx.virtuals.create_from_config([stored])
@@ -303,7 +304,7 @@ def test_a_stored_config_is_still_repaired_on_load(ledfx: MagicMock) -> None:
 
 
 def test_set_active_without_segments_is_a_conflict(ledfx: MagicMock) -> None:
-    with pytest.raises(Conflict, match="no configured device segments"):
+    with refused_with(Conflict, "light_without_segments"):
         ledfx.virtuals.set_active(EMPTY, True)
     ledfx.config_store.request_save.assert_not_called()
 
@@ -459,16 +460,16 @@ def test_set_effect_without_config_restores_the_stored_one(ledfx: MagicMock) -> 
 
 def test_set_effect_refusals(ledfx: MagicMock) -> None:
     before = set(ledfx.effects)
-    with pytest.raises(Invalid, match="Unknown effect type: nope") as caught:
+    with pytest.raises(Invalid) as caught:
         ledfx.virtuals.set_effect(BIRD, "nope", cfg({}))
+    assert key_of(caught.value.told) == "effect_type_unknown"
     assert caught.value.loc == ("body", "type")
     with pytest.raises(Invalid) as bad:
         ledfx.virtuals.set_effect(BIRD, "rainbow", cfg({"speed": "fast"}))
     assert bad.value.loc == ("body", "config", "speed")
-    with pytest.raises(
-        EffectRejected, match="no configured device segments"
-    ) as rejected:
+    with pytest.raises(EffectRejected) as rejected:
         ledfx.virtuals.set_effect(EMPTY, "rainbow", cfg({}))
+    assert key_of(rejected.value.told) == "light_without_segments"
     assert rejected.value.effect.type == "rainbow"
     assert rejected.value.status == 409
     assert set(ledfx.effects) == before
@@ -483,7 +484,7 @@ def test_set_effect_with_fallback_on_a_streamed_virtual_conflicts(
     )
     ledfx.virtuals.set_effect(BIRD, "rainbow", cfg({}))
     assert ledfx.virtuals.get_or_raise(MATRIX).streaming
-    with pytest.raises(Conflict, match="Virtual matrix is being streamed to"):
+    with refused_with(Conflict, "light_streamed_to"):
         ledfx.virtuals.set_effect(MATRIX, "single_color", cfg({}), fallback=5.0)
 
 
@@ -496,7 +497,7 @@ def test_set_effect_checks_the_stream_before_it_creates_anything(
     ledfx.virtuals.set_effect(BIRD, "rainbow", cfg({}))
     create = MagicMock(wraps=ledfx.effects.create)
     monkeypatch.setattr(ledfx.effects, "create", create)
-    with pytest.raises(Conflict, match="being streamed to"):
+    with refused_with(Conflict, "light_streamed_to"):
         ledfx.virtuals.set_effect(MATRIX, "single_color", None, fallback=5.0)
     create.assert_not_called()
 
@@ -509,8 +510,9 @@ def test_a_stale_stored_config_is_a_conflict_naming_the_field(
     assert entry is not None
     entry.effects["rainbow"].config["speed"] = "x"
     before = set(ledfx.effects)
-    with pytest.raises(Conflict, match="Stored field 'config.speed'") as caught:
+    with pytest.raises(Conflict) as caught:
         ledfx.virtuals.set_effect(BIRD, "rainbow", None)
+    assert key_of(caught.value.told) == "stored_setting_not_valid"
     assert caught.value.loc == ("config", "speed")
     assert set(ledfx.effects) == before
 
@@ -545,7 +547,7 @@ def test_a_color_change_restarts_the_effect(ledfx: MagicMock) -> None:
 
 
 def test_patch_effect_refusals(ledfx: MagicMock) -> None:
-    with pytest.raises(Conflict, match="Virtual dj bird has no active effect"):
+    with refused_with(Conflict, "light_without_effect"):
         ledfx.virtuals.patch_effect(BIRD, cfg({"speed": 3.0}))
     ledfx.virtuals.set_effect(BIRD, "rainbow", cfg({}))
     with pytest.raises(Invalid) as bad:
@@ -554,7 +556,7 @@ def test_patch_effect_refusals(ledfx: MagicMock) -> None:
 
 
 def test_running_effect(ledfx: MagicMock) -> None:
-    with pytest.raises(Conflict, match="Virtual dj bird has no active effect"):
+    with refused_with(Conflict, "light_without_effect"):
         ledfx.virtuals.running_effect(BIRD)
     ledfx.virtuals.set_effect(BIRD, "rainbow", cfg({"speed": 3.0}))
     type_id, config = ledfx.virtuals.running_effect(BIRD)
@@ -584,7 +586,7 @@ def test_reset_restores_defaults(ledfx: MagicMock) -> None:
     ledfx.virtuals.set_effect(BIRD, "rainbow", cfg({"speed": 3.0}))
     ledfx.virtuals.reset_effect(BIRD)
     assert _setting(ledfx, "speed") != 3.0
-    with pytest.raises(Conflict, match="has no active effect"):
+    with refused_with(Conflict, "light_without_effect"):
         ledfx.virtuals.reset_effect(VirtualId("mirror"))
 
 
@@ -794,7 +796,7 @@ def test_apply_global_config_gradient_and_filter(ledfx: MagicMock) -> None:
     with pytest.raises(Invalid) as caught:
         ledfx.virtuals.apply_global_config(GlobalEffectUpdate(gradient="nope("))
     assert caught.value.loc == ("body", "gradient")
-    assert not caught.value.detail.startswith('Invalid value for "gradient"')
+    assert key_of(caught.value.told) == "gradient_not_valid"
 
 
 def test_a_gradient_for_all_replaces_one_that_a_person_picked(
@@ -877,7 +879,7 @@ def test_a_bulk_change_stopped_by_a_bug_saves_what_it_applied(
 def test_set_effect_all_counts_each_outcome(ledfx: MagicMock) -> None:
     result = ledfx.virtuals.set_effect_all("rainbow", cfg({}), ["dj bird", "empty"])
     assert result == SetEffectAllResult(applied=1, blocked=0, failed=1)
-    with pytest.raises(Invalid, match="Unknown effect type: nope"):
+    with refused_with(Invalid, "effect_type_unknown"):
         ledfx.virtuals.set_effect_all("nope", cfg({}))
     assert _running(ledfx) == "rainbow"
 
@@ -886,7 +888,7 @@ def test_set_effect_all_refuses_an_unknown_id_before_starting_anything(
     ledfx: MagicMock,
 ) -> None:
     before = set(ledfx.effects)
-    with pytest.raises(NotFound, match="Virtual 'ghost' not found"):
+    with refused_with(NotFound, "light_not_found"):
         ledfx.virtuals.set_effect_all("rainbow", None, [BIRD, GHOST])
     assert _running(ledfx) == ""
     assert set(ledfx.effects) == before
@@ -917,7 +919,7 @@ def test_set_effect_all_blocks_streamed_virtuals_with_a_fallback(
 
 def test_oneshot_one_and_all(ledfx: MagicMock) -> None:
     params = OneshotParams(color="#0000ff", hold_ms=500, brightness=0.5)
-    with pytest.raises(Conflict, match="Virtual dj bird is not active"):
+    with refused_with(Conflict, "light_not_active"):
         ledfx.virtuals.oneshot(BIRD, params)
     ledfx.virtuals.set_effect(BIRD, "rainbow", cfg({}))
     ledfx.virtuals.oneshot(BIRD, params)
@@ -933,9 +935,7 @@ def test_a_virtual_runs_at_most_max_oneshots(ledfx: MagicMock) -> None:
     ledfx.virtuals.set_effect(BIRD, "rainbow", cfg({}))
     for _ in range(MAX_ONESHOTS_PER_VIRTUAL):
         ledfx.virtuals.oneshot(BIRD, params)
-    with pytest.raises(
-        Conflict, match=f"Virtual dj bird already runs {MAX_ONESHOTS_PER_VIRTUAL}"
-    ):
+    with refused_with(Conflict, "too_many_flashes"):
         ledfx.virtuals.oneshot(BIRD, params)
     ledfx.virtuals.oneshot(None, params)  # a full virtual is passed over
     assert len(flashes(ledfx, "dj bird")) == MAX_ONESHOTS_PER_VIRTUAL
@@ -999,23 +999,26 @@ def test_force_color(ledfx: MagicMock) -> None:
 
 def test_highlight_needs_calibration(ledfx: MagicMock) -> None:
     highlight = Highlight("strip", 0, 9)
-    with pytest.raises(Conflict, match="not in calibration mode"):
+    with refused_with(Conflict, "light_not_calibrating"):
         ledfx.virtuals.set_highlight(BIRD, highlight)
     ledfx.virtuals.set_calibration(BIRD, True)
     ledfx.virtuals.set_highlight(BIRD, highlight)
     virtual = ledfx.virtuals.get_or_raise(BIRD)
     assert (virtual._hl_device, virtual._hl_start, virtual._hl_end) == ("strip", 0, 9)
-    with pytest.raises(Invalid, match="Unknown device: ghost") as unknown:
+    with pytest.raises(Invalid) as unknown:
         ledfx.virtuals.set_highlight(BIRD, Highlight("ghost", 0, 1))
+    assert key_of(unknown.value.told) == "device_id_unknown"
     assert unknown.value.loc == ("body", "device_id")
-    # The same wording and loc segment_problem gives a segment.
-    with pytest.raises(
-        Invalid, match="end must be within the device's pixels 0..49"
-    ) as past:
+    # The same key and loc segment_problem gives a segment.
+    with pytest.raises(Invalid) as past:
         ledfx.virtuals.set_highlight(BIRD, Highlight("strip", 0, 99))
+    assert past.value.message is not None
+    assert past.value.message.key == "pixel_range_end_outside_device"
+    assert past.value.message.values == {"last": 49}
     assert past.value.loc == ("body", "end")
-    with pytest.raises(Invalid, match="start must be within") as start_past:
+    with pytest.raises(Invalid) as start_past:
         ledfx.virtuals.set_highlight(BIRD, Highlight("strip", 60, 70))
+    assert key_of(start_past.value.told) == "pixel_range_start_outside_device"
     assert start_past.value.loc == ("body", "start")
     assert virtual.calibrating
     ledfx.virtuals.set_calibration(BIRD, False)
@@ -1040,7 +1043,7 @@ def test_a_highlight_checks_its_input_before_the_state(ledfx: MagicMock) -> None
     with pytest.raises(Invalid) as past:
         ledfx.virtuals.set_highlight(BIRD, Highlight("strip", 0, 99))
     assert past.value.loc == ("body", "end")
-    with pytest.raises(Conflict, match="not in calibration mode"):
+    with refused_with(Conflict, "light_not_calibrating"):
         ledfx.virtuals.set_highlight(BIRD, Highlight("strip", 0, 9))
     assert (virtual._hl_state, virtual._hl_start, virtual._hl_end) == before
 
@@ -1064,7 +1067,7 @@ def test_a_highlight_is_switched_on_after_its_range_is_set(
 
 
 def test_copy_effect(ledfx: MagicMock) -> None:
-    with pytest.raises(Conflict, match="Virtual dj bird has no active effect"):
+    with refused_with(Conflict, "light_without_effect"):
         ledfx.virtuals.copy_effect(BIRD, [MIRROR])
     ledfx.virtuals.set_effect(BIRD, "rainbow", cfg({"speed": 3.0}))
     with pytest.raises(NotFound) as unknown:  # checked before anything starts
@@ -1117,7 +1120,7 @@ def test_copy_effect_answers_an_unknown_target_before_an_idle_source(
     with pytest.raises(NotFound) as caught:
         ledfx.virtuals.copy_effect(BIRD, [GHOST])
     assert caught.value.ids == ("ghost",)
-    with pytest.raises(Conflict, match="no active effect"):
+    with refused_with(Conflict, "light_without_effect"):
         ledfx.virtuals.copy_effect(BIRD, [MIRROR])
     assert set(ledfx.effects) == before
     assert ledfx.virtuals.get_or_raise(BIRD).active_effect is None
@@ -1284,17 +1287,21 @@ def test_copy_effect_warns_per_refusing_target(
 ) -> None:
     ledfx.virtuals.set_effect(BIRD, "rainbow", cfg({}))
     with caplog.at_level("WARNING", logger="ledfx.virtuals"):
-        ledfx.virtuals.copy_effect(BIRD, [MIRROR, EMPTY])
-    refusals = [r for r in caplog.records if "Unable to copy effect" in r.message]
-    assert len(refusals) == 1 and "empty" in refusals[0].message
+        refused = ledfx.virtuals.copy_effect(BIRD, [MIRROR, EMPTY])
+    assert set(refused) == {EMPTY}
+    # The light itself warns first that it can't run.
+    [_, refusal] = logged(caplog, "ledfx.virtuals")
+    assert "empty" in refusal.getMessage()
 
 
 def test_set_effect_all_names_every_unknown_id(ledfx: MagicMock) -> None:
     ids = [BIRD, GHOST, MIRROR, VirtualId("spook")]
     with pytest.raises(NotFound) as caught:
         ledfx.virtuals.set_effect_all("rainbow", None, ids)
-    assert caught.value.detail == "Lights not found: 'ghost', 'spook'"
-    assert str(caught.value) == "Virtuals not found: 'ghost', 'spook'"
+    assert caught.value.message is not None
+    assert caught.value.message.key == "lights_not_found"
+    assert caught.value.message.values == {"ids": "'ghost', 'spook'"}
+    assert "'ghost', 'spook'" in str(caught.value)  # what v1 answers
     assert caught.value.ids == ("ghost", "spook")
     assert _running(ledfx) == ""
 

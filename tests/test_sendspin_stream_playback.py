@@ -25,6 +25,7 @@ from tests.test_utilities.fake_sendspin import (
     open_stream,
     wait_until,
 )
+from tests.test_utilities.logged import logged
 from tests.test_utilities.sendspin_messages import clear_of
 
 if TYPE_CHECKING:
@@ -96,7 +97,7 @@ def test_audio_that_comes_far_too_late_is_told_once(
             server.send(0.5, 3 * PIECE, server.clock_us - 5_000_000)
 
     assert hear_all(server, heard) == []
-    assert caplog.text.count("late sub-chunks") == 1
+    assert len(logged(caplog, "ledfx.sendspin.playback")) == 1
 
 
 def test_audio_that_comes_a_little_late_is_only_left_out(
@@ -106,7 +107,7 @@ def test_audio_that_comes_a_little_late_is_only_left_out(
         server.send(0.5, 4 * PIECE, server.clock_us - 2 * PIECE_US - 100)
 
     assert hear_all(server, heard) == [0.5]
-    assert "late sub-chunks" not in caplog.text
+    assert not logged(caplog, "ledfx.sendspin.playback")
 
 
 def end_stream(server: FakeServer) -> None:
@@ -232,7 +233,7 @@ def test_audio_that_ledfx_did_not_ask_for_is_no_noise(
         server.send(0.5, PIECE, server.clock_us)
         wait_until(lambda: bool(heard.pieces))
     assert heard.values() == [0.5]
-    assert caplog.text.count("didn't ask for") == 1
+    assert len(logged(caplog, "ledfx.sendspin.stream")) == 1
 
 
 @pytest.mark.parametrize("libsndfile_is_there", [True, False])

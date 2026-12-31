@@ -22,6 +22,7 @@ from ledfx.effects.oneshots.oneshot import Flash
 from ledfx.effects.temporal import TemporalEffect
 from ledfx.errors import Invalid
 from ledfx.virtuals import GlobalEffectUpdate, Virtual
+from tests.test_utilities.sentences import refused_with
 from tests.test_utilities.virtuals_core import add_virtual, cfg, running_core
 
 if TYPE_CHECKING:
@@ -338,7 +339,7 @@ def test_only_a_part(ledfx: MagicMock) -> None:
     assert effects.knows("another_light")
     assert effects.get_class("another_light") is AnotherLight
     assert "another_light" not in effects.types()
-    with pytest.raises(Invalid, match="can only be a part of another effect"):
+    with refused_with(Invalid, "effect_only_as_part"):
         ledfx.virtuals.set_effect(MATRIX, "another_light", cfg({"virtual_id": OTHER}))
 
 

@@ -26,6 +26,7 @@ from tests.test_utilities.fake_portaudio import (
     open_devices,
     portaudio,
 )
+from tests.test_utilities.logged import logged
 from tests.test_utilities.refusals import Refusals
 from tests.test_utilities.waiting import until
 
@@ -158,14 +159,13 @@ async def test_the_service_says_whether_pipewire_is_away(
     await audio.close()
 
 
-async def test_the_log_says_that_pipewire_stopped(
+async def test_a_stop_of_pipewire_is_a_warning_in_the_log(
     pipewire: StandInPipeWire, restarts: Restarts, caplog: pytest.LogCaptureFixture
 ) -> None:
     await pipewire.stop()
     await pipewire.start()
     await restarts.reach(1)
-    [told] = [r for r in caplog.records if r.levelno == logging.WARNING]
-    assert told.getMessage().startswith("PipeWire stopped.")
+    assert len(logged(caplog, "ledfx.pipewire_watch")) == 1
 
 
 async def test_a_pipewire_that_is_stopping_is_not_back_yet(

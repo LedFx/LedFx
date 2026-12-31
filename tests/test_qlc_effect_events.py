@@ -83,9 +83,8 @@ async def test_v1_is_told_the_name_it_sent(method: str) -> None:
     _, answer = await call_v1(
         QLCEndpoint(core), method, RAINBOW_SET, integration_id="qlc"
     )
-    assert answer["payload"]["reason"] == (
-        "Could not find event with type effect_set and filter {'effect_name': 'Rainbow'}"
-    )
+    assert answer["status"] == "failed"
+    assert "Rainbow" in answer["payload"]["reason"]
 
 
 @pytest.mark.parametrize(

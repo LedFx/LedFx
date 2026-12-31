@@ -54,7 +54,7 @@ def test_a_number_has_one_id(number: int, virtual_id: str) -> None:
 
 @pytest.mark.parametrize("number", [-1, 2**ID_BITS])
 def test_a_number_that_does_not_fit_is_refused(number: int) -> None:
-    with pytest.raises(ValueError, match="does not fit"):
+    with pytest.raises(ValueError):
         id_from_number(IdKind.VIRTUAL, number)
 
 

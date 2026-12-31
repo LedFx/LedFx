@@ -11,6 +11,7 @@ import psutil
 import pytest
 
 from ledfx.utils import check_if_ip_is_broadcast
+from tests.test_utilities.logged import logged
 
 
 class Address(NamedTuple):
@@ -157,7 +158,7 @@ def test_an_unreadable_interface_list_is_not_broadcast(
     fake = FakeInterfaces(error=error)
     monkeypatch.setattr("ledfx.utils.psutil.net_if_addrs", fake.net_if_addrs)
     assert check_if_ip_is_broadcast("198.51.100.255") is False
-    assert "Unable to check if ip is a broadcast address" in caplog.text
+    assert len(logged(caplog, "ledfx.utils")) == 1
 
 
 def test_the_limited_broadcast_address_needs_no_interface(

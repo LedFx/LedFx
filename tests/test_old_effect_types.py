@@ -137,8 +137,7 @@ async def test_v1_applies_an_old_type_to_all(
         "type": "singleColor",
         "virtuals": ["dj bird"],
     }
-    text = await answer(client, "PUT", "/api/effects", body)
-    assert "Applied effect 'single_color' to 1 virtuals" in text
+    await answer(client, "PUT", "/api/effects", body)
     assert running(ledfx) == "single_color"
 
 

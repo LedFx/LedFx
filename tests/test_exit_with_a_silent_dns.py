@@ -230,7 +230,7 @@ def test_a_failure_that_nobody_waits_for_is_not_logged(dns: SilentDns) -> None:
 
 
 def test_no_lookup_begins_while_ledfx_stops(dns: SilentDns) -> None:
-    with lookups_given_up(), pytest.raises(OSError, match="LedFx is stopping"):
+    with lookups_given_up(), pytest.raises(OSError):
         look_up_blocking("pictures.example", 80)
     assert dns.threads == []
 

@@ -24,7 +24,7 @@ from tests.test_utilities.device_context import (
     context_of_core,
     device_context_parts,
 )
-from tests.test_utilities.device_output import reason_offline, settle
+from tests.test_utilities.device_output import settle
 from tests.test_utilities.fake_ledfx import fake_ledfx
 from tests.test_utilities.fake_nanoleaf import (
     MOVED_ADDRESS,
@@ -32,6 +32,7 @@ from tests.test_utilities.fake_nanoleaf import (
     FakeNanoleaf,
     running_nanoleaf,
 )
+from tests.test_utilities.sentences import key_of
 from tests.test_utilities.virtuals_core import (
     add_virtual,
     install_virtuals,
@@ -177,14 +178,15 @@ async def test_a_failed_tcp_frame_takes_the_device_offline(
         panel.drop_frame = anim_data(9)
     flush_on_a_render_thread(device, 9).join(2)
     await wait_until_offline(device)
+    assert device.trouble is not None
     assert (
-        reason_offline(device)
+        key_of(device.trouble.told)
         == {
-            "timeout": "The connection to 127.0.0.1 was lost.",
-            "bad request": "The Nanoleaf refused what LedFx sent.",
-            "redirect": "The Nanoleaf refused what LedFx sent.",
-            "revoked token": "The Nanoleaf no longer accepts LedFx.",
-            "dropped connection": "The connection to 127.0.0.1 was lost.",
+            "timeout": "connection_lost",
+            "bad request": "nanoleaf_refused_frame",
+            "redirect": "nanoleaf_refused_frame",
+            "revoked token": "nanoleaf_login_not_accepted",
+            "dropped connection": "connection_lost",
         }[failure]
     )
     # Still wanted: the output reopens with backoff.

@@ -14,6 +14,7 @@ from ledfx.log_queue import LogQueue
 from ledfx.sendspin import SENDSPIN_AVAILABLE
 from tests.test_utilities.audio_core import no_stream_is_open
 from tests.test_utilities.fake_ledfx import fake_ledfx
+from tests.test_utilities.sentences import key_of
 
 
 class Started(Exception):
@@ -66,7 +67,6 @@ def test_a_core_in_only_mode_leaves_desktop_media_and_devices_alone(
 )
 def test_only_mode_opens_nothing_in_place_of_a_saved_local_input(
     monkeypatch: pytest.MonkeyPatch,
-    caplog: pytest.LogCaptureFixture,
     saved_name: str,
     opened: int,
 ) -> None:
@@ -84,4 +84,5 @@ def test_only_mode_opens_nothing_in_place_of_a_saved_local_input(
     core.audio_service.subscribe(MagicMock())
 
     assert streams.call_count == opened
-    assert ("Select a Sendspin input" in caplog.text) == (opened == 0)
+    problem = key_of(core.audio_service.input_problem())
+    assert problem == (None if opened else "audio_input_not_sendspin")

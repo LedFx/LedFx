@@ -17,9 +17,11 @@ from ledfx.devices.dummy import DummyDevice
 from ledfx.devices.output_supervisor import OpenAttempt
 from tests.test_utilities.device_context import device_context
 from tests.test_utilities.device_output import flush_and_wait, settle
+from tests.test_utilities.logged import logged
 
 # Seconds a test waits for the first retry, which comes after 1 s.
 RETRY_WAIT_S = 3
+OUTPUT_LOGGER = "ledfx.devices.output_supervisor"
 
 
 def adalight(com_port: str = "loop://") -> AdalightDevice:
@@ -129,14 +131,15 @@ async def test_without_a_port_the_device_waits_for_one(
     ports = LoopbackPorts()
     with (
         patch("serial.Serial", side_effect=ports.open),
-        caplog.at_level(logging.WARNING),
+        caplog.at_level(logging.DEBUG),
     ):
         device.activate()
         await settle(device)
         await asyncio.sleep(1.5)  # past the first retry delay
         await settle(device)
     assert ports.opened == [] and not device.online
-    assert "unsupported until its config changes" in caplog.text
+    assert len(logged(caplog, OUTPUT_LOGGER)) == 1
+    assert logged(caplog, OUTPUT_LOGGER, logging.DEBUG) == []  # a retry that fails
     await device.async_shutdown()
 
 

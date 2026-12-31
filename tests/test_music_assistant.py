@@ -27,6 +27,7 @@ from tests.test_utilities.fake_music_assistant import (
     no_cover_is_fetched,
     player,
 )
+from tests.test_utilities.logged import logged
 from tests.test_utilities.ports import port_of_its_own
 from tests.test_utilities.sentences import key_of, refused_with
 from tests.test_utilities.waiting import until
@@ -421,7 +422,8 @@ async def test_a_picture_elsewhere_in_the_network_is_not_fetched(
             player("Kitchen", "playing", media(image_url=url.replace("proxy", "s")))
         ]
         await switched_on(core, server.port)
-        await until(lambda: "No cover" in caplog.text)
+        provider = "ledfx.nowplaying.providers.music_assistant"
+        await until(lambda: logged(caplog, provider))
         assert other.picture_requests == []
         assert cover_width(core) is None
 
@@ -457,7 +459,7 @@ async def test_a_wrong_token_is_tried_once(core: MagicMock) -> None:
     trouble = integration.trouble
     assert trouble is not None
     assert trouble.code == TroubleCode.WRONG_LOGIN
-    assert "doesn't accept the access token" in trouble.reason
+    assert key_of(trouble.told) == "music_assistant_token_not_accepted"
     assert shown(core) is None
 
 
@@ -466,7 +468,8 @@ async def test_a_server_that_goes_away_and_comes_back(core: MagicMock) -> None:
     integration = await switched_on(core, port)
     await until(lambda: integration.trouble is not None)
     assert integration.trouble is not None
-    assert integration.trouble.reason == "No answer from 127.0.0.1."
+    assert key_of(integration.trouble.told) == "address_not_answering"
+    assert "127.0.0.1" in integration.trouble.reason
 
     song = player("Kitchen", "playing", media())
     async with FakeMusicAssistant(song, port=port):
@@ -633,9 +636,7 @@ async def test_a_server_without_tls_says_so(core: MagicMock) -> None:
         await until(lambda: integration.trouble is not None)
     assert integration.trouble is not None
     assert integration.trouble.code == TroubleCode.SETTINGS
-    assert integration.trouble.reason == (
-        "Music Assistant at 127.0.0.1 did not accept TLS."
-    )
+    assert key_of(integration.trouble.told) == "music_assistant_tls_not_accepted"
 
 
 async def test_people_can_pause_and_skip(core: MagicMock) -> None:

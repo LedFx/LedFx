@@ -25,10 +25,11 @@ from ledfx.configuration.fields import VirtualId
 from ledfx.configuration.models import HubEntry, HubLogin
 from ledfx.core import LedFxCore
 from ledfx.devices import DeviceManager
-from ledfx.devices.hue import HueDevice, is_streamed_here
+from ledfx.devices.hue import HueDevice, LinkButtonNotPressed, is_streamed_here
 from ledfx.devices.output_supervisor import OpenAttempt, OutputNotReady
 from ledfx.hue_bridge import ANOTHER_BRIDGE
 from ledfx.log_queue import LogQueue
+from ledfx.messages import BadValue
 from ledfx.virtuals import Virtual
 from tests.test_utilities.device_context import context_of_core, device_context
 from tests.test_utilities.device_output import (
@@ -39,6 +40,8 @@ from tests.test_utilities.device_output import (
     use_fast_retries,
 )
 from tests.test_utilities.fake_ledfx import fake_ledfx
+from tests.test_utilities.logged import logged
+from tests.test_utilities.sentences import refused_with
 from tests.test_utilities.virtuals_core import (
     add_virtual,
     install_virtuals,
@@ -871,10 +874,10 @@ async def test_a_refused_zone_start_waits_for_a_config_change(
     assert bridge.actions().count("start") == 1
     assert senders.built == []
     assert (
-        reason_offline(device)
+        key_offline(device)
         == {
-            "errors": "The Hue bridge refused to start the entertainment area.",
-            "forbidden": "The Hue bridge does not accept LedFx's login.",
+            "errors": "hue_area_not_started",
+            "forbidden": "hue_login_not_accepted",
         }[refusal]
     )
     bridge.reject_zone_actions = bridge.refuse_zone_actions = False
@@ -1001,7 +1004,7 @@ async def test_an_unpaired_hue_says_so(bridge: FakeBridge) -> None:
     device = HueDevice(device_context(), unpaired_config())
     device.activate()
     await settle(device)
-    assert reason_offline(device) == "LedFx is not paired with the Hue bridge."
+    assert key_offline(device) == "hue_bridge_not_paired"
     await device.async_shutdown()
 
 
@@ -1011,7 +1014,7 @@ async def test_a_hue_whose_pairing_was_not_stored_says_so(bridge: FakeBridge) ->
     device = HueDevice(device_context(), config(clientkey=None))
     device.activate()
     await settle(device)
-    assert reason_offline(device) == "LedFx is not paired with the Hue bridge."
+    assert key_offline(device) == "hue_bridge_not_paired"
     await device.async_shutdown()
 
 
@@ -1026,9 +1029,7 @@ async def test_a_hue_that_needs_the_hue_app_says_what_to_do_there(
     bridge.firmware = "1"
     device.update_config({"group_name": "Kitchen"})
     await settle(device)
-    assert reason_offline(device) == (
-        "The Hue bridge's firmware is too old. Update it in the Hue app."
-    )
+    assert key_offline(device) == "hue_firmware_too_old"
     await device.async_shutdown()
 
 
@@ -1044,7 +1045,7 @@ async def test_a_hue_never_quotes_what_the_bridge_answers(bridge: FakeBridge) ->
 async def test_a_hue_whose_zone_is_missing_cannot_be_added(bridge: FakeBridge) -> None:
     bridge.zone_names = []
     device = HueDevice(device_context(), unpaired_config())
-    with pytest.raises(ValueError, match="Entertainment zone"):
+    with refused_with(BadValue, "hue_area_not_found"):
         await device.async_initialize()
     await device.async_shutdown()
 
@@ -1058,7 +1059,7 @@ async def test_pairing_failure_destroys_unsaved_registry_entry(
     core.thread_executor = None
     devices = DeviceManager(core, context_of_core(core))
     core.devices = devices
-    with pytest.raises(ValueError, match="Link Button"):
+    with pytest.raises(LinkButtonNotPressed):
         await devices.add_new_device(
             "hue",
             {"name": "new", "ip_address": "127.0.0.1", "group_name": "Room"},
@@ -1600,7 +1601,7 @@ async def test_no_bridge_is_asked_while_its_address_is_unknown(
 
     monkeypatch.setattr("ledfx.devices.context.look_up", not_found)
     device = HueDevice(device_context(), unpaired_config())
-    with pytest.raises(ValueError, match="discover"):
+    with refused_with(BadValue, "address_not_found"):
         await device.async_initialize()
     await device.async_shutdown()
     assert bridge.requests == []
@@ -1659,7 +1660,7 @@ async def test_bridge_errors_do_not_log_credentials(
         device.activate()
         await settle(device)
         await device.async_shutdown()
-    assert "opening its output failed" in caplog.text
+    assert logged(caplog, "ledfx.devices.output_supervisor") != []
     assert "secret-user" not in caplog.text
 
 
@@ -1678,10 +1679,10 @@ async def test_a_zone_with_a_non_numeric_channel_position_does_not_stream(
         device.activate()
         await settle(device)
     # A zone the bridge describes wrongly is a reply it cannot use.
-    assert "did not answer its discovery" in caplog.text
+    assert key_offline(device) == "address_not_answering"
+    assert logged(caplog, "ledfx.devices.output_supervisor") != []
     assert "start" not in bridge.actions()
     assert senders.built == []
-    assert not device.online
     await device.async_shutdown()
 
 
@@ -1697,7 +1698,8 @@ async def test_a_non_numeric_position_on_any_axis_does_not_stream(
     with caplog.at_level(logging.WARNING):
         device.activate()
         await settle(device)
-    assert "did not answer its discovery" in caplog.text
+    assert key_offline(device) == "address_not_answering"
+    assert logged(caplog, "ledfx.devices.output_supervisor") != []
     assert senders.built == []
     await device.async_shutdown()
 
@@ -1963,7 +1965,7 @@ async def test_a_hue_with_a_channel_count_but_no_channels_is_not_added(
     device = HueDevice(
         device_context(), config(entertainment_id=None, channel_ids=None)
     )
-    with pytest.raises(ValueError, match="discover"):
+    with refused_with(BadValue, "hue_area_not_read"):
         await device.async_initialize()
     await device.async_shutdown()
 
@@ -1975,7 +1977,7 @@ async def test_a_hue_whose_zone_could_not_be_discovered_is_not_added(
     # count, its virtual could not be made.
     bridge.unanswered_paths = {"api/config"}
     device = HueDevice(device_context(), unpaired_config())
-    with pytest.raises(ValueError, match="discover"):
+    with refused_with(BadValue, "hue_area_not_read"):
         await device.async_initialize()
     await device.async_shutdown()
 
@@ -1988,7 +1990,7 @@ async def test_a_hue_whose_bridge_address_does_not_resolve_is_not_added(
 
     monkeypatch.setattr("ledfx.devices.context.look_up", fail)
     device = HueDevice(device_context(), unpaired_config())
-    with pytest.raises(ValueError, match="discover"):
+    with refused_with(BadValue, "address_not_found"):
         await device.async_initialize()
     await device.async_shutdown()
 
@@ -2002,7 +2004,7 @@ async def test_discovering_the_zone_when_added_is_no_failure(
     with caplog.at_level(logging.INFO, logger="ledfx.devices"):
         await device.async_initialize()
     assert device.pixel_count == 2
-    assert "not discovered" not in caplog.text
+    assert logged(caplog, "ledfx.devices.hue", logging.INFO) == []
     await device.async_shutdown()
 
 
@@ -2342,8 +2344,7 @@ def test_position_order_fallback_warns_once_per_device(
     with caplog.at_level("WARNING", logger="ledfx.devices.hue"):
         assert device._channel_ids() == (0, 1, 2, 3)
         assert device._channel_ids() == (0, 1, 2, 3)
-    warnings = [r for r in caplog.records if "no usable light positions" in r.message]
-    assert len(warnings) == 1
+    assert len(logged(caplog, "ledfx.devices.hue")) == 1
 
 
 @pytest.mark.parametrize(
@@ -2355,7 +2356,7 @@ def test_no_fallback_warning_when_positions_are_used_or_not_wanted(
 ) -> None:
     with caplog.at_level("WARNING", logger="ledfx.devices.hue"):
         channel_order(pixel_order=pixel_order, pixel_lights=pixel_lights)
-    assert "no usable light positions" not in caplog.text
+    assert logged(caplog, "ledfx.devices.hue") == []
 
 
 def test_position_order_accepts_integer_positions() -> None:

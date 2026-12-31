@@ -2,6 +2,7 @@
 
 import asyncio
 import base64
+import logging
 import threading
 from collections.abc import Callable
 from types import SimpleNamespace
@@ -14,6 +15,7 @@ from ledfx.events import Event, Events, VisualisationUpdateEvent
 from ledfx.preview import PreviewFrame, PreviewKind, PreviewSampler, PreviewStream
 from ledfx.utils import pixels_boost, resize_pixels, shape_to_fit_len
 from tests.test_utilities.fake_loop import FakeLoop
+from tests.test_utilities.logged import logged
 
 VIRTUAL, DEVICE, DRAFT = PreviewKind.VIRTUAL, PreviewKind.DEVICE, PreviewKind.DRAFT
 
@@ -358,7 +360,8 @@ def test_a_frame_that_cannot_be_made_is_logged_and_the_next_one_comes(
     sampler.submit(VIRTUAL, "light", np.zeros((4, 2)), 2)  # no blue
     settle(host)
     host.loop.advance(1)
-    assert "Preview for light failed" in caplog.text
+    [failure] = logged(caplog, "ledfx.preview", logging.ERROR)
+    assert "light" in failure.getMessage()
 
     sampler.submit(VIRTUAL, "light", np.zeros((4, 3)), 2)
     settle(host)

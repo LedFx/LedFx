@@ -24,33 +24,31 @@ class LoopbackZeroconf(zeroconf.asyncio.AsyncZeroconf):
         await super().async_update_interfaces(["127.0.0.1"])
 
 
+class NotedSite(web.TCPSite):
+    """Writes into LedFx's log where it listens, for tests that wait for it."""
+
+    @override
+    async def start(self) -> None:
+        try:
+            await super().start()
+        except OSError as error:
+            if error.errno == errno.EADDRINUSE:
+                print(PORT_TAKEN, flush=True)
+            raise
+        print(f"{LISTENS_ON}{self.name}", flush=True)
+
+
 def on_loopback(question: object) -> list[tuple[IPv4Address | None, IPv4Address]]:
     """Where a search asks by UDP."""
     return [(None, IPv4Address("127.0.0.1"))]
 
 
-def note_its_ports() -> None:
-    """Writes into LedFx's log where it listens, for tests that wait for it."""
-    start = web.TCPSite.start
-
-    async def start_and_note(site: web.TCPSite) -> None:
-        try:
-            await start(site)
-        except OSError as error:
-            if error.errno == errno.EADDRINUSE:
-                print(PORT_TAKEN, flush=True)
-            raise
-        print(f"{LISTENS_ON}{site.name}", flush=True)
-
-    web.TCPSite.start = start_and_note
-
-
 if __name__ == "__main__":
-    note_its_ports()
     loopback_guard.install()
     audio_input_guard.install()
     # Before LedFx's modules import the names.
     zeroconf.asyncio.AsyncZeroconf = LoopbackZeroconf
+    web.TCPSite = NotedSite
     from ledfx import udp_search
     from ledfx.__main__ import main
     from ledfx.loop_thread import raise_off_the_loop

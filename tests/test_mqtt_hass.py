@@ -10,10 +10,13 @@ from ledfx import audio_devices
 from ledfx.effects.audio import AudioAnalysisSource
 from ledfx.errors import SafeMode
 from ledfx.events import Event, GlobalPauseEvent, Resource, ResourceChangedEvent
-from ledfx.integrations.mqtt_hass import MQTT_HASS
+from ledfx.integrations.mqtt_hass import MQTT_HASS, SWITCHES
 from ledfx.virtuals import VirtualManager
 from tests.test_utilities.fake_ledfx import fake_ledfx, give_audio_source
+from tests.test_utilities.logged import logged
 from tests.test_utilities.mqtt_message import mqtt_message
+
+HASS_LOGGER = "ledfx.integrations.mqtt_hass"
 
 
 def _integration() -> MQTT_HASS:
@@ -68,7 +71,8 @@ def test_scene_select_in_safe_mode_is_logged_at_debug(
 
     integration._ledfx.scenes.activate.assert_called_once_with("party")
     assert not [r for r in caplog.records if r.levelno >= logging.WARNING]
-    assert any("safe mode" in r.getMessage() for r in caplog.records)
+    [_incoming, refused] = logged(caplog, HASS_LOGGER, logging.DEBUG)
+    assert "party" in refused.getMessage()
 
 
 def _playing_integration() -> tuple[MQTT_HASS, MagicMock]:
@@ -84,7 +88,7 @@ def _playing_integration() -> tuple[MQTT_HASS, MagicMock]:
 
 
 def _switch_play(paused: bool, payload: bytes) -> tuple[bool, MagicMock, MagicMock]:
-    """Send payload to the switch "Send to the lights" while the lights are paused or not.
+    """Send payload to the switch ledfxplay while the lights are paused or not.
     Whether they are paused then, the client, and the manager's set_paused."""
     integration, client = _playing_integration()
     virtuals = integration._ledfx.virtuals
@@ -126,7 +130,7 @@ def test_the_play_switch_ignores_what_it_does_not_know(
     assert paused_now is False
     set_paused.assert_not_called()
     (warning,) = [r for r in caplog.records if r.levelno == logging.WARNING]
-    assert "Send to the lights" in warning.getMessage()
+    assert SWITCHES["ledfxplay"] in warning.getMessage()
 
 
 @pytest.mark.parametrize("were_off", [True, False])
@@ -161,7 +165,7 @@ def test_the_lights_switch_ignores_what_it_does_not_know(
     )
     integration._ledfx.devices.set_lights_off.assert_not_called()
     (warning,) = [r for r in caplog.records if r.levelno == logging.WARNING]
-    assert '"Lights"' in warning.getMessage()
+    assert SWITCHES["ledfxlights"] in warning.getMessage()
 
 
 def test_home_assistant_hears_that_somebody_turned_the_lights_off() -> None:
@@ -364,7 +368,7 @@ def test_the_audio_selector_changes_nothing_in_safe_mode(
 ) -> None:
     """It changed the device in memory, as the API's selection now refuses to."""
     ledfx = fake_ledfx({"audio": {"audio_device": 0}})
-    ledfx.config_store.error = "config.json is not valid JSON"
+    ledfx.config_store.error = "read-only"
     source = MagicMock(spec=AudioAnalysisSource)
     give_audio_source(ledfx, source)
 
@@ -374,7 +378,8 @@ def test_the_audio_selector_changes_nothing_in_safe_mode(
     assert ledfx.config.audio.audio_device == 0
     source.update_config_in_turn.assert_not_called()
     assert not [r for r in caplog.records if r.levelno >= logging.WARNING]
-    assert any("safe mode" in r.getMessage() for r in caplog.records)
+    # The message, the choice in it and the refusal.
+    assert len(logged(caplog, HASS_LOGGER, logging.DEBUG)) == 3
 
 
 def test_the_audio_selector_stores_the_device_while_no_audio_runs() -> None:

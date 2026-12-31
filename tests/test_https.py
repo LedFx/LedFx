@@ -2,6 +2,7 @@
 it says about a certificate that it can't use."""
 
 import asyncio
+import logging
 import os
 import signal
 import ssl
@@ -27,6 +28,7 @@ from ledfx.http_manager import HttpServer
 from ledfx.https import ServedCertificate
 from tests.api_v2.live_client import greeted
 from tests.test_utilities import mqtt_certificates as certificates
+from tests.test_utilities.logged import logged
 from tests.test_utilities.ports import port_of_its_own
 from tests.test_utilities.running_ledfx import (
     LISTENS_ON,
@@ -339,28 +341,28 @@ posix_files = pytest.mark.skipif(
 
 
 @pytest.mark.parametrize(
-    ("certificate", "change", "reason"),
+    ("certificate", "change", "named"),
     [
-        pytest.param(OF_ANOTHER_KEY, as_it_is, "not the key of", id="another key"),
-        pytest.param(OF_ANOTHER_KIND, as_it_is, "not the key of", id="RSA and EC"),
-        pytest.param(NOT_PEM, as_it_is, "no PEM file", id="not PEM"),
+        pytest.param(OF_ANOTHER_KEY, as_it_is, "privkey.pem", id="another key"),
+        pytest.param(OF_ANOTHER_KIND, as_it_is, "privkey.pem", id="RSA and EC"),
+        pytest.param(NOT_PEM, as_it_is, "fullchain.pem", id="not PEM"),
         pytest.param(
             self_signed(rsa.generate_private_key(65537, 1024)),
             as_it_is,
-            "OpenSSL refuses",
+            "EE_KEY_TOO_SMALL",
             id="weak key",
         ),
         pytest.param(
             self_signed(ec_key(), password=b"secret"),
             as_it_is,
-            "privkey.pem has a password",
+            "privkey.pem",
             id="password",
         ),
-        pytest.param(GOOD, without_key, "no privkey.pem", id="no key"),
+        pytest.param(GOOD, without_key, "privkey.pem", id="no key"),
         pytest.param(
             GOOD,
             link_that_leads_nowhere,
-            "no fullchain.pem",
+            "fullchain.pem",
             id="broken link",
             marks=posix_files,
         ),
@@ -378,24 +380,22 @@ posix_files = pytest.mark.skipif(
             id="link into a closed folder",
             marks=posix_files,
         ),
-        pytest.param(
-            GOOD, a_folder_instead, "no privkey.pem", id="a folder for a file"
-        ),
+        pytest.param(GOOD, a_folder_instead, "privkey.pem", id="a folder for a file"),
         pytest.param(
             GOOD,
             a_pipe_instead,
-            "no privkey.pem",
+            "privkey.pem",
             id="a pipe for a file",
             marks=posix_files,
         ),
     ],
 )
-async def test_ledfx_starts_on_http_and_says_what_is_wrong_with_the_certificate(
+async def test_ledfx_starts_on_http_and_names_the_file_it_cannot_use(
     tmp_path: Path,
     caplog: pytest.LogCaptureFixture,
     certificate: Certificate,
     change: Callable[[Path, Path], None],
-    reason: str,
+    named: str,
 ) -> None:
     change(*certificate.store(tmp_path))
     port_s = port_of_its_own()
@@ -406,8 +406,7 @@ async def test_ledfx_starts_on_http_and_says_what_is_wrong_with_the_certificate(
 
     ledfx.stop.assert_not_called()
     (said,) = [record for record in caplog.records if record.levelname == "ERROR"]
-    assert said.getMessage().startswith("HTTPS is off: ")
-    assert reason in said.getMessage()
+    assert named in said.getMessage()
 
 
 @pytest.mark.parametrize("port_s", [-5, 99_999])
@@ -420,7 +419,8 @@ async def test_an_https_port_that_does_not_exist_is_named_and_http_goes_on(
         assert await answers(f"http://{HOST}:{server.port}")
 
     ledfx.stop.assert_not_called()
-    assert f"HTTPS is off: port {port_s} " in caplog.text
+    (error,) = logged(caplog, "ledfx.http_manager", logging.ERROR)
+    assert str(port_s) in error.getMessage()
 
 
 @posix_files
@@ -470,18 +470,19 @@ async def test_a_taken_https_port_is_named_and_http_goes_on(
             assert await answers(f"http://{HOST}:{server.port}")
 
     ledfx.stop.assert_not_called()
-    assert f"HTTPS is off: port {port_s} " in caplog.text
+    (error,) = logged(caplog, "ledfx.http_manager", logging.ERROR)
+    assert str(port_s) in error.getMessage()
 
 
 @pytest.mark.parametrize(
-    ("start", "trouble"),
+    "start",
     [
-        pytest.param(timedelta(days=-2), "has expired", id="expired"),
-        pytest.param(timedelta(days=2), "is not valid yet", id="not yet valid"),
+        pytest.param(timedelta(days=-2), id="expired"),
+        pytest.param(timedelta(days=2), id="not yet valid"),
     ],
 )
 async def test_a_certificate_out_of_its_time_is_used_and_named(
-    tmp_path: Path, caplog: pytest.LogCaptureFixture, start: timedelta, trouble: str
+    tmp_path: Path, caplog: pytest.LogCaptureFixture, start: timedelta
 ) -> None:
     # A browser lets people go on after a warning.
     self_signed(ec_key(), start).store(tmp_path)
@@ -490,7 +491,8 @@ async def test_a_certificate_out_of_its_time_is_used_and_named(
     async with serving(tmp_path, port_s):
         assert await answers(f"https://{HOST}:{port_s}")
 
-    assert trouble in caplog.text
+    (warning,) = logged(caplog, "ledfx.https")
+    assert "fullchain.pem" in warning.getMessage()
 
 
 async def test_a_certificate_that_no_browser_can_use_is_named(
@@ -501,7 +503,8 @@ async def test_a_certificate_that_no_browser_can_use_is_named(
     async with serving(tmp_path, port_of_its_own()):
         pass
 
-    assert "may not work in browsers" in caplog.text
+    (warning,) = logged(caplog, "ledfx.https")
+    assert "fullchain.pem" in warning.getMessage()
 
 
 async def test_a_look_at_the_certificate_that_fails_stops_nothing(
@@ -610,8 +613,8 @@ async def test_new_connections_get_a_renewed_certificate_and_open_ones_go_on(
 
     # Twice, if LedFx looked while the key was being written: it reads the files once
     # to see that they are new, and once to use them.
-    said = {r.getMessage() for r in caplog.records if r.name == "ledfx.https"}
-    assert said == {"New HTTPS connections get the new certificate"}
+    levels = {r.levelname for r in caplog.records if r.name == "ledfx.https"}
+    assert levels == {"INFO"}
 
 
 async def test_a_stop_ends_the_looks_at_the_certificate(
@@ -714,19 +717,19 @@ def both_gone(chain: Path, key: Path) -> None:
 
 
 @pytest.mark.parametrize(
-    ("change", "reason"),
+    ("change", "named"),
     [
-        (half_copied, "fullchain.pem"),
-        (only_one_copied, "privkey.pem is not the key of"),
-        (without_key, "no privkey.pem"),
-        (both_gone, "no fullchain.pem and no privkey.pem"),
+        (half_copied, ["fullchain.pem"]),
+        (only_one_copied, ["privkey.pem"]),
+        (without_key, ["privkey.pem"]),
+        (both_gone, ["fullchain.pem", "privkey.pem"]),
     ],
 )
 async def test_files_that_ledfx_cannot_use_change_nothing_and_are_named_once(
     tmp_path: Path,
     caplog: pytest.LogCaptureFixture,
     change: Callable[[Path, Path], None],
-    reason: str,
+    named: list[str],
 ) -> None:
     chain, key = FIRST.store(tmp_path)
     certificate = ServedCertificate(str(chain), str(key))
@@ -737,8 +740,7 @@ async def test_files_that_ledfx_cannot_use_change_nothing_and_are_named_once(
             assert await served_at(port) == FIRST.chain
 
         (said,) = [record.getMessage() for record in caplog.records]
-        assert "goes on with the one it has" in said
-        assert reason in said
+        assert all(file in said for file in named)
 
         chain.write_text(RENEWED.chain, encoding="ascii")
         key.write_text(RENEWED.key, encoding="ascii")
@@ -758,5 +760,4 @@ def test_a_new_certificate_out_of_its_time_is_named(
     for _ in range(3):
         certificate.look_again()
 
-    (said,) = [record.getMessage() for record in caplog.records]
-    assert "has expired" in said
+    assert len(logged(caplog, "ledfx.https")) == 1

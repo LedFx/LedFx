@@ -25,6 +25,7 @@ from tests.test_utilities.fake_sendspin import (
     wait_until,
 )
 from tests.test_utilities.flac_streams import BLOCK, RATE, flac_stream
+from tests.test_utilities.logged import logged
 from tests.test_utilities.sendspin_messages import clear_of
 
 if TYPE_CHECKING:
@@ -182,7 +183,7 @@ def test_damaged_audio_is_told_once_a_stream(
     with caplog.at_level(logging.WARNING, logger="ledfx.sendspin.stream"):
         for number in range(20):
             player.send(RUBBISH, number)
-        assert caplog.text.count("audio that LedFx can't use") == 1
+        assert len(logged(caplog, "ledfx.sendspin.stream")) == 1
         player.server.start_stream()
         player.send(RUBBISH, 20)
-    assert caplog.text.count("audio that LedFx can't use") == 2
+    assert len(logged(caplog, "ledfx.sendspin.stream")) == 2

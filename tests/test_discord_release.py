@@ -188,6 +188,13 @@ def run_main(
             return announce_release.main()
 
 
+def notes_in(thread: str) -> str:
+    """All of a thread but its last paragraph, which leads to the release."""
+    notes, last = thread.rsplit("\n\n", 1)
+    assert last.endswith(RELEASE["html_url"])
+    return notes
+
+
 def test_full_thread_precedes_summary_and_every_post_has_durable_pending(
     tmp_path: Path,
 ) -> None:
@@ -195,10 +202,7 @@ def test_full_thread_precedes_summary_and_every_post_has_durable_pending(
     assert run_main(tmp_path, services=services) == 0
     thread, announcement = services.posts
     assert thread["payload"]["thread_name"] == "LedFx v2.2.0"
-    assert (
-        thread["payload"]["content"]
-        == RELEASE["body"] + "\n\nRelease and downloads: " + RELEASE["html_url"]
-    )
+    assert notes_in(thread["payload"]["content"]) == RELEASE["body"]
     assert parse_qs(urlsplit(thread["url"]).query) == {"wait": ["true"]}
     assert "<#987>" in announcement["payload"]["content"]
     assert RELEASE["html_url"] in announcement["payload"]["content"]
@@ -415,10 +419,7 @@ def test_entire_long_body_is_preserved_in_single_thread(
     services = Services()
     assert run_main(tmp_path, {**RELEASE, "body": changelog}, services=services) == 0
     posts = services.posts[:-1]
-    assert (
-        "".join(post["payload"]["content"] for post in posts)
-        == changelog + "\n\nRelease and downloads: " + RELEASE["html_url"]
-    )
+    assert notes_in("".join(post["payload"]["content"] for post in posts)) == changelog
     assert sum("thread_name" in post["payload"] for post in posts) == 1
     assert all(
         parse_qs(urlsplit(post["url"]).query)["thread_id"] == ["987"]
@@ -808,7 +809,7 @@ def test_whitespace_only_messages_are_framed_without_losing_notes(
         else content
         for content in thread_messages
     )
-    assert reconstructed == notes + "\n\nRelease and downloads: " + RELEASE["html_url"]
+    assert notes_in(reconstructed) == notes
     assert any(content.startswith("```\n") for content in thread_messages)
     assert all(content.strip() and len(content) <= 2000 for content in thread_messages)
     assert services.state["chunk_sha256"] == [

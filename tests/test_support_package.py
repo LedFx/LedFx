@@ -34,6 +34,7 @@ from ledfx.support_package import (
 )
 from ledfx.support_package.cleaning import Cleaner, _forms_of
 from ledfx.support_package.shipped import is_shipped
+from tests.test_utilities.logged import logged
 from tests.test_utilities.private_home import MARK, PrivateHome, numbers_in
 
 
@@ -123,7 +124,7 @@ def test_the_made_up_home_has_every_kind_of_setting(full_home: PrivateHome) -> N
 
 
 def test_no_text_of_any_setting_is_in_it(
-    full_home: PrivateHome, tmp_path: Path
+    full_home: PrivateHome, tmp_path: Path, leaks: set[str]
 ) -> None:
     """In the settings, and in a log that has each of them in every way to log it."""
     log: list[logging.LogRecord] = []
@@ -159,7 +160,7 @@ def test_no_text_of_any_setting_is_in_it(
     # Also no part of one: the number at its end, or a name in it.
     assert not re.search(r"zo\w{1,8}s|qx\d+q", said)
     assert text_of(package, "ledfx.log").count("Something with") > 300
-    assert "which only the last check found" not in text_of(package, "read-me.txt")
+    assert not leaks
 
 
 def test_a_number_that_says_where_or_who_somebody_is_would_be_noticed() -> None:
@@ -178,6 +179,23 @@ def test_a_number_that_says_where_or_who_somebody_is_would_be_noticed() -> None:
     assert found == {"gpio_pin"}  # of the computer's plug
 
 
+@pytest.fixture
+def leaks(monkeypatch: pytest.MonkeyPatch) -> set[str]:
+    """What the last check finds from here on."""
+    found: set[str] = set()
+    find = Cleaner.leaks
+
+    def noted(
+        cleaner: Cleaner, texts: Iterable[str], own_texts: Iterable[str]
+    ) -> set[str]:
+        leaking = find(cleaner, texts, own_texts)
+        found.update(leaking)
+        return leaking
+
+    monkeypatch.setattr(Cleaner, "leaks", noted)
+    return found
+
+
 def as_it_is(_cleaner: Cleaner, value: object) -> object:
     """In place of a method of Cleaner: a leak."""
     return value
@@ -190,7 +208,10 @@ def no_leaks(
 
 
 def test_the_last_check_finds_what_the_rest_lets_through(
-    full_home: PrivateHome, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    full_home: PrivateHome,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    leaks: set[str],
 ) -> None:
     name = full_home.texts[".scenes.value.name"]
     write_home(tmp_path, full_home.config, record("Scene %s", name), record("Fine"))
@@ -200,7 +221,7 @@ def test_the_last_check_finds_what_the_rest_lets_through(
     package = build(str(tmp_path))
 
     assert MARK not in everything_in(package)
-    assert "which only the last check found" in text_of(package, "read-me.txt")
+    assert name in leaks
     assert text_of(package, "ledfx.log").endswith("Fine\n")
 
 
@@ -262,7 +283,8 @@ def test_a_free_text_is_left_out_also_when_ledfx_has_such_a_word(
     )
     settings = json.loads(text_of(build(str(tmp_path)), "settings.json"))
     stored = settings["integrations"][0]["config"]
-    assert (stored["username"], stored["topic"]) == ("[a password or key]", "[...]")
+    assert stored["username"] not in ("mqtt", "[...]")
+    assert stored["topic"] == "[...]"
     assert settings["virtuals"][0]["effect"]["config"] == {
         "text": "[...]",
         "text_color": "red",
@@ -287,7 +309,9 @@ def test_a_light_called_like_an_effect_or_a_color_does_not_show_by_that(
     assert names == ["[Light 1]", "[Light 2]"]
 
 
-def test_a_password_like_a_word_of_the_file_makes_no_hole_in_it(tmp_path: Path) -> None:
+def test_a_password_like_a_word_of_the_file_makes_no_hole_in_it(
+    tmp_path: Path, leaks: set[str]
+) -> None:
     """The names of the facts, and what LedFx itself says, are nobody's."""
     words = ["light", "version", "devices", "answered", "energy", "note", "settings"]
     mqtt = [
@@ -308,17 +332,19 @@ def test_a_password_like_a_word_of_the_file_makes_no_hole_in_it(tmp_path: Path) 
         "devices": [{"contact": "answered"}],
     }
     assert "[...]" not in text_of(package, "about.json")
-    assert "which only the last check found" not in text_of(package, "read-me.txt")
+    assert not leaks
 
 
 def test_the_version_of_the_settings_is_nobodys_secret(tmp_path: Path) -> None:
-    said = "Migrating a pre-2.3.6 config to the current format."
+    said = "Reading a file of 2.3.6."
     write_home(tmp_path, config(), record(said))
     running = Facts(config={"configuration_version": "2.3.6", "virtuals": []})
     assert said in text_of(build(str(tmp_path), running), "ledfx.log")
 
 
-def test_a_color_of_ones_own_is_shown_without_its_name(tmp_path: Path) -> None:
+def test_a_color_of_ones_own_is_shown_without_its_name(
+    tmp_path: Path, leaks: set[str]
+) -> None:
     gradient = "linear-gradient(90deg, rgb(1, 2, 3) 0%, rgb(4, 5, 6) 100%)"
     effect = {"type": "energy", "config": {"color_lows": "#a1b2c3"}}
     write_home(
@@ -334,7 +360,7 @@ def test_a_color_of_ones_own_is_shown_without_its_name(tmp_path: Path) -> None:
     assert settings["virtuals"][0]["effect"] == effect
     assert settings["user_colors"] == {"[Color 1]": "#a1b2c4"}
     assert settings["user_gradients"] == {"[Gradient 1]": gradient}
-    assert "which only the last check found" not in text_of(package, "read-me.txt")
+    assert not leaks
 
 
 # ---- names and other values ----
@@ -582,7 +608,8 @@ def test_what_a_library_says_is_not_stored(tmp_path: Path) -> None:
 def test_a_line_that_is_too_long_is_not_stored_whole(tmp_path: Path) -> None:
     write_home(tmp_path, config(), record("Many: %s", [["x" * 300] * 50] * 50))
     assert (tmp_path / "ledfx.log.json").stat().st_size < 1000
-    assert log_of(tmp_path) == ["a line that is too long"]
+    [line] = log_of(tmp_path)
+    assert "xxx" not in line
 
 
 def test_a_log_that_cannot_be_read_is_left_out(
@@ -596,9 +623,7 @@ def test_a_log_that_cannot_be_read_is_left_out(
     monkeypatch.setattr(Path, "read_bytes", refused)
     package = build(str(tmp_path))
     assert text_of(package, "ledfx.log") == ""
-    assert "The log could not be read: PermissionError." in text_of(
-        package, "read-me.txt"
-    )
+    assert "PermissionError" in text_of(package, "read-me.txt")
 
 
 def test_the_log_can_begin_a_new_file_meanwhile(tmp_path: Path) -> None:
@@ -637,23 +662,17 @@ def test_ledfx_runs_without_the_file_and_says_so_once(
         logger.removeHandler(handler)
         handler.close()
     assert caplog.messages.count("Fine") == 3
-    assert sum("Can't write" in message for message in caplog.messages) == 1
+    assert len(logged(caplog, "ledfx.log_records")) == 1
 
 
 # ---- what is stored ----
 
 
 @pytest.mark.parametrize(
-    ("stored", "said"),
-    [
-        ('{"devices": [{"auth_token": "s3cr3tkey",', "not valid JSON"),
-        ("[]", "not a config of LedFx"),
-        ("", "not valid JSON"),
-        (None, "missing"),
-    ],
+    "stored", ['{"devices": [{"auth_token": "s3cr3tkey",', "[]", "", None]
 )
 def test_it_is_made_from_a_config_that_ledfx_cannot_load(
-    tmp_path: Path, stored: str | None, said: str
+    tmp_path: Path, stored: str | None
 ) -> None:
     write_home(tmp_path, {}, record("Something with %s", "s3cr3tkey"))
     if stored is None:
@@ -661,8 +680,8 @@ def test_it_is_made_from_a_config_that_ledfx_cannot_load(
     else:
         (tmp_path / "config.json").write_text(stored)
     package = build(str(tmp_path))
-    assert said in json.loads(text_of(package, "about.json"))["settings_file"]
-    assert said in text_of(package, "settings.json")
+    why = json.loads(text_of(package, "about.json"))["settings_file"]
+    assert why in json.loads(text_of(package, "settings.json"))["note"]
     assert "s3cr3tkey" not in everything_in(package)
 
 
@@ -699,7 +718,7 @@ def test_the_settings_of_ledfx_2_are_brought_to_this_version(tmp_path: Path) -> 
 
 
 def test_the_zip_holds_the_files_that_are_shown(tmp_path: Path) -> None:
-    write_home(tmp_path, config(), record("Stopping LedFx.", module="ledfx.core"))
+    write_home(tmp_path, config(), record("Fine", module="ledfx.core"))
     package = build(str(tmp_path))
     assert re.fullmatch(r"ledfx-support-\d{4}-\d\d-\d\d\.zip", package.file_name)
     with zipfile.ZipFile(io.BytesIO(package.zipped)) as archive:
@@ -716,7 +735,7 @@ def test_the_zip_holds_the_files_that_are_shown(tmp_path: Path) -> None:
 def command_home(tmp_path: Path) -> Iterator[Path]:
     home = tmp_path / "home"
     home.mkdir()
-    write_home(home, config(), record("Stopping LedFx.", module="ledfx.core"))
+    write_home(home, config(), record("Fine", module="ledfx.core"))
     yield home
 
 
@@ -781,7 +800,7 @@ def test_the_command_works_beside_a_broken_effect(
     with zipfile.ZipFile(made) as archive:
         about = json.loads(archive.read("about.json"))
         assert b"Annas" not in archive.read("ledfx.log")
-    assert about["effects_and_devices"] == "not all could be loaded: SyntaxError"
+    assert "SyntaxError" in about["effects_and_devices"]
 
 
 def test_the_command_says_what_it_can_not_do(
@@ -789,9 +808,9 @@ def test_the_command_says_what_it_can_not_do(
 ) -> None:
     nowhere = tmp_path / "nowhere"
     assert write_support_package(str(nowhere), str(tmp_path)) == 1
-    assert "--config" in capsys.readouterr().out
+    assert str(nowhere) in capsys.readouterr().out
     assert write_support_package(str(command_home), str(nowhere)) == 1
-    assert "can't write" in capsys.readouterr().out
+    assert str(nowhere) in capsys.readouterr().out
 
 
 _WATCHED = """
@@ -837,7 +856,7 @@ def test_the_command_starts_neither_the_sound_nor_the_network(
     assert not done.stderr
     [made] = tmp_path.glob("*.zip")
     with zipfile.ZipFile(made) as archive:
-        assert b"Stopping LedFx." in archive.read("ledfx.log")
+        assert b"Fine" in archive.read("ledfx.log")
 
 
 def test_half_a_file_does_not_stay_on_a_full_disk(

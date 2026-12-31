@@ -6,6 +6,7 @@ from collections.abc import Iterator
 from unittest.mock import MagicMock
 
 import pytest
+from aiohttp.test_utils import TestClient, TestServer
 
 from ledfx.api import RestEndpoint
 from ledfx.api.preset_delete import PresetDeleteEndpoint
@@ -21,7 +22,7 @@ from ledfx.preset_manager import PresetManager
 from ledfx.presets import ledfx_presets
 from ledfx.utils import generate_default_config
 from tests.test_utilities.virtuals_core import enter_safe_mode, running_core
-from tests.v1_golden.harness import Step, build_app, replay
+from tests.v1_golden.harness import Step, build_app
 
 SLOW = Preset(name="Slow", config={"speed": 0.5})
 BIRD = VirtualId("dj bird")
@@ -349,16 +350,11 @@ async def test_v1_preset_writes_are_refused_in_safe_mode(
     enter_safe_mode(ledfx)
     ledfx.config_store.request_save.reset_mock()
 
-    records = await replay(build_app(ledfx, ENDPOINTS), [step])
+    method, path, body = step
+    async with TestClient(TestServer(build_app(ledfx, ENDPOINTS))) as client:
+        response = await client.request(method, path, json=body)
+        assert response.status == 200
+        assert (await response.json())["status"] == "failed"
 
-    assert records == [
-        {
-            "request": list(step),
-            "status": 200,
-            "body": '{"status": "failed", "payload": {"type": "error", "reason": '
-            '"Config changes are disabled in safe mode: config.json is not '
-            'valid JSON"}}',
-        }
-    ]
     assert user_presets(ledfx) == {"rainbow": {"slow": SLOW}}
     ledfx.config_store.request_save.assert_not_called()

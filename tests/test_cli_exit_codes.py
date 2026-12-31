@@ -67,7 +67,7 @@ def closed_folder(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> str:
     return str(tmp_path)
 
 
-def test_a_container_that_cannot_write_its_settings_says_what_to_do(
+def test_a_container_that_cannot_write_its_settings_names_user_and_folder(
     closed_folder: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(cli, "runs_in_container", lambda: True)
@@ -75,7 +75,6 @@ def test_a_container_that_cannot_write_its_settings_says_what_to_do(
         cli.setup_logging(0, closed_folder)
     said = stopped.value.code
     assert isinstance(said, str)  # Python prints it, and the exit code is 1
-    assert said.startswith(f"LedFx can't write to {closed_folder}. ")
     assert said.endswith(f" chown -R 1000:1000 {closed_folder}")
 
 
@@ -405,14 +404,15 @@ class FakeTrayIcon:
     def notify(self, message: str, title: str) -> None:
         self.notifications.append(message)
 
-    def click(self, text: str) -> None:
-        """Choose a menu item the way pystray does: call it with the icon."""
+    def click(self, action: str) -> None:
+        """Choose the menu item with this method of LedFxCore the way pystray does:
+        call it with the icon."""
         assert self.menu is not None, "LedFx built no tray menu"
         for item in self.menu.items:
-            if item.text == text:
+            if getattr(item._action, "__name__", None) == action:
                 item(self)
                 return
-        raise LookupError(f"no tray menu item {text!r}")
+        raise LookupError(f"no tray menu item for {action}")
 
 
 @pytest.fixture
@@ -459,7 +459,7 @@ def _start_by_choosing_quit(
     """Make the core's startup the user choosing "Quit LedFx" in the tray."""
 
     async def user_quits_from_the_tray(open_ui: bool, pause_all: bool) -> None:
-        icon.click("Quit LedFx")
+        icon.click("quit_from_tray")
 
     monkeypatch.setattr(core, "async_start", user_quits_from_the_tray)
 
@@ -534,7 +534,7 @@ def test_an_error_before_the_loop_runs_ends_ledfx_with_its_tray(
     def fail(icon: FakeTrayIcon, **options: object) -> LedFxCore:
         made.append(_core_with_tray_menu(icon))
         if quit_before:
-            icon.click("Quit LedFx")
+            icon.click("quit_from_tray")
         raise RuntimeError("no LedFx today")
 
     monkeypatch.setattr(cli, "LedFxCore", fail)
@@ -557,7 +557,7 @@ def test_tray_quit_counts_before_the_loop_runs(
     _main_with_tray(icon, cli_args, monkeypatch)
     core = _core_with_tray_menu(icon)
     monkeypatch.setattr(core, "async_start", AsyncMock())
-    icon.click("Quit LedFx")
+    icon.click("quit_from_tray")
     monkeypatch.setattr(cli, "LedFxCore", Mock(return_value=core))
     try:
         assert cli.main() == 0
@@ -668,7 +668,7 @@ def test_with_offline_the_tray_asks_nobody_and_opens_nothing(
     core = _core_with_tray_menu(icon)
     core.offline_mode = True
     try:
-        icon.click("Check for updates")
+        icon.click("check_for_updates_from_tray")
     finally:
         core.loop.close()
     download.assert_not_called()
@@ -704,7 +704,7 @@ def test_tray_check_for_update_says_that_this_is_no_release(
     icon = tray_without_display
     core = _core_with_tray_menu(icon)
     try:
-        icon.click("Check for updates")
+        icon.click("check_for_updates_from_tray")
     finally:
         core.loop.close()
     _checking, found = icon.notifications

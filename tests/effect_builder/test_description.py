@@ -2,6 +2,7 @@ import copy
 import json
 import random
 import re
+from unittest.mock import ANY
 
 import numpy as np
 import pytest
@@ -52,11 +53,11 @@ def _params(node_type: str, **params: object) -> Params:
 def _problems(document: Json) -> list[tuple[Loc, str]]:
     with pytest.raises(DescriptionRefused) as refused:
         read_description(document)
-    return [(problem.loc, problem.message) for problem in refused.value.problems]
+    return [(problem.loc, problem.kind) for problem in refused.value.problems]
 
 
 def _places(document: Json) -> list[Loc]:
-    return [loc for loc, _message in _problems(document)]
+    return [loc for loc, _kind in _problems(document)]
 
 
 STACK = _document(
@@ -235,9 +236,7 @@ def test_other_shapes_are_refused(document: Json) -> None:
 
 def test_a_newer_version_is_refused_as_that_alone() -> None:
     document: Json = {"version": 2, "nodes": "in some new form"}
-    assert _problems(document) == [
-        (("version",), "This effect was made with a newer LedFx")
-    ]
+    assert _problems(document) == [(("version",), "effect_too_new")]
 
 
 def test_a_circle_is_found_once() -> None:
@@ -249,7 +248,7 @@ def test_a_circle_is_found_once() -> None:
         output="a",
     )
     assert _problems(document) == [
-        (("nodes", 2, "inputs", "below"), "Node 'b' would need its own image here")
+        (("nodes", 2, "inputs", "below"), "node_needs_itself")
     ]
 
 
@@ -299,32 +298,32 @@ def test_many_ways_to_a_node_take_no_time() -> None:
     ],
 )
 def test_a_number_that_is_wrong(value: object, place: Loc) -> None:
-    [(loc, message)] = _problems(_with_params("solid", brightness=value))
+    [loc] = _places(_with_params("solid", brightness=value))
     assert loc == ("nodes", 0, "params", "brightness", *place)
-    assert message
 
 
 @pytest.mark.parametrize("name", ["x", "y"])
 def test_one_number_for_the_whole_light_knows_no_pixels(name: str) -> None:
-    [(loc, message)] = _problems(
+    [(loc, kind)] = _problems(
         _with_params("waves", width={"formula": f"1 + {name} * t"})
     )
     assert loc == ("nodes", 0, "params", "width", "formula", 4)
-    assert message.startswith(f"{name} can't be used here")
+    assert kind == "formula_name_not_here"
 
 
 @pytest.mark.parametrize("value", [{"follow": "bass", "from": 0, "to": 0.1}, {}])
 def test_some_settings_are_plain_only(value: object) -> None:
-    [(loc, message)] = _problems(_with_params("sparks", size=value))
+    [(loc, kind)] = _problems(_with_params("sparks", size=value))
     assert loc == ("nodes", 0, "params", "size")
-    assert message == "This setting can only be a plain number"
+    assert kind == "not_a_plain_value"
 
 
 def test_braces_in_a_formula_are_told_as_they_are() -> None:
-    [(_loc, message)] = _problems(
-        _with_params("solid", brightness={"formula": "{reason}"})
-    )
-    assert message == "'{' can't be used in a formula"
+    with pytest.raises(DescriptionRefused) as refused:
+        read_description(_with_params("solid", brightness={"formula": "{reason}"}))
+    [problem] = refused.value.problems
+    assert problem.kind == "formula_character_not_allowed"
+    assert problem.params == {"character": "{"}
 
 
 def test_a_palette_id_must_exist_only_in_a_request() -> None:
@@ -416,7 +415,7 @@ def test_a_setting_that_is_left_out_can_be_a_dial() -> None:
 
 def test_a_layer_needs_an_image() -> None:
     assert _problems(_document(_node("a", "layer"), output="a")) == [
-        (("nodes", 0, "inputs", "image"), "Field required")
+        (("nodes", 0, "inputs", "image"), "missing")
     ]
 
 
@@ -532,8 +531,8 @@ def test_a_number_says_its_range_and_how_far_it_varies() -> None:
         "minimum": 0.02,
         "maximum": 4,
         "default": 0.5,
-        "title": "Width",
-        "description": "How much of the light one wave takes",
+        "title": ANY,
+        "description": ANY,
         X_VARIES: "time",
         X_PERCENT_OF: 1,
     }

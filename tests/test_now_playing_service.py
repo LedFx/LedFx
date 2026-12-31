@@ -4,6 +4,7 @@ import asyncio
 import errno
 import io
 import ipaddress
+import logging
 import os
 import time
 from collections.abc import Callable
@@ -45,6 +46,7 @@ from ledfx.utilities import security_utils
 from tests.test_utilities.covers import show_cover
 from tests.test_utilities.fake_ledfx import fake_ledfx
 from tests.test_utilities.fake_web import png_bytes
+from tests.test_utilities.logged import logged
 from tests.test_utilities.slow_server import HEADERS, slow_server
 from tests.test_utilities.virtuals_core import enter_safe_mode, running_core
 
@@ -551,7 +553,6 @@ class TestCoverWithoutAUrl:
         self,
         service: NowPlayingService,
         monkeypatch: pytest.MonkeyPatch,
-        caplog: pytest.LogCaptureFixture,
     ) -> None:
         # 127.0.0.1 stands in for a server on the network.
         blocked = [ipaddress.ip_network("192.0.2.0/24")]
@@ -563,8 +564,8 @@ class TestCoverWithoutAUrl:
             image = service._download_image(f"http://127.0.0.1:{port}/a.png")
 
         assert image == (None, None)
-        assert time.monotonic() - started < 3
-        assert "Not done within 0.3 s" in caplog.text
+        # Not before its time was up, nor long after.
+        assert 0.25 < time.monotonic() - started < 3
 
     @pytest.mark.parametrize("states_its_length", [True, False])
     def test_a_cover_that_is_cut_short_is_not_taken(
@@ -1213,7 +1214,7 @@ class TestApplyGradientToVirtuals:
         core.loop = asyncio.get_running_loop()
         update = GlobalEffectUpdate(gradient=GRADIENT)
 
-        with pytest.raises(RuntimeError, match="event loop thread"):
+        with pytest.raises(RuntimeError):
             await asyncio.to_thread(core.virtuals.apply_global_config, update)
 
         assert eff.config.as_dict()["gradient"] == before
@@ -1226,7 +1227,7 @@ class TestApplyGradientToVirtuals:
         service_v._state.current_gradient = "nope("
 
         assert service_v.apply_gradient_to_virtuals() == 0
-        assert "Failed to apply Now Playing gradient" in caplog.text
+        assert len(logged(caplog, "ledfx.nowplaying.service")) == 1
 
     def test_a_raising_effect_is_logged_not_raised(
         self, service_v, ledfx_with_virtuals, monkeypatch, caplog
@@ -1240,7 +1241,7 @@ class TestApplyGradientToVirtuals:
         service_v._state.current_gradient = GRADIENT
 
         assert service_v.apply_gradient_to_virtuals() == 0
-        assert "Failed to apply Now Playing gradient" in caplog.text
+        assert len(logged(caplog, "ledfx.nowplaying.service", logging.ERROR)) == 1
 
 
 class TestGradientAutoApplication:
@@ -1794,7 +1795,8 @@ class TestApplyAlbumArtToVirtuals:
         monkeypatch.setattr(ledfx_with_virtuals.virtuals, "set_effect", flaky)
 
         assert service_v._apply_album_art_to_virtuals() == 1
-        assert "failed to set effect" in caplog.text
+        [error] = logged(caplog, "ledfx.nowplaying.service", logging.ERROR)
+        assert BIRD in error.getMessage()
 
 
 class TestApplyTrackTextToVirtuals:

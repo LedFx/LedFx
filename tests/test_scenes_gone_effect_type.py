@@ -85,7 +85,7 @@ def test_starting_the_scene_starts_its_other_effects(
 
     assert running_type(core, "dj bird") == "single_color"
     assert running_type(core, "matrix") is None
-    assert "Unknown effect type: nosuchtype" in caplog.text
+    assert "nosuchtype" in caplog.text
 
 
 async def test_a_playlist_plays_the_scene_and_goes_on(core: MagicMock) -> None:

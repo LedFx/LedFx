@@ -33,6 +33,7 @@ from tests.test_utilities.audio_core import (
     short_wait,
     stop_audio,
 )
+from tests.test_utilities.logged import logged
 
 __all__ = ["opens", "short_wait", "streams"]  # fixtures
 
@@ -290,7 +291,7 @@ def test_a_stop_does_not_wait_forever_for_a_close_that_hangs(
     core.hang.let_go.set()
 
     assert still_hanging
-    assert "The audio stream is still busy" in caplog.text
+    assert len(logged(caplog, "ledfx.effects.audio")) == 1
 
 
 needs_sendspin = pytest.mark.skipif(

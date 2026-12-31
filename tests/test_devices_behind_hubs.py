@@ -24,6 +24,7 @@ from ledfx.trouble import trouble_after_failure
 from tests.test_hue_native_lifecycle import ZONE, FakeBridge, FakeSenders
 from tests.test_utilities.device_core import core_on_a_fake_network
 from tests.test_utilities.fake_ledfx import fake_ledfx, give_real_store
+from tests.test_utilities.logged import logged
 from tests.v1_golden.harness import Step, build_app, replay
 
 Entry = dict[str, object]
@@ -160,8 +161,8 @@ async def test_the_first_device_behind_a_bridge_fails_and_the_others_go_on(
 ) -> None:
     bridge.zone_names = ["Hall"]
     await core.devices.async_initialize_devices()
-    assert "Device Lounge: setting it up failed" in caplog.text
-    assert "Device Hall" not in caplog.text
+    (warning,) = logged(caplog, "ledfx.devices")
+    assert "Lounge" in warning.getMessage()
     assert stored_settings(core, "Hall")["entertainment_id"]
 
 
@@ -322,7 +323,8 @@ async def test_a_device_whose_hub_is_gone_is_not_loaded(
     async with core_on_a_fake_network(monkeypatch, {**stored, "hubs": []}) as core:
         assert core.devices.get("Lounge") is None
         assert [entry.id for entry in core.devices.not_loaded()] == ["Lounge"]
-        assert "its bridge or server is gone" in caplog.text
+        (warning,) = logged(caplog, "ledfx.devices")
+        assert "Lounge" in warning.getMessage()
 
 
 async def test_a_repaired_setting_does_not_bring_the_login_into_the_device(

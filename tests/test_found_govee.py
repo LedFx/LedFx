@@ -11,8 +11,8 @@ import pytest
 
 from ledfx import govee_discovery
 from ledfx.configuration.models import DeviceEntry
-from ledfx.errors import Unavailable
 from ledfx.found import FoundDevice, FoundList
+from ledfx.udp_search import AnswersGoElsewhere
 from tests.test_utilities.device_core import core_with_devices, find_stand_ins_here
 from tests.test_utilities.fake_udp_network import FakeUdpNetwork
 
@@ -122,6 +122,6 @@ async def test_without_its_port_it_can_not_ask(
 ) -> None:
     """A light answers to that port only, so another one is of no use."""
     network.taken_ports.add(4002)
-    with pytest.raises(Unavailable, match="another program uses the port"):
+    with pytest.raises(AnswersGoElsewhere):
         await searched(core)
     assert len(network.asked) == 1

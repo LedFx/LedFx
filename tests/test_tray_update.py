@@ -26,7 +26,7 @@ from ledfx.messages import Message
 from ledfx.self_update import NOTE_FILE, LastInstall, StartedInstall
 from ledfx.tray_update import TrayUpdate
 from ledfx.update_list import SignedPackage, package_name
-from ledfx.updates import NONE_KNOWN, KnownUpdate
+from ledfx.updates import KnownUpdate
 from tests.test_utilities.fake_ledfx import fake_ledfx
 from tests.test_utilities.waiting import until
 
@@ -81,7 +81,7 @@ class Person:
 
 @pytest.fixture
 def install(monkeypatch: pytest.MonkeyPatch) -> MagicMock:
-    install = MagicMock(side_effect=Conflict(NONE_KNOWN))
+    install = MagicMock(side_effect=Conflict(Message("a_key", "Not now.")))
     monkeypatch.setattr(tray_update, "start_install", install)
     return install
 
@@ -90,15 +90,18 @@ def notified(ledfx: MagicMock) -> list[str]:
     return [call.args[0] for call in ledfx.icon.notify.call_args_list]
 
 
-async def until_notified(ledfx: MagicMock, said: list[str]) -> None:
-    await until(lambda: notified(ledfx) == said)
+async def until_notified(ledfx: MagicMock, *names: str) -> None:
+    """Until it has said as many things as these, and each names its own."""
+    await until(lambda: len(notified(ledfx)) == len(names))
+    said = notified(ledfx)
+    assert all(name in each for name, each in zip(names, said, strict=True))
 
 
 def test_the_item_is_there_while_ledfx_can_install_it(
     ledfx: MagicMock, tray: TrayUpdate
 ) -> None:
     item: pystray.MenuItem = tray.menu_item()
-    assert (item.visible, item.text) == (True, "Update to 99.0.0…")
+    assert item.visible and "99.0.0" in item.text
     offer(ledfx, None)
     assert not item.visible
 
@@ -145,7 +148,7 @@ async def test_nothing_happens_without_a_yes(
     monkeypatch.setattr(tray_update, "_is_confirmed", person)
     await choose(tray)
     assert len(person.asked) == 1
-    assert "to 99.0.0 now?" in person.asked[0]
+    assert "99.0.0" in person.asked[0]
     await asyncio.sleep(0.05)
     install.assert_not_called()
 
@@ -183,8 +186,7 @@ async def test_after_a_yes_the_tray_starts_the_job_and_says_why_it_failed(
 
     monkeypatch.setattr(tray_update, "start_install", start)
     await choose(tray)
-    said = ["Update:\nLedFx is downloading 99.0.0.", "Update:\nIt broke off."]
-    await until_notified(ledfx, said)
+    await until_notified(ledfx, "99.0.0", "It broke off.")
 
 
 async def test_the_tray_says_why_an_update_cant_be_installed(
@@ -195,7 +197,7 @@ async def test_the_tray_says_why_an_update_cant_be_installed(
 ) -> None:
     monkeypatch.setattr(tray_update, "_is_confirmed", Person(answer=True))
     await choose(tray)
-    await until_notified(ledfx, [f"Update:\n{NONE_KNOWN}"])
+    await until_notified(ledfx, "Not now.")
 
 
 @pytest.mark.parametrize(
@@ -282,8 +284,8 @@ def test_a_ledfx_that_starts_after_an_update(
     icon = Icon()
     core = LedFxCore(str(settings), icon=icon, offline_mode=True)
 
-    def in_the_menu() -> list[str]:
-        return [item.text for item in icon.menu]
+    def offers_the_update() -> bool:
+        return any("99.0.0" in item.text for item in icon.menu)
 
     async def run() -> None:
         await core.async_start()
@@ -294,13 +296,13 @@ def test_a_ledfx_that_starts_after_an_update(
             )
             http.start.assert_awaited_once()
 
-            assert "Update to 99.0.0…" not in in_the_menu()
+            assert not offers_the_update()
             icon.update_menu.reset_mock()
             known = KnownUpdate("available", None, None, False, PACKAGE)
             monkeypatch.setattr(core.updates, "known", lambda: known)
             core.events.fire_event(ResourceChangedEvent(Resource.UPDATE, None))
             await until(lambda: icon.update_menu.called)
-            assert "Update to 99.0.0…" in in_the_menu()
+            assert offers_the_update()
         finally:
             await core.async_stop(4)
 

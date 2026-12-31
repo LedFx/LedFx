@@ -1,6 +1,7 @@
 """QLC+ integration connection lifecycle, with aiohttp mocked out."""
 
 import asyncio
+import logging
 from ipaddress import IPv4Address
 from unittest.mock import AsyncMock, MagicMock, patch
 
@@ -14,9 +15,10 @@ from ledfx.integrations import Status
 from ledfx.integrations.qlc import QLC, QLCWebsocketClient, level_of
 from ledfx.trouble import TroubleCode
 from tests.test_utilities.fake_ledfx import fake_ledfx
+from tests.test_utilities.logged import logged
 from tests.test_utilities.ports import port_of_its_own
 from tests.test_utilities.recorded_troubles import RecordedTroubles
-from tests.test_utilities.sentences import key_of
+from tests.test_utilities.sentences import key_of, refused_with
 from tests.test_utilities.stand_in_qlc import ConsoleAnswer, StandInQlc
 from tests.test_utilities.waiting import until
 
@@ -308,7 +310,7 @@ async def test_a_widget_it_can_not_read_is_left_out(
     integration._client = MagicMock(read_console=AsyncMock(return_value=pages))
 
     assert await integration.get_widgets() == [("116", "Button", "8 Off")]
-    assert caplog.text.count("left out a widget it can't read") == 2
+    assert len(logged(caplog, "ledfx.integrations.qlc")) == 2
 
 
 async def test_what_each_widget_can_be_told_to_do() -> None:
@@ -337,16 +339,16 @@ async def test_what_each_widget_can_be_told_to_do() -> None:
 
 async def test_why_there_are_no_widgets() -> None:
     integration = make_qlc()
-    with pytest.raises(Conflict, match="is not connected to QLC"):
+    with refused_with(Conflict, "qlc_not_connected"):
         await integration.console_widgets()
 
     client = MagicMock(read_console=AsyncMock(side_effect=TimeoutError))
     integration._client = client
-    with pytest.raises(NotReady, match="did not send its widgets"):
+    with refused_with(NotReady, "qlc_widgets_not_sent"):
         await integration.console_widgets()
 
     client.is_connected.return_value = False
-    with pytest.raises(Conflict, match="is not connected to QLC"):
+    with refused_with(Conflict, "qlc_not_connected"):
         await integration.console_widgets()
 
 
@@ -456,7 +458,7 @@ async def test_it_connects_again_after_qlc_was_restarted(
     assert not_answering.since == lost.since
 
     await integration._send_payload({"1": 255})
-    assert "1|255 not sent: QLC+ is not connected" in caplog.text
+    assert "1|255" in logged(caplog, "ledfx.integrations.qlc")[-1].getMessage()
 
     async with StandInQlc(port=port) as qlc:
         await until(lambda: integration.status == Status.CONNECTED)
@@ -528,7 +530,8 @@ async def test_a_message_for_a_connection_just_lost_is_logged(
 
     await integration._send_payload({"1": 255})
 
-    assert "1|255 not sent: the connection to QLC+ was lost" in caplog.text
+    [warning] = logged(caplog, "ledfx.integrations.qlc")
+    assert "1|255" in warning.getMessage()
     await client.session.close()
 
 
@@ -604,8 +607,9 @@ async def test_an_error_nobody_expected_shows(
         await qlc.close_connections()
         await until(lambda: integration.status == Status.DISCONNECTED)
         assert integration.trouble is not None
-        assert integration.trouble.reason == "LedFx could not connect to 127.0.0.1."
-        assert "does not connect again" in caplog.text
+        assert key_of(integration.trouble.told) == "connection_not_made"
+        assert "127.0.0.1" in integration.trouble.reason
+        assert len(logged(caplog, "ledfx.integrations.qlc", logging.ERROR)) == 1
         await integration.deactivate()
 
 

@@ -32,13 +32,14 @@ from ledfx.events import (
     BaseConfigUpdateEvent,
 )
 from ledfx.log_queue import LogQueue
-from ledfx.messages import BadValue
+from ledfx.messages import BadValue, message_in
 from ledfx.snapcast.config import build_server_config
 from ledfx.snapcast_servers import SnapcastServers
 from tests.test_utilities import fake_sounddevice
 from tests.test_utilities.audio_core import an_effect_callback, no_stream_is_open
 from tests.test_utilities.fake_ledfx import fake_ledfx
 from tests.test_utilities.fake_loop import FakeLoop
+from tests.test_utilities.sentences import refused_with
 from tests.test_utilities.v1_requests import call_v1
 
 LIVING_ROOM = {"audio_device": 0, "audio_device_name": "SNAPCAST: living-room"}
@@ -415,14 +416,18 @@ def test_a_server_that_is_missing_when_the_devices_change_is_told(
     core.audio_service.source.recover_device_after_list_change()
 
     assert errors_told(core) == ["snapcast_device_not_found"]
-    problem = core.audio_service.input_problem()
-    assert "'living-room' was not found" in str(problem)
+    problem = message_in(core.audio_service.input_problem())
+    assert problem is not None
+    assert (problem.key, problem.values["id"]) == (
+        "audio_server_missing",
+        "living-room",
+    )
     assert hosts_opened(streams) == ["192.0.2.12"]
 
 
 def test_a_port_that_is_no_number_is_refused() -> None:
     """True would count as 1."""
-    with pytest.raises(BadValue, match="port must be an integer"):
+    with refused_with(BadValue, "snapcast_port_not_a_number"):
         build_server_config({"host": "192.0.2.12", "port": True})
 
 

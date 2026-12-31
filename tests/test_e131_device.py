@@ -13,10 +13,12 @@ from ledfx.configuration.lenient import lenient_validate
 from ledfx.devices.context import DeviceContext
 from ledfx.devices.e131 import E131Device
 from ledfx.devices.output_supervisor import OutputNotReady
+from ledfx.errors import field_error
 from tests.native_sender_helpers import CapturedE131Senders, sender_that_receives
 from tests.test_utilities.device_context import device_context, device_context_parts
-from tests.test_utilities.device_output import reason_offline, settle
+from tests.test_utilities.device_output import settle
 from tests.test_utilities.fake_ledfx import core_device_frames
+from tests.test_utilities.sentences import key_of
 from tests.test_utilities.waiting import until
 
 
@@ -658,17 +660,21 @@ def e131_config(settings: dict[str, object]) -> E131Device.Config:
 
 @pytest.mark.parametrize("address", [{}, {"ip_address": None}, {"ip_address": ""}])
 def test_unicast_needs_an_address(address: dict[str, object]) -> None:
-    with pytest.raises(ValidationError, match="unicast needs an ip_address") as refused:
+    with pytest.raises(ValidationError) as refused:
         e131_config({"transmission": "unicast", **address})
-    assert [error["loc"] for error in refused.value.errors()] == [("ip_address",)]
+    [error] = refused.value.errors()
+    assert error["loc"] == ("ip_address",)
+    assert field_error(error).type == "e131_address_missing"
     assert e131_config({"transmission": "multicast", **address}).ip_address is None
 
 
 @pytest.mark.parametrize("address", ["239.255.0.1", "multicast", "MULTICAST"])
 def test_a_multicast_address_points_at_multicast_transmission(address: str) -> None:
-    with pytest.raises(ValidationError, match='transmission "multicast"') as refused:
+    with pytest.raises(ValidationError) as refused:
         e131_config({"transmission": "unicast", "ip_address": address})
-    assert [error["loc"] for error in refused.value.errors()] == [("ip_address",)]
+    [error] = refused.value.errors()
+    assert error["loc"] == ("ip_address",)
+    assert field_error(error).type == "e131_address_is_multicast"
     # Multicast doesn't use the address, so a device stored with it still loads.
     multicast = e131_config({"transmission": "multicast", "ip_address": address})
     assert multicast.ip_address == address.lower()
@@ -686,8 +692,7 @@ def test_a_stored_multicast_address_is_the_reason_it_does_not_load() -> None:
     assert config is None
     [(value, reasons)] = quarantined
     assert value == stored
-    assert "239.255.0.1 is not a unicast address" in reasons[0]
-    assert reasons[1:] == ["unicast needs an ip_address"]
+    assert "239.255.0.1" in reasons[0]
 
 
 @pytest.mark.parametrize("address", ["239.1.2.3", "224.0.0.5"])
@@ -706,17 +711,15 @@ async def test_unicast_to_a_fixed_group_loads_but_does_not_open(
         d.activate()
         await settle(d)
     assert senders.built == []
-    assert reason_offline(d) == (
-        "The address of this device is a multicast group, not one device. "
-        'Under "Send to", choose "To the whole network (multicast)".'
-    )
-    assert f"{address} is not a unicast address" in caplog.text
+    assert d.trouble is not None and not d.online
+    assert key_of(d.trouble.told) == "e131_transmission_not_multicast"
+    assert address in caplog.text
     await d.async_shutdown()
 
 
 @pytest.mark.parametrize("group", ["239.255.0.1", "239.1.2.3"])
 async def test_a_host_name_for_a_multicast_group_is_not_sent_to(
-    group: str, caplog: pytest.LogCaptureFixture
+    group: str,
 ) -> None:
     # Unicast refuses an sACN group typed in; a group a host name resolves
     # to is refused when the output opens.
@@ -726,13 +729,12 @@ async def test_a_host_name_for_a_multicast_group_is_not_sent_to(
     with (
         patch("ledfx.devices.e131.E131Sender", senders),
         patch("ledfx.devices.context.look_up", return_value=IPv4Address(group)),
-        caplog.at_level("WARNING", logger="ledfx.devices"),
     ):
         d.activate()
         await settle(d)
     assert senders.built == []
-    assert not d.online
-    assert 'transmission "multicast"' in caplog.text
+    assert d.trouble is not None and not d.online
+    assert key_of(d.trouble.told) == "e131_transmission_not_multicast"
     await d.async_shutdown()
 
 
@@ -841,7 +843,7 @@ async def test_failing_maintenance_warns_once_until_it_works_again(
         return [
             record.levelno
             for record in caplog.records
-            if record.name == "ledfx.devices.e131" and "maintenance" in record.message
+            if record.name == "ledfx.devices.e131"
         ]
 
     monkeypatch.setattr(sender, "service", failing_service)

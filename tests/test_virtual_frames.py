@@ -23,6 +23,7 @@ from ledfx.effects.temporal import TemporalEffect
 from ledfx.virtuals import FAILED_FRAMES_BEFORE_DARK, LOCK_RETRY_S, Virtual
 from tests.test_clone_lifecycle import capture
 from tests.test_utilities.fake_ledfx import fake_ledfx
+from tests.test_utilities.logged import logged
 from tests.test_utilities.virtuals_core import (
     FakeDevice,
     FakeDeviceManager,
@@ -116,8 +117,8 @@ def test_every_effect_draws_frames(
                 effect.step()
             virtual.draw_frame()
 
-    assert "frame render failed" not in caplog.text
-    assert "a step failed" not in caplog.text
+    assert not logged(caplog, "ledfx.virtuals", logging.ERROR)
+    assert not logged(caplog, "ledfx.effects.temporal", logging.ERROR)
     assert len(device.sent) == 3
     for frame in device.sent:
         assert frame.shape == (64, 3)
@@ -190,12 +191,12 @@ def test_a_light_whose_effect_keeps_failing_goes_dark_and_comes_back(
         # it: a WLED goes back to its own effect when no frame comes.
         assert len(device.sent) == 1 + 3
         assert not any(frame.any() for frame in device.sent[1:])
-        assert caplog.text.count("the light is dark until a frame works") == 1
+        assert len(logged(caplog, "ledfx.virtuals")) == 1
 
         virtual.draw_frame()
 
     assert device.sent[-1].any()
-    assert caplog.text.count("its effect draws again") == 1
+    assert len(logged(caplog, "ledfx.virtuals")) == 2
 
 
 def test_a_few_failing_frames_do_not_darken_a_light(

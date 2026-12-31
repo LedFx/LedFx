@@ -20,6 +20,7 @@ from ledfx.utils import BaseRegistry
 from tests.test_utilities.device_context import context_of_core, device_context
 from tests.test_utilities.device_output import settle
 from tests.test_utilities.fake_ledfx import fake_ledfx
+from tests.test_utilities.logged import logged
 
 
 class StepOutput:
@@ -130,7 +131,7 @@ async def test_a_hung_drain_does_not_hold_up_shutdown(
     with caplog.at_level(logging.WARNING, logger="ledfx.devices"):
         # Bounded by the test too, so a regression fails instead of hanging.
         await asyncio.wait_for(shut_down(device), timeout=2)
-    assert "did not finish" in caplog.text
+    assert len(logged(caplog, "ledfx.devices")) == 1
 
 
 @BaseRegistry.no_registration
@@ -153,7 +154,8 @@ async def test_a_blocking_drain_does_not_hold_up_shutdown(
     with caplog.at_level(logging.WARNING, logger="ledfx.devices"):
         await shut_down(device)
     assert time.monotonic() - started < 0.5
-    assert "Device output: shutdown did not finish" in caplog.text
+    (warning,) = logged(caplog, "ledfx.devices")
+    assert "output" in warning.getMessage()
 
 
 @BaseRegistry.no_registration
@@ -183,4 +185,6 @@ async def test_a_shutdown_that_fails_after_its_deadline_names_the_device(
         async with asyncio.timeout(2):
             while "drain failed late" not in caplog.text:
                 await asyncio.sleep(0.01)
-    assert "Device output: async shutdown failed" in caplog.text
+    failed = logged(caplog, "ledfx.devices")[-1]
+    assert failed.exc_info
+    assert "output" in failed.getMessage()

@@ -61,16 +61,14 @@ def test_a_stored_light_with_more_segments_loads_with_the_most(
     Govee.Config.model_validate(device.config)
     assert config.migration_report is not None
     report = json.loads((tmp_path / config.migration_report.file).read_text())
-    assert report["removed"] == [
-        {
-            "path": "devices.lamp.config.pixel_count",
-            "reason": "a Govee light has at most 255 segments: "
-            "it had 300, and has 255 now",
-            "code": "too_many_segments",
-            "missing": None,
-            "thing": {"kind": "device", "id": "lamp"},
-        }
-    ]
+    [removed] = report["removed"]
+    assert "300" in removed.pop("reason")
+    assert removed == {
+        "path": "devices.lamp.config.pixel_count",
+        "code": "too_many_segments",
+        "missing": None,
+        "thing": {"kind": "device", "id": "lamp"},
+    }
 
 
 @pytest.mark.parametrize(

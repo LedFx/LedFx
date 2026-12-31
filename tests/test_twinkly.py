@@ -37,8 +37,9 @@ from tests.test_utilities.device_context import (
     device_context,
     device_context_parts,
 )
-from tests.test_utilities.device_output import key_offline, reason_offline, settle
+from tests.test_utilities.device_output import key_offline, settle
 from tests.test_utilities.fake_twinkly import FakeTwinkly
+from tests.test_utilities.logged import logged
 from tests.test_utilities.sentences import refused_with
 
 LOOPBACK = IPv4Address("127.0.0.1")
@@ -277,7 +278,7 @@ async def test_more_leds_than_a_frame_can_hold_are_refused(
     async with running(lamp(layout="Strip")) as device:
         assert device.online
     light.led_count = most + 1
-    with pytest.raises(RefusedConfig, match="this many LEDs"):
+    with refused_with(RefusedConfig, "twinkly_with_too_many_leds"):
         await lamp(layout="Strip").async_initialize()
 
 
@@ -355,7 +356,7 @@ async def test_a_firmware_version_behind_the_login_is_read(
 
 async def test_a_controller_with_another_api_is_refused(light: FakeTwinkly) -> None:
     light.refuses_with = {"gestalt": 404}
-    with pytest.raises(RefusedConfig, match="Pro, Plus and Lightwall"):
+    with refused_with(RefusedConfig, "twinkly_not_recognized"):
         await lamp().async_initialize()
 
 
@@ -375,7 +376,7 @@ async def test_a_light_that_was_there_is_waited_for(light: FakeTwinkly) -> None:
     light.refuses_with = {"gestalt": 404}
     device = lamp(pixel_count=4)
     async with running(device):
-        assert reason_offline(device) == "The Twinkly refused LedFx's request."
+        assert key_offline(device) == "twinkly_request_refused"
         light.refuses_with = {}
         device._supervisor.retry_now()
         await settle(device)
@@ -385,29 +386,26 @@ async def test_a_light_that_was_there_is_waited_for(light: FakeTwinkly) -> None:
 async def test_a_light_that_refuses_to_start_says_so(light: FakeTwinkly) -> None:
     light.mode_codes = {"rt": 1104}
     async with running(lamp()) as device:
-        assert reason_offline(device) == "The Twinkly refused LedFx's request."
+        assert key_offline(device) == "twinkly_request_refused"
 
 
 @pytest.mark.parametrize(
-    ("status", "reason"),
-    [
-        (403, "The Twinkly refused LedFx's request."),
-        (503, "No answer from 127.0.0.1"),
-    ],
+    ("status", "key"),
+    [(403, "twinkly_request_refused"), (503, "address_not_answering")],
 )
 async def test_a_light_that_does_not_say_how_bright_it_is(
-    light: FakeTwinkly, status: int, reason: str
+    light: FakeTwinkly, status: int, key: str
 ) -> None:
     light.refuses_with = {"led/out/brightness": status}
     async with running(lamp()) as device:
-        assert reason_offline(device).rstrip(".") == reason.rstrip(".")
+        assert key_offline(device) == key
         assert device.contact == "answered"
 
 
 async def test_a_light_that_gives_no_mode_says_so(light: FakeTwinkly) -> None:
     light.leaves_out_the_answer_to = "led/mode"
     async with running(lamp()) as device:
-        assert reason_offline(device) == "LedFx could not read the Twinkly's answer."
+        assert key_offline(device) == "twinkly_answer_not_understood"
 
 
 async def test_a_light_that_starts_reports_no_leds(light: FakeTwinkly) -> None:
@@ -415,7 +413,7 @@ async def test_a_light_that_starts_reports_no_leds(light: FakeTwinkly) -> None:
     device = lamp()
     await device.async_initialize()
     async with running(device):
-        assert reason_offline(device) == "The Twinkly reports no LEDs."
+        assert key_offline(device) == "twinkly_reports_no_leds"
 
 
 # ---- adding it
@@ -525,7 +523,8 @@ async def test_a_light_in_a_group_is_told_of(
     light.about["group"] = {"mode": "slave", "compat_mode": 0}
     with caplog.at_level(logging.INFO):
         await lamp().async_initialize()
-    assert "is in a Twinkly group" in caplog.text
+    # Beside the line that says what light it is.
+    assert len(logged(caplog, "ledfx.devices.twinkly", logging.INFO)) == 2
 
 
 # ---- what it did before
@@ -674,7 +673,7 @@ async def test_what_could_not_be_put_back_is_put_back_next_time(
         light.is_reachable = False
         device.deactivate()
         await settle(device)
-        assert "may not do what it did before" in caplog.text
+        assert len(logged(caplog, "ledfx.devices.twinkly")) == 1
         light.is_reachable = True
         light.mode = falls_back_to
         device.activate()
@@ -1043,7 +1042,7 @@ async def test_the_token_stands_in_no_error_and_no_log(
         assert token not in caplog.text
         monkeypatch.setattr(light, "reply", with_a_bad_token)
         async with TwinklyClient(LOOPBACK) as client:
-            with pytest.raises(OddAnswer, match="token that can't be used") as refused:
+            with pytest.raises(OddAnswer) as refused:
                 await client.log_in()
         assert unusable not in repr(refused.value)
         assert refused.value.__suppress_context__

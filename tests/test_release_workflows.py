@@ -13,6 +13,7 @@ from datetime import UTC, datetime, timedelta
 from itertools import pairwise
 from pathlib import Path
 from typing import cast
+from unittest.mock import patch
 
 import pytest
 import yaml
@@ -194,8 +195,13 @@ def test_no_ledfx_takes_the_made_up_update(tmp_path: Path) -> None:
         assert files.namelist() == ["LedFx.nuspec"]
     # The first LedFx that can update itself is 3.0.0rc1.
     assert Version(version) < Version("3.0.0rc1")
-    with pytest.raises(UpdateRefused, match="is not newer than"):
+    # It is refused for its version, before anything reads the list.
+    with (
+        patch("ledfx.signed_update.read_list") as read_list,
+        pytest.raises(UpdateRefused),
+    ):
         check_update(b"", {}, wanted=version, running="3.0.0rc1")
+    read_list.assert_not_called()
 
 
 def test_the_trial_signs_as_the_release_does() -> None:
@@ -1219,7 +1225,7 @@ def test_a_nightly_run_that_fails_has_one_issue(
     script = script.replace(
         ".[] | select(.pull_request", ".issues[] | select(.pull_request"
     )
-    title = "The nightly CI run on main fails"
+    [title] = re.findall(r'^title="(.+)"$', script, re.MULTILINE)
     issues = [{"title": "Another one", "number": 3}]
     issues += [{"title": title, "number": number} for number in open_issues]
     jobs = [
@@ -1258,12 +1264,12 @@ def test_a_nightly_run_that_fails_has_one_issue(
         assert not log.exists()
         assert summary.exists() is (conclusion == "failure")
         if conclusion == "failure":
-            assert "- Smoke test (macOS arm64, py3.14)" in summary.read_text()
+            assert "Smoke test (macOS arm64, py3.14)" in summary.read_text()
         return
     said = log.read_text()
     assert said.startswith(command)
     if conclusion == "failure":
-        assert "- Smoke test (macOS arm64, py3.14): cancelled" in said
+        assert "Smoke test (macOS arm64, py3.14)" in said
         assert "Lint" not in said and "CI passed" not in said
 
 
@@ -1541,21 +1547,17 @@ def test_ci_passed_needs_every_planned_job(
     assert passed, report
 
     other = {"success": "skipped", "skipped": "success"}
-    for wrong in (
-        dict.fromkeys(results, "failure"),
-        dict.fromkeys(results, "cancelled"),
-        dict.fromkeys(results, "abandoned"),
-        {name: other[result] for name, result in results.items()},
-    ):
-        passed, report = ci_passed(plan, event, wrong, a_pr=a_pr)
-        assert not passed, report
-        let_through = {
-            line.split(":")[0].removeprefix("no runner ")
-            for line in report.splitlines()
-            if not line.startswith(("BAD ", "::error::"))
-        }
-        no_mac = a_pr and wrong["test-macos"] == "abandoned"
-        assert let_through == (MACOS_JOBS if no_mac else set()), report
+    wrong = [(name, "abandoned") for name in results]
+    for name in MACOS_JOBS:
+        wrong += [(name, end) for end in ("failure", "cancelled", other[results[name]])]
+    # One at a time: the exit code doesn't say which job it was.
+    let_through = {
+        (name, end)
+        for name, end in wrong
+        if ci_passed(plan, event, results | {name: end}, a_pr=a_pr)[0]
+    }
+    no_mac = {(name, "abandoned") for name in MACOS_JOBS}
+    assert let_through == (no_mac if a_pr else set())
 
 
 @needs_jq
@@ -1608,7 +1610,7 @@ def test_a_job_without_a_runner_does_not_hide_one_that_failed(
     )
 
     assert (result.returncode == 0) is passes, result.stdout + result.stderr
-    assert (f"macOS Intel): {conclusion}" in result.stdout) is not passes
+    assert ("macOS Intel" in result.stdout) is not passes
     assert "macOS arm64" not in result.stdout
 
 

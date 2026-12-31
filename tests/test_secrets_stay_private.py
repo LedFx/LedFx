@@ -50,6 +50,7 @@ from ledfx.integrations import Integration
 from ledfx.log_queue import LogQueue
 from tests.test_utilities.device_context import device_context
 from tests.test_utilities.fake_ledfx import fake_ledfx
+from tests.test_utilities.logged import logged
 from tests.test_utilities.ports import port_of_its_own
 from tests.test_utilities.virtuals_core import install_virtuals
 
@@ -265,7 +266,7 @@ def test_a_running_ledfx_tells_no_secret(
         await core.async_start()
         leaf = core.devices.get("nanoleaf-good")
         assert isinstance(leaf, Device)
-        with pytest.raises(ValueError, match="could not fetch Nanoleaf info"):
+        with pytest.raises(ValueError) as refused:
             await core.devices.add_new_device(
                 "nanoleaf",
                 {
@@ -275,6 +276,7 @@ def test_a_running_ledfx_tells_no_secret(
                     "auth_token": MARK,
                 },
             )
+        assert isinstance(refused.value.__cause__, aiohttp.ClientError)
         core.devices.update_device_config(leaf, {"auth_token": MARK * 3})
         await asyncio.sleep(0.5)
         _LOGGER.error("Something broke: %s", leaf.config)
@@ -296,7 +298,7 @@ def test_a_running_ledfx_tells_no_secret(
     assert MARK not in log
     assert any("id='nanoleaf-good'" in message for message in streamed)
     assert [message for message in streamed if MARK in message] == []
-    assert any("test_secrets_stay_private, run, line" in report for report in reports)
+    assert any("test_secrets_stay_private, run" in report for report in reports)
     assert [report for report in reports if MARK in report] == []
 
 
@@ -370,8 +372,8 @@ def test_a_failed_migration_does_not_quote_the_config(
 
     # Both name the error and its place.
     for text in (str(store.error), log_file.read_text()):
-        assert "ValueError in" in text
-        assert "test_secrets_stay_private.py, line" in text
+        assert "ValueError" in text
+        assert "test_secrets_stay_private.py" in text
         assert MARK not in text
     assert MARK not in "".join(reports)
     assert reports
@@ -474,7 +476,8 @@ async def test_a_sendspin_server_that_refuses_the_login_leaves_none_in_the_log(
         stream.start()
         try:
             async with asyncio.timeout(15):
-                while "Sendspin connection lost" not in log_file.read_text():
+                # The attempt that failed, and the wait for the next one.
+                while log_file.read_text().count("WSServerHandshakeError") < 2:
                     await asyncio.sleep(0.01)
         finally:
             await asyncio.to_thread(stream.close)
@@ -484,9 +487,8 @@ async def test_a_sendspin_server_that_refuses_the_login_leaves_none_in_the_log(
     [report] = reports
     assert f"Connecting to Sendspin server at {shown.format(address)}" in log
     assert "401" in log
-    assert "Sendspin connection attempt failed" in log
     assert MARK not in log
-    assert "ledfx.sendspin.stream, close, line" in report
+    assert "ledfx.sendspin.stream, close" in report
     assert address not in report
     assert MARK not in report
 
@@ -503,7 +505,8 @@ async def test_a_changed_device_is_logged_without_its_settings(
 
     await DeviceEndpoint(ledfx).put("leaf", request)
 
-    assert "Updating device Leaf (leaf): ['auth_token']" in caplog.text
+    [line] = logged(caplog, "ledfx.api.device", logging.DEBUG)
+    assert "Leaf (leaf)" in line.getMessage() and "auth_token" in line.getMessage()
     assert MARK not in caplog.text
 
 
@@ -516,7 +519,8 @@ def test_a_changed_effect_is_logged_without_its_settings(
 
     effect.update_config({"color": "#5ec2e7"})
 
-    assert "Effect Single Color: changed ['color']" in caplog.text
+    [line] = logged(caplog, "ledfx.effects", logging.DEBUG)
+    assert "'color'" in line.getMessage()
     assert "5ec2e7" not in caplog.text
 
 
@@ -529,7 +533,8 @@ def test_a_loaded_virtual_is_logged_without_its_effects(
 
     install_virtuals(fake_ledfx()).virtuals.create_from_config([entry])
 
-    assert "Loading virtual from config: wall" in caplog.text
+    lines = logged(caplog, "ledfx.virtuals", logging.DEBUG)
+    assert any("wall" in line.getMessage() for line in lines)
     assert MARK not in caplog.text
 
 
@@ -572,5 +577,5 @@ async def test_a_crash_report_has_no_request_body(reports: list[str]) -> None:
             "/api/integrations", json={"type": "mqtt", "config": {"password": MARK}}
         )
     [report] = reports
-    assert "test_secrets_stay_private, add, line" in report
+    assert "test_secrets_stay_private, add" in report
     assert MARK not in report

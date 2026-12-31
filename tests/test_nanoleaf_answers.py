@@ -7,14 +7,20 @@ import traceback
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 
+import aiohttp
 import numpy as np
 import pytest
 
+from ledfx.devices import NotPaired, OddReply
 from ledfx.devices.nanoleaf import NanoleafDevice
+from ledfx.errors import RefusedConfig
 from tests.test_utilities.device_context import device_context
-from tests.test_utilities.device_output import reason_offline, settle
+from tests.test_utilities.device_output import settle
+from tests.test_utilities.logged import logged
+from tests.test_utilities.sentences import key_of
 
 TOKEN = "s3cret-value"
+OUTPUT_LOGGER = "ledfx.devices.output_supervisor"
 BROKEN_HTTP = b"this is not HTTP\r\n\r\n"
 CUT_OFF = b'HTTP/1.1 200 OK\r\nContent-Length: 100\r\n\r\n{"auth_token": "s3cret-value'
 
@@ -73,13 +79,13 @@ async def error_of_setup(answer: bytes, auth_token: str = TOKEN) -> ValueError:
     return raised.value
 
 
-@pytest.mark.parametrize(("auth_token", "what"), [(TOKEN, "info"), ("", "auth token")])
+@pytest.mark.parametrize("auth_token", [TOKEN, ""], ids=["info", "new token"])
 @pytest.mark.parametrize("answer", [BROKEN_HTTP, CUT_OFF], ids=["not HTTP", "cut off"])
 async def test_a_broken_answer_at_setup_does_not_show_the_token(
-    auth_token: str, what: str, answer: bytes
+    auth_token: str, answer: bytes
 ) -> None:
     error = await error_of_setup(answer, auth_token)
-    assert f"could not fetch Nanoleaf {what}" in str(error)
+    assert isinstance(error.__cause__, aiohttp.ClientError)
     assert TOKEN not in "".join(traceback.format_exception(error))
 
 
@@ -97,40 +103,37 @@ async def test_a_broken_answer_while_streaming_does_not_show_the_token(
         if sync_mode == "TCP":
             device.flush(np.array([[1, 2, 3]]))
         async with asyncio.timeout(2):
-            while "panels" not in caplog.text or device.online:
+            while not logged(caplog, OUTPUT_LOGGER) or device.online:
                 await asyncio.sleep(0.01)
         await device.async_shutdown()
-    assert "Nanoleaf" in caplog.text or "WriteTCP" in caplog.text
     assert TOKEN not in caplog.text
 
 
 @pytest.mark.parametrize("status", ["401 Unauthorized", "403 Forbidden"])
 @pytest.mark.parametrize("body", ["", '{"refused": "s3cret-value"}'])
-async def test_a_refused_token_says_how_to_get_a_new_one(
-    status: str, body: str
-) -> None:
+async def test_a_refused_token_is_a_refused_setting(status: str, body: str) -> None:
     error = await error_of_setup(http(status, body))
-    assert "does not accept this auth_token" in str(error)
-    assert "power button" in str(error)
+    assert isinstance(error, RefusedConfig)
+    assert error.setting == "auth_token"
+    assert key_of(error.told) == "nanoleaf_token_not_accepted"
     assert TOKEN not in "".join(traceback.format_exception(error))
 
 
 @pytest.mark.parametrize(
-    ("status", "reason"),
+    ("status", "key"),
     [
-        ("401 Unauthorized", "The Nanoleaf no longer accepts LedFx."),
-        ("403 Forbidden", "The Nanoleaf no longer accepts LedFx."),
-        ("500 Internal Server Error", "The Nanoleaf refused what LedFx sent."),
+        ("401 Unauthorized", "nanoleaf_login_not_accepted"),
+        ("403 Forbidden", "nanoleaf_login_not_accepted"),
+        ("500 Internal Server Error", "nanoleaf_refused_frame"),
     ],
 )
-async def test_a_panel_that_refuses_to_stream_says_why(
-    status: str, reason: str
-) -> None:
+async def test_a_panel_that_refuses_to_stream_says_why(status: str, key: str) -> None:
     async with panel_that_answers(http(status, TOKEN)) as port:
         device = panels(port)
         device.activate()
         await settle(device)
-        assert reason_offline(device) == reason
+        assert device.trouble is not None
+        assert key_of(device.trouble.told) == key
         await device.async_shutdown()
 
 
@@ -139,15 +142,19 @@ async def test_a_panel_whose_layout_was_never_read_says_so() -> None:
         device = panels(port, pixel_layout=[])
         device.activate()
         await settle(device)
-        assert (
-            reason_offline(device)
-            == "LedFx has not read the layout of the Nanoleaf's panels yet."
-        )
+        assert device.trouble is not None
+        assert key_of(device.trouble.told) == "nanoleaf_layout_not_read"
         await device.async_shutdown()
 
 
-@pytest.mark.parametrize("auth_token", [TOKEN, ""], ids=["info", "new token"])
-async def test_a_redirect_at_setup_is_not_followed(auth_token: str) -> None:
+@pytest.mark.parametrize(
+    ("auth_token", "refusal"),
+    [(TOKEN, OddReply), ("", NotPaired)],
+    ids=["info", "new token"],
+)
+async def test_a_redirect_at_setup_is_not_followed(
+    auth_token: str, refusal: type[OddReply | NotPaired]
+) -> None:
     """Not to another host, nor to an address whose error would quote it."""
     redirect = (
         "HTTP/1.1 307 Temporary Redirect\r\nContent-Length: 0\r\n"
@@ -155,7 +162,7 @@ async def test_a_redirect_at_setup_is_not_followed(auth_token: str) -> None:
     )
     async with panel_that_answers(redirect.encode()) as port:
         device = panels(port, auth_token)
-        with pytest.raises(Exception, match="No token|not like a Nanoleaf") as raised:
+        with pytest.raises(refusal) as raised:
             await device.async_initialize()
         await device.async_shutdown()
     assert TOKEN not in "".join(traceback.format_exception(raised.value))
@@ -163,10 +170,9 @@ async def test_a_redirect_at_setup_is_not_followed(auth_token: str) -> None:
 
 @pytest.mark.parametrize("auth_token", [TOKEN, ""], ids=["info", "new token"])
 @pytest.mark.parametrize("body", ["<html>Router</html>", '{"hello": "s3cret-value"}'])
-async def test_something_that_is_no_nanoleaf_says_to_check_the_address(
+async def test_something_that_is_no_nanoleaf_is_an_odd_reply(
     auth_token: str, body: str
 ) -> None:
     error = await error_of_setup(http("200 OK", body), auth_token)
-    assert "not like a Nanoleaf" in str(error)
-    assert "Check its IP address and port" in str(error)
+    assert isinstance(error, OddReply)
     assert TOKEN not in "".join(traceback.format_exception(error))

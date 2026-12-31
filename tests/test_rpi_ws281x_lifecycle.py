@@ -19,7 +19,6 @@ from tests.test_utilities.device_context import device_context
 from tests.test_utilities.device_output import (
     flush_and_wait,
     key_offline,
-    reason_offline,
     settle,
     use_fast_retries,
 )
@@ -194,8 +193,7 @@ async def test_a_library_without_a_way_to_its_memory_is_logged_once(
         await settle(device)
         assert STRIPS.events.count("begin pin 13") == 1
         await device.async_shutdown()
-    [warning] = caplog.messages
-    assert "without holding up the rest of LedFx" in warning
+    assert len(caplog.messages) == 1
 
 
 async def test_without_the_ws281x_module_the_strip_is_offline() -> None:
@@ -203,9 +201,7 @@ async def test_without_the_ws281x_module_the_strip_is_offline() -> None:
         device = strip_device()
         device.activate()
         await settle(device)
-        assert reason_offline(device) == (
-            "This device works only when LedFx runs on a Raspberry Pi. The library for its LED strips did not load here."
-        )
+        assert key_offline(device) == "led_strip_not_supported"
         await device.async_shutdown()
 
 
@@ -227,9 +223,7 @@ async def test_a_strip_that_will_not_begin_waits_for_a_config_change(
         # Past the supervisor's retry delays: not begun again.
         await asyncio.sleep(0.3)
         assert STRIPS.events.count("begin pin 18") == 1
-        assert reason_offline(device) == (
-            "The LED strip could not be started. LedFx needs to run as root, on a pin that nothing else uses."
-        )
+        assert key_offline(device) == "led_strip_not_started"
         await device.async_shutdown()
     # Unsupported, not a bug: no traceback.
     assert all(record.exc_info is None for record in caplog.records)

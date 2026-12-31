@@ -20,6 +20,7 @@ from tests.test_utilities.device_core import real_devices
 from tests.test_utilities.fake_ledfx import fake_ledfx
 from tests.test_utilities.fake_lifx import a_mirror_on_the_network
 from tests.test_utilities.fake_wled import fake_wled
+from tests.test_utilities.logged import logged
 from tests.test_utilities.virtuals_core import (
     add_virtual,
     entry_ids,
@@ -250,7 +251,7 @@ async def test_a_wled_that_does_not_answer_is_added_without_its_segments(
     )
     with patch("ledfx.devices.wled.WLED", return_value=wled):
         assert await device.find_sub_virtuals() == []
-    assert "segments were not imported" in caplog.text
+    assert len(logged(caplog, "ledfx.devices.wled")) == 1
 
 
 @pytest.mark.parametrize(
@@ -276,7 +277,7 @@ async def test_a_wled_with_a_broken_segment_list_is_added_without_any(
     wled.get_segments = AsyncMock(return_value=segments)
     with patch("ledfx.devices.wled.WLED", return_value=wled):
         assert await device.find_sub_virtuals() == []
-    assert "LedFx could not read them" in caplog.text
+    assert len(logged(caplog, "ledfx.devices.wled")) == 1
 
 
 async def test_a_wled_segment_without_height_has_one_row() -> None:

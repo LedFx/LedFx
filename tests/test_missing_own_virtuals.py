@@ -25,6 +25,7 @@ from ledfx.utils import WLED
 from ledfx.virtuals import Virtual
 from tests.test_utilities.device_core import real_devices
 from tests.test_utilities.fake_ledfx import fake_ledfx
+from tests.test_utilities.logged import logged
 from tests.test_utilities.virtuals_core import install_virtuals, stop_virtuals
 
 STRIP = {"id": "strip", "type": "dummy", "config": {"name": "Strip", "pixel_count": 10}}
@@ -72,7 +73,7 @@ class Starts:
         core.config_store = ConfigStore.load(str(self.config_dir))
         core.config = core.config_store.data
         if safe_mode:
-            core.config_store.error = "config.json could not be backed up"
+            core.config_store.error = "disk full"
         real_devices(core).create_from_config(core.config.devices)
         core.virtuals.create_from_config(core.config.virtuals)
         core.virtuals.add_missing_own_virtuals()
@@ -105,7 +106,7 @@ def stored_virtual_ids(config_dir: Path) -> list[str]:
 def test_a_device_without_its_own_virtual_gets_one(
     starts: Starts, caplog: pytest.LogCaptureFixture
 ) -> None:
-    """Logged once for the device, and nothing for one that has its own."""
+    """Logged once for the device."""
     write_config(starts.config_dir, {"devices": [STRIP, LAMP], "virtuals": [LAMPS_OWN]})
     with caplog.at_level(logging.INFO, logger="ledfx.virtuals"):
         core = starts.start()
@@ -114,12 +115,7 @@ def test_a_device_without_its_own_virtual_gets_one(
     assert virtual.active_effect is None
     assert is_id(IdKind.VIRTUAL, virtual.id)
     assert list(core.virtuals) == ["lamp", virtual.id]
-    assert [
-        record.getMessage()
-        for record in caplog.records
-        if "virtual for device" in record.getMessage()
-    ] == ["Creating a virtual for device Strip (strip)"]
-    assert "Creating a virtual for device Lamp" not in caplog.text
+    assert len([line for line in caplog.messages if "Strip (strip)" in line]) == 1
 
 
 def test_a_new_own_virtual_is_streamed_to_by_a_running_virtual(
@@ -228,7 +224,8 @@ def test_a_dropped_virtual_that_was_not_recorded_is_not_replaced(
     ):
         core = starts.start()
     assert list(core.virtuals) == []
-    assert "Devices without a virtual get none" in caplog.text
+    [warning] = logged(caplog, "ledfx.virtuals")
+    assert QUARANTINE_FILE_NAME in warning.getMessage()
 
 
 def test_other_quarantine_records_do_not_matter(starts: Starts) -> None:

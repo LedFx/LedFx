@@ -27,8 +27,9 @@ from ledfx.devices.lifx import (
     read_led_order,
 )
 from tests.test_utilities.device_context import device_context
-from tests.test_utilities.device_output import reason_offline, settle
+from tests.test_utilities.device_output import settle
 from tests.test_utilities.fake_lifx import MIRROR_LAYOUT, MIRROR_PRODUCT_ID
+from tests.test_utilities.sentences import key_of
 
 SERIAL = "d073d9000009"
 # Which way gravity pulls on each tile: upright, turned right, upside down and
@@ -217,20 +218,19 @@ async def test_tiles_of_different_sizes_are_refused(side: str) -> None:
     light = turned_tiles()
     light.state.tile_devices[0][side] = 5
     async with on_the_network(light) as port, streaming_to(port) as device:
-        assert (
-            reason_offline(device)
-            == "LedFx can't drive LIFX tiles of different sizes together."
-        )
+        assert device.trouble is not None
+        assert key_of(device.trouble.told) == "lifx_tiles_of_different_size"
 
 
 async def test_lost_tiles_are_no_bug(
     monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:
-    lost = AsyncMock(side_effect=NoTilesYet("the matrix reported no tiles"))
+    lost = AsyncMock(side_effect=NoTilesYet("all gone"))
     monkeypatch.setattr(lifx, "read_led_order", lost)
     async with on_the_network(turned_tiles()) as port, streaming_to(port) as device:
-        assert reason_offline(device) == "The LIFX device has not found its tiles yet."
-    assert "could not read its layout: the matrix reported no tiles" in caplog.text
+        assert device.trouble is not None
+        assert key_of(device.trouble.told) == "lifx_tiles_not_found"
+    assert "all gone" in caplog.text
     assert "Traceback" not in caplog.text
 
 

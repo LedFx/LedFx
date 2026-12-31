@@ -27,6 +27,7 @@ from ledfx.playlists import PlaylistManager
 from ledfx.silence_scene import SilenceSceneController
 from tests.test_missing_own_virtuals import write_config
 from tests.test_utilities.mqtt_message import mqtt_message
+from tests.test_utilities.sentences import refused_with
 from tests.test_utilities.virtuals_core import cfg
 from tests.v1_golden.harness import build_app, replay
 
@@ -182,7 +183,7 @@ async def api(core: LedFxCore) -> None:
 
 
 async def api_temporary_effect(core: LedFxCore) -> None:
-    with pytest.raises(Conflict, match="stopping"):
+    with refused_with(Conflict, "ledfx_is_stopping"):
         core.virtuals.set_effect(STRIP, "rainbow", cfg({}), fallback=30)
 
 

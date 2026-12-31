@@ -1,6 +1,5 @@
 """AudioService (ledfx/audio_service.py): the audio source's public face."""
 
-import re
 import threading
 from collections.abc import Iterator
 from typing import cast
@@ -23,7 +22,8 @@ from ledfx.effects.math import ExpFilter
 from ledfx.errors import Invalid, SafeMode
 from tests.test_utilities.audio_core import an_effect_callback
 from tests.test_utilities.fake_ledfx import fake_ledfx, give_audio_source
-from tests.test_utilities.v1_requests import call_v1, v1_reason
+from tests.test_utilities.sentences import refused_with
+from tests.test_utilities.v1_requests import call_v1
 
 
 class _BeatTracker:
@@ -177,7 +177,7 @@ def test_the_audio_reports_each_volume_to_the_attached_silence_observer(
 # ---- select_device: the one way to choose the audio input device ----
 
 INPUT_DEVICES = {0: "ALSA: mic", 1: "ALSA: loopback", 2: "WEB AUDIO: phone"}
-SAFE_MODE_ERROR = "config.json is not valid JSON"
+SAFE_MODE_ERROR = "the settings have a cold"
 
 
 @pytest.fixture
@@ -250,7 +250,7 @@ def test_select_device_refuses_an_index_that_is_not_an_input_device(
     give_audio_source(core, source)
     before = core.config.audio
 
-    with pytest.raises(Invalid, match=re.escape(f"Invalid device index [{index}]")):
+    with refused_with(Invalid, "audio_input_index_unknown"):
         core.audio_service.select_device(index)
 
     assert core.config.audio is before
@@ -285,9 +285,7 @@ async def test_the_devices_endpoint_refuses_a_device_change_in_safe_mode() -> No
 
     _, response = await call_v1(AudioDevicesEndpoint(ledfx), "PUT", {"audio_device": 2})
 
-    assert v1_reason(response) == (
-        f"Config changes are disabled in safe mode: {SAFE_MODE_ERROR}"
-    )
+    assert response["status"] == "failed"
     assert ledfx.config.audio.audio_device == 1
     source.update_config_in_turn.assert_not_called()
 
