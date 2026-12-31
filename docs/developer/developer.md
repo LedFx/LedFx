@@ -229,7 +229,7 @@ release it takes one commit of its `main`.
 
 The repository has settings for it in `.vscode/`: LedFx to run and debug in several ways, also with a
 throwaway config (**LedFx (Temp Config)**), the tests, and the task
-[Build and Open Docs](../README.md#build-them).
+[Build and Open Docs](docs.md#build-them).
 
 ### Teleplot
 

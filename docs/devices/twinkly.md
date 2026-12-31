@@ -48,7 +48,7 @@ order of the cable.
 - **Speed.** LedFx never sends more frames a second than the light says it can show. The device's
   page tells you when that's fewer than you chose.
 - **Groups.** Each light in a group is a separate device in LedFx. Add them all, and
-  [combine them into one light](../howto/virtuals.md).
+  [combine them into one light](../guide/combine_devices.md).
 - **A light that you mapped again** in the app is read again the next time LedFx
   starts using it.
 

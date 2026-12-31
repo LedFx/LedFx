@@ -104,4 +104,4 @@ press **Set this up** under **Sound for WLED**.
 
 Effects such as **Image**, **GIF Player** and **Keybeat2d** show a picture. Press the
 picture to choose another, or press **Add your own…**. See
-[Pictures](../settings/asset_workflow.md).
+[Pictures and GIFs](../settings/pictures.md).

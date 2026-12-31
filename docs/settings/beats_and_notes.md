@@ -1,4 +1,4 @@
-# How LedFx finds notes and beats
+# Beat and note settings
 
 These settings are on the **Audio** page, under **Advanced**. Most people never need them. If
 something looks wrong, change one, and watch your lights with music you know.

@@ -41,7 +41,7 @@ also has to get through over the [Wi-Fi](../troubleshoot/network.md#general-netw
 ## If you have more
 
 - Spread the LEDs over more pins, or over more controllers. LedFx can run
-  [one effect across all of them](virtuals.md).
+  [one effect across all of them](../guide/combine_devices.md).
 - In the device's settings, under **Advanced**, lower **Frames per second** to the highest rate that
   the light can show: 40 for 500 RGBW LEDs or 600 RGB LEDs on a pin, 30 for 1000 RGB LEDs.
   Frames it can't show only make extra work for LedFx, the network and the controller.

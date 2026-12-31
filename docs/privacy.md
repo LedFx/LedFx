@@ -19,7 +19,7 @@ As with every request on the internet, the other side sees your IP address.
 
 **Spotify:** LedFx talks to Soloist, Spotify's own speaker program, on the same computer. It contacts Spotify's own servers only to fetch a picture hosted there: one whose address you entered, or a cover that Music Assistant or a Sendspin server points to. What Soloist sends is up to Spotify: see [its privacy policy](https://www.spotify.com/legal/privacy-policy/).
 
-**What stays on your computer:** the [moments in songs](guide/spotify.md) that you chose, with the title and the artist of each song. LedFx doesn't send them anywhere.
+**What stays on your computer:** the [moments in songs](guide/song_moments.md) that you chose, with the title and the artist of each song. LedFx doesn't send them anywhere.
 
 **The support package**, a file for a [report about a problem](howto/report.md), also stays on your computer until you post it. LedFx creates it when you ask, from its settings and from `ledfx.log.json`, where it records what it does. It leaves out passwords, names and addresses, and doesn't send the file anywhere. Anyone can read what you post on GitHub, so look through it first: short numbers aren't removed, and neither are words that LedFx also uses itself, such as `red`.
 
