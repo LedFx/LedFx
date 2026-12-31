@@ -16,6 +16,7 @@ PERMITTED_KEYS = {
         "tempo_bpm",
         "beat_oscillator_source",
         "beat_advance_ms",
+        "beat_hold_s",
     ),
     "silence_scene": ("enabled", "scene_id", "timeout_seconds", "let_go"),
     "melbanks": (

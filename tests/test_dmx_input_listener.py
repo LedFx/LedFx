@@ -110,6 +110,31 @@ async def test_it_waits_while_ledfx_searches_from_the_port(core: MagicMock) -> N
     assert integration.trouble is None
 
 
+async def test_a_search_that_starts_while_it_opens_does_not_keep_it_out(
+    core: MagicMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """As at LedFx's start, when both begin."""
+    integration = running(core)
+    look_up = core.loop.getaddrinfo
+    searches: list[asyncio.Task[None]] = []
+
+    async def search() -> None:
+        lease = SharedUdpSocket.acquire(integration.config.port)
+        async with lease.turn:
+            await asyncio.sleep(0.05)
+        lease.release()
+
+    async def look_up_meanwhile(*args: object, **kwargs: object) -> object:
+        searches.append(asyncio.create_task(search()))
+        await asyncio.sleep(0.01)
+        return await look_up(*args, **kwargs)
+
+    monkeypatch.setattr(core.loop, "getaddrinfo", look_up_meanwhile)
+    await core.integrations.activate_integrations()
+    assert await settled(integration) == Status.CONNECTED
+    await asyncio.gather(*searches)
+
+
 async def test_a_search_says_that_the_port_closed_meanwhile(core: MagicMock) -> None:
     """Else each node that didn't answer would count as gone."""
     integration = running(core)

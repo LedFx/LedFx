@@ -64,6 +64,7 @@ V2_ONLY_SETTINGS = (
     "IgnoredFind",
     "hardware_id",
     "let_go",
+    "beat_hold_s",
     "effect_definitions",
     "EffectDefinition",
     # v1 knows a Blender by the lights that it mixes.
@@ -80,6 +81,15 @@ V2_ONLY_SETTINGS = (
     # v1 knows a Sendspin or Snapcast server by its id.
     "server_name",
 )
+
+
+def without_v2_settings(section: Mapping[str, object]) -> dict[str, object]:
+    """What v1 shows of the settings in a section."""
+    return {
+        name: value for name, value in section.items() if name not in V2_ONLY_SETTINGS
+    }
+
+
 # v2 has if and then in place of X_REQUIRED_WHEN (_with_conditions).
 _NOT_IN_V2 = (*BACKEND_ONLY_KEYS, X_REQUIRED_WHEN)
 

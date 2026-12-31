@@ -17,6 +17,7 @@ from ledfx.integrations.spotify import Spotify
 from ledfx.scenes import SceneManager
 from tests.test_utilities.fake_ledfx import fake_ledfx
 from tests.test_utilities.song_moments import stored_triggers
+from tests.test_utilities.v1_requests import call_v1, v1_reason
 
 
 def _request(method: str, body: object) -> MagicMock:
@@ -210,6 +211,25 @@ async def test_v1s_event_of_a_change_leaves_let_go_out() -> None:
 
     (event,) = [call.args[0] for call in ledfx.events.fire_event.call_args_list]
     assert event.config == {"silence_scene": {"enabled": True}}
+
+
+async def test_v1_neither_shows_nor_takes_beat_hold_s() -> None:
+    endpoint, ledfx = _endpoint({"audio": {"beat_hold_s": 4}})
+    ledfx.audio_service.apply_audio_config = MagicMock()
+
+    shown = (await _full_export(endpoint))["audio"]
+    for name in ("beat_hold_s", "no_such_setting"):
+        status, answer = await call_v1(endpoint, "PUT", {"audio": {name: 3}})
+        assert (status, answer["status"]) == (200, "failed")
+        assert name in v1_reason(answer)
+
+    assert isinstance(shown, dict) and "beat_advance_ms" in shown
+    assert "beat_hold_s" not in shown
+    assert ledfx.config.audio.beat_hold_s == 4
+
+    ledfx.settings.update({"audio": {"beat_hold_s": 3, "min_volume": 0.3}})
+    (event,) = [call.args[0] for call in ledfx.events.fire_event.call_args_list]
+    assert event.config == {"audio": {"min_volume": 0.3}}
 
 
 async def _full_export(endpoint: ConfigEndpoint) -> dict[str, object]:

@@ -129,6 +129,7 @@ def test_defaults_leave_aubio_alone() -> None:
     assert config.tempo_bpm == 120
     assert config.beat_oscillator_source == "beats"
     assert config.beat_advance_ms == 0
+    assert config.beat_hold_s == 2
     assert tempo_prior_bpm(config) is None
 
 
@@ -160,6 +161,8 @@ def test_tempo_bpm_is_ignored_unless_custom() -> None:
         {"beat_oscillator_source": True},
         {"beat_advance_ms": -1},
         {"beat_advance_ms": 201},
+        {"beat_hold_s": 0.4},
+        {"beat_hold_s": 10.1},
     ],
 )
 def test_bad_values_are_rejected(changes: dict[str, object]) -> None:
@@ -173,6 +176,7 @@ def test_the_new_settings_are_settable_through_the_api() -> None:
         "tempo_bpm",
         "beat_oscillator_source",
         "beat_advance_ms",
+        "beat_hold_s",
     ):
         assert key in PERMITTED_KEYS["audio"]
 
@@ -534,7 +538,7 @@ def test_real_tracker_takes_the_advance(advance_ms: int) -> None:
 
 def test_real_tracker_keeps_aubios_fast_response() -> None:
     """LedFx leaves fast_response to aubio, whichever way its default goes."""
-    stock = aubio.tempo("default", *FFT_PARAMS)
+    stock = aubio.tempo("specflux", *FFT_PARAMS)
 
     variants: list[dict[str, object]] = [
         {},

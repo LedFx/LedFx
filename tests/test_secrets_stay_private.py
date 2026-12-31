@@ -253,6 +253,7 @@ def test_a_running_ledfx_tells_no_secret(
                 "schema_version": CURRENT_SCHEMA_VERSION,
                 "crash_reports": True,
                 "check_for_updates": False,
+                "find_devices": False,
                 "devices": entries(Device, panel_port),
                 "integrations": entries(Integration, panel_port),
             }

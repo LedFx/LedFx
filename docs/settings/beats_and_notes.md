@@ -1,4 +1,4 @@
-# How LedFx finds notes and beats
+# Beat and note settings
 
 These settings are on the **Audio** page, under **Advanced**. Most people never need them. If
 something looks wrong, change one, and watch your lights with music you know.
@@ -16,7 +16,8 @@ Effects such as **Bar**, **BPM Strobe** and **Keybeat2d** follow the beat.
 You can change it at any time. LedFx then takes a few seconds to find the beat again. Updating to
 3.0.0 switches everyone from the older way to **beatnn** once. If you switch back afterwards, LedFx keeps your choice.
 
-These settings don't change how LedFx finds the parts of a song, such as the drop that **Drop Pulse** waits for.
+Apart from **Keep the beat during silence**, these settings don't change how LedFx finds the parts of a song,
+such as the drop that **Drop Pulse** waits for.
 
 **Tempo range** helps if the lights flash twice as fast as the beat, or half as fast. LedFx expects about
 120 beats a minute, so drum and bass, at 174, can look like 87, and slow hip-hop, at 85, like 170.
@@ -40,6 +41,11 @@ and lower it if they come too soon. It only shifts what follows the beat. If all
 - **Each beat** counts from the last beat it found.
 - **The beat phase** stays closer to the music between beats. After many drum hits close together, it can be
   half a beat off for a few beats.
+
+**Keep the beat during silence** is how long beat effects keep going after the sound stops. It's 2 seconds unless
+you change it, so a short break in a song doesn't stop them. Raise it for music with longer breaks, up to 10 seconds.
+Lower it if the lights go on for too long when the music is over. At half a second, the lowest, LedFx may not find
+the beat in slow music with nothing but a drum.
 
 ## New sounds
 

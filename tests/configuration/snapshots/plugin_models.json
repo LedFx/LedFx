@@ -11683,6 +11683,12 @@
      ]
     }
    },
+   "sync": {
+    "default": false,
+    "description": "Send ArtSync after each picture",
+    "title": "Sync",
+    "type": "boolean"
+   },
    "port": {
     "default": 6454,
     "description": "port",

@@ -13,7 +13,7 @@ play:
 - **As one long strip**: the effect continues from one device to the next.
 - **The same on each**: every device shows the whole effect.
 - **As one picture**: for strips side by side, or panels that form one matrix. Next, you
-  show LedFx [where the LEDs are](mapping.md).
+  show LedFx [where the LEDs are](place_your_leds.md).
 
 Two lights that use the same LEDs can't both be on at once. If you switch one on, the other
 goes off. A device shows either its own light, or lights made of its parts.

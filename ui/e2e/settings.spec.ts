@@ -56,7 +56,9 @@ test('LedFx can leave the lights to another program', async ({ page, request }) 
 });
 
 test('change a setting that takes effect after a restart', async ({ page, request }) => {
+	const connects = page.waitForEvent('websocket');
 	await page.goto('/#/settings');
+	const connection = await connects;
 	const form = page.getByRole('form', { name: 'LedFx settings' });
 	await form.getByRole('button', { name: 'Advanced' }).click();
 	const setting = form.getByRole('switch', { name: 'One transition for all lights' });
@@ -66,9 +68,13 @@ test('change a setting that takes effect after a restart', async ({ page, reques
 	await form.getByRole('button', { name: 'Save' }).click();
 	await expect(waits).toBeVisible();
 	await page.getByRole('button', { name: 'Restart…' }).click();
+	// Not with waitForEvent: WebKit says that the socket failed before it closes, and that would throw.
+	const isGone = new Promise((done) => connection.once('close', done));
 	await page.getByRole('dialog').getByRole('button', { name: 'Restart' }).click();
-	await expect(page.getByText('Connection to LedFx lost')).toBeVisible();
-	await expect(page.getByText('Connection to LedFx lost')).toBeHidden({ timeout: 20_000 });
+	await isGone;
+	// The page reads everything again once LedFx is back, which can be before it says that LedFx was away.
+	await page.waitForResponse('**/api/v2/config');
+	expect((await read(request, '/api/v2/system')).restart_required).toBe(false);
 	await expect(waits).toBeHidden();
 	await expect(setting).not.toBeChecked();
 	expect((await read(request, '/api/v2/config')).global_transitions).toBe(false);

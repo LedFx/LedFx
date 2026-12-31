@@ -15,10 +15,14 @@ from concurrent.futures import Executor
 from ipaddress import IPv4Address
 from typing import TYPE_CHECKING, Protocol, TypeVar, TypeVarTuple
 
+from ledfx_senders.artnet import ArtNetLayout
+from ledfx_senders.e131 import ChannelLayout
+
 from ledfx.configuration.hubs import own_settings
 from ledfx.configuration.models import DeviceEntry, LedFxConfig
 from ledfx.configuration.plugin import PluginConfig
 from ledfx.devices.addresses import Host, look_up
+from ledfx.devices.shared_universes import SharedUniverses
 from ledfx.events import Events
 from ledfx.loop_thread import wait_despite_cancel
 
@@ -155,6 +159,8 @@ class DeviceContext:
         self._virtuals = virtuals
         self._entries = entries
         self._lights = lights
+        self._artnet_senders = SharedUniverses[ArtNetLayout](loop, self.run_blocking)
+        self._sacn_senders = SharedUniverses[ChannelLayout](loop, self.run_blocking)
 
     @property
     def events(self) -> Events:
@@ -176,6 +182,16 @@ class DeviceContext:
     def lights(self) -> KnownLights:
         """Which light is which, for a device that finds another one."""
         return self._lights
+
+    @property
+    def artnet_senders(self) -> SharedUniverses[ArtNetLayout]:
+        """The senders that Art-Net devices share. Loop only."""
+        return self._artnet_senders
+
+    @property
+    def sacn_senders(self) -> SharedUniverses[ChannelLayout]:
+        """The senders that sACN devices share. Loop only."""
+        return self._sacn_senders
 
     @property
     def virtuals(self) -> DeviceVirtuals:

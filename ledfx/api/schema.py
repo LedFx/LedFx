@@ -190,7 +190,11 @@ class SchemaEndpoint(RestEndpoint):
                 response["audio"] = {
                     "schema": {
                         **merged_schema,
-                        "permitted_keys": PERMITTED_KEYS["audio"],
+                        "permitted_keys": [
+                            key
+                            for key in PERMITTED_KEYS["audio"]
+                            if key not in V2_ONLY_SETTINGS
+                        ],
                     }
                 }
             elif schema == "melbanks":

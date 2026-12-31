@@ -79,5 +79,6 @@ GOVEE_FINDER = Finder(
     is_in_use=lambda ledfx, seen: has_device(ledfx, TYPE_ID, seen),
     search=_search,
     is_followed=True,
+    lets_devices_connect_first=True,  # they answer to REPLY_PORT too
     has_to_be_on="Turn on LAN Control for the light in the Govee app",
 )

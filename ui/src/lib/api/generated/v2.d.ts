@@ -3744,6 +3744,12 @@ export interface components {
              */
             beat_advance_ms?: number;
             /**
+             * Keep the beat during silence (seconds)
+             * @description How long beat effects keep going after the sound stops. Raise it if they stop during a break in a song. Lower it if they go on for too long when the music is over.
+             * @default 2
+             */
+            beat_hold_s?: number;
+            /**
              * Beat effects follow
              * @description How LedFx tells the time between beats.
              * @default beats
@@ -3842,6 +3848,12 @@ export interface components {
              */
             beat_advance_ms?: number;
             /**
+             * Keep the beat during silence (seconds)
+             * @description How long beat effects keep going after the sound stops. Raise it if they stop during a break in a song. Lower it if they go on for too long when the music is over.
+             * @default 2
+             */
+            beat_hold_s?: number;
+            /**
              * Beat effects follow
              * @description How LedFx tells the time between beats.
              * @default beats
@@ -3921,6 +3933,11 @@ export interface components {
              * @description Makes up for the delay in LedFx and your lights. Raise it if beat effects light up late. 0 turns it off.
              */
             beat_advance_ms?: number;
+            /**
+             * Keep the beat during silence (seconds)
+             * @description How long beat effects keep going after the sound stops. Raise it if they stop during a break in a song. Lower it if they go on for too long when the music is over.
+             */
+            beat_hold_s?: number;
             /**
              * Beat effects follow
              * @description How LedFx tells the time between beats.
@@ -5100,6 +5117,12 @@ export interface components {
              */
             rgb_order?: "RGB" | "RBG" | "GRB" | "GBR" | "BRG" | "BGR";
             /**
+             * Show all universes at once
+             * @description For a picture that spans several universes, if one part of it changes before the rest. LedFx then tells the device when a picture is complete. The device has to support this, which is called ArtSync. It applies to every device that shares a universe with this one.
+             * @default false
+             */
+            sync?: boolean;
+            /**
              * Universe
              * @description DMX sends its data in blocks called universes, each with room for 170 RGB LEDs. Enter the first one that your device is set to.
              * @default 0
@@ -5222,7 +5245,7 @@ export interface components {
             center_offset?: number;
             /**
              * Channels to skip
-             * @description How many channels of the first universe come before the LEDs. LedFx sends 0 on them. If the device starts at channel 129, enter 128. For most, it's 0.
+             * @description How many channels of the first universe come before the device. LedFx sends 0 on them, unless another device uses them. If the device starts at channel 129, enter 128. For most, it's 0.
              * @default 0
              */
             channel_offset?: number;
@@ -6353,6 +6376,11 @@ export interface components {
              */
             rgb_order?: "RGB" | "RBG" | "GRB" | "GBR" | "BRG" | "BGR";
             /**
+             * Show all universes at once
+             * @description For a picture that spans several universes, if one part of it changes before the rest. LedFx then tells the device when a picture is complete. The device has to support this, which is called ArtSync. It applies to every device that shares a universe with this one.
+             */
+            sync?: boolean;
+            /**
              * Universe
              * @description DMX sends its data in blocks called universes, each with room for 170 RGB LEDs. Enter the first one that your device is set to.
              */
@@ -6462,7 +6490,7 @@ export interface components {
             center_offset?: number;
             /**
              * Channels to skip
-             * @description How many channels of the first universe come before the LEDs. LedFx sends 0 on them. If the device starts at channel 129, enter 128. For most, it's 0.
+             * @description How many channels of the first universe come before the device. LedFx sends 0 on them, unless another device uses them. If the device starts at channel 129, enter 128. For most, it's 0.
              */
             channel_offset?: number;
             /**
@@ -17294,7 +17322,7 @@ export interface components {
             searching: boolean;
             /**
              * State
-             * @description listening: LedFx hears what announces itself, and searches every ten minutes. starting: the first search comes some seconds after LedFx's start. off: the setting find_devices is off. offline: LedFx runs with --offline. failed: it can't look; reason says why, and it tries again
+             * @description listening: LedFx hears what announces itself, and searches every ten minutes. starting: LedFx is about to begin. off: the setting find_devices is off. offline: LedFx runs with --offline. failed: it can't look; reason says why, and it tries again
              * @enum {string}
              */
             state: "starting" | "listening" | "off" | "offline" | "failed";

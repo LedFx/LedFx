@@ -5,13 +5,13 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import numpy as np
 import pytest
-from ledfx_senders import E131Sender, Frame
+from ledfx_senders import E131Sender, SharedE131Sender
 from ledfx_senders.e131 import ChannelLayout, E131Destinations
 from pydantic import ValidationError
 
 from ledfx.configuration.lenient import lenient_validate
 from ledfx.devices.context import DeviceContext
-from ledfx.devices.e131 import E131Device
+from ledfx.devices.e131 import E131Device, channel_layout
 from ledfx.devices.output_supervisor import OutputNotReady
 from ledfx.errors import field_error
 from tests.native_sender_helpers import CapturedE131Senders, sender_that_receives
@@ -37,27 +37,28 @@ def device(context: DeviceContext | None = None) -> E131Device:
 
 def unicast_capture_sender() -> E131Sender:
     """A sender to 127.0.0.1 that records its packets."""
-    return CapturedE131Senders().unicast(
-        ChannelLayout(3, 1, 510, 0), IPv4Address("127.0.0.1"), source_name="strip"
+    return E131Sender._test_sender(
+        ChannelLayout(3, 1, 510, 0),
+        E131Destinations.unicast(IPv4Address("127.0.0.1")),
+        source_name="strip",
+        mode="capture",
     )
 
 
 class LoopbackE131Senders:
-    """Stands in for E131Sender: its multicast senders send every packet
-    to port on 127.0.0.1 instead of to the groups."""
+    """Stands in for SharedE131Sender: its senders send every packet to port
+    on 127.0.0.1 instead of to the groups."""
 
     def __init__(self, port: int) -> None:
         self.port = port
-        self.built: list[E131Sender] = []
+        self.built: list[SharedE131Sender] = []
 
-    def multicast(
-        self, layout: ChannelLayout, *, source_name: str, priority: int
-    ) -> E131Sender:
-        sender = E131Sender._test_sender(
-            layout,
-            E131Destinations.multicast(),
+    def __call__(
+        self, destinations: E131Destinations, *, source_name: str
+    ) -> SharedE131Sender:
+        sender = SharedE131Sender._test_sender(
+            destinations,
             source_name=source_name,
-            priority=priority,
             mode="socket",
             override_destination=(IPv4Address("127.0.0.1"), self.port),
         )
@@ -68,7 +69,7 @@ class LoopbackE131Senders:
 async def test_multicast_activation_and_transactional_replacement():
     senders = CapturedE131Senders()
     d = device()
-    with patch("ledfx.devices.e131.E131Sender", senders):
+    with patch("ledfx.devices.e131.SharedE131Sender", senders):
         d.activate()
         await settle(d)
         old = sender_that_receives(d, senders.built)
@@ -94,14 +95,13 @@ async def test_a_sender_that_cannot_be_built_takes_the_device_offline():
     # sender closes, as it was built for the config the device no longer has.
     senders = CapturedE131Senders()
     d = device()
-    with patch("ledfx.devices.e131.E131Sender", senders):
+    with patch("ledfx.devices.e131.SharedE131Sender", senders):
         d.activate()
         await settle(d)
     current = sender_that_receives(d, senders.built)
     assert current is not None
-    with (
-        patch.object(senders, "multicast", side_effect=OSError("bind failed")),
-        patch("ledfx.devices.e131.E131Sender", senders),
+    with patch(
+        "ledfx.devices.e131.SharedE131Sender", side_effect=OSError("bind failed")
     ):
         d.update_config({"pixel_count": 2})
         await settle(d)
@@ -128,7 +128,7 @@ async def test_output_changes_replace_sender_and_cid(
 ) -> None:
     senders = CapturedE131Senders()
     d = device()
-    with patch("ledfx.devices.e131.E131Sender", senders):
+    with patch("ledfx.devices.e131.SharedE131Sender", senders):
         d.activate()
         await settle(d)
         old = sender_that_receives(d, senders.built)
@@ -160,7 +160,7 @@ async def test_unresolved_reconfiguration_and_deactivation_cannot_resurrect():
 
     with (
         patch("ledfx.devices.context.look_up", side_effect=resolve),
-        patch("ledfx.devices.e131.E131Sender", senders),
+        patch("ledfx.devices.e131.SharedE131Sender", senders),
     ):
         d.activate()
         await started.wait()
@@ -184,7 +184,7 @@ async def test_unresolved_layout_change_activates_latest_layout():
             "ledfx.devices.context.look_up",
             new=AsyncMock(return_value=IPv4Address("127.0.0.1")),
         ),
-        patch("ledfx.devices.e131.E131Sender", senders),
+        patch("ledfx.devices.e131.SharedE131Sender", senders),
     ):
         d.activate()
         d.update_config({"pixel_count": 171})
@@ -192,7 +192,7 @@ async def test_unresolved_layout_change_activates_latest_layout():
         assert d.is_active()
         sender = sender_that_receives(d, senders.built)
         assert sender is not None
-        assert sender.layout.channel_count == 513
+        assert channel_layout(d.config).channel_count == 513
         assert d._pixels is not None
         assert d._pixels.shape == (171, 3)
         d.deactivate()
@@ -202,7 +202,7 @@ async def test_unresolved_layout_change_activates_latest_layout():
 async def test_a_replaced_sender_stops_being_serviced_and_its_replacement_starts():
     senders = CapturedE131Senders()
     d = device()
-    with patch("ledfx.devices.e131.E131Sender", senders):
+    with patch("ledfx.devices.e131.SharedE131Sender", senders):
         d.activate()
         await settle(d)
         first_sender = sender_that_receives(d, senders.built)
@@ -232,7 +232,7 @@ async def test_maintenance_awaits_executor_and_stale_work_keeps_old_identity(
     senders = CapturedE131Senders()
     with (
         ThreadPoolExecutor(max_workers=2) as executor,
-        patch("ledfx.devices.e131.E131Sender", senders),
+        patch("ledfx.devices.e131.SharedE131Sender", senders),
     ):
         d = device(device_context(executor=executor))
         d.activate()
@@ -276,7 +276,7 @@ async def test_flush_config_deactivate_contention_preserves_ownership(
 
     senders = CapturedE131Senders()
     d = device()
-    with patch("ledfx.devices.e131.E131Sender", senders):
+    with patch("ledfx.devices.e131.SharedE131Sender", senders):
         d.activate()
         await settle(d)
         old = sender_that_receives(d, senders.built)
@@ -284,10 +284,10 @@ async def test_flush_config_deactivate_contention_preserves_ownership(
         started, release = threading.Event(), threading.Event()
         send = old.send
 
-        def blocked_send(frame: Frame) -> None:
+        def blocked_send() -> None:
             started.set()
             assert release.wait(3)
-            send(frame)
+            send()
 
         monkeypatch.setattr(old, "send", blocked_send)
         with ThreadPoolExecutor(max_workers=3) as executor:
@@ -312,7 +312,7 @@ async def test_flush_config_deactivate_contention_preserves_ownership(
 async def test_numpy_frames_and_stale_frame_drop(dtype: type[np.generic]) -> None:
     senders = CapturedE131Senders()
     d = device()
-    with patch("ledfx.devices.e131.E131Sender", senders):
+    with patch("ledfx.devices.e131.SharedE131Sender", senders):
         d.activate()
         await settle(d)
         sender = sender_that_receives(d, senders.built)
@@ -335,7 +335,7 @@ async def test_real_adapter_loopback_captures_all_control_destinations():
         receiver.bind(("127.0.0.1", 0))
         receiver.settimeout(2)
         senders = LoopbackE131Senders(receiver.getsockname()[1])
-        with patch("ledfx.devices.e131.E131Sender", senders):
+        with patch("ledfx.devices.e131.SharedE131Sender", senders):
             d.activate()
             await settle(d)
             d.flush(np.array([[9, 8, 7]], dtype=float))
@@ -355,7 +355,7 @@ async def test_real_adapter_loopback_captures_all_control_destinations():
 async def test_shutdown_releases_the_sender_before_the_loop_stops():
     senders = CapturedE131Senders()
     d = device()
-    with patch("ledfx.devices.e131.E131Sender", senders):
+    with patch("ledfx.devices.e131.SharedE131Sender", senders):
         d.activate()
         await settle(d)
         sender = sender_that_receives(d, senders.built)
@@ -378,7 +378,7 @@ async def test_a_close_cancelled_by_the_core_still_closes_the_sender(
     monkeypatch.setattr(E131Device, "OUTPUT_CLOSE_TIMEOUT_S", 0.05)
     senders = CapturedE131Senders()
     d = device()
-    with patch("ledfx.devices.e131.E131Sender", senders):
+    with patch("ledfx.devices.e131.SharedE131Sender", senders):
         d.activate()
         await settle(d)
     [sender] = senders.built
@@ -477,7 +477,7 @@ async def test_attached_virtual_render_and_config_callbacks_do_not_invert_locks(
 
     with (
         patch.object(virtual, "lock", lock),
-        patch("ledfx.devices.e131.E131Sender", CapturedE131Senders()),
+        patch("ledfx.devices.e131.SharedE131Sender", CapturedE131Senders()),
         ThreadPoolExecutor(max_workers=2) as executor,
     ):
         d.activate()
@@ -499,12 +499,12 @@ async def test_live_dns_replacement_retargets_wire_and_releases_callback_lock() 
     d = device()
     d.update_config({"transmission": "unicast", "ip_address": "fixture.local"})
     with (
-        patch("ledfx.devices.e131.E131Sender", senders),
+        patch("ledfx.devices.e131.SharedE131Sender", senders),
         patch("ledfx.devices.context.look_up", return_value=IPv4Address("127.0.0.1")),
     ):
         d.activate()
         await settle(d)
-    with patch("ledfx.devices.e131.E131Sender", senders):
+    with patch("ledfx.devices.e131.SharedE131Sender", senders):
         old = sender_that_receives(d, senders.built)
         assert old is not None and d._pixels is not None
         d._pixels[:] = [17, 34, 51]
@@ -547,7 +547,7 @@ async def test_a_failed_reopen_for_a_new_address_takes_the_device_offline() -> N
     d = device()
     d.update_config({"transmission": "unicast", "ip_address": "fixture.local"})
     with (
-        patch("ledfx.devices.e131.E131Sender", senders),
+        patch("ledfx.devices.e131.SharedE131Sender", senders),
         patch("ledfx.devices.context.look_up", return_value=IPv4Address("127.0.0.1")),
     ):
         d.activate()
@@ -559,8 +559,10 @@ async def test_a_failed_reopen_for_a_new_address_takes_the_device_offline() -> N
             patch(
                 "ledfx.devices.context.look_up", return_value=IPv4Address("127.0.0.2")
             ),
-            patch.object(senders, "unicast", side_effect=OSError("candidate failed")),
-            patch("ledfx.devices.e131.E131Sender", senders),
+            patch(
+                "ledfx.devices.e131.SharedE131Sender",
+                side_effect=OSError("candidate failed"),
+            ),
         ):
             await d.resolve_address()
             await settle(d)
@@ -580,7 +582,7 @@ async def test_unchanged_dns_preserves_live_sender_and_frame_buffer() -> None:
     d = device()
     d.update_config({"transmission": "unicast", "ip_address": "fixture.local"})
     with (
-        patch("ledfx.devices.e131.E131Sender", senders),
+        patch("ledfx.devices.e131.SharedE131Sender", senders),
         patch("ledfx.devices.context.look_up", return_value=IPv4Address("127.0.0.1")),
     ):
         d.activate()
@@ -592,7 +594,7 @@ async def test_unchanged_dns_preserves_live_sender_and_frame_buffer() -> None:
             patch(
                 "ledfx.devices.context.look_up", return_value=IPv4Address("127.0.0.1")
             ),
-            patch("ledfx.devices.e131.E131Sender", senders),
+            patch("ledfx.devices.e131.SharedE131Sender", senders),
         ):
             await d.resolve_address()
             await settle(d)
@@ -610,7 +612,7 @@ async def test_inactive_dns_only_caches_endpoint_until_activation() -> None:
     d.update_config({"transmission": "unicast", "ip_address": "fixture.local"})
     with (
         patch("ledfx.devices.context.look_up", return_value=IPv4Address("127.0.0.2")),
-        patch("ledfx.devices.e131.E131Sender", senders),
+        patch("ledfx.devices.e131.SharedE131Sender", senders),
     ):
         await d.resolve_address()
     assert senders.built == []
@@ -626,7 +628,7 @@ async def test_public_dns_stale_completion_cannot_resurrect_deactivated_sender()
     d = device()
     d.update_config({"transmission": "unicast", "ip_address": "fixture.local"})
     with (
-        patch("ledfx.devices.e131.E131Sender", senders),
+        patch("ledfx.devices.e131.SharedE131Sender", senders),
         patch("ledfx.devices.context.look_up", return_value=IPv4Address("127.0.0.1")),
     ):
         d.activate()
@@ -640,7 +642,7 @@ async def test_public_dns_stale_completion_cannot_resurrect_deactivated_sender()
 
     with (
         patch("ledfx.devices.context.look_up", side_effect=resolve),
-        patch("ledfx.devices.e131.E131Sender", senders),
+        patch("ledfx.devices.e131.SharedE131Sender", senders),
     ):
         await d.resolve_address()
         await settle(d)
@@ -705,7 +707,7 @@ async def test_unicast_to_a_fixed_group_loads_but_does_not_open(
     d = device()
     d.update_config({"transmission": "unicast", "ip_address": address})
     with (
-        patch("ledfx.devices.e131.E131Sender", senders),
+        patch("ledfx.devices.e131.SharedE131Sender", senders),
         caplog.at_level("WARNING", logger="ledfx.devices"),
     ):
         d.activate()
@@ -727,7 +729,7 @@ async def test_a_host_name_for_a_multicast_group_is_not_sent_to(
     d = device()
     d.update_config({"transmission": "unicast", "ip_address": "fixture.local"})
     with (
-        patch("ledfx.devices.e131.E131Sender", senders),
+        patch("ledfx.devices.e131.SharedE131Sender", senders),
         patch("ledfx.devices.context.look_up", return_value=IPv4Address(group)),
     ):
         d.activate()
@@ -763,7 +765,7 @@ async def test_multicast_connects_without_a_lookup() -> None:
             "ledfx.devices.context.look_up",
             AsyncMock(side_effect=AssertionError("no lookup for multicast")),
         ),
-        patch("ledfx.devices.e131.E131Sender", senders),
+        patch("ledfx.devices.e131.SharedE131Sender", senders),
     ):
         d.activate()
         await settle(d)
@@ -779,7 +781,7 @@ async def test_a_broadcast_address_is_sent_to_as_a_broadcast() -> None:
     d = device()
     d.update_config({"transmission": "unicast", "ip_address": "192.0.2.255"})
     with (
-        patch("ledfx.devices.e131.E131Sender", senders),
+        patch("ledfx.devices.e131.SharedE131Sender", senders),
         patch("ledfx.devices.e131.check_if_ip_is_broadcast", return_value=True),
     ):
         d.activate()
@@ -795,7 +797,7 @@ async def test_the_limited_broadcast_address_is_sent_to_as_a_broadcast() -> None
     senders = CapturedE131Senders()
     d = device()
     d.update_config({"transmission": "unicast", "ip_address": "255.255.255.255"})
-    with patch("ledfx.devices.e131.E131Sender", senders):
+    with patch("ledfx.devices.e131.SharedE131Sender", senders):
         d.activate()
         await settle(d)
     assert senders.destinations == [
@@ -809,7 +811,7 @@ async def test_switching_transmission_reopens_the_output() -> None:
     senders = CapturedE131Senders()
     d = device()
     d.update_config({"transmission": "unicast", "ip_address": "127.0.0.1"})
-    with patch("ledfx.devices.e131.E131Sender", senders):
+    with patch("ledfx.devices.e131.SharedE131Sender", senders):
         d.activate()
         await settle(d)
         unicast = sender_that_receives(d, senders.built)
@@ -865,7 +867,7 @@ async def test_editing_the_unused_address_keeps_a_multicast_output_open() -> Non
     # Multicast keeps ip_address for a switch back to unicast, unused.
     d = device()
     senders = CapturedE131Senders()
-    with patch("ledfx.devices.e131.E131Sender", senders):
+    with patch("ledfx.devices.e131.SharedE131Sender", senders):
         d.activate()
         await settle(d)
         d.update_config({"ip_address": "192.0.2.9"})

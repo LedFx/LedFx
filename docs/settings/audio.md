@@ -1,4 +1,4 @@
-# Sound and silence
+# Choose what LedFx listens to
 
 The **Audio** page covers what LedFx listens to, how it hears it, and what your lights do
 when the sound stops.
@@ -34,9 +34,10 @@ listen, and shows nothing there.
 | They stand still while the music is quiet | Lower it |
 | They're ahead of the music, as with Bluetooth speakers | Raise **Delay of the lights**. 1000 is a second |
 | Beat effects light up too late | Raise **Show beats early**, under **Advanced** |
+| They stop during a break in a song | Raise **Keep the beat during silence**, under **Advanced** |
 | They miss the beat | Try the other choice for **How to find the beat**, or choose a **Tempo range**, both under **Advanced** |
 
-[How LedFx finds notes and beats](../configuring.md) explains more about the settings under
+[Beat and note settings](beats_and_notes.md) explains more about the settings under
 **Advanced**.
 
 ## When only the loudest sounds light up
