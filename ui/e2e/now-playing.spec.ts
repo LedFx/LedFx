@@ -52,9 +52,10 @@ test('choose what the lights do with the track that plays', async ({ page, reque
 
 	const cover = page.getByRole('region', { name: 'The cover', exact: true });
 	await cover.getByRole('switch').click();
-	await expect(cover.getByRole('checkbox').first()).not.toBeChecked(); // it shows nowhere yet
+	await expect(cover).toContainText(m.now_playing_use_choose());
 	await expect(cover.getByRole('checkbox', { name: 'Shelf strip' })).toBeHidden(); // one row
 	await cover.getByRole('checkbox').first().click();
+	await expect(cover).not.toContainText(m.now_playing_use_choose());
 	await cover.getByRole('spinbutton', { name: 'Time (seconds)' }).fill('5');
 	await cover.getByRole('spinbutton', { name: 'Time (seconds)' }).press('Enter');
 	await expect
