@@ -21,7 +21,7 @@ For a matrix, press **Place them on a picture** on that page. Type how many LEDs
 ![A matrix that shows Plasma2d](../_static/guide/light.jpg)
 
 **Equalizer2d** shows how loud each part of the sound is, from low to high. That makes it
-a good way to see [what LedFx hears](../settings/directing_audio.md).
+a good way to see [what LedFx hears](../settings/audio.md).
 
 ## On the whole screen, or in OBS
 
@@ -47,4 +47,4 @@ A matrix with the same shape as the screen fills all of it, such as 128 across a
 ## A whole house
 
 You can get many dummies, with scenes and playlists, in one file: see
-[Load the example](example_config.md).
+[Try the example setup](../howto/example_setup.md).

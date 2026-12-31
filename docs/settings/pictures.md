@@ -1,4 +1,4 @@
-# Pictures
+# Pictures and GIFs
 
 Effects such as **Image**, **GIF Player** and **Keybeat2d** show a picture on a matrix.
 

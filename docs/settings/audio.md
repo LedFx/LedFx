@@ -1,4 +1,4 @@
-# Sound and silence
+# Choose what LedFx listens to
 
 The **Audio** page covers what LedFx listens to, how it hears it, and what your lights do
 when the sound stops.
@@ -36,7 +36,7 @@ listen, and shows nothing there.
 | Beat effects light up too late | Raise **Show beats early**, under **Advanced** |
 | They miss the beat | Try the other choice for **How to find the beat**, or choose a **Tempo range**, both under **Advanced** |
 
-[How LedFx finds notes and beats](../configuring.md) explains more about the settings under
+[Beat and note settings](beats_and_notes.md) explains more about the settings under
 **Advanced**.
 
 ## When only the loudest sounds light up

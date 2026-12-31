@@ -1,4 +1,4 @@
-# Scenes at a moment in a song
+# Start a scene at a moment in a song
 
 Start a scene at the drop, every time the song plays, without any page open. For this, LedFx needs
 to know the title and artist of the song that's playing, how long it is, and how far into it you are.

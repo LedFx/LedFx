@@ -4,7 +4,7 @@ The **Keybeat2d** effect plays a GIF or another moving picture on a matrix, in t
 choose which of its frames should land on a beat, and LedFx adjusts the speed in between.
 
 It needs a light with rows and columns. If you don't have one, try it with
-[a matrix on the screen](dummy_matrix.md#a-matrix-or-more-of-them).
+[a matrix on the screen](../guide/try_without_lights.md#a-matrix-or-more-of-them).
 
 ## Try a ready-made one
 
@@ -16,7 +16,7 @@ and its frames on the beat.
 1. Choose **Keybeat2d**, and press **Default** under **Presets**. That clears the settings left from another
    picture.
 2. Press the button next to **Picture**, then **Add your own…**, and choose the file.
-   [Pictures](../settings/asset_workflow.md) lists the kinds LedFx accepts. Until you choose one, you see a
+   [Pictures and GIFs](../settings/pictures.md) lists the kinds LedFx accepts. Until you choose one, you see a
    flame.
 3. Switch on **Fill the matrix** to make it as large as the matrix. **Keep the proportions** then stops
    it from being squashed.

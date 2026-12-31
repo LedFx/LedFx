@@ -91,7 +91,7 @@ Read [WLED's tips for wiring](https://kno.wled.ge/advanced/wiring/) before you b
 
 - **Devices** shows whether LedFx can reach the device. If it's offline, it says why.
 - Choose an effect that needs no sound, such as **Rainbow**. If that works, check the
-  [sound](../settings/directing_audio.md) next.
+  [sound](../settings/audio.md) next.
 - Two lights that use the same LEDs can't both be on at once. The card of the one that's off
   shows which one took over.
 - The colors are there, but they stutter: see

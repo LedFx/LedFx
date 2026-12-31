@@ -18,7 +18,7 @@ the top: the quickest things to rule out come first.
      Go on to step 2. Only a WLED reports how many it shows. For another light, compare it
      with the preview on the page: does the preview run smoothly?
    - Both are fine, but the lights don't stay in time with the music: see
-     [Sound and silence](../settings/directing_audio.md#when-it-doesnt-look-right).
+     [When it doesn't look right](../settings/audio.md#when-it-doesnt-look-right).
 2. **Is the Wi-Fi signal weak?** **Wi-Fi signal** is shown in the same place, as a percentage.
    WLED's own page also shows it in dBm, under **Info**: at -70 dBm or worse, such as -80, expect trouble.
    For another light, look in its app or in your router.
@@ -29,7 +29,7 @@ the top: the quickest things to rule out come first.
    [WLED recommends](https://kno.wled.ge/features/multi-strip/) at most 512 LEDs on a pin,
    with four pins in use on an ESP32 and two on an ESP8266. For more LEDs, use more pins or
    another controller, or lower **Frames per second** in the device's settings, under
-   **Advanced**. See [WLED and pixel counts](../howto/tips.md#wled-and-pixel-counts).
+   **Advanced**. See [How many LEDs can a controller handle?](../howto/how_many_leds.md#wled-and-pixel-counts).
 4. **Is LedFx sending in the best way?** For a WLED, check **How LedFx sends to WLED** in the
    device's settings.
    - **DDP** is best from WLED 0.13 on.
