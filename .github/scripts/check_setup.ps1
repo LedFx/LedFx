@@ -183,19 +183,32 @@ function Move-To($window, $control) {
   throw "Tab doesn't reach '$([Ui]::Text($control))'"
 }
 
-# A browser that shows this address, or an error when none does
-function Stop-Browser($address) {
+# Enter goes on: the keyboard starts on Next, not on a box or a link.
+function Test-Start($window) {
+  $at = [Ui]::Focus($window)
+  if ($at -ne [Ui]::GetDlgItem($window, 1)) { throw "The page starts on '$([Ui]::Text($at))'" }
+}
+
+# Closes the program that shows this address or file, or throws when none does
+function Stop-Viewer($address) {
   foreach ($try in 1..60) {
-    $browser = Get-CimInstance Win32_Process |
-      Where-Object { $_.Name -ne "explorer.exe" -and $_.CommandLine -like "*$address*" }
-    if ($browser) {
-      "$($browser[0].Name) shows it" | Out-Host
-      Stop-Process -Id $browser.ProcessId -Force -ErrorAction SilentlyContinue
+    $viewer = @(Get-CimInstance Win32_Process |
+      Where-Object { $_.Name -ne "explorer.exe" -and $_.CommandLine -like "*$address*" })
+    if ($viewer) {
+      "$($viewer[0].Name) shows $address" | Out-Host
+      Stop-Process -Id $viewer.ProcessId -Force -ErrorAction SilentlyContinue
       return
     }
     Start-Sleep -Milliseconds 500
   }
-  throw "No browser shows $address"
+  throw "Nothing shows $address"
+}
+function Open-Link($window, $address) { # with the keyboard
+  $link = [Ui]::Link([Ui]::Page($window))
+  if ($link -eq $none) { throw "The page has no link" }
+  Move-To $window $link
+  Press-Key $window $enter
+  Stop-Viewer $address
 }
 
 # Go through the setup, and return the answers that the page about privacy showed: "yes",
@@ -203,14 +216,15 @@ function Stop-Browser($address) {
 #
 # $crashReports and $newVersions, "yes" or "no", are clicked; $null leaves a question
 # alone. With $keys, a block that gets the window and the four buttons does all that is to
-# be done on the page, and leaves it with the keyboard. $AndBack goes back from the page and from
-# the one after it, where the answers have to be the same again.
+# be done on the page, and leaves it with the keyboard. $AndBack goes back from the page once:
+# then the answers have to be the same again. On the first page, "Start on login" has to be
+# $login, and is clicked with $ClickLogin. With $Pictures, Enter leaves the first and the last page.
 #
 # Next is clicked once on each page, and never on the one that installs. The setup
 # leaves that one by itself, but shows it, with Next enabled, until the last page
 # is ready: a click then counts for the last page, whose boxes are still ticked,
 # and starts LedFx.
-function Install($crashReports, $newVersions, $keys, [switch]$AndBack, [switch]$Pictures) {
+function Install($crashReports, $newVersions, $keys, $login, [switch]$ClickLogin, [switch]$AndBack, [switch]$Pictures) {
   $process = Start-Process $Setup -PassThru
   $end = (Get-Date).AddSeconds(120)
   $done = $none # the page that Next was clicked on
@@ -232,9 +246,24 @@ function Install($crashReports, $newVersions, $keys, [switch]$AndBack, [switch]$
       continue
     }
 
-    $accept = [Ui]::Find($page, "I &accept")
-    if ($accept -ne $none -and -not (IsTicked $accept)) { Click $accept }
     $button = 1 # Next
+    $box = [Ui]::Find($page, "&Start on login")
+    if ($box -ne $none -and $visits -eq 0) {
+      if ($null -ne $login -and (IsTicked $box) -ne $login) { Stop-Setup $process "Start on login isn't $login" }
+      if ($ClickLogin) { Click $box }
+      if ($Pictures) {
+        Start-Sleep -Milliseconds 500; $number++; Save-Picture $window "$number"
+        try {
+          Test-Start $window
+          Move-To $window $box
+          Open-Link $window "LICENSE.txt" | Out-Null
+          Move-To $window ([Ui]::GetDlgItem($window, 1))
+          Press-Key $window $enter
+        } catch { Stop-Setup $process $_ }
+        $done = $page
+        continue
+      }
+    }
     $radios = [Ui]::Radios($page)
     if ($radios.Count -eq 4) {
       $visits++
@@ -257,7 +286,7 @@ function Install($crashReports, $newVersions, $keys, [switch]$AndBack, [switch]$
         if ($chosen -ne ($wanted -join ", ")) { Stop-Setup $process "Clicked, but it has $chosen" }
       } elseif ($now -ne $chosen) { Stop-Setup $process "Back again, it has $now instead of $chosen" }
       if ($AndBack -and $visits -eq 1) { $button = 3 }
-    } elseif ($AndBack -and $visits -eq 2) { $button = 3; $visits++ }
+    }
     $next = [Ui]::GetDlgItem($window, $button)
     if (-not [Ui]::IsWindowEnabled($next)) { continue }
     if ([Ui]::Page($window) -ne $page) { continue } # it went meanwhile
@@ -268,14 +297,18 @@ function Install($crashReports, $newVersions, $keys, [switch]$AndBack, [switch]$
         if ($start -eq $none) { Stop-Setup $process "The last page has no box '$text'" }
         [Ui]::SendMessage($start, 0xF1, $none, $none) | Out-Null # BM_SETCHECK: off
       }
+      if ($Pictures) {
+        try { Test-Start $window; Press-Key $window $enter } catch { Stop-Setup $process $_ }
+        $done = $page
+        continue
+      }
     }
-    # WM_COMMAND, what a click on Next sends. A posted BM_CLICK does nothing on a
-    # custom page right after NSIS's licence page.
+    # WM_COMMAND, what a click on Next sends
     [Ui]::PostMessage($window, 0x111, [IntPtr]$button, $next) | Out-Null
     $done = $page
   }
   if ($null -eq $shown) { throw "The setup didn't show the questions" }
-  if ($AndBack -and $visits -ne 4) { throw "The setup didn't go back: $visits" }
+  if ($AndBack -and $visits -ne 2) { throw "The setup didn't go back: $visits" }
   $shown
 }
 
@@ -291,6 +324,7 @@ function Get-Stored {
   $stored = Get-Content "$config\config.json" -Raw | ConvertFrom-Json
   "$($stored.crash_reports), $($stored.check_for_updates)"
 }
+function Get-Login { (Get-ItemProperty "HKCU:\Software\Microsoft\Windows\CurrentVersion\Run").LedFx }
 function Expect($what, $is, $wanted) {
   if ($is -ne $wanted) { throw "$($what): $is instead of $wanted" }
   "ok: $($what): $is"
@@ -306,11 +340,7 @@ if ($Old) {
 # Whoever only looks has said nothing: neither Tab nor Enter on a button is an answer.
 $looks = {
   param($window, $radios)
-  $link = [Ui]::Link([Ui]::Page($window))
-  if ($link -eq $none) { throw "The page has no link" }
-  Move-To $window $link
-  Press-Key $window $enter
-  Stop-Browser "https://docs.ledfx.app/*/privacy.html"
+  Open-Link $window "https://docs.ledfx.app/*/privacy.html"
   $seen = Read-WithTab $window
   "Tab went to: " + (($seen | Select-Object -Unique | ForEach-Object { "$([Ui]::Class($_)) '$([Ui]::Text($_))'" }) -join ", ") | Out-Host
   foreach ($first in 0, 2) {
@@ -322,9 +352,11 @@ $looks = {
 }
 Expect "first setup, shown" (Install -keys $looks -Pictures) "none, none"
 Expect "the old LedFx" (Test-Path "C:\Program Files\LedFx") $false
+Expect "the license is installed" (Test-Path "$env:LOCALAPPDATA\LedFx\current\LICENSE.txt") $true
 Expect "answers waiting, nothing chosen" (Get-Answers) "none, none"
 
-Expect "setup again before LedFx starts, shown" (Install "yes" $null -AndBack) "none, none"
+Expect "setup again before LedFx starts, shown" (Install "yes" $null -AndBack -login $false -ClickLogin) "none, none"
+Expect "Start on login, turned on" (Get-Login) "`"$env:LOCALAPPDATA\LedFx\current\LedFx.exe`""
 Expect "answers waiting, one question left alone" (Get-Answers) "yes, none"
 Start-LedFx
 Expect "answers waiting, LedFx took them" (Get-Answers) "none, none"
@@ -345,11 +377,13 @@ Expect "answers waiting, chosen with the keyboard" (Get-Answers) "none, no"
 Start-LedFx
 Expect "stored" (Get-Stored) "True, False"
 
-Expect "setup after a yes and a no, shown" (Install $null $null) "yes, no"
+Expect "setup after a yes and a no, shown" (Install $null $null -login $true) "yes, no"
+Expect "Start on login, left on" ([bool](Get-Login)) $true
 Expect "answers waiting, both left alone" (Get-Answers) "none, none"
 
 [IO.File]::WriteAllText($answers[1], "yes")
-Expect "setup with a yes waiting, shown" (Install "no" $null) "yes, yes"
+Expect "setup with a yes waiting, shown" (Install "no" $null -login $true -ClickLogin) "yes, yes"
+Expect "Start on login, turned off" ([bool](Get-Login)) $false
 Expect "answers waiting, a yes turned to a no" (Get-Answers) "no, yes"
 Start-LedFx
 Expect "answers waiting, LedFx took them" (Get-Answers) "none, none"

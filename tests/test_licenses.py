@@ -18,6 +18,7 @@ Install = Callable[..., Path]
 LEDFXS_OWN = {
     "installer/icons/install_icon.ico",
     "installer/icons/install_icon.png",
+    "installer/icons/setup-*.png",
     "ledfx_assets/animated.gif",
     "ledfx_assets/animated.mp4",
     "ledfx_assets/animated_frames/Synfig Animation *.png",
