@@ -274,8 +274,8 @@ WHITE_LEDS = InForms(
     advanced=True,
 )
 FIRST_UNIVERSE = InForms(
-    help="DMX sends its data in blocks called universes, each with room for 170 LEDs. "
-    "Enter the first one that your device is set to."
+    help="DMX sends its data in blocks called universes, each with room for 170 RGB "
+    "LEDs. Enter the first one that your device is set to."
 )
 UNIVERSE_CHANNELS = InForms(
     title="Channels in a universe",

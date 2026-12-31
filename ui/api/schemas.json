@@ -13128,7 +13128,7 @@
         },
         "universe": {
           "title": "Universe",
-          "description": "DMX sends its data in blocks called universes, each with room for 170 LEDs. Enter the first one that your device is set to.",
+          "description": "DMX sends its data in blocks called universes, each with room for 170 RGB LEDs. Enter the first one that your device is set to.",
           "type": "integer",
           "default": 0,
           "minimum": 0,
@@ -13527,7 +13527,7 @@
         },
         "universe": {
           "title": "Universe",
-          "description": "DMX sends its data in blocks called universes, each with room for 170 LEDs. Enter the first one that your device is set to.",
+          "description": "DMX sends its data in blocks called universes, each with room for 170 RGB LEDs. Enter the first one that your device is set to.",
           "type": "integer",
           "default": 1,
           "minimum": 1,
@@ -13573,7 +13573,7 @@
         },
         "channel_offset": {
           "title": "Channels to skip",
-          "description": "How many channels of the first universe LedFx leaves out. If the device starts at channel 129, enter 128. For most, it's 0.",
+          "description": "How many channels of the first universe come before the LEDs. LedFx sends 0 on them. If the device starts at channel 129, enter 128. For most, it's 0.",
           "type": "integer",
           "default": 0,
           "minimum": 0,
@@ -17297,12 +17297,6 @@
             "$ref": "#/$defs/EffectDefinition"
           }
         },
-        "scan_on_startup": {
-          "title": "Look for WLEDs at startup",
-          "description": "LedFx adds each one it finds.",
-          "type": "boolean",
-          "default": false
-        },
         "find_devices": {
           "title": "Look for devices",
           "description": "LedFx listens for devices on your network, and searches now and then. It doesn't add any automatically.",
@@ -19565,7 +19559,6 @@
       "port",
       "port_s",
       "preview_max_fps",
-      "scan_on_startup",
       "sendspin_always_on",
       "silence_scene",
       "snapcast_always_on",
