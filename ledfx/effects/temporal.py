@@ -156,7 +156,12 @@ class TemporalEffect(Effect):
         self._last_step = None
         self._first_step_was_early = False
         if self._steps is None:
-            self._steps = Drawn(f"Effect {self.name}", self._planned_step)
+            self._steps = Drawn(
+                f"Effect {self.name}",
+                self._planned_step,
+                light_id=getattr(self._virtual, "id", None),  # not for a draft's screen
+                is_step=True,
+            )
         self._ledfx.drawing.add(self._steps)  # again, that does nothing
 
     def deactivate(self):

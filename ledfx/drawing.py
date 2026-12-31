@@ -31,6 +31,7 @@ import time
 from collections import Counter
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
+from typing import NamedTuple
 
 from ledfx.log_records import Stack
 from ledfx.timed_condition import TimedCondition
@@ -195,9 +196,32 @@ class Drawn:
     draw: Callable[[], float | None]
     when_it_hangs: WhenItHangs = WhenItHangs.MOVES
     on_dropped: Callable[[], None] | None = None
+    # The id of the light that it is for, if there is one, and whether it is a step of
+    # the light's effect, and no frame. Only for who records what is drawn.
+    light_id: str | None = None
+    is_step: bool = False
     # When the drawing last logged a hang of it. One that takes its place, as its
     # draw still hangs, is a copy (dataclasses.replace), and goes on from there.
     hang_logged_at: float = float("-inf")
+
+
+class NothingDrawn(float):
+    """What a draw returns that had to give up, or failed: the seconds until it tries
+    again."""
+
+    __slots__ = ()
+
+
+class Draw(NamedTuple):
+    """One draw that has ended, in seconds."""
+
+    drawn: Drawn
+    began: float  # by the clock of the Drawing
+    late: float  # from when it was due to its beginning
+    took: float
+    worked: float  # processor time of its thread. Windows counts it in steps of 16 ms
+    thread: str
+    drew: bool = True  # not if it returned NothingDrawn
 
 
 @dataclass(frozen=True)
@@ -366,6 +390,7 @@ class Drawing:
         self._error_logged_at = float("-inf")
         # When something late last went back to the main lane.
         self._last_back = float("-inf")
+        self._recorders: tuple[Callable[[Draw], None], ...] = ()
 
     def add(self, drawn: Drawn) -> None:
         """Draw drawn from now on, the first time at once. Adding it again
@@ -453,6 +478,23 @@ class Drawing:
         """Whether drawn is on the list (or its last draw still runs)."""
         with self._changed:
             return drawn in self._entries
+
+    def record(self, on_draw: Callable[[Draw], None]) -> Callable[[], None]:
+        """Call on_draw after each draw, until the returned function is called. It runs
+        on the drawing threads, so it must return at once."""
+
+        def recorder(draw: Draw) -> None:  # one of its own for each record()
+            on_draw(draw)
+
+        def stop() -> None:
+            with self._changed:
+                self._recorders = tuple(
+                    one for one in self._recorders if one is not recorder
+                )
+
+        with self._changed:
+            self._recorders += (recorder,)
+        return stop
 
     def standing(self, drawn: Drawn) -> Standing:
         """How the drawing keeps up with drawn; ON_TIME if it isn't on the list.
@@ -656,6 +698,17 @@ class Drawing:
                 if me in lane.threads and lane.name is _LaneName.MAIN:
                     self._choose_threads(lane)
                     self._make_room(lane)
+            if self._recorders:
+                took, drew = ended - now, not isinstance(due_in, NothingDrawn)
+                self._tell_recorders(
+                    Draw(entry.drawn, now, -wait, took, worked, me.name, drew)
+                )
+
+    def _tell_recorders(self, draw: Draw) -> None:
+        """A method of its own: a variable of the loop in _run would keep the last
+        recorder, with all that it holds, for as long as the thread lives."""
+        for tell in self._recorders:
+            tell(draw)
 
     def _take(self, entry: _Entry, lane: _Lane, now: float) -> None:
         """This thread draws entry, the next one on lane. The caller holds the lock."""
@@ -786,7 +839,7 @@ class Drawing:
             if began - entry.error_logged_at >= ERROR_LOG_INTERVAL_S:
                 entry.error_logged_at = began
                 _LOGGER.exception("%s: drawing failed", entry.drawn.name)
-            return AFTER_AN_ERROR_S
+            return NothingDrawn(AFTER_AN_ERROR_S)
 
     def _drawn(
         self, entry: _Entry, began: float, due_in: float | None, cost: float
