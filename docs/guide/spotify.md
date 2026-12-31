@@ -8,7 +8,7 @@ can hear your music will do: see [Where is your music?](where_is_your_music.md)
 
 ## Where LedFx learns the song
 
-The **Now playing** page shows what LedFx knows: open **Audio**, then **Show what's playing**.
+The **Now playing** page shows what LedFx knows: open **Audio**, then **Use it on your lights**.
 If it shows the song and the time within it, you can choose moments. [Now playing](../settings/now_playing.md)
 explains what can tell LedFx this: Music Assistant, a Sendspin server, Spotify, or a player on the computer LedFx runs on.
 

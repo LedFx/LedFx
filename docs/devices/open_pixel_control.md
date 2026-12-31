@@ -36,7 +36,7 @@ running meanwhile.
 
 - **No answer**: nothing is accepting connections at this address and port. Check that the server is running, and
   check the port.
-- **The server no longer takes what LedFx sends**: the server has frozen, or the network is down. Once the server is working
+- **The server no longer accepts what LedFx sends**: the server has frozen, or the network is down. Once the server is working
   again, the device shows online after LedFx's next try plus up to 10 seconds, during which the server has to keep
   accepting frames.
 
