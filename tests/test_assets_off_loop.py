@@ -732,5 +732,5 @@ async def test_the_thumbnail_route_logs_no_token(
     [from_the_cache] = logged(caplog, "ledfx.images", logging.DEBUG)
     [failed] = logged(caplog, "ledfx.api.assets_thumbnail")
     for line in (from_the_cache, failed):
-        assert "https://images.example" in line.getMessage()
+        assert "a.png" in line.getMessage()
     assert "5ec2e7" not in caplog.text
