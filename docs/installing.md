@@ -29,9 +29,11 @@ the `edge` [Docker image](#docker), or [LedFx's code](developer/developer.md).
     `win-x64-setup.zip`.
 2.  Unzip it, and open the installer inside. Windows may warn you about it: see
     [below](#when-windows-blocks-or-removes-ledfx).
-3.  Follow the installer. It asks whether LedFx may send crash reports and look for new versions. If you
-    don't choose, LedFx asks you on its page. Tick **Start on login** if you want LedFx to start with Windows, and at the
-    end, leave the box that runs LedFx ticked.
+3.  Follow the installer. On its first page, tick **Start on login** if you want LedFx to start with Windows.
+    It then asks whether LedFx may send crash reports and look for new versions. If you don't choose, LedFx
+    asks you on its page, unless you closed those questions there before. You can change your answers at any time
+    under **Settings**, with **Crash reports** and **Check for updates**. At the end, leave the box that runs LedFx
+    ticked.
 4.  LedFx has no window. It runs as an icon beside the clock, which may be hidden behind the small arrow.
     Right-click it and choose **Open**: LedFx's page opens in your browser.
 
