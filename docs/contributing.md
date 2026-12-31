@@ -27,7 +27,7 @@ want to fix it yourself? [Report it](howto/report.md), or report it
    [run the checks](developer/developer.md#check-your-change).
 3. Give the pull request a title that starts with its kind: `fix: ...`, `feat: ...` or `docs: ...`, for
    example `fix(audio): hear a sound card that comes back`. It becomes the commit message on main, and `feat`, `fix`,
-   `perf` and `revert` go into the release notes. A check rejects other titles. The other kinds are `perf`, `revert`,
+   `perf` and `revert` go into the release notes. A check rejects other titles. The other kinds are
    `refactor`, `test`, `build`, `ci`, `chore` and `style`.
 4. In the description, explain:
    - how you found the problem,
