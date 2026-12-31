@@ -134,18 +134,20 @@
 					<span class="sr-only md:not-sr-only md:ml-1.5">{label}</span>
 				</Button>
 			{/each}
-			{#if ledfx.system}
-				<a
-					href={href({ name: 'about' })}
-					class="mt-1 hidden rounded-md px-3 py-1 text-xs text-muted-foreground tabular-nums hover:text-foreground md:block"
-				>
-					{m.shared_ledfx_version({ version: ledfx.system.version })}
-					<!-- Its room is there before it: the buttons above stand on it. -->
-					<span class="block min-h-4 text-primary-strong">
-						{newer && m.app_shell_newer({ version: newer.version })}
-					</span>
-				</a>
-			{/if}
+			<!-- The room of its two lines is there before them: the buttons above stand on it. -->
+			<div class="mt-1 hidden min-h-10 md:block">
+				{#if ledfx.system}
+					<a
+						href={href({ name: 'about' })}
+						class="block rounded-md px-3 py-1 text-xs text-muted-foreground tabular-nums hover:text-foreground"
+					>
+						{m.shared_ledfx_version({ version: ledfx.system.version })}
+						<span class="block min-h-4 text-primary-strong">
+							{newer && m.app_shell_newer({ version: newer.version })}
+						</span>
+					</a>
+				{/if}
+			</div>
 		</div>
 	</header>
 {/snippet}
@@ -223,7 +225,7 @@
 					</p>
 				</div>
 			{:else}
-				<div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+				<div class="grid shows-late gap-4 sm:grid-cols-2 xl:grid-cols-3">
 					<span class="sr-only">{m.shared_loading()}</span>
 					{#each { length: 3 }, i (i)}<Skeleton class="h-44 rounded-xl" />{/each}
 				</div>

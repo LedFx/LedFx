@@ -134,3 +134,18 @@ test('a page that is being left says nothing of a lost connection', async ({ pag
 	await isLoaded;
 	expect(await wasLost()).toBe(false);
 });
+
+test('the menu is in its place before LedFx has answered', async ({ page }) => {
+	const go = await hold(page, '**/api/v2/**');
+	await page.goto('/#/not-there');
+	await expect(page.getByRole('navigation')).toBeVisible();
+	const menu = () =>
+		page
+			.getByRole('banner')
+			.getByRole('button')
+			.evaluateAll((all) => all.map((each) => each.getBoundingClientRect().y));
+	const before = await menu();
+	go();
+	await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+	expect(await menu()).toEqual(before);
+});
