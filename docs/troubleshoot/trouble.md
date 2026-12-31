@@ -171,7 +171,7 @@ dark. You lose any changes made since the update.
 
 If Home Assistant gets LedFx's lights through MQTT, delete them there. The old LedFx adds its own again.
 LedFx's own [integration for Home Assistant](../guide/home_assistant.md) needs LedFx 3.0.0 or newer, so it stops
-working if you go back to 2.2.1.
+working if you go back to 2.2.1. If you switched to it from MQTT, and don't use the backup from step 4, set up MQTT again.
 
 (quarantined-settings)=
 

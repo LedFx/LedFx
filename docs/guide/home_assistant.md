@@ -70,7 +70,7 @@ LedFx's. Your lights, presets and scenes are stored in LedFx, so they stay:
 
 If you run LedFx [as an app in Home Assistant](#run-ledfx-in-home-assistant), you don't need these
 steps: follow the [app's guide](https://github.com/LedFx/home-assistant-app/blob/main/ledfx/DOCS.md#through-mqtt-instead).
-The app no longer connects through MQTT unless you switch that on.
+A new app only connects through MQTT if you switch that on. A connection that an older app made stays.
 
 ### Before you start
 
