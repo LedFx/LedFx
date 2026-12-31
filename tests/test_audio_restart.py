@@ -142,7 +142,6 @@ def configure(config_dir: Path, always_on: bool, audio: AudioConfig) -> None:
         config_dir,
         {
             "sendspin_always_on": always_on,
-            "scan_on_startup": False,
             "audio": audio.model_dump(),
         },
     )

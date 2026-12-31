@@ -1,6 +1,7 @@
 <!--
-	What a setting does, behind a button: most of LedFx's descriptions repeat the label, and shown at
-	once they took half of the form. A popover, not a tooltip, so that it works by touch too.
+	What a setting does, behind a button: shown at once, the texts took half of the form. The button is
+	always in sight, or nobody would know that there is a text, but quiet: a form can have 25 of them.
+	A popover, not a tooltip, so that it works by touch too.
 -->
 <script lang="ts">
 	import { m } from '$lib/paraglide/messages.js';
@@ -19,7 +20,7 @@
 		aria-label={m.help_tip_about({ label })}
 		aria-describedby="{uid}-text"
 		onblur={() => (open = false)}
-		class="grid size-6 shrink-0 place-items-center rounded-md text-muted-foreground opacity-0 group-focus-within/field:opacity-100 group-hover/field:opacity-100 hover:text-foreground focus-visible:opacity-100 pointer-coarse:opacity-100 data-open:opacity-100"
+		class="grid size-6 shrink-0 place-items-center rounded-md text-muted-foreground/70 hover:text-foreground focus-visible:text-foreground data-open:text-foreground"
 	>
 		<InfoIcon class="size-3.5" />
 	</Popover.Trigger>

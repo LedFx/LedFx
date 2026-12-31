@@ -26,8 +26,8 @@ where they are.
 | Setting | What it does |
 |---|---|
 | Address | The IP address of the light |
-| Layout | **Automatic**: a matrix if the light's LEDs form a grid, as a curtain's do, otherwise a strip. **Strip**: always a strip, in the order of the cable |
-| White LEDs | For an RGB+W light. **White instead of mixed white** takes what red, green and blue have in common and shows it with the white LEDs instead. **White on top of the colors** adds that white on top. **White stays off** uses only the colors. Other lights don't have white LEDs |
+| White LEDs, under **Advanced** | For an RGB+W light. **Use them for white** takes what red, green and blue have in common and shows it with the white LEDs instead. **Add them for more brightness** adds that white on top. **Keep them off** uses only the colors. Other lights don't have white LEDs |
+| Layout, under **Advanced** | **Automatic**: a matrix if the light's LEDs form a grid, as a curtain's do, otherwise a strip. **Strip**: always a strip, in the order of the cable |
 
 LedFx goes by where the LEDs are, not by what the light is called. Most trees and
 strings don't form a grid, so for now they're a strip, even if you mapped them with your phone.
@@ -48,7 +48,7 @@ order of the cable.
 - **Speed.** LedFx never sends more frames a second than the light says it can show. The device's
   page tells you when that's fewer than you chose.
 - **Groups.** Each light in a group is a separate device in LedFx. Add them all, and
-  [combine them into one light](../howto/virtuals.md).
+  [combine them into one light](../guide/combine_devices.md).
 - **A light that you mapped again** in the app is read again the next time LedFx
   starts using it.
 

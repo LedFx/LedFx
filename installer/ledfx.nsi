@@ -7,7 +7,6 @@ Unicode true
 !include FileFunc.nsh
 !include LogicLib.nsh
 !include nsDialogs.nsh
-!include Sections.nsh
 !include StrFunc.nsh
 !include TextFunc.nsh
 !include x64.nsh
@@ -23,37 +22,50 @@ Unicode true
 !define OLD_UNINST_KEY "${WINDOWS_KEY}\Uninstall\LedFx"
 !define OLD_APP_KEY "${WINDOWS_KEY}\App Paths\LedFx.exe"
 
-; MUI 1.67 compatible ------
-!include "MUI.nsh"
+; The pages. installer/icons has the pictures from LedFx/branding for each scaling of
+; Windows, and windows-binary.spec makes the bitmaps that NSIS can read from them.
+!define PICTURES "..\dist\pictures"
+!include "MUI2.nsh"
 
-; MUI Settings
 !define MUI_ABORTWARNING
 !define MUI_ICON ".\icons\install_icon.ico"
+!define MUI_BGCOLOR "SYSCLR:WINDOW"
+!define MUI_TEXTCOLOR "SYSCLR:WINDOWTEXT"
+!define MUI_HEADERIMAGE
+!define MUI_HEADERIMAGE_RIGHT
+!define MUI_HEADERIMAGE_BITMAP "${PICTURES}\setup-header-100.bmp"
+!define MUI_WELCOMEFINISHPAGE_BITMAP "${PICTURES}\setup-side-100.bmp"
+!define MUI_CUSTOMFUNCTION_GUIINIT ArrangeWindow
 
-; Welcome page
-!define MUI_WELCOMEPAGE_TEXT "This installs LedFx ${PRODUCT_VERSION} on this computer for you only. Anyone else who uses this computer needs to run this installer themselves.$\r$\n$\r$\nIf LedFx is running, the installer closes it.$\r$\n$\r$\nYour settings are kept.$\r$\n$\r$\n$_CLICK"
+!define MUI_WELCOMEPAGE_TITLE "Install LedFx ${PRODUCT_VERSION}"
+!define MUI_WELCOMEPAGE_TEXT "LedFx is installed for you only. Anyone else who uses this computer needs to run this installer themselves.$\r$\n$\r$\nIf LedFx is running, the installer closes it. Your settings are kept.$\r$\n$\r$\nLedFx needs about 450 MB of disk space."
+!define MUI_PAGE_CUSTOMFUNCTION_SHOW ShowWelcome
+!define MUI_PAGE_CUSTOMFUNCTION_LEAVE LeaveWelcome
 !insertmacro MUI_PAGE_WELCOME
-; License page
-!define MUI_LICENSEPAGE_RADIOBUTTONS
-!insertmacro MUI_PAGE_LICENSE "..\LICENSE.txt"
-; Privacy page
 Page custom ShowPrivacy LeavePrivacy
-; A page about the old LedFx, if there is one
+; Only if there is one
 Page custom ShowOldLedFx
-; Components page
-!insertmacro MUI_PAGE_COMPONENTS
-; Instfiles page
+!define MUI_PAGE_HEADER_TEXT "Installing LedFx"
+!define MUI_PAGE_HEADER_SUBTEXT "This can take a minute."
+!define MUI_INSTFILESPAGE_FINISHHEADER_TEXT "LedFx is installed"
+!define MUI_INSTFILESPAGE_FINISHHEADER_SUBTEXT " "
+!define MUI_INSTFILESPAGE_ABORTHEADER_TEXT "The installation stopped"
+!define MUI_INSTFILESPAGE_ABORTHEADER_SUBTEXT "The installer couldn't finish."
+!define MUI_PAGE_CUSTOMFUNCTION_SHOW ShowInstalling
 !insertmacro MUI_PAGE_INSTFILES
-; Finish page
+!define MUI_FINISHPAGE_TITLE "LedFx is installed"
+!define MUI_FINISHPAGE_TEXT "LedFx has no window. It runs as an icon beside the clock, which may be hidden behind the small arrow. Right-click it and choose Open: LedFx opens in your browser."
 !define MUI_FINISHPAGE_RUN
 !define MUI_FINISHPAGE_RUN_FUNCTION RunLedFx
-!define MUI_FINISHPAGE_SHOWREADME "https://docs.ledfx.app/en/${DOCS}/configuring.html"
+!define MUI_FINISHPAGE_RUN_TEXT "&Run LedFx"
+!define MUI_FINISHPAGE_SHOWREADME
+!define MUI_FINISHPAGE_SHOWREADME_FUNCTION OpenFirstSteps
+!define MUI_FINISHPAGE_SHOWREADME_TEXT "&Show the first steps in your browser"
+!define MUI_PAGE_CUSTOMFUNCTION_SHOW ShowFinish
 !insertmacro MUI_PAGE_FINISH
 
 ; Language files
 !insertmacro MUI_LANGUAGE "English"
-
-; MUI end ------
 
 ; What Windows shows about the setup, the same as about LedFx.exe
 VIProductVersion "${VERSION_NUMBER}"
@@ -69,28 +81,240 @@ Name "${PRODUCT_NAME} ${PRODUCT_VERSION}"
 OutFile "ledfx-setup-win-${PRODUCT_VERSION}.exe"
 RequestExecutionLevel user
 InstallDir "$LOCALAPPDATA\LedFx" ; where Velopack puts it
-ShowInstDetails show
+ShowInstDetails hide ; behind a button
+; Sharp at every scaling, instead of a small picture that Windows enlarges
+ManifestDPIAware true
+SetFont "Segoe UI" 9
+BrandingText " "
+MiscButtonText "&Back" "&Next" "Cancel" "&Close"
 ; A file that can't be written stops the setup instead of being skipped.
 AllowSkipFiles off
+
+; ------ How the window looks
+
+Var Scaling ; of Windows, in percent, as in the names of the pictures
+!define WIDTH 360 ; of the window, in dialog units, which grow with the font
+!define PAGE_HEIGHT 226 ; without the row of buttons
+!define HEIGHT 255
+!define HEADER_HEIGHT 38
+!define MARGIN 16
+!define /math INNER_WIDTH ${WIDTH} - 32
+!define /math BODY_HEIGHT ${PAGE_HEIGHT} - ${HEADER_HEIGHT}
+!define DARK "1B1D20" ; of the pictures
+
+; Pixels from dialog units: in $1 to $4
+!macro TO_PIXELS X Y W H
+  System::Call '*(i ${X}, i ${Y}, i ${W}, i ${H}) p .r0'
+  System::Call 'user32::MapDialogRect(p $HWNDPARENT, p r0)'
+  System::Call '*$0(i .r1, i .r2, i .r3, i .r4)'
+  System::Free $0
+!macroend
+!macro PLACE CONTROL X Y W H
+  !insertmacro TO_PIXELS ${X} ${Y} ${W} ${H}
+  System::Call 'user32::SetWindowPos(p ${CONTROL}, p 0, i r1, i r2, i r3, i r4, i 0x14)'
+!macroend
+!macro PLACE_ID ID X Y W H
+  GetDlgItem $5 $HWNDPARENT ${ID}
+  !insertmacro PLACE $5 ${X} ${Y} ${W} ${H}
+!macroend
+; On the first and the last page, beside the picture. That is 190 pixels wide at 100%, and
+; dialog units don't grow exactly as pictures do.
+!macro PLACE_BESIDE CONTROL Y H
+  !insertmacro TO_PIXELS ${MARGIN} ${Y} ${WIDTH} ${H}
+  IntOp $5 $Scaling * 190
+  IntOp $5 $5 / 100
+  IntOp $5 $5 + $1 ; the left edge
+  IntOp $3 $3 - $5
+  IntOp $3 $3 - $1
+  System::Call 'user32::SetWindowPos(p ${CONTROL}, p 0, i r5, i r2, i r3, i r4, i 0x14)'
+!macroend
+; Black on white, as Windows has them
+!macro PLAIN CONTROL
+  SetCtlColors ${CONTROL} "${MUI_TEXTCOLOR}" "${MUI_BGCOLOR}"
+!macroend
+
+; NSIS's own window is small, and has its places for the header and the buttons. The pages
+; take their size from it: 1018 is the place of one with a header, 1044 of one without.
+Function ArrangeWindow
+  System::Call 'user32::GetDpiForSystem() i .r0'
+  IntOp $Scaling $0 * 100
+  IntOp $Scaling $Scaling / 96
+  !macro PICTURES_FOR PERCENT
+    StrCpy $Scaling ${PERCENT}
+    File "/oname=$PLUGINSDIR\header.bmp" "${PICTURES}\setup-header-${PERCENT}.bmp"
+    File "/oname=$PLUGINSDIR\side.bmp" "${PICTURES}\setup-side-${PERCENT}.bmp"
+  !macroend
+  ${If} $Scaling <= 100
+    !insertmacro PICTURES_FOR 100
+  ${ElseIf} $Scaling <= 125
+    !insertmacro PICTURES_FOR 125
+  ${ElseIf} $Scaling <= 150
+    !insertmacro PICTURES_FOR 150
+  ${ElseIf} $Scaling <= 175
+    !insertmacro PICTURES_FOR 175
+  ${ElseIf} $Scaling <= 200
+    !insertmacro PICTURES_FOR 200
+  ${ElseIf} $Scaling <= 225
+    !insertmacro PICTURES_FOR 225
+  ${ElseIf} $Scaling <= 250
+    !insertmacro PICTURES_FOR 250
+  ${Else}
+    !insertmacro PICTURES_FOR 300
+  ${EndIf}
+
+  ; The window with its frame, in the middle of the screen
+  !insertmacro TO_PIXELS 0 0 ${WIDTH} ${HEIGHT}
+  System::Call '*(i 0, i 0, i r3, i r4) p .r0'
+  System::Call 'user32::GetWindowLongW(p $HWNDPARENT, i -16) i .r1' ; GWL_STYLE
+  System::Call 'user32::GetWindowLongW(p $HWNDPARENT, i -20) i .r2' ; GWL_EXSTYLE
+  System::Call 'user32::AdjustWindowRectEx(p r0, i r1, i 0, i r2)'
+  System::Call '*$0(i .r1, i .r2, i .r3, i .r4)'
+  IntOp $3 $3 - $1
+  IntOp $4 $4 - $2
+  System::Call 'user32::SystemParametersInfoW(i 0x30, i 0, p r0, i 0)' ; SPI_GETWORKAREA
+  System::Call '*$0(i .r5, i .r6, i .r7, i .r8)'
+  System::Free $0
+  IntOp $1 $5 + $7
+  IntOp $1 $1 - $3
+  IntOp $1 $1 / 2
+  IntOp $2 $6 + $8
+  IntOp $2 $2 - $4
+  IntOp $2 $2 / 2
+  ${If} $2 < $6 ; larger than a small screen: the title stays in reach
+    StrCpy $2 $6
+  ${EndIf}
+  System::Call 'user32::SetWindowPos(p $HWNDPARENT, p 0, i r1, i r2, i r3, i r4, i 0x14)'
+
+  !define /math BUTTONS_TOP ${PAGE_HEIGHT} + 7
+  !insertmacro PLACE_ID 3 172 ${BUTTONS_TOP} 54 15
+  !insertmacro PLACE_ID 1 231 ${BUTTONS_TOP} 54 15
+  !insertmacro PLACE_ID 2 290 ${BUTTONS_TOP} 54 15
+  !undef BUTTONS_TOP
+  !insertmacro PLACE_ID 1018 0 ${HEADER_HEIGHT} ${WIDTH} ${BODY_HEIGHT}
+  !insertmacro PLACE_ID 1044 0 0 ${WIDTH} ${PAGE_HEIGHT}
+  !insertmacro PLACE_ID 1035 0 ${PAGE_HEIGHT} ${WIDTH} 1
+  !insertmacro PLACE_ID 1045 0 ${PAGE_HEIGHT} ${WIDTH} 1
+  !insertmacro PLACE_ID 1034 0 0 ${WIDTH} ${HEADER_HEIGHT}
+  !insertmacro PLACE_ID 1037 ${MARGIN} 8 200 12
+  !insertmacro PLACE_ID 1038 ${MARGIN} 20 200 10
+  ; Not used: the line below the header, and NSIS's name above the buttons
+  !insertmacro PLACE_ID 1036 0 0 0 0
+  !insertmacro PLACE_ID 1028 0 0 0 0
+  !insertmacro PLACE_ID 1256 0 0 0 0
+
+  SetCtlColors $mui.Header.Background "" "${DARK}"
+  SetCtlColors $mui.Header.Text "FFFFFF" "${DARK}"
+  SetCtlColors $mui.Header.SubText "D3D6DA" "${DARK}"
+  CreateFont $0 "Segoe UI Semibold" 11 600
+  SendMessage $mui.Header.Text ${WM_SETFONT} $0 0
+  ; At the right, 240 pixels wide at 100%, and in the middle of its place
+  ${NSD_AddStyle} $mui.Header.Image ${SS_CENTERIMAGE}
+  ${NSD_SetBitmap} $mui.Header.Image "$PLUGINSDIR\header.bmp" $0
+  !insertmacro TO_PIXELS 0 0 ${WIDTH} ${HEADER_HEIGHT}
+  IntOp $0 $Scaling * 240
+  IntOp $0 $0 / 100
+  IntOp $1 $3 - $0
+  System::Call 'user32::SetWindowPos(p $mui.Header.Image, p 0, i r1, i 0, i r0, i r4, i 0x14)'
+FunctionEnd
+
+; The first and the last page: the picture at the left, down to the edge
+!macro ARRANGE_FULL_PAGE PAGE TEXT_HEIGHT
+  ${NSD_SetBitmap} $mui.${PAGE}.Image "$PLUGINSDIR\side.bmp" $mui.${PAGE}.Image.Bitmap
+  !insertmacro TO_PIXELS 0 0 ${WIDTH} ${PAGE_HEIGHT}
+  IntOp $1 $Scaling * 190
+  IntOp $1 $1 + 99
+  IntOp $1 $1 / 100
+  IntOp $2 $Scaling * 5
+  IntOp $3 $4 - $2
+  System::Call 'user32::SetWindowPos(p $mui.${PAGE}.Image, p 0, i 0, i r3, i r1, i r2, i 0x14)'
+  !insertmacro PLACE_BESIDE $mui.${PAGE}.Title 18 20
+  CreateFont $0 "Segoe UI Semibold" 16 600
+  SendMessage $mui.${PAGE}.Title ${WM_SETFONT} $0 0
+  !insertmacro PLACE_BESIDE $mui.${PAGE}.Text 46 ${TEXT_HEIGHT}
+!macroend
+
+; Windows' own link: Enter opens it, where nsDialogs' link would let Enter press Next.
+; Pushes the control.
+!macro LINK X Y W TEXT FUNCTION
+  System::Call 'comctl32::InitCommonControlsEx(*l 0x800000000008)' ; ICC_LINK_CLASS
+  nsDialogs::CreateControl SysLink "${DEFAULT_STYLES}|${WS_TABSTOP}|${WS_GROUP}" 0 ${X}u ${Y}u ${W}u 10u "${TEXT}"
+  Pop $0
+  !insertmacro PLAIN $0
+  ${NSD_OnNotify} $0 ${FUNCTION}
+  Push $0
+!macroend
+
+Var OldVersion ; of before 3.0.0, from Windows' list of programs; empty when none is in it
+Var StartOnLogin ; "yes" or empty
+Var StartOnLoginBox
+
+Function ShowWelcome
+  !insertmacro ARRANGE_FULL_PAGE WelcomePage 66
+  ${NSD_CreateCheckBox} 0 0 0 0 "&Start on login"
+  Pop $StartOnLoginBox
+  !insertmacro PLACE_BESIDE $StartOnLoginBox 116 12
+  !insertmacro PLAIN $StartOnLoginBox
+  ${If} $StartOnLogin == "yes"
+    ${NSD_Check} $StartOnLoginBox
+  ${EndIf}
+  !insertmacro LINK 0 0 0 "LedFx is free software: <a>read the license</a>" OpenLicense
+  Pop $6
+  !insertmacro PLACE_BESIDE $6 204 10
+  ${NSD_SetFocus} $mui.Button.Next
+FunctionEnd
+
+Function LeaveWelcome
+  StrCpy $StartOnLogin ""
+  ${NSD_GetState} $StartOnLoginBox $0
+  ${If} $0 = ${BST_CHECKED}
+    StrCpy $StartOnLogin "yes"
+  ${EndIf}
+FunctionEnd
+
+Function ShowInstalling
+  SetCtlColors $mui.InstFilesPage "" "${MUI_BGCOLOR}"
+  !insertmacro PLACE $mui.InstFilesPage 0 ${HEADER_HEIGHT} ${WIDTH} ${BODY_HEIGHT}
+  !insertmacro PLAIN $mui.InstFilesPage.Text
+  !insertmacro PLACE $mui.InstFilesPage.Text ${MARGIN} 20 ${INNER_WIDTH} 10
+  !insertmacro PLACE $mui.InstFilesPage.ProgressBar ${MARGIN} 34 ${INNER_WIDTH} 8
+  !insertmacro PLACE $mui.InstFilesPage.ShowLogButton ${MARGIN} 54 64 15
+  !insertmacro PLACE $mui.InstFilesPage.Log ${MARGIN} 54 ${INNER_WIDTH} 122
+FunctionEnd
+
+Function ShowFinish
+  !insertmacro ARRANGE_FULL_PAGE FinishPage 40
+  !insertmacro PLACE_BESIDE $mui.FinishPage.Run 92 12
+  !insertmacro PLACE_BESIDE $mui.FinishPage.ShowReadme 107 12
+  ; Nothing is left to cancel
+  ShowWindow $mui.Button.Back ${SW_HIDE}
+  ShowWindow $mui.Button.Cancel ${SW_HIDE}
+  !define /math BUTTONS_TOP ${PAGE_HEIGHT} + 7
+  !insertmacro PLACE $mui.Button.Next 290 ${BUTTONS_TOP} 54 15
+  !undef BUTTONS_TOP
+  ${NSD_SetFocus} $mui.Button.Next ; not on a box
+FunctionEnd
 
 ; The page about privacy. It leaves each answer in a file of its own, which LedFx takes
 ; over when it starts (ledfx/setup_answers.py).
 ${Using:StrFunc} StrStr
-; ${BST_CHECKED} or ${BST_UNCHECKED}; empty when the page was not shown
+; Each answer is "yes", "no", or empty while nobody has answered. LedFx then asks.
 Var CrashReports
 Var CrashReportsBefore
-Var CrashReportsBox
+Var CrashReportsYes ; the buttons
+Var CrashReportsNo
 Var LookForUpdates
 Var LookForUpdatesBefore
-Var LookForUpdatesBox
+Var LookForUpdatesYes
+Var LookForUpdatesNo
+Var QuestionFont
 
-; What was answered before. Pushed: the name of the file, and the text in config.json
-; that is a yes. Returns ${BST_CHECKED} or ${BST_UNCHECKED}.
+; What was answered before. Pushed: the name of the file, and the setting in config.json.
+; Returns the answer.
 Function ReadAnswer
   Exch $3
   Exch
   Exch $0
-  StrCpy $4 ${BST_UNCHECKED}
+  StrCpy $4 ""
   ; An answer that LedFx hasn't taken over yet counts before the config's.
   ClearErrors
   FileOpen $0 "$APPDATA\.ledfx\$0" r
@@ -98,9 +322,11 @@ Function ReadAnswer
     FileRead $0 $1
     FileClose $0
     ${If} $1 == "yes"
-      StrCpy $4 ${BST_CHECKED}
+    ${OrIf} $1 == "no"
+      StrCpy $4 $1
     ${EndIf}
-  ${Else}
+  ${EndIf}
+  ${If} $4 == ""
     ClearErrors
     FileOpen $0 "$APPDATA\.ledfx\config.json" r
     ${IfNot} ${Errors}
@@ -110,9 +336,14 @@ Function ReadAnswer
         ${If} ${Errors}
           ${Break}
         ${EndIf}
-        ${StrStr} $2 $1 $3
+        ${StrStr} $2 $1 '"$3": true'
         ${If} $2 != ""
-          StrCpy $4 ${BST_CHECKED}
+          StrCpy $4 "yes"
+          ${Break}
+        ${EndIf}
+        ${StrStr} $2 $1 '"$3": false'
+        ${If} $2 != ""
+          StrCpy $4 "no"
           ${Break}
         ${EndIf}
       ${Loop}
@@ -124,54 +355,96 @@ Function ReadAnswer
   Push $4
 FunctionEnd
 
-Function ShowPrivacy
-  ${If} $CrashReports == ""
-    Push "crash-reports-answer.txt"
-    Push '"crash_reports": true'
-    Call ReadAnswer
-    Pop $CrashReportsBefore
-    StrCpy $CrashReports $CrashReportsBefore
-    Push "check-for-updates-answer.txt"
-    Push '"check_for_updates": true'
-    Call ReadAnswer
-    Pop $LookForUpdatesBefore
-    StrCpy $LookForUpdates $LookForUpdatesBefore
+Function ReadAnswers
+  Push "crash-reports-answer.txt"
+  Push "crash_reports"
+  Call ReadAnswer
+  Pop $CrashReportsBefore
+  StrCpy $CrashReports $CrashReportsBefore
+  Push "check-for-updates-answer.txt"
+  Push "check_for_updates"
+  Call ReadAnswer
+  Pop $LookForUpdatesBefore
+  StrCpy $LookForUpdates $LookForUpdatesBefore
+FunctionEnd
+
+; A question in a box of its own: what a yes means, in as many LINES as are needed, and
+; below them Yes and No. Screen readers read the box's title as the name of the two.
+; Neither is chosen without an answer: Tab only goes to them, and Space or an arrow key
+; chooses. TOP is in dialog units, as all that is computed from it.
+!macro ASK TOP LINES QUESTION EXPLANATION YES NO ANSWER
+  !define /math EXPLANATION_TOP ${TOP} + 12
+  !define /math EXPLANATION_HEIGHT ${LINES} * 8
+  !define /math BUTTONS_TOP ${EXPLANATION_TOP} + ${EXPLANATION_HEIGHT}
+  !define /redef /math BUTTONS_TOP ${BUTTONS_TOP} + 3
+  !define /math BOX_HEIGHT ${EXPLANATION_HEIGHT} + 31
+  ${NSD_CreateGroupBox} ${MARGIN}u ${TOP}u ${INNER_WIDTH}u ${BOX_HEIGHT}u "${QUESTION}"
+  Pop $0
+  ${NSD_AddStyle} $0 ${WS_GROUP}
+  SendMessage $0 ${WM_SETFONT} $QuestionFont 0
+  !insertmacro PLAIN $0
+  ${NSD_CreateLabel} 24u ${EXPLANATION_TOP}u 312u ${EXPLANATION_HEIGHT}u "${EXPLANATION}"
+  Pop $0
+  !insertmacro PLAIN $0
+  ${NSD_CreateFirstRadioButton} 24u ${BUTTONS_TOP}u 50u 11u "Yes"
+  Pop ${YES}
+  !insertmacro PLAIN ${YES}
+  ${NSD_CreateAdditionalRadioButton} 78u ${BUTTONS_TOP}u 50u 11u "No"
+  Pop ${NO}
+  !insertmacro PLAIN ${NO}
+  ${If} ${ANSWER} == "yes"
+    ${NSD_Check} ${YES}
+  ${ElseIf} ${ANSWER} == "no"
+    ${NSD_Check} ${NO}
+    ${NSD_Uncheck} ${YES} ; so that Tab goes to No
   ${EndIf}
+  !undef EXPLANATION_TOP EXPLANATION_HEIGHT BUTTONS_TOP BOX_HEIGHT
+!macroend
+
+!macro KEEP_ANSWER YES NO ANSWER
+  ${NSD_GetState} ${YES} $0
+  ${If} $0 = ${BST_CHECKED}
+    StrCpy ${ANSWER} "yes"
+  ${EndIf}
+  ${NSD_GetState} ${NO} $0
+  ${If} $0 = ${BST_CHECKED}
+    StrCpy ${ANSWER} "no"
+  ${EndIf}
+!macroend
+
+Function ShowPrivacy
   !insertmacro MUI_HEADER_TEXT "Your privacy" "What LedFx sends over the internet, and your choices."
   nsDialogs::Create 1018
   Pop $0
-  nsDialogs::CreateControl EDIT "${DEFAULT_STYLES}|${WS_TABSTOP}|${WS_VSCROLL}|${ES_MULTILINE}|${ES_READONLY}" "${WS_EX_CLIENTEDGE}" 0 0 100% 86u ""
-  Pop $1
-  ; Line by line, as a string in NSIS holds only 1024 characters.
-  InitPluginsDir
-  File "/oname=$PLUGINSDIR\privacy.txt" "privacy.txt"
-  FileOpen $2 "$PLUGINSDIR\privacy.txt" r
-  ${Do}
-    ClearErrors
-    FileRead $2 $3
-    ${If} ${Errors}
-      ${Break}
-    ${EndIf}
-    ${TrimNewLines} $3 $3
-    SendMessage $1 ${EM_REPLACESEL} 0 "STR:$3$\r$\n"
-  ${Loop}
-  FileClose $2
-  SendMessage $1 ${EM_SETSEL} 0 0
-  SendMessage $1 ${EM_SCROLLCARET} 0 0
-  ${NSD_CreateCheckbox} 0 92u 100% 12u "&Send crash reports to LedFx's developers"
-  Pop $CrashReportsBox
-  ${NSD_SetState} $CrashReportsBox $CrashReports
-  ${NSD_CreateCheckbox} 0 106u 100% 12u "&Look for new versions of LedFx about once a day"
-  Pop $LookForUpdatesBox
-  ${NSD_SetState} $LookForUpdatesBox $LookForUpdates
-  ${NSD_CreateLabel} 12u 122u 100% 12u "You can change both later: see docs.ledfx.app/en/latest/privacy.html"
+  SetCtlColors $0 "" "${MUI_BGCOLOR}"
+  CreateFont $QuestionFont "Segoe UI Semibold" 9 600
+  ; docs/privacy.md has the whole of it: what stands here must be true there too.
+  !insertmacro ASK 8 3 "Send crash reports to LedFx's developers?" \
+    "When something goes wrong, LedFx sends a report to its developers through Sentry (sentry.io): your version of LedFx, the kind of system and error, where in the code it happened, and the steps before it. Messages are left out, because they can contain names and addresses." \
+    $CrashReportsYes $CrashReportsNo $CrashReports
+  !insertmacro ASK 68 2 "Look for new versions of LedFx?" \
+    "LedFx asks GitHub for the latest release when it starts, and about once a day while it runs. It never installs anything automatically." \
+    $LookForUpdatesYes $LookForUpdatesNo $LookForUpdates
+  ${NSD_CreateLabel} ${MARGIN}u 121u ${INNER_WIDTH}u 16u "If you don't choose, LedFx will ask you when you open it. You can change your answers at any time in LedFx, under Settings: Crash reports, and Check for updates."
   Pop $0
+  ${NSD_AddStyle} $0 ${WS_GROUP}
+  !insertmacro PLAIN $0
+  ${NSD_CreateLabel} ${MARGIN}u 142u ${INNER_WIDTH}u 24u "LedFx needs no account and collects no usage statistics. It only goes online for other things that you set up, such as album covers or a picture from the web. The other side always sees your IP address."
+  Pop $0
+  !insertmacro PLAIN $0
+  !insertmacro LINK ${MARGIN} 171 200 "<a>Read exactly what LedFx sends</a>" OpenPrivacy
+  Pop $0
+  ${NSD_OnBack} LeavePrivacy
+  ${If} $OldVersion == "" ; no page after this one
+    SendMessage $mui.Button.Next ${WM_SETTEXT} 0 "STR:$(^InstallBtn)"
+  ${EndIf}
   nsDialogs::Show
 FunctionEnd
 
+; Next and Back
 Function LeavePrivacy
-  ${NSD_GetState} $CrashReportsBox $CrashReports
-  ${NSD_GetState} $LookForUpdatesBox $LookForUpdates
+  !insertmacro KEEP_ANSWER $CrashReportsYes $CrashReportsNo $CrashReports
+  !insertmacro KEEP_ANSWER $LookForUpdatesYes $LookForUpdatesNo $LookForUpdates
 FunctionEnd
 
 ; The 64-bit one: a 32-bit one takes Program Files in a shortcut for Program Files (x86).
@@ -188,9 +461,37 @@ Function RunLedFx
   Exec '"$WINDIR\explorer.exe" "$INSTDIR\current\LedFx.exe"'
 FunctionEnd
 
+; The browser too
+!define NM_CLICK -2
+!define NM_RETURN -4
+!macro OPEN_DOCS PAGE
+  Exec '"$WINDIR\explorer.exe" "https://docs.ledfx.app/en/${DOCS}/${PAGE}"'
+!macroend
+; Whether a link was opened, with the mouse or the keyboard
+!macro IF_OPENED
+  Pop $0 ; the link
+  Pop $1 ; what happened
+  Pop $2
+  ${If} $1 = ${NM_CLICK}
+  ${OrIf} $1 = ${NM_RETURN}
+!macroend
+Function OpenPrivacy
+  !insertmacro IF_OPENED
+    !insertmacro OPEN_DOCS "privacy.html"
+  ${EndIf}
+FunctionEnd
+Function OpenLicense
+  !insertmacro IF_OPENED
+    File "/oname=$PLUGINSDIR\LICENSE.txt" "..\LICENSE.txt" ; as installed beside LedFx.exe
+    Exec '"$WINDIR\explorer.exe" "$PLUGINSDIR\LICENSE.txt"'
+  ${EndIf}
+FunctionEnd
+Function OpenFirstSteps
+  !insertmacro OPEN_DOCS "guide/first_steps.html"
+FunctionEnd
+
 ; ------ The LedFx of before 3.0.0, for all users
 
-Var OldVersion ; from Windows' list of programs; empty when none is in it
 Var OldFolder
 
 ; Its setups wrote these keys from the first one (2.1.0) on. They go last, after the
@@ -223,8 +524,10 @@ Function ShowOldLedFx
   !insertmacro MUI_HEADER_TEXT "The LedFx that you have" "LedFx ${PRODUCT_VERSION} replaces it."
   nsDialogs::Create 1018
   Pop $0
-  ${NSD_CreateLabel} 0 0 100% 120u "LedFx $OldVersion is installed on this computer for all users.$\r$\n$\r$\nThe new LedFx is installed for you only, and updates no longer need an administrator. The installer removes the old one, and Windows asks for your permission to do so.$\r$\n$\r$\nYour settings and lights are kept.$\r$\n$\r$\nIf you say No, the old LedFx stays as it is, and the new one isn't installed."
+  SetCtlColors $0 "" "${MUI_BGCOLOR}"
+  ${NSD_CreateLabel} ${MARGIN}u 14u ${INNER_WIDTH}u 120u "LedFx $OldVersion is installed on this computer for all users.$\r$\n$\r$\nThe new LedFx is installed for you only, and updates no longer need an administrator. The installer removes the old one, and Windows asks for your permission to do so.$\r$\n$\r$\nYour settings and lights are kept.$\r$\n$\r$\nIf you say No, the old LedFx stays as it is, and the new one isn't installed."
   Pop $0
+  !insertmacro PLAIN $0
   nsDialogs::Show
 FunctionEnd
 
@@ -450,15 +753,35 @@ FunctionEnd
 
 Var WasThere ; "yes" when the setup runs over a LedFx that it installed before
 
+; The line above the bar. Everything else goes into the details.
+!macro SAY TEXT
+  SetDetailsPrint both
+  DetailPrint "${TEXT}"
+  SetDetailsPrint listonly
+!macroend
+; The bar moves while another program works, as nobody knows how far that is.
+!macro WAITING MOVES
+  ${IfNot} ${Silent}
+    !if ${MOVES} = 1
+      ${NSD_AddStyle} $mui.InstFilesPage.ProgressBar 8 ; PBS_MARQUEE
+    !else
+      ${NSD_RemoveStyle} $mui.InstFilesPage.ProgressBar 8
+    !endif
+    SendMessage $mui.InstFilesPage.ProgressBar 0x40A ${MOVES} 0 ; PBM_SETMARQUEE
+  ${EndIf}
+!macroend
 !macro STOP TEXT
+  !insertmacro WAITING 0
+  !insertmacro SAY "The installer stopped."
   CopyFiles /SILENT "$PLUGINSDIR\desktop.lnk" "$DESKTOP\LedFx.lnk"
   MessageBox MB_ICONSTOP "${TEXT}" /SD IDOK
   Abort "${TEXT}"
 !macroend
 
 ; First the new LedFx, and then the old one goes: whatever fails, there is one.
-Section "LedFx" SEC01
-  SectionIn RO
+Section "LedFx"
+  !insertmacro SAY "Installing LedFx ${PRODUCT_VERSION}"
+  !insertmacro WAITING 1
   AddSize 370000 ; what Velopack's setup unpacks, beside its own size
   InitPluginsDir
   SetOutPath "$PLUGINSDIR"
@@ -483,7 +806,6 @@ Section "LedFx" SEC01
     Delete "$DESKTOP\LedFx.lnk"
   ${EndIf}
 
-  DetailPrint "Installing LedFx ${PRODUCT_VERSION}"
   StrCpy $0 "not started"
   ExecWait '"$PLUGINSDIR\velopack-setup.exe" --silent' $0
   ${If} $0 != 0
@@ -493,14 +815,14 @@ Section "LedFx" SEC01
   ${EndIf}
 
   ${If} $OldVersion != ""
-    DetailPrint "Removing LedFx $OldVersion. Windows will ask for your permission."
+    !insertmacro SAY "Removing LedFx $OldVersion. Windows will ask for your permission."
     ExecShellWait "runas" "$EXEPATH" "/REMOVEOLD"
     ReadRegStr $1 HKLM "${OLD_UNINST_KEY}" "DisplayVersion"
     Call IsOldLedFxWhole
     ${If} $1 != ""
     ${AndIf} $0 == "yes"
       ${If} $WasThere == ""
-        DetailPrint "LedFx $OldVersion is still installed, so the new one is being removed"
+        !insertmacro SAY "LedFx $OldVersion is still installed, so the new one is being removed."
         ExecWait '"$INSTDIR\Update.exe" --uninstall --silent'
         Sleep 5000 ; after 3 seconds it deletes the folder once more: not that of a second try
       ${EndIf}
@@ -512,6 +834,7 @@ Section "LedFx" SEC01
     Call RemoveOldMenu
   ${EndIf}
 
+  !insertmacro SAY "Updating your LedFx icons."
   !insertmacro POWERSHELL '-ExecutionPolicy RemoteSigned -File "$PLUGINSDIR\move_shortcuts.ps1" "$OldFolder\LedFx.exe" "$INSTDIR\current" "$PLUGINSDIR"'
   ${If} $0 != 0
     MessageBox MB_ICONINFORMATION "LedFx ${PRODUCT_VERSION} is installed, but not all of your old icons could be updated. If one of them doesn't start LedFx, create it again from LedFx's icon on the desktop." /SD IDOK
@@ -525,27 +848,22 @@ Section "LedFx" SEC01
       MessageBox MB_ICONINFORMATION "LedFx ${PRODUCT_VERSION} is installed. Some files of the old LedFx are still in $OldFolder.$\r$\n$\r$\nYou can delete the folders _internal and _internal.old and the files LedFx.exe, LedFx.url and uninst.exe, if they are there. Leave everything else: it doesn't belong to LedFx." /SD IDOK
     ${EndIf}
   ${EndIf}
-  ; Written below if "Start on login" is ticked
   DeleteRegValue HKCU "${RUN_KEY}" "LedFx"
   DeleteRegValue HKCU "${APPROVED_KEY}" "LedFx"
+  ${If} $StartOnLogin == "yes"
+    ; ledfx/windows_app.py reads and writes the same
+    WriteRegStr HKCU "${RUN_KEY}" "LedFx" '"$INSTDIR\current\LedFx.exe"'
+  ${EndIf}
+  !insertmacro WAITING 0
 SectionEnd
 
-Section /o "Start on login" SEC02
-  ; ledfx/windows_app.py reads and writes the same
-  WriteRegStr HKCU "${RUN_KEY}" "LedFx" '"$INSTDIR\current\LedFx.exe"'
-SectionEnd
-
-; Only a changed answer: LedFx still asks somebody who left a box alone, and an
-; update takes back nothing. A silent install shows no page and writes nothing.
+; Only a changed answer: LedFx still asks somebody who didn't choose, and an update
+; takes back nothing. A silent install shows no page and writes nothing.
 !macro LEAVE_ANSWER NAME ANSWER BEFORE
   ${If} ${ANSWER} != ${BEFORE}
     CreateDirectory "$APPDATA\.ledfx"
     FileOpen $0 "$APPDATA\.ledfx\${NAME}" w
-    ${If} ${ANSWER} == ${BST_CHECKED}
-      FileWrite $0 "yes"
-    ${Else}
-      FileWrite $0 "no"
-    ${EndIf}
+    FileWrite $0 ${ANSWER}
     FileClose $0
   ${EndIf}
 !macroend
@@ -554,7 +872,7 @@ Section -Answers
   !insertmacro LEAVE_ANSWER "check-for-updates-answer.txt" $LookForUpdates $LookForUpdatesBefore
 SectionEnd
 
-; Ticks "Start on login" if it is on, unless somebody turned it off in Windows: then the
+; Keeps "Start on login" if it is on, unless somebody turned it off in Windows: then the
 ; first byte there is odd.
 !macro KEEP_LOGIN ROOT HANDLE
   ReadRegStr $0 ${ROOT} "${RUN_KEY}" "LedFx"
@@ -566,7 +884,7 @@ SectionEnd
     System::Free $1
     IntOp $2 $2 & 1
     ${If} $2 = 0
-      !insertmacro SelectSection ${SEC02}
+      StrCpy $StartOnLogin "yes"
     ${EndIf}
   ${EndIf}
 !macroend
@@ -581,13 +899,8 @@ Function .onInit
     Quit
   ${EndIf}
   StrCpy $INSTDIR "$LOCALAPPDATA\LedFx" ; also with /D=: Velopack has no other
+  Call ReadAnswers
   Call FindOldLedFx
   !insertmacro KEEP_LOGIN HKLM 0x80000002
   !insertmacro KEEP_LOGIN HKCU 0x80000001
 FunctionEnd
-
-; Section descriptions
-!insertmacro MUI_FUNCTION_DESCRIPTION_BEGIN
-  !insertmacro MUI_DESCRIPTION_TEXT ${SEC01} "Installs LedFx, with icons on the desktop and in the Start menu. This part is always installed."
-  !insertmacro MUI_DESCRIPTION_TEXT ${SEC02} "Starts LedFx whenever you sign in to Windows. You can switch this off later in Windows Settings, under Apps, then Startup."
-!insertmacro MUI_FUNCTION_DESCRIPTION_END

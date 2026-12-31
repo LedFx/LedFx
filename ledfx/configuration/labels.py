@@ -142,10 +142,10 @@ LABELS: Mapping[str, Mapping[str, str]] = {
         "led_max": "Strongest",
     },
     "white_mode": {
-        "None": "The strip has no white",
-        "Zero": "White stays off",
-        "Brighter": "White on top of the colors",
-        "Accurate": "White instead of mixed white",
+        "None": "No white LEDs",
+        "Zero": "Keep them off",
+        "Brighter": "Add them for more brightness",
+        "Accurate": "Use them for white",
     },
 }
 

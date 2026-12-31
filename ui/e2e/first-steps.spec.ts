@@ -2,6 +2,7 @@ import { join } from 'node:path';
 import { chooseInput, playBeat } from '../scripts/sound.ts';
 import { expect, read, test } from './fixtures/ledfx';
 import { online } from './fixtures/online';
+import { answerFound, foundEntry } from './fixtures/searches';
 import { m } from '../src/lib/paraglide/messages.js';
 import { typeName } from './fixtures/names';
 
@@ -29,14 +30,56 @@ test('closed first steps stay closed, and a new LedFx says what needs a light', 
 	await expect(page.getByRole('heading', { name: m.page_add_device(), level: 1 })).toBeVisible();
 });
 
-test('the first steps come before the questions', async ({ page, request }) => {
+test('an empty Devices page lists what is found while it is open, and nothing moves', async ({
+	page
+}) => {
+	const change = await answerFound(page, {});
+	await page.goto('/#/devices');
+	const found = page.getByRole('region', { name: m.found_list_title() });
+	await expect(found).toBeVisible();
+	const places = () =>
+		Promise.all(
+			[
+				page.getByRole('link', { name: m.page_add_device() }),
+				found.getByRole('button', { name: m.find_panel_search_again() }),
+				page.getByRole('heading', { name: m.devices_page_empty() })
+			].map((each) => each.boundingBox())
+		);
+	const before = await places();
+
+	const entry = { type: 'hue', kind: 'hub', next_step: 'pair', address: '192.0.2.12' } as const;
+	const bridges = ['Attic', 'Hall'].map((name) => foundEntry({ ...entry, key: name, name }));
+	for (const count of [1, 2]) {
+		change({ items: bridges.slice(0, count) });
+		await expect(found.getByRole('listitem')).toHaveCount(count);
+		expect(await places()).toEqual(before);
+	}
+	await expect(found.getByRole('button', { name: `${m.found_list_set_up()} Hall` })).toBeVisible();
+});
+
+test('the questions come before the first steps', async ({ page, request }) => {
 	await online(page, request);
 	await page.goto('/#/');
 	await expect(page.getByRole('main').getByRole('heading')).toHaveText([
 		m.page_lights(),
-		m.first_steps_title(),
-		m.first_questions_title({ count: 2 })
+		m.first_questions_title({ count: 2 }),
+		m.first_steps_title()
 	]);
+});
+
+test('an answer in another browser moves no step', async ({ page, request }) => {
+	await online(page, request);
+	await page.goto('/#/');
+	const questions = page.getByRole('region', { name: m.first_questions_title({ count: 2 }) });
+	const steps = page.getByRole('region', { name: m.first_steps_title() });
+	await expect(questions).toBeVisible();
+	const before = await steps.boundingBox();
+	const answered = { check_for_updates: false, crash_reports: false };
+	await request.patch('/api/v2/config', { data: answered });
+	await expect(questions).toBeHidden();
+	expect(await steps.boundingBox()).toEqual(before);
+	const none = { check_for_updates: null, crash_reports: null };
+	await request.patch('/api/v2/config', { data: none });
 });
 
 test('without a sound input the steps go on, and once done they stay away', async ({

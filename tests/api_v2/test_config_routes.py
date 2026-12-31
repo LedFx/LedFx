@@ -29,13 +29,14 @@ CONFIG = "/api/v2/config"
 SECTIONS = {"audio", "melbanks", "silence_scene"}
 # v2 chooses the audio input by its id, where v1 takes its index.
 AUDIO_SETTINGS = {*PERMITTED_KEYS["audio"], "audio_device_id"} - {"audio_device"}
-# Nothing in v2 heeds them.
+# Nothing in v2 heeds them. scan_on_startup does nothing in v1 either.
 ONLY_V1_HEEDS = {
     "transmission_mode": "uncompressed",
     "visualisation_fps": 20,
     "visualisation_maxlen": 50,
     "ui_brightness_boost": 0.5,
     "lifx_discovery_timeout": 20,
+    "scan_on_startup": True,
 }
 # Whether LedFx reads the players of this computer is a setting of /now-playing.
 CORE_SETTINGS = (
@@ -369,7 +370,7 @@ async def test_patch_refuses_a_bad_change_whole(
 ) -> None:
     before = core_of(v2_client).config.model_dump()
 
-    resp = await v2_client.patch(CONFIG, json={"scan_on_startup": True, **changes})
+    resp = await v2_client.patch(CONFIG, json={"create_segments": True, **changes})
 
     body = await expect_problem(resp, 422, "validation")
     assert [error["loc"] for error in body["errors"]] == [["body", *loc]]

@@ -19,11 +19,11 @@ As with every request on the internet, the other side sees your IP address.
 
 **Spotify:** LedFx talks to Soloist, Spotify's own speaker program, on the same computer. It contacts Spotify's own servers only to fetch a picture hosted there: one whose address you entered, or a cover that Music Assistant or a Sendspin server points to. What Soloist sends is up to Spotify: see [its privacy policy](https://www.spotify.com/legal/privacy-policy/).
 
-**What stays on your computer:** the [moments in songs](guide/spotify.md) that you chose, with the title and the artist of each song. LedFx doesn't send them anywhere.
+**What stays on your computer:** the [moments in songs](guide/song_moments.md) that you chose, with the title and the artist of each song. LedFx doesn't send them anywhere.
 
 **The support package**, a file for a [report about a problem](howto/report.md), also stays on your computer until you post it. LedFx creates it when you ask, from its settings and from `ledfx.log.json`, where it records what it does. It leaves out passwords, names and addresses, and doesn't send the file anywhere. Anyone can read what you post on GitHub, so look through it first: short numbers aren't removed, and neither are words that LedFx also uses itself, such as `red`.
 
-Looking for devices, and sending to them, stays within your own network, unless you enter the address of a device somewhere else. LedFx looks for devices while it runs; **Look for devices** under **Settings** (`find_devices`) turns that off. **Look for WLEDs at startup** (`scan_on_startup`) is a separate setting: when it's on, LedFx also adds the WLEDs that it finds after starting.
+Looking for devices, and sending to them, stays within your own network, unless you enter the address of a device somewhere else. LedFx looks for devices while it runs; **Look for devices** under **Settings** (`find_devices`) turns that off.
 
 ## Nothing at all: `--offline`
 
@@ -33,8 +33,8 @@ With the [command line option](launch.md) `--offline`, LedFx sends no crash repo
 
 LedFx doesn't send any until someone agrees, and not answering counts as a no. You can answer in several ways, and change your answer at any time:
 
-- in LedFx's Windows installer
-- on LedFx's page, under **Lights**, in the box of questions before you start: check **Send crash reports**, or leave it unchecked, and press **Save**
+- in LedFx's Windows installer: choose **Yes** or **No**. If you choose neither, LedFx asks you on its page
+- on LedFx's page, under **Lights**, in the box with the housekeeping questions: check **Send crash reports**, or leave it unchecked, and press **Save**
 - later with **Crash reports** under **Settings**: make your choice, and press **Save**. It applies immediately. Another client can show the setting too
 - start LedFx once with `--crash-reports yes`, or `no`. LedFx stores the answer
 - write `"crash_reports": true`, or `false`, into `config.json` while LedFx isn't running
@@ -49,7 +49,7 @@ Importing settings never turns crash reports on.
 
 LedFx doesn't check automatically until someone agrees, and not answering counts as a no. You can answer in several ways, and change your answer at any time:
 
-- in LedFx's Windows installer
+- in LedFx's Windows installer: choose **Yes** or **No**. If you choose neither, LedFx asks you on its page
 - on LedFx's page, under **Lights**, in the same box: check **Look for new versions**, or leave it unchecked
 - later with **Check for updates** under **Settings**: make your choice, and press **Save**. It applies immediately. Another client can show the setting too
 - start LedFx once with `--check-for-updates yes`, or `no`. LedFx stores the answer

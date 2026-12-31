@@ -1,4 +1,4 @@
-# Load the example
+# Try the example setup
 
 The example has four matrices and four strips that only exist on the screen, with scenes and
 playlists. It lets you look around without any lights, or check whether LedFx can hear
@@ -16,6 +16,6 @@ your music.
 4. Open **Scenes** and start **Mixer**. Then look at the **Lights** page.
 
 If the light **vumeter** moves with your music, LedFx can hear it. If it doesn't, see
-[Sound and silence](../settings/directing_audio.md).
+[Choose what LedFx listens to](../settings/audio.md).
 
 To get your own lights back, import the file you exported.

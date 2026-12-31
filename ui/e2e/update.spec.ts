@@ -35,8 +35,8 @@ test('an old setup is all there after the update, which says what it changed', a
 	await expect(dialog.getByRole('listitem')).toHaveCount(findings.length);
 	await expect(dialog.getByRole('listitem')).toContainText(findings);
 
-	const guide = dialog.locator('a[href*="page_of_ledfx_2"]');
-	await expect(guide).toHaveAttribute('href', /\/guide\/page_of_ledfx_2\.html$/);
+	const guide = dialog.locator('a[href*="coming_from_ledfx_2"]');
+	await expect(guide).toHaveAttribute('href', /\/guide\/coming_from_ledfx_2\.html$/);
 	expect(await faults(page)).toEqual([]);
 
 	await dialog.getByRole('link', { name: m.update_report_open_moments() }).click();

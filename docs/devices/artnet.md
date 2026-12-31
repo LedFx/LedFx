@@ -11,24 +11,27 @@ universe. It can't tell how many LEDs are connected or what color order they use
 - **Number of LEDs**: how many LEDs the device has.
 - **Universe**: the first universe the device listens to. When a universe is full, LedFx continues in the
   next one. Art-Net counts from 0, but some devices and programs count from 1, so their universe 1 is universe 0 here.
-- **Color order**: try another one if the colors are swapped.
-- **White LEDs**: for a strip with white LEDs, see [below](#white-leds).
 
 The other settings are under **Advanced**:
 
+- **Port**: 6454, unless you changed it on the device.
+- **Color order**: try another one if the colors are swapped.
+- **White LEDs**: for a strip with white LEDs, see [below](#white-leds).
 - **Channels in a universe**: 510 is enough for 170 LEDs with three colors. With white LEDs, use 512.
 - **First channel**: the channel where the device starts in its first universe.
-- **Port**: 6454, unless you changed it on the device.
+- **Show all universes at once**: try this if a picture that spans several universes doesn't change everywhere at the
+  same time. LedFx then sends ArtSync after each picture, and the device waits for it. The device has to support
+  ArtSync. The setting applies to every device that shares a universe with this one.
 
 ### White LEDs
 
 An LED with white uses four channels, with white last.
 
-- **The strip has no white**: three channels for each LED.
-- **White stays off**: the fourth channel is sent, but it's always 0.
-- **White on top of the colors**: white is set to the amount that red, green and blue have in common, and those
+- **No white LEDs**: three channels for each LED.
+- **Keep them off**: the fourth channel is sent, but it's always 0.
+- **Add them for more brightness**: white is set to the amount that red, green and blue have in common, and those
   stay as they are. This is the brightest option.
-- **White instead of mixed white**: the same, but that amount is taken away from red, green and blue.
+- **Use them for white**: the same, but that amount is taken away from red, green and blue.
 
 A universe holds 128 of these LEDs. Set **Channels in a universe** to 512, or LedFx splits the 128th LED across
 two universes.
@@ -36,7 +39,8 @@ two universes.
 ### Channels before and after the LEDs
 
 Some DMX lights need other channels besides the colors, such as one for brightness. Enter values from
-0 to 255, separated by commas. These values never change.
+0 to 255, separated by commas. These values never change. Check the light's manual for the right
+values: a wrong one, such as 255 for a strobe, can make the light flash constantly.
 
 | The light expects | Channels before the LEDs | Channels after the LEDs | LedFx sends |
 |---|---|---|---|
@@ -58,3 +62,17 @@ For example, with 6 LEDs, `255` before and `0, 0` after them:
 | 1 | `255, RGB1, 0, 0, 255, RGB2, 0, 0, 255, RGB3, 0, 0,` and so on, for six lights |
 | 3 | `255, RGB1, RGB2, RGB3, 0, 0, 255, RGB4, RGB5, RGB6, 0, 0` |
 | 4 | `255, RGB1, RGB2, RGB3, RGB4, 0, 0`. LEDs 5 and 6 don't fill a light, so they are left out |
+
+## Several devices in one universe
+
+Lights can share a universe. Add each one as its own device with the same **Address** and **Universe**, and give
+each one its own **First channel**. LedFx sends the universe once, with the colors for all of them, so they don't
+turn each other dark.
+
+For example, take two bars with 16 LEDs each. The first one starts at channel 1 and uses 48 channels, so the
+second one starts at channel 49.
+
+- If the channels overlap, LedFx refuses the second device and tells you which device is already using them.
+- **Channels in a universe** and **Even number of channels** have to be the same for all devices in a universe.
+- The devices can have different frame rates. LedFx sends the universe as often as the fastest one needs.
+- An Art-Net device and an [sACN](sacn.md) device can't share a universe.

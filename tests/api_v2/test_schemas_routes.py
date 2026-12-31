@@ -8,6 +8,7 @@ import re
 import sys
 from collections.abc import Callable
 from functools import cache
+from itertools import combinations
 from pathlib import Path
 from typing import get_args
 from unittest.mock import ANY
@@ -374,9 +375,11 @@ async def test_every_schema_says_what_v1_says(v2_client: Client) -> None:
         if key == ("config", "core"):
             sent, schema = _without_silence_scene(sent), _without_silence_scene(schema)
         assert _sorted_text(sent) == _sorted_text(schema), key
-        # Forms show the settings in this order.
+        # Forms show the settings in this order. A device's have one of their own:
+        # test_every_device_type_has_its_settings_in_the_same_order.
         settings = as_dict(as_dict(schema)["properties"])
-        assert list(as_dict(sent["properties"])) == list(settings), key
+        if key[0] != "device":
+            assert list(as_dict(sent["properties"])) == list(settings), key
 
 
 def _without_complex_segments(section: str, schema: object) -> dict[str, object]:
@@ -418,6 +421,7 @@ async def test_a_form_chooses_the_audio_input_as_patch_config_takes_it(
         assert by_id["default"] is None
         assert by_id["anyOf"] == [{"type": "string"}, {"type": "null"}]
         del v1_audio["audio_device"]
+        del audio["beat_hold_s"]  # v1 doesn't have it
         assert audio == v1_audio
 
         settings = as_dict(as_dict(schema)["properties"])
@@ -437,6 +441,7 @@ async def test_v2s_forms_leave_out_what_only_v1_heeds(v2_client: Client) -> None
         "visualisation_maxlen",
         "ui_brightness_boost",
         "lifx_discovery_timeout",
+        "scan_on_startup",
     }
     settings = as_dict(as_dict(core["schema"])["properties"])
     assert not v1s & set(settings)
@@ -611,7 +616,7 @@ async def test_every_kind_names_what_to_show_on_request_and_what_to_hide(
         assert set(told) <= set(settings), item["type"]
         assert len(set(told)) == len(told), item["type"]
         if item["kind"] == "device":  # also one with a refresh_rate of its own
-            assert as_list(item["advanced"])[:2] == ["center_offset", "refresh_rate"]
+            assert {"center_offset", "refresh_rate"} <= set(told)
         if item["kind"] == "integration" and "description" in settings:
             assert item["hidden"] == ["description"]
 
@@ -691,9 +696,7 @@ async def test_the_config_shows_the_everyday_settings_first(v2_client: Client) -
     }
     assert everyday["audio"] == {"audio_device_id", "delay_ms", "min_volume"}
     assert everyday["melbanks"] == {"samples", "max_frequencies", "normalization"}
-    assert {"scan_on_startup", "startup_scene_id", "global_brightness"} <= everyday[
-        "core"
-    ]
+    assert {"find_devices", "startup_scene_id", "global_brightness"} <= everyday["core"]
     assert everyday["core"].isdisjoint({"host", "port", "allowed_origins"})
 
 
@@ -1187,6 +1190,81 @@ async def test_an_address_and_a_port_look_the_same_everywhere(
     assert in_sight == {"osc"}
 
 
+# What somebody has to say before the first light, or can only say then. A new setting
+# belongs under Advanced, unless the light stays dark without it (ui/docs/design.md).
+AT_ONCE = {"name", "icon_name", "ip_address", "pixel_count", "create_segments"}
+ALSO_AT_ONCE = {
+    # Wired to this computer: nothing else can set the order of the colors.
+    "adalight": {"com_port", "baudrate", "color_order"},
+    "rpi_ws281x": {"gpio_pin", "color_order", "white_mode"},
+    "spi_ws281x": {"spi_bus", "color_order", "white_mode"},
+    "artnet": {"universe"},
+    "e131": {"transmission", "universe"},
+    "hue": {"group_name"},
+    "launchpad": {"rows"},
+    "nanoleaf": {"auth_token"},  # its help says how to get one
+    "openrgb": {"openrgb_id"},
+    "osc": {"port", "send_type", "starting_addr", "path"},  # no program is like another
+    "twinkly_squares": {"panel_count"},
+    "udp": {"udp_packet_type"},  # the device has to support it
+}
+
+
+async def _device_forms(client: Client) -> dict[str, tuple[list[str], list[str]]]:
+    """The settings that the form of each device type shows at once, and those under
+    Advanced, in the order of the schema."""
+    forms = {}
+    for item in await _get(client, f"{SCHEMAS}/device"):
+        names = list(as_dict(as_dict(item["schema"])["properties"]))
+        advanced = [str(name) for name in as_list(item["advanced"])]
+        hidden = as_list(item["hidden"])
+        at_once = [name for name in names if name not in (*advanced, *hidden)]
+        assert [name for name in names if name in advanced] == advanced, item["type"]
+        forms[str(item["type"])] = (at_once, advanced)
+    return forms
+
+
+async def test_a_device_shows_at_once_only_what_the_first_light_needs(
+    v2_client: Client,
+) -> None:
+    forms = await _device_forms(v2_client)
+    also = {type_id: set(at_once) - AT_ONCE for type_id, (at_once, _) in forms.items()}
+    assert {type_id: names for type_id, names in also.items() if names} == ALSO_AT_ONCE
+    for type_id, (_, advanced) in forms.items():
+        assert not AT_ONCE & set(advanced), type_id
+
+
+def test_every_setting_of_a_device_has_a_help_text_of_its_own() -> None:
+    """Without one, v2 would show the description that v1 has, for programmers. A choice
+    has a line under each value, unless the values are names or numbers."""
+    for type_id, device in registered(Device).items():
+        model = device.config_model()
+        shown = in_forms(model)
+        settings = as_dict(export_schema(model, api="v2")["properties"])
+        for name, setting in settings.items():
+            assert name in shown and shown[name].help, f"{type_id}.{name}"
+            values = as_list(as_dict(setting).get("enum"))
+            if name in NAMES or not any(isinstance(value, str) for value in values):
+                continue
+            lines = as_dict(as_dict(setting).get(X_CHOICE_HELP))
+            assert set(lines) == set(values), f"{type_id}.{name}"
+
+
+async def test_every_device_type_has_its_settings_in_the_same_order(
+    v2_client: Client,
+) -> None:
+    """Of two settings, the same one comes first in every type that has both."""
+    same = {"color_order": "rgb_order"}  # one setting with two keys
+    first_in: dict[tuple[str, str], str] = {}
+    for type_id, form in (await _device_forms(v2_client)).items():
+        assert form[0][:2] == ["name", "icon_name"], type_id
+        for names in form:
+            for before, after in combinations([same.get(n, n) for n in names], 2):
+                first_in.setdefault((before, after), type_id)
+                other = first_in.get((after, before))
+                assert other is None, f"{before} and {after}: {type_id}, not as {other}"
+
+
 async def test_making_lights_of_the_parts_is_asked_in_a_persons_words(
     v2_client: Client,
 ) -> None:
@@ -1270,10 +1348,15 @@ async def test_other_kinds_say_what_a_form_needs(v2_client: Client) -> None:
         "name": "E1.31 (sACN)",
         "summary": ANY,
         "advanced": [
-            "center_offset",
+            "rgb_order",
+            "white_mode",
             "refresh_rate",
+            "center_offset",
             "universe_size",
             "channel_offset",
+            "pre_amble",
+            "post_amble",
+            "pixels_per_device",
             "packet_priority",
         ],
         "hidden": [],

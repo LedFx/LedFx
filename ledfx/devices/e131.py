@@ -1,33 +1,50 @@
 import asyncio
 import ipaddress
 import logging
+from collections.abc import Sequence
+from contextlib import suppress
 from ipaddress import IPv4Address
-from typing import Annotated, Literal
+from typing import Annotated, Literal, Protocol
 
 import numpy as np
-from ledfx_senders import E131Sender
-from ledfx_senders.e131 import ChannelLayout
+from ledfx_senders import E131Sender, SharedE131Sender
+from ledfx_senders.e131 import ChannelLayout, E131Destinations, E131Part
+from ledfx_senders.e131_packet import DEFAULT_PORT
 from numpy.typing import NDArray
 from pydantic import Field, ValidationInfo, field_validator
 from typing_extensions import override
 
-from ledfx.configuration.fields import X_REQUIRED, InForms, OutputSetting, RequiredWhen
+from ledfx.configuration.fields import (
+    X_REQUIRED,
+    InForms,
+    OneOf,
+    OutputSetting,
+    RequiredWhen,
+)
 from ledfx.configuration.plugin import TypedConfig
 from ledfx.devices import (
+    CHANNELS_AFTER_LEDS,
+    CHANNELS_BEFORE_LEDS,
+    COLOR_ORDER,
     FIRST_UNIVERSE,
     LED_COUNT,
+    LEDS_FOR_EACH_DEVICE,
     UNIVERSE_CHANNELS,
+    WHITE_LEDS,
     AddressLookupDevice,
     Device,
 )
 from ledfx.devices.addresses import Host, OptionalHost, address_text
 from ledfx.devices.context import DeviceContext
-from ledfx.devices.native_packet import ConnectionlessOutput
+from ledfx.devices.native_packet import ConnectionlessOutput, refused_by_the_system
 from ledfx.devices.output_supervisor import (
     FrameDropped,
     OpenAttempt,
     OutputUnsupported,
 )
+from ledfx.devices.shared_universes import SharedOutput
+from ledfx.devices.universes import UniverseUse
+from ledfx.devices.utils.rgbw_conversion import RGB_MAPPING, WHITE_FUNCS_MAPPING
 from ledfx.errors import RefusedConfig
 from ledfx.loop_thread import wait_despite_cancel
 from ledfx.messages import BadValue, Message
@@ -36,14 +53,20 @@ from ledfx.utils import check_if_ip_is_broadcast
 _LOGGER = logging.getLogger(__name__)
 
 
-class E131Output:
-    """An E1.31 sender, and the task that services it every 0.25 s while
-    it is open (sACN sync and keepalive packets). Loop only, except send."""
+class ServicedSender(Protocol):
+    def service(self) -> None: ...
+
+    def close(self) -> None: ...
+
+
+class E131Service:
+    """The task that services an E1.31 sender every 0.25 s while it is open (sACN sync
+    and keepalive packets). Loop only."""
 
     def __init__(
-        self, sender: E131Sender, context: DeviceContext, device_name: str
+        self, sender: ServicedSender, context: DeviceContext, device_name: str
     ) -> None:
-        self.sender = sender
+        self._serviced = sender
         self._context = context
         self._device_name = device_name
         # Whether the last service call failed: only the first failure in a
@@ -56,16 +79,6 @@ class E131Output:
         self._service_task = self._context.loop.create_task(
             self._service_every_quarter_second()
         )
-
-    def send(self, frame: NDArray[np.generic]) -> None:
-        # A render already in flight may have the previous pixel count.
-        if frame.size != self.sender.layout.channel_count:
-            _LOGGER.warning("Dropping stale E1.31 frame for %s", self._device_name)
-            raise FrameDropped(f"rendered for {frame.size} channels")
-        self.sender.send(frame)
-
-    def close(self) -> None:
-        self.sender.close()
 
     async def stop_service(self) -> None:
         """Stop servicing the sender, and wait for a service call already
@@ -82,14 +95,14 @@ class E131Output:
         try:
             await wait_despite_cancel(service_task)
         except asyncio.CancelledError:
-            self.close()
+            self._serviced.close()
             raise
 
     async def _service_every_quarter_second(self) -> None:
         while True:
             await asyncio.sleep(0.25)
             try:
-                await self._context.run_blocking(self.sender.service)
+                await self._context.run_blocking(self._serviced.service)
             except OSError as error:
                 self._log_service_failure(error)
             else:
@@ -113,7 +126,62 @@ class E131Output:
         self._service_failing = True
 
 
-class E131Device(AddressLookupDevice[ConnectionlessOutput[E131Output]]):
+class E131Output(E131Service):
+    """The E1.31 sender of a WLED, with its service. Loop only, except send."""
+
+    def __init__(
+        self, sender: E131Sender, context: DeviceContext, device_name: str
+    ) -> None:
+        super().__init__(sender, context, device_name)
+        self.sender = sender
+
+    def send(self, frame: NDArray[np.generic]) -> None:
+        # A render already in flight may have the previous pixel count.
+        if frame.size != self.sender.layout.channel_count:
+            _LOGGER.warning("Dropping stale E1.31 frame for %s", self._device_name)
+            raise FrameDropped(f"rendered for {frame.size} channels")
+        self.sender.send(frame)
+
+    def close(self) -> None:
+        self.sender.close()
+
+
+class SharedE131Output(E131Service):
+    """A sender for all sACN devices of a group (SharedUniverses), with its service."""
+
+    def __init__(
+        self, sender: SharedE131Sender, context: DeviceContext, device_name: str
+    ) -> None:
+        super().__init__(sender, context, device_name)
+        self.sender = sender
+
+    def suits(self, uses: Sequence[UniverseUse[ChannelLayout]]) -> bool:
+        return True
+
+    def add(self, use: UniverseUse[ChannelLayout]) -> E131Part:
+        if use.priority is None:
+            return self.sender.add(use.layout)
+        return self.sender.add(use.layout, priority=use.priority)
+
+    def send(self) -> None:
+        try:
+            self.sender.send()
+        except ValueError as error:
+            refused = refused_by_the_system(error)
+            if refused is None:
+                raise
+            raise refused from error
+
+    async def stop(self) -> None:
+        await self.stop_service()
+
+    def close(self, blackout: bool) -> None:
+        self.sender.close(blackout)
+
+
+class E131Device(
+    AddressLookupDevice[ConnectionlessOutput[SharedOutput[ChannelLayout]]]
+):
     """E1.31 (sACN) device support: unicast to an address, or multicast to
     each universe's sACN group."""
 
@@ -135,11 +203,15 @@ class E131Device(AddressLookupDevice[ConnectionlessOutput[E131Output]]):
             OutputSetting(),
             InForms(
                 title="Send to",
-                help="Most controllers support both. Sending to one address is lighter "
-                "on the network.",
+                help="Whether LedFx sends to this device only, or to everything on your "
+                "network. Most devices support both.",
                 labels={
                     "unicast": "To one address (unicast)",
                     "multicast": "To the whole network (multicast)",
+                },
+                choice_help={
+                    "unicast": "Right for most. You enter the device's address.",
+                    "multicast": "Needs no address, but puts more load on your network.",
                 },
             ),
         ] = Field(
@@ -164,8 +236,8 @@ class E131Device(AddressLookupDevice[ConnectionlessOutput[E131Output]]):
             ),
             InForms(
                 title="Address",
-                help="The host name or IP address of the device. Only for sending "
-                "to one address.",
+                help="The device's IP address or host name. Only needed if LedFx sends to "
+                "one address.",
             ),
         ] = Field(
             None, description="Hostname or IP address of the device (unicast only)"
@@ -191,7 +263,9 @@ class E131Device(AddressLookupDevice[ConnectionlessOutput[E131Output]]):
             OutputSetting(),
             InForms(
                 title="Channels to skip",
-                help="How many channels of the first universe come before the LEDs.",
+                help="How many channels of the first universe come before the device. "
+                "LedFx sends 0 on them, unless another device uses them. If the device "
+                "starts at channel 129, enter 128. For most, it's 0.",
                 advanced=True,
             ),
         ] = Field(0, description="Channel offset within the DMX universe", ge=0)
@@ -201,7 +275,7 @@ class E131Device(AddressLookupDevice[ConnectionlessOutput[E131Output]]):
             InForms(
                 title="Priority",
                 help="If several programs send to the device, it follows the one "
-                "with the highest number.",
+                "with the highest number. 100 is the standard value.",
                 advanced=True,
             ),
         ] = Field(
@@ -209,6 +283,35 @@ class E131Device(AddressLookupDevice[ConnectionlessOutput[E131Output]]):
             description="Priority given to the sACN packets for this device",
             ge=0,
             le=200,
+        )
+        pre_amble: Annotated[str, OutputSetting(), CHANNELS_BEFORE_LEDS] = Field(
+            "", description="Channel bytes to insert before the RGB data"
+        )
+        post_amble: Annotated[str, OutputSetting(), CHANNELS_AFTER_LEDS] = Field(
+            "", description="Channel bytes to insert after the RGB data"
+        )
+        pixels_per_device: Annotated[int, OutputSetting(), LEDS_FOR_EACH_DEVICE] = (
+            Field(
+                0,
+                description="How many LEDs each light has. pre_amble and post_amble "
+                "are sent for each light. With 0, one light has all LEDs",
+                ge=0,
+            )
+        )
+        rgb_order: Annotated[
+            str,
+            OneOf(RGB_MAPPING),
+            OutputSetting(),
+            COLOR_ORDER,
+        ] = Field("RGB", description="The order in which the LEDs take their colors")
+        white_mode: Annotated[
+            str,
+            OneOf(WHITE_FUNCS_MAPPING.keys()),
+            OutputSetting(),
+            WHITE_LEDS,
+        ] = Field(
+            "None",
+            description="How white LEDs are lit. With None, LedFx sends no white",
         )
 
         @field_validator("ip_address")
@@ -225,6 +328,16 @@ class E131Device(AddressLookupDevice[ConnectionlessOutput[E131Output]]):
             if self.transmission != "multicast":
                 return frozenset()
             return frozenset(channel_layout(self).universes)
+
+        @override
+        def universe_use(self) -> UniverseUse[ChannelLayout]:
+            layout = channel_layout(self)
+            return UniverseUse(
+                layout,
+                frame_size=layout.channel_count,
+                port=DEFAULT_PORT,
+                priority=self.packet_priority,
+            )
 
     config = TypedConfig(Config)
 
@@ -276,7 +389,7 @@ class E131Device(AddressLookupDevice[ConnectionlessOutput[E131Output]]):
     @override
     async def _connect_to(
         self, destination: IPv4Address, attempt: OpenAttempt
-    ) -> ConnectionlessOutput[E131Output]:
+    ) -> ConnectionlessOutput[SharedOutput[ChannelLayout]]:
         """Unicast: send to destination, one receiver. A multicast group is
         refused, typed in or found by looking up a host name."""
         if destination.is_multicast:
@@ -293,13 +406,13 @@ class E131Device(AddressLookupDevice[ConnectionlessOutput[E131Output]]):
     @override
     async def _connect_without_address(
         self, attempt: OpenAttempt
-    ) -> ConnectionlessOutput[E131Output]:
+    ) -> ConnectionlessOutput[SharedOutput[ChannelLayout]]:
         """Multicast: send each universe to its sACN group, with no lookup."""
         return self._sender_output(None)
 
     def _sender_output(
         self, destination: IPv4Address | None
-    ) -> ConnectionlessOutput[E131Output]:
+    ) -> ConnectionlessOutput[SharedOutput[ChannelLayout]]:
         """The output that sends through _make_sender(destination). Loop
         only."""
         # Built from the config under device_lock: a config update changes
@@ -308,18 +421,39 @@ class E131Device(AddressLookupDevice[ConnectionlessOutput[E131Output]]):
             sender = self._make_sender(destination)
         return ConnectionlessOutput(sender, self._supervisor, self.name)
 
-    def _make_sender(self, destination: IPv4Address | None) -> E131Output:
-        """Build the serviced sender to destination, or with None to each
-        universe's multicast group: as NativePacketDevice._make_sender,
+    def _make_sender(
+        self, destination: IPv4Address | None
+    ) -> SharedOutput[ChannelLayout]:
+        """The device's part of a serviced sender to destination, or with None
+        to each universe's multicast group: as NativePacketDevice._make_sender,
         the sender the output wraps. Called with device_lock held."""
-        return start_e131_output(
-            e131_sender(self.config, destination, self.name), self._context, self.name
+        return self._context.sacn_senders.join(
+            destination,
+            self.config.universe_use(),
+            lambda: self.name,
+            lambda: self._open_sender(destination),
+            self._supervisor,
         )
 
+    def _open_sender(self, destination: IPv4Address | None) -> SharedE131Output:
+        sender = SharedE131Sender(_destinations(destination), source_name=self.name)
+        output = SharedE131Output(sender, self._context, self.name)
+        output.start_service()
+        return output
+
     @override
-    async def _disconnect(self, output: ConnectionlessOutput[E131Output]) -> None:
-        await output.sender.stop_service()
-        output.close()
+    async def _disconnect(
+        self, output: ConnectionlessOutput[SharedOutput[ChannelLayout]]
+    ) -> None:
+        await output.sender.leave(gives_up=output.gave_up)
+
+
+def _destinations(destination: IPv4Address | None) -> E131Destinations:
+    if destination is None:
+        return E131Destinations.multicast()
+    if check_if_ip_is_broadcast(address_text(destination)):
+        return E131Destinations.broadcast(destination)
+    return E131Destinations.unicast(destination)
 
 
 # sACN's per-universe multicast groups: universe u is 239.255.(u >> 8).(u & 255).
@@ -366,12 +500,19 @@ def is_sacn_group(address: Host | IPv4Address) -> bool:
 def channel_layout(config: E131Device.Config) -> ChannelLayout:
     """The universes and channels config spans. Raises RefusedConfig for a
     layout E1.31 cannot address."""
+    before = _channel_values(config.pre_amble, "pre_amble")
+    after = _channel_values(config.post_amble, "post_amble")
     try:
         return ChannelLayout(
             config.pixel_count * 3,
             config.universe,
             config.universe_size,
             config.channel_offset,
+            pixels_per_device=config.pixels_per_device,
+            pre_amble=before,
+            post_amble=after,
+            rgb_order=config.rgb_order,
+            white_mode=config.white_mode,
         )
     except ValueError as err:
         # The settings' own limits leave only this one.
@@ -381,6 +522,22 @@ def channel_layout(config: E131Device.Config) -> ChannelLayout:
             ),
             with_ids=str(err),
         ) from err
+
+
+def _channel_values(text: str, setting: str) -> bytes:
+    """The values in text. Raises RefusedConfig if there is anything else: without it,
+    all colors after it would get the wrong channels."""
+    values = text.replace(",", " ").split()
+    if all(value.isascii() and value.isdecimal() for value in values):
+        with suppress(ValueError):
+            return bytes(int(value) for value in values)
+    raise RefusedConfig(
+        Message(
+            "e131_channel_values",
+            "Enter numbers from 0 to 255, separated by commas.",
+        ),
+        setting=setting,
+    )
 
 
 def e131_sender(

@@ -74,7 +74,6 @@ __pycache__/
 !/installer/install.sh
 !/installer/ledfx.nsi
 !/installer/move_shortcuts.ps1
-!/installer/privacy.txt
 !/installer/windows_version.py
 !/installer/icons
 !/installer/icons/**

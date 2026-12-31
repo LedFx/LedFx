@@ -331,13 +331,22 @@ def parse_artdmx(data: bytes) -> tuple[int, bytes] | None:
     return universe, data[18 : 18 + length]
 
 
-async def _open_port(bind: str, port: int) -> socket.socket:
+# An address family, and an address of it with a port.
+_BindTo = tuple[int, tuple[object, ...]]
+
+
+async def _addresses_of(bind: str, port: int) -> list[_BindTo]:
     """Raises OSError."""
     found = await asyncio.get_running_loop().getaddrinfo(
         bind, port, type=socket.SOCK_DGRAM
     )
+    return [(family, address) for family, _, _, _, address in found]
+
+
+def _open_port(addresses: list[_BindTo]) -> socket.socket:
+    """Raises OSError."""
     # A name such as localhost can have an IPv6 address that can't be used.
-    *others, last = [(family, address) for family, _, _, _, address in found]
+    *others, last = addresses
     for family, address in others:
         with suppress(OSError):
             return _socket_on(family, address)
@@ -864,9 +873,12 @@ class DMXInput(Integration):
         async with self._port_lock:
             if not self._active or self._port is not None:
                 return  # switched off meanwhile, or on twice
-            await SharedUdpSocket.wait_for_turn(port)  # LedFx may search from it
             try:
-                sock = await _open_port(bind, port)
+                addresses = await _addresses_of(bind, port)
+                # LedFx may search from it. Nothing may come between that and the
+                # opening: a search that starts then has the port.
+                await SharedUdpSocket.wait_for_turn(port)
+                sock = _open_port(addresses)
             except OSError as e:
                 code, reason = _why_not_listening(e, bind, port)
                 _LOGGER.warning("%s: %s (%s)", self.name, reason, e)

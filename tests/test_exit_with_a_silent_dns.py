@@ -280,7 +280,7 @@ def test_neither_the_lights_nor_the_exit_wait_for_the_check_at_the_start(
     dns: SilentDns, config_dir: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setenv("IS_RELEASE", "true")
-    write_config(config_dir, {"scan_on_startup": False, "check_for_updates": True})
+    write_config(config_dir, {"check_for_updates": True, "find_devices": False})
     core = ReleaseThatStarts(str(config_dir))
     core.dns = dns
 

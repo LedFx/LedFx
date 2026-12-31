@@ -11,7 +11,7 @@ A scene saves what several lights are doing, under one name. One press brings it
 3. Give it a name, and choose the lights that belong to it.
 
 Starting the scene leaves the other lights alone, unless they get in its way: see
-[One light from several devices](../howto/virtuals.md). A light without an effect switches off when
+[One light from several devices](../guide/combine_devices.md). A light without an effect switches off when
 the scene starts. A light that you only switched off keeps its effect, and the scene starts that effect, so
 don't choose it if it should stay off.
 
@@ -24,9 +24,9 @@ startup** in the [settings](general.md).
 These can start your scenes too:
 
 - a [playlist](playlists.md), one after another
-- a [moment in a song](../guide/spotify.md)
+- a [moment in a song](../guide/song_moments.md)
 - [Home Assistant](../guide/home_assistant.md), or anything that sends an MQTT message
-- silence, when the music stops: see [Sound and silence](directing_audio.md)
+- silence, when the music stops: see [When the sound stops](audio.md#when-the-sound-stops)
 
 ## Update one
 

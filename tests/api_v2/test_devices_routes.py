@@ -733,6 +733,20 @@ async def test_an_unused_device_says_whether_it_answered(
             },
             ["body", "config"],
         ),
+        # 256 is no value of a channel. Left out, it would move all colors.
+        (
+            {
+                "type": "e131",
+                "config": {
+                    "name": "New",
+                    "transmission": "multicast",
+                    "universe": 99,
+                    "pixel_count": 5,
+                    "pre_amble": "255, 256, 7",
+                },
+            },
+            ["body", "config", "pre_amble"],
+        ),
         (
             {"type": "adalight", "config": {"name": "New", "com_port": "nosuch"}},
             ["body", "config", "com_port"],
@@ -866,7 +880,7 @@ async def test_multicast_needs_no_address(
             {"name": "New", "transmission": "multicast", "universe": 3},
             "Tree",
             TREE,
-            "e131_universes_in_use",
+            "universe_channels_taken_in",
         ),
         ("dummy", {"name": "strip"}, "Strip", STRIP, "device_name_taken"),
         # A virtual's name.
@@ -1437,9 +1451,9 @@ async def test_the_manager_adds_nothing_in_safe_mode(v2_ledfx: MagicMock) -> Non
 
 
 def test_every_type_has_an_address_or_none() -> None:
-    """A type with a host, a port, a bus or universes must not show null."""
+    """A type with a host, a port, a bus, a pin or universes must not show null."""
     for type_id, device_class in Device.registry().items():
         fields = device_class.config_model().model_fields
-        placed = {"ip_address", "com_port", "spi_bus"} & set(fields)
+        placed = {"ip_address", "com_port", "spi_bus", "gpio_pin"} & set(fields)
         shows = device_class.address is not Device.address
         assert shows == bool(placed), type_id

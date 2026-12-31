@@ -6,6 +6,7 @@ import time
 from collections.abc import (
     Awaitable,
     Callable,
+    Collection,
     Generator,
     Iterable,
     Mapping,
@@ -78,6 +79,7 @@ from ledfx.devices.output_supervisor import (
     OutputT,
     OutputUnsupported,
 )
+from ledfx.devices.universes import UniverseUse, why_not_beside
 from ledfx.errors import (
     AddressInUse,
     Conflict,
@@ -210,25 +212,97 @@ class SubVirtual:
     rows: int
 
 
+# The order in which forms show the settings of a device: the same for every type, among
+# those shown at once and among the advanced ones. A setting that isn't here comes after
+# these, where its type declares it.
+SETTINGS_IN_ORDER = (
+    "name",
+    "icon_name",
+    # Which device it is, or where it is connected.
+    "ip_address",
+    "com_port",
+    "baudrate",
+    "gpio_pin",
+    "spi_bus",
+    "group_name",
+    "openrgb_id",
+    "port",
+    "udp_port",
+    "sync_mode",
+    # What it has.
+    "pixel_count",
+    "color_order",
+    "rgb_order",
+    "white_mode",
+    # What LedFx sends.
+    "refresh_rate",
+    "center_offset",
+    "packet_size",
+    "universe_size",
+    "dmx_start_address",
+    "channel_offset",
+    "pre_amble",
+    "post_amble",
+    "pixels_per_device",
+)
+
+# What the choices of WHITE_LEDS do (ledfx/devices/utils/rgbw_conversion.py).
+WHITE_LED_LINES = {
+    "None": "For RGB strips, which only have red, green and blue.",
+    "Zero": "White is mixed from red, green and blue.",
+    "Brighter": "They light up in addition to red, green and blue.",
+    "Accurate": "They make the white part of a color, instead of red, green and blue "
+    "together.",
+}
+
 # How forms show settings that several device types have.
 LED_COUNT = InForms(
     title="Number of LEDs",
     help="How many LEDs the device has. With too low a number, the last ones stay dark.",
 )
 ICON = InForms(title="Icon", help="The picture beside its name.")
+# Strips wired to this computer show these two at once: nothing else can set them there.
 COLOR_ORDER = InForms(
     title="Color order",
     help="The order in which the LEDs expect red, green and blue. Try another one if "
     "colors are swapped.",
+    advanced=True,
 )
 WHITE_LEDS = InForms(
-    title="White LEDs", help="What the white LEDs of an RGBW strip do."
+    title="White LEDs",
+    help="For RGBW strips, which have white LEDs beside the red, green and blue ones. "
+    'If yours has none, leave this at "No white LEDs".',
+    choice_help=WHITE_LED_LINES,
+    advanced=True,
 )
-FIRST_UNIVERSE = InForms(help="The first universe that the device listens to.")
+FIRST_UNIVERSE = InForms(
+    help="DMX sends its data in blocks called universes, each with room for 170 RGB "
+    "LEDs. Enter the first one that your device is set to."
+)
+CHANNELS_BEFORE_LEDS = InForms(
+    title="Channels before the LEDs",
+    help="For devices that need something before the colors, such as 255 for a dimmer. "
+    "Enter values from 0 to 255, separated by commas. Check the device's manual, "
+    "because a wrong value can make the light flash constantly.",
+    advanced=True,
+)
+CHANNELS_AFTER_LEDS = InForms(
+    title="Channels after the LEDs",
+    help="For devices that need something after the colors, such as 255 for a dimmer. "
+    "Enter values from 0 to 255, separated by commas, as the device's manual says.",
+    advanced=True,
+)
+LEDS_FOR_EACH_DEVICE = InForms(
+    title="LEDs for each device",
+    help="For several devices of the same kind in a row: how many LEDs each one has. "
+    "LedFx then sends the channels before and after the LEDs for each of them. With 0, "
+    "one device has them all.",
+    advanced=True,
+)
 UNIVERSE_CHANNELS = InForms(
     title="Channels in a universe",
-    help="How many channels of each universe the device uses. 510 is enough for 170 "
-    "LEDs.",
+    help="How many channels LedFx fills in each universe. 510 is right for most: "
+    "that's 170 LEDs with three colors. Use 512 for strips with white LEDs.",
     advanced=True,
 )
 FRAMES_PER_SECOND = InForms(
@@ -322,8 +396,8 @@ class Device(BaseRegistry, Generic[OutputT]):
             int,
             InForms(
                 title="Shift along the device",
-                help="How many LEDs the picture moves along the device. Below 0, it "
-                "moves the other way.",
+                help="Moves the effect along the device by this many LEDs. What goes past "
+                "the end comes in again at the start. Below 0, it moves the other way.",
                 advanced=True,
             ),
         ] = Field(
@@ -337,6 +411,11 @@ class Device(BaseRegistry, Generic[OutputT]):
             """The sACN universes the device sends to their multicast
             groups: none, except for an E1.31 device set to multicast."""
             return frozenset()
+
+        def universe_use(self) -> UniverseUse | None:
+            """What an Art-Net or sACN device takes of its universes: None for any
+            other device."""
+            return None
 
     config = TypedConfig(Config)
 
@@ -1838,7 +1917,10 @@ class NetworkedDevice(AddressLookupDevice[OutputT]):
         ip_address: Annotated[
             Host,
             OutputSetting(),
-            InForms(title="Address", help="The host name or IP address of the device."),
+            InForms(
+                title="Address",
+                help="The device's IP address or host name. Your router usually lists it.",
+            ),
         ] = Field(
             description="Hostname or IP address of the device",
             json_schema_extra={X_REQUIRED: True},
@@ -1999,7 +2081,8 @@ class SerialDevice(Device[OutputT]):
             OutputSetting(),
             InForms(
                 title="Serial port",
-                help="Where the device is plugged into the computer.",
+                help="The port that the device is plugged into. It has a name such as "
+                "COM3 on Windows, or /dev/ttyUSB0 on Linux.",
             ),
         ] = Field(
             "",
@@ -2011,8 +2094,8 @@ class SerialDevice(Device[OutputT]):
             OutputSetting(),
             InForms(
                 title="Baud rate",
-                help="How many bits per second LedFx sends. The device has to be set to "
-                "the same number.",
+                help="How many bits per second LedFx sends. Enter the number that is set "
+                "in the device's own program, or it can't read the colors.",
             ),
         ] = Field(
             500000,
@@ -2165,7 +2248,7 @@ class DeviceManager(RegistryLoader[Device]):
                 hub = hub_of(device, self._ledfx.config)
                 if hub is not None:
                     created.keep_to(hub)
-        self._log_shared_multicast_universes()
+        self._log_clashing_multicast_devices()
 
     @property
     def lights_let_go(self) -> bool:
@@ -2546,10 +2629,8 @@ class DeviceManager(RegistryLoader[Device]):
         # First, we try to make sure this device doesn't share a destination with any existing device
         resolved_dest: IPv4Address | None = None
         if validated is not None and validated.multicast_universes():
-            # No address: its universes are what may clash.
-            self._refuse_universes_in_use(
-                validated.multicast_universes(), device_id=None
-            )
+            # No address: its channels are what may clash.
+            self._refuse_taken_channels(validated)
         elif device_config.get("ip_address") is not None:
             # The IP tests read type-specific keys (universe, port...), so give
             # them the validated config with its defaults. WLED fills its
@@ -2574,6 +2655,8 @@ class DeviceManager(RegistryLoader[Device]):
                 ) from None
             gone = await self._not_listed_by(hub)
             self.check_shared_address(device_type, checked, resolved_dest, gone)
+            if validated is not None:
+                self._refuse_taken_channels(validated, resolved_dest)
 
         # If WLED device, get all the necessary config from the device itself
         wled_matrix: MatrixShape | None = None
@@ -2884,7 +2967,7 @@ class DeviceManager(RegistryLoader[Device]):
             device.update_config(
                 changes,
                 runtime=True,
-                before_applying=self._refuse_added_multicast_universes,
+                before_applying=self._refuse_newly_taken_channels,
             )
         except (LedFxError, ValidationError):
             raise
@@ -3003,72 +3086,102 @@ class DeviceManager(RegistryLoader[Device]):
             type_of=lambda device_id: self.get_or_raise(DeviceId(device_id)).type,
         )
 
-    def _refuse_added_multicast_universes(
+    def _refuse_newly_taken_channels(
         self,
         device_id: str,
         old_config: PluginConfig | None,
         new_config: PluginConfig,
     ) -> None:
-        """Refuse new_config if a multicast universe it adds is one another
-        device sends to. Universes device already sent to are not checked
-        again: an old config can hold an overlap (logged at load), and
-        editing anything else must still work."""
+        """Refuse new_config if it clashes with a device that old_config didn't clash
+        with: an old config can hold such a clash, and editing anything else must still
+        work."""
         if not isinstance(new_config, Device.Config):
             return
-        added = new_config.multicast_universes()
+        clashed: set[str] = set()
+        address: IPv4Address | None = None
         if isinstance(old_config, Device.Config):
-            added = added - old_config.multicast_universes()
-        self._refuse_universes_in_use(added, device_id)
+            device = self.get(device_id)
+            found = None if device is None else looked_up_destination(device)
+            clashed = {
+                other.id for other, _ in self._clashes(old_config, device_id, found)
+            }
+            if getattr(old_config, "ip_address", None) == getattr(
+                new_config, "ip_address", None
+            ):
+                address = found
+        self._refuse_taken_channels(
+            new_config, address, device_id=device_id, may_clash_with=clashed
+        )
 
-    def _refuse_universes_in_use(
-        self, universes: frozenset[int], device_id: str | None
+    def _refuse_taken_channels(
+        self,
+        config: "Device.Config",
+        address: IPv4Address | None = None,
+        *,
+        device_id: str | None = None,
+        may_clash_with: Collection[str] = (),
     ) -> None:
-        """Raise AddressInUse if another device, or one being added, sends to
-        one of universes' multicast groups: both would send to the same sACN
-        groups. device_id is the device being updated, or None for a new
-        one; it is not compared with itself."""
-        if not universes:
-            return
-        for existing_device in self._known_devices():
-            if existing_device.id == device_id:
+        """Raise AddressInUse if another device has one of the channels that config
+        takes in an Art-Net or sACN universe, or another setting of that universe."""
+        for other, clash in self._clashes(config, device_id, address):
+            if other.id in may_clash_with:
                 continue
-            shared = universes & existing_device.config.multicast_universes()
-            if shared:
-                msg = (
-                    f"Ignoring multicast: sends to universes {sorted(shared)} with "
-                    f"existing device {existing_device.name}"
-                )
-                _LOGGER.info("%s", msg)
-                raise AddressInUse(
-                    Message(
-                        "e131_universes_in_use",
-                        '"{name}" already sends to these E1.31 universes: {universes}.',
-                        name=existing_device.name,
-                        universes=", ".join(map(str, sorted(shared))),
-                    ),
-                    "device",
-                    existing_device.id,
-                    with_ids=msg,
-                )
+            target = (
+                "multicast"
+                if config.multicast_universes()
+                else getattr(config, "ip_address", None)
+            )
+            msg = (
+                f"Ignoring {target}: can't share a universe with existing device "
+                f"{other.name}. {clash}"
+            )
+            _LOGGER.info("%s", msg)
+            raise AddressInUse(clash, "device", other.id, with_ids=msg)
 
-    def _log_shared_multicast_universes(self) -> None:
-        """Warn about multicast devices that send to the same universes. Only
-        an old config can hold them: adds and updates refuse them."""
-        devices = list(self.values())
-        for position, device in enumerate(devices):
-            for later_device in devices[position + 1 :]:
-                shared = (
-                    device.config.multicast_universes()
-                    & later_device.config.multicast_universes()
+    def _clashes(
+        self,
+        config: "Device.Config",
+        device_id: str | None,
+        address: IPv4Address | None = None,
+    ) -> list[tuple[Device, Message]]:
+        """The devices whose Art-Net or sACN universes config can't share, and why. Not
+        the one with device_id. address is what its host resolves to, if that is
+        known."""
+        use = config.universe_use()
+        if use is None:
+            return []
+        if config.multicast_universes():
+            nearby = [
+                known
+                for known in self._known_devices()
+                if known.config.multicast_universes()
+            ]
+        else:
+            nearby = self.devices_at(getattr(config, "ip_address", None), address)
+        clashes: list[tuple[Device, Message]] = []
+        for other in nearby:
+            its_use = other.config.universe_use()
+            if other.id == device_id or its_use is None or its_use.port != use.port:
+                continue
+            clash = why_not_beside(use, its_use, other.name)
+            if clash is not None:
+                clashes.append((other, clash))
+        return clashes
+
+    def _log_clashing_multicast_devices(self) -> None:
+        """Warn about multicast devices that can't share a universe. Only an old
+        config can hold them: adds and updates refuse them."""
+        for device in self.values():
+            if not device.config.multicast_universes():
+                continue
+            for other, clash in self._clashes(device.config, device.id):
+                _LOGGER.warning(
+                    "Device %s can't share a universe with %s: %s Only the first one to "
+                    "open will light up",
+                    device.name,
+                    other.name,
+                    clash,
                 )
-                if shared:
-                    _LOGGER.warning(
-                        "Devices %s and %s both send to multicast universes %s: "
-                        "their frames mix. Move one of them to other universes.",
-                        device.name,
-                        later_device.name,
-                        sorted(shared),
-                    )
 
     def run_device_ip_tests(self, new_type, new_config, pre_device):
         """
@@ -3128,6 +3241,9 @@ class DeviceManager(RegistryLoader[Device]):
         """
         Check if the new device is universe separated from the pre-existing device
         """
+        if new_type == pre_device.type and new_type in ["e131", "artnet"]:
+            # They can share a universe: _refuse_taken_channels looks at the channels.
+            return True
         if new_type in ["e131", "artnet"] and pre_device.type in [
             "e131",
             "artnet",

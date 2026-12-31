@@ -1,7 +1,7 @@
 # Finding devices
 
 While LedFx is running, it looks for lights on your network and lists them under **Devices**, **Add a device**.
-It searches a few seconds after it starts, and then every ten minutes. Press **Search** to look right away. LedFx only
+It searches as soon as it starts, and then every ten minutes. Press **Search** to look right away. LedFx only
 lists what it finds; you choose what to add.
 
 ## When it isn't found
@@ -91,6 +91,4 @@ If the wrong one lights up, change **Device number in OpenRGB** on the device's 
 Under **Settings**, switch off **Look for devices**. **Search** still works, but LedFx no longer follows a light to its new
 address.
 
-**Look for WLEDs at startup** is a different setting: when it's on, LedFx adds every WLED it finds when it starts, without asking.
-
-With the [command line option](../launch.md) `--offline`, LedFx does neither. It looks only when you press **Search**.
+The [command line option](../launch.md) `--offline` does the same: LedFx looks only when you press **Search**.

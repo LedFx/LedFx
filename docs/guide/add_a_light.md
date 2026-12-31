@@ -33,7 +33,7 @@ LEDs**: if the number is too low, the last ones stay dark.
 
 | You have | Choose |
 |---|---|
-| A strip or matrix with WLED | **WLED**. LedFx reads the number of LEDs and the size of a matrix from it. If it runs a version older than WLED 0.13, set **How LedFx sends to WLED** to UDP |
+| A strip or matrix with WLED | **WLED**. LedFx reads the number of LEDs and the size of a matrix from it. If it runs a version older than WLED 0.13, set **How LedFx sends to WLED**, under **Advanced**, to UDP |
 | Philips Hue | **Philips Hue**, through its bridge: see [Philips Hue](../devices/hue.md) |
 | Keyboard, fans or RAM with lights | **OpenRGB**, through its server: see [OpenRGB](../devices/openrgb.md) |
 | LIFX, Nanoleaf, Govee, Twinkly, Twinkly Squares | The type with that name: see [Devices](../devices/index_devices.rst) |
@@ -41,7 +41,7 @@ LEDs**: if the number is too low, the last ones stay dark.
 | A strip on the pins of a Raspberry Pi | **Raspberry Pi SPI (WS281x)**: see [its page](../devices/spi_ws281x.md) |
 | A strip on an Arduino, over USB | **Adalight** |
 | ESPixelStick | **DDP**: the only setting it needs is [choosing DDP as its input](https://github.com/forkineye/ESPixelStick/wiki/Supported-Inputs-and-Outputs#ddp) |
-| Stage lights, or another LED controller | **DDP** if it supports it, otherwise **Art-Net** or **E1.31 (sACN)**: see [DDP](../devices/ddp.md) and [Art-Net](../devices/artnet.md) |
+| Stage lights, or another LED controller | **DDP** if it supports it, otherwise **Art-Net** or **E1.31 (sACN)**: see [DDP](../devices/ddp.md), [Art-Net](../devices/artnet.md) and [E1.31 (sACN)](../devices/sacn.md) |
 | No lights yet | **Dummy**: you see the effects on the screen only |
 
 ## Make your own strip
@@ -91,7 +91,7 @@ Read [WLED's tips for wiring](https://kno.wled.ge/advanced/wiring/) before you b
 
 - **Devices** shows whether LedFx can reach the device. If it's offline, it says why.
 - Choose an effect that needs no sound, such as **Rainbow**. If that works, check the
-  [sound](../settings/directing_audio.md) next.
+  [sound](../settings/audio.md) next.
 - Two lights that use the same LEDs can't both be on at once. The card of the one that's off
   shows which one took over.
 - The colors are there, but they stutter: see

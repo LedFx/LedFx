@@ -29,8 +29,11 @@ the `edge` [Docker image](#docker), or [LedFx's code](developer/developer.md).
     `win-x64-setup.zip`.
 2.  Unzip it, and open the installer inside. Windows may warn you about it: see
     [below](#when-windows-blocks-or-removes-ledfx).
-3.  Follow the installer. Tick **Start on login** if you want LedFx to start with Windows, and at the
-    end, leave the box that runs LedFx ticked.
+3.  Follow the installer. On its first page, tick **Start on login** if you want LedFx to start with Windows.
+    It then asks whether LedFx may send crash reports and look for new versions. If you don't choose, LedFx
+    asks you on its page, unless you closed those questions there before. You can change your answers at any time
+    under **Settings**, with **Crash reports** and **Check for updates**. At the end, leave the box that runs LedFx
+    ticked.
 4.  LedFx has no window. It runs as an icon beside the clock, which may be hidden behind the small arrow.
     Right-click it and choose **Open**: LedFx's page opens in your browser.
 
@@ -111,7 +114,7 @@ This is for macOS 14 or newer.
     could not verify it. Press **Done**, not **Move to Bin** (or **Trash**). Then open **System Settings > Privacy &
     Security**, scroll down, press **Open Anyway** beside LedFx, and confirm.
 4.  From macOS 15 on, macOS asks whether LedFx may find devices on your local network: allow it, or
-    LedFx can't send anything to your lights. It also asks for [access to sound](settings/directing_audio.md#macos).
+    LedFx can't send anything to your lights. It also asks for [access to sound](settings/audio.md#macos).
 5.  Open <http://localhost:8888> in your browser.
 
 To update LedFx, quit it and do the same with the new release. When Finder asks, replace the old app.
@@ -324,7 +327,7 @@ music, you need another AirPlay speaker.
 ```
 
 LedFx then listens to that computer's default input, and you can
-[direct the sound to it](settings/directing_audio.md#linux). PulseAudio on that computer usually starts
+[direct the sound to it](settings/audio.md#linux). PulseAudio on that computer usually starts
 when you log in, so start the container after that.
 
 ## Which processor

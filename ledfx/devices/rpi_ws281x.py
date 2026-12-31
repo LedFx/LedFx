@@ -2,6 +2,7 @@ import atexit
 import ctypes
 import logging
 import threading
+from dataclasses import replace
 from functools import cache
 from typing import Annotated, Literal
 
@@ -217,7 +218,8 @@ class RPI_WS281X(Device[Ws281xOutput]):
             OutputSetting(),
             InForms(
                 title="GPIO pin",
-                help="The Raspberry Pi pin that the LEDs' data wire is connected to.",
+                help="The Raspberry Pi pin that the LEDs' data wire is connected to. These "
+                "are GPIO numbers, not positions in the row of pins.",
             ),
         ] = Field(
             10,
@@ -228,7 +230,7 @@ class RPI_WS281X(Device[Ws281xOutput]):
             str,
             OneOf(RGB_MAPPING),
             OutputSetting(),
-            COLOR_ORDER,
+            replace(COLOR_ORDER, advanced=False),
         ] = Field(
             "RGB",
             description="RGB data order mode, supported for physical hardware that just doesn't play by the rules",
@@ -237,13 +239,18 @@ class RPI_WS281X(Device[Ws281xOutput]):
             str,
             OneOf(WHITE_FUNCS_MAPPING.keys()),
             OutputSetting(),
-            WHITE_LEDS,
+            replace(WHITE_LEDS, advanced=False),
         ] = Field(
             "None",
             description="White channel handling mode, if RGB leave as None. Commonly written as RGBW or RGBA",
         )
 
     config = TypedConfig(Config)
+
+    @property
+    @override
+    def address(self) -> str:
+        return f"GPIO {self.config.gpio_pin}"
 
     @override
     async def _connect(self, attempt: OpenAttempt) -> Ws281xOutput:

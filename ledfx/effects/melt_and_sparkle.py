@@ -214,9 +214,9 @@ class MeltSparkle(AudioReactiveEffect, HSVEffect):
             strobe_width = np.clip(
                 int(self.config.strobe_width**3 * self.pixel_count),
                 1,
-                self.pixel_count - 1,
+                self.pixel_count,
             )
-            position = np.random.randint(self.pixel_count - strobe_width)
+            position = np.random.randint(self.pixel_count - strobe_width + 1)
             self.strobe_overlay[position : position + strobe_width] = 1.0
         if self.strobe_overlay.any():
             self._draw_strobes(hsv)

@@ -17,7 +17,7 @@ The copies that LedFx keeps are in its folder: see
 [When something doesn't work](../troubleshoot/trouble.md#copies-that-ledfx-makes).
 
 To move to another computer, export on the old one and import on the new one. Your own
-[pictures](asset_workflow.md) aren't in the file: copy the `assets` folder too. Other programs
+[pictures](pictures.md) aren't in the file: copy the `assets` folder too. Other programs
 that know your LedFx, such as Home Assistant, then treat the new computer as the same LedFx.
 
 If both computers keep running LedFx, such a program treats the two as one. To give
@@ -29,7 +29,6 @@ one of them its own identity, stop LedFx there, remove the `instance_id` line fr
 | Setting | What it does |
 |---|---|
 | **Scene at startup**, **Playlist at startup** | What LedFx starts with |
-| **Look for WLEDs at startup** | LedFx adds each WLED it finds |
 | **Look for devices** | LedFx looks for devices on your network, and lists them under **Add a device**. It doesn't add any automatically |
 | **Crash reports**, **Check for updates** | What LedFx may send to the internet on its own. Both are off until you choose: see [Privacy](../privacy.md) |
 
@@ -49,4 +48,4 @@ Changes here take effect when you press **Save**. A setting marked **after a res
 once you then press **Restart LedFx**.
 
 What LedFx hears, and what your lights do when the sound stops, are under **Audio**: see
-[Sound and silence](directing_audio.md).
+[Choose what LedFx listens to](audio.md).

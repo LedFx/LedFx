@@ -6,6 +6,7 @@ from installer.licenses import license_datas
 from installer.own_modules import own_modules_data
 from installer.windows_version import COPYRIGHT, PUBLISHER, nsis_defines, windows_version
 from ledfx.consts import PROJECT_VERSION
+from PIL import Image
 from PyInstaller.utils.hooks import collect_dynamic_libs, collect_data_files, collect_submodules, copy_metadata
 from PyInstaller.utils.win32.versioninfo import (
     FixedFileInfo, StringFileInfo, StringStruct, StringTable, VarFileInfo, VarStruct, VSVersionInfo,
@@ -119,6 +120,12 @@ shutil.copy(f'{spec_root}/LICENSE.txt', os.path.join(DISTPATH, 'LedFx'))
 # ledfx.nsi gives the setup the same version
 with open(os.path.join(DISTPATH, 'version.nsh'), 'w', encoding='utf-8') as file:
     file.write(nsis_defines(version))
+
+# The setup's pictures, without transparency and as bitmaps: NSIS reads no other
+os.makedirs(os.path.join(DISTPATH, 'pictures'), exist_ok=True)
+for picture in glob.glob(f'{spec_root}/installer/icons/setup-*.png'):
+    name = os.path.splitext(os.path.basename(picture))[0]
+    Image.open(picture).convert('RGB').save(os.path.join(DISTPATH, 'pictures', name + '.bmp'))
 
 # Cleanup ledfx.env
 os.remove("ledfx.env")

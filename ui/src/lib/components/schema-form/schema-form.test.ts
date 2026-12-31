@@ -18,6 +18,15 @@ test('something else can stand around a setting, or in its place', () => {
 	expect(screen.queryByRole('slider')).toBeNull();
 });
 
+test('the settings are in the order of the schema, whichever are required', () => {
+	const text = (title: string) => ({ type: 'string', title });
+	const properties = { icon: text('Icon'), address: text('Address'), path: text('Path') };
+	const fields = parseFields({ properties, required: ['address'] });
+	render(SchemaForm, { fields, values: {}, onchange: () => {} });
+	const shown = screen.getAllByRole('textbox').map((box) => box.closest('[data-field]'));
+	expect(shown.map((row) => row?.getAttribute('data-field'))).toEqual(['icon', 'address', 'path']);
+});
+
 test('a choice that takes other values too shows the one it has', () => {
 	const words = { title: 'Method', 'x-ledfx-labels': { a: 'First' } };
 	const method = { type: 'string', examples: ['a', 'b'], ...words };

@@ -1116,7 +1116,7 @@ def _has_more_scans_than(most: int, jpeg: bytes) -> bool:
     return False
 
 
-def validate_pil_image(image: Image.Image) -> bool:
+def validate_pil_image(image: Image.Image, log_level: int = logging.WARNING) -> bool:
     """
     Validate PIL image format, dimensions, the scans of a JPEG (MAX_JPEG_SCANS) and,
     for animations, frame count (MAX_IMAGE_FRAMES) and total pixels across frames
@@ -1124,18 +1124,20 @@ def validate_pil_image(image: Image.Image) -> bool:
 
     Args:
         image: PIL Image object
+        log_level: At which the log says why not
 
     Returns:
         bool: True if image format and size are allowed
     """
     # Check format
     if image.format not in ALLOWED_PIL_FORMATS:
-        _LOGGER.warning("Rejected unsupported image format: %s", image.format)
+        _LOGGER.log(log_level, "Rejected unsupported image format: %s", image.format)
         return False
 
     # Check pixel dimensions (prevent decompression bombs)
     if image.width * image.height > MAX_IMAGE_PIXELS:
-        _LOGGER.warning(
+        _LOGGER.log(
+            log_level,
             "Image too large: %sx%s pixels (max %s)",
             image.width,
             image.height,
@@ -1146,20 +1148,23 @@ def validate_pil_image(image: Image.Image) -> bool:
     try:
         refuse_too_many_scans(image)
     except TooManyScans:
-        _LOGGER.warning("Too many scans in a JPEG (max %s)", MAX_JPEG_SCANS)
+        _LOGGER.log(log_level, "Too many scans in a JPEG (max %s)", MAX_JPEG_SCANS)
         return False
 
     # Counting frames only walks frame headers; n_frames restores the position.
     try:
         n_frames = getattr(image, "n_frames", 1)
     except Exception:  # noqa: BLE001
-        _LOGGER.warning("Could not count image frames")
+        _LOGGER.log(log_level, "Could not count image frames")
         return False
     if n_frames > MAX_IMAGE_FRAMES:
-        _LOGGER.warning("Too many frames: %s (max %s)", n_frames, MAX_IMAGE_FRAMES)
+        _LOGGER.log(
+            log_level, "Too many frames: %s (max %s)", n_frames, MAX_IMAGE_FRAMES
+        )
         return False
     if n_frames * image.width * image.height > MAX_ANIMATION_PIXELS:
-        _LOGGER.warning(
+        _LOGGER.log(
+            log_level,
             "Animation too large: %s frames of %sx%s (max %s total pixels)",
             n_frames,
             image.width,

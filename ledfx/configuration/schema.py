@@ -40,7 +40,7 @@ DRAFT = "https://json-schema.org/draft/2020-12/schema"
 # four preview settings, and only v2's previews preview_max_fps. v1 is frozen, so it
 # gets no new settings. In v2 LedFx chooses by itself how a virtual's segments are
 # sent (complex_segments), and now_playing_enabled is local_players of /now-playing.
-# Only v1's find_lifx waits for lifx_discovery_timeout.
+# Only v1's find_lifx waits for lifx_discovery_timeout. scan_on_startup does nothing.
 # Each shows only its own.
 V1_ONLY_SETTINGS = (
     "audio_device",
@@ -51,6 +51,7 @@ V1_ONLY_SETTINGS = (
     "ui_brightness_boost",
     "now_playing_enabled",
     "lifx_discovery_timeout",
+    "scan_on_startup",
 )
 # Saved effects came with v2: their setting, and its type among the "$defs".
 V2_ONLY_SETTINGS = (
@@ -63,6 +64,7 @@ V2_ONLY_SETTINGS = (
     "IgnoredFind",
     "hardware_id",
     "let_go",
+    "beat_hold_s",
     "effect_definitions",
     "EffectDefinition",
     # v1 knows a Blender by the lights that it mixes.
@@ -79,6 +81,15 @@ V2_ONLY_SETTINGS = (
     # v1 knows a Sendspin or Snapcast server by its id.
     "server_name",
 )
+
+
+def without_v2_settings(section: Mapping[str, object]) -> dict[str, object]:
+    """What v1 shows of the settings in a section."""
+    return {
+        name: value for name, value in section.items() if name not in V2_ONLY_SETTINGS
+    }
+
+
 # v2 has if and then in place of X_REQUIRED_WHEN (_with_conditions).
 _NOT_IN_V2 = (*BACKEND_ONLY_KEYS, X_REQUIRED_WHEN)
 

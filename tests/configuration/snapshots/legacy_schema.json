@@ -648,6 +648,12 @@
       "description": "White channel handling mode, if RGB leave as None. Commonly written as RGBW or RGBA",
       "default": "None"
      },
+     "sync": {
+      "type": "boolean",
+      "title": "Sync",
+      "description": "Send ArtSync after each picture",
+      "default": false
+     },
      "port": {
       "type": "integer",
       "title": "Port",
@@ -878,6 +884,51 @@
       "title": "Packet Priority",
       "description": "Priority given to the sACN packets for this device",
       "default": 100
+     },
+     "pre_amble": {
+      "type": "string",
+      "title": "Pre Amble",
+      "description": "Channel bytes to insert before the RGB data",
+      "default": ""
+     },
+     "post_amble": {
+      "type": "string",
+      "title": "Post Amble",
+      "description": "Channel bytes to insert after the RGB data",
+      "default": ""
+     },
+     "pixels_per_device": {
+      "type": "integer",
+      "minimum": 0,
+      "title": "Pixels Per Device",
+      "description": "How many LEDs each light has. pre_amble and post_amble are sent for each light. With 0, one light has all LEDs",
+      "default": 0
+     },
+     "rgb_order": {
+      "type": "string",
+      "enum": [
+       "RGB",
+       "RBG",
+       "GRB",
+       "GBR",
+       "BRG",
+       "BGR"
+      ],
+      "title": "Rgb Order",
+      "description": "The order in which the LEDs take their colors",
+      "default": "RGB"
+     },
+     "white_mode": {
+      "type": "string",
+      "enum": [
+       "None",
+       "Zero",
+       "Brighter",
+       "Accurate"
+      ],
+      "title": "White Mode",
+      "description": "How white LEDs are lit. With None, LedFx sends no white",
+      "default": "None"
      }
     },
     "required": [

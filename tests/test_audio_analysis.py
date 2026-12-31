@@ -56,7 +56,7 @@ def test_onset_uses_its_own_short_window(monkeypatch: pytest.MonkeyPatch) -> Non
     assert built["onset"] == [("hfc", ONSET_WINDOW, HOP, MIC_RATE)]
     # Pitch and tempo keep the long window.
     assert built["pitch"] == [("pyinfft", FFT_SIZE, HOP, MIC_RATE)]
-    assert built["tempo"] == [("default", FFT_SIZE, HOP, MIC_RATE)]
+    assert built["tempo"] == [("specflux", FFT_SIZE, HOP, MIC_RATE)]
     # hfc on "auto" is as aubio builds it: the low-latency picker, with its threshold.
     stock = aubio.onset("hfc", ONSET_WINDOW, HOP, MIC_RATE)
     assert source._onset.get_low_latency() == 1
@@ -125,7 +125,7 @@ def test_unknown_tempo_method_falls_back_and_logs(
     with caplog.at_level(logging.ERROR, logger="ledfx.effects.audio"):
         source, built = _analysis(monkeypatch, tempo_method="no-such-method")
 
-    assert [args[0] for args in built["tempo"]] == ["no-such-method", "default"]
+    assert [args[0] for args in built["tempo"]] == ["no-such-method", "specflux"]
     assert source._tempo is not None
     assert "no-such-method" in caplog.text
 

@@ -13,7 +13,7 @@ import math
 import os
 import struct
 import sys
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Annotated, Literal
 
@@ -24,7 +24,7 @@ from typing_extensions import override
 
 from ledfx.configuration.fields import X_REQUIRED, InForms, OneOf, OutputSetting
 from ledfx.configuration.plugin import TypedConfig
-from ledfx.devices import LED_COUNT, Device
+from ledfx.devices import LED_COUNT, WHITE_LEDS, Device
 from ledfx.devices.output_supervisor import (
     OpenAttempt,
     OutputLost,
@@ -220,9 +220,12 @@ class SPI_WS281X(Device[SpiStripOutput]):
             str,
             OneOf(WHITE_FUNCS_MAPPING.keys()),
             OutputSetting(),
-            InForms(
-                title="White LEDs",
-                help="What the white LEDs of an RGBW strip (SK6812) do. A WS2812B strip has none.",
+            replace(
+                WHITE_LEDS,
+                help="For RGBW strips such as the SK6812, which have white LEDs beside the "
+                'red, green and blue ones. For a WS2812B strip, leave this at "No white '
+                'LEDs".',
+                advanced=False,
             ),
         ] = Field(
             "None",

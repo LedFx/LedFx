@@ -31,6 +31,8 @@ from ledfx.api.config import ConfigEndpoint
 from ledfx.configuration.models import DeviceEntry, HubEntry
 from ledfx.core import LedFxCore
 from ledfx.devices import Device, DeviceManager
+from ledfx.devices.govee import Govee
+from ledfx.devices.output_supervisor import OpenAttempt, OutputNotReady
 from ledfx.devices.wled import WLEDDevice
 from ledfx.errors import NotFound, Unavailable
 from ledfx.events import (
@@ -136,7 +138,6 @@ def network(monkeypatch: pytest.MonkeyPatch) -> Network:
 async def core(
     monkeypatch: pytest.MonkeyPatch, network: Network
 ) -> AsyncIterator[MagicMock]:
-    monkeypatch.setattr(found_module, "FIRST_SEARCH_AFTER_S", 0)
     monkeypatch.setattr(found_module, "MDNS_SEARCH_S", 0.01)
     monkeypatch.setattr(found_module, "PAUSE_BETWEEN_QUESTIONS_S", 0)
     monkeypatch.setattr(lifx_discovery, "BROADCAST_SEARCH_S", 0.05)
@@ -530,9 +531,11 @@ async def test_ledfx_keeps_a_wleds_mac_and_v1_does_not_show_it(
 
 
 @pytest.mark.parametrize("offline", [True, False])
-def test_a_core_starts_looking(
+def test_a_core_starts_looking_and_adds_nothing(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, offline: bool
 ) -> None:
+    """Also where LedFx 2 was to add every WLED at the start."""
+
     class Started(Exception):
         """Ends the start there."""
 
@@ -541,13 +544,12 @@ def test_a_core_starts_looking(
     monkeypatch.setattr("ledfx.core.HttpServer", MagicMock(return_value=server))
     for name in ("init_image_cache", "register_enum_source"):
         monkeypatch.setattr(f"ledfx.core.{name}", MagicMock())
-    integrations = MagicMock()
-    integrations.activate_integrations.side_effect = Started
+    integrations = MagicMock(activate_integrations=AsyncMock())
     monkeypatch.setattr(
         "ledfx.core.IntegrationManager", MagicMock(return_value=integrations)
     )
     monkeypatch.setattr("ledfx.core.SENDSPIN_ONLY", True)  # not this computer's audio
-    start, add_wleds = MagicMock(), MagicMock()
+    start, add_wleds = MagicMock(side_effect=Started), MagicMock()
     monkeypatch.setattr(FoundList, "start", start)
     monkeypatch.setattr(WLEDDiscovery, "add_wleds", add_wleds)
 
@@ -555,14 +557,16 @@ def test_a_core_starts_looking(
         core.hubs._tell()
 
     monkeypatch.setattr(DeviceManager, "async_initialize_devices", one_gets_a_login)
+    (tmp_path / "config.json").write_text('{"scan_on_startup": true}')
     core = LedFxCore(str(tmp_path), offline_mode=offline)
-    core.config.scan_on_startup = True
+    assert core.config.scan_on_startup
     try:
         with pytest.raises(Started):
             core.loop.run_until_complete(core.async_start())
         start.assert_called_once_with()  # which looks at offline_mode itself
-        assert add_wleds.called is not offline
+        add_wleds.assert_not_called()
     finally:
+        core.loop.run_until_complete(asyncio.sleep(0))  # what the start has begun
         core.thread_executor.shutdown()
         core.loop.close()
         asyncio.set_event_loop(None)
@@ -1879,14 +1883,64 @@ async def test_switched_off_before_the_start_it_does_nothing(
     assert (network.mdns.opened, network.lifx.broadcasts) == (0, [])
 
 
-async def test_it_lets_the_devices_connect_first(
-    core: MagicMock, network: Network, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    monkeypatch.setattr(found_module, "FIRST_SEARCH_AFTER_S", 60)
+async def test_it_looks_at_once(core: MagicMock, network: Network) -> None:
+    network.mdns.appear(KITCHEN)
+    network.lifx.by_broadcast.append(LAMP)
     core.found.start()
+    async with asyncio.timeout(1):
+        while len(core.found.items()) < 2:
+            await asyncio.sleep(0.01)
+
+
+async def test_no_type_waits_for_the_search_for_another(
+    core: MagicMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    both = asyncio.Barrier(2)
+
+    async def ask_together(*_: object, **__: object) -> None:
+        await both.wait()
+
+    monkeypatch.setattr(artnet_discovery, "ask_the_network", ask_together)
+    monkeypatch.setattr(twinkly_discovery, "ask_the_network", ask_together)
+    async with asyncio.timeout(1):
+        await core.found._search()
+
+
+@pytest.mark.parametrize("connects", [True, False])
+async def test_only_a_search_for_its_own_type_waits_while_a_device_connects(
+    core: MagicMock,
+    network: Network,
+    monkeypatch: pytest.MonkeyPatch,
+    connects: bool,
+) -> None:
+    """A Govee light sends its answer to LedFx's device to the port of the search."""
+    may_end = asyncio.Event()
+
+    async def connect(
+        device: Device, destination: IPv4Address, attempt: OpenAttempt
+    ) -> MagicMock:
+        await may_end.wait()
+        if not connects:
+            raise OutputNotReady("no answer")
+        return MagicMock()
+
+    monkeypatch.setattr(Govee, "_connect_to", connect)
+    add_device(core, "govee", {"ip_address": "127.0.0.9", "pixel_count": 5})
+    [device] = core.devices.values()
+    device.activate()
+
+    def ports() -> list[int]:
+        return [question.port for question, _ in network.udp.asked]
+
+    searching = asyncio.create_task(core.found._search())
+    await until(lambda: len(ports()) == 3)  # Art-Net, Twinkly Squares and Zengge
     await asyncio.sleep(0.02)
-    assert core.found.state() == FoundState("starting", None, False)
-    assert (network.mdns.opened, network.lifx.broadcasts) == (0, [])
+    assert govee_discovery.QUESTION.port not in ports()
+    may_end.set()
+    await searching
+    assert govee_discovery.QUESTION.port in ports()
+    assert device.online == connects
+    await device.async_shutdown()
 
 
 async def test_it_stops_with_ledfx(core: MagicMock, network: Network) -> None:

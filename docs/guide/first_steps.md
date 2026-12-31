@@ -5,7 +5,7 @@ the computer it runs on, the address is <http://localhost:8888>. From a phone or
 computer, use that computer's IP address instead of `localhost`.
 
 This guide covers the page that comes with LedFx 3.0.0. If yours looks different, see
-[The page of LedFx 2](page_of_ledfx_2.md).
+[Coming from LedFx 2](coming_from_ledfx_2.md).
 
 The **Lights** page starts with four steps, and ticks off each one when it's done:
 
@@ -14,7 +14,7 @@ The **Lights** page starts with four steps, and ticks off each one when it's don
 1. **Connect your LEDs.** If LedFx found something on your network, one press adds it.
    Otherwise choose what you have: see [Add a light](add_a_light.md). Nothing to
    connect yet? **Try it on the screen** makes a light that exists only on the screen: see
-   [Try LedFx without lights](../howto/dummy_matrix.md).
+   [Try LedFx without lights](try_without_lights.md).
 2. **Choose the sound.** This can be a microphone, what the computer is playing, or a sound
    server in your home. [Where is your music?](where_is_your_music.md) helps you choose.
 3. **Choose an effect.** Press a light, then the picture of an effect. It starts
@@ -39,7 +39,7 @@ wrong, and whether it may check for new versions automatically. It does neither 
 
 A *device* is the hardware, such as a WLED. A *light* is what you give an effect to.
 LedFx makes a light for each device, and you can make more:
-[one light made of several devices, or of part of one](../howto/virtuals.md).
+[one light made of several devices, or of part of one](combine_devices.md).
 
 ## Where to go next
 

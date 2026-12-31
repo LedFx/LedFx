@@ -27,7 +27,7 @@ What do you want to do?
       WLED, Philips Hue, Nanoleaf, and many more.
 
    .. grid-item-card:: :octicon:`device-desktop;1.1em` Try it without lights
-      :link: /howto/dummy_matrix
+      :link: /guide/try_without_lights
       :link-type: doc
 
       See the effects on the screen first.
@@ -51,7 +51,7 @@ What do you want to do?
       Bring your lights back with one press.
 
    .. grid-item-card:: :octicon:`apps;1.1em` Join devices, or build a matrix
-      :link: /howto/virtuals
+      :link: /guide/combine_devices
       :link-type: doc
 
       One light from several devices, and where its LEDs are.
@@ -89,7 +89,8 @@ What do you want to do?
 Do you write a program of your own? See :doc:`the API </api_v2>`. Do you want to work on LedFx
 itself? See :doc:`how to contribute </contributing>`.
 
-These pages are about LedFx 3. If yours looks different, see :doc:`/guide/page_of_ledfx_2`.
+These pages are about LedFx 3. If you know LedFx 2, or yours looks different, see
+:doc:`/guide/coming_from_ledfx_2`.
 
 You can also ask on `Discord <https://discord.gg/xyyHEquZKQ>`_. LedFx's code is on
 `GitHub <https://github.com/LedFx/LedFx>`_, under the GNU GPLv3 license.
@@ -101,7 +102,8 @@ You can also ask on `Discord <https://discord.gg/xyyHEquZKQ>`_. LedFx's code is 
    /installing
    /launch
    /guide/first_steps
-   /howto/dummy_matrix
+   /guide/try_without_lights
+   /howto/example_setup
    What is new in 3.0.0 </release_notes/3.0.0>
 
 .. toctree::
@@ -109,6 +111,7 @@ You can also ask on `Discord <https://discord.gg/xyyHEquZKQ>`_. LedFx's code is 
    :caption: Using LedFx
 
    /guide/add_a_light
+   /guide/combine_devices
    /guide/effects
    /settings/scenes
    /settings/playlists
@@ -116,29 +119,27 @@ You can also ask on `Discord <https://discord.gg/xyyHEquZKQ>`_. LedFx's code is 
    /guide/color_pads
    /guide/lights_off
    /settings/general
-   /howto/example_config
-   /guide/page_of_ledfx_2
+   /guide/coming_from_ledfx_2
 
 .. toctree::
    :hidden:
    :caption: Music and sound
 
    /guide/where_is_your_music
-   /settings/directing_audio
+   /settings/audio
    /settings/now_playing
-   /guide/spotify
+   /guide/song_moments
    /settings/sendspin
    /settings/snapcast
-   /howto/dummy_vumeter
-   /configuring
+   /howto/sound_level
+   /settings/beats_and_notes
 
 .. toctree::
    :hidden:
    :caption: Matrix and pictures
 
-   /howto/virtuals
-   /howto/mapping
-   /settings/asset_workflow
+   /guide/place_your_leds
+   /settings/pictures
    /howto/keybeat
 
 .. toctree::
@@ -162,7 +163,7 @@ You can also ask on `Discord <https://discord.gg/xyyHEquZKQ>`_. LedFx's code is 
 
    /troubleshoot/trouble
    /troubleshoot/network
-   /howto/tips
+   /howto/how_many_leds
    /howto/report
 
 .. toctree::
@@ -189,4 +190,4 @@ You can also ask on `Discord <https://discord.gg/xyyHEquZKQ>`_. LedFx's code is 
    /developer/developer
    /developer/architecture
    /developer/guides
-   Work on these pages </README>
+   /developer/docs
