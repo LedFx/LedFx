@@ -36,6 +36,7 @@ except ImportError:
     have_psutil = False
 
 import ledfx.configuration.paths as config_helpers
+from ledfx.console_log import ConsoleHandler
 from ledfx.consts import PROJECT_VERSION
 from ledfx.core import LedFxCore
 from ledfx.log_formatter import LogFormatter
@@ -121,16 +122,13 @@ def setup_logging(loglevel, config_dir):
     record_handler = RecordHandler(config_helpers.get_log_file_location(config_dir))
     record_handler.setLevel(file_loglevel)
 
-    console_handler = logging.StreamHandler()
-    console_handler.setLevel(console_loglevel)  # set loglevel
-    console_formatter = LogFormatter(console_logformat)  # a simple console format
-    console_handler.setFormatter(
-        console_formatter
-    )  # tell the console_handler to use this format
-
     # add the handlers to the root logger
     root_logger.setLevel(logging.DEBUG)
-    root_logger.addHandler(console_handler)
+    if sys.stderr is not None:  # the Windows app has no console
+        console_handler = ConsoleHandler(sys.stderr)
+        console_handler.setLevel(console_loglevel)
+        console_handler.setFormatter(LogFormatter(console_logformat))
+        root_logger.addHandler(console_handler)
     root_logger.addHandler(file_handler)
     root_logger.addHandler(record_handler)
     threading.excepthook = log_the_end_of_a_thread
