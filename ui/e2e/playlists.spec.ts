@@ -1,5 +1,6 @@
 import { DESK, expect, SHELF, test, read, removeAndConfirm, choose } from './fixtures/ledfx';
 import { addScene, removeScene } from './fixtures/scenes';
+import { m } from '../src/lib/paraglide/messages.js';
 
 test('make a playlist, set its times, play it, skip, pause and remove it', async ({
 	page,
@@ -118,7 +119,10 @@ test('make a playlist, set its times, play it, skip, pause and remove it', async
 	await request.delete(`/api/v2/virtuals/${DESK}/effect`);
 });
 
-test('a scene of a playlist that is gone can be removed', async ({ page, request }) => {
+test('says when a scene of a playlist is gone, and lets it be removed', async ({
+	page,
+	request
+}) => {
 	const calm = await addScene(request, 'Calm', SHELF, 'rainbow');
 	// Only v1 still takes a scene that doesn't exist, as an old configuration can have one.
 	const items = [{ scene_id: calm }, { scene_id: 'scn_gone' }];
@@ -128,8 +132,11 @@ test('a scene of a playlist that is gone can be removed', async ({ page, request
 
 	await page.goto(`/#/playlists/${id}`);
 	const scenes = page.getByRole('form', { name: 'Scenes of the playlist' });
-	await expect(scenes.getByRole('listitem')).toHaveCount(2);
+	const gone = scenes.getByText(m.playlist_scenes_gone());
+	await expect(gone).toBeVisible();
+	await expect(scenes.getByRole('listitem').last()).toContainText(m.shared_removed_scene());
 	await scenes.getByRole('button', { name: 'Remove scene 2' }).click();
+	await expect(gone).toBeHidden();
 	await expect(scenes.getByRole('listitem')).toHaveCount(1);
 	await scenes.getByRole('button', { name: 'Save' }).click();
 	await expect(scenes.getByRole('button', { name: 'Save' })).toBeDisabled();

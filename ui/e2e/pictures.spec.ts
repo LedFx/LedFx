@@ -1,4 +1,5 @@
 import { expect, PANEL, read, SHELF, test } from './fixtures/ledfx';
+import { m } from '../src/lib/paraglide/messages.js';
 
 const pixel = Buffer.from('R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7', 'base64');
 
@@ -118,7 +119,11 @@ test('a picture that LedFx had before shows as the one in its place', async ({ p
 	await request.put(effect, { data: { type: before.type, config: before.config } });
 });
 
-test('removing a picture names the lights that use it', async ({ page, context, request }) => {
+test('removing a picture says what uses it, and a light that did says that it is gone', async ({
+	page,
+	context,
+	request
+}) => {
 	const effectOf = (light: string) => `/api/v2/virtuals/${light}/effect`;
 	// Not one that shares LEDs with others: it would switch them off.
 	const [panel, shelf] = [
@@ -148,7 +153,7 @@ test('removing a picture names the lights that use it', async ({ page, context, 
 	await expect(uses.getByRole('link', { name: 'Shelf strip' })).toBeVisible();
 	await question.getByRole('button', { name: 'Remove' }).click();
 	await expect(question).toBeHidden();
-	await expect(theirs.locator('img')).toBeHidden();
+	await expect(theirs).toContainText(m.picture_control_gone());
 
 	const back = ({ type, config }: { type: string; config: object }) => ({ data: { type, config } });
 	await request.put(effectOf(PANEL), back(panel));

@@ -257,6 +257,8 @@ test('a change that comes too late leaves the other effect alone', async ({ page
 	await speed.fill('3');
 	await speed.press('Enter');
 	expect((await answer).ok()).toBe(false);
+	const said = m.effect_settings_not_made({ light: 'Shelf strip', effect: 'Energy' });
+	await expect(page.getByText(said)).toBeVisible();
 	expect((await effectOf(request, SHELF)).type).toBe('energy');
 	await request.put(effect, { data: { type: before.type, config: before.config } });
 });

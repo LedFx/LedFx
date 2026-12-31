@@ -1,6 +1,7 @@
 import { OLD_CONFIG } from '../scripts/ledfx.ts';
 import { faults } from './fixtures/faults';
 import { expect, read, test } from './fixtures/ledfx';
+import { m } from '../src/lib/paraglide/messages.js';
 
 test.use({ config: OLD_CONFIG });
 
@@ -19,9 +20,20 @@ test('an old setup is all there after the update, which says what it changed', a
 	}
 	await page.getByRole('button', { name: 'See what' }).click();
 	const dialog = page.getByRole('dialog', { name: 'What the update changed' });
-	await expect(dialog.getByRole('listitem')).toHaveCount(7);
-	const named = ['Party (2)', 'Whole room', 'Film night', 'Evening', 'Stage'];
-	await expect(dialog.getByRole('listitem')).toContainText(named);
+	const thing = (kind: string, name: string) => m.update_report_thing({ kind, name });
+	const [room, film] = [thing('virtual', 'Whole room'), thing('scene', 'Film night')];
+	const [evening, stage] = [thing('playlist', 'Evening'), thing('pad_set', 'Stage')];
+	const findings = [
+		m.update_report_renamed({ kind: 'scene', from: 'Party', to: 'Party (2)' }),
+		m.update_report_uses_missing({ subject: room, missing: 'device' }),
+		m.update_report_song_moments(),
+		m.update_report_used_missing({ subject: film, missing: 'virtual' }),
+		m.update_report_used_missing({ subject: evening, missing: 'scene' }),
+		m.update_report_used_missing({ subject: stage, missing: 'virtual' }),
+		m.update_report_dark_when_a_light_stops()
+	];
+	await expect(dialog.getByRole('listitem')).toHaveCount(findings.length);
+	await expect(dialog.getByRole('listitem')).toContainText(findings);
 
 	const guide = dialog.getByRole('link', { name: 'what the new page doesn’t have' });
 	await expect(guide).toHaveAttribute('href', /\/guide\/page_of_ledfx_2\.html$/);

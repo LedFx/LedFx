@@ -3,6 +3,7 @@ import { answerHubs, area, AWAY, HUE, PRESS } from './fixtures/hubs';
 import { DESK, expect, read, removeAndConfirm, test } from './fixtures/ledfx';
 import { wider } from './fixtures/pages';
 import { answerFound, foundEntry } from './fixtures/searches';
+import { m } from '../src/lib/paraglide/messages.js';
 
 test('an OpenRGB server that isn’t there is added, renamed and removed', async ({
 	page,
@@ -74,6 +75,7 @@ test('a bridge that LedFx found is paired by its button, and its areas are chose
 	const areas = page.getByRole('list', { name: 'Found' }).getByRole('listitem');
 	// By name, whatever order the bridge says them in.
 	await expect(areas).toHaveText([new RegExp(twice), /Bedroom/, /Living room.*6 lights/]);
+	await expect(areas.nth(1)).toContainText(m.behind_hub_taken());
 	await expect(areas.first().getByRole('button')).toHaveCount(0);
 	await page.getByRole('button', { name: 'Add Living room' }).click();
 	await expect(page.getByRole('link', { name: 'Added. Open Living room' })).toBeVisible();

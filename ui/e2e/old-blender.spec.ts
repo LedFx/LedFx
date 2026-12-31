@@ -2,6 +2,7 @@
 import { join } from 'node:path';
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures/ledfx';
+import { m } from '../src/lib/paraglide/messages.js';
 
 test.use({ config: join(import.meta.dirname, 'fixtures/old-blender-config.json') });
 
@@ -30,7 +31,11 @@ test('a light that two Blenders shared is in both, and the page says so', async 
 	await expect(page.getByRole('link', { name: /^Wall-/ })).toBeHidden();
 	await page.getByRole('button', { name: 'See what' }).click();
 	const changes = page.getByRole('dialog').getByRole('listitem');
-	await expect(changes).toContainText(['Wall', 'Desk']);
+	await expect(changes).toContainText(
+		['Wall', 'Desk'].map((name) =>
+			m.update_report_blender({ subject: m.update_report_thing({ kind: 'virtual', name }) })
+		)
+	);
 	await page.keyboard.press('Escape');
 	for (const name of ['Wall', 'Desk']) {
 		await page.getByRole('link', { name, exact: true }).click();

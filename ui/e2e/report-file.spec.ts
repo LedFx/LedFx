@@ -62,9 +62,8 @@ test('the file is made again after somebody did again what doesn’t work', asyn
 
 	const url = '**/api/v2/system/support-package';
 	await page.route(url, (route) => route.abort());
-	const failed = page.waitForEvent('requestfailed');
 	await again.click();
-	await failed;
+	await expect(page.getByText(m.report_file_not_made())).toBeVisible();
 	await expect(made).toHaveText(before);
 	await expect(save).toBeEnabled();
 

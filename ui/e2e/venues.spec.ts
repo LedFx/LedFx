@@ -1,5 +1,6 @@
 import { DESK, expect, PANEL, SHELF, test, removeAndConfirm, choose } from './fixtures/ledfx';
 import { isGreen } from './fixtures/pixels';
+import { m } from '../src/lib/paraglide/messages.js';
 
 test('make a set of pads, color its lights, change its pads, size and lights, and remove it', async ({
 	page,
@@ -229,7 +230,7 @@ test('a pad lights a light that has no effect too', async ({ page, request }) =>
 	const draft = await request.post('/api/v2/effect-drafts', {
 		data: { virtual_id: DESK, definition }
 	});
-	const tried = page.getByRole('status').filter({ hasText: 'Desk' });
+	const tried = page.getByText(m.venue_pads_draft({ count: 1, names: '“Desk”' }));
 	await expect(tried).toBeVisible();
 	await request.delete(`/api/v2/effect-drafts/${(await draft.json()).id}`);
 	await expect(tried).toBeHidden();

@@ -301,6 +301,7 @@ test('Music Assistant: found, let in with a token, and a speaker chosen', async 
 	await expect(choice.getByRole('button', { name: 'Pause the song' })).toBeVisible();
 	const rows = choice.getByRole('listitem');
 	await expect(rows).toHaveText([/^\s*Whichever plays\s*$/, /Bedroom/, /Kitchen\s*Playing/]);
+	await expect(rows.nth(1)).toContainText(m.shared_not_there());
 	await expect(choice.getByRole('radio', { name: 'Whichever plays' })).toBeChecked();
 	await choice.getByRole('radio', { name: /Kitchen/ }).check();
 	await expect.poll(stored).toBe('p2');
@@ -463,6 +464,7 @@ test('Spotify: scenes start at moments of songs', async ({ page, request }) => {
 	await expect(moments).toContainText('1:02:05 in Another - Band');
 	await expect(moments).toContainText('Starts “Calm”');
 	await expect(here).toBeDisabled();
+	await expect(moments).toContainText(m.song_moments_no_song());
 
 	const track = {
 		song_id: '2JRo0gjbX4GrCqBYdRohoo',

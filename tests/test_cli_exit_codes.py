@@ -18,11 +18,11 @@ from ledfx import __main__ as cli
 from ledfx.assets import AssetWork
 from ledfx.audio_service import AudioService
 from ledfx.configuration.models import LedFxConfig
-from ledfx.core import LedFxCore
+from ledfx.core import NOTHING_NEW, LedFxCore
 from ledfx.drawing import Drawing
 from ledfx.log_queue import LogQueue
 from ledfx.power import UPDATE_EXIT_CODE
-from ledfx.updates import Updates
+from ledfx.updates import Updates, UpdateStatus
 
 if TYPE_CHECKING:
     import pystray
@@ -568,7 +568,7 @@ def test_tray_quit_counts_before_the_loop_runs(
 
 @pytest.mark.parametrize("from_tray", [True, False])
 @pytest.mark.parametrize(
-    ("answer", "opened"),
+    ("answer", "status", "opened"),
     [
         (
             {
@@ -576,15 +576,17 @@ def test_tray_quit_counts_before_the_loop_runs(
                 "published_at": "2026-01-02T03:04:05Z",
                 "html_url": "https://github.com/LedFx/LedFx/releases/tag/v99.0.0",
             },
+            "available",
             ["https://github.com/LedFx/LedFx/releases/tag/v99.0.0"],
         ),
-        (None, []),
+        (None, "check_failed", []),
         (
             {
                 "tag_name": "v3.0.0",
                 "published_at": "2026-01-02T03:04:05Z",
                 "html_url": "https://github.com/LedFx/LedFx/releases/tag/current",
             },
+            "up_to_date",
             [],
         ),
     ],
@@ -592,6 +594,7 @@ def test_tray_quit_counts_before_the_loop_runs(
 def test_an_update_shows_in_the_tray_and_the_rest_only_on_request(
     from_tray: bool,
     answer: dict[str, str] | None,
+    status: UpdateStatus,
     opened: list[str],
     monkeypatch: pytest.MonkeyPatch,
     tray_without_display: FakeTrayIcon,
@@ -614,7 +617,10 @@ def test_an_update_shows_in_the_tray_and_the_rest_only_on_request(
     said = tray_without_display.notifications
     # On request it says first that it looks, and then always what it found.
     assert len(said) == (2 if from_tray else len(opened))
-    assert any("99.0.0" in each for each in said) == bool(opened)
+    if status == "available":
+        assert "99.0.0" in said[-1]
+    elif from_tray:
+        assert said[-1] == NOTHING_NEW[status]
     # At startup the page stays closed: it opened at every start (#1762).
     opened_now = [call.args[0] for call in browser.open.call_args_list]
     assert opened_now == (opened if from_tray else [])
@@ -700,4 +706,5 @@ def test_tray_check_for_update_says_that_this_is_no_release(
         icon.click("Check for updates")
     finally:
         core.loop.close()
-    assert len(icon.notifications) == 2  # that it looks, and what it found
+    _checking, found = icon.notifications
+    assert found == NOTHING_NEW["not_a_release"]
