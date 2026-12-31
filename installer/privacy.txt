@@ -2,7 +2,7 @@ LedFx and your privacy
 
 LedFx runs on your computer and talks to the lights and devices on your network. It needs no account, shows no advertising and collects no usage statistics.
 
-It connects to the internet only in these cases:
+It connects to the internet in these cases:
 
 - Crash reports: only if you agree. When something goes wrong in LedFx, it sends a report to its developers at Sentry (sentry.io). A report contains the version of LedFx and Python, the kind of system, the kind of error, where in the code and in which thread it happened, and which steps in the code came before it. Messages are left out because they can contain names of devices, addresses, files and settings.
 - New versions: only if you agree. LedFx then checks GitHub for the latest release when it starts, and about once a day while it runs. If you check for updates yourself, it checks once.
