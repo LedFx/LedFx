@@ -188,6 +188,12 @@ def fast_blur_array(array: NDArray, sigma: float) -> NDArray:
     return np.convolve(array, kernel, mode="same")
 
 
+def smooth_radius(sigma: float) -> int:
+    """How far the blur of smooth reaches at most: 4 standard deviations. What is farther
+    away would count for less than 1e-5."""
+    return max(1, round(4.0 * sigma))
+
+
 def smooth(x, sigma):
     """
     Smooths a 1D array via a Gaussian filter.
@@ -203,11 +209,7 @@ def smooth(x, sigma):
     if len(x) == 0:
         raise ValueError("Cannot smooth an empty array")
 
-    # Choose a radius for the filter kernel large enough to include all significant elements. Using
-    # a radius of 4 standard deviations (rounded to int) will only truncate tail values that are of
-    # the order of 1e-5 or smaller. For very small sigma values, just use a minimal radius.
-    kernel_radius = max(1, round(4.0 * sigma))
-    filter_kernel = _gaussian_kernel1d(sigma, 0, kernel_radius)
+    filter_kernel = _gaussian_kernel1d(sigma, 0, smooth_radius(sigma))
 
     # The filter kernel will be applied by convolution in 'valid' mode, which includes only the
     # parts of the convolution in which the two signals full overlap, i.e. where the shorter signal
