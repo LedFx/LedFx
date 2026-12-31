@@ -78,6 +78,8 @@ class WaitsForChannels(Protocol):
 
 
 RunBlocking = Callable[[Callable[[], None]], Awaitable[None]]
+# Opens a sender that suits these devices together.
+OpenSender = Callable[[Sequence[UniverseUse[LayoutT]]], SenderOfMany[LayoutT]]
 
 
 class SharedOutput(Generic[LayoutT]):
@@ -91,7 +93,7 @@ class SharedOutput(Generic[LayoutT]):
         use: UniverseUse[LayoutT],
         group: "_Group[LayoutT]",
         part: SenderPart,
-        open_sender: Callable[[], SenderOfMany[LayoutT]],
+        open_sender: OpenSender[LayoutT],
         waits: WaitsForChannels,
     ) -> None:
         # The device's name now: it can be renamed while its output is open.
@@ -306,7 +308,7 @@ class SharedUniverses(Generic[LayoutT]):
         destination: Hashable,
         use: UniverseUse[LayoutT],
         name: Callable[[], str],
-        open_sender: Callable[[], SenderOfMany[LayoutT]],
+        open_sender: OpenSender[LayoutT],
         waits: WaitsForChannels,
     ) -> SharedOutput[LayoutT]:
         """An output for the device called name, beside the others that it meets at
@@ -334,7 +336,7 @@ class SharedUniverses(Generic[LayoutT]):
             group = max(suitable, key=lambda one: len(one.members))
             part = group.sender.add(use)
         else:
-            group = _Group(destination, open_sender())
+            group = _Group(destination, open_sender(everybody))
             try:
                 part = group.sender.add(use)
             except BaseException:
@@ -364,10 +366,12 @@ class SharedUniverses(Generic[LayoutT]):
             )
         ]
 
-    def _change_sender(self, group: _Group[LayoutT]) -> None:
-        """Move all devices of a group to a new sender, as they want it now."""
+    def _change_sender(
+        self, group: _Group[LayoutT], uses: Sequence[UniverseUse[LayoutT]]
+    ) -> None:
+        """Move all devices of a group to a new sender, one that suits these uses."""
         try:
-            sender = group.members[0].open_sender()
+            sender = group.members[0].open_sender(uses)
         except OSError as error:
             _LOGGER.warning("Keeping the old sender: %s", error)
             return
@@ -442,10 +446,9 @@ class SharedUniverses(Generic[LayoutT]):
             may_come_back = [
                 left for left in self._just_left.values() if left._group is group
             ]
-            if not group.sender.suits(
-                [one.use for one in (*group.members, *may_come_back)]
-            ):
-                self._change_sender(group)
+            uses = [one.use for one in (*group.members, *may_come_back)]
+            if not group.sender.suits(uses):
+                self._change_sender(group, uses)
         waiting, self._waiting = self._waiting, WeakSet()
         for each in waiting:
             each.retry_now()

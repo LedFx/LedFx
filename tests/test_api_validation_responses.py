@@ -598,23 +598,19 @@ def lights_in_a_row(
     channel = 0
     for number, pixel_count in enumerate(pixel_counts):
         universe, skipped = divmod(channel, universe_size)
-        place = (
-            {"dmx_start_address": skipped + 1, "packet_size": universe_size}
-            if device_type is ArtNetDevice
-            else {"channel_offset": skipped, "universe_size": universe_size}
-        )
-        light = device_type(
-            ledfx,
-            device_type.Config.model_validate(
-                {
-                    "name": f"Light {number}",
-                    "ip_address": "10.0.0.5",
-                    "pixel_count": pixel_count,
-                    "universe": universe + 1,
-                    **place,
-                }
-            ),
-        )
+        config = {
+            "name": f"Light {number}",
+            "ip_address": "10.0.0.5",
+            "pixel_count": pixel_count,
+            "universe": universe + 1,
+        }
+        light: ArtNetDevice | E131Device
+        if device_type is ArtNetDevice:
+            config |= {"dmx_start_address": skipped + 1, "packet_size": universe_size}
+            light = ArtNetDevice(ledfx, ArtNetDevice.Config.model_validate(config))
+        else:
+            config |= {"channel_offset": skipped, "universe_size": universe_size}
+            light = E131Device(ledfx, E131Device.Config.model_validate(config))
         light.__dict__["_id"] = f"light-{number}"
         light._destination = IPv4Address("10.0.0.5")
         lights.append(light)

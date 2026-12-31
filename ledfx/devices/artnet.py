@@ -34,6 +34,10 @@ from ledfx.utils import check_if_ip_is_broadcast, extract_uint8_seq
 _LOGGER = logging.getLogger(__name__)
 
 
+def _wants_sync(uses: Sequence[UniverseUse[ArtNetLayout]]) -> bool:
+    return any(use.sync for use in uses)
+
+
 class ArtNetOutput:
     """A sender for all Art-Net devices of a group (SharedUniverses)."""
 
@@ -42,7 +46,7 @@ class ArtNetOutput:
         self._sync = sync
 
     def suits(self, uses: Sequence[UniverseUse[ArtNetLayout]]) -> bool:
-        return self._sync == any(use.sync for use in uses)
+        return self._sync == _wants_sync(uses)
 
     def add(self, use: UniverseUse[ArtNetLayout]) -> ArtNetPart:
         return self.sender.add(use.layout)
@@ -119,7 +123,8 @@ class ArtNetDevice(NativePacketDevice[SharedOutput[ArtNetLayout]]):
             InForms(
                 title="Even number of channels",
                 help="Some devices only accept an even number, so LedFx adds a channel "
-                "when the number is odd. Switch it off only if that causes trouble.",
+                "when the number is odd. Switch it off only if that causes trouble. If "
+                "devices share a universe, it's enough that one of them has it on.",
                 advanced=True,
             ),
         ] = Field(True, description="Whether to use even packet size")
@@ -197,20 +202,24 @@ class ArtNetDevice(NativePacketDevice[SharedOutput[ArtNetLayout]]):
 
     @override
     def _make_sender(self, destination: IPv4Address) -> SharedOutput[ArtNetLayout]:
+        def open_sender(uses: Sequence[UniverseUse[ArtNetLayout]]) -> ArtNetOutput:
+            sync = _wants_sync(uses)
+            return ArtNetOutput(self._open_sender(destination, sync), sync)
+
         return self._context.artnet_senders.join(
             (destination, self.config.port),
             self.config.universe_use(),
             lambda: self.name,
-            lambda: ArtNetOutput(self._open_sender(destination), self.config.sync),
+            open_sender,
             self._supervisor,
         )
 
-    def _open_sender(self, destination: IPv4Address) -> SharedArtNetSender:
+    def _open_sender(self, destination: IPv4Address, sync: bool) -> SharedArtNetSender:
         return SharedArtNetSender(
             destination=destination,
             port=self.config.port,
             broadcast=check_if_ip_is_broadcast(address_text(destination)),
-            sync=self.config.sync,
+            sync=sync,
         )
 
     @override
