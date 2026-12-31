@@ -2,9 +2,11 @@
 
 import asyncio
 import gzip
+import inspect
 import json
 import logging
 import os
+import re
 import socket
 import subprocess
 import sys
@@ -33,6 +35,7 @@ from typing_extensions import override
 from ledfx.__main__ import log_the_end_of_a_thread
 from ledfx.api.config import ConfigEndpoint
 from ledfx.api.schema import SchemaEndpoint
+from ledfx.configuration.jsonshape import as_dict, as_list
 from ledfx.configuration.migrations import CURRENT_SCHEMA_VERSION
 from ledfx.configuration.models import RESTART_FIELDS, LedFxConfig
 from ledfx.configuration.schema import export_schema
@@ -47,6 +50,7 @@ from ledfx.crash_reports import (
 )
 from ledfx.log_queue import LogQueue
 from tests.test_utilities.fake_ledfx import fake_ledfx, give_real_store
+from tests.test_utilities.logged import logged
 from tests.v1_golden.harness import build_app
 
 _LOGGER = logging.getLogger("ledfx.test")
@@ -114,7 +118,18 @@ def test_an_audio_servers_faults_are_not_sent(sent: list[Envelope]) -> None:
     assert sent == []
 
 
-def test_a_report_says_what_went_wrong_and_where(sent: list[Envelope]) -> None:
+def numbers_of_log_lines(report: dict[str, object], logger: str) -> list[int]:
+    """The numbers in what a report says of this logger's lines: where in the file
+    they were logged."""
+    crumbs = as_list(as_dict(report["breadcrumbs"])["values"])
+    places = [str(as_dict(crumb)["message"]) for crumb in crumbs]
+    told = " ".join(place for place in places if place.startswith(logger))
+    return [int(number) for number in re.findall(r"\d+", told)]
+
+
+def test_a_report_says_what_went_wrong_and_where(
+    sent: list[Envelope], caplog: pytest.LogCaptureFixture
+) -> None:
     start_crash_reports()
     logging.getLogger("ledfx.core").warning("Adding device %s", "Anna's bedroom")
     fail(OSError(28, "No space left on device"))
@@ -126,6 +141,8 @@ def test_a_report_says_what_went_wrong_and_where(sent: list[Envelope]) -> None:
     assert "tests/test_crash_reports.py" in text
     # The line of the log before it.
     assert "ledfx.core, test_a_report_says_what_went_wrong_and_where" in text
+    [warning] = logged(caplog, "ledfx.core")
+    assert numbers_of_log_lines(report, "ledfx.core") == [warning.lineno]
     assert str(report["release"]).startswith("ledfx@")
 
 
@@ -487,6 +504,9 @@ def test_the_example_is_what_a_real_report_looks_like(sent: list[Envelope]) -> N
     text = json.dumps(example)
     assert "ENOSPC" in text
     assert "ledfx.devices, example_report" in text
+    lines, first = inspect.getsourcelines(example_report)
+    [number] = numbers_of_log_lines(example, "ledfx.devices")
+    assert number in range(first, first + len(lines))
     for personal in ("Kitchen", "192.0.2.20", os.path.expanduser("~")):
         assert personal not in text
 
@@ -1056,5 +1076,6 @@ async def test_v1_neither_shows_nor_takes_the_setting(name: str) -> None:
         assert "visualisation_fps" in shown
         assert name not in shown
     assert (answer.status, refused["status"]) == (200, "failed")
+    assert refused["payload"]["type"] == "error"
     assert name in refused["payload"]["reason"]
     assert getattr(ledfx.config, name) == before
