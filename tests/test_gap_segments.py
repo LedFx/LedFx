@@ -114,8 +114,12 @@ def test_gaps_past_the_limit_are_refused_at_the_one_that_passes_it(
     with pytest.raises(Invalid) as caught:
         ledfx.virtuals.set_segments(SIGN, segments)
     assert caught.value.loc == ("body", "segments", 2, "end")
-    assert caught.value.message is not None
-    assert caught.value.message.values == {"most": MAX_GAP_PIXELS}
+    message = caught.value.message
+    assert message is not None
+    assert (message.key, message.values) == (
+        "light_gaps_too_long",
+        {"most": MAX_GAP_PIXELS},
+    )
     assert ledfx.virtuals.get_or_raise(SIGN).segments == [["strip", 0, 9, False]]
     ledfx.config_store.request_save.assert_not_called()
 

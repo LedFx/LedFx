@@ -1547,9 +1547,11 @@ def test_ci_passed_needs_every_planned_job(
     assert passed, report
 
     other = {"success": "skipped", "skipped": "success"}
-    wrong = [(name, "abandoned") for name in results]
-    for name in MACOS_JOBS:
-        wrong += [(name, end) for end in ("failure", "cancelled", other[results[name]])]
+    wrong = [
+        (name, end)
+        for name, result in results.items()
+        for end in ("failure", "cancelled", "abandoned", other[result])
+    ]
     # One at a time: the exit code doesn't say which job it was.
     let_through = {
         (name, end)

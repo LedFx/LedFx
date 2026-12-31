@@ -22,6 +22,7 @@ from tests.test_utilities.device_output import (
     settle,
     use_fast_retries,
 )
+from tests.test_utilities.logged import logged
 
 
 class StripRecord:
@@ -193,7 +194,7 @@ async def test_a_library_without_a_way_to_its_memory_is_logged_once(
         await settle(device)
         assert STRIPS.events.count("begin pin 13") == 1
         await device.async_shutdown()
-    assert len(caplog.messages) == 1
+    assert len(logged(caplog, "ledfx.devices.rpi_ws281x")) == 1
 
 
 async def test_without_the_ws281x_module_the_strip_is_offline() -> None:

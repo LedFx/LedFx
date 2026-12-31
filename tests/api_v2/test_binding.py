@@ -568,7 +568,7 @@ def test_a_get_or_delete_cannot_take_a_body() -> None:
     async def get_with_body(body: Item) -> Item:
         return body
 
-    @router.delete("/y")
+    @router.delete("/y", status=204)
     async def delete_with_body(body: Item) -> None:
         return None
 
@@ -625,9 +625,9 @@ def test_check_unique_rejects_duplicate_method_and_path() -> None:
     async def get_one(item_id: int) -> int:
         return item_id
 
-    @router.get("/items/{other_id}")
-    async def get_two(other_id: int) -> int:
-        return other_id
+    @router.get("/items/{item_id}")
+    async def get_two(item_id: int) -> int:
+        return item_id
 
     with pytest.raises(BuildError):
         check_unique([bind(spec) for spec in router.routes])

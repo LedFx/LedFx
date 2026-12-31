@@ -1214,6 +1214,7 @@ async def test_an_audio_server_has_the_form_that_adds_it(
     monkeypatch.setattr("ledfx.sendspin.SENDSPIN_AVAILABLE", True)
     listed = await _get(v2_client, f"{SCHEMAS}/audio_server")
     schemas = [as_dict(item.pop("schema")) for item in listed]
+    assert all(item["name"] and item["summary"] for item in listed)
     assert listed == [
         {
             "kind": "audio_server",

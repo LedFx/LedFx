@@ -911,10 +911,14 @@ async def test_a_blocked_address_is_not_opened(
 ) -> None:
     refuse = MagicMock(return_value=(False, "10.0.0.1 is private"))
     monkeypatch.setattr("ledfx.utils.validate_url_safety", refuse)
-    assert await refused_download(v2_client, 422, "validation", WEB) == {
+    response = await v2_client.post(f"{V}/image-cache/refresh", json={"url": WEB})
+    problem = await response.json()
+    assert (response.status, problem["type"]) == (422, PROBLEM_PREFIX + "validation")
+    assert problem["message"] == {
         "key": "picture_address_not_allowed",
         "params": {"address": WEB},
     }
+    assert "10.0.0.1" not in str(problem)  # that is for the log
     assert web.fetched == []
 
 

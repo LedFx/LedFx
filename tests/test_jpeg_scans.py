@@ -105,10 +105,10 @@ def test_a_file_that_breaks_off_is_no_trouble(cut_at: int) -> None:
 # ---- where pictures come in, and where they are opened
 
 
-@pytest.mark.usefixtures("nothing_is_decoded")
-def test_v1_refuses_the_upload(tmp_path: Path) -> None:
+def test_v1_refuses_the_upload(nothing_is_decoded: MagicMock, tmp_path: Path) -> None:
     saved, _path, _error = save_asset(str(tmp_path), "photo.jpg", TOO_MANY)
     assert not saved
+    nothing_is_decoded.assert_not_called()  # save_asset catches what it raises
     assert not list((tmp_path / "assets").glob("*"))
 
 

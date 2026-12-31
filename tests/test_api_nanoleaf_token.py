@@ -81,7 +81,10 @@ async def test_lan_device_is_contacted(ip, port, url):
     assert seconds == 6
     assert request.full_url == url
     assert request.get_method() == "POST"
-    assert urlopen.call_args.kwargs["allow_private"] is True
+    assert urlopen.call_args.kwargs == {
+        "allow_private": True,
+        "max_bytes": get_nanoleaf_token.MAX_TOKEN_BYTES,
+    }
 
 
 async def test_an_answer_without_end_is_given_up(monkeypatch: pytest.MonkeyPatch):
