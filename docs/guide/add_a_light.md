@@ -41,7 +41,7 @@ LEDs**: if the number is too low, the last ones stay dark.
 | A strip on the pins of a Raspberry Pi | **Raspberry Pi SPI (WS281x)**: see [its page](../devices/spi_ws281x.md) |
 | A strip on an Arduino, over USB | **Adalight** |
 | ESPixelStick | **DDP**: the only setting it needs is [choosing DDP as its input](https://github.com/forkineye/ESPixelStick/wiki/Supported-Inputs-and-Outputs#ddp) |
-| Stage lights, or another LED controller | **DDP** if it supports it, otherwise **Art-Net** or **E1.31 (sACN)**: see [DDP](../devices/ddp.md) and [Art-Net](../devices/artnet.md) |
+| Stage lights, or another LED controller | **DDP** if it supports it, otherwise **Art-Net** or **E1.31 (sACN)**: see [DDP](../devices/ddp.md), [Art-Net](../devices/artnet.md) and [E1.31 (sACN)](../devices/sacn.md) |
 | No lights yet | **Dummy**: you see the effects on the screen only |
 
 ## Make your own strip

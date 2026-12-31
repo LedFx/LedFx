@@ -36,7 +36,8 @@ two universes.
 ### Channels before and after the LEDs
 
 Some DMX lights need other channels besides the colors, such as one for brightness. Enter values from
-0 to 255, separated by commas. These values never change.
+0 to 255, separated by commas. These values never change. Check the light's manual for the right
+values: a wrong one, such as 255 for a strobe, can make the light flash constantly.
 
 | The light expects | Channels before the LEDs | Channels after the LEDs | LedFx sends |
 |---|---|---|---|

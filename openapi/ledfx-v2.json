@@ -3230,13 +3230,13 @@
           },
           "post_amble": {
             "default": "",
-            "description": "The same, for a device that needs something after the colors.",
+            "description": "The same, for devices that need something after the colors.",
             "title": "Channels after the LEDs",
             "type": "string"
           },
           "pre_amble": {
             "default": "",
-            "description": "Values from 0 to 255 for a device that needs something before the colors, such as 255 for a dimmer. Put a comma between them.",
+            "description": "For devices that need something before the colors, such as 255 for a dimmer. Enter values from 0 to 255, separated by commas. Check the device's manual, because a wrong value can make the light flash constantly.",
             "title": "Channels before the LEDs",
             "type": "string"
           },
@@ -3490,6 +3490,25 @@
             "title": "Number of LEDs",
             "type": "integer"
           },
+          "pixels_per_device": {
+            "default": 0,
+            "description": "If several devices share these LEDs: how many each one has. The channels before and after the LEDs are sent for each. 0: one device has them all.",
+            "minimum": 0,
+            "title": "LEDs for each device",
+            "type": "integer"
+          },
+          "post_amble": {
+            "default": "",
+            "description": "The same, for devices that need something after the colors.",
+            "title": "Channels after the LEDs",
+            "type": "string"
+          },
+          "pre_amble": {
+            "default": "",
+            "description": "For devices that need something before the colors, such as 255 for a dimmer. Enter values from 0 to 255, separated by commas. Check the device's manual, because a wrong value can make the light flash constantly.",
+            "title": "Channels before the LEDs",
+            "type": "string"
+          },
           "refresh_rate": {
             "default": 60,
             "description": "How many pictures LedFx sends per second, at most. More looks smoother. Choose fewer if the light can't keep up.",
@@ -3509,6 +3528,20 @@
             "x-ledfx-choice-help": {
               "120": "For effects that move on their own. LedFx only checks the music 60 times a second."
             }
+          },
+          "rgb_order": {
+            "default": "RGB",
+            "description": "The order in which the LEDs expect red, green and blue. Try another one if colors are swapped.",
+            "enum": [
+              "RGB",
+              "RBG",
+              "GRB",
+              "GBR",
+              "BRG",
+              "BGR"
+            ],
+            "title": "Color order",
+            "type": "string"
           },
           "transmission": {
             "default": "unicast",
@@ -3537,6 +3570,24 @@
             "minimum": 1,
             "title": "Channels in a universe",
             "type": "integer"
+          },
+          "white_mode": {
+            "default": "None",
+            "description": "What the white LEDs of an RGBW strip do.",
+            "enum": [
+              "None",
+              "Zero",
+              "Brighter",
+              "Accurate"
+            ],
+            "title": "White LEDs",
+            "type": "string",
+            "x-ledfx-labels": {
+              "Accurate": "White instead of mixed white",
+              "Brighter": "White on top of the colors",
+              "None": "The strip has no white",
+              "Zero": "White stays off"
+            }
           }
         },
         "required": [
@@ -4973,13 +5024,13 @@
             "type": "integer"
           },
           "post_amble": {
-            "description": "The same, for a device that needs something after the colors.",
+            "description": "The same, for devices that need something after the colors.",
             "maxLength": 8192,
             "title": "Channels after the LEDs",
             "type": "string"
           },
           "pre_amble": {
-            "description": "Values from 0 to 255 for a device that needs something before the colors, such as 255 for a dimmer. Put a comma between them.",
+            "description": "For devices that need something before the colors, such as 255 for a dimmer. Enter values from 0 to 255, separated by commas. Check the device's manual, because a wrong value can make the light flash constantly.",
             "maxLength": 8192,
             "title": "Channels before the LEDs",
             "type": "string"
@@ -5234,6 +5285,25 @@
             "title": "Number of LEDs",
             "type": "integer"
           },
+          "pixels_per_device": {
+            "description": "If several devices share these LEDs: how many each one has. The channels before and after the LEDs are sent for each. 0: one device has them all.",
+            "maximum": 1000000,
+            "minimum": 0,
+            "title": "LEDs for each device",
+            "type": "integer"
+          },
+          "post_amble": {
+            "description": "The same, for devices that need something after the colors.",
+            "maxLength": 8192,
+            "title": "Channels after the LEDs",
+            "type": "string"
+          },
+          "pre_amble": {
+            "description": "For devices that need something before the colors, such as 255 for a dimmer. Enter values from 0 to 255, separated by commas. Check the device's manual, because a wrong value can make the light flash constantly.",
+            "maxLength": 8192,
+            "title": "Channels before the LEDs",
+            "type": "string"
+          },
           "refresh_rate": {
             "description": "How many pictures LedFx sends per second, at most. More looks smoother. Choose fewer if the light can't keep up.",
             "examples": [
@@ -5254,6 +5324,19 @@
             "x-ledfx-choice-help": {
               "120": "For effects that move on their own. LedFx only checks the music 60 times a second."
             }
+          },
+          "rgb_order": {
+            "description": "The order in which the LEDs expect red, green and blue. Try another one if colors are swapped.",
+            "enum": [
+              "RGB",
+              "RBG",
+              "GRB",
+              "GBR",
+              "BRG",
+              "BGR"
+            ],
+            "title": "Color order",
+            "type": "string"
           },
           "transmission": {
             "description": "Most controllers support both. Sending to one address is lighter on the network.",
@@ -5281,6 +5364,23 @@
             "minimum": 1,
             "title": "Channels in a universe",
             "type": "integer"
+          },
+          "white_mode": {
+            "description": "What the white LEDs of an RGBW strip do.",
+            "enum": [
+              "None",
+              "Zero",
+              "Brighter",
+              "Accurate"
+            ],
+            "title": "White LEDs",
+            "type": "string",
+            "x-ledfx-labels": {
+              "Accurate": "White instead of mixed white",
+              "Brighter": "White on top of the colors",
+              "None": "The strip has no white",
+              "Zero": "White stays off"
+            }
           }
         },
         "title": "DeviceConfig_e131_Partial",

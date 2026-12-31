@@ -15393,7 +15393,7 @@
     "title": "Pre Amble",
     "type": "string",
     "x-ledfx-v2": {
-     "description": "Values from 0 to 255 for a device that needs something before the colors, such as 255 for a dimmer. Put a comma between them.",
+     "description": "For devices that need something before the colors, such as 255 for a dimmer. Enter values from 0 to 255, separated by commas. Check the device's manual, because a wrong value can make the light flash constantly.",
      "title": "Channels before the LEDs"
     }
    },
@@ -15403,7 +15403,7 @@
     "title": "Post Amble",
     "type": "string",
     "x-ledfx-v2": {
-     "description": "The same, for a device that needs something after the colors.",
+     "description": "The same, for devices that need something after the colors.",
      "title": "Channels after the LEDs"
     }
    },
@@ -15825,6 +15825,71 @@
     "x-ledfx-v2": {
      "description": "If several programs send to the device, it follows the one with the highest number.",
      "title": "Priority"
+    }
+   },
+   "pre_amble": {
+    "default": "",
+    "description": "Channel bytes to insert before the RGB data",
+    "title": "Pre Amble",
+    "type": "string",
+    "x-ledfx-v2": {
+     "description": "For devices that need something before the colors, such as 255 for a dimmer. Enter values from 0 to 255, separated by commas. Check the device's manual, because a wrong value can make the light flash constantly.",
+     "title": "Channels before the LEDs"
+    }
+   },
+   "post_amble": {
+    "default": "",
+    "description": "Channel bytes to insert after the RGB data",
+    "title": "Post Amble",
+    "type": "string",
+    "x-ledfx-v2": {
+     "description": "The same, for devices that need something after the colors.",
+     "title": "Channels after the LEDs"
+    }
+   },
+   "pixels_per_device": {
+    "default": 0,
+    "description": "How many LEDs each light has. pre_amble and post_amble are sent for each light. With 0, one light has all LEDs",
+    "minimum": 0,
+    "title": "Pixels Per Device",
+    "type": "integer",
+    "x-ledfx-v2": {
+     "description": "If several devices share these LEDs: how many each one has. The channels before and after the LEDs are sent for each. 0: one device has them all.",
+     "title": "LEDs for each device"
+    }
+   },
+   "rgb_order": {
+    "default": "RGB",
+    "description": "The order in which the LEDs take their colors",
+    "enum": [
+     "RGB",
+     "RBG",
+     "GRB",
+     "GBR",
+     "BRG",
+     "BGR"
+    ],
+    "title": "Rgb Order",
+    "type": "string",
+    "x-ledfx-v2": {
+     "description": "The order in which the LEDs expect red, green and blue. Try another one if colors are swapped.",
+     "title": "Color order"
+    }
+   },
+   "white_mode": {
+    "default": "None",
+    "description": "How white LEDs are lit. With None, LedFx sends no white",
+    "enum": [
+     "None",
+     "Zero",
+     "Brighter",
+     "Accurate"
+    ],
+    "title": "White Mode",
+    "type": "string",
+    "x-ledfx-v2": {
+     "description": "What the white LEDs of an RGBW strip do.",
+     "title": "White LEDs"
     }
    }
   },
