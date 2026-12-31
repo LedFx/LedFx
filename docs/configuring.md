@@ -1,7 +1,7 @@
 # How LedFx finds notes and beats
 
 These settings are on the **Audio** page, under **Advanced**. Most people never need them. If
-something looks wrong, change one, and watch your lights with music that you know.
+something looks wrong, change one, and watch your lights with music you know.
 
 ## Beats
 
@@ -13,11 +13,11 @@ Effects such as **Bar**, **BPM Strobe** and **Keybeat2d** follow the beat.
   unless you choose the other one.
 - **As in LedFx 2** is the older way. Try it if the lights miss the beat in the music you play.
 
-Change it whenever you like. LedFx then takes a few seconds to find the beat again. The update to
-3.0.0 switches everybody from the older way to **beatnn** once. If you go back after it, that stays.
+You can change it at any time. LedFx then takes a few seconds to find the beat again. Updating to
+3.0.0 switches everyone from the older way to **beatnn** once. If you switch back afterwards, LedFx keeps your choice.
 
 **Tempo range** helps if the lights flash twice as fast as the beat, or half as fast. LedFx expects about
-120 beats a minute. Drum and bass, at 174, can then look like 87, and slow hip-hop, at 85, like 170.
+120 beats a minute, so drum and bass, at 174, can look like 87, and slow hip-hop, at 85, like 170.
 
 | Choose | For |
 |---|---|
@@ -29,35 +29,35 @@ Change it whenever you like. LedFx then takes a few seconds to find the beat aga
 
 Change it back for other music. With **Fast**, for example, slow music flashes at double speed more often.
 
-**Show beats early** helps if the lights come after the beat. Raise it until they match,
-and lower it if they come too soon. It moves only what follows the beat. If all lights are too early, raise
-**Delay of the lights** in place of it.
+**Show beats early** helps if the lights lag behind the beat. Raise it until they match,
+and lower it if they come too soon. It only shifts what follows the beat. If all the lights are too early, raise
+**Delay of the lights** instead.
 
-**Beat effects follow** says how LedFx tells the time between two beats:
+**Beat effects follow** chooses how LedFx keeps time between two beats:
 
 - **Each beat** counts from the last beat it found.
-- **The beat phase** stays closer to the music between beats. After a lot of drums at once, it can be
+- **The beat phase** stays closer to the music between beats. After many drum hits close together, it can be
   half a beat off for a few beats.
 
 ## New sounds
 
 Some effects react to each drum hit or new note.
 
-**How to find a new sound**: **hfc** is right for most music. **superflux** is a little
-faster, but misses more when much plays at once. The others are there to try.
+**How to find a new sound**: **hfc** suits most music. **superflux** is a little
+faster, but misses more when a lot is playing at once. You can try the others too.
 
-**Faster onsets** shows each new sound 40 to 60 milliseconds sooner, as LedFx doesn't wait to be sure.
+**Faster onsets** shows each new sound 40 to 60 milliseconds sooner, because LedFx doesn't wait to be sure.
 **Automatic** does that wherever it helps.
 
 ## Notes
 
-Effects such as **Pitch Spectrum** show the note that plays.
+Effects such as **Pitch Spectrum** show the note that's playing.
 
 **How to find the note**: **pyinfft** is steady, but takes a moment to follow a big jump in
-the melody. **yinfft** follows at once, but jumps about more. **yin** and **yinfast** are
-there to try.
+the melody. **yinfft** follows immediately, but jumps around more. You can also try **yin** and
+**yinfast**.
 
-**Tolerance of the note** is how unclear a sound may be and still count as a note. It changes nothing
+**Tolerance of the note** is how unclear a sound may be and still count as a note. It has no effect
 with **pyinfft**.
 
 LedFx uses aubio for all of this. Its documentation explains the methods for

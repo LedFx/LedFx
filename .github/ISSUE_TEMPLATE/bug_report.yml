@@ -8,9 +8,9 @@ body:
       value: |
         Thank you for telling us! Only the first two questions need an answer.
 
-        Not sure that it is LedFx? Ask on [Discord](https://discord.gg/xyyHEquZKQ) first.
+        Not sure it's a problem with LedFx? Ask on [Discord](https://discord.gg/xyyHEquZKQ) first.
 
-        **Scammers answer reports too:** never run a command that a stranger posts in a comment, whatever it promises.
+        **Scammers reply to reports too:** never run a command that a stranger posts in a comment, whatever it promises.
   - type: textarea
     id: steps
     attributes:
@@ -32,7 +32,7 @@ body:
     id: start
     attributes:
       label: Does LedFx start?
-      description: If it doesn't, its log helps most. Leave empty below what you can't look up.
+      description: If it doesn't, its log helps most. Leave blank anything below that you can't find out.
       options:
         - label: No, LedFx doesn't start, or its page doesn't open
   - type: input
@@ -44,18 +44,18 @@ body:
     id: system
     attributes:
       label: Computer and system
-      description: The computer that LedFx runs on, not the phone you look at it with.
+      description: The computer that LedFx runs on, not the phone you use to view it.
       placeholder: Windows 11, or a Raspberry Pi 5
   - type: input
     id: install
     attributes:
       label: How you installed LedFx
-      placeholder: The Windows setup, the Mac app, Docker, uv or pip
+      placeholder: The Windows installer, the Mac app, Docker, uv or pip
   - type: textarea
     id: lights
     attributes:
       label: Your lights
-      description: The make, how many LEDs, and the version of WLED if they have it.
+      description: The brand, how many LEDs, and the WLED version if they use WLED.
   - type: textarea
     id: log
     attributes:
@@ -63,8 +63,8 @@ body:
       description: |
         In LedFx 3.0.0 and later, one file has both: open **Settings**, then **About**, then **File for a report**. Look through it, save it, and drop it in here.
 
-        Or one by one: the log is under **Settings**, then **Log**. Press **Save as a file**, and drop the file in here. If LedFx doesn't start, it is `ledfx.log` in [LedFx's folder](https://docs.ledfx.app/en/latest/troubleshoot/trouble.html#where-ledfx-keeps-its-files). Add your settings if they matter: [how to get them](https://docs.ledfx.app/en/latest/howto/report.html#your-settings).
+        Or separately: the log is under **Settings**, then **Log**. Press **Save as a file**, and drop the file in here. If LedFx doesn't start, it's `ledfx.log` in [LedFx's folder](https://docs.ledfx.app/en/latest/troubleshoot/trouble.html#where-ledfx-keeps-its-files). Add your settings if they matter: [how to get them](https://docs.ledfx.app/en/latest/howto/report.html#your-settings).
 
-        **Everybody can read this.** Don't add `config.json`: your passwords and keys are in it. Use **Settings**, then **Export…** under **Backup**, with **With passwords and keys** off.
+        **Anyone can read this.** Don't attach `config.json`: it contains your passwords and keys. Instead, open **Settings** and, under **Backup**, use **Export…** with **With passwords and keys** switched off.
 
-        **Is your LedFx older than 3.0.0?** Its log can have keys and passwords in it, such as those of a Hue bridge or a Nanoleaf. Look through it and take them out before you post it.
+        **Is your LedFx older than 3.0.0?** Its log may contain keys and passwords, such as those for a Hue bridge or a Nanoleaf. Look through it and remove them before you post it.
