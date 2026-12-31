@@ -290,6 +290,23 @@ class _Group(Generic[LayoutT]):
             self.sender.close(blackout)
 
 
+def _that_meet(
+    outputs: Sequence[SharedOutput[LayoutT]],
+) -> list[list[SharedOutput[LayoutT]]]:
+    """The outputs in clusters: those that share a universe, also through others."""
+    clusters: list[list[SharedOutput[LayoutT]]] = []
+    for output in outputs:
+        joined: list[SharedOutput[LayoutT]] = []
+        apart: list[list[SharedOutput[LayoutT]]] = []
+        for cluster in clusters:
+            if any(have_a_universe_in_common(output.use, one.use) for one in cluster):
+                joined += cluster
+            else:
+                apart.append(cluster)
+        clusters = [*apart, [*joined, output]]
+    return clusters
+
+
 class SharedUniverses(Generic[LayoutT]):
     """The senders of all Art-Net devices, or of all sACN devices. Loop only."""
 
@@ -302,6 +319,8 @@ class SharedUniverses(Generic[LayoutT]):
         self._waiting: WeakSet[WaitsForChannels] = WeakSet()
         # The outputs that have left, and may come back, by their device.
         self._just_left: dict[WaitsForChannels, SharedOutput[LayoutT]] = {}
+        # When a new sender that could not be opened is tried again.
+        self._try_again: asyncio.TimerHandle | None = None
 
     def join(
         self,
@@ -366,26 +385,74 @@ class SharedUniverses(Generic[LayoutT]):
             )
         ]
 
+    def _give_senders_that_suit(self) -> None:
+        """Give the devices of a group new senders if theirs doesn't suit them any more.
+        Those that no longer meet, as one between them has left, get one each."""
+        failed = False
+        for group in list(self._groups):
+            may_come_back = [
+                left for left in self._just_left.values() if left._group is group
+            ]
+            clusters = [
+                cluster
+                for cluster in _that_meet([*group.members, *may_come_back])
+                if any(one in group.members for one in cluster)
+            ]
+            if all(
+                group.sender.suits([one.use for one in cluster]) for cluster in clusters
+            ):
+                continue
+            try:
+                self._change_sender(group, clusters)
+            except OSError as error:
+                _LOGGER.debug("Keeping the old sender for now: %s", error)
+                failed = True
+        if self._try_again is not None:
+            self._try_again.cancel()
+            self._try_again = None
+        if failed:
+            self._try_again = self.loop.call_later(
+                LEFT_FOR_GOOD_AFTER_S, self._give_senders_that_suit
+            )
+
     def _change_sender(
-        self, group: _Group[LayoutT], uses: Sequence[UniverseUse[LayoutT]]
+        self,
+        group: _Group[LayoutT],
+        clusters: Sequence[Sequence[SharedOutput[LayoutT]]],
     ) -> None:
-        """Move all devices of a group to a new sender, one that suits these uses."""
+        """Move each cluster of a group's devices to a new sender that suits it. Raises
+        OSError if one can't be opened, and then nothing changes."""
+        moves: list[tuple[list[SharedOutput[LayoutT]], _Group[LayoutT]]] = []
         try:
-            sender = group.members[0].open_sender(uses)
-        except OSError as error:
-            _LOGGER.warning("Keeping the old sender: %s", error)
-            return
-        renewed = _Group(group.destination, sender)
-        self._groups.append(renewed)
-        self._merge(group, renewed)
-        renewed.watch_as_needed(self.loop, self._run_blocking)
+            for cluster in clusters:
+                members = [one for one in cluster if one in group.members]
+                sender = members[0].open_sender([one.use for one in cluster])
+                moves.append((members, _Group(group.destination, sender)))
+        except OSError:
+            for _, opened in moves:
+                start_on_loop(self.loop, opened.close(blackout=False))
+            raise
+        for members, renewed in moves:
+            self._groups.append(renewed)
+            self._move(members, renewed)
+            renewed.watch_as_needed(self.loop, self._run_blocking)
+        self._retire(group)
 
     def _merge(self, group: _Group[LayoutT], into: _Group[LayoutT]) -> None:
-        """Move all devices of a group. Their lights stay lit: the other sender shows
-        their last colors before this one ends."""
-        for member in group.members:
+        self._move(group.members, into)
+        self._retire(group)
+
+    def _move(
+        self, members: Sequence[SharedOutput[LayoutT]], into: _Group[LayoutT]
+    ) -> None:
+        """Move devices to a group. Their lights stay lit: its sender shows their last
+        colors before the old one ends."""
+        for member in members:
             member._move_to(into)
         into.send()
+
+    def _retire(self, group: _Group[LayoutT]) -> None:
+        """End the sender of a group whose devices have all moved."""
         self._groups.remove(group)
         uses = [member.use for member in group.members]
         start_on_loop(self.loop, self._end(group, uses, blackout=False))
@@ -442,13 +509,7 @@ class SharedUniverses(Generic[LayoutT]):
         """
         if self._just_left.get(output.waits) is output:
             del self._just_left[output.waits]
-        for group in list(self._groups):
-            may_come_back = [
-                left for left in self._just_left.values() if left._group is group
-            ]
-            uses = [one.use for one in (*group.members, *may_come_back)]
-            if not group.sender.suits(uses):
-                self._change_sender(group, uses)
+        self._give_senders_that_suit()
         waiting, self._waiting = self._waiting, WeakSet()
         for each in waiting:
             each.retry_now()

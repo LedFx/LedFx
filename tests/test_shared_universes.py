@@ -12,7 +12,7 @@ from ledfx_senders.artnet import ArtNetLayout
 
 from ledfx.devices import native_packet, shared_universes
 from ledfx.devices.artnet import ArtNetDevice, ArtNetOutput
-from ledfx.devices.e131 import E131Device
+from ledfx.devices.e131 import E131Device, SharedE131Output
 from ledfx.devices.native_packet import ConnectionlessOutput
 from ledfx.devices.output_supervisor import OpenAttempt
 from ledfx.devices.shared_universes import SharedOutput
@@ -362,6 +362,70 @@ async def test_the_highest_priority_counts_for_all_that_share_a_universe(
         assert low.online and middle.online
     finally:
         for device in devices:
+            await device.async_shutdown()
+
+
+async def test_devices_that_no_longer_meet_have_their_own_priority_again(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(shared_universes, "LEFT_FOR_GOOD_AFTER_S", 0.01)
+    context = device_context()
+    low = await open_device(CaptureE131, context, 1, name="Low", packet_priority=90)
+    high = await open_device(
+        CaptureE131, context, 1, name="High", universe=2, channel_offset=100
+    )
+    # From the end of universe 1 to the beginning of universe 2.
+    between = await open_device(
+        CaptureE131, context, 4, name="Between", channel_offset=504
+    )
+    devices = (low, high, between)
+    try:
+        await until(lambda: low.built[0].closed)
+        for _ in range(2):
+            for device in devices:
+                show(device, RED)
+        await between.async_shutdown()
+        await until(lambda: len(low.built) == 2)
+        # Never dark, not even before their next frames.
+        for device in (low, high):
+            sent = [decode_packet(p) for p, _ in device.built[-1]._engine.captures()]
+            [levels] = [p["payload"] for p in sent if p["kind"] == "data"]
+            assert isinstance(levels, bytes)
+            assert bytes(RED) in levels
+        assert set(priorities(low)) == {90}
+        assert set(priorities(high)) == {100}
+        assert low.online and high.online
+    finally:
+        for device in devices:
+            await device.async_shutdown()
+
+
+async def test_a_sender_that_can_not_be_opened_is_tried_again(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(shared_universes, "LEFT_FOR_GOOD_AFTER_S", 0.01)
+    context = device_context()
+    low = await open_device(CaptureE131, context, 1, name="Low", packet_priority=90)
+    high = await open_device(CaptureE131, context, 1, name="High", channel_offset=3)
+    open_sender = low._open_sender
+    failures = [OSError(101, "Network is unreachable")] * 2
+
+    def fail_at_first(
+        destination: IPv4Address | None, priority: int
+    ) -> SharedE131Output:
+        if failures:
+            raise failures.pop()
+        return open_sender(destination, priority)
+
+    monkeypatch.setattr(low, "_open_sender", fail_at_first)
+    try:
+        await high.async_shutdown()
+        await until(lambda: len(low.built) == 2)
+        show(low, RED)
+        assert set(priorities(low)) == {90}
+        assert not failures and low.online
+    finally:
+        for device in (low, high):
             await device.async_shutdown()
 
 
