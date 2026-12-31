@@ -1,4 +1,5 @@
 import json
+import re
 from pathlib import Path
 from unittest.mock import AsyncMock, MagicMock
 
@@ -119,8 +120,8 @@ async def test_put_refuses_a_port_that_does_not_exist(setting: str, port: int) -
     body = json.loads(response.text or "")
     assert response.status == 200
     assert body["status"] == "failed"
-    reason = body["payload"]["reason"]
-    assert setting in reason and str(port) in reason
+    # Whole words: "port" is in "port_s" too.
+    assert {setting, str(port)} <= set(re.findall(r"[\w-]+", body["payload"]["reason"]))
     assert ledfx.config == before
     ledfx.loop.call_soon_threadsafe.assert_not_called()
 
@@ -196,11 +197,14 @@ async def test_v1_neither_shows_nor_takes_let_go() -> None:
     endpoint, ledfx = _endpoint({"silence_scene": {"let_go": True}})
 
     shown = (await _full_export(endpoint))["silence_scene"]
-    response = await endpoint.put(_request("PUT", {"silence_scene": {"let_go": False}}))
+    status, answer = await call_v1(
+        endpoint, "PUT", {"silence_scene": {"let_go": False}}
+    )
 
     assert shown == {"enabled": False, "scene_id": None, "timeout_seconds": 5.0}
-    assert response.status == 200
-    assert json.loads(response.text or "")["status"] == "failed"
+    assert (status, answer["status"]) == (200, "failed")
+    assert answer["payload"]["type"] == "error"
+    assert "let_go" in v1_reason(answer)
     assert ledfx.config.silence_scene.let_go
 
 
@@ -221,6 +225,7 @@ async def test_v1_neither_shows_nor_takes_beat_hold_s() -> None:
     for name in ("beat_hold_s", "no_such_setting"):
         status, answer = await call_v1(endpoint, "PUT", {"audio": {name: 3}})
         assert (status, answer["status"]) == (200, "failed")
+        assert answer["payload"]["type"] == "error"
         assert name in v1_reason(answer)
 
     assert isinstance(shown, dict) and "beat_advance_ms" in shown
