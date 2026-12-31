@@ -204,18 +204,40 @@ function that draws once and returns the seconds until it is due again. One thre
 most overdue first. Many threads would queue for Python's interpreter lock,
 and with many lights that costs more than the drawing.
 
-- **A second thread draws beside it while one can't keep up**, on a computer where
-  LedFx may use three cores or more, and while Python has its interpreter lock
-  (`most_threads`). It comes when the first has been behind for half a second, and
-  frames begin 2 ms late or more. Both take the most overdue light from the same list,
-  so all lights keep the same rate. It goes again once the drawing would keep one
-  thread busy for less than half of the time. A light is never drawn on both at once,
-  but one frame can be drawn on the one and the next on the other. No third one: much
-  of what an effect does needs Python's interpreter lock.
-- **Only with Linux and a 64-bit Python on x86-64 or ARM is there a second one.** It
-  was measured to help there, on ARM with a server and not with a Raspberry Pi. LedFx
-  counts the processors it may run on, not a limit of processor time that a container
-  may have: with about one processor's time two threads can be slower than one.
+- **A second thread draws beside it while one can't keep up and two draw more**, on a
+  computer where LedFx may use three cores or more, and while Python has its interpreter
+  lock (`most_threads`). Both take the most overdue light from the same list, so all
+  lights keep the same rate. A light is never drawn on both at once, but one frame can
+  be drawn on the one and the next on the other. No third one: much of what an effect
+  does needs Python's interpreter lock.
+- **LedFx tries whether the second one helps** (`Drawing._choose_threads`). Two draw
+  large matrices with Smoke nearly twice as fast, but many small lights slower, as
+  these are mostly Python, which only one thread at a time can run.
+    - **The try:** one thread has been full for a second, and frames began over 1 ms
+      late on average, so lights lost some. Then two draw for a second. They stay if
+      they drew 1.1 times as many frames, or if they drew no fewer and the lights lose
+      none any more. In a container that has the time of one processor, two stand still
+      together now and then: that is fewer frames, though most begin on time.
+    - **The number that didn't win is tried again** now and then, for a second, and only
+      while lights lose frames. When the number changes, that is 4 s after the last try
+      began, as something else may have kept the computer busy, such as the start of
+      LedFx. Each time the same number wins again, the wait is four times as long, up to
+      10 minutes. A try of two costs up to a third of the frames, and one of one up to
+      half. One is also tried when two draw fewer frames than one did.
+    - **When the lights change,** the numbers from before say nothing any more. That is
+      when a light, an effect or a part of one comes or goes, or gets another rate, size
+      or setting. The better number stays for now, but the count starts anew, and a try
+      that runs ends undecided. The next try of two comes at most 10 s after the last one,
+      and one of one at most 30 s. So with changes all the time, the tries cost 2 or 3% of
+      the frames. In return, the wrong number may go on for that long, or longer when some
+      lights have gone to late work: the try of one then counts beside that thread.
+    - **Changes that come all the time** are what the lights show, as with a quick
+      playlist, or while somebody drags a slider. So those from 1 s to 5 s after a first
+      one are counted with (`COUNT_ANEW_AFTER_S`). Otherwise no try would ever end.
+    - **The second one also goes** once the drawing would keep one thread busy for less
+      than half of the time. As it did help, it may come back without a wait.
+- **Only with Linux and a 64-bit Python on x86-64 or ARM is there a second one.** That
+  is where it was measured, on ARM with a server and not with a Raspberry Pi.
 - **Their names say what they do**: `Drawing 1`, `Drawing 2` and `Drawing slow
   lights`. Either of the first two may be the one that goes. A thread in place of one
   whose draw hangs says so: `Drawing 1 after hang`, then `Drawing 1 after hang 2`.
@@ -242,10 +264,11 @@ and with many lights that costs more than the drawing.
   drawing. A light that gets another effect is tried again at once. One that
   stays too slow for its frame rate is named in a warning.
 - **Nor do several large ones.** Each may take less than 25 ms, and all of them
-  together longer than a frame has. When the lights are still behind with two threads,
-  or may have only one, for half a second, and frames begin 4 ms late or more, the
-  costliest light goes to late work too, if it takes 4 ms or longer. It is tried on the first thread again
-  like any late work. Many small lights stay: they are quickest on one thread.
+  together longer than a frame has. When the lights are still behind for half a second
+  with two threads, or with one where two don't help, and frames begin 4 ms late or more,
+  the costliest light goes to late work too, if it takes 4 ms or longer. It is tried on
+  the first thread again like any late work. Many small lights stay: they are quickest
+  on one thread.
 - **A frame takes an effect's first step itself** if it comes before it: the
   effect has nothing to show until then, and the light would be black. The step
   that was planned then only says when the next one is due.
