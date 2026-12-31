@@ -169,7 +169,9 @@ dark. You lose any changes made since the update.
    newer version. If there's no file for that date, take the last one before it. Copy it, and name the copy `config.json`.
 5. Start LedFx.
 
-If you use Home Assistant, delete LedFx's lights there. The old LedFx adds its own again.
+If Home Assistant gets LedFx's lights through MQTT, delete them there. The old LedFx adds its own again.
+LedFx's own [integration for Home Assistant](../guide/home_assistant.md) needs LedFx 3.0.0 or newer, so it stops
+working if you go back to 2.2.1.
 
 (quarantined-settings)=
 
