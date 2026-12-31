@@ -19,7 +19,7 @@ from ledfx.devices.native_packet import QUIET_BEFORE_REACHABLE_S
 from ledfx.devices.osc import KEEPALIVE_S, OSCServerDevice
 from ledfx.devices.udp import UDPRealtimeDevice, keepalive_interval
 from ledfx.devices.wled import WLEDDevice
-from tests.native_sender_helpers import SocketE131Senders
+from tests.native_sender_helpers import SocketSharedE131Senders
 from tests.test_utilities.device_context import device_context
 from tests.test_utilities.device_output import (
     settle,
@@ -124,7 +124,7 @@ async def streaming_device(
                 )
                 device.sync_modes.udp.port = port
         with (
-            patch("ledfx.devices.e131.E131Sender", SocketE131Senders(port)),
+            patch("ledfx.devices.e131.SharedE131Sender", SocketSharedE131Senders(port)),
             patch("ledfx.devices.wled.WLED", return_value=fake_wled(1)),
         ):
             try:

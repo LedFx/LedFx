@@ -12,11 +12,12 @@ from unittest.mock import MagicMock, patch
 
 import numpy as np
 from ledfx_senders import (
-    ArtNetSender,
     DDPSender,
     E131Sender,
     OPCSender,
     OSCSender,
+    SharedArtNetSender,
+    SharedE131Sender,
     UDPRealtimeSender,
 )
 from ledfx_senders.e131 import ChannelLayout, E131Destinations
@@ -30,15 +31,14 @@ from ledfx.devices.ddp import DDPDevice
 from ledfx.devices.e131 import (
     E131Device,
     E131Output,
-    channel_layout,
-    start_e131_output,
+    SharedE131Output,
 )
 from ledfx.devices.native_packet import PacedOutput
 from ledfx.devices.open_pixel_control import OpenPixelControl
 from ledfx.devices.osc import OSCServerDevice
 from ledfx.devices.udp import UDPRealtimeDevice
 from ledfx.devices.wled import WLEDDevice, WLEDSender
-from ledfx.utils import BaseRegistry, extract_uint8_seq
+from ledfx.utils import BaseRegistry
 from tests.test_utilities.device_context import device_context
 from tests.test_utilities.device_output import settle, wait_for_sends
 
@@ -47,26 +47,13 @@ from tests.test_utilities.device_output import settle, wait_for_sends
 class CaptureArtNet(ArtNetDevice):
     def __init__(self, context: DeviceContext, config: ArtNetDevice.Config) -> None:
         super().__init__(context, config)
-        # Every sender built, oldest first.
-        self.built: list[ArtNetSender] = []
+        # Every sender it opened, oldest first. None while it shares another's.
+        self.built: list[SharedArtNetSender] = []
 
     @override
-    def _make_sender(self, destination: IPv4Address) -> ArtNetSender:
-        sender = ArtNetSender._test_sender(
-            destination=destination,
-            port=self.config.port,
-            universe=self.config.universe,
-            packet_size=self.config.packet_size,
-            even_packet_size=self.config.even_packet_size,
-            dmx_start_address=self.config.dmx_start_address,
-            pixel_count=self.config.pixel_count,
-            pixels_per_device=self.config.pixels_per_device,
-            pre_amble=bytes(extract_uint8_seq(self.config.pre_amble)),
-            post_amble=bytes(extract_uint8_seq(self.config.post_amble)),
-            rgb_order=self.config.rgb_order,
-            white_mode=self.config.white_mode,
-            broadcast=False,
-            mode="capture",
+    def _open_sender(self, destination: IPv4Address) -> SharedArtNetSender:
+        sender = SharedArtNetSender._test_sender(
+            destination=destination, port=self.config.port, mode="capture"
         )
         self.built.append(sender)
         return sender
@@ -116,56 +103,18 @@ class CaptureOSC(OSCServerDevice):
 
 
 class CapturedE131Senders:
-    """Stands in for E131Sender (patch it with this object): unicast,
-    broadcast and multicast build capture senders. Keeps every one built, and
-    where each sends, oldest first."""
+    """Stands in for SharedE131Sender (patch it with this object): builds capture
+    senders. Keeps every one built, and where each sends, oldest first."""
 
     def __init__(self) -> None:
-        self.built: list[E131Sender] = []
+        self.built: list[SharedE131Sender] = []
         self.destinations: list[E131Destinations] = []
 
-    def unicast(
-        self,
-        layout: ChannelLayout,
-        destination: IPv4Address,
-        *,
-        source_name: str,
-        priority: int = 100,
-    ) -> E131Sender:
-        return self._build(
-            layout, E131Destinations.unicast(destination), source_name, priority
-        )
-
-    def broadcast(
-        self,
-        layout: ChannelLayout,
-        destination: IPv4Address,
-        *,
-        source_name: str,
-        priority: int = 100,
-    ) -> E131Sender:
-        return self._build(
-            layout, E131Destinations.broadcast(destination), source_name, priority
-        )
-
-    def multicast(
-        self, layout: ChannelLayout, *, source_name: str, priority: int = 100
-    ) -> E131Sender:
-        return self._build(layout, E131Destinations.multicast(), source_name, priority)
-
-    def _build(
-        self,
-        layout: ChannelLayout,
-        destinations: E131Destinations,
-        source_name: str,
-        priority: int,
-    ) -> E131Sender:
-        sender = E131Sender._test_sender(
-            layout,
-            destinations,
-            mode="capture",
-            source_name=source_name,
-            priority=priority,
+    def __call__(
+        self, destinations: E131Destinations, *, source_name: str
+    ) -> SharedE131Sender:
+        sender = SharedE131Sender._test_sender(
+            destinations, source_name=source_name, mode="capture"
         )
         self.built.append(sender)
         self.destinations.append(destinations)
@@ -196,27 +145,36 @@ class SocketE131Senders:
         )
 
 
+class SocketSharedE131Senders:
+    """Stands in for SharedE131Sender: its unicast senders send to port."""
+
+    def __init__(self, port: int) -> None:
+        self.port = port
+
+    def __call__(
+        self, destinations: E131Destinations, *, source_name: str
+    ) -> SharedE131Sender:
+        assert destinations.receiver is not None
+        address, _sacn_port = destinations.receiver
+        return SharedE131Sender(
+            E131Destinations((address, self.port)), source_name=source_name
+        )
+
+
 @BaseRegistry.no_registration
 class CaptureE131(E131Device):
     def __init__(self, context: DeviceContext, config: E131Device.Config) -> None:
         super().__init__(context, config)
-        # Every sender built, oldest first.
-        self.built: list[E131Sender] = []
+        # Every sender it opened, oldest first. None while it shares another's.
+        self.built: list[SharedE131Sender] = []
 
     @override
-    def _make_sender(self, destination: IPv4Address | None) -> E131Output:
-        if destination is None:
-            destinations = E131Destinations.multicast()
-        else:
-            destinations = E131Destinations.unicast(destination)
-        sender = E131Sender._test_sender(
-            channel_layout(self.config),
-            destinations,
-            mode="capture",
-            source_name=self.name,
-        )
-        self.built.append(sender)
-        return start_e131_output(sender, self._context, self.name)
+    def _open_sender(self, destination: IPv4Address | None) -> SharedE131Output:
+        senders = CapturedE131Senders()
+        with patch("ledfx.devices.e131.SharedE131Sender", senders):
+            output = super()._open_sender(destination)
+        self.built += senders.built
+        return output
 
 
 CaptureDevice = CaptureArtNet | CaptureOPC | CaptureOSC | CaptureE131
@@ -231,7 +189,13 @@ NativeDevice = (
     | UDPRealtimeDevice
 )
 NativeSender = (
-    ArtNetSender | DDPSender | E131Sender | OPCSender | OSCSender | UDPRealtimeSender
+    DDPSender
+    | E131Sender
+    | OPCSender
+    | OSCSender
+    | SharedArtNetSender
+    | SharedE131Sender
+    | UDPRealtimeSender
 )
 
 
@@ -279,11 +243,11 @@ class RecordingArtNet(ArtNetDevice):
 
     def __init__(self, context: DeviceContext, config: ArtNetDevice.Config) -> None:
         super().__init__(context, config)
-        self.built: list[ArtNetSender] = []
+        self.built: list[SharedArtNetSender] = []
 
     @override
-    def _make_sender(self, destination: IPv4Address) -> ArtNetSender:
-        sender = super()._make_sender(destination)
+    def _open_sender(self, destination: IPv4Address) -> SharedArtNetSender:
+        sender = super()._open_sender(destination)
         self.built.append(sender)
         return sender
 
@@ -321,8 +285,18 @@ async def make_device(
 ) -> CaptureDeviceT:
     """An active capture device at 127.0.0.1, its output open. Call it
     from an async test, and shut the device down at the end."""
+    return await open_device(cls, device_context(), pixels, **settings)
+
+
+async def open_device(
+    cls: type[CaptureDeviceT],
+    context: DeviceContext,
+    pixels: int,
+    **settings: object,
+) -> CaptureDeviceT:
+    """make_device on context, which other devices can have too."""
     device = cls(
-        device_context(),
+        context,
         cls.Config.model_validate(
             {
                 "name": "test",
