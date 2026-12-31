@@ -33,8 +33,8 @@ from ledfx.configuration.paths import get_log_file_location
 from ledfx.configuration.store import CONFIG_FILE_NAME
 from ledfx.consts import PROJECT_VERSION
 from ledfx.installation import installation_kind
-from ledfx.log_records import VersionText, read_records
-from ledfx.support_package.cleaning import LEFT_OUT, Cleaner
+from ledfx.log_records import Named, VersionText, read_records
+from ledfx.support_package.cleaning import LEFT_OUT, Cleaner, Plain
 from ledfx.support_package.log import Line, is_known, shown_lines
 from ledfx.support_package.settings import KnownSettings, settings_shown
 from ledfx.updates import is_release
@@ -63,22 +63,10 @@ _DISTRIBUTIONS = frozenset(
 )
 
 
-class Plain(str):
-    """A text that LedFx's own code has written, and no user or device."""
-
-    __slots__ = ()
-
-
 def name_of(error: Exception) -> Plain:
     """The type of an error. Somebody's own effect can have one with a telling name."""
     kind = type(error)
     return Plain(kind.__name__ if is_known(kind.__module__) else LEFT_OUT)
-
-
-class Named(str):
-    """The name or the id of something of the user's, also if it is a word of LedFx's."""
-
-    __slots__ = ()
 
 
 @dataclass(frozen=True)

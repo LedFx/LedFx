@@ -72,6 +72,14 @@ def _module_of(frame: FrameType) -> str:
     return str(frame.f_globals.get("__name__"))
 
 
+class Named(str):
+    """The name or the id of something that isn't LedFx's, also if LedFx has such a word:
+    a song or a light on the network can be called "Rainbow". A support package never
+    shows it as it is. A name with its id beside it doesn't need this."""
+
+    __slots__ = ()
+
+
 class VersionText(str):
     """The version of a program, as a value of a line in the log. A support package shows
     only what is marked as one: "7.5.2016" can also be the name of a light."""
@@ -90,6 +98,8 @@ def _value(value: object) -> object:
         return {"stack": value.frames[-_MOST_FRAMES_OF_A_STACK:]}
     if isinstance(value, VersionText):
         return {"version": value[:_LONGEST_TEXT]}
+    if isinstance(value, Named):
+        return {"name": without_url_secrets(value)[:_LONGEST_TEXT]}
     if isinstance(value, Message):
         return _message(value)
     if isinstance(value, BaseException):

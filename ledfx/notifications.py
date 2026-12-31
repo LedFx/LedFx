@@ -3,6 +3,8 @@
 import logging
 from typing import TYPE_CHECKING
 
+from ledfx.log_records import Named
+
 if TYPE_CHECKING:
     from ledfx.core import LedFxCore
 
@@ -12,7 +14,7 @@ _LOGGER = logging.getLogger(__name__)
 def notify(ledfx: "LedFxCore", title: object, text: object) -> None:
     """Show a notification in the tray, where LedFx has one that can. It is in
     the log either way."""
-    _LOGGER.info("notify: %r --- %r", title, text)
+    _LOGGER.info("notify: %r --- %r", Named(title), Named(text))
     show_in_tray(ledfx, f"{title}:\n{text}")
 
 

@@ -55,6 +55,7 @@ from ledfx.events import (
     SongDetectedEvent,
     VisualisationUpdateEvent,
 )
+from ledfx.log_records import Named
 from ledfx.old_effect_types import filter_with_current_type
 
 _LOGGER = logging.getLogger(__name__)
@@ -763,7 +764,7 @@ class WebsocketConnection:
         _LOGGER.info(
             "Client %s set info: name='%s', type='%s'",
             self.uid,
-            resolved_name,
+            Named(resolved_name),
             self.client_type,
         )
 
@@ -906,7 +907,7 @@ class WebsocketConnection:
             "Broadcast %s: type=%s, sender=%s (%s), targets=%s clients",
             broadcast_id,
             validated_data["broadcast_type"],
-            sender_name,
+            Named(sender_name),
             sender_uuid[:8],
             len(target_uuids),
         )
@@ -1136,8 +1137,8 @@ class WebsocketConnection:
         """
         _LOGGER.info(
             "Received song info: %s - %s",
-            message.get("artist"),
-            message.get("title"),
+            Named(message.get("artist")),
+            Named(message.get("title")),
         )
 
         # Fire the event which will be broadcast to all subscribed clients

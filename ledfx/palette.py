@@ -33,6 +33,7 @@ from ledfx.configuration.plugin import PluginConfig
 from ledfx.errors import Conflict, InUse, Invalid, NotFound, told_in
 from ledfx.events import ColorsUpdatedEvent, Resource, ResourceChangedEvent
 from ledfx.ids import IdKind, new_id
+from ledfx.log_records import Named
 from ledfx.loop_thread import assert_loop_thread
 from ledfx.messages import Sentence
 from ledfx.names import NAME_IN_BODY, ensure_unique_name
@@ -201,7 +202,7 @@ class PaletteEntries(ABC, Generic[Saved]):
         self._ledfx.saved_effects.replace_in_definitions(entry_id, entry.value)
         self._ledfx.drafts.replace_in_definitions(entry_id, entry.value)
         del self._stored[entry_id]
-        _LOGGER.info("Deleted %s: %s", self.kind, entry.name)
+        _LOGGER.info("Deleted %s: %s", self.kind, Named(entry.name))
         self._changed(entry_id, "removed")
 
     def usage(self, entry_id: str) -> UsedBy:
@@ -253,7 +254,7 @@ class PaletteEntries(ABC, Generic[Saved]):
 
     def _store(self, entry_id: str, name: str, value: str) -> None:
         self._stored[entry_id] = self._to_store(name, value)
-        _LOGGER.info("Saved %s: %s", self.kind, name)
+        _LOGGER.info("Saved %s: %s", self.kind, Named(name))
         self._ledfx.virtuals.redraw_users_of(entry_id)
         self._ledfx.drafts.redraw_users_of(entry_id)
         self._changed(entry_id, "changed")

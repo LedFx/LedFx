@@ -36,6 +36,7 @@ from zeroconf.const import _CLASS_IN, _FLAGS_QR_QUERY, _TYPE_PTR
 
 from ledfx.errors import Unavailable
 from ledfx.finding import NETWORK_NOT_SEARCHED
+from ledfx.log_records import Named
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -318,7 +319,7 @@ class Mdns:
                 await on_found(info)
             except Exception:
                 # Whatever one service answers, the others are still reported.
-                _LOGGER.exception("Leaving out %r", name)
+                _LOGGER.exception("Leaving out %r", Named(name))
 
         # Left in reverse: it hears no more, the services already heard are
         # reported, and only then it closes, unless others listen.
