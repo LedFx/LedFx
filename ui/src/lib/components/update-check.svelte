@@ -16,14 +16,19 @@
 		request.run(async () => {
 			ledfx.updates = await ledfx.api.checkForUpdate();
 		});
-	/** What that says takes the place of the question. */
-	let hasTurnedOn = $state(false);
 	const turnOn = () =>
 		request.run(async () => {
 			await ledfx.api.updateConfig({ check_for_updates: true });
-			hasTurnedOn = true;
 			await focusTitle();
 		});
+
+	const byItself = $derived(looksByItself(ledfx));
+	const isOff = $derived(byItself === false || byItself === null);
+	/** Once somebody turns it on, what that says takes the place of the question. */
+	let wasOff = $state(false);
+	$effect(() => {
+		if (isOff) wasOff = true;
+	});
 
 	const TEXTS: Record<Updates['status'], string> = {
 		available: '',
@@ -72,9 +77,9 @@
 			{/if}
 		</div>
 	</div>
-	{#if hasTurnedOn}
+	{#if wasOff && byItself}
 		<p role="status" class="text-sm text-muted-foreground">{m.update_check_by_itself()}</p>
-	{:else if looksByItself(ledfx) === false || looksByItself(ledfx) === null}
+	{:else if isOff}
 		<p class="text-sm text-muted-foreground">
 			<ParaglideMessage message={m.update_check_not_by_itself}>
 				{#snippet on({ children })}
