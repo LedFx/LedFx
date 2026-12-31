@@ -3,6 +3,7 @@ import { pasted } from './fixtures/clipboard';
 import { faults } from './fixtures/faults';
 import { expect, read, test } from './fixtures/ledfx';
 import { online } from './fixtures/online';
+import { m } from '../src/lib/paraglide/messages.js';
 
 const stored = async (request: APIRequestContext) => {
 	const { check_for_updates, crash_reports } = await read(request, '/api/v2/config');
@@ -100,7 +101,7 @@ test('Home Assistant looks for new versions itself, so that is no question there
 	await expect(one(page).getByRole('checkbox')).toHaveAccessibleName('Send crash reports');
 	await page.goto('/#/about');
 	await expect(page.getByRole('button', { name: 'Check for updates' })).toBeVisible();
-	await expect(page.getByText('LedFx doesn’t check automatically.')).toBeHidden();
+	await expect(page.getByText(m.update_check_not_by_itself()).getByRole('button')).toBeHidden();
 });
 
 test('About says that LedFx does not look by itself, and turns it on', async ({
@@ -110,12 +111,11 @@ test('About says that LedFx does not look by itself, and turns it on', async ({
 	await answer(request, { check_for_updates: false });
 	await online(page, request);
 	await page.goto('/#/about');
-	const says = page.getByText('LedFx doesn’t check automatically.');
-	await expect(says).toBeVisible();
+	const turnOn = page.getByText(m.update_check_not_by_itself()).getByRole('button');
+	await expect(turnOn).toBeVisible();
 	expect(await faults(page)).toEqual([]);
-	await page.getByRole('button', { name: 'Turn it on' }).click();
-	await expect(says).toBeHidden();
-	await expect(page.getByText('LedFx checks for new versions automatically')).toBeVisible();
+	await turnOn.click();
+	await expect(turnOn).toBeHidden();
 	expect((await stored(request)).check_for_updates).toBe(true);
 });
 

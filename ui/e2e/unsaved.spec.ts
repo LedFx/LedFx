@@ -1,8 +1,9 @@
 import type { Locator, Page } from '@playwright/test';
 import { expect, PANEL, read, ROOM, SHELF, test, choose } from './fixtures/ledfx';
 import { addScene, removeScene } from './fixtures/scenes';
+import { m } from '../src/lib/paraglide/messages.js';
 
-const WARNING = 'Someone else has changed this in the meantime. Saving replaces their change.';
+const WARNING = m.save_form_changed_elsewhere();
 const question = (page: Page) => page.getByRole('dialog', { name: 'Leave without saving?' });
 
 test('asks before a link, Back or a reload loses what is typed', async ({ page, request }) => {

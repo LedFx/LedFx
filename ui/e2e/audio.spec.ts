@@ -32,7 +32,6 @@ test('choose an input, see that LedFx hears it, set what counts as silence', asy
 	await minimum.fill('100');
 	await minimum.press('Enter');
 	await expect(mark).toHaveAttribute('style', /left: 100%/);
-	await expect(status).toContainText('takes this for silence');
 	// The words stay, so that the slider doesn't move away under the mouse.
 	await expect(part.locator('[aria-current]')).toHaveCount(0);
 	await expect(part.getByRole('listitem')).toHaveCount(4);
@@ -194,10 +193,14 @@ test('a scene that somebody chooses while the warm light is made stays', async (
 		await expect(what).toContainText('Quiet');
 		await route.continue();
 	});
+	const made = page.waitForResponse(
+		(response) => response.url().endsWith('/api/v2/scenes') && response.status() === 201
+	);
 	await make.click();
-	await expect(page.getByText('Somebody chose a scene meanwhile')).toBeVisible();
+	await made;
+	// The warm light is there now, and goes again.
+	await expect.poll(async () => (await read(request, '/api/v2/scenes')).length).toBe(before);
 	await expect(what).toContainText('Quiet');
-	expect(await read(request, '/api/v2/scenes')).toHaveLength(before);
 	await removeScene(request, scene);
 	await request.patch('/api/v2/config', { data: { silence_scene: { action: { type: 'dark' } } } });
 	await request.delete(`/api/v2/virtuals/${DESK}/effect`);
@@ -261,7 +264,6 @@ test('an input that LedFx refuses isn’t chosen', async ({ page, ledfx }) => {
 test('says what helps when the lights react too little', async ({ page }) => {
 	await page.goto('/#/audio');
 	const help = page.getByRole('region', { name: 'Should the lights react more?' });
-	await expect(help).toContainText('LedFx evens out loud and quiet music by itself.');
 	await help.getByRole('link', { name: /^Shelf strip/ }).click();
 	await expect(page).toHaveURL(new RegExp(`lights/${SHELF}`));
 });

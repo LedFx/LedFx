@@ -3,6 +3,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import type { Venue } from '$lib/api/types';
 import { PAUSE_MS } from './draft.svelte';
 import { PadPresses } from './pad-presses';
+import { m } from '$lib/paraglide/messages.js';
 
 beforeEach(() => void vi.useFakeTimers());
 afterEach(() => void vi.useRealTimers());
@@ -63,7 +64,7 @@ test('a press that fails goes back, and says so', async () => {
 	pads.toggle(0);
 	await vi.advanceTimersByTimeAsync(PAUSE_MS);
 	expect(pads.pressed).toBe(null);
-	expect(error).toHaveBeenCalledWith('The lights couldn’t change color', {
+	expect(error).toHaveBeenCalledWith(m.venue_pads_color_failed(), {
 		description: 'No light is there.'
 	});
 });

@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest';
 import type { UpdateReport } from '$lib/api/types';
 import { findingsOf } from './update-report';
+import { m } from '$lib/paraglide/messages.js';
 
 type Removed = UpdateReport['removed'][number];
 type Thing = NonNullable<Removed['thing']>;
@@ -76,7 +77,7 @@ test('says which light has empty pixels now, and leads to it', () => {
 	const removed = [entry('became_gap', thing('virtual', 'vrt_1'))];
 	expect(findingsOf({ ...NOTHING, removed }, (id) => NAMES[id])).toEqual([
 		{
-			text: 'The light “Whole room” has gaps that LedFx had mistaken for a device. They are empty now.',
+			text: m.update_report_became_gap({ subject: 'The light “Whole room”' }),
 			opens: SETTINGS
 		}
 	]);
@@ -98,17 +99,14 @@ test('has words for each code that it knows', () => {
 		'The gradient “Sea” is the same as “Ocean”. Lights use that one now.',
 		// Only LedFx knows the numbers.
 		'The device “Govee”: words of LedFx.',
-		'A device was only used for gaps, so LedFx removed it.',
+		m.update_report_gap_device({ subject: 'A device' }),
 		'The light “Desk” is no longer its device’s own light: another one is.'
 	]);
 });
 
 test('says that lights go dark now, and how to let another program have them', () => {
 	const removed = [entry('dark_when_a_light_stops', null, null, 'flush_on_deactivate')];
-	const [text] = textsOf({ removed });
-	expect(text).toMatch(/^A light that stops goes black now/);
-	expect(text).toContain('“Send to the lights” off');
-	expect(text).toContain('under Advanced');
+	expect(textsOf({ removed })).toEqual([m.update_report_dark_when_a_light_stops()]);
 });
 
 test('says which Blenders changed, once that lights went, and why one stays', () => {
@@ -126,18 +124,16 @@ test('says which Blenders changed, once that lights went, and why one stays', ()
 		entry('blender_took_in_its_lights', thing('user_preset', 'pst_1', 'Party')),
 		entry('blender_can_light_up_again', thing('virtual', 'vrt_3', 'Shelf'))
 	];
-	const itself =
-		'has a Blender that used lights without LEDs. Their effects are now part of it, so it may look a little different.';
 	expect(findingsOf({ ...NOTHING, kept, removed }, (id) => NAMES[id])).toEqual([
 		{
 			text: 'The light “Whole room”: It stays, as it follows the song that plays.',
 			opens: SETTINGS
 		},
 		{ text: 'LedFx removed lights without LEDs that old Blenders had left behind.' },
-		{ text: `The light “Wall” ${itself}` },
-		{ text: `The preset “Party” ${itself}` },
+		{ text: m.update_report_blender({ subject: 'The light “Wall”' }) },
+		{ text: m.update_report_blender({ subject: 'The preset “Party”' }) },
 		{
-			text: 'The light “Shelf” has a Blender that could stay dark because a light without LEDs was switched off. It has taken over that light’s effect, so it can light up again, though it may look a little different.'
+			text: m.update_report_blender_lights_up({ subject: 'The light “Shelf”' })
 		}
 	]);
 });
@@ -149,7 +145,7 @@ test('says once that scenes start at moments of songs again, and leads to those'
 	}));
 	expect(findingsOf({ ...NOTHING, kept }, () => undefined)).toEqual([
 		{
-			text: 'Scenes you chose for moments in songs can start again, whatever is playing the song.',
+			text: m.update_report_song_moments(),
 			opens: { address: { name: 'now-playing' }, label: 'See these moments' }
 		}
 	]);

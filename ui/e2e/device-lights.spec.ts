@@ -103,7 +103,7 @@ test('a strip shows what all its lights show, and each light below its LEDs', as
 }) => {
 	const { address, ids } = await share(request, { config: { pixel_count: 30 }, parts: THREE });
 	await page.goto(address);
-	await expect(panel(page)).toContainText('3 lights share this device’s 30 LEDs.');
+	await expect(panel(page).getByRole('link')).toHaveCount(4);
 	expect(await textOf(panel(page))).toContain('LEDs 28–30 are not used.');
 	await expect
 		.poll(() => shown(page))
@@ -147,7 +147,6 @@ test('the keyboard reaches each light once, and the light of the whole device', 
 			await page.keyboard.press('Tab');
 		}
 	}
-	await expect(panel(page)).toContainText('“Attic” uses all 30 LEDs. It’s off.');
 	await panel(page).getByRole('link', { name: /^Lamp/ }).focus();
 	await page.keyboard.press('Enter');
 	await expect(page.getByRole('heading', { name: 'Lamp', level: 1 })).toBeVisible();

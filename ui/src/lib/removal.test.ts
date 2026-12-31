@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest';
 import type { Removal, SceneRemoval } from './api/types';
 import { removalSentences, sceneRemovalSentences } from './removal';
+import { m } from '$lib/paraglide/messages.js';
 
 const nameOf = (id: string) => id.toUpperCase();
 
@@ -40,8 +41,8 @@ test('names what goes and what changes, one line for each', () => {
 		'The set of pads “HALL” loses a light.',
 		'Now playing no longer shows colors from the cover there.',
 		'Now playing no longer shows the cover there.',
-		'2 DMX links are kept, but do nothing until they’re given another light.',
-		'“WLED” no longer sends to what you’re removing.'
+		m.removal_dmx_links({ count: 2 }),
+		m.removal_integrations({ count: 1, names: '“WLED”' })
 	]);
 });
 
@@ -75,8 +76,8 @@ test('says what a scene takes with it', () => {
 		'The playlists “FRIDAY” and “NIGHT” stay, without this scene.',
 		'It no longer starts at 2 moments in songs.',
 		'3 triggers of “DESK” are removed with it.',
-		'LedFx currently starts with this scene. After this, it will start with none.',
-		'LedFx currently starts with that playlist. After this, it will start with none.',
+		m.removal_startup(),
+		m.removal_startup_playlist(),
 		'This is your scene for silence. Once it is removed, your lights won’t switch to a scene when the sound stops.'
 	]);
 });

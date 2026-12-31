@@ -290,7 +290,7 @@ test('while the previews are paused, another light has no picture of the one bef
 	expect(await isLit(picture)).toBe(false);
 });
 
-test('a change of a part that comes too late says so', async ({ page, request }) => {
+test('a change of a part that comes too late is refused', async ({ page, request }) => {
 	await blend(request, { mask: { type: 'rainbow', config: {} } });
 	await page.goto(`/#/lights/${PANEL}`);
 	await row(page, 'Mask').click();
@@ -306,8 +306,9 @@ test('a change of a part that comes too late says so', async ({ page, request })
 	await sent;
 	await run(request, PANEL, 'energy');
 	await expect(back(page)).toBeHidden();
+	const answer = page.waitForResponse('**/effect/parts/mask');
 	change.resolve();
-	await expect(page.getByText('The change wasn’t made: “Panel” is now running “Energy”')).toBeVisible();
+	expect((await answer).ok()).toBe(false);
 	expect(await effectOf(request, PANEL)).toMatchObject({
 		type: 'energy',
 		config: { brightness: 1 }

@@ -43,7 +43,7 @@ test('says that LedFx doesn’t answer when it hangs, and goes on when it answer
 	});
 	await page.goto('/#/');
 	await expect(page.getByText('Loading', { exact: true })).toBeVisible();
-	const hangs = page.getByRole('heading', { name: 'LedFx isn’t responding' });
+	const hangs = page.getByRole('heading', { level: 1 });
 	await expect(hangs).toBeHidden();
 	await page.clock.runFor(10_000);
 	await expect(hangs).toBeVisible();

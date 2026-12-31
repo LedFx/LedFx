@@ -12,6 +12,7 @@ import {
 } from './fixtures/ledfx';
 import { wider } from './fixtures/pages';
 import { answerFound, answerSearches, foundEntry } from './fixtures/searches';
+import { m } from '../src/lib/paraglide/messages.js';
 
 test('add a device, see its light, rename it, remove it', async ({ page, request }) => {
 	await page.goto('/#/devices');
@@ -166,7 +167,7 @@ test('a refusal goes when its setting is no longer needed', async ({ page }) => 
 	await page.goto('/#/add-device/e131');
 	await page.getByRole('textbox', { name: 'Name' }).fill('Stage');
 	await page.getByRole('button', { name: 'Add', exact: true }).click();
-	const reason = page.getByText('Enter the address of the device.');
+	const reason = page.locator('[data-field=ip_address]').getByRole('alert');
 	await expect(reason).toBeVisible();
 	await page.getByRole('combobox', { name: 'Send to' }).click();
 	await page.getByRole('option', { name: 'multicast' }).click();
@@ -414,7 +415,10 @@ test('an unknown type or device is not found', async ({ page }) => {
 	await expect(page.getByRole('heading', { name: 'Whole room' })).toBeVisible();
 });
 
-test('a device that didn’t answer says so, though nothing has failed yet', async ({ page }) => {
+test('a device that didn’t answer says what to check, though nothing has failed yet', async ({
+	page,
+	request
+}) => {
 	const contacts = ['no_answer', 'unknown'];
 	await page.route('**/api/v2/devices', async (route) => {
 		const answer = await route.fetch();
@@ -422,14 +426,13 @@ test('a device that didn’t answer says so, though nothing has failed yet', asy
 		const json = devices.map((each, at) => ({ ...each, contact: contacts[at] ?? 'answered' }));
 		await route.fulfill({ response: answer, json });
 	});
-	const said = page.getByText('Not responding at its address');
-	await page.goto('/#/devices');
-	await expect(page.getByText('Online', { exact: true }).first()).toBeVisible();
-	await expect(said).toHaveCount(1);
-	const row = page.getByRole('listitem').filter({ has: said }).first();
-	await row.getByRole('link').first().click();
-	await expect(said).toBeVisible();
-	await expect(page.getByText('Check that it has power')).toBeVisible();
+	const [silent, unknown] = await read(request, '/api/v2/devices');
+	const whatToCheck = page.getByText(m.device_silent_about());
+	await page.goto(`/#/devices/${silent.id}`);
+	await expect(whatToCheck).toBeVisible();
+	await page.goto(`/#/devices/${unknown.id}`);
+	await expect(page.getByRole('heading', { name: unknown.name, level: 1 })).toBeVisible();
+	await expect(whatToCheck).toBeHidden();
 });
 
 test('a device that is offline says why, and since when', async ({ page }) => {

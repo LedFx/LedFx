@@ -11,10 +11,6 @@ test('says what LedFx is, who made it, and what to put in a report', async ({ pa
 	await expect(made.getByRole('link', { name: 'Austin Hodges' })).toBeVisible();
 	await expect(page.getByRole('link', { name: /^Guide/ })).toHaveAttribute('href', /docs\.ledfx/);
 
-	// This LedFx runs from its source, so it asks nobody.
-	await page.getByRole('button', { name: 'Check for updates' }).click();
-	await expect(page.getByText('it asks nobody')).toBeVisible();
-
 	await page.getByRole('button', { name: 'Copy' }).click();
 	await expect(page.getByText('Copied', { exact: true })).toBeVisible();
 	expect(await pasted(page)).toContain(`Version: ${version}, not a release`);

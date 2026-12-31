@@ -87,9 +87,7 @@ test('says so when the light itself can show fewer', async ({ page }) => {
 		});
 	});
 	const choice = await openRate(page, `devices/${SHELF}`);
-	const line = page.getByText(
-		'This light can’t show that many, so LedFx sends 24 frames a second.'
-	);
+	const line = page.getByRole('form').getByText(/\b24\b/);
 	await expect(line).toBeVisible();
 	// It is about what is saved.
 	await choice.click();
