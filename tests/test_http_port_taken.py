@@ -14,7 +14,11 @@ from unittest.mock import AsyncMock, MagicMock
 import pytest
 
 from ledfx.http_manager import HttpServer
-from tests.test_utilities.running_ledfx import START_TIMEOUT, RunningLedFx
+from tests.test_utilities.running_ledfx import (
+    PORT_TAKEN,
+    START_TIMEOUT,
+    RunningLedFx,
+)
 
 
 async def test_the_loop_runs_on_while_the_reason_shows() -> None:
@@ -139,7 +143,7 @@ def test_a_ledfx_without_its_port_leaves_config_json_alone(tmp_path: Path) -> No
         second = RunningLedFx(tmp_path / "second", first_ledfx.getsockname()[1])
         try:
             deadline = time.monotonic() + START_TIMEOUT
-            while "Failed to create HTTP server" not in second.log():
+            while PORT_TAKEN not in second.log():
                 assert second.process.poll() is None, second.log()
                 assert time.monotonic() < deadline, second.log()
                 time.sleep(0.05)

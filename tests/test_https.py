@@ -28,7 +28,12 @@ from ledfx.https import ServedCertificate
 from tests.api_v2.live_client import greeted
 from tests.test_utilities import mqtt_certificates as certificates
 from tests.test_utilities.ports import port_of_its_own
-from tests.test_utilities.running_ledfx import Certificate, RunningLedFx, start_ledfx
+from tests.test_utilities.running_ledfx import (
+    LISTENS_ON,
+    Certificate,
+    RunningLedFx,
+    start_ledfx,
+)
 from tests.test_utilities.waiting import until
 
 HOST = "127.0.0.1"
@@ -233,7 +238,7 @@ async def test_https_is_there_after_a_restart_and_does_not_hold_up_a_stop(
             closed = await socket.receive(timeout=20)
             assert (closed.type, closed.data) == (aiohttp.WSMsgType.CLOSE, 1012)
 
-        started = f"Started webinterface at https://localhost:{ledfx.port_s}"
+        started = f"{LISTENS_ON}https://0.0.0.0:{ledfx.port_s}"
         deadline = time.monotonic() + 60
         while ledfx.log().count(started) < 2:
             assert time.monotonic() < deadline, ledfx.log()
