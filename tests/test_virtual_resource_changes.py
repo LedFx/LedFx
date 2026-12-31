@@ -1,5 +1,6 @@
 """The VirtualManager says which virtual changed where no other event does."""
 
+import logging
 from collections.abc import Iterator, Mapping
 from unittest.mock import MagicMock
 
@@ -67,6 +68,40 @@ def test_a_virtual_changes_as_another_takes_its_device_and_leaves_it(
     assert (matrix.streaming, told_of_matrix(ledfx)) == (True, False)
     ledfx.virtuals.remove(OVER_MATRIX)
     assert (matrix.streaming, told_of_matrix(ledfx)) == (False, True)
+
+
+def test_the_log_says_only_which_lights_changed(
+    ledfx: MagicMock, caplog: pytest.LogCaptureFixture
+) -> None:
+    """A list of them all, each time one did, left room for nothing else."""
+
+    def logged_about() -> list[str]:
+        told = [
+            str(value)
+            for line in caplog.records
+            if line.name == "ledfx.virtuals"
+            for value in line.args or ()
+        ]
+        caplog.clear()
+        return sorted(told)
+
+    caplog.set_level(logging.INFO, logger="ledfx.virtuals")
+    matrix = ledfx.virtuals.get_or_raise(MATRIX)
+    over = add_virtual(ledfx, OVER_MATRIX, "Over", [["matrix", 0, 63, False]])
+    both_and_the_device = sorted(
+        [matrix.log_name, over.log_name, ledfx.devices.get("matrix").log_name]
+    )
+    logged_about()
+
+    ledfx.virtuals.set_effect(OVER_MATRIX, "single_color", None)
+    assert logged_about() == both_and_the_device
+    ledfx.virtuals.check_and_deactivate_devices()
+    ledfx.virtuals.set_effect(OVER_MATRIX, "rainbow", None)
+    assert logged_about() == []
+    ledfx.virtuals.set_active(OVER_MATRIX, False)
+    assert logged_about() == both_and_the_device
+    ledfx.virtuals.check_and_deactivate_devices()
+    assert logged_about() == []
 
 
 def test_clearing_the_effect_of_a_virtual_that_is_off_changes_it(
