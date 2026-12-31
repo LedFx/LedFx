@@ -105,6 +105,10 @@ class SharedOutput(Generic[LayoutT]):
         self.rounds = 0
 
     @property
+    def destination(self) -> Hashable:
+        return self._group.destination
+
+    @property
     def keeps_up(self) -> bool:
         return self.rounds >= KEEPS_UP_AFTER_ROUNDS
 
@@ -287,12 +291,8 @@ class SharedUniverses(Generic[LayoutT]):
         self._run_blocking = run_blocking
         self._groups: list[_Group[LayoutT]] = []
         self._waiting: WeakSet[WaitsForChannels] = WeakSet()
-        # The outputs that have left, and may come back, by the device and with their
-        # destination.
-        self._just_left: dict[
-            WaitsForChannels, tuple[Hashable, SharedOutput[LayoutT]]
-        ] = {}
-        self._settling: asyncio.TimerHandle | None = None
+        # The outputs that have left, and may come back, by their device.
+        self._just_left: dict[WaitsForChannels, SharedOutput[LayoutT]] = {}
 
     def join(
         self,
@@ -311,9 +311,9 @@ class SharedUniverses(Generic[LayoutT]):
         met = self._groups_met(destination, use)
         members = [member for group in met for member in group.members]
         may_come_back = [
-            output
-            for device, (left, output) in self._just_left.items()
-            if device is not waits and left == destination
+            left
+            for device, left in self._just_left.items()
+            if device is not waits and left.destination == destination
         ]
         for other in (*members, *may_come_back):
             told = why_not_beside(use, other.use, other.name())
@@ -369,8 +369,7 @@ class SharedUniverses(Generic[LayoutT]):
         *,
         gives_up: bool,
     ) -> None:
-        self._just_left[output.waits] = (group.destination, output)
-        self._settle_later()
+        self._just_left[output.waits] = output
         a_frame_waits = group.drop(output)
         group.watch_as_needed(self.loop, self._run_blocking)
         try:
@@ -393,17 +392,13 @@ class SharedUniverses(Generic[LayoutT]):
                 if a_frame_waits:
                     group.send()
         finally:
-            self._settle_later()
+            self.loop.call_later(LEFT_FOR_GOOD_AFTER_S, self._settle, output)
 
-    def _settle_later(self) -> None:
-        if self._settling is not None:
-            self._settling.cancel()
-        self._settling = self.loop.call_later(LEFT_FOR_GOOD_AFTER_S, self._settle)
-
-    def _settle(self) -> None:
-        """What has left did not come back: tell those that wait for channels."""
-        self._settling = None
-        self._just_left.clear()
+    def _settle(self, output: SharedOutput[LayoutT]) -> None:
+        """output left a while ago, and its device is back or stays away: tell those
+        that wait for channels."""
+        if self._just_left.get(output.waits) is output:
+            del self._just_left[output.waits]
         waiting, self._waiting = self._waiting, WeakSet()
         for each in waiting:
             each.retry_now()

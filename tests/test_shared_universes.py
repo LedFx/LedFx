@@ -208,6 +208,23 @@ async def test_a_light_that_is_changed_keeps_its_channels() -> None:
         assert one.online and not other.online
 
 
+async def test_a_light_that_goes_off_and_on_does_not_keep_channels_of_others(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(shared_universes, "LEFT_FOR_GOOD_AFTER_S", 0.2)
+    async with art_net(1, 2, 9) as [one, other, blinks]:
+        one.deactivate()
+        await settle(one)
+        for _ in range(50):
+            blinks.deactivate()
+            await settle(blinks)
+            blinks.activate()
+            await asyncio.sleep(0.05)
+            if other.online:
+                break
+        assert other.online
+
+
 async def test_a_light_that_comes_while_the_last_one_leaves_stays_lit() -> None:
     async with art_net(1, 4) as [one, other]:
         other.deactivate()
