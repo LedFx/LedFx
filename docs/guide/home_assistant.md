@@ -21,14 +21,14 @@ LedFx can run on any computer at home that Home Assistant can reach: see
 Home Assistant, or [inside Home Assistant itself](#run-ledfx-in-home-assistant).
 
 **Until LedFx 3.0.0 is released, the integration and the app are release candidates too.** They
-work with LedFx's release candidates. Back up Home Assistant before you install them, and tell us
-how it goes in [LedFx#2881](https://github.com/LedFx/LedFx/issues/2881).
+need a release candidate of LedFx 3.0.0 and don't work with LedFx 2. Back up Home Assistant before
+you install them, and tell us how it goes in [LedFx#2881](https://github.com/LedFx/LedFx/issues/2881).
 
 ## Set up LedFx's integration
 
 1. [Open LedFx's integration in your Home Assistant's Marketplace](https://my.home-assistant.io/redirect/marketplace_repository/?owner=LedFx&repository=home-assistant-integration&category=integration)
-   and press **Install**. If the Marketplace doesn't list it yet, it offers to add it, and asks
-   you to connect a GitHub account first.
+   and press **Install**. If the Marketplace doesn't list it yet, connect a GitHub account when it asks
+   you to, then open the link again and add it.
 
    Without the link: in Home Assistant, open **Settings > Marketplace**, press **Add from
    link**, enter `https://github.com/LedFx/home-assistant-integration` and press **Add**. Then
@@ -67,6 +67,10 @@ LedFx's. Your lights, presets and scenes are stored in LedFx, so they stay:
 [how to change over](https://github.com/LedFx/home-assistant-integration#coming-from-another-integration-for-ledfx).
 
 ## Set up MQTT
+
+If you run LedFx [as an app in Home Assistant](#run-ledfx-in-home-assistant), you don't need these
+steps: follow the [app's guide](https://github.com/LedFx/home-assistant-app/blob/main/ledfx/DOCS.md#through-mqtt-instead).
+The app no longer connects through MQTT unless you switch that on.
 
 ### Before you start
 
@@ -117,7 +121,7 @@ LedFx itself is a device too, with:
 | **Sound input** | Chooses what LedFx listens to |
 | **Sound** | Whether LedFx hears something |
 | **Song** | The song that's playing, if LedFx [knows it](../settings/now_playing.md) |
-| **Update** | Whether there's a newer LedFx, if **Check for updates** is on in LedFx's settings |
+| **Update** | Whether there's a newer LedFx, if **Check for updates** is on in LedFx's settings. The LedFx app has its own update entity instead |
 
 There are three actions too: **Set effect** (`ledfx.set_effect`) starts an effect with the preset
 or settings you choose, and can go back to what was showing after some seconds. **Restore
@@ -140,6 +144,7 @@ Home Assistant now has a device called **LedFx**, with:
 | **Audio Selector** | Chooses what LedFx listens to |
 | **Send to the lights** | When it's off, LedFx stops sending pictures |
 | **Transition Type**, **Transition_Time** | How the lights change from one effect to the next |
+| **Used Pixels** | How many LEDs LedFx is using |
 
 ### With either
 
