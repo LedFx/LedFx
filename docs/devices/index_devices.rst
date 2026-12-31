@@ -17,6 +17,7 @@ some of the types.
    open_pixel_control
    openrgb
    osc
+   sacn
    spi_ws281x
    twinkly
    twinkly_squares

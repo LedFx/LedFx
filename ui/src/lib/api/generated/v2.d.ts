@@ -5089,7 +5089,7 @@ export interface components {
             post_amble?: string;
             /**
              * Channels before the LEDs
-             * @description Values from 0 to 255 for a device that wants something before the colors, such as 255 for a dimmer. Put a comma between them.
+             * @description Values from 0 to 255 for a device that wants something before the colors, such as 255 for a dimmer. Put a comma between them. Look them up in its manual: a wrong one can make a light flash all the time.
              * @default
              */
             pre_amble?: string;
@@ -5272,6 +5272,24 @@ export interface components {
              */
             pixel_count?: number;
             /**
+             * LEDs for each device
+             * @description If several devices share these LEDs: how many each one has. The channels before and after the LEDs are sent for each. 0: one device has them all.
+             * @default 0
+             */
+            pixels_per_device?: number;
+            /**
+             * Channels after the LEDs
+             * @description The same for a device that wants something after the colors.
+             * @default
+             */
+            post_amble?: string;
+            /**
+             * Channels before the LEDs
+             * @description Values from 0 to 255 for a device that wants something before the colors, such as 255 for a dimmer. Put a comma between them. Look them up in its manual: a wrong one can make a light flash all the time.
+             * @default
+             */
+            pre_amble?: string;
+            /**
              * Frames per second
              * @description How many pictures a second LedFx sends, at most. More looks smoother. Take fewer if the light can't keep up.
              * @default 60
@@ -5286,6 +5304,13 @@ export interface components {
              * @example 120
              */
             refresh_rate?: number;
+            /**
+             * Color order
+             * @description The order in which the LEDs take red, green and blue. Try another one if colors are swapped.
+             * @default RGB
+             * @enum {string}
+             */
+            rgb_order?: "RGB" | "RBG" | "GRB" | "GBR" | "BRG" | "BGR";
             /**
              * Send to
              * @description Most controllers take both. To one address is lighter on the network.
@@ -5305,6 +5330,13 @@ export interface components {
              * @default 510
              */
             universe_size?: number;
+            /**
+             * White LEDs
+             * @description What the white LEDs of an RGBW strip do.
+             * @default None
+             * @enum {string}
+             */
+            white_mode?: "None" | "Zero" | "Brighter" | "Accurate";
         };
         /** DeviceConfigView_govee */
         DeviceConfigView_govee: {
@@ -6313,7 +6345,7 @@ export interface components {
             post_amble?: string;
             /**
              * Channels before the LEDs
-             * @description Values from 0 to 255 for a device that wants something before the colors, such as 255 for a dimmer. Put a comma between them.
+             * @description Values from 0 to 255 for a device that wants something before the colors, such as 255 for a dimmer. Put a comma between them. Look them up in its manual: a wrong one can make a light flash all the time.
              */
             pre_amble?: string;
             /**
@@ -6475,6 +6507,21 @@ export interface components {
              */
             pixel_count?: number;
             /**
+             * LEDs for each device
+             * @description If several devices share these LEDs: how many each one has. The channels before and after the LEDs are sent for each. 0: one device has them all.
+             */
+            pixels_per_device?: number;
+            /**
+             * Channels after the LEDs
+             * @description The same for a device that wants something after the colors.
+             */
+            post_amble?: string;
+            /**
+             * Channels before the LEDs
+             * @description Values from 0 to 255 for a device that wants something before the colors, such as 255 for a dimmer. Put a comma between them. Look them up in its manual: a wrong one can make a light flash all the time.
+             */
+            pre_amble?: string;
+            /**
              * Frames per second
              * @description How many pictures a second LedFx sends, at most. More looks smoother. Take fewer if the light can't keep up.
              * @example 10
@@ -6488,6 +6535,12 @@ export interface components {
              * @example 120
              */
             refresh_rate?: number;
+            /**
+             * Color order
+             * @description The order in which the LEDs take red, green and blue. Try another one if colors are swapped.
+             * @enum {string}
+             */
+            rgb_order?: "RGB" | "RBG" | "GRB" | "GBR" | "BRG" | "BGR";
             /**
              * Send to
              * @description Most controllers take both. To one address is lighter on the network.
@@ -6504,6 +6557,12 @@ export interface components {
              * @description How many channels of each universe the device uses. 510 is enough for 170 LEDs.
              */
             universe_size?: number;
+            /**
+             * White LEDs
+             * @description What the white LEDs of an RGBW strip do.
+             * @enum {string}
+             */
+            white_mode?: "None" | "Zero" | "Brighter" | "Accurate";
         };
         /** DeviceConfig_govee_Partial */
         DeviceConfig_govee_Partial: {

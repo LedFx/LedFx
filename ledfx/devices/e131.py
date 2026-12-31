@@ -1,6 +1,7 @@
 import asyncio
 import ipaddress
 import logging
+from dataclasses import replace
 from ipaddress import IPv4Address
 from typing import Annotated, Literal
 
@@ -11,12 +12,23 @@ from numpy.typing import NDArray
 from pydantic import Field, ValidationInfo, field_validator
 from typing_extensions import override
 
-from ledfx.configuration.fields import X_REQUIRED, InForms, OutputSetting, RequiredWhen
+from ledfx.configuration.fields import (
+    X_REQUIRED,
+    InForms,
+    OneOf,
+    OutputSetting,
+    RequiredWhen,
+)
 from ledfx.configuration.plugin import TypedConfig
 from ledfx.devices import (
+    CHANNELS_AFTER_LEDS,
+    CHANNELS_BEFORE_LEDS,
+    COLOR_ORDER,
     FIRST_UNIVERSE,
     LED_COUNT,
+    LEDS_FOR_EACH_DEVICE,
     UNIVERSE_CHANNELS,
+    WHITE_LEDS,
     AddressLookupDevice,
     Device,
 )
@@ -28,10 +40,11 @@ from ledfx.devices.output_supervisor import (
     OpenAttempt,
     OutputUnsupported,
 )
+from ledfx.devices.utils.rgbw_conversion import RGB_MAPPING, WHITE_FUNCS_MAPPING
 from ledfx.errors import RefusedConfig
 from ledfx.loop_thread import wait_despite_cancel
 from ledfx.messages import BadValue, Message
-from ledfx.utils import check_if_ip_is_broadcast
+from ledfx.utils import check_if_ip_is_broadcast, extract_uint8_seq
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -210,6 +223,35 @@ class E131Device(AddressLookupDevice[ConnectionlessOutput[E131Output]]):
             ge=0,
             le=200,
         )
+        pre_amble: Annotated[str, OutputSetting(), CHANNELS_BEFORE_LEDS] = Field(
+            "", description="Channel bytes to insert before the RGB data"
+        )
+        post_amble: Annotated[str, OutputSetting(), CHANNELS_AFTER_LEDS] = Field(
+            "", description="Channel bytes to insert after the RGB data"
+        )
+        pixels_per_device: Annotated[int, OutputSetting(), LEDS_FOR_EACH_DEVICE] = (
+            Field(
+                0,
+                description="How many LEDs each light has. pre_amble and post_amble "
+                "are sent for each light. With 0, one light has all LEDs",
+                ge=0,
+            )
+        )
+        rgb_order: Annotated[
+            str,
+            OneOf(RGB_MAPPING),
+            OutputSetting(),
+            replace(COLOR_ORDER, advanced=True),
+        ] = Field("RGB", description="The order in which the LEDs take their colors")
+        white_mode: Annotated[
+            str,
+            OneOf(WHITE_FUNCS_MAPPING.keys()),
+            OutputSetting(),
+            replace(WHITE_LEDS, advanced=True),
+        ] = Field(
+            "None",
+            description="How white LEDs are lit. With None, LedFx sends no white",
+        )
 
         @field_validator("ip_address")
         @classmethod
@@ -372,6 +414,11 @@ def channel_layout(config: E131Device.Config) -> ChannelLayout:
             config.universe,
             config.universe_size,
             config.channel_offset,
+            pixels_per_device=config.pixels_per_device,
+            pre_amble=bytes(extract_uint8_seq(config.pre_amble)),
+            post_amble=bytes(extract_uint8_seq(config.post_amble)),
+            rgb_order=config.rgb_order,
+            white_mode=config.white_mode,
         )
     except ValueError as err:
         # The settings' own limits leave only this one.

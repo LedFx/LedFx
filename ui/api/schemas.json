@@ -13175,7 +13175,7 @@
         },
         "pre_amble": {
           "title": "Channels before the LEDs",
-          "description": "Values from 0 to 255 for a device that wants something before the colors, such as 255 for a dimmer. Put a comma between them.",
+          "description": "Values from 0 to 255 for a device that wants something before the colors, such as 255 for a dimmer. Put a comma between them. Look them up in its manual: a wrong one can make a light flash all the time.",
           "type": "string",
           "default": ""
         },
@@ -13575,6 +13575,58 @@
           "default": 100,
           "minimum": 0,
           "maximum": 200
+        },
+        "pre_amble": {
+          "title": "Channels before the LEDs",
+          "description": "Values from 0 to 255 for a device that wants something before the colors, such as 255 for a dimmer. Put a comma between them. Look them up in its manual: a wrong one can make a light flash all the time.",
+          "type": "string",
+          "default": ""
+        },
+        "post_amble": {
+          "title": "Channels after the LEDs",
+          "description": "The same for a device that wants something after the colors.",
+          "type": "string",
+          "default": ""
+        },
+        "pixels_per_device": {
+          "title": "LEDs for each device",
+          "description": "If several devices share these LEDs: how many each one has. The channels before and after the LEDs are sent for each. 0: one device has them all.",
+          "type": "integer",
+          "default": 0,
+          "minimum": 0,
+          "maximum": 1000000
+        },
+        "rgb_order": {
+          "title": "Color order",
+          "description": "The order in which the LEDs take red, green and blue. Try another one if colors are swapped.",
+          "type": "string",
+          "default": "RGB",
+          "enum": [
+            "RGB",
+            "RBG",
+            "GRB",
+            "GBR",
+            "BRG",
+            "BGR"
+          ]
+        },
+        "white_mode": {
+          "title": "White LEDs",
+          "description": "What the white LEDs of an RGBW strip do.",
+          "type": "string",
+          "default": "None",
+          "enum": [
+            "None",
+            "Zero",
+            "Brighter",
+            "Accurate"
+          ],
+          "x-ledfx-labels": {
+            "None": "The strip has no white",
+            "Zero": "White stays off",
+            "Brighter": "White on top of the colors",
+            "Accurate": "White in place of mixed white"
+          }
         }
       },
       "required": [
@@ -13610,7 +13662,12 @@
       "refresh_rate",
       "universe_size",
       "channel_offset",
-      "packet_priority"
+      "packet_priority",
+      "pre_amble",
+      "post_amble",
+      "pixels_per_device",
+      "rgb_order",
+      "white_mode"
     ],
     "hidden": [],
     "secret": [],

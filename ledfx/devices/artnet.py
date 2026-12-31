@@ -12,9 +12,12 @@ from ledfx.artnet_discovery import ARTNET_FINDER
 from ledfx.configuration.fields import X_REQUIRED, InForms, OneOf, OutputSetting
 from ledfx.configuration.plugin import TypedConfig
 from ledfx.devices import (
+    CHANNELS_AFTER_LEDS,
+    CHANNELS_BEFORE_LEDS,
     COLOR_ORDER,
     FIRST_UNIVERSE,
     LED_COUNT,
+    LEDS_FOR_EACH_DEVICE,
     UNIVERSE_CHANNELS,
     WHITE_LEDS,
     try_lock,
@@ -57,33 +60,17 @@ class ArtNetDevice(NativePacketDevice[ArtNetSender]):
         pre_amble: Annotated[
             str,
             OutputSetting(),
-            InForms(
-                title="Channels before the LEDs",
-                help="Values from 0 to 255 for a device that wants something "
-                "before the colors, such as 255 for a dimmer. Put a comma "
-                "between them.",
-                advanced=True,
-            ),
+            CHANNELS_BEFORE_LEDS,
         ] = Field("", description="Channel bytes to insert before the RGB data")
         post_amble: Annotated[
             str,
             OutputSetting(),
-            InForms(
-                title="Channels after the LEDs",
-                help="The same for a device that wants something after the colors.",
-                advanced=True,
-            ),
+            CHANNELS_AFTER_LEDS,
         ] = Field("", description="Channel bytes to insert after the RGB data")
         pixels_per_device: Annotated[
             int,
             OutputSetting(),
-            InForms(
-                title="LEDs for each device",
-                help="If several devices share these LEDs: how many each one has. "
-                "The channels before and after the LEDs are sent for each. 0: "
-                "one device has them all.",
-                advanced=True,
-            ),
+            LEDS_FOR_EACH_DEVICE,
         ] = Field(
             0,
             description="Number of pixels to consume per device. Pre and post ambles are repeated per device. By default (0) all pixels will be used by one instance",

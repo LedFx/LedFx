@@ -225,6 +225,24 @@ WHITE_LEDS = InForms(
     title="White LEDs", help="What the white LEDs of an RGBW strip do."
 )
 FIRST_UNIVERSE = InForms(help="The first universe that the device listens to.")
+CHANNELS_BEFORE_LEDS = InForms(
+    title="Channels before the LEDs",
+    help="Values from 0 to 255 for a device that wants something before the colors, "
+    "such as 255 for a dimmer. Put a comma between them. Look them up in its manual: a "
+    "wrong one can make a light flash all the time.",
+    advanced=True,
+)
+CHANNELS_AFTER_LEDS = InForms(
+    title="Channels after the LEDs",
+    help="The same for a device that wants something after the colors.",
+    advanced=True,
+)
+LEDS_FOR_EACH_DEVICE = InForms(
+    title="LEDs for each device",
+    help="If several devices share these LEDs: how many each one has. The channels "
+    "before and after the LEDs are sent for each. 0: one device has them all.",
+    advanced=True,
+)
 UNIVERSE_CHANNELS = InForms(
     title="Channels in a universe",
     help="How many channels of each universe the device uses. 510 is enough for 170 "

@@ -1619,7 +1619,7 @@
 	"schemas_power_gradient_title": "Gradient on the bars",
 	"schemas_power_multiplier_help": "How much faster the rings run the louder the sound is. At 0 the sound changes nothing.",
 	"schemas_power_multiplier_title": "Reactivity",
-	"schemas_pre_amble_help": "Values from 0 to 255 for a device that wants something before the colors, such as 255 for a dimmer. Put a comma between them.",
+	"schemas_pre_amble_help": "Values from 0 to 255 for a device that wants something before the colors, such as 255 for a dimmer. Put a comma between them. Look them up in its manual: a wrong one can make a light flash all the time.",
 	"schemas_pre_amble_title": "Channels before the LEDs",
 	"schemas_preset_id_help": "How the text looks: a preset of the Texter effect. Without one, it has that effect's default settings.",
 	"schemas_preset_id_title": "Preset",
