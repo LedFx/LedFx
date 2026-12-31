@@ -18,7 +18,9 @@ import ledfx.integrations.mqtt_hass as hass_module
 from ledfx.integrations import IntegrationManager, Status
 from ledfx.integrations.mqtt import MQTT
 from ledfx.integrations.mqtt_hass import MQTT_HASS
+from ledfx.trouble import TroubleCode
 from tests.test_utilities.fake_ledfx import fake_ledfx
+from tests.test_utilities.logged import logged
 from tests.test_utilities.loopback_broker import NOT_AUTHORISED, LoopbackBroker
 
 if TYPE_CHECKING:
@@ -102,14 +104,14 @@ async def test_a_lost_connection_shows_until_it_is_back(
 
 
 @both_kinds
-async def test_refused_is_not_connected(
-    kind: str, caplog: pytest.LogCaptureFixture
-) -> None:
+async def test_refused_is_not_connected(kind: str) -> None:
     broker = LoopbackBroker(answer=NOT_AUTHORISED)
     await broker.start()
     integration = _integration(kind, broker)
     await integration.activate()
-    await _until(lambda: "refused the connection" in caplog.text)
+    await _until(lambda: integration.trouble is not None)
+    assert integration.trouble is not None
+    assert integration.trouble.code is TroubleCode.WRONG_LOGIN
     assert integration.status == Status.CONNECTING
     await integration.deactivate_and_wait()
     broker.stop()
@@ -130,7 +132,7 @@ async def test_a_clean_up_that_the_broker_confirms(
 ) -> None:
     await _delete(broker)
     assert "homeassistant/switch/ledfxplay/config" in broker.published_topics
-    assert "did not confirm" not in caplog.text
+    assert logged(caplog, hass_module.__name__) == []
 
 
 async def test_a_clean_up_that_the_broker_does_not_confirm_names_what_is_left(
@@ -141,11 +143,9 @@ async def test_a_clean_up_that_the_broker_does_not_confirm_names_what_is_left(
     monkeypatch.setattr(mqtt_module, "CONFIRM_TIMEOUT", 0.3)
     broker.confirms = False
     await _delete(broker)
-    assert (
-        "The MQTT broker at 127.0.0.1 did not confirm that these were removed from "
-        "Home Assistant, which may still show them: light/ledfxscene, "
-        "light/ledfxtransition, number/ledfxtransitiontime, "
-    ) in caplog.text
+    [warning] = logged(caplog, hass_module.__name__)
+    for named in ("127.0.0.1", "light/ledfxscene", "number/ledfxtransitiontime"):
+        assert named in warning.getMessage()
 
 
 @pytest.mark.parametrize("waits_for", ["the connection", "the confirmation"])
@@ -275,5 +275,5 @@ async def test_a_clean_up_is_sent_again_after_a_lost_connection(
     assert broker.connections_seen == 2
     assert "homeassistant/light/ledfxscene/config" in broker.published_topics
     assert "homeassistant/switch/ledfxplay/state" in broker.published_topics
-    assert "did not confirm" not in caplog.text
+    assert logged(caplog, hass_module.__name__) == []
     broker.stop()

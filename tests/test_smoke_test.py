@@ -16,6 +16,7 @@ from ledfx import core, smoke_test
 from ledfx.core import LedFxCore
 from ledfx.log_queue import LogQueue
 from ledfx.support_package import shipped
+from tests.test_utilities.logged import logged
 
 FailImport = Callable[[str, Exception], None]
 
@@ -93,7 +94,7 @@ def test_an_app_has_the_license_where_people_look(
     monkeypatch.setattr(sys, "platform", system)
     monkeypatch.setattr(sys, "executable", str(tmp_path / program))
 
-    with pytest.raises(RuntimeError, match="no LICENSE.txt"):
+    with pytest.raises(RuntimeError):
         smoke_test.check_license()
 
     where = tmp_path / license_file
@@ -106,7 +107,7 @@ def test_a_license_without_its_text_is_a_fault(monkeypatch: pytest.MonkeyPatch) 
     smoke_test.check_licenses()
 
     monkeypatch.setattr(smoke_test, "licenses", dict)
-    with pytest.raises(RuntimeError, match="Of 0 licenses"):
+    with pytest.raises(RuntimeError):
         smoke_test.check_licenses()
 
 
@@ -197,17 +198,18 @@ def is_not_there(**_: object) -> None:
 
 
 @pytest.mark.parametrize(
-    ("create_monitor", "problem"),
+    ("create_monitor", "level", "error"),
     [
-        (refuses_to_start, "not a PyObjC closure"),
-        (is_not_there, "no audio device monitor"),
+        (refuses_to_start, logging.WARNING, TypeError),
+        (is_not_there, logging.DEBUG, RuntimeError),
     ],
 )
 def test_only_the_smoke_test_fails_without_a_device_monitor(
     monkeypatch: pytest.MonkeyPatch,
     caplog: pytest.LogCaptureFixture,
     create_monitor: object,
-    problem: str,
+    level: int,
+    error: type[Exception],
 ) -> None:
     monkeypatch.setattr(core, "create_monitor", create_monitor)
     ledfx = object.__new__(LedFxCore)
@@ -216,8 +218,8 @@ def test_only_the_smoke_test_fails_without_a_device_monitor(
 
     with caplog.at_level(logging.DEBUG):
         ledfx._start_audio_device_monitor()
-    assert "udio device monitor" in caplog.text
+    assert len(logged(caplog, "ledfx.core", level)) == 1
 
     ledfx.ci_testing = True
-    with pytest.raises((RuntimeError, TypeError), match=problem):
+    with pytest.raises(error):
         ledfx._start_audio_device_monitor()

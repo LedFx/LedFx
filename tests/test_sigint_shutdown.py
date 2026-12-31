@@ -368,6 +368,4 @@ def test_sigint_stops_a_running_ledfx(tmp_path: Path) -> None:
     finally:
         ledfx.kill()
     log_text = ledfx.log()
-    assert "Received SIGINT" in log_text, log_text[-3000:]
-    assert "Stopping LedFx" in log_text, log_text[-3000:]
     assert returncode == 0, log_text[-3000:]

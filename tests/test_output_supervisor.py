@@ -23,6 +23,10 @@ from ledfx.devices.output_supervisor import (
     OutputUnsupported,
 )
 from tests.test_utilities.clock import HandClock, set_wall_clock
+from tests.test_utilities.logged import logged
+from tests.test_utilities.sentences import key_of
+
+SUPERVISOR = "ledfx.devices.output_supervisor"
 
 FAST_RETRIES = (0.05, 0.1, 0.2)
 # Long enough that no test sees an output stay healthy unless it waits.
@@ -475,11 +479,11 @@ async def test_only_the_first_loss_in_a_row_is_a_warning(
 ) -> None:
     device = FakeDevice()
     supervisor = make_supervisor(device)
-    with caplog.at_level(logging.DEBUG, logger="ledfx.devices.output_supervisor"):
+    with caplog.at_level(logging.DEBUG, logger=SUPERVISOR):
         supervisor.want()
         await lose_each_output(device, supervisor, 3)
         await wait_for_opens(device, 4)
-    losses = [record.levelno for record in caplog.records if "lost" in record.message]
+    losses = [record.levelno for record in caplog.records]
     assert losses == [logging.WARNING, logging.DEBUG, logging.DEBUG]
 
 
@@ -491,7 +495,7 @@ async def test_a_failed_reopen_after_a_quiet_loss_warns(
     device = FakeDevice()
     device.open_errors = [OutputNotReady("starting up")]
     supervisor = make_supervisor(device, healthy_after=0.05, run_continues=60.0)
-    with caplog.at_level(logging.DEBUG, logger="ledfx.devices.output_supervisor"):
+    with caplog.at_level(logging.DEBUG, logger=SUPERVISOR):
         supervisor.want()
         await wait_for_opens(device, 2)
         await settle(supervisor)
@@ -499,13 +503,14 @@ async def test_a_failed_reopen_after_a_quiet_loss_warns(
         device.open_errors = [OutputNotReady("down"), OutputNotReady("still down")]
         supervisor.report_lost(device.opened[-1], "connection reset")
         await wait_for_opens(device, 5)
-    logged = [(record.levelno, record.message) for record in caplog.records]
-    assert logged == [
-        (logging.WARNING, "Device fake: opening its output failed: starting up"),
-        (logging.DEBUG, "Device fake: output lost: connection reset"),
-        (logging.WARNING, "Device fake: opening its output failed: down"),
-        (logging.DEBUG, "Device fake: opening its output failed: still down"),
+    expected = [
+        (logging.WARNING, "starting up"),
+        (logging.DEBUG, "connection reset"),
+        (logging.WARNING, "down"),
+        (logging.DEBUG, "still down"),
     ]
+    for record, (level, reason) in zip(caplog.records, expected, strict=True):
+        assert record.levelno == level and reason in record.getMessage()
 
 
 async def test_an_output_that_stays_open_resets_the_backoff() -> None:
@@ -548,7 +553,6 @@ async def test_unexpected_errors_are_logged_and_retried(
         supervisor.want()
         await wait_for_opens(device, 2)
         await settle(supervisor)
-    assert "opening its output failed" in caplog.text
     assert caplog.records[0].exc_info is not None
     assert supervisor.output is device.opened[0]
 
@@ -791,7 +795,7 @@ async def test_shutdown_gives_up_after_its_timeout(
     supervisor.want()
     await device.open_started.wait()
     await supervisor.shutdown(timeout=0.01)
-    assert "did not close" in caplog.text
+    assert len(logged(caplog, SUPERVISOR)) == 1
     device.gate.set()
     await settle(supervisor)
     assert device.opened[0].closed and supervisor.output is None
@@ -805,7 +809,8 @@ async def test_a_hook_bug_is_logged_and_the_next_nudge_recovers(
     device.announcement_error = RuntimeError("bug")
     supervisor.want()
     await settle(supervisor)
-    assert "output supervisor failed" in caplog.text
+    [failure] = logged(caplog, SUPERVISOR, logging.ERROR)
+    assert failure.exc_info and failure.exc_info[1] is device.announcement_error
     device.announcement_error = None
 
     supervisor.unwant()
@@ -870,12 +875,11 @@ async def test_only_the_first_failure_in_a_row_is_a_warning(
     device = FakeDevice()
     device.open_errors = [OSError("address in use")] * 3
     supervisor = make_supervisor(device)
-    with caplog.at_level(logging.DEBUG, logger="ledfx.devices.output_supervisor"):
+    with caplog.at_level(logging.DEBUG, logger=SUPERVISOR):
         supervisor.want()
         await wait_for_opens(device, 4)
         await settle(supervisor)
-    failures = [record for record in caplog.records if "failed" in record.message]
-    assert [record.levelno for record in failures] == [
+    assert [record.levelno for record in caplog.records] == [
         logging.WARNING,
         logging.DEBUG,
         logging.DEBUG,
@@ -923,8 +927,8 @@ async def test_an_expected_failure_is_logged_without_a_traceback(
     with caplog.at_level(logging.WARNING):
         supervisor.want()
         await settle(supervisor)
-    failures = [record for record in caplog.records if "failed" in record.message]
-    assert len(failures) == 1 and failures[0].exc_info is None
+    [failure] = logged(caplog, SUPERVISOR)
+    assert failure.exc_info is None
 
 
 async def test_status_reads_do_not_wait_for_a_frame_being_sent() -> None:
@@ -1013,7 +1017,7 @@ async def test_a_stale_open_that_fails_is_not_counted(
     device.open_errors = [OutputNotReady("gave up")]
     retries = RecordedRetries()
     supervisor = make_supervisor(device, retries=retries)
-    with caplog.at_level(logging.DEBUG, logger="ledfx.devices.output_supervisor"):
+    with caplog.at_level(logging.DEBUG, logger=SUPERVISOR):
         supervisor.want()
         await device.open_started.wait()
         supervisor.config_changed()
@@ -1115,7 +1119,7 @@ async def test_an_output_lost_soon_after_it_counted_healthy_is_not_warned_again(
     # is one run of failures, not a new one each time.
     device = FakeDevice()
     supervisor = make_supervisor(device, healthy_after=0.05)
-    with caplog.at_level(logging.DEBUG, logger="ledfx.devices.output_supervisor"):
+    with caplog.at_level(logging.DEBUG, logger=SUPERVISOR):
         supervisor.want()
         for opens in range(1, 4):
             await wait_for_opens(device, opens)
@@ -1123,7 +1127,7 @@ async def test_an_output_lost_soon_after_it_counted_healthy_is_not_warned_again(
             await asyncio.sleep(0.1)  # longer than healthy_after
             supervisor.report_lost(device.opened[-1], "connection reset")
         await wait_for_opens(device, 4)
-    losses = [record.levelno for record in caplog.records if "lost" in record.message]
+    losses = [record.levelno for record in caplog.records]
     assert losses == [logging.WARNING, logging.DEBUG, logging.DEBUG]
 
 
@@ -1196,12 +1200,7 @@ async def test_a_failing_background_prepare_backs_off_and_warns_once(
         await settle(supervisor)
     # Waited through the injected scheduler, as a failed open's retry is.
     assert retries.delays == list(FAST_RETRIES)
-    warnings = [
-        record for record in caplog.records if record.levelno == logging.WARNING
-    ]
-    assert [record.getMessage() for record in warnings] == [
-        "Device fake: preparing it failed: no answer"
-    ]
+    assert len(logged(caplog, SUPERVISOR)) == 1
     # The output stayed published throughout. The device showed offline
     # from the first failure, and online again once a prepare succeeded.
     assert supervisor.output is device.opened[0] and len(device.opened) == 1
@@ -1263,14 +1262,6 @@ async def test_a_background_prepare_in_flight_is_cancelled_when_unwanted() -> No
     assert other_tasks() == set()
 
 
-def warnings_in(caplog: pytest.LogCaptureFixture) -> list[str]:
-    return [
-        record.getMessage()
-        for record in caplog.records
-        if record.levelno == logging.WARNING
-    ]
-
-
 async def test_a_failed_send_after_a_failed_background_prepare_is_not_warned_again(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
@@ -1285,7 +1276,8 @@ async def test_a_failed_send_after_a_failed_background_prepare_is_not_warned_aga
         await settle(supervisor)
         supervisor.report_unreachable("host unreachable")
         await settle(supervisor)
-    assert warnings_in(caplog) == ["Device fake: preparing it failed: no answer"]
+    [warning] = logged(caplog, SUPERVISOR)
+    assert "no answer" in warning.getMessage()
     assert not supervisor.online
     await supervisor.shutdown(1)
 
@@ -1304,7 +1296,8 @@ async def test_a_failed_background_prepare_after_a_failed_send_is_not_warned_aga
         supervisor.report_unreachable("host unreachable")
         device.prepare_gate.set()
         await settle(supervisor)
-    assert warnings_in(caplog) == ["Device fake: cannot send: host unreachable"]
+    [warning] = logged(caplog, SUPERVISOR)
+    assert "host unreachable" in warning.getMessage()
     await supervisor.shutdown(1)
 
 
@@ -1322,7 +1315,8 @@ async def test_a_background_prepare_that_keeps_failing_is_warned_once_across_re_
             await settle(supervisor)
             supervisor.unwant()
             await settle(supervisor)
-    assert warnings_in(caplog) == ["Device fake: preparing it failed: no answer"]
+    [warning] = logged(caplog, SUPERVISOR)
+    assert "no answer" in warning.getMessage()
 
 
 async def test_trouble_after_a_quiet_spell_is_warned_about_again(
@@ -1340,10 +1334,8 @@ async def test_trouble_after_a_quiet_spell_is_warned_about_again(
         await asyncio.sleep(0.06)
         supervisor.report_unreachable("after it")
         await settle(supervisor)
-    assert warnings_in(caplog) == [
-        "Device fake: cannot send: first",
-        "Device fake: cannot send: after it",
-    ]
+    [first, later] = logged(caplog, SUPERVISOR)
+    assert "first" in first.getMessage() and "after it" in later.getMessage()
 
 
 async def lose_and_reopen(
@@ -1518,9 +1510,8 @@ async def test_a_failed_probe_shows_the_device_offline_until_one_answers(
         await asyncio.sleep(0.01)
     assert supervisor.online
     assert supervisor.output is device.opened[0] and len(device.opened) == 1
-    assert [record.getMessage() for record in caplog.records] == [
-        "Device fake: preparing it failed: no answer"
-    ]
+    [warning] = caplog.records
+    assert "no answer" in warning.getMessage()
     await supervisor.shutdown(1)
 
 
@@ -1572,27 +1563,22 @@ SECRET_ERROR = "GET http://192.0.2.9/api/secret-token/state failed"
 
 
 def reason_of(supervisor: OutputSupervisor[FakeOutput]) -> str:
-    """Why the device is offline, checked to hold no error's text."""
+    """Why the device is offline: the key, or the text a test gave without one.
+    Checked to hold no error's text."""
     trouble = supervisor.trouble
     assert trouble is not None and not supervisor.online
     assert "secret-token" not in trouble.reason and "192.0.2.9" not in trouble.reason
-    return trouble.reason
+    return key_of(trouble.told) or trouble.reason
 
 
 @pytest.mark.parametrize(
     ("error", "reason"),
     [
-        (OutputNotReady(SECRET_ERROR), "No answer from 192.0.2.1."),
-        (OutputUnsupported(SECRET_ERROR), "The device can't work with these settings."),
-        (RuntimeError(SECRET_ERROR), "LedFx could not connect to 192.0.2.1."),
-        (
-            OutputNotReady(SECRET_ERROR, told="Press the button on the bridge"),
-            "Press the button on the bridge",
-        ),
-        (
-            OutputUnsupported(SECRET_ERROR, told="No serial port is chosen."),
-            "No serial port is chosen.",
-        ),
+        (OutputNotReady(SECRET_ERROR), "address_not_answering"),
+        (OutputUnsupported(SECRET_ERROR), "device_settings_not_supported"),
+        (RuntimeError(SECRET_ERROR), "connection_not_made"),
+        (OutputNotReady(SECRET_ERROR, told="Press it"), "Press it"),
+        (OutputUnsupported(SECRET_ERROR, told="Choose one"), "Choose one"),
     ],
 )
 async def test_a_failed_open_says_why(error: Exception, reason: str) -> None:
@@ -1615,7 +1601,7 @@ async def test_a_device_without_an_address_has_a_reason_too() -> None:
     supervisor = make_supervisor(device, retry_delays=(60.0,))
     supervisor.want()
     await settle(supervisor)
-    assert reason_of(supervisor) == "No answer from the device."
+    assert reason_of(supervisor) == "device_not_answering"
 
 
 async def test_a_lost_output_says_why_until_a_frame_goes_through() -> None:
@@ -1625,7 +1611,7 @@ async def test_a_lost_output_says_why_until_a_frame_goes_through() -> None:
     await settle(supervisor)
     supervisor.report_lost(device.opened[0], SECRET_ERROR)
     lost = supervisor.trouble
-    assert reason_of(supervisor) == "The connection to 192.0.2.1 was lost."
+    assert reason_of(supervisor) == "connection_lost"
     await wait_for_opens(device, 2)
     await settle(supervisor)
     # Reopened, but nothing says yet that the device answers.
@@ -1639,7 +1625,7 @@ async def test_a_failed_send_and_a_failed_lookup_say_why() -> None:
     device = FakeDevice()
     supervisor = make_supervisor(device)
     supervisor.report_lookup(found=False)
-    assert reason_of(supervisor) == "No answer from 192.0.2.1."
+    assert reason_of(supervisor) == "address_not_answering"
     supervisor.report_lookup(found=False, told="Its address could not be found")
     assert reason_of(supervisor) == "Its address could not be found"
     supervisor.report_lookup(found=True)
@@ -1647,7 +1633,7 @@ async def test_a_failed_send_and_a_failed_lookup_say_why() -> None:
     supervisor.want()
     await settle(supervisor)
     supervisor.report_unreachable(SECRET_ERROR)
-    assert reason_of(supervisor) == "No answer from 192.0.2.1."
+    assert reason_of(supervisor) == "address_not_answering"
     supervisor.report_reachable()
     assert supervisor.trouble is None
 
@@ -1655,8 +1641,8 @@ async def test_a_failed_send_and_a_failed_lookup_say_why() -> None:
 @pytest.mark.parametrize(
     ("error", "reason"),
     [
-        (OutputNotReady(SECRET_ERROR), "No answer from 192.0.2.1."),
-        (RuntimeError(SECRET_ERROR), "LedFx could not connect to 192.0.2.1."),
+        (OutputNotReady(SECRET_ERROR), "address_not_answering"),
+        (RuntimeError(SECRET_ERROR), "connection_not_made"),
     ],
 )
 async def test_a_failed_background_prepare_says_why(
@@ -1683,7 +1669,7 @@ async def test_when_one_check_recovers_the_reason_of_the_other_shows() -> None:
     probe_failed = supervisor.trouble
     assert probe_failed is not None
     supervisor.report_unreachable("host unreachable")
-    assert reason_of(supervisor) == "No answer from 192.0.2.1."
+    assert reason_of(supervisor) == "address_not_answering"
     supervisor.report_reachable()
     assert supervisor.trouble == probe_failed
 
@@ -1721,7 +1707,8 @@ async def test_a_failure_with_new_settings_starts_a_new_time(
     await settle(supervisor)
     after = supervisor.trouble
     assert before is not None and after is not None
-    assert after.reason == "No answer from 192.0.2.2." and after.since > before.since
+    assert after.message and after.message.values == {"address": "192.0.2.2"}
+    assert after.since > before.since
 
 
 async def test_a_new_reason_is_announced_once_while_the_device_stays_offline() -> None:
@@ -1756,7 +1743,7 @@ async def test_a_peer_that_never_answers_keeps_one_reason_over_every_reopen() ->
     supervisor.report_unreachable("network is unreachable")
     await asyncio.sleep(0)
     unanswered = supervisor.trouble
-    assert reason_of(supervisor) == "No answer from 192.0.2.1."
+    assert reason_of(supervisor) == "address_not_answering"
     before = device.announcements
     supervisor.report_lost(device.opened[0], "every send failed for 10 s")
     await wait_for_opens(device, 2)
@@ -1798,7 +1785,7 @@ async def test_a_reopen_that_changes_the_reason_is_announced() -> None:
     retries.release()
     await settle(supervisor)
     # Open again, but no frame went through yet.
-    assert reason_of(supervisor) == "The connection to 192.0.2.1 was lost."
+    assert reason_of(supervisor) == "connection_lost"
     assert device.announcements == before + 1
 
 

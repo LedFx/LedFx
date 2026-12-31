@@ -421,7 +421,7 @@ async def test_controls_with_nothing_playing(v2_client: Client) -> None:
     ):
         resp = await v2_client.request(method, path, json=body)
         problem = await expect_problem(resp, 409, "conflict")
-        assert problem["detail"] == "No playlist is playing"
+        assert problem["message"]["key"] == "no_playlist_playing"
     assert await send(v2_client, "POST", f"{PLAYER}/stop") == NOTHING_PLAYS
     no_change: dict[str, object] = {}
     assert await send(v2_client, "PATCH", PLAYER, no_change) == NOTHING_PLAYS

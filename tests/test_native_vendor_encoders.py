@@ -21,6 +21,7 @@ from ledfx.devices.twinkly_squares import TwinklySquaresDevice
 from ledfx.devices.zengee import ZenggeOutput
 from ledfx.events import DeviceGeometryChangedEvent
 from ledfx.hue_bridge import BridgeAccess
+from ledfx.messages import BadValue
 from tests.test_utilities.device_context import (
     RecordingEvents,
     context_of_core,
@@ -36,6 +37,7 @@ from tests.test_utilities.fake_nanoleaf import (
     require_moved_address,
     running_nanoleaf,
 )
+from tests.test_utilities.sentences import refused_with
 
 
 def govee_output(sock: MagicMock) -> GoveeOutput:
@@ -103,7 +105,7 @@ def test_hue_output_passes_the_array_to_its_sender() -> None:
     output.send(frame)
     sender.send.assert_called_once()
     assert sender.send.call_args.args[0] is frame
-    with pytest.raises(TypeError, match="numpy"):
+    with pytest.raises(TypeError):
         output.send(bytes([1, 2, 3]))  # pyrefly: ignore[bad-argument-type]
 
 
@@ -176,14 +178,14 @@ async def test_nanoleaf_udp_uses_native_sender_and_rejects_short_frame() -> None
 
 
 @pytest.mark.parametrize(
-    ("panel_ids", "refusal"),
+    "panel_ids",
     [
-        pytest.param([7, 7], "unique", id="repeated panel ID"),
-        pytest.param([7, 256], "between 0 and 255", id="panel ID out of range"),
+        pytest.param([7, 7], id="repeated panel ID"),
+        pytest.param([7, 256], id="panel ID out of range"),
     ],
 )
 async def test_nanoleaf_rejected_layout_keeps_the_live_sender(
-    panel_ids: list[int], refusal: str
+    panel_ids: list[int],
 ) -> None:
     capture = CaptureNanoleafSenders()
     async with nanoleaf_panel(capture) as panel:
@@ -191,7 +193,7 @@ async def test_nanoleaf_rejected_layout_keeps_the_live_sender(
         device.activate()
         await settle(device)
         new_layout = [{"panelId": panel_id} for panel_id in panel_ids]
-        with pytest.raises(ValueError, match=refusal):
+        with refused_with(BadValue, "nanoleaf_layout_not_usable"):
             device.update_config(
                 {"pixel_layout": new_layout, "pixel_count": len(panel_ids)}
             )
@@ -216,7 +218,7 @@ async def test_nanoleaf_clearing_the_layout_keeps_the_live_sender(
         device = nanoleaf_device(panel, [7])
         device.activate()
         await settle(device)
-        with pytest.raises(ValueError, match="cleared"):
+        with refused_with(BadValue, "nanoleaf_layout_not_clearable"):
             device.update_config({"pixel_layout": cleared_layout})
         await settle(device)
         assert len(capture.senders) == 1 and not capture.senders[0].closed

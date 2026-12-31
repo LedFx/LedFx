@@ -13,6 +13,7 @@ from ledfx.errors import SafeMode
 from ledfx.integrations.mqtt import MQTT
 from ledfx.scenes import SceneManager
 from tests.test_utilities.fake_ledfx import fake_ledfx
+from tests.test_utilities.logged import logged
 from tests.test_utilities.mqtt_message import mqtt_message
 
 
@@ -34,8 +35,8 @@ def test_mqtt_scene_set_routes_through_scenes_activate(
     ledfx.scenes.activate.side_effect = SafeMode("read-only")
     with caplog.at_level(logging.DEBUG):
         integration._handle_message(MagicMock(), mqtt_message("led/SCENE", b"plain"))
-    scene_logs = [r for r in caplog.records if "not activated" in r.getMessage()]
-    assert [r.levelno for r in scene_logs] == [logging.DEBUG]
+    assert len(logged(caplog, "ledfx.integrations.mqtt", logging.DEBUG)) == 1
+    assert not [r for r in caplog.records if r.levelno >= logging.WARNING]
 
 
 @pytest.mark.parametrize(
@@ -76,7 +77,7 @@ def test_an_unknown_scene_only_warns(
 
     activate.assert_not_called()
     (warning,) = [r for r in caplog.records if r.levelno == logging.WARNING]
-    assert f'Scene "{sent}" does not exist' in warning.getMessage()
+    assert sent in warning.getMessage()
 
 
 def test_the_warning_quotes_only_the_start_of_a_long_scene_name(
@@ -85,7 +86,8 @@ def test_the_warning_quotes_only_the_start_of_a_long_scene_name(
     integration, _activate = listening_with_scenes(monkeypatch)
     integration._handle_message(MagicMock(), mqtt_message("led/SCENE", b"x" * 100_000))
     (warning,) = [r for r in caplog.records if r.levelno == logging.WARNING]
-    assert warning.getMessage() == f'Scene "{"x" * 200}" does not exist'
+    assert "x" * 200 in warning.getMessage()
+    assert "x" * 201 not in warning.getMessage()
 
 
 def listening_with_scenes(monkeypatch: pytest.MonkeyPatch) -> tuple[MQTT, MagicMock]:

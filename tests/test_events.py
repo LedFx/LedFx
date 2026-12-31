@@ -284,19 +284,18 @@ class TestFailureIsolation:
             assert record.levelname == "ERROR"
             assert record.exc_info
             assert record.exc_info[0] is ValueError
-        first, second, third, fourth = caplog.records
-        assert "broken" in first.getMessage()
-        assert "also_broken" in second.getMessage()
+        first, second, *_ = caplog.records
         assert first.exc_info and "first" in str(first.exc_info[1])
         assert second.exc_info and "second" in str(second.exc_info[1])
-        # 99 repeats suppressed in the first batch, one more when also_broken
-        # joined, plus the failure that opened the new window.
-        assert third.getMessage() == (
-            "Event listener TestFailureIsolation.test_listener_failures_are_rate_limited"
-            ".<locals>.broken failed on test (101 errors since last report)"
-        )
-        assert "also_broken" in fourth.getMessage()
-        assert "(1 errors since last report)" in fourth.getMessage()
+        # Who failed on what, and how often since the last report. 101: 99 repeats
+        # suppressed in the first batch, one more when also_broken joined, plus the
+        # failure that opened the new window.
+        assert [record.args for record in caplog.records] == [
+            (broken.__qualname__, "test", 1),
+            (also_broken.__qualname__, "test", 1),
+            (broken.__qualname__, "test", 101),
+            (also_broken.__qualname__, "test", 1),
+        ]
 
 
 class TestMayHaveListeners:

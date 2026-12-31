@@ -1,6 +1,5 @@
 """A LedFx process of a test's own."""
 
-import re
 import subprocess
 import sys
 import time
@@ -32,18 +31,10 @@ class Certificate:
         return chain, key
 
 
-# What LedFx logs once its port is its own.
-LISTENING = "Started webinterface at"
-# What LedFx logs when another process has its port. The number is EADDRINUSE
-# on Linux, macOS and Windows; the words after it differ.
-PORT_TAKEN = re.compile(
-    r"Failed to create HTTP server at port \d+: \[Errno (98|48|10048)\]"
-)
-
-
-def lost_its_port(log: str) -> bool:
-    """Whether LedFx stopped because another process has its port."""
-    return PORT_TAKEN.search(log) is not None
+# What guarded_ledfx.py writes into the log, before the URL of a port that is LedFx's.
+LISTENS_ON = "tests: it listens on "
+# And when another process has the port.
+PORT_TAKEN = "tests: its port is taken"
 
 
 class RunningLedFx:
@@ -89,9 +80,9 @@ class RunningLedFx:
         """Wait until LedFx listens on its port. False if it stopped because
         another process had taken the port; any other stop fails the test."""
         deadline = time.monotonic() + START_TIMEOUT
-        while LISTENING not in self.log():
+        while LISTENS_ON not in self.log():
             if self.process.poll() is not None:
-                assert lost_its_port(self.log()), self.log()
+                assert PORT_TAKEN in self.log(), self.log()
                 return False
             assert time.monotonic() < deadline, f"LedFx did not start\n{self.log()}"
             time.sleep(0.2)

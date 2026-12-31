@@ -57,12 +57,16 @@ async def test_clear_effects(v2_client: Client) -> None:
 
 
 async def test_unknown_ids_are_named(v2_client: Client) -> None:
+    not_found = {
+        "key": "lights_not_found",
+        "params": {"ids": "'vrt_gh0st00000', 'vrt_sp00k00000'"},
+    }
     resp = await v2_client.post(
         f"{V}/clear-effects",
         json={"virtual_ids": [IDS.bird, NO_VIRTUAL, "vrt_sp00k00000", NO_VIRTUAL]},
     )
     body = await expect_problem(resp, 404, "not-found")
-    assert body["detail"] == ("Lights not found: 'vrt_gh0st00000', 'vrt_sp00k00000'")
+    assert body["message"] == not_found
     resp = await v2_client.post(
         f"{V}/apply-config",
         json={
@@ -71,7 +75,7 @@ async def test_unknown_ids_are_named(v2_client: Client) -> None:
         },
     )
     body = await expect_problem(resp, 404, "not-found")
-    assert body["detail"] == ("Lights not found: 'vrt_gh0st00000', 'vrt_sp00k00000'")
+    assert body["message"] == not_found
 
 
 async def test_apply_config(v2_client: Client) -> None:
@@ -140,7 +144,7 @@ async def test_set_effect_on_virtuals(v2_client: Client) -> None:
     assert _running(v2_client, IDS.bird) == "rainbow"
     resp = await v2_client.post(f"{V}/set-effect", json={"type": "gone"})
     body = await expect_problem(resp, 422, "validation")
-    assert body["detail"] == "Unknown effect type: gone"
+    assert body["errors"][0]["type"] == "effect_type_unknown"
     # "2" passes the manager's lenient create but not strict validation, so
     # only the route's up-front check refuses it.
     resp = await v2_client.post(
@@ -196,7 +200,7 @@ async def test_set_effect_on_an_unknown_virtual_is_a_404(v2_client: Client) -> N
         json={"type": "rainbow", "virtual_ids": [IDS.bird, NO_VIRTUAL]},
     )
     body = await expect_problem(resp, 404, "not-found")
-    assert body["detail"] == f"Light '{NO_VIRTUAL}' not found"
+    assert body["message"] == {"key": "light_not_found", "params": {"id": NO_VIRTUAL}}
     assert _running(v2_client, IDS.bird) == ""  # nothing ran before the refusal
 
 
@@ -239,7 +243,7 @@ async def test_calibration_and_highlight(v2_client: Client) -> None:
     bird = core_of(v2_client).virtuals.get_or_raise(VirtualId(IDS.bird))
     resp = await v2_client.put(f"{BIRD}/highlight", json=HIGHLIGHT)
     body = await expect_problem(resp, 409, "conflict")
-    assert "not in calibration mode" in body["detail"]
+    assert body["message"]["key"] == "light_not_calibrating"
     resp = await v2_client.put(
         f"{V}/{NO_VIRTUAL}/highlight", json={**HIGHLIGHT, "device_id": NO_DEVICE}
     )
@@ -257,11 +261,12 @@ async def test_calibration_and_highlight(v2_client: Client) -> None:
         f"{BIRD}/highlight", json={**HIGHLIGHT, "device_id": NO_DEVICE}
     )
     body = await expect_problem(resp, 422, "validation")
-    assert body["detail"] == f"No device has the id '{NO_DEVICE}'"
+    assert body["errors"][0]["type"] == "device_id_unknown"
     assert body["errors"][0]["loc"] == ["body", "device_id"]
     resp = await v2_client.put(f"{BIRD}/highlight", json={**HIGHLIGHT, "end": 99})
     body = await expect_problem(resp, 422, "validation")
-    assert body["detail"] == "end must be within the device's LEDs 0..49"
+    assert body["errors"][0]["type"] == "pixel_range_end_outside_device"
+    assert body["errors"][0]["params"] == {"last": 49}
     assert body["errors"][0]["loc"] == ["body", "end"]
     resp = await v2_client.put(f"{BIRD}/highlight", json={**HIGHLIGHT, "start": 60})
     body = await expect_problem(resp, 422, "validation")
@@ -346,7 +351,7 @@ async def test_set_effect_answers_an_unknown_id_before_an_unknown_type(
         f"{V}/set-effect", json={"type": "nope", "virtual_ids": [NO_VIRTUAL]}
     )
     body = await expect_problem(resp, 404, "not-found")
-    assert NO_VIRTUAL in body["detail"]
+    assert body["message"] == {"key": "light_not_found", "params": {"id": NO_VIRTUAL}}
 
 
 async def test_a_gap_has_no_pixels_to_highlight(v2_client: Client) -> None:

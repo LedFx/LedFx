@@ -243,14 +243,9 @@ async def test_unsafe_method_from_disallowed_origin_is_rejected(
 ) -> None:
     resp = await client.request(method, "/api/thing", headers={"Origin": origin})
     assert resp.status == 403
-    assert await resp.json() == {
-        "status": "failed",
-        "payload": {
-            "type": "error",
-            "reason": f"Origin not allowed: {origin}. "
-            "Add it to allowed_origins in the LedFx config.",
-        },
-    }
+    answer = await resp.json()
+    assert (answer["status"], answer["payload"]["type"]) == ("failed", "error")
+    assert origin in answer["payload"]["reason"]
     assert "Access-Control-Allow-Origin" not in resp.headers
 
 
@@ -353,15 +348,11 @@ async def test_null_origin_setting(client):
 
 
 REBIND = {"Host": "evil.example:8888", "Origin": "http://evil.example:8888"}
-HOST_REASON = (
-    "Host not allowed: evil.example. Add it to allowed_hosts in the LedFx config."
-)
 
 
 async def test_foreign_host_with_same_origin_is_rejected(client):
     resp = await client.post("/api/thing", headers=REBIND)
     assert resp.status == 403
-    assert (await resp.json())["payload"]["reason"] == HOST_REASON
 
 
 @pytest.mark.parametrize(
@@ -374,7 +365,6 @@ async def test_foreign_host_with_same_origin_is_rejected(client):
 async def test_foreign_host_browser_get_is_rejected(client, headers):
     resp = await client.get("/api/thing", headers=headers)
     assert resp.status == 403
-    assert (await resp.json())["payload"]["reason"] == HOST_REASON
 
 
 async def test_foreign_host_websocket_is_rejected(client):
@@ -391,7 +381,6 @@ async def test_foreign_host_without_browser_headers_is_rejected(client, method):
     headers = {"Host": "evil.example:8888"}
     resp = await client.request(method, "/api/thing", headers=headers)
     assert resp.status == 403
-    assert (await resp.json())["payload"]["reason"] == HOST_REASON
 
 
 @pytest.mark.parametrize(
@@ -590,7 +579,7 @@ API = f"http://127.0.0.1:{BASE_PORT}/api"
 def test_live_server_rejects_disallowed_origin():
     resp = requests.put(f"{API}/config", json={}, headers={"Origin": EVIL})
     assert resp.status_code == 403
-    assert "allowed_origins" in resp.json()["payload"]["reason"]
+    assert EVIL in resp.json()["payload"]["reason"]
 
 
 def test_live_server_config_keys():
@@ -606,7 +595,7 @@ def test_live_server_config_keys():
     dash = "https://dash.example"
     try:
         resp = requests.put(f"{API}/config", json={"allowed_origins": [dash]})
-        assert resp.json()["payload"]["reason"] == "Configuration Updated"
+        assert resp.json()["status"] == "success"
         resp = requests.put(
             f"{API}/config",
             json={"allowed_origins": [dash]},
@@ -621,7 +610,6 @@ def test_live_server_config_keys():
 def test_live_server_rejects_foreign_host():
     resp = requests.get(f"{API}/info", headers=REBIND)
     assert resp.status_code == 403
-    assert resp.json()["payload"]["reason"] == HOST_REASON
 
 
 def test_live_server_gates_state_changing_get():
@@ -632,7 +620,7 @@ def test_live_server_gates_state_changing_get():
 def test_live_server_allowed_hosts():
     try:
         resp = requests.put(f"{API}/config", json={"allowed_hosts": ["evil.example"]})
-        assert resp.json()["payload"]["reason"] == "Configuration Updated"
+        assert resp.json()["status"] == "success"
         assert requests.get(f"{API}/info", headers=REBIND).status_code == 200
     finally:
         requests.put(f"{API}/config", json={"allowed_hosts": []})

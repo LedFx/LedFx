@@ -15,17 +15,13 @@ def test_a_release_shows_its_version_and_nothing_else() -> None:
     assert version.dotted == "3.0.0.0"
 
 
-@pytest.mark.parametrize(
-    ("commit", "shown"),
-    [(COMMIT, "3.0.0 (test build c7009bcd3)"), (None, "3.0.0 (test build)")],
-)
-def test_any_other_build_says_that_it_is_a_test_build(
-    commit: str | None, shown: str
-) -> None:
+@pytest.mark.parametrize("commit", [COMMIT, None])
+def test_any_other_build_shows_that_it_is_no_release(commit: str | None) -> None:
     version = windows_version("3.0.0", commit, release=False)
 
-    assert version.shown == shown
-    assert version.label == " (test build)"
+    assert version.shown.startswith("3.0.0 ")
+    assert ("c7009bcd3" in version.shown) is (commit is not None)
+    assert version.label
 
 
 @pytest.mark.parametrize(
@@ -43,12 +39,13 @@ def test_a_pre_release_shows_that_it_is_one() -> None:
 
 
 def test_the_setup_gets_the_same_version_as_the_program() -> None:
-    lines = nsis_defines(windows_version("3.0.0", COMMIT, release=False)).splitlines()
+    version = windows_version("3.0.0", COMMIT, release=False)
+    lines = nsis_defines(version).splitlines()
 
     assert '!define PRODUCT_VERSION "3.0.0"' in lines
     assert '!define VERSION_NUMBER "3.0.0.0"' in lines
-    assert '!define VERSION_SHOWN "3.0.0 (test build c7009bcd3)"' in lines
-    assert '!define VERSION_LABEL " (test build)"' in lines
+    assert f'!define VERSION_SHOWN "{version.shown}"' in lines
+    assert f'!define VERSION_LABEL "{version.label}"' in lines
 
 
 @pytest.mark.parametrize(

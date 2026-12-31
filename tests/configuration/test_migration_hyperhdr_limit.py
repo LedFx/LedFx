@@ -53,16 +53,14 @@ def test_a_stored_light_with_too_many_leds_loads_with_dnrgb(
     check_udp_realtime_config(UDPRealtimeDevice.Config.model_validate(device.config))
     assert config.migration_report is not None
     report = json.loads((tmp_path / config.migration_report.file).read_text())
-    assert report["removed"] == [
-        {
-            "path": "devices.wall.config.udp_packet_type",
-            "reason": "HyperHDR takes 500 LEDs at most, and it has 600. Its format "
-            "is DNRGB now, which LedFx sent already",
-            "code": "too_many_leds_for_hyperhdr",
-            "missing": None,
-            "thing": {"kind": "device", "id": "wall"},
-        }
-    ]
+    (removed,) = report["removed"]
+    del removed["reason"]  # for people
+    assert removed == {
+        "path": "devices.wall.config.udp_packet_type",
+        "code": "too_many_leds_for_hyperhdr",
+        "missing": None,
+        "thing": {"kind": "device", "id": "wall"},
+    }
 
 
 @pytest.mark.parametrize("leds", [501, 1000])

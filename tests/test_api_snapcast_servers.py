@@ -15,7 +15,9 @@ from ledfx.effects.audio import (
     SNAPCAST_SERVERS,
     network_audio_source,
 )
+from ledfx.errors import Invalid
 from tests.test_utilities.fake_ledfx import fake_ledfx
+from tests.test_utilities.sentences import refused_with
 
 
 class MockLedFx:
@@ -113,31 +115,40 @@ class TestListAndAdd:
         }
 
     @pytest.mark.parametrize(
-        "payload, reason",
+        ("settings", "key"),
         [
-            ({"host": "10.0.0.5"}, "'id'"),
-            ({"id": "x"}, "'host'"),
-            ({"id": "x", "host": ""}, "empty"),
-            ({"id": "x", "host": "tcp://10.0.0.5"}, "not a URL"),
-            ({"id": "x", "host": "bad host"}, "invalid characters"),
-            ({"id": "x", "host": "10.0.0.5\x00"}, "invalid characters"),
-            ({"id": "x", "host": "../etc/passwd"}, "invalid characters"),
-            ({"id": "x", "host": "10.0.0.5/x"}, "invalid characters"),
-            ({"id": "x", "host": "192.0.2.10:1704"}, "port"),
-            ({"id": "x", "host": "[fe80::1]:1704"}, "port"),
-            ({"id": "x", "host": 5}, "string"),
-            ({"id": "x", "host": "h", "port": 70000}, "out of range"),
-            ({"id": "x", "host": "h", "port": "1704"}, "integer"),
-            ({"id": "x", "host": "h", "client_name": " "}, "client_name"),
+            ({}, "snapcast_host_not_given"),
+            ({"host": ""}, "snapcast_host_missing"),
+            ({"host": "tcp://10.0.0.5"}, "snapcast_host_is_url"),
+            ({"host": "bad host"}, "snapcast_host_has_wrong_characters"),
+            ({"host": "10.0.0.5\x00"}, "snapcast_host_has_wrong_characters"),
+            ({"host": "../etc/passwd"}, "snapcast_host_has_wrong_characters"),
+            ({"host": "10.0.0.5/x"}, "snapcast_host_has_wrong_characters"),
+            ({"host": "192.0.2.10:1704"}, "snapcast_host_has_port"),
+            ({"host": "[fe80::1]:1704"}, "snapcast_host_has_port"),
+            ({"host": 5}, "snapcast_host_not_a_text"),
+            ({"host": "h", "port": 70000}, "snapcast_port_out_of_range"),
+            ({"host": "h", "port": "1704"}, "snapcast_port_not_a_number"),
+            ({"host": "h", "client_name": " "}, "snapcast_client_name_missing"),
         ],
     )
     async def test_add_rejects_invalid(
-        self, api: Api, payload: dict[str, object], reason: str
+        self, api: Api, settings: dict[str, object], key: str
     ) -> None:
         client, ledfx, save, _ = api
-        data = await send(client, "post", "/api/snapcast/servers", payload)
+        with refused_with(Invalid, key):
+            ledfx.snapcast_servers.add_unnamed("x", settings)
+        data = await send(
+            client, "post", "/api/snapcast/servers", {"id": "x", **settings}
+        )
         assert data["status"] == "failed"
-        assert reason in data["payload"]["reason"]
+        assert list(servers_of(ledfx)) == ["living-room"]
+        save.assert_not_called()
+
+    async def test_add_needs_an_id(self, api: Api) -> None:
+        client, ledfx, save, _ = api
+        data = await send(client, "post", "/api/snapcast/servers", {"host": "10.0.0.5"})
+        assert data["status"] == "failed"
         assert list(servers_of(ledfx)) == ["living-room"]
         save.assert_not_called()
 
@@ -164,7 +175,7 @@ class TestListAndAdd:
         assert servers_of(ledfx)["x"]["host"] == "fe80::1"
 
     async def test_add_duplicate(self, api: Api) -> None:
-        client, *_ = api
+        client, ledfx, *_ = api
         data = await send(
             client,
             "post",
@@ -172,11 +183,9 @@ class TestListAndAdd:
             {"id": "living-room", "host": "10.0.0.9"},
         )
         assert data["status"] == "failed"
-        assert data["payload"]["reason"] == (
-            "Snapcast server 'living-room' already exists. Use PUT to update."
-        )
+        assert servers_of(ledfx) == {"living-room": LIVING_ROOM}
 
-    async def test_add_says_when_flac_cannot_be_played(self, api: Api) -> None:
+    async def test_add_warns_when_flac_cannot_be_played(self, api: Api) -> None:
         """Before the stream fails: flac is snapserver's default."""
         client, *_ = api
         with patch("ledfx.api.snapcast_servers.FLAC_AVAILABLE", False):
@@ -185,7 +194,6 @@ class TestListAndAdd:
             )
         assert data["status"] == "success"
         assert data["payload"]["type"] == "warning"
-        assert "pcm codec" in data["payload"]["reason"]
 
     async def test_a_blank_id_is_default(self, api: Api) -> None:
         client, ledfx, *_ = api
@@ -198,6 +206,7 @@ class TestListAndAdd:
         client, *_ = api
         resp = await client.post("/api/snapcast/servers", data="{nope")
         data = await resp.json()
+        assert resp.status == 400
         assert data["status"] == "failed"
 
 
@@ -246,7 +255,6 @@ class TestUpdateAndDelete:
         client, *_ = api
         data = await send(client, "put", "/api/snapcast/servers/nope", {"port": 1})
         assert data["status"] == "failed"
-        assert "not found" in data["payload"]["reason"]
 
     async def test_delete(self, api: Api) -> None:
         client, ledfx, _, save = api
@@ -262,6 +270,7 @@ class TestUpdateAndDelete:
         client, *_ = api
         resp = await client.delete("/api/snapcast/servers/nope")
         data = await resp.json()
+        assert resp.status == 200
         assert data["status"] == "failed"
 
 

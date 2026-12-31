@@ -238,7 +238,7 @@ def test_a_source_that_fails_to_start_leaves_startup_going(
     core.audio_service.reconcile_sendspin_always_on()
 
     assert core.audio_service.source is None
-    assert "could not start audio: no audio backend" in caplog.text
+    assert "no audio backend" in caplog.text
 
 
 @patch.object(

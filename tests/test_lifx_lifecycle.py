@@ -23,8 +23,9 @@ from ledfx.devices.lifx import LedOrder, LifxDevice, LifxFrames
 from ledfx.devices.output_supervisor import FrameDropped
 from ledfx.events import DeviceGeometryChangedEvent
 from tests.test_utilities.device_context import device_context, device_context_parts
-from tests.test_utilities.device_output import reason_offline, settle, use_fast_retries
+from tests.test_utilities.device_output import settle, use_fast_retries
 from tests.test_utilities.fake_lifx import FakeMatrix, tile
+from tests.test_utilities.sentences import key_of
 
 SERIAL = "d073d5000004"
 
@@ -340,9 +341,8 @@ async def test_a_strip_without_extended_multizone_waits_for_a_config_change(
         # Long enough for the fast retries to run, had it been retried.
         await asyncio.sleep(0.5)
         assert "power True" not in BULBS.calls
-        assert reason_offline(device) == (
-            "This LIFX strip has no extended multizone mode, which LedFx needs."
-        )
+        assert device.trouble is not None
+        assert key_of(device.trouble.told) == "lifx_strip_not_supported"
         assert [record for record in caplog.records if record.exc_info] == []
         await device.async_shutdown()
 

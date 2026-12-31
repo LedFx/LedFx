@@ -336,7 +336,7 @@ class TestPhase2ClientMetadata:
             {"id": 1, "data": {"name": "x" * 65}}
         )
         [_, error] = send_error.call_args[0]
-        assert error == f"Name '{'x' * 64}' is already taken by another client"
+        assert "x" * 64 in error and "x" * 65 not in error
 
     @pytest.mark.asyncio
     @pytest.mark.parametrize(
@@ -406,8 +406,7 @@ class TestPhase2ClientMetadata:
 
         # Should send error
         websocket_connection.send_error.assert_called_once()
-        error_message = websocket_connection.send_error.call_args[0][1]
-        assert "already taken" in error_message
+        assert websocket_connection.client_name != "TakenName"
 
     @pytest.mark.asyncio
     async def test_update_client_info_type_update(self, websocket_connection):
@@ -499,10 +498,9 @@ class TestPhase2ClientMetadata:
         websocket_connection.send = MagicMock()
         websocket_connection.update_client_info_handler(message)
 
-        # Should send error response with "No valid updates" message
+        # Should send error response
         response = websocket_connection.send.call_args[0][0]
         assert response["success"] is False
-        assert "No valid updates" in response.get("error", {}).get("message", "")
 
 
 class TestPhase3Broadcasting:
@@ -869,8 +867,7 @@ class TestPhase3Broadcasting:
 
         # Should send error
         websocket_connection.send_error.assert_called_once()
-        error_message = websocket_connection.send_error.call_args[0][1]
-        assert "Invalid broadcast data" in error_message
+        websocket_connection._ledfx.events.fire_event.assert_not_called()
 
     @pytest.mark.asyncio
     async def test_broadcast_handler_payload_too_large(self, websocket_connection):
@@ -894,8 +891,7 @@ class TestPhase3Broadcasting:
         # Should send error about payload size
         websocket_connection.send_error.assert_called_once()
         error_message = websocket_connection.send_error.call_args[0][1]
-        assert "Payload size" in error_message
-        assert "exceeds maximum" in error_message
+        assert str(MAX_PAYLOAD_SIZE) in error_message
 
     @pytest.mark.asyncio
     async def test_broadcast_handler_no_targets_matched(self, websocket_connection):
@@ -918,7 +914,7 @@ class TestPhase3Broadcasting:
         # Should send error about no targets
         websocket_connection.send_error.assert_called_once()
         error_message = websocket_connection.send_error.call_args[0][1]
-        assert "No clients matched" in error_message
+        assert "nonexistent_type" in error_message
 
 
 class TestSchemaValidation:

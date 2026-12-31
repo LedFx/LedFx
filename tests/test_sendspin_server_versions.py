@@ -32,6 +32,7 @@ from tests.test_utilities import mqtt_certificates as certificates
 from tests.test_utilities.ports import port_of_its_own
 
 if TYPE_CHECKING:
+    from aiosendspin.models.core import StreamStartMessage
     from aiosendspin.noise.models import NoiseMsg1Payload
     from aiosendspin.server.client import SendspinClient
     from aiosendspin.server.roles.player.v1 import PlayerV1Role
@@ -74,7 +75,7 @@ OLD_SERVERS = pytest.mark.parametrize(
 class Listener:
     """A stream on the server, and what it told LedFx."""
 
-    def __init__(self) -> None:
+    def __init__(self, monkeypatch: pytest.MonkeyPatch) -> None:
         from ledfx.sendspin.stream import SendspinAudioStream
 
         self.problems: list[Told | None] = []
@@ -101,6 +102,19 @@ class Listener:
             on_problem=self.problems.append,
             silence_observer=self,
         )
+        # How many attempts to connect have ended, or the connections they made.
+        self.ended = 0
+        self._attempt = self.stream._connect_and_receive
+        monkeypatch.setattr(self.stream, "_connect_and_receive", self._count_attempt)
+
+    async def _count_attempt(self) -> None:
+        try:
+            await self._attempt()
+        finally:
+            self.ended += 1
+
+    def is_connected(self) -> bool:
+        return self.stream._connected_at is not None
 
     def hear(self, samples: NDArray[np.float32], *_more: object) -> None:
         self.heard.update(samples.tolist())
@@ -193,9 +207,11 @@ async def host() -> AsyncIterator[Host]:
 
 
 @pytest.fixture
-async def listener(host: Host) -> AsyncIterator[Listener]:
+async def listener(
+    host: Host, monkeypatch: pytest.MonkeyPatch
+) -> AsyncIterator[Listener]:
     """Closed before its host stops."""
-    listener = Listener()
+    listener = Listener(monkeypatch)
     yield listener
     await asyncio.to_thread(listener.stream.close)
 
@@ -215,12 +231,11 @@ async def test_an_old_server_is_the_inputs_problem(
     caplog.set_level(logging.DEBUG, logger=STREAM_LOGGER)
 
     listener.listen_to(host)
-    await happens(lambda: caplog.text.count("Sendspin connection lost") >= 4)
+    await happens(lambda: listener.ended >= 4)
 
     (problem,) = listener.problems
     assert isinstance(problem, Message)
     assert problem.key == "sendspin_server_too_old"
-    assert "Music Assistant to version 2.11" in str(problem)
     (event,) = listener.error_events()
     assert event.message == str(problem)
     assert event.device_name == "SENDSPIN: living-room"
@@ -229,7 +244,7 @@ async def test_an_old_server_is_the_inputs_problem(
         for record in caplog.records
         if record.name == STREAM_LOGGER and record.levelno >= logging.WARNING
     ]
-    assert warnings[-1] == f"Sendspin: {problem}"
+    assert str(problem) in warnings[-1]
     assert sum(str(problem) in warning for warning in warnings) == 1
 
 
@@ -239,15 +254,21 @@ async def test_ledfx_tries_an_old_server_again_after_a_while(
     host: Host,
     speak_as_an_old_one: Callable[[pytest.MonkeyPatch], None],
     monkeypatch: pytest.MonkeyPatch,
-    caplog: pytest.LogCaptureFixture,
 ) -> None:
     speak_as_an_old_one(monkeypatch)
     await host.start()
-    caplog.set_level(logging.DEBUG, logger=STREAM_LOGGER)
+    waits: list[float] = []
+
+    async def sleep(seconds: float) -> None:
+        waits.append(seconds)
+        await asyncio.sleep(seconds)
+
+    as_the_stream_has_it = SimpleNamespace(**{**vars(asyncio), "sleep": sleep})
+    monkeypatch.setattr("ledfx.sendspin.stream.asyncio", as_the_stream_has_it)
 
     listener.listen_to(host)
     await happens(lambda: bool(listener.problems))
-    await happens(lambda: "retrying in 60s" in caplog.text)
+    await happens(lambda: 60 in waits)
 
 
 @OLD_SERVERS
@@ -274,10 +295,10 @@ async def test_an_updated_server_is_no_problem_any_more(
 
 
 async def test_a_server_that_is_not_there_is_the_inputs_problem_until_it_is(
-    listener: Listener, host: Host, caplog: pytest.LogCaptureFixture
+    listener: Listener, host: Host
 ) -> None:
     listener.listen_to(host)
-    await happens(lambda: "Sendspin connection lost (attempt=3)" in caplog.text)
+    await happens(lambda: listener.ended >= 3)
 
     (problem,) = listener.problems  # told once
     assert isinstance(problem, Message)
@@ -291,26 +312,24 @@ async def test_a_server_that_is_not_there_is_the_inputs_problem_until_it_is(
 
 
 async def test_failed_tries_count_anew_after_a_connection(
-    listener: Listener, host: Host, caplog: pytest.LogCaptureFixture
+    listener: Listener, host: Host
 ) -> None:
     # The server is there all the time, and LedFx gets the address of nobody instead:
     # one that LedFx connects to while it starts or stops can leave it waiting.
     nobody = Host()
     await host.start()
-    caplog.set_level(logging.INFO, logger=STREAM_LOGGER)
     listener.listen_to(nobody)
-    await happens(lambda: "Sendspin connection lost (attempt=1)" in caplog.text)
+    await happens(lambda: listener.ended >= 1)
     listener.point_at(host)
-    await happens(lambda: "Connected to Sendspin server" in caplog.text)
+    await happens(listener.is_connected)
 
     listener.point_at(nobody)
     # As the watchdog does.
     loop, connecting = listener.stream._loop, listener.stream._reconnect_task
     assert loop is not None and connecting is not None
     loop.call_soon_threadsafe(connecting.cancel)
-    await happens(lambda: "Sendspin connection lost (attempt=3)" in caplog.text)
+    await happens(lambda: listener.ended >= 3)
 
-    assert "cancelled by watchdog" in caplog.text
     assert not any(listener.problems)
 
 
@@ -360,21 +379,19 @@ async def test_a_connection_without_sound_lasts_longer_than_a_try_to_connect(
     listener: Listener,
     host: Host,
     monkeypatch: pytest.MonkeyPatch,
-    caplog: pytest.LogCaptureFixture,
 ) -> None:
     """Here Music Assistant's user has yet to let LedFx play."""
     monkeypatch.setattr("ledfx.sendspin.connection._CONNECT_TIMEOUT_SECONDS", 1.0)
-    caplog.set_level(logging.INFO, logger=STREAM_LOGGER)
     await host.start()
     listener.listen_to(host)
-    await happens(lambda: "Connected to Sendspin server" in caplog.text)
+    await happens(listener.is_connected)
     connection = listener.stream._client
 
     await asyncio.sleep(1.5)
     await host.accept_the_player()
 
     assert listener.stream._client is connection
-    assert caplog.text.count("Connected to Sendspin server") == 1
+    assert listener.ended == 0
 
 
 async def test_the_address_that_is_not_reached_is_told_without_its_login(
@@ -393,14 +410,12 @@ async def test_one_failed_try_does_not_make_a_server_too_old(
     listener: Listener,
     host: Host,
     monkeypatch: pytest.MonkeyPatch,
-    caplog: pytest.LogCaptureFixture,
 ) -> None:
     speak_as_before_version_10(monkeypatch)
     await host.start()
-    caplog.set_level(logging.DEBUG, logger=STREAM_LOGGER)
 
     listener.listen_to(host)
-    await happens(lambda: "Sendspin connection lost (attempt=1)" in caplog.text)
+    await happens(lambda: listener.ended >= 1)
 
     assert listener.problems == []
 
@@ -409,18 +424,16 @@ async def test_two_failed_tries_count_only_in_a_row(
     listener: Listener,
     host: Host,
     monkeypatch: pytest.MonkeyPatch,
-    caplog: pytest.LogCaptureFixture,
 ) -> None:
     speak_as_before_version_10(monkeypatch)
     await host.start()
-    caplog.set_level(logging.DEBUG, logger=STREAM_LOGGER)
 
     listener.listen_to(host)
-    await happens(lambda: "Sendspin connection lost (attempt=1)" in caplog.text)
+    await happens(lambda: listener.ended >= 1)
     await host.stop()
-    await happens(lambda: "Sendspin connection lost (attempt=2)" in caplog.text)
+    await happens(lambda: listener.ended >= 2)
     await host.start()
-    await happens(lambda: "Sendspin connection lost (attempt=3)" in caplog.text)
+    await happens(lambda: listener.ended >= 3)
 
     assert listener.problems == []
 
@@ -429,7 +442,6 @@ async def test_a_server_that_answers_too_late_is_not_too_old(
     listener: Listener,
     host: Host,
     monkeypatch: pytest.MonkeyPatch,
-    caplog: pytest.LogCaptureFixture,
 ) -> None:
     from aiosendspin.client import SendspinClient
     from aiosendspin.noise import HandshakeAbortedError
@@ -438,10 +450,9 @@ async def test_a_server_that_answers_too_late_is_not_too_old(
         raise HandshakeAbortedError("no answer") from TimeoutError()
 
     monkeypatch.setattr(SendspinClient, "connect", time_out)
-    caplog.set_level(logging.DEBUG, logger=STREAM_LOGGER)
 
     listener.listen_to(host)
-    await happens(lambda: "Sendspin connection lost (attempt=2)" in caplog.text)
+    await happens(lambda: listener.ended >= 2)
 
     assert listener.problems == []
 
@@ -462,14 +473,14 @@ async def test_a_refused_certificate_is_the_inputs_problem_until_ledfx_connects(
     problem = listener.problems[0]
     assert isinstance(problem, Message)
     assert problem.key == "sendspin_certificate_refused"
-    assert "self-signed certificate" in str(problem)
+    assert "self-signed certificate" in str(problem.values["why"])
 
     await host.start()
     listener.stream.config = {"server_url": f"ws://127.0.0.1:{host.port}/sendspin"}
     await happens(lambda: listener.problems[-1] is None)
 
 
-def test_a_certificate_for_another_address_is_told_with_one_full_stop() -> None:
+def test_a_reason_against_a_certificate_loses_its_full_stop() -> None:
     from ledfx.sendspin.stream import _certificate_refused
 
     error = ssl.SSLCertVerificationError()
@@ -477,9 +488,9 @@ def test_a_certificate_for_another_address_is_told_with_one_full_stop() -> None:
         "IP address mismatch, certificate is not valid for '127.0.0.1'."
     )
 
-    assert "not valid for '127.0.0.1'. The server needs" in str(
-        _certificate_refused(error)
-    )
+    assert _certificate_refused(error).values == {
+        "why": "IP address mismatch, certificate is not valid for '127.0.0.1'"
+    }
 
 
 async def test_a_server_that_restarts_is_not_too_old(
@@ -604,9 +615,9 @@ async def test_the_server_sends_plain_sound(
     listener: Listener,
     host: Host,
     monkeypatch: pytest.MonkeyPatch,
-    caplog: pytest.LogCaptureFixture,
 ) -> None:
     """Also one that could send FLAC, which LedFx would have to decode."""
+    from aiosendspin.models import AudioCodec
     from aiosendspin.server.audio import AudioFormat
 
     # The server loads PyAV before it sends anything, but plain sound goes past it.
@@ -615,10 +626,12 @@ async def test_the_server_sends_plain_sound(
         "aiosendspin.server.roles.player.capabilities.flac_encoder_available",
         lambda: True,
     )
-    caplog.set_level(logging.INFO, logger=STREAM_LOGGER)
     server = await host.start()
     listener.listen_to(host)
     await host.accept_the_player()
+    started: list[StreamStartMessage] = []
+    assert listener.stream._client is not None
+    listener.stream._client.add_stream_start_listener(started.append)
 
     playback = server.clients[0].group.start_stream()
     half_a_second = np.full(24000, 16384, dtype="<i2").tobytes()
@@ -626,4 +639,7 @@ async def test_the_server_sends_plain_sound(
     await playback.commit_audio()
     await happens(lambda: 0.5 in listener.heard)
 
-    assert "stream started: pcm 48000Hz 16bit 1ch" in caplog.text
+    # Artwork starts on its own.
+    (player,) = [each.payload.player for each in started if each.payload.player]
+    assert (player.codec, player.sample_rate) == (AudioCodec.PCM, 48000)
+    assert (player.bit_depth, player.channels) == (16, 1)

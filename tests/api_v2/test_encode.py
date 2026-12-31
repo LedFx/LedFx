@@ -8,7 +8,7 @@ from unittest.mock import patch
 import pytest
 from aiohttp import web
 from aiohttp.test_utils import make_mocked_request
-from pydantic import BaseModel, ConfigDict, Field, TypeAdapter
+from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, ValidationError
 
 from ledfx.api.v2.core.binding import bind, link_locations
 from ledfx.api.v2.core.encode import encode, validate_responses_enabled
@@ -107,7 +107,7 @@ async def test_an_undeclared_binary_status_raises() -> None:
     async def teapot_png() -> web.Response:
         return web.Response(status=418)
 
-    with pytest.raises(AssertionError, match="answered 418"):
+    with pytest.raises(AssertionError):
         await bind(router.routes[0])(_request_for(router))
 
 
@@ -118,8 +118,9 @@ async def test_a_body_that_is_not_the_declared_type_raises() -> None:
     async def wrong_shape() -> Thing:
         return Thing.model_construct(id="a", size_px=-1)  # skipped validation
 
-    with pytest.raises(AssertionError, match="not its declared type"):
+    with pytest.raises(AssertionError) as raised:
         await bind(router.routes[0])(_request_for(router))
+    assert isinstance(raised.value.__cause__, ValidationError)
 
 
 async def test_a_none_route_that_returns_something_raises() -> None:
@@ -129,7 +130,7 @@ async def test_a_none_route_that_returns_something_raises() -> None:
     async def poke() -> None:
         return "surprise"  # pyrefly: ignore[bad-return]
 
-    with pytest.raises(AssertionError, match="-> None but returned"):
+    with pytest.raises(AssertionError):
         await bind(router.routes[0])(_request_for(router))
 
 
@@ -145,7 +146,7 @@ async def test_a_mismatch_is_a_500_problem_through_the_middleware(
     client = await serve_routes(router)
     response = await client.get("/thing")
     assert response.status == 500
-    assert (await response.json())["detail"] == "Internal error"
+    assert (await response.json())["message"]["key"] == "internal_error"
 
 
 async def test_without_validation_the_body_is_sent_as_is(
@@ -246,7 +247,7 @@ async def test_a_binary_route_must_return_a_stream_response(
     async def not_a_response() -> bytes:
         return b"\x89PNG"
 
-    with pytest.raises(TypeError, match="must return a web.StreamResponse"):
+    with pytest.raises(TypeError):
         await bind(router.routes[0])(_request_for(router))
 
 

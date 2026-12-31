@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+import logging
 import struct
 from itertools import pairwise
 from typing import Literal, cast
@@ -30,6 +31,7 @@ from tests.api_v2.live_client import (
     LiveServer,
     serve_live,
 )
+from tests.test_utilities.logged import logged
 from tests.test_utilities.waiting import until
 from tests.test_utilities.websocket_server import (
     fill_send_buffer,
@@ -240,7 +242,7 @@ async def test_an_error_of_ledfx_itself_closes_with_1011(
         server.connections[0].send_newest(1, cast(bytes, ["neither"]))
         await client.socket.receive(timeout=5)
         assert client.socket.close_code == WSCloseCode.INTERNAL_ERROR
-    assert "A websocket connection failed" in caplog.text
+    assert len(logged(caplog, "ledfx.api.v2.core.live_connection", logging.ERROR)) == 1
 
 
 async def test_an_error_while_reading_closes_with_1011_too(
@@ -264,7 +266,7 @@ async def test_a_client_that_went_is_no_error_of_ledfx(
         server.connections[0].send_newest(1, b"a frame")
         await client.socket.receive(timeout=5)
         assert client.socket.close_code == WSCloseCode.OK
-    assert "failed" not in caplog.text
+    assert logged(caplog, "ledfx.api.v2.core.live_connection", logging.ERROR) == []
 
 
 async def test_a_client_that_vanished_is_noticed(

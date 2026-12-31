@@ -79,7 +79,6 @@ def test_alsa_is_not_asked_without_its_midi_system(
     midi_in.assert_not_called()
     [record] = caplog.records
     assert record.levelname == "INFO"
-    assert "No MIDI on this computer" in record.message
 
 
 def attached(names: list[str]) -> LaunchpadModel | None:

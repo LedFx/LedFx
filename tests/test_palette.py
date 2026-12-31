@@ -16,6 +16,7 @@ from ledfx.configuration.models import Preset
 from ledfx.errors import Conflict, Invalid, NotFound
 from ledfx.events import ColorsUpdatedEvent, Resource, ResourceChangedEvent
 from ledfx.ids import IdKind, is_id
+from ledfx.messages import BadValue
 from ledfx.palette import Colors, Gradients, Palette, PaletteEntry
 from tests.test_utilities.fake_ledfx import fake_ledfx
 from tests.test_utilities.palette import (
@@ -25,6 +26,7 @@ from tests.test_utilities.palette import (
     saved_gradients,
     values_by_name,
 )
+from tests.test_utilities.sentences import refused_with
 from tests.test_utilities.virtuals_core import running_core
 
 DAWN = "linear-gradient(90deg, #ff0000 0%, #ffff00 100%)"
@@ -93,7 +95,7 @@ def test_a_new_entry_gets_an_id(ledfx: MagicMock, palette: Palette) -> None:
 @pytest.mark.parametrize("name", ["mine", " MINE ", "Red"])
 def test_a_new_entry_needs_a_free_name(ledfx: MagicMock, name: str) -> None:
     colors = with_colors(ledfx, {"mine": "#010203"})
-    with pytest.raises(Conflict, match="already exists"):
+    with refused_with(Conflict, "color_name_taken"):
         colors.create(name, "#ffffff")
 
 
@@ -133,9 +135,9 @@ def test_two_entries_an_old_config_gave_one_name_can_be_changed(
 
 def test_a_built_in_can_be_neither_changed_nor_deleted(palette: Palette) -> None:
     red = LEDFX_COLOR_IDS["red"]
-    with pytest.raises(Conflict, match="Cannot change built-in color: red"):
+    with refused_with(Conflict, "builtin_color_not_changeable"):
         palette.colors.update(red, value="#000000")
-    with pytest.raises(Conflict, match="Cannot delete built-in color: red"):
+    with refused_with(Conflict, "builtin_color_not_deletable"):
         palette.colors.delete(red)
 
 
@@ -186,7 +188,8 @@ def test_an_entry_that_is_used_stays(ledfx: MagicMock) -> None:
     }
     with pytest.raises(Conflict) as refused:
         colors.delete(MINE)
-    assert refused.value.detail == ('The color "mine" is used by "Evening", "Calm"')
+    message = refused.value.message
+    assert message and message.values == {"name": "mine", "users": '"Evening", "Calm"'}
     assert colors.get(MINE) is not None
 
 
@@ -223,7 +226,7 @@ def test_deleting_by_name(ledfx: MagicMock) -> None:
     colors.delete_by_name("mine")
     assert colors.own == {"keep": "#040506"}
     assert "mine" not in colors
-    with pytest.raises(NotFound, match="color 'mine' not found"):
+    with pytest.raises(NotFound):
         colors.delete_by_name("mine")
 
 
@@ -231,9 +234,9 @@ def test_a_built_ins_name_is_the_built_in(ledfx: MagicMock) -> None:
     # Only an old config can have the user's own entry under a built-in's name.
     colors = with_colors(ledfx, {"red": "#010101"})
     gradients = with_gradients(ledfx, {"Rainbow": DAWN})
-    with pytest.raises(Conflict, match="Cannot overwrite built-in"):
+    with refused_with(Conflict, "color_name_is_builtin"):
         colors.save_by_name("red", "#010101")
-    with pytest.raises(Conflict, match="Cannot delete built-in"):
+    with refused_with(Conflict, "builtin_gradient_not_deletable"):
         gradients.delete_by_name("Rainbow")
     assert not colors.is_users_own("red")
     assert colors.own == {"red": "#010101"}
@@ -269,5 +272,5 @@ def test_the_sampled_colors_are_those_of_the_gradient_that_is_applied() -> None:
 
 
 def test_a_gradient_that_is_neither_saved_nor_css_is_refused() -> None:
-    with pytest.raises(ValueError, match="Invalid gradient: ghost"):
+    with refused_with(BadValue, "gradient_not_valid"):
         build_gradient_config("ghost", LEDFX_GRADIENTS)

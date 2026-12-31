@@ -14,7 +14,12 @@ from unittest.mock import AsyncMock, MagicMock
 import pytest
 
 from ledfx.http_manager import HttpServer
-from tests.test_utilities.running_ledfx import START_TIMEOUT, RunningLedFx
+from tests.test_utilities.logged import logged
+from tests.test_utilities.running_ledfx import (
+    PORT_TAKEN,
+    START_TIMEOUT,
+    RunningLedFx,
+)
 
 
 async def test_the_loop_runs_on_while_the_reason_shows() -> None:
@@ -61,8 +66,8 @@ async def test_a_port_that_is_taken(
         port = other_program.getsockname()[1]
         told = await _told_when_it_cannot_listen(monkeypatch, "127.0.0.1", port)
 
-    assert f"Something is running on port {port}. Is LedFx already running?" in told
-    assert "Is LedFx already running?" in caplog.text
+    assert str(port) in told
+    assert logged(caplog, "ledfx.http_manager")[-1].getMessage() in told
     # No fault of LedFx: an error would send a crash report.
     assert {r.levelno for r in caplog.records} == {logging.WARNING}
 
@@ -89,9 +94,8 @@ async def test_a_port_that_the_system_refuses(
 
     told = await _told_when_it_cannot_listen(monkeypatch, "127.0.0.1", 80)
 
-    assert "This computer doesn't let LedFx use port 80." in told
-    assert "This computer doesn't let LedFx use port 80." in caplog.text
-    assert "running" not in told
+    assert "80" in told
+    assert logged(caplog, "ledfx.http_manager")[-1].getMessage() in told
 
 
 @pytest.mark.parametrize(
@@ -111,9 +115,8 @@ async def test_an_address_that_the_computer_does_not_have(
 
     told = await _told_when_it_cannot_listen(monkeypatch, "192.0.2.7", 8888)
 
-    assert "LedFx can't listen on 192.0.2.7." in told
-    assert "LedFx can't listen on 192.0.2.7." in caplog.text
-    assert "running" not in told
+    assert "192.0.2.7" in told and "8888" not in told
+    assert logged(caplog, "ledfx.http_manager")[-1].getMessage() in told
 
 
 async def test_any_other_reason_is_told_as_it_is(
@@ -124,9 +127,7 @@ async def test_any_other_reason_is_told_as_it_is(
 
     told = await _told_when_it_cannot_listen(monkeypatch, "127.0.0.1", 8888)
 
-    assert "LedFx can't listen on port 8888: [Errno" in told
-    assert "Too many open files" in told
-    assert "--host" not in told
+    assert "8888" in told and "Too many open files" in told
     assert "Too many open files" in caplog.text
 
 
@@ -139,7 +140,7 @@ def test_a_ledfx_without_its_port_leaves_config_json_alone(tmp_path: Path) -> No
         second = RunningLedFx(tmp_path / "second", first_ledfx.getsockname()[1])
         try:
             deadline = time.monotonic() + START_TIMEOUT
-            while "Failed to create HTTP server" not in second.log():
+            while PORT_TAKEN not in second.log():
                 assert second.process.poll() is None, second.log()
                 assert time.monotonic() < deadline, second.log()
                 time.sleep(0.05)

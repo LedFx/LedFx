@@ -5,13 +5,14 @@ from collections.abc import Iterator
 from unittest.mock import MagicMock
 
 import pytest
+from pydantic import ValidationError
 
 from ledfx.color import LEDFX_GRADIENT_IDS, LEDFX_GRADIENTS
 from ledfx.configuration.fields import RUNTIME_CONTEXT, VirtualId
 from ledfx.configuration.models import GlobalEffectUpdate, Scene
 from ledfx.configuration.plugin import PluginConfig
 from ledfx.effects.gradient import GradientEffect
-from ledfx.errors import Conflict, Invalid
+from ledfx.errors import Conflict, InUse, Invalid, field_error
 from ledfx.nowplaying.models import NowPlayingState
 from ledfx.nowplaying.service import NowPlayingService
 from ledfx.scenes import SceneManager
@@ -22,6 +23,7 @@ from tests.test_utilities.palette import (
     saved_colors,
     saved_gradients,
 )
+from tests.test_utilities.sentences import refused_with
 from tests.test_utilities.virtuals_core import cfg, running_core
 
 DAWN = "linear-gradient(90deg, #ff0000 0%, #ffff00 100%)"
@@ -82,8 +84,9 @@ def test_a_change_of_an_entry_reaches_the_lights_that_use_it(
 def test_a_change_reaches_the_effect_under_a_temporary_one(ledfx: MagicMock) -> None:
     ledfx.virtuals.set_effect(BIRD, "gradient", cfg({"gradient": DAWN_ID}))
     bird = ledfx.virtuals.set_effect(BIRD, "rainbow", cfg({}), fallback=60)
-    with pytest.raises(Conflict, match='virtual "dj bird"'):
+    with pytest.raises(InUse) as refused:
         ledfx.palette.gradients.delete(DAWN_ID)
+    assert refused.value.holder_id == BIRD
     ledfx.palette.gradients.update(DAWN_ID, value=DUSK)
     ledfx.virtuals.fire_fallback(BIRD)
     assert shown(bird).as_dict()["gradient"] == DUSK
@@ -109,8 +112,9 @@ def test_a_change_is_there_when_the_gradient_of_an_album_goes(
     )
     assert first_color(bird) == [0, 255, 0]
     assert stored(bird)["gradient"] == DAWN_ID
-    with pytest.raises(Conflict, match='virtual "dj bird"'):
+    with pytest.raises(InUse) as refused:
         ledfx.palette.gradients.delete(DAWN_ID)
+    assert refused.value.holder_id == BIRD
 
     ledfx.palette.gradients.update(DAWN_ID, value=DUSK)
     assert first_color(bird) == [0, 255, 0]
@@ -125,8 +129,9 @@ def test_an_entry_that_only_the_end_of_a_temporary_effect_shows_is_in_use(
     # A playlist's scene, say, starts effects that are not stored.
     ledfx.virtuals.set_effect(BIRD, "gradient", cfg({"gradient": DAWN_ID}), store=False)
     ledfx.virtuals.set_effect(BIRD, "rainbow", cfg({}), fallback=60)
-    with pytest.raises(Conflict, match='virtual "dj bird"'):
+    with pytest.raises(InUse) as refused:
         ledfx.palette.gradients.delete(DAWN_ID)
+    assert refused.value.holder_id == BIRD
 
 
 def test_the_name_of_a_built_in_gradient_is_stored_as_its_id(
@@ -147,18 +152,26 @@ def test_an_id_that_is_gone_draws_the_default_and_is_kept(ledfx: MagicMock) -> N
     assert stored(bird)["gradient"] == GONE
 
 
+def key_of_the_only(refused: ValidationError) -> str:
+    [problem] = refused.errors()
+    return field_error(problem).type
+
+
 def test_an_api_write_must_name_an_entry_that_exists(ledfx: MagicMock) -> None:
     model = ledfx.effects.get_class("gradient").config_model()
-    with pytest.raises(ValueError, match="No gradient has the id"):
+    with pytest.raises(ValidationError) as refused:
         model.model_validate({"gradient": GONE}, context=RUNTIME_CONTEXT)
+    assert key_of_the_only(refused.value) == "gradient_id_unknown"
     # An id of the other kind is no gradient.
-    with pytest.raises(ValueError, match="Invalid gradient"):
+    with pytest.raises(ValidationError) as refused:
         model.model_validate({"gradient": MINE}, context=RUNTIME_CONTEXT)
+    assert key_of_the_only(refused.value) == "gradient_not_valid"
 
 
 def test_a_client_that_knows_no_ids_cannot_send_one(ledfx: MagicMock) -> None:
-    with pytest.raises(ValueError, match="Invalid gradient"):
+    with pytest.raises(ValidationError) as refused:
         ledfx.effects.validate_plain_config("gradient", {"gradient": DAWN_ID})
+    assert key_of_the_only(refused.value) == "gradient_not_valid"
 
 
 def test_a_deleted_entry_leaves_its_value_in_the_history(ledfx: MagicMock) -> None:
@@ -182,9 +195,8 @@ def test_an_entry_a_light_or_a_scene_uses_stays(ledfx: MagicMock) -> None:
     )
     with pytest.raises(Conflict) as refused:
         ledfx.palette.gradients.delete(DAWN_ID)
-    assert refused.value.detail == (
-        'The gradient "Dawn" is used by "dj bird", "Evening"'
-    )
+    message = refused.value.message
+    assert message and message.values["users"] == '"dj bird", "Evening"'
     del ledfx.config.scenes[scene_id]
     ledfx.virtuals.clear_effect(BIRD)
     ledfx.palette.gradients.delete(DAWN_ID)
@@ -219,7 +231,7 @@ def test_a_saved_background_for_all_lights_stays_linked(ledfx: MagicMock) -> Non
     ledfx.virtuals.apply_global_config(GlobalEffectUpdate(background_color=MINE))
     assert stored(bird)["background_color"] == MINE
     assert shown(bird).as_dict()["background_color"] == "#010203"
-    with pytest.raises(Invalid, match="No color has the id"):
+    with refused_with(Invalid, "color_id_unknown"):
         ledfx.virtuals.apply_global_config(
             GlobalEffectUpdate(background_color=color_id(9))
         )

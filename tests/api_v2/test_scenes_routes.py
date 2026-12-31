@@ -130,13 +130,13 @@ async def _change(client: Client, scene_id: str, **changes: object) -> SceneJson
 async def _refused(
     client: Client, entry: dict[str, object], *loc: str | int, scene_id: str = PARTY
 ) -> str:
-    """The message of the 422 that a PATCH with this entry gets at loc."""
+    """The type of the 422 that a PATCH with this entry gets at loc."""
     before = _stored(client, scene_id).model_copy(deep=True)
     resp = await client.patch(f"{S}/{scene_id}", json={"virtuals": [entry]})
     problem = await expect_problem(resp, 422, "validation")
     assert problem["errors"][0]["loc"] == ["body", "virtuals", *loc]
     assert _stored(client, scene_id) == before
-    return problem["errors"][0]["msg"]
+    return problem["errors"][0]["type"]
 
 
 async def test_scenes_are_listed_as_they_are_read(v2_client: Client) -> None:
@@ -440,8 +440,8 @@ async def test_what_is_wrong_in_an_entry_has_its_place_in_it(
         problem = await expect_problem(resp, 422, "validation")
         [error] = problem["errors"]
         assert (error["loc"], error["type"]) == (["body", "virtuals", 0, *loc], type_)
-        if type_ == "model_type":
-            assert error["msg"] == "Input should be an object"
+        # The text of pydantic's own would name a class of LedFx.
+        assert "instance of" not in error["msg"]
 
 
 async def test_an_entry_can_have_settings_of_its_own(v2_client: Client) -> None:
@@ -472,8 +472,8 @@ async def test_a_changed_setting_next_to_a_preset_is_refused(
     entry = dict((await _entries(v2_client, EVERY))[IDS.bird])
     entry["effect"] = {"type": "rainbow", "config": {"speed": 0.75}}
 
-    msg = await _refused(v2_client, entry, 0, "effect", scene_id=EVERY)
-    assert "send preset null to use these settings" in msg
+    type_ = await _refused(v2_client, entry, 0, "effect", scene_id=EVERY)
+    assert type_ == "settings_not_of_preset"
 
     await _change(v2_client, EVERY, virtuals=[{**entry, "preset": None}])
     stored = _stored_entries(v2_client, EVERY)[IDS.bird]
@@ -694,7 +694,10 @@ async def test_create_takes_one_way_to_name_the_lights(v2_client: Client) -> Non
     problem = await expect_problem(
         await v2_client.post(S, json=unknown), 404, "not-found"
     )
-    assert NO_VIRTUAL in problem["detail"]
+    assert problem["message"] == {
+        "key": "light_not_found",
+        "params": {"id": NO_VIRTUAL},
+    }
     assert len(core_of(v2_client).config.scenes) == 2
 
 
@@ -767,11 +770,13 @@ async def test_activate_says_which_lights_it_could_not_set(v2_client: Client) ->
 
     resp = await v2_client.post(f"{S}/{EVERY}/activate")
     refusals = (await resp.json())["not_set"]
-    not_set = {e["virtual_id"]: e["reason"] for e in refusals}
-    keys = {e["virtual_id"]: e["message"]["key"] for e in refusals if e["message"]}
+    not_set = {e["virtual_id"]: e["message"] for e in refusals}
     assert not_set.keys() == {IDS.mirror, LOST}
-    assert "nosuchtype" in not_set[IDS.mirror]
-    assert keys[LOST] == "light_gone"
+    assert not_set[IDS.mirror] == {
+        "key": "effect_type_unknown",
+        "params": {"type": "nosuchtype"},
+    }
+    assert not_set[LOST]["key"] == "light_gone"
     running = await (await v2_client.get(f"{BIRD}/effect")).json()
     assert running["config"]["speed"] == 0.5
 
@@ -789,10 +794,14 @@ async def test_activate_names_the_setting_that_an_effect_refuses(
 
     [refused] = (await resp.json())["not_set"]
     assert refused["virtual_id"] == IDS.bird
-    assert refused["reason"].split("; ") == [
-        "Setting 'blur' is invalid: Input should be greater than or equal to 0",
-        "Setting 'speed' is invalid: could not convert string to float: 'fast'",
-    ]
+    # What is wrong is told by pydantic and Python.
+    for part in (
+        "blur",
+        "greater than or equal to 0",
+        "speed",
+        "could not convert string to float: 'fast'",
+    ):
+        assert part in refused["reason"]
 
 
 async def test_deactivate_clears_the_scenes_lights(v2_client: Client) -> None:

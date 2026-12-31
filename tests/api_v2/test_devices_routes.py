@@ -41,6 +41,7 @@ from tests.test_utilities.device_core import (
 )
 from tests.test_utilities.device_output import settle
 from tests.test_utilities.fake_nanoleaf import running_nanoleaf
+from tests.test_utilities.logged import logged
 from tests.test_utilities.virtuals_core import enter_safe_mode
 from tests.test_utilities.waiting import until
 
@@ -162,6 +163,7 @@ CONFIG: dict[str, object] = {
 
 
 class TroubleJson(TypedDict):
+    message: NotRequired[MessageJson]
     code: str | None
     reason: str
     since: str
@@ -310,7 +312,7 @@ async def test_an_offline_device_says_why_and_since_when(v2_client: Client) -> N
     device = await get(v2_client, SERIAL)
     trouble = device["trouble"]
     assert not device["online"] and trouble is not None
-    assert trouble["reason"].startswith("The serial port could not be opened")
+    assert trouble["message"] == {"key": "serial_port_not_opened", "params": {}}
     # Devices don't name the kind of trouble yet.
     assert trouble["code"] is None
     assert SECRET not in json.dumps(device)
@@ -376,10 +378,7 @@ async def test_a_device_without_its_bridge_says_so(v2_client: Client) -> None:
     core.config.devices.append(DeviceEntry.model_validate(lost))
     device = await get(v2_client, LOST)
     assert (device["available"], device["hub_id"]) == (False, "hub_gane000000")
-    assert (
-        device["reason"]
-        == "LedFx no longer has the bridge or server that this device is behind."
-    )
+    assert device["message"] == {"key": "device_hub_missing", "params": {}}
 
 
 async def test_a_device_with_settings_of_no_use_says_so(v2_client: Client) -> None:
@@ -816,8 +815,10 @@ async def test_a_device_is_not_added_without_the_number_of_leds_it_does_not_tell
     resp = await v2_client.post(D, json={"type": type_id, "config": config})
     problem = await expect_problem(resp, 422, "validation")
     [error] = problem["errors"]
-    assert error["loc"] == ["body", "config", "pixel_count"]
-    assert error["msg"] == "Field required: the device doesn't tell it"
+    assert (error["loc"], error["type"]) == (
+        ["body", "config", "pixel_count"],
+        "missing",
+    )
 
     config["pixel_count"] = 1
     resp = await v2_client.post(D, json={"type": type_id, "config": config})
@@ -900,8 +901,8 @@ async def test_what_another_has_is_a_conflict_that_names_it(
     config = {**config, "pixel_count": 5}
     resp = await v2_client.post(D, json={"type": type_id, "config": config})
     problem = await expect_problem(resp, 409, "conflict")
-    assert holder in problem["detail"]
     assert problem["message"]["key"] == key
+    assert problem["message"]["params"]["name"] == holder
     kind = "virtual" if holder_id == SHELF else "device"
     assert problem["in_use_by"] == {"kind": kind, "id": holder_id}
     assert core.config.model_dump() == before
@@ -912,7 +913,10 @@ async def test_a_device_that_does_not_answer_is_a_503(v2_client: Client) -> None
         D, json={"type": "wled", "config": {"ip_address": "silent.test"}}
     )
     problem = await expect_problem(resp, 503, "unavailable")
-    assert problem["detail"] == "No answer from silent.test."
+    assert problem["message"] == {
+        "key": "address_not_answering",
+        "params": {"address": "silent.test"},
+    }
 
 
 def _caused_by(cause: Exception, error: Exception) -> Exception:
@@ -924,7 +928,7 @@ def _caused_by(cause: Exception, error: Exception) -> Exception:
     ("raised", "key"),
     [
         (BadValue(Message("hue_too_old", "Update it."), v1_text="Old"), "hue_too_old"),
-        (ValueError("Invalid Hue channel ID"), ODD_REPLY),
+        (ValueError("Seven is odd"), ODD_REPLY),
         # A library's error can quote the URL, and with it a token.
         (
             ConnectionError(f"/api/{SECRET}"),
@@ -1026,7 +1030,10 @@ async def test_an_odd_reply_of_a_nanoleaf_is_a_503(
         config = {"name": "Wall", "ip_address": "127.0.0.1", "port": panel.port}
         resp = await v2_client.post(D, json={"type": "nanoleaf", "config": config})
     problem = await expect_problem(resp, 503, "unavailable")
-    assert problem["detail"] == "There is no Nanoleaf at 127.0.0.1."
+    assert problem["message"] == {
+        "key": "nanoleaf_not_at_address",
+        "params": {"address": "127.0.0.1"},
+    }
 
 
 async def test_a_nanoleaf_that_has_no_leds_is_a_503(v2_client: Client) -> None:
@@ -1081,7 +1088,8 @@ async def test_a_wled_that_answers_with_an_error_is_a_503(
         )
     problem = await expect_problem(resp, 503, "unavailable")
     assert problem["message"]["key"] == key
-    assert f"API Error - {status}" in caplog.text
+    [line] = logged(caplog, "ledfx.api.v2.core.problem")
+    assert str(status) in line.getMessage()
 
 
 # Changing
@@ -1169,7 +1177,7 @@ async def test_a_patch_to_what_another_has_is_a_conflict(
 ) -> None:
     resp = await v2_client.patch(f"{D}/{device_id}", json={"config": config})
     problem = await expect_problem(resp, 409, "conflict")
-    assert holder in problem["detail"]
+    assert problem["message"]["params"]["name"] == holder
     assert problem["in_use_by"] == {"kind": "device", "id": holder_id}
 
 
@@ -1366,7 +1374,10 @@ async def test_an_unknown_device_is_a_404(
 ) -> None:
     resp = await v2_client.request(method, f"{D}/{NO_DEVICE}{path}", json=body)
     problem = await expect_problem(resp, 404, "not-found")
-    assert problem["detail"] == f"Device '{NO_DEVICE}' not found"
+    assert problem["message"] == {
+        "key": "device_not_found",
+        "params": {"id": NO_DEVICE},
+    }
 
 
 @pytest.mark.parametrize(("method", "path", "body"), OPERATIONS)
@@ -1387,7 +1398,7 @@ async def test_a_device_that_did_not_load_can_not_be_used(
 ) -> None:
     resp = await v2_client.request(method, f"{D}/{GONE}{path}", json=body)
     problem = await expect_problem(resp, 409, "conflict")
-    assert problem["detail"] == "The device could not be loaded"
+    assert problem["message"]["key"] == "device_not_loaded"
 
 
 async def test_a_segment_can_not_go_on_a_device_that_did_not_load(
@@ -1399,7 +1410,7 @@ async def test_a_segment_can_not_go_on_a_device_that_did_not_load(
     )
     problem = await expect_problem(resp, 422, "validation")
     assert problem["errors"][0]["loc"] == ["body", "segments", 0, "device_id"]
-    assert problem["detail"] == "The device could not be loaded"
+    assert problem["message"]["key"] == "device_not_loaded"
 
 
 async def test_a_device_that_did_not_load_has_no_preview(v2_client: Client) -> None:
@@ -1407,7 +1418,7 @@ async def test_a_device_that_did_not_load_has_no_preview(v2_client: Client) -> N
     answer = await live.ask("subscribe_device_preview", 1, device_id=GONE)
     problem = as_dict(answer["problem"])
     assert problem["status"] == 409
-    assert problem["detail"] == "The device could not be loaded"
+    assert as_dict(problem["message"])["key"] == "device_not_loaded"
     await live.socket.close()
 
 

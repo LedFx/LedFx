@@ -11,6 +11,7 @@ from pathlib import Path
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
+from pydantic import ValidationError
 
 from ledfx.configuration.fields import VirtualId
 from ledfx.configuration.models import LedFxConfig, Segment, VirtualConfig
@@ -19,14 +20,16 @@ from ledfx.devices import Device, DeviceManager, MatrixShape, SubVirtual
 from ledfx.devices.dummy import DummyDevice
 from ledfx.devices.launchpad import LaunchpadDevice
 from ledfx.devices.wled import WLEDDevice
-from ledfx.errors import Conflict, Invalid
+from ledfx.errors import AddressInUse, Conflict, Invalid
 from ledfx.events import DeviceCreatedEvent, Event, Events
 from ledfx.ids import IdKind, id_from_number, ids_from
+from ledfx.messages import BadValue
 from ledfx.utils import WLED, WLEDNoAnswer
 from tests.test_utilities.device_core import real_devices
 from tests.test_utilities.fake_ledfx import fake_ledfx
 from tests.test_utilities.fake_midi import midi_ports
 from tests.test_utilities.listed_ids import ListedIdSource
+from tests.test_utilities.sentences import refused_with
 from tests.test_utilities.virtuals_core import (
     add_virtual,
     enter_safe_mode,
@@ -119,8 +122,9 @@ async def test_a_failure_while_its_virtuals_are_made_leaves_nothing(
             DummyDevice, "async_shutdown", AsyncMock(side_effect=has_shut_down.set)
         ) as shutdown,
     ):
-        with pytest.raises(ValueError, match="rows"):
+        with pytest.raises(ValidationError) as refused:
             await core.devices.add_new_device("dummy", dict(STRIP))
+        assert [error["loc"] for error in refused.value.errors()] == [("rows",)]
         await asyncio.wait_for(has_shut_down.wait(), timeout=5)
 
     assert_nothing_was_added(core)
@@ -198,9 +202,9 @@ async def test_a_device_being_added_holds_its_name(
     first gets the name."""
     adding = start_adding(core)
     await slow_read.started.wait()
-    with pytest.raises(Conflict, match="already exists"):
+    with refused_with(Conflict, "device_name_taken"):
         await core.devices.add_new_device("dummy", {"name": "strip", "pixel_count": 5})
-    with pytest.raises(Conflict, match="already exists"):
+    with refused_with(Conflict, "device_name_taken"):
         core.virtuals.add(VirtualConfig(name="STRIP"))
     assert core.devices.first_free_name("Strip") == "Strip (2)"
 
@@ -229,7 +233,7 @@ async def test_a_device_being_added_holds_its_address(core: MagicMock) -> None:
             core.devices.add_new_device("wled", {"ip_address": "strip.example"})
         )
         await lookup.wait()
-        with pytest.raises(ValueError, match="already exists"):
+        with refused_with(AddressInUse, "wled_added_already"):
             await core.devices.add_new_device("wled", {"ip_address": "192.0.2.7"})
         adding.cancel()
         with pytest.raises(asyncio.CancelledError):
@@ -263,7 +267,7 @@ async def test_a_device_being_added_holds_the_address_it_looked_up(
             core.devices.add_new_device("wled", {"ip_address": "strip.example"})
         )
         await looked_up.wait()
-        with pytest.raises(ValueError, match="already exists"):
+        with refused_with(AddressInUse, "wled_added_already"):
             await core.devices.add_new_device("wled", {"ip_address": "192.0.2.8"})
         adding.cancel()
         with pytest.raises(asyncio.CancelledError):
@@ -316,7 +320,7 @@ async def test_an_add_that_waits_when_ledfx_stops_adds_nothing(
         await core.devices.async_shutdown_devices()
         shutdown.assert_awaited_once()
         slow_read.released.set()
-        with pytest.raises(ValueError, match="stopping"):
+        with refused_with(BadValue, "ledfx_is_stopping"):
             await adding
     assert_nothing_was_added(core)
     assert not (tmp_path / "config.json").exists()
@@ -391,7 +395,7 @@ async def test_an_add_does_not_go_into_another_config(
     await slow_read.started.wait()
     assert await core.config_store.replace(LedFxConfig())
     slow_read.released.set()
-    with pytest.raises(ValueError, match="restarts with another config"):
+    with refused_with(BadValue, "ledfx_is_restarting"):
         await adding
     assert core.devices.ids() == []
     core.config = core.config_store.data
@@ -416,14 +420,14 @@ async def test_an_add_that_starts_while_the_config_is_replaced(
     await asyncio.sleep(0)
     core.config = store.data
     assert core.config is not old_config
-    with pytest.raises(ValueError, match="restarts with another config"):
+    with refused_with(BadValue, "ledfx_is_restarting"):
         await core.devices.add_new_device("dummy", dict(STRIP))
 
     result.set_result(written)
     assert await replacing is written
     core.config = store.data
     if written:
-        with pytest.raises(ValueError, match="restarts with another config"):
+        with refused_with(BadValue, "ledfx_is_restarting"):
             await core.devices.add_new_device("dummy", dict(STRIP))
         assert (core.config.devices, core.config.virtuals) == ([], [])
     else:
@@ -441,7 +445,7 @@ async def test_an_add_stays_out_when_a_second_import_fails(
     monkeypatch.setattr(store, "flush", AsyncMock(return_value=False))
     assert not await store.replace(LedFxConfig())
     core.config = store.data
-    with pytest.raises(ValueError, match="restarts with another config"):
+    with refused_with(BadValue, "ledfx_is_restarting"):
         await core.devices.add_new_device("dummy", dict(STRIP))
 
 

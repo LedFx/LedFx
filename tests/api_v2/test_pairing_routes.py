@@ -4,16 +4,17 @@ fakes in a fake network, and the Nanoleaf is a server on this computer."""
 import asyncio
 from collections.abc import AsyncIterator, Callable
 from dataclasses import dataclass, field
-from unittest.mock import MagicMock
+from unittest.mock import ANY, MagicMock
 
 import pytest
 
 from ledfx import hubs as hubs_module
 from ledfx import pairing as pairing_module
+from ledfx.configuration.hubs import HUB_NAMES
 from ledfx.configuration.models import HubLogin
 from ledfx.derived_changes import DerivedChanges
 from ledfx.devices.hue import HueDevice, HueZoneLease
-from ledfx.hue_bridge import ANOTHER_BRIDGE, BridgeIdentity, HubTrouble
+from ledfx.hue_bridge import BridgeIdentity, HubTrouble
 from ledfx.trouble import NO_ANSWER, TroubleCode
 from tests.api_v2.test_hubs_routes import Json, device, own_virtual
 from tests.api_v2.virtuals_client import Client, core_of, expect_problem
@@ -154,7 +155,7 @@ async def test_a_new_bridge_becomes_a_hub_once_its_button_is_pressed(
     waiting = await waits_for_the_button(v2_client, network, job)
     assert waiting["progress"] == {
         "waiting_for": "button",
-        "what_to_do": "Press the round button on top of the Hue bridge.",
+        "what_to_do": ANY,
         "message": {"key": "hue_button_needed", "params": {}},
     }
     assert len(core.config.hubs) == 2
@@ -175,7 +176,7 @@ async def test_a_new_bridge_becomes_a_hub_once_its_button_is_pressed(
 
 @pytest.mark.parametrize(
     ("said", "name"),
-    [("Attic", "Attic"), ("Tower", "Tower (2)"), ("", "Philips Hue bridge")],
+    [("Attic", "Attic"), ("Tower", "Tower (2)"), ("", HUB_NAMES["hue"])],
 )
 async def test_a_new_bridge_without_a_name_here_has_its_own(
     v2_client: Client, network: Buttons, said: str, name: str
@@ -310,10 +311,8 @@ async def test_a_bridge_that_was_reset_is_paired_again_with_its_devices(
     network.bridges[OLD].certificate = "b" * 64
     await core.hubs.check_all()
     shown = await (await v2_client.get(f"/api/v2/hubs/{HUB}")).json()
-    assert (shown["needs_pairing"], shown["trouble"]["reason"]) == (
-        True,
-        str(ANOTHER_BRIDGE),
-    )
+    assert shown["needs_pairing"]
+    assert shown["trouble"]["message"]["key"] == "hue_bridge_is_another"
     network.pressed.add(OLD)
     await ended(v2_client, await started(v2_client, AGAIN))
     after = await (await v2_client.get(f"/api/v2/hubs/{HUB}")).json()
@@ -375,7 +374,6 @@ async def test_why_a_pairing_failed_is_said_to_people(
     problem = (await ended(v2_client, job))["problem"]
     assert isinstance(problem, dict)
     assert problem["status"] == 503
-    assert problem["detail"] == f"No answer from {NEW}."
     assert problem["message"] == {
         "key": "address_not_answering",
         "params": {"address": NEW},
@@ -517,7 +515,7 @@ async def test_a_nanoleaf_becomes_a_device_and_keeps_it(
                 await asyncio.sleep(0.01)
         assert len(list(core.devices)) == 2
         waiting = await (await v2_client.get(f"/api/v2/jobs/{job['id']}")).json()
-        assert "Skylight" in waiting["progress"]["what_to_do"]
+        assert waiting["progress"]["message"]["key"] == "nanoleaf_button_needed"
 
         panel.pairing = True
         done = await ended(v2_client, job)
@@ -554,7 +552,7 @@ async def test_a_nanoleaf_is_not_added_to_a_config_that_was_replaced(
         panel.pairing = True
         problem = (await ended(v2_client, job))["problem"]
     assert isinstance(problem, dict)
-    assert "restarting" in problem["detail"]
+    assert problem["message"]["key"] == "ledfx_is_restarting"
     assert len(list(core.devices)) == 2
 
 
@@ -576,5 +574,7 @@ async def test_no_nanoleaf_is_there(
     problem = (await ended(v2_client, await started(v2_client, body=body)))["problem"]
     server.close()
     assert isinstance(problem, dict)
-    told = "There is no Nanoleaf at" if listens else "No answer from"
-    assert problem["detail"] == f"{told} 127.0.0.1."
+    assert problem["message"] == {
+        "key": "nanoleaf_not_at_address" if listens else "address_not_answering",
+        "params": {"address": "127.0.0.1"},
+    }

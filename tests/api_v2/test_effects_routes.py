@@ -101,9 +101,9 @@ async def test_a_built_in_effect_stays_as_it_is(v2_client: Client) -> None:
     changed = await expect_problem(
         await v2_client.put(where, json=body), 409, "conflict"
     )
-    assert changed["detail"] == "Cannot change built-in effect: Rainbow"
+    assert changed["message"]["key"] == "builtin_effect_not_changeable"
     deleted = await expect_problem(await v2_client.delete(where), 409, "conflict")
-    assert deleted["detail"] == "Cannot delete built-in effect: Rainbow"
+    assert deleted["message"]["key"] == "builtin_effect_not_deletable"
 
 
 async def test_what_uses_a_built_in_effect(v2_client: Client) -> None:
@@ -191,7 +191,7 @@ async def test_a_dial_with_a_name_that_ledfx_uses(v2_client: Client, path: str) 
     resp = await v2_client.post(path, json=body)
     [error] = (await expect_problem(resp, 422, "validation"))["errors"]
     assert error["loc"] == ["body", "definition", "dials", 0, "id"]
-    assert "choose another" in error["msg"]
+    assert error["type"] == "dial_id_reserved"
     assert await _own(v2_client) == []
 
 
@@ -228,7 +228,10 @@ async def test_a_definition_has_a_size_limit(v2_client: Client) -> None:
     long["nodes"] = [{"id": "a", "type": "waves", "name": "x" * 70_000}]
     resp = await v2_client.post(f"{PATH}/validate", json={"definition": long})
     problem = await expect_problem(resp, 422, "validation")
-    assert "64 KB" in problem["detail"]
+    assert problem["message"] == {
+        "key": "effect_definition_too_large",
+        "params": {"most_kb": 64},
+    }
 
 
 async def test_a_name_that_is_taken(v2_client: Client) -> None:
@@ -394,7 +397,10 @@ async def test_deleting_one_in_use_says_where(v2_client: Client) -> None:
     await v2_client.put(f"{BIRD}/effect", json={"type": effect_id})
     resp = await v2_client.delete(f"{PATH}/{effect_id}")
     problem = await expect_problem(resp, 409, "conflict")
-    assert problem["detail"] == 'The effect "Mine" is used by "dj bird"'
+    assert problem["message"] == {
+        "key": "effect_in_use",
+        "params": {"name": "Mine", "users": '"dj bird"'},
+    }
 
 
 async def test_a_dials_label_stays_as_it_was_typed(v2_client: Client) -> None:
@@ -538,7 +544,7 @@ async def test_an_effect_says_which_of_its_pictures_are_gone(
     assert changed["missing_pictures"] == ["gone.png"]
 
 
-async def test_a_picture_from_the_web_is_refused_with_what_to_do(
+async def test_a_picture_from_the_web_is_refused(
     v2_client: Client,
 ) -> None:
     """In a definition, and where a light sets its dial."""
@@ -548,7 +554,7 @@ async def test_a_picture_from_the_web_is_refused_with_what_to_do(
     assert resp.status == 422
     [error] = (await resp.json())["errors"]
     assert error["loc"] == ["body", "definition", "nodes", 0, "params", "image"]
-    assert "Upload it first" in error["msg"]
+    assert error["type"] == "picture_from_the_web"
 
     saved = await _save(v2_client, "Logo", _pictures("builtin://skull.gif"))
     schema = await (await v2_client.get(f"{SCHEMAS}/{saved['id']}")).json()
@@ -563,7 +569,7 @@ async def test_a_picture_from_the_web_is_refused_with_what_to_do(
     assert resp.status == 422
     [error] = (await resp.json())["errors"]
     assert error["loc"] == ["body", "config", "logo"]
-    assert "Upload it first" in error["msg"]
+    assert error["type"] == "picture_from_the_web"
 
 
 def _settings_named(name: str, schema: object) -> Iterator[Json]:
@@ -593,4 +599,4 @@ async def test_a_text_that_differs_from_light_to_light(v2_client: Client) -> Non
     assert resp.status == 422
     [error] = (await resp.json())["errors"]
     assert error["loc"] == ["body", "config", "text"]
-    assert "one line" in error["msg"]
+    assert error["type"] == "one_line"

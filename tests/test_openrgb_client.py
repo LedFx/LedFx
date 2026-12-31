@@ -25,6 +25,7 @@ from openrgb.utils import (
     ModeColors,
     ModeData,
     ModeFlags,
+    OpenRGBDisconnected,
     PacketType,
     RGBColor,
 )
@@ -36,6 +37,7 @@ from ledfx.devices.output_supervisor import OutputLost, OutputNotReady
 from ledfx.openrgb_discovery import devices_of_server, find_openrgb_devices
 from ledfx.openrgb_identity import Wanted
 from tests.test_utilities.fake_ledfx import fake_ledfx
+from tests.test_utilities.sentences import key_of
 
 # What the server does once it is asked for its first device.
 BreakOff = Callable[[socket.socket], None]
@@ -306,8 +308,9 @@ def test_a_changed_list_ends_the_output(server: Server) -> None:
         sock = output.client.comms.sock
         assert isinstance(sock, socket.socket)
         assert select.select([sock], [], [], 5)[0]
-        with pytest.raises(OutputLost, match="listed its devices anew"):
+        with pytest.raises(OutputLost) as lost:
             output.send(frame)
+        assert key_of(lost.value.told) == "openrgb_list_changed"
         assert sock.gettimeout() == WRITE_TIMEOUT_S
     finally:
         output.close()
@@ -442,8 +445,7 @@ def test_a_server_that_is_no_openrgb_server_is_left_at_once(answer: BreakOff) ->
     error = error_of(lambda: devices_of_server("127.0.0.1", port))
     took = time.monotonic() - started
     listener.close()
-    assert isinstance(error, OSError)
-    assert "no OpenRGB server" in str(error)
+    assert isinstance(error, OpenRGBDisconnected)
     assert took < 5
 
 
@@ -510,6 +512,7 @@ def test_a_device_that_cannot_be_read_is_retried(
     server_with_a_name_that_is_not_utf8: Server,
 ) -> None:
     server = server_with_a_name_that_is_not_utf8
-    with pytest.raises(OutputNotReady, match="device 1"):
+    with pytest.raises(OutputNotReady) as refused:
         connect_to_server("127.0.0.1", server.port, "pad", Wanted(1, None, "", 0))
+    assert key_of(refused.value.told) == "openrgb_device_not_readable"
     assert server.client_left.wait(10)

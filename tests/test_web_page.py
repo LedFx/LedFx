@@ -141,7 +141,7 @@ async def test_the_smoke_test_wants_the_page(client: Client) -> None:
 async def test_the_smoke_test_fails_without_a_built_page(
     unbuilt_client: Client,
 ) -> None:
-    with pytest.raises(RuntimeError, match=r"/ .*503"):
+    with pytest.raises(RuntimeError, match="503"):
         await check_web_page(str(unbuilt_client.make_url("")))
 
 
@@ -149,8 +149,9 @@ async def test_the_smoke_test_fails_without_the_licenses(
     client: Client, web_folder: Path
 ) -> None:
     (web_folder / "static" / "licenses.json").unlink()
-    with pytest.raises(RuntimeError, match=r"/static/licenses\.json .*404"):
+    with pytest.raises(RuntimeError, match="404") as refused:
         await check_web_page(str(client.make_url("")))
+    assert "/static/licenses.json" in str(refused.value)
 
 
 def test_ledfx_asks_for_its_page_in_the_smoke_test(

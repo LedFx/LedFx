@@ -14,6 +14,7 @@ import pytest
 
 from ledfx.virtuals import Virtual
 from tests.test_utilities.fake_ledfx import fake_ledfx
+from tests.test_utilities.logged import logged
 from tests.test_utilities.virtuals_core import (
     add_virtual,
     install_virtuals,
@@ -69,4 +70,4 @@ def test_deactivate_gives_up_on_a_stuck_frame(
 
     assert not caller.is_alive(), "deactivate is still waiting for the frame"
     assert not virtual.active
-    assert "its frame did not end" in caplog.text
+    assert len(logged(caplog, "ledfx.virtuals")) == 1

@@ -3,9 +3,11 @@
 import ast
 import importlib
 import inspect
+import os
 import sys
 import threading
 import time
+from collections.abc import Callable
 from importlib.machinery import PathFinder
 from pathlib import Path
 
@@ -163,9 +165,19 @@ def show_an_audio_effect(ledfx: RunningLedFx) -> None:
     assert shown.json()["status"] == "success", shown.text
 
 
-def wait_for_log(ledfx: RunningLedFx, text: str) -> None:
+def opened_input(ledfx: RunningLedFx) -> str | None:
+    url = f"http://127.0.0.1:{ledfx.port}/api/v2/audio/devices"
+    audio_inputs = requests.get(url, timeout=10).json()
+    names = {
+        each["id"]: f"{each['host_api']}: {each['name']}"
+        for each in audio_inputs["items"]
+    }
+    return names.get(audio_inputs["active_id"])
+
+
+def wait_until(ledfx: RunningLedFx, it_happened: Callable[[], bool]) -> None:
     deadline = time.monotonic() + 15
-    while text not in ledfx.log():
+    while not it_happened():
         assert time.monotonic() < deadline, ledfx.log()[-3000:]
         time.sleep(0.1)
 
@@ -177,7 +189,7 @@ def test_an_audio_effect_in_the_live_ledfx_hears_the_fake_input(
     ledfx = start_ledfx(tmp_path)
     try:
         show_an_audio_effect(ledfx)
-        wait_for_log(ledfx, f"Audio source opened: {DEFAULT_INPUT}")
+        wait_until(ledfx, lambda: opened_input(ledfx) == DEFAULT_INPUT)
     finally:
         ledfx.kill()
 
@@ -186,8 +198,9 @@ def test_an_audio_effect_in_the_live_ledfx_hears_the_fake_input(
 @pytest.mark.timeout(120)
 def test_the_live_ledfx_looks_for_pipewire_and_finds_none(tmp_path: Path) -> None:
     ledfx = start_ledfx(tmp_path, log_level="-vv")
+    socket = os.path.join(NO_PIPEWIRE, "pipewire-0")
     try:
-        wait_for_log(ledfx, f"There is no PipeWire at {NO_PIPEWIRE}")
+        wait_until(ledfx, lambda: socket in ledfx.log())
     finally:
         ledfx.kill()
 

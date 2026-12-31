@@ -211,8 +211,9 @@ def test_a_palette_color_in_it_is_in_use_and_redraws(
     assert _color(strip) == [0, 128, 128]
     colors.update(teal, value="#0000ff")
     assert _color(strip) == [0, 0, 255]
-    with pytest.raises(Conflict, match='effect "Mine"'):
+    with pytest.raises(InUse) as refused:
         colors.delete(teal)
+    assert refused.value.holder_id == effect_id
 
 
 @pytest.mark.parametrize(
@@ -319,10 +320,10 @@ def test_one_that_a_light_or_a_scene_uses_stays(
     effect_id = _save(core)
     core.virtuals.set_effect(STRIP, effect_id, cfg({}))
     _add_scene(core, "Party", type=effect_id, config={}, action="activate")
-    with pytest.raises(Conflict) as refused:
+    with pytest.raises(InUse) as refused:
         core.saved_effects.delete(effect_id)
-    assert refused.value.detail == ('The effect "Mine" is used by "dj bird", "Party"')
-    assert isinstance(refused.value, InUse)
+    assert refused.value.message is not None
+    assert refused.value.message.values["users"] == '"dj bird", "Party"'
     assert (refused.value.kind, refused.value.holder_id) == ("virtual", STRIP)
     assert core.effects.knows(effect_id)
 
@@ -331,8 +332,9 @@ def test_one_that_comes_back_after_a_temporary_effect_stays(core: MagicMock) -> 
     effect_id = _save(core)
     core.virtuals.set_effect(STRIP, effect_id, cfg({}), store=False)
     core.virtuals.set_effect(STRIP, "rainbow", cfg({}), fallback=60)
-    with pytest.raises(Conflict, match="dj bird"):
+    with pytest.raises(InUse) as refused:
         core.saved_effects.delete(effect_id)
+    assert refused.value.holder_id == STRIP
 
 
 def test_one_that_a_light_only_has_stored_stays(core: MagicMock) -> None:
@@ -340,8 +342,9 @@ def test_one_that_a_light_only_has_stored_stays(core: MagicMock) -> None:
     effect_id = _save(core)
     core.virtuals.set_effect(STRIP, effect_id, cfg({}))
     core.virtuals.set_effect(STRIP, "rainbow", cfg({}), store=False)
-    with pytest.raises(Conflict, match="dj bird"):
+    with pytest.raises(InUse) as refused:
         core.saved_effects.delete(effect_id)
+    assert refused.value.holder_id == STRIP
 
 
 def test_a_scene_that_leaves_the_light_alone_does_not_use_it(core: MagicMock) -> None:
@@ -518,7 +521,7 @@ def test_one_effect_that_cannot_be_made_does_not_stop_ledfx(
     [bad, good] = core.saved_effects.entries()
     assert [problem.kind for problem in bad.problems] == ["effect_not_usable"]
     assert "no such thing" in caplog.text
-    assert "Effect Wrong can't be used" in caplog.text
+    assert "Wrong" in caplog.text
     assert not core.effects.knows(bad.id)
     core.virtuals.set_effect(STRIP, good.id, cfg({}))
     assert _color(strip) == [255, 0, 0]

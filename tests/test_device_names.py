@@ -4,7 +4,8 @@ refused when another device, or a virtual other than its own, has the
 name (finding 18 of the ids plan: renames never checked names)."""
 
 import asyncio
-from collections.abc import AsyncIterator, Callable
+from collections.abc import AsyncIterator, Callable, Generator
+from contextlib import contextmanager
 from ipaddress import IPv4Address
 from unittest.mock import AsyncMock, MagicMock, patch
 
@@ -15,11 +16,13 @@ from ledfx.configuration.fields import DeviceId
 from ledfx.configuration.models import VirtualConfig, replace_model
 from ledfx.devices import Device, DeviceManager, SubVirtual
 from ledfx.devices.wled import WLEDDevice
-from ledfx.errors import Conflict, Invalid, SafeMode
+from ledfx.errors import Invalid, SafeMode
+from ledfx.names import NameInUse
 from ledfx.virtuals import Virtual
 from tests.test_utilities.device_context import context_of_core
 from tests.test_utilities.fake_ledfx import fake_ledfx
 from tests.test_utilities.fake_wled_http import http_answered_by
+from tests.test_utilities.sentences import refused_with
 from tests.test_utilities.virtuals_core import (
     enter_safe_mode,
     install_virtuals,
@@ -65,6 +68,14 @@ def stored_names(core: MagicMock) -> tuple[list[str], list[str]]:
     return devices, virtuals
 
 
+@contextmanager
+def name_refused(kind: str, holder_name: str) -> Generator[None]:
+    """The name is taken by the {kind} called holder_name."""
+    with pytest.raises(NameInUse) as refused:
+        yield
+    assert (refused.value.kind, refused.value.holder_name) == (kind, holder_name)
+
+
 @pytest.mark.parametrize("name", ["desk", " DESK", "shelf"])
 async def test_a_new_device_may_not_take_a_name_in_use(
     core: MagicMock, name: str
@@ -72,7 +83,7 @@ async def test_a_new_device_may_not_take_a_name_in_use(
     """A device's name is its own virtual's too, so a user virtual's name
     is as taken as another device's."""
     before = stored_names(core)
-    with pytest.raises(Conflict, match="already exists"):
+    with pytest.raises(NameInUse):
         await core.devices.add_new_device("dummy", {"name": name, "pixel_count": 5})
     assert [device.name for device in core.devices.values()] == ["Desk"]
     assert stored_names(core) == before
@@ -80,9 +91,9 @@ async def test_a_new_device_may_not_take_a_name_in_use(
 
 async def test_a_device_needs_a_name(core: MagicMock) -> None:
     before = stored_names(core)
-    with pytest.raises(Invalid, match="A device needs a name"):
+    with refused_with(Invalid, "device_name_missing"):
         await core.devices.add_new_device("dummy", {"name": " ", "pixel_count": 5})
-    with pytest.raises(Invalid, match="A device needs a name"):
+    with refused_with(Invalid, "device_name_missing"):
         core.devices.update_device_config(desk(core), {"name": ""})
     assert (desk(core).name, own_virtual_name(core)) == ("Desk", "Desk")
     assert stored_names(core) == before
@@ -103,7 +114,7 @@ async def test_a_rename_renames_the_own_virtual(core: MagicMock) -> None:
 async def test_a_rename_may_not_take_a_virtuals_name(
     core: MagicMock, name: str
 ) -> None:
-    with pytest.raises(Conflict, match='"Shelf" already exists'):
+    with name_refused("virtual", "Shelf"):
         core.devices.update_device_config(desk(core), {"name": name})
     assert desk(core).name == "Desk"
     assert own_virtual_name(core) == "Desk"
@@ -111,7 +122,7 @@ async def test_a_rename_may_not_take_a_virtuals_name(
 
 async def test_a_rename_may_not_take_another_devices_name(core: MagicMock) -> None:
     await core.devices.add_new_device("dummy", {"name": "Lamp", "pixel_count": 5})
-    with pytest.raises(Conflict, match='"Lamp" already exists'):
+    with name_refused("device", "Lamp"):
         core.devices.update_device_config(desk(core), {"name": "lamp"})
     assert desk(core).name == "Desk"
     assert own_virtual_name(core) == "Desk"
@@ -189,7 +200,7 @@ async def test_a_wled_named_by_the_user_is_refused_a_name_in_use(
         patch("ledfx.utils.WLED._http", http_answered_by(kitchen_reply)),
         patch("ledfx.devices.context.look_up", side_effect=resolve_as_given),
         patch.object(WLEDDevice, "async_initialize", AsyncMock()),
-        pytest.raises(Conflict, match='"Desk" already exists'),
+        name_refused("device", "Desk"),
     ):
         await core.devices.add_new_device(
             "wled", {"name": "desk", "ip_address": "192.0.2.7"}
@@ -299,7 +310,7 @@ async def test_a_new_virtual_may_not_take_a_devices_name(
     """A device's name is held by the device as well as by its own
     virtual: once that virtual is renamed, the name stays taken."""
     core.virtuals.rename(own_virtual(core).id, "Desk strip")
-    with pytest.raises(Conflict, match='A device called "Desk" already exists'):
+    with name_refused("device", "Desk"):
         core.virtuals.add(VirtualConfig(name=name))
 
 
@@ -318,7 +329,7 @@ async def test_a_device_may_not_take_a_name_its_own_virtual_shares(
     have the same name. It is the device that would newly take it."""
     virtual = own_virtual(core)
     virtual.replace_config(replace_model(virtual.config, name="Shelf"))
-    with pytest.raises(Conflict, match='A virtual called "Shelf" already exists'):
+    with name_refused("virtual", "Shelf"):
         core.devices.update_device_config(desk(core), {"name": "Shelf"})
     assert desk(core).name == "Desk"
 
@@ -327,7 +338,7 @@ async def test_a_device_without_its_own_virtual_may_not_take_a_virtuals_name(
     core: MagicMock,
 ) -> None:
     core.virtuals.destroy(own_virtual(core).id)
-    with pytest.raises(Conflict, match='A virtual called "Shelf" already exists'):
+    with name_refused("virtual", "Shelf"):
         core.devices.update_device_config(desk(core), {"name": "Shelf"})
     assert desk(core).name == "Desk"
 
@@ -335,7 +346,7 @@ async def test_a_device_without_its_own_virtual_may_not_take_a_virtuals_name(
 async def test_a_virtual_rename_may_not_take_a_devices_name(core: MagicMock) -> None:
     core.virtuals.rename(own_virtual(core).id, "Desk strip")
     shelf = virtual_called(core, "Shelf")
-    with pytest.raises(Conflict, match='A device called "Desk" already exists'):
+    with name_refused("device", "Desk"):
         core.virtuals.rename(shelf.id, "DESK")
     assert shelf.name == "Shelf"
 

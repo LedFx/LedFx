@@ -253,7 +253,8 @@ async def test_a_broker_without_tls_ends_the_connection(
     await _until(lambda: integration.trouble is not None)
     trouble = integration.trouble
     assert trouble is not None
-    assert trouble.reason == "The MQTT broker at 127.0.0.1 did not accept TLS."
+    assert key_of(trouble.told) == "mqtt_tls_not_accepted"
+    assert "127.0.0.1" in trouble.reason
     assert trouble.code == TroubleCode.SETTINGS
     await integration.deactivate_and_wait()
     server.close()
@@ -275,7 +276,7 @@ async def test_a_server_that_never_answers_holds_nothing_up(
     await integration.activate()
     await _until(lambda: integration.trouble is not None)
     assert integration.trouble is not None
-    assert integration.trouble.reason == "No answer from 127.0.0.1."
+    assert key_of(integration.trouble.told) == "address_not_answering"
     await asyncio.wait_for(integration.deactivate_and_wait(), 2)
     server.close()
 
@@ -290,10 +291,7 @@ async def test_a_certificate_from_an_authority_this_computer_does_not_trust(
     await _until(lambda: integration.trouble is not None)
     trouble = integration.trouble
     assert trouble is not None
-    assert trouble.reason == (
-        "The MQTT broker at 127.0.0.1 presented a certificate that is not "
-        "trusted by this computer."
-    )
+    assert key_of(trouble.told) == "certificate_not_trusted_by_computer"
     assert trouble.code == TroubleCode.SETTINGS
     await integration.deactivate_and_wait()
     broker.stop()
@@ -312,10 +310,7 @@ async def test_a_broker_that_sends_its_authority_along(
     await integration.activate()
     await _until(lambda: integration.trouble is not None)
     assert integration.trouble is not None
-    assert integration.trouble.reason == (
-        "The MQTT broker at 127.0.0.1 presented a certificate that is not "
-        "trusted by this computer."
-    )
+    assert key_of(integration.trouble.told) == "certificate_not_trusted_by_computer"
     await integration.deactivate_and_wait()
     broker.stop()
 
@@ -334,9 +329,7 @@ async def test_a_certificate_for_another_address_is_not_accepted(
     await _until(lambda: integration.trouble is not None)
     trouble = integration.trouble
     assert trouble is not None
-    assert trouble.reason == (
-        "The MQTT broker at 127.0.0.1 presented a certificate for another address."
-    )
+    assert key_of(trouble.told) == "certificate_for_another_address"
     assert trouble.code == TroubleCode.SETTINGS
     await integration.deactivate_and_wait()
     broker.stop()

@@ -27,6 +27,7 @@ from tests.test_utilities.device_core import real_devices
 from tests.test_utilities.fake_ledfx import fake_ledfx
 from tests.test_utilities.fake_lifx import a_matrix_on_the_network, tile
 from tests.test_utilities.fake_wled import fake_wled
+from tests.test_utilities.logged import logged
 from tests.test_utilities.virtuals_core import (
     add_virtual,
     cfg,
@@ -313,16 +314,8 @@ async def test_a_shrink_logs_a_running_virtuals_clamp_once(
     with caplog.at_level(logging.WARNING, logger="ledfx.virtuals"):
         lamp(ledfx).update_config({"pixel_count": 30})
         await let_listeners_run()
-    clamp_warnings = [
-        record.getMessage()
-        for record in caplog.records
-        if record.getMessage().startswith("Invalid segment pixels")
-    ]
-    expected_warning = (
-        "Invalid segment pixels in Virtual 'half': segment('lamp' (25, 49)) "
-        "valid pixels between (0, 29)"
-    )
-    assert clamp_warnings == [expected_warning]
+    invalid, _fixed = logged(caplog, "ledfx.virtuals")
+    assert "half" in invalid.getMessage()
     assert segments_of(ledfx, "half") == [["lamp", 25, 29, False]]
 
 

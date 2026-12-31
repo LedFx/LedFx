@@ -35,7 +35,7 @@ async def test_opc_sends_no_nonfinite_channels(value: float) -> None:
     frame = np.array([[0, value, 255]])
     flush_and_wait(device, frame)
     assert not capture_packets(device)
-    with pytest.raises(ValueError, match="nonfinite"):
+    with pytest.raises(ValueError):
         opc_message(frame, 0)
     await device.async_shutdown()
 

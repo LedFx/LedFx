@@ -16,11 +16,10 @@ from ledfx import artnet_discovery
 from ledfx.artnet_discovery import ARTNET_PORT, ARTPOLL, QUESTION
 from ledfx.configuration.models import DeviceEntry
 from ledfx.devices.utils.shared_udp_socket import SharedUdpSocket
-from ledfx.errors import Unavailable
 from ledfx.found import FoundDevice, FoundList
 from ledfx.integrations.dmx_input import DMXInput, _ArtNetPort, build_artpollreply
 from ledfx.udp_reading import read_packet
-from ledfx.udp_search import OnAnswer, Question
+from ledfx.udp_search import AnswersGoElsewhere, OnAnswer, Question
 from tests.test_utilities.device_core import core_with_devices, find_stand_ins_here
 from tests.test_utilities.fake_udp_network import FakeUdpNetwork
 
@@ -209,7 +208,8 @@ async def test_a_node_without_a_name_gets_one(
     network.answers[:] = [(nameless, "127.0.0.5")]
     assert [node.name for node in await searched(core)] == ["OLA on the truss"]
     network.answers[:] = [(changed(SHORT_NAME, bytes(82)), "127.0.0.5")]
-    assert [node.name for node in await searched(core)] == ["Art-Net node"]
+    [node] = await searched(core)
+    assert node.name.strip()
 
 
 def has_node(core: MagicMock) -> DeviceEntry:
@@ -237,7 +237,7 @@ async def test_another_program_may_have_the_port(
     core: MagicMock, network: FakeUdpNetwork
 ) -> None:
     network.taken_ports.add(ARTNET_PORT)
-    with pytest.raises(Unavailable, match="another program uses the port"):
+    with pytest.raises(AnswersGoElsewhere):
         await searched(core)
 
 

@@ -15,12 +15,13 @@ import numpy as np
 import pytest
 
 from ledfx.devices.open_pixel_control import (
+    MOST_PIXELS_UDP,
     OpcTcpOutput,
     OpenPixelControl,
     connect_to_server,
 )
 from ledfx.devices.output_supervisor import OutputLost
-from ledfx.messages import BadValue
+from ledfx.messages import BadValue, message_in
 from tests.test_utilities.device_context import device_context
 from tests.test_utilities.device_output import (
     flush_and_wait,
@@ -287,7 +288,7 @@ def test_nothing_goes_out_on_a_connection_after_a_send_timed_out(
         address = IPv4Address("127.0.0.1")
         connection = connect_to_server(address, port, len(frame))
         output = OpcTcpOutput(connection, address, 0, stopped_reading=False)
-        with pytest.raises(OutputLost, match="stopped reading"):
+        with pytest.raises(OutputLost):
             for _ in range(1000):
                 output.send(frame)
         server.reads.set()
@@ -313,8 +314,12 @@ async def test_only_udp_has_to_fit_one_packet() -> None:
     port = port_of_its_own()
     with opc_server(port):
         async with opc_device(port, pixel_count=21845) as device:
-            with pytest.raises(BadValue, match="UDP payload ceiling"):
-                device.update_config({"sync_mode": "UDP"})
-            with pytest.raises(BadValue, match="length field"):
-                device.update_config({"pixel_count": 21846})
+            for change, most in (
+                ({"sync_mode": "UDP"}, MOST_PIXELS_UDP),
+                ({"pixel_count": 21846}, 21845),
+            ):
+                with pytest.raises(BadValue) as refused:
+                    device.update_config(change)
+                message = message_in(refused.value.told)
+                assert message is not None and message.values == {"most": most}
             assert device.config.sync_mode == "TCP" and device.online

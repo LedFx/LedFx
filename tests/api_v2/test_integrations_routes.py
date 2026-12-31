@@ -286,10 +286,9 @@ async def test_an_address_is_a_host_alone(v2_client: Client, refused: str) -> No
         await v2_client.patch(f"{URL}/int_br0ker0000", json={"config": address}),
     ):
         problem = await expect_problem(resp, 422, "validation")
-        assert [error["loc"] for error in problem["errors"]] == [
-            ["body", "config", "ip_address"]
-        ]
-        assert "the port has a setting of its own" in problem["errors"][0]["msg"]
+        [error] = problem["errors"]
+        assert error["loc"] == ["body", "config", "ip_address"]
+        assert error["type"] == "not_a_host"
         assert SECRET not in await resp.text()
     assert "ip_address" not in stored(v2_client, "int_br0ker0000").config
 
@@ -454,14 +453,14 @@ async def test_one_that_tries_again_is_connecting_and_one_that_gave_up_has_faile
     await patch(v2_client, "int_desk000000", {"active": True})
     desk = core_of(v2_client).integrations.get("int_desk000000")
 
-    desk._failed(TroubleCode.NO_ANSWER, "No answer from 192.0.2.1")
+    desk._failed(TroubleCode.NO_ANSWER, "It sleeps")
     assert await status_of(v2_client, "int_desk000000") == "connecting"
     desk._show_connected(True)
     assert await status_of(v2_client, "int_desk000000") == "connected"
     desk._show_connected(False)
     assert await status_of(v2_client, "int_desk000000") == "connecting"
 
-    desk._give_up(TroubleCode.UNKNOWN_HOST, "192.0.2.1 is not the name of a host")
+    desk._give_up(TroubleCode.UNKNOWN_HOST, "It is nowhere")
     assert await status_of(v2_client, "int_desk000000") == "failed"
     off = await patch(v2_client, "int_desk000000", {"active": False})
     assert (off["status"], off["trouble"]) == ("off", None)
@@ -504,11 +503,11 @@ async def test_it_says_why_it_is_not_connected_and_since_when(
     assert (await get(v2_client, "int_desk000000"))["trouble"] is None
 
     desk = core_of(v2_client).integrations.get("int_desk000000")
-    desk._failed(TroubleCode.NO_ANSWER, "No answer from 192.0.2.1")
+    desk._failed(TroubleCode.NO_ANSWER, "It sleeps")
     trouble = (await get(v2_client, "int_desk000000"))["trouble"]
     assert trouble is not None
     assert trouble["code"] == "no_answer"
-    assert trouble["reason"] == "No answer from 192.0.2.1"
+    assert trouble["reason"] == "It sleeps"
     assert datetime.fromisoformat(trouble["since"]) == desk.trouble.since
 
     off = await patch(v2_client, "int_desk000000", {"active": False})
@@ -685,7 +684,10 @@ async def test_an_unknown_integration_is_a_404(
 ) -> None:
     resp = await v2_client.request(method, f"{URL}/int_n0svch0000", json=body)
     problem = await expect_problem(resp, 404, "not-found")
-    assert problem["detail"] == "Integration 'int_n0svch0000' not found"
+    assert problem["message"] == {
+        "key": "integration_not_found",
+        "params": {"id": "int_n0svch0000"},
+    }
 
 
 @pytest.mark.parametrize("body", [{"active": True}, {"config": {"name": "New"}}])
@@ -694,7 +696,7 @@ async def test_one_that_did_not_load_can_not_be_changed(
 ) -> None:
     resp = await v2_client.patch(f"{URL}/int_01d0000000", json=body)
     problem = await expect_problem(resp, 409, "conflict")
-    assert problem["detail"] == "The integration could not be loaded"
+    assert problem["message"]["key"] == "integration_not_loaded"
 
 
 @pytest.mark.parametrize(

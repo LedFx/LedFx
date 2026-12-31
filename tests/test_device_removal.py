@@ -27,7 +27,8 @@ from ledfx.scenes import SceneManager
 from ledfx.venues import VenueManager
 from ledfx.virtuals import Virtual
 from tests.test_utilities.fake_ledfx import fake_ledfx
-from tests.test_utilities.v1_requests import call_v1, v1_reason
+from tests.test_utilities.sentences import refused_with
+from tests.test_utilities.v1_requests import call_v1
 from tests.test_utilities.virtuals_core import (
     FakeDevice,
     add_virtual,
@@ -224,9 +225,6 @@ async def test_v1_route_refuses_in_safe_mode(ledfx: MagicMock) -> None:
     enter_safe_mode(ledfx)
     status, body = await call_v1(DeviceEndpoint(ledfx), "DELETE", {}, device_id="strip")
     assert (status, body["status"]) == (200, "failed")
-    assert v1_reason(body) == (
-        "Config changes are disabled in safe mode: config.json is not valid JSON"
-    )
     assert ledfx.devices.get("strip") is not None
     assert device_ids(ledfx) == ["strip", "matrix"]
     for virtual_id in GONE_WITH_STRIP:
@@ -292,7 +290,7 @@ def test_the_manager_refuses_in_safe_mode(ledfx: MagicMock) -> None:
 
 
 def test_an_unknown_device_is_not_found(ledfx: MagicMock) -> None:
-    with pytest.raises(NotFound, match="Device 'nope' not found"):
+    with refused_with(NotFound, "device_not_found"):
         ledfx.virtuals.remove_device(DeviceId("nope"))
     ledfx.config_store.request_save.assert_not_called()
 
@@ -337,8 +335,8 @@ def test_a_virtual_that_refuses_its_kept_segments_stops_the_removal(
     assert refused.value.message is not None
     assert refused.value.message.key == "device_needed_by_light"
     assert refused.value.message.values == {"light": span.name}
-    assert "refused its remaining segments: too few pixels" in str(refused.value)
-    assert "refused its remaining segments: too few pixels" in caplog.text
+    assert "too few pixels" in str(refused.value)
+    assert "too few pixels" in caplog.text
 
     matrix = ledfx.virtuals.get_or_raise(MATRIX)
     assert matrix.segments == both_devices

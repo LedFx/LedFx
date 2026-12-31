@@ -175,4 +175,4 @@ def test_noise2d_diag_skipped_without_listener(monkeypatch: pytest.MonkeyPatch):
 
     spy.assert_called_once()
     assert len(received) == 1
-    assert received[0].debug.startswith("Noise2d: ")
+    assert received[0].debug

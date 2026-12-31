@@ -51,7 +51,9 @@ def test_one_step_that_fails_leaves_out_no_other(
     monkeypatch.setattr(generated_files, "STEPS", steps)
     assert generated_files.main() == 1
     assert (tmp_path / "written").exists()
-    assert "SystemExit(3)" in capsys.readouterr().out.split("These failed:")[1]
+    raised, missing = capsys.readouterr().out.splitlines()[-2:]
+    assert "SystemExit(3)" in raised
+    assert "ledfx-has-no-such-program" in missing
 
     monkeypatch.setattr(generated_files, "STEPS", steps[2:])
     assert generated_files.main() == 0

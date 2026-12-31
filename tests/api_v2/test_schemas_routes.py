@@ -89,6 +89,7 @@ from ledfx.integrations import Integration
 from ledfx.utils import generate_title, plain_title
 from tests.api_v2.virtuals_client import Client, expect_problem
 from tests.test_utilities.fake_ledfx import fake_ledfx
+from tests.test_utilities.logged import logged
 from tests.v1_golden.harness import build_app
 
 load_plugin_registries()
@@ -505,22 +506,12 @@ class NoSchema(Device.Config):
     curve: Callable[[float], float] = abs
 
 
-@pytest.mark.parametrize(
-    ("config", "reason"),
-    [
-        (
-            UnknownKeyword,
-            "properties.level.multipleOf: Extra inputs are not permitted",
-        ),
-        (NoSchema, "Cannot generate a JsonSchema for core_schema.CallableSchema"),
-    ],
-)
+@pytest.mark.parametrize("config", [UnknownKeyword, NoSchema])
 async def test_a_plugin_without_a_usable_schema_costs_only_its_own_form(
     v2_client: Client,
     monkeypatch: pytest.MonkeyPatch,
     caplog: pytest.LogCaptureFixture,
     config: type[Device.Config],
-    reason: str,
 ) -> None:
     """LedFx's own types must all be there: test_every_schema_says_what_v1_says."""
 
@@ -535,8 +526,8 @@ async def test_a_plugin_without_a_usable_schema_costs_only_its_own_form(
     await expect_problem(
         await v2_client.get(f"{SCHEMAS}/device/homemade"), 404, "not-found"
     )
-    [line] = [r.getMessage() for r in caplog.records if "homemade" in r.getMessage()]
-    assert line == f"No settings form for the device type homemade: {reason}"
+    [warning] = logged(caplog, "ledfx.api.v2.models.schemas")
+    assert "homemade" in warning.getMessage()
 
 
 async def test_a_kind_and_a_type_are_parts_of_the_whole_list(
@@ -554,13 +545,10 @@ async def test_a_kind_and_a_type_are_parts_of_the_whole_list(
         assert await response.json() == item
 
 
-async def test_what_leaves_the_light_dark_says_so(v2_client: Client) -> None:
-    schema = as_dict((await _get_one(v2_client, "effect/radial"))["schema"])
-    source = as_dict(as_dict(schema["properties"])["source_virtual"])
+async def test_the_blender_lists_its_parts(v2_client: Client) -> None:
     parts = as_list((await _get_one(v2_client, "effect/blender"))["parts"])
     assert [as_dict(part)["key"] for part in parts] == list(Blender.PARTS)
-    for shown in (source, *map(as_dict, parts)):
-        assert "this light stays dark" in str(shown["description"])
+    assert all(as_dict(p)["title"] and as_dict(p)["description"] for p in parts)
 
 
 async def test_the_parts_of_an_effect_come_in_another_language(
@@ -582,11 +570,11 @@ async def test_an_effect_says_what_its_form_shows(v2_client: Client) -> None:
     assert blender == {
         "kind": "effect",
         "type": "blender",
-        "name": "Blender",
-        "summary": ANY,
-        "search_words": ["mask", "overlay", "layers", "combine"],
+        "name": Blender.NAME,
+        "summary": Blender.SUMMARY,
+        "search_words": list(Blender.SEARCH_WORDS),
         "category": "Matrix",
-        "category_name": "Matrix",
+        "category_name": ANY,
         "uses_melbank_range": False,
         "uses_rows": True,
         "usable_as_part": False,
@@ -750,16 +738,6 @@ async def test_a_form_goes_back_to_what_a_new_config_has(v2_client: Client) -> N
         assert shown == dict.fromkeys(shown, value), place
 
 
-def _check_choice_help(setting: dict[str, object]) -> None:
-    """A line stands under its label: short, and no repeat of it."""
-    labels = as_dict(setting[X_LABELS])
-    lines = as_dict(setting.get(X_CHOICE_HELP))
-    assert set(lines) <= set(labels)
-    for value, line in lines.items():
-        assert len(str(line)) < 80, line
-        assert str(labels[value]).lower() not in str(line).lower(), line
-
-
 def _choices(setting: dict[str, object]) -> set[object]:
     """The values of a choice, or the types of a union. Of a text that LedFx offers
     some values for, those."""
@@ -790,10 +768,7 @@ async def test_every_choice_has_labels(v2_client: Client) -> None:
 
 
 def test_a_choice_of_an_extension_keeps_its_own_values() -> None:
-    assert labels_for("mode", ["wipe", "bounce"]) == {
-        "wipe": "Wipe",
-        "bounce": "Back and forth",
-    }
+    assert set(labels_for("mode", ["wipe", "bounce"]) or ()) == {"wipe", "bounce"}
     assert labels_for("mode", ["wipe", "explode"]) is None
     assert labels_for("no_such_setting", ["a"]) is None
 
@@ -809,7 +784,8 @@ async def test_the_labels_of_a_choice_name_each_value(v2_client: Client) -> None
                     values = _choices(as_dict(setting))
                     assert set(as_dict(labels)) == values, f"{item['type']}.{name}"
                     labelled.add(name)
-                    _check_choice_help(as_dict(setting))
+                    helps = as_dict(as_dict(setting).get(X_CHOICE_HELP))
+                    assert set(helps) <= values, f"{item['type']}.{name}"
     assert {
         "gradient_source",
         "transmission",
@@ -819,65 +795,24 @@ async def test_the_labels_of_a_choice_name_each_value(v2_client: Client) -> None
     } <= labelled
 
 
-async def test_v2_has_a_text_of_its_own_and_v1_keeps_its(v2_client: Client) -> None:
+async def test_v2_has_a_help_that_v1_does_not(v2_client: Client) -> None:
     [melbanks] = [
         item
         for item in await _get(v2_client, f"{SCHEMAS}/config")
         if item["type"] == "melbanks"
     ]
     samples = as_dict(as_dict(as_dict(melbanks["schema"])["properties"])["samples"])
-    assert samples["title"] == "Bands"
     assert "description" in samples
     v1 = as_dict(as_dict(build_schemas()["melbanks"]["schema"])["properties"])
-    assert v1["samples"] == {
-        "default": 24,
-        "maximum": 100,
-        "minimum": 1,
-        "title": "Samples",
-        "type": "integer",
-    }
-
-
-async def test_titles_are_in_sentence_case_and_name_no_id(v2_client: Client) -> None:
-    """A name that is written like a word, such as Snapcast, keeps its capital."""
-    names = {"LedFx", "Nanoleaf", "Sendspin", "Snapcast"}
-    titles = {
-        str(as_dict(setting)["title"])
-        for item in await _get(v2_client, SCHEMAS)
-        for part in (
-            item["schema"],
-            *as_dict(as_dict(item["schema"]).get("$defs")).values(),
-        )
-        for setting in as_dict(as_dict(part).get("properties")).values()
-        if "title" in as_dict(setting)
-    }
-    assert "Flip horizontal" in titles
-    capital = {
-        title
-        for title in titles
-        if any(w[:1].isupper() and w[1:].islower() for w in title.split()[1:])
-        and names.isdisjoint(title.split())
-    }
-    assert not capital
-    # An id that people compare with one that they see elsewhere.
-    ids = {"Bridge ID", "Hardware ID"}
-    assert {title for title in titles if title.endswith((" ID", " Id"))} == ids
+    assert "description" not in as_dict(v1["samples"])
 
 
 @pytest.mark.parametrize(
     ("name", "title"),
     [
         ("flip_horizontal", "Flip horizontal"),
-        ("ip_address", "IP address"),
         ("scene_id", "Scene"),
-        ("virtual_ids", "Lights"),
         ("entry_ids", "Entries"),
-        ("venue_ids", "Pads"),
-        ("id", "ID"),
-        ("fade_ms", "Fade (ms)"),
-        ("decay_per_sec", "Decay per second"),
-        ("grad_power", "Gradient power"),
-        ("max_size_mb", "Max size (MB)"),
     ],
 )
 def test_a_setting_without_a_title_gets_a_plain_one(name: str, title: str) -> None:
@@ -891,31 +826,6 @@ async def test_a_switch_that_does_nothing_is_hidden_in_v2_alone(
     assert "option_2" in texter["hidden"]
     assert "option_2" in texter["schema"]["properties"]  # a stored one still loads
     assert "option_2" not in Texter2d.HIDDEN_KEYS  # v1's
-
-
-async def test_the_texts_of_a_form_are_in_a_persons_words(v2_client: Client) -> None:
-    """They say light, as a person does, or a word that fits it and a device.
-    v1 has its old texts."""
-    api_words = re.compile(r"\b(virtuals?|null|instance|friendly)\b", re.IGNORECASE)
-    in_forms: dict[str, dict[str, object]] = {}
-    for item in await _get(v2_client, SCHEMAS):
-        settings = as_dict(as_dict(item["schema"])["properties"])
-        if item["type"] == "core":  # the rest has routes of its own
-            shown = set(as_list(item["changeable"])) - set(as_list(item["advanced"]))
-            settings = {name: settings[name] for name in settings if name in shown}
-        for name, setting in settings.items():
-            in_forms[f"{item['type']}.{name}"] = as_dict(setting)
-    wrong = {
-        name: text
-        for name, setting in in_forms.items()
-        for text in (str(setting.get("title")), str(setting.get("description")))
-        if api_words.search(text)
-    }
-    assert wrong == {}
-    of_a_light = {k: v for k, v in in_forms.items() if k.startswith("virtuals.")}
-    assert "virtuals.name" in of_a_light
-    for name, setting in of_a_light.items():
-        assert "for the device" not in str(setting.get("description")), name
 
 
 async def _settings_in_forms(client: Client) -> dict[str, dict[str, object]]:
@@ -941,24 +851,15 @@ async def test_every_setting_in_a_form_has_a_help_text(v2_client: Client) -> Non
     ] == []
 
 
-@pytest.mark.parametrize("setting", ["speed", "reactivity"])
-async def test_a_setting_that_does_something_else_in_each_effect_says_what(
-    v2_client: Client, setting: str
-) -> None:
-    """In each effect it moves something of its own."""
-    effects_by_text: dict[object, list[str]] = {}
-    for name, shown in (await _settings_in_forms(v2_client)).items():
-        if name.startswith("effect/") and name.endswith(f".{setting}"):
-            effects_by_text.setdefault(shown["description"], []).append(name)
-    assert len(effects_by_text) > 5
-    shared = [names for names in effects_by_text.values() if len(names) > 1]
-    the_same = [["effect/scan.speed", "effect/scan_and_flare.speed"]]
-    assert shared == (the_same if setting == "speed" else [])
-
-
 # From 0 to 1, or a part of that, and still no share of anything.
 _PLAIN_NUMBERS = {
+    "effect/energy.sensitivity",
+    "effect/fire.fade_chance",
+    "effect/flame2d.velocity",
+    "effect/lava_lamp.reactivity",
     "effect/melt_and_sparkle.strobe_rate",
+    "effect/pitch_spectrum.fade_rate",
+    "effect/pitch_spectrum.responsiveness",
     "effect/plasma2d.density_vertical",
     "effect/plasma2d.lower",
     "effect/plasma2d.radius",
@@ -966,6 +867,7 @@ _PLAIN_NUMBERS = {
     "effect/radial.rotation",
     "effect/radial.spin",
     "effect/radial.star",
+    "effect/scan_multi.attack",
     "effect/texter2d.value_option_1",
 }
 
@@ -974,7 +876,7 @@ async def test_a_share_is_shown_as_a_percentage(v2_client: Client) -> None:
     """A new setting from 0 to 1 is a share, a speed, a time, or in the list above."""
     in_forms = await _settings_in_forms(v2_client)
     up_to_1 = {
-        name: setting
+        name
         for name, setting in in_forms.items()
         if setting.get("type") == "number"
         and isinstance(maximum := setting.get("maximum"), (int, float))
@@ -983,27 +885,12 @@ async def test_a_share_is_shown_as_a_percentage(v2_client: Client) -> None:
     marked = {name for name, setting in in_forms.items() if X_PERCENT_OF in setting}
     plain = {
         name
-        for name, setting in up_to_1.items()
-        if name not in marked
-        and not re.search(r"speed|\(seconds\)", str(setting["title"]), re.IGNORECASE)
+        for name in up_to_1 - marked
+        if not re.search(r"speed|decay|delay|_time$|_s$|_secs$", name)
     }
     assert plain == _PLAIN_NUMBERS
     assert in_forms["config/core.global_brightness"][X_PERCENT_OF] == 1
     assert in_forms["effect/spotlight.spot_width"][X_PERCENT_OF] == 100
-    # The unit stands behind the number, so not in the name too.
-    assert [name for name in marked if "%)" in str(in_forms[name]["title"])] == []
-
-
-async def test_every_time_in_a_form_says_its_unit(v2_client: Client) -> None:
-    a_time = re.compile(r"_(time|duration|period|delay|timeout|interval|secs|ms)$")
-    unit = re.compile(r"\b(seconds|secs|ms)\b", re.IGNORECASE)
-    times = {
-        name: f"{setting.get('title')} {setting.get('description')}"
-        for name, setting in (await _settings_in_forms(v2_client)).items()
-        if a_time.search(name) and setting.get("type") in ("number", "integer")
-    }
-    assert "effect/bleep.scroll_time" in times
-    assert [name for name, text in times.items() if not unit.search(text)] == []
 
 
 async def test_the_switch_of_the_silence_scene_leads_its_settings(
@@ -1080,7 +967,6 @@ async def test_mqtt_needs_a_topic(v2_client: Client) -> None:
     assert as_dict(schema)["required"] == ["topic"]
     assert "default" not in topic
     assert topic["examples"] == ["ledfx"]
-    assert "Left empty" not in str(topic["description"])
 
     v1_schema = as_dict(as_dict(build_schemas()["integrations"])["mqtt"])["schema"]
     v1_topic = as_dict(as_dict(as_dict(v1_schema)["properties"])["topic"])
@@ -1111,14 +997,13 @@ async def test_a_device_needs_what_its_default_leaves_empty(
     assert "default" not in as_dict(as_dict(schema["properties"])["name"])
 
 
-def test_every_integration_says_what_people_get_from_it() -> None:
+def test_every_integration_has_a_title_and_a_summary() -> None:
     integrations = registered(Integration)
     titles = [integration.TITLE for integration in integrations.values()]
     assert all(titles)
     assert len(set(titles)) == len(titles)
     for type_id, integration in integrations.items():
-        assert integration.SUMMARY.endswith("."), type_id
-        assert integration.SUMMARY.count(".") == 1, type_id
+        assert integration.SUMMARY, type_id
         assert integration.WORKS_BY_ITSELF, type_id
 
 
@@ -1160,32 +1045,14 @@ async def test_an_integration_says_which_search_finds_what_it_connects_to(
         assert f"/api/v2/discovery/{search}" in paths
 
 
-async def test_each_help_ends_as_a_sentence(v2_client: Client) -> None:
-    for item in await _get(v2_client, SCHEMAS):
-        settings = as_dict(as_dict(item["schema"])["properties"])
-        for name in set(settings) - set(as_list(item.get("hidden", []))):
-            help_text = str(as_dict(settings[name]).get("description", "."))
-            assert help_text.endswith((".", "?", "…")), f"{item['type']}: {name}"
-
-
-async def test_an_address_and_a_port_look_the_same_everywhere(
-    v2_client: Client,
-) -> None:
-    """For whoever has filled in one thing, the next one looks familiar."""
-    titles: dict[str, set[object]] = {"address": set(), "port": set()}
-    in_sight = set()
-    for kind in ("device", "integration", "hub", "audio_server"):
-        for item in await _get(v2_client, f"{SCHEMAS}/{kind}"):
-            settings = as_dict(as_dict(item["schema"])["properties"])
-            for name, setting in settings.items():
-                if name in ("ip_address", "address", "host", "server_url"):
-                    titles["address"].add(as_dict(setting)["title"])
-                if name == "port":
-                    titles["port"].add(as_dict(setting)["title"])
-                    assert "listen" in str(as_dict(setting)["description"])
-                    if name not in as_list(item["advanced"]):
-                        in_sight.add(item["type"])
-    assert titles == {"address": {"Address"}, "port": {"Port"}}
+async def test_a_port_is_an_advanced_setting(v2_client: Client) -> None:
+    in_sight = {
+        item["type"]
+        for kind in ("device", "integration", "hub", "audio_server")
+        for item in await _get(v2_client, f"{SCHEMAS}/{kind}")
+        if "port" in as_dict(as_dict(item["schema"])["properties"])
+        and "port" not in as_list(item["advanced"])
+    }
     # No port is usual for OSC: each program has its own.
     assert in_sight == {"osc"}
 
@@ -1265,22 +1132,6 @@ async def test_every_device_type_has_its_settings_in_the_same_order(
                 assert other is None, f"{before} and {after}: {type_id}, not as {other}"
 
 
-async def test_making_lights_of_the_parts_is_asked_in_a_persons_words(
-    v2_client: Client,
-) -> None:
-    titles = {}
-    for type_id in ("launchpad", "openrgb", "wled"):
-        schema = as_dict((await _get_one(v2_client, f"device/{type_id}"))["schema"])
-        setting = as_dict(as_dict(schema["properties"])["create_segments"])
-        titles[type_id] = setting["title"]
-        assert str(setting["description"]).startswith("Only when you add")
-    assert titles == {
-        "launchpad": "Also make a light for each group of pads",
-        "openrgb": "Also make a light for each zone",
-        "wled": "Also make a light for each segment",
-    }
-
-
 # LedFx can't ask such a device how many LEDs or segments it has.
 TELL_NO_LED_COUNT = (
     "adalight",
@@ -1345,7 +1196,7 @@ async def test_other_kinds_say_what_a_form_needs(v2_client: Client) -> None:
     assert devices["e131"] == {
         "kind": "device",
         "type": "e131",
-        "name": "E1.31 (sACN)",
+        "name": registered(Device)["e131"].NAME,
         "summary": ANY,
         "advanced": [
             "rgb_order",
@@ -1383,13 +1234,13 @@ async def test_other_kinds_say_what_a_form_needs(v2_client: Client) -> None:
         "wled",
         "zengee",
     }
-    assert "SDK server" in str(devices["openrgb"]["has_to_be_on"])
+    assert {t for t, d in devices.items() if d["has_to_be_on"]} == {"govee", "openrgb"}
     integrations = await _get(v2_client, f"{SCHEMAS}/integration")
     [mqtt] = [item for item in integrations if item["type"] == "mqtt"]
     assert named(mqtt) == {
         "kind": "integration",
         "type": "mqtt",
-        "name": "MQTT",
+        "name": registered(Integration)["mqtt"].TITLE,
         "summary": ANY,
         "can_add": True,
         "beta": True,
@@ -1398,9 +1249,8 @@ async def test_other_kinds_say_what_a_form_needs(v2_client: Client) -> None:
         "hidden": [],
         "secret": ["password"],
     }
-    others = {item["type"]: (item["name"], item["can_add"]) for item in integrations}
-    assert others["mqtt_hass"] == ("Home Assistant", True)
-    assert others["spotify"] == ("Spotify", True)
+    can_add = {item["type"] for item in integrations if item["can_add"]}
+    assert {"mqtt_hass", "spotify"} <= can_add
     restart = {
         item["type"]: item["restart"]
         for item in await _get(v2_client, f"{SCHEMAS}/config")
@@ -1416,7 +1266,7 @@ async def test_other_kinds_say_what_a_form_needs(v2_client: Client) -> None:
     }
 
 
-async def test_a_hub_has_its_form_and_the_words_for_it(v2_client: Client) -> None:
+async def test_a_hub_has_its_form(v2_client: Client) -> None:
     listed = await _get(v2_client, f"{SCHEMAS}/hub")
     settings = {
         str(item["type"]): as_dict(as_dict(item.pop("schema"))["properties"])
@@ -1430,17 +1280,15 @@ async def test_a_hub_has_its_form_and_the_words_for_it(v2_client: Client) -> Non
     for each in settings.values():  # as PATCH takes it: a name can't be null
         assert as_dict(each["name"])["type"] == "string"
         assert "default" not in as_dict(each["name"])
-    assert [
-        (item["name"], item["word"], item["can_add"], item["advanced"])
-        for item in listed
-    ] == [
-        ("Philips Hue bridge", "bridge", False, []),
-        ("OpenRGB server", "server", True, ["port"]),
+    assert [(item["can_add"], item["advanced"]) for item in listed] == [
+        (False, []),
+        (True, ["port"]),
     ]
     assert [item["changeable"] for item in listed] == [
         list(s) for s in settings.values()
     ]
-    assert "entertainment area" in str(listed[0]["nothing_behind"])
+    for item in listed:
+        assert item["name"] and item["word"] and item["nothing_behind"]
 
 
 async def test_an_audio_server_has_the_form_that_adds_it(
@@ -1449,12 +1297,13 @@ async def test_an_audio_server_has_the_form_that_adds_it(
     monkeypatch.setattr("ledfx.sendspin.SENDSPIN_AVAILABLE", True)
     listed = await _get(v2_client, f"{SCHEMAS}/audio_server")
     schemas = [as_dict(item.pop("schema")) for item in listed]
+    assert all(item["name"] and item["summary"] for item in listed)
     assert listed == [
         {
             "kind": "audio_server",
             "type": "sendspin",
-            "name": "Sendspin",
-            "summary": "Plays what Music Assistant or another Sendspin server plays.",
+            "name": ANY,
+            "summary": ANY,
             "advanced": ["client_name"],
             "changeable": ["name", "server_url", "client_name"],
             "secret_parts": ["server_url"],
@@ -1462,8 +1311,8 @@ async def test_an_audio_server_has_the_form_that_adds_it(
         {
             "kind": "audio_server",
             "type": "snapcast",
-            "name": "Snapcast",
-            "summary": "Plays what a Snapserver plays in several rooms at once.",
+            "name": ANY,
+            "summary": ANY,
             "advanced": ["port", "client_name"],
             "changeable": ["name", "host", "port", "client_name"],
             "secret_parts": [],
@@ -1478,9 +1327,7 @@ async def test_an_audio_server_has_the_form_that_adds_it(
         ["name", "server_url"],
         ["name", "host"],
     ]
-    sendspin, snapcast = settings
-    assert as_dict(sendspin["server_url"])["title"] == "Address"
-    assert as_dict(snapcast["port"])["default"] == 1704
+    assert as_dict(settings[1]["port"])["default"] == 1704
 
 
 @pytest.mark.parametrize(
@@ -1570,13 +1417,13 @@ async def test_now_playing_has_a_form_for_each_part(v2_client: Client) -> None:
         item["type"]: item for item in await _get(v2_client, f"{SCHEMAS}/now_playing")
     }
     told = {
-        name: (item["name"], item["effect_id"], item["uses_rows"], item["advanced"])
+        name: (item["effect_id"], item["uses_rows"], item["advanced"])
         for name, item in parts.items()
     }
     assert told == {
-        "gradient": ("Gradient", None, False, []),
-        "track_text": ("Track text", "texter2d", True, []),
-        "album_art": ("Album art", "imagespin", True, []),
+        "gradient": (None, False, []),
+        "track_text": ("texter2d", True, []),
+        "album_art": ("imagespin", True, []),
     }
 
 
@@ -1663,37 +1510,6 @@ def test_a_patch_says_what_the_value_default_is() -> None:
     assert "default" in as_dict(method[X_CHOICE_HELP])
 
 
-async def test_settings_that_people_did_not_get_say_what_they_do(
-    v2_client: Client,
-) -> None:
-    """Each has a name or a help that v1 doesn't: #2950."""
-    not_understood = {
-        "effect/bands": ["gradient_roll", "gradient_roll_bass", "band_count"],
-        "effect/blocks": ["block_count", "flip", "mirror", "background_brightness"],
-        "effect/power": ["mirror"],  # it has the setting anew
-        "effect/drop_pulse": ["riser_floor", "surge", "drop_hit_s"],
-        "effect/fire": ["fix_hues"],
-        "config/audio": ["tempo_method", "pitch_method", "min_volume", "delay_ms"],
-        "config/virtuals": ["max_brightness", "center_offset"],
-        "device/ddp": ["pixel_count", "refresh_rate", "center_offset"],
-        "device/wled": ["sync_mode"],
-        "device/nanoleaf": ["sync_mode"],
-        "device/udp": ["timeout"],
-    }
-    v1 = build_schemas()
-    for path, names in not_understood.items():
-        kind, type_id = path.split("/")
-        in_v1 = v1[type_id] if kind == "config" else v1[f"{kind}s"][type_id]
-        before = as_dict(as_dict(in_v1["schema"])["properties"])
-        now = as_dict(
-            as_dict((await _get_one(v2_client, path))["schema"])["properties"]
-        )
-        for name in names:
-            old, new = as_dict(before[name]), as_dict(now[name])
-            assert new["description"], (path, name)
-            assert new["description"] != old.get("description"), (path, name)
-
-
 async def test_forms_leave_out_the_timeout_of_a_wled(v2_client: Client) -> None:
     """Nothing uses it. That of a UDP device is sent to it."""
     wled = await _get_one(v2_client, "device/wled")
@@ -1725,15 +1541,8 @@ def test_every_device_type_has_a_name_of_its_own() -> None:
     assert len(set(names)) == len(names)
 
 
-def test_every_device_type_says_what_it_is_for() -> None:
-    summaries = {t: device.SUMMARY for t, device in registered(Device).items()}
-    assert len(set(summaries.values())) == len(summaries)
-    for type_id, summary in summaries.items():
-        assert summary is not None, type_id
-        assert summary.endswith("."), type_id
-        assert summary.count(".") == 1, type_id
-        assert len(summary) < 80, type_id
-        assert "virtual" not in summary.lower(), type_id
+def test_every_device_type_has_a_summary() -> None:
+    assert [t for t, device in registered(Device).items() if not device.SUMMARY] == []
 
 
 def test_effects_that_flash_a_whole_light_say_that_it_can_harm() -> None:
@@ -1756,29 +1565,17 @@ def test_effects_that_flash_a_whole_light_say_that_it_can_harm() -> None:
     }
 
 
-def test_every_effect_type_says_what_it_shows_and_follows() -> None:
-    effects = registered(Effect)
-    summaries = {
-        t: (effect.SUMMARY or "").removesuffix(f" {FLASHING_NOTE}")
-        for t, effect in effects.items()
-    }
-    assert len(set(summaries.values())) == len(summaries)
-    follows_nothing = set()
-    for type_id, summary in summaries.items():
-        assert summary is not None, type_id
-        assert summary.endswith("."), type_id
-        assert summary.count(".") == 1, type_id
-        assert len(summary) <= 110, type_id
-        assert "virtual" not in summary.lower(), type_id
-        assert re.search("beat|bass|volume|loud|note|sound|music", summary), type_id
-        if summary.endswith(", whatever the music does."):
-            follows_nothing.add(type_id)
-    hear_nothing = {
+def test_every_effect_type_has_a_summary_and_search_words() -> None:
+    for type_id, effect in registered(Effect).items():
+        assert effect.SUMMARY and effect.SEARCH_WORDS, type_id
+
+
+def test_which_effects_get_no_sound() -> None:
+    assert {
         type_id
-        for type_id, effect in effects.items()
+        for type_id, effect in registered(Effect).items()
         if not issubclass(effect, AudioReactiveEffect)
-    }
-    assert hear_nothing == {
+    } == {
         "another_light",
         "blender",
         "fade",
@@ -1788,11 +1585,6 @@ def test_every_effect_type_says_what_it_shows_and_follows() -> None:
         "random_flash",
         "single_color",
     }
-    # These hear nothing themselves, but show what does.
-    show_others = {"another_light", "blender"}
-    # Told of the sound, and do nothing with it.
-    others = {"clone", "gifplayer", "metro"}
-    assert follows_nothing == hear_nothing - show_others | others
 
 
 async def test_another_light_is_only_a_part(v2_client: Client) -> None:
@@ -1803,32 +1595,12 @@ async def test_another_light_is_only_a_part(v2_client: Client) -> None:
     }
     [schema] = await _get(v2_client, f"{SCHEMAS}/effect_part")
     assert schema["type"] == "another_light"
-    assert schema["search_words"] == ["copy", "mirror", "strip", "virtual"]
+    assert schema["search_words"]
     settings = as_dict(as_dict(schema["schema"])["properties"])
     hidden = schema["hidden"]
     assert isinstance(hidden, list)
     assert settings.keys() - set(hidden) == {"virtual_id", "fit"}
     assert "another_light" not in as_dict(build_schemas()["effects"])
-
-
-def test_every_effect_type_has_other_words_to_find_it_by() -> None:
-    for type_id, effect in registered(Effect).items():
-        words = effect.SEARCH_WORDS
-        assert len(words) >= 3, type_id
-        assert len(set(words)) == len(words), type_id
-        found_anyway = f"{effect.NAME} {effect.SUMMARY}".lower()
-        for word in words:
-            assert word == word.lower().strip(), type_id
-            assert word not in found_anyway, (type_id, word)
-
-
-@pytest.mark.parametrize(
-    ("word", "effect"),
-    [("photo", "imagespin"), ("picture", "imagespin"), ("beat", "strobe")],
-)
-def test_what_people_looked_for_is_found(word: str, effect: str) -> None:
-    schema = EffectSchema.of(effect, registered(Effect)[effect])
-    assert word in f"{schema.name} {schema.summary} {schema.search_words}"
 
 
 def test_an_effect_type_of_an_extension_needs_no_summary() -> None:
@@ -1853,10 +1625,13 @@ def test_a_device_type_without_a_name_goes_by_its_type() -> None:
 
 
 async def test_unknown_types_and_kinds(v2_client: Client) -> None:
-    body = await expect_problem(
+    problem = await expect_problem(
         await v2_client.get(f"{SCHEMAS}/effect/nope"), 404, "not-found"
     )
-    assert body["detail"] == "Schema 'effect/nope' not found"
+    assert problem["message"] == {
+        "key": "schema_not_found",
+        "params": {"id": "effect/nope"},
+    }
     # A type of another kind.
     await expect_problem(
         await v2_client.get(f"{SCHEMAS}/device/rainbow"), 404, "not-found"

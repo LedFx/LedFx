@@ -14,6 +14,7 @@ from ledfx.configuration import store as store_module
 from ledfx.configuration.models import DeviceEntry, LedFxConfig
 from ledfx.configuration.store import ConfigStore
 from ledfx.messages import Message
+from tests.test_utilities.logged import logged
 
 
 async def _until(check: Callable[[], bool], timeout: float = 5.0) -> None:
@@ -170,13 +171,11 @@ async def test_serialise_failure_is_logged_not_raised(
     store.data.devices = [DeviceEntry(id="d", type="x", config={"bad": object()})]
     store.request_save()
     # The timer callback must log, not raise.
-    await _until(
-        lambda: any("Failed to save" in r.getMessage() for r in caplog.records)
-    )
+    await _until(lambda: store.not_saved is not None)
     await store.flush()
-    messages = [r.getMessage() for r in caplog.records]
-    assert sum("Failed to save config.json" in m for m in messages) == 2
-    assert not any("Exception in callback" in m for m in messages)
+    assert len(logged(caplog, "ledfx.configuration.store", logging.ERROR)) == 1
+    assert len(logged(caplog, "ledfx.configuration.store", logging.DEBUG)) == 1
+    assert logged(caplog, "asyncio", logging.ERROR) == []
 
 
 async def test_the_last_of_two_replaces_stays(tmp_path: Path) -> None:

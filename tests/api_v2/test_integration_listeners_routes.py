@@ -506,16 +506,13 @@ async def test_event_types(v2_client: Client) -> None:
         event["type"]: {item["name"]: item["choices"] for item in event["filters"]}
         for event in event_types
     }
-    assert {event["type"]: event.get("name") for event in event_types} == {
-        "effect_set": "Effect starts",
-        "effect_cleared": "Light loses its effect",
-        "scene_activated": "Scene starts",
-    }
+    assert all(event.get("name") for event in event_types)
     assert list(choices) == ["effect_set", "effect_cleared", "scene_activated"]
     effects = choices["effect_set"]["effect_type"]
-    assert {"value": "rainbow", "label": "Rainbow"} in effects
+    values = {effect["value"] for effect in effects}
+    assert "rainbow" in values
     # No light can start this one, as it is only a part of another.
-    assert "another_light" not in {effect["value"] for effect in effects}
+    assert "another_light" not in values
     labels = [effect["label"] for effect in effects]
     assert labels == sorted(labels, key=str.casefold)
     assert choices["effect_cleared"] == {}
@@ -562,7 +559,7 @@ async def test_widgets(v2_client: Client) -> None:
 async def test_widgets_need_a_connection(v2_client: Client) -> None:
     resp = await v2_client.get(f"{DESK}/widgets")
     problem = await expect_problem(resp, 409, "conflict")
-    assert problem["detail"] == "The integration is not connected to QLC+"
+    assert problem["message"]["key"] == "qlc_not_connected"
 
     give_connection(v2_client).is_connected.return_value = False
     await expect_problem(await v2_client.get(f"{DESK}/widgets"), 409, "conflict")
@@ -577,16 +574,16 @@ async def test_widgets_of_a_qlc_that_does_not_answer(v2_client: Client) -> None:
 
 
 @pytest.mark.parametrize(
-    ("widget_id", "action", "detail"),
+    ("widget_id", "action", "possible"),
     [
-        ("1", "release", "Widget 1 can't do release. It takes: press"),
-        ("2", "on", "Widget 2 can't do on. It takes: press, release"),
-        ("3", "press", "Widget 3 takes a value, not press"),
-        ("4", "press", "Widget 4 can't do press. It takes: on, off"),
+        ("1", "release", "press"),
+        ("2", "on", "press, release"),
+        ("3", "press", None),
+        ("4", "press", "on, off"),
     ],
 )
 async def test_an_action_the_widget_does_not_have(
-    v2_client: Client, widget_id: str, action: str, detail: str
+    v2_client: Client, widget_id: str, action: str, possible: str | None
 ) -> None:
     give_connection(v2_client)
     before = await listed(v2_client)
@@ -594,14 +591,20 @@ async def test_an_action_the_widget_does_not_have(
         {"widget_id": "7", "value": 7},
         {"widget_id": widget_id, "action": action},
     ]
+    refusal = "qlc_widget_takes_a_value"
+    params = {"widget": widget_id, "action": action}
+    if possible is not None:
+        refusal = "qlc_widget_action_not_possible"
+        params["actions"] = possible
     url = await url_of(v2_client, "effect_set")
     for resp in (
         await v2_client.post(URL, json={**PARTY, "values": values}),
         await v2_client.patch(url, json={"values": values}),
     ):
         problem = await expect_problem(resp, 422, "validation")
-        assert problem["errors"][0]["msg"] == detail
-        assert problem["errors"][0]["loc"] == ["body", "values", 1, "action"]
+        [error] = problem["errors"]
+        assert error["loc"] == ["body", "values", 1, "action"]
+        assert (error["type"], error["params"]) == (refusal, params)
     assert await listed(v2_client) == before
 
 
@@ -709,7 +712,10 @@ async def test_an_unknown_listener_is_a_404(
 ) -> None:
     resp = await v2_client.request(method, f"{DESK}{path}", json=body)
     problem = await expect_problem(resp, 404, "not-found")
-    assert problem["detail"] == f"Listener '{NO_LISTENER}' not found"
+    assert problem["message"] == {
+        "key": "qlc_listener_not_found",
+        "params": {"id": NO_LISTENER},
+    }
 
 
 @pytest.mark.parametrize(("method", "path", "body"), ROUTES[3:])

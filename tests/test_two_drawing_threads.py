@@ -37,6 +37,7 @@ from tests.test_drawing import (
     Log,
     is_late,
 )
+from tests.test_utilities.logged import logged
 
 FRAME_S = 0.008  # 125 a second
 # From the start: one thread is full for this long, then two draw for as long, and stay.
@@ -532,8 +533,8 @@ def test_no_second_thread_can_be_started(
     monkeypatch.undo()
 
     assert set(log.threads) == {"Drawing 1"}
-    assert caplog.text.count("could not start one more thread") == 1
-    assert "it goes on" not in caplog.text
+    assert len(logged(caplog, "ledfx.drawing")) == 1
+    assert not logged(caplog, "ledfx.drawing", logging.ERROR)
     frames = frames_since(log, 1)
     assert max(frames.values()) - min(frames.values()) <= 2, frames
 

@@ -1,4 +1,5 @@
 import json
+import re
 from pathlib import Path
 from unittest.mock import AsyncMock, MagicMock
 
@@ -17,6 +18,7 @@ from ledfx.integrations.spotify import Spotify
 from ledfx.scenes import SceneManager
 from tests.test_utilities.fake_ledfx import fake_ledfx
 from tests.test_utilities.song_moments import stored_triggers
+from tests.test_utilities.v1_requests import call_v1, v1_reason
 
 
 def _request(method: str, body: object) -> MagicMock:
@@ -38,6 +40,7 @@ async def test_put_unknown_key_is_rejected_with_legacy_snackbar() -> None:
     endpoint, ledfx = _endpoint()
     response = await endpoint.put(_request("PUT", {"bogus": 1}))
     body = json.loads(response.text or "")
+    assert response.status == 200
     assert body["status"] == "failed" and "bogus" in body["payload"]["reason"]
     ledfx.config_store.request_save.assert_not_called()
 
@@ -59,6 +62,7 @@ async def test_put_readonly_key_is_rejected() -> None:
     endpoint, _ = _endpoint()
     response = await endpoint.put(_request("PUT", {"instance_id": "x"}))
     body = json.loads(response.text or "")
+    assert response.status == 200
     assert body["status"] == "failed" and "instance_id" in body["payload"]["reason"]
 
 
@@ -87,6 +91,7 @@ async def test_put_non_permitted_core_key_is_rejected(key: str) -> None:
     endpoint, ledfx = _endpoint()
     response = await endpoint.put(_request("PUT", {key: None}))
     body = json.loads(response.text or "")
+    assert response.status == 200
     assert body["status"] == "failed" and key in body["payload"]["reason"]
     ledfx.config_store.request_save.assert_not_called()
 
@@ -113,8 +118,10 @@ async def test_put_refuses_a_port_that_does_not_exist(setting: str, port: int) -
     response = await endpoint.put(_request("PUT", {setting: port}))
 
     body = json.loads(response.text or "")
+    assert response.status == 200
     assert body["status"] == "failed"
-    assert f"{setting} {port} is out of range" in body["payload"]["reason"]
+    # Whole words: "port" is in "port_s" too.
+    assert {setting, str(port)} <= set(re.findall(r"[\w-]+", body["payload"]["reason"]))
     assert ledfx.config == before
     ledfx.loop.call_soon_threadsafe.assert_not_called()
 
@@ -190,13 +197,14 @@ async def test_v1_neither_shows_nor_takes_let_go() -> None:
     endpoint, ledfx = _endpoint({"silence_scene": {"let_go": True}})
 
     shown = (await _full_export(endpoint))["silence_scene"]
-    response = await endpoint.put(_request("PUT", {"silence_scene": {"let_go": False}}))
+    status, answer = await call_v1(
+        endpoint, "PUT", {"silence_scene": {"let_go": False}}
+    )
 
     assert shown == {"enabled": False, "scene_id": None, "timeout_seconds": 5.0}
-    assert json.loads(response.text or "")["payload"]["reason"] == (
-        "Error updating config: "
-        "\"Unknown/forbidden silence_scene config key: 'let_go'\""
-    )
+    assert (status, answer["status"]) == (200, "failed")
+    assert answer["payload"]["type"] == "error"
+    assert "let_go" in v1_reason(answer)
     assert ledfx.config.silence_scene.let_go
 
 
@@ -214,14 +222,14 @@ async def test_v1_neither_shows_nor_takes_beat_hold_s() -> None:
     ledfx.audio_service.apply_audio_config = MagicMock()
 
     shown = (await _full_export(endpoint))["audio"]
-    answers = [
-        (await endpoint.put(_request("PUT", {"audio": {name: 3}}))).text or ""
-        for name in ("beat_hold_s", "no_such_setting")
-    ]
+    for name in ("beat_hold_s", "no_such_setting"):
+        status, answer = await call_v1(endpoint, "PUT", {"audio": {name: 3}})
+        assert (status, answer["status"]) == (200, "failed")
+        assert answer["payload"]["type"] == "error"
+        assert name in v1_reason(answer)
 
     assert isinstance(shown, dict) and "beat_advance_ms" in shown
     assert "beat_hold_s" not in shown
-    assert answers[0] == answers[1].replace("no_such_setting", "beat_hold_s")
     assert ledfx.config.audio.beat_hold_s == 4
 
     ledfx.settings.update({"audio": {"beat_hold_s": 3, "min_volume": 0.3}})
@@ -261,7 +269,8 @@ async def test_an_older_release_refuses_an_export_of_this_one(
     response = await endpoint.post(_request("POST", exported))
 
     body = json.loads(response.text or "")
-    assert body["status"] == "failed" and "newer" in body["payload"]["reason"]
+    assert response.status == 200
+    assert body["status"] == "failed"
     ledfx.config_store.replace.assert_not_called()
 
 
@@ -284,7 +293,8 @@ async def test_post_import_rejects_a_newer_schema_version() -> None:
     future = {"schema_version": CURRENT_SCHEMA_VERSION + 1, "port": 1, "new": 1}
     response = await endpoint.post(_request("POST", future))
     body = json.loads(response.text or "")
-    assert body["status"] == "failed" and "newer" in body["payload"]["reason"]
+    assert response.status == 200
+    assert body["status"] == "failed"
     ledfx.config_store.replace.assert_not_called()
     ledfx.config_store.backup.assert_not_called()
 
@@ -308,24 +318,24 @@ async def test_put_rolls_back_every_field_when_a_runtime_update_fails() -> None:
 
 
 @pytest.mark.parametrize(
-    ("patch", "loc", "message"),
+    ("patch", "loc", "kind"),
     [
         (
             {"melbank_collection": [{"id": "m", "config": {}}]},
             ["melbank_collection"],
-            "3",
+            "value_error",
         ),
         (
             {"melbanks": {"max_frequencies": [500]}},
             ["max_frequencies"],
-            "at least 3 items",
+            "too_short",
         ),
         (
             {"melbanks": {"max_frequencies": [20, 2000, 15000]}},
             ["max_frequencies", 0],
-            "greater than or equal to 21",
+            "greater_than_equal",
         ),
-        ({"melbanks": {"samples": 0}}, ["samples"], "greater than or equal to 1"),
+        ({"melbanks": {"samples": 0}}, ["samples"], "greater_than_equal"),
         (
             {
                 "melbank_collection": [
@@ -335,12 +345,12 @@ async def test_put_rolls_back_every_field_when_a_runtime_update_fails() -> None:
                 ]
             },
             ["melbank_collection", 2, "config", "max_frequency"],
-            "above min_frequency (500)",
+            "value_error",
         ),
     ],
 )
 async def test_put_refuses_melbank_settings_that_would_stop_the_audio(
-    patch: dict[str, object], loc: list[str | int], message: str
+    patch: dict[str, object], loc: list[str | int], kind: str
 ) -> None:
     endpoint, ledfx = _endpoint()
     before = ledfx.config.model_copy(deep=True)
@@ -349,8 +359,7 @@ async def test_put_refuses_melbank_settings_that_would_stop_the_audio(
 
     error = json.loads(response.text or "")["errors"][0]
     assert response.status == 400
-    assert error["loc"] == loc
-    assert message in error["msg"]
+    assert (error["loc"], error["type"]) == (loc, kind)
     assert ledfx.config == before
     ledfx.config_store.request_save.assert_not_called()
 
@@ -377,7 +386,7 @@ async def test_scene_rename_reports_the_old_name() -> None:
     body = {"id": "s1", "action": "rename", "name": "New"}
     response = await ScenesEndpoint(ledfx).put(_request("PUT", body))
     reason = json.loads(response.text or "")["payload"]["reason"]
-    assert reason == "Renamed Old to New"
+    assert "Old" in reason and "New" in reason
     assert ledfx.config.scenes["s1"].name == "New"
 
 
@@ -388,7 +397,6 @@ async def test_post_import_rejects_a_non_object_body() -> None:
         response = await endpoint.post(_request("POST", body))
         payload = json.loads(response.text or "")
         assert response.status == 200 and payload["status"] == "failed"
-        assert "not a LedFx config" in payload["payload"]["reason"]
     ledfx.config_store.replace.assert_not_called()
 
 
@@ -444,6 +452,7 @@ async def test_invalid_integration_update_keeps_the_running_integration() -> Non
     ledfx.integrations.get_class.return_value = Spotify
     body = {"id": "sp", "type": "spotify", "config": {"name": ["not", "a", "name"]}}
     response = await IntegrationsEndpoint(ledfx).post(_request("POST", body))
+    assert response.status == 400
     assert json.loads(response.text or "")["status"] == "failed"
     ledfx.integrations.destroy.assert_not_called()
     ledfx.integrations.create.assert_not_called()
