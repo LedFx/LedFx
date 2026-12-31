@@ -76,7 +76,7 @@ test('says which light has empty pixels now, and leads to it', () => {
 	const removed = [entry('became_gap', thing('virtual', 'vrt_1'))];
 	expect(findingsOf({ ...NOTHING, removed }, (id) => NAMES[id])).toEqual([
 		{
-			text: 'The light “Whole room” has gaps that LedFx took for a device. They are empty now.',
+			text: 'The light “Whole room” has gaps that LedFx had mistaken for a device. They are empty now.',
 			opens: SETTINGS
 		}
 	]);
@@ -98,7 +98,7 @@ test('has words for each code that it knows', () => {
 		'The gradient “Sea” is the same as “Ocean”. Lights use that one now.',
 		// Only LedFx knows the numbers.
 		'The device “Govee”: words of LedFx.',
-		'A device only stood for gaps, so LedFx removed it.',
+		'A device was only used for gaps, so LedFx removed it.',
 		'The light “Desk” is no longer its device’s own light: another one is.'
 	]);
 });
@@ -127,7 +127,7 @@ test('says which Blenders changed, once that lights went, and why one stays', ()
 		entry('blender_can_light_up_again', thing('virtual', 'vrt_3', 'Shelf'))
 	];
 	const itself =
-		'has a Blender that used lights without LEDs. Their effects are part of it now, so it can look a little different.';
+		'has a Blender that used lights without LEDs. Their effects are now part of it, so it may look a little different.';
 	expect(findingsOf({ ...NOTHING, kept, removed }, (id) => NAMES[id])).toEqual([
 		{
 			text: 'The light “Whole room”: It stays, as it follows the song that plays.',
@@ -137,7 +137,7 @@ test('says which Blenders changed, once that lights went, and why one stays', ()
 		{ text: `The light “Wall” ${itself}` },
 		{ text: `The preset “Party” ${itself}` },
 		{
-			text: 'The light “Shelf” has a Blender that could stay dark, as a light without LEDs was switched off. It took in the effect of that light, so it can light up again, and look a little different.'
+			text: 'The light “Shelf” has a Blender that could stay dark because a light without LEDs was switched off. It has taken over that light’s effect, so it can light up again, though it may look a little different.'
 		}
 	]);
 });
@@ -149,7 +149,7 @@ test('says once that scenes start at moments of songs again, and leads to those'
 	}));
 	expect(findingsOf({ ...NOTHING, kept }, () => undefined)).toEqual([
 		{
-			text: 'Scenes that you once chose for moments of songs can start again, whatever plays the song.',
+			text: 'Scenes you chose for moments in songs can start again, whatever is playing the song.',
 			opens: { address: { name: 'now-playing' }, label: 'See these moments' }
 		}
 	]);

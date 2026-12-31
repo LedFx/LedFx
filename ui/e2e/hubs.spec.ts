@@ -75,7 +75,7 @@ test('a bridge that LedFx found is paired by its button, and its areas are chose
 	// By name, whatever order the bridge says them in.
 	await expect(areas).toHaveText([
 		new RegExp(twice),
-		/Bedroom.*Another app uses it now/,
+		/Bedroom.*Another app is using it/,
 		/Living room.*6 lights/
 	]);
 	await expect(areas.first().getByRole('button')).toHaveCount(0);

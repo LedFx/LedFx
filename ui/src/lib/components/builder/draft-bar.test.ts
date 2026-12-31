@@ -40,7 +40,7 @@ test('a light without an effect is turned off again', () => {
 
 test('off its light it says why, and offers the way back', async () => {
 	const { onshow, user } = show({ isOn: false, lost: 'effect', isDark: true });
-	expect(screen.getAllByRole('status')[0]).toHaveTextContent('“Shelf” does something else now.');
+	expect(screen.getAllByRole('status')[0]).toHaveTextContent('“Shelf” is now doing something else.');
 	expect(screen.getAllByRole('status')[1]).toHaveTextContent(/^$/);
 	expect(screen.queryByRole('button', { name: /Switch “Shelf” off/ })).toBeNull();
 	await user.click(screen.getByRole('button', { name: 'Put it on “Shelf” again' }));

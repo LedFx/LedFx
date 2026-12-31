@@ -149,7 +149,7 @@ test('a strip around a window has a hole in the middle', async ({ page, request 
 	await dialog.getByRole('spinbutton', { name: 'On the left' }).fill('46');
 	await dialog.getByRole('spinbutton', { name: 'On the left' }).press('Tab');
 	await expect(dialog.getByRole('status')).toHaveText(
-		'121 of 120 LEDs: that is more than there are'
+		'121 of 120 LEDs: that’s more than there are'
 	);
 	await expect(dialog.getByRole('button', { name: 'Place it' })).toBeDisabled();
 	await dialog.getByRole('spinbutton', { name: 'On the left' }).press('Enter');

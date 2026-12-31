@@ -40,8 +40,8 @@ test('names what goes and what changes, one line for each', () => {
 		'The set of pads “HALL” loses a light.',
 		'Now playing no longer shows colors from the cover there.',
 		'Now playing no longer shows the cover there.',
-		'2 DMX links stay, and do nothing until they get another light.',
-		'“WLED” no longer sends to what is removed.'
+		'2 DMX links are kept, but do nothing until they’re given another light.',
+		'“WLED” no longer sends to what you’re removing.'
 	]);
 });
 
@@ -75,8 +75,8 @@ test('says what a scene takes with it', () => {
 		'The playlists “FRIDAY” and “NIGHT” stay, without this scene.',
 		'It no longer starts at 2 moments in songs.',
 		'3 triggers of “DESK” are removed with it.',
-		'LedFx starts with this scene now, and will start with none.',
-		'LedFx starts with that playlist now, and will start with none.',
+		'LedFx currently starts with this scene. After this, it will start with none.',
+		'LedFx currently starts with that playlist. After this, it will start with none.',
 		'This is your scene for silence. Once it is removed, your lights won’t switch to a scene when the sound stops.'
 	]);
 });

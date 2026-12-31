@@ -61,7 +61,7 @@ test('connect to Home Assistant, with a password that stays with LedFx', async (
 	await expect(help).toContainText('did not accept the user name or password. Since', {
 		timeout: 15_000
 	});
-	await expect(help).toContainText('LedFx goes on trying.');
+	await expect(help).toContainText('LedFx keeps trying.');
 	await expect(page.getByText('Not connected', { exact: true })).toBeVisible();
 
 	// The stored one is never shown, and a change to something else keeps it.
@@ -307,7 +307,7 @@ test('Music Assistant: found, let in with a token, and a speaker chosen', async 
 	const rows = choice.getByRole('listitem');
 	await expect(rows).toHaveText([
 		/^\s*Whichever plays\s*$/,
-		/Bedroom\s*Not there now/,
+		/Bedroom\s*Not available right now/,
 		/Kitchen\s*Playing/
 	]);
 	await expect(choice.getByRole('radio', { name: 'Whichever plays' })).toBeChecked();
@@ -472,7 +472,7 @@ test('Spotify: scenes start at moments of songs', async ({ page, request }) => {
 	await expect(moments).toContainText('1:02:05 in Another - Band');
 	await expect(moments).toContainText('Starts “Calm”');
 	await expect(here).toBeDisabled();
-	await expect(moments).toContainText('This needs a song that plays now.');
+	await expect(moments).toContainText('This needs a song to be playing.');
 
 	const track = {
 		song_id: '2JRo0gjbX4GrCqBYdRohoo',
@@ -513,7 +513,7 @@ test('Spotify: scenes start at moments of songs', async ({ page, request }) => {
 	await dialog.getByRole('button', { name: 'Save' }).click();
 	await expect(moments).toContainText('Starts “Party”');
 	await choose(page, '1:02:05 in Another - Band', 'Remove…', moments);
-	await expect(dialog).toContainText('No scene starts at this moment of the song any more.');
+	await expect(dialog).toContainText('No scene will start at this moment in the song any more.');
 	await dialog.getByRole('button', { name: 'Remove' }).click();
 	await expect(moments).not.toContainText('Another');
 	await expect(page.getByRole('heading', { level: 1 })).toBeFocused();

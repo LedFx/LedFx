@@ -66,25 +66,25 @@ test('an answer from before a dialog opened again does not count', async () => {
 
 test('that LedFx did not answer goes once it is back, and that it failed stays known', async () => {
 	const submission = new Submission();
-	const unanswered = () => Promise.reject(new ApiError(0, 'LedFx doesn’t answer.'));
+	const unanswered = () => Promise.reject(new ApiError(0, 'LedFx isn’t responding.'));
 	await submission.run(unanswered);
-	expect(submission.problem).toBe('LedFx doesn’t answer.');
+	expect(submission.problem).toBe('LedFx isn’t responding.');
 	expect(submission.over).toBeUndefined();
 	connection.times++;
 	expect(submission.problem).toBeUndefined();
-	expect(submission.over).toBe('LedFx doesn’t answer.');
+	expect(submission.over).toBe('LedFx isn’t responding.');
 	expect(submission.failed).toBe(true);
 
 	// The next try is about the connection there is now.
 	await submission.run(unanswered);
-	expect(submission.problem).toBe('LedFx doesn’t answer.');
+	expect(submission.problem).toBe('LedFx isn’t responding.');
 
 	// It was back before the request had failed: that isn't kept quiet. It goes with the next connection.
 	await submission.run(() => {
 		connection.times++;
 		return unanswered();
 	});
-	expect(submission.problem).toBe('LedFx doesn’t answer.');
+	expect(submission.problem).toBe('LedFx isn’t responding.');
 	connection.times++;
 	expect(submission.problem).toBeUndefined();
 	expect(submission.failed).toBe(true);
@@ -96,13 +96,13 @@ test('that LedFx did not answer goes once it is back, and that it failed stays k
 
 test('a refusal stays when LedFx has been away', async () => {
 	const submission = new Submission();
-	await submission.run(() => Promise.reject(new ApiError(0, 'LedFx doesn’t answer.')));
+	await submission.run(() => Promise.reject(new ApiError(0, 'LedFx isn’t responding.')));
 	await submission.run(() => Promise.reject(new ApiError(422, 'No', { name: 'Required' })));
 	connection.times++;
 	expect(submission.problem).toBe('No');
 	expect(submission.fields).toEqual({ name: 'Required' });
 
-	await submission.run(() => Promise.reject(new ApiError(0, 'LedFx doesn’t answer.')));
+	await submission.run(() => Promise.reject(new ApiError(0, 'LedFx isn’t responding.')));
 	connection.times++;
 	submission.problem = 'The picture is too large.';
 	expect(submission.problem).toBe('The picture is too large.');

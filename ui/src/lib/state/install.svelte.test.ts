@@ -67,9 +67,9 @@ test('what is heard late of a cancelled job leaves the next one alone', async ()
 });
 
 test('a second press can get the same job, and does not wait for ever', async () => {
-	calls.followInstall.mockRejectedValueOnce(new ApiError(0, 'LedFx doesn’t answer.'));
+	calls.followInstall.mockRejectedValueOnce(new ApiError(0, 'LedFx isn’t responding.'));
 	await install.start();
-	expect(install.problem).toBe('LedFx doesn’t answer.');
+	expect(install.problem).toBe('LedFx isn’t responding.');
 	calls.followInstall.mockRejectedValueOnce(new ApiError(404, 'No such job.'));
 	await install.start();
 	expect(calls.followInstall).toHaveBeenCalledTimes(2);

@@ -31,7 +31,7 @@ test('a light that two Blenders shared is in both, and the page says so', async 
 	await page.getByRole('button', { name: 'See what' }).click();
 	const changes = page.getByRole('dialog').getByRole('listitem');
 	const itself =
-		'has a Blender that used lights without LEDs. Their effects are part of it now, so it can look a little different.';
+		'has a Blender that used lights without LEDs. Their effects are now part of it, so it may look a little different.';
 	await expect(changes).toContainText([`The light “Wall” ${itself}`, `The light “Desk” ${itself}`]);
 	await page.keyboard.press('Escape');
 	for (const name of ['Wall', 'Desk']) {

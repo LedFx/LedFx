@@ -45,8 +45,8 @@ test.each([
 		'Effect Real Strobe starts (LedFx has no effect of that name)'
 	],
 	// A type is an id, which says nothing to people.
-	[{ event: 'effect_set', filter: { effect_type: 'old_effect' } }, 'Something that is gone'],
-	[{ event: 'scene_activated', filter: { scene_id: 'scn_9' } }, 'Something that is gone']
+	[{ event: 'effect_set', filter: { effect_type: 'old_effect' } }, 'Something that was removed'],
+	[{ event: 'scene_activated', filter: { scene_id: 'scn_9' } }, 'Something that was removed']
 ])('a link for %o is called "%s"', (when, label) => {
 	expect(labelOf(all, when)).toBe(label);
 });

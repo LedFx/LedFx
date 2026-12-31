@@ -63,7 +63,7 @@ test('a press that fails goes back, and says so', async () => {
 	pads.toggle(0);
 	await vi.advanceTimersByTimeAsync(PAUSE_MS);
 	expect(pads.pressed).toBe(null);
-	expect(error).toHaveBeenCalledWith('The lights didn’t take the color', {
+	expect(error).toHaveBeenCalledWith('The lights couldn’t change color', {
 		description: 'No light is there.'
 	});
 });

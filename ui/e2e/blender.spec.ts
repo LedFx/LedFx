@@ -307,7 +307,7 @@ test('a change of a part that comes too late says so', async ({ page, request })
 	await run(request, PANEL, 'energy');
 	await expect(back(page)).toBeHidden();
 	change.resolve();
-	await expect(page.getByText('The change wasn’t made: “Panel” runs “Energy” now')).toBeVisible();
+	await expect(page.getByText('The change wasn’t made: “Panel” is now running “Energy”')).toBeVisible();
 	expect(await effectOf(request, PANEL)).toMatchObject({
 		type: 'energy',
 		config: { brightness: 1 }

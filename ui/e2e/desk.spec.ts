@@ -18,7 +18,7 @@ test('a lighting desk presses a pad, and its faders set a plain color', async ({
 	await expect(page.getByRole('region', { name: 'Before you start' })).toContainText('Art-Net');
 	await page.getByRole('button', { name: 'Add', exact: true }).click();
 	const part = page.getByRole('region', { name: 'What the desk does' });
-	await expect(part).toContainText('Nothing comes from a desk yet');
+	await expect(part).toContainText('Nothing is coming from a desk yet');
 
 	const desk = startDesk(3);
 	desk.set(9, 255); // up all along, so it is not what was moved
@@ -190,9 +190,9 @@ test('a link that an older LedFx stored says what has to change, at the control'
 	await expect(rows.first()).toContainText('Pad 1 of Stage');
 	expect(await stored(0)).toMatchObject({ pad_set_id: venue.id, pad_index: 0 });
 
-	await choose(page, 'Color of lights that are gone', 'Change…', part);
+	await choose(page, 'Color of removed lights', 'Change…', part);
 	await expect(dialog.getByRole('alert')).toHaveText(
-		'The light it was for is gone. Choose another.'
+		'The light it was for has been removed. Choose another.'
 	);
 	await expect(save).toBeDisabled();
 	await dialog.getByLabel('Lights').click();

@@ -422,7 +422,7 @@ test('a device that didn’t answer says so, though nothing has failed yet', asy
 		const json = devices.map((each, at) => ({ ...each, contact: contacts[at] ?? 'answered' }));
 		await route.fulfill({ response: answer, json });
 	});
-	const said = page.getByText('Didn’t answer at its address');
+	const said = page.getByText('Not responding at its address');
 	await page.goto('/#/devices');
 	await expect(page.getByText('Online', { exact: true }).first()).toBeVisible();
 	await expect(said).toHaveCount(1);

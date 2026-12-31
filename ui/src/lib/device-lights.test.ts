@@ -34,23 +34,23 @@ const shelf = light('Shelf', 10, 19);
 
 test('says how many lights share the device, and what is left', () => {
 	expect(said(sofa)).toEqual({
-		share: '“Sofa” uses 10 of the 30 LEDs of this device.',
+		share: '“Sofa” uses 10 of this device’s 30 LEDs.',
 		clash: undefined,
 		where: ['LEDs 1–10']
 	});
 	expect(said(sofa, shelf).share).toBe(
-		'2 lights share the 30 LEDs of this device. LEDs 21–30 are not used.'
+		'2 lights share this device’s 30 LEDs. LEDs 21–30 are not used.'
 	);
 	expect(said(sofa, light('Shelf', 10, 28)).share).toMatch(/ LED 30 is not used\.$/);
 	expect(said(sofa, shelf, light('TV', 20, 29)).share).toBe(
-		'3 lights share the 30 LEDs of this device.'
+		'3 lights share this device’s 30 LEDs.'
 	);
 });
 
 test('says rows of a matrix, or how many LEDs', () => {
 	const upper = light('Upper', 0, 11);
 	expect(said(matrix, upper, light('Lower', 12, 23))).toEqual({
-		share: '2 lights share the 30 LEDs of this device. Row 5 is not used.',
+		share: '2 lights share this device’s 30 LEDs. Row 5 is not used.',
 		clash: undefined,
 		where: ['Rows 1–2', 'Rows 3–4']
 	});

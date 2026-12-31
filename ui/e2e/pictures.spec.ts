@@ -63,7 +63,7 @@ test('choose a picture for an effect, add your own, and remove it', async ({ pag
 	const huge = { ...file, name: 'huge.gif', buffer: Buffer.alloc(11 * 1024 * 1024) };
 	await page.getByLabel('Picture file').setInputFiles(huge);
 	await expect(dialog.getByRole('alert')).toHaveText(
-		'“huge.gif” is too large. A picture can have up to 10 MB.'
+		'“huge.gif” is too large. A picture can be up to 10 MB.'
 	);
 	expect(sent).toEqual([]);
 	await page.keyboard.press('Escape');

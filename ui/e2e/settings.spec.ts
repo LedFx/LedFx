@@ -138,7 +138,7 @@ test('export everything, start over, and get it back from the file', async ({ pa
 		buffer: Buffer.from('not json')
 	});
 	// It says so, and asks nothing.
-	await expect(page.getByText('This file is not a LedFx config.')).toBeVisible();
+	await expect(page.getByText('This isn’t a LedFx settings file.')).toBeVisible();
 	await expect(page.getByRole('dialog')).toBeHidden();
 
 	// JSON of another program: LedFx refuses it, and goes on as it is.

@@ -100,7 +100,7 @@ test('Home Assistant looks for new versions itself, so that is no question there
 	await expect(one(page).getByRole('checkbox')).toHaveAccessibleName('Send crash reports');
 	await page.goto('/#/about');
 	await expect(page.getByRole('button', { name: 'Check for updates' })).toBeVisible();
-	await expect(page.getByText('LedFx doesn’t look by itself.')).toBeHidden();
+	await expect(page.getByText('LedFx doesn’t check automatically.')).toBeHidden();
 });
 
 test('About says that LedFx does not look by itself, and turns it on', async ({
@@ -110,12 +110,12 @@ test('About says that LedFx does not look by itself, and turns it on', async ({
 	await answer(request, { check_for_updates: false });
 	await online(page, request);
 	await page.goto('/#/about');
-	const says = page.getByText('LedFx doesn’t look by itself.');
+	const says = page.getByText('LedFx doesn’t check automatically.');
 	await expect(says).toBeVisible();
 	expect(await faults(page)).toEqual([]);
 	await page.getByRole('button', { name: 'Turn it on' }).click();
 	await expect(says).toBeHidden();
-	await expect(page.getByText('LedFx looks for new versions by itself')).toBeVisible();
+	await expect(page.getByText('LedFx checks for new versions automatically')).toBeVisible();
 	expect((await stored(request)).check_for_updates).toBe(true);
 });
 

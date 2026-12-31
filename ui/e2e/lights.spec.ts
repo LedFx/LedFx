@@ -256,7 +256,7 @@ test('a change that comes too late leaves the other effect alone, and says so', 
 	await speed.fill('3');
 	await speed.press('Enter');
 	await expect(
-		page.getByText(/The change wasn’t made: “Shelf strip” runs “Energy” now/)
+		page.getByText(/The change wasn’t made: “Shelf strip” is now running “Energy”/)
 	).toBeVisible();
 	expect((await effectOf(request, SHELF)).type).toBe('energy');
 	await request.put(effect, { data: { type: before.type, config: before.config } });

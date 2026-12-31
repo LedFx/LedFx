@@ -10,7 +10,7 @@ import CrashReportExample from './crash-report-example.svelte';
 import FindPanel from './find-panel.svelte';
 import PairDialog from './pair-dialog.svelte';
 
-const SENTENCE = 'LedFx doesn’t answer.';
+const SENTENCE = 'LedFx isn’t responding.';
 const unanswered = () => Promise.reject(new ApiError(0, SENTENCE));
 const api = vi.hoisted(() => ({ pair: vi.fn(), crashReportExample: vi.fn() }));
 vi.mock('$lib/state/ledfx.svelte', () => ({ useLedFx: () => ({ api }) }));

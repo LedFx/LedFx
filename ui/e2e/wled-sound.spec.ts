@@ -76,7 +76,7 @@ test('from a WLED’s page to sound for it, with no address to type', async ({ p
 	await expect(section.getByText('Connected', { exact: true })).toBeVisible();
 	await choose(page, await page.getByRole('heading', { level: 1 }).innerText(), 'Remove…');
 	const dialog = page.getByRole('dialog');
-	await expect(dialog).toContainText('“Sound for WLED” no longer sends to what is removed.');
+	await expect(dialog).toContainText('“Sound for WLED” no longer sends to what you’re removing.');
 	await dialog.getByRole('button', { name: 'Cancel' }).click();
 
 	await back.click();
@@ -148,7 +148,7 @@ test('a WLED that was found is added there, and gets the sound', async ({ page, 
 		]
 	});
 	await page.goto(`/#/integrations/${await send(request, [])}`);
-	await expect(page.getByText('LedFx has no WLED yet.')).toBeVisible();
+	await expect(page.getByText('LedFx doesn’t have any WLEDs yet.')).toBeVisible();
 	await expect(page.getByText('Bulb')).toBeHidden();
 	await page.getByRole('button', { name: 'Add Stairs' }).click();
 	await expect(page.getByRole('checkbox', { name: 'Stairs' })).toBeChecked();

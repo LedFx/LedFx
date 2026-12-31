@@ -79,7 +79,7 @@ test('change the layers of an effect while its light shows it, and save that', a
 	await page.getByRole('button', { name: 'Show the layers' }).click();
 	await page.getByRole('button', { name: 'Add a layer' }).click();
 	await page.getByRole('menuitem', { name: /^Sparks/ }).click();
-	const settings = page.getByRole('region', { name: 'Settings of “Sparks”' });
+	const settings = page.getByRole('region', { name: 'Settings for “Sparks”' });
 	const steady = settings.getByRole('spinbutton', { name: 'Steady sparks' });
 	await steady.fill('0.5');
 	await steady.press('Tab');
@@ -99,7 +99,7 @@ test('change the layers of an effect while its light shows it, and save that', a
 	await page.getByRole('dialog').getByRole('button', { name: 'Stay' }).click();
 	await page.getByRole('button', { name: 'Save', exact: true }).click();
 	await expect(page).toHaveURL(new RegExp(`lights/${SHELF}`));
-	await expect(page.getByText('“Shelf strip” runs it now.')).toBeVisible();
+	await expect(page.getByText('“Shelf strip” is running it now.')).toBeVisible();
 	expect((await saved(request)).sparks).toMatchObject({ rate: 0.5 });
 	await expect(elsewhere.getByText('Somebody is trying something out')).toBeHidden();
 	expect(await drafts(request)).toEqual([]);
@@ -121,7 +121,7 @@ test('an effect is made from nothing, and nothing is saved before it has a name'
 	await page.getByRole('option', { name: 'Shelf strip' }).click();
 	await dialog.getByRole('button', { name: 'Start' }).click();
 	await expect(page.getByRole('heading', { name: 'New effect', level: 1 })).toBeVisible();
-	await expect(page.getByText('“Shelf strip” is dark: no layer shows.')).toBeVisible();
+	await expect(page.getByText('“Shelf strip” is dark: no layer is showing.')).toBeVisible();
 	const save = page.getByRole('button', { name: 'Save', exact: true });
 	await expect(save).toBeDisabled();
 
@@ -165,7 +165,7 @@ test('chooses which settings every light offers', async ({ page, request }) => {
 	await add(/^Waves/);
 	await add(/^Sparks/);
 	const button = page.getByRole('button', { name: 'Choose settings to show…' });
-	const none = page.getByText('None yet: a light that runs this has nothing to set.');
+	const none = page.getByText('None yet, so a light running this has nothing to adjust.');
 	await expect(none).toBeVisible();
 	await button.click();
 	const dialog = page.getByRole('dialog', { name: 'Settings to show on the light' });
@@ -213,7 +213,7 @@ test('a light offers no more settings than LedFx takes', async ({ page }) => {
 	const boxes = dialog.getByRole('checkbox');
 	for (let i = 0; i < 25; i++) await boxes.nth(i).click();
 	await expect(dialog.getByRole('alert')).toHaveText(
-		'A light shows 24 settings at most. Untick some.'
+		'A light can show at most 24 settings. Untick some.'
 	);
 	await expect(done).toBeDisabled();
 	await boxes.first().click();
@@ -288,13 +288,13 @@ test('the light is somebody else’s too: it is taken, given back, and left', as
 	const isTrying = page.getByText('“Shelf strip” is trying this out');
 	await open(page);
 	await run(request, SHELF, 'rainbow');
-	await expect(page.getByText('“Shelf strip” does something else now.')).toBeVisible();
+	await expect(page.getByText('“Shelf strip” is now doing something else.')).toBeVisible();
 	await page.getByRole('button', { name: 'Put it on “Shelf strip” again' }).click();
 	await expect(isTrying).toBeVisible();
 	await page.getByRole('button', { name: 'Put back “Rainbow”' }).click();
-	await expect(page.getByText('“Shelf strip” runs its own effect again.')).toBeVisible();
+	await expect(page.getByText('“Shelf strip” is back to its own effect.')).toBeVisible();
 	// The page goes on showing what is made, now by itself.
-	await expect(page.getByText('You see it on this screen only.')).toBeVisible();
+	await expect(page.getByText('It only shows on this screen.')).toBeVisible();
 	const own = page.getByLabel('Live preview of what you make');
 	await expect(own).toBeVisible();
 	await expect.poll(() => colorsIn(own)).toBeGreaterThan(5);
@@ -364,10 +364,10 @@ test('nobody loses work because the effect is removed meanwhile', async ({ page,
 	await page.getByRole('button', { name: 'Show the layers' }).click();
 	await expect(page.getByRole('button', { name: /^Waves/ })).toBeFocused();
 	await page.getByRole('button', { name: 'Hide “Waves”' }).click();
-	await expect(page.getByText('“Shelf strip” is dark: no layer shows.')).toBeVisible();
+	await expect(page.getByText('“Shelf strip” is dark: no layer is showing.')).toBeVisible();
 	await run(request, SHELF, 'rainbow');
 	expect(await request.delete(`/api/v2/effects/${mine}`)).toBeOK();
-	await expect(page.getByText('“Shelf strip” does something else now.')).toBeVisible();
+	await expect(page.getByText('“Shelf strip” is now doing something else.')).toBeVisible();
 	await expect(page.getByText('“Mine” was removed elsewhere.')).toBeVisible();
 	await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeDisabled();
 	// Also when LedFx has let go of it, as after it started again.
@@ -397,14 +397,14 @@ test('from an address, it opens without touching the light', async ({ page, requ
 	await page.getByRole('button', { name: 'Hide “Waves”' }).click();
 	await expect.poll(async () => (await drafts(request))[0]?.virtual_id).toBe(null);
 	await expect(page.getByText('Not tried out on “Shelf strip” yet.')).toBeVisible();
-	await expect(page.getByText('It is dark: no layer shows.')).toBeVisible();
+	await expect(page.getByText('It’s dark: no layer is showing.')).toBeVisible();
 	await page.getByRole('button', { name: 'Show “Waves”' }).click();
 	await expect
 		.poll(() => colorsIn(page.getByLabel('Live preview of what you make')))
 		.toBeGreaterThan(5);
 	await page.getByRole('button', { name: 'Hide “Waves”' }).click();
 	await page.getByRole('button', { name: 'Show it on “Shelf strip”' }).click();
-	await expect(page.getByText('“Shelf strip” is dark: no layer shows.')).toBeVisible();
+	await expect(page.getByText('“Shelf strip” is dark: no layer is showing.')).toBeVisible();
 });
 
 test('a save that LedFx had no time for can be tried again', async ({ page, request }) => {

@@ -2,7 +2,7 @@ import type { Locator, Page } from '@playwright/test';
 import { expect, PANEL, read, ROOM, SHELF, test, choose } from './fixtures/ledfx';
 import { addScene, removeScene } from './fixtures/scenes';
 
-const WARNING = 'Somebody else has changed this meanwhile. Saving replaces their change.';
+const WARNING = 'Someone else has changed this in the meantime. Saving replaces their change.';
 const question = (page: Page) => page.getByRole('dialog', { name: 'Leave without saving?' });
 
 test('asks before a link, Back or a reload loses what is typed', async ({ page, request }) => {
