@@ -4,7 +4,8 @@ from contextlib import contextmanager
 from ipaddress import IPv4Address
 from typing import Annotated
 
-from ledfx_senders import ArtNetSender
+from ledfx_senders import SharedArtNetSender
+from ledfx_senders.artnet import ArtNetLayout, ArtNetPart
 from pydantic import Field
 from typing_extensions import override
 
@@ -24,15 +25,37 @@ from ledfx.devices import (
 )
 from ledfx.devices.addresses import address_text
 from ledfx.devices.context import DeviceContext
-from ledfx.devices.native_packet import NativePacketDevice
+from ledfx.devices.native_packet import ConnectionlessOutput, NativePacketDevice
+from ledfx.devices.shared_universes import SharedOutput
+from ledfx.devices.universes import UniverseUse
 from ledfx.devices.utils.rgbw_conversion import RGB_MAPPING, WHITE_FUNCS_MAPPING
 from ledfx.utils import check_if_ip_is_broadcast, extract_uint8_seq
 
 _LOGGER = logging.getLogger(__name__)
 
 
-class ArtNetDevice(NativePacketDevice[ArtNetSender]):
-    """Art-Net output with immutable native layout and nonblocking flush ownership."""
+class ArtNetOutput:
+    """A sender for all Art-Net devices of a group (SharedUniverses)."""
+
+    def __init__(self, sender: SharedArtNetSender) -> None:
+        self.sender = sender
+
+    def add(self, use: UniverseUse[ArtNetLayout]) -> ArtNetPart:
+        return self.sender.add(use.layout)
+
+    def send(self) -> None:
+        self.sender.send()
+
+    async def stop(self) -> None:
+        """Nothing runs beside it."""
+
+    def close(self, blackout: bool) -> None:
+        self.sender.close(blackout)
+
+
+class ArtNetDevice(NativePacketDevice[SharedOutput[ArtNetLayout]]):
+    """Art-Net output: the device's channels in a sender that it may share, and
+    nonblocking flush ownership."""
 
     NAME = "Art-Net"
     SUMMARY = "Stage lights and LED controllers that support Art-Net."
@@ -124,6 +147,27 @@ class ArtNetDevice(NativePacketDevice[ArtNetSender]):
             ),
         ] = Field(6454, description="port")
 
+        @override
+        def universe_use(self) -> UniverseUse[ArtNetLayout]:
+            """Raises ValueError for universes that Art-Net doesn't have."""
+            layout = ArtNetLayout(
+                pixel_count=self.pixel_count,
+                universe=self.universe,
+                packet_size=self.packet_size,
+                even_packet_size=self.even_packet_size,
+                dmx_start_address=self.dmx_start_address,
+                pixels_per_device=self.pixels_per_device,
+                pre_amble=bytes(extract_uint8_seq(self.pre_amble)),
+                post_amble=bytes(extract_uint8_seq(self.post_amble)),
+                rgb_order=self.rgb_order,
+                white_mode=self.white_mode,
+            )
+            return UniverseUse(
+                layout,
+                frame_size=self.pixel_count * 3,
+                port=self.port,
+            )
+
     config = TypedConfig(Config)
 
     def __init__(self, context: DeviceContext, config: Config) -> None:
@@ -132,35 +176,30 @@ class ArtNetDevice(NativePacketDevice[ArtNetSender]):
 
     @override
     def _validate_configuration(self) -> None:
-        ArtNetSender.validate_layout(
-            pixel_count=self.config.pixel_count,
-            universe=self.config.universe,
-            packet_size=self.config.packet_size,
-            dmx_start_address=self.config.dmx_start_address,
-            pixels_per_device=self.config.pixels_per_device,
-            pre_amble=bytes(extract_uint8_seq(self.config.pre_amble)),
-            post_amble=bytes(extract_uint8_seq(self.config.post_amble)),
-            rgb_order=self.config.rgb_order,
-            white_mode=self.config.white_mode,
+        self.config.universe_use()
+
+    @override
+    def _make_sender(self, destination: IPv4Address) -> SharedOutput[ArtNetLayout]:
+        return self._context.artnet_senders.join(
+            (destination, self.config.port),
+            self.config.universe_use(),
+            lambda: self.name,
+            lambda: ArtNetOutput(self._open_sender(destination)),
+            self._supervisor,
+        )
+
+    def _open_sender(self, destination: IPv4Address) -> SharedArtNetSender:
+        return SharedArtNetSender(
+            destination=destination,
+            port=self.config.port,
+            broadcast=check_if_ip_is_broadcast(address_text(destination)),
         )
 
     @override
-    def _make_sender(self, destination: IPv4Address) -> ArtNetSender:
-        return ArtNetSender(
-            destination=destination,
-            port=self.config.port,
-            universe=self.config.universe,
-            packet_size=self.config.packet_size,
-            even_packet_size=self.config.even_packet_size,
-            dmx_start_address=self.config.dmx_start_address,
-            pixel_count=self.config.pixel_count,
-            pixels_per_device=self.config.pixels_per_device,
-            pre_amble=bytes(extract_uint8_seq(self.config.pre_amble)),
-            post_amble=bytes(extract_uint8_seq(self.config.post_amble)),
-            rgb_order=self.config.rgb_order,
-            white_mode=self.config.white_mode,
-            broadcast=check_if_ip_is_broadcast(address_text(destination)),
-        )
+    async def _disconnect(
+        self, output: ConnectionlessOutput[SharedOutput[ArtNetLayout]]
+    ) -> None:
+        await output.sender.leave(gives_up=output.gave_up)
 
     @override
     @contextmanager

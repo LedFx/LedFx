@@ -16,16 +16,12 @@ import pytest
 
 from ledfx.configuration.models import AudioConfig
 from ledfx.effects import audio as audio_module
-from ledfx.effects.audio import (
-    TEMPO_RESTART_SILENCE_S,
-    AudioAnalysisSource,
-    AudioInputSource,
-)
+from ledfx.effects.audio import AudioAnalysisSource, AudioInputSource
 from ledfx.effects.melbank import FFT_SIZE, MIC_RATE
 from tests.test_utilities.fake_ledfx import fake_ledfx
 
 HOP = MIC_RATE // 60
-RESTART_FRAMES = round(TEMPO_RESTART_SILENCE_S * 60)
+RESTART_FRAMES = round(AudioConfig().beat_hold_s * 60)
 # The shared volume filter as a new process has it: test modules are imported
 # before any test feeds audio through it.
 _START_VOLUME_FILTER = copy.deepcopy(AudioInputSource._volume_filter)
@@ -142,7 +138,7 @@ def test_silence_after_music_starts_a_fresh_tracker(
 
 
 def test_a_short_gap_keeps_the_tracker(source: AudioAnalysisSource) -> None:
-    """A pause shorter than TEMPO_RESTART_SILENCE_S, a break in a song, keeps
+    """A pause shorter than beat_hold_s, a break in a song, keeps
     the beat the tracker found, and the tracker hears the gap."""
     music = _music(60)
     gap = RESTART_FRAMES - 1

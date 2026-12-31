@@ -11,7 +11,7 @@ import pytest
 from ledfx.configuration.fields import VirtualId
 from ledfx.configuration.models import VirtualConfig
 from ledfx.devices import Device
-from ledfx.devices.e131 import E131Device
+from ledfx.devices.e131 import E131Device, channel_layout
 from ledfx.effect_transition import Transition
 from ledfx.events import DeviceGeometryChangedEvent, Event
 from ledfx.transitions import Transitions
@@ -53,7 +53,7 @@ def _e131_on_loop(pixel_count: int) -> E131Device:
 async def test_e131_pixel_count_change_resizes_channels() -> None:
     device = _e131_on_loop(100)
     senders = CapturedE131Senders()
-    with patch("ledfx.devices.e131.E131Sender", senders):
+    with patch("ledfx.devices.e131.SharedE131Sender", senders):
         device.activate()
         await settle(device)
         old = sender_that_receives(device, senders.built)
@@ -65,7 +65,7 @@ async def test_e131_pixel_count_change_resizes_channels() -> None:
         assert len(senders.built) == 2 and old.closed
         sender = sender_that_receives(device, senders.built)
         assert sender is not None
-        assert sender.layout.universes == (1, 2)
+        assert channel_layout(device.config).universes == (1, 2)
         device.flush(np.zeros((200, 3)))
         device.deactivate()
         await settle(device)
@@ -126,7 +126,7 @@ def test_shrinking_an_active_device_clears_its_old_segment(
 async def test_e131_ip_address_change_rebuilds_the_sender() -> None:
     device = _e131_on_loop(100)
     senders = CapturedE131Senders()
-    with patch("ledfx.devices.e131.E131Sender", senders):
+    with patch("ledfx.devices.e131.SharedE131Sender", senders):
         device.activate()
         await settle(device)
         old = sender_that_receives(device, senders.built)
@@ -146,7 +146,7 @@ async def test_e131_layout_ending_on_a_universe_boundary_sends_every_channel() -
     device = _e131_on_loop(170)
     device.update_config({"channel_offset": 1})
     senders = CapturedE131Senders()
-    with patch("ledfx.devices.e131.E131Sender", senders):
+    with patch("ledfx.devices.e131.SharedE131Sender", senders):
         device.activate()
         await settle(device)
         device.flush(np.full((170, 3), 255))

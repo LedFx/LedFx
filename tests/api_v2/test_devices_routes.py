@@ -880,7 +880,7 @@ async def test_multicast_needs_no_address(
             {"name": "New", "transmission": "multicast", "universe": 3},
             "Tree",
             TREE,
-            "e131_universes_in_use",
+            "universe_channels_taken_in",
         ),
         ("dummy", {"name": "strip"}, "Strip", STRIP, "device_name_taken"),
         # A virtual's name.

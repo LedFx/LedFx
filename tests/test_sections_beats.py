@@ -13,7 +13,6 @@ from ledfx.configuration.models import AudioConfig
 from ledfx.effects import audio as audio_module
 from ledfx.effects.audio import (
     SECTIONS_WIN,
-    TEMPO_RESTART_SILENCE_S,
     AudioAnalysisSource,
     AudioInputSource,
     SongSection,
@@ -208,7 +207,8 @@ def test_after_silence_it_hears_the_music_from_its_first_block(
 ) -> None:
     source = _source(monkeypatch, tempo_method="beatnn")
     music = _music(12)
-    _play(source, _silence(0.5) + music + _silence(TEMPO_RESTART_SILENCE_S + 1))
+    hold_s = source._config.beat_hold_s
+    _play(source, _silence(0.5) + music + _silence(hold_s + 1))
     _play(source, music)
 
     own = trackers[-1]
@@ -268,7 +268,7 @@ def test_the_beats_of_ledfx_2_stay_whatever_aubio_calls_default(
     other = make("beatnn", FFT_SIZE, MIC_RATE // FPS, MIC_RATE)
 
     music = _music(12)
-    _play(source, music + _silence(TEMPO_RESTART_SILENCE_S + 1), read=False)
+    _play(source, music + _silence(source._config.beat_hold_s + 1), read=False)
     for block in music:
         _play(source, [block], read=False)
         alone(block)

@@ -59,3 +59,17 @@ For example, with 6 LEDs, `255` before and `0, 0` after them:
 | 1 | `255, RGB1, 0, 0, 255, RGB2, 0, 0, 255, RGB3, 0, 0,` and so on, for six lights |
 | 3 | `255, RGB1, RGB2, RGB3, 0, 0, 255, RGB4, RGB5, RGB6, 0, 0` |
 | 4 | `255, RGB1, RGB2, RGB3, RGB4, 0, 0`. LEDs 5 and 6 don't fill a light, so they are left out |
+
+## Several devices in one universe
+
+Lights can share a universe. Add each one as its own device with the same **Address** and **Universe**, and give
+each one its own **First channel**. LedFx sends the universe once, with the colors for all of them, so they don't
+turn each other dark.
+
+For example, take two bars with 16 LEDs each. The first one starts at channel 1 and uses 48 channels, so the
+second one starts at channel 49.
+
+- If the channels overlap, LedFx refuses the second device and tells you which device is already using them.
+- **Channels in a universe** and **Even number of channels** have to be the same for all devices in a universe.
+- The devices can have different frame rates. LedFx sends the universe as often as the fastest one needs.
+- An Art-Net device and an [sACN](sacn.md) device can't share a universe.

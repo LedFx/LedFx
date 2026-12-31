@@ -194,7 +194,7 @@
       }
     ],
     "status": 200,
-    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Error updating device arch: Ignoring multicast: sends to universes [1] with existing device Tree\"}}"
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Error updating device arch: Ignoring multicast: can't share a universe with existing device Tree. \\\"Tree\\\" is already using channels 1 to 3.\"}}"
   },
   {
     "request": [

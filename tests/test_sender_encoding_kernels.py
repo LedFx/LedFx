@@ -5,6 +5,7 @@ import pytest
 from numpy.typing import NDArray
 from pythonosc.osc_message_builder import OscMessageBuilder
 
+from ledfx.devices.e131 import channel_layout
 from tests.native_sender_helpers import (
     CaptureE131,
     CaptureOSC,
@@ -90,7 +91,9 @@ async def test_e131_channels_offsets_and_untouched_slots(
         .uniform(0, 256, (count * 2, 3))
         .astype(dtype)[::2, ::-1]
     )
-    expected = np.zeros((len(sender.layout.universes), 512), dtype="uint8")
+    expected = np.zeros(
+        (len(channel_layout(device.config).universes), 512), dtype="uint8"
+    )
     for index, value in enumerate(data.astype(int).ravel()):
         universe, slot = divmod(offset + index, size)
         expected[universe, slot] = value
@@ -126,7 +129,9 @@ async def test_e131_real_packets_preserve_layout_and_library_validation(
     frame = np.random.default_rng(2060).uniform(0, 256, (count, 3))
     device.flush(frame)
     packets = [packet for packet, _ in sender._engine.captures()[:-1]]
-    expected = np.zeros((len(sender.layout.universes), 512), dtype="uint8")
+    expected = np.zeros(
+        (len(channel_layout(device.config).universes), 512), dtype="uint8"
+    )
     for index, value in enumerate(frame.astype(int).ravel()):
         universe, slot = divmod(offset + index, 510)
         expected[universe, slot] = value

@@ -3744,6 +3744,12 @@ export interface components {
              */
             beat_advance_ms?: number;
             /**
+             * Keep the beat during silence (seconds)
+             * @description How long beat effects keep going after the sound stops. Raise it if they stop during a break in a song. Lower it if they go on for too long when the music is over.
+             * @default 2
+             */
+            beat_hold_s?: number;
+            /**
              * Beat effects follow
              * @description How LedFx tells the time between beats.
              * @default beats
@@ -3842,6 +3848,12 @@ export interface components {
              */
             beat_advance_ms?: number;
             /**
+             * Keep the beat during silence (seconds)
+             * @description How long beat effects keep going after the sound stops. Raise it if they stop during a break in a song. Lower it if they go on for too long when the music is over.
+             * @default 2
+             */
+            beat_hold_s?: number;
+            /**
              * Beat effects follow
              * @description How LedFx tells the time between beats.
              * @default beats
@@ -3921,6 +3933,11 @@ export interface components {
              * @description Makes up for the delay in LedFx and your lights. Raise it if beat effects light up late. 0 turns it off.
              */
             beat_advance_ms?: number;
+            /**
+             * Keep the beat during silence (seconds)
+             * @description How long beat effects keep going after the sound stops. Raise it if they stop during a break in a song. Lower it if they go on for too long when the music is over.
+             */
+            beat_hold_s?: number;
             /**
              * Beat effects follow
              * @description How LedFx tells the time between beats.
