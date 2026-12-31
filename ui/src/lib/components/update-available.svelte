@@ -8,6 +8,7 @@
 	import ByItself from './by-itself.svelte';
 	import ErrorText from './error-text.svelte';
 	import NoticeBox from './notice-box.svelte';
+	import UpdateButton from './update-button.svelte';
 	import UpdateDialog from './update-dialog.svelte';
 
 	const ledfx = useLedFx();
@@ -24,6 +25,7 @@
 	const title = $derived(
 		release ? m.shared_update_out({ version: release.version }) : m.update_available_failed()
 	);
+
 	let open = $state(false);
 
 	function close() {
@@ -49,9 +51,12 @@
 				<ErrorText message={failure} class="mt-1" />
 			</div>
 			{#if release}
-				<Button variant="outline" size="lg" onclick={() => (open = true)}>
-					{ledfx.updates!.can_install ? m.update_available_update() : m.shared_whats_new()}
-				</Button>
+				<div class="flex flex-wrap gap-2">
+					<UpdateButton bind:open />
+					<Button variant="outline" size="lg" onclick={() => (open = true)}>
+						{m.shared_whats_new()}
+					</Button>
+				</div>
 			{/if}
 		</div>
 	</NoticeBox>

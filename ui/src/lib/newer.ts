@@ -14,6 +14,10 @@ export const newsOf = (updates: Updates | null): Release | undefined =>
 		? undefined
 		: newerOf(updates);
 
+/** LedFx installs it itself, or can once it has checked it. */
+export const installsItself = (updates: Updates): boolean =>
+	updates.can_install || updates.cannot_install_message?.key === 'update_being_checked';
+
 /** Its page on GitHub. The address comes from outside: a link may only lead to a page, not run anything. */
 export const pageOf = ({ url }: Release): string | undefined =>
 	url.startsWith('https://') ? url : undefined;

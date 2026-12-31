@@ -4,7 +4,7 @@
 	import { Button } from '$lib/components/ui/button';
 	import * as Dialog from '$lib/components/ui/dialog';
 	import { docsUrl } from '$lib/docs';
-	import { newerOf, pageOf } from '$lib/newer';
+	import { installsItself, newerOf, pageOf } from '$lib/newer';
 	import { m } from '$lib/paraglide/messages.js';
 	import { useLedFx } from '$lib/state/ledfx.svelte';
 	import CopyButton from './copy-button.svelte';
@@ -39,24 +39,19 @@
 		python_package: { text: m.update_dialog_python, to: 'guide' },
 		home_assistant: { text: m.update_dialog_home_assistant }
 	};
-	/** LedFx does it, or can once it has checked the new version. */
-	const isByItself = $derived(
-		ledfx.install.isUnderWay ||
-			updates?.can_install ||
-			updates?.cannot_install_message?.key === 'update_being_checked'
-	);
+	const isByItself = $derived(ledfx.install.isUnderWay || (!!updates && installsItself(updates)));
 	const how = $derived(isByItself ? undefined : updates && HOW[updates.installation]);
-	/** On the setup's LedFx: why it can't now. For the others, how they get it says enough. */
-	const whyNot = $derived(
-		!isByItself && updates?.installation === 'windows_setup' && updates.cannot_install_reason
-	);
 </script>
 
 {#if updates && release}
 	<Dialog.Root bind:open>
 		<Dialog.Content class="max-h-[85dvh] overflow-y-auto sm:max-w-lg">
 			<Dialog.Header>
-				<Dialog.Title>{m.shared_ledfx_version({ version: release.version })}</Dialog.Title>
+				<Dialog.Title>
+					{isByItself && !ledfx.install.isUnderWay
+						? m.update_dialog_ask({ version: release.version })
+						: m.shared_ledfx_version({ version: release.version })}
+				</Dialog.Title>
 				<Dialog.Description>
 					{m.shared_update_have({ version: updates.current_version })}
 				</Dialog.Description>
@@ -78,18 +73,17 @@
 			{#if page}<p><OutsideLink href={page}>{m.update_dialog_all()}</OutsideLink></p>{/if}
 			{#if isByItself}
 				<UpdateNow later={() => (open = false)} />
-			{:else if how}
+			{:else}
 				<div class="grid gap-3 border-t pt-4">
-					{#if whyNot}<p>{whyNot}</p>{/if}
-					<p>{how.text()}</p>
-					{#if how.commands}
+					<p>{updates.cannot_install_reason} {how?.text()}</p>
+					{#if how?.commands}
 						<div class="flex items-start gap-3">
 							<pre
 								translate="no"
 								class="min-w-0 flex-1 overflow-x-auto rounded-md bg-muted p-3 text-xs">{how.commands}</pre>
 							<CopyButton label={m.update_dialog_copy()} text={how.commands} />
 						</div>
-					{:else if how.to === 'guide'}
+					{:else if how?.to === 'guide'}
 						<p>
 							<OutsideLink href={docsUrl(ledfx.system, 'installing.html')}>
 								{m.update_dialog_guide()}
