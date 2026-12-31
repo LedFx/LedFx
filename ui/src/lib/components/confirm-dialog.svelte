@@ -6,6 +6,7 @@
 	import { keepFocus } from '$lib/focus';
 	import { m } from '$lib/paraglide/messages.js';
 	import { Submission } from '$lib/state/submission.svelte';
+	import BusyText from './busy-text.svelte';
 	import ErrorText from './error-text.svelte';
 
 	interface Props {
@@ -89,7 +90,11 @@
 					{cancel}
 				</Button>
 				<Button type="submit" {variant} size="lg" disabled={submission.busy || !canConfirm}>
-					{saves && submission.busy ? m.action_saving() : action}
+					{#if saves}
+						<BusyText busy={submission.busy} text={action} meanwhile={m.action_saving()} />
+					{:else}
+						{action}
+					{/if}
 				</Button>
 			</Dialog.Footer>
 		</form>
