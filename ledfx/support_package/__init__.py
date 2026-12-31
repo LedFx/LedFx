@@ -136,7 +136,7 @@ def build(
         about["effects_and_devices"] = Plain(
             f"not all could be loaded: {name_of(not_loaded)}"
         )
-    no_lights = "LedFx did not run. settings.json has the stored lights."
+    no_lights = "LedFx wasn't running. The stored lights are in settings.json."
     no_settings = f"No settings to show. config.json: {settings_file}"
     try:
         records, no_log = read_records(get_log_file_location(config_dir)), ""
@@ -337,28 +337,28 @@ def _read_me(
     return "\n".join(
         [
             "LedFx support package",
-            f"Made on {now:%Y-%m-%d} by LedFx {PROJECT_VERSION}. LedFx sent it to nobody.",
+            f"Made on {now:%Y-%m-%d} by LedFx {PROJECT_VERSION}. LedFx hasn't sent it to anyone.",
             "",
-            "LOOK THROUGH THE FILES BEFORE YOU POST THIS. Everybody can read what is on",
-            "GitHub. LedFx shows only what it knows, but no program is perfect.",
+            "LOOK THROUGH THE FILES BEFORE YOU POST THIS. Anyone can read what is on",
+            "GitHub. LedFx only keeps text that it recognizes, but no program is perfect.",
             "",
             "The files",
             "  about.json     the version, the computer's system, and the sound",
             "  lights.json    the lights, devices and connections, and what was wrong",
             "  settings.json  the settings",
-            "  ledfx.log      what LedFx did, from old to new",
+            "  ledfx.log      what LedFx did, from oldest to newest",
             "",
-            f"{begins} What was before is not in it: LedFx writes the log that",
-            "this is made from only since version 3.0.0. Times are the computer's own, and",
-            "tell when LedFx ran.",
+            f"{begins} Nothing earlier is in it: LedFx has only written the log",
+            "this is made from since version 3.0.0. Times are in the computer's local time,",
+            "and show when LedFx was running.",
             "",
-            "Replaced, the same one by the same word in every file, and how many there are",
+            "Replaced (each one by the same word in every file), and how many there are",
             *(replaced or ["  nothing"]),
             "",
-            f"Left out. Where something was, there is {LEFT_OUT}",
+            f"Left out, and replaced with {LEFT_OUT}",
             "  passwords and keys, and the user names that belong to them",
-            "  texts that you typed, titles of songs, and names of files",
-            "  every other text that LedFx doesn't know to be its own",
+            "  text that you typed, song titles and file names",
+            "  any other text that LedFx doesn't recognize as its own",
             *(checked if not_shown else []),
             "",
         ]
@@ -375,7 +375,9 @@ def write_support_package(config_dir: str, folder: str) -> int:
     if not folder:
         folder = config_dir if runs_in_container() else os.path.expanduser("~")
     if not os.path.isdir(config_dir):
-        _tell(f"There is no folder {config_dir}. Name LedFx's folder with --config")
+        _tell(
+            f"The folder {config_dir} doesn't exist. Give LedFx's folder with --config"
+        )
         return 1
     # Only the devices, effects and integrations say what their settings are.
     from ledfx.api.v2.core.registry import load_plugin_registries
@@ -397,7 +399,7 @@ def write_support_package(config_dir: str, folder: str) -> int:
         return 1
     _tell(
         f"The support package is {path}\n"
-        "Look through the files in it before you post it: everybody can read them."
+        "Look through its files before you post it: anyone can read them."
     )
     return 0
 

@@ -383,7 +383,7 @@ class FromSource:
                 raise BadValue(
                     Message(
                         "type_does_not_fit",
-                        "Only these types fit here: {types}. This one is of the type "
+                        "Only these types are allowed here: {types}. This one is "
                         "{type}.",
                         types=", ".join(self.types),
                         type=type_id,

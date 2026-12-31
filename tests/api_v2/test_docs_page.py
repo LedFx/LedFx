@@ -101,7 +101,8 @@ async def test_a_missing_bundle_is_a_problem_not_an_empty_404(
     response = await v2_client.get(path)
     assert response.status == 500
     assert response.content_type == "application/problem+json"
-    assert "not installed" in (await response.json())["detail"]
+    message = (await response.json())["message"]
+    assert message["key"] == "api_reference_not_installed"
 
 
 async def test_a_trailing_slash_redirects_to_the_page(v2_client: Client) -> None:

@@ -3,6 +3,7 @@ and owns the integrations' config."""
 
 import asyncio
 import copy
+import json
 from collections.abc import AsyncIterator
 from unittest.mock import AsyncMock, MagicMock
 
@@ -319,9 +320,9 @@ async def test_each_trigger_command_is_stored(core: MagicMock) -> None:
     core.scenes.names_by_id.return_value = {"party": "Party night"}
     with pytest.raises(Conflict, match="already belongs to scene party") as taken:
         spotify.create_trigger("chill", "song2", "Song Two", 5)
-    assert taken.value.detail == (
-        'This moment of the song activates the scene "Party night" already'
-    )
+    assert taken.value.message is not None
+    assert taken.value.message.key == "spotify_trigger_taken"
+    assert taken.value.message.values == {"scene": "Party night"}
     spotify.move_trigger("chill", "song2", "Song 2", 5)
     spotify.remove_trigger("song1-0")
     assert stored_triggers(core) == {
@@ -512,18 +513,24 @@ async def test_v1_refuses_a_new_wildcard_in_the_topic_and_keeps_a_stored_one(
     core.integrations.create_from_config([old])
     endpoints = build_app(core, ENDPOINTS)
 
-    async def answer(id: str | None, topic: str) -> str:
+    async def answer(id: str | None, topic: str) -> dict[str, object]:
         config = {"name": "New name" if id else "New", "topic": topic}
         body = {"id": id, "type": kind, "config": config}
-        return str(await replay(endpoints, [("POST", "/api/integrations", body)]))
+        [record] = await replay(endpoints, [("POST", "/api/integrations", body)])
+        assert isinstance(record, dict)
+        assert record["status"] == 200
+        return json.loads(record["body"])
 
     count = len(core.config.integrations)
     for id, topic in ((None, "home/#"), (old.id, "home/+")):
-        assert "have + or # in it" in await answer(id, topic)
+        refused = await answer(id, topic)
+        assert refused["status"] == "failed"
+        # The sentence is about what is wrong, and names the two wildcards.
+        assert "+" in str(refused["payload"]) and "#" in str(refused["payload"])
     assert len(core.config.integrations) == count
     assert old.config["name"] == "Old"
 
-    assert "success" in await answer(old.id, "home/#")
+    assert (await answer(old.id, "home/#"))["status"] == "success"
     assert (old.config["name"], old.config["topic"]) == ("New name", "home/#")
 
 

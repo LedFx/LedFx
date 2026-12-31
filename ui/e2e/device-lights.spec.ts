@@ -4,6 +4,7 @@ import { faults } from './fixtures/faults';
 import { expect, read, test } from './fixtures/ledfx';
 import { wider } from './fixtures/pages';
 import { pixels } from './fixtures/pixels';
+import { m } from '../src/lib/paraglide/messages.js';
 
 const RED = '#ff0000';
 const GREEN = '#00ff00';
@@ -103,7 +104,7 @@ test('a strip shows what all its lights show, and each light below its LEDs', as
 }) => {
 	const { address, ids } = await share(request, { config: { pixel_count: 30 }, parts: THREE });
 	await page.goto(address);
-	await expect(panel(page)).toContainText('3 lights share the 30 LEDs of this device.');
+	await expect(panel(page).getByRole('link')).toHaveCount(4);
 	expect(await textOf(panel(page))).toContain('LEDs 28–30 are not used.');
 	await expect
 		.poll(() => shown(page))
@@ -147,7 +148,7 @@ test('the keyboard reaches each light once, and the light of the whole device', 
 			await page.keyboard.press('Tab');
 		}
 	}
-	await expect(panel(page)).toContainText('“Attic” uses all 30 LEDs. It is off.');
+	await expect(panel(page)).toContainText(m.device_lights_all_leds({ name: 'Attic', count: 30 }));
 	await panel(page).getByRole('link', { name: /^Lamp/ }).focus();
 	await page.keyboard.press('Enter');
 	await expect(page.getByRole('heading', { name: 'Lamp', level: 1 })).toBeVisible();

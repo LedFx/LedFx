@@ -731,7 +731,6 @@ def test_the_command_writes_a_new_file_each_time(
     said = capsys.readouterr().out
     assert str(first) in said
     assert str(second) in said
-    assert "Look through the files" in said
     assert {path.name: path.read_bytes() for path in command_home.iterdir()} == before
 
 

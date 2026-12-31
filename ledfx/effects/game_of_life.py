@@ -94,8 +94,8 @@ class GameOfLifeVisualiser(Twod):
             OneOf([option.value for option in HealthOptions]),
             InForms(
                 title="Start again",
-                help="When LedFx fills the matrix with new cells, because the old "
-                "ones came to a stop.",
+                help="When LedFx refills the matrix with new cells because the old "
+                "ones have stopped.",
             ),
         ] = Field(
             HealthOptions.ALL.value,
@@ -105,7 +105,7 @@ class GameOfLifeVisualiser(Twod):
             CoercedInt,
             InForms(
                 title="Speed",
-                help="How many steps the game makes in a second when the sound is "
+                help="How many steps the game takes per second when the sound is "
                 "loudest.",
             ),
         ] = Field(30, description="Base number of steps per second to run", ge=1, le=60)
@@ -113,7 +113,7 @@ class GameOfLifeVisualiser(Twod):
             CoercedInt,
             InForms(
                 title="Time between checks (seconds)",
-                help="How often LedFx looks whether the cells came to a stop.",
+                help="How often LedFx checks whether the cells have stopped.",
             ),
         ] = Field(5, description="Number of seconds between health checks", ge=1, le=30)
         frequency_range: Annotated[

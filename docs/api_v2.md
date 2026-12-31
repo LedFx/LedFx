@@ -1153,8 +1153,8 @@ LedFx   {"type": "ok", "id": 1, "fps": null}
   that wait for a slow client are merged.
 - **Close codes:** 1012, LedFx is stopping or restarting; 1013, the client was
   too slow for its messages; 1011, LedFx made an error; 1009, a message took
-  1 MB or more. Connect again after the first three. A JSON message can take
-  64 KB. LedFx pings every 20 seconds.
+  1 MB or more. Connect again after the first three. A JSON message that you
+  send can be at most 64 KB. LedFx pings every 20 seconds.
 
 **Previews** are binary messages, `PreviewFrame`, for a subscription such as:
 

@@ -34,6 +34,12 @@ def host_in_url(host: str) -> str:
     return f"[{host.replace('%', '%25')}]"  # % starts the scope of an address
 
 
+def page_url(scheme: str, host: str, port: int) -> str:
+    """Where this computer opens the page of a LedFx that listens on host."""
+    shown = "localhost" if host == "0.0.0.0" else host_in_url(host)
+    return f"{scheme}://{shown}:{port}"
+
+
 def forget_finished_apps() -> None:
     """Empty aiohttp's cache of handlers wrapped in their middlewares.
 
@@ -64,6 +70,8 @@ class HttpServer:
         self.host = host
         self.port = port
         self.port_s = port_s
+        # With port 0 the system picks one, and start_tcpsite() puts it in here.
+        self.base_url = page_url("http", host, port)
         # Set by start(); None until then, so a stop before it has nothing
         # to clean up (#2260).
         self.runner: web.AppRunner | None = None
@@ -142,9 +150,7 @@ class HttpServer:
                 )
             except OSError as exc:
                 _LOGGER.warning("Cannot publish HTTP health check address: %s", exc)
-        scheme = "https" if ssl_context else "http"
-        shown = "localhost" if self.host == "0.0.0.0" else host_in_url(self.host)
-        url = f"{scheme}://{shown}:{port}"
+        url = page_url("https" if ssl_context else "http", self.host, port)
         if not ssl_context:
             # Never the https one: LedFx doesn't know the name that its
             # certificate is for, and a browser refuses any other.
@@ -182,7 +188,7 @@ class HttpServer:
         )
         reason = self._why_it_cannot_listen(error)
         _LOGGER.warning("%s", reason)
-        show_in_tray(self._ledfx, f"Failed to start. {reason}")
+        show_in_tray(self._ledfx, f"LedFx couldn't start. {reason}")
         await asyncio.sleep(2)  # the notification shows until LedFx stops
         self._ledfx.stop(1)
 

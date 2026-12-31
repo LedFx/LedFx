@@ -126,7 +126,7 @@ class Flame2d(Twod):
             CoercedInt,
             InForms(
                 title="Blur (LEDs)",
-                help="How far each flame runs into the LEDs around it. 0: sharp.",
+                help="How far each flame blurs into the LEDs around it. 0: sharp.",
             ),
         ] = Field(2, description="Blur radius in pixels", ge=0, le=5)
         low_band: BassColor = Field("#FF0000", description="low band flame")

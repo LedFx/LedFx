@@ -14,7 +14,8 @@ class Energy2(AudioReactiveEffect, HSVEffect):
     NAME = "Energy 2"
     CATEGORY = "Atmospheric"
     SUMMARY = (
-        "A soft wave that drifts by itself, and swings and changes color with the bass."
+        "A soft wave that drifts on its own, and swings and changes color with the "
+        "bass."
     )
     SEARCH_WORDS = ("ambient", "pulse", "glow")
 
@@ -22,8 +23,8 @@ class Energy2(AudioReactiveEffect, HSVEffect):
         speed: Annotated[
             CoercedFloat,
             InForms(
-                help="How fast the wave drifts and changes color by itself. At 1, "
-                "one round takes about a minute."
+                help="How fast the wave drifts and changes color on its own. At 1, one "
+                "full cycle takes about a minute."
             ),
         ] = Field(0.1, description="Effect Speed modifier", ge=0.00001, le=1.0)
         reactivity: Annotated[

@@ -23,7 +23,7 @@ class OSCServerDevice(NativePacketDevice[PacedOutput[OSCSender]]):
     """OSC Server 'device' support"""
 
     NAME = "OSC"
-    SUMMARY = "Programs and stage gear that take colors as OSC messages."
+    SUMMARY = "Programs and stage gear that accept colors as OSC messages."
 
     class Config(NetworkedDevice.Config):
         port: Annotated[
@@ -42,7 +42,7 @@ class OSCServerDevice(NativePacketDevice[PacedOutput[OSCSender]]):
             OutputSetting(),
             InForms(
                 title="Number of lights",
-                help="For how many LEDs or bulbs LedFx sends colors.",
+                help="How many LEDs or bulbs LedFx sends colors to.",
             ),
         ] = Field(
             1,
@@ -64,7 +64,7 @@ class OSCServerDevice(NativePacketDevice[PacedOutput[OSCSender]]):
                 choice_help={
                     "One_Argument": "The argument is a list: [R, G, B].",
                     "Three_Arguments": "They are R, G and B.",
-                    "Three_Addresses": "R, G and B go to addresses that follow each other.",
+                    "Three_Addresses": "R, G and B go to consecutive addresses.",
                     "All_To_One": "It holds a list of lists: [[R, G, B], [R, G, B], …].",
                 },
             ),

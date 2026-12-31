@@ -28,6 +28,7 @@ from tests.test_utilities.fake_soloist import (
 )
 from tests.test_utilities.fake_web import png_bytes
 from tests.test_utilities.ports import port_of_its_own
+from tests.test_utilities.sentences import key_of
 from tests.test_utilities.waiting import until
 
 # As older versions stored it: without a port.
@@ -278,9 +279,7 @@ async def test_ledfx_connects_when_soloist_starts_and_after_a_restart(
     spotify = await switched_on(core, port)
     await until(lambda: spotify.trouble is not None)
     assert spotify.trouble is not None
-    assert f"does not answer on LedFx's computer at port {port}" in (
-        spotify.trouble.reason
-    )
+    assert key_of(spotify.trouble.told) == "spotify_soloist_not_answering"
     playing = playback_state(SONG, position(45000))
 
     async with FakeSoloist(CHOSEN, playing, port=port):

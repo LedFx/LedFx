@@ -69,7 +69,7 @@ class GradientEffect(Effect):
             Literal["auto", "manual", "album"],
             InForms(
                 title="When a track with a cover plays",
-                help="LedFx has to know what plays.",
+                help="LedFx needs to know what's playing.",
                 labels={
                     "auto": "As set for now playing",
                     "manual": "Keep this gradient",
@@ -91,8 +91,8 @@ class GradientEffect(Effect):
             CoercedFloat,
             InForms(
                 title="Color speed",
-                help="How fast the colors of the gradient move on. At 0 they stay in "
-                "place.",
+                help="How fast the colors of the gradient move along. At 0 they stay "
+                "in place.",
             ),
         ] = Field(0, description="Amount to shift the gradient", ge=0, le=10)
         gradient_roll_bass: Annotated[
@@ -337,7 +337,7 @@ class TemporalGradientEffect(TemporalEffect, GradientEffect, ModulateEffect):
         speed: Annotated[
             CoercedFloat,
             InForms(
-                help="How fast the colors and the brightness move. You see no change "
+                help="How fast the colors and the brightness move. It has no effect "
                 "while Color speed is 0 and Moving brightness is off."
             ),
         ] = Field(1.0, description="Speed of the effect", ge=0.1, le=10)

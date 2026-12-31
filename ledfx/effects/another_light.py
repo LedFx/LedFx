@@ -81,7 +81,9 @@ class AnotherLight(Effect):
 
     NAME = "Another light"
     CATEGORY = "Matrix"
-    SUMMARY = "Shows what another light shows, and follows the music as that does."
+    SUMMARY = (
+        "Shows what another light shows, and follows the music as that light does."
+    )
     SEARCH_WORDS = ("copy", "mirror", "strip", "virtual")
     USES_ROWS = True
     ONLY_AS_PART = True
@@ -101,8 +103,8 @@ class AnotherLight(Effect):
             VirtualIdSetting,
             InForms(
                 title="Light",
-                help="The light whose picture you see here. Until you choose one, all "
-                "of the effect stays dark.",
+                help="The light whose picture you see here. Until you choose one, the "
+                "whole effect stays dark.",
             ),
         ] = Field(VirtualId(""), description="The virtual to show")
         fit: Annotated[

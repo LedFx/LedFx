@@ -38,7 +38,8 @@ class GifBase(Effect):
             str,
             OneOf([resize_method.value for resize_method in GIFResizeMethods]),
             InForms(
-                help="How the picture is fitted to the light. The slower ones look smoother."
+                help="How the picture is fitted to the light. The slower methods look "
+                "smoother."
             ),
         ] = Field(
             GIFResizeMethods.BICUBIC.value,

@@ -21,7 +21,7 @@ class Hierarchy(AudioReactiveEffect):
     CATEGORY = "Simple"
     SUMMARY = (
         "The whole light pulses with the bass, and in other colors with the "
-        "mids or highs when there is none. "
+        "mids or highs when there's no bass. "
         f"{FLASHING_NOTE}"
     )
     SEARCH_WORDS = ("flash", "throb", "vocals", "solid")
@@ -42,8 +42,8 @@ class Hierarchy(AudioReactiveEffect):
         brightness_boost: Annotated[
             CoercedFloat,
             InForms(
-                help="Makes sounds of medium loudness brighter too. 0: as bright as "
-                "they are loud.",
+                help="Makes medium-loud sounds brighter too. At 0, brightness simply "
+                "follows loudness.",
                 percent_of=1,
             ),
         ] = Field(

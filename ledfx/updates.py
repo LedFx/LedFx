@@ -84,27 +84,27 @@ UPDATE_THEMSELVES: frozenset[InstallationKind] = frozenset({"windows_setup"})
 # Why it can't install one.
 INSTALLED_OTHERWISE = Message(
     "update_not_in_this_installation",
-    "LedFx can't update itself in the way that it was installed here.",
+    "LedFx can't update itself when it's installed this way.",
 )
 NOT_WHILE_OFFLINE = Message(
     "update_not_while_offline",
-    "LedFx was started with --offline, so it can't get an update.",
+    "LedFx was started with --offline, so it can't download updates.",
 )
 ONLY_A_RELEASE = Message(
     "update_only_for_releases",
-    "This LedFx is not a release, so it can't update itself.",
+    "This copy of LedFx isn't a release, so it can't update itself.",
 )
 SETTINGS_IN_THE_WAY = Message(
     "update_settings_in_the_way",
-    "LedFx's settings are in the folder of the program, which an update replaces. Move "
-    "them to another folder, and start LedFx with -c and that folder.",
+    "LedFx's settings are in the program folder, which an update replaces. Move them "
+    "to another folder, and start LedFx with -c followed by that folder.",
 )
 NONE_KNOWN = Message("update_none_known", "LedFx doesn't know of a newer version.")
 BEING_CHECKED = Message("update_being_checked", "LedFx is checking the new version.")
 _NO_ANSWER = Message(
     "update_no_answer",
-    "LedFx can't ask GitHub for its newest version now. Check the internet connection of "
-    "LedFx's computer, then try again.",
+    "LedFx can't check GitHub for the latest version right now. Check the internet "
+    "connection of the computer LedFx runs on, then try again.",
 )
 
 

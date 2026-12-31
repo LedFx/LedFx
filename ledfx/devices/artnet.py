@@ -32,7 +32,7 @@ class ArtNetDevice(NativePacketDevice[ArtNetSender]):
     """Art-Net output with immutable native layout and nonblocking flush ownership."""
 
     NAME = "Art-Net"
-    SUMMARY = "Stage lights and LED controllers that take Art-Net."
+    SUMMARY = "Stage lights and LED controllers that support Art-Net."
     FINDER = ARTNET_FINDER
     # A node knows its universes, not what is connected to it.
     NOT_TOLD = ("pixel_count",)
@@ -59,9 +59,8 @@ class ArtNetDevice(NativePacketDevice[ArtNetSender]):
             OutputSetting(),
             InForms(
                 title="Channels before the LEDs",
-                help="Values from 0 to 255 for a device that wants something "
-                "before the colors, such as 255 for a dimmer. Put a comma "
-                "between them.",
+                help="Values from 0 to 255 for a device that needs something before "
+                "the colors, such as 255 for a dimmer. Put a comma between them.",
                 advanced=True,
             ),
         ] = Field("", description="Channel bytes to insert before the RGB data")
@@ -70,7 +69,7 @@ class ArtNetDevice(NativePacketDevice[ArtNetSender]):
             OutputSetting(),
             InForms(
                 title="Channels after the LEDs",
-                help="The same for a device that wants something after the colors.",
+                help="The same, for a device that needs something after the colors.",
                 advanced=True,
             ),
         ] = Field("", description="Channel bytes to insert after the RGB data")
@@ -103,7 +102,8 @@ class ArtNetDevice(NativePacketDevice[ArtNetSender]):
             OutputSetting(),
             InForms(
                 title="Even number of channels",
-                help="Some devices want one, so LedFx adds a channel where it is odd.",
+                help="Some devices need one, so LedFx adds a channel when the number "
+                "is odd.",
                 advanced=True,
             ),
         ] = Field(True, description="Whether to use even packet size")
@@ -129,8 +129,7 @@ class ArtNetDevice(NativePacketDevice[ArtNetSender]):
             int,
             OutputSetting(),
             InForms(
-                help="Where the device listens. It is 6454 unless you changed it "
-                "there.",
+                help="Where the device listens. It's 6454 unless you've changed it.",
                 advanced=True,
             ),
         ] = Field(6454, description="port")

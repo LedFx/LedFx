@@ -53,8 +53,8 @@ class Equalizer2d(Twod, GradientEffect):
         peak_percent: Annotated[
             CoercedInt,
             InForms(
-                help="How much of the height each mark covers. On a bar it is one LED "
-                "at least.",
+                help="How much of the height each mark covers. On a bar it's always at "
+                "least one LED.",
                 percent_of=100,
             ),
         ] = Field(
@@ -67,7 +67,7 @@ class Equalizer2d(Twod, GradientEffect):
             CoercedFloat,
             InForms(
                 title="Fall speed of the peak marks",
-                help="How fast the marks come down to the bars again.",
+                help="How fast the marks fall back to the bars.",
             ),
         ] = Field(
             0.03, description="Decay filter applied to the peak value", ge=0.01, le=0.1
@@ -94,11 +94,11 @@ class Equalizer2d(Twod, GradientEffect):
         max_vs_mean: ShowsLoudest = Field(
             False, description="Use max or mean value for bar size"
         )
-        ring: Annotated[bool, InForms(help="The bars stand in a ring.")] = Field(
+        ring: Annotated[bool, InForms(help="The bars are arranged in a ring.")] = Field(
             False, description="Why be so square?"
         )
         spin: Annotated[
-            bool, InForms(help="The ring turns with the sound. Only with Ring.")
+            bool, InForms(help="The ring turns with the sound. Only works with Ring.")
         ] = Field(False, description="Weeeeeeeeeee")
         bands: BarCount = Field(16, description="Number of freq bands", ge=1, le=64)
         frequency_range: Annotated[

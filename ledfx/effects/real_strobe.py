@@ -52,10 +52,10 @@ _TRIGGER_LABELS = {
 }
 _TRIGGER_LINES = {
     "volume beat": "When the deepest sounds suddenly get louder.",
-    "tempo beat": "Steady, as LedFx counts it.",
-    "onset": "Each new sound, a note too.",
+    "tempo beat": "The steady beat that LedFx counts.",
+    "onset": "Every new sound, including notes.",
     "kick": "In dense music the bassline sets it off too.",
-    "kick (filtered)": "Leaves bass notes out, and comes about 33 ms later.",
+    "kick (filtered)": "Ignores bass notes, but comes about 33 ms later.",
 }
 
 
@@ -82,8 +82,8 @@ class Strobe(AudioReactiveEffect, GradientEffect):
             CoercedFloat,
             InForms(
                 title="Color step",
-                help="How far each new color of the large flash is from the last one "
-                "in the gradient: at 25%, a quarter of it. At 0 it keeps one "
+                help="How far along the gradient each new color of the large flash is "
+                "from the last one: at 25%, a quarter of the way. At 0 it keeps one "
                 "color.",
                 percent_of=1,
             ),
@@ -106,7 +106,7 @@ class Strobe(AudioReactiveEffect, GradientEffect):
             Color,
             InForms(
                 title="Color of the small flashes",
-                help="They are on top of the large one.",
+                help="They show on top of the large flash.",
             ),
         ] = Field("#FFFFFF", description="color for percussive strobes")
         strobe_width: Annotated[
@@ -132,7 +132,7 @@ class Strobe(AudioReactiveEffect, GradientEffect):
             CoercedFloat,
             InForms(
                 title="Time per color (seconds)",
-                help="How long the large flash keeps a color before it takes the "
+                help="How long the large flash keeps a color before it switches to the "
                 "next one.",
             ),
         ] = Field(
@@ -147,7 +147,7 @@ class Strobe(AudioReactiveEffect, GradientEffect):
             Trigger,
             InForms(
                 title="Trigger of the large flash",
-                help="What sets off the flash of the whole light.",
+                help="What makes the whole light flash.",
                 labels=_TRIGGER_LABELS,
                 choice_help=_TRIGGER_LINES,
             ),

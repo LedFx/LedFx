@@ -55,7 +55,9 @@ class Twinklefox(AudioReactiveEffect, HSVEffect):
         )
         density: Annotated[
             CoercedFloat,
-            InForms(help="Which share of the LEDs is lit in silence.", percent_of=1),
+            InForms(
+                help="What share of the LEDs is lit when it's silent.", percent_of=1
+            ),
         ] = Field(
             0.3,
             description="Share of the pixels that is lit when there is no sound",
@@ -78,7 +80,7 @@ class Twinklefox(AudioReactiveEffect, HSVEffect):
         density_reactivity: Annotated[
             CoercedFloat,
             InForms(
-                help="How many more LEDs light up the louder the sound is. At 0 it is "
+                help="How many more LEDs light up as the sound gets louder. At 0, it's "
                 "always the same share.",
                 percent_of=1,
             ),

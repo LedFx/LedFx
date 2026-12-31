@@ -16,8 +16,8 @@ class EQAudioEffect(AudioReactiveEffect, GradientEffect):
     NAME = "Equalizer"
     CATEGORY = "2D"
     SUMMARY = (
-        "Bars across one gradient, for the ranges from bass to treble, that "
-        "grow with their volume."
+        "Bars across one gradient, one for each range from bass to treble, that grow "
+        "as that range gets louder."
     )
     SEARCH_WORDS = ("spectrum", "frequency", "columns", "pitch")
     USES_MELBANK_RANGE = True

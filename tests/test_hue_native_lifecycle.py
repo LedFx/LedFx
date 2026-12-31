@@ -33,6 +33,7 @@ from ledfx.virtuals import Virtual
 from tests.test_utilities.device_context import context_of_core, device_context
 from tests.test_utilities.device_output import (
     flush_and_wait,
+    key_offline,
     reason_offline,
     settle,
     use_fast_retries,
@@ -839,7 +840,7 @@ async def test_a_zone_start_refused_while_another_app_streams_is_retried(
     bridge.busy_zone = busy_zone
     device.activate()
     await settle(device)
-    assert reason_offline(device) == "Another app streams to the Hue bridge."
+    assert key_offline(device) == "hue_bridge_in_use"
     assert senders.built == []
     assert "stop" not in bridge.actions(), "the zone is the other app's"
     bridge.busy_zone = None
@@ -1021,9 +1022,7 @@ async def test_a_hue_that_needs_the_hue_app_says_what_to_do_there(
     device = HueDevice(device_context(), config())
     device.activate()
     await settle(device)
-    assert reason_offline(device) == (
-        "The Hue bridge has no entertainment area with this name. Make it in the Hue app."
-    )
+    assert key_offline(device) == "hue_area_not_found"
     bridge.firmware = "1"
     device.update_config({"group_name": "Kitchen"})
     await settle(device)

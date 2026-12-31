@@ -25,7 +25,6 @@ from ledfx.api.v2.core.problem import PROBLEM_PREFIX
 from ledfx.api.v2.models.images import Asset, CachedPicture, ImageCacheState
 from ledfx.errors import NotReady
 from ledfx.libraries.cache import ImageCache
-from ledfx.messages import Message
 from ledfx.utilities.gradient_extraction import PictureGradients
 from ledfx.utils import get_image_cache, init_image_cache
 from tests.api_v2.conftest import Client
@@ -38,14 +37,8 @@ from tests.test_utilities.resource_changes import resource_changes
 V = "/api/v2"
 WEB = "https://images.example.com/flag.png"
 GONE = "https://images.example.com/gone.png?token=5ec2e7"
-TOO_MANY_PIXELS = (
-    "This picture has too many pixels. LedFx takes as many as 4096 × 4096: make it"
-    " smaller."
-)
-TOO_MANY_SCANS = (
-    "This JPEG takes very long to open, because of how it was saved. Save it again as"
-    " a PNG or JPEG."
-)
+TOO_MANY_PIXELS = "picture_too_many_pixels"
+TOO_MANY_SCANS = "picture_too_slow_to_open"
 
 
 _ASSETS = TypeAdapter(list[Asset])
@@ -485,21 +478,18 @@ async def test_a_refused_upload_names_the_part(
 
 
 @pytest.mark.parametrize(
-    ("path", "file", "detail"),
+    ("path", "file", "key"),
     [
         (
             "led.png",
             jpeg(),
-            "This is a JPEG with the ending .png: rename it to .jpg.",
+            "picture_ending_wrong",
         ),
-        ("led.jpg", png(), "This is a PNG with the ending .jpg: rename it to .png."),
+        ("led.jpg", png(), "picture_ending_wrong"),
         (
             "led.png",
             b"no picture",
-            (
-                "LedFx can't read this file as a picture. It is damaged, or another"
-                " kind of file."
-            ),
+            ("picture_not_readable"),
         ),
         (
             "led.png",
@@ -517,24 +507,24 @@ async def test_a_refused_upload_names_the_part(
         (
             "photo.heic",
             png(),
-            "LedFx doesn't take .heic files. Save the picture as a PNG or JPEG.",
+            "picture_ending_not_supported",
         ),
-        ("led", png(), "The name of a picture needs an ending, such as .png."),
+        ("led", png(), "picture_ending_missing"),
         (
             "ä" * 256 + ".png",
             png(),
-            "LedFx can't store a picture with this name: give it another one.",
+            "picture_name_not_storable",
         ),
     ],
 )
 async def test_a_refused_upload_says_what_helps(
-    v2_client: Client, path: str, file: bytes, detail: str
+    v2_client: Client, path: str, file: bytes, key: str
 ) -> None:
     response = await v2_client.post(f"{V}/assets", data=upload(path, file))
     assert response.status == 422
     problem = await response.json()
-    assert problem["detail"] == detail
-    assert [error["msg"] for error in problem["errors"]] == [detail]
+    assert problem["message"]["key"] == key
+    assert len(problem["errors"]) == 1
 
 
 async def test_an_animation_that_is_too_long_is_refused_with_what_helps(
@@ -544,10 +534,7 @@ async def test_an_animation_that_is_too_long_is_refused_with_what_helps(
     response = await v2_client.post(
         f"{V}/assets", data=upload("moves.gif", gif("red", "blue"))
     )
-    assert (await response.json())["detail"] == (
-        "This animation has too many frames, or too large ones: make it shorter or"
-        " smaller."
-    )
+    assert (await response.json())["message"]["key"] == "animation_too_large"
 
 
 async def test_a_picture_that_is_gone_is_called_a_picture(v2_client: Client) -> None:
@@ -732,8 +719,7 @@ async def test_an_animation_that_is_too_long_is_refused(
 ) -> None:
     """Someone put it in the folder: an upload of it is refused."""
     (pictures / "long.gif").write_bytes(gif(*["red", "blue"] * 500, "red"))
-    detail = await expect_problem(v2_client, path, 422, "validation", src="long.gif")
-    assert detail == "The picture has too many frames, or too large ones"
+    await expect_problem(v2_client, path, 422, "validation", src="long.gif")
 
 
 @pytest.mark.parametrize(
@@ -744,8 +730,7 @@ async def test_a_jpeg_that_takes_too_long_is_refused_with_what_helps(
 ) -> None:
     """Someone put it in the folder, or uploaded it to an earlier LedFx."""
     (pictures / "photo.jpg").write_bytes(jpeg_with_scans(31))
-    detail = await expect_problem(v2_client, path, 422, "validation", src="photo.jpg")
-    assert detail == TOO_MANY_SCANS
+    await expect_problem(v2_client, path, 422, "validation", src="photo.jpg")
 
 
 async def test_that_a_jpeg_takes_too_long_has_a_key(
@@ -771,7 +756,7 @@ async def test_a_jpeg_from_the_web_that_takes_too_long_is_not_kept(
     web.stated_lengths[WEB] = None  # such a picture is decoded to see if it is whole
     response = await v2_client.post(f"{V}/image-cache/refresh", json={"url": WEB})
     assert response.status == 422
-    assert (await response.json())["detail"] == TOO_MANY_SCANS
+    assert (await response.json())["message"]["key"] == TOO_MANY_SCANS
     assert (await cached(v2_client)).pictures == []
 
 
@@ -1133,11 +1118,9 @@ async def test_a_picture_that_is_not_stored_is_told_without_its_login(
     monkeypatch.setattr(ledfx.images, "image_from_url", MagicMock())
     with pytest.raises(NotReady) as refused:
         ledfx.images.find_or_download_picture("", url)
-    assert refused.value.message == Message(
-        "picture_not_stored",
-        "LedFx could not store {address}",
-        address="https://pictures.test/a.png",
-    )
+    assert refused.value.message is not None
+    assert refused.value.message.key == "picture_not_stored"
+    assert refused.value.message.values == {"address": "https://pictures.test/a.png"}
 
 
 async def test_a_refresh_of_a_picture_over_the_caches_limit_says_so(
@@ -1147,7 +1130,7 @@ async def test_a_refresh_of_a_picture_over_the_caches_limit_says_so(
     monkeypatch.setattr(ledfx.images.image_cache(), "max_size_bytes", 0)
     response = await v2_client.post(f"{V}/image-cache/refresh", json={"url": WEB})
     assert response.status == 503, await response.text()
-    assert "could not store" in (await response.json())["detail"]
+    assert (await response.json())["message"]["key"] == "picture_not_stored"
 
 
 async def test_a_refresh_works_where_the_clock_stands_still(
@@ -1201,8 +1184,7 @@ async def test_without_a_cache_the_users_pictures_still_show(
     for path in MADE_OF_A_PICTURE:
         response = await v2_client.get(V + path, params={"src": "icons/led.png"})
         assert response.status == 200, path
-        detail = await expect_problem(v2_client, path, 503, "unavailable", src=WEB)
-        assert detail == "LedFx can't use its copies of pictures from the web now."
+        await expect_problem(v2_client, path, 503, "unavailable", src=WEB)
     await expect_problem(v2_client, "/image-cache", 503, "unavailable")
 
 

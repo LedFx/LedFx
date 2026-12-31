@@ -299,7 +299,7 @@ class SavedEffects:
             raise _not_usable(
                 Message(
                     "effect_id_not_valid",
-                    "'{id}' is no id of a saved effect",
+                    "'{id}' isn't the id of a saved effect",
                     id=effect_id,
                 )
             )
@@ -312,7 +312,7 @@ class SavedEffects:
             raise _not_usable(
                 Message(
                     "effect_not_usable",
-                    "LedFx can't make this effect. The log has the details.",
+                    "LedFx can't create this effect. See the log for details.",
                 )
             ) from error
 

@@ -39,7 +39,7 @@ class Filter(AudioReactiveEffect, GradientEffect):
         color: Annotated[
             Color,
             InForms(
-                help="The color of the whole light. You see no change while Use the "
+                help="The color of the whole light. It has no effect while Use the "
                 "gradient is on."
             ),
         ] = Field("#FF0000", description="Simple color selector")
@@ -54,7 +54,7 @@ class Filter(AudioReactiveEffect, GradientEffect):
             InForms(
                 title="Color speed",
                 help="How fast the light goes through the gradient: at 1 in a second, "
-                "near 0 in a minute. At 0 it keeps the first color. Only with "
+                "near 0 in a minute. At 0 it keeps the first color. Only works with "
                 "Use the gradient.",
             ),
         ] = Field(
@@ -67,8 +67,8 @@ class Filter(AudioReactiveEffect, GradientEffect):
             CoercedFloat,
             InForms(
                 title="Brightness boost",
-                help="Makes sounds of medium loudness brighter too. 0: as bright as "
-                "they are loud.",
+                help="Makes medium-loud sounds brighter too. At 0, brightness simply "
+                "follows loudness.",
                 percent_of=1,
             ),
         ] = Field(
