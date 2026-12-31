@@ -130,7 +130,7 @@ async def test_built_in_presets_are_read_only(
     preset_id = next(iter(ledfx_presets[effect_id]))
     before = copy.deepcopy(ledfx_presets[effect_id])
     # The user's own one with the same id is not meant.
-    theirs = {effect_id: {preset_id: {"name": "Mine", "config": {}}}}
+    theirs = {effect_id: {preset_id: {"name": "Mine"}}}
     ledfx = fake_ledfx({"user_presets": theirs})
     try:
         status, reply = await call_v1(

@@ -202,8 +202,10 @@ async def test_v1_finds_no_effect_on_a_light_that_fades_out(
         assert await (await client.get(f"{bird}/effects")).json() == {"effect": {}}
 
         changed = await client.put(f"{bird}/effects", json={"config": {}})
+        assert changed.status == 200
         assert (await changed.json())["status"] == "failed"
         copied = await client.put(f"/api/virtuals_tools/{BIRD}", json=copy)
+        assert copied.status == 200
         assert (await copied.json())["status"] == "failed"
         stored = await client.post("/api/scenes", json=scene)
         assert (await stored.json())["status"] == "success"
@@ -233,6 +235,7 @@ async def test_v1_highlight_off_outside_calibration_is_refused(
         response = await client.put(
             "/api/virtuals_tools/dj%20bird", json={"tool": "highlight", "state": False}
         )
+        assert response.status == 200
         assert (await response.json())["status"] == "failed"
 
 
@@ -272,6 +275,7 @@ async def test_v1_highlight_without_a_string_device_is_refused(
                 "/api/virtuals_tools/dj%20bird",
                 json={"tool": "highlight", "start": 0, "stop": 1, **body},
             )
+            assert response.status == 200
             assert (await response.json())["status"] == "failed"
             assert not virtual._hl_state
 

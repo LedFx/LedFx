@@ -368,6 +368,7 @@ class TestPutSendspinServer:
         resp = await self.client.put(
             "/api/sendspin/servers/living-room", json={"server_url": url + "2"}
         )
+        assert resp.status == 200
         assert (await resp.json())["status"] == "failed"
 
     @patch("ledfx.api.sendspin_server._sendspin_available", return_value=True)
