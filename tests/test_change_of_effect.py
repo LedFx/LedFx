@@ -110,6 +110,16 @@ def test_the_drawing_forgets_how_slow_the_old_one_was(
     forgets.assert_called_once_with(strip._frames)
 
 
+def test_the_drawing_hears_of_other_settings(room: DrawnRoom, strip: Virtual) -> None:
+    """Whether one drawing thread is better or two has to be found out again."""
+    hears = room.core.drawing.has_changed
+    hears.reset_mock()
+    effect = strip.active_effect
+    assert isinstance(effect, Effect)
+    assert strip.try_to_change(effect, {"brightness": 0.5})
+    hears.assert_called_once_with(strip._frames)
+
+
 def test_none_cuts(room: DrawnRoom, strip: Virtual) -> None:
     strip.take_transition("None", 1)
     change_to(room, BLUE)
