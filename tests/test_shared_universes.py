@@ -178,6 +178,40 @@ async def test_a_device_between_two_others_brings_them_together() -> None:
             await device.async_shutdown()
 
 
+@pytest.mark.usefixtures("no_waiting_frame_goes_out")
+async def test_the_sender_that_goes_on_has_the_last_word() -> None:
+    # The one that ends can still have an old picture under way.
+    context = device_context()
+    first = await open_device(CaptureArtNet, context, 1, name="First", universe=0)
+    last = await open_device(
+        CaptureArtNet, context, 1, name="Last", universe=1, dmx_start_address=100
+    )
+    show(first, RED)
+    show(last, GREEN)
+    senders = [*first.built, *last.built]
+    may_end = asyncio.Event()
+
+    async def take_a_while(output: ArtNetOutput) -> None:
+        await may_end.wait()
+
+    with patch.object(ArtNetOutput, "stop", take_a_while):
+        between = await open_device(
+            CaptureArtNet, context, 4, name="Between", dmx_start_address=505
+        )
+        sent = {sender: len(sender._engine.captures()) for sender in senders}
+        may_end.set()
+        await until(lambda: any(sender.closed for sender in senders))
+    try:
+        [goes_on] = [sender for sender in senders if not sender.closed]
+        after = [packet for packet, _ in goes_on._engine.captures()[sent[goes_on] :]]
+        shown = {packet[14]: packet[18:] for packet in after}
+        assert tuple(shown[0][:3]) == RED
+        assert tuple(shown[1][99:102]) == GREEN
+    finally:
+        for device in (first, last, between):
+            await device.async_shutdown()
+
+
 async def test_a_device_whose_channels_are_taken_waits_for_them() -> None:
     async with art_net(1, 2) as [one, other]:
         assert one.online and not other.online

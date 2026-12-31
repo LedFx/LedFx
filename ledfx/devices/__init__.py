@@ -3097,13 +3097,20 @@ class DeviceManager(RegistryLoader[Device]):
         work."""
         if not isinstance(new_config, Device.Config):
             return
-        clashed = (
-            {other.id for other, _ in self._clashes(old_config, device_id)}
-            if isinstance(old_config, Device.Config)
-            else set()
-        )
+        clashed: set[str] = set()
+        address: IPv4Address | None = None
+        if isinstance(old_config, Device.Config):
+            device = self.get(device_id)
+            found = None if device is None else looked_up_destination(device)
+            clashed = {
+                other.id for other, _ in self._clashes(old_config, device_id, found)
+            }
+            if getattr(old_config, "ip_address", None) == getattr(
+                new_config, "ip_address", None
+            ):
+                address = found
         self._refuse_taken_channels(
-            new_config, device_id=device_id, may_clash_with=clashed
+            new_config, address, device_id=device_id, may_clash_with=clashed
         )
 
     def _refuse_taken_channels(

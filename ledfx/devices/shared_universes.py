@@ -12,7 +12,7 @@ import asyncio
 import logging
 import threading
 import time
-from collections.abc import Awaitable, Callable, Hashable
+from collections.abc import Awaitable, Callable, Hashable, Sequence
 from typing import Generic, Protocol
 from weakref import WeakSet
 
@@ -190,7 +190,8 @@ class _Group(Generic[LayoutT]):
     ) -> None:
         """Fill in member's frame. The picture goes out once each light that keeps up has
         brought one, and at the latest when a light brings its second: the first one
-        goes out before that."""
+        goes out before that. If another thread brings a newer frame of another light
+        just then, the picture has that one instead."""
         if self.is_broken:
             raise OutputLost("another device gave the shared sender up")
         if len(self.members) == 1:
@@ -341,14 +342,16 @@ class SharedUniverses(Generic[LayoutT]):
         return output
 
     def _groups_met(
-        self, destination: Hashable, use: UniverseUse[LayoutT]
+        self, destination: Hashable, *uses: UniverseUse[LayoutT]
     ) -> list[_Group[LayoutT]]:
         return [
             group
             for group in self._groups
             if group.destination == destination
             and any(
-                have_a_universe_in_common(use, member.use) for member in group.members
+                have_a_universe_in_common(use, member.use)
+                for use in uses
+                for member in group.members
             )
         ]
 
@@ -359,7 +362,22 @@ class SharedUniverses(Generic[LayoutT]):
             member._move_to(into)
         into.send()
         self._groups.remove(group)
-        start_on_loop(self.loop, group.close(blackout=False))
+        uses = [member.use for member in group.members]
+        start_on_loop(self.loop, self._end(group, uses, blackout=False))
+
+    async def _end(
+        self,
+        group: _Group[LayoutT],
+        uses: Sequence[UniverseUse[LayoutT]],
+        *,
+        blackout: bool,
+    ) -> None:
+        """End the sender of a group whose devices, with these uses, have left. The last
+        that it sends can be a blackout, or an old picture that was under way. So those
+        that share a universe with them now, through another sender, are shown again."""
+        await group.close(blackout=blackout)
+        for met in self._groups_met(group.destination, *uses):
+            met.send()
 
     async def _leave(
         self,
@@ -377,11 +395,7 @@ class SharedUniverses(Generic[LayoutT]):
                 if not group.is_broken:
                     self._groups.remove(group)
                 # The universes of a broken sender may have a new one by now.
-                await group.close(blackout=not group.is_broken)
-                # A light that came meanwhile has a sender of its own, and the blackout
-                # turned it dark.
-                for met in self._groups_met(group.destination, output.use):
-                    met.send()
+                await self._end(group, [output.use], blackout=not group.is_broken)
             elif group.is_broken:
                 pass  # the others leave too, with their next frame
             elif gives_up:

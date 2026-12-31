@@ -560,6 +560,32 @@ async def test_an_update_onto_a_third_devices_universe_is_refused() -> None:
     assert a.config.universe == 1
 
 
+async def test_an_update_finds_a_clash_with_a_device_at_the_same_address() -> None:
+    # One of them has a host name, and the other the address behind it.
+    ledfx = fake_ledfx()
+    devices = real_devices(ledfx)
+    by_name, by_address = (
+        ArtNetDevice(
+            ledfx,
+            ArtNetDevice.Config.model_validate(
+                {"name": name, "ip_address": host, "dmx_start_address": first}
+            ),
+        )
+        for name, host, first in (("A", "strip.local", 1), ("B", "10.0.0.5", 4))
+    )
+    by_name.__dict__["_id"], by_address.__dict__["_id"] = "a", "b"
+    by_name._destination = by_address._destination = IPv4Address("10.0.0.5")
+    devices._objects = {"a": by_name, "b": by_address}
+    _, response = await call_v1(
+        DeviceEndpoint(ledfx),
+        "PUT",
+        {"config": {"dmx_start_address": 4}},
+        device_id="a",
+    )
+    assert "with existing device B" in v1_reason(response)
+    assert by_name.config.dmx_start_address == 1
+
+
 async def test_clearing_the_address_of_a_multicast_device_stores_none() -> None:
     # The frontend's edit form sends an empty field as "".
     ledfx = fake_ledfx()
