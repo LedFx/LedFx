@@ -79,6 +79,7 @@ class UDPRealtimeDevice(NativePacketDevice[PacedOutput[UDPRealtimeSender]]):
                 title="Time until its own effect (seconds)",
                 help="How long the device waits after LedFx stops before it shows its "
                 "own effect. 255: forever.",
+                advanced=True,
             ),
         ] = Field(
             1,

@@ -548,7 +548,11 @@ class LifxDevice(NetworkedDevice[LifxOutput]):
         # Detected before the first connect (_prepare_at). Shown, not edited.
         serial: Annotated[
             str | None,
-            InForms(title="Serial number", help="LedFx read it from the light."),
+            InForms(
+                title="Serial number",
+                help="LedFx read it from the light.",
+                advanced=True,
+            ),
         ] = Field(
             None, description="Device serial (detected)", json_schema_extra=_DETECTED
         )
@@ -557,6 +561,7 @@ class LifxDevice(NetworkedDevice[LifxOutput]):
             InForms(
                 title="LIFX class",
                 help="The type of light that LedFx's LIFX library found.",
+                advanced=True,
             ),
         ] = Field(
             None,
@@ -566,7 +571,9 @@ class LifxDevice(NetworkedDevice[LifxOutput]):
         lifx_type: Annotated[
             str | None,
             InForms(
-                title="Kind of light", help="A light, a strip, a matrix or a mirror."
+                title="Kind of light",
+                help="A light, a strip, a matrix or a mirror.",
+                advanced=True,
             ),
         ] = Field(
             None,
@@ -574,12 +581,14 @@ class LifxDevice(NetworkedDevice[LifxOutput]):
             json_schema_extra=_DETECTED,
         )
         matrix_width: Annotated[
-            int | None, InForms(title="Width (LEDs)", help="Of a matrix.")
+            int | None,
+            InForms(title="Width (LEDs)", help="Of a matrix.", advanced=True),
         ] = Field(
             None, description="Matrix width (detected)", json_schema_extra=_DETECTED
         )
         matrix_height: Annotated[
-            int | None, InForms(title="Height (LEDs)", help="Of a matrix.")
+            int | None,
+            InForms(title="Height (LEDs)", help="Of a matrix.", advanced=True),
         ] = Field(
             None, description="Matrix height (detected)", json_schema_extra=_DETECTED
         )

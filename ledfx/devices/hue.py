@@ -380,6 +380,7 @@ class HueDevice(NetworkedDevice[HueOutput]):
                     "channel": "As they were added in the Hue app",
                     "position": "From left to right",
                 },
+                advanced=True,
             ),
         ] = Field(
             "position",

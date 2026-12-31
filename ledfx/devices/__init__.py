@@ -210,19 +210,57 @@ class SubVirtual:
     rows: int
 
 
+# The order in which forms show the settings of a device: the same for every type, among
+# those shown at once and among the advanced ones. A setting that isn't here comes after
+# these, where its type declares it.
+SETTINGS_IN_ORDER = (
+    "name",
+    "icon_name",
+    # Which device it is, or where it is connected.
+    "ip_address",
+    "com_port",
+    "baudrate",
+    "gpio_pin",
+    "spi_bus",
+    "group_name",
+    "openrgb_id",
+    "port",
+    "udp_port",
+    "sync_mode",
+    # What it has.
+    "pixel_count",
+    "color_order",
+    "rgb_order",
+    "white_mode",
+    # What LedFx sends.
+    "refresh_rate",
+    "center_offset",
+    "packet_size",
+    "universe_size",
+    "dmx_start_address",
+    "channel_offset",
+    "pre_amble",
+    "post_amble",
+    "pixels_per_device",
+)
+
 # How forms show settings that several device types have.
 LED_COUNT = InForms(
     title="Number of LEDs",
     help="How many LEDs the device has. With too low a number, the last ones stay dark.",
 )
 ICON = InForms(title="Icon", help="The picture beside its name.")
+# Strips wired to this computer show these two at once: nothing else can set them there.
 COLOR_ORDER = InForms(
     title="Color order",
     help="The order in which the LEDs expect red, green and blue. Try another one if "
     "colors are swapped.",
+    advanced=True,
 )
 WHITE_LEDS = InForms(
-    title="White LEDs", help="What the white LEDs of an RGBW strip do."
+    title="White LEDs",
+    help="What the white LEDs of an RGBW strip do.",
+    advanced=True,
 )
 FIRST_UNIVERSE = InForms(help="The first universe that the device listens to.")
 CHANNELS_BEFORE_LEDS = InForms(

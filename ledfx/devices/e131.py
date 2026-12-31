@@ -2,7 +2,6 @@ import asyncio
 import ipaddress
 import logging
 from contextlib import suppress
-from dataclasses import replace
 from ipaddress import IPv4Address
 from typing import Annotated, Literal
 
@@ -242,13 +241,13 @@ class E131Device(AddressLookupDevice[ConnectionlessOutput[E131Output]]):
             str,
             OneOf(RGB_MAPPING),
             OutputSetting(),
-            replace(COLOR_ORDER, advanced=True),
+            COLOR_ORDER,
         ] = Field("RGB", description="The order in which the LEDs take their colors")
         white_mode: Annotated[
             str,
             OneOf(WHITE_FUNCS_MAPPING.keys()),
             OutputSetting(),
-            replace(WHITE_LEDS, advanced=True),
+            WHITE_LEDS,
         ] = Field(
             "None",
             description="How white LEDs are lit. With None, LedFx sends no white",

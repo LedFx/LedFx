@@ -10,7 +10,7 @@ names; v2 requests refuse such keys.
 """
 
 import logging
-from collections.abc import Callable, Container, Mapping, Sequence
+from collections.abc import Callable, Container, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from functools import cache
 from typing import Annotated, Literal, Required, Self
@@ -77,7 +77,7 @@ from ledfx.configuration.schema import (
     export_schema,
     registered,
 )
-from ledfx.devices import Device
+from ledfx.devices import SETTINGS_IN_ORDER, Device
 from ledfx.effect_builder.saved_type import SavedEffect
 from ledfx.effects import Effect, EffectRegistry
 from ledfx.errors import NotFound
@@ -426,6 +426,12 @@ def _hidden(model: type[BaseModel]) -> list[str]:
     return [name for name, shown in _in_v2_forms(model).items() if shown.hidden]
 
 
+def _in_a_devices_order(names: Iterable[str]) -> list[str]:
+    """Those that several types of device have come first, in one order for all."""
+    places = {name: place for place, name in enumerate(SETTINGS_IN_ORDER)}
+    return sorted(names, key=lambda name: places.get(name, len(places)))
+
+
 def category_in_english(category: str) -> str:
     """What people call a group of effects. The group itself keeps the name that v1
     has too, as clients group by it."""
@@ -601,12 +607,19 @@ class DeviceSchema(_SettingsSchema):
     def of(cls, type_id: str, device: type[Device]) -> "DeviceSchema":
         model = device.config_model()
         of_hub = settings_of_hub("device", type_id)
+        advanced = _in_a_devices_order(
+            name for name in _advanced(model) if name not in of_hub
+        )
+        schema = _schema_of_settings("device", type_id, model, device.NOT_TOLD)
+        settings = schema["properties"]
+        at_once = _in_a_devices_order(name for name in settings if name not in advanced)
+        schema["properties"] = {name: settings[name] for name in (*at_once, *advanced)}
         return cls(
             kind="device",
             type=type_id,
             name=device.NAME or type_id,
             summary=device.SUMMARY,
-            advanced=[name for name in _advanced(model) if name not in of_hub],
+            advanced=advanced,
             hidden=[name for name in _hidden(model) if name not in of_hub],
             secret=secrets_of("device", type_id, model),
             discoverable=type_id in discoverable_types(),
@@ -614,7 +627,7 @@ class DeviceSchema(_SettingsSchema):
             has_to_be_on=None if device.FINDER is None else device.FINDER.has_to_be_on,
             ask_when_adding=[*device.ONLY_COUNT_WHEN_ADDED, *device.NOT_TOLD],
             hub_type=_HUB_TYPES.get(type_id),
-            schema=_schema_of_settings("device", type_id, model, device.NOT_TOLD),
+            schema=schema,
         ).from_origin(Origin.of(device, model))
 
 
