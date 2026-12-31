@@ -16,6 +16,7 @@
 	import { preferences } from '$lib/state/preferences.svelte';
 	import { Submission } from '$lib/state/submission.svelte';
 	import { looksByItself } from '$lib/newer';
+	import ByItself from './by-itself.svelte';
 	import CrashReportExample from './crash-report-example.svelte';
 	import ErrorText from './error-text.svelte';
 	import NoticeBox from './notice-box.svelte';
@@ -81,7 +82,7 @@
 	</ParaglideMessage>
 {/snippet}
 
-{#if asksUpdates || asksReports}
+<ByItself when={asksUpdates || asksReports}>
 	<NoticeBox
 		aria-labelledby="{uid}-title"
 		close={{ label: m.first_questions_close(), run: () => preferences.closeQuestions() }}
@@ -104,4 +105,4 @@
 			</div>
 		</form>
 	</NoticeBox>
-{/if}
+</ByItself>

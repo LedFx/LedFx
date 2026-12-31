@@ -615,8 +615,8 @@
 			"declarations": ["input count", "local many = count: plural"],
 			"selectors": ["many"],
 			"match": {
-				"many=one": "A question before you start",
-				"many=other": "Two questions before you start"
+				"many=one": "A housekeeping question",
+				"many=other": "A few housekeeping questions"
 			}
 		}
 	],
