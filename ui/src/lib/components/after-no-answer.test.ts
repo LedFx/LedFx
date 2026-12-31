@@ -9,6 +9,7 @@ import { connection } from '$lib/state/connection.svelte';
 import CrashReportExample from './crash-report-example.svelte';
 import FindPanel from './find-panel.svelte';
 import PairDialog from './pair-dialog.svelte';
+import { m } from '$lib/paraglide/messages.js';
 
 const SENTENCE = 'LedFx doesn’t answer.';
 const unanswered = () => Promise.reject(new ApiError(0, SENTENCE));
@@ -32,7 +33,7 @@ test('a hub can still be asked again', async () => {
 
 	await isBack();
 	expect(screen.queryByRole('alert')).toBeNull();
-	await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+	await userEvent.click(screen.getByRole('button', { name: m.action_try_again() }));
 	expect(api.pair).toHaveBeenCalledTimes(2);
 });
 

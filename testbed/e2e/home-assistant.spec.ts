@@ -3,6 +3,7 @@ import { HomeAssistant } from '../setup/home-assistant.ts';
 import { PORTS } from '../testbed.ts';
 import { connectToBroker } from './broker.ts';
 import { COLOR, expect, logged, test } from './fixtures.ts';
+import { say } from './texts.ts';
 
 const home = new HomeAssistant(`http://localhost:${PORTS['Home Assistant']}`);
 test.beforeAll(() => home.logIn());
@@ -111,8 +112,8 @@ test('a wrong password is not connected, and the right one is', async ({ page, l
 	const start = new Date();
 	const form = await connectToBroker(page, 'mqtt_hass', {}, 'wrong');
 	await expect.poll(() => logged('mosquitto', start)).toContain('not authorised');
-	await expect(page.getByText('Not connected', { exact: true })).toBeVisible();
-	await form.getByLabel('Password', { exact: true }).fill(ACCOUNT.password);
-	await form.getByRole('button', { name: 'Save' }).click();
-	await expect(page.getByText('Connected', { exact: true })).toBeVisible();
+	await expect(page.getByText(say('integration_status_failed'), { exact: true })).toBeVisible();
+	await form.locator('[data-field="password"] input').fill(ACCOUNT.password);
+	await form.getByRole('button', { name: say('action_save') }).click();
+	await expect(page.getByText(say('integration_status_connected'), { exact: true })).toBeVisible();
 });

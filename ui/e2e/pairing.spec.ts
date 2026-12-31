@@ -1,6 +1,8 @@
 import { startNanoleaf } from '../scripts/services.ts';
 import { expect, read, test } from './fixtures/ledfx';
 import { answerFound, foundEntry } from './fixtures/searches';
+import { m } from '../src/lib/paraglide/messages.js';
+import { ledfxTexts } from './fixtures/names';
 
 const ADDRESS = '127.0.0.21';
 
@@ -21,11 +23,10 @@ test('a Nanoleaf that LedFx found lets it in, and leads to its light', async ({
 	});
 	await answerFound(page, { items: [entry] });
 	await page.goto('/#/devices');
-	await page.getByRole('button', { name: `Set up ${name}` }).click();
-	const dialog = page.getByRole('dialog', { name: 'Pair with LedFx' });
+	await page.getByRole('button', { name: `${m.found_list_set_up()} ${name}` }).click();
+	const dialog = page.getByRole('dialog', { name: m.pair_title() });
 	// What to do is in LedFx's own words, and about this light.
-	await expect(dialog.getByRole('status')).toContainText('Hold the Nanoleaf');
-	expect(await dialog.textContent()).not.toMatch(/bridge/i);
+	await expect(dialog.getByRole('status')).toHaveText(ledfxTexts.nanoleaf_button_needed);
 	nanoleaf.holdButton();
 
 	await expect(page.getByRole('heading', { name, level: 1 })).toBeVisible();

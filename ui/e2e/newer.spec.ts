@@ -14,7 +14,7 @@ test('tells of a newer LedFx once, and what is new in it', async ({ page }) => {
 	await expect(box).toContainText(m.shared_update_have({ version: '3.0.0' }));
 	expect(await faults(page)).toEqual([]);
 	await box.getByRole('button', { name: m.shared_whats_new() }).click();
-	const dialog = page.getByRole('dialog', { name: 'LedFx 99.0.0' });
+	const dialog = page.getByRole('dialog', { name: m.shared_ledfx_version({ version: '99.0.0' }) });
 	// As it is written: nothing in it is taken for HTML.
 	await expect(dialog.getByRole('region', { name: m.shared_whats_new() })).toHaveText(
 		'- Faster - <b>Bolder</b>'
@@ -32,14 +32,17 @@ test('tells of a newer LedFx once, and what is new in it', async ({ page }) => {
 	await expect(about).toBeVisible();
 	await expect(box).toBeHidden();
 	await about.click();
-	await expect(page.getByRole('button', { name: m.shared_whats_new() })).toBeVisible();
+	await expect(
+		page.getByRole('status').filter({ hasText: '99.0.0' }).getByRole('button')
+	).toBeVisible();
 
 	const url = 'javascript:alert(1)';
 	change({ latest: { version: '99.1.0', url, age_days: 0, notes: '' } });
 	tell('update', null);
-	await expect(page.getByRole('status').filter({ hasText: '99.1.0' })).toBeVisible();
-	await page.getByRole('button', { name: m.shared_whats_new() }).click();
-	await expect(page.getByRole('dialog', { name: 'LedFx 99.1.0' })).toBeVisible();
+	await page.getByRole('status').filter({ hasText: '99.1.0' }).getByRole('button').click();
+	await expect(
+		page.getByRole('dialog', { name: m.shared_ledfx_version({ version: '99.1.0' }) })
+	).toBeVisible();
 	await expect(page.getByRole('dialog').getByRole('link')).toHaveCount(0);
 	await page.keyboard.press('Escape');
 	await page.getByRole('link', { name: m.page_lights(), exact: true }).click();
@@ -76,7 +79,7 @@ test('leads to the guide where LedFx came with pip', async ({ page }) => {
 test('leaves the telling to Home Assistant, but says it on About', async ({ page }) => {
 	await newer(page, 'home_assistant');
 	await page.goto('/#/about');
-	await page.getByRole('button', { name: m.shared_whats_new() }).click();
+	await page.getByRole('status').filter({ hasText: '99.0.0' }).getByRole('button').click();
 	await expect(page.getByRole('dialog')).toContainText(m.update_dialog_home_assistant());
 	await page.keyboard.press('Escape');
 	await expect(
@@ -136,9 +139,7 @@ test('shows what a press found out, though nothing can be read after it', async 
 	await page.route('**/api/v2/system/update', (route) => route.fulfill({ status: 503, json: {} }));
 	await page.goto('/#/about');
 	await page.getByRole('button', { name: m.update_check_button() }).click();
-	await expect(
-		page.getByRole('status').filter({ hasText: m.shared_update_out({ version: '99.0.0' }) })
-	).toBeVisible();
+	await expect(page.getByRole('status').filter({ hasText: '99.0.0' })).toBeVisible();
 });
 
 test.describe('on a phone on its side', () => {

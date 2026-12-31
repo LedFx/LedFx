@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest';
 import type { Removal, SceneRemoval } from './api/types';
 import { removalSentences, sceneRemovalSentences } from './removal';
+import { firstNames } from './text';
 import { m } from '$lib/paraglide/messages.js';
 
 const nameOf = (id: string) => id.toUpperCase();
@@ -34,30 +35,30 @@ test('names what goes and what changes, one line for each', () => {
 		integrations: ['wled']
 	} as unknown as Removal;
 	expect(removalSentences(removal, nameOf)).toEqual([
-		'“DESK” and “SHELF” are removed with it.',
-		'“ROOM” stays, without the LEDs of this device.',
-		'“WALL” has an effect setting that goes back to its default.',
-		'The scene “CALM” changes.',
-		'The set of pads “HALL” loses a light.',
-		'Now playing no longer shows colors from the cover there.',
-		'Now playing no longer shows the cover there.',
+		m.removal_removed({ count: 2, names: firstNames(['DESK', 'SHELF'], 3) }),
+		m.removal_shorter({ count: 1, names: firstNames(['ROOM'], 3) }),
+		m.removal_changed({ count: 1, names: firstNames(['WALL'], 3) }),
+		m.removal_scenes({ count: 1, names: firstNames(['CALM'], 3) }),
+		m.removal_venues({ count: 1, names: firstNames(['HALL'], 3) }),
+		m.removal_now_playing_gradient(),
+		m.removal_now_playing_artwork(),
 		m.removal_dmx_links({ count: 2 }),
-		m.removal_integrations({ count: 1, names: '“WLED”' })
+		m.removal_integrations({ count: 1, names: firstNames(['WLED'], 3) })
 	]);
 });
 
 test("a device's own light isn't named, as it usually has the device's name", () => {
 	const lights = ['shelf', 'room'] as unknown as Removal['lights'];
 	expect(removalSentences({ ...nothing, lights }, nameOf, (id) => id === lights[0])).toEqual([
-		'Its own light is removed with it.',
-		'“ROOM” is removed with it.'
+		m.removal_own_light(),
+		m.removal_removed({ count: 1, names: firstNames(['ROOM'], 3) })
 	]);
 });
 
 test('names three, and counts the rest', () => {
 	const scenes = ['a', 'b', 'c', 'd', 'e'] as unknown as Removal['scenes'];
 	expect(removalSentences({ ...nothing, scenes }, nameOf)).toEqual([
-		'The scenes “A”, “B”, “C” and 2 more change.'
+		m.removal_scenes({ count: 5, names: firstNames(['A', 'B', 'C', 'D', 'E'], 3) })
 	]);
 });
 
@@ -72,12 +73,12 @@ test('says what a scene takes with it', () => {
 		isForSilence: true
 	} as unknown as SceneRemoval;
 	expect(sceneRemovalSentences(removal, nameOf)).toEqual([
-		'The playlist “ENCORE” has no other scene, and is removed with it.',
-		'The playlists “FRIDAY” and “NIGHT” stay, without this scene.',
-		'It no longer starts at 2 moments in songs.',
-		'3 triggers of “DESK” are removed with it.',
+		m.removal_playlists({ count: 1, names: firstNames(['ENCORE'], 3) }),
+		m.removal_shorter_playlists({ count: 2, names: firstNames(['FRIDAY', 'NIGHT'], 3) }),
+		m.removal_song_moments({ count: 2 }),
+		m.removal_triggers({ count: 3, names: firstNames(['DESK'], 3) }),
 		m.removal_startup(),
 		m.removal_startup_playlist(),
-		'This is your scene for silence. Once it is removed, your lights won’t switch to a scene when the sound stops.'
+		m.removal_for_silence()
 	]);
 });

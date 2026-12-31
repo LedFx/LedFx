@@ -1,4 +1,5 @@
 import { expect, lightNamed, read, SHELF, test, choose } from './fixtures/ledfx';
+import { m } from '../src/lib/paraglide/messages.js';
 
 test('duplicate a light, with the effect that it runs or without one', async ({
 	page,
@@ -11,13 +12,13 @@ test('duplicate a light, with the effect that it runs or without one', async ({
 	const shelf = await read(request, original);
 
 	await page.goto(`/#/light-settings/${SHELF}`);
-	await choose(page, 'Shelf strip', 'Duplicate…');
-	const dialog = page.getByRole('dialog', { name: /^Duplicate “/ });
-	const name = dialog.getByRole('textbox', { name: 'Name' });
-	const save = dialog.getByRole('button', { name: 'Save' });
-	await expect(name).toHaveValue('Shelf strip copy');
+	await choose(page, 'Shelf strip', m.action_duplicate_more());
+	const dialog = page.getByRole('dialog');
+	const name = dialog.getByRole('textbox', { name: m.shared_name() });
+	const save = dialog.getByRole('button', { name: m.action_save() });
+	await expect(name).toHaveValue(m.duplicate_light_name({ name: 'Shelf strip' }));
 	await name.fill('desk');
-	await expect(dialog).toContainText('This name is taken.');
+	await expect(dialog).toContainText(m.shared_name_taken());
 	await expect(save).toBeDisabled();
 	await name.fill('Stairs');
 	await name.press('Enter');
@@ -32,10 +33,10 @@ test('duplicate a light, with the effect that it runs or without one', async ({
 
 	// Without an effect, the copy stays off.
 	await request.delete(`/api/v2/virtuals/${copy.id}/effect`);
-	await page.getByRole('link', { name: 'Light settings' }).click();
-	await page.getByRole('button', { name: 'More for “Stairs”' }).click();
-	await page.getByRole('menuitem', { name: 'Duplicate…' }).click();
-	await expect(dialog).not.toContainText('effect');
+	await page.getByRole('link', { name: m.shared_light_settings() }).click();
+	await page.getByRole('button', { name: m.shared_more_for({ name: 'Stairs' }) }).click();
+	await page.getByRole('menuitem', { name: m.action_duplicate_more() }).click();
+	await expect(dialog).not.toContainText(m.duplicate_light_about_effect());
 	await name.fill('Hall');
 	await save.click();
 	await expect(page.getByRole('heading', { name: 'Hall', level: 1 })).toBeVisible();

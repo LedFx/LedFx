@@ -28,7 +28,7 @@ const NOTHING: UpdateReport = {
 const NAMES: Record<string, string> = { vrt_1: 'Whole room' };
 const SETTINGS = {
 	address: { name: 'light-settings', id: 'vrt_1' },
-	label: 'Open its settings'
+	label: m.update_report_open_settings()
 };
 const textsOf = (changes: Partial<UpdateReport>) =>
 	findingsOf({ ...NOTHING, ...changes }, (id) => NAMES[id]).map(({ text }) => text);
@@ -39,6 +39,7 @@ const thing = (kind: Thing['kind'], id: string | null, name: string | null = nul
 	name,
 	effect_id: null
 });
+const called = (kind: Thing['kind'], name: string) => m.update_report_thing({ kind, name });
 /** An entry. Its reason and path say nothing that the UI could use. */
 const entry = (
 	code: Removed['code'],
@@ -53,7 +54,9 @@ test('new ids alone are nothing to tell', () => {
 
 test('says what has another name', () => {
 	const renamed = { kind: 'virtual', id: 'vrt_2', from: 'Desk', to: 'Desk (2)' } as const;
-	expect(textsOf({ renamed: [renamed] })).toEqual(['The light “Desk” is now called “Desk (2)”.']);
+	expect(textsOf({ renamed: [renamed] })).toEqual([
+		m.update_report_renamed({ kind: 'virtual', from: 'Desk', to: 'Desk (2)' })
+	]);
 });
 
 test('says what uses something that is not there, and leads to the light', () => {
@@ -61,7 +64,13 @@ test('says what uses something that is not there, and leads to the light', () =>
 		{ ...entry('missing_reference', thing('virtual', 'vrt_1', 'Old name'), 'device'), value: 'x' }
 	];
 	expect(findingsOf({ ...NOTHING, kept }, (id) => NAMES[id])).toEqual([
-		{ text: 'The light “Whole room” uses a device that doesn’t exist.', opens: SETTINGS }
+		{
+			text: m.update_report_uses_missing({
+				subject: called('virtual', 'Whole room'),
+				missing: 'device'
+			}),
+			opens: SETTINGS
+		}
 	]);
 });
 
@@ -70,14 +79,16 @@ test('says what LedFx took out, with the name it has in the report', () => {
 		textsOf({
 			removed: [entry('missing_reference', thing('pad_set', 'ven_1', 'Stage'), 'virtual')]
 		})
-	).toEqual(['The set of pads “Stage” used a light that doesn’t exist. LedFx took it out.']);
+	).toEqual([
+		m.update_report_used_missing({ subject: called('pad_set', 'Stage'), missing: 'virtual' })
+	]);
 });
 
 test('says which light has empty pixels now, and leads to it', () => {
 	const removed = [entry('became_gap', thing('virtual', 'vrt_1'))];
 	expect(findingsOf({ ...NOTHING, removed }, (id) => NAMES[id])).toEqual([
 		{
-			text: m.update_report_became_gap({ subject: 'The light “Whole room”' }),
+			text: m.update_report_became_gap({ subject: called('virtual', 'Whole room') }),
 			opens: SETTINGS
 		}
 	]);
@@ -96,11 +107,11 @@ test('has words for each code that it knows', () => {
 			]
 		})
 	).toEqual([
-		'The gradient “Sea” is the same as “Ocean”. Lights use that one now.',
+		m.update_report_same_gradient({ subject: called('gradient', 'Sea'), name: 'Ocean' }),
 		// Only LedFx knows the numbers.
-		'The device “Govee”: words of LedFx.',
-		m.update_report_gap_device({ subject: 'A device' }),
-		'The light “Desk” is no longer its device’s own light: another one is.'
+		m.update_report_other({ subject: called('device', 'Govee'), reason: 'words of LedFx' }),
+		m.update_report_gap_device({ subject: m.update_report_unnamed({ kind: 'device' }) }),
+		m.update_report_second_own_light({ subject: called('virtual', 'Desk') })
 	]);
 });
 
@@ -126,14 +137,17 @@ test('says which Blenders changed, once that lights went, and why one stays', ()
 	];
 	expect(findingsOf({ ...NOTHING, kept, removed }, (id) => NAMES[id])).toEqual([
 		{
-			text: 'The light “Whole room”: It stays, as it follows the song that plays.',
+			text: m.update_report_other({
+				subject: called('virtual', 'Whole room'),
+				reason: 'It stays, as it follows the song that plays'
+			}),
 			opens: SETTINGS
 		},
-		{ text: 'LedFx removed lights without LEDs that old Blenders had left behind.' },
-		{ text: m.update_report_blender({ subject: 'The light “Wall”' }) },
-		{ text: m.update_report_blender({ subject: 'The preset “Party”' }) },
+		{ text: m.update_report_unused_lights() },
+		{ text: m.update_report_blender({ subject: called('virtual', 'Wall') }) },
+		{ text: m.update_report_blender({ subject: called('user_preset', 'Party') }) },
 		{
-			text: m.update_report_blender_lights_up({ subject: 'The light “Shelf”' })
+			text: m.update_report_blender_lights_up({ subject: called('virtual', 'Shelf') })
 		}
 	]);
 });
@@ -146,20 +160,22 @@ test('says once that scenes start at moments of songs again, and leads to those'
 	expect(findingsOf({ ...NOTHING, kept }, () => undefined)).toEqual([
 		{
 			text: m.update_report_song_moments(),
-			opens: { address: { name: 'now-playing' }, label: 'See these moments' }
+			opens: { address: { name: 'now-playing' }, label: m.update_report_open_moments() }
 		}
 	]);
 });
 
 test('gives the reason for a code that it does not know', () => {
 	expect(textsOf({ removed: [entry('newer_code' as Removed['code'], null)] })).toEqual([
-		'Something in your setup: words of LedFx.'
+		m.update_report_other({ subject: m.update_report_something(), reason: 'words of LedFx' })
 	]);
 });
 
 test('says the same thing once, and names a setting of LedFx itself', () => {
 	const gone = (path: string, about: Thing | null, missing: Removed['missing']) =>
 		entry('missing_reference', about, missing, path);
+	const tookOut = (subject: string, missing: string) =>
+		m.update_report_used_missing({ subject, missing });
 	expect(
 		textsOf({
 			removed: [
@@ -171,9 +187,9 @@ test('says the same thing once, and names a setting of LedFx itself', () => {
 			]
 		})
 	).toEqual([
-		'The scene “Film night” used a light that doesn’t exist. LedFx took it out.',
-		'A playlist used a scene that doesn’t exist. LedFx took it out.',
-		'The startup scene used a scene that doesn’t exist. LedFx took it out.',
-		'A preset used a preset that doesn’t exist. LedFx took it out.'
+		tookOut(called('scene', 'Film night'), 'virtual'),
+		tookOut(m.update_report_unnamed({ kind: 'playlist' }), 'scene'),
+		tookOut(m.update_report_startup_scene(), 'scene'),
+		tookOut(m.update_report_unnamed({ kind: 'user_preset' }), 'user_preset')
 	]);
 });

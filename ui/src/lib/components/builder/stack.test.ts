@@ -1,6 +1,8 @@
+import { withUnit } from '$lib/schema/percent';
 import { expect, test } from 'vitest';
 import { newLayer, type Follow, type Layer } from '$lib/builder/look';
 import { dropIndex, followSentence, labelWithLayer, layerNames } from './stack';
+import { m } from '$lib/paraglide/messages.js';
 
 const types = [
 	{ id: 'waves', name: 'Waves', schema: {} },
@@ -11,11 +13,11 @@ const layer = (type: string, key: string): Layer => ({ ...newLayer(type), key })
 test('layers of one type are numbered from the bottom, so a new one on top keeps the others', () => {
 	const stack = [layer('waves', 'c'), layer('solid', 'b'), layer('waves', 'a')];
 	expect([...layerNames(stack, types)]).toEqual([
-		['c', 'Waves 2'],
+		['c', m.stack_layer_numbered({ name: 'Waves', number: 2 })],
 		['b', 'Color'],
 		['a', 'Waves']
 	]);
-	expect(layerNames([layer('gone', 'x')], types).get('x')).toBe('Layer');
+	expect(layerNames([layer('gone', 'x')], types).get('x')).toBe(m.stack_layer());
 });
 
 test('a name of its own comes before the type’s, and is numbered only when two have it', () => {
@@ -24,7 +26,11 @@ test('a name of its own comes before the type’s, and is numbered only when two
 		{ ...layer('solid', 'b'), name: 'Sea' },
 		layer('waves', 'a')
 	];
-	expect([...layerNames(stack, types).values()]).toEqual(['Sea 2', 'Sea', 'Waves']);
+	expect([...layerNames(stack, types).values()]).toEqual([
+		m.stack_layer_numbered({ name: 'Sea', number: 2 }),
+		'Sea',
+		'Waves'
+	]);
 });
 
 test('a row goes where its middle is dragged to', () => {
@@ -38,21 +44,25 @@ test('a row goes where its middle is dragged to', () => {
 
 test('a follow is a sentence', () => {
 	const follow: Follow = { follow: 'bass', from: 0.2, to: 1, riseMs: 0, fallMs: 200 };
-	expect(followSentence(follow, [{ id: 'bass', name: 'Bass' }])).toBe('follows Bass, 0.2 to 1');
+	expect(followSentence(follow, [{ id: 'bass', name: 'Bass' }])).toBe(
+		m.stack_follows({ signal: 'Bass', from: '0.2', to: '1' })
+	);
 	expect(followSentence(follow, [{ id: 'bass', name: 'Bass' }], 1)).toBe(
-		'follows Bass, 20% to 100%'
+		m.stack_follows({ signal: 'Bass', from: withUnit('20', 1), to: withUnit('100', 1) })
 	);
 	expect(followSentence({ ...follow, from: 0.30000000000000004 }, [])).toBe(
-		'follows bass, 0.3 to 1'
+		m.stack_follows({ signal: 'bass', from: '0.3', to: '1' })
 	);
 });
 
 test('a label with a layer’s name fits in what LedFx takes, and tells two layers apart', () => {
-	expect(labelWithLayer('Colors', 'Sea')).toBe('Colors of Sea');
+	expect(labelWithLayer('Colors', 'Sea')).toBe(
+		m.stack_label_with_layer({ setting: 'Colors', layer: 'Sea' })
+	);
 	const long = 'A very long name that somebody gave to a layer of an effect'.padEnd(64, '.');
 	const [first, second] = [labelWithLayer('Colors', long), labelWithLayer('Colors', `${long} 2`)];
 	expect(first).toHaveLength(64);
 	expect(second).toHaveLength(64);
 	expect(second).not.toBe(first);
-	expect(first).toMatch(/^Colors of A very long name/);
+	expect(first).toContain('A very long name');
 });

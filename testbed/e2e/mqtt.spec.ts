@@ -9,7 +9,7 @@ test('a message starts a scene, and one for a scene that isn’t there does noth
 	const shelf = await ledfx.addShelf();
 	await ledfx.addScene('Evening', shelf, '#00ff00');
 	const morning = await ledfx.addScene('Morning', shelf, '#ff0000');
-	await connectToBroker(page, 'mqtt', { Topic: 'ledfx' });
+	await connectToBroker(page, 'mqtt', { topic: 'ledfx' });
 	publish('Evening');
 	await wall.becomes('ddp', 50, '#00ff00');
 	publish('nothing-like-it');

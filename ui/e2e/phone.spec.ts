@@ -5,12 +5,16 @@ import { measure } from './fixtures/frame-rate';
 import { play } from './fixtures/now-playing';
 import { everyPage, wider } from './fixtures/pages';
 import { addScene, removeScene } from './fixtures/scenes';
+import { m } from '../src/lib/paraglide/messages.js';
+import { typeName } from './fixtures/names';
 
 test.use({ viewport: { width: 320, height: 640 }, hasTouch: true, isMobile: true });
 
 test('every entry of the menu fits, with its name in full', async ({ page }) => {
 	await page.goto('/#/');
-	const links = page.getByRole('navigation', { name: 'Main' }).getByRole('link');
+	const links = page
+		.getByRole('navigation', { name: m.app_shell_main_navigation() })
+		.getByRole('link');
 	await expect(links).toHaveCount(6);
 	let right = 0;
 	for (const link of await links.all()) {
@@ -30,10 +34,10 @@ test('the settings open at their start, and the effects where you left them', as
 	request
 }) => {
 	await page.goto(`/#/lights/${SHELF}`);
-	const show = page.getByRole('group', { name: 'Show' });
-	const effect = page.getByRole('button', { name: 'Water', exact: true });
-	const settings = page.getByRole('region', { name: 'Settings' });
-	const title = settings.getByRole('heading', { name: 'Water' });
+	const show = page.getByRole('group', { name: m.light_page_show() });
+	const effect = page.getByRole('button', { name: typeName('effect', 'water'), exact: true });
+	const settings = page.getByRole('region', { name: m.light_page_settings() });
+	const title = settings.getByRole('heading', { name: typeName('effect', 'water') });
 	/** The preview and the switcher stay at the top, over what is scrolled under them. */
 	const underSwitcher = async (what: Locator) => {
 		const { y, height } = (await show.boundingBox())!;
@@ -45,11 +49,11 @@ test('the settings open at their start, and the effects where you left them', as
 	expect(await underSwitcher(title)).toBeGreaterThan(0);
 
 	await page.evaluate(() => scrollBy(0, 300));
-	await show.getByRole('button', { name: 'Effects' }).click();
+	await show.getByRole('button', { name: m.shared_effects() }).click();
 	await expect(effect).toBeInViewport();
 	expect(await underSwitcher(effect)).toBeGreaterThan(0);
 
-	await show.getByRole('button', { name: 'Settings' }).click();
+	await show.getByRole('button', { name: m.light_page_settings() }).click();
 	await expect(title).toBeInViewport();
 	expect(await underSwitcher(title)).toBeGreaterThan(0);
 	await request.put(`/api/v2/virtuals/${SHELF}/effect`, { data: { type: 'rainbow' } });
@@ -59,16 +63,18 @@ test('a note that comes over the settings covers none of them', async ({ page, r
 	let isSlow = false;
 	await measure(page, () => (isSlow ? { fps: 22, render_ms_average: 40 } : {}));
 	await page.goto(`/#/lights/${SHELF}`);
-	const top = page.getByRole('group', { name: 'Show' });
-	const settings = page.getByRole('region', { name: 'Settings' });
-	const note = page.getByRole('listitem').filter({ hasText: 'too slow for this effect' });
+	const top = page.getByRole('group', { name: m.light_page_show() });
+	const settings = page.getByRole('region', { name: m.light_page_settings() });
+	const note = page.getByRole('listitem').filter({ hasText: m.frame_rate_advice_effect() });
 	const between = async () => {
 		const { y, height } = (await top.boundingBox())!;
 		return Math.round((await settings.boundingBox())!.y - y - height);
 	};
 
-	await page.getByRole('button', { name: 'Water', exact: true }).click();
-	await expect(settings.getByRole('heading', { name: 'Water' })).toBeInViewport();
+	await page.getByRole('button', { name: typeName('effect', 'water'), exact: true }).click();
+	await expect(
+		settings.getByRole('heading', { name: typeName('effect', 'water') })
+	).toBeInViewport();
 	const before = await between();
 	expect(before).toBeGreaterThan(0);
 	isSlow = true;
@@ -116,13 +122,13 @@ test('no page is wider than a phone, whatever things are called', async ({ page,
 	}
 
 	await page.goto(pages.addresses.find((address) => address.includes('/integrations/'))!);
-	const desk = page.getByRole('region', { name: 'What the desk does' });
-	await desk.getByRole('button', { name: 'Add', exact: true }).click();
+	const desk = page.getByRole('region', { name: m.integration_guides_desk_use() });
+	await desk.getByRole('button', { name: m.action_add(), exact: true }).click();
 	const dialog = page.getByRole('dialog');
 	// Playwright's phone in Firefox sends no pointer events for a click, only for a tap.
-	await dialog.getByLabel('Set of pads').tap();
+	await dialog.getByLabel(m.dmx_link_dialog_venue()).tap();
 	await page.getByRole('option', { name: long('Stage') }).tap();
-	await expect(dialog.getByLabel('Set of pads')).toContainText('Stage');
+	await expect(dialog.getByLabel(m.dmx_link_dialog_venue())).toContainText('Stage');
 	expect(await dialog.evaluate((it) => it.scrollWidth - it.clientWidth)).toBeLessThanOrEqual(0);
 
 	await request.delete(`/api/v2/scenes/${(await full.json()).id}`);
@@ -157,15 +163,15 @@ test('a long name in the title of a dialog leaves the button to close it free', 
 	const name = `Freitagabend mit allen Lichtern und ${'x'.repeat(40)}`;
 	const id = await addScene(request, name, SHELF, 'rainbow');
 	await page.goto('/#/scenes');
-	await page.getByRole('button', { name: `More for “${name}”` }).tap();
-	await page.getByRole('menuitem', { name: 'Remove…' }).tap();
+	await page.getByRole('button', { name: m.shared_more_for({ name }) }).tap();
+	await page.getByRole('menuitem', { name: m.action_remove_more() }).tap();
 	const dialog = page.getByRole('dialog');
 	const words = await dialog.getByRole('heading').evaluate((title) => {
 		const range = document.createRange();
 		range.selectNodeContents(title);
 		return Math.max(...[...range.getClientRects()].map(({ right }) => right));
 	});
-	const close = (await dialog.getByRole('button', { name: 'Close' }).boundingBox())!;
+	const close = (await dialog.getByRole('button', { name: m.action_close() }).boundingBox())!;
 	expect(words).toBeLessThanOrEqual(close.x);
 	await removeScene(request, id);
 });

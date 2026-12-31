@@ -22,8 +22,9 @@ import { m } from '../src/lib/paraglide/messages.js';
 
 const isFullScreen = (page: Page) => page.evaluate(() => !!document.fullscreenElement);
 const picture = (page: Page) => page.getByTestId('preview');
-const enter = (page: Page) => page.getByRole('button', { name: 'Full screen', exact: true });
-const leave = (page: Page) => page.getByRole('button', { name: 'Leave full screen' });
+const enter = (page: Page) =>
+	page.getByRole('button', { name: m.light_page_full_screen(), exact: true });
+const leave = (page: Page) => page.getByRole('button', { name: m.full_screen_page_leave() });
 const FULL = new RegExp(`#/full-screen/${PANEL}$`);
 const LIGHT = new RegExp(`#/lights/${PANEL}$`);
 /** The device of the light Panel. */
@@ -74,7 +75,7 @@ test('a double click fills the screen with a light, and another one leads back',
 	await expect.poll(() => isFullScreen(page)).toBe(false);
 	// The light is in the history once.
 	await page.goBack();
-	await expect(page.getByRole('heading', { name: 'Lights', level: 1 })).toBeVisible();
+	await expect(page.getByRole('heading', { name: m.page_lights(), level: 1 })).toBeVisible();
 });
 
 test('the keyboard opens and leaves it, and so does the end of full screen', async ({ page }) => {
@@ -112,8 +113,8 @@ test('its link is in the menu of the light', async ({ page }) => {
 	await page.goto(`/#/lights/${PANEL}`);
 	// As browsers have it on http://192.0.2.1:8888.
 	await page.evaluate(() => Object.defineProperty(navigator, 'clipboard', { value: undefined }));
-	await choose(page, 'Panel', 'Copy the link to its picture');
-	await expect(page.getByText('Copied')).toBeVisible();
+	await choose(page, 'Panel', m.more_menu_copy_link());
+	await expect(page.getByText(m.copy_button_done())).toBeVisible();
 	expect(await pasted(page)).toBe(new URL(`/#/full-screen/${PANEL}`, page.url()).href);
 });
 
@@ -332,6 +333,6 @@ test.describe('on a phone whose browser has no full screen', () => {
 		await page.goBack();
 		await expect(enter(page)).toBeVisible();
 		await page.goBack();
-		await expect(page.getByRole('heading', { name: 'Lights', level: 1 })).toBeVisible();
+		await expect(page.getByRole('heading', { name: m.page_lights(), level: 1 })).toBeVisible();
 	});
 });

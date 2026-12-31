@@ -4,16 +4,19 @@ import { HomeAssistant } from '../setup/home-assistant.ts';
 import { PORTS } from '../testbed.ts';
 import { connectToBroker, publish } from './broker.ts';
 import { COLOR, expect, test, unplug } from './fixtures.ts';
-import texts from '../../ui/messages/en.json' with { type: 'json' };
+import { say } from './texts.ts';
 
 const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
-const status = (page: Page) => page.getByText('Connected', { exact: true });
-const gone = (page: Page) => page.getByRole('heading', { name: /^No connection to / });
+const status = (page: Page) => page.getByText(say('integration_status_connected'), { exact: true });
+const gone = (page: Page) =>
+	page.getByRole('heading', { name: say('integration_connection_none', { address: 'mosquitto' }) });
 
 /** Takes a service away for five seconds, while the UI says so. */
 async function cut(page: Page, service: string) {
 	const plugIn = unplug(service);
 	try {
+		// News that comes while the page is open is a message at first.
+		await page.getByRole('button', { name: say('action_show'), exact: true }).click();
 		await expect(gone(page)).toBeVisible();
 		await wait(5000);
 	} finally {
@@ -29,7 +32,7 @@ test('MQTT: a message still starts a scene after the broker was gone', async ({
 }) => {
 	const shelf = await ledfx.addShelf();
 	await ledfx.addScene('Evening', shelf, '#00ff00');
-	await connectToBroker(page, 'mqtt', { Topic: 'ledfx' });
+	await connectToBroker(page, 'mqtt', { topic: 'ledfx' });
 	await cut(page, 'mosquitto');
 	publish('Evening');
 	await wall.becomes('ddp', 50, '#00ff00');
@@ -85,16 +88,16 @@ test('a Sendspin server is heard again after it was gone', async ({ page, ledfx 
 	await page.goto('/#/audio');
 	await page.getByRole('radio', { name: SERVER }).check();
 	await ledfx.setEffect(await ledfx.addShelf(), 'energy', {});
-	const hears = page.getByRole('region', { name: 'What LedFx hears' }).getByRole('status');
-	await expect(hears).toContainText('hears sound', { timeout: 20_000 });
+	const hears = page.getByRole('region', { name: say('audio_hears') }).getByRole('status');
+	await expect(hears).toContainText(say('spectrum_sound'), { timeout: 20_000 });
 	const plugIn = unplug('sendspin');
 	try {
-		await expect(hears).not.toContainText('hears sound');
+		await expect(hears).not.toContainText(say('spectrum_sound'));
 		await wait(5000);
 	} finally {
 		plugIn();
 	}
-	await expect(hears).toContainText('hears sound', { timeout: 60_000 });
+	await expect(hears).toContainText(say('spectrum_sound'), { timeout: 60_000 });
 });
 
 test('LedFx does after a restart what it did before', async ({ page, ledfx, wall }) => {
@@ -103,7 +106,7 @@ test('LedFx does after a restart what it did before', async ({ page, ledfx, wall
 	await ledfx.setEffect(off, 'single_color', { ...COLOR, color: '#0000ff' });
 	await ledfx.setOn(off, false);
 	const evening = await ledfx.addScene('Evening', shelf, '#00ff00');
-	await connectToBroker(page, 'mqtt', { Topic: 'ledfx' });
+	await connectToBroker(page, 'mqtt', { topic: 'ledfx' });
 	await ledfx.activateScene(evening.id);
 	await wall.becomes('ddp', 50, '#00ff00');
 
@@ -130,11 +133,14 @@ test('a device says why it is offline, and no more once it is back', async ({
 	await expect.poll(async () => (await wall.pixels('nanoleaf')).length).toBe(9);
 	const { device_id } = await ledfx.light(id);
 	await page.goto(`/#/devices/${device_id}`);
-	const why = page.getByText(texts.device_tries_again);
+	const why = page.getByText(say('device_tries_again'));
 	await expect(why).toBeHidden();
 	const plugIn = unplug('wall');
 	try {
-		await expect(why).toBeVisible({ timeout: 30_000 });
+		await page
+			.getByRole('button', { name: say('action_show'), exact: true })
+			.click({ timeout: 30_000 });
+		await expect(why).toBeVisible();
 	} finally {
 		plugIn();
 		await wall.isBack();
