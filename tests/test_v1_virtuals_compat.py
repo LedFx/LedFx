@@ -3,6 +3,7 @@ behaviour that rides on it. Deleted with v1; the manager's own tests live in
 test_virtuals_manager.py and import nothing from v1."""
 
 import asyncio
+import re
 from collections.abc import Iterator
 from unittest.mock import MagicMock
 
@@ -24,6 +25,7 @@ from ledfx.messages import BadValue
 from ledfx.scenes import SceneManager
 from ledfx.virtuals import VirtualChanges
 from tests.test_utilities.sentences import refused_with
+from tests.test_utilities.v1_requests import v1_reason
 from tests.test_utilities.virtuals_core import (
     add_virtual,
     cfg,
@@ -139,7 +141,10 @@ async def test_v1_apply_global_succeeds_past_a_refusing_effect(
         response = await client.put(
             "/api/effects", json={"action": "apply_global", "brightness": 0.5}
         )
-        assert (await response.json())["status"] == "success"
+        answer = await response.json()
+    assert answer["status"] == "success"
+    updated, skipped = re.findall(r"\d+", v1_reason(answer))
+    assert (updated, skipped) == ("0", "1")
 
 
 async def test_v1_put_color_with_a_fallback_arms_the_fallback(
