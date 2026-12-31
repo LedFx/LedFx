@@ -460,6 +460,8 @@ on the loop. The device never opens or closes it itself.
   executor, after `SENT_AFTER_S`. An error of the sender reaches each device with
   its next frame. The first device that gives the sender up has the others open a new
   one too. A device alone in its universes sends each frame at once.
+  A device that is changed closes its output and opens it again, so the channels that
+  a device leaves are free for others only after `LEFT_FOR_GOOD_AFTER_S`.
 - **A server that hangs.** Its system still takes connections, and some data
   on each, so a frame that went out proves little. `OpcTcpOutput`
   (`ledfx/devices/open_pixel_control.py`) gives a send `SEND_TIMEOUT_S` (1 s),

@@ -36,6 +36,9 @@ KEEPS_UP_AFTER_ROUNDS = 4
 # A frame that no other follows, such as the black one of a light that goes out, waits
 # this long for one, and twice as long at most.
 SENT_AFTER_S = 0.05
+# A device that is changed closes its output, and opens it again at once, or after a
+# lookup of its address. So its channels are free for others only after this long.
+LEFT_FOR_GOOD_AFTER_S = 1.0
 
 
 class SenderPart(Protocol):
@@ -282,6 +285,7 @@ class SharedUniverses(Generic[LayoutT]):
         self._run_blocking = run_blocking
         self._groups: list[_Group[LayoutT]] = []
         self._waiting: WeakSet[WaitsForChannels] = WeakSet()
+        self._settling: asyncio.TimerHandle | None = None
 
     def join(
         self,
@@ -295,7 +299,7 @@ class SharedUniverses(Generic[LayoutT]):
         destination. open_sender is for one that meets none.
 
         Raises OutputNotReady if another device has its channels. waits is told to try
-        again once one leaves."""
+        again once one has left for good."""
         met = [
             group
             for group in self._groups
@@ -364,6 +368,13 @@ class SharedUniverses(Generic[LayoutT]):
                 if a_frame_waits:
                     group.send()
         finally:
-            waiting, self._waiting = self._waiting, WeakSet()
-            for each in waiting:
-                each.retry_now()
+            if self._settling is not None:
+                self._settling.cancel()
+            self._settling = self.loop.call_later(LEFT_FOR_GOOD_AFTER_S, self._settle)
+
+    def _settle(self) -> None:
+        """What has left did not come back: tell those that wait for channels."""
+        self._settling = None
+        waiting, self._waiting = self._waiting, WeakSet()
+        for each in waiting:
+            each.retry_now()

@@ -1,15 +1,21 @@
 """Several Art-Net or sACN devices in one universe."""
 
+import asyncio
 from collections.abc import AsyncGenerator, Callable
 from contextlib import asynccontextmanager
+from ipaddress import IPv4Address
 from unittest.mock import patch
 
 import numpy as np
 import pytest
+from ledfx_senders.artnet import ArtNetLayout
 
 from ledfx.devices import native_packet, shared_universes
 from ledfx.devices.artnet import ArtNetDevice
 from ledfx.devices.e131 import E131Device
+from ledfx.devices.native_packet import ConnectionlessOutput
+from ledfx.devices.output_supervisor import OpenAttempt
+from ledfx.devices.shared_universes import SharedOutput
 from ledfx.devices.universes import UniverseUse, why_not_beside
 from tests.e131_helpers import decode_packet
 from tests.native_sender_helpers import (
@@ -181,6 +187,23 @@ async def test_a_device_whose_channels_are_taken_waits_for_them() -> None:
         await until(lambda: other.online)
         show(other, RED)
         assert tuple(pictures(other)[-1][1:4]) == RED
+
+
+async def test_a_light_that_is_changed_keeps_its_channels() -> None:
+    async with art_net(1, 2) as [one, other]:
+        assert one.online and not other.online
+        open_again = one._connect_to
+
+        async def open_after_a_while(
+            destination: IPv4Address, attempt: OpenAttempt
+        ) -> ConnectionlessOutput[SharedOutput[ArtNetLayout]]:
+            await asyncio.sleep(0.1)
+            return await open_again(destination, attempt)
+
+        with patch.object(one, "_connect_to", open_after_a_while):
+            one.update_config({"rgb_order": "GRB"})
+            await settle(one)
+        assert one.online and not other.online
 
 
 async def test_every_light_of_a_sender_that_fails_is_offline() -> None:
