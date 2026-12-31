@@ -65,7 +65,7 @@ class HSVEffect(GradientEffect):
             InForms(
                 title="Less of the middle colors",
                 help="A rainbow looks more even with less green in its middle. Off: "
-                "all colors of the gradient get the same room.",
+                "all colors of the gradient get the same space.",
             ),
         ] = Field(True, description="Use perceptually even hue distribution")
 

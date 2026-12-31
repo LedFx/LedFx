@@ -53,7 +53,7 @@ def checked(definition: Mapping[str, object]) -> Description:
         raise Invalid(
             Message(
                 "effect_definition_too_large",
-                "A definition can take {most_kb} KB at most",
+                "A definition can be at most {most_kb} KB",
                 most_kb=MAX_DEFINITION_BYTES // 1024,
             ),
             loc=_IN_BODY,

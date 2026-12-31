@@ -8,7 +8,7 @@ from collections.abc import AsyncIterator, Iterator
 from dataclasses import replace
 from datetime import UTC, datetime
 from ipaddress import IPv4Address
-from unittest.mock import AsyncMock, MagicMock
+from unittest.mock import ANY, AsyncMock, MagicMock
 
 import pytest
 from openrgb.utils import DeviceType
@@ -673,7 +673,7 @@ async def test_the_devices_of_a_hub_in_trouble_point_to_it(
         assert device["online"] is False
         assert device["trouble"] == {
             "code": "hub",
-            "reason": 'The bridge "Upstairs" of this device can\'t be used now.',
+            "reason": ANY,
             "message": {
                 "key": "device_bridge_not_usable",
                 "params": {"name": "Upstairs"},

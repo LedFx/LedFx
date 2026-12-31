@@ -71,7 +71,7 @@ class GifPlayer(Twod, GifBase):
         ] = Field(False, description="Bounce the GIF instead of looping")
         gif_fps: Annotated[
             CoercedInt,
-            InForms(help="How many pictures of the GIF play per second."),
+            InForms(help="How many frames of the GIF play per second."),
         ] = Field(10, description="How fast to play the gif", ge=1, le=60)
 
     config = TypedConfig(Config)

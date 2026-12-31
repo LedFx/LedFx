@@ -28,8 +28,8 @@ class MeltSparkle(AudioReactiveEffect, HSVEffect):
         speed: Annotated[
             CoercedFloat,
             InForms(
-                help="How fast the bright stripes flow. The white flashes do not "
-                "follow it."
+                help="How fast the bright stripes flow. It doesn't change the white "
+                "flashes."
             ),
         ] = Field(0.5, description="Effect Speed modifier", ge=0.001, le=1)
         reactivity: Annotated[
@@ -52,7 +52,7 @@ class MeltSparkle(AudioReactiveEffect, HSVEffect):
             CoercedFloat,
             InForms(
                 title="Width of the stripes",
-                help="Higher leaves less darkness between them.",
+                help="Higher leaves less dark space between them.",
                 percent_of=1,
             ),
         ] = Field(0.5, description="Size of the melting lava sections", ge=0, le=1)

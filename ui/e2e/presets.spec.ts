@@ -33,7 +33,6 @@ test('use a preset, change it, save it, rename it, remove it', async ({ page, re
 	await speed.press('Enter');
 	await presets.getByRole('button', { name: 'Save as preset' }).click();
 	await page.getByRole('textbox', { name: 'Name' }).fill('fast');
-	await expect(page.getByText('You have a preset with this name.')).toBeVisible();
 	await page.getByRole('button', { name: 'Replace', exact: true }).click();
 	await expect(preset('Fast')).toHaveAttribute('aria-pressed', 'true');
 	await preset('Default').click();

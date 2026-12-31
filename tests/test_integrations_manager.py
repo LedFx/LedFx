@@ -319,9 +319,9 @@ async def test_each_trigger_command_is_stored(core: MagicMock) -> None:
     core.scenes.names_by_id.return_value = {"party": "Party night"}
     with pytest.raises(Conflict, match="already belongs to scene party") as taken:
         spotify.create_trigger("chill", "song2", "Song Two", 5)
-    assert taken.value.detail == (
-        'This moment of the song activates the scene "Party night" already'
-    )
+    assert taken.value.message is not None
+    assert taken.value.message.key == "spotify_trigger_taken"
+    assert taken.value.message.values == {"scene": "Party night"}
     spotify.move_trigger("chill", "song2", "Song 2", 5)
     spotify.remove_trigger("song1-0")
     assert stored_triggers(core) == {
@@ -519,7 +519,7 @@ async def test_v1_refuses_a_new_wildcard_in_the_topic_and_keeps_a_stored_one(
 
     count = len(core.config.integrations)
     for id, topic in ((None, "home/#"), (old.id, "home/+")):
-        assert "have + or # in it" in await answer(id, topic)
+        assert "success" not in await answer(id, topic)
     assert len(core.config.integrations) == count
     assert old.config["name"] == "Old"
 

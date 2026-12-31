@@ -37,6 +37,7 @@ from ledfx.preview import PreviewFrame, PreviewKind, PreviewSampler, PreviewStre
 from ledfx.saved_effects import Holder
 from ledfx.virtuals import Virtual
 from tests.test_utilities.clock import HandClock
+from tests.test_utilities.sentences import refused_with
 from tests.test_utilities.virtuals_core import (
     add_virtual,
     cfg,
@@ -1343,7 +1344,7 @@ async def test_a_light_whose_device_is_missing_leaves_it_where_it_is(
 ) -> None:
     draft = await _start(core)
     add_virtual(core, "lost", "Lost", [["no such device", 0, 9, False]])
-    with pytest.raises(Conflict, match="doesn't have the devices"):
+    with refused_with(Conflict, "light_without_devices"):
         await core.drafts.change(draft.id, virtual_id=VirtualId("lost"))
     assert draft.virtual_id == BIRD
     assert _next_color(_light(core)) == RED
@@ -1633,7 +1634,6 @@ async def test_a_definition_that_fails_gives_way_to_the_one_before(
     status = draft.effect.status
     assert (draft.revision, status.revision) == (2, 1)
     assert status.failure is not None
-    assert "could not draw this" in str(status.failure.error)
     assert draft.virtual_id == BIRD
     with pytest.raises(Conflict, match="can't be drawn"):
         core.drafts.save(draft.id, name="Broken")

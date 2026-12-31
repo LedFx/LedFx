@@ -138,7 +138,7 @@ test('export everything, start over, and get it back from the file', async ({ pa
 		buffer: Buffer.from('not json')
 	});
 	// It says so, and asks nothing.
-	await expect(page.getByText('This file is not a LedFx config.')).toBeVisible();
+	await expect(page.getByRole('listitem').filter({ hasText: 'holiday.json' })).toBeVisible();
 	await expect(page.getByRole('dialog')).toBeHidden();
 
 	// JSON of another program: LedFx refuses it, and goes on as it is.
@@ -149,7 +149,7 @@ test('export everything, start over, and get it back from the file', async ({ pa
 	});
 	const dialog = page.getByRole('dialog');
 	await dialog.getByRole('button', { name: 'Import', exact: true }).click();
-	await expect(dialog.getByText('This is not a LedFx configuration.')).toBeVisible();
+	await expect(dialog.getByRole('alert')).toBeVisible();
 	await dialog.getByRole('button', { name: 'Cancel' }).click();
 	await expect(dialog).toBeHidden();
 

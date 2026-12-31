@@ -91,7 +91,7 @@ class SongMoments:
                 raise InUse(
                     Message(
                         "song_moment_taken",
-                        'This moment of the song starts the scene "{scene}" already',
+                        'This moment in the song already starts the scene "{scene}"',
                         scene=scene or moment.scene_id,
                     ),
                     "song_moment",

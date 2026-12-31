@@ -115,10 +115,10 @@ async def test_a_sound_system_that_hangs_ends_the_job(
     finally:
         let_go.set()
     assert job["status"] == "failed"
-    assert cast(Json, job["problem"])["detail"] == (
-        "This computer's sound system doesn't answer, so LedFx can't list the sound"
-        " inputs."
-    )
+    assert cast(Json, job["problem"])["message"] == {
+        "key": "sound_system_not_answering",
+        "params": {},
+    }
 
 
 async def test_requests_while_the_sound_system_hangs_wait_for_the_same_look(

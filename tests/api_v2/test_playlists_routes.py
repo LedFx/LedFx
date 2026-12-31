@@ -470,7 +470,7 @@ async def test_what_has_no_scene_to_play_does_not_start(v2_client: Client) -> No
 
     core.config.scenes = {"scn_br1ght0000": core.config.scenes["scn_br1ght0000"]}
     problem = await expect_problem(await v2_client.post(START), 409, "conflict")
-    assert problem["detail"] == "None of this playlist's scenes exist any more"
+    assert problem["message"]["key"] == "playlist_scenes_gone"
     assert (await get(v2_client, PLAYER))[
         "playlist_id"
     ] == "pls_a110000000"  # it plays on
@@ -479,7 +479,7 @@ async def test_what_has_no_scene_to_play_does_not_start(v2_client: Client) -> No
     problem = await expect_problem(
         await v2_client.post(f"{ALL}/start"), 409, "conflict"
     )
-    assert problem["detail"] == "This playlist plays every scene, and there are none"
+    assert problem["message"]["key"] == "playlist_finds_no_scenes"
 
 
 async def waits_for_its_turn(core: MagicMock, waiting: int) -> None:

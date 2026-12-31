@@ -15,7 +15,7 @@ class Blender(EffectWithParts):
     NAME = "Blender"
     CATEGORY = "Matrix"
     SUMMARY = (
-        "Mixes two effects by the brightness of a third, and follows the music only "
+        "Mixes two effects using the brightness of a third, and only follows the music "
         "as they do."
     )
     SEARCH_WORDS = ("mask", "overlay", "layers", "combine")
@@ -59,9 +59,9 @@ class Blender(EffectWithParts):
             CoercedFloat,
             InForms(
                 title="Cut-off of the mask",
-                help="At 100% the two mix by how bright the mask is. Below that"
-                " each place shows one of them, and the lower it is, the brighter"
-                " the mask has to be for the foreground.",
+                help="At 100% the two mix according to how bright the mask is. Below "
+                "that, each spot shows one or the other, and the lower it is, the "
+                "brighter the mask has to be to show the foreground.",
                 percent_of=1,
             ),
         ] = Field(

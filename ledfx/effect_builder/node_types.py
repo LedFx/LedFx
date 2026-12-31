@@ -63,12 +63,12 @@ class NoInputs(Inputs):
 _Angle = Annotated[
     Setting,
     Number(0, 360),
-    Field(description="Where it goes on a matrix: 0 to the right, 90 down"),
+    Field(description="Its direction on a matrix: 0 is right, 90 is down"),
 ]
 _Speed = Annotated[
     Setting,
     Number(-5, 5),
-    Field(description="How often it passes in a second. Below 0 it runs backwards"),
+    Field(description="How many times a second it passes. Below 0 it runs backwards"),
 ]
 
 
@@ -92,7 +92,9 @@ class GradientParams(GeneratorParams):
         _RAINBOW, title="Colors", description="What moves along the light"
     )
     repeat: Annotated[Setting, Number(0.1, 20)] = Field(
-        1.0, title="Repeat", description="How often the gradient fits on the light"
+        1.0,
+        title="Repeat",
+        description="How many times the gradient repeats along the light",
     )
     speed: _Speed = Field(0.1, title="Speed")
     angle: _Angle = Field(0.0, title="Angle")
@@ -102,7 +104,7 @@ class GradientParams(GeneratorParams):
     mirrored: bool = Field(
         False,
         title="There and back",
-        description="Runs through the gradient and back, so there is no hard edge",
+        description="Runs through the gradient and back, so there's no hard edge",
     )
 
 
@@ -139,7 +141,7 @@ class StepsParams(GeneratorParams):
     fade_ms: Annotated[Setting, Number(0, 2000)] = Field(
         0.0,
         title="Fade (ms)",
-        description="How long a color takes to go over into the next",
+        description="How long a color takes to fade into the next",
     )
 
 
@@ -165,10 +167,10 @@ class BarsParams(GeneratorParams):
         4.0, title="Bars", description="How many bars fit on the light"
     )
     fill: Annotated[Setting, share()] = Field(
-        0.5, title="Filled", description="How much of its place each bar takes"
+        0.5, title="Filled", description="How much of its space each bar fills"
     )
     softness: Annotated[Setting, share()] = Field(
-        0.0, title="Softness", description="How softly a bar ends"
+        0.0, title="Softness", description="How soft the ends of a bar are"
     )
     speed: _Speed = Field(0.0, title="Speed")
     angle: _Angle = Field(0.0, title="Angle")
@@ -191,13 +193,13 @@ class SparksParams(GeneratorParams):
     rate: Annotated[Setting, Number(0, 5)] = Field(
         0.1,
         title="Steady sparks",
-        description="How often each place lights up in a second",
+        description="How many times a second each spot lights up",
     )
     on: Annotated[SparksOn, Choices(_SPARKS_ON)] = Field(
         "never", title="Burst on", description="What sets off a burst of sparks"
     )
     burst: Annotated[Setting, share()] = Field(
-        0.1, title="Burst", description="How much of the light a burst takes"
+        0.1, title="Burst", description="How much of the light a burst covers"
     )
     fade_ms: Annotated[Setting, Number(20, 5000)] = Field(
         400.0, title="Fade (ms)", description="How long a spark takes to go out"
@@ -218,23 +220,25 @@ class NoiseParams(GeneratorParams):
         0.3, title="Speed", description="How fast it changes"
     )
     contrast: Annotated[Setting, share()] = Field(
-        0.5, title="Contrast", description="How far low and high places are apart"
+        0.5, title="Contrast", description="How far apart the low and high places are"
     )
 
 
 SpectrumColors = Literal["place", "level"]
 _SPECTRUM_COLORS: Mapping[str, Choice] = {
-    "place": Choice("Place", "Low tones have the first colors, high tones the last"),
-    "level": Choice("Loudness", "Quiet tones have the first colors, loud the last"),
+    "place": Choice("Place", "Low tones get the first colors, high ones the last"),
+    "level": Choice("Loudness", "Quiet tones get the first colors, loud ones the last"),
 }
 
 
 class SpectrumParams(GeneratorParams):
     gradient: Gradient = Field(
-        _RAINBOW, title="Colors", description="The tones take theirs from it"
+        _RAINBOW, title="Colors", description="The tones take their colors from it"
     )
     color_by: Annotated[SpectrumColors, Choices(_SPECTRUM_COLORS)] = Field(
-        "place", title="Colors by", description="What decides which color a tone has"
+        "place",
+        title="Colors by",
+        description="What decides which color each tone gets",
     )
     bands: Annotated[int, Field(ge=0, le=128), IS_PLAIN] = Field(
         0,
@@ -245,20 +249,20 @@ class SpectrumParams(GeneratorParams):
         False, title="Mirrored", description="Low tones in the middle"
     )
     rise_ms: Annotated[float, Number(0, 5000, Varies.NEVER)] = Field(
-        0.0, title="Rise (ms)", description="How long a tone takes to come up"
+        0.0, title="Rise (ms)", description="How long a tone takes to rise"
     )
     fall_ms: Annotated[float, Number(0, 5000, Varies.NEVER)] = Field(
-        200.0, title="Fall (ms)", description="How long a tone takes to go down"
+        200.0, title="Fall (ms)", description="How long a tone takes to fall"
     )
 
 
 ShapeName = Literal["circle", "square", "diamond", "ring", "line"]
 _SHAPES: Mapping[str, Choice] = {
-    "circle": Choice("Circle", "A filled circle. On a strip, a piece of it"),
+    "circle": Choice("Circle", "A filled circle. On a strip, part of it"),
     "square": Choice("Square", "A filled square"),
     "diamond": Choice("Diamond", "A square on its corner"),
     "ring": Choice("Ring", "The edge of a circle"),
-    "line": Choice("Line", "A line across the light, at the angle"),
+    "line": Choice("Line", "A line across the light, at the set angle"),
 }
 
 
@@ -285,7 +289,7 @@ class ShapeParams(GeneratorParams):
         0.0, title="Angle", description="Of a line: 0 is upright"
     )
     softness: Annotated[Setting, share()] = Field(
-        0.1, title="Softness", description="How softly its edge ends"
+        0.1, title="Softness", description="How soft its edge is"
     )
 
 
@@ -310,7 +314,7 @@ _FONTS: Mapping[str, Choice] = {
 
 
 class TextParams(GeneratorParams):
-    text: TextLine = Field("LedFx", title="Text", description="One line of it")
+    text: TextLine = Field("LedFx", title="Text", description="A single line")
     font: Annotated[Font, BeforeValidator(font_now), Choices(_FONTS)] = Field(
         "Press Start 2P", title="Font", description="How the letters look"
     )
@@ -325,19 +329,19 @@ class TextParams(GeneratorParams):
     speed: Annotated[Setting, Number(-5, 5)] = Field(
         0.25,
         title="Speed",
-        description="How many widths of the light it moves in a second. Below 0 it"
-        " runs backwards. 0: it stays in its place. If the speed follows the sound or a"
-        " formula, 0 stops it where it is",
+        description="How many light widths it moves per second. Below 0 it runs "
+        "backwards. 0: it stays in its place. If the speed follows the sound or a "
+        "formula, 0 stops it where it is",
     )
     gap: Annotated[Setting, share(0, 4)] = Field(
         1.0,
         title="Gap",
-        description="How much of the light is free before the text comes again",
+        description="How much of the light stays empty before the text repeats",
     )
     x: Annotated[Setting, share()] = Field(
         0.5,
         title="Across",
-        description="Where the middle of a text that stands is: 0% left, 100% right",
+        description="Where the middle of still text is: 0% left, 100% right",
     )
     y: Annotated[Setting, share()] = Field(
         0.5, title="Down", description="Where its middle is: 0% top, 100% bottom"
@@ -346,9 +350,11 @@ class TextParams(GeneratorParams):
 
 Fit = Literal["whole", "fill", "stretch"]
 _FITS: Mapping[str, Choice] = {
-    "whole": Choice("Whole", "All of it shows. The light can stay free at two sides"),
+    "whole": Choice("Whole", "All of it shows. Two sides of the light can stay empty"),
     "fill": Choice("Fill", "Covers the light. Two sides of it can be cut off"),
-    "stretch": Choice("Stretch", "Covers the light, pulled out of shape if need be"),
+    "stretch": Choice(
+        "Stretch", "Covers the light, stretched out of shape if necessary"
+    ),
 }
 # From half the light to the left to half of it to the right.
 _Place = share(-0.5, 1.5)
@@ -358,7 +364,7 @@ class PictureParams(GeneratorParams):
     image: OwnPictureSrc = Field(
         "builtin://flame.webp",
         title="Picture",
-        description="One of yours or a built-in one, also one that moves",
+        description="One of your own or a built-in one, including animated ones",
     )
     fit: Annotated[Fit, Choices(_FITS)] = Field(
         "whole", title="Fit", description="How it fits on a matrix"
@@ -375,8 +381,8 @@ class PictureParams(GeneratorParams):
     speed: Annotated[Setting, Number(-5, 5)] = Field(
         1.0,
         title="Speed",
-        description="How fast one that moves runs. 1: as it was made. 0: it stands"
-        " still. Below 0 it runs backwards",
+        description="How fast an animated one plays. 1: as it was made. 0: it stands "
+        "still. Below 0 it plays backwards",
     )
 
 
@@ -440,12 +446,12 @@ NODE_TYPES: Mapping[str, NodeType] = {
         "Bars", "Bars side by side. One that fills is a meter", Suits.BOTH, BarsParams
     ),
     "sparks": NodeType(
-        "Sparks", "Places that light up and fade", Suits.BOTH, SparksParams
+        "Sparks", "Spots that light up and fade", Suits.BOTH, SparksParams
     ),
     "noise": NodeType("Noise", "Slow patches, like clouds", Suits.BOTH, NoiseParams),
     "spectrum": NodeType(
         "Spectrum",
-        "Every tone of the sound beside the next",
+        "Every tone in the sound, side by side",
         Suits.BOTH,
         SpectrumParams,
     ),
@@ -457,13 +463,13 @@ NODE_TYPES: Mapping[str, NodeType] = {
     ),
     "text": NodeType(
         "Text",
-        "A line of text that stands or runs. Good as a mask",
+        "A line of text, still or moving. Good as a mask",
         Suits.MATRIX,
         TextParams,
     ),
     "picture": NodeType(
         "Picture",
-        "A picture, or one that moves. Good as a mask",
+        "A picture, still or animated. Good as a mask",
         Suits.MATRIX,
         PictureParams,
     ),

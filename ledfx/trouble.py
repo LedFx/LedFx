@@ -18,8 +18,8 @@ NOT_CONNECTED = Sentence("connection_not_made", "LedFx could not connect to {add
 # Of a Sendspin or Snapcast server.
 SOUND_SERVER_NOT_REACHED = Sentence(
     "sound_server_not_reached",
-    "The sound server at {address} can't be reached. Check that it is on, and that "
-    "its address is right.",
+    "The sound server at {address} can't be reached. Check that it's switched on and "
+    "that its address is correct.",
 )
 # One that restarts can miss an attempt to connect, but hardly two in a row.
 ATTEMPTS_BEFORE_NOT_REACHED = 2

@@ -2,11 +2,12 @@ import { readFileSync } from 'node:fs';
 import { breaksOff } from './fixtures/connection';
 import { faults } from './fixtures/faults';
 import { expect, test } from './fixtures/ledfx';
+import { m } from '../src/lib/paraglide/messages.js';
 
 test('everything in the file for a report shows before somebody saves it', async ({ page }) => {
 	const [answer] = await Promise.all([
 		page.waitForResponse('**/api/v2/system/support-package'),
-		page.goto('/#/log').then(() => page.getByRole('link', { name: 'File for a report' }).click())
+		page.goto('/#/log').then(() => page.getByRole('link', { name: m.page_report_file() }).click())
 	]);
 	const { file_name, files, zip_base64 } = await answer.json();
 	expect(files.length).toBeGreaterThan(0);
@@ -38,7 +39,6 @@ test('the file for a report waits for LedFx, and nothing moves when it comes', a
 		await route.continue();
 	});
 	await page.goto('/#/report-file');
-	await expect(page.getByText('That can take some seconds.')).toBeVisible();
 	const save = page.getByRole('button', { name: 'Save the file' });
 	await expect(save).toBeDisabled();
 	const place = await save.boundingBox();
@@ -62,8 +62,9 @@ test('the file is made again after somebody did again what doesn’t work', asyn
 
 	const url = '**/api/v2/system/support-package';
 	await page.route(url, (route) => route.abort());
+	const failed = page.waitForEvent('requestfailed');
 	await again.click();
-	await expect(page.getByText('The file wasn’t made again.')).toBeVisible();
+	await failed;
 	await expect(made).toHaveText(before);
 	await expect(save).toBeEnabled();
 

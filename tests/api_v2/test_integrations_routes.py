@@ -6,7 +6,7 @@ import socket
 from collections.abc import AsyncIterator
 from datetime import datetime
 from typing import NotRequired, TypedDict
-from unittest.mock import AsyncMock, MagicMock
+from unittest.mock import ANY, AsyncMock, MagicMock
 
 import pytest
 
@@ -16,7 +16,7 @@ from ledfx.integrations.mqtt import MQTT
 from ledfx.integrations.mqtt_hass import MQTT_HASS
 from ledfx.integrations.qlc import QLC
 from ledfx.trouble import TroubleCode
-from tests.api_v2.virtuals_client import Client, core_of, expect_problem
+from tests.api_v2.virtuals_client import Client, MessageJson, core_of, expect_problem
 from tests.test_utilities.fake_ledfx import fake_ledfx
 from tests.test_utilities.stored_listeners import without_ids
 from tests.test_utilities.virtuals_core import enter_safe_mode
@@ -53,6 +53,7 @@ CONFIG: dict[str, object] = {
 
 
 class TroubleJson(TypedDict):
+    message: NotRequired[MessageJson]
     code: str
     reason: str
     since: str
@@ -186,17 +187,16 @@ async def test_a_secret_is_kept_until_it_is_sent(
     assert stored(v2_client, "int_br0ker0000").config["password"] == ""
 
 
-_MOVED = ("secret_needed_address_changed", "the address or port has changed")
 ELSEWHERE = [
-    ({"ip_address": "192.0.2.9"}, *_MOVED),
-    ({"port": 1884}, *_MOVED),
-    ({"tls": False}, "secret_needed_tls_off", "TLS is off now"),
+    ({"ip_address": "192.0.2.9"}, "secret_needed_address_changed"),
+    ({"port": 1884}, "secret_needed_address_changed"),
+    ({"tls": False}, "secret_needed_tls_off"),
 ]
 
 
-@pytest.mark.parametrize(("change", "error_type", "why"), ELSEWHERE)
+@pytest.mark.parametrize(("change", "error_type"), ELSEWHERE)
 async def test_a_stored_secret_goes_only_to_the_address_it_was_entered_for(
-    v2_client: Client, change: dict[str, object], error_type: str, why: str
+    v2_client: Client, change: dict[str, object], error_type: str
 ) -> None:
     broker = "int_br0ker0000"
     await patch(v2_client, broker, {"config": {"tls": True, "username": "you"}})
@@ -209,7 +209,7 @@ async def test_a_stored_secret_goes_only_to_the_address_it_was_entered_for(
     assert (await resp.json())["errors"] == [
         {
             "loc": ["body", "config", "password"],
-            "msg": f"Enter the password again: {why}",
+            "msg": ANY,
             "type": error_type,
             "params": {"secret": "password"},
         }
@@ -222,7 +222,7 @@ async def test_a_stored_secret_goes_only_to_the_address_it_was_entered_for(
         await core_of(v2_client).integrations.update(broker, before)
 
 
-@pytest.mark.parametrize("change", [change for change, _, _ in ELSEWHERE])
+@pytest.mark.parametrize("change", [change for change, _ in ELSEWHERE])
 async def test_without_a_stored_secret_there_is_none_to_send(
     v2_client: Client, change: dict[str, object]
 ) -> None:
@@ -599,9 +599,8 @@ async def test_a_stored_empty_topic_blocks_no_other_change(v2_client: Client) ->
 # A topic with a wildcard: LedFx could not publish to it
 
 NO_WILDCARD = {
-    "mqtt": "The topic can't have + or # in it: a broker takes no message for it then",
-    "mqtt_hass": "The discovery prefix can't have + or # in it: a broker takes no "
-    "message for it then",
+    "mqtt": "mqtt_topic_has_wildcard",
+    "mqtt_hass": "mqtt_prefix_has_wildcard",
 }
 both_kinds = pytest.mark.parametrize("kind", ["mqtt", "mqtt_hass"])
 
@@ -617,7 +616,7 @@ async def test_add_refuses_a_wildcard_in_the_topic(
     problem = await expect_problem(resp, 422, "validation")
     [error] = problem["errors"]
     assert error["loc"] == ["body", "config", "topic"]
-    assert error["msg"] == NO_WILDCARD[kind]
+    assert error["type"] == NO_WILDCARD[kind]
     assert core_of(v2_client).config.model_dump() == before
 
 
@@ -646,7 +645,8 @@ async def test_a_stored_wildcard_loads_says_why_and_can_be_mended(
     assert (shown["active"], shown["status"]) == (True, "failed")
     trouble = shown["trouble"]
     assert trouble is not None
-    assert (trouble["code"], trouble["reason"]) == ("settings", NO_WILDCARD[kind])
+    assert trouble["code"] == "settings"
+    assert trouble["message"] == {"key": NO_WILDCARD[kind], "params": {}}
 
     renamed = await patch(v2_client, entry.id, {"config": {"name": "Renamed"}})
     assert (renamed["name"], renamed["config"]["topic"]) == ("Renamed", "home/#")

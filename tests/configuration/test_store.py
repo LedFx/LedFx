@@ -100,35 +100,29 @@ def test_corrupt_json_enters_safe_mode_and_never_overwrites(
 
 
 @pytest.mark.parametrize(
-    ("contents", "key", "values", "english"),
+    ("contents", "key", "values"),
     [
         (
             b'{\n"port": 1\n"secret": "hunter2"}',
             "settings_file_has_mistake",
             {"line": 3},
-            "config.json has a mistake in line 3.",
         ),
-        (b"\n", "settings_file_empty", {}, "config.json is empty."),
-        (b'{"a": "\xff"}', "settings_file_damaged", {}, "config.json is damaged."),
+        (b"\n", "settings_file_empty", {}),
+        (b'{"a": "\xff"}', "settings_file_damaged", {}),
         (
             b"[1, 2]",
             "settings_file_not_of_ledfx",
             {},
-            "config.json is not a config of LedFx.",
         ),
     ],
 )
 def test_people_read_what_is_wrong_and_not_the_error_itself(
-    tmp_path: Path, contents: bytes, key: str, values: dict[str, int], english: str
+    tmp_path: Path, contents: bytes, key: str, values: dict[str, int]
 ) -> None:
     (tmp_path / "config.json").write_bytes(contents)
     store = ConfigStore.load(str(tmp_path))
     assert store.told is not None
-    assert (store.told.key, store.told.values, str(store.told)) == (
-        key,
-        values,
-        english,
-    )
+    assert (store.told.key, store.told.values) == (key, values)
     assert str(store.error).startswith("config.json is not valid JSON: ")
 
 

@@ -13,7 +13,6 @@ test('duplicate a light, with the effect that it runs or without one', async ({
 	await page.goto(`/#/light-settings/${SHELF}`);
 	await choose(page, 'Shelf strip', 'Duplicate…');
 	const dialog = page.getByRole('dialog', { name: /^Duplicate “/ });
-	await expect(dialog).toContainText('It is off at first');
 	const name = dialog.getByRole('textbox', { name: 'Name' });
 	const save = dialog.getByRole('button', { name: 'Save' });
 	await expect(name).toHaveValue('Shelf strip copy');

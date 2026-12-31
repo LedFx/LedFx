@@ -64,8 +64,8 @@ class ScanMultiAudioEffect(AudioReactiveEffect, GradientEffect):
     NAME = "Scan Multi"
     CATEGORY = "Classic"
     SUMMARY = (
-        "Three short bars, for bass, mids and highs, that run to and fro, "
-        "faster as each gets louder."
+        "Three short bars, for bass, mids and highs, that run back and forth, faster "
+        "as each gets louder."
     )
     SEARCH_WORDS = ("knight rider", "laser", "chase", "race")
     USES_MELBANK_RANGE = True
@@ -122,8 +122,8 @@ class ScanMultiAudioEffect(AudioReactiveEffect, GradientEffect):
             CoercedFloat,
             InForms(
                 title="Rise speed",
-                help="How fast the bars follow a sound that gets louder. Only with "
-                "Smoothing.",
+                help="How fast the bars follow when the sound gets louder. Only works "
+                "with Smoothing.",
             ),
         ] = Field(
             0.9,
@@ -135,8 +135,8 @@ class ScanMultiAudioEffect(AudioReactiveEffect, GradientEffect):
             CoercedFloat,
             InForms(
                 title="Fall speed",
-                help="How fast the bars follow a sound that gets quieter. Only with "
-                "Smoothing.",
+                help="How fast the bars follow when the sound gets quieter. Only works "
+                "with Smoothing.",
             ),
         ] = Field(
             0.7,

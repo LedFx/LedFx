@@ -104,11 +104,12 @@ test('says how far it is, that LedFx is away, and that it is done', async ({ pag
 		route.fulfill({ json: { ...system, github_sha: 'new' } })
 	);
 	isBack();
-	await expect(page.getByText('LedFx is 99.0.0 now')).toBeVisible({ timeout: 15_000 });
+	const notice = page.getByRole('listitem').filter({ hasText: '99.0.0' });
+	await expect(notice).toBeVisible({ timeout: 15_000 });
 	await expect(away).toBeHidden();
 	await page.reload();
 	await expect(page.getByRole('heading', { name: 'Lights', level: 1 })).toBeVisible();
-	await expect(page.getByText('LedFx is 99.0.0 now')).toBeHidden();
+	await expect(notice).toBeHidden();
 });
 
 test('a page that is opened meanwhile sees it, and why it did not go', async ({ page }) => {

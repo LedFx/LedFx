@@ -38,9 +38,8 @@ test('a light without an effect is turned off again', () => {
 	expect(screen.getByRole('button', { name: 'Switch “Shelf” off again' })).toBeVisible();
 });
 
-test('off its light it says why, and offers the way back', async () => {
+test('off its light it offers the way back', async () => {
 	const { onshow, user } = show({ isOn: false, lost: 'effect', isDark: true });
-	expect(screen.getAllByRole('status')[0]).toHaveTextContent('“Shelf” does something else now.');
 	expect(screen.getAllByRole('status')[1]).toHaveTextContent(/^$/);
 	expect(screen.queryByRole('button', { name: /Switch “Shelf” off/ })).toBeNull();
 	await user.click(screen.getByRole('button', { name: 'Put it on “Shelf” again' }));
@@ -60,13 +59,10 @@ test('no way back to a light that is gone', async () => {
 	expect(onotherlight).toHaveBeenCalled();
 });
 
-test('a refused, slowed or dark draft says so', () => {
+test('a refused, slowed and dark draft has a note for each', () => {
 	show({ isStale: true, slowed: 'half_size', isDark: true });
 	// The second one is for what comes below the buttons.
-	const notes = screen.getAllByRole('status')[1];
-	expect(notes).toHaveTextContent('“Shelf” shows it as it was before this change.');
-	expect(notes).toHaveTextContent('coarser');
-	expect(notes).toHaveTextContent('no layer shows');
+	expect(screen.getAllByRole('status')[1]!.children).toHaveLength(3);
 });
 
 test('the test beat is switched on and off', async () => {

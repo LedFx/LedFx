@@ -85,8 +85,7 @@ class Plasmawled(Twod, GradientEffect):
             CoercedFloat,
             InForms(
                 title="Speed reactivity",
-                help="How much the sound drives the waves. At 0 they move by "
-                "themselves.",
+                help="How much the sound drives the waves. At 0 they move on their own.",
                 percent_of=1,
             ),
         ] = Field(0.4, description="Sound to speed multiplier", ge=0.0, le=1.0)

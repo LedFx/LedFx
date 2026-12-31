@@ -80,7 +80,7 @@ class Flashes:
                     )
                 )
             raise Conflict(
-                Message("no_light_on_to_flash", "No light is on that could flash.")
+                Message("no_light_on_to_flash", "No light is on, so nothing can flash.")
             )
         started = RunningFlash(
             new_id(IdKind.FLASH, self._running), params, first.times, on_lights

@@ -89,7 +89,7 @@ def join_clients(message: JoinClients, connection: Connection, ledfx: LedFxDep) 
         raise Conflict(
             Message(
                 "client_joined_already",
-                "This client has joined already, with the id {id}",
+                "This client has already joined, with the id {id}",
                 id=before.message_id,
             )
         )
@@ -243,8 +243,8 @@ def send_client_message(
             "too-large",
             Message(
                 "client_message_too_large",
-                "A message to other clients can have {most_bytes} bytes, and this one"
-                " has {bytes}",
+                "A message to other clients can be at most {most_bytes} bytes, and "
+                "this one is {bytes}",
                 most_bytes=MAX_PAYLOAD_SIZE,
                 bytes=size,
             ),
@@ -254,7 +254,7 @@ def send_client_message(
         raise Conflict(
             Message(
                 "client_not_joined",
-                "A client says who it is (join_clients) before it sends a message",
+                "A client must say who it is (join_clients) before it sends a message",
             )
         )
     client_ids = filter_targets(
@@ -264,7 +264,9 @@ def send_client_message(
     )
     if not client_ids:
         raise Conflict(
-            Message("no_client_for_message", "No client is there to get this message")
+            Message(
+                "no_client_for_message", "There is no client to receive this message"
+            )
         )
     ledfx.events.fire_event(
         ClientBroadcastEvent(

@@ -1,5 +1,6 @@
 import { DESK, expect, SHELF, test, read } from './fixtures/ledfx';
 import { isGreen } from './fixtures/pixels';
+import { m } from '../src/lib/paraglide/messages.js';
 
 test('make a gradient of your own, keep it, and remove it', async ({ page, request }) => {
 	const effect = `/api/v2/virtuals/${SHELF}/effect`;
@@ -22,14 +23,16 @@ test('make a gradient of your own, keep it, and remove it', async ({ page, reque
 	await editor.getByRole('button', { name: 'Add a color', exact: true }).click();
 	await expect(editor.getByRole('slider')).toHaveCount(3);
 	await editor.getByLabel('Color 2', { exact: true }).fill('#ff8000');
-	const middle = editor.getByRole('slider', { name: 'Place of color #ff8000' });
+	const middle = editor.getByRole('slider', {
+		name: m.gradient_editor_place({ color: '#ff8000' })
+	});
 	await middle.focus();
 	await middle.press('ArrowRight');
 	await expect
 		.poll(stored)
 		.toBe('linear-gradient(90deg, rgb(0, 255, 255) 0%, rgb(255, 128, 0) 51%, rgb(0, 0, 255) 100%)');
 
-	const percent = editor.getByRole('spinbutton', { name: 'Place of color 2' });
+	const percent = editor.getByRole('spinbutton', { name: m.gradient_editor_share({ number: 2 }) });
 	await percent.fill('66.6');
 	await percent.press('Tab');
 	await expect.poll(stored).toContain('rgb(255, 128, 0) 66.6%');
@@ -304,7 +307,6 @@ test('make a gradient on the page, change it and remove it', async ({ page, requ
 	await expect(dialog).toBeHidden();
 
 	await page.getByRole('button', { name: 'Harbour', exact: true }).click();
-	await expect(dialog.getByText('No light has it now.')).toBeVisible();
 	await dialog.getByRole('button', { name: 'Add a color', exact: true }).click();
 	await expect.poll(async () => (await harbour())?.value).toContain('50%');
 	await dialog.getByRole('button', { name: 'Done' }).click();

@@ -182,7 +182,7 @@ class HttpServer:
         )
         reason = self._why_it_cannot_listen(error)
         _LOGGER.warning("%s", reason)
-        show_in_tray(self._ledfx, f"Failed to start. {reason}")
+        show_in_tray(self._ledfx, f"LedFx couldn't start. {reason}")
         await asyncio.sleep(2)  # the notification shows until LedFx stops
         self._ledfx.stop(1)
 

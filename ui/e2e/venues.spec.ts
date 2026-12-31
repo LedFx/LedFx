@@ -229,7 +229,7 @@ test('a pad lights a light that has no effect too', async ({ page, request }) =>
 	const draft = await request.post('/api/v2/effect-drafts', {
 		data: { virtual_id: DESK, definition }
 	});
-	const tried = page.getByText('“Desk” doesn’t show it: somebody tries out an effect there.');
+	const tried = page.getByRole('status').filter({ hasText: 'Desk' });
 	await expect(tried).toBeVisible();
 	await request.delete(`/api/v2/effect-drafts/${(await draft.json()).id}`);
 	await expect(tried).toBeHidden();

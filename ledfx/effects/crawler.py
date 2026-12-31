@@ -32,7 +32,7 @@ class Crawler(AudioReactiveEffect, HSVEffect):
             ),
         ] = Field(0.25, description="Audio Reactive modifier", ge=0.00001, le=1.0)
         sway: Annotated[
-            CoercedFloat, InForms(help="How fast the stripes go to and fro.")
+            CoercedFloat, InForms(help="How fast the stripes go back and forth.")
         ] = Field(20, description="Sway modifier", ge=0.00001, le=50)
         chop: Annotated[
             CoercedFloat,

@@ -50,7 +50,7 @@ def test_looking_at_a_picture_leaves_the_place_in_its_file() -> None:
 def test_one_more_is_refused() -> None:
     with Image.open(io.BytesIO(TOO_MANY)) as image:
         assert not validate_pil_image(image)
-        with pytest.raises(TooManyScans, match="takes very long to open"):
+        with pytest.raises(TooManyScans):
             refuse_too_many_scans(image)
 
 

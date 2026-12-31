@@ -334,10 +334,9 @@ def test_a_virtual_that_refuses_its_kept_segments_stops_the_removal(
 
     with pytest.raises(Conflict) as refused:
         ledfx.virtuals.remove_device(DeviceId("strip"))
-    assert refused.value.detail == (
-        f'The device cannot be removed: "{span.name}" does not work with the '
-        "segments it would have left. The log has the details."
-    )
+    assert refused.value.message is not None
+    assert refused.value.message.key == "device_needed_by_light"
+    assert refused.value.message.values == {"light": span.name}
     assert "refused its remaining segments: too few pixels" in str(refused.value)
     assert "refused its remaining segments: too few pixels" in caplog.text
 

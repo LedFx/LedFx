@@ -145,7 +145,7 @@ LABELS: Mapping[str, Mapping[str, str]] = {
         "None": "The strip has no white",
         "Zero": "White stays off",
         "Brighter": "White on top of the colors",
-        "Accurate": "White in place of mixed white",
+        "Accurate": "White instead of mixed white",
     },
 }
 

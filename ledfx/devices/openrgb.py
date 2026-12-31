@@ -72,7 +72,7 @@ class OpenRGBOutput:
             raise OutputLost(
                 "the OpenRGB server has listed its devices anew, or it has ended",
                 told=Message(
-                    "openrgb_list_changed", "OpenRGB has listed its devices anew."
+                    "openrgb_list_changed", "OpenRGB has refreshed its list of devices."
                 ),
             )
         try:
@@ -132,7 +132,7 @@ def _not_found(client: EndingOpenRGBClient, wanted: Wanted) -> OutputNotReady:
         return OutputNotReady(
             "the OpenRGB server doesn't list the device",
             told=Message(
-                "openrgb_device_not_found", "OpenRGB doesn't find this device now."
+                "openrgb_device_not_found", "OpenRGB can't find this device right now."
             ),
         )
     if any(each is not None and each.id == wanted.number for each in client.devices):
@@ -140,7 +140,8 @@ def _not_found(client: EndingOpenRGBClient, wanted: Wanted) -> OutputNotReady:
             f"OpenRGB device {wanted.number} is another device of LedFx now",
             told=Message(
                 "openrgb_number_in_use",
-                "Another device of LedFx has this number in OpenRGB now. Change the number.",
+                "Another LedFx device already has this number in OpenRGB. Change the "
+                "number.",
             ),
         )
     if wanted.number < len(client.devices):
@@ -249,8 +250,8 @@ class OpenRGB(NetworkedDevice[OpenRGBOutput]):
             int,
             OutputSetting(),
             InForms(
-                help="Where the SDK server of OpenRGB listens. It is 6742 unless "
-                "you changed it there.",
+                help="Where OpenRGB's SDK server listens. It's 6742 unless you've "
+                "changed it.",
                 advanced=True,
             ),
         ] = Field(

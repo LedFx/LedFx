@@ -20,7 +20,7 @@ class SingleColorEffect(TemporalEffect, ModulateEffect):
         speed: Annotated[
             CoercedFloat,
             InForms(
-                help="How fast the brightness moves. You see no change while Moving "
+                help="How fast the brightness moves. It has no effect while Moving "
                 "brightness is off."
             ),
         ] = Field(1.0, description="Speed of the effect", ge=0.1, le=10)

@@ -30,7 +30,7 @@ def drawable_gradient(value: str) -> str:
             raise BadValue(
                 Message(
                     "gradient_position_missing",
-                    "Each color of a gradient needs a position",
+                    "Each color in a gradient needs a position",
                 )
             )
     return value

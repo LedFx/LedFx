@@ -1075,8 +1075,8 @@ class TooManyScans(BadValue):
         super().__init__(
             Message(
                 "picture_too_slow_to_open",
-                "This JPEG takes very long to open, because of how it was saved. Save it"
-                " again as a PNG or JPEG.",
+                "This JPEG takes a very long time to open because of how it was saved. "
+                "Save it again as a PNG or JPEG.",
             )
         )
 

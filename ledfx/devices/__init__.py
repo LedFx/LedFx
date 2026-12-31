@@ -218,7 +218,7 @@ LED_COUNT = InForms(
 ICON = InForms(title="Icon", help="The picture beside its name.")
 COLOR_ORDER = InForms(
     title="Color order",
-    help="The order in which the LEDs take red, green and blue. Try another one if "
+    help="The order in which the LEDs expect red, green and blue. Try another one if "
     "colors are swapped.",
 )
 WHITE_LEDS = InForms(
@@ -233,11 +233,11 @@ UNIVERSE_CHANNELS = InForms(
 )
 FRAMES_PER_SECOND = InForms(
     title="Frames per second",
-    help="How many pictures a second LedFx sends, at most. More looks smoother. Take "
-    "fewer if the light can't keep up.",
+    help="How many pictures LedFx sends per second, at most. More looks smoother. "
+    "Choose fewer if the light can't keep up.",
     choice_help={
-        "120": "For effects that move by themselves. LedFx hears the music 60 times a "
-        "second."
+        "120": "For effects that move on their own. LedFx only checks the music 60 "
+        "times a second."
     },
     advanced=True,
 )
@@ -322,7 +322,7 @@ class Device(BaseRegistry, Generic[OutputT]):
             int,
             InForms(
                 title="Shift along the device",
-                help="By how many LEDs the picture moves along the device. Below 0 it "
+                help="How many LEDs the picture moves along the device. Below 0, it "
                 "moves the other way.",
                 advanced=True,
             ),
@@ -1724,7 +1724,7 @@ class AddressLookupDevice(Device[OutputT]):
                 "the light of another device has its address",
                 told=Message(
                     "device_address_has_another_light",
-                    "The light of another device answers at this address.",
+                    "Another device's light is at this address.",
                 ),
             )
         if not self._put_off_preparing(attempt):
@@ -1754,7 +1754,7 @@ class AddressLookupDevice(Device[OutputT]):
                 "the light of another device has its address",
                 told=Message(
                     "device_address_has_another_light",
-                    "The light of another device answers at this address.",
+                    "Another device's light is at this address.",
                 ),
             )
 
@@ -1870,7 +1870,7 @@ def _no_answer(error: BaseException) -> Told:
     _LOGGER.warning("The device did not answer as expected (%s)", type(cause).__name__)
     return Message(
         "device_answer_not_expected",
-        "The device did not answer, or not as LedFx expects.",
+        "The device didn't answer, or didn't answer the way LedFx expects.",
     )
 
 
@@ -2371,7 +2371,8 @@ class DeviceManager(RegistryLoader[Device]):
         """What is wrong with a device of not_loaded, for people."""
         if not self.knows(entry.type):
             return Message(
-                "device_type_not_here", "This LedFx doesn't have this type of device."
+                "device_type_not_here",
+                "This copy of LedFx doesn't support this type of device.",
             )
         if all_settings(entry, self._ledfx.config) is None:
             return Message(
@@ -2379,7 +2380,7 @@ class DeviceManager(RegistryLoader[Device]):
                 "LedFx no longer has the bridge or server that this device is behind.",
             )
         return Message(
-            "device_settings_not_usable", "LedFx can't use the settings of this device."
+            "device_settings_not_usable", "LedFx can't use this device's settings."
         )
 
     def mac_address_of_stored(self, entry: DeviceEntry) -> str | None:
@@ -2724,7 +2725,8 @@ class DeviceManager(RegistryLoader[Device]):
         if self._ledfx.config_store.replaced:
             raise BadValue(
                 Message(
-                    "ledfx_is_restarting", "LedFx is restarting. Try again after that."
+                    "ledfx_is_restarting",
+                    "LedFx is restarting. Try again when it's back.",
                 ),
                 v1_text="LedFx restarts with another config",
             )
@@ -3086,7 +3088,8 @@ class DeviceManager(RegistryLoader[Device]):
         raise AddressInUse(
             Message(
                 "device_address_taken",
-                '"{name}" has this address, and LedFx can\'t tell the two apart.',
+                '"{name}" already has this address, and LedFx can\'t tell the two '
+                "apart.",
                 name=pre_device.name,
             ),
             "device",
@@ -3105,7 +3108,7 @@ class DeviceManager(RegistryLoader[Device]):
             raise AddressInUse(
                 Message(
                     "wled_added_already",
-                    'LedFx has this WLED already: "{name}".',
+                    'This WLED is already in LedFx: "{name}".',
                     name=pre_device.name,
                 ),
                 "device",
@@ -3129,7 +3132,7 @@ class DeviceManager(RegistryLoader[Device]):
                 raise AddressInUse(
                     Message(
                         "device_universe_taken",
-                        '"{name}" has this address, port and first universe already.',
+                        '"{name}" already has this address, port and first universe.',
                         name=pre_device.name,
                     ),
                     "device",
@@ -3150,7 +3153,7 @@ class DeviceManager(RegistryLoader[Device]):
                 raise AddressInUse(
                     Message(
                         "openrgb_device_added_already",
-                        'LedFx has this device of OpenRGB already: "{name}".',
+                        'This OpenRGB device is already in LedFx: "{name}".',
                         name=pre_device.name,
                     ),
                     "device",
@@ -3175,7 +3178,8 @@ class DeviceManager(RegistryLoader[Device]):
                 raise AddressInUse(
                     Message(
                         "osc_destination_taken",
-                        '"{name}" has this address, port, path and first number already.',
+                        '"{name}" already has this address, port, path and first '
+                        "number.",
                         name=pre_device.name,
                     ),
                     "device",
@@ -3200,7 +3204,7 @@ class DeviceManager(RegistryLoader[Device]):
                 raise AddressInUse(
                     Message(
                         "ddp_destination_taken",
-                        '"{name}" has this address, port and output already.',
+                        '"{name}" already has this address, port and output.',
                         name=pre_device.name,
                     ),
                     "device",
@@ -3221,7 +3225,7 @@ class DeviceManager(RegistryLoader[Device]):
                 raise AddressInUse(
                     Message(
                         "hue_area_added_already",
-                        'LedFx has this entertainment area already: "{name}".',
+                        'This entertainment area is already in LedFx: "{name}".',
                         name=pre_device.name,
                     ),
                     "device",
@@ -3254,7 +3258,7 @@ class DeviceManager(RegistryLoader[Device]):
                 raise AddressInUse(
                     Message(
                         "device_port_taken",
-                        '"{name}" has this address and port already.',
+                        '"{name}" already has this address and port.',
                         name=pre_device.name,
                     ),
                     "device",

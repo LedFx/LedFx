@@ -13,8 +13,8 @@ class BlocksAudioEffect(AudioReactiveEffect, GradientEffect):
     NAME = "Blocks"
     CATEGORY = "2D"
     SUMMARY = (
-        "Blocks of color, one for each range from bass to treble, that get "
-        "brighter with its volume."
+        "Blocks of color, one for each range from bass to treble, that get brighter as "
+        "that range gets louder."
     )
     SEARCH_WORDS = ("equalizer", "spectrum", "segments", "frequency")
     USES_MELBANK_RANGE = True

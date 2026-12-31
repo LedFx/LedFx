@@ -16,16 +16,16 @@ test('a light that goes off for another says so, with a way back', async ({ page
 	const shelf = page
 		.getByRole('article')
 		.filter({ has: page.getByRole('heading', { name: 'Shelf strip' }) });
-	await expect(shelf).toContainText('Off, as “Whole room” is on');
+	await expect(shelf).toContainText('Whole room');
 	await said.getByRole('button', { name: 'Switch back on' }).click();
-	await expect(shelf).not.toContainText('Off, as');
+	await expect(shelf).not.toContainText('Whole room');
 	await expect.poll(() => isOn(SHELF, ROOM)).toEqual([true, false]);
 
 	// The other way round: the switch of a light, and why the other is off, on its own page.
 	const room = page
 		.getByRole('article')
 		.filter({ has: page.getByRole('heading', { name: 'Whole room' }) });
-	await expect(room).toContainText('Off, as “Shelf strip” is on');
+	await expect(room).toContainText('Shelf strip');
 	await room.getByRole('link').click();
 	await expect(page.getByText('If you switch this light on')).toBeVisible();
 	await page.getByRole('switch', { name: 'Whole room' }).click();

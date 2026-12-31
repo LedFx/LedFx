@@ -181,7 +181,7 @@ class OpenRGBServerSettings(BaseModel):
     # None only when it is left out: PATCH can't take a name away.
     name: HubName | SkipJsonSchema[None] = Field(
         None,
-        description="Left out, LedFx picks one.",
+        description="If you leave it empty, LedFx picks one.",
         title="Name",
         json_schema_extra=_without_default,
     )
@@ -191,8 +191,8 @@ class OpenRGBServerSettings(BaseModel):
     )
     port: HubPort = Field(
         OPENRGB_PORT,
-        description="Where the SDK server of OpenRGB listens. It is 6742 unless you "
-        "changed it there.",
+        description="Where OpenRGB's SDK server listens. It's 6742 unless you've "
+        "changed it.",
     )
 
 

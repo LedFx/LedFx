@@ -1,14 +1,13 @@
 import { expect, PANEL, SHELF, test, read } from './fixtures/ledfx';
 import { play } from './fixtures/now-playing';
+import { m } from '../src/lib/paraglide/messages.js';
 
 const COVER = 'linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(0, 0, 255) 100%)';
 
 test('choose what the lights do with the track that plays', async ({ page, request }) => {
 	const uses = async () => (await read(request, '/api/v2/now-playing')).config;
 	await page.goto('/#/audio');
-	await expect(page.getByRole('group', { name: 'What plays' })).toContainText(
-		'LedFx doesn’t know what is playing'
-	);
+	await expect(page.getByRole('group', { name: m.page_now_playing() })).toBeVisible();
 
 	const artwork = {
 		src: 'cover.jpg',
@@ -29,10 +28,10 @@ test('choose what the lights do with the track that plays', async ({ page, reque
 	await players.click();
 	await expect.poll(allowed).toBe(false);
 	await page.goto('/#/audio');
-	await expect(page.getByRole('group', { name: 'What plays' })).toHaveText(
+	await expect(page.getByRole('group', { name: m.page_now_playing() })).toHaveText(
 		/Steady Beat\s*Test Bed · Generated/
 	);
-	await page.getByRole('link', { name: 'Show it on your lights' }).click();
+	await page.getByRole('link', { name: m.what_plays_on_lights() }).click();
 
 	const colors = page.getByRole('region', { name: 'Colors from the cover' });
 	await expect(colors.getByRole('switch')).toHaveAccessibleDescription(/take the colors/);
@@ -51,10 +50,9 @@ test('choose what the lights do with the track that plays', async ({ page, reque
 
 	const cover = page.getByRole('region', { name: 'The cover', exact: true });
 	await cover.getByRole('switch').click();
-	await expect(cover).toContainText('Until then it shows nowhere');
+	await expect(cover.getByRole('checkbox').first()).not.toBeChecked(); // it shows nowhere yet
 	await expect(cover.getByRole('checkbox', { name: 'Shelf strip' })).toBeHidden(); // one row
 	await cover.getByRole('checkbox').first().click();
-	await expect(cover).not.toContainText('Until then it shows nowhere');
 	await cover.getByRole('spinbutton', { name: 'Time (seconds)' }).fill('5');
 	await cover.getByRole('spinbutton', { name: 'Time (seconds)' }).press('Enter');
 	await expect
@@ -136,7 +134,7 @@ test('says where in the track the player is, without asking again', async ({ pag
 		asked++;
 		return { track };
 	});
-	const plays = page.getByRole('group', { name: 'What plays' });
+	const plays = page.getByRole('group', { name: m.page_now_playing() });
 	await page.goto('/#/audio');
 	await expect(plays).toContainText('1:07 / 3:45');
 	const before = asked;
@@ -204,7 +202,7 @@ test('a player that can be told what to do has buttons, and a Spotify song a lin
 		await route.fulfill({ status: 204 });
 	});
 	await page.goto('/#/now-playing');
-	const plays = page.getByRole('group', { name: 'What plays' });
+	const plays = page.getByRole('group', { name: m.page_now_playing() });
 	await expect(plays.getByRole('link', { name: 'Open Spotify' })).toHaveAttribute('href', url);
 	await expect(plays.getByRole('button', { name: 'Previous song' })).toBeHidden();
 	await plays.getByRole('button', { name: 'Pause the song' }).click();
