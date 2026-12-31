@@ -36,7 +36,7 @@ from tests.test_utilities import (
 )
 from tests.test_utilities.consts import BASE_PORT, SERVER_PATH
 from tests.test_utilities.refusals import RECORD_VARIABLE, Refusals
-from tests.test_utilities.running_ledfx import LISTENING
+from tests.test_utilities.running_ledfx import LISTENS_ON
 from tests.test_utilities.test_utils import TEST_CONFIG_DIR, APITestCase
 from tests.test_utilities.what_stays import freeze_modules_and_tests
 
@@ -220,7 +220,7 @@ def _has_its_port() -> bool:
     """Whether the LedFx started here listens on BASE_PORT. If another one took
     the port first, that one answers the tests, and is stopped after them."""
     with open(LEDFX_OUT, encoding="utf-8", errors="replace") as f:
-        return LISTENING in f.read()
+        return LISTENS_ON in f.read()
 
 
 def _wait_until_ready(proc: subprocess.Popen[bytes], timeout: float = 60) -> None:

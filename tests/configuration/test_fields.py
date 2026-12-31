@@ -25,7 +25,10 @@ from ledfx.configuration.fields import (
 )
 from ledfx.configuration.models import LedFxModel, validate_dict
 from ledfx.effect_builder.parameters import Choice, Choices
+from ledfx.errors import field_error
+from ledfx.messages import BadValue
 from ledfx.utils import AVAILABLE_FPS
+from tests.test_utilities.sentences import refused_with
 
 
 class Sample(LedFxModel):
@@ -216,13 +219,13 @@ def test_validate_color_takes_only_a_string() -> None:
     from ledfx.color import coerce_color, validate_color
 
     assert validate_color("red") == "#ff0000"
-    with pytest.raises(ValueError, match="Invalid color: "):
+    with refused_with(BadValue, "color_not_valid"):
         validate_color(cast("str", [1, 2, 3]))
     assert coerce_color([1, 2, 3]) == "#010203"
     assert coerce_color((1, 2, 3)) == "#010203"
     assert coerce_color("red") == "#ff0000"
     for bad in (5, None, {"a": 1}):
-        with pytest.raises(ValueError, match="Invalid color: "):
+        with refused_with(BadValue, "color_not_valid"):
             coerce_color(bad)
 
 
@@ -233,7 +236,7 @@ def test_a_list_color_needs_three_int_channels_in_range(bad: object) -> None:
     from ledfx.color import coerce_color, parse_color
 
     for fn in (parse_color, coerce_color):
-        with pytest.raises(ValueError, match="channels must be integers from 0 to 255"):
+        with refused_with(BadValue, "color_channels_not_valid"):
             fn(cast("list[int]", bad))
 
 
@@ -270,8 +273,10 @@ def test_a_stored_out_of_range_list_color_is_dropped_with_a_record() -> None:
     assert config is not None
     assert list(config.user_colors) == ["ok"]
     assert dropped == ["user_colors.wide"]
-    with pytest.raises(ValidationError, match="channels must be integers"):
+    with pytest.raises(ValidationError) as refused:
         Sample.model_validate({"color": [1, 2, 300]})
+    [error] = refused.value.errors()
+    assert field_error(error).type == "color_channels_not_valid"
 
 
 @pytest.mark.parametrize(

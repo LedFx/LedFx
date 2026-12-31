@@ -26,40 +26,46 @@ function show(state: Partial<DraftState>) {
 
 test('says what pressing it does, by what the light does by itself', async () => {
 	const { onputback, user } = show({ before: 'Rainbow' });
-	expect(screen.getAllByRole('status')[0]).toHaveTextContent('“Shelf” is trying this out');
-	await user.click(screen.getByRole('button', { name: 'Put back “Rainbow”' }));
+	expect(screen.getAllByRole('status')[0]).toHaveTextContent(m.draft_bar_on({ light: 'Shelf' }));
+	await user.click(screen.getByRole('button', { name: m.draft_bar_put_back({ name: 'Rainbow' }) }));
 	expect(onputback).toHaveBeenCalled();
 });
 
 test('a light that runs the effect as it was saved can show that to compare', () => {
 	show({ before: 'Bass wave', isSameEffect: true });
-	expect(screen.getByRole('button', { name: 'Show the saved version' })).toBeVisible();
+	expect(screen.getByRole('button', { name: m.draft_bar_saved_version() })).toBeVisible();
 });
 
 test('a light without an effect is turned off again', () => {
 	show({});
-	expect(screen.getByRole('button', { name: 'Switch “Shelf” off again' })).toBeVisible();
+	expect(
+		screen.getByRole('button', { name: m.draft_bar_turn_off({ light: 'Shelf' }) })
+	).toBeVisible();
 });
 
 test('off its light it offers the way back', async () => {
 	const { onshow, user } = show({ isOn: false, lost: 'effect', isDark: true });
 	expect(screen.getAllByRole('status')[0]).toHaveTextContent(m.draft_bar_lost_effect(SHELF));
 	expect(screen.getAllByRole('status')[1]).toHaveTextContent(/^$/);
-	expect(screen.queryByRole('button', { name: /Switch “Shelf” off/ })).toBeNull();
-	await user.click(screen.getByRole('button', { name: 'Put it on “Shelf” again' }));
+	expect(
+		screen.queryByRole('button', { name: m.draft_bar_turn_off({ light: 'Shelf' }) })
+	).toBeNull();
+	await user.click(screen.getByRole('button', { name: m.draft_bar_return({ light: 'Shelf' }) }));
 	expect(onshow).toHaveBeenCalled();
 });
 
 test('before it was on its light, it offers that', () => {
 	show({ isOn: false, wasShown: false, before: 'Rainbow' });
-	expect(screen.getAllByRole('status')[0]).toHaveTextContent('Not tried out on “Shelf” yet.');
-	expect(screen.getByRole('button', { name: 'Show it on “Shelf”' })).toBeVisible();
+	expect(screen.getAllByRole('status')[0]).toHaveTextContent(
+		m.draft_bar_not_shown({ light: 'Shelf' })
+	);
+	expect(screen.getByRole('button', { name: m.draft_bar_show({ light: 'Shelf' }) })).toBeVisible();
 });
 
 test('no way back to a light that is gone', async () => {
 	const { onotherlight, user } = show({ isOn: false, lost: 'gone' });
 	expect(screen.getAllByRole('button')).toHaveLength(1);
-	await user.click(screen.getByRole('button', { name: 'Other light' }));
+	await user.click(screen.getByRole('button', { name: m.draft_bar_other() }));
 	expect(onotherlight).toHaveBeenCalled();
 });
 
@@ -76,6 +82,6 @@ test('a refused, slowed and dark draft has a note for each', () => {
 
 test('the test beat is switched on and off', async () => {
 	const { ontestbeat, user } = show({ hearsTest: true });
-	await user.click(screen.getByRole('button', { name: 'Test beat', pressed: true }));
+	await user.click(screen.getByRole('button', { name: m.draft_bar_test_beat(), pressed: true }));
 	expect(ontestbeat).toHaveBeenCalledExactlyOnceWith(false);
 });

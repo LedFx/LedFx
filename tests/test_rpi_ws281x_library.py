@@ -293,16 +293,13 @@ def test_a_frame_for_a_freed_strip_is_dropped(library_has_render: bool) -> None:
         output.send(np.ones((4, 3)))
 
 
-def test_an_error_code_tells_what_it_told_before() -> None:
+def test_an_error_code_is_passed_on() -> None:
     strip = strip_without_a_pi(4)
     output = begun_output(strip)
     strip.dma[0] = DMA_ERROR
-    with pytest.raises(RuntimeError) as before:
-        strip.show()
     with pytest.raises(OutputLost) as lost:
         output.send(np.ones((4, 3)))
-    assert str(lost.value) == str(before.value)
-    assert str(lost.value) == "ws2811_render failed with code -10 (DMA error)"
+    assert "-10" in str(lost.value) and "DMA error" in str(lost.value)
     assert key_of(lost.value.told) == "led_strip_stopped"
 
 

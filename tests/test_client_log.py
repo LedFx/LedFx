@@ -24,7 +24,7 @@ def test_a_line_is_cleaned_and_cut(
     ClientLog().write("  caf\u00e9\nERROR forged" + "x" * 300, "10.0.0.7")
 
     [record] = caplog.records
-    assert record.getMessage() == "Frontend log: cafERROR forged" + "x" * 185
+    assert record.args == ("cafERROR forged" + "x" * 185,)
 
 
 def test_a_text_without_a_printable_character_is_refused(clock: list[float]) -> None:

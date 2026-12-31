@@ -1,6 +1,6 @@
 """Write the files that are made from LedFx's code: the API's documents, the catalogue
-of texts, the web page's types and schemas, the texts in the snapshot of the plugins'
-models, and pyrefly's list of old errors, which only gets shorter.
+of texts, the web page's types and schemas, what only API v2 shows in the snapshot of the
+plugins' models, and pyrefly's list of old errors, which only gets shorter.
 
 Usage, on Linux or in WSL, with Node.js for the web page's files:
     uv run --locked --python 3.12 --all-extras --dev python tools/generated_files.py

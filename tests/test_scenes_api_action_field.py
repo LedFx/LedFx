@@ -262,7 +262,6 @@ class TestSceneEndpointDelete(AioHTTPTestCase):
         assert resp.status == 200
         data = await resp.json()
         assert data["status"] == "success"
-        assert "test-scene" in data["payload"]["reason"]
 
         # Verify scene was deleted
         assert "test-scene" not in self.mock_ledfx.config.scenes
@@ -275,7 +274,6 @@ class TestSceneEndpointDelete(AioHTTPTestCase):
         assert resp.status == 200
         data = await resp.json()
         assert data["status"] == "failed"
-        assert "Scene not found" in data["payload"]["reason"]
 
 
 class TestSceneEndpointGet(AioHTTPTestCase):

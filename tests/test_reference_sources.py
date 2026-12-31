@@ -20,11 +20,13 @@ from ledfx.configuration.fields import (
 from ledfx.configuration.models import LedFxConfig, Playlist, Scene
 from ledfx.core import LedFxCore
 from ledfx.devices import DeviceManager
+from ledfx.errors import UnknownId, field_error
 from ledfx.log_queue import LogQueue
 from ledfx.playlists import PlaylistManager
 from ledfx.scenes import SceneManager
 from tests.test_utilities.device_context import context_of_core
 from tests.test_utilities.fake_ledfx import fake_ledfx
+from tests.test_utilities.sentences import refused_with
 from tests.test_utilities.virtuals_core import (
     install_virtuals,
     running_core,
@@ -94,7 +96,7 @@ def test_a_started_core_registers_its_managers_as_the_sources(
             source = get_enum_source(name)
             assert source is not None
             assert check(source, "") == ""
-            with pytest.raises(ValueError, match="has the id 'ghost'"):
+            with pytest.raises(UnknownId):
                 check(source, "ghost")
     finally:
         core.thread_executor.shutdown()
@@ -115,7 +117,7 @@ def test_the_virtuals_source_takes_a_live_id_or_none(
 
 
 def test_the_virtuals_source_refuses_an_id_nothing_has(ledfx: MagicMock) -> None:
-    with pytest.raises(ValueError, match="No virtual has the id 'ghost'"):
+    with refused_with(UnknownId, "light_id_unknown"):
         check(ledfx.virtuals.enum_source(), "ghost")
 
 
@@ -123,7 +125,7 @@ def test_the_scenes_source(ledfx: MagicMock) -> None:
     source = ledfx.scenes.enum_source()
     assert source.options() == ["chill"]
     assert check(source, "chill") == "chill"
-    with pytest.raises(ValueError, match="No scene has the id 'ghost'"):
+    with refused_with(UnknownId, "scene_id_unknown"):
         check(source, "ghost")
 
 
@@ -131,7 +133,7 @@ def test_the_playlists_source(ledfx: MagicMock) -> None:
     source = ledfx.playlists.enum_source()
     assert source.options() == ["evening"]
     assert check(source, "evening") == "evening"
-    with pytest.raises(ValueError, match="No playlist has the id 'ghost'"):
+    with refused_with(UnknownId, "playlist_id_unknown"):
         check(source, "ghost")
 
 
@@ -146,20 +148,30 @@ async def test_the_devices_source() -> None:
         source = core.devices.enum_source()
         assert source.options() == [desk.id]
         assert check(source, desk.id) == desk.id
-        with pytest.raises(ValueError, match="No device has the id 'ghost'"):
+        with refused_with(UnknownId, "device_id_unknown"):
             check(source, "ghost")
     finally:
         stop_virtuals(core)
 
 
+def field_and_key(refused: ValidationError) -> tuple[str | int, str]:
+    [problem] = refused.errors()
+    return problem["loc"][-1], field_error(problem).type
+
+
 def test_a_write_naming_a_missing_scene_is_refused(registered: MagicMock) -> None:
     sent = {"id": "late", "name": "Late", "items": [{"scene_id": "ghost"}]}
-    with pytest.raises(ValidationError, match="No scene has the id 'ghost'"):
+    with pytest.raises(ValidationError) as refused:
         Playlist.model_validate(sent, context=RUNTIME_CONTEXT)
-    with pytest.raises(ValidationError, match="No playlist has the id 'ghost'"):
+    assert field_and_key(refused.value) == ("scene_id", "scene_id_unknown")
+    with pytest.raises(ValidationError) as refused:
         LedFxConfig.model_validate(
             {"startup_playlist_id": "ghost"}, context=RUNTIME_CONTEXT
         )
+    assert field_and_key(refused.value) == (
+        "startup_playlist_id",
+        "playlist_id_unknown",
+    )
 
 
 def test_a_write_naming_live_items_or_none_passes(registered: MagicMock) -> None:
@@ -193,7 +205,8 @@ def test_a_stored_config_loads_with_references_to_nothing(
 
 
 def test_the_silence_scene_names_a_scene(registered: MagicMock) -> None:
-    with pytest.raises(ValidationError, match="No scene has the id 'ghost'"):
+    with pytest.raises(ValidationError) as refused:
         LedFxConfig.model_validate(
             {"silence_scene": {"scene_id": "ghost"}}, context=RUNTIME_CONTEXT
         )
+    assert field_and_key(refused.value) == ("scene_id", "scene_id_unknown")

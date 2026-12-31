@@ -4,6 +4,7 @@ import { expect, test, vi } from 'vitest';
 import FollowControl from './follow-control.svelte';
 import type { OnHeard } from './types';
 import type { Signal } from '$lib/builder/signals';
+import { m } from '$lib/paraglide/messages.js';
 
 const source = (id: Signal['id'], name: string, kind: Signal['kind'], fallMs: number) => ({
 	id,
@@ -38,7 +39,9 @@ const follow = { follow: 'bass', from: 0, to: 0.3, value: 0.3 };
 
 test('choosing what to follow goes from the lowest to the value there was', async () => {
 	const { onfollow, user } = show(0.3);
-	await user.click(screen.getByRole('button', { name: 'Follow, for Width' }));
+	await user.click(
+		screen.getByRole('button', { name: m.follow_control_button_label({ label: 'Width' }) })
+	);
 	expect(onfollow).not.toHaveBeenCalled();
 	await user.click(screen.getByRole('radio', { name: 'Bass' }));
 	// The value from before is the look's to keep.
@@ -47,31 +50,40 @@ test('choosing what to follow goes from the lowest to the value there was', asyn
 
 test('a follow is a sentence, and opens to change how quickly', async () => {
 	const { onfollow, onstop, user } = show(follow);
-	expect(screen.getByText('follows Bass, 0 to 0.3')).toBeVisible();
-	await user.click(screen.getByRole('button', { name: 'Change how Width follows' }));
-	await user.click(screen.getByRole('radio', { name: 'Slow' }));
+	const sentence = m.stack_follows({ signal: 'Bass', from: '0', to: '0.3' });
+	expect(screen.getByText(sentence)).toBeVisible();
+	await user.click(
+		screen.getByRole('button', { name: m.follow_control_edit_label({ label: 'Width' }) })
+	);
+	await user.click(screen.getByRole('radio', { name: m.follow_control_slow() }));
 	expect(onfollow).toHaveBeenLastCalledWith({ ...follow, riseMs: 500, fallMs: 2000 });
-	await user.click(screen.getByRole('button', { name: 'Stop following' }));
+	await user.click(screen.getByRole('button', { name: m.follow_control_stop() }));
 	expect(onstop).toHaveBeenCalled();
 });
 
 test('it opens at the signal that is chosen', async () => {
 	const { user } = show({ ...follow, follow: 'kick' });
-	await user.click(screen.getByRole('button', { name: 'Change how Width follows' }));
+	await user.click(
+		screen.getByRole('button', { name: m.follow_control_edit_label({ label: 'Width' }) })
+	);
 	expect(screen.getByRole('radio', { name: 'Kick' })).toHaveFocus();
 });
 
 test('a formula is the last thing to choose', async () => {
 	const { onformula, user } = show(0.3);
-	await user.click(screen.getByRole('button', { name: 'Follow, for Width' }));
-	await user.click(screen.getByRole('button', { name: 'Formula…' }));
+	await user.click(
+		screen.getByRole('button', { name: m.follow_control_button_label({ label: 'Width' }) })
+	);
+	await user.click(screen.getByRole('button', { name: m.follow_control_formula() }));
 	expect(onformula).toHaveBeenCalled();
 });
 
 test('while it is open, each signal shows how loud it is now', async () => {
 	const { onheard, stopped, user } = show(follow);
 	expect(onheard).not.toHaveBeenCalled();
-	await user.click(screen.getByRole('button', { name: 'Change how Width follows' }));
+	await user.click(
+		screen.getByRole('button', { name: m.follow_control_edit_label({ label: 'Width' }) })
+	);
 	const flash = vi.fn();
 	const meter = (name: string) =>
 		screen.getByText(name, { selector: 'label' }).querySelector<HTMLElement>('[data-meter]')!;
@@ -83,6 +95,6 @@ test('while it is open, each signal shows how loud it is now', async () => {
 	hear({ levels: { bass: 0.1 }, hits: new Set(['kick']) });
 	expect(flash).toHaveBeenCalledOnce();
 
-	await user.click(screen.getByRole('button', { name: 'Done' }));
+	await user.click(screen.getByRole('button', { name: m.action_done() }));
 	expect(stopped).toHaveBeenCalled();
 });

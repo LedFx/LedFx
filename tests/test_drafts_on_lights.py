@@ -19,6 +19,7 @@ from ledfx.effects.another_light import picture_of
 from ledfx.errors import Conflict, NotFound
 from ledfx.events import EffectSetEvent, Events, VirtualPauseEvent
 from ledfx.virtuals import OffBecause, Virtual, VirtualChanges, VirtualManager
+from tests.test_utilities.sentences import refused_with
 from tests.test_utilities.virtuals_core import (
     FakeDevice,
     add_virtual,
@@ -626,7 +627,7 @@ def test_a_light_that_loses_its_pixels(core: MagicMock) -> None:
 def test_a_light_that_is_streamed_to(core: MagicMock) -> None:
     add_virtual(core, "part", "Part", [["matrix", 0, 9, False]])
     _green(core, VirtualId("part"))
-    with pytest.raises(Conflict, match="streamed to"):
+    with refused_with(Conflict, "light_streamed_to"):
         _Light(core, MATRIX)
 
 

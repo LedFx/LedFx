@@ -6,6 +6,8 @@ import type { Running } from '../scripts/ledfx.ts';
 import { faults } from './fixtures/faults';
 import { expect, test } from './fixtures/ledfx';
 import { wider } from './fixtures/pages';
+import { m } from '../src/lib/paraglide/messages.js';
+import { ledfxTexts } from './fixtures/names';
 
 test.use({ config: join(import.meta.dirname, 'fixtures/old-rates-config.json') });
 
@@ -20,8 +22,8 @@ function saved({ configDir }: Running, id: string): unknown {
 }
 async function openRate(page: Page, address: string) {
 	await page.goto(`/#/${address}`);
-	await page.getByRole('button', { name: 'Advanced' }).click();
-	return page.getByRole('combobox', { name: 'Frames per second' });
+	await page.getByRole('button', { name: m.schema_form_advanced() }).click();
+	return page.locator('[data-field="refresh_rate"]').getByRole('combobox');
 }
 /** What the page sends to change a device. */
 function changesOf(page: Page) {
@@ -44,8 +46,12 @@ for (const [name, id, rate] of [
 		const choice = await openRate(page, `devices/${id}`);
 		await expect(choice).toHaveText('60');
 		const field = page.locator('[data-field=refresh_rate]');
-		await expect(field.getByRole('button', { name: /^Reset/ })).toBeHidden();
-		await expect(page.getByText('so LedFx sends')).toBeHidden();
+		await expect(
+			field.getByRole('button', {
+				name: m.field_row_reset({ label: ledfxTexts.schemas_refresh_rate_title })
+			})
+		).toBeHidden();
+		await expect(page.getByText(m.device_frame_rate({ count: 60 }))).toBeHidden();
 		await choice.click();
 		await expect(page.getByRole('option')).toHaveText(
 			RATES.map((each) => new RegExp(`^\\s*${each}\\b`))
@@ -53,12 +59,12 @@ for (const [name, id, rate] of [
 		await page.getByRole('option', { name: '30', exact: true }).click();
 		await choice.click();
 		await page.getByRole('option', { name: '60', exact: true }).click();
-		await expect(page.getByRole('button', { name: 'Save' })).toBeDisabled();
+		await expect(page.getByRole('button', { name: m.action_save() })).toBeDisabled();
 
-		const box = page.getByRole('textbox', { name: 'Name' });
+		const box = page.locator('[data-field="name"]').getByRole('textbox');
 		await box.fill(`${name} 2`);
-		await page.getByRole('button', { name: 'Save' }).click();
-		await expect(page.getByText('Saved', { exact: true })).toBeVisible();
+		await page.getByRole('button', { name: m.action_save() }).click();
+		await expect(page.getByText(m.shared_saved(), { exact: true })).toBeVisible();
 		expect(sent).toEqual([{ config: { name: `${name} 2` } }]);
 		await expect
 			.poll(() => saved(ledfx, id))
@@ -66,7 +72,7 @@ for (const [name, id, rate] of [
 
 		await choice.click();
 		await page.getByRole('option', { name: '30', exact: true }).click();
-		await page.getByRole('button', { name: 'Save' }).click();
+		await page.getByRole('button', { name: m.action_save() }).click();
 		await expect.poll(() => saved(ledfx, id)).toMatchObject({ refresh_rate: 30 });
 		await expect(choice).toHaveText('30');
 	});
@@ -101,7 +107,7 @@ test('the choice is in order for a screen reader, and fits a phone', async ({ pa
 	expect(await wider(page)).toBe(0);
 	await choice.click();
 	const longest = page.getByRole('option', { name: /^120/ });
-	await expect(longest).toContainText('60 times a second');
+	await expect(longest).toContainText(ledfxTexts.schemas_refresh_rate_choice_help_120);
 	await expect(longest).toBeInViewport({ ratio: 1 });
 	// What opens over a page is in no landmark, wherever it is.
 	const found = await faults(page);

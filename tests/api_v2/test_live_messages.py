@@ -84,17 +84,17 @@ def test_a_message_over_64_kb_is_too_large() -> None:
     text = '{"type": "ping", "id": 1, "word": "' + "x" * 65_536 + '"}'
     with pytest.raises(ProblemError) as refused:
         LiveMessages([routed(ping)]).parse(text)
-    assert refused.value.status == 413
+    assert (refused.value.status, refused.value.suffix) == (413, "too-large")
     too_large_body = web.HTTPRequestEntityTooLarge(max_size=1, actual_size=2)
-    assert refused.value.title == "Too large"
-    assert problem_for(too_large_body, "req-1").title == "Too large"
+    problem = problem_for(too_large_body, "req-1")
+    assert problem.type == "urn:ledfx:problem:too-large"
 
 
 def test_a_type_has_one_handler() -> None:
     def other(message: OtherPing, connection: Connection) -> Ok:
         return Ok(id=message.id)
 
-    with pytest.raises(BuildError, match="'ping' is handled by ping and other"):
+    with pytest.raises(BuildError):
         LiveMessages([routed(ping), routed(other)])
 
 
@@ -123,18 +123,18 @@ async def _coroutine(message: Ping) -> Ok:
 
 
 @pytest.mark.parametrize(
-    ("handler", "reason"),
+    "handler",
     [
-        (_no_message, "takes no ClientMessage"),
-        (_no_type, "needs a type"),
-        (_string_annotation, "'message' needs a type annotation"),
-        (_unknown_parameter, "cannot bind 'limit'"),
-        (_no_return, "must return a ServerMessage or None"),
-        (_coroutine, "must not be a coroutine"),
+        _no_message,
+        _no_type,
+        _string_annotation,
+        _unknown_parameter,
+        _no_return,
+        _coroutine,
     ],
 )
 def test_a_handler_that_cannot_be_bound_stops_the_build(
-    handler: Callable[..., Ok], reason: str
+    handler: Callable[..., Ok],
 ) -> None:
-    with pytest.raises(BuildError, match=reason):
+    with pytest.raises(BuildError):
         LiveMessages([routed(handler)])

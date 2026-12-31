@@ -5,23 +5,26 @@ import { m } from '../src/lib/paraglide/messages.js';
 test('says what LedFx is, who made it, and what to put in a report', async ({ page, request }) => {
 	const { version } = await (await request.get('/api/v2/system')).json();
 	await page.goto('/');
-	await page.getByRole('link', { name: `LedFx ${version}` }).click();
-	await expect(page.getByRole('heading', { name: 'About LedFx', level: 1 })).toBeVisible();
+	await page.getByRole('link', { name: m.shared_ledfx_version({ version }) }).click();
+	await expect(page.getByRole('heading', { name: m.page_about(), level: 1 })).toBeVisible();
 
-	const made = page.getByRole('region', { name: 'Made by' });
+	const made = page.getByRole('region', { name: m.about_made_by() });
 	await expect(made.getByRole('link', { name: 'Austin Hodges' })).toBeVisible();
-	await expect(page.getByRole('link', { name: /^Guide/ })).toHaveAttribute('href', /docs\.ledfx/);
+	await expect(page.getByRole('link', { name: m.about_link_guide() })).toHaveAttribute(
+		'href',
+		/docs\.ledfx/
+	);
 
 	// This LedFx runs with --offline, so it asks nobody.
-	await page.getByRole('button', { name: 'Check for updates' }).click();
+	await page.getByRole('button', { name: m.update_check_button() }).click();
 	await expect(page.getByText(m.update_check_offline())).toBeVisible();
 
-	await page.getByRole('button', { name: 'Copy' }).click();
-	await expect(page.getByText('Copied', { exact: true })).toBeVisible();
-	expect(await pasted(page)).toContain(`Version: ${version}, not a release`);
+	await page.getByRole('button', { name: m.about_details_copy() }).click();
+	await expect(page.getByText(m.copy_button_done(), { exact: true })).toBeVisible();
+	expect(await pasted(page)).toContain(version);
 
-	await page.getByRole('link', { name: 'the work of others' }).click();
-	await expect(page.getByRole('heading', { name: 'Licenses', level: 1 })).toBeVisible();
+	await page.getByRole('main').locator('a[href$="#/licenses"]').click();
+	await expect(page.getByRole('heading', { name: m.page_licenses(), level: 1 })).toBeVisible();
 });
 
 test.describe('on a phone', () => {
@@ -40,19 +43,17 @@ test.describe('on a phone', () => {
 		);
 		await page.goto('/#/about');
 
-		const problem = page.getByRole('link', { name: 'Report a problem' });
-		const version = `${system.version}, not a release`;
-		const install = 'From its source code';
+		const problem = page.getByRole('link', { name: m.about_link_problem() });
+		const version = m.about_version_unreleased({ version: system.version });
+		const install = m.installed_source();
 		await expect
 			.poll(async () => [...new URL((await problem.getAttribute('href'))!).searchParams])
 			.toEqual(Object.entries({ template: 'bug_report.yml', version, system: platform, install }));
 
-		await page.getByRole('button', { name: 'Copy' }).click();
-		await expect(page.getByText('Copied', { exact: true })).toBeVisible();
-		const lines = (await pasted(page)).split('\n');
-		expect(lines).toContain(`System: ${platform}`);
-		expect(lines).toContain(`Installed: ${install}`);
-		expect(lines).toContain(`Browser: ${PHONE}`);
+		await page.getByRole('button', { name: m.about_details_copy() }).click();
+		await expect(page.getByText(m.copy_button_done(), { exact: true })).toBeVisible();
+		const report = await pasted(page);
+		for (const fact of [version, platform, install, PHONE]) expect(report).toContain(fact);
 	});
 });
 
@@ -60,8 +61,8 @@ test('copies on an address without https too', async ({ page }) => {
 	await page.goto('/#/about');
 	// As browsers have it on http://192.0.2.1:8888.
 	await page.evaluate(() => Object.defineProperty(navigator, 'clipboard', { value: undefined }));
-	await page.getByRole('button', { name: 'Copy' }).click();
-	await expect(page.getByText('Copied', { exact: true })).toBeVisible();
+	await page.getByRole('button', { name: m.about_details_copy() }).click();
+	await expect(page.getByText(m.copy_button_done(), { exact: true })).toBeVisible();
 });
 
 test('the icons of the tab and of a home screen are there', async ({ page }) => {

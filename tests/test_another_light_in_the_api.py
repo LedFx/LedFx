@@ -148,4 +148,5 @@ async def test_it_has_no_presets(client: Client) -> None:
         f"{V2}/virtuals/{wall}/save-preset", json=new
     ) as refused:
         assert refused.status == 409
-        assert "has no presets" in (await refused.json())["detail"]
+        message = (await refused.json())["message"]
+        assert message["key"] == "effect_has_no_presets"

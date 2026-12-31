@@ -9,7 +9,6 @@ from __future__ import annotations
 
 import asyncio
 import logging
-import re
 import threading
 import time
 from types import SimpleNamespace
@@ -48,15 +47,29 @@ def warnings_logged(caplog: pytest.LogCaptureFixture) -> list[str]:
     ]
 
 
+class Reasons:
+    """A silence observer that keeps what it is told."""
+
+    def __init__(self) -> None:
+        self.told: list[str] = []
+
+    def report_source_silence(self, reason: str) -> None:
+        self.told.append(reason)
+
+    def report_source_unknown(self, reason: str) -> None:
+        self.told.append(reason)
+
+
 def test_a_close_ledfx_asks_for_logs_no_warning(
     server: FakeServer, caplog: pytest.LogCaptureFixture
 ) -> None:
     caplog.set_level(logging.DEBUG)
-    with open_stream(server):
+    reasons = Reasons()
+    with open_stream(server, silence_observer=reasons):
         pass
 
     assert warnings_logged(caplog) == []
-    assert "Sendspin connection closed" in caplog.text
+    assert reasons.told[-1] == "sendspin_disconnected"
 
 
 def test_a_server_drop_still_warns_and_reconnects(
@@ -68,7 +81,7 @@ def test_a_server_drop_still_warns_and_reconnects(
         server.wait_until_connected()
         assert server.running_tasks() == tasks  # none is left of the first
 
-    assert any("triggering reconnect" in message for message in warnings_logged(caplog))
+    assert warnings_logged(caplog)
 
 
 def test_a_failed_playback_reconnects(
@@ -93,7 +106,6 @@ def test_a_failed_playback_reconnects(
 def test_the_watchdog_leaves_the_wait_for_the_next_attempt_alone(
     server: FakeServer,
     monkeypatch: pytest.MonkeyPatch,
-    caplog: pytest.LogCaptureFixture,
 ) -> None:
     """No audio comes then, but nothing is wrong with that."""
 
@@ -101,19 +113,19 @@ def test_the_watchdog_leaves_the_wait_for_the_next_attempt_alone(
         raise ConnectionError("gone")
 
     hurry_the_watchdog(monkeypatch, timeout=0.5)  # the wait is 1 second
-    with open_stream(server):
+    reasons = Reasons()
+    with open_stream(server, silence_observer=reasons):
         server.answer = refuse
         server.send(0.5, PIECE, server.clock_us)
         server.tell("disconnect")
         wait_until(lambda: server.attempts == 2)
 
-    assert "No audio received" not in caplog.text
+    assert "sendspin_audio_timeout" not in reasons.told
 
 
 def test_audio_that_comes_while_the_connection_closes_starts_no_watchdog(
     server: FakeServer,
     monkeypatch: pytest.MonkeyPatch,
-    caplog: pytest.LogCaptureFixture,
 ) -> None:
     """LedFx closes one that still works when its playback failed. The watchdog
     would end the wait for the next attempt, and with it the stream."""
@@ -125,13 +137,14 @@ def test_audio_that_comes_while_the_connection_closes_starts_no_watchdog(
         raise ConnectionError("gone")
 
     hurry_the_watchdog(monkeypatch, timeout=0.5)  # the first wait is 1 second
-    with open_stream(server):
+    reasons = Reasons()
+    with open_stream(server, silence_observer=reasons):
         server.answer = refuse
         server.last_words = ("audio_chunk", server.clock_us, bytes(1600), PCM, 0)
         monkeypatch.setattr(server, "now_us", fails)
         wait_until(lambda: server.attempts == 3)
 
-    assert "No audio received" not in caplog.text
+    assert "sendspin_audio_timeout" not in reasons.told
 
 
 class FailsAtATimeout:
@@ -163,16 +176,16 @@ def test_a_stream_the_server_starts_too_late_does_not_end_ledfxs_wait(
 def test_the_watchdog_leaves_a_paused_stream_alone(
     server: FakeServer,
     monkeypatch: pytest.MonkeyPatch,
-    caplog: pytest.LogCaptureFixture,
 ) -> None:
     """Music Assistant ends the stream for a pause."""
     hurry_the_watchdog(monkeypatch, timeout=60)
-    with open_stream(server):
+    reasons = Reasons()
+    with open_stream(server, silence_observer=reasons):
         server.start_stream()
         server.tell("stream_end", ["player"])
         hurry_the_watchdog(monkeypatch)
         time.sleep(0.3)  # 6 times as long as the watchdog waits
-    assert "No audio received" not in caplog.text
+    assert "sendspin_audio_timeout" not in reasons.told
 
 
 def test_a_failed_watchdog_is_logged_while_the_stream_plays(
@@ -249,7 +262,6 @@ def test_the_wait_grows_until_a_connection_lasts(
     server: FakeServer,
     end: Callable[[FakeServer], None],
     monkeypatch: pytest.MonkeyPatch,
-    caplog: pytest.LogCaptureFixture,
 ) -> None:
     """The third connection lasts a minute. It ends as the server goes, or as the
     watchdog cancels it. All other attempts fail: the fifth gets no answer, for
@@ -257,7 +269,6 @@ def test_the_wait_grows_until_a_connection_lasts(
     hurried = HurriedAsyncio()
     monkeypatch.setattr("ledfx.sendspin.stream.asyncio", hurried)
     hurry_the_watchdog(monkeypatch)
-    caplog.set_level(logging.INFO)
 
     def answer() -> None:
         if server.attempts == 5:
@@ -273,14 +284,10 @@ def test_the_wait_grows_until_a_connection_lasts(
         wait_until(lambda: len(hurried.waits) >= 9)
 
     assert hurried.waits[:9] == [1, 2, 1, 2, 4, 8, 16, 30, 30]
-    attempts = re.findall(r"attempt=(\d+)", caplog.text)
-    assert attempts[:9] == ["1", "2", "1", "2", "3", "4", "5", "6", "7"]
 
 
 @pytest.mark.parametrize("while_it", ["waits", "connects"])
-def test_a_close_ends_the_thread_at_once(
-    server: FakeServer, caplog: pytest.LogCaptureFixture, while_it: str
-) -> None:
+def test_a_close_ends_the_thread_at_once(server: FakeServer, while_it: str) -> None:
     """While it waits to try again, and in an attempt that gets no answer."""
 
     def refuse() -> None:
@@ -292,17 +299,19 @@ def test_a_close_ends_the_thread_at_once(
     stream = new_stream()
     stream.start()
     if while_it == "waits":
-        wait_until(lambda: "retrying in 2s" in caplog.text)
+        # Between two attempts there is no client.
+        wait_until(lambda: server.attempts == 2 and stream._client is None)
     else:
         wait_until(lambda: server.attempts == 1)
     attempts = server.attempts
 
+    began = time.monotonic()
     stream.close()
 
+    # It stops the loop by force after 7 seconds.
+    assert time.monotonic() - began < 7
     assert "Audio: Sendspin" not in [thread.name for thread in threading.enumerate()]
     assert server.attempts == attempts
-    # close() stops the loop by force after 7 seconds.
-    assert "force-stopping" not in caplog.text
 
 
 def test_a_stream_can_be_opened_again(server: FakeServer) -> None:

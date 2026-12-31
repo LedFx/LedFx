@@ -27,6 +27,7 @@ from tests.test_utilities.device_output import (
     settle,
     use_fast_retries,
 )
+from tests.test_utilities.sentences import key_of
 
 # The clocks the kernel divides for the SPI bus: a Pi 5's, and a Pi core's at
 # the speeds the models before it run at.
@@ -408,8 +409,7 @@ async def test_a_second_strip_waits_until_the_bus_is_free(
         second.activate()
         await settle(second)
         assert first.online and not second.online
-        assert second.trouble is not None
-        assert "already uses this SPI bus" in second.trouble.reason
+        assert key_offline(second) == "spi_bus_in_use"
         await first.async_shutdown()
         async with asyncio.timeout(2):
             while not second.online:
@@ -427,8 +427,7 @@ async def test_a_computer_without_linux_says_that_it_needs_one(platform: str) ->
         device = strip()
         device.activate()
         await settle(device)
-        assert device.trouble is not None
-        assert "Raspberry Pi" in device.trouble.reason
+        assert key_offline(device) == "spi_not_supported"
         assert buses.events == []
         await device.async_shutdown()
 
@@ -465,7 +464,8 @@ async def test_a_bus_that_stops_taking_frames_is_opened_again(
             buses.left_out = 1
         flush_and_wait(device, np.zeros((2, 3)))
         assert device.trouble is not None
-        assert device.trouble.reason == "The connection to /dev/spidev0.0 was lost."
+        assert key_of(device.trouble.told) == "connection_lost"
+        assert "/dev/spidev0.0" in device.trouble.reason
         buses.write_error = None
         buses.left_out = 0
         buses.events.clear()
@@ -511,7 +511,7 @@ async def test_a_strip_too_long_for_one_write_is_warned_about(
         device.update_config({"pixel_count": leds + 1})
         await settle(device)
         [warning] = caplog.messages
-        assert f"{leds} LEDs go out" in warning
-        assert ("spidev.bufsiz" in warning) == can_be_raised
+        assert str(leds) in warning
+        assert ("bufsiz" in warning) == can_be_raised
         assert device.online
         await device.async_shutdown()

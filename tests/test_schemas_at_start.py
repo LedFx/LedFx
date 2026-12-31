@@ -18,6 +18,7 @@ from ledfx.configuration.models import WledPreferences
 from ledfx.configuration.plugin import PluginConfig
 from ledfx.core import LedFxCore
 from ledfx.log_queue import LogQueue
+from tests.test_utilities.logged import logged
 
 
 @pytest.fixture
@@ -89,7 +90,8 @@ def test_one_schema_that_fails_leaves_the_start_and_the_others(
         core.loop.run_until_complete(core.async_start())
     core.loop.run_until_complete(core.async_stop(4))
 
-    assert "Could not generate the schema of WledPreferences" in caplog.text
+    [failure] = logged(caplog, "ledfx.configuration.schema", logging.ERROR)
+    assert "WledPreferences" in failure.getMessage()
     assert schema._generated_schema.cache_info().currsize > 90
 
 

@@ -1,6 +1,7 @@
 import { DESK, expect, SHELF, test, read, removeAndConfirm, choose } from './fixtures/ledfx';
 import { addScene, removeScene } from './fixtures/scenes';
 import { m } from '../src/lib/paraglide/messages.js';
+import { ledfxTexts } from './fixtures/names';
 
 test('make a playlist, set its times, play it, skip, pause and remove it', async ({
 	page,
@@ -13,26 +14,26 @@ test('make a playlist, set its times, play it, skip, pause and remove it', async
 	const stored = async () => (await read(request, '/api/v2/playlists'))[0];
 
 	await page.goto('/#/scenes');
-	await expect(page.getByText('No playlists yet')).toBeVisible();
-	await page.getByRole('button', { name: 'New playlist' }).click();
+	await expect(page.getByText(m.scenes_page_no_playlists())).toBeVisible();
+	await page.getByRole('button', { name: m.shared_new_playlist() }).click();
 	const dialog = page.getByRole('dialog');
-	await dialog.getByRole('textbox', { name: 'Name' }).fill('Friday');
-	await expect(dialog.getByRole('button', { name: 'Save' })).toBeDisabled();
-	await expect(dialog.getByRole('status')).toHaveText('A playlist needs at least one scene.');
+	await dialog.getByRole('textbox', { name: m.shared_name() }).fill('Friday');
+	await expect(dialog.getByRole('button', { name: m.action_save() })).toBeDisabled();
+	await expect(dialog.getByRole('status')).toHaveText(m.new_playlist_none());
 	await dialog.getByRole('checkbox', { name: 'Calm' }).click();
 	await expect(dialog.getByRole('status')).toBeEmpty();
 	await dialog.getByRole('checkbox', { name: 'Party' }).click();
-	await dialog.getByRole('button', { name: 'Save' }).click();
+	await dialog.getByRole('button', { name: m.action_save() }).click();
 	await expect(page.getByRole('heading', { name: 'Friday', level: 1 })).toBeVisible();
 
-	const scenes = page.getByRole('form', { name: 'Scenes of the playlist' });
-	const save = scenes.getByRole('button', { name: 'Save' });
-	await scenes.getByRole('button', { name: 'Move scene 2 up' }).click();
-	const time = scenes.getByRole('spinbutton', { name: 'Scene 1: seconds' });
+	const scenes = page.getByRole('form', { name: m.playlist_scenes_label() });
+	const save = scenes.getByRole('button', { name: m.action_save() });
+	await scenes.getByRole('button', { name: m.playlist_scenes_up({ place: 2 }) }).click();
+	const time = scenes.getByRole('spinbutton', { name: m.playlist_scenes_seconds({ place: 1 }) });
 	await time.fill('90');
 	await time.press('Tab');
 	await save.click();
-	await expect(page.getByText('Saved', { exact: true })).toBeVisible();
+	await expect(page.getByText(m.shared_saved(), { exact: true })).toBeVisible();
 	await expect(save).toBeDisabled();
 	expect(await stored()).toMatchObject({
 		items: [{ scene_id: party, duration_ms: 90_000 }, { scene_id: calm }],
@@ -40,81 +41,82 @@ test('make a playlist, set its times, play it, skip, pause and remove it', async
 		mode: 'sequence'
 	});
 
-	const settings = page.getByRole('form', { name: 'Playlist settings' });
-	await settings.getByRole('switch', { name: 'Shuffle' }).click();
-	await settings.getByRole('textbox', { name: 'Name' }).fill('Friday night');
-	await settings.getByRole('button', { name: 'Save' }).click();
+	const settings = page.getByRole('form', { name: m.playlist_page_form() });
+	await settings.getByRole('switch', { name: m.playlist_page_shuffle() }).click();
+	await settings.getByRole('textbox', { name: m.shared_name() }).fill('Friday night');
+	await settings.getByRole('button', { name: m.action_save() }).click();
 	await expect(page.getByRole('heading', { name: 'Friday night', level: 1 })).toBeVisible();
 	expect(await stored()).toMatchObject({ mode: 'shuffle', items: [{ scene_id: party }, {}] });
-	await settings.getByRole('switch', { name: 'Shuffle' }).click();
-	await settings.getByRole('button', { name: 'Save' }).click();
-	await expect(settings.getByRole('button', { name: 'Save' })).toBeDisabled();
+	await settings.getByRole('switch', { name: m.playlist_page_shuffle() }).click();
+	await settings.getByRole('button', { name: m.action_save() }).click();
+	await expect(settings.getByRole('button', { name: m.action_save() })).toBeDisabled();
 
-	await page.getByRole('button', { name: 'Play', exact: true }).click();
-	const player = page.getByRole('region', { name: 'Playlist', exact: true });
+	await page.getByRole('button', { name: m.playlist_page_play(), exact: true }).click();
+	const player = page.getByRole('region', { name: m.player_label(), exact: true });
 	await expect(player).toContainText('Party');
-	await expect(player).toContainText('1 of 2');
+	await expect(player).toContainText(m.player_place({ place: 1, count: 2, name: 'Friday night' }));
 	// From here on the player has the button, as on every page.
-	await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeHidden();
-	await expect(player.getByRole('button', { name: 'Pause the playlist' })).toBeFocused();
+	await expect(
+		page.getByRole('button', { name: m.playlist_page_play(), exact: true })
+	).toBeHidden();
+	await expect(player.getByRole('button', { name: m.player_pause() })).toBeFocused();
 	await page.keyboard.press('Enter');
-	await expect(player.getByRole('button', { name: 'Play the playlist' })).toBeFocused();
+	await expect(player.getByRole('button', { name: m.player_play() })).toBeFocused();
 	expect(await read(request, '/api/v2/playlist-player')).toMatchObject({ paused: true });
-	await expect(player).toContainText(/Paused at \d:\d\d \/ \d:\d\d/);
+	await expect(player).toContainText(/\d:\d\d \/ \d:\d\d/); // where it stands
 	await page.keyboard.press('Enter');
-	await expect(player.getByRole('button', { name: 'Pause the playlist' })).toBeFocused();
-	await expect(player).toContainText('1 of 2');
-	await page.getByRole('link', { name: 'Scenes' }).first().click();
+	await expect(player.getByRole('button', { name: m.player_pause() })).toBeFocused();
+	await expect(player).toContainText(m.player_place({ place: 1, count: 2, name: 'Friday night' }));
+	await page.getByRole('link', { name: m.page_scenes() }).first().click();
 	const card = page.getByRole('button', { name: 'Friday night', exact: true });
 	await expect(card).toHaveAttribute('aria-pressed', 'true');
-	await player.getByRole('button', { name: 'Next scene' }).click();
-	await expect(player).toContainText('2 of 2');
+	await player.getByRole('button', { name: m.player_next() }).click();
+	await expect(player).toContainText(m.player_place({ place: 2, count: 2, name: 'Friday night' }));
 	await expect(player).toContainText('Calm');
-	await player.getByRole('button', { name: 'Pause the playlist' }).click();
-	await expect(player.getByRole('button', { name: 'Play the playlist' })).toBeVisible();
-	await expect(player).toContainText('Paused');
+	await player.getByRole('button', { name: m.player_pause() }).click();
+	await expect(player.getByRole('button', { name: m.player_play() })).toBeVisible();
 	await expect(card).toHaveAttribute('aria-pressed', 'false');
 	await card.dblclick(); // goes on, instead of starting again, and a double click is one press
 	const later = () => page.waitForTimeout(600);
 	await later();
-	await expect(player.getByRole('button', { name: 'Pause the playlist' })).toBeVisible();
+	await expect(player.getByRole('button', { name: m.player_pause() })).toBeVisible();
 	await card.click();
-	await expect(player.getByRole('button', { name: 'Play the playlist' })).toBeVisible();
+	await expect(player.getByRole('button', { name: m.player_play() })).toBeVisible();
 	await later();
 	await card.click();
 	await expect(card).toHaveAttribute('aria-pressed', 'true');
-	await expect(player).toContainText('2 of 2');
-	await page.getByRole('link', { name: 'Lights' }).click();
-	await player.getByRole('button', { name: 'Stop the playlist' }).click();
+	await expect(player).toContainText(m.player_place({ place: 2, count: 2, name: 'Friday night' }));
+	await page.getByRole('link', { name: m.page_lights() }).click();
+	await player.getByRole('button', { name: m.player_stop() }).click();
 	await expect(player).toBeHidden();
-	await expect(page.getByRole('heading', { name: 'Lights', level: 1 })).toBeFocused();
+	await expect(page.getByRole('heading', { name: m.page_lights(), level: 1 })).toBeFocused();
 
 	// Every scene, also later ones: LedFx keeps that as an empty list, so it is never one by accident.
 	await page.goBack();
 	// Renamed on its card, and back.
 	const rename = async (from: string, to: string) => {
-		await choose(page, from, 'Rename…');
-		const asks = page.getByRole('dialog', { name: `Rename “${from}”` });
-		await asks.getByRole('textbox', { name: 'Name' }).fill(to);
-		await asks.getByRole('button', { name: 'Save' }).click();
-		await expect(page.getByRole('button', { name: `More for “${to}”` })).toBeFocused();
+		await choose(page, from, m.action_rename_more());
+		const asks = page.getByRole('dialog', { name: m.action_rename_name({ name: from }) });
+		await asks.getByRole('textbox', { name: m.shared_name() }).fill(to);
+		await asks.getByRole('button', { name: m.action_save() }).click();
+		await expect(page.getByRole('button', { name: m.shared_more_for({ name: to }) })).toBeFocused();
 	};
 	await rename('Friday night', 'Saturday night');
 	await rename('Saturday night', 'Friday night');
-	await page.getByRole('button', { name: 'More for “Friday night”' }).click();
-	await page.getByRole('menuitem', { name: 'Change…' }).click();
-	const removal = scenes.getByRole('button', { name: 'Remove scene 1' });
+	await page.getByRole('button', { name: m.shared_more_for({ name: 'Friday night' }) }).click();
+	await page.getByRole('menuitem', { name: m.action_change_more() }).click();
+	const removal = scenes.getByRole('button', { name: m.playlist_scenes_remove({ place: 1 }) });
 	await removal.click();
 	await removal.click();
-	await expect(scenes.getByText('No scenes are left.')).toBeVisible();
+	await expect(scenes.getByText(m.playlist_scenes_none())).toBeVisible();
 	await expect(save).toBeDisabled();
-	await scenes.getByRole('switch', { name: 'Every scene' }).click();
+	await scenes.getByRole('switch', { name: m.playlist_scenes_every() }).click();
 	await save.click();
 	await expect(save).toBeDisabled();
 	expect(await stored()).toMatchObject({ every_scene: true, items: [] });
 
 	await removeAndConfirm(page);
-	await expect(page.getByText('No playlists yet')).toBeVisible();
+	await expect(page.getByText(m.scenes_page_no_playlists())).toBeVisible();
 	for (const id of [calm, party]) await removeScene(request, id);
 	await request.delete(`/api/v2/virtuals/${DESK}/effect`);
 });
@@ -131,15 +133,15 @@ test('says when a scene of a playlist is gone, and lets it be removed', async ({
 	expect(missing_scene_ids).toEqual(['scn_gone']);
 
 	await page.goto(`/#/playlists/${id}`);
-	const scenes = page.getByRole('form', { name: 'Scenes of the playlist' });
+	const scenes = page.getByRole('form', { name: m.playlist_scenes_label() });
 	const gone = scenes.getByText(m.playlist_scenes_gone());
 	await expect(gone).toBeVisible();
 	await expect(scenes.getByRole('listitem').last()).toContainText(m.shared_removed_scene());
-	await scenes.getByRole('button', { name: 'Remove scene 2' }).click();
+	await scenes.getByRole('button', { name: m.playlist_scenes_remove({ place: 2 }) }).click();
 	await expect(gone).toBeHidden();
 	await expect(scenes.getByRole('listitem')).toHaveCount(1);
-	await scenes.getByRole('button', { name: 'Save' }).click();
-	await expect(scenes.getByRole('button', { name: 'Save' })).toBeDisabled();
+	await scenes.getByRole('button', { name: m.action_save() }).click();
+	await expect(scenes.getByRole('button', { name: m.action_save() })).toBeDisabled();
 	expect(await read(request, `/api/v2/playlists/${id}`)).toMatchObject({
 		items: [{ scene_id: calm }],
 		missing_scene_ids: []
@@ -155,34 +157,38 @@ test('says at each setting why it can’t be saved', async ({ page, request }) =
 	const { id } = await (await request.post('/api/v2/playlists', { data })).json();
 	await page.goto(`/#/playlists/${id}`);
 
-	const scenes = page.getByRole('form', { name: 'Scenes of the playlist' });
-	const time = scenes.getByRole('spinbutton', { name: 'Scene 1: seconds' });
+	const scenes = page.getByRole('form', { name: m.playlist_scenes_label() });
+	const time = scenes.getByRole('spinbutton', { name: m.playlist_scenes_seconds({ place: 1 }) });
 	await time.fill('0');
 	await time.press('Tab');
-	await expect(scenes.getByRole('alert')).toHaveText('Enter a number from 0.5 to 604,800.');
-	await expect(scenes.getByRole('button', { name: 'Save' })).toBeDisabled();
+	await expect(scenes.getByRole('alert')).toHaveText(
+		m.limits_between({ min: '0.5', max: '604,800' })
+	);
+	await expect(scenes.getByRole('button', { name: m.action_save() })).toBeDisabled();
 
-	const settings = page.getByRole('form', { name: 'Playlist settings' });
-	const save = settings.getByRole('button', { name: 'Save' });
-	const seconds = settings.getByRole('spinbutton', { name: 'Seconds per scene' });
+	const settings = page.getByRole('form', { name: m.playlist_page_form() });
+	const save = settings.getByRole('button', { name: m.action_save() });
+	const seconds = settings.getByRole('spinbutton', { name: m.playlist_page_seconds() });
 	for (const wrong of ['0.1', '999999999']) {
 		await seconds.fill(wrong);
 		await seconds.press('Tab');
-		await expect(settings.getByRole('alert')).toHaveText('Enter a number from 0.5 to 604,800.');
+		await expect(settings.getByRole('alert')).toHaveText(
+			m.limits_between({ min: '0.5', max: '604,800' })
+		);
 		await expect(save).toBeDisabled();
 	}
-	await settings.getByRole('button', { name: 'Discard' }).click();
+	await settings.getByRole('button', { name: m.save_form_discard() }).click();
 
 	// What only LedFx can tell, it says at the setting that it names.
-	await settings.getByRole('button', { name: 'Advanced' }).click();
-	const shortest = settings.getByRole('spinbutton', { name: 'Shortest time' });
+	await settings.getByRole('button', { name: m.schema_form_advanced() }).click();
+	const shortest = settings.getByRole('spinbutton', { name: m.playlist_page_shortest() });
 	await shortest.fill('200');
 	await shortest.press('Tab');
 	await save.click();
 	await expect(settings.locator('[data-field="shortest"]').getByRole('alert')).toContainText(
-		'factor_min'
+		ledfxTexts.playlist_jitter_min_above_max
 	);
-	await expect(settings.getByText('invalid value')).toHaveCount(0);
+	await expect(settings.getByRole('alert')).toHaveCount(1);
 
 	// And what belongs to no setting here, above the button.
 	await page.route(`**/api/v2/playlists/${id}`, (route) =>
@@ -217,7 +223,7 @@ test('the time of a scene goes on where it was when you change pages', async ({
 	const made = await request.post('/api/v2/playlists', {
 		data: { name: 'Friday', items: [{ scene_id: scene }], default_duration_ms: 20_000 }
 	});
-	const player = page.getByRole('region', { name: 'Playlist', exact: true });
+	const player = page.getByRole('region', { name: m.player_label(), exact: true });
 	/** The part of its time that has passed, as the bar shows it. */
 	const passed = () =>
 		player.evaluate((element) => {
@@ -227,13 +233,13 @@ test('the time of a scene goes on where it was when you change pages', async ({
 
 	await page.goto('/#/scenes');
 	await page.getByRole('button', { name: 'Friday', exact: true }).click();
-	await page.getByRole('button', { name: 'Show', exact: true }).click();
+	await page.getByRole('button', { name: m.action_show(), exact: true }).click();
 	await expect.poll(passed).toBeGreaterThan(0.15);
-	await page.getByRole('link', { name: 'Lights' }).first().click();
-	await expect(page.getByRole('heading', { name: 'Lights', level: 1 })).toBeVisible();
+	await page.getByRole('link', { name: m.page_lights() }).first().click();
+	await expect(page.getByRole('heading', { name: m.page_lights(), level: 1 })).toBeVisible();
 	expect(await passed()).toBeGreaterThan(0.15);
 
-	await player.getByRole('button', { name: 'Stop the playlist' }).click();
+	await player.getByRole('button', { name: m.player_stop() }).click();
 	await expect(player).toBeHidden();
 	await request.delete(`/api/v2/playlists/${(await made.json()).id}`);
 	await removeScene(request, scene);
@@ -272,17 +278,17 @@ test('a playlist shows the picture that somebody chose for it, and it can be cha
 	await expect(picture).toHaveAttribute('src', /flame\.webp/);
 	expect(await areScenesSideBySide()).toBe(false);
 
-	await card.getByRole('button', { name: 'More for “Flame night”' }).click();
-	await page.getByRole('menuitem', { name: 'Picture…' }).click();
-	const dialog = page.getByRole('dialog', { name: 'Choose a picture' });
-	const theirs = dialog.getByRole('region', { name: 'From LedFx' });
-	const flame = theirs.getByRole('button', { name: 'Flame' });
+	await card.getByRole('button', { name: m.shared_more_for({ name: 'Flame night' }) }).click();
+	await page.getByRole('menuitem', { name: m.action_picture_more() }).click();
+	const dialog = page.getByRole('dialog', { name: m.picture_dialog_title() });
+	const theirs = dialog.getByRole('region', { name: m.picture_dialog_ledfx() });
+	const flame = theirs.getByRole('button').filter({ has: page.locator('img[src*="flame.webp"]') });
 	await expect(flame).toHaveAttribute('aria-pressed', 'true');
 	await theirs.getByRole('button', { pressed: false }).first().click();
 	await expect.poll(image).toMatch(/^builtin:(?!.*flame)/);
 	await expect(flame).toHaveAttribute('aria-pressed', 'false');
 	await expect(picture).not.toHaveAttribute('src', /flame\.webp/);
-	await dialog.getByRole('button', { name: 'Its scenes side by side' }).click();
+	await dialog.getByRole('button', { name: m.playlist_card_picture_none() }).click();
 	await expect.poll(image).toBeNull();
 	await page.keyboard.press('Escape');
 	await expect(dialog).toBeHidden();

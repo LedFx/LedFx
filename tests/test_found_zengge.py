@@ -21,6 +21,7 @@ from ledfx.found import FoundDevice, FoundList
 from ledfx.zengge_discovery import read_answer
 from tests.test_utilities.device_core import core_with_devices, find_stand_ins_here
 from tests.test_utilities.fake_udp_network import FakeUdpNetwork
+from tests.test_utilities.logged import logged
 
 # The address is its own word: who sent it counts.
 BULB = b"127.0.0.99,DC4F22E6462E,AK001-ZJ200"
@@ -214,7 +215,8 @@ async def test_one_of_two_devices_moves_though_the_other_can_not(
         "127.0.0.5",
         "127.0.0.6",
     ]
-    assert "Can't use zengee at 127.0.0.6: no" in caplog.text
+    (warning,) = logged(caplog, "ledfx.found")
+    assert "127.0.0.6" in warning.getMessage()
 
 
 async def test_an_address_that_one_of_two_gets_by_hand_meanwhile_stays(

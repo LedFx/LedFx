@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, expect, test, vi } from 'vitest';
 import FormulaField from './formula-field.svelte';
 import type { FormulaProblem } from './types';
+import { m } from '$lib/paraglide/messages.js';
 
 afterEach(() => vi.useRealTimers());
 
@@ -10,7 +11,9 @@ function show(value = '', refused?: FormulaProblem) {
 	const onchange = vi.fn();
 	const names = [{ id: 'bass', name: 'Bass' }];
 	const { unmount } = render(FormulaField, { label: 'Opacity', value, names, refused, onchange });
-	const input = screen.getByRole<HTMLInputElement>('textbox', { name: 'Opacity, formula' });
+	const input = screen.getByRole<HTMLInputElement>('textbox', {
+		name: m.formula_field_label({ label: 'Opacity' })
+	});
 	return { onchange, input, unmount, user: userEvent.setup() };
 }
 
@@ -33,7 +36,9 @@ test('what was typed just before it goes is reported, once', async () => {
 test('a signal goes in where the cursor is', async () => {
 	const { input, user, onchange } = show('2 *  + 1');
 	input.setSelectionRange(4, 4);
-	await user.click(screen.getByRole('button', { name: 'Insert Bass' }));
+	await user.click(
+		screen.getByRole('button', { name: m.formula_field_insert_name({ name: 'Bass' }) })
+	);
 	expect(input).toHaveValue('2 * bass + 1');
 	expect(input).toHaveFocus();
 	expect(input.selectionStart).toBe(8);
@@ -43,7 +48,8 @@ test('a signal goes in where the cursor is', async () => {
 
 test('a wrong one says where, until something else is typed', async () => {
 	const { input, user } = show('1 + bas', { message: 'There is no "bas".', position: 4 });
-	expect(screen.getByRole('alert')).toHaveTextContent('At character 5: There is no "bas".');
+	const reason = 'There is no "bas".';
+	expect(screen.getByRole('alert')).toHaveTextContent(m.formula_field_at({ position: 5, reason }));
 	expect(input).toHaveAttribute('aria-invalid', 'true');
 	expect(screen.getByTestId('at')).toHaveTextContent('b');
 	await user.type(input, 's');

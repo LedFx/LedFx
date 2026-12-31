@@ -3,6 +3,7 @@ import { chooseInput, playBeat } from '../scripts/sound.ts';
 import { DESK, expect, read, ROOM, SHELF, test } from './fixtures/ledfx';
 import { addScene, removeScene } from './fixtures/scenes';
 import { m } from '../src/lib/paraglide/messages.js';
+import { ledfxTexts, typeName } from './fixtures/names';
 
 /** What LedFx has in a section of its config. */
 const sectionOf = async (request: APIRequestContext, section: string) =>
@@ -15,21 +16,21 @@ test('choose an input, see that LedFx hears it, set what counts as silence', asy
 }) => {
 	const beat = await playBeat(ledfx.url, 'Kitchen radio');
 	await page.goto('/#/');
-	await page.getByRole('link', { name: 'Audio' }).click();
-	const status = page.getByRole('region', { name: 'What LedFx hears' }).getByRole('status');
-	await expect(page.getByText('LedFx can’t hear anything.')).toBeVisible();
+	await page.getByRole('link', { name: m.page_audio() }).click();
+	const status = page.getByRole('region', { name: m.audio_hears() }).getByRole('status');
+	await expect(page.getByText(m.app_shell_no_hearing({ reason: '' }).trim())).toBeVisible();
 	await page.getByRole('radio', { name: 'Kitchen radio' }).check();
 	await expect(page.getByRole('radio', { name: 'Kitchen radio' })).toBeChecked();
 	await request.put(`/api/v2/virtuals/${DESK}/effect`, { data: { type: 'energy' } });
-	await expect(status).toContainText('hears sound');
-	const part = page.getByRole('group', { name: 'Part of the song' });
-	await expect(part.locator('[aria-current]')).toHaveText(/Normal|Build|Drop|Breakdown/);
+	await expect(status).toContainText(m.spectrum_sound());
+	const part = page.getByRole('group', { name: m.song_part_label() });
+	await expect(part.locator('[aria-current]')).toHaveCount(1);
 
 	// How loud it is, and the mark at the setting, which moves with it.
 	const level = page.getByTestId('sound-level');
 	const [loud, mark] = [level.locator('div'), level.locator('span')];
 	await expect.poll(async () => (await loud.boundingBox())!.width).toBeGreaterThan(50);
-	const minimum = page.getByRole('spinbutton', { name: 'Loudest sound that counts as silence' });
+	const minimum = page.locator('[data-field="min_volume"]').getByRole('spinbutton');
 	await minimum.fill('100');
 	await minimum.press('Enter');
 	await expect(mark).toHaveAttribute('style', /left: 100%/);
@@ -40,7 +41,7 @@ test('choose an input, see that LedFx hears it, set what counts as silence', asy
 	await expect(loud).toHaveClass(/bg-input/);
 	await minimum.fill('20');
 	await minimum.press('Enter');
-	await expect(status).toContainText('hears sound');
+	await expect(status).toContainText(m.spectrum_sound());
 
 	await minimum.fill('700');
 	await minimum.press('Enter');
@@ -58,15 +59,19 @@ test('the beat is found with beatnn, and somebody can go back to the older way',
 		((await sectionOf(request, 'audio')) as { tempo_method: string }).tempo_method;
 	await request.patch('/api/v2/config', { data: { audio: { tempo_method: 'beatnn' } } });
 	await page.goto('/#/audio');
-	await page.getByRole('button', { name: 'Advanced' }).first().click();
-	const method = page.getByRole('combobox', { name: 'How to find the beat' });
-	await expect(method).toHaveText('With a small neural network (beatnn)');
+	await page.getByRole('button', { name: m.schema_form_advanced() }).first().click();
+	const method = page.locator('[data-field="tempo_method"]').getByRole('combobox');
+	await expect(method).toHaveText(ledfxTexts.schemas_tempo_method_choice_beatnn);
 	await method.click();
-	await page.getByRole('option', { name: 'As in LedFx 2' }).click();
+	await page.getByRole('option', { name: ledfxTexts.schemas_tempo_method_choice_default }).click();
 	await expect.poll(stored).toBe('default');
-	await page.getByRole('button', { name: 'Reset How to find the beat' }).click();
+	await page
+		.getByRole('button', {
+			name: m.field_row_reset({ label: ledfxTexts.schemas_tempo_method_title })
+		})
+		.click();
 	await expect.poll(stored).toBe('beatnn');
-	await expect(method).toHaveText('With a small neural network (beatnn)');
+	await expect(method).toHaveText(ledfxTexts.schemas_tempo_method_choice_beatnn);
 });
 
 test('a scene starts when the sound stops, and goes when it is back', async ({
@@ -80,23 +85,23 @@ test('a scene starts when the sound stops, and goes when it is back', async ({
 	await request.put(`/api/v2/virtuals/${DESK}/effect`, { data: { type: 'energy' } });
 
 	await page.goto('/#/audio');
-	const silence = page.getByRole('region', { name: 'When the sound stops' });
+	const silence = page.getByRole('region', { name: m.audio_silence() });
 	const stored = async () => (await read(request, '/api/v2/config')).silence_scene;
-	const what = silence.getByRole('combobox', { name: 'What to do' });
+	const what = silence.locator('[data-field="action"]').getByRole('combobox').first();
 	await what.click();
-	await page.getByRole('option', { name: 'Stop sending to the lights' }).click();
+	await page.getByRole('option', { name: ledfxTexts.schemas_action_choice_let_go }).click();
 	await expect.poll(async () => (await stored()).action).toEqual({ type: 'let_go' });
 	await what.click();
-	await page.getByRole('option', { name: 'Start a scene' }).click();
-	await expect(silence).toContainText('Nothing has changed yet.');
+	await page.getByRole('option', { name: ledfxTexts.schemas_action_choice_scene }).click();
+	await expect(silence).toContainText(m.variant_control_unsent());
 	expect((await stored()).action).toEqual({ type: 'let_go' });
-	await silence.getByRole('combobox', { name: 'Scene', exact: true }).click();
+	await silence.locator('[data-field="scene_id"]').getByRole('combobox').click();
 	await page.getByRole('option', { name: 'Quiet' }).click();
-	await expect(silence).not.toContainText('Nothing has changed yet.');
-	const seconds = silence.getByRole('spinbutton', { name: 'Time of silence (seconds)' });
+	await expect(silence).not.toContainText(m.variant_control_unsent());
+	const seconds = silence.locator('[data-field="timeout_s"]').getByRole('spinbutton');
 	await seconds.fill('0.5');
 	await seconds.press('Enter');
-	await silence.getByRole('switch', { name: 'Change the lights when the sound stops' }).click();
+	await silence.locator('[data-field="enabled"]').getByRole('switch').click();
 	await expect
 		.poll(stored)
 		.toEqual({ enabled: true, action: { type: 'scene', scene_id: scene }, timeout_s: 0.5 });
@@ -106,11 +111,14 @@ test('a scene starts when the sound stops, and goes when it is back', async ({
 	const setMinimum = (min_volume: number) =>
 		request.put('/api/config', { data: { audio: { min_volume } } });
 	await page.goto('/#/');
-	await expect(desk).toContainText('Energy');
+	await expect(desk).toContainText(typeName('effect', 'energy'));
 	await setMinimum(1);
-	await expect(desk).toContainText('Single Color', { ...patience, ignoreCase: true });
+	await expect(desk).toContainText(typeName('effect', 'single_color'), {
+		...patience,
+		ignoreCase: true
+	});
 	await setMinimum(0.2);
-	await expect(desk).toContainText('Energy', patience);
+	await expect(desk).toContainText(typeName('effect', 'energy'), patience);
 
 	await page.request.patch('/api/v2/config', {
 		data: { silence_scene: { action: { type: 'dark' } } }
@@ -119,7 +127,7 @@ test('a scene starts when the sound stops, and goes when it is back', async ({
 	await expect(desk.getByRole('switch')).not.toBeChecked(patience);
 	await setMinimum(0.2);
 	await expect(desk.getByRole('switch')).toBeChecked(patience);
-	await expect(desk).toContainText('Energy');
+	await expect(desk).toContainText(typeName('effect', 'energy'));
 
 	beat.stop();
 	await request.put('/api/config', { data: { silence_scene: { enabled: false } } });
@@ -129,7 +137,7 @@ test('a scene starts when the sound stops, and goes when it is back', async ({
 
 test('one press makes a soft warm light for when the sound stops', async ({ page, request }) => {
 	await page.goto('/#/audio');
-	const make = page.getByRole('button', { name: 'Make a warm light' });
+	const make = page.getByRole('button', { name: m.warm_silence_make() });
 	// The scene is made, and can't be set: the next press takes it instead of making another.
 	let refused = false;
 	await page.route('**/api/v2/config', (route) => {
@@ -147,10 +155,10 @@ test('one press makes a soft warm light for when the sound stops', async ({ page
 		else await route.continue();
 	});
 	await make.click();
-	await expect(page.getByText('The warm light couldn’t be made')).toBeVisible();
+	await expect(page.getByText(m.warm_silence_failed())).toBeVisible();
 	await expect(make).toBeEnabled();
 	await make.click();
-	await expect(page.getByText('your lights turn soft and warm')).toBeVisible();
+	await expect(page.getByText(m.warm_silence_done())).toBeVisible();
 	await expect(make).toBeHidden();
 	const { enabled, action } = (await read(request, '/api/v2/config')).silence_scene;
 	expect(enabled).toBe(true);
@@ -158,14 +166,14 @@ test('one press makes a soft warm light for when the sound stops', async ({ page
 		request,
 		'/api/v2/scenes'
 	);
-	const warm = scenes.filter(({ name }) => name.startsWith('Warm light'));
+	const warm = scenes.filter(({ name }) => name.startsWith(m.warm_silence_name()));
 	expect(warm).toHaveLength(1);
 	const { id, virtuals } = warm[0]!;
 	expect(action).toEqual({ type: 'scene', scene_id: id });
 	expect(virtuals.map(({ virtual_id }) => virtual_id)).not.toContain(ROOM); // it shares their LEDs
-	const silence = page.getByRole('region', { name: 'When the sound stops' });
-	await expect(silence.getByRole('combobox', { name: 'Scene', exact: true })).toContainText(
-		'Warm light'
+	const silence = page.getByRole('region', { name: m.audio_silence() });
+	await expect(silence.locator('[data-field="scene_id"]').getByRole('combobox')).toContainText(
+		m.warm_silence_name()
 	);
 	// Switched off, the scene stays chosen, and nothing offers to replace it.
 	await silence.getByRole('switch').click();
@@ -183,10 +191,11 @@ test('a scene that somebody chooses while the warm light is made stays', async (
 	const scene = await addScene(request, 'Quiet', DESK, 'single_color');
 	const before = (await read(request, '/api/v2/scenes')).length;
 	await page.goto('/#/audio');
-	const make = page.getByRole('button', { name: 'Make a warm light' });
+	const make = page.getByRole('button', { name: m.warm_silence_make() });
 	const what = page
-		.getByRole('region', { name: 'When the sound stops' })
-		.getByRole('combobox', { name: 'Scene', exact: true });
+		.getByRole('region', { name: m.audio_silence() })
+		.locator('[data-field="scene_id"]')
+		.getByRole('combobox');
 	await page.route('**/api/v2/scenes', async (route) => {
 		if (route.request().method() !== 'POST') return route.fallback();
 		const action = { type: 'scene', scene_id: scene };
@@ -211,8 +220,8 @@ test('a scene that somebody chooses while the warm light is made stays', async (
 
 test('change how the sound is split', async ({ page, request }) => {
 	await page.goto('/#/audio');
-	const form = page.getByRole('region', { name: 'How the sound is split' });
-	const highest = form.getByRole('textbox', { name: 'Highest frequencies (Hz)' });
+	const form = page.getByRole('region', { name: m.audio_bands() });
+	const highest = form.locator('[data-field="max_frequencies"]').getByRole('textbox');
 	await expect(highest).toHaveValue('350, 2000, 15000');
 	await highest.fill('400 2000, 12000');
 	await highest.press('Enter');
@@ -222,24 +231,28 @@ test('change how the sound is split', async ({ page, request }) => {
 	await highest.press('Enter');
 	await expect(form.getByRole('alert')).toBeVisible();
 	await expect(highest).toHaveValue('400, 2000, 12000');
-	await form.getByRole('button', { name: 'Reset Highest frequencies (Hz)' }).click();
+	await form
+		.getByRole('button', {
+			name: m.field_row_reset({ label: ledfxTexts.schemas_max_frequencies_title })
+		})
+		.click();
 	await expect.poll(frequencies).toEqual([350, 2000, 15000]);
 });
 
-test('let quiet sounds get bright too, where the page says it', async ({ page, request }) => {
+test('let quiet sounds get bright too', async ({ page, request }) => {
 	await page.goto('/#/audio');
-	const help = page.getByRole('region', { name: 'Should the lights react more?' });
-	await expect(help).toContainText(
-		'change “Quiet sounds” to “Get bright too”, under “How the sound is split”'
-	);
-	const form = page.getByRole('region', { name: 'How the sound is split' });
-	const quiet = form.getByRole('combobox', { name: 'Quiet sounds' });
-	await expect(quiet).toContainText('Stay darker than loud ones');
+	const form = page.getByRole('region', { name: m.audio_bands() });
+	const quiet = form.locator('[data-field="normalization"]').getByRole('combobox');
+	await expect(quiet).toContainText(ledfxTexts.schemas_normalization_choice_gain);
 	await quiet.click();
-	await page.getByRole('option', { name: 'Get bright too' }).click();
+	await page.getByRole('option', { name: ledfxTexts.schemas_normalization_choice_pcen }).click();
 	const normalization = async () => (await sectionOf(request, 'melbanks')).normalization;
 	await expect.poll(normalization).toBe('pcen');
-	await form.getByRole('button', { name: 'Reset Quiet sounds' }).click();
+	await form
+		.getByRole('button', {
+			name: m.field_row_reset({ label: ledfxTexts.schemas_normalization_title })
+		})
+		.click();
 	await expect.poll(normalization).toBe('gain');
 });
 
@@ -258,7 +271,7 @@ test('an input that LedFx refuses isn’t chosen', async ({ page, ledfx }) => {
 			: route.continue()
 	);
 	await kitchen.click();
-	await expect(page.getByText('LedFx can’t listen to “Kitchen radio”')).toBeVisible();
+	await expect(page.getByText(m.audio_input_refused({ name: 'Kitchen radio' }))).toBeVisible();
 	await expect(kitchen).not.toBeChecked();
 	await expect(bedroom).toBeChecked();
 	for (const beat of beats) beat.stop();
@@ -266,7 +279,7 @@ test('an input that LedFx refuses isn’t chosen', async ({ page, ledfx }) => {
 
 test('says what helps when the lights react too little', async ({ page }) => {
 	await page.goto('/#/audio');
-	const help = page.getByRole('region', { name: 'Should the lights react more?' });
+	const help = page.getByRole('region', { name: m.react_more_title() });
 	await help.getByRole('link', { name: /^Shelf strip/ }).click();
 	await expect(page).toHaveURL(new RegExp(`lights/${SHELF}`));
 });

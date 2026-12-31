@@ -6,7 +6,7 @@ import pytest
 
 from ledfx.errors import Unavailable
 from ledfx.finding import NETWORK_NOT_SEARCHED
-from ledfx.udp_search import OnAnswer, Question
+from ledfx.udp_search import AnswersGoElsewhere, OnAnswer, Question
 
 
 class FakeUdpNetwork:
@@ -39,7 +39,7 @@ class FakeUdpNetwork:
                 told=NETWORK_NOT_SEARCHED,
             )
         if from_port in self.taken_ports:
-            raise Unavailable(
+            raise AnswersGoElsewhere(
                 "Searching the network",
                 "another program uses the port",
                 told=NETWORK_NOT_SEARCHED,

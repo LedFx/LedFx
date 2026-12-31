@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import { GAP, type Segment, type Virtual } from '$lib/api/types';
-import ledfxTexts from '../../../../ledfx/translations/en.json';
 import { cut, evenBorders, moveBorder, partsOf, planOf, setLength } from './split';
+import { m } from '$lib/paraglide/messages.js';
 
 const part = (device: string, start: number, end: number, invert = false): Segment => ({
 	device_id: device as Segment['device_id'],
@@ -73,18 +73,18 @@ describe('planOf', () => {
 	});
 
 	test.each([
-		['a device that is gone', [part('gone', 0, 9)], {}, /doesn’t have/],
-		['rows that are not full', [part('a', 0, 9)], { rows: 3 }, /rows evenly/],
-		['LEDs used twice', [part('a', 0, 9), part('a', 5, 14)], {}, /twice/],
+		['a device that is gone', [part('gone', 0, 9)], {}, m.split_missing_device()],
+		['rows that are not full', [part('a', 0, 9)], { rows: 3 }, m.split_uneven_rows()],
+		['LEDs used twice', [part('a', 0, 9), part('a', 5, 14)], {}, m.split_uses_twice()],
 		[
 			'a matrix on each piece',
 			[part('a', 0, 63), part('b', 0, 63)],
 			{ rows: 8, mapping: 'copy' },
-			ledfxTexts.schemas_mapping_title
+			m.split_repeats_matrix()
 		]
 	])('says why not for %s', (_, segments, extra, reason) => {
 		const plan = planOf(light(segments, extra), ({ device_id }) => String(device_id) === 'gone');
-		expect(plan && 'reason' in plan && plan.reason).toMatch(reason);
+		expect(plan && 'reason' in plan && plan.reason).toBe(reason);
 	});
 });
 

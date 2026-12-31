@@ -16,6 +16,7 @@
 	import AudioPage from './pages/audio-page.svelte';
 	import ColorsPage from './pages/colors-page.svelte';
 	import DevicePage from './pages/device-page.svelte';
+	import DeviceFullScreenPage from './pages/device-full-screen-page.svelte';
 	import ScenesPage from './pages/scenes-page.svelte';
 	import DevicesPage from './pages/devices-page.svelte';
 	import EffectEditorPage from './pages/effect-editor-page.svelte';
@@ -63,6 +64,7 @@
 		'add-sound-server': AddSoundServerPage,
 		devices: DevicesPage,
 		device: DevicePage,
+		'device-full-screen': DeviceFullScreenPage,
 		hub: HubPage,
 		'add-device': AddDevicePage,
 		explore: ExplorePage,
@@ -101,7 +103,7 @@
 		<Page {...params} />
 	{/key}
 {/snippet}
-{#if name === 'full-screen'}
+{#if name === 'full-screen' || name === 'device-full-screen'}
 	<!-- It has nothing unsaved there, so it says nothing. -->
 	<ReloadNotice />
 	{@render page()}

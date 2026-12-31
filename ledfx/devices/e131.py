@@ -36,7 +36,7 @@ from ledfx.devices import (
 )
 from ledfx.devices.addresses import Host, OptionalHost, address_text
 from ledfx.devices.context import DeviceContext
-from ledfx.devices.native_packet import ConnectionlessOutput, refused_by_the_system
+from ledfx.devices.native_packet import ConnectionlessOutput
 from ledfx.devices.output_supervisor import (
     FrameDropped,
     OpenAttempt,
@@ -146,31 +146,32 @@ class E131Output(E131Service):
         self.sender.close()
 
 
+def _highest_priority(uses: Sequence[UniverseUse[ChannelLayout]]) -> int:
+    return max(use.priority for use in uses)
+
+
 class SharedE131Output(E131Service):
     """A sender for all sACN devices of a group (SharedUniverses), with its service."""
 
     def __init__(
-        self, sender: SharedE131Sender, context: DeviceContext, device_name: str
+        self,
+        sender: SharedE131Sender,
+        context: DeviceContext,
+        device_name: str,
+        priority: int,
     ) -> None:
         super().__init__(sender, context, device_name)
         self.sender = sender
+        self._priority = priority
 
     def suits(self, uses: Sequence[UniverseUse[ChannelLayout]]) -> bool:
-        return True
+        return self._priority == _highest_priority(uses)
 
     def add(self, use: UniverseUse[ChannelLayout]) -> E131Part:
-        if use.priority is None:
-            return self.sender.add(use.layout)
-        return self.sender.add(use.layout, priority=use.priority)
+        return self.sender.add(use.layout, priority=self._priority)
 
     def send(self) -> None:
-        try:
-            self.sender.send()
-        except ValueError as error:
-            refused = refused_by_the_system(error)
-            if refused is None:
-                raise
-            raise refused from error
+        self.sender.send()
 
     async def stop(self) -> None:
         await self.stop_service()
@@ -275,7 +276,8 @@ class E131Device(
             InForms(
                 title="Priority",
                 help="If several programs send to the device, it follows the one "
-                "with the highest number. 100 is the standard value.",
+                "with the highest number. 100 is the standard value. If devices share a "
+                "universe, LedFx uses the highest of their numbers for all of them.",
                 advanced=True,
             ),
         ] = Field(
@@ -431,13 +433,15 @@ class E131Device(
             destination,
             self.config.universe_use(),
             lambda: self.name,
-            lambda: self._open_sender(destination),
+            lambda uses: self._open_sender(destination, _highest_priority(uses)),
             self._supervisor,
         )
 
-    def _open_sender(self, destination: IPv4Address | None) -> SharedE131Output:
+    def _open_sender(
+        self, destination: IPv4Address | None, priority: int
+    ) -> SharedE131Output:
         sender = SharedE131Sender(_destinations(destination), source_name=self.name)
-        output = SharedE131Output(sender, self._context, self.name)
+        output = SharedE131Output(sender, self._context, self.name, priority)
         output.start_service()
         return output
 

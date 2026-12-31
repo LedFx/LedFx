@@ -1,6 +1,6 @@
 // Which LEDs of a device each light uses, as somebody sees them: along a strip, or on the rows and
 // columns of a matrix.
-import type { Device, Segment, Virtual } from '$lib/api/types';
+import { GAP, type Device, type Segment, type Virtual } from '$lib/api/types';
 import { lengthOf, rowsOf, totalOf } from './layout';
 
 /** Where the LEDs of a device are. */
@@ -48,12 +48,14 @@ const ledsOn = ({ id, pixels }: Shared, { segments }: Virtual) =>
 			.filter((led) => led < pixels)
 	);
 
-/** Whether a light has a part of the device only: then no light's own preview shows the whole. */
-export const isShared = (device: Shared, lights: readonly Virtual[]) =>
-	lights.some((light) => {
-		const { size } = ledsOn(device, light);
-		return size > 0 && size < device.pixels;
-	});
+/**
+ * Whether several lights use the device, or one has a part of it only: then no light's own preview says
+ * what the device shows.
+ */
+export function isShared(device: Shared, lights: readonly Virtual[]): boolean {
+	const counts = lights.map((light) => ledsOn(device, light).size).filter((count) => count > 0);
+	return counts.length > 1 || counts.some((count) => count < device.pixels);
+}
 
 /**
  * A matrix as its own light has it, which knows how it is wired. Anything else is a strip, and so is a
@@ -164,10 +166,41 @@ export function whereOf(grid: Grid, places: ReadonlySet<number>): Where {
 }
 
 /**
- * What each light uses, in the order of the device, and first the lights that have all of it. The
- * device's own light has all of it too: while it is off, that says nothing about the others.
+ * Which part of a light a device is, if other devices have LEDs of that light too. Nothing if each of
+ * them shows the whole light.
  */
-export function usesOf(device: Shared, grid: Grid, lights: readonly Virtual[]): Use[] {
+export function partOf({ id, pixels }: Shared, light: Virtual): Where | undefined {
+	const { segments, config } = light;
+	const isElsewhere = segments.some(({ device_id }) => device_id !== id && device_id !== GAP);
+	if (!isElsewhere || config.mapping === 'copy') return undefined;
+
+	const total = totalOf(segments);
+	const down = Math.min(rowsOf(light), total);
+	const across = Math.floor(total / down);
+	const places = segments
+		.flatMap((segment) => ledsOf(segment).map((led) => ({ led, device: segment.device_id })))
+		.slice(0, across * down); // LedFx leaves out what doesn't fill a row
+	const leds = places.map(({ device }, place) => (device === GAP ? undefined : place));
+	const here = new Set(
+		range(places.length).filter((place) => {
+			const { led, device } = places[place]!;
+			return device === id && led < pixels;
+		})
+	);
+	return here.size > 0 ? whereOf({ across, down, leds }, here) : undefined;
+}
+
+/**
+ * What each light uses, in the order of the device, and first the lights that have all of it. The
+ * device's own light has all of it too, and is only among them if hasOwn says so: while it is off,
+ * that says nothing about the others.
+ */
+export function usesOf(
+	device: Shared,
+	grid: Grid,
+	lights: readonly Virtual[],
+	hasOwn: boolean
+): Use[] {
 	const first = ({ places: [place = 0] }: Use) => place; // they are in order
 	return lights
 		.map((light) => {
@@ -179,7 +212,7 @@ export function usesOf(device: Shared, grid: Grid, lights: readonly Virtual[]): 
 			return { light, places, where: whereOf(grid, places), isWhole };
 		})
 		.filter(({ places }) => places.size > 0)
-		.filter(({ light, isWhole }) => light.device_id !== device.id || light.active || !isWhole)
+		.filter(({ light, isWhole }) => light.device_id !== device.id || hasOwn || !isWhole)
 		.toSorted((a, b) => Number(b.isWhole) - Number(a.isWhole) || first(a) - first(b));
 }
 

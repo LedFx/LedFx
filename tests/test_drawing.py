@@ -37,6 +37,7 @@ from ledfx.drawing import (
     _LaneName,
 )
 from ledfx.log_queue import LogQueue
+from tests.test_utilities.logged import logged
 
 # Seconds a test waits for a thread before it fails; one that works waits less.
 WAIT_S = 10.0
@@ -338,7 +339,8 @@ def test_a_draw_that_raises_stays_and_so_do_the_others(
 
     assert log.times("failing") == pytest.approx([0, AFTER_AN_ERROR_S])
     assert log.times("light") == pytest.approx([0, 0.05, 0.1, 0.15])
-    assert caplog.text.count("failing: drawing failed") == 1
+    (error,) = logged(caplog, "ledfx.drawing", logging.ERROR)
+    assert "failing" in error.getMessage()
 
 
 def test_one_that_keeps_raising_is_logged_now_and_then(
@@ -357,7 +359,7 @@ def test_one_that_keeps_raising_is_logged_now_and_then(
         clock.start()
         assert over.wait(WAIT_S)
 
-    assert caplog.text.count("failing: drawing failed") == 2
+    assert len(logged(caplog, "ledfx.drawing", logging.ERROR)) == 2
 
 
 def is_late(thread: str) -> bool:
@@ -371,7 +373,6 @@ def test_a_slow_light_is_late_work_and_tried_again_less_and_less_often(
     clock: FakeClock,
     faked: Drawing,
     monkeypatch: pytest.MonkeyPatch,
-    caplog: pytest.LogCaptureFixture,
     at_most: float,
     expected: list[int],
 ) -> None:
@@ -384,10 +385,10 @@ def test_a_slow_light_is_late_work_and_tried_again_less_and_less_often(
         clock.move(QUICK_DRAW_S * 3)
         return 0.1
 
-    faked.add(Drawn("light", draw))
-    with caplog.at_level(logging.WARNING, logger="ledfx.drawing"):
-        clock.start()
-        log.wait_for(lambda: clock() > 16)
+    light = Drawn("light", draw)
+    faked.add(light)
+    clock.start()
+    log.wait_for(lambda: clock() > 16)
 
     tried = [
         when
@@ -398,7 +399,7 @@ def test_a_slow_light_is_late_work_and_tried_again_less_and_less_often(
     # Its fourth slow draw makes it late work, and from then on the first does.
     # A frame or two more: it goes back once a draw has ended.
     assert waits == pytest.approx(expected, abs=0.4)
-    assert "has drawn for" not in caplog.text
+    assert light.hang_logged_at == float("-inf")
 
 
 @pytest.mark.parametrize(
@@ -687,9 +688,6 @@ def test_slow_ones_are_not_tried_again_at_the_same_time(
     assert min(after - before for before, after in pairwise(times)) >= BACK_APART_S
 
 
-BEHIND = "can't draw the lights as fast as their frame rates ask"
-
-
 def light_that_takes(
     clock: FakeClock, seconds: float, *, due_in: float, until: float
 ) -> tuple[Drawn, threading.Event]:
@@ -735,7 +733,7 @@ def test_lights_that_are_behind_for_long_are_warned_about(
         assert over.wait(WAIT_S)
         assert faked.remove(light, WAIT_S)
 
-    assert caplog.text.count(BEHIND) == warnings
+    assert len(logged(caplog, "ledfx.drawing")) == warnings
 
 
 def test_one_light_that_is_too_slow_is_named(
@@ -743,15 +741,15 @@ def test_one_light_that_is_too_slow_is_named(
 ) -> None:
     """The others go on without it, so it is not all of them that are behind."""
     slow, over = light_that_takes(clock, 0.06, due_in=0.001, until=30.0)
+    slow.name = "porch"
     with caplog.at_level(logging.WARNING, logger="ledfx.drawing"):
         faked.add(slow)
         clock.start()
         assert over.wait(WAIT_S)
         assert faked.remove(slow, WAIT_S)
 
-    assert caplog.text.count("Too slow to draw for their frame rates") == 1
-    assert "10 s now: light." in caplog.text
-    assert BEHIND not in caplog.text
+    (warning,) = logged(caplog, "ledfx.drawing")
+    assert "porch" in warning.getMessage()
 
 
 def test_lights_that_catch_up_in_between_are_not_warned_about(
@@ -773,7 +771,7 @@ def test_lights_that_catch_up_in_between_are_not_warned_about(
         assert over.wait(WAIT_S)
         assert faked.remove(light, WAIT_S)
 
-    assert caplog.text.count(BEHIND) == 0
+    assert not logged(caplog, "ledfx.drawing")
 
 
 def test_quick_steps_after_a_busy_time_are_not_warned_about(
@@ -804,7 +802,7 @@ def test_quick_steps_after_a_busy_time_are_not_warned_about(
         assert over.wait(WAIT_S)
         assert faked.remove(light, WAIT_S)
 
-    assert caplog.text.count(BEHIND) == 0
+    assert not logged(caplog, "ledfx.drawing")
 
 
 def test_many_lights_that_leave_no_pause_are_warned_about(
@@ -822,7 +820,7 @@ def test_many_lights_that_leave_no_pause_are_warned_about(
             assert over.wait(WAIT_S)
             assert faked.remove(light, WAIT_S)
 
-    assert caplog.text.count(BEHIND) == 1
+    assert len(logged(caplog, "ledfx.drawing")) == 1
 
 
 @pytest.mark.parametrize(
@@ -838,7 +836,8 @@ def test_many_lights_that_leave_no_pause_are_warned_about(
         pytest.param(1, 0.0068, True, 0, id="one, at its rate, and quick steps"),
         pytest.param(1, 0.009, False, 1, id="one, too slow"),
         pytest.param(1, 0.009, True, 1, id="one, too slow, and quick steps"),
-        pytest.param(3, 0.009, False, 1, id="each too slow by itself"),
+        # One of all of them, and one that names the slowest.
+        pytest.param(3, 0.009, False, 2, id="each too slow by itself"),
     ],
 )
 def test_a_warning_comes_only_when_lights_miss_their_rate(
@@ -866,7 +865,7 @@ def test_a_warning_comes_only_when_lights_miss_their_rate(
 
     fps = len(log.times("light 0")) / until
     assert (fps < 124) is bool(warnings)
-    assert caplog.text.count(BEHIND) == warnings
+    assert len(logged(caplog, "ledfx.drawing")) == warnings
 
 
 @pytest.mark.parametrize(
@@ -915,7 +914,7 @@ def test_a_computer_that_slept_is_not_warned_about(
         assert faked.remove(light, WAIT_S)
 
     assert slept
-    assert BEHIND not in caplog.text
+    assert not logged(caplog, "ledfx.drawing")
 
 
 class Hang:
@@ -976,7 +975,8 @@ def test_a_draw_that_hangs_holds_up_no_other(
             )
         )
 
-    assert caplog.text.count("hangs has drawn for 0.1 s") == 1
+    (warning,) = logged(caplog, "ledfx.drawing")
+    assert "hangs" in warning.getMessage()
     assert "in draw" in caplog.text, "the log shows the hanging draw's stack"
     assert real.thread_count() <= 3
 
@@ -999,7 +999,7 @@ def test_one_that_hangs_with_every_draw_is_logged_once(
         log.wait_for(lambda: len(log.drawn) == 5)
 
     assert len(threads) > 2, "each hang gave its lane a new thread"
-    assert caplog.text.count("light has drawn for") == 1
+    assert len(logged(caplog, "ledfx.drawing")) == 1
 
 
 def test_a_draw_that_ends_before_the_second_look_did_not_hang(
@@ -1035,7 +1035,7 @@ def test_a_draw_that_ends_before_the_second_look_did_not_hang(
         assert looks_again.wait(WAIT_S)
         log.wait_for(lambda: len(log.drawn) == 2)
 
-    assert "has drawn for" not in caplog.text
+    assert not logged(caplog, "ledfx.drawing")
 
 
 def test_one_that_is_dropped_when_it_hangs_is_dropped(
@@ -1057,7 +1057,8 @@ def test_one_that_is_dropped_when_it_hangs_is_dropped(
         log.wait_for(lambda: not real.is_drawn(draft))
 
     assert log.times("draft") == [0.0]
-    assert "draft has drawn for 0.1 s: it is dropped" in caplog.text
+    (warning,) = logged(caplog, "ledfx.drawing")
+    assert "draft" in warning.getMessage()
 
 
 def test_remove_waits_for_the_draw_that_runs(real: Drawing) -> None:

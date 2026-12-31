@@ -101,6 +101,7 @@ Answer with the helper methods, not with `web.json_response()` (a few older hand
 - **Paths**: Use what the module already uses. That is `os.path` in most of `ledfx/`, and `pathlib` in some modules, the tests and the tools. Don't change one to the other in passing.
 - **Logging**: `_LOGGER.warning()` for client errors; `_LOGGER.error()` for system errors only, as each one can send a [crash report](docs/developer/crash_reports.md).
 - **NumPy**: Vectorized operations for pixel manipulation; protect shared state with `self.lock`. LedFx holds it already while `render()` runs, and it isn't reentrant.
+- **Tests**: Test what LedFx does, not its words: a changed sentence, title, help text or log line must need no change in a test. Check a sentence's key (`tests/test_utilities/sentences.py`), an error's type or field, and how many lines a logger logged at a level (`tests/test_utilities/logged.py`).
 - **Formatting**: ruff defaults (format + default rule set, 88 columns) plus no f-strings in logging calls (G004) and no blocking calls in coroutines (some ASYNC rules), run through prek. Existing violations carry `# noqa`; PRs from forks and from Renovate are auto-fixed by autofix.ci.
 
 ## Debugging Libraries

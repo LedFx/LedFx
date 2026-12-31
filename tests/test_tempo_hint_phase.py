@@ -24,6 +24,7 @@ from ledfx.effects.audio import (
 from ledfx.effects.math import ExpFilter
 from ledfx.effects.melbank import FFT_SIZE, MIC_RATE
 from tests.test_utilities.fake_ledfx import fake_ledfx
+from tests.test_utilities.logged import logged
 
 HOP = MIC_RATE // 60
 FFT_PARAMS = (FFT_SIZE, HOP, MIC_RATE)
@@ -236,7 +237,7 @@ def test_a_centre_aubio_refuses_is_logged(
     with caplog.at_level(logging.WARNING, logger="ledfx.effects.audio"):
         apply_tempo_prior(cast(aubio.tempo, tempo), _config(tempo_range="fast"))
     assert tempo.prior == (120.0, 1.0)
-    assert "Could not centre the tempo prior on 2000.0 bpm" in caplog.text
+    assert len(logged(caplog, "ledfx.effects.audio")) == 1
 
 
 def test_analysis_applies_the_range_to_its_tracker(

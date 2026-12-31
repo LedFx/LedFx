@@ -16,6 +16,7 @@ from tests.test_utilities.device_context import context_of_core
 from tests.test_utilities.device_core import core_with_devices
 from tests.test_utilities.fake_ledfx import fake_ledfx
 from tests.test_utilities.fake_openrgb import FakeOpenRGB, Mode, ServerDevice
+from tests.test_utilities.sentences import refused_with
 
 STRIPS = [ServerDevice(n, f"Strip {n}", DeviceType.LEDSTRIP, 10) for n in range(3)]
 
@@ -113,21 +114,16 @@ async def test_a_device_without_a_name_gets_one(
     async with core_with_devices(monkeypatch) as core:
         await find_openrgb_devices(core, "127.0.0.1", 6742, found)
     [device] = found
-    assert (device.name, device.config["name"]) == ("OpenRGB device 4",) * 2
+    assert device.name.strip()
+    assert device.config["name"] == device.name
 
 
-@pytest.mark.parametrize(
-    ("error", "reason"),
-    [
-        (OpenRGBDisconnected(), "it did not answer as one"),
-        (TimeoutError("timed out"), "timed out"),
-    ],
-)
+@pytest.mark.parametrize("error", [OpenRGBDisconnected(), TimeoutError("timed out")])
 async def test_a_server_that_is_no_openrgb_server_is_unavailable(
-    monkeypatch: pytest.MonkeyPatch, error: Exception, reason: str
+    monkeypatch: pytest.MonkeyPatch, error: Exception
 ) -> None:
     monkeypatch.setattr(
         openrgb_discovery, "EndingOpenRGBClient", MagicMock(side_effect=error)
     )
-    with pytest.raises(Unavailable, match=reason):
+    with refused_with(Unavailable, "openrgb_server_not_answering"):
         await find_openrgb_devices(fake_ledfx(), "127.0.0.1", 6742, [])

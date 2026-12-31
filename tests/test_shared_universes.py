@@ -12,7 +12,7 @@ from ledfx_senders.artnet import ArtNetLayout
 
 from ledfx.devices import native_packet, shared_universes
 from ledfx.devices.artnet import ArtNetDevice, ArtNetOutput
-from ledfx.devices.e131 import E131Device
+from ledfx.devices.e131 import E131Device, SharedE131Output
 from ledfx.devices.native_packet import ConnectionlessOutput
 from ledfx.devices.output_supervisor import OpenAttempt
 from ledfx.devices.shared_universes import SharedOutput
@@ -297,6 +297,154 @@ async def test_a_device_with_art_sync_that_is_changed_keeps_its_sender() -> None
         assert wants_it.built == [with_sync] and not with_sync.closed
 
 
+async def test_a_light_can_get_another_universe_size_than_its_neighbor() -> None:
+    async with art_net(1, 510 - 3) as [one, other]:
+        bring_into_step(one, other)
+        show(one, RED)
+        show(other, GREEN)
+        before = len(pictures(one))
+        other.update_config({"packet_size": 512, "dmx_start_address": 510})
+        await settle(other)
+        assert one.online and other.online
+        for _ in range(2):
+            show(one, RED)
+            show(other, BLUE)
+        sent = pictures(one)[before:]
+        assert {tuple(picture[:3]) for picture in sent} == {RED}
+        assert tuple(sent[-1][509:]) == BLUE
+
+
+def priorities(device: CaptureE131) -> list[int]:
+    """The priority of each data packet of the newest sender that device opened."""
+    sent = [packet for packet, _ in device.built[-1]._engine.captures()]
+    return [packet[108] for packet in sent if decode_packet(packet)["kind"] == "data"]
+
+
+async def test_the_highest_priority_counts_for_all_that_share_a_universe(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(shared_universes, "LEFT_FOR_GOOD_AFTER_S", 0.01)
+    context = device_context()
+    low, middle, high = devices = [
+        await open_device(
+            CaptureE131,
+            context,
+            1,
+            name=str(priority),
+            channel_offset=3 * i,
+            packet_priority=priority,
+        )
+        for i, priority in enumerate((90, 120, 150))
+    ]
+
+    def show_all() -> None:
+        for _ in range(2):
+            for device in devices:
+                if device.is_active():
+                    show(device, RED)
+
+    try:
+        show_all()
+        assert set(priorities(high)) == {150}
+        await until(lambda: low.built[0].closed and middle.built[0].closed)
+        # The next highest, not that of the light which is there the longest.
+        [with_150] = high.built
+        await high.async_shutdown()
+        await until(lambda: with_150.closed)
+        show_all()
+        assert set(priorities(low)) == {120}
+        assert low.online and middle.online
+        # One that a light gets while it is on.
+        low.update_config({"packet_priority": 200})
+        await settle(low)
+        show_all()
+        assert set(priorities(low)) == {200}
+        assert low.online and middle.online
+    finally:
+        for device in devices:
+            await device.async_shutdown()
+
+
+@pytest.mark.parametrize("priority", [90, 100])
+async def test_devices_that_no_longer_meet_have_their_own_priority_again(
+    monkeypatch: pytest.MonkeyPatch, priority: int
+) -> None:
+    monkeypatch.setattr(shared_universes, "LEFT_FOR_GOOD_AFTER_S", 0.01)
+    context = device_context()
+    low = await open_device(
+        CaptureE131, context, 1, name="Low", packet_priority=priority
+    )
+    high = await open_device(
+        CaptureE131, context, 1, name="High", universe=2, channel_offset=100
+    )
+    # From the end of universe 1 to the beginning of universe 2.
+    between = await open_device(
+        CaptureE131, context, 4, name="Between", channel_offset=504
+    )
+    devices = [low, high, between]
+    try:
+        await until(lambda: low.built[0].closed or high.built[0].closed)
+        for _ in range(2):
+            for device in devices:
+                show(device, RED)
+        await between.async_shutdown()
+        await until(lambda: not low.built[-1].closed and not high.built[-1].closed)
+        # Never dark, not even before their next frames.
+        for device in (low, high):
+            sent = [decode_packet(p) for p, _ in device.built[-1]._engine.captures()]
+            pictures_sent = [p["payload"] for p in sent if p["kind"] == "data"]
+            assert pictures_sent
+            for levels in pictures_sent:
+                assert isinstance(levels, bytes) and bytes(RED) in levels
+        assert set(priorities(low)) == {priority}
+        # What comes to one of them later doesn't concern the other.
+        later = await open_device(
+            CaptureE131,
+            context,
+            1,
+            name="Later",
+            channel_offset=3,
+            packet_priority=150,
+        )
+        devices.append(later)
+        show(high, RED)
+        assert not high.built[-1].closed
+        assert set(priorities(high)) == {100}
+        assert low.online and high.online and later.online
+    finally:
+        for device in devices:
+            await device.async_shutdown()
+
+
+async def test_a_sender_that_can_not_be_opened_is_tried_again(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(shared_universes, "LEFT_FOR_GOOD_AFTER_S", 0.01)
+    context = device_context()
+    low = await open_device(CaptureE131, context, 1, name="Low", packet_priority=90)
+    high = await open_device(CaptureE131, context, 1, name="High", channel_offset=3)
+    open_sender = low._open_sender
+    failures = [OSError(101, "Network is unreachable")] * 2
+
+    def fail_at_first(
+        destination: IPv4Address | None, priority: int
+    ) -> SharedE131Output:
+        if failures:
+            raise failures.pop()
+        return open_sender(destination, priority)
+
+    monkeypatch.setattr(low, "_open_sender", fail_at_first)
+    try:
+        await high.async_shutdown()
+        await until(lambda: len(low.built) == 2)
+        show(low, RED)
+        assert set(priorities(low)) == {90}
+        assert not failures and low.online
+    finally:
+        for device in (low, high):
+            await device.async_shutdown()
+
+
 async def test_a_device_whose_channels_are_taken_waits_for_them() -> None:
     async with art_net(1, 2) as [one, other]:
         assert one.online and not other.online
@@ -373,8 +521,7 @@ async def test_an_error_does_not_end_the_wait_for_frames() -> None:
     one = await open_device(CaptureE131, context, 1, name="One")
     other = await open_device(CaptureE131, context, 1, name="Other", channel_offset=3)
     try:
-        # How ledfx-senders says that the system refuses a packet as invalid.
-        refused = ValueError("sACN send failed: Invalid argument (os error 22)")
+        refused = OSError(22, "Invalid argument")
         with patch.object(one.built[0], "send", side_effect=refused) as send:
             show(one, RED)
             await until(lambda: send.called)
@@ -515,24 +662,12 @@ def sacn_use(**settings: object) -> UniverseUse:
             {},
             {"first": 1, "last": 3},
         ),
-        # What all devices of a universe need the same.
+        # The old one goes on in the next universe after 510 channels.
         (
             art_net_use,
-            {"dmx_start_address": 4, "packet_size": 512},
-            {},
-            {"channels": 510, "universe": 0},
-        ),
-        (
-            art_net_use,
-            {"dmx_start_address": 4, "packet_size": 511, "even_packet_size": False},
-            {"packet_size": 511},
-            {"universe": 0},
-        ),
-        (
-            sacn_use,
-            {"channel_offset": 3, "packet_priority": 120},
-            {},
-            {"priority": "100", "universe": 1},
+            {"universe": 1, "packet_size": 512},
+            {"pixel_count": 171},
+            {"first": 1, "last": 3, "universe": 1},
         ),
     ],
 )
@@ -547,12 +682,25 @@ def test_a_clash_names_the_other_device_and_what_it_has(
     assert dict(clash.values) == {"name": "Old", **told}
 
 
-def test_other_channels_or_another_universe_do_not_clash() -> None:
-    assert (
-        why_not_beside(art_net_use(dmx_start_address=4), art_net_use(), "Old") is None
-    )
-    # Settings of a universe matter only in a universe that both have.
-    elsewhere = art_net_use(universe=1, packet_size=512)
-    assert why_not_beside(elsewhere, art_net_use(), "Old") is None
-    higher = sacn_use(universe=2, packet_priority=120)
-    assert why_not_beside(higher, sacn_use(), "Old") is None
+@pytest.mark.parametrize(
+    ("use", "new", "old"),
+    [
+        (art_net_use, {"dmx_start_address": 4}, {}),
+        (art_net_use, {"universe": 1}, {}),
+        (art_net_use, {"dmx_start_address": 4, "packet_size": 512}, {}),
+        (art_net_use, {"dmx_start_address": 4, "even_packet_size": False}, {}),
+        # With 512 channels, the old one ends in the first universe.
+        (art_net_use, {"universe": 1}, {"pixel_count": 170, "packet_size": 512}),
+        (
+            sacn_use,
+            {"universe": 2, "channel_offset": 390, "universe_size": 512},
+            {"pixel_count": 300},
+        ),
+        (sacn_use, {"channel_offset": 3, "packet_priority": 120}, {}),
+    ],
+)
+def test_other_channels_do_not_clash(
+    use: Callable[..., UniverseUse], new: dict[str, object], old: dict[str, object]
+) -> None:
+    assert why_not_beside(use(**new), use(**old), "Old") is None
+    assert why_not_beside(use(**old), use(**new), "New") is None

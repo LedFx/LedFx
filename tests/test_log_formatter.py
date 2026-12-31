@@ -108,7 +108,6 @@ def test_the_log_says_which_thread_ended_with_an_error(
     thread.start()
     thread.join()
     text = log.file.read_text(encoding="utf-8")
-    assert (
-        text.count("ERROR    Sender: Kitchen: an error, and the thread ended") == logged
-    )
+    named = [line for line in text.splitlines() if "Sender: Kitchen" in line]
+    assert [" ERROR " in line for line in named] == [True] * logged
     assert text.count("RuntimeError: boom") == logged

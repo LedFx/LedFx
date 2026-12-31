@@ -3,6 +3,7 @@ import { ApiError } from '../errors';
 import type { components } from '../generated/v2';
 import { v2 } from '../http';
 import { FALLBACK_MS, jobChanged, runJob, searchEach } from './jobs';
+import { m } from '$lib/paraglide/messages.js';
 
 vi.mock('../http');
 
@@ -165,6 +166,6 @@ test('says that somebody else stopped it, after telling what it had found', asyn
 	const tell = vi.fn();
 	const signal = new AbortController().signal;
 	const run = runJob(start(job('cancelled', ['a'])), isServer, tell, signal);
-	await expect(run).rejects.toThrow('The search was stopped.');
+	await expect(run).rejects.toThrow(m.jobs_stopped());
 	expect(names(tell)).toEqual([['a']]);
 });

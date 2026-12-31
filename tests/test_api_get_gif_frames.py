@@ -129,7 +129,6 @@ class TestGetGifFramesAPI:
         assert resp.status_code == 200  # API returns 200 with error payload
         data = resp.json()
         assert data["status"] == "failed"
-        assert "path_url" in data["payload"]["reason"]
 
     def test_nonexistent_file(self):
         """Test error handling for non-existent file."""
@@ -139,7 +138,6 @@ class TestGetGifFramesAPI:
         assert resp.status_code == 200  # API returns 200 with error payload
         data = resp.json()
         assert data["status"] == "failed"
-        assert "Failed to open GIF" in data["payload"]["reason"]
 
     def test_invalid_json(self):
         """Test error handling for invalid JSON."""
@@ -162,7 +160,6 @@ class TestGetGifFramesAPI:
         assert resp.status_code == 200
         data = resp.json()
         assert data["status"] == "failed"
-        assert "Failed to open GIF" in data["payload"]["reason"]
 
     def test_absolute_path_blocked(self):
         """Test that absolute paths are handled appropriately."""

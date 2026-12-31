@@ -26,9 +26,11 @@ from ledfx.devices.nanoleaf import NanoleafDevice
 from ledfx.devices.output_supervisor import OutputNotReady
 from ledfx.devices.wled import WLEDDevice
 from ledfx.devices.zengee import ZenggeDevice
+from ledfx.errors import RefusedConfig, field_error
 from ledfx.messages import BadValue, Message, message_in
 from tests.test_utilities.device_context import context_of_core
 from tests.test_utilities.fake_ledfx import fake_ledfx
+from tests.test_utilities.sentences import refused_with
 from tests.test_utilities.virtuals_core import install_virtuals, stop_virtuals
 
 HOST = TypeAdapter(Host)
@@ -72,48 +74,30 @@ def test_a_malformed_host_is_rejected(typed: str) -> None:
 @pytest.mark.parametrize("typed", ["::1", "FE80::0001", "fe80::1%eth0", "2001:db8::5"])
 def test_an_ipv6_address_is_refused(typed: str) -> None:
     # Nothing LedFx sends with can reach one.
-    with pytest.raises(ValidationError, match="IPv4 addresses only"):
+    with pytest.raises(ValidationError) as refused:
         HOST.validate_python(typed)
+    [error] = refused.value.errors()
+    assert field_error(error).type == "address_is_ipv6"
 
 
 @pytest.mark.parametrize(
-    ("typed", "key", "address", "of_v1"),
+    ("typed", "key", "address"),
     [
-        (
-            "wled 'x'",
-            "address_not_valid",
-            "wled 'x'",
-            "\"wled 'x'\" is not an IP address or a host name",
-        ),
-        (
-            "http://me:secret@wled.local/",
-            "address_not_valid",
-            "http://wled.local/",
-            "'http://me:secret@wled.local/' is not an IP address or a host name",
-        ),
-        (
-            "10.0.0",
-            "ip_address_not_valid",
-            "10.0.0",
-            "'10.0.0' is not a valid IP address",
-        ),
-        (
-            "fe80::1%a'b",
-            "address_is_ipv6",
-            "fe80::1%a'b",
-            '"fe80::1%a\'b" is an IPv6 address: LedFx sends to IPv4 addresses only',
-        ),
+        ("wled 'x'", "address_not_valid", "wled 'x'"),
+        ("http://me:secret@wled.local/", "address_not_valid", "http://wled.local/"),
+        ("10.0.0", "ip_address_not_valid", "10.0.0"),
+        ("fe80::1%a'b", "address_is_ipv6", "fe80::1%a'b"),
     ],
 )
-def test_a_refused_host_has_no_login_in_v2_and_v1s_old_text(
-    typed: str, key: str, address: str, of_v1: str
+def test_a_refused_host_has_no_login_in_v2_and_is_as_typed_in_v1(
+    typed: str, key: str, address: str
 ) -> None:
     with pytest.raises(BadValue) as refused:
         normalise_host(typed)
     told = message_in(refused.value.told)
     assert told is not None
     assert (told.key, told.values) == (key, {"address": address})
-    assert str(refused.value) == of_v1
+    assert typed in str(refused.value)
 
 
 @pytest.mark.parametrize(
@@ -254,7 +238,7 @@ async def test_adding_a_device_looks_up_its_host_normalised() -> None:
 
     with (
         patch("ledfx.devices.context.look_up", side_effect=resolve),
-        pytest.raises(ValueError, match="Could not resolve"),
+        refused_with(RefusedConfig, "device_address_not_resolved"),
     ):
         await core.devices.add_new_device(
             "ddp", {"name": "strip", "ip_address": "Strip.Example.", "pixel_count": 1}

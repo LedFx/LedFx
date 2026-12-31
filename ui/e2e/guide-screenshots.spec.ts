@@ -8,6 +8,7 @@ import { chooseInput, playBeat } from '../scripts/sound.ts';
 import { FIXTURE_CONFIG, startLedfx } from '../scripts/ledfx.ts';
 import { DESK, PANEL, ROOM, SHELF, test } from './fixtures/ledfx';
 import { NO_VERSION } from './fixtures/pictures';
+import { m } from '../src/lib/paraglide/messages.js';
 
 test.skip(!process.env.SCREENSHOTS, 'only with SCREENSHOTS=1');
 // Set here, it gives this file a LedFx of its own: the other pictures make scenes of the same names.
@@ -72,8 +73,8 @@ test('pictures of the guides', async ({ page, request, ledfx }) => {
 	const run = (type: string) => request.put(`/api/v2/virtuals/${SHELF}/effect`, { data: { type } });
 	await run(mine.id);
 	await page.goto(`/#/lights/${SHELF}`);
-	await page.getByRole('link', { name: 'Change its layers' }).click();
-	await page.getByRole('button', { name: 'Show the layers' }).click();
+	await page.getByRole('link', { name: m.own_effect_layers() }).click();
+	await page.getByRole('button', { name: m.editor_layout_show_layers() }).click();
 	await snap(page, 'layers');
 	await run('rainbow');
 
@@ -120,7 +121,7 @@ test('moving picture of the lights, for the README', async ({ page, playwright }
 		await request.delete(`/api/v2/virtuals/${ROOM}`); // it would be off: it uses LEDs of others
 		await page.setViewportSize({ width: 1200, height: 1000 });
 		await page.goto(`${ledfx.url}/#/`);
-		await page.getByRole('button', { name: 'Close the first steps' }).click();
+		await page.getByRole('button', { name: m.first_steps_close() }).click();
 		await page.waitForTimeout(3000);
 
 		const FPS = 10;
@@ -177,7 +178,7 @@ test('pictures of the effects, for their pages', async ({ page, playwright }) =>
 					});
 			if (!answer.ok()) throw new Error(`${type}: ${await answer.text()}`);
 			await page.goto(`${ledfx.url}/#/lights/${light}`);
-			const canvas = page.getByLabel(/^Live preview of/).first();
+			const canvas = page.getByTestId('preview').first();
 			await canvas.waitFor();
 			await page.waitForTimeout(2500);
 			const box = (await canvas.boundingBox())!;

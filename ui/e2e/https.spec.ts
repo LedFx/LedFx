@@ -3,6 +3,7 @@ import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { startLedfx } from '../scripts/ledfx.ts';
 import { expect, PANEL, test } from './fixtures/ledfx';
+import { m } from '../src/lib/paraglide/messages.js';
 
 test.use({ ignoreHTTPSErrors: true }); // nobody signed the certificate
 
@@ -24,7 +25,10 @@ test('over HTTPS the page connects with wss, and shows the lights live', async (
 	try {
 		await page.goto(`${ledfx.secureUrl}/#/lights/${PANEL}`);
 
-		await expect(page.getByLabel('Live preview of “Panel”')).toHaveJSProperty('height', 16);
+		await expect(page.getByLabel(m.light_preview_label({ name: 'Panel' }))).toHaveJSProperty(
+			'height',
+			16
+		);
 		await expect.poll(() => frames).toBeGreaterThan(5);
 		const secure = ledfx.secureUrl.replace('https:', 'wss:');
 		expect(new Set(sockets)).toEqual(new Set([`${secure}/api/v2/websocket`]));

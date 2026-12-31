@@ -41,6 +41,7 @@ from tests.test_utilities.fake_portaudio import (
     open_devices,
     portaudio,
 )
+from tests.test_utilities.logged import logged
 
 __all__ = ["portaudio", "short_wait"]  # fixtures
 
@@ -818,7 +819,7 @@ def test_an_hour_of_failed_tries_is_quiet(
     portaudio.busy["line"] = 1000
     core.audio_service.handle_device_list_change()
     core.loop.run_ready()
-    assert "All audio devices failed" in caplog.text
+    assert logged(caplog, "ledfx.effects.audio")
 
 
 def test_an_input_that_stays_busy_is_opened_twice_a_try(
@@ -1052,10 +1053,11 @@ def test_a_delay_changed_during_an_outage_tells_of_no_stand_in(
 ) -> None:
     Outage(portaudio, is_listed=False).begin("mic")
     three_inputs_core.loop.advance(20.0)
+    caplog.clear()
 
     change_the_delay(three_inputs_core)
 
-    assert "temporary default device" not in caplog.text
+    assert len(logged(caplog, "ledfx.effects.audio")) == 1  # it isn't listed
 
 
 class Hold:

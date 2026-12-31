@@ -82,15 +82,6 @@ def test_other_pitch_methods_are_rejected(value: str) -> None:
         AudioConfig.model_validate({"pitch_method": value})
 
 
-def test_the_settings_describe_pyinfft() -> None:
-    fields = AudioConfig.model_fields
-    method = fields["pitch_method"].description or ""
-    assert "pyinfft is the steadier, smoothed choice for music" in method
-    assert "aubio-ledfx" not in method
-    tolerance = fields["pitch_tolerance"].description or ""
-    assert "no effect with pyinfft" in tolerance
-
-
 def test_both_settings_stay_settable_through_the_api() -> None:
     assert "pitch_method" in PERMITTED_KEYS["audio"]
     assert "pitch_tolerance" in PERMITTED_KEYS["audio"]

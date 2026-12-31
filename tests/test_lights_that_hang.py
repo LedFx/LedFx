@@ -6,6 +6,7 @@ its light and of its effect, as in LedFx."""
 
 import asyncio
 import gc
+import logging
 import threading
 import time
 from collections.abc import AsyncIterator, Iterable, Iterator
@@ -28,6 +29,7 @@ from ledfx.events import Event, Events, LedFxShutdownEvent
 from ledfx.virtuals import Virtual, VirtualManager
 from tests.test_utilities.device_context import context_of_core
 from tests.test_utilities.fake_ledfx import core_device_frames, fake_ledfx
+from tests.test_utilities.logged import logged
 from tests.test_utilities.virtuals_core import (
     add_virtual,
     cfg,
@@ -258,7 +260,7 @@ async def test_nothing_of_a_frame_that_was_left_behind_is_sent(
     await until(lambda: not core.drawing.is_drawn(its_frames))
 
     assert not any(frame[:, 0].any() for frame in sent)
-    assert "frame render failed" not in caplog.text
+    assert logged(caplog, "ledfx.virtuals", logging.ERROR) == []
 
 
 async def test_a_light_that_hangs_has_no_transition(
@@ -399,8 +401,8 @@ async def test_a_light_that_hangs_again_and_again_is_logged_once(
         hang.began.clear()
         start(core, "#ff0000")
         await hangs(hang)
-        await until(lambda: "Virtual strip (strip) has drawn for" in caplog.text)
-    assert caplog.text.count("Virtual strip (strip) has drawn for") == 1
+        await until(lambda: logged(caplog, "ledfx.drawing") != [])
+    assert len(logged(caplog, "ledfx.drawing")) == 1
 
 
 async def test_an_effect_that_two_frames_draw_is_stopped_after_both(
@@ -471,7 +473,7 @@ async def test_a_step_that_was_given_up_on_fails_unseen(
 
     (its_steps,) = rainbow.own_draws
     await until(lambda: not core.drawing.is_drawn(its_steps))
-    assert "a step failed" not in caplog.text
+    assert logged(caplog, "ledfx.effects.temporal", logging.ERROR) == []
 
 
 @pytest.mark.parametrize("for_long", [False, True])

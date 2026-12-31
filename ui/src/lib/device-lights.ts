@@ -1,4 +1,5 @@
 // What the page of a device says about the lights that share it.
+import type { Virtual } from './api/types';
 import type { Grid, Stretch, Use, Where } from './layout/device-lights';
 import { pairsOf, unusedOf, whereOf } from './layout/device-lights';
 import { lengthOf, totalOf } from './layout/layout';
@@ -43,26 +44,47 @@ function sayUnused(where: Where, count: number): string {
 	return say({ count: totalOf(where.stretches), ranges: rangesOf(where.stretches) });
 }
 
-const lightWithAll = (uses: readonly Use[]) =>
-	uses.find(({ light, isWhole }) => light.active && isWhole)?.light;
+/** The lights that have all LEDs. ownLight: the device's own, if it isn't among the uses. */
+export const lightsWithAll = (uses: readonly Use[], ownLight?: Virtual): Virtual[] => [
+	...(ownLight ? [ownLight] : []),
+	...uses.filter(({ isWhole }) => isWhole).map(({ light }) => light)
+];
 
-/** How the lights share the device. count: how many LEDs it has. */
-export function sayShare(grid: Grid, uses: readonly Use[], count: number): string {
-	const whole = lightWithAll(uses);
-	if (whole) return m.device_lights_whole({ name: whole.name, count });
+/**
+ * How the lights share the device, and what that changes to when one with all LEDs goes on or off.
+ * count: how many LEDs it has.
+ */
+export function sayShare(
+	grid: Grid,
+	uses: readonly Use[],
+	count: number,
+	ownLight?: Virtual
+): { now: string; others: string[] } {
+	const withAll = lightsWithAll(uses, ownLight);
+	const others = uses.length + (ownLight ? 1 : 0) - 1;
+	const sayOn = ({ name }: Virtual) => m.device_lights_whole({ name, count, others });
+	const whole = withAll.find(({ active }) => active);
+	const none = sayParts(grid, uses, count);
+	return { now: whole ? sayOn(whole) : none, others: [none, ...withAll.map(sayOn)] };
+}
+
+function sayParts(grid: Grid, uses: readonly Use[], count: number): string {
 	const [only] = uses;
 	if (only && uses.length === 1) {
-		return m.device_lights_one({ name: only.light.name, used: only.places.size, count });
+		const { name } = only.light;
+		return only.isWhole
+			? m.device_lights_one_all({ name, count })
+			: m.device_lights_one({ name, used: only.places.size, count });
 	}
 	const share = m.device_lights_share({ lights: uses.length, count });
 	const unused = unusedOf(grid, uses);
 	return unused.size > 0 ? `${share} ${sayUnused(whereOf(grid, unused), unused.size)}` : share;
 }
 
-/** Why not all of them can be on. While one light has all LEDs, sayShare says it. */
+/** Why not all of them can be on. */
 export function sayClash(grid: Grid, uses: readonly Use[]): string | undefined {
 	const [pair, ...others] = pairsOf(uses);
-	if (!pair || lightWithAll(uses)) return undefined;
+	if (!pair) return undefined;
 	if (others.length > 0) return m.device_lights_clashes();
 	const { a, b, places } = pair;
 	const names = { first: a.light.name, second: b.light.name };

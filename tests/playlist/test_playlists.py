@@ -8,6 +8,7 @@ from ledfx.errors import NotFound
 from ledfx.ids import IdKind, is_id
 from ledfx.playlists import PlaylistManager
 from tests.test_utilities.fake_ledfx import fake_ledfx
+from tests.test_utilities.sentences import refused_with
 
 
 class DummyCore:
@@ -53,7 +54,7 @@ async def test_create_and_list_playlists(tmp_path):
 async def test_a_client_chooses_no_id(tmp_path: Path) -> None:
     core = DummyCore(str(tmp_path))
     manager = PlaylistManager(core)
-    with pytest.raises(NotFound, match="Playlist 'evening' not found"):
+    with refused_with(NotFound, "playlist_not_found"):
         await manager.create_or_replace({"id": "evening", "name": "Evening"})
     assert core.config.playlists == {}
 

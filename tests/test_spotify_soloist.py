@@ -11,6 +11,7 @@ from pydantic import JsonValue
 from ledfx.errors import Conflict
 from ledfx.integrations import IntegrationManager, Status
 from ledfx.integrations.spotify import Spotify
+from ledfx.messages import message_in
 from ledfx.nowplaying.album_art.resolver import AlbumArtResolver
 from ledfx.nowplaying.models import TrackMetadata
 from ledfx.nowplaying.service import NowPlayingService
@@ -262,7 +263,10 @@ async def test_ledfx_says_to_choose_soloist_until_somebody_does(
         spotify = await switched_on(core, soloist.port)
         await until(lambda: spotify.trouble is not None)
         assert spotify.trouble is not None
-        assert 'Choose "LedFx" as the speaker' in spotify.trouble.reason
+        message = message_in(spotify.trouble.told)
+        assert message is not None
+        assert message.key == "spotify_soloist_not_chosen"
+        assert message.values == {"speaker": "LedFx"}
         assert spotify.status == Status.CONNECTING
 
         await soloist.say(CHOSEN, {"type": "volume_changed", "volume": 42})

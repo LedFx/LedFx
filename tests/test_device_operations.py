@@ -16,6 +16,7 @@ from ledfx.devices.output_supervisor import OutputNotReady
 from ledfx.errors import Conflict, NotReady
 from tests.test_utilities.device_context import context_of_core
 from tests.test_utilities.fake_ledfx import fake_ledfx
+from tests.test_utilities.sentences import refused_with
 from tests.test_utilities.virtuals_core import install_virtuals, stop_virtuals
 
 CONFIG: dict[str, object] = {
@@ -112,14 +113,14 @@ async def test_a_host_that_does_not_resolve_is_not_pinged(core: MagicMock) -> No
     with (
         patch("ledfx.devices.context.look_up", AsyncMock(side_effect=unresolved)),
         patch("ledfx.devices.async_ping") as ping,
-        pytest.raises(NotReady, match="did not resolve"),
+        refused_with(NotReady, "address_not_found"),
     ):
         await core.devices.ping_device(device_of(core, "strip"))
     ping.assert_not_called()
 
 
 async def test_a_device_without_an_address_cannot_be_pinged(core: MagicMock) -> None:
-    with pytest.raises(Conflict, match="Device desk has no IP address"):
+    with refused_with(Conflict, "device_without_address"):
         await core.devices.ping_device(device_of(core, "desk"))
 
 

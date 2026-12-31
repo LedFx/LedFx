@@ -1,4 +1,5 @@
 import { expect, read, test } from './fixtures/ledfx';
+import { m } from '../src/lib/paraglide/messages.js';
 
 test('a LedFx that can’t write its config says only that, until it can again', async ({
 	page,
@@ -17,7 +18,7 @@ test('a LedFx that can’t write its config says only that, until it can again',
 	await expect(notice).toBeVisible();
 	// To import a config or to start over would lose what is not saved.
 	await expect(notice.getByRole('link')).toHaveCount(0);
-	await expect(page.getByText('couldn’t read its config')).toBeHidden();
+	await expect(page.getByRole('link', { name: m.app_shell_config_error_link() })).toBeHidden();
 
 	isFull = false;
 	await request.patch('/api/v2/system', { data: { sending_paused: true } });

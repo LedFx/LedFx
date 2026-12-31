@@ -2,6 +2,10 @@ import type { Page } from '@playwright/test';
 import { expect, type Light, lightNamed, test } from './fixtures/ledfx';
 import { m } from '../src/lib/paraglide/messages.js';
 
+/** The button of a device: it says how wide and high its LEDs are. */
+const at = (name: string, across: number, down?: number) =>
+	new RegExp(`${name}: ${across}\\b${down === undefined ? '' : `\\D+${down}\\b`}`);
+
 const lengths = (segments: Light['segments']) =>
 	segments.map(({ device_id, start, end }) => [
 		device_id === 'gap' ? 'gap' : 'LEDs',
@@ -10,13 +14,13 @@ const lengths = (segments: Light['segments']) =>
 
 async function makePicture(page: Page, name: string, devices: string[]) {
 	await page.goto('/#/');
-	await page.getByRole('button', { name: 'New light' }).click();
-	const dialog = page.getByRole('dialog', { name: 'New light' });
-	await dialog.getByRole('textbox', { name: 'Name' }).fill(name);
+	await page.getByRole('button', { name: m.shared_new_light() }).click();
+	const dialog = page.getByRole('dialog', { name: m.shared_new_light() });
+	await dialog.getByRole('textbox', { name: m.shared_name() }).fill(name);
 	for (const device of devices) await dialog.getByRole('checkbox', { name: device }).check();
-	await dialog.getByRole('button', { name: 'As one picture' }).click();
-	await dialog.getByRole('button', { name: 'Save' }).click();
-	await expect(page.getByRole('heading', { name: 'Where the LEDs are', level: 1 })).toBeVisible();
+	await dialog.getByRole('button', { name: m.new_light_picture() }).click();
+	await dialog.getByRole('button', { name: m.action_save() }).click();
+	await expect(page.getByRole('heading', { name: m.shared_led_places(), level: 1 })).toBeVisible();
 }
 
 test('place a panel and a strip, find the wiring on the LEDs, and cut a corner off', async ({
@@ -24,22 +28,24 @@ test('place a panel and a strip, find the wiring on the LEDs, and cut a corner o
 	request
 }) => {
 	await makePicture(page, 'Wall', ['Panel', 'Desk']);
-	const form = page.getByRole('form', { name: 'Where the LEDs are' });
-	const save = form.getByRole('button', { name: 'Save' });
-	await expect(page.getByText('48 across, 17 down: 304 LEDs and 512 gaps')).toBeVisible();
+	const form = page.getByRole('form', { name: m.shared_led_places() });
+	const save = form.getByRole('button', { name: m.action_save() });
+	await expect(
+		page.getByText(m.light_layout_summary_gaps({ across: 48, down: 17, lit: 304, gaps: 512 }))
+	).toBeVisible();
 	expect((await lightNamed(request, 'Wall')).config.rows).toBe(17);
 
 	// The strip is folded into three rows, and the panel below it makes room.
-	const strip = form.getByRole('button', { name: /^Desk: 48 across/ });
+	const strip = form.getByRole('button', { name: at('Desk', 48) });
 	await strip.click();
 	// No side is longer than all its LEDs in a row.
-	await form.getByRole('spinbutton', { name: 'Down' }).fill('1010');
-	await form.getByRole('spinbutton', { name: 'Down' }).press('Tab');
-	await expect(form.getByRole('spinbutton', { name: 'Down' })).toHaveValue('48');
+	await form.getByRole('spinbutton', { name: m.layout_block_down() }).fill('1010');
+	await form.getByRole('spinbutton', { name: m.layout_block_down() }).press('Tab');
+	await expect(form.getByRole('spinbutton', { name: m.layout_block_down() })).toHaveValue('48');
 	await expect(save).toBeInViewport({ ratio: 1 }); // though the picture is long
 	// Undo and redo, by the buttons and the keys, as in the effect editor.
-	const undo = page.getByRole('button', { name: 'Undo' });
-	const redo = page.getByRole('button', { name: 'Redo' });
+	const undo = page.getByRole('button', { name: m.action_undo() });
+	const redo = page.getByRole('button', { name: m.action_redo() });
 	await expect(redo).toBeDisabled();
 	await undo.click();
 	await redo.click();
@@ -50,13 +56,15 @@ test('place a panel and a strip, find the wiring on the LEDs, and cut a corner o
 	await expect(redo).toBeDisabled();
 	await undo.click();
 	await strip.click();
-	await form.getByRole('spinbutton', { name: 'Across' }).fill('16');
-	await form.getByRole('spinbutton', { name: 'Across' }).press('Tab');
-	await expect(form.getByRole('spinbutton', { name: 'Down' })).toHaveValue('3');
-	await expect(page.getByText('16 across, 19 down: 304 LEDs')).toBeVisible();
+	await form.getByRole('spinbutton', { name: m.layout_block_across() }).fill('16');
+	await form.getByRole('spinbutton', { name: m.layout_block_across() }).press('Tab');
+	await expect(form.getByRole('spinbutton', { name: m.layout_block_down() })).toHaveValue('3');
+	await expect(
+		page.getByText(m.light_layout_summary({ across: 16, down: 19, lit: 304 }))
+	).toBeVisible();
 
 	// Three answers to what shines.
-	await form.getByRole('button', { name: /^Panel: 16 across/ }).click();
+	await form.getByRole('button', { name: at('Panel', 16) }).click();
 	const lit = (start: number, end: number) =>
 		page.waitForResponse((response) => {
 			if (!response.url().endsWith('/test-pattern')) return false;
@@ -66,21 +74,25 @@ test('place a panel and a strip, find the wiring on the LEDs, and cut a corner o
 			return isIt && response.status() === 200;
 		});
 	const first = lit(0, 0);
-	await form.getByRole('button', { name: 'Find the order of the LEDs' }).click();
+	await form.getByRole('button', { name: m.layout_block_find() }).click();
 	await first;
 	const line = lit(0, 15);
-	await form.getByRole('button', { name: 'At the bottom left' }).click();
+	await form.getByRole('button', { name: m.find_wiring_at_bottom_left() }).click();
 	await line;
 	const next = lit(16, 16);
-	await form.getByRole('button', { name: 'Up or down' }).click();
+	await form.getByRole('button', { name: m.find_wiring_up_or_down() }).click();
 	await next;
 	const ended = page.waitForResponse(
 		(response) =>
 			response.url().endsWith('/test-pattern') && response.request().method() === 'DELETE'
 	);
-	await form.getByRole('button', { name: 'At the other end' }).click();
+	await form.getByRole('button', { name: m.find_wiring_other_end() }).click();
 	expect((await ended).status()).toBe(204);
-	for (const answer of ['Bottom left', 'Along the columns', /zigzag/]) {
+	for (const answer of [
+		m.corner_bottom_left(),
+		m.wiring_choice_columns(),
+		m.wiring_choice_zigzag()
+	]) {
 		await expect(form.getByRole('button', { name: answer })).toHaveAttribute(
 			'aria-pressed',
 			'true'
@@ -92,10 +104,12 @@ test('place a panel and a strip, find the wiring on the LEDs, and cut a corner o
 	// The panel's own light didn't have to make way.
 	expect((await lightNamed(request, 'Panel')).active).toBe(true);
 
-	await form.getByRole('button', { name: 'No LED here' }).click();
-	const corner = form.getByRole('button', { name: /^Panel: 16 across/ });
+	await form.getByRole('button', { name: m.light_layout_none() }).click();
+	const corner = form.getByRole('button', { name: at('Panel', 16) });
 	await corner.click({ position: { x: 3, y: 3 } });
-	await expect(page.getByText('16 across, 19 down: 304 LEDs')).toBeHidden();
+	await expect(
+		page.getByText(m.light_layout_summary({ across: 16, down: 19, lit: 304 }))
+	).toBeHidden();
 	await save.click();
 	await expect(save).toBeDisabled();
 	const { segments, config } = await lightNamed(request, 'Wall');
@@ -107,8 +121,8 @@ test('place a panel and a strip, find the wiring on the LEDs, and cut a corner o
 
 	// LedFx has only the segments, and the picture is there again.
 	await page.reload();
-	await page.getByRole('button', { name: /^Panel: 16 across, 16 down/ }).click();
-	await expect(page.getByRole('button', { name: 'Along the columns' })).toHaveAttribute(
+	await page.getByRole('button', { name: at('Panel', 16, 16) }).click();
+	await expect(page.getByRole('button', { name: m.wiring_choice_columns() })).toHaveAttribute(
 		'aria-pressed',
 		'true'
 	);
@@ -117,16 +131,16 @@ test('place a panel and a strip, find the wiring on the LEDs, and cut a corner o
 
 test('a strip around a window has a hole in the middle', async ({ page, request }) => {
 	await makePicture(page, 'Window frame', ['Shelf strip']);
-	const form = page.getByRole('form', { name: 'Where the LEDs are' });
-	const around = form.getByRole('button', { name: 'Around a screen or window…' });
-	const dialog = page.getByRole('dialog', { name: 'Around a screen or window' });
+	const form = page.getByRole('form', { name: m.shared_led_places() });
+	const around = form.getByRole('button', { name: m.layout_block_around() });
+	const dialog = page.getByRole('dialog', { name: m.around_dialog_title() });
 
 	// The keys of undo do nothing to what is behind a dialog.
-	const undo = page.getByRole('button', { name: 'Undo' });
-	await form.getByRole('button', { name: /^Turn/ }).click();
+	const undo = page.getByRole('button', { name: m.action_undo() });
+	await form.getByRole('button', { name: m.layout_block_turn() }).click();
 	await expect(undo).toBeEnabled();
 	await around.click();
-	await dialog.getByRole('button', { name: 'Cancel' }).press('Control+z');
+	await dialog.getByRole('button', { name: m.action_cancel() }).press('Control+z');
 	await page.keyboard.press('Escape');
 	await expect(dialog).toBeHidden();
 	await expect(undo).toBeEnabled();
@@ -135,36 +149,38 @@ test('a strip around a window has a hole in the middle', async ({ page, request 
 
 	await around.click();
 	// A slip of the finger: no side has more LEDs than there are.
-	await dialog.getByRole('spinbutton', { name: 'On the left' }).fill('4545454545');
-	await dialog.getByRole('spinbutton', { name: 'On the left' }).press('Tab');
-	await expect(dialog.getByRole('spinbutton', { name: 'On the left' })).toHaveValue('120');
+	await dialog.getByRole('spinbutton', { name: m.around_dialog_left() }).fill('4545454545');
+	await dialog.getByRole('spinbutton', { name: m.around_dialog_left() }).press('Tab');
+	await expect(dialog.getByRole('spinbutton', { name: m.around_dialog_left() })).toHaveValue('120');
 	for (const [side, count] of [
-		['Along the top', '30'],
-		['On the right', '15'],
-		['Along the bottom', '30'],
-		['On the left', '45']
+		[m.around_dialog_top(), '30'],
+		[m.around_dialog_right(), '15'],
+		[m.around_dialog_bottom(), '30'],
+		[m.around_dialog_left(), '45']
 	]) {
 		await dialog.getByRole('spinbutton', { name: side }).fill(count!);
 		await dialog.getByRole('spinbutton', { name: side }).press('Tab');
 	}
-	await dialog.getByRole('spinbutton', { name: 'On the left' }).fill('46');
-	await dialog.getByRole('spinbutton', { name: 'On the left' }).press('Tab');
+	await dialog.getByRole('spinbutton', { name: m.around_dialog_left() }).fill('46');
+	await dialog.getByRole('spinbutton', { name: m.around_dialog_left() }).press('Tab');
 	await expect(dialog.getByRole('status')).toHaveText(
 		m.around_dialog_too_many({ count: 120, used: 121 })
 	);
-	await expect(dialog.getByRole('button', { name: 'Place it' })).toBeDisabled();
-	await dialog.getByRole('spinbutton', { name: 'On the left' }).press('Enter');
+	await expect(dialog.getByRole('button', { name: m.around_dialog_place() })).toBeDisabled();
+	await dialog.getByRole('spinbutton', { name: m.around_dialog_left() }).press('Enter');
 	await expect(dialog).toBeVisible();
-	await dialog.getByRole('spinbutton', { name: 'On the left' }).fill('15');
-	await dialog.getByRole('spinbutton', { name: 'On the left' }).press('Tab');
-	await expect(dialog.getByRole('button', { name: 'Place it' })).toBeEnabled();
-	await dialog.getByRole('spinbutton', { name: 'On the left' }).press('Enter');
+	await dialog.getByRole('spinbutton', { name: m.around_dialog_left() }).fill('15');
+	await dialog.getByRole('spinbutton', { name: m.around_dialog_left() }).press('Tab');
+	await expect(dialog.getByRole('button', { name: m.around_dialog_place() })).toBeEnabled();
+	await dialog.getByRole('spinbutton', { name: m.around_dialog_left() }).press('Enter');
 	await expect(dialog).toBeHidden();
 	const title = page.getByRole('heading', { level: 1 });
 	await expect(title).toBeFocused(); // the button that opened it is gone
-	await expect(page.getByText('32 across, 17 down: 90 LEDs and 454 gaps')).toBeVisible();
-	await form.getByRole('button', { name: 'Save' }).click();
-	await expect(form.getByRole('button', { name: 'Save' })).toBeDisabled();
+	await expect(
+		page.getByText(m.light_layout_summary_gaps({ across: 32, down: 17, lit: 90, gaps: 454 }))
+	).toBeVisible();
+	await form.getByRole('button', { name: m.action_save() }).click();
+	await expect(form.getByRole('button', { name: m.action_save() })).toBeDisabled();
 
 	const { segments, id } = await lightNamed(request, 'Window frame');
 	// From the bottom left, up, and then along the top.
@@ -181,19 +197,24 @@ test('a strip around a window has a hole in the middle', async ({ page, request 
 
 test('two in one place can’t be saved, and undo puts it right', async ({ page, request }) => {
 	await makePicture(page, 'Two strips', ['Shelf strip', 'Desk']);
-	const form = page.getByRole('form', { name: 'Where the LEDs are' });
-	const save = form.getByRole('button', { name: 'Save' });
+	const form = page.getByRole('form', { name: m.shared_led_places() });
+	const save = form.getByRole('button', { name: m.action_save() });
 	// What is taken away takes its button with it.
-	await form.getByRole('button', { name: /^Desk: / }).click();
-	await form.getByRole('button', { name: 'Remove “Desk”' }).click();
+	await form.getByRole('button', { name: at('Desk', 48) }).click();
+	await form.getByRole('button', { name: m.action_remove_name({ name: 'Desk' }) }).click();
 	await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
-	await page.getByRole('button', { name: 'Undo' }).click();
-	await form.getByRole('button', { name: /^Desk: / }).press('ArrowDown');
-	await expect(form.getByText(/^These are in the same place: /)).toBeVisible();
+	await page.getByRole('button', { name: m.action_undo() }).click();
+	await form.getByRole('button', { name: at('Desk', 48) }).press('ArrowDown');
+	const collision = form.getByText(
+		m.light_layout_collisions({
+			pairs: m.light_layout_pair({ first: 'Desk', second: 'Shelf strip' })
+		})
+	);
+	await expect(collision).toBeVisible();
 	await expect(save).toBeDisabled();
-	await page.getByRole('button', { name: 'Undo' }).click();
-	await expect(form.getByText('These are in the same place')).toBeHidden();
-	await form.getByRole('button', { name: /^Desk: / }).press('ArrowRight');
+	await page.getByRole('button', { name: m.action_undo() }).click();
+	await expect(collision).toBeHidden();
+	await form.getByRole('button', { name: at('Desk', 48) }).press('ArrowRight');
 	await save.click();
 	await expect(save).toBeDisabled();
 	const { segments, id } = await lightNamed(request, 'Two strips');
@@ -208,13 +229,13 @@ test('two in one place can’t be saved, and undo puts it right', async ({ page,
 
 test('each device on its own shows the whole effect', async ({ page, request }) => {
 	await page.goto('/#/');
-	await page.getByRole('button', { name: 'New light' }).click();
-	const dialog = page.getByRole('dialog', { name: 'New light' });
-	await dialog.getByRole('textbox', { name: 'Name' }).fill('Twins');
+	await page.getByRole('button', { name: m.shared_new_light() }).click();
+	const dialog = page.getByRole('dialog', { name: m.shared_new_light() });
+	await dialog.getByRole('textbox', { name: m.shared_name() }).fill('Twins');
 	await dialog.getByRole('checkbox', { name: 'Shelf strip' }).check();
 	await dialog.getByRole('checkbox', { name: 'Desk' }).check();
-	await dialog.getByRole('button', { name: 'The same on each' }).click();
-	await dialog.getByRole('button', { name: 'Save' }).click();
+	await dialog.getByRole('button', { name: m.new_light_each() }).click();
+	await dialog.getByRole('button', { name: m.action_save() }).click();
 	await expect(page.getByRole('heading', { name: 'Twins', level: 1 })).toBeVisible();
 	const { config, id } = await lightNamed(request, 'Twins');
 	expect(config.mapping).toBe('copy');
@@ -226,13 +247,13 @@ test('the arrow keys only look, and leaving the wiring gives the LEDs back', asy
 	request
 }) => {
 	await makePicture(page, 'Two of them', ['Shelf strip', 'Desk']);
-	const form = page.getByRole('form', { name: 'Where the LEDs are' });
-	const save = form.getByRole('button', { name: 'Save' });
-	const shelf = form.getByRole('button', { name: /^Shelf strip: 120 across/ });
-	const desk = form.getByRole('button', { name: /^Desk: 48 across/ });
-	await form.getByRole('button', { name: 'Leave an LED dark' }).click();
+	const form = page.getByRole('form', { name: m.shared_led_places() });
+	const save = form.getByRole('button', { name: m.action_save() });
+	const shelf = form.getByRole('button', { name: at('Shelf strip', 120) });
+	const desk = form.getByRole('button', { name: at('Desk', 48) });
+	await form.getByRole('button', { name: m.light_layout_dark() }).click();
 	await shelf.press('ArrowRight');
-	await expect(form.getByRole('status').first()).toContainText('LED 2 of “Shelf strip”');
+	await expect(form.getByRole('status').first()).toContainText(/\b2\b.*Shelf strip/);
 	await desk.press('ArrowRight');
 	await expect(save).toBeDisabled();
 	await desk.press('Enter');
@@ -243,7 +264,7 @@ test('the arrow keys only look, and leaving the wiring gives the LEDs back', asy
 	const pattern = (method: string) =>
 		page.waitForRequest((each) => each.url().endsWith('/test-pattern') && each.method() === method);
 	const shows = pattern('PUT');
-	await form.getByRole('button', { name: 'Find the order of the LEDs' }).click();
+	await form.getByRole('button', { name: m.layout_block_find() }).click();
 	await shows;
 	const ends = pattern('DELETE');
 	await shelf.click();

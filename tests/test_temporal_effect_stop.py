@@ -15,6 +15,7 @@ from ledfx.effects import Effect
 from ledfx.effects.temporal import TemporalEffect
 from ledfx.virtuals import Virtual
 from tests.test_utilities.fake_ledfx import fake_ledfx
+from tests.test_utilities.logged import logged
 
 
 @Effect.no_registration
@@ -105,7 +106,7 @@ def test_a_step_that_raises_is_logged_and_the_effect_goes_on(
         for _ in range(3):
             assert effect.looped.acquire(timeout=5)
 
-    assert caplog.text.count("a step failed") == 1
+    assert len(logged(caplog, "ledfx.effects.temporal", logging.ERROR)) == 1
 
 
 def test_a_step_that_outlives_a_stop_leaves_its_pixels_behind(

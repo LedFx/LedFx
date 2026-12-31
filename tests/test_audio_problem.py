@@ -7,16 +7,14 @@ import pytest
 from ledfx.configuration.models import AudioConfig
 from ledfx.effects.audio import AudioInputSource
 from ledfx.events import AudioSourceErrorEvent, Event, ResourceChangedEvent
-from ledfx.messages import Message
+from ledfx.messages import message_in
 from tests.test_utilities.audio_core import MICROPHONE, a_core, an_effect_callback
 from tests.test_utilities.fake_portaudio import FakePortAudio, listen, portaudio
+from tests.test_utilities.sentences import key_of
 
 __all__ = ["portaudio"]  # a fixture
 
 KITCHEN = AudioConfig(audio_device=0, audio_device_name="SENDSPIN: kitchen")
-CANNOT_OPEN = (
-    "LedFx could not open mic. Another program may be using it, or it is unplugged."
-)
 
 
 class Heard:
@@ -46,8 +44,10 @@ def test_an_input_that_does_not_open(
     core = a_core(always_on=False, audio=MICROPHONE)
     busy(portaudio, monkeypatch)
     listen(core)
+    problem = str(core.audio_service.input_problem())
+    assert "mic" in problem
     # The driver's own words are for the log.
-    assert core.audio_service.input_problem() == CANNOT_OPEN
+    assert "PaErrorCode" not in problem
 
 
 def test_an_input_that_opens_after_all_ends_the_problem(
@@ -71,7 +71,7 @@ def test_an_open_that_fails_in_an_unknown_way(
     core = a_core(always_on=False, audio=MICROPHONE)
     monkeypatch.setattr(portaudio, "InputStream", MagicMock(side_effect=ValueError))
     listen(core)
-    assert core.audio_service.input_problem() == CANNOT_OPEN
+    assert "mic" in str(core.audio_service.input_problem())
 
 
 def test_no_input_at_all(
@@ -83,9 +83,7 @@ def test_no_input_at_all(
     monkeypatch.setattr("ledfx.audio_devices.WEB_AUDIO_CLIENTS", {})
     monkeypatch.setattr("ledfx.audio_devices.SENDSPIN_SERVERS", {})
     listen(core)
-    assert core.audio_service.input_problem() == Message(
-        "audio_inputs_missing", "LedFx found no audio input."
-    )
+    assert key_of(core.audio_service.input_problem()) == "audio_inputs_missing"
 
 
 @pytest.mark.usefixtures("portaudio")
@@ -101,16 +99,12 @@ def test_a_sendspin_server_that_is_gone(
     last = heard.events[-1]
     assert isinstance(last, AudioSourceErrorEvent)
     assert last.device_name == "SENDSPIN: kitchen"
-    problem = core.audio_service.input_problem()
-    assert problem == Message(
-        "audio_server_not_available",
-        "{kind} audio source '{name}' is not available. Check your {kind} server "
-        "configuration or select a different audio source.",
-        kind="Sendspin",
-        name="kitchen",
-    )
+    problem = message_in(core.audio_service.input_problem())
+    assert problem is not None
+    assert problem.key == "audio_server_not_available"
+    assert problem.values == {"kind": "Sendspin", "name": "kitchen"}
     assert str(problem) == last.message
-    assert "audio device 'SENDSPIN: kitchen' is not available. Not" in caplog.text
+    assert "SENDSPIN: kitchen" in caplog.text
 
 
 @pytest.mark.usefixtures("portaudio")
@@ -125,7 +119,9 @@ def test_a_server_that_does_not_open_is_called_by_its_name(
     kitchen = AudioConfig(audio_device=0, audio_device_name="SNAPCAST: kitchen")
     core = a_core(always_on=False, audio=kitchen)
     listen(core)
-    assert "'Bath Room' is not available" in str(core.audio_service.input_problem())
+    problem = message_in(core.audio_service.input_problem())
+    assert problem is not None
+    assert problem.values["name"] == "Bath Room"
 
 
 def test_choosing_another_input_ends_the_problem(
@@ -153,7 +149,7 @@ def test_a_hotplug_that_finds_the_chosen_input_ends_the_problem(
     core.audio_service.unsubscribe(an_effect_callback)
     portaudio.plugged_in = ["usb"]
     core.audio_service.handle_device_list_change()
-    assert core.audio_service.input_problem() == CANNOT_OPEN
+    assert core.audio_service.input_problem() is not None
 
     portaudio.plugged_in = ["usb", "mic"]
     core.audio_service.handle_device_list_change()
@@ -201,6 +197,4 @@ def test_a_local_input_with_only_sendspin(monkeypatch: pytest.MonkeyPatch) -> No
     monkeypatch.setattr("ledfx.effects.audio.SENDSPIN_SERVERS", {"kitchen": {}})
     core = a_core(always_on=False, audio=MICROPHONE)
     listen(core)
-    assert str(core.audio_service.input_problem()) == (
-        "LedFx uses only Sendspin inputs here. Choose one of them."
-    )
+    assert key_of(core.audio_service.input_problem()) == "audio_input_not_sendspin"

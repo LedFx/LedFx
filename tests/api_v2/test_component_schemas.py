@@ -38,7 +38,7 @@ def test_two_models_with_one_name_are_refused() -> None:
         value: int
 
     Other.__name__ = "Color"
-    with pytest.raises(BuildError, match="component name 'Color' is used by"):
+    with pytest.raises(BuildError):
         component_schemas(
             [
                 ("a", "validation", TypeAdapter[object](first)),

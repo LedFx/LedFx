@@ -3,6 +3,7 @@ import type { Page } from '@playwright/test';
 import { MusicAssistant } from '../setup/music-assistant.ts';
 import { PORTS } from '../testbed.ts';
 import { expect, type LedFx, test as base } from './fixtures.ts';
+import { say } from './texts.ts';
 
 const SPEAKER = 'Radio'; // sendspin/speaker.py
 
@@ -39,8 +40,8 @@ async function listenToMusicAssistant(ledfx: LedFx) {
 /** Once it hears something. */
 async function whatLedFxHears(page: Page) {
 	await page.goto('/#/audio');
-	const hears = page.getByRole('region', { name: 'What LedFx hears' }).getByRole('status');
-	await expect(hears).toContainText('hears sound', { timeout: 15_000 });
+	const hears = page.getByRole('region', { name: say('audio_hears') }).getByRole('status');
+	await expect(hears).toContainText(say('spectrum_sound'), { timeout: 15_000 });
 	return hears;
 }
 
@@ -66,7 +67,7 @@ test('the volume and mute of a group are those of its speaker, and LedFx goes on
 		await music.do('players/cmd/group_volume_mute', { player_id, muted });
 		await expect.poll(volumeAndMute).toEqual([30, muted]);
 		await page.waitForTimeout(3000); // time enough for LedFx to take it for silence
-		await expect(hears).toContainText('hears sound');
+		await expect(hears).toContainText(say('spectrum_sound'));
 		const { silence_scene } = await ledfx.call('GET', '/api/v2/system');
 		expect(silence_scene).toMatchObject({ audio_silent: false });
 	}

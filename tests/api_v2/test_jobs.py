@@ -22,6 +22,7 @@ from ledfx.messages import Message
 from ledfx.pairing import Paired, WaitingFor
 from ledfx.wled_discovery import FoundWLED
 from tests.api_v2.virtuals_client import expect_problem
+from tests.test_utilities.logged import logged
 
 Client = TestClient[web.Request, web.Application]
 
@@ -164,7 +165,7 @@ async def test_a_failed_job_says_why() -> None:
     assert job.status == "failed"
     assert job.problem is not None
     assert job.problem.type == "urn:ledfx:problem:unavailable"
-    assert job.problem.detail == str(NETWORK_NOT_SEARCHED)
+    assert job.problem.message == MessageKey(key="network_not_searched", params={})
 
 
 async def test_a_job_that_crashes_is_logged_but_does_not_tell_the_client(
@@ -174,9 +175,10 @@ async def test_a_job_that_crashes_is_logged_but_does_not_tell_the_client(
         job = Jobs().start("discover-wled", fail(RuntimeError("secret path")))
         await has_ended(job)
     assert job.problem is not None
-    assert job.problem.detail == "Internal error"
-    assert "v2 job discover-wled failed" in caplog.text
-    assert job.problem.instance in caplog.text
+    assert job.problem.message == MessageKey(key="internal_error", params={})
+    [record] = logged(caplog, "ledfx.api.v2.core.problem", logging.ERROR)
+    assert "discover-wled" in record.getMessage()
+    assert job.problem.instance in record.getMessage()
     assert "secret path" in caplog.text
 
 

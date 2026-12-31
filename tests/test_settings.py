@@ -18,6 +18,7 @@ from ledfx.events import BaseConfigUpdateEvent
 from ledfx.settings import ConfigNotWritten, MigrationFailed
 from tests.configuration.test_history_corpus import CORPUS
 from tests.test_utilities.fake_ledfx import fake_ledfx, give_real_store
+from tests.test_utilities.sentences import refused_with
 
 
 @pytest.fixture
@@ -76,9 +77,11 @@ def test_update_tells_the_listeners(core: MagicMock) -> None:
 def test_a_setting_that_cannot_be_changed_refuses_the_whole_update(
     core: MagicMock, patch: dict[str, object], named: str
 ) -> None:
-    with pytest.raises(Invalid, match=named):
+    with pytest.raises(Invalid) as refused:
         core.settings.update(patch)
 
+    assert refused.value.message is not None
+    assert refused.value.message.values["name"] == named
     assert core.config.port == 8888
     assert stored_port(core) == 8888
 
@@ -128,15 +131,15 @@ async def test_an_import_from_before_lights_went_dark_is_an_update(
 @pytest.mark.parametrize(
     ("raw", "why"),
     [
-        ([1], "not a LedFx config"),
-        (None, "not a LedFx config"),
-        ({"schema_version": 9999}, "newer version"),
+        ([1], "imported_file_not_of_ledfx"),
+        (None, "imported_file_not_of_ledfx"),
+        ({"schema_version": 9999}, "imported_file_too_new"),
     ],
 )
 async def test_import_refuses_what_it_cannot_read(
     core: MagicMock, raw: object, why: str
 ) -> None:
-    with pytest.raises(Invalid, match=why):
+    with refused_with(Invalid, why):
         await core.settings.import_config(raw, take_access_settings=False)
 
     core.loop.call_soon_threadsafe.assert_not_called()

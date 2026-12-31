@@ -25,6 +25,7 @@ from ledfx.virtuals import Virtual, stored_pixel_counts
 from tests.test_utilities.device_context import context_of_core, device_context
 from tests.test_utilities.device_output import settle
 from tests.test_utilities.fake_ledfx import fake_ledfx
+from tests.test_utilities.logged import logged
 from tests.test_utilities.virtuals_core import (
     cfg,
     deliver_events,
@@ -179,7 +180,7 @@ async def test_tiles_that_nobody_arranged_stand_in_a_row(
     for tile, (x, y) in zip(light.state.tile_devices, places, strict=True):
         tile["user_x"], tile["user_y"] = x, y
     await check_the_picture(light, A_ROW, 8, 24)
-    assert caplog.text.count("not arranged in the LIFX app") == 1
+    assert len(logged(caplog, "ledfx.devices.lifx")) == 1
 
 
 async def test_the_widest_picture_is_not_a_row(
@@ -187,7 +188,7 @@ async def test_the_widest_picture_is_not_a_row(
 ) -> None:
     places = [At(0, 0), At(15, 0)]
     await check_the_picture(tiles(places), places, 8, 128)
-    assert "not arranged" not in caplog.text
+    assert logged(caplog, "ledfx.devices.lifx") == []
 
 
 async def check_the_picture(

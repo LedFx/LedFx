@@ -73,6 +73,7 @@ For example, take two bars with 16 LEDs each. The first one starts at channel 1 
 second one starts at channel 49.
 
 - If the channels overlap, LedFx refuses the second device and tells you which device is already using them.
-- **Channels in a universe** and **Even number of channels** have to be the same for all devices in a universe.
+- **Channels in a universe** can differ. A long device continues in the next universe after its own number of channels.
+- **Even number of channels**: it's enough that one of the devices has it on.
 - The devices can have different frame rates. LedFx sends the universe as often as the fastest one needs.
 - An Art-Net device and an [sACN](sacn.md) device can't share a universe.

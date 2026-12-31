@@ -23,6 +23,7 @@ from ledfx.virtuals import Virtual
 from tests.test_on_demand_analysis import HOP, Player
 from tests.test_utilities.clock import HandClock
 from tests.test_utilities.fake_ledfx import fake_ledfx
+from tests.test_utilities.logged import logged
 from tests.test_utilities.virtuals_core import add_virtual, cfg, running_core
 
 MATRIX = VirtualId("matrix")
@@ -113,9 +114,9 @@ def test_a_blender_that_has_lost_a_picture_is_black(
 
 def test_what_can_be_a_part(ledfx: MagicMock) -> None:
     blender = blender_on(ledfx)
-    with pytest.raises(TypeError, match="can't be a part"):
+    with pytest.raises(TypeError):
         blender.put_part("mask", part(ledfx, "blender"))
-    with pytest.raises(ValueError, match="no part 'sky'"):
+    with pytest.raises(ValueError):
         blender.put_part("sky", plain(ledfx, "red"))
     assert blender.parts == {}
 
@@ -276,7 +277,8 @@ def test_one_part_that_does_not_stop_keeps_no_other_running(
         blender.parts["mask"], "deactivate", MagicMock(side_effect=OSError("stuck"))
     )
     blender._deactivate()
-    assert "its mask did not stop" in caplog.text
+    [error] = logged(caplog, "ledfx.effects.parts", logging.ERROR)
+    assert "mask" in error.getMessage()
     assert not blender.is_active
     assert not blender.parts["foreground"].is_active
     assert not blender.parts["background"].is_active
@@ -298,7 +300,7 @@ def test_a_part_that_fails_is_black_and_logged_once(
         return len([r for r in caplog.records if r.levelno == logging.ERROR])
 
     assert errors_of_two_frames() == 1
-    assert "the foreground of its Blender, could not be drawn" in caplog.text
+    assert "foreground" in caplog.messages[-1]
     assert errors_of_two_frames() == 0
     # With other settings it may work, or fail in another way.
     foreground.update_config({"brightness": 0.5})
@@ -316,6 +318,11 @@ def test_a_part_that_does_not_start(
     foreground = blender.parts["foreground"]
     broken = plain(ledfx, "white")
     fails = MagicMock(side_effect=OSError("no such picture"))
+
+    def errors_of_the_foreground() -> int:
+        errors = logged(caplog, "ledfx.effects.parts", logging.ERROR)
+        return len([e for e in errors if "foreground" in e.getMessage()])
+
     monkeypatch.setattr(broken, "on_activate", fails, raising=False)
     monkeypatch.setattr(type(broken), "on_activate", fails, raising=False)
 
@@ -328,8 +335,7 @@ def test_a_part_that_does_not_start(
     # When the light starts anew, nobody asked for it: it is black.
     blender._deactivate()
     blender.activate(light(ledfx))
-    did_not_start = "the foreground of its Blender, did not start"
-    assert did_not_start in caplog.text
+    assert errors_of_the_foreground() == 1
     assert blender.is_active
     assert np.all(frame(blender) == BLACK)
 
@@ -337,10 +343,10 @@ def test_a_part_that_does_not_start(
     caplog.clear()
     for cutoff in (0.9, 0.8, 0.7):
         blender.update_config({"mask_cutoff": cutoff})
-    assert did_not_start not in caplog.text
+    assert errors_of_the_foreground() == 0
     foreground.update_config({"brightness": 0.5})
     blender.update_config({"mask_cutoff": 0.6})
-    assert caplog.text.count(did_not_start) == 1
+    assert errors_of_the_foreground() == 1
 
     monkeypatch.undo()
     blender.update_config({"mask_cutoff": 1.0})
@@ -487,9 +493,7 @@ def test_every_effect_can_be_a_part(
 
     drawn_after_music(monkeypatch, foreground, blender)
 
-    assert "could not be drawn" not in caplog.text
-    assert "not ready" not in caplog.text
-    assert "a step failed" not in caplog.text
+    assert [r for r in caplog.records if r.levelno >= logging.ERROR] == []
     assert foreground_picture(blender).shape == (ROWS, COLUMNS, 3)
 
 

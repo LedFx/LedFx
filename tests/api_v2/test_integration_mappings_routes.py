@@ -131,7 +131,7 @@ async def test_the_list(v2_client: Client) -> None:
     (error,) = as_list(broken.pop("errors"))
     assert broken == {"type": "unusable", "id": broken["id"], "stored": BROKEN}
     assert as_dict(error)["loc"] == ["stored"]
-    assert "'laser'" in str(as_dict(error)["msg"])
+    assert as_dict(as_dict(error)["params"])["tag"] == "laser"
     in_use = [m["id"] for m in desk(v2_client).get_mappings()]
     assert in_use == [wash["id"], broken["id"]]
 
@@ -281,7 +281,7 @@ def test_patch_takes_every_setting_of_every_type_but_the_type() -> None:
 async def test_a_msg_names_no_class_of_ledfx(v2_client: Client) -> None:
     resp = await v2_client.post(URL, json={**BUTTON, "channels": None})
     problem = await expect_problem(resp, 422, "validation")
-    assert problem["errors"][0]["msg"] == "Input should be an object"
+    assert TriggerChannelsBody.__name__ not in str(problem)
 
 
 @pytest.mark.parametrize(
@@ -522,10 +522,13 @@ async def test_a_light_must_be_there(v2_client: Client) -> None:
     resp = await v2_client.post(URL, json={**WASH, "virtual_id": "nosuch"})
     problem = await expect_problem(resp, 422, "validation")
     assert problem["errors"][0]["loc"] == ["body", "virtual_id"]
-    assert problem["detail"] == "No light has the id 'nosuch'"
+    assert problem["message"] == {"key": "light_id_unknown", "params": {"id": "nosuch"}}
     resp = await v2_client.post(URL, json={**WASH, "pad_set_id": "nosuch"})
     problem = await expect_problem(resp, 422, "validation")
-    assert problem["detail"] == "No set of pads has the id 'nosuch'"
+    assert problem["message"] == {
+        "key": "pad_set_id_unknown",
+        "params": {"id": "nosuch"},
+    }
 
 
 @pytest.mark.parametrize(
@@ -551,7 +554,10 @@ async def test_a_pad_of_a_set_that_is_gone_is_refused(v2_client: Client) -> None
     resp = await v2_client.patch(f"{URL}/{button['id']}", json={"pad_index": 0})
     problem = await expect_problem(resp, 422, "validation")
     assert problem["errors"][0]["loc"] == ["body", "pad_index"]
-    assert problem["detail"] == "No set of pads has the id 'ven_g0ne000000'"
+    assert problem["message"] == {
+        "key": "pad_set_id_unknown",
+        "params": {"id": "ven_g0ne000000"},
+    }
 
 
 async def test_replace_keeps_the_id_and_lets_go_of_the_lights(

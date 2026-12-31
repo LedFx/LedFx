@@ -82,7 +82,7 @@ class MeltSparkle(AudioReactiveEffect, HSVEffect):
             CoercedFloat,
             InForms(
                 title="Length of a flash",
-                help="At 0 it is one LED, and at 100% nearly the whole light.",
+                help="At 0 it's one LED, and at 100% the whole light.",
                 percent_of=1,
             ),
         ] = Field(

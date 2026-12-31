@@ -57,6 +57,7 @@ from tests.test_utilities.fake_mdns import Advertised, FakeMdns, resolve_only
 from tests.test_utilities.fake_midi import midi_ports
 from tests.test_utilities.fake_openrgb import FakeOpenRGB, ServerDevice
 from tests.test_utilities.fake_udp_network import FakeUdpNetwork
+from tests.test_utilities.logged import logged
 from tests.test_utilities.sentences import key_of
 from tests.test_utilities.waiting import until
 from tests.v1_golden.harness import build_app
@@ -732,9 +733,8 @@ async def test_a_device_follows_its_light_to_another_address(
     assert getattr(device.config, "serial", None) == stored.config.get("serial")
     await until(lambda: told)
     assert len(told) == 1
-    assert [r.getMessage() for r in caplog.records if r.name == "ledfx.found"] == [
-        f"My {type} moved from 127.0.0.99 to {address}. LedFx uses the new address"
-    ]
+    [line] = [r for r in caplog.records if r.name == "ledfx.found"]
+    assert f"My {type}" in line.getMessage() and address in line.getMessage()
     assert core.found.items() == []
 
 
@@ -1141,7 +1141,8 @@ async def test_it_follows_none_of_two_that_answer_as_one_light(
     await until(lambda: core.found._looked_for)
     await followed(core)
     assert address_of(device) == "127.0.0.99"
-    assert "answers at more than one address (127.0.0.2, 127.0.0.7)" in caplog.text
+    [warning] = logged(caplog, "ledfx.found")
+    assert "127.0.0.2, 127.0.0.7" in warning.getMessage()
     # One of them goes. The next search finds the other alone.
     network.mdns.leave(twin.name)
     await core.found._search()
@@ -1161,7 +1162,8 @@ async def test_it_follows_none_of_two_lifx_that_answer_a_broadcast_as_one(
     await until(lambda: core.found._looked_for)
     await followed(core)
     assert address_of(device) == "127.0.0.99"
-    assert "answers at more than one address (127.0.0.4, 127.0.0.7)" in caplog.text
+    [warning] = logged(caplog, "ledfx.found")
+    assert "127.0.0.4, 127.0.0.7" in warning.getMessage()
 
 
 async def test_it_follows_none_that_does_not_answer_when_asked_again(
@@ -1284,7 +1286,8 @@ async def test_it_does_not_choose_between_two_new_addresses(
     await until(lambda: core.found._looked_for)
     await followed(core)
     assert address_of(device) == "127.0.0.99"
-    assert "answers at more than one address (127.0.0.2, 127.0.0.7)" in caplog.text
+    [warning] = logged(caplog, "ledfx.found")
+    assert "127.0.0.2, 127.0.0.7" in warning.getMessage()
 
 
 @pytest.fixture
@@ -1455,7 +1458,8 @@ async def test_an_address_that_ledfx_refuses_is_a_warning(
     core.found.start()
     await until(lambda: refuse.called)
     await followed(core)
-    assert "Can't use My wled at 127.0.0.2: no" in caplog.text
+    [warning] = logged(caplog, "ledfx.found")
+    assert "My wled" in warning.getMessage() and "127.0.0.2" in warning.getMessage()
     assert (address_of(device), device.hardware_id) == ("127.0.0.99", "aabbccddeeff")
 
 
@@ -1602,7 +1606,7 @@ async def test_a_replaced_board_is_taken_with_one_line_in_the_log(
         device.activate()
         await until(lambda: kitchen.hardware_id == "0011223344aa")
     assert device.online
-    assert caplog.text.count("Kitchen has another MAC address than before") == 1
+    assert len(logged(caplog, "ledfx.devices.wled", logging.INFO)) == 1
 
 
 @pytest.mark.parametrize("why", [None, "switched off", "offline"])
@@ -1763,8 +1767,8 @@ async def test_a_search_that_failed_does_not_count(
     network.mdns.appear(KITCHEN)
     for _ in range(4):
         assert set(await searched(core)) == {THE_LAMP, THE_KITCHEN}
-    warnings = [r.getMessage() for r in caplog.records if r.levelno >= logging.WARNING]
-    assert warnings == ["Can't look for LIFX devices: Network is unreachable"]
+    [warning] = [r for r in caplog.records if r.levelno >= logging.WARNING]
+    assert "Network is unreachable" in warning.getMessage()
 
 
 async def test_a_search_that_breaks_off_does_not_count(

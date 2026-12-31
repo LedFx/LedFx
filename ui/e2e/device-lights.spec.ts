@@ -1,77 +1,28 @@
 // Which light uses which LEDs, on the page of a device that several lights share.
-import type { APIRequestContext, Locator, Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { faults } from './fixtures/faults';
 import { expect, read, test } from './fixtures/ledfx';
 import { wider } from './fixtures/pages';
-import { pixels } from './fixtures/pixels';
+import { colorsOf } from './fixtures/pixels';
+import {
+	BLUE,
+	change,
+	eightStrips,
+	fill,
+	GREEN,
+	make,
+	RED,
+	removeMade,
+	rowsOfEight as rows,
+	segmentsOn,
+	share,
+	type Part
+} from './fixtures/shared-device';
 import { m } from '../src/lib/paraglide/messages.js';
 
-const RED = '#ff0000';
-const GREEN = '#00ff00';
-const BLUE = '#0000ff';
+test.afterEach(({ request }) => removeMade(request));
 
-interface Part {
-	name: string;
-	/** From the first LED to the last, and whether they run backwards. */
-	leds: [start: number, end: number, invert?: boolean][];
-	color?: string;
-	config?: object;
-}
-
-const made: string[] = [];
-const segmentsOn = (device: string, leds: Part['leds']) =>
-	leds.map(([start, end, invert = false]) => ({ device_id: device, start, end, invert }));
-
-async function post(request: APIRequestContext, path: string, data: object) {
-	const response = await request.post(path, { data });
-	expect(response, await response.text()).toBeOK();
-	return response.json();
-}
-
-/** A dummy device and lights on it, each in one color. One without a color stays off. */
-async function share(
-	request: APIRequestContext,
-	{ config, parts, own }: { config: object; parts: Part[]; own?: object }
-) {
-	const device = await post(request, '/api/v2/devices', {
-		type: 'dummy',
-		config: { name: 'Attic', ...config }
-	});
-	made.push(device.id);
-	if (own) {
-		const changes = { config: own };
-		expect(
-			await request.patch(`/api/v2/virtuals/${device.own_virtual_id}`, { data: changes })
-		).toBeOK();
-	}
-	const ids: Record<string, string> = { Attic: device.own_virtual_id };
-	for (const { name, leds, color, config } of parts) {
-		const light = await post(request, '/api/v2/virtuals', {
-			config: { name, ...config },
-			segments: segmentsOn(device.id, leds)
-		});
-		made.push(light.id);
-		ids[name] = light.id;
-		if (color) await fill(request, light.id, color);
-	}
-	return { device: device.id as string, ids, address: `/#/devices/${device.id}` };
-}
-
-const fill = async (request: APIRequestContext, light: string, color: string) =>
-	expect(
-		await request.put(`/api/v2/virtuals/${light}/effect`, {
-			data: { type: 'single_color', config: { color } }
-		})
-	).toBeOK();
-
-test.afterEach(async ({ request }) => {
-	for (const id of made.splice(0).reverse()) {
-		const kind = id.startsWith('dev_') ? 'devices' : 'virtuals';
-		await request.delete(`/api/v2/${kind}/${id}`);
-	}
-});
-
-const panel = (page: Page) => page.getByRole('region', { name: 'Which light uses which LEDs' });
+const panel = (page: Page) => page.getByRole('region', { name: m.device_lights_which() });
 /** Without the word joiners that keep a range on one line. */
 const textOf = async (what: Locator) =>
 	(await what.innerText()).replaceAll('\u2060', '').replace(/\s+/g, ' ').trim();
@@ -83,14 +34,11 @@ const linkNames = (within: Locator) =>
 			links.map((link) => link.textContent!.replaceAll('\u2060', '').replace(/\s+/g, ' ').trim())
 		);
 
-/** What the preview shows: a letter for each LED, r, g, b or a dot for a dark one. */
-async function shown(page: Page): Promise<string> {
-	const leds = (await pixels(panel(page).getByTestId('preview'))).match(/\d+,\d+,\d+,\d+/g) ?? [];
-	return leds
-		.map((led) => led.split(',').map(Number))
-		.map(([r = 0, g = 0, b = 0]) => (r > 99 ? 'r' : g > 99 ? 'g' : b > 99 ? 'b' : '.'))
-		.join('');
-}
+/** What a link says after the name of a light that is on: which LEDs it has. */
+const has = (count: number, ranges: string) =>
+	expect.stringContaining(`${m.device_lights_leds({ count, ranges })} ${m.light_chip_on()}`);
+
+const shown = (page: Page) => colorsOf(panel(page).getByTestId('preview'));
 
 const THREE: Part[] = [
 	{ name: 'Sofa', leds: [[0, 9]], color: RED },
@@ -105,15 +53,13 @@ test('a strip shows what all its lights show, and each light below its LEDs', as
 	const { address, ids } = await share(request, { config: { pixel_count: 30 }, parts: THREE });
 	await page.goto(address);
 	await expect(panel(page).getByRole('link')).toHaveCount(4);
-	expect(await textOf(panel(page))).toContain('LEDs 28–30 are not used.');
+	expect(await textOf(panel(page))).toContain('28–30');
 	await expect
 		.poll(() => shown(page))
 		.toBe('r'.repeat(10) + 'g'.repeat(10) + 'b'.repeat(7) + '...');
-	expect(await linkNames(panel(page))).toEqual([
-		expect.stringMatching(/^Sofa .*LEDs 1–10 on$/),
-		expect.stringMatching(/^Lamp .*LEDs 11–20 on$/),
-		expect.stringMatching(/^Shelf .*LEDs 21–27 on$/)
-	]);
+	const names = await linkNames(panel(page));
+	expect(names.map((name) => name.split(' ')[0])).toEqual(['Sofa', 'Lamp', 'Shelf']);
+	expect(names).toEqual([has(10, '1–10'), has(10, '11–20'), has(7, '21–27')]);
 
 	const strip = (await panel(page).getByTestId('preview').boundingBox())!;
 	const lamp = (await panel(page).getByRole('link', { name: /^Lamp/ }).boundingBox())!;
@@ -123,13 +69,19 @@ test('a strip shows what all its lights show, and each light below its LEDs', as
 
 	// It follows what LedFx tells, without being opened again.
 	await request.patch(`/api/v2/virtuals/${ids.Lamp}`, { data: { active: false } });
-	await expect(panel(page).getByRole('link', { name: /^Lamp.*off$/ })).toBeVisible();
+	await expect(panel(page).getByRole('link', { name: /^Lamp/ })).toContainText(m.light_chip_off());
 	await fill(request, ids.Attic!, GREEN);
-	await expect(panel(page)).toContainText(
-		'“Attic” is on and uses all 30 LEDs, so the others are off.'
-	);
+	const isOn = m.device_lights_whole({ name: 'Attic', count: 30, others: 3 });
+	await expect(panel(page)).toContainText(isOn);
 	await expect.poll(() => shown(page)).toBe('g'.repeat(30));
-	expect((await linkNames(panel(page)))[0]).toMatch(/^Attic .*LEDs 1–30 on$/);
+	// Its place among the others is there with the next visit: nothing moves by itself.
+	const attic = { name: 'Attic', count: 30 };
+	await expect(panel(page)).toContainText(m.device_lights_all_leds_on(attic));
+	await page.reload();
+	await expect(panel(page)).toContainText(isOn);
+	const [first] = await linkNames(panel(page));
+	expect(first).toMatch(/^Attic /);
+	expect(first).toEqual(has(30, '1–30'));
 });
 
 test('the keyboard reaches each light once, and the light of the whole device', async ({
@@ -164,26 +116,18 @@ test('two lights on the same LEDs lie below each other, and the page says what t
 	];
 	const { address } = await share(request, { config: { pixel_count: 30 }, parts });
 	await page.goto(address);
-	await expect(panel(page)).toContainText('so only one of them can be on.');
-	expect(await textOf(panel(page))).toContain('“Mirror” and “Coats” both use LEDs 16–20,');
-	const [mirror, coats] = await Promise.all(
-		[/^Mirror.*on$/, /^Coats.*off$/].map((name) =>
-			panel(page).getByRole('link', { name }).boundingBox()
-		)
-	);
+	await expect
+		.poll(() => textOf(panel(page)))
+		.toContain(m.device_lights_clash_leds({ first: 'Mirror', second: 'Coats', ranges: '16–20' }));
+	const chips = [/^Mirror/, /^Coats/].map((name) => panel(page).getByRole('link', { name }));
+	await expect(chips[0]!).toContainText(m.light_chip_on());
+	await expect(chips[1]!).toContainText(m.light_chip_off());
+	const [mirror, coats] = await Promise.all(chips.map((chip) => chip.boundingBox()));
 	expect(coats!.y).toBeGreaterThanOrEqual(mirror!.y + mirror!.height);
 	expect(coats!.x).toBeLessThan(mirror!.x + mirror!.width);
 });
 
 test.describe('a matrix', () => {
-	/** Eight rows of eight. */
-	const rows = (from: number, to: number, isZigzag = false): Part['leds'] =>
-		Array.from({ length: to - from }, (_, i) => from + i).map((row) => [
-			row * 8,
-			row * 8 + 7,
-			isZigzag && row % 2 === 1
-		]);
-
 	test('has its lights beside their rows, and is put right when it is wired to and fro', async ({
 		page,
 		request
@@ -206,11 +150,11 @@ test.describe('a matrix', () => {
 		// A light that isn't whole rows has no place beside them: then all are below.
 		const items = panel(page).getByRole('listitem');
 		await expect(items).toHaveCount(2);
-		expect(await textOf(items.nth(0))).toMatch(/^Clock .*Rows 1–4$/);
-		expect(await textOf(items.nth(1))).toMatch(/^Dot .*Row 8, columns 7–8$/);
+		expect(await textOf(items.nth(0))).toMatch(/^Clock .*1–4$/);
+		expect(await textOf(items.nth(1))).toMatch(/^Dot .*8.*7–8$/);
 
 		await request.delete(`/api/v2/virtuals/${ids.Dot}`);
-		await expect(panel(page).getByRole('link', { name: /^Clock Rows 1/ })).toBeVisible();
+		await expect(panel(page).getByRole('link', { name: /^Clock/ })).toContainText('1');
 		const picture = (await panel(page).getByTestId('preview').boundingBox())!;
 		const clock = (await panel(page)
 			.getByRole('link', { name: /^Clock/ })
@@ -241,7 +185,8 @@ test('a matrix with a cut corner has a light beside every row, and shows its las
 	await expect.poll(() => shown(page)).toBe('.rr' + 'ggg' + 'bbb');
 	const picture = (await panel(page).getByTestId('preview').boundingBox())!;
 	for (const [i, name] of ['Top', 'Middle', 'Bottom'].entries()) {
-		const link = panel(page).getByRole('link', { name: new RegExp(`^${name} Row ${i + 1} on$`) });
+		const link = panel(page).getByRole('link', { name: new RegExp(`^${name}`) });
+		await expect(link).toContainText(`${i + 1}`);
 		const box = (await link.boundingBox())!;
 		expect(Math.abs(box.y - picture.y - (i * picture.height) / 3)).toBeLessThan(2);
 	}
@@ -283,18 +228,95 @@ test('a device that begins at another LED still shows each light above its name'
 });
 
 test('a device with a light for itself only stays as it was', async ({ page, request }) => {
-	const { address, ids } = await share(request, { config: { pixel_count: 30 }, parts: [] });
+	const { address, ids, device } = await share(request, {
+		config: { pixel_count: 30 },
+		parts: []
+	});
 	await fill(request, ids.Attic!, RED);
 	await page.goto(address);
-	await expect(page.getByRole('region', { name: 'Lights on “Attic”' })).toBeVisible();
+	await expect(
+		page.getByRole('region', { name: m.shared_lights_on({ name: 'Attic' }) })
+	).toBeVisible();
 	await expect(panel(page)).toHaveCount(0);
 	await expect(page.getByTestId('preview')).toHaveCount(0);
-	// Also when a light over several devices has all of it.
-	const [other] = await read(request, '/api/v2/devices');
-	const segments = [made[0]!, other.id].flatMap((device) => segmentsOn(device, [[0, 29]]));
-	made.push((await post(request, '/api/v2/virtuals', { config: { name: 'Room' }, segments })).id);
-	await expect(page.getByRole('link', { name: 'Room off' })).toBeVisible();
-	await expect(panel(page)).toHaveCount(0);
+	// Until another light uses it, also one that has all of it.
+	await make(request, '/api/v2/virtuals', {
+		config: { name: 'Room' },
+		segments: segmentsOn(device, [[0, 29]])
+	});
+	await expect(panel(page)).toBeVisible();
+});
+
+test.describe('one light over eight strips that have a light each', () => {
+	const rowOne = (columns: string) =>
+		m.device_lights_block({ rows: '1', rowCount: 1, columns, columnCount: 50 });
+
+	test('each strip shows what is on it, and which part of the big light it is', async ({
+		page,
+		request
+	}) => {
+		const { strips, stage } = await eightStrips(request);
+		const [first, second] = [strips[0]!, strips[1]!];
+		await fill(request, stage, RED);
+		for (const [strip, columns] of [
+			[first, '1–50'],
+			[second, '51–100']
+		] as const) {
+			await page.goto(strip.address);
+			await expect.poll(() => shown(page)).toBe('r'.repeat(50));
+			await expect.poll(() => textOf(panel(page))).toContain(rowOne(columns));
+		}
+		await expect(panel(page).getByRole('link', { name: /^Stage/ })).toContainText(
+			m.light_chip_on()
+		);
+
+		// The strip's own light takes over, and the big one goes off.
+		await fill(request, second.own, GREEN);
+		await expect.poll(() => shown(page)).toBe('g'.repeat(50));
+		await expect(panel(page).getByRole('link', { name: /^Stage/ })).toContainText(
+			m.light_chip_off()
+		);
+		await expect.poll(() => textOf(panel(page))).toContain(rowOne('51–100'));
+
+		await change(request, second.own, { active: false });
+		await expect(panel(page).getByTestId('preview')).toBeHidden();
+
+		await panel(page)
+			.getByRole('link')
+			.and(page.locator(`[href="#/light-layout/${stage}"]`))
+			.click();
+		await expect(
+			page.getByRole('heading', { name: m.shared_led_places(), level: 1 })
+		).toBeVisible();
+	});
+
+	test('a strip that shows the same as the others is no part of it', async ({ page, request }) => {
+		const { strips, stage } = await eightStrips(request);
+		await page.goto(strips[1]!.address);
+		const toLayout = panel(page).locator(`[href="#/light-layout/${stage}"]`);
+		await expect(toLayout).toBeVisible();
+		await change(request, stage, { config: { mapping: 'copy' } });
+		await expect(toLayout).toHaveCount(0);
+		await expect(panel(page).getByRole('link', { name: /^Stage/ })).toBeVisible();
+	});
+
+	test('the keyboard reaches the light, where its LEDs are, and the strip’s own light', async ({
+		page,
+		request
+	}) => {
+		const { strips, stage } = await eightStrips(request);
+		const [{ own, address }] = strips as [(typeof strips)[0]];
+		for (const width of [1280, 320]) {
+			await page.setViewportSize({ width, height: 800 });
+			await page.goto(address);
+			await expect(panel(page).getByRole('link')).toHaveCount(3);
+			await panel(page).getByRole('link').first().focus();
+			for (const to of [`lights/${stage}`, `light-layout/${stage}`, `lights/${own}`]) {
+				await expect(page.locator(':focus')).toHaveAttribute('href', `#/${to}`);
+				await page.keyboard.press('Tab');
+			}
+		}
+	});
 });
 
 for (const colorScheme of ['dark', 'light'] as const) {
@@ -323,7 +345,8 @@ for (const colorScheme of ['dark', 'light'] as const) {
 				{ name: 'Lower', leds: [[128, 255]] }
 			]
 		});
-		for (const { address } of [strip, matrix]) {
+		const { strips } = await eightStrips(request, { strip: `${long} no.`, big: `${long} all` });
+		for (const { address } of [strip, matrix, strips[7]!]) {
 			for (const width of [320, 390, 1280]) {
 				await page.setViewportSize({ width, height: 800 });
 				await page.goto(address);

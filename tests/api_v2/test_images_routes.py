@@ -121,12 +121,12 @@ async def listed(client: Client, **query: str) -> list[Asset]:
 
 async def expect_problem(
     client: Client, path: str, status: int, type_: str, **query: str
-) -> str:
-    """GET path is refused; returns the detail."""
+) -> object:
+    """GET path is refused; returns which sentence says so."""
     response = await client.get(V + path, params=query)
     problem = await response.json()
     assert (response.status, problem["type"]) == (status, PROBLEM_PREFIX + type_)
-    return problem["detail"]
+    return problem["message"]
 
 
 async def picture_of(client: Client, path: str, **query: str) -> Image.Image:
@@ -538,16 +538,14 @@ async def test_an_animation_that_is_too_long_is_refused_with_what_helps(
 
 
 async def test_a_picture_that_is_gone_is_called_a_picture(v2_client: Client) -> None:
-    for src, detail in (
-        ("moves.gif", "Picture 'moves.gif' not found"),
-        ("builtin://moves.gif", "Built-in picture 'moves.gif' not found"),
+    for src, key in (
+        ("moves.gif", "picture_not_found"),
+        ("builtin://moves.gif", "builtin_picture_not_found"),
     ):
-        assert (
-            await expect_problem(
-                v2_client, "/images/thumbnail", 404, "not-found", src=src
-            )
-            == detail
+        message = await expect_problem(
+            v2_client, "/images/thumbnail", 404, "not-found", src=src
         )
+        assert message == {"key": key, "params": {"id": "moves.gif"}}
 
 
 async def test_a_picture_cannot_take_the_place_of_a_folder(
@@ -565,7 +563,10 @@ async def test_an_upload_over_10_mb_is_413(v2_client: Client) -> None:
         f"{V}/assets", data=upload("large.png", bytes(10 * 1024**2 + 1))
     )
     assert response.status == 413
-    assert (await response.json())["detail"] == "This picture is larger than 10 MB."
+    assert (await response.json())["message"] == {
+        "key": "picture_file_too_large",
+        "params": {"most_mb": 10},
+    }
 
 
 async def test_the_other_pages_hear_of_a_change(
@@ -866,8 +867,11 @@ async def test_a_src_that_names_no_picture(
         "notes.txt",
     ):
         await expect_problem(v2_client, path, 422, "validation", src=src)
-    detail = await expect_problem(v2_client, path, 404, "not-found", src=GONE)
-    assert detail == "LedFx has no copy of 'https://images.example.com/gone.png'"
+    message = await expect_problem(v2_client, path, 404, "not-found", src=GONE)
+    assert message == {
+        "key": "picture_copy_not_found",
+        "params": {"id": "https://images.example.com/gone.png"},
+    }
     assert "5ec2e7" not in caplog.text
 
 
@@ -884,19 +888,21 @@ async def test_looking_at_a_picture_from_the_web_downloads_nothing(
     assert web.fetched == [WEB]
 
 
-async def refused_download(client: Client, status: int, type_: str, url: str) -> str:
-    """The detail of the refusal."""
+async def refused_download(client: Client, status: int, type_: str, url: str) -> object:
+    """Which sentence the refusal says."""
     response = await client.post(f"{V}/image-cache/refresh", json={"url": url})
     problem = await response.json()
     assert (response.status, problem["type"]) == (status, PROBLEM_PREFIX + type_)
-    return problem["detail"]
+    return problem["message"]
 
 
 async def test_a_picture_that_is_gone_from_the_web(
     v2_client: Client, caplog: pytest.LogCaptureFixture
 ) -> None:
-    detail = await refused_download(v2_client, 503, "unavailable", GONE)
-    assert detail == "LedFx can't reach https://images.example.com/gone.png"
+    assert await refused_download(v2_client, 503, "unavailable", GONE) == {
+        "key": "picture_server_not_reached",
+        "params": {"address": "https://images.example.com/gone.png"},
+    }
     assert "5ec2e7" not in caplog.text
 
 
@@ -905,8 +911,14 @@ async def test_a_blocked_address_is_not_opened(
 ) -> None:
     refuse = MagicMock(return_value=(False, "10.0.0.1 is private"))
     monkeypatch.setattr("ledfx.utils.validate_url_safety", refuse)
-    detail = await refused_download(v2_client, 422, "validation", WEB)
-    assert "10.0.0.1" not in detail
+    response = await v2_client.post(f"{V}/image-cache/refresh", json={"url": WEB})
+    problem = await response.json()
+    assert (response.status, problem["type"]) == (422, PROBLEM_PREFIX + "validation")
+    assert problem["message"] == {
+        "key": "picture_address_not_allowed",
+        "params": {"address": WEB},
+    }
+    assert "10.0.0.1" not in str(problem)  # that is for the log
     assert web.fetched == []
 
 
@@ -916,8 +928,11 @@ async def test_a_broken_picture_is_refused(
     v2_client: Client, pictures: Path, path: str, content: bytes
 ) -> None:
     (pictures / "broken.png").write_bytes(content)
-    detail = await expect_problem(v2_client, path, 422, "validation", src="broken.png")
-    assert detail == "LedFx can't read this picture: broken.png"
+    message = await expect_problem(v2_client, path, 422, "validation", src="broken.png")
+    assert message == {
+        "key": "picture_not_decoded",
+        "params": {"picture": "broken.png"},
+    }
 
 
 @pytest.mark.parametrize("path", MADE_OF_A_PICTURE)
@@ -942,8 +957,10 @@ async def test_a_picture_from_the_web_over_10_mb_is_refused(
 ) -> None:
     """Also when the server states no length, or a wrong one."""
     web.images[WEB], web.stated_lengths[WEB] = bytes(size), stated
-    detail = await refused_download(v2_client, 422, "validation", WEB)
-    assert detail == f"The picture is larger than 10 MB: {WEB}"
+    assert await refused_download(v2_client, 422, "validation", WEB) == {
+        "key": "picture_download_too_large",
+        "params": {"most_mb": 10, "address": WEB},
+    }
 
 
 async def test_a_download_ends_when_its_client_gives_up(
@@ -966,9 +983,12 @@ async def test_a_slow_server_is_not_waited_for(
 
     monkeypatch.setattr("ledfx.utils.safe_urlopen_within", fetch_slowly)
     monkeypatch.setattr("ledfx.images.TIME_LIMIT_S", 0.2)
-    detail = await refused_download(v2_client, 503, "unavailable", WEB)
+    message = await refused_download(v2_client, 503, "unavailable", WEB)
     end.set()
-    assert detail == f"{WEB} took longer than 0.2 seconds"
+    assert message == {
+        "key": "picture_too_slow",
+        "params": {"picture": WEB, "seconds": 0.2},
+    }
 
 
 @pytest.mark.parametrize("path", ["/assets", "/image-cache", *MADE_OF_A_PICTURE])

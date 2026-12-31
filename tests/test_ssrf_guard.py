@@ -30,6 +30,7 @@ from ledfx.utilities.security_utils import (
     validate_url_safety,
 )
 from ledfx.utils import image_from_url
+from tests.test_utilities.sentences import refused_with
 from tests.test_utilities.slow_server import HEADERS, slow_server
 
 BYPASS_VECTORS = [
@@ -160,7 +161,7 @@ def test_safe_urlopen_within_limits_the_whole_download(
     started = time.monotonic()
     with (
         slow_server(first, drip) as port,
-        pytest.raises(TimeoutError, match=r"0\.3 s"),
+        pytest.raises(TimeoutError, match=r"0\.3"),
         safe_urlopen_within(0.3, f"{scheme}://127.0.0.1:{port}/a.png") as resp,
     ):
         resp.read()
@@ -202,7 +203,7 @@ def test_safe_urlopen_within_says_the_limit_when_the_socket_notices_first(
     monkeypatch.setattr(security_utils._DownloadLimits, "time_is_up", False)
     with (
         slow_server(first, b"") as port,
-        pytest.raises(TimeoutError, match=r"0\.3 s"),
+        pytest.raises(TimeoutError, match=r"0\.3"),
         safe_urlopen_within(0.3, f"http://127.0.0.1:{port}/a.png") as resp,
     ):
         resp.read()
@@ -222,7 +223,7 @@ def test_safe_urlopen_within_gives_up_a_server_that_has_gone_silent(
     """Long before the time of a large download is up."""
     with (
         slow_server(first, b"") as port,
-        pytest.raises(TimeoutError, match=r"Nothing came for 0\.3 s"),
+        pytest.raises(TimeoutError, match=r"0\.3"),
         safe_urlopen_within(
             5, f"{scheme}://127.0.0.1:{port}/a.png", longest_silence=0.3
         ) as resp,
@@ -296,7 +297,7 @@ def test_safe_urlopen_within_reads_an_answer_as_large_as_allowed() -> None:
 def test_safe_urlopen_within_adds_up_what_is_read(answer: bytes) -> None:
     with (
         slow_server(answer) as port,
-        pytest.raises(DownloadTooLarge, match="larger than 1000 bytes"),
+        pytest.raises(DownloadTooLarge),
         safe_urlopen_within(
             5, f"http://127.0.0.1:{port}/a.png", max_bytes=1000
         ) as resp,
@@ -375,7 +376,7 @@ def test_safe_urlopen_within_tries_the_next_address_in_time(
 def test_a_picture_without_end_is_too_large(first: bytes) -> None:
     with (
         slow_server(first, FLOOD) as port,
-        pytest.raises(Invalid, match="larger than 10 MB"),
+        refused_with(Invalid, "picture_download_too_large"),
     ):
         image_from_url(f"http://127.0.0.1:{port}/a.png", timeout=5)
 
@@ -439,7 +440,7 @@ def test_safe_urlopen_within_limits_a_body_over_tls(
     started = time.monotonic()
     with (
         slow_server(HEADERS + b"x", drip, server_tls) as port,
-        pytest.raises(TimeoutError, match=r"1 s"),
+        pytest.raises(TimeoutError, match="1"),
         safe_urlopen_within(1, f"https://127.0.0.1:{port}/a.png") as resp,
     ):
         assert resp.read(1) == b"x"  # the certificate was accepted
@@ -489,7 +490,7 @@ def test_safe_urlopen_within_keeps_other_errors(
     target = f"http://[::1]:{internal_port}/a.png"
     url = f"http://127.0.0.1:{public_port}/redirect?to={target}"
     with (
-        pytest.raises(urllib.error.URLError, match="blocked"),
+        pytest.raises(urllib.error.URLError, match="::1"),
         safe_urlopen_within(5, url),
     ):
         pass
@@ -500,7 +501,7 @@ def test_redirect_to_internal_host_is_blocked(
 ) -> None:
     target = f"http://[::1]:{internal_port}/a.png"
     url = f"http://127.0.0.1:{public_port}/redirect?to={target}"
-    with pytest.raises(urllib.error.URLError, match="blocked"):
+    with pytest.raises(urllib.error.URLError, match="::1"):
         safe_urlopen(url, timeout=5)
 
 
@@ -532,13 +533,13 @@ def test_nothing_else_there_is_reached(
     url = f"http://127.0.0.1:{own_port}/a.png"
     server = None if own_server is None else (own_server[0], own_server[1] or own_port)
     assert not validate_url_safety(url, own_server=server)[0]
-    with pytest.raises(urllib.error.URLError, match="blocked"):
+    with pytest.raises(urllib.error.URLError, match=r"127\.0\.0\.1"):
         safe_urlopen(url, timeout=5, own_server=server)
 
 
 def test_a_server_that_the_user_entered_leads_nowhere_else(own_port: int) -> None:
     url = f"http://127.0.0.1:{own_port}/redirect?to=http://127.0.0.1:1/a.png"
-    with pytest.raises(urllib.error.URLError, match="blocked"):
+    with pytest.raises(urllib.error.URLError, match=r"127\.0\.0\.1"):
         safe_urlopen(url, timeout=5, own_server=("127.0.0.1", own_port))
 
 
@@ -555,7 +556,7 @@ def test_a_connection_checks_the_address_it_goes_to(scheme: str) -> None:
         patch.object(security_utils.socket, "getaddrinfo", return_value=inside),
         patch.object(security_utils.socket, "socket"),  # never a real connection
         patch.object(security_utils, "_DeadlineSocket") as sock,
-        pytest.raises(urllib.error.URLError, match="blocked IP"),
+        pytest.raises(urllib.error.URLError, match=r"10\.0\.0\.1"),
     ):
         safe_urlopen(f"{scheme}://inside.test/a.png", timeout=2)
     sock.assert_not_called()
@@ -571,7 +572,7 @@ def test_dns_rebinding_cannot_swap_the_validated_address() -> None:
         # The fetch resolves again and must refuse, not connect to 127.0.0.1.
         with (
             patch.object(security_utils, "_DeadlineSocket") as sock,
-            pytest.raises(urllib.error.URLError, match="blocked"),
+            pytest.raises(urllib.error.URLError, match=r"127\.0\.0\.1"),
         ):
             safe_urlopen("http://rebind.test/a.png", timeout=5)
         sock.assert_not_called()

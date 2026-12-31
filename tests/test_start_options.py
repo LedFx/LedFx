@@ -115,6 +115,11 @@ def test_open_in_the_tray_waits_until_the_page_is_there(
     port = port_of_its_own()
     opened: list[str] = []
 
+    def click_open() -> None:
+        assert icon.menu is not None
+        [item] = [item for item in icon.menu.items if item.default]
+        item(icon)
+
     def open_in_the_browser(url: str) -> None:
         socket.create_connection(("127.0.0.1", port), timeout=5).close()
         opened.append(url)
@@ -127,8 +132,8 @@ def test_open_in_the_tray_waits_until_the_page_is_there(
         server: HttpServer, ssl_certs: tuple[str, str] | None
     ) -> bool:
         # The tray has a thread of its own.
-        await asyncio.to_thread(icon.click, "Open")
-        await asyncio.to_thread(icon.click, "Open")
+        await asyncio.to_thread(click_open)
+        await asyncio.to_thread(click_open)
         assert opened == []
         return await start(server, ssl_certs)
 
@@ -139,7 +144,7 @@ def test_open_in_the_tray_waits_until_the_page_is_there(
         try:
             await core.async_start()
             assert len(opened) == 1
-            await asyncio.to_thread(icon.click, "Open")
+            await asyncio.to_thread(click_open)
             assert opened == [opened[0]] * 2
         finally:
             await core.async_stop(4)

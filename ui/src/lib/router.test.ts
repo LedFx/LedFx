@@ -21,6 +21,7 @@ test.each<Route>([
 	{ name: 'log' },
 	{ name: 'devices' },
 	{ name: 'device', id: 'add' as DeviceId },
+	{ name: 'device-full-screen', id: 'dev_7h3k9m2qpx' as DeviceId },
 	{ name: 'hub', id: 'hub_1' as HubId },
 	{ name: 'own-effects' },
 	{ name: 'own-effects', id: 'vrt_1' as never },

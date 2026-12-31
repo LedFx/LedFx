@@ -38,7 +38,7 @@ from ledfx.devices.udp import (
     keepalive_interval,
 )
 from ledfx.devices.wled import WLEDDevice
-from ledfx.errors import RefusedConfig
+from ledfx.errors import AddressInUse, RefusedConfig
 from ledfx.events import Event
 from ledfx.messages import BadValue, message_in
 from tests.native_sender_helpers import (
@@ -52,6 +52,7 @@ from tests.test_utilities.device_output import (
     use_fast_retries,
 )
 from tests.test_utilities.fake_wled import fake_wled
+from tests.test_utilities.sentences import refused_with
 
 TDevice = TypeVar(
     "TDevice", bound=DDPDevice | OpenPixelControl | OSCServerDevice | UDPRealtimeDevice
@@ -209,10 +210,11 @@ async def test_a_sender_that_cannot_be_built_takes_the_device_offline(
 
 
 async def test_a_stored_config_that_cannot_build_a_sender_waits_for_a_change(
-    caplog: pytest.LogCaptureFixture,
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:
     # Stored before the check existed: more pixels than one OPC frame
     # holds. It can never open, so it is not retried until it changes.
+    use_fast_retries(monkeypatch)
     d = OpenPixelControl(
         device_context(),
         OpenPixelControl.Config.model_validate(
@@ -225,12 +227,13 @@ async def test_a_stored_config_that_cannot_build_a_sender_waits_for_a_change(
         ),
     )
     d._virtuals_objs = []
-    with caplog.at_level(logging.WARNING, logger="ledfx.devices"):
+    with caplog.at_level(logging.DEBUG, logger="ledfx.devices.output_supervisor"):
         d.activate()
         await settle(d)
+        await asyncio.sleep(0.2)  # past the first retries
     assert not d.online
     [warning] = caplog.records
-    assert "unsupported until its config changes" in warning.getMessage()
+    assert warning.levelno == logging.WARNING
     assert warning.exc_info is None
     d.deactivate()
     await settle(d)
@@ -699,7 +702,7 @@ async def test_actual_osc_coexistence_rules(change: dict[str, object]) -> None:
     existing = device(OSCServerDevice)
     vars(existing)["_type"] = "osc"  # RegistryLoader sets this creation metadata.
     config = existing.config.model_dump()
-    with pytest.raises(ValueError, match="Shares IP, Port, Path"):
+    with refused_with(AddressInUse, "osc_destination_taken"):
         registry.run_device_ip_tests("osc", config, existing)
     config.update(change)
     registry.run_device_ip_tests("osc", config, existing)

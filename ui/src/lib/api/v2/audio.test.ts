@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest';
 import { readAudio } from './audio';
+import { m } from '$lib/paraglide/messages.js';
 
 const input = (id: string, name: string, more = {}) => ({
 	id,
@@ -24,7 +25,12 @@ test('names what lists an input for people', () => {
 		reason: null,
 		message: null
 	});
-	expect(inputs.map(({ system }) => system)).toEqual(['ALSA', 'Sendspin', 'Snapcast', 'Browser']);
+	expect(inputs.map(({ system }) => system)).toEqual([
+		'ALSA',
+		'Sendspin',
+		'Snapcast',
+		m.audio_system_browser()
+	]);
 	expect(chosen?.name).toBe('kitchen');
 	expect(state).toBe('idle');
 });

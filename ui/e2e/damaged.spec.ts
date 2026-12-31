@@ -11,12 +11,12 @@ test('a LedFx that can’t read its config says so, and an import brings everyth
 	await page.goto('/#/');
 	const notice = page
 		.getByRole('status')
-		.filter({ hasText: m.app_shell_config_error({ reason: '' }) });
+		.filter({ has: page.getByRole('link', { name: m.app_shell_config_error_link() }) });
 	await expect(notice).toBeVisible();
 	await notice.getByRole('link').click();
-	await page.getByLabel('Config file').setInputFiles(FIXTURE_CONFIG);
-	await page.getByRole('dialog').getByRole('button', { name: 'Import' }).click();
+	await page.getByLabel(m.config_backup_config_file()).setInputFiles(FIXTURE_CONFIG);
+	await page.getByRole('dialog').getByRole('button', { name: m.action_import() }).click();
 	await expect(notice).toBeHidden({ timeout: 20_000 });
-	await page.getByRole('link', { name: 'Lights', exact: true }).click();
+	await page.getByRole('link', { name: m.page_lights(), exact: true }).click();
 	await expect(page.getByRole('link', { name: 'Shelf strip', exact: true })).toBeVisible();
 });

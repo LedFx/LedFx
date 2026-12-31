@@ -1,5 +1,6 @@
 import asyncio
 import json
+import logging
 from pathlib import Path
 from unittest.mock import MagicMock
 
@@ -15,6 +16,7 @@ from ledfx.events import (
 )
 from ledfx.playlists import PlaylistManager
 from tests.test_utilities.fake_ledfx import fake_ledfx
+from tests.test_utilities.logged import logged
 
 
 class DummyCoreWithEvents:
@@ -83,8 +85,10 @@ async def test_an_event_that_fails_is_logged_and_the_playlist_goes_on(
     assert await manager.resume()
     await manager.stop()
 
+    failures = logged(caplog, "ledfx.playlists", logging.ERROR)
+    not_sent = {failure.args for failure in failures}
     for event_type in ("started", "advanced", "paused", "resumed", "stopped"):
-        assert f"Could not send the event playlist_{event_type}" in caplog.text
+        assert (f"playlist_{event_type}",) in not_sent
 
 
 @pytest.mark.asyncio

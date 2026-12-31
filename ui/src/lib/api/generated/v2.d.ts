@@ -5038,7 +5038,7 @@ export interface components {
             dmx_start_address?: number;
             /**
              * Even number of channels
-             * @description Some devices only accept an even number, so LedFx adds a channel when the number is odd. Switch it off only if that causes trouble.
+             * @description Some devices only accept an even number, so LedFx adds a channel when the number is odd. Switch it off only if that causes trouble. If devices share a universe, it's enough that one of them has it on.
              * @default true
              */
             even_packet_size?: boolean;
@@ -5282,7 +5282,7 @@ export interface components {
             name: string;
             /**
              * Priority
-             * @description If several programs send to the device, it follows the one with the highest number. 100 is the standard value.
+             * @description If several programs send to the device, it follows the one with the highest number. 100 is the standard value. If devices share a universe, LedFx uses the highest of their numbers for all of them.
              * @default 100
              */
             packet_priority?: number;
@@ -6335,7 +6335,7 @@ export interface components {
             dmx_start_address?: number;
             /**
              * Even number of channels
-             * @description Some devices only accept an even number, so LedFx adds a channel when the number is odd. Switch it off only if that causes trouble.
+             * @description Some devices only accept an even number, so LedFx adds a channel when the number is odd. Switch it off only if that causes trouble. If devices share a universe, it's enough that one of them has it on.
              */
             even_packet_size?: boolean;
             /**
@@ -6550,7 +6550,7 @@ export interface components {
             name?: string;
             /**
              * Priority
-             * @description If several programs send to the device, it follows the one with the highest number. 100 is the standard value.
+             * @description If several programs send to the device, it follows the one with the highest number. 100 is the standard value. If devices share a universe, LedFx uses the highest of their numbers for all of them.
              */
             packet_priority?: number;
             /**
@@ -11440,7 +11440,7 @@ export interface components {
             strobe_threshold?: number;
             /**
              * Length of a flash
-             * @description At 0 it is one LED, and at 100% nearly the whole light.
+             * @description At 0 it's one LED, and at 100% the whole light.
              */
             strobe_width?: number;
         };

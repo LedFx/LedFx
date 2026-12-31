@@ -180,7 +180,10 @@ async def test_an_entry_in_use(v2_client: Client) -> None:
     )
     resp = await v2_client.delete(f"{GRADIENTS}/{dawn}")
     problem = await expect_problem(resp, 409, "conflict")
-    assert problem["detail"] == 'The gradient "Dawn" is used by "dj bird"'
+    assert problem["message"] == {
+        "key": "gradient_in_use",
+        "params": {"name": "Dawn", "users": '"dj bird"'},
+    }
     assert problem["in_use_by"] == {"kind": "virtual", "id": "dj bird"}
     await v2_client.patch(f"{GRADIENTS}/{dawn}", json={"value": DUSK})
     assert bird.active_effect.config.gradient == DUSK
@@ -246,9 +249,10 @@ async def test_what_uses_an_entry(v2_client: Client) -> None:
     problem = await expect_problem(
         await v2_client.delete(f"{GRADIENTS}/{dawn}"), 409, "conflict"
     )
-    assert problem["detail"] == (
-        'The gradient "Dawn" is used by "Mirror", "The evening", "Soft", "Soft too"'
-    )
+    assert problem["message"]["params"] == {
+        "name": "Dawn",
+        "users": '"Mirror", "The evening", "Soft", "Soft too"',
+    }
 
 
 async def test_a_built_in_has_users_too(v2_client: Client) -> None:

@@ -1,6 +1,7 @@
 """How fast a virtual is drawn is measured while someone watches."""
 
 import asyncio
+import logging
 from collections.abc import Iterator
 from typing import cast
 from unittest.mock import MagicMock
@@ -14,6 +15,7 @@ from ledfx.drawing import ON_TIME, Standing
 from ledfx.frame_times import FrameTimer, FrameTimes
 from ledfx.virtuals import Virtual
 from tests.test_utilities.fake_loop import FakeLoop
+from tests.test_utilities.logged import logged
 from tests.test_utilities.virtuals_core import cfg, running_core
 
 # Times that a float holds exactly.
@@ -147,7 +149,8 @@ def test_one_who_fails_does_not_cost_the_others_theirs(
     drawing.timer.watch("strip", told.append)
     drawing.frames(9, every=0.125, taking=QUICK)
     assert len(told) == 1
-    assert "Could not say how fast strip is drawn" in caplog.text
+    (error,) = logged(caplog, "ledfx.frame_times", logging.ERROR)
+    assert "strip" in error.getMessage()
 
 
 def test_the_last_who_ends_ends_the_measuring(drawing: Drawing) -> None:

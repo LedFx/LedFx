@@ -287,7 +287,6 @@ def test_lenient_drops_only_the_malformed_segments() -> None:
         f"virtuals.0.segments.{index}": value
         for index, value in enumerate(malformed, start=1)
     }
-    assert "[device_id, start, end, invert]" in records[0][2][0]
 
 
 def test_lenient_quarantines_a_virtual_whole_with_its_malformed_segments() -> None:

@@ -1,6 +1,7 @@
 import type { BrowserContext, Page } from '@playwright/test';
 import { startProxy } from '../scripts/services.ts';
 import { expect, test } from './fixtures/ledfx';
+import { m } from '../src/lib/paraglide/messages.js';
 
 // LedFx 2 didn't say how long a browser may keep its page: this one is long enough unchanged to be
 // taken from the cache without asking.
@@ -30,7 +31,7 @@ test('a browser that kept only the page of LedFx 2, not its script, gets this on
 	isUpdated = true;
 	const after = await context.newPage();
 	await after.goto(`${server.url}#/Scenes`);
-	await expect(after.getByRole('heading', { name: 'Scenes', level: 1 })).toBeVisible();
+	await expect(after.getByRole('heading', { name: m.page_scenes(), level: 1 })).toBeVisible();
 	server.stop();
 });
 
@@ -86,13 +87,13 @@ test('the service worker of LedFx 2 makes way, and takes its page along', async 
 	const server = await updateWithWorker(context, ledfx.url);
 	const after = await context.newPage();
 	await after.goto(`${server.url}#/Scenes`);
-	await expect(after.getByRole('heading', { name: 'Scenes', level: 1 })).toBeVisible();
+	await expect(after.getByRole('heading', { name: m.page_scenes(), level: 1 })).toBeVisible();
 	await expect(after).toHaveURL(`${server.url}#/Scenes`);
 	await expect.poll(() => workersOf(after)).toBe(0);
 
 	const again = await context.newPage();
 	await again.goto(`${server.url}#/Scenes`);
-	await expect(again.getByRole('heading', { name: 'Scenes', level: 1 })).toBeVisible();
+	await expect(again.getByRole('heading', { name: m.page_scenes(), level: 1 })).toBeVisible();
 	server.stop();
 });
 
@@ -122,7 +123,7 @@ test('a kept page of LedFx 2 without a service worker makes way at the second vi
 	await expect.poll(() => visits).toBeGreaterThan(0);
 	await expect.poll(() => workersOf(first)).toBe(0);
 	const second = await visit();
-	await expect(second.getByRole('heading', { name: 'Scenes', level: 1 })).toBeVisible();
+	await expect(second.getByRole('heading', { name: m.page_scenes(), level: 1 })).toBeVisible();
 	server.stop();
 });
 
@@ -133,7 +134,7 @@ test('the service worker that the page had at /classic/ makes way too', async ({
 	const server = await updateWithWorker(context, ledfx.url, '/classic/');
 	const after = await context.newPage();
 	await after.goto(`${server.url}classic/#/Scenes`);
-	await expect(after.getByRole('heading', { name: 'Scenes', level: 1 })).toBeVisible();
+	await expect(after.getByRole('heading', { name: m.page_scenes(), level: 1 })).toBeVisible();
 	await expect(after).toHaveURL(`${server.url}#/Scenes`);
 	server.stop();
 });
@@ -145,14 +146,14 @@ for (const folder of ['', '/ingress/Ab-1']) {
 	}) => {
 		const server = await startProxy(ledfx.url, folder);
 		for (const [bookmark, heading] of [
-			['classic', 'Lights'],
-			['classic/', 'Lights'],
-			['classic/#/Scenes', 'Scenes'],
-			['classic/#/Settings?devices', 'Settings'],
-			['classic/#/device/wled-shelf', 'Lights'],
-			['classic/#/visualiser', 'Lights'],
-			['callback/?code=made-up', 'Lights'],
-			['#/YZflow', 'Lights']
+			['classic', m.page_lights()],
+			['classic/', m.page_lights()],
+			['classic/#/Scenes', m.page_scenes()],
+			['classic/#/Settings?devices', m.page_settings()],
+			['classic/#/device/wled-shelf', m.page_lights()],
+			['classic/#/visualiser', m.page_lights()],
+			['callback/?code=made-up', m.page_lights()],
+			['#/YZflow', m.page_lights()]
 		]) {
 			await page.goto(server.url + bookmark);
 			await expect(page.getByRole('heading', { name: heading, level: 1 })).toBeVisible();

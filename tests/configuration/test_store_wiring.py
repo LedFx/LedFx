@@ -1,4 +1,5 @@
 import asyncio
+import logging
 import tempfile
 from pathlib import Path
 from unittest.mock import AsyncMock, MagicMock
@@ -14,6 +15,7 @@ from ledfx.drawing import Drawing
 from ledfx.events import Event, Resource, ResourceChangedEvent
 from ledfx.log_queue import LogQueue
 from ledfx.loop_thread import assert_loop_thread
+from tests.test_utilities.logged import logged
 from tests.test_utilities.loop_in_thread import loop_running_in_another_thread
 
 
@@ -62,9 +64,9 @@ def test_mqtt_callback_after_loop_closed_is_dropped(
     loop = MagicMock()
     loop.call_soon_threadsafe.side_effect = RuntimeError("Event loop is closed")
     owner = MqttClient(loop, MagicMock(), MagicMock(), MagicMock(), MagicMock())
-    with caplog.at_level("DEBUG", logger="ledfx.loop_thread"):
+    with caplog.at_level(logging.DEBUG, logger="ledfx.loop_thread"):
         owner.on_message(MagicMock(), None, MagicMock())
-    assert any("Event loop closed" in r.getMessage() for r in caplog.records)
+    assert len(logged(caplog, "ledfx.loop_thread", logging.DEBUG)) == 1
 
 
 async def test_shutdown_flush_survives_stop_failure() -> None:
@@ -169,7 +171,7 @@ def test_a_call_off_the_loop_raises_only_while_dev_mode_is_on(
     monkeypatch.setattr("ledfx.core.HttpServer", MagicMock())
 
     ConfigStore(str(tmp_path), LedFxConfig(dev_mode=True)).save_now()
-    with pytest.raises(RuntimeError, match="event loop thread"):
+    with pytest.raises(RuntimeError):
         _call_off_the_loop_under_a_new_core(str(tmp_path))
 
     # The user turns it off and restarts.

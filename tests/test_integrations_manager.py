@@ -4,6 +4,7 @@ and owns the integrations' config."""
 import asyncio
 import copy
 import json
+import logging
 from collections.abc import AsyncIterator
 from unittest.mock import AsyncMock, MagicMock
 
@@ -23,6 +24,8 @@ from ledfx.integrations.qlc import QLC, WEBSOCKET_CLOSE_TIMEOUT
 from ledfx.integrations.spotify import Spotify
 from tests.test_utilities.fake_ledfx import fake_ledfx
 from tests.test_utilities.listed_ids import ListedIdSource
+from tests.test_utilities.logged import logged
+from tests.test_utilities.sentences import refused_with
 from tests.test_utilities.song_moments import stored_triggers, with_song_moments
 from tests.test_utilities.stored_listeners import without_ids
 from tests.test_utilities.virtuals_core import enter_safe_mode
@@ -108,7 +111,8 @@ async def test_a_connection_that_never_closes_is_given_up(
 
     await asyncio.wait_for(manager.close_all_connections(), 1)
 
-    assert "desk did not close its connection" in caplog.text
+    [warning] = logged(caplog, "ledfx.integrations")
+    assert "desk" in warning.getMessage()
 
 
 async def test_a_failing_close_stops_no_other(
@@ -123,7 +127,8 @@ async def test_a_failing_close_stops_no_other(
     await manager.close_all_connections()
 
     other.deactivate_and_wait.assert_awaited_once()
-    assert "desk failed to close its connection" in caplog.text
+    [error] = logged(caplog, "ledfx.integrations", logging.ERROR)
+    assert "desk" in error.getMessage()
 
 
 # The v1 writes go through the IntegrationManager's commands: each is
@@ -188,11 +193,9 @@ async def test_add_stores_a_new_integration_switched_off(core: MagicMock) -> Non
 
     assert is_id(IdKind.INTEGRATION, added.id)
     assert not added.active
-    assert stored(core, added.id).config == {
-        "name": "My Spotify",
-        "description": "Activate scenes with Spotify",
-        "port": 9090,
-    }
+    config = stored(core, added.id).config
+    assert set(config) == {"name", "description", "port"}
+    assert (config["name"], config["port"]) == ("My Spotify", 9090)
     core.config_store.request_save.assert_called_once()
 
 
@@ -300,10 +303,10 @@ async def test_store_data_keeps_a_copy_of_the_integrations_data(
 
 async def test_get_of_type_finds_only_that_type(core: MagicMock) -> None:
     assert core.integrations.get_of_type("spotify", Spotify).id == "spotify"
-    with pytest.raises(NotFound, match="QLC integration 'spotify' not found"):
-        core.integrations.get_of_type("spotify", QLC)
-    with pytest.raises(NotFound, match="'ghost'"):
-        core.integrations.get_of_type("ghost", QLC)
+    for id in ("spotify", "ghost"):
+        with pytest.raises(NotFound) as missing:
+            core.integrations.get_of_type(id, QLC)
+        assert missing.value.id == id
 
 
 async def test_each_trigger_command_is_stored(core: MagicMock) -> None:
@@ -318,7 +321,7 @@ async def test_each_trigger_command_is_stored(core: MagicMock) -> None:
         }
     }
     core.scenes.names_by_id.return_value = {"party": "Party night"}
-    with pytest.raises(Conflict, match="already belongs to scene party") as taken:
+    with pytest.raises(Conflict) as taken:
         spotify.create_trigger("chill", "song2", "Song Two", 5)
     assert taken.value.message is not None
     assert taken.value.message.key == "spotify_trigger_taken"
@@ -332,12 +335,12 @@ async def test_each_trigger_command_is_stored(core: MagicMock) -> None:
     save.assert_called()
     save.reset_mock()
 
-    with pytest.raises(NotFound, match="Trigger 'song1-0'"):
+    with refused_with(NotFound, "spotify_trigger_not_found"):
         spotify.remove_trigger("song1-0")
-    with pytest.raises(NotFound, match="Trigger 'song9-0'"):
+    with refused_with(NotFound, "spotify_trigger_not_found"):
         spotify.move_trigger("party", "song9", "Song Nine", 0)
     core.scenes.get.return_value = None
-    with pytest.raises(NotFound, match="Scene 'ghost'"):
+    with refused_with(NotFound, "scene_not_found"):
         spotify.create_trigger("ghost", "song9", "Song Nine", 0)
     save.assert_not_called()
 
@@ -482,17 +485,13 @@ async def test_v1_integration_writes_are_refused_in_safe_mode(
     }
     enter_safe_mode(core)
 
-    records = await replay(build_app(core, ENDPOINTS), [step])
+    [record] = await replay(build_app(core, ENDPOINTS), [step])
 
-    assert records == [
-        {
-            "request": list(step),
-            "status": 200,
-            "body": '{"status": "failed", "payload": {"type": "error", "reason": '
-            '"Config changes are disabled in safe mode: config.json is not '
-            'valid JSON"}}',
-        }
-    ]
+    assert isinstance(record, dict)
+    assert record["status"] == 200
+    refused = json.loads(record["body"])
+    assert (refused["status"], refused["payload"]["type"]) == ("failed", "error")
+    assert core.config_store.error in refused["payload"]["reason"]
     assert core.config.integrations == before
     assert {
         integration.id: integration.stored_data
@@ -525,8 +524,6 @@ async def test_v1_refuses_a_new_wildcard_in_the_topic_and_keeps_a_stored_one(
     for id, topic in ((None, "home/#"), (old.id, "home/+")):
         refused = await answer(id, topic)
         assert refused["status"] == "failed"
-        # The sentence is about what is wrong, and names the two wildcards.
-        assert "+" in str(refused["payload"]) and "#" in str(refused["payload"])
     assert len(core.config.integrations) == count
     assert old.config["name"] == "Old"
 

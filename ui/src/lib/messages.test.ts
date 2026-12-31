@@ -3,11 +3,14 @@ import messages from '../../messages/en.json';
 
 const keys = Object.keys(messages).filter((key) => key !== '$schema');
 const code = Object.values(
-	import.meta.glob<string>(['/src/**/*.{svelte,ts}', '!/src/lib/{paraglide,api/generated}/**'], {
-		query: '?raw',
-		import: 'default',
-		eager: true
-	})
+	import.meta.glob<string>(
+		['/src/**/*.{svelte,ts}', '!/src/**/*.test.ts', '!/src/lib/{paraglide,api/generated}/**'],
+		{
+			query: '?raw',
+			import: 'default',
+			eager: true
+		}
+	)
 ).join('\n');
 
 test('every text is used', () => {

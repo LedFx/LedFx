@@ -113,7 +113,7 @@ class TestStartupPlaylistSafeMode:
             await LedFxCore._handle_startup_playlist(core)
 
         core.playlists.start.assert_called_once_with("party")
-        assert [r.levelno for r in caplog.records if "startup" in r.getMessage()] == [
+        assert [r.levelno for r in caplog.records if r.name == "ledfx.core"] == [
             logging.DEBUG
         ]
 
@@ -131,6 +131,6 @@ class TestStartupScene:
             LedFxCore._activate_startup_scene(core)
 
         core.scenes.activate.assert_called_once_with("party")
-        assert [r.levelno for r in caplog.records if "startup" in r.getMessage()] == [
+        assert [r.levelno for r in caplog.records if r.name == "ledfx.core"] == [
             logging.DEBUG
         ]

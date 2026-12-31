@@ -19,6 +19,7 @@ from tests.test_openrgb_lifecycle import FakeOpenRGBServer, openrgb_server
 from tests.test_utilities.device_core import real_devices
 from tests.test_utilities.device_output import settle
 from tests.test_utilities.fake_ledfx import fake_ledfx
+from tests.test_utilities.logged import logged
 from tests.test_utilities.virtuals_core import install_virtuals, stop_virtuals
 
 HEADERS = [("Header 1", 32), ("Header 2", 16)]
@@ -142,7 +143,8 @@ async def test_without_a_server_a_device_is_added_as_it_was_given(
         device = await add(core, pixel_count=20, create_segments=True)
     assert device.pixel_count == 20
     assert segments_of(core) == {"Board": [["Board", 0, 19, False]]}
-    assert "remove it and add it again once OpenRGB answers" in caplog.text
+    [warning] = logged(caplog, "ledfx.devices.openrgb")
+    assert "Board" in warning.getMessage()
 
 
 async def test_a_start_asks_nothing_and_restores_the_virtuals(
@@ -190,5 +192,5 @@ async def test_another_led_count_later_is_told_and_not_taken(
     assert online
     assert device.pixel_count == 48
     assert segments_of(core) == BOARD_AND_ZONES
-    assert "48 pixels in LedFx, but OpenRGB's device 0" in caplog.text
-    assert "has 24 LEDs" in caplog.text
+    [warning] = logged(caplog, "ledfx.devices.openrgb")
+    assert "48" in warning.getMessage() and "24" in warning.getMessage()

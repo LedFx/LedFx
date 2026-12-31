@@ -7,9 +7,22 @@ import { online } from './fixtures/online';
 import { everyPage } from './fixtures/pages';
 import { addScene, removeScene } from './fixtures/scenes';
 import { answerFound, foundEntry, measureToo, noticesOf } from './fixtures/searches';
+import {
+	change,
+	eightStrips,
+	fill,
+	make,
+	RED,
+	removeMade,
+	segmentsOn,
+	share
+} from './fixtures/shared-device';
 import { m } from '../src/lib/paraglide/messages.js';
+import { ledfxTexts } from './fixtures/names';
 
 type Schemas = components['schemas'];
+
+test.afterEach(({ request }) => removeMade(request));
 
 const NO_SOUND = 'The sound card is gone.';
 const TROUBLE = {
@@ -42,7 +55,12 @@ async function everything(request: APIRequestContext) {
 		[
 			'audio/devices',
 			'audio_device',
-			(now: Schemas['AudioDevices']) => ({ ...now, state: 'failed', reason: NO_SOUND })
+			(now: Schemas['AudioDevices']) => ({
+				...now,
+				state: 'failed',
+				reason: NO_SOUND,
+				message: null
+			})
 		],
 		[
 			'devices',
@@ -121,6 +139,10 @@ const moved = (page: Page, higher = 0) =>
 		});
 	}, higher);
 
+/** The page's own mark, and not a line of LedFx's log that has the word in it. */
+const loading = (page: Page) =>
+	page.getByRole('main').getByText(m.shared_loading(), { exact: true });
+
 for (const width of [1280, 390, 320]) {
 	test(`nothing moves by itself on a page of ${width} pixels`, async ({ page, request }) => {
 		test.setTimeout(6 * test.info().timeout);
@@ -156,20 +178,19 @@ for (const width of [1280, 390, 320]) {
 			await Promise.all(reads);
 			const isSaid = page.getByText(NO_SOUND).first();
 			// The page with nothing but the pixels says nothing.
-			if (!page.url().includes('/full-screen/'))
-				await expect(isSaid).toBeVisible({ visible: busy });
+			if (!page.url().includes('full-screen/')) await expect(isSaid).toBeVisible({ visible: busy });
 		};
 
 		for (const address of pages.addresses) {
 			await page.goto('about:blank');
 			await page.goto(address);
 			await expect(page.getByRole('heading', { level: 1 }).first()).toBeAttached();
-			await expect(page.getByRole('main')).not.toContainText('Loading…');
+			await expect(loading(page)).toHaveCount(0);
 			await keepPlaces(page);
 			await turn(true);
 			if (address === `/#/lights/${PANEL}`) {
 				// The numbers have to say it for some seconds.
-				const slow = page.getByText('too slow for this effect');
+				const slow = page.getByText(m.frame_rate_advice_effect());
 				await expect(slow).toBeVisible({ timeout: 15_000 });
 			}
 			expect.soft(await moved(page), `${address}, once it comes`).toEqual([]);
@@ -177,7 +198,7 @@ for (const width of [1280, 390, 320]) {
 			// Now it is in its place, which it keeps when it goes.
 			await page.reload();
 			await expect(page.getByRole('heading', { level: 1 }).first()).toBeAttached();
-			await expect(page.getByRole('main')).not.toContainText('Loading…');
+			await expect(loading(page)).toHaveCount(0);
 			await keepPlaces(page);
 			await turn(false);
 			expect.soft(await moved(page), `${address}, once it goes`).toEqual([]);
@@ -203,8 +224,9 @@ for (const width of [1280, 390, 320]) {
 		const name = 'The long evening with everybody in the garden';
 		const { id } = await (await request.post(all, { data: { name, config: { speed: 6 } } })).json();
 		await page.goto(`/#/lights/${PANEL}`);
-		if (width < 1024) await page.getByRole('button', { name: 'Settings', exact: true }).click();
-		const presets = page.getByRole('region', { name: 'Presets' });
+		if (width < 1024)
+			await page.getByRole('button', { name: m.light_page_settings(), exact: true }).click();
+		const presets = page.getByRole('region', { name: m.shared_presets() });
 		await expect(presets.getByRole('button', { name, exact: true })).toHaveAttribute(
 			'aria-pressed',
 			'true'
@@ -216,14 +238,15 @@ for (const width of [1280, 390, 320]) {
 		};
 		await expect.poll(isMoving).toEqual([]);
 		await request.patch(effect, { data: { config: { speed: 8 } } });
-		const update = presets.getByRole('button', { name: `Update “${name}”` });
+		const update = presets.getByRole('button', { name: m.action_update_name({ name }) });
 		await expect(update).toBeVisible();
 		// The handle of the slider shows the new speed.
-		const others = async () => (await moved(page)).filter((each) => !each.startsWith('Speed'));
+		const others = async () =>
+			(await moved(page)).filter((each) => !each.startsWith(ledfxTexts.schemas_speed_title));
 		expect(await others()).toEqual([]);
 		const [own, save, row] = await Promise.all(
-			[update, presets.getByRole('button', { name: 'Save as preset' }), presets].map((each) =>
-				each.boundingBox()
+			[update, presets.getByRole('button', { name: m.preset_picker_save_as() }), presets].map(
+				(each) => each.boundingBox()
 			)
 		);
 		expect(own!.x).toBeGreaterThanOrEqual(row!.x);
@@ -238,6 +261,72 @@ for (const width of [1280, 390, 320]) {
 		expect(await others()).toEqual([]);
 		await request.delete(`${all}/${id}`);
 		await request.put(effect, { data: { type, config } });
+	});
+}
+
+for (const width of [1280, 390, 320]) {
+	test(`nothing moves on a device’s page of ${width} pixels when a light goes on or off`, async ({
+		page,
+		request
+	}) => {
+		test.setTimeout(3 * test.info().timeout);
+		await page.setViewportSize({ width, height: 800 });
+		const long = 'The strip behind the curtain at the back';
+		const { strips, stage } = await eightStrips(request, { strip: long, big: `${long}, all` });
+		const strip = strips[0]!;
+
+		// Three lights on a part each, two of them on the same LEDs, and one that has all of it.
+		const parts = await share(request, {
+			config: { name: 'Shelf', pixel_count: 60 },
+			parts: [
+				{ name: 'Left', leds: [[0, 29]] },
+				{ name: 'Middle', leds: [[20, 39]] },
+				{ name: 'All of the shelf', leds: [[0, 59]] }
+			]
+		});
+		// A light beside the rows of a matrix, and one that has to be below it.
+		const matrix = await share(request, {
+			config: { name: 'Window', pixel_count: 64 },
+			own: { rows: 8 },
+			parts: [
+				{ name: 'Upper half', leds: [[0, 31]] },
+				{ name: 'Corner', leds: [[32, 33]] }
+			]
+		});
+		const [other] = await read(request, '/api/v2/devices');
+		const room = await make(request, '/api/v2/virtuals', {
+			config: { name: 'Room' },
+			segments: [...segmentsOn(other.id, [[0, 9]]), ...segmentsOn(matrix.device, [[0, 63]])]
+		});
+
+		for (const { address, lights } of [
+			{ address: strip.address, lights: [stage, strip.own] },
+			{ address: parts.address, lights: Object.values(parts.ids) },
+			{ address: matrix.address, lights: [...Object.values(matrix.ids), room.id] }
+		]) {
+			// The page opens with all of them off, with the first and with the second, and goes on to each.
+			for (const atFirst of [undefined, ...lights.slice(0, 2)]) {
+				const turnOff = async () => {
+					for (const light of lights) await change(request, light, { active: false });
+				};
+				await turnOff();
+				if (atFirst) await fill(request, atFirst, RED);
+				await page.goto('about:blank');
+				await page.goto(address);
+				const panel = page.getByRole('region', { name: m.device_lights_which() });
+				const on = panel.getByRole('button', { name: m.light_page_full_screen() });
+				await expect(on).toBeVisible({ visible: !!atFirst });
+				await expect(loading(page)).toHaveCount(0);
+				await keepPlaces(page);
+				for (const next of [...lights, undefined]) {
+					await turnOff();
+					await expect(on).toBeHidden();
+					if (next) await fill(request, next, RED);
+					if (next) await expect(on).toBeVisible();
+					expect.soft(await moved(page), `${address}, ${atFirst} → ${next}`).toEqual([]);
+				}
+			}
+		}
 	});
 }
 
@@ -261,12 +350,12 @@ test('nothing moves on a phone when an integration connects, or loses its connec
 		const address = `/integrations/${(await made.json()).id}`;
 		status = 'connecting';
 		await page.goto(`/#${address}`);
-		await expect(page.getByText('Connecting…', { exact: true })).toBeVisible();
-		await expect(page.getByRole('main')).not.toContainText('Loading…');
+		await expect(page.getByText(m.integration_status_connecting(), { exact: true })).toBeVisible();
+		await expect(loading(page)).toHaveCount(0);
 		await keepPlaces(page);
 		for (const [next, word] of [
-			['connected', 'Connected'],
-			['connecting', 'Connecting…']
+			['connected', m.integration_status_connected()],
+			['connecting', m.integration_status_connecting()]
 		] as const) {
 			status = next;
 			tell('integration', null);
@@ -286,7 +375,7 @@ test('no setting moves when LedFx is back, and none still says that it doesn’t
 	await request.put(effect, { data: { type: 'rainbow' } });
 	const breakOff = await breaksOff(page);
 	await page.goto(`/#/lights/${SHELF}`);
-	const sliders = page.getByRole('region', { name: 'Settings' }).getByRole('slider');
+	const sliders = page.getByRole('region', { name: m.light_page_settings() }).getByRole('slider');
 	await expect(sliders.first()).toBeVisible();
 
 	await page.route('**/api/v2/**', (route) => route.abort());
@@ -341,13 +430,13 @@ test('the example of a crash report is as high before LedFx is back', async ({ p
 	const breakOff = await breaksOff(page);
 	await page.goto('/#/');
 	await page.route('**/crash-report-example', (route) => route.abort());
-	await page.getByRole('button', { name: 'an example' }).click();
+	await page.getByRole('region').getByRole('button', { expanded: false }).first().click();
 	const dialog = page.getByRole('dialog');
 	await expect(dialog.getByText(m.errors_no_answer())).toBeVisible();
 	const place = await dialog.boundingBox();
 	await page.unroute('**/crash-report-example');
 	await breakOff();
-	await expect(dialog.getByRole('region', { name: 'The example report' })).toBeVisible();
+	await expect(dialog.getByRole('region', { name: m.crash_report_example_report() })).toBeVisible();
 	expect(await dialog.boundingBox()).toEqual(place);
 });
 
@@ -376,11 +465,11 @@ test('no dialog moves when LedFx is back, and none still says that it doesn’t 
 	};
 
 	await page.goto('/#/scenes');
-	await page.getByRole('button', { name: 'Save as scene' }).click();
-	await page.getByRole('dialog').getByRole('textbox', { name: 'Name' }).fill('Evening');
-	await isStill('Save');
+	await page.getByRole('button', { name: m.shared_save_scene() }).click();
+	await page.getByRole('dialog').getByRole('textbox', { name: m.shared_name() }).fill('Evening');
+	await isStill(m.action_save());
 
-	await choose(page, 'Morning', 'Remove…');
-	await isStill('Remove');
+	await choose(page, 'Morning', m.action_remove_more());
+	await isStill(m.action_remove());
 	await removeScene(request, scene);
 });

@@ -59,7 +59,7 @@ async def test_a_device_nobody_has_tried_has_no_trouble() -> None:
 
 async def test_an_address_that_is_not_found_says_so() -> None:
     device = openrgb("pc.test")
-    told = Message("address_not_found", "Its address could not be found")
+    told = Message("some_key", "Some reason")
     failed = OutputNotReady(SECRET_ERROR, told=told)
     with patch("ledfx.devices.context.look_up", side_effect=failed):
         # Looked up by a refresh, then by an open.

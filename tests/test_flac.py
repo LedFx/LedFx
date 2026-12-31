@@ -156,7 +156,7 @@ def test_a_chunk_with_minutes_of_silence_is_an_error() -> None:
     header, frames = flac_stream(np.zeros(120 * RATE, np.int16))
     chunk = b"".join(frames)
     assert len(chunk) < 100_000
-    with pytest.raises(flac.FlacError, match="5760000 samples"):
+    with pytest.raises(flac.FlacError, match="5760000"):
         flac.decode(header, chunk)
 
 

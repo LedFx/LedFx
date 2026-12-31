@@ -27,7 +27,9 @@ from ledfx.configuration.store import (
     backup_config_file,
 )
 from ledfx.ids import IdKind
+from tests.test_utilities.logged import logged
 from tests.test_utilities.loop_in_thread import loop_running_in_another_thread
+from tests.test_utilities.sentences import key_of
 
 
 def _write(tmp_path: Path, data: object) -> Path:
@@ -91,12 +93,12 @@ def test_corrupt_json_enters_safe_mode_and_never_overwrites(
     assert store.error is not None
     assert store.data.port == 8888
     assert _backups(tmp_path, "DECODE")
+    caplog.clear()
     store.data.port = 9999
     assert store.save_now() is False
     assert store.save_now() is False
     assert path.read_text() == "{not json"
-    blocked = [r for r in caplog.records if "not saved" in r.getMessage()]
-    assert len(blocked) == 1 and blocked[0].levelname == "ERROR"
+    assert len(logged(caplog, "ledfx.configuration.store", logging.ERROR)) == 1
 
 
 @pytest.mark.parametrize(
@@ -116,14 +118,13 @@ def test_corrupt_json_enters_safe_mode_and_never_overwrites(
         ),
     ],
 )
-def test_people_read_what_is_wrong_and_not_the_error_itself(
+def test_people_read_what_is_wrong(
     tmp_path: Path, contents: bytes, key: str, values: dict[str, int]
 ) -> None:
     (tmp_path / "config.json").write_bytes(contents)
     store = ConfigStore.load(str(tmp_path))
     assert store.told is not None
     assert (store.told.key, store.told.values) == (key, values)
-    assert str(store.error).startswith("config.json is not valid JSON: ")
 
 
 @pytest.mark.parametrize("is_written", [True, False])
@@ -141,9 +142,7 @@ async def test_safe_mode_ends_only_with_a_config_on_the_disk(
 def test_top_level_non_object_is_corrupt(tmp_path: Path) -> None:
     _write(tmp_path, "[1, 2]")
     store = ConfigStore.load(str(tmp_path))
-    assert store.error == (
-        "config.json is not valid JSON: top level is not a JSON object"
-    )
+    assert key_of(store.told) == "settings_file_not_of_ledfx"
     assert _backups(tmp_path, "DECODE")
 
 
@@ -169,7 +168,8 @@ def test_failed_migration_enters_safe_mode(
 
     monkeypatch.setattr("ledfx.configuration.store.run_migrations", boom)
     store = ConfigStore.load(str(tmp_path))
-    assert "RuntimeError in" in str(store.error)
+    assert "RuntimeError" in str(store.error)
+    assert "step failed" not in str(store.error)
     assert _backups(tmp_path, "VERSION")
     assert json.loads((tmp_path / "config.json").read_text())["devices"] == "broken"
 
@@ -553,19 +553,28 @@ def test_save_keeps_existing_file_mode(tmp_path: Path) -> None:
 
 
 @pytest.mark.parametrize(
-    "raw",
+    ("raw", "key"),
     [
-        {"configuration_version": "2.3.6", "port": 1234},
-        {"schema_version": CURRENT_SCHEMA_VERSION + 5, "port": 1234},
-        {
-            "schema_version": CURRENT_SCHEMA_VERSION,
-            "port": 1234,
-            "devices": [{"id": "no-type", "config": {}}],
-        },
+        (
+            {"configuration_version": "2.3.6", "port": 1234},
+            "settings_file_not_backed_up",
+        ),
+        (
+            {"schema_version": CURRENT_SCHEMA_VERSION + 5, "port": 1234},
+            "settings_file_not_backed_up",
+        ),
+        (
+            {
+                "schema_version": CURRENT_SCHEMA_VERSION,
+                "port": 1234,
+                "devices": [{"id": "no-type", "config": {}}],
+            },
+            "settings_file_not_backed_up_for_repair",
+        ),
     ],
 )
 def test_failed_safety_backup_blocks_saves(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, raw: dict[str, object]
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, raw: dict[str, object], key: str
 ) -> None:
     path = _write(tmp_path, raw)
     before = path.read_bytes()
@@ -575,7 +584,7 @@ def test_failed_safety_backup_blocks_saves(
 
     monkeypatch.setattr("ledfx.configuration.store.backup_config_file", no_backup)
     store = ConfigStore.load(str(tmp_path))
-    assert "backed up" in str(store.error)
+    assert key_of(store.told) == key
     assert store.data.port == 1234
     assert path.read_bytes() == before
     assert store.save_now() is False
@@ -717,8 +726,8 @@ def test_a_key_of_the_config_forges_no_line_of_the_log(
 
     ConfigStore.load(str(tmp_path))
 
-    assert "Quarantined invalid config at playlists.a\\n[ERROR] forged" in caplog.text
-    assert "Quarantined invalid config at playlists.né" in caplog.text
+    assert "playlists.a\\n[ERROR] forged" in caplog.text
+    assert "playlists.né" in caplog.text
     assert "\n[ERROR]" not in caplog.text
 
 
@@ -821,7 +830,7 @@ def test_repeated_save_failures_log_one_error_until_a_save_succeeds(
         raise PermissionError("read-only config dir")
 
     def levels() -> list[int]:
-        return [r.levelno for r in caplog.records if "Failed to save" in r.getMessage()]
+        return [r.levelno for r in caplog.records]
 
     monkeypatch.setattr(tempfile, "mkstemp", read_only_dir)
     for _ in range(3):
@@ -1108,7 +1117,7 @@ def test_a_transaction_off_the_running_loop_raises(tmp_path: Path) -> None:
     with loop_running_in_another_thread() as running:
         store.attach_loop(running.loop)
         with (
-            pytest.raises(RuntimeError, match="event loop thread"),
+            pytest.raises(RuntimeError),
             store.transaction(virtuals=["a"]),
         ):
             block_ran = True
@@ -1168,11 +1177,11 @@ def test_entries_are_added_on_the_loop_only(tmp_path: Path) -> None:
     store = _store_with_virtuals(tmp_path)
     with loop_running_in_another_thread() as running:
         store.attach_loop(running.loop)
-        with pytest.raises(RuntimeError, match="event loop thread"):
+        with pytest.raises(RuntimeError):
             store.add_device(
                 DeviceEntry(id="strip", type="dummy", config={"name": "Strip"})
             )
-        with pytest.raises(RuntimeError, match="event loop thread"):
+        with pytest.raises(RuntimeError):
             store.add_virtual(VirtualEntry(id="c", config=VirtualConfig(name="C")))
     assert store.device_entry("strip") is None
     assert store.virtual_entry("c") is None

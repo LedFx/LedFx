@@ -66,6 +66,11 @@ before each commit.
 The tests stay on your machine and off its audio devices: LedFx hears fake inputs, and a test that
 tries to reach another machine or a real audio device fails.
 
+Test what LedFx does, not the words it uses. Nobody should have to change a test because they changed a
+sentence, a title, a help text or a line of the log. So check the key of a sentence
+([Sentences for people](messages.md)), or the type of an error and the field it is about. In the log, check
+that there is a warning, not what it says.
+
 Some files are made from the code: the API's documents, the catalogue of texts, the web page's types and
 schemas, and pyrefly's list of old errors. After you change a setting, a text or a route, write them all, on
 Linux (WSL works) and with Node.js:

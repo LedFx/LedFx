@@ -35,6 +35,7 @@ from ledfx.assets import (
 )
 from ledfx.errors import Invalid, NotFound
 from ledfx.utils import open_image
+from tests.test_utilities.sentences import refused_with
 
 
 @pytest.fixture
@@ -195,10 +196,10 @@ class TestPhotosAreStoredUpright:
     def test_a_file_that_is_no_picture_is_refused_and_logged_once(
         self, temp_config_dir: str, caplog: pytest.LogCaptureFixture
     ) -> None:
-        with pytest.raises(Invalid, match="Not a valid image file"):
+        with refused_with(Invalid, "picture_not_readable"):
             store_asset(temp_config_dir, "photo.jpg", b"no picture")
         [message] = caplog.messages
-        assert message.endswith("no known format")
+        assert "BytesIO" not in message
 
     def test_a_picture_that_is_upright_is_stored_as_it_came(
         self, temp_config_dir: str, sample_jpeg_data: bytes
@@ -225,7 +226,7 @@ class TestPhotosAreStoredUpright:
         packed = io.BytesIO()
         noise.save(packed, "MPO", save_all=True, append_images=[second], optimize=True)
         data = packed.getvalue()
-        with pytest.raises(Invalid, match="File too large"):
+        with refused_with(Invalid, "picture_file_too_large"):
             store_asset(temp_config_dir, "a.jpg", data, max_size=len(data))
 
     def test_a_photo_never_gets_too_large_by_turning_it(
@@ -243,9 +244,10 @@ class TestPhotosAreStoredUpright:
         data: bytes,
     ) -> None:
         monkeypatch.setattr("ledfx.utilities.security_utils.MAX_IMAGE_PIXELS", 100)
+        monkeypatch.setattr("ledfx.assets.MAX_IMAGE_PIXELS", 100)
         turn = MagicMock()
         monkeypatch.setattr(ImageOps, "exif_transpose", turn)
-        with pytest.raises(Invalid, match="dimensions"):
+        with refused_with(Invalid, "picture_too_many_pixels"):
             store_asset(temp_config_dir, "photo.jpg", data)
         turn.assert_not_called()
 
@@ -328,7 +330,7 @@ class TestPathResolution:
         is_valid, abs_path, error = resolve_safe_asset_path(temp_config_dir, "")
         assert is_valid is False
         assert abs_path is None
-        assert "Empty path" in error
+        assert error is not None
 
     def test_absolute_path_rejected(self, temp_config_dir):
         """Test that absolute paths are rejected."""
@@ -337,7 +339,7 @@ class TestPathResolution:
         )
         assert is_valid is False
         assert abs_path is None
-        assert "Absolute paths are not allowed" in error
+        assert error is not None
 
     def test_windows_absolute_path_rejected(self, temp_config_dir):
         """Test that Windows absolute paths are rejected on Windows."""
@@ -369,7 +371,7 @@ class TestPathResolution:
         )
         assert is_valid is False
         assert abs_path is None
-        assert "path traversal" in error.lower() or "outside" in error.lower()
+        assert error is not None
 
     def test_path_traversal_with_valid_prefix_rejected(self, temp_config_dir):
         """Test that path traversal is rejected even with valid-looking prefix."""
@@ -386,7 +388,7 @@ class TestPathResolution:
         )
         assert is_valid is False
         assert abs_path is None
-        assert "Absolute paths are not allowed" in error
+        assert error is not None
 
     def test_create_dirs_option(self, temp_config_dir):
         """Test that create_dirs option creates parent directories."""
@@ -455,13 +457,12 @@ class TestExtensionValidation:
             is_valid, error = validate_asset_extension(filename)
             assert is_valid is False, f"{filename} should be rejected"
             assert error is not None
-            assert "not allowed" in error
 
     def test_no_extension(self):
         """Test that files without extension are rejected."""
         is_valid, error = validate_asset_extension("filename")
         assert is_valid is False
-        assert "not allowed" in error
+        assert error is not None
 
 
 class TestContentValidation:
@@ -550,7 +551,6 @@ class TestContentValidation:
         is_valid, error, image = validate_asset_content(fake_data, "fake.png")
         assert is_valid is False
         assert error is not None
-        assert "not a valid image" in error.lower()
         assert image is None
 
     def test_extension_mismatch_rejected(self, sample_png_data):
@@ -596,7 +596,6 @@ class TestSizeValidation:
         is_valid, error = validate_asset_size(data, max_size)
         assert is_valid is False
         assert error is not None
-        assert "too large" in error.lower()
 
     def test_large_file_rejected(self):
         """Test that file larger than default 2MB is rejected."""
@@ -605,7 +604,6 @@ class TestSizeValidation:
         is_valid, error = validate_asset_size(large_data)
         assert is_valid is False
         assert error is not None
-        assert "too large" in error.lower()
 
     def test_custom_size_limit(self):
         """Test that custom size limit is enforced."""
@@ -613,7 +611,7 @@ class TestSizeValidation:
         data = b"x" * 600  # 600 bytes
         is_valid, error = validate_asset_size(data, custom_limit)
         assert is_valid is False
-        assert "too large" in error.lower()
+        assert error is not None
 
 
 class TestSaveAsset:
@@ -644,11 +642,10 @@ class TestSaveAsset:
             raise PermissionError(errno.EACCES, "Access is denied")
 
         monkeypatch.setattr(os, "replace", access_denied)
-        with pytest.raises(Invalid) as refused:
+        with refused_with(Invalid, "picture_name_not_storable"):
             store_asset(
                 temp_config_dir, "led.png", sample_png_data, allow_overwrite=True
             )
-        assert str(refused.value) == "Write failed: Is a directory"
 
     @pytest.mark.parametrize(
         "path",
@@ -906,7 +903,7 @@ class TestSaveAsset:
         )
         assert success is False
         assert abs_path is None
-        assert "not allowed" in error.lower()
+        assert error is not None
 
     def test_save_path_traversal_rejected(self, temp_config_dir, sample_png_data):
         """Test that path traversal is rejected during save."""
@@ -923,7 +920,7 @@ class TestSaveAsset:
         success, abs_path, error = save_asset(temp_config_dir, "fake.png", fake_data)
         assert success is False
         assert abs_path is None
-        assert "not a valid image" in error.lower()
+        assert error is not None
 
     def test_save_oversized_file_rejected(self, temp_config_dir):
         """Test that oversized file is rejected."""
@@ -940,7 +937,7 @@ class TestSaveAsset:
         )
         assert success is False
         assert abs_path is None
-        assert "too large" in error.lower()
+        assert error is not None
 
     def test_atomic_write_uses_temp_file(self, temp_config_dir, sample_png_data):
         """Test that save uses atomic write (temp file pattern)."""
@@ -992,7 +989,6 @@ class TestDeleteAsset:
         success, error = delete_asset(temp_config_dir, "nonexistent.png")
         assert success is False
         assert error is not None
-        assert "not found" in error.lower()
 
     def test_delete_cleans_empty_directories(self, temp_config_dir, sample_png_data):
         """Test that deleting asset cleans up empty parent directories."""

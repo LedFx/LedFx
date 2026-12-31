@@ -56,6 +56,7 @@ from tests.test_utilities.fake_portaudio import (
     open_devices,
     portaudio,
 )
+from tests.test_utilities.logged import logged
 from tests.test_utilities.ports import port_of_its_own
 from tests.test_utilities.sentences import key_of, refused_with
 from tests.test_utilities.stand_in_wled import StandInWled, on_loopback
@@ -1183,4 +1184,5 @@ async def test_a_network_that_refuses_a_packet_is_logged_once(
     finally:
         sender.close()
         wled.close()
-    assert caplog.text.count("Could not send the sound to 239.0.0.1") == 1
+    [warning] = logged(caplog, "ledfx.integrations.wled_audio_sync")
+    assert "239.0.0.1" in warning.getMessage()

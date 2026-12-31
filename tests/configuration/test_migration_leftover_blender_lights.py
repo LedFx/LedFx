@@ -237,7 +237,7 @@ def test_a_scene_changes_what_only_a_preset_shows(setup: Setup) -> None:
         ("light_of_a_blender_stays", MASK),
         ("blender_took_in_its_lights", "pst_mix"),
     ]
-    assert 'the scene "Red mask" changes it' in setup.report.kept[0]["reason"]
+    assert "Red mask" in setup.report.kept[0]["reason"]
 
 
 def test_a_dimmed_effect_that_was_dimmed_itself(setup: Setup) -> None:
@@ -316,30 +316,30 @@ def its_device_elsewhere(setup: Setup) -> None:
 
 
 @pytest.mark.parametrize(
-    ("change", "why"),
+    "change",
     [
-        (with_pads, "a set of pads uses it"),
-        (with_dmx, "an integration uses it"),
-        (with_qlc, "an integration uses it"),
-        (with_qlc_for_its_effect, "QLC+ waits for its effect"),
-        (with_now_playing, "it follows the song that plays"),
-        (with_radial, "another light uses it"),
-        (in_another_light, "another light uses it"),
-        (something_new, "something else uses it"),
-        (its_device_elsewhere, "something else uses it"),
-        (shifted, "it shows its effect shifted"),
-        (own_frequencies, "it hears its own part of the sound"),
-        (repeated, "a Blender repeats its picture"),
-        (unknown_effect, "LedFx doesn't know its effect"),
-        (built_and_turned, "it is turned another way than its Blender"),
-        (built_with_own_frequencies, "it hears its own part of the sound"),
-        (a_blender_itself, "it has a Blender itself"),
-        (in_a_scene_without_the_blender, 'the scene "Red mask" changes that light'),
-        (in_a_scene_that_leaves_the_blender, 'but not "Wall", which has the Blender'),
+        with_pads,
+        with_dmx,
+        with_qlc,
+        with_qlc_for_its_effect,
+        with_now_playing,
+        with_radial,
+        in_another_light,
+        something_new,
+        its_device_elsewhere,
+        shifted,
+        own_frequencies,
+        repeated,
+        unknown_effect,
+        built_and_turned,
+        built_with_own_frequencies,
+        a_blender_itself,
+        in_a_scene_without_the_blender,
+        in_a_scene_that_leaves_the_blender,
     ],
 )
 def test_one_that_is_there_for_more_stays_as_it_is(
-    setup: Setup, change: Callable[[Setup], None], why: str
+    setup: Setup, change: Callable[[Setup], None]
 ) -> None:
     change(setup)
     before = copy.deepcopy(setup.lights[MASK])
@@ -349,8 +349,15 @@ def test_one_that_is_there_for_more_stays_as_it_is(
     if change is not a_blender_itself:
         assert out.lights[MASK] == before
     assert told(setup) == [("light_of_a_blender_stays", MASK)]
-    assert why in setup.report.kept[0]["reason"]
     assert out.parts()["background"] == RED  # the others went
+
+
+def test_the_report_names_the_scene_that_a_light_stays_for(setup: Setup) -> None:
+    in_a_scene_that_leaves_the_blender(setup)
+    updated(setup)
+    reason = setup.report.kept[0]["reason"]
+    assert "Red mask" in reason
+    assert "Wall" in reason
 
 
 @pytest.mark.parametrize("change", [with_pads, with_now_playing, something_new])

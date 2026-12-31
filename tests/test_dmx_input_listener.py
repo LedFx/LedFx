@@ -24,7 +24,7 @@ from ledfx.udp_reading import MAX_ERRORS_IN_A_ROW
 from ledfx.udp_search import Question
 from tests.test_utilities.fake_ledfx import fake_ledfx
 from tests.test_utilities.ports import port_of_its_own
-from tests.test_utilities.sentences import key_of
+from tests.test_utilities.sentences import key_of, refused_with
 
 ARTPOLL = b"Art-Net\x00\x00\x20\x00\x0e\x00\x00"
 
@@ -146,9 +146,9 @@ async def test_a_search_says_that_the_port_closed_meanwhile(core: MagicMock) -> 
     search = asyncio.create_task(integration.ask_nodes(here, 0.2, take))
     await asyncio.sleep(0.01)
     await integration.deactivate()
-    with pytest.raises(Unavailable, match="closed its port"):
+    with refused_with(Unavailable, "dmx_input_closed_its_port"):
         await search
-    with pytest.raises(Unavailable, match="closed its port"):
+    with refused_with(Unavailable, "dmx_input_closed_its_port"):
         await integration.ask_nodes(here, 0.01, take)
 
 

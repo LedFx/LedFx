@@ -511,7 +511,7 @@ async def test_a_search_fails_when_one_method_fails_and_the_other_never_ends(
     with (
         patch.object(LifxSearch, "_scan_udp", side_effect=never_ends),
         patch.object(lifx_discovery, "SCAN_GRACE", -0.95),  # of the 1 s it takes
-        pytest.raises(Unavailable, match="unreachable; udp took too long"),
+        pytest.raises(Unavailable, match="Network is unreachable"),
     ):
         await find_lifx_devices(core, [])
 
@@ -526,11 +526,7 @@ async def test_a_search_that_found_something_did_not_fail(
 
     async def breaks_off(*args: object) -> None:
         await search(*args)
-        raise Unavailable(
-            "Searching the network",
-            "Network is unreachable",
-            told=NETWORK_NOT_SEARCHED,
-        )
+        raise Unavailable("mDNS", told=NETWORK_NOT_SEARCHED)
 
     monkeypatch.setattr(core.mdns, "search", breaks_off)
     found: list[FoundLIFX] = []

@@ -232,6 +232,7 @@
 	"device_frame_rate": "This light can’t show that many, so LedFx sends {count} frames a second.",
 	"device_integrations_set_up": "Set this up",
 	"device_lights_all_leds": "“{#link}{name}{/link}” uses all {count} LEDs. It’s off.",
+	"device_lights_all_leds_on": "“{#link}{name}{/link}” uses all {count} LEDs. It’s on.",
 	"device_lights_block": [
 		{
 			"declarations": [
@@ -276,6 +277,8 @@
 		}
 	],
 	"device_lights_one": "“{name}” uses {used} of this device’s {count} LEDs.",
+	"device_lights_one_all": "“{name}” uses all {count} LEDs of this device.",
+	"device_lights_part": "{#link}This device’s part of “{name}”{/link}: {where}",
 	"device_lights_rows": [
 		{
 			"declarations": ["input count", "input ranges", "local many = count: plural"],
@@ -328,7 +331,16 @@
 		}
 	],
 	"device_lights_which": "Which light uses which LEDs",
-	"device_lights_whole": "“{name}” is on and uses all {count} LEDs, so the others are off.",
+	"device_lights_whole": [
+		{
+			"declarations": ["input name", "input count", "input others", "local many = others: plural"],
+			"selectors": ["many"],
+			"match": {
+				"many=one": "“{name}” is on and uses all {count} LEDs, so the other light is off.",
+				"many=other": "“{name}” is on and uses all {count} LEDs, so the others are off."
+			}
+		}
+	],
 	"device_no_lights": "None",
 	"device_silent_about": "Check that it’s powered on and that its address is right. LedFx tries again when one of its lights starts.",
 	"device_status_offline": "Offline",

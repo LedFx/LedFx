@@ -13,6 +13,7 @@ from tests.test_utilities.device_context import context_of_core
 from tests.test_utilities.device_core import core_with_devices
 from tests.test_utilities.fake_ledfx import fake_ledfx
 from tests.test_utilities.fake_midi import midi_ports
+from tests.test_utilities.sentences import refused_with
 
 
 async def test_a_found_launchpad_can_be_added_and_is_then_known(
@@ -79,7 +80,7 @@ async def test_a_midi_system_that_hangs_is_given_up(
     monkeypatch.setattr(launchpad_discovery, "attached_launchpad", hang)
     monkeypatch.setattr(launchpad_discovery, "MIDI_TIMEOUT_S", 0.05)
     try:
-        with pytest.raises(Unavailable, match="The MIDI system"):
+        with refused_with(Unavailable, "midi_not_answering"):
             await find_launchpad(fake_ledfx(), [])
     finally:
         test_over.set()

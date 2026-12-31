@@ -11,6 +11,7 @@ from ledfx.names import (
     name_and_id,
     stored_name_and_id,
 )
+from tests.test_utilities.sentences import key_of, refused_with
 
 
 @pytest.mark.parametrize(
@@ -34,9 +35,9 @@ def test_a_taken_name_is_a_conflict_naming_the_holder() -> None:
     existing = {"kitchen": "Kitchen", "desk": "Desk"}
     with pytest.raises(Conflict) as clash:
         ensure_unique_name("virtual", " kitchen", existing)
-    # v2 answers the detail, for people. v1 answers the text with the id.
-    assert clash.value.detail == 'A light called "Kitchen" already exists'
-    assert str(clash.value) == 'A virtual called "Kitchen" already exists (kitchen)'
+    assert clash.value.message is not None
+    assert clash.value.message.key == "light_name_taken"
+    assert clash.value.message.values == {"name": "Kitchen"}
     assert clash.value.loc == ("body", "config", "name")
 
 
@@ -61,10 +62,9 @@ def test_a_stored_duplicate_may_keep_its_name_or_change_its_case() -> None:
 @pytest.mark.parametrize("blank", ["", "  ", "\t\n"])
 def test_a_blank_name_is_invalid(blank: str) -> None:
     existing = {"kitchen": "Kitchen"}
-    # The text that v1 answers, and the detail, which v2 does.
-    with pytest.raises(Invalid, match="A virtual needs a name") as refusal:
+    with pytest.raises(Invalid) as refusal:
         ensure_unique_name("virtual", blank, existing)
-    assert refusal.value.detail == "A light needs a name"
+    assert key_of(refusal.value.told) == "light_name_missing"
     assert refusal.value.loc == ("body", "config", "name")
     with pytest.raises(Invalid):
         ensure_unique_name("virtual", blank, existing, exclude_id="kitchen")
@@ -80,7 +80,7 @@ def test_a_stored_blank_name_may_stay_or_be_replaced() -> None:
 
 def test_a_stored_blank_name_may_not_become_another_blank_name() -> None:
     existing = {"old": "", "kitchen": "Kitchen"}
-    with pytest.raises(Invalid, match="A virtual needs a name"):
+    with refused_with(Invalid, "light_name_missing"):
         ensure_unique_name("virtual", "   ", existing, exclude_id="old")
 
 

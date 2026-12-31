@@ -164,7 +164,7 @@ def test_messages_that_are_too_long_are_logged_once(
     for _ in range(3):
         send("audio_stream_data", [0.5] * 96001)
     assert len(caplog.messages) == 1
-    assert "Dropped web audio from browser-tab: 96001 samples" in caplog.text
+    assert "browser-tab" in caplog.text and "96001" in caplog.text
 
     send("audio_stream_data", [0.5] * 1024)
     send("audio_stream_data", [0.5] * 96001)
@@ -217,7 +217,7 @@ def test_text_messages_that_are_no_audio_are_logged_once(
         send("audio_stream_data", [0.5] * 96001)  # still the same run
     assert blocks.received == []
     [line] = caplog.records
-    assert "Dropped web audio from browser-tab" in line.getMessage()
+    assert "browser-tab" in line.getMessage()
     assert line.exc_info is None
 
     send("audio_stream_data", [0.5] * 1024)

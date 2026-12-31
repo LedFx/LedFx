@@ -42,10 +42,10 @@ async def test_v1_refuses_it_like_any_setting_it_does_not_know() -> None:
     ledfx = fake_ledfx()
     app = build_app(ledfx, [ConfigEndpoint])
     async with TestClient(TestServer(app)) as client:
-        answers = [
-            await (await client.put("/api/config", json={name: 30})).text()
-            for name in ("preview_max_fps", "no_such_setting")
-        ]
-    assert answers[0] == answers[1].replace("no_such_setting", "preview_max_fps")
-    assert "Unknown/forbidden core config key" in answers[0]
+        for name in ("preview_max_fps", "no_such_setting"):
+            answer = await client.put("/api/config", json={name: 30})
+            refused = await answer.json()
+            assert (answer.status, refused["status"]) == (200, "failed")
+            assert refused["payload"]["type"] == "error"
+            assert name in refused["payload"]["reason"]
     assert ledfx.config.preview_max_fps == 120

@@ -427,7 +427,10 @@ async def test_a_preset_that_the_part_no_longer_takes_is_a_conflict(
     resp = await v2_client.post(f"{V}/{MATRIX}/apply-preset", json=ref)
 
     problem = await expect_problem(resp, 409, "conflict")
-    assert "config.speed" in problem["detail"]
+    assert problem["message"] == {
+        "key": "stored_setting_not_valid",
+        "params": {"setting": "config.speed"},
+    }
     assert types(await blender(v2_client)) == ONLY_A_MASK
 
 

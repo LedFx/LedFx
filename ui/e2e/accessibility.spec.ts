@@ -3,6 +3,7 @@
 import { expect, PANEL, test } from './fixtures/ledfx';
 import { faults } from './fixtures/faults';
 import { everyPage } from './fixtures/pages';
+import { m } from '../src/lib/paraglide/messages.js';
 
 for (const colorScheme of ['dark', 'light'] as const) {
 	test(`every page can be read and used, ${colorScheme}`, async ({ page, request }) => {
@@ -21,8 +22,8 @@ for (const colorScheme of ['dark', 'light'] as const) {
 		}
 
 		await page.goto(`/#/lights/${PANEL}`);
-		await page.getByRole('button', { name: /^Picture/ }).click();
-		await expect(page.getByRole('button', { name: 'Beating heart' })).toBeVisible();
+		await page.locator('[data-field="image_source"] button[aria-labelledby]').click();
+		await expect(page.getByRole('dialog').locator('img[src*="heart.webp"]')).toBeVisible();
 		expect.soft(await faults(page), 'the pictures').toEqual([]);
 
 		await page.goto('/#/colors');
@@ -45,8 +46,8 @@ test('a screen reader hears that the page loads', async ({ page }) => {
 		await route.continue();
 	});
 	await page.goto('/#/');
-	await expect(page.getByRole('main')).toMatchAriaSnapshot('- text: Loading');
+	await expect(page.getByRole('main')).toMatchAriaSnapshot(`- text: ${m.shared_loading()}`);
 	answer.resolve();
-	await expect(page.getByRole('heading', { name: 'Lights', level: 1 })).toBeVisible();
-	await expect(page.getByText('Loading', { exact: true })).toHaveCount(0);
+	await expect(page.getByRole('heading', { name: m.page_lights(), level: 1 })).toBeVisible();
+	await expect(page.getByText(m.shared_loading(), { exact: true })).toHaveCount(0);
 });

@@ -22,7 +22,8 @@ from ledfx.devices.launchpad import (
 )
 from ledfx.devices.output_supervisor import OutputNotReady, OutputUnsupported
 from tests.test_utilities.device_context import device_context
-from tests.test_utilities.device_output import flush_and_wait, reason_offline, settle
+from tests.test_utilities.device_output import flush_and_wait, settle
+from tests.test_utilities.sentences import key_of
 
 
 class PadRecord:
@@ -169,7 +170,8 @@ async def test_no_launchpad_attached_leaves_the_device_offline() -> None:
         device = launchpad_device()
         device.activate()
         await settle(device)
-        assert reason_offline(device) == "No Launchpad is connected."
+        assert device.trouble is not None and not device.online
+        assert key_of(device.trouble.told) == "launchpad_not_connected"
         assert PAD.calls == []
         await device.async_shutdown()
 
@@ -185,20 +187,16 @@ async def test_a_failed_frame_closes_the_launchpad() -> None:
         flush_and_wait(device, np.ones((4, 3)))
         await settle(device)
         assert PAD.calls == ["open", "close"]
-        assert reason_offline(device) == "The connection to the Launchpad was lost."
+        assert device.trouble is not None and not device.online
+        assert key_of(device.trouble.told) == "launchpad_connection_lost"
         await device.async_shutdown()
 
 
 @pytest.mark.parametrize(
-    ("opens", "reason"),
-    [
-        (False, "The Launchpad could not be opened. Is another program using it?"),
-        (True, "LedFx does not support this Launchpad."),
-    ],
+    ("opens", "key"),
+    [(False, "launchpad_not_opened"), (True, "launchpad_not_supported")],
 )
-async def test_a_launchpad_that_cannot_be_used_says_why(
-    opens: bool, reason: str
-) -> None:
+async def test_a_launchpad_that_cannot_be_used_says_why(opens: bool, key: str) -> None:
     with (
         a_launchpad(),
         patch.object(FakePad, "Open", return_value=opens),
@@ -207,7 +205,8 @@ async def test_a_launchpad_that_cannot_be_used_says_why(
         device = launchpad_device()
         device.activate()
         await settle(device)
-        assert reason_offline(device) == reason
+        assert device.trouble is not None and not device.online
+        assert key_of(device.trouble.told) == key
         await device.async_shutdown()
 
 

@@ -195,7 +195,6 @@ def test_the_format_stays_the_same() -> None:
     assert write_list(*read_list(fixed)) == fixed
 
 
-NOT_SIGNED = "No key that LedFx knows has signed this"
 FEED = feed_of(asset())
 
 
@@ -232,15 +231,18 @@ def with_signatures(*signatures: Signature, feed: bytes = FEED) -> bytes:
             with_signatures(OURS.sign(b"LedFx update win-x64 v1\n" + FEED)),
             id="another format's list",
         ),
-        # What it holds would be refused too, but nothing reads it.
-        pytest.param(
-            with_signatures(GOOD_SIGNATURE, feed=b"no feed"), id="checked before read"
-        ),
+        pytest.param(with_signatures(GOOD_SIGNATURE, feed=b"no feed"), id="no feed"),
     ],
 )
-def test_a_list_without_a_valid_signature_is_refused(answer: bytes) -> None:
-    with pytest.raises(UpdateRefused, match=NOT_SIGNED):
+def test_a_list_without_a_valid_signature_is_refused(
+    monkeypatch: pytest.MonkeyPatch, answer: bytes
+) -> None:
+    """And nothing reads its feed."""
+    read = MagicMock()
+    monkeypatch.setattr(signed_update, "package_in", read)
+    with pytest.raises(UpdateRefused):
         check(answer)
+    read.assert_not_called()
 
 
 Kind = Literal["ecdsa_p384", "ml_dsa_87"]
@@ -258,14 +260,14 @@ def test_one_valid_signature_of_the_two_is_not_enough(kind: Kind) -> None:
     good, others = GOOD_SIGNATURE._asdict()[kind], OTHER_SIGNATURE._asdict()[kind]
     for other in (b"", good[:-1], good + b"\0", others):
         forged = good_but_for(kind, other)
-        with pytest.raises(UpdateRefused, match=NOT_SIGNED):
+        with pytest.raises(UpdateRefused):
             check(with_signatures(forged))
         # Nor does the missing one count from another entry, or from another key.
-        with pytest.raises(UpdateRefused, match=NOT_SIGNED):
+        with pytest.raises(UpdateRefused):
             check(with_signatures(forged, GOOD_SIGNATURE._replace(key="b")))
     left_out = json.loads(GOOD)
     del left_out["signatures"][0][kind]
-    with pytest.raises(UpdateRefused, match=NOT_A_LIST):
+    with pytest.raises(UpdateRefused):
         check(json.dumps(left_out).encode())
 
 
@@ -279,7 +281,7 @@ def test_a_changed_byte_of_a_signature_is_noticed(kind: Kind, step: int) -> None
     for place in (*range(0, len(signature), step), len(signature) - 1):
         changed = bytearray(signature)
         changed[place] ^= 1
-        with pytest.raises(UpdateRefused, match=NOT_SIGNED):
+        with pytest.raises(UpdateRefused):
             check(with_signatures(good_but_for(kind, bytes(changed))))
 
 
@@ -302,7 +304,7 @@ def test_the_other_way_to_write_a_signature_is_the_same_update() -> None:
 
 def test_an_ecdsa_signature_with_another_hash_is_refused() -> None:
     other = OURS.ecdsa_p384.sign(signed_bytes(FEED), ec.ECDSA(SHA3_384()))
-    with pytest.raises(UpdateRefused, match=NOT_SIGNED):
+    with pytest.raises(UpdateRefused):
         check(with_signatures(GOOD_SIGNATURE._replace(ecdsa_p384=other)))
 
 
@@ -345,7 +347,7 @@ def test_a_key_of_another_kind_is_refused(
     key: PublicKeys, signature: Signature
 ) -> None:
     """Also when what it signed is valid."""
-    with pytest.raises(UpdateRefused, match="The key 'a' is not one"):
+    with pytest.raises(UpdateRefused):
         check_update(
             with_signatures(signature), {"a": key}, wanted="3.1.0", running="3.0.0"
         )
@@ -386,31 +388,31 @@ def without(name: str) -> dict[str, object]:
 
 
 @pytest.mark.parametrize(
-    ("feed", "why"),
+    "feed",
     [
-        (b"no feed", "not a feed of Velopack"),
-        (b"[]", "not a feed of Velopack"),
-        (feed_of(), "0 full packages"),
-        (feed_of(asset(), asset()), "2 full packages"),
-        (feed_of(asset(), asset(PackageId="Other")), "2 full packages"),
-        (feed_of(asset(Type="Delta")), "0 full packages"),
-        (feed_of(asset(PackageId="Other")), "PackageId is 'Other'"),
-        (feed_of(asset("3.2.0")), "Version is '3.2.0'"),
-        (feed_of(asset("3.0.0")), "Version is '3.0.0'"),
-        (feed_of(asset("3.1.0rc1")), "Version is '3.1.0-rc.1'"),
-        (feed_of(asset(FileName="LedFx-3.0.0-full.nupkg")), "FileName is"),
-        (feed_of(without("SHA256")), "SHA256 is None"),
-        (feed_of(asset(SHA256="")), "SHA256 is ''"),
-        (feed_of(asset(SHA256=SHA256[:-1])), "SHA256 is"),
-        (feed_of(asset(SHA256=SHA256 + "\n")), "SHA256 is"),
-        (feed_of(without("Size")), "Size is None"),
-        (feed_of(asset(Size=0)), "Size is 0"),
-        (feed_of(asset(Size="13")), "Size is '13'"),
-        (feed_of(asset(Size=True)), "Size is True"),
+        b"no feed",
+        b"[]",
+        feed_of(),
+        feed_of(asset(), asset()),
+        feed_of(asset(), asset(PackageId="Other")),
+        feed_of(asset(Type="Delta")),
+        feed_of(asset(PackageId="Other")),
+        feed_of(asset("3.2.0")),
+        feed_of(asset("3.0.0")),
+        feed_of(asset("3.1.0rc1")),
+        feed_of(asset(FileName="LedFx-3.0.0-full.nupkg")),
+        feed_of(without("SHA256")),
+        feed_of(asset(SHA256="")),
+        feed_of(asset(SHA256=SHA256[:-1])),
+        feed_of(asset(SHA256=SHA256 + "\n")),
+        feed_of(without("Size")),
+        feed_of(asset(Size=0)),
+        feed_of(asset(Size="13")),
+        feed_of(asset(Size=True)),
     ],
 )
-def test_a_signed_feed_with_a_fault_is_refused(feed: bytes, why: str) -> None:
-    with pytest.raises(UpdateRefused, match=why):
+def test_a_signed_feed_with_a_fault_is_refused(feed: bytes) -> None:
+    with pytest.raises(UpdateRefused):
         check(signed(feed))
 
 
@@ -421,7 +423,7 @@ def test_a_newer_version_cannot_bring_an_older_package() -> None:
     ours = [feed_of(asset("3.0.0", SHA256=old_hash)), feed_of(asset("3.1.0"))]
     mixed = feed_of(asset("3.1.0", SHA256=old_hash))
     signatures = [OURS.sign(signed_bytes(feed)) for feed in ours]
-    with pytest.raises(UpdateRefused, match=NOT_SIGNED):
+    with pytest.raises(UpdateRefused):
         check(write_list(mixed, signatures))
 
 
@@ -431,7 +433,7 @@ def test_a_newer_version_cannot_bring_an_older_package() -> None:
 def test_the_file_name_cannot_lead_to_another_folder(folder: str) -> None:
     """LedFx takes no name but the one that it makes itself, not even signed."""
     feed = feed_of(asset(FileName=folder + package_name("3.1.0")))
-    with pytest.raises(UpdateRefused, match="FileName is"):
+    with pytest.raises(UpdateRefused):
         check(signed(feed))
 
 
@@ -448,12 +450,12 @@ def test_the_file_name_cannot_lead_to_another_folder(folder: str) -> None:
 )
 def test_ledfx_never_goes_back(wanted: str, running: str) -> None:
     """Also when somebody offers an old list again, whose signature is valid."""
-    with pytest.raises(UpdateRefused, match="is not newer than"):
+    with pytest.raises(UpdateRefused):
         check(signed(feed_of(asset(wanted))), wanted, running)
 
 
 def test_a_candidate_is_not_its_release() -> None:
-    with pytest.raises(UpdateRefused, match="Version is"):
+    with pytest.raises(UpdateRefused):
         check(signed(feed_of(asset("3.1.0"))), "3.1.0rc1")
 
 
@@ -473,7 +475,7 @@ def test_a_candidate_is_not_its_release() -> None:
 )
 def test_only_versions_of_releases_get_into_names(version: str) -> None:
     for use in (velopack_version, list_name, package_name):
-        with pytest.raises(UpdateRefused, match="not the version of a release"):
+        with pytest.raises(UpdateRefused):
             use(version)
 
 
@@ -490,52 +492,45 @@ def signature_without(field: str) -> dict[str, object]:
     return signature
 
 
-NOT_A_LIST = "not a signed list"
-
-
 @pytest.mark.parametrize(
-    ("answer", "why"),
+    "answer",
     [
-        pytest.param(b"", NOT_A_LIST, id="empty"),
-        pytest.param(GOOD[: len(GOOD) // 2], NOT_A_LIST, id="cut off in the feed"),
-        pytest.param(GOOD[:-1], NOT_A_LIST, id="cut off at the end"),
-        pytest.param(b"<html>Sign in</html>", NOT_A_LIST, id="a web page"),
-        pytest.param(b"\xff\xfe", NOT_A_LIST, id="no text"),
-        pytest.param(b"[]", NOT_A_LIST, id="another JSON"),
-        pytest.param(b"{}", NOT_A_LIST, id="an empty JSON"),
-        pytest.param(b"[" * 500_000, NOT_A_LIST, id="very deep"),
-        pytest.param(changed_list(feed="!" * 8), NOT_A_LIST, id="feed not base64"),
-        pytest.param(changed_list(feed="abc"), NOT_A_LIST, id="base64 cut off"),
-        pytest.param(changed_list(feed=7), NOT_A_LIST, id="feed no text"),
+        pytest.param(b"", id="empty"),
+        pytest.param(GOOD[: len(GOOD) // 2], id="cut off in the feed"),
+        pytest.param(GOOD[:-1], id="cut off at the end"),
+        pytest.param(b"<html>Sign in</html>", id="a web page"),
+        pytest.param(b"\xff\xfe", id="no text"),
+        pytest.param(b"[]", id="another JSON"),
+        pytest.param(b"{}", id="an empty JSON"),
+        pytest.param(b"[" * 500_000, id="very deep"),
+        pytest.param(changed_list(feed="!" * 8), id="feed not base64"),
+        pytest.param(changed_list(feed="abc"), id="base64 cut off"),
+        pytest.param(changed_list(feed=7), id="feed no text"),
         pytest.param(
             changed_list(signatures=[{"key": "a", "ecdsa_p384": "é", "ml_dsa_87": ""}]),
-            NOT_A_LIST,
             id="signature not base64",
         ),
         *(
             pytest.param(
                 changed_list(signatures=[signature_without(field)]),
-                NOT_A_LIST,
                 id=f"a signature without {field}",
             )
             for field in ("key", "ecdsa_p384", "ml_dsa_87")
         ),
-        pytest.param(changed_list(signatures="a"), NOT_A_LIST, id="signatures a text"),
+        pytest.param(changed_list(signatures="a"), id="signatures a text"),
         pytest.param(
             changed_list(signatures=[{"key": [], "ecdsa_p384": "", "ml_dsa_87": ""}]),
-            NOT_SIGNED,
             id="the key's name no text",
         ),
-        pytest.param(GOOD + b" " * MAX_LIST_BYTES, "too long", id="huge"),
+        pytest.param(GOOD + b" " * MAX_LIST_BYTES, id="huge"),
         pytest.param(
             with_signatures(*[OTHER_SIGNATURE] * 8, GOOD_SIGNATURE),
-            "too many signatures",
             id="nine signatures",
         ),
     ],
 )
-def test_an_answer_that_is_no_list_is_refused(answer: bytes, why: str) -> None:
-    with pytest.raises(UpdateRefused, match=why):
+def test_an_answer_that_is_no_list_is_refused(answer: bytes) -> None:
+    with pytest.raises(UpdateRefused):
         check(answer)
 
 
@@ -605,8 +600,9 @@ def test_a_key_of_ledfx_without_one_half_is_refused(site: Path, kind: str) -> No
     del content["keys"]["b"][kind]
     path.write_text(json.dumps(content))
     assert refusal(NotReady) == "update_not_accepted"
-    with pytest.raises(UpdateRefused, match=f"is not whole: KeyError\\('{kind}'\\)"):
+    with pytest.raises(UpdateRefused) as refused:
         update_source()
+    assert repr(refused.value.__cause__) == f"KeyError('{kind}')"
 
 
 # The download
@@ -858,7 +854,6 @@ def test_openssl_takes_what_cryptography_signs(tmp_path: Path, kind: Kind) -> No
         assert done.returncode == code
 
 
-NOT_IN_THE_FEED = "is not the package in the feed"
 OLD = package_of("3.0.0")
 OTHER = package_of("3.1.0", "Other")
 
@@ -890,61 +885,49 @@ def test_a_wrong_signature_is_never_published(
 
 
 @needs_openssl_3_5
-def test_an_openssl_without_ml_dsa_is_told(job: ReleaseJob, tmp_path: Path) -> None:
+def test_an_openssl_without_ml_dsa_ends_without_a_traceback(
+    job: ReleaseJob, tmp_path: Path
+) -> None:
     fake = tmp_path / "bin" / "openssl"
     fake.parent.mkdir()
     fake.write_text("#!/bin/sh\nexit 1\n")
     fake.chmod(0o755)
     done = job.sign(path=f"{fake.parent}:{os.environ['PATH']}")
-    assert "ML-DSA needs OpenSSL 3.5 or newer" in done.stderr
     assert "Traceback" not in done.stderr
     assert done.returncode != 0
 
 
 @needs_openssl_3_5
 @pytest.mark.parametrize(
-    ("version", "feed", "package", "key", "why"),
+    ("version", "feed", "package", "key"),
     [
-        ("3.1.0", FEED, b"another file", PRIVATE, NOT_IN_THE_FEED),
-        ("3.1.0", FEED, PACKAGE[:-1] + b"x", PRIVATE, NOT_IN_THE_FEED),
-        ("3.1.0", feed_with(OLD), OLD, PRIVATE, "is ('LedFx', '3.0.0') inside"),
-        ("3.1.0", feed_with(OTHER), OTHER, PRIVATE, "is ('Other', '3.1.0') inside"),
-        ("3.2.0", FEED, PACKAGE, PRIVATE, "Version is '3.1.0' instead of '3.2.0'"),
-        ("3.1.0", feed_of(asset(), asset()), PACKAGE, PRIVATE, "2 full packages"),
-        (
-            "3.1.0",
-            FEED,
-            PACKAGE,
-            Signer().key_file,
-            "The signing key is not in ledfx/update_source.json",
-        ),
-        (
-            "3.1.0",
-            FEED,
-            PACKAGE,
-            pem(OURS.ecdsa_p384, SPARE.ml_dsa_87),
-            "The signing key is not in ledfx/update_source.json",
-        ),
-        ("3.1.0", FEED, PACKAGE, pem(OURS.ecdsa_p384), "ML-DSA-87, but has 1."),
-        ("3.1.0", FEED, PACKAGE, "not a key", "ML-DSA-87, but has 0."),
-        ("3.1.0", FEED, PACKAGE, PRIVATE + pem(SPARE.ml_dsa_87), "but has 3."),
+        ("3.1.0", FEED, b"another file", PRIVATE),
+        ("3.1.0", FEED, PACKAGE[:-1] + b"x", PRIVATE),
+        ("3.1.0", feed_with(OLD), OLD, PRIVATE),
+        ("3.1.0", feed_with(OTHER), OTHER, PRIVATE),
+        ("3.2.0", FEED, PACKAGE, PRIVATE),
+        ("3.1.0", feed_of(asset(), asset()), PACKAGE, PRIVATE),
+        ("3.1.0", FEED, PACKAGE, Signer().key_file),
+        ("3.1.0", FEED, PACKAGE, pem(OURS.ecdsa_p384, SPARE.ml_dsa_87)),
+        ("3.1.0", FEED, PACKAGE, pem(OURS.ecdsa_p384)),
+        ("3.1.0", FEED, PACKAGE, "not a key"),
+        ("3.1.0", FEED, PACKAGE, PRIVATE + pem(SPARE.ml_dsa_87)),
         (
             "3.1.0",
             feed_of(asset(NotesMarkdown="x" * MAX_LIST_BYTES)),
             PACKAGE,
             PRIVATE,
-            "too long",
         ),
     ],
 )
 def test_the_release_job_signs_nothing_that_ledfx_would_refuse(
-    job: ReleaseJob, version: str, feed: bytes, package: bytes, key: str, why: str
+    job: ReleaseJob, version: str, feed: bytes, package: bytes, key: str
 ) -> None:
     job.feed.write_bytes(feed)
     (job.assets / package_name("3.1.0")).write_bytes(package)
     done = job.sign(version, key)
     assert done.returncode != 0
-    assert why in done.stderr
+    assert "Traceback" not in done.stderr
     assert not list(job.assets.glob("*.json"))
     assert not any(line in done.stderr for line in key.splitlines()[1:-1])
 
@@ -994,7 +977,7 @@ def test_ledfx_takes_what_a_new_key_signs(
     secret = private.read_text()
     letters = [part for part in secret.splitlines() if "-----" not in part]
     assert not any(part in told + line for part in letters)
-    assert ("gh secret set" in told) is not spare
+    assert (f'"{private}"' in told) is not spare  # in the command that uploads it
     if sys.platform != "win32":  # there the folder has the rights
         assert private.stat().st_mode & 0o777 == 0o600
 
@@ -1038,16 +1021,15 @@ def test_a_copy_of_a_key_can_be_checked(
     capsys.readouterr()
     key_tool.check_key(copy)
     told = capsys.readouterr().out
-    assert "copy.pem is whole" in told
     public = (tmp_path / "ledfx-a.public.txt").read_text()
     assert public == f'"a": {told.splitlines()[-1]}\n'
 
     beside = tmp_path / "copy.public.txt"
     beside.write_text(public)
     key_tool.check_key(copy)
-    assert f"the one in {beside}" in capsys.readouterr().out
+    assert str(beside) in capsys.readouterr().out
     beside.write_text(f'"b": {json.dumps(written({"b": SPARE.public})["b"])}\n')
-    with pytest.raises(SystemExit, match="of another key"):
+    with pytest.raises(SystemExit):
         key_tool.check_key(copy)
 
 
@@ -1073,15 +1055,15 @@ def with_checksum(tool: ModuleType, key_file: str) -> str:
 
 
 @pytest.mark.parametrize(
-    ("content", "why"),
+    "content",
     [
-        (pem(OURS.ml_dsa_87, OURS.ecdsa_p384), "doesn't have a P-384 key and then"),
-        (pem(P_256, OURS.ml_dsa_87), "doesn't have a P-384 key and then"),
-        (pem(OURS.ecdsa_p384, SPARE.ecdsa_p384), "doesn't have a P-384 key and then"),
-        (OURS.key_file.replace("MI", "AA"), "can't sign"),
-        (OURS.key_file[:-40], "it has 1 keys"),
-        (OURS.key_file + pem(SPARE.ml_dsa_87), "it has 3 keys"),
-        ("", "it has 0 keys"),
+        pem(OURS.ml_dsa_87, OURS.ecdsa_p384),
+        pem(P_256, OURS.ml_dsa_87),
+        pem(OURS.ecdsa_p384, SPARE.ecdsa_p384),
+        OURS.key_file.replace("MI", "AA"),
+        OURS.key_file[:-40],
+        OURS.key_file + pem(SPARE.ml_dsa_87),
+        "",
     ],
     ids=[
         "turned round",
@@ -1094,11 +1076,11 @@ def with_checksum(tool: ModuleType, key_file: str) -> str:
     ],
 )
 def test_a_file_with_other_keys_is_refused(
-    key_tool: ModuleType, tmp_path: Path, content: str, why: str
+    key_tool: ModuleType, tmp_path: Path, content: str
 ) -> None:
     file = tmp_path / "copy.pem"
     file.write_text(with_checksum(key_tool, content))
-    with pytest.raises(SystemExit, match=why):
+    with pytest.raises(SystemExit):
         key_tool.check_key(file)
 
 
@@ -1107,9 +1089,9 @@ def test_a_key_without_a_checksum_is_not_called_whole(
 ) -> None:
     file = tmp_path / "copy.pem"
     file.write_text(OURS.key_file)
-    with pytest.raises(SystemExit, match="Can't tell whether"):
+    with pytest.raises(SystemExit):
         key_tool.check_key(file)
-    with pytest.raises(SystemExit, match="can't be read"):
+    with pytest.raises(SystemExit):
         key_tool.check_key(tmp_path / "missing.pem")
 
 
@@ -1118,15 +1100,15 @@ def test_a_key_goes_only_to_a_good_place(key_tool: ModuleType, tmp_path: Path) -
     (repository / ".git").mkdir(parents=True)
     (repository / "folder").mkdir()
     in_repository = repository / "folder" / "key.pem"
-    with pytest.raises(SystemExit, match="can't be in a repository"):
+    with pytest.raises(SystemExit):
         key_tool.new_key("a", in_repository, spare=False)
     assert not in_repository.exists()
-    with pytest.raises(SystemExit, match="There is no folder"):
+    with pytest.raises(SystemExit):
         key_tool.new_key("a", tmp_path / "missing" / "key.pem", spare=False)
     for taken in ("key.pem", "key.public.txt"):
         other = tmp_path / taken
         other.write_text("another key")
-        with pytest.raises(SystemExit, match="is there already"):
+        with pytest.raises(SystemExit):
             key_tool.new_key("a", tmp_path / "key.pem", spare=False)
         assert other.read_text() == "another key"
         other.unlink()

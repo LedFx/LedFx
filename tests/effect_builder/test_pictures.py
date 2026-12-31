@@ -119,7 +119,6 @@ def test_one_from_the_web_has_to_be_uploaded_first(src: str) -> None:
     [error] = refused.value.errors()
     assert error["loc"] == ("image",)
     assert error["type"] == "picture_from_the_web"
-    assert "Upload it first" in error["msg"]
 
 
 @pytest.mark.parametrize(
@@ -175,7 +174,7 @@ def test_an_effect_has_four_pictures_at_most() -> None:
         read_description(_description(*["a.png"] * 5))
     [problem] = refused.value.problems
     assert problem.loc == ("nodes", 4, "type")
-    assert "4 pictures" in problem.message
+    assert problem.kind == "too_many_pictures"
 
 
 # ---- reading them
@@ -238,7 +237,7 @@ def test_a_picture_of_any_shape(columns: int, rows: int) -> None:
 
 def test_too_large_a_picture_is_not_read(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(pictures, "validate_pil_image", MagicMock(return_value=False))
-    with pytest.raises(ValueError, match="too large"):
+    with pytest.raises(ValueError):
         decode_picture(_file(_plain(RED)))
 
 

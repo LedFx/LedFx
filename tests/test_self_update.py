@@ -340,9 +340,9 @@ async def test_ledfx_looks_for_space_before_it_downloads(
     monkeypatch.setattr(shutil, "disk_usage", MagicMock(return_value=disk))
     with pytest.raises(Conflict) as full:
         await install_update(ledfx, PACKAGE, ignore)
-    assert full.value.detail == (
-        "The update needs 6 MB on the disk that LedFx is on, and only 5 MB are free."
-    )
+    assert full.value.message is not None
+    assert full.value.message.key == "update_needs_space"
+    assert full.value.message.values == {"needed": 6, "free": 5}
     assert not server.asked
     await goes_on(ledfx, installation)
 

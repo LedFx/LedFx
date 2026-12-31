@@ -4,6 +4,7 @@ import { BUTTON, FLASH, SLIDER, startQlc } from '../scripts/services.ts';
 import { chooseInput, playBeat } from '../scripts/sound.ts';
 import { DESK, expect, PANEL, ROOM, SHELF, test, choose } from './fixtures/ledfx';
 import { NO_VERSION } from './fixtures/pictures';
+import { m } from '../src/lib/paraglide/messages.js';
 
 test.skip(!process.env.SCREENSHOTS, 'only with SCREENSHOTS=1');
 
@@ -28,8 +29,8 @@ test('screenshots', async ({ page, request, ledfx }) => {
 	await shoot(page, 'light-strip-dark', `/#/lights/${SHELF}`);
 	await shoot(page, 'light-matrix-dark', `/#/lights/${PANEL}`);
 	await page.goto(`/#/lights/${DESK}`);
-	await page.getByRole('button', { name: /^Gradient / }).click();
-	await page.getByRole('button', { name: /^Change “/ }).click();
+	await page.locator('[data-field="gradient"] [aria-haspopup="dialog"][aria-labelledby]').click();
+	await page.locator('[data-slot=popover-content]').getByRole('button').first().click();
 	await snap(page, 'gradient-dark');
 	await shoot(page, 'light-settings-dark', `/#/light-settings/${ROOM}`);
 	const look = 'linear-gradient(90deg, rgb(0, 255, 255) 0%, rgb(255, 0, 178) 100%)';
@@ -49,7 +50,7 @@ test('screenshots', async ({ page, request, ledfx }) => {
 	await shoot(page, 'playlist-dark', `/#/playlists/${id}`);
 	await shoot(page, 'scenes-dark', '/#/scenes');
 	await request.post('/api/v2/playlist-player/stop');
-	await page.getByRole('button', { name: 'Save as scene' }).click();
+	await page.getByRole('button', { name: m.shared_save_scene() }).click();
 	await snap(page, 'save-scene-dark');
 	await request.put(`/api/v2/virtuals/${DESK}/effect`, { data: { type: 'energy' } });
 	await shoot(page, 'audio-dark', '/#/audio');
@@ -58,7 +59,7 @@ test('screenshots', async ({ page, request, ledfx }) => {
 	await shoot(page, 'light-layout-dark', `/#/light-layout/${ROOM}`);
 	await request.put(`/api/v2/virtuals/${PANEL}/effect`, { data: { type: 'gifplayer' } });
 	await page.goto(`/#/lights/${PANEL}`);
-	await page.getByRole('button', { name: /^Picture/ }).click();
+	await page.locator('[data-field="image_location"] button[aria-labelledby]').click();
 	await snap(page, 'pictures-dark', 2000);
 	await request.put(`/api/v2/virtuals/${PANEL}/effect`, { data: { type: 'equalizer2d' } });
 	await shoot(page, 'log-dark', '/#/log');
@@ -95,7 +96,7 @@ test('screenshots', async ({ page, request, ledfx }) => {
 	await shoot(page, 'add-device-form-dark', '/#/add-device/e131');
 	await page.goto('/#/devices');
 	await page.getByRole('link', { name: 'Desk', exact: true }).first().click();
-	await choose(page, 'Desk', 'Remove…');
+	await choose(page, 'Desk', m.action_remove_more());
 	await snap(page, 'remove-device-dark');
 	await page.emulateMedia({ colorScheme: 'light' });
 	await shoot(page, 'lights-light', '/#/');
@@ -105,7 +106,7 @@ test('screenshots', async ({ page, request, ledfx }) => {
 	await shoot(page, 'lights-phone', '/#/');
 	await shoot(page, 'device-phone', '/#/add-device');
 	await shoot(page, 'light-phone-effects', `/#/lights/${PANEL}`);
-	await page.getByRole('button', { name: 'Settings', exact: true }).click();
+	await page.getByRole('button', { name: m.light_page_settings(), exact: true }).click();
 	await snap(page, 'light-phone-settings');
 	beat.stop();
 });
@@ -114,7 +115,7 @@ async function saveScenes(page: Page) {
 	for (const [name, preset] of [
 		['Evening', undefined],
 		['Film night', 'AprilNight'],
-		['Party', 'Default']
+		['Party', m.presets_default()]
 	]) {
 		if (preset) {
 			await page.goto(`/#/lights/${PANEL}`);
@@ -123,16 +124,16 @@ async function saveScenes(page: Page) {
 			await expect(button).toHaveAttribute('aria-pressed', 'true');
 			await page.goto(`/#/lights/${DESK}`);
 			await page
-				.getByRole('region', { name: 'Presets' })
+				.getByRole('region', { name: m.shared_presets() })
 				.getByRole('button')
 				.nth(name === 'Party' ? 3 : 5)
 				.click();
 			await page.waitForTimeout(500);
 		}
 		await page.goto('/#/scenes');
-		await page.getByRole('button', { name: 'Save as scene' }).click();
-		await page.getByRole('textbox', { name: 'Name' }).fill(name!);
-		await page.getByRole('button', { name: 'Save', exact: true }).click();
+		await page.getByRole('button', { name: m.shared_save_scene() }).click();
+		await page.getByRole('textbox', { name: m.shared_name() }).fill(name!);
+		await page.getByRole('button', { name: m.action_save(), exact: true }).click();
 		await expect(page.getByRole('dialog')).toBeHidden();
 	}
 }

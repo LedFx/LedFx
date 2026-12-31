@@ -1,11 +1,16 @@
 <!-- What a device shows, live, and which of its LEDs each light uses. For a device that lights share. -->
 <script lang="ts">
 	import { ParaglideMessage } from '@inlang/paraglide-js-svelte';
+	import MaximizeIcon from '@lucide/svelte/icons/maximize';
+	import { untrack } from 'svelte';
+	import { MediaQuery } from 'svelte/reactivity';
 	import type { Device, Virtual } from '$lib/api/types';
-	import { rangesOf, sayClash, sayShare, sayWhere } from '$lib/device-lights';
+	import { lightsWithAll, rangesOf, sayClash, sayShare, sayWhere } from '$lib/device-lights';
+	import { fillScreen } from '$lib/full-screen';
 	import {
 		gridOf,
 		lanesOf,
+		partOf,
 		stretchesIn,
 		unusedOf,
 		usesOf,
@@ -17,24 +22,40 @@
 	import { href } from '$lib/router.svelte';
 	import { useLedFx } from '$lib/state/ledfx.svelte';
 	import DevicePreview from './device-preview.svelte';
+	import IconButton from './icon-button.svelte';
 	import LightChip from './light-chip.svelte';
+	import { isLit } from './light-preview.svelte';
 	import PageSection from './page-section.svelte';
+	import SteadyText from './steady-text.svelte';
 
 	let { device }: { device: Device } = $props();
 	const ledfx = useLedFx();
 
 	const lights = $derived(ledfx.lightsOn(device));
 	const grid = $derived(gridOf(device, lights));
-	const uses = $derived(usesOf(device, grid, lights));
+	const own = $derived(lights.find(({ device_id }) => device_id === device.id));
+	/** It stays where it is when it goes on or off: its place changes with the next visit. */
+	const hasOwn = untrack(() => !!own?.active);
+	const uses = $derived(usesOf(device, grid, lights, hasOwn));
 	const lanes = $derived(lanesOf(uses));
 	const unused = $derived(unusedOf(grid, uses));
-	const clash = $derived(sayClash(grid, uses));
-	/** The device's own light, while it isn't among them: it is off then. */
-	const ownLight = $derived(
-		lights.find(
-			(light) => light.device_id === device.id && !uses.some((use) => use.light === light)
-		)
+	/** The device's own light, if it isn't among them: it was off when the page opened. */
+	const ownLight = $derived(uses.some(({ light }) => light === own) ? undefined : own);
+	const share = $derived(sayShare(grid, uses, device.pixels, ownLight));
+	/** While a light with all LEDs is on, the first sentence says it. That moves nothing either. */
+	const hasClash = untrack(() => !lightsWithAll(uses, ownLight).some(({ active }) => active));
+	const clash = $derived(hasClash ? sayClash(grid, uses) : undefined);
+	/** Which part of each light over several devices this one is. */
+	const parts = $derived(
+		lights.flatMap((light) => {
+			const where = partOf(device, light);
+			return where ? [{ light, where }] : [];
+		})
 	);
+
+	const showsPicture = $derived(lights.some(isLit));
+	const hasMouse = new MediaQuery('pointer: fine');
+	const fill = () => fillScreen({ name: 'device-full-screen', id: device.id });
 
 	const isMatrix = $derived(grid.down > 1);
 	/** A light goes along the LEDs of a strip, or down the rows of a matrix. */
@@ -89,24 +110,44 @@
 	};
 </script>
 
+{#snippet picture(size: { large?: boolean; slim?: boolean })}
+	<!-- svelte-ignore a11y_no_static_element_interactions (the button does the same) -->
+	<div ondblclick={() => showsPicture && hasMouse.current && fill()}>
+		<DevicePreview {device} {grid} {...size} />
+	</div>
+{/snippet}
+
+<!-- Not on the picture, as on a light's page: a strip is so low here that it would cover LEDs. -->
+{#snippet fullScreen()}
+	<IconButton
+		label={m.light_page_full_screen()}
+		icon={MaximizeIcon}
+		class={['size-10 text-muted-foreground md:size-8', !showsPicture && 'invisible']}
+		onclick={fill}
+	/>
+{/snippet}
+
 {#snippet dot(light: Virtual)}
 	<span class={['size-2 shrink-0 rounded-full', light.active ? 'bg-primary' : 'bg-input']}></span>
 {/snippet}
 
 {#snippet facts({ light, where }: Use)}
-	{#if where.kind === 'leds'}
-		<!-- Right below the LEDs, the numbers alone say it. -->
-		<span aria-hidden="true">{rangesOf(where.stretches)}</span>
-		<span class="sr-only">{sayWhere(where)}</span>
-	{:else}
-		{sayWhere(where)}
-	{/if}
-	{#if light.active}
-		<span class="sr-only">{m.light_chip_on()}</span>
-	{:else}
-		<span aria-hidden="true">·</span>
-		{m.light_chip_off()}
-	{/if}
+	<!-- Right below the LEDs, the numbers alone say it. -->
+	{const text = $derived(where.kind === 'leds' ? rangesOf(where.stretches) : sayWhere(where))}
+	<SteadyText others={[`${text} · ${m.light_chip_off()}`]}>
+		{#if where.kind === 'leds'}
+			<span aria-hidden="true">{text}</span>
+			<span class="sr-only">{sayWhere(where)}</span>
+		{:else}
+			{text}
+		{/if}
+		{#if light.active}
+			<span class="sr-only">{m.light_chip_on()}</span>
+		{:else}
+			<span aria-hidden="true">·</span>
+			{m.light_chip_off()}
+		{/if}
+	</SteadyText>
 {/snippet}
 
 {#snippet named(use: Use)}
@@ -210,6 +251,7 @@
 {#snippet belowMatrix()}
 	<ul aria-label={m.shared_lights_on({ name: device.name })}>
 		{#each uses as use (use.light.id)}
+			{const text = $derived(sayWhere(use.where))}
 			<li class="flex items-center gap-4 border-t px-4 py-3">
 				<svg
 					viewBox="0 0 {grid.across} {grid.down}"
@@ -223,44 +265,75 @@
 				</svg>
 				<div class="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-x-3 gap-y-1">
 					<LightChip light={use.light} />
-					<span class="text-sm text-muted-foreground tabular-nums">
-						{sayWhere(use.where)}
+					<SteadyText
+						class="text-sm text-muted-foreground tabular-nums sm:text-right"
+						others={[`${text} · ${m.light_chip_off()}`]}
+					>
+						{text}
 						<!-- The chip tells a screen reader. -->
 						{#if !use.light.active}<span aria-hidden="true">· {m.light_chip_off()}</span>{/if}
-					</span>
+					</SteadyText>
 				</div>
 			</li>
 		{/each}
 	</ul>
 {/snippet}
 
-<PageSection title={m.device_lights_which()} about={sayShare(grid, uses, device.pixels)}>
+<PageSection
+	title={m.device_lights_which()}
+	about={share.now}
+	aboutOthers={share.others}
+	actions={fullScreen}
+>
 	<div class="relative overflow-hidden panel">
 		<div bind:clientWidth={width}>
 			{#if !isMatrix}
-				<DevicePreview {device} {grid} slim />
+				{@render picture({ slim: true })}
 				{@render alongStrip()}
 			{:else if areBeside}
 				<div class="flex">
-					<div class="shrink-0"><DevicePreview {device} {grid} slim /></div>
+					<div class="shrink-0">{@render picture({ slim: true })}</div>
 					<div class="relative my-4 mr-4 ml-3 flex-1">{@render inPlace(named)}</div>
 				</div>
 			{:else}
-				<div class="bg-stage"><DevicePreview {device} {grid} large /></div>
+				<div class="bg-stage">{@render picture({ large: true })}</div>
 				{@render belowMatrix()}
 			{/if}
 		</div>
+		{#if parts.length > 0}
+			<ul class="grid gap-1 border-t px-4 py-2.5 text-sm wrap-anywhere">
+				{#each parts as { light, where } (light.id)}
+					<li>
+						<ParaglideMessage
+							message={m.device_lights_part}
+							inputs={{ name: light.name, where: sayWhere(where) }}
+						>
+							{#snippet link({ children })}
+								<a href={href({ name: 'light-layout', id: light.id })} class="text-link">
+									{@render children?.()}
+								</a>
+							{/snippet}
+						</ParaglideMessage>
+					</li>
+				{/each}
+			</ul>
+		{/if}
 		{#if clash}<p class="border-t px-4 py-2.5 text-sm wrap-anywhere">{clash}</p>{/if}
 		{#if ownLight}
+			{const inputs = $derived({ name: ownLight.name, count: device.pixels })}
 			<p class="border-t px-4 py-2.5 text-sm wrap-anywhere">
-				<ParaglideMessage
-					message={m.device_lights_all_leds}
-					inputs={{ name: ownLight.name, count: device.pixels }}
+				<SteadyText
+					others={[m.device_lights_all_leds(inputs), m.device_lights_all_leds_on(inputs)]}
 				>
-					{#snippet link({ children })}
-						<a href={linkTo(ownLight)} class="text-link">{@render children?.()}</a>
-					{/snippet}
-				</ParaglideMessage>
+					<ParaglideMessage
+						message={ownLight.active ? m.device_lights_all_leds_on : m.device_lights_all_leds}
+						{inputs}
+					>
+						{#snippet link({ children })}
+							<a href={linkTo(ownLight)} class="text-link">{@render children?.()}</a>
+						{/snippet}
+					</ParaglideMessage>
+				</SteadyText>
 			</p>
 		{/if}
 		<!-- Only to see how wide each is. -->

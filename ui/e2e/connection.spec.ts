@@ -20,8 +20,8 @@ test('notices a connection that died without a close, and connects again', async
 		});
 	});
 	await page.goto('/#/');
-	const reconnecting = page.getByText('Reconnecting');
-	await expect(page.getByRole('heading', { name: 'Lights', level: 1 })).toBeVisible();
+	const reconnecting = page.getByText(m.shared_connection_lost());
+	await expect(page.getByRole('heading', { name: m.page_lights(), level: 1 })).toBeVisible();
 	await expect(reconnecting).toHaveCount(0);
 
 	dead = true;
@@ -43,11 +43,11 @@ test('says that LedFx doesn’t answer when it hangs, and goes on when it answer
 		await route.continue();
 	});
 	await page.goto('/#/');
-	await expect(page.getByText('Loading', { exact: true })).toBeVisible();
+	await expect(page.getByText(m.shared_loading(), { exact: true })).toBeVisible();
 	const hangs = page.getByRole('heading', { name: m.app_shell_no_answer() });
 	await expect(hangs).toBeHidden();
 	await page.clock.runFor(10_000);
 	await expect(hangs).toBeVisible();
 	go();
-	await expect(page.getByRole('heading', { name: 'Lights', level: 1 })).toBeVisible();
+	await expect(page.getByRole('heading', { name: m.page_lights(), level: 1 })).toBeVisible();
 });

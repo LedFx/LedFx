@@ -207,7 +207,10 @@ async def test_an_unknown_one_is_a_404(
 ) -> None:
     resp = await v2_client.request(method, f"{URL}/{UNKNOWN}", json=body)
     problem = await expect_problem(resp, 404, "not-found")
-    assert problem["detail"] == f"Song moment '{UNKNOWN}' not found"
+    assert problem["message"] == {
+        "key": "song_moment_not_found",
+        "params": {"id": UNKNOWN},
+    }
 
 
 @pytest.mark.parametrize(

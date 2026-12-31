@@ -14,3 +14,12 @@ export async function isGreen(preview: Locator) {
 	const leds = (await pixels(preview)).match(/\d+,\d+,\d+,\d+/g)!.map((led) => led.split(','));
 	return leds.every(([r, , b]) => r === '0' && b === '0') && leds.some(([, g]) => g !== '0');
 }
+
+/** What a preview shows: a letter for each LED, r, g, b or a dot for a dark one. */
+export async function colorsOf(preview: Locator): Promise<string> {
+	const leds = (await pixels(preview)).match(/\d+,\d+,\d+,\d+/g) ?? [];
+	return leds
+		.map((led) => led.split(',').map(Number))
+		.map(([r = 0, g = 0, b = 0]) => (r > 99 ? 'r' : g > 99 ? 'g' : b > 99 ? 'b' : '.'))
+		.join('');
+}

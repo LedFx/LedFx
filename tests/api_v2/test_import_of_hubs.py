@@ -268,8 +268,8 @@ def test_the_log_names_what_was_dropped_but_no_value(
     with caplog.at_level(logging.WARNING):
         LedFxConfig.model_validate(file)
     (record,) = caplog.records
-    assert "dev_first00000" in record.getMessage()
-    assert "ip_address, username" in record.getMessage()
+    for named in ("dev_first00000", "ip_address", "username"):
+        assert named in record.getMessage()
     assert ELSEWHERE not in record.getMessage()
     assert "s3cret" not in record.getMessage()
 
