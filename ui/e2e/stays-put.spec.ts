@@ -127,6 +127,10 @@ const moved = (page: Page, higher = 0) =>
 		});
 	}, higher);
 
+/** The page's own mark, and not a line of LedFx's log that has the word in it. */
+const loading = (page: Page) =>
+	page.getByRole('main').getByText(m.shared_loading(), { exact: true });
+
 for (const width of [1280, 390, 320]) {
 	test(`nothing moves by itself on a page of ${width} pixels`, async ({ page, request }) => {
 		test.setTimeout(6 * test.info().timeout);
@@ -170,7 +174,7 @@ for (const width of [1280, 390, 320]) {
 			await page.goto('about:blank');
 			await page.goto(address);
 			await expect(page.getByRole('heading', { level: 1 }).first()).toBeAttached();
-			await expect(page.getByRole('main')).not.toContainText(m.shared_loading());
+			await expect(loading(page)).toHaveCount(0);
 			await keepPlaces(page);
 			await turn(true);
 			if (address === `/#/lights/${PANEL}`) {
@@ -183,7 +187,7 @@ for (const width of [1280, 390, 320]) {
 			// Now it is in its place, which it keeps when it goes.
 			await page.reload();
 			await expect(page.getByRole('heading', { level: 1 }).first()).toBeAttached();
-			await expect(page.getByRole('main')).not.toContainText(m.shared_loading());
+			await expect(loading(page)).toHaveCount(0);
 			await keepPlaces(page);
 			await turn(false);
 			expect.soft(await moved(page), `${address}, once it goes`).toEqual([]);
@@ -270,7 +274,7 @@ test('nothing moves on a phone when an integration connects, or loses its connec
 		status = 'connecting';
 		await page.goto(`/#${address}`);
 		await expect(page.getByText(m.integration_status_connecting(), { exact: true })).toBeVisible();
-		await expect(page.getByRole('main')).not.toContainText(m.shared_loading());
+		await expect(loading(page)).toHaveCount(0);
 		await keepPlaces(page);
 		for (const [next, word] of [
 			['connected', m.integration_status_connected()],
