@@ -228,7 +228,8 @@ class Bleep(Twod, GradientEffect):
             bool,
             InForms(
                 title="Colors by loudness",
-                help="The gradient goes from quiet to loud. Off: along the time.",
+                help="The gradient goes from quiet to loud. Off: it runs across the "
+                "picture.",
             ),
         ] = Field(False, description="Use gradient in power dimension instead of time")
         scroll_time: Annotated[

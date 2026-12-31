@@ -69,7 +69,7 @@ def open_picture_stream(
         if not 1 <= rows * columns <= MOST_PIXELS:
             told = Message(
                 "picture_size_wrong",
-                "A picture has 1 to {most} pixels",
+                "A picture must have 1 to {most} pixels",
                 most=MOST_PIXELS,
             )
             raise ProblemError(422, "validation", told)
@@ -77,7 +77,7 @@ def open_picture_stream(
             raise RateLimited(
                 Message(
                     "pictures_too_fast",
-                    "LedFx takes {most} pictures a second, and leaves some out",
+                    "LedFx accepts at most {most} pictures a second, so it skips some",
                     most=MOST_PER_SECOND,
                 )
             )

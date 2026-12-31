@@ -63,9 +63,9 @@ NOT_A_NANOLEAF = Sentence(
 )
 NANOLEAF_BUTTON_NOT_PRESSED = Message(
     "nanoleaf_button_not_pressed",
-    "Nobody has let LedFx in on the Nanoleaf yet. Hold its power button for 5 to 7"
-    " seconds, until its lights flash, then try again. For a Skylight, choose Connect"
-    " to API in the settings of the device in the Nanoleaf app.",
+    "The Nanoleaf hasn't let LedFx in yet. Hold its power button for 5 to 7 seconds, "
+    "until its lights flash, then try again. For a Skylight, choose Connect to API in "
+    "the device's settings in the Nanoleaf app.",
 )
 LAYOUT_NOT_USABLE = Message(
     "nanoleaf_layout_not_usable",
@@ -436,7 +436,7 @@ class NanoleafDevice(NetworkedDevice[NanoleafOutput]):
             OutputSetting(),
             InForms(
                 title="Port for colors",
-                help="Where the panels take colors over UDP. It is 60222 on nearly "
+                help="Where the panels receive colors over UDP. It's 60222 on nearly "
                 "all of them.",
                 advanced=True,
             ),
@@ -447,8 +447,8 @@ class NanoleafDevice(NetworkedDevice[NanoleafOutput]):
             OutputSetting(),
             InForms(
                 title="Access token",
-                help="Leave it empty: LedFx gets one when you hold the power "
-                "button of the panels.",
+                help="Leave it empty. LedFx gets one when you hold down the panels' "
+                "power button.",
             ),
         ] = Field(
             None, description="Auth token", json_schema_extra={X_OMIT_DEFAULT: True}
@@ -791,7 +791,7 @@ class NanoleafDevice(NetworkedDevice[NanoleafOutput]):
             raise BadValue(
                 Message(
                     "nanoleaf_address_changed",
-                    "The address of the Nanoleaf was changed meanwhile. Try again.",
+                    "The Nanoleaf's address changed in the meantime. Try again.",
                 ),
                 v1_text=f"{self.name}: the address changed while fetching {what}; "
                 "try again",

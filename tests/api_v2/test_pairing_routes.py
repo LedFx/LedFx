@@ -474,7 +474,10 @@ async def test_a_config_that_was_replaced_gets_no_login(
 async def test_an_openrgb_server_needs_no_pairing(v2_client: Client) -> None:
     response = await v2_client.post("/api/v2/hubs/hub_server0000/pairing")
     problem = await expect_problem(response, 409, "conflict")
-    assert problem["detail"] == '"Tower" needs no pairing.'
+    assert problem["message"] == {
+        "key": "hub_without_pairing",
+        "params": {"name": "Tower"},
+    }
     response = await v2_client.post("/api/v2/hubs/hub_gh0st00000/pairing")
     await expect_problem(response, 404, "not-found")
 

@@ -260,7 +260,7 @@ class Connection:
             if self._errors_without_id.take():
                 unexpected = Message(
                     "binary_message_not_expected",
-                    "No open id takes this binary message",
+                    "No open id accepts this binary message",
                 )
                 self._refuse(
                     None if header is None else header.id,
@@ -345,7 +345,7 @@ def _check_binary(kind: BinaryMessage, header: BinaryHeader, message: bytes) -> 
     if header.kind != kind.kind:
         told = Message(
             "binary_message_of_another_kind",
-            "This id takes binary messages of the kind {kind}, not {sent}",
+            "This id accepts binary messages of the kind {kind}, not {sent}",
             kind=kind.kind,
             sent=header.kind,
         )
@@ -353,7 +353,7 @@ def _check_binary(kind: BinaryMessage, header: BinaryHeader, message: bytes) -> 
     if len(message) != kind.length(header):
         told = Message(
             "binary_message_length_wrong",
-            "By its header the message has {expected} bytes, and it has {bytes}",
+            "The message's header says it has {expected} bytes, but it has {bytes}",
             expected=kind.length(header),
             bytes=len(message),
         )

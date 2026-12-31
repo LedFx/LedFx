@@ -12,8 +12,8 @@ class BandsAudioEffect(AudioReactiveEffect, GradientEffect):
     NAME = "Bands"
     CATEGORY = "2D"
     SUMMARY = (
-        "Bars side by side, one for each range from bass to treble, that grow "
-        "with its volume."
+        "Bars side by side, one for each range from bass to treble, that grow as that "
+        "range gets louder."
     )
     SEARCH_WORDS = ("equalizer", "spectrum", "columns", "frequency")
     USES_MELBANK_RANGE = True

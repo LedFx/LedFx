@@ -4,6 +4,7 @@ import type { APIRequestContext, Page } from '@playwright/test';
 import { faults } from './fixtures/faults';
 import { DESK, expect, lights, PANEL, SHELF, test } from './fixtures/ledfx';
 import { isLit } from './fixtures/pixels';
+import { m } from '../src/lib/paraglide/messages.js';
 
 interface Effect {
 	type: string;
@@ -290,7 +291,7 @@ test('while the previews are paused, another light has no picture of the one bef
 	expect(await isLit(picture)).toBe(false);
 });
 
-test('a change of a part that comes too late says so', async ({ page, request }) => {
+test('a change of a part that comes too late is refused', async ({ page, request }) => {
 	await blend(request, { mask: { type: 'rainbow', config: {} } });
 	await page.goto(`/#/lights/${PANEL}`);
 	await row(page, 'Mask').click();
@@ -306,8 +307,11 @@ test('a change of a part that comes too late says so', async ({ page, request })
 	await sent;
 	await run(request, PANEL, 'energy');
 	await expect(back(page)).toBeHidden();
+	const answer = page.waitForResponse('**/effect/parts/mask');
 	change.resolve();
-	await expect(page.getByText('The change wasn’t made: “Panel” runs “Energy” now')).toBeVisible();
+	expect((await answer).ok()).toBe(false);
+	const said = m.effect_settings_not_made({ light: 'Panel', effect: 'Energy' });
+	await expect(page.getByText(said)).toBeVisible();
 	expect(await effectOf(request, PANEL)).toMatchObject({
 		type: 'energy',
 		config: { brightness: 1 }

@@ -101,9 +101,10 @@ async def test_a_moment_has_one_scene(
     moment = await created(v2_client, song_id="song2")
     resp = await v2_client.post(URL, json={**NEW, **same, "scene_id": scene_id})
     problem = await expect_problem(resp, 409, "conflict")
-    assert problem["detail"] == (
-        'This moment of the song starts the scene "Chill" already'
-    )
+    assert problem["message"] == {
+        "key": "song_moment_taken",
+        "params": {"scene": "Chill"},
+    }
     assert problem["in_use_by"] == {"kind": "song_moment", "id": moment["id"]}
     assert len(await listed(v2_client)) == 2
 

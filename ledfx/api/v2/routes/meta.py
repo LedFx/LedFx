@@ -32,7 +32,7 @@ def _bundled(name: str) -> Path:
             "internal",
             Message(
                 "api_reference_not_installed",
-                "the API reference is not installed",
+                "The API reference isn't installed",
             ),
         )
     return path

@@ -28,6 +28,7 @@ from tests.test_utilities.fake_music_assistant import (
     player,
 )
 from tests.test_utilities.ports import port_of_its_own
+from tests.test_utilities.sentences import key_of, refused_with
 from tests.test_utilities.waiting import until
 
 STORED: dict[str, object] = {
@@ -481,28 +482,29 @@ async def test_a_server_that_goes_away_and_comes_back(core: MagicMock) -> None:
 
 
 @pytest.mark.parametrize(
-    ("info", "code", "reason"),
+    ("info", "code", "key"),
     [
         (
             {**INFO, "schema_version": 26},
             TroubleCode.TOO_OLD,
-            "LedFx needs Music Assistant 2.7 or newer at 127.0.0.1.",
+            "music_assistant_too_old",
         ),
         (
             {"name": "a printer"},
             TroubleCode.NOT_THIS_SERVICE,
-            "127.0.0.1 did not answer as Music Assistant does.",
+            "music_assistant_not_recognised",
         ),
     ],
 )
 async def test_it_says_what_is_wrong_with_the_server(
-    core: MagicMock, info: JsonValue, code: TroubleCode, reason: str
+    core: MagicMock, info: JsonValue, code: TroubleCode, key: str
 ) -> None:
     async with FakeMusicAssistant(info=info) as server:
         integration = await switched_on(core, server.port)
         await until(lambda: integration.trouble is not None)
         assert integration.trouble is not None
-        assert (integration.trouble.code, integration.trouble.reason) == (code, reason)
+        assert integration.trouble.code == code
+        assert key_of(integration.trouble.told) == key
         assert server.logins == []
 
 
@@ -681,7 +683,7 @@ async def test_there_are_no_buttons_for_what_a_speaker_can_not_do(
 
 async def test_without_a_token_it_does_not_connect(core: MagicMock) -> None:
     config: dict[str, object] = {"name": "Mine", "token": ""}
-    with pytest.raises(Invalid, match="Enter an access token"):
+    with refused_with(Invalid, "music_assistant_token_missing"):
         core.integrations.add("music_assistant", config)
     async with FakeMusicAssistant() as server:
         integration = await switched_on(core, server.port, token="")

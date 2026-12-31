@@ -16,8 +16,8 @@ class PitchSpectrumAudioEffect(AudioReactiveEffect, GradientEffect):
     NAME = "Pitch Spectrum"
     CATEGORY = "Classic"
     SUMMARY = (
-        "Lights up where the sound is loud, from bass to treble, in the color "
-        "of the note that plays."
+        "Lights up where the sound is loud, from bass to treble, in the color of the "
+        "note being played."
     )
     SEARCH_WORDS = ("melody", "frequency", "tone", "singing")
     USES_MELBANK_RANGE = True
@@ -35,7 +35,7 @@ class PitchSpectrumAudioEffect(AudioReactiveEffect, GradientEffect):
             CoercedFloat,
             InForms(
                 title="Response speed",
-                help="How fast the color follows the note that plays. Higher is "
+                help="How fast the color follows the note being played. Higher is "
                 "livelier, lower is calmer.",
             ),
         ] = Field(0.15, description="Responsiveness to note changes", ge=0.0, le=1.0)

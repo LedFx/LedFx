@@ -48,7 +48,7 @@ _LOGGER = logging.getLogger(__name__)
 
 CONFIG_FILE_NAME = "config.json"
 _NOT_OF_LEDFX = Message(
-    "settings_file_not_of_ledfx", "config.json is not a config of LedFx."
+    "settings_file_not_of_ledfx", "config.json isn't a LedFx settings file."
 )
 QUARANTINE_FILE_NAME = "config.quarantine.jsonl"
 SAVE_DELAY_SECONDS = 1.0
@@ -271,7 +271,7 @@ class ConfigStore:
             if err.doc.strip():
                 told = Message(
                     "settings_file_has_mistake",
-                    "config.json has a mistake in line {line}.",
+                    "config.json has a mistake on line {line}.",
                     line=err.lineno,
                 )
             else:
@@ -323,7 +323,7 @@ class ConfigStore:
                     f"config.json could not be migrated: {where_it_failed(err)}",
                     Message(
                         "settings_file_not_upgraded",
-                        "LedFx could not bring config.json to this version.",
+                        "LedFx couldn't update config.json to this version.",
                     ),
                 )
                 return store
@@ -335,8 +335,8 @@ class ConfigStore:
                 "changes will not be saved",
                 Message(
                     "settings_file_not_backed_up",
-                    "LedFx could not back up config.json before the upgrade, so it "
-                    "saves no changes.",
+                    "LedFx couldn't back up config.json before the upgrade, so it "
+                    "won't save any changes.",
                 ),
             )
         strip_envelope(raw)
@@ -364,8 +364,8 @@ class ConfigStore:
                 "entries; changes will not be saved",
                 Message(
                     "settings_file_not_backed_up_for_repair",
-                    "LedFx could not back up config.json before it removes entries "
-                    "that are not valid, so it saves no changes.",
+                    "LedFx couldn't back up config.json before removing invalid "
+                    "entries, so it won't save any changes.",
                 ),
             )
         if migrated or dropped:
@@ -408,7 +408,7 @@ class ConfigStore:
                 "changes will not be saved",
                 Message(
                     "upgrade_files_not_written",
-                    "LedFx could not write the files of the upgrade, so it saves no "
+                    "LedFx couldn't write the upgrade files, so it won't save any "
                     "changes.",
                 ),
             )
@@ -664,8 +664,8 @@ class ConfigStore:
             self._set_not_saved(
                 Message(
                     "changes_not_saved_disk_full",
-                    "The disk is full, so LedFx can't save your changes. It saves "
-                    "them once there is room.",
+                    "The disk is full, so LedFx can't save your changes. It will save "
+                    "them once there's space.",
                 )
             )
         else:
@@ -673,7 +673,7 @@ class ConfigStore:
                 Message(
                     "changes_not_saved",
                     "LedFx can't save your changes to config.json. It keeps trying, "
-                    "and the log says why.",
+                    "and the log explains why.",
                 )
             )
 

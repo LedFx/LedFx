@@ -1,7 +1,7 @@
 """GET /api/v2/audio/devices: the inputs, the choice and what LedFx hears."""
 
 from collections.abc import Iterator, Mapping
-from typing import TypedDict
+from typing import NotRequired, TypedDict
 from unittest.mock import MagicMock
 
 import pytest
@@ -10,7 +10,7 @@ from ledfx import audio_devices
 from ledfx.audio_inputs import AudioInput, input_id
 from ledfx.configuration.models import AudioConfig
 from ledfx.effects.audio import AudioInputSource, RefusedInput
-from tests.api_v2.virtuals_client import Client, core_of
+from tests.api_v2.virtuals_client import Client, MessageJson, core_of
 from tests.test_audio_input_choice import list_devices
 
 URL = "/api/v2/audio/devices"
@@ -30,6 +30,7 @@ class DeviceJson(TypedDict):
 
 
 class DevicesJson(TypedDict):
+    message: NotRequired[MessageJson]
     items: list[DeviceJson]
     chosen_id: str | None
     active_id: str | None
@@ -210,27 +211,28 @@ async def test_a_substitute_for_an_unplugged_input(
     assert body["chosen_id"] == input_id(MIC) == body["items"][1]["id"]
     assert body["active_id"] == input_id(LINE)
     assert body["state"] == "running"
-    assert body["reason"] == (
-        "USB Microphone isn't available, so LedFx listens to Line in."
-    )
+    assert body["message"] == {
+        "key": "audio_input_missing_uses_another",
+        "params": {"name": "USB Microphone", "other": "Line in"},
+    }
 
 
 @pytest.mark.parametrize(
-    ("refused", "reason"),
+    ("refused", "key"),
     [
         (
             RefusedInput(input_id(MIC), in_use=False),
-            "LedFx couldn't open USB Microphone, so it listens to Line in.",
+            "audio_input_refused_uses_another",
         ),
         (
             RefusedInput(input_id(MIC), in_use=True),
-            "Another program has USB Microphone to itself, so LedFx listens to Line in.",
+            "audio_input_in_use_uses_another",
         ),
         # It came back, and LedFx hasn't tried it yet.
-        (None, "USB Microphone is available, but LedFx listens to Line in."),
+        (None, "audio_input_not_used_uses_another"),
         (
             RefusedInput(input_id(PHONE), in_use=True),
-            "USB Microphone is available, but LedFx listens to Line in.",
+            "audio_input_not_used_uses_another",
         ),
     ],
 )
@@ -239,14 +241,14 @@ async def test_a_substitute_for_an_input_that_is_there(
     monkeypatch: pytest.MonkeyPatch,
     source: FakeSource,
     refused: RefusedInput | None,
-    reason: str,
+    key: str,
 ) -> None:
     source.refused_input = refused
     list_devices(monkeypatch, {0: LINE, 1: MIC})
     choose(core_of(v2_client), {"audio_device": 0, "audio_device_name": MIC})
     open_on(monkeypatch, 0, LINE)
     body = await read(v2_client)
-    assert body["reason"] == reason
+    assert body["message"]["key"] == key
     assert body["state"] == "silent"
 
 
@@ -295,7 +297,7 @@ async def test_a_name_with_half_an_emoji(
     body = await read(v2_client)
     assert body["items"][1]["name"] == "phone ?"
     assert body["chosen_id"] == input_id(cut)
-    assert body["reason"] == "phone ? is available, but LedFx listens to Line in."
+    assert body["message"]["params"]["name"] == "phone ?"
 
 
 async def test_reading_changes_nothing(

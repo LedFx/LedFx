@@ -18,6 +18,7 @@ from ledfx.devices.rpi_ws281x import RPI_WS281X, _warn_that_frames_hold_up_ledfx
 from tests.test_utilities.device_context import device_context
 from tests.test_utilities.device_output import (
     flush_and_wait,
+    key_offline,
     reason_offline,
     settle,
     use_fast_retries,
@@ -244,7 +245,7 @@ async def test_a_strip_that_fails_to_show_is_freed_and_begun_again(
         await settle(device)
         STRIPS.show_error = RuntimeError("ws2811_render failed with code -1")
         flush_and_wait(device, np.array([[1.0, 2.0, 3.0], [255.0, 0.0, 0.0]]))
-        assert reason_offline(device) == "The LED strip stopped taking frames."
+        assert key_offline(device) == "led_strip_stopped"
         async with asyncio.timeout(2):
             while STRIPS.events.count("begin pin 18") < 2:
                 await asyncio.sleep(0.01)

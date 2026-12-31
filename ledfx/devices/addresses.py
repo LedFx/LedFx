@@ -111,7 +111,7 @@ OptionalHost = Annotated[
 
 
 ADDRESS_NOT_FOUND = Sentence(
-    "address_not_found", "{address} was not found in the network."
+    "address_not_found", "{address} was not found on the network."
 )
 
 ADDRESS_NOT_USABLE = Message("address_not_usable", "LedFx can't use this address.")

@@ -1,5 +1,6 @@
 import { DESK, expect, SHELF, test, read, removeAndConfirm, choose } from './fixtures/ledfx';
 import { addScene, removeScene } from './fixtures/scenes';
+import { m } from '../src/lib/paraglide/messages.js';
 
 test('make a playlist, set its times, play it, skip, pause and remove it', async ({
 	page,
@@ -131,11 +132,12 @@ test('says when a scene of a playlist is gone, and lets it be removed', async ({
 
 	await page.goto(`/#/playlists/${id}`);
 	const scenes = page.getByRole('form', { name: 'Scenes of the playlist' });
-	const gone = scenes.getByText('A scene in this list is gone');
+	const gone = scenes.getByText(m.playlist_scenes_gone());
 	await expect(gone).toBeVisible();
-	await expect(scenes.getByRole('listitem').last()).toContainText('A removed scene');
+	await expect(scenes.getByRole('listitem').last()).toContainText(m.shared_removed_scene());
 	await scenes.getByRole('button', { name: 'Remove scene 2' }).click();
 	await expect(gone).toBeHidden();
+	await expect(scenes.getByRole('listitem')).toHaveCount(1);
 	await scenes.getByRole('button', { name: 'Save' }).click();
 	await expect(scenes.getByRole('button', { name: 'Save' })).toBeDisabled();
 	expect(await read(request, `/api/v2/playlists/${id}`)).toMatchObject({

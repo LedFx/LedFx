@@ -24,6 +24,7 @@ from ledfx.udp_reading import MAX_ERRORS_IN_A_ROW
 from ledfx.udp_search import Question
 from tests.test_utilities.fake_ledfx import fake_ledfx
 from tests.test_utilities.ports import port_of_its_own
+from tests.test_utilities.sentences import key_of
 
 ARTPOLL = b"Art-Net\x00\x00\x20\x00\x0e\x00\x00"
 
@@ -88,7 +89,7 @@ async def test_a_port_that_is_taken_is_a_trouble(core: MagicMock) -> None:
         await integration.activate()
         assert await settled(integration) == Status.DISCONNECTED
     assert integration.trouble is not None
-    assert integration.trouble.reason == f"Port {port} is in use by another program."
+    assert key_of(integration.trouble.told) == "port_in_use"
     assert integration.trouble.code == TroubleCode.IN_USE
 
     await integration.activate()
@@ -131,7 +132,7 @@ async def test_an_address_of_another_computer_is_a_trouble(core: MagicMock) -> N
     integration = running(core)
     assert await settled(integration) == Status.DISCONNECTED
     assert integration.trouble is not None
-    assert integration.trouble.reason == "192.0.2.1 is not an address of this computer."
+    assert key_of(integration.trouble.told) == "address_not_of_this_computer"
     assert integration.trouble.code == TroubleCode.SETTINGS
 
 
@@ -255,13 +256,12 @@ async def test_a_port_that_it_can_not_read_any_more_is_a_trouble(
 ) -> None:
     fail_to_read(monkeypatch, core, times=MAX_ERRORS_IN_A_ROW)
     integration = running(core)
-    port = integration.config.port
     await integration.activate()
     async with asyncio.timeout(5):
         while integration.trouble is None:
             await asyncio.sleep(0.01)
     assert integration.status == Status.DISCONNECTED
-    assert integration.trouble.reason == f"LedFx can't read from port {port} any more."
+    assert key_of(integration.trouble.told) == "port_not_readable"
     assert integration.trouble.code == TroubleCode.LOCAL
 
     await integration.activate()  # it has let go of the port

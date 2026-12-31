@@ -372,7 +372,7 @@ def validate_asset_extension(file_path: str) -> tuple[bool, str | None]:
 # What is wrong is in the text for v1: who gets here has no use for it.
 _PATH_NOT_ALLOWED = Message(
     "picture_path_not_allowed",
-    "LedFx can't use this path. It has to lead to a place in the folder of pictures.",
+    "LedFx can't use this path. It must lead to a place inside the pictures folder.",
 )
 
 
@@ -385,13 +385,13 @@ def check_picture_name(file_path: str, *, loc: tuple[str | int, ...] = ()) -> No
     if ending:
         refusal = Message(
             "picture_ending_not_supported",
-            "LedFx doesn't take {ending} files. Save the picture as a PNG or JPEG.",
+            "LedFx doesn't accept {ending} files. Save the picture as a PNG or JPEG.",
             ending=ending,
         )
     else:
         refusal = Message(
             "picture_ending_missing",
-            "The name of a picture needs an ending, such as .png.",
+            "A picture's file name needs an extension, such as .png.",
         )
     raise Invalid(refusal, loc=loc, with_ids=error)
 
@@ -478,15 +478,15 @@ def _why_it_is_no_picture(data: bytes, file_path: str) -> Told:
     if pixels > MAX_IMAGE_PIXELS:
         return Message(
             "picture_too_many_pixels",
-            "This picture has too many pixels. LedFx takes as many as {width} ×"
-            " {height}: make it smaller.",
+            "This picture has too many pixels. LedFx accepts up to {width} × {height}, "
+            "so make it smaller.",
             width=4096,
             height=MAX_IMAGE_PIXELS // 4096,
         )
     if format_ and format_ not in ALLOWED_PIL_FORMATS:
         return Message(
             "picture_format_not_supported",
-            "LedFx doesn't take {format} pictures. Save it as a PNG or JPEG.",
+            "LedFx doesn't accept {format} pictures. Save it as a PNG or JPEG.",
             format=format_,
         )
     _, ending = os.path.splitext(file_path)
@@ -495,7 +495,8 @@ def _why_it_is_no_picture(data: bytes, file_path: str) -> Told:
         name = "WebP" if format_ == "WEBP" else format_
         return Message(
             "picture_ending_wrong",
-            "This is a {format} with the ending {ending}: rename it to {right_ending}.",
+            "This is a {format} file with the extension {ending}. Change its extension "
+            "to {right_ending}.",
             format=name,
             ending=ending,
             right_ending=f".{endings[0]}",
@@ -503,13 +504,13 @@ def _why_it_is_no_picture(data: bytes, file_path: str) -> Told:
     if frames > 1:
         return Message(
             "animation_too_large",
-            "This animation has too many frames, or too large ones: make it shorter or"
-            " smaller.",
+            "This animation has too many frames, or frames that are too large. Make it "
+            "shorter or smaller.",
         )
     return Message(
         "picture_not_readable",
-        "LedFx can't read this file as a picture. It is damaged, or another kind of"
-        " file.",
+        "LedFx can't read this file as a picture. It's either damaged or not a "
+        "picture.",
     )
 
 
@@ -676,7 +677,7 @@ def _check_new_name(relative_path: str) -> None:
         raise Invalid(
             Message(
                 "picture_name_reserved",
-                "Names that start with {start} are for LedFx's own files",
+                "Names that start with {start} are reserved for LedFx's own files",
                 start=STAGED_PREFIX,
             ),
             loc=("body", "path"),
@@ -686,8 +687,7 @@ def _check_new_name(relative_path: str) -> None:
             raise Invalid(
                 Message(
                     "picture_name_reserved_by_windows",
-                    "This name is not allowed, for it means something else to Windows:"
-                    " {name}",
+                    "This name isn't allowed because Windows reserves it: {name}",
                     name=name,
                 ),
                 loc=("body", "path"),
@@ -846,7 +846,7 @@ def store_asset(
         raise Invalid(
             Message(
                 "picture_name_not_storable",
-                "LedFx can't store a picture with this name: give it another one.",
+                "LedFx can't save a picture with this name. Choose another one.",
             ),
             loc=("body", "path"),
             with_ids=f"Write failed: {e.strerror}",
@@ -1296,7 +1296,7 @@ class Assets:
             raise Invalid(
                 Message(
                     "picture_path_reserved",
-                    "This path is for the cover of the track that plays",
+                    "This path is reserved for the cover of the track that's playing",
                 ),
                 loc=("body", "path"),
             )

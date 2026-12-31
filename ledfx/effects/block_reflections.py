@@ -13,13 +13,13 @@ from ledfx.effects.math import mod_1
 class BlockReflections(AudioReactiveEffect, HSVEffect):
     NAME = "Block Reflections"
     CATEGORY = "Atmospheric"
-    SUMMARY = "Fine mirrored stripes that drift by themselves and jump with the bass."
+    SUMMARY = "Fine mirrored stripes that drift on their own and jump with the bass."
     SEARCH_WORDS = ("lines", "pattern", "kaleidoscope", "ambient")
 
     class Config(HSVEffect.Config):
         speed: Annotated[
             CoercedFloat,
-            InForms(help="How fast the stripes drift and change by themselves."),
+            InForms(help="How fast the stripes drift and change on their own."),
         ] = Field(0.5, description="Effect Speed modifier", ge=0.00001, le=1.0)
         reactivity: Annotated[
             CoercedFloat,

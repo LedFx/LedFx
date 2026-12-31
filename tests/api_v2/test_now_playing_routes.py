@@ -222,7 +222,7 @@ async def test_an_action_when_nothing_plays_is_a_409(
 ) -> None:
     refused = await v2_client.post(f"{NOW_PLAYING}/{action}")
     problem = await expect_problem(refused, 409, "conflict")
-    assert problem["detail"] == "Nothing plays now."
+    assert problem["message"]["key"] == "nothing_plays_now"
 
 
 async def test_clients_hear_of_other_actions(v2_client: Client) -> None:

@@ -12,6 +12,7 @@ from numpy.typing import NDArray
 
 from ledfx.devices import Device
 from ledfx.devices.output_supervisor import OutputT
+from tests.test_utilities.sentences import key_of
 
 # Seconds a test waits for a supervisor to settle before it fails: more
 # than a machine busy with other test runs has been seen to need. A test
@@ -79,3 +80,10 @@ def reason_offline(device: Device[OutputT]) -> str:
     trouble = device.trouble
     assert trouble is not None and not device.online
     return trouble.reason
+
+
+def key_offline(device: Device[OutputT]) -> str | None:
+    """Which sentence that is."""
+    trouble = device.trouble
+    assert trouble is not None and not device.online
+    return key_of(trouble.told)

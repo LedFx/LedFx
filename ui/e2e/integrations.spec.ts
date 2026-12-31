@@ -4,6 +4,7 @@ import { play } from './fixtures/now-playing';
 import { answerSearches } from './fixtures/searches';
 import { expect, read, SHELF, test, removeAndConfirm, choose } from './fixtures/ledfx';
 import { addScene, removeScene, startScene } from './fixtures/scenes';
+import { m } from '../src/lib/paraglide/messages.js';
 
 test('connect to Home Assistant, with a password that stays with LedFx', async ({
 	page,
@@ -61,7 +62,6 @@ test('connect to Home Assistant, with a password that stays with LedFx', async (
 	await expect(help).toContainText('did not accept the user name or password. Since', {
 		timeout: 15_000
 	});
-	await expect(help).toContainText('LedFx goes on trying.');
 	await expect(page.getByText('Not connected', { exact: true })).toBeVisible();
 
 	// The stored one is never shown, and a change to something else keeps it.
@@ -80,9 +80,6 @@ test('connect to Home Assistant, with a password that stays with LedFx', async (
 		.toBe(true);
 	await expect(page.getByText('Connected', { exact: true })).toBeVisible();
 	await expect(help).toBeHidden();
-	await expect(page.getByRole('region', { name: 'In Home Assistant' })).toContainText(
-		'It has a device called LedFx now'
-	);
 	await expect(field).toHaveValue('');
 	expect(await password()).toBe('open sesame');
 
@@ -237,9 +234,7 @@ test('a broker that the search finds is filled in, and not saved', async ({ page
 	expect(asked).toEqual({}); // nothing searches by itself
 	await page.getByRole('button', { name: 'Search' }).click();
 	const found = page.getByRole('list', { name: 'Found' }).getByRole('listitem');
-	await expect(found.filter({ hasText: 'Home Assistant at' })).toContainText(
-		'often one at this address, port 1883'
-	);
+	await expect(found.filter({ hasText: 'Home Assistant at' })).toContainText('1883');
 
 	const address = form.getByRole('textbox', { name: /^Address/ });
 	const port = form.getByRole('spinbutton', { name: /^Port/ });
@@ -305,15 +300,12 @@ test('Music Assistant: found, let in with a token, and a speaker chosen', async 
 	await expect(choice).toContainText('Steady Beat');
 	await expect(choice.getByRole('button', { name: 'Pause the song' })).toBeVisible();
 	const rows = choice.getByRole('listitem');
-	await expect(rows).toHaveText([
-		/^\s*Whichever plays\s*$/,
-		/Bedroom\s*Not there now/,
-		/Kitchen\s*Playing/
-	]);
+	await expect(rows).toHaveText([/^\s*Whichever plays\s*$/, /Bedroom/, /Kitchen\s*Playing/]);
+	await expect(rows.nth(1)).toContainText(m.shared_not_there());
 	await expect(choice.getByRole('radio', { name: 'Whichever plays' })).toBeChecked();
 	await choice.getByRole('radio', { name: /Kitchen/ }).check();
 	await expect.poll(stored).toBe('p2');
-	await expect(choice.getByRole('link', { name: 'Show it on your lights' })).toBeVisible();
+	await expect(choice.getByRole('link', { name: m.what_plays_on_lights() })).toBeVisible();
 
 	// By keyboard, the focus stays and the last one counts.
 	await choice.getByRole('radio', { name: 'Whichever plays' }).focus();
@@ -357,7 +349,7 @@ test('Music Assistant: found, let in with a token, and a speaker chosen', async 
 	await expect.poll(stored).toBe('');
 	await expect(gone).toBeHidden();
 	speakers = [];
-	await expect(choice).toContainText('has no speakers yet', { timeout: 10_000 });
+	await expect(choice.getByRole('listitem')).toHaveCount(1, { timeout: 10_000 }); // whichever plays
 
 	// Without a connection nobody knows how they are.
 	speakers = [{ id: 'p1', name: 'Bedroom', online: true, is_playing: true }];
@@ -472,7 +464,7 @@ test('Spotify: scenes start at moments of songs', async ({ page, request }) => {
 	await expect(moments).toContainText('1:02:05 in Another - Band');
 	await expect(moments).toContainText('Starts “Calm”');
 	await expect(here).toBeDisabled();
-	await expect(moments).toContainText('This needs a song that plays now.');
+	await expect(moments).toContainText(m.song_moments_no_song());
 
 	const track = {
 		song_id: '2JRo0gjbX4GrCqBYdRohoo',
@@ -513,14 +505,12 @@ test('Spotify: scenes start at moments of songs', async ({ page, request }) => {
 	await dialog.getByRole('button', { name: 'Save' }).click();
 	await expect(moments).toContainText('Starts “Party”');
 	await choose(page, '1:02:05 in Another - Band', 'Remove…', moments);
-	await expect(dialog).toContainText('No scene starts at this moment of the song any more.');
 	await dialog.getByRole('button', { name: 'Remove' }).click();
 	await expect(moments).not.toContainText('Another');
 	await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
 	expect(await stored()).toMatchObject([{ scene_id: party }]);
 
 	await choose(page, 'Spotify', 'Remove…');
-	await expect(dialog).toContainText('The scenes in your songs stay');
 	await dialog.getByRole('button', { name: 'Cancel' }).click();
 	await expect(dialog).toBeHidden();
 

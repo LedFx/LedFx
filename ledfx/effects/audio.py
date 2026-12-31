@@ -2235,7 +2235,7 @@ def known_tempo_method(name: str) -> str:
         raise BadValue(
             Message(
                 "tempo_method_unknown",
-                "LedFx knows no such tempo method. Use {methods}",
+                "LedFx doesn't know this tempo method. Use {methods}",
                 methods=offered,
             )
         ) from None

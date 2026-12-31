@@ -329,8 +329,8 @@ def _default_settings(model: type[PluginConfig]) -> Mapping[str, object]:
 Mirror = Annotated[
     bool,
     InForms(
-        help="Both halves of the light show the same, and what starts at one end of "
-        "it starts in the middle."
+        help="Both halves of the light show the same thing, and what would start at "
+        "one end starts in the middle."
     ),
 ]
 
@@ -389,7 +389,7 @@ class Effect(BaseRegistry):
         brightness: Annotated[
             CoercedFloat,
             InForms(
-                help="At 50%, all that the effect shows is half as bright.",
+                help="At 50%, everything the effect shows is half as bright.",
                 percent_of=1,
             ),
         ] = Field(1.0, description="Brightness of strip", ge=0.0, le=1.0)
@@ -399,8 +399,8 @@ class Effect(BaseRegistry):
         background_brightness: Annotated[
             CoercedFloat,
             InForms(
-                help="How bright the background color is. You see no change while "
-                "that is black.",
+                help="How bright the background color is. It has no effect while that "
+                "color is black.",
                 percent_of=1,
             ),
         ] = Field(1.0, description="Brightness of the background color", ge=0.0, le=1.0)
@@ -408,14 +408,14 @@ class Effect(BaseRegistry):
             bool,
             InForms(
                 title="Show the frame rate",
-                help="And how long LedFx takes to draw. It writes them to its log, too.",
+                help="And how long LedFx takes to draw. It also writes them to its log.",
             ),
         ] = Field(False, description="Enable diagnostic logging")
         advanced: Annotated[
             bool | None,
             InForms(
-                help="LedFx doesn't use it: a page can note here whether it shows the "
-                "advanced settings."
+                help="LedFx itself doesn't use this. A page can store here whether it "
+                "shows the advanced settings."
             ),
         ] = Field(
             None,

@@ -61,11 +61,11 @@ class Failure:
 
 
 _NOT_DRAWN = Message(
-    "effect_not_drawn", "LedFx could not draw this effect. The log has the details."
+    "effect_not_drawn", "LedFx could not draw this effect. See the log for details."
 )
 _PART_NOT_DRAWN = Message(
     "effect_part_not_drawn",
-    "LedFx could not draw this part of the effect. The log has the details.",
+    "LedFx could not draw this part of the effect. See the log for details.",
 )
 
 

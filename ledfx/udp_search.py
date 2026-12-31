@@ -179,7 +179,7 @@ def _said_as_unavailable() -> Generator[None, None, None]:
                 "another program uses the port that the answers come to",
                 told=Message(
                     "search_port_in_use",
-                    "Another program uses the port that the answers come to.",
+                    "Another program is using the port that replies arrive on.",
                 ),
             ) from error
         raise Unavailable(

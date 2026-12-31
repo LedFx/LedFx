@@ -51,7 +51,7 @@ def _hit(label: str, explained: str) -> Source:
 
 SOURCES: Mapping[SourceName, Source] = {
     "bass": _level("Bass", "How loud the bass is"),
-    "lows": _level("Low", "How loud the low tones are, with the bass"),
+    "lows": _level("Low", "How loud the low tones are, including the bass"),
     "mids": _level("Mid", "How loud voices and most instruments are"),
     "highs": _level("High", "How loud cymbals and other high tones are"),
     "volume": _level("Volume", "How loud everything together is"),

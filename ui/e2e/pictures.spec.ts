@@ -1,4 +1,5 @@
 import { expect, PANEL, read, SHELF, test } from './fixtures/ledfx';
+import { m } from '../src/lib/paraglide/messages.js';
 
 const pixel = Buffer.from('R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7', 'base64');
 
@@ -63,7 +64,7 @@ test('choose a picture for an effect, add your own, and remove it', async ({ pag
 	const huge = { ...file, name: 'huge.gif', buffer: Buffer.alloc(11 * 1024 * 1024) };
 	await page.getByLabel('Picture file').setInputFiles(huge);
 	await expect(dialog.getByRole('alert')).toHaveText(
-		'“huge.gif” is too large. A picture can have up to 10 MB.'
+		m.picture_dialog_too_large({ name: 'huge.gif', megabytes: 10 })
 	);
 	expect(sent).toEqual([]);
 	await page.keyboard.press('Escape');
@@ -154,7 +155,7 @@ test('removing a picture says what uses it, and a light that did says that it is
 	await expect(uses.getByRole('link', { name: 'Shelf strip' })).toBeVisible();
 	await question.getByRole('button', { name: 'Remove' }).click();
 	await expect(question).toBeHidden();
-	await expect(theirs).toContainText('LedFx doesn’t have it any more');
+	await expect(theirs).toContainText(m.picture_control_gone());
 
 	const back = ({ type, config }: { type: string; config: object }) => ({ data: { type, config } });
 	await request.put(effectOf(PANEL), back(panel));

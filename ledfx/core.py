@@ -95,7 +95,7 @@ from ledfx.song_moments import SongMoments
 from ledfx.song_parts import SongParts
 from ledfx.spectrum import Spectrum
 from ledfx.tray_update import TrayUpdate
-from ledfx.updates import Updates
+from ledfx.updates import Updates, UpdateStatus
 from ledfx.utils import (
     currently_frozen,
     get_sorted_physical_ips,
@@ -131,6 +131,14 @@ def freeze_what_stays() -> None:
     gc.unfreeze()
     gc.collect()
     gc.freeze()
+
+
+# What the tray says of a look for updates that found none.
+NOTHING_NEW: dict[UpdateStatus, str] = {
+    "check_failed": "LedFx couldn't check for updates",
+    "up_to_date": "LedFx is up to date",
+    "not_a_release": "This copy of LedFx isn't a release, so there are no updates to check for",
+}
 
 
 class LedFxCore:
@@ -455,7 +463,7 @@ class LedFxCore:
             pystray.MenuItem(f"LedFx - {PROJECT_VERSION}", None, enabled=False),
             pystray.Menu.SEPARATOR,
             pystray.MenuItem("Open", self.open_ui_from_tray, default=True),
-            pystray.MenuItem("Check for Update", self.check_for_updates_from_tray),
+            pystray.MenuItem("Check for updates", self.check_for_updates_from_tray),
             self.tray_update.menu_item(),
             pystray.MenuItem("Quit LedFx", self.quit_from_tray),
         )
@@ -513,16 +521,12 @@ class LedFxCore:
         if asked_by_user:
             show_in_tray(
                 self,
-                "LedFx runs with --offline: it doesn't check"
+                "LedFx is running with --offline, so it doesn't check for updates"
                 if self.offline_mode
                 else "Checking for updates...",
             )
         status, latest = self.updates.look(asked_by_user=asked_by_user)
-        nothing_new = {
-            "check_failed": "Unable to get update information",
-            "up_to_date": "LedFx is up to date",
-            "not_a_release": "This LedFx is not a release: no updates to look for",
-        }.get(status)
+        nothing_new = NOTHING_NEW.get(status)
         if nothing_new is not None:
             if asked_by_user:
                 show_in_tray(self, nothing_new)
@@ -535,7 +539,7 @@ class LedFxCore:
             and (asked_by_user or latest.version != self._version_told)
         ):
             self._version_told = latest.version
-            show_in_tray(self, f"New version of LedFx available: {latest.version}")
+            show_in_tray(self, f"A new version of LedFx is available: {latest.version}")
             if not asked_by_user:
                 return
             try:
@@ -677,7 +681,9 @@ class LedFxCore:
         _LOGGER.info("Starting LedFx, listening on %s:%s", self.host, self.port)
         self.config_store.hold_saves()
 
-        show_in_tray(self, "Started in background.\nUse the tray icon to open.")
+        show_in_tray(
+            self, "LedFx is running in the background.\nUse the tray icon to open it."
+        )
 
         # Initialize image cache
         cache_config = self.config.image_cache

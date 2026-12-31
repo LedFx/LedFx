@@ -778,14 +778,14 @@ class PlaylistManager:
                 raise Conflict(
                     Message(
                         "playlist_finds_no_scenes",
-                        "This playlist plays every scene, and there are none",
+                        "This playlist plays every scene, but there aren't any",
                     )
                 )
             if playlist.items and not any(i.scene_id in scenes for i in playlist.items):
                 raise Conflict(
                     Message(
                         "playlist_scenes_gone",
-                        "None of this playlist's scenes exist any more",
+                        "None of this playlist's scenes exist anymore",
                     )
                 )
             started = await self._start(
@@ -795,7 +795,7 @@ class PlaylistManager:
             raise Conflict(
                 Message(
                     "playlist_deleted_meanwhile",
-                    "The playlist or its scenes were deleted as it started",
+                    "The playlist or its scenes were deleted while it was starting",
                 )
             )
 

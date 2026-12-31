@@ -159,7 +159,7 @@ class Jobs:
             raise Conflict(
                 Message(
                     "job_not_cancellable",
-                    "This job can't be cancelled: it ends by itself.",
+                    "This job can't be canceled. It finishes on its own.",
                 )
             )
         self._cancel_once(job_id)

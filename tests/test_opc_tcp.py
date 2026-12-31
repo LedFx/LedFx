@@ -29,6 +29,7 @@ from tests.test_utilities.device_output import (
     use_fast_retries,
 )
 from tests.test_utilities.ports import port_of_its_own
+from tests.test_utilities.sentences import key_of
 from tests.test_utilities.waiting import until
 
 # Seconds between the frames of a stream.
@@ -39,9 +40,9 @@ AT_ONCE_S = 0.5
 # Seconds until a test that waits for something fails.
 WAIT_S = 20.0
 # Why a device is offline once a connection was refused.
-NO_ANSWER = "No answer from 127.0.0.1."
+NO_ANSWER = "address_not_answering"
 # Why it is offline once a send has timed out.
-HANGS = "The Open Pixel Control server at 127.0.0.1 no longer takes what LedFx sends."
+HANGS = "opc_server_stopped_reading"
 
 
 def read_exactly(connection: socket.socket, count: int) -> bytes:
@@ -137,8 +138,8 @@ async def opc_device(
 
 
 def told(device: OpenPixelControl) -> str | None:
-    """Why the device is offline, or None while it is online."""
-    return None if device.trouble is None else device.trouble.reason
+    """Which sentence says why the device is offline, or None while it is online."""
+    return None if device.trouble is None else key_of(device.trouble.told)
 
 
 async def stream(device: OpenPixelControl, seconds: float) -> list[bool]:

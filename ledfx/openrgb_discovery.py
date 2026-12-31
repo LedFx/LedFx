@@ -100,7 +100,7 @@ class FoundOpenRGB:
 OWN_SERVER = "127.0.0.1"
 OPENRGB_PORT = 6742
 NO_OPENRGB_SERVER = Sentence(
-    "openrgb_server_not_answering", "No OpenRGB server answers at {address}."
+    "openrgb_server_not_answering", "No OpenRGB server is responding at {address}."
 )
 
 

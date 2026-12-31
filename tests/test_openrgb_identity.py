@@ -22,7 +22,7 @@ from tests.test_openrgb_lifecycle import (
     openrgb_server,
 )
 from tests.test_openrgb_zones import add, core_with
-from tests.test_utilities.device_output import flush_and_wait, settle
+from tests.test_utilities.device_output import flush_and_wait, key_offline, settle
 from tests.test_utilities.fake_openrgb import About
 from tests.test_utilities.virtuals_core import stop_virtuals
 
@@ -236,10 +236,7 @@ async def test_a_device_that_is_gone_is_offline(
     server.listed = (FAN, RAM_A)
     device.activate()
     await settle(device)
-    assert not device.online
-    trouble = device.trouble
-    assert trouble is not None
-    assert trouble.reason == "OpenRGB doesn't find this device now."
+    assert key_offline(device) == "openrgb_device_not_found"
     assert number_and_key(core) == (1, key_of(KEYS))
 
 
@@ -278,8 +275,7 @@ async def test_a_number_that_another_device_has_now(
     server.listed = (RAM_A, FAN)
     ram.activate()
     await settle(ram)
-    assert ram.trouble is not None
-    assert "Another device of LedFx has this number" in ram.trouble.reason
+    assert key_offline(ram) == "openrgb_number_in_use"
     # Another server can have the same devices.
     core.config.devices[0].hub_id = "hub_an0ther000"
     ram.update_config({"openrgb_id": 0})

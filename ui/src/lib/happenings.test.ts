@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest';
 import type { QlcEvent } from './api/types';
 import { happenings, isSame, labelOf } from './happenings';
+import { m } from '$lib/paraglide/messages.js';
 
 const events = [
 	{
@@ -45,8 +46,8 @@ test.each([
 		'Effect Real Strobe starts (LedFx has no effect of that name)'
 	],
 	// A type is an id, which says nothing to people.
-	[{ event: 'effect_set', filter: { effect_type: 'old_effect' } }, 'Something that is gone'],
-	[{ event: 'scene_activated', filter: { scene_id: 'scn_9' } }, 'Something that is gone']
+	[{ event: 'effect_set', filter: { effect_type: 'old_effect' } }, m.happenings_gone()],
+	[{ event: 'scene_activated', filter: { scene_id: 'scn_9' } }, m.happenings_gone()]
 ])('a link for %o is called "%s"', (when, label) => {
 	expect(labelOf(all, when)).toBe(label);
 });
