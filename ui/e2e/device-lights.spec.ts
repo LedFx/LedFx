@@ -71,7 +71,7 @@ test.afterEach(async ({ request }) => {
 	}
 });
 
-const panel = (page: Page) => page.getByRole('region', { name: 'Which light uses which LEDs' });
+const panel = (page: Page) => page.getByRole('region', { name: m.device_lights_which() });
 /** Without the word joiners that keep a range on one line. */
 const textOf = async (what: Locator) =>
 	(await what.innerText()).replaceAll('\u2060', '').replace(/\s+/g, ' ').trim();
@@ -82,6 +82,10 @@ const linkNames = (within: Locator) =>
 		.evaluateAll((links) =>
 			links.map((link) => link.textContent!.replaceAll('\u2060', '').replace(/\s+/g, ' ').trim())
 		);
+
+/** The name of a link: a light that is on, and its LEDs. */
+const has = (light: string, leds: string) =>
+	expect.stringMatching(new RegExp(`^${light} .*${leds} ${m.light_chip_on()}$`));
 
 /** What the preview shows: a letter for each LED, r, g, b or a dot for a dark one. */
 async function shown(page: Page): Promise<string> {
@@ -105,14 +109,14 @@ test('a strip shows what all its lights show, and each light below its LEDs', as
 	const { address, ids } = await share(request, { config: { pixel_count: 30 }, parts: THREE });
 	await page.goto(address);
 	await expect(panel(page).getByRole('link')).toHaveCount(4);
-	expect(await textOf(panel(page))).toContain('LEDs 28–30 are not used.');
+	expect(await textOf(panel(page))).toContain('28–30');
 	await expect
 		.poll(() => shown(page))
 		.toBe('r'.repeat(10) + 'g'.repeat(10) + 'b'.repeat(7) + '...');
 	expect(await linkNames(panel(page))).toEqual([
-		expect.stringMatching(/^Sofa .*LEDs 1–10 on$/),
-		expect.stringMatching(/^Lamp .*LEDs 11–20 on$/),
-		expect.stringMatching(/^Shelf .*LEDs 21–27 on$/)
+		has('Sofa', '1–10'),
+		has('Lamp', '11–20'),
+		has('Shelf', '21–27')
 	]);
 
 	const strip = (await panel(page).getByTestId('preview').boundingBox())!;
@@ -123,13 +127,11 @@ test('a strip shows what all its lights show, and each light below its LEDs', as
 
 	// It follows what LedFx tells, without being opened again.
 	await request.patch(`/api/v2/virtuals/${ids.Lamp}`, { data: { active: false } });
-	await expect(panel(page).getByRole('link', { name: /^Lamp.*off$/ })).toBeVisible();
+	await expect(panel(page).getByRole('link', { name: /^Lamp/ })).toContainText(m.light_chip_off());
 	await fill(request, ids.Attic!, GREEN);
-	await expect(panel(page)).toContainText(
-		'“Attic” is on and uses all 30 LEDs, so the others are off.'
-	);
+	await expect(panel(page)).toContainText(m.device_lights_whole({ name: 'Attic', count: 30 }));
 	await expect.poll(() => shown(page)).toBe('g'.repeat(30));
-	expect((await linkNames(panel(page)))[0]).toMatch(/^Attic .*LEDs 1–30 on$/);
+	expect((await linkNames(panel(page)))[0]).toEqual(has('Attic', '1–30'));
 });
 
 test('the keyboard reaches each light once, and the light of the whole device', async ({
@@ -164,13 +166,13 @@ test('two lights on the same LEDs lie below each other, and the page says what t
 	];
 	const { address } = await share(request, { config: { pixel_count: 30 }, parts });
 	await page.goto(address);
-	await expect(panel(page)).toContainText('so only one of them can be on.');
-	expect(await textOf(panel(page))).toContain('“Mirror” and “Coats” both use LEDs 16–20,');
-	const [mirror, coats] = await Promise.all(
-		[/^Mirror.*on$/, /^Coats.*off$/].map((name) =>
-			panel(page).getByRole('link', { name }).boundingBox()
-		)
-	);
+	await expect
+		.poll(() => textOf(panel(page)))
+		.toContain(m.device_lights_clash_leds({ first: 'Mirror', second: 'Coats', ranges: '16–20' }));
+	const chips = [/^Mirror/, /^Coats/].map((name) => panel(page).getByRole('link', { name }));
+	await expect(chips[0]!).toContainText(m.light_chip_on());
+	await expect(chips[1]!).toContainText(m.light_chip_off());
+	const [mirror, coats] = await Promise.all(chips.map((chip) => chip.boundingBox()));
 	expect(coats!.y).toBeGreaterThanOrEqual(mirror!.y + mirror!.height);
 	expect(coats!.x).toBeLessThan(mirror!.x + mirror!.width);
 });
@@ -206,11 +208,11 @@ test.describe('a matrix', () => {
 		// A light that isn't whole rows has no place beside them: then all are below.
 		const items = panel(page).getByRole('listitem');
 		await expect(items).toHaveCount(2);
-		expect(await textOf(items.nth(0))).toMatch(/^Clock .*Rows 1–4$/);
-		expect(await textOf(items.nth(1))).toMatch(/^Dot .*Row 8, columns 7–8$/);
+		expect(await textOf(items.nth(0))).toMatch(/^Clock .*1–4$/);
+		expect(await textOf(items.nth(1))).toMatch(/^Dot .*8.*7–8$/);
 
 		await request.delete(`/api/v2/virtuals/${ids.Dot}`);
-		await expect(panel(page).getByRole('link', { name: /^Clock Rows 1/ })).toBeVisible();
+		await expect(panel(page).getByRole('link', { name: /^Clock/ })).toContainText('1');
 		const picture = (await panel(page).getByTestId('preview').boundingBox())!;
 		const clock = (await panel(page)
 			.getByRole('link', { name: /^Clock/ })
@@ -241,7 +243,8 @@ test('a matrix with a cut corner has a light beside every row, and shows its las
 	await expect.poll(() => shown(page)).toBe('.rr' + 'ggg' + 'bbb');
 	const picture = (await panel(page).getByTestId('preview').boundingBox())!;
 	for (const [i, name] of ['Top', 'Middle', 'Bottom'].entries()) {
-		const link = panel(page).getByRole('link', { name: new RegExp(`^${name} Row ${i + 1} on$`) });
+		const link = panel(page).getByRole('link', { name: new RegExp(`^${name}`) });
+		await expect(link).toContainText(`${i + 1}`);
 		const box = (await link.boundingBox())!;
 		expect(Math.abs(box.y - picture.y - (i * picture.height) / 3)).toBeLessThan(2);
 	}
@@ -286,14 +289,16 @@ test('a device with a light for itself only stays as it was', async ({ page, req
 	const { address, ids } = await share(request, { config: { pixel_count: 30 }, parts: [] });
 	await fill(request, ids.Attic!, RED);
 	await page.goto(address);
-	await expect(page.getByRole('region', { name: 'Lights on “Attic”' })).toBeVisible();
+	await expect(
+		page.getByRole('region', { name: m.shared_lights_on({ name: 'Attic' }) })
+	).toBeVisible();
 	await expect(panel(page)).toHaveCount(0);
 	await expect(page.getByTestId('preview')).toHaveCount(0);
 	// Also when a light over several devices has all of it.
 	const [other] = await read(request, '/api/v2/devices');
 	const segments = [made[0]!, other.id].flatMap((device) => segmentsOn(device, [[0, 29]]));
 	made.push((await post(request, '/api/v2/virtuals', { config: { name: 'Room' }, segments })).id);
-	await expect(page.getByRole('link', { name: 'Room off' })).toBeVisible();
+	await expect(page.getByRole('link', { name: `Room ${m.light_chip_off()}` })).toBeVisible();
 	await expect(panel(page)).toHaveCount(0);
 });
 

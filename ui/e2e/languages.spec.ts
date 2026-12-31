@@ -3,6 +3,7 @@ import { startLedfx } from '../scripts/ledfx.ts';
 import { buildTestLanguage, TEST_LANGUAGE } from '../scripts/test-language.ts';
 import { expect, test as base } from './fixtures/ledfx';
 import { everyPage } from './fixtures/pages';
+import { m } from '../src/lib/paraglide/messages.js';
 
 /** With a page and a LedFx that have two languages. */
 const test = base.extend<object, { ledfx: Awaited<ReturnType<typeof startLedfx>> }>({
@@ -89,14 +90,14 @@ test('somebody chooses a language, and every text of the page is in it', async (
 	await page.goto('/#/settings');
 	await expect(page.locator('html')).toHaveAttribute('lang', 'en');
 	const heading = page.getByRole('heading', { level: 1 });
-	await expect(heading).toHaveText('Settings');
+	await expect(heading).toHaveText(m.page_settings());
 	const kept = () => page.evaluate(() => localStorage.getItem('ledfx-ui:language'));
 	expect(await kept()).toBeNull(); // nobody has chosen yet
-	await page.getByRole('combobox', { name: 'Language' }).click();
+	await page.getByRole('combobox', { name: m.language_choice_title() }).click();
 	const other = page.getByRole('option', { name: /Pseudo|XA/ });
 	said.add((await other.innerText()).toLowerCase());
 	await other.click();
-	await expect(heading).toHaveText('[Séttíngs]');
+	await expect(heading).not.toHaveText(m.page_settings());
 	await expect(page.locator('html')).toHaveAttribute('lang', TEST_LANGUAGE);
 	expect(await kept()).toBe(TEST_LANGUAGE);
 

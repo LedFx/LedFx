@@ -7,6 +7,7 @@ import {
 } from '@playwright/test';
 import { FIXTURE_CONFIG, startLedfx, type Running } from '../../scripts/ledfx.ts';
 import type { components } from '../../src/lib/api/generated/v2';
+import { m } from '../../src/lib/paraglide/messages.js';
 
 export { expect } from '@playwright/test';
 
@@ -71,8 +72,8 @@ export const lightNamed = async (request: APIRequestContext, name: string) =>
 /** Removes what the page is about: by its menu, and then in the dialog that asks. */
 export async function removeAndConfirm(page: Page) {
 	const title = await page.getByRole('heading', { level: 1 }).innerText();
-	await choose(page, title, 'Remove…');
-	await page.getByRole('dialog').getByRole('button', { name: 'Remove' }).click();
+	await choose(page, title, m.action_remove_more());
+	await page.getByRole('dialog').getByRole('button', { name: m.action_remove() }).click();
 }
 
 /** Takes an item of the menu of a thing, by its name. */
@@ -82,7 +83,7 @@ export async function choose(
 	item: string,
 	within: Locator | Page = page
 ) {
-	await within.getByRole('button', { name: `More for “${name}”`, exact: true }).click();
+	await within.getByRole('button', { name: m.shared_more_for({ name }), exact: true }).click();
 	await page.getByRole('menuitem', { name: item }).click();
 }
 

@@ -22,11 +22,11 @@ test('everything in the file for a report shows before somebody saves it', async
 	expect(await faults(page)).toEqual([]);
 
 	const download = page.waitForEvent('download');
-	await page.getByRole('button', { name: 'Save the file' }).click();
+	await page.getByRole('button', { name: m.report_file_save_button() }).click();
 	expect((await download).suggestedFilename()).toBe(file_name);
 	const saved = readFileSync(await (await download).path());
 	expect(saved.equals(Buffer.from(zip_base64, 'base64'))).toBe(true);
-	await expect(page.getByRole('link', { name: 'a report on GitHub' })).toHaveAttribute(
+	await expect(page.locator('a[href*="template=bug_report.yml"]')).toHaveAttribute(
 		'href',
 		/template=bug_report\.yml&version=/
 	);
@@ -39,7 +39,7 @@ test('the file for a report waits for LedFx, and nothing moves when it comes', a
 		await route.continue();
 	});
 	await page.goto('/#/report-file');
-	const save = page.getByRole('button', { name: 'Save the file' });
+	const save = page.getByRole('button', { name: m.report_file_save_button() });
 	await expect(save).toBeDisabled();
 	const place = await save.boundingBox();
 	made.resolve();
@@ -50,9 +50,12 @@ test('the file for a report waits for LedFx, and nothing moves when it comes', a
 test('the file is made again after somebody did again what doesn’t work', async ({ page }) => {
 	await page.setViewportSize({ width: 390, height: 844 }); // a phone, where the time needs two lines
 	await page.goto('/#/report-file');
-	const again = page.getByRole('button', { name: 'Make it again' });
-	const save = page.getByRole('button', { name: 'Save the file' });
-	const made = page.getByText(/^Made on /);
+	const again = page.getByRole('button', { name: m.report_file_again() });
+	const save = page.getByRole('button', { name: m.report_file_save_button() });
+	const made = page
+		.getByRole('main')
+		.getByRole('status')
+		.filter({ hasText: /\d\d:\d\d/ });
 	await expect(made).toBeVisible();
 	const before = await made.innerText();
 	await page.getByRole('button', { name: 'ledfx.log' }).click();
@@ -92,14 +95,14 @@ test('whoever got no file tries again, and nothing moves', async ({ page }) => {
 	await page.goto('/#/report-file');
 	const problem = page.getByRole('main').getByRole('alert');
 	await expect(problem).toBeVisible();
-	const save = page.getByRole('button', { name: 'Save the file' });
+	const save = page.getByRole('button', { name: m.report_file_save_button() });
 	await expect(save).toBeDisabled();
 	const place = await save.boundingBox();
 
 	await page.unroute(url);
-	await page.getByRole('button', { name: 'Try again' }).click();
+	await page.getByRole('button', { name: m.action_try_again() }).click();
 	await expect(save).toBeEnabled();
-	await expect(page.getByRole('button', { name: 'Make it again' })).toBeEnabled();
+	await expect(page.getByRole('button', { name: m.report_file_again() })).toBeEnabled();
 	await expect(problem).toBeHidden();
 	expect(await save.boundingBox()).toEqual(place);
 });
@@ -119,7 +122,12 @@ test('LedFx makes the file once when the connection breaks meanwhile', async ({ 
 	await breakOff();
 	await isBack;
 	made.resolve();
-	await expect(page.getByText(/^Made on /)).toBeVisible();
+	await expect(
+		page
+			.getByRole('main')
+			.getByRole('status')
+			.filter({ hasText: /\d\d:\d\d/ })
+	).toBeVisible();
 	// What was asked for before it would come after it, and take its place.
 	await page.evaluate(() => new Promise(requestAnimationFrame));
 	expect(asked).toBe(1);

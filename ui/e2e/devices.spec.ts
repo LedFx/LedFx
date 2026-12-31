@@ -13,30 +13,33 @@ import {
 import { wider } from './fixtures/pages';
 import { answerFound, answerSearches, foundEntry } from './fixtures/searches';
 import { m } from '../src/lib/paraglide/messages.js';
+import { ledfxTexts, quoted, typeName } from './fixtures/names';
 
 test('add a device, see its light, rename it, remove it', async ({ page, request }) => {
 	await page.goto('/#/devices');
-	await page.getByRole('link', { name: 'Add a device' }).click();
-	await page.getByRole('searchbox', { name: 'Search device types' }).fill('dummy');
-	await page.getByRole('link', { name: 'Dummy' }).click();
+	await page.getByRole('link', { name: m.page_add_device() }).click();
+	await page.getByRole('searchbox', { name: m.add_device_search_label() }).fill('dummy');
+	await page.getByRole('link', { name: typeName('device', 'dummy') }).click();
 
-	await page.getByRole('textbox', { name: 'Name' }).fill('Window');
-	await page.getByRole('spinbutton', { name: 'Number of LEDs' }).fill('30');
-	await page.getByRole('button', { name: 'Add', exact: true }).click();
+	await page.locator('[data-field="name"]').getByRole('textbox').fill('Window');
+	await page.locator('[data-field="pixel_count"]').getByRole('spinbutton').fill('30');
+	await page.getByRole('button', { name: m.action_add(), exact: true }).click();
 
 	// Its light opens.
 	await expect(page.getByRole('heading', { name: 'Window', level: 1 })).toBeVisible();
 	await expect(page).toHaveURL(/#\/lights\//);
-	await expect(page.getByText('30 LEDs on Window')).toBeVisible();
+	await expect(
+		page.getByText(m.light_page_pixels_on({ count: 30, devices: 'Window' }))
+	).toBeVisible();
 	// Back skips the form that is done with.
 	await page.goBack();
-	await expect(page.getByRole('heading', { name: 'Add a device' })).toBeVisible();
+	await expect(page.getByRole('heading', { name: m.page_add_device() })).toBeVisible();
 
-	await page.getByRole('navigation').getByRole('link', { name: 'Devices' }).click();
+	await page.getByRole('navigation').getByRole('link', { name: m.page_devices() }).click();
 	await page.getByRole('link', { name: 'Window', exact: true }).first().click();
-	const save = page.getByRole('button', { name: 'Save' });
+	const save = page.getByRole('button', { name: m.action_save() });
 	await expect(save).toBeDisabled();
-	await page.getByRole('textbox', { name: 'Name' }).fill('Big window');
+	await page.locator('[data-field="name"]').getByRole('textbox').fill('Big window');
 	await save.click();
 	await expect(page.getByRole('heading', { name: 'Big window', level: 1 })).toBeVisible();
 	const devices = async () =>
@@ -47,10 +50,10 @@ test('add a device, see its light, rename it, remove it', async ({ page, request
 		(await devices()).find(({ config }) => config.name === 'Big window')?.config.pixel_count
 	).toBe(30);
 
-	await choose(page, 'Big window', 'Remove…');
-	const dialog = page.getByRole('dialog', { name: 'Remove “Big window”?' });
-	await expect(dialog.getByRole('listitem')).toHaveText(/is removed with it/);
-	await dialog.getByRole('button', { name: 'Remove' }).click();
+	await choose(page, 'Big window', m.action_remove_more());
+	const dialog = page.getByRole('dialog', { name: m.remove_title({ name: 'Big window' }) });
+	await expect(dialog.getByRole('listitem')).toHaveText(m.removal_own_light());
+	await dialog.getByRole('button', { name: m.action_remove() }).click();
 	await expect(page.getByRole('heading', { level: 2 })).toHaveText([
 		'Desk',
 		'Panel',
@@ -62,13 +65,13 @@ test('add a device, see its light, rename it, remove it', async ({ page, request
 test('says which light keeps going without the device', async ({ page }) => {
 	await page.goto('/#/devices');
 	await page.getByRole('link', { name: 'Desk', exact: true }).first().click();
-	await choose(page, 'Desk', 'Remove…');
+	await choose(page, 'Desk', m.action_remove_more());
 	const lights = page.getByRole('dialog').getByRole('listitem');
 	await expect(lights).toHaveText([
-		'Its own light is removed with it.',
-		'“Whole room” stays, without the LEDs of this device.'
+		m.removal_own_light(),
+		m.removal_shorter({ count: 1, names: quoted('Whole room') })
 	]);
-	await page.getByRole('button', { name: 'Cancel' }).click();
+	await page.getByRole('button', { name: m.action_cancel() }).click();
 	await expect(page.getByRole('dialog')).toBeHidden();
 });
 
@@ -76,27 +79,27 @@ test('a new device that LedFx refuses says why, at the setting or at the button'
 	page
 }) => {
 	await page.goto('/#/add-device/ddp');
-	await page.getByRole('textbox', { name: 'Name' }).fill('Nowhere');
-	await page.getByRole('button', { name: 'Add', exact: true }).click();
+	await page.locator('[data-field="name"]').getByRole('textbox').fill('Nowhere');
+	await page.getByRole('button', { name: m.action_add(), exact: true }).click();
 	await expect(page.locator('[data-field=ip_address]').getByRole('alert')).toBeVisible();
-	const count = page.getByRole('spinbutton', { name: 'Number of LEDs' });
+	const count = page.locator('[data-field="pixel_count"]').getByRole('spinbutton');
 	await expect(count).toHaveValue('');
 	await expect(page.locator('[data-field=pixel_count]').getByRole('alert')).toBeVisible();
 
 	await count.fill('30');
-	await page.getByRole('textbox', { name: 'Address' }).fill('no-such-host.invalid');
-	await page.getByRole('button', { name: 'Add', exact: true }).click();
+	await page.locator('[data-field="ip_address"]').getByRole('textbox').fill('no-such-host.invalid');
+	await page.getByRole('button', { name: m.action_add(), exact: true }).click();
 	await expect(page.getByRole('form').getByRole('alert')).toContainText('no-such-host.invalid');
 	// What was typed is still there.
-	await expect(page.getByRole('textbox', { name: 'Name' })).toHaveValue('Nowhere');
+	await expect(page.locator('[data-field="name"]').getByRole('textbox')).toHaveValue('Nowhere');
 });
 
 test('one press adds or saves after a number was refused', async ({ page, request }) => {
 	await page.goto('/#/add-device/dummy');
-	const leds = page.getByRole('spinbutton', { name: 'Number of LEDs' });
-	const add = page.getByRole('button', { name: 'Add', exact: true });
-	const reason = page.getByText('Enter a number from 1 to 1,000,000.');
-	await page.getByRole('textbox', { name: 'Name' }).fill('Ledge');
+	const leds = page.locator('[data-field="pixel_count"]').getByRole('spinbutton');
+	const add = page.getByRole('button', { name: m.action_add(), exact: true });
+	const reason = page.getByText(m.limits_between({ min: 1, max: '1,000,000' }));
+	await page.locator('[data-field="name"]').getByRole('textbox').fill('Ledge');
 	await leds.fill('0');
 	await add.click();
 	await expect(reason).toBeVisible();
@@ -114,8 +117,8 @@ test('one press adds or saves after a number was refused', async ({ page, reques
 	await leds.press('Tab');
 	await expect(reason).toBeVisible();
 	await leds.fill('45');
-	await page.getByRole('button', { name: 'Save' }).click();
-	await expect(page.getByText('Saved', { exact: true })).toBeVisible();
+	await page.getByRole('button', { name: m.action_save() }).click();
+	await expect(page.getByText(m.shared_saved(), { exact: true })).toBeVisible();
 	expect((await lightNamed(request, 'Ledge')).led_count).toBe(45);
 	await request.delete(`/api/v2/devices/${device_id}`);
 });
@@ -130,15 +133,15 @@ test('a number that a device can’t take is refused at once, and one it has alr
 	const { device } = await (await request.post('/api/devices', { data })).json();
 	const stored = async () => (await read(request, `/api/v2/devices/${device.id}`)).config;
 	await page.goto(`/#/devices/${device.id}`);
-	const settings = page.getByRole('form', { name: 'Device settings' });
-	const save = settings.getByRole('button', { name: 'Save' });
-	await settings.getByRole('button', { name: 'Advanced' }).click();
+	const settings = page.getByRole('form', { name: m.shared_device_settings() });
+	const save = settings.getByRole('button', { name: m.action_save() });
+	await settings.getByRole('button', { name: m.schema_form_advanced() }).click();
 
-	const channels = settings.getByRole('spinbutton', { name: 'Channels in a universe' });
+	const channels = settings.locator('[data-field="universe_size"]').getByRole('spinbutton');
 	await channels.fill('5111');
 	await channels.press('Tab');
 	await expect(settings.locator('[data-field=universe_size]').getByRole('alert')).toHaveText(
-		'Enter a number from 1 to 512.'
+		m.limits_between({ min: 1, max: 512 })
 	);
 	await expect(save).toBeDisabled();
 
@@ -149,28 +152,32 @@ test('a number that a device can’t take is refused at once, and one it has alr
 	await channels.press('Tab');
 	await expect(settings.getByRole('alert')).toHaveCount(0);
 	await save.click();
-	await expect(page.getByText('Saved', { exact: true })).toBeVisible();
+	await expect(page.getByText(m.shared_saved(), { exact: true })).toBeVisible();
 	expect(await stored()).toMatchObject({ universe_size: 512, center_offset: 2_000_000 });
 	await request.delete(`/api/v2/devices/${device.id}`);
 });
 
 test('an address is marked as needed only while the way of sending needs one', async ({ page }) => {
 	await page.goto('/#/add-device/e131');
-	const address = page.getByRole('textbox', { name: 'Address' });
+	const address = page.locator('[data-field="ip_address"]').getByRole('textbox');
 	await expect(address).toHaveAttribute('aria-required', 'true');
-	await page.getByRole('combobox', { name: 'Send to' }).click();
-	await page.getByRole('option', { name: 'multicast' }).click();
+	await page.locator('[data-field="transmission"]').getByRole('combobox').click();
+	await page
+		.getByRole('option', { name: ledfxTexts.schemas_transmission_choice_multicast })
+		.click();
 	await expect(address).not.toHaveAttribute('aria-required');
 });
 
 test('a refusal goes when its setting is no longer needed', async ({ page }) => {
 	await page.goto('/#/add-device/e131');
-	await page.getByRole('textbox', { name: 'Name' }).fill('Stage');
-	await page.getByRole('button', { name: 'Add', exact: true }).click();
+	await page.locator('[data-field="name"]').getByRole('textbox').fill('Stage');
+	await page.getByRole('button', { name: m.action_add(), exact: true }).click();
 	const reason = page.locator('[data-field=ip_address]').getByRole('alert');
 	await expect(reason).toBeVisible();
-	await page.getByRole('combobox', { name: 'Send to' }).click();
-	await page.getByRole('option', { name: 'multicast' }).click();
+	await page.locator('[data-field="transmission"]').getByRole('combobox').click();
+	await page
+		.getByRole('option', { name: ledfxTexts.schemas_transmission_choice_multicast })
+		.click();
 	await expect(reason).toBeHidden();
 });
 
@@ -230,7 +237,9 @@ test.describe('what LedFx finds by itself', () => {
 		});
 		return sent;
 	}
-	const list = (page: Page) => page.getByRole('list', { name: 'Found', exact: true });
+	const list = (page: Page) => page.getByRole('list', { name: m.find_panel_found(), exact: true });
+	const item = (page: Page, name: string) =>
+		list(page).getByRole('listitem').filter({ hasText: name });
 
 	test('is offered on the devices page, and leads to its light once added', async ({
 		page,
@@ -245,15 +254,15 @@ test.describe('what LedFx finds by itself', () => {
 		const sent = await takeDevices(page, device);
 		await page.goto('/#/devices');
 		await expect(page.getByRole('link', { name: 'Desk', exact: true }).first()).toBeVisible();
-		await expect(page.getByRole('heading', { name: 'Found on your network' })).toBeHidden();
+		await expect(page.getByRole('heading', { name: m.found_list_title() })).toBeHidden();
 
 		change({ items: [bulb, pad] }); // while the page is open: a message, which moves nothing
-		await page.getByRole('button', { name: 'Show', exact: true }).click();
+		await page.getByRole('button', { name: m.action_show(), exact: true }).click();
 		await expect(list(page).getByRole('listitem')).toHaveText([/Bulb.*LIFX/, /Launchpad X/]);
-		await page.getByRole('switch', { name: 'Also make a light for each group of pads' }).click();
-		await page.getByRole('button', { name: 'Add Launchpad X' }).click();
+		await page.locator('[data-field="create_segments"]').getByRole('switch').click();
+		await page.getByRole('button', { name: `${m.action_add()} Launchpad X` }).click();
 		change({ items: [bulb] }); // LedFx has it now
-		await expect(page.getByRole('link', { name: 'Added. Open Launchpad X' })).toHaveAttribute(
+		await expect(item(page, 'Launchpad X').getByRole('link')).toHaveAttribute(
 			'href',
 			`#/lights/${DESK}`
 		);
@@ -263,8 +272,8 @@ test.describe('what LedFx finds by itself', () => {
 		const moved = { address: '192.0.2.99', next_step: 'change_address' as const, add: null };
 		change({ items: [bulb, { ...pad, ...moved, device_id: device.id }] });
 		await expect(list(page).getByRole('listitem')).toHaveCount(2);
-		await expect(list(page)).toContainText('Has a new address: 192.0.2.99');
-		await page.getByRole('button', { name: `Ignore ${device.name}` }).click();
+		await expect(list(page)).toContainText(m.found_list_moved({ address: '192.0.2.99' }));
+		await item(page, device.name).getByRole('button', { name: m.found_row_ignore() }).click();
 		await expect(list(page).getByRole('listitem')).toHaveCount(1);
 	});
 
@@ -273,27 +282,30 @@ test.describe('what LedFx finds by itself', () => {
 		await answerFound(page, { items: [bulb, pad, shelf, bridge] });
 		const sent = await takeDevices(page, device, 'Launchpad X');
 		await page.goto('/#/add-device');
-		await page.getByRole('button', { name: 'Add 3 devices' }).click();
-		await expect(page.getByRole('link', { name: /^Added/ })).toHaveCount(2);
+		await page.getByRole('button', { name: m.found_list_add_all({ count: 3 }) }).click();
+		await expect(list(page).getByRole('link')).toHaveCount(2);
 		const refused = list(page).getByRole('listitem').filter({ hasText: 'Launchpad X' });
 		await expect(refused.getByRole('alert')).toContainText('It didn’t answer.');
 		expect(sent.map(({ config }) => config.name)).toEqual(['Bulb', 'Shelf WLED']);
-		await expect(page.getByRole('button', { name: /^Add \d/ })).toBeHidden();
+		await expect(
+			page.getByRole('button', { name: m.found_list_add_all({ count: 1 }) })
+		).toBeHidden();
 	});
 
 	test('what is ignored is offered no more, until somebody wants it back', async ({ page }) => {
 		await answerFound(page, { items: [bulb, shelf] });
 		await page.goto('/#/add-device');
-		await page.getByRole('button', { name: 'Ignore Bulb' }).click();
+		await item(page, 'Bulb').getByRole('button', { name: m.found_row_ignore() }).click();
 		await expect(list(page).getByRole('listitem')).toHaveCount(1);
-		await page.getByRole('button', { name: 'Undo' }).click();
+		await page.getByRole('button', { name: m.action_undo() }).click();
 		await expect(list(page).getByRole('listitem')).toHaveCount(2);
 
-		await page.getByRole('button', { name: 'Ignore Shelf WLED' }).click();
-		await page.getByRole('button', { name: 'Show 1 ignored' }).click();
-		await page.getByRole('button', { name: 'Stop ignoring Shelf WLED' }).click();
+		await item(page, 'Shelf WLED').getByRole('button', { name: m.found_row_ignore() }).click();
+		await page.getByRole('button', { name: m.found_list_show_ignored({ count: 1 }) }).click();
+		const ignored = page.getByRole('list', { name: m.found_list_ignored_title() });
+		await ignored.getByRole('button').click();
 		await expect(list(page).getByRole('listitem')).toHaveCount(2);
-		await expect(page.getByText('ignored', { exact: false })).toBeHidden();
+		await expect(ignored).toBeHidden();
 	});
 
 	test('a light at a new address is moved there', async ({ page, request }) => {
@@ -309,8 +321,8 @@ test.describe('what LedFx finds by itself', () => {
 		await page.goto('/#/devices');
 		const row = list(page).getByRole('listitem');
 		await expect(row).toContainText(device.name); // as LedFx calls it
-		await expect(row).toContainText('Has a new address: 192.0.2.10');
-		await row.getByRole('button', { name: 'Use this address' }).click();
+		await expect(row).toContainText(m.found_list_moved({ address: '192.0.2.10' }));
+		await row.getByRole('button', { name: m.found_list_use_address() }).click();
 		await expect(row).toBeHidden();
 		expect(sent).toEqual([{ config: { ip_address: '192.0.2.10' } }]);
 		await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
@@ -319,10 +331,11 @@ test.describe('what LedFx finds by itself', () => {
 	test('a server is added, and its page lists what is behind it', async ({ page }) => {
 		await answerFound(page, { items: [bridge, server] });
 		await page.goto('/#/add-device');
-		await expect(list(page)).toContainText('127.0.0.1 · 3 devices');
-		await page.getByRole('button', { name: 'Choose OpenRGB' }).click();
+		await expect(list(page)).toContainText('127.0.0.1');
+		await expect(list(page)).toContainText(m.found_list_devices({ count: 3 }));
+		await item(page, 'OpenRGB').getByRole('button', { name: m.found_list_choose() }).click();
 		// None is there in the network of the tests, and LedFx adds it all the same.
-		await expect(page.getByText('LedFx tries again every minute.')).toBeVisible();
+		await expect(page.getByText(m.hub_tries_again())).toBeVisible();
 		await removeAndConfirm(page);
 	});
 
@@ -336,25 +349,38 @@ test.describe('what LedFx finds by itself', () => {
 		});
 		await page.goto('/#/add-device');
 		await expect(page.getByText(reason)).toBeVisible();
-		await expect(page.getByText('Nothing new was found.')).toBeVisible();
-		await expect(page.getByText('OpenRGB: Start the SDK server')).toBeVisible();
+		await expect(
+			page.getByText(
+				m.found_list_has_to_be_on({
+					name: typeName('device', 'openrgb'),
+					text: ledfxTexts.schemas_device_openrgb_has_to_be_on
+				})
+			)
+		).toBeVisible();
 		expect(asked).toEqual({}); // the page starts no search
-		await page.getByRole('button', { name: 'Search' }).click();
-		await expect(page.getByRole('button', { name: 'Searching…' })).toBeDisabled();
-		await expect(page.getByRole('status').getByText('LIFX: The port is in use.')).toBeVisible();
+		await page.getByRole('button', { name: m.find_panel_search_again() }).click();
+		await expect(page.getByRole('button', { name: m.find_panel_searching() })).toBeDisabled();
+		await expect(
+			page
+				.getByRole('status')
+				.getByText(
+					m.shared_reason({ name: typeName('device', 'lifx'), reason: 'The port is in use.' })
+				)
+		).toBeVisible();
 		done = true;
-		await expect(page.getByRole('button', { name: 'Search again' })).toBeEnabled();
+		await expect(page.getByRole('button', { name: m.find_panel_search_again() })).toBeEnabled();
 		expect(Object.keys(asked).sort()).toEqual(['launchpad', 'lifx', 'wled']);
 	});
 
 	test('says when LedFx doesn’t look by itself', async ({ page }) => {
 		await page.goto('/#/add-device'); // the LedFx of the tests runs offline
-		await expect(page.getByText(/only looks for .* when you search/)).toBeVisible();
+		const settings = page.getByRole('main').locator('a[href="#/settings"]');
+		await expect(page.getByRole('button', { name: m.action_search() })).toBeVisible();
+		await expect(settings).toBeHidden();
 		await answerFound(page, { state: 'off' });
 		await page.reload();
-		await expect(page.getByText('“Look for devices” is switched off')).toBeVisible();
-		await page.getByRole('link', { name: 'settings', exact: true }).click();
-		await expect(page.getByRole('switch', { name: 'Look for devices' })).toBeVisible();
+		await settings.click();
+		await expect(page.locator('[data-field="find_devices"]').getByRole('switch')).toBeVisible();
 	});
 
 	test.describe('on a phone', () => {
@@ -367,8 +393,10 @@ test.describe('what LedFx finds by itself', () => {
 				const gone = { ...bulb, ignored: true, address: null, add: null };
 				await answerFound(page, { items: [long, pad, bridge, server, gone] });
 				await page.goto('/#/add-device');
-				await page.getByRole('button', { name: 'Show 1 ignored' }).click();
-				await expect(page.getByRole('button', { name: 'Add Launchpad X' })).toBeVisible();
+				await page.getByRole('button', { name: m.found_list_show_ignored({ count: 1 }) }).click();
+				await expect(
+					page.getByRole('button', { name: `${m.action_add()} Launchpad X` })
+				).toBeVisible();
 				expect(await wider(page)).toBeLessThanOrEqual(0);
 				expect(await faults(page)).toEqual([]);
 			});
@@ -390,27 +418,28 @@ test('a type that LedFx newly says it can search for needs nothing here', async 
 	});
 	const asked = await answerSearches(page, {});
 	await page.goto('/#/add-device');
-	await expect(page.getByText(/LedFx only looks for .*Nanoleaf/)).toBeVisible();
-	await page.getByRole('button', { name: 'Search' }).click();
+	const found = page.getByRole('region', { name: m.found_list_title() });
+	await expect(found).toContainText(typeName('device', 'nanoleaf'));
+	await page.getByRole('button', { name: m.action_search() }).click();
 	await expect.poll(() => Object.keys(asked)).toContain('nanoleaf');
 });
 
 test('a search for a type that finds none leads back to them all', async ({ page }) => {
 	await page.goto('/#/add-device');
-	const search = page.getByRole('searchbox', { name: 'Search device types' });
+	const search = page.getByRole('searchbox', { name: m.add_device_search_label() });
 	await search.fill('toaster');
-	await expect(page.getByText('No type matches “toaster”.')).toBeVisible();
-	await page.getByRole('button', { name: 'Show all' }).click();
+	await expect(page.getByText(m.add_device_no_type({ search: 'toaster' }))).toBeVisible();
+	await page.getByRole('button', { name: m.action_show_all() }).click();
 	await expect(search).toHaveValue('');
 	await expect(search).toBeFocused();
-	await expect(page.getByRole('link', { name: /^WLED/ })).toBeVisible();
+	await expect(page.locator('a[href$="#/add-device/wled"]')).toBeVisible();
 });
 
 test('an unknown type or device is not found', async ({ page }) => {
 	await page.goto('/#/add-device/toaster');
-	await expect(page.getByRole('heading', { name: 'Not found' })).toBeVisible();
+	await expect(page.getByRole('heading', { name: m.not_found_title() })).toBeVisible();
 	await page.goto(`/#/devices/${DESK}`); // a light's id
-	await expect(page.getByRole('heading', { name: 'Not found' })).toBeVisible();
+	await expect(page.getByRole('heading', { name: m.not_found_title() })).toBeVisible();
 	await page.goto(`/#/lights/${ROOM}`);
 	await expect(page.getByRole('heading', { name: 'Whole room' })).toBeVisible();
 });
@@ -445,9 +474,8 @@ test('a device that is offline says why, and since when', async ({ page }) => {
 		await route.fulfill({ response: answer, json: [away, ...rest] });
 	});
 	await page.goto('/#/devices');
-	const row = page.getByRole('listitem').filter({ hasText: 'Offline' }).first();
+	const row = page.getByRole('listitem').filter({ hasText: m.device_status_offline() }).first();
 	await row.getByRole('link').first().click();
-	await expect(page.getByRole('status').filter({ hasText: 'No answer' })).toContainText(
-		'No answer from 192.0.2.7. Since'
-	);
+	const says = page.getByRole('status').filter({ hasText: reason });
+	await expect(says.locator('time')).toHaveAttribute('datetime', since);
 });

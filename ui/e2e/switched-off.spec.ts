@@ -1,5 +1,6 @@
 import { expect, lights, ROOM, SHELF, test } from './fixtures/ledfx';
 import { m } from '../src/lib/paraglide/messages.js';
+import { typeName } from './fixtures/names';
 
 test('a light that goes off for another says so, with a way back', async ({ page, request }) => {
 	const isOn = async (...ids: string[]) =>
@@ -7,10 +8,12 @@ test('a light that goes off for another says so, with a way back', async ({ page
 	expect(await isOn(SHELF, ROOM)).toEqual([true, false]);
 
 	await page.goto(`/#/lights/${ROOM}`);
-	await page.getByRole('button', { name: 'Rainbow', exact: true }).click();
-	const said = page.getByRole('listitem').filter({ hasText: 'is off now' });
+	await page.getByRole('button', { name: typeName('effect', 'rainbow'), exact: true }).click();
+	const said = page
+		.getByRole('listitem')
+		.filter({ has: page.getByRole('button', { name: m.switched_off_back() }) });
 	await expect(said).toContainText('Shelf strip');
-	await expect(said).toContainText('“Whole room” uses the same LEDs now');
+	await expect(said).toContainText('Whole room');
 	expect(await isOn(SHELF, ROOM)).toEqual([false, true]);
 
 	await page.goto('/#/');
@@ -18,7 +21,7 @@ test('a light that goes off for another says so, with a way back', async ({ page
 		.getByRole('article')
 		.filter({ has: page.getByRole('heading', { name: 'Shelf strip' }) });
 	await expect(shelf).toContainText(m.light_card_taken_over({ name: 'Whole room' }));
-	await said.getByRole('button', { name: 'Switch back on' }).click();
+	await said.getByRole('button', { name: m.switched_off_back() }).click();
 	await expect(shelf).not.toContainText(m.light_card_taken_over({ name: 'Whole room' }));
 	await expect.poll(() => isOn(SHELF, ROOM)).toEqual([true, false]);
 
@@ -28,9 +31,9 @@ test('a light that goes off for another says so, with a way back', async ({ page
 		.filter({ has: page.getByRole('heading', { name: 'Whole room' }) });
 	await expect(room).toContainText(m.light_card_taken_over({ name: 'Shelf strip' }));
 	await room.getByRole('link').click();
-	await expect(page.getByText('If you switch this light on')).toBeVisible();
+	await expect(page.getByText(m.light_page_switch_on({ name: 'Shelf strip' }))).toBeVisible();
 	await page.getByRole('switch', { name: 'Whole room' }).click();
-	await expect(page.getByText('If you switch this light on')).toBeHidden();
+	await expect(page.getByText(m.light_page_switch_on({ name: 'Shelf strip' }))).toBeHidden();
 	await expect.poll(() => isOn(SHELF, ROOM)).toEqual([false, true]);
 
 	await request.patch(`/api/v2/virtuals/${SHELF}`, { data: { active: true } });

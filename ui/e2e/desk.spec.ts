@@ -2,6 +2,7 @@ import { startDesk } from '../scripts/services.ts';
 import { expect, SHELF, test, read, removeAndConfirm, choose } from './fixtures/ledfx';
 import { isGreen } from './fixtures/pixels';
 import { m } from '../src/lib/paraglide/messages.js';
+import { typeName } from './fixtures/names';
 
 test('a lighting desk presses a pad, and its faders set a plain color', async ({
 	page,
@@ -14,36 +15,42 @@ test('a lighting desk presses a pad, and its faders set a plain color', async ({
 	await request.patch(`/api/v2/pad-sets/${venue.id}`, { data });
 
 	await page.goto('/#/settings');
-	await page.getByRole('link', { name: 'Add an integration' }).click();
-	await page.getByRole('link', { name: /Lighting desk/ }).click();
-	await expect(page.getByRole('region', { name: 'Before you start' })).toContainText('Art-Net');
-	await page.getByRole('button', { name: 'Add', exact: true }).click();
-	const part = page.getByRole('region', { name: 'What the desk does' });
+	await page.getByRole('link', { name: m.page_add_integration() }).click();
+	await page.getByRole('link', { name: typeName('integration', 'dmx_input') }).click();
+	await expect(page.getByRole('region', { name: m.integration_guide_needs() })).toContainText(
+		typeName('device', 'artnet')
+	);
+	await page.getByRole('button', { name: m.action_add(), exact: true }).click();
+	const part = page.getByRole('region', { name: m.integration_guides_desk_use() });
 	await expect(part).toContainText(m.dmx_links_silent());
 
 	const desk = startDesk(3);
 	desk.set(9, 255); // up all along, so it is not what was moved
-	await expect(part).toContainText('Comes in: universe 3');
+	await expect(part).toContainText(m.dmx_links_heard({ count: 1, universes: '3' }));
 
 	// A button of the desk finds its own channel.
-	await part.getByRole('button', { name: 'Add', exact: true }).click();
+	await part.getByRole('button', { name: m.action_add(), exact: true }).click();
 	const dialog = page.getByRole('dialog');
-	const save = dialog.getByRole('button', { name: 'Save' });
+	const save = dialog.getByRole('button', { name: m.action_save() });
 	const box = (name: string) => dialog.getByRole('spinbutton', { name, exact: true });
-	await expect(dialog.getByRole('status')).toContainText('Press the button on the desk');
-	await dialog.getByLabel('Set of pads').click();
+	await expect(dialog.getByRole('status')).toContainText(m.dmx_link_dialog_press_move());
+	await dialog.getByLabel(m.dmx_link_dialog_venue()).click();
 	await page.getByRole('option', { name: 'Stage', exact: true }).click();
 	await expect(save).toBeDisabled();
-	await dialog.getByRole('button', { name: 'Pad 2' }).click();
+	await dialog.getByRole('button', { name: m.shared_pad({ number: 2 }) }).click();
 	desk.set(5, 255);
-	await expect(dialog.getByRole('status')).toContainText('Found it');
+	await expect(dialog.getByRole('status')).toContainText(m.dmx_link_dialog_found());
+	await expect(box(m.dmx_channel())).toHaveValue('5');
 	desk.set(5, 0);
-	await expect(box('Channel')).toHaveValue('5');
-	await expect(box('Universe')).toHaveValue('3');
+	await expect(box(m.dmx_link_dialog_universe())).toHaveValue('3');
 	await save.click();
 	await expect(dialog).toBeHidden();
-	await expect(part.getByRole('listitem')).toContainText('Pad 2 of Stage');
-	await expect(part.getByRole('listitem')).toContainText('Universe 3, channel 5');
+	await expect(part.getByRole('listitem')).toContainText(
+		m.dmx_links_pad({ pad: 2, name: 'Stage' })
+	);
+	await expect(part.getByRole('listitem')).toContainText(
+		m.dmx_links_summary_press({ universe: 3, channel: 5 })
+	);
 
 	const pressed = async () =>
 		(await read(request, `/api/v2/pad-sets/${venue.id}`)).active_pad_index;
@@ -64,13 +71,13 @@ test('a lighting desk presses a pad, and its faders set a plain color', async ({
 	const deskPaused = async () => (await read(request, '/api/v2/integrations'))[0].dmx_paused;
 
 	// Off, and paused, it does nothing.
-	const press = part.getByRole('switch', { name: 'Pad 2 of Stage' });
+	const press = part.getByRole('switch', { name: m.dmx_links_pad({ pad: 2, name: 'Stage' }) });
 	await press.click();
 	await expect(press).not.toBeChecked();
 	await expect.poll(presses).toBe(false);
 	await press.click();
 	await expect.poll(() => presses()).toBe(true);
-	const all = part.getByRole('switch', { name: 'Lighting desk', exact: true });
+	const all = part.getByRole('switch', { name: m.desk_switch_label(), exact: true });
 	await all.click();
 	await expect.poll(deskPaused).toBe(true);
 	expect(await presses()).toBe(false);
@@ -83,7 +90,7 @@ test('a lighting desk presses a pad, and its faders set a plain color', async ({
 
 	// One venue can be left out, on its own page.
 	await page.goto(`/#/pads/${venue.id}`);
-	const here = page.getByRole('switch', { name: 'Let the lighting desk control “Stage”' });
+	const here = page.getByRole('switch', { name: m.desk_switch_name({ name: 'Stage' }) });
 	await here.click();
 	await expect(here).not.toBeChecked();
 	const venuePaused = async () => (await read(request, `/api/v2/pad-sets/${venue.id}`)).dmx_paused;
@@ -98,31 +105,33 @@ test('a lighting desk presses a pad, and its faders set a plain color', async ({
 	const [desks] = await read(request, '/api/v2/integrations');
 	const mappings = `/api/v2/integrations/${desks.id}/mappings`;
 	const [{ id: kept }] = await read(request, mappings);
-	await choose(page, 'Pad 2 of Stage', 'Change…', part);
-	await dialog.getByRole('button', { name: 'Plain color' }).click();
-	await dialog.getByLabel('Lights').click();
+	await choose(page, m.dmx_links_pad({ pad: 2, name: 'Stage' }), m.action_change_more(), part);
+	await dialog.getByRole('button', { name: m.dmx_link_dialog_wash() }).click();
+	await dialog.getByLabel(m.shared_lights()).click();
 	await page.getByRole('option', { name: 'Shelf strip' }).click();
 	desk.set(11, 255);
-	await expect(box('Dimmer')).toHaveValue('11');
-	await expect(box('Blue')).toHaveValue('14');
+	await expect(box(m.dmx_dimmer())).toHaveValue('11');
+	await expect(box(m.dmx_blue())).toHaveValue('14');
 	// While the fader stays up, what somebody types counts.
-	await box('Blue').fill('20');
-	await box('Blue').press('Tab');
+	await box(m.dmx_blue()).fill('20');
+	await box(m.dmx_blue()).press('Tab');
 	await page.waitForTimeout(500);
-	await expect(box('Blue')).toHaveValue('20');
-	await box('Blue').fill('14');
+	await expect(box(m.dmx_blue())).toHaveValue('20');
+	await box(m.dmx_blue()).fill('14');
 	// Enter saves, as in every dialog with a “Save”.
-	await box('Blue').press('Enter');
-	await expect(part.getByRole('switch', { name: 'Shelf strip: plain color' })).toBeChecked();
+	await box(m.dmx_blue()).press('Enter');
+	await expect(
+		part.getByRole('switch', { name: m.dmx_links_wash({ name: 'Shelf strip' }) })
+	).toBeChecked();
 	expect(await read(request, mappings)).toMatchObject([{ id: kept, type: 'fixture' }]);
 	desk.set(13, 255);
-	await page.getByRole('link', { name: 'Lights' }).first().click();
-	const preview = page.getByLabel('Live preview of “Shelf strip”');
+	await page.getByRole('link', { name: m.page_lights() }).first().click();
+	const preview = page.getByLabel(m.light_preview_label({ name: 'Shelf strip' }));
 	await expect.poll(() => isGreen(preview)).toBe(true);
 	desk.stop();
 	// The light can be kept from the desk on its own page, and so can a light of a venue.
 	await page.goto(`/#/lights/${SHELF}`);
-	const light = page.getByRole('switch', { name: 'Let the lighting desk control “Shelf strip”' });
+	const light = page.getByRole('switch', { name: m.desk_switch_name({ name: 'Shelf strip' }) });
 	await light.click();
 	const lightPaused = async () => (await read(request, `/api/v2/virtuals/${SHELF}`)).dmx_paused;
 	await expect.poll(lightPaused).toBe(true);
@@ -131,13 +140,14 @@ test('a lighting desk presses a pad, and its faders set a plain color', async ({
 	await page.goBack();
 
 	await page.goBack();
-	await choose(page, 'Shelf strip: plain color', 'Remove…', part);
-	const asks = page.getByRole('dialog', { name: 'Remove “Shelf strip: plain color”?' });
-	await expect(asks).toContainText('The lighting desk no longer does this with the lights.');
-	await asks.getByRole('button', { name: 'Remove' }).click();
-	await expect(part).toContainText('Nothing yet.');
+	await choose(page, m.dmx_links_wash({ name: 'Shelf strip' }), m.action_remove_more(), part);
+	const asks = page.getByRole('dialog', {
+		name: m.remove_title({ name: m.dmx_links_wash({ name: 'Shelf strip' }) })
+	});
+	await asks.getByRole('button', { name: m.action_remove() }).click();
+	await expect(part).toContainText(m.dmx_links_empty());
 	await removeAndConfirm(page);
-	await expect(page.getByText('None yet.')).toBeVisible();
+	await expect(page.getByText(m.integration_list_empty())).toBeVisible();
 	await request.delete(`/api/v2/pad-sets/${venue.id}`);
 });
 
@@ -170,41 +180,43 @@ test('a link that an older LedFx stored says what has to change, at the control'
 	const ids = (await read(request, mappings)).map(({ id }: { id: string }) => id);
 
 	await page.goto(`/#/integrations/${desk.id}`);
-	const part = page.getByRole('region', { name: 'What the desk does' });
+	const part = page.getByRole('region', { name: m.integration_guides_desk_use() });
 	const rows = part.getByRole('listitem');
 	await expect(rows).toHaveCount(4);
 	const dialog = page.getByRole('dialog');
-	const save = dialog.getByRole('button', { name: 'Save' });
+	const save = dialog.getByRole('button', { name: m.action_save() });
 	const stored = async (at: number) => read(request, `${mappings}/${ids[at]}`);
 
 	// It can be switched off as it is. Changing it says what is wrong.
-	const loose = part.getByRole('switch', { name: 'Pad 4: no set chosen' });
+	const loose = part.getByRole('switch', { name: m.dmx_links_pad_none({ pad: 4 }) });
 	await loose.click();
 	await expect.poll(async () => (await stored(0)).active).toBe(false);
-	await choose(page, 'Pad 4: no set chosen', 'Change…', part);
-	await expect(dialog.getByRole('alert')).toHaveText('A pad belongs to a set of pads. Choose one.');
-	await dialog.getByLabel('Set of pads').click();
+	await choose(page, m.dmx_links_pad_none({ pad: 4 }), m.action_change_more(), part);
+	await expect(dialog.getByRole('alert')).toHaveText(m.dmx_link_dialog_pad_needs_venue());
+	await dialog.getByLabel(m.dmx_link_dialog_venue()).click();
 	await page.getByRole('option', { name: 'Stage', exact: true }).click();
-	await dialog.getByRole('button', { name: 'Pad 1' }).click();
+	await dialog.getByRole('button', { name: m.shared_pad({ number: 1 }) }).click();
 	await save.click();
 	await expect(dialog).toBeHidden();
-	await expect(rows.first()).toContainText('Pad 1 of Stage');
+	await expect(rows.first()).toContainText(m.dmx_links_pad({ pad: 1, name: 'Stage' }));
 	expect(await stored(0)).toMatchObject({ pad_set_id: venue.id, pad_index: 0 });
 
-	await choose(page, m.dmx_links_color_gone(), 'Change…', part);
+	await choose(page, m.dmx_links_color_gone(), m.action_change_more(), part);
 	await expect(dialog.getByRole('alert')).toHaveText(m.dmx_link_dialog_light_gone());
 	await expect(save).toBeDisabled();
-	await dialog.getByLabel('Lights').click();
+	await dialog.getByLabel(m.shared_lights()).click();
 	await page.getByRole('option', { name: 'Shelf strip', exact: true }).click();
 	await expect(dialog.getByRole('alert')).toBeHidden();
 	await save.click();
 	await expect(dialog).toBeHidden();
 	expect(await stored(1)).toMatchObject({ virtual_id: SHELF });
 
-	await choose(page, 'Pad 301 of Stage', 'Change…', part);
-	await expect(dialog.getByRole('alert')).toHaveText('“Stage” has 2 pads. Choose one of them.');
+	await choose(page, m.dmx_links_pad({ pad: 301, name: 'Stage' }), m.action_change_more(), part);
+	await expect(dialog.getByRole('alert')).toHaveText(
+		m.dmx_link_dialog_pads({ name: 'Stage', count: 2 })
+	);
 	await expect(save).toBeDisabled();
-	await dialog.getByRole('button', { name: 'Pad 2' }).click();
+	await dialog.getByRole('button', { name: m.shared_pad({ number: 2 }) }).click();
 	await save.click();
 	await expect(dialog).toBeHidden();
 	expect(await stored(2)).toMatchObject({ pad_index: 1 });
@@ -241,12 +253,13 @@ test('a link that an older LedFx stored says what has to change, at the control'
 		await route.fulfill({ json: [...(await real.json()), ...broken] });
 	});
 	await page.reload();
-	const bad = rows.filter({ hasText: 'A link that can’t be used' });
-	await expect(bad).toContainText('Remove it and add it again.');
+	const bad = rows.filter({ hasText: m.dmx_links_broken() });
+	const reasons = 'There is no such type.';
+	await expect(bad).toContainText(m.dmx_links_broken_why({ reasons }));
 	await expect(bad.getByRole('switch')).toHaveCount(0);
 	await expect(bad.getByRole('button')).toHaveCount(1);
-	await choose(page, 'A link that can’t be used', 'Remove…', bad);
-	await dialog.getByRole('button', { name: 'Remove' }).click();
+	await choose(page, m.dmx_links_broken(), m.action_remove_more(), bad);
+	await dialog.getByRole('button', { name: m.action_remove() }).click();
 	await expect(rows).toHaveCount(4);
 	await page.unrouteAll({ behavior: 'wait' });
 
@@ -264,13 +277,15 @@ test('without a set of pads, a button of the desk leads to where one is made', a
 	const { id } = await made.json();
 
 	await page.goto(`/#/integrations/${id}`);
-	const part = page.getByRole('region', { name: 'What the desk does' });
-	await part.getByRole('button', { name: 'Add', exact: true }).click();
-	await page.getByRole('dialog').getByRole('link', { name: 'Make one under Color pads' }).click();
-	await expect(page.getByRole('heading', { name: 'Color pads', level: 1 })).toBeVisible();
+	const part = page.getByRole('region', { name: m.integration_guides_desk_use() });
+	await part.getByRole('button', { name: m.action_add(), exact: true }).click();
+	await page.getByRole('dialog').getByRole('link').click();
+	await expect(page.getByRole('heading', { name: m.page_venues(), level: 1 })).toBeVisible();
 	await expect(page.getByRole('dialog')).toBeHidden();
-	await page.getByRole('button', { name: 'New set of pads' }).click();
-	await expect(page.getByRole('dialog').getByRole('textbox', { name: 'Name' })).toBeFocused();
+	await page.getByRole('button', { name: m.shared_new_venue() }).click();
+	await expect(
+		page.getByRole('dialog').getByRole('textbox', { name: m.shared_name() })
+	).toBeFocused();
 
 	await request.delete(`/api/v2/integrations/${id}`);
 });

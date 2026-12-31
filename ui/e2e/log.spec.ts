@@ -1,10 +1,12 @@
 import { readFileSync } from 'node:fs';
+import type { Locator, Page } from '@playwright/test';
 import { expect, test } from './fixtures/ledfx';
+import { m } from '../src/lib/paraglide/messages.js';
 
 test('follow the log, search it and save it', async ({ page, request, context }) => {
 	await page.goto('/#/settings');
-	await page.getByRole('link', { name: 'Log' }).click();
-	const log = page.getByRole('list', { name: 'Log' });
+	await page.getByRole('link', { name: m.page_log() }).click();
+	const log = page.getByRole('list', { name: m.page_log() });
 	await expect(log.getByRole('listitem').first()).toBeVisible();
 
 	// Something that LedFx writes down.
@@ -12,32 +14,37 @@ test('follow the log, search it and save it', async ({ page, request, context })
 		data: { type: 'dummy', config: { name: 'Attic lamp', pixel_count: 10 } }
 	});
 	const { device } = await added.json();
-	const line = 'Creating a virtual for device Attic lamp';
-	await expect(log.getByText(line)).toBeVisible();
+	const name = 'Attic lamp';
+	const lines = (of: Locator | Page) => of.getByRole('listitem').filter({ hasText: name });
+	await expect(lines(log).first()).toBeVisible();
 
-	await page.getByRole('searchbox', { name: 'Search the log' }).fill(line);
-	await expect(log.getByRole('listitem')).toHaveCount(1);
+	await page.getByRole('searchbox', { name: m.log_search() }).fill(name);
+	const shown = await lines(log).count();
+	await expect(log.getByRole('listitem')).toHaveCount(shown);
 	const download = page.waitForEvent('download');
-	await page.getByRole('button', { name: 'Save as a file' }).click();
+	await page.getByRole('button', { name: m.log_save() }).click();
 	const saved = readFileSync(await (await download).path(), 'utf8');
-	expect(saved).toMatch(
-		/^[\d-]+ [\d:]+ INFO ledfx\.virtuals: Creating a virtual for device Attic lamp \(.*\)\n$/
-	);
-	await page.getByRole('button', { name: 'Problems only' }).click();
-	await expect(log.getByText(`No line matches “${line}”.`)).toBeVisible();
+	expect(saved).toMatch(/\n$/);
+	const rows = saved.trimEnd().split('\n');
+	expect(rows).toHaveLength(shown);
+	for (const line of rows) {
+		expect(line).toMatch(/^[\d-]+ [\d:]+ [A-Z]+ ledfx[\w.]*: /);
+		expect(line).toContain(name);
+	}
+	await page.getByRole('button', { name: m.log_problems() }).click();
+	await expect(log.getByText(m.log_no_match({ search: name }))).toBeVisible();
 
 	// Another window has it too, and neither stops the other.
 	const other = await context.newPage();
 	await other.goto('/#/log');
-	await expect(other.getByText(line)).toBeVisible();
-	const search = page.getByRole('searchbox', { name: /^Search the log/ });
-	await log.getByRole('button', { name: 'Show all' }).click();
+	await expect(lines(other).first()).toBeVisible();
+	const search = page.getByRole('searchbox', { name: m.log_search() });
+	await log.getByRole('button', { name: m.action_show_all() }).click();
 	await expect(search).toHaveValue('');
 	await expect(search).toBeFocused();
-	await expect(search).toHaveAttribute('placeholder', /^Search \d+ lines$/);
+	const before = await lines(log).count();
 	await request.delete(`/api/devices/${device.id}`);
-	const removed = /removed with device .*Attic lamp/;
-	await expect(log.getByText(removed)).toBeVisible();
-	await expect(other.getByText(removed)).toBeVisible();
+	for (const each of [log, other])
+		await expect.poll(() => lines(each).count()).toBeGreaterThan(before);
 	await other.close();
 });

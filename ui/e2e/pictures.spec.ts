@@ -1,5 +1,12 @@
+import type { Page } from '@playwright/test';
 import { expect, PANEL, read, SHELF, test } from './fixtures/ledfx';
 import { m } from '../src/lib/paraglide/messages.js';
+
+/** The button with the picture of an effect, which opens the dialog with all of them. */
+const pictureOf = (page: Page) =>
+	page.locator(
+		':is([data-field="image_source"], [data-field="image_location"]) button[aria-labelledby]'
+	);
 
 const pixel = Buffer.from('R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7', 'base64');
 
@@ -10,11 +17,11 @@ test('choose a picture for an effect, add your own, and remove it', async ({ pag
 	const source = async () => (await read(request, effect)).config.image_source;
 
 	await page.goto(`/#/lights/${PANEL}`);
-	const field = page.getByRole('button', { name: /^Picture/ });
-	await expect(field).toContainText('The effect’s own picture');
+	const field = pictureOf(page);
+	await expect(field).toContainText(m.shared_effects_own());
 	await field.click();
-	const dialog = page.getByRole('dialog', { name: 'Choose a picture' });
-	const theirs = dialog.getByRole('region', { name: 'From LedFx' });
+	const dialog = page.getByRole('dialog', { name: m.picture_dialog_title() });
+	const theirs = dialog.getByRole('region', { name: m.picture_dialog_ledfx() });
 	await theirs.getByRole('button', { name: 'Flame' }).click();
 	await expect.poll(source).toBe('builtin://flame.webp');
 	await expect(theirs.getByRole('button', { name: 'Flame' })).toHaveAttribute(
@@ -28,48 +35,52 @@ test('choose a picture for an effect, add your own, and remove it', async ({ pag
 
 	// One with a taken name replaces nothing until that is chosen.
 	const file = { name: 'my_dot.gif', mimeType: 'image/gif', buffer: pixel };
-	const mine = dialog.getByRole('region', { name: 'Yours' });
-	await page.getByLabel('Picture file').setInputFiles(file);
+	const mine = dialog.getByRole('region', { name: m.picture_dialog_yours() });
+	await page.getByLabel(m.picture_dialog_file()).setInputFiles(file);
 	await expect.poll(source).toBe('my_dot.gif');
 	await expect(mine.getByRole('button', { name: 'my_dot.gif' })).toBeFocused();
-	const ask = page.getByRole('dialog', { name: 'Replace “my_dot.gif”?' });
-	await page.getByLabel('Picture file').setInputFiles(file);
-	await ask.getByRole('button', { name: 'Cancel' }).click();
+	const ask = page.getByRole('dialog', {
+		name: m.picture_dialog_replace_title({ name: 'my_dot.gif' })
+	});
+	await page.getByLabel(m.picture_dialog_file()).setInputFiles(file);
+	await ask.getByRole('button', { name: m.action_cancel() }).click();
 	await expect(ask).toBeHidden();
 	await expect(mine.getByRole('button')).toHaveText(['my_dot.gif']);
-	await page.getByLabel('Picture file').setInputFiles(file);
-	await ask.getByRole('button', { name: 'Replace', exact: true }).click();
+	await page.getByLabel(m.picture_dialog_file()).setInputFiles(file);
+	await ask.getByRole('button', { name: m.action_replace(), exact: true }).click();
 	await expect(ask).toBeHidden();
 	await expect(mine.getByRole('button')).toHaveText(['my_dot.gif']);
-	await page.getByLabel('Picture file').setInputFiles(file);
-	await ask.getByRole('button', { name: 'Keep both' }).click();
+	await page.getByLabel(m.picture_dialog_file()).setInputFiles(file);
+	await ask.getByRole('button', { name: m.picture_dialog_keep_both() }).click();
 	await expect.poll(source).toBe('my_dot (2).gif');
 	await expect(mine.getByRole('button')).toHaveText(['my_dot (2).gif', 'my_dot.gif']);
 
-	await dialog.getByRole('button', { name: 'Remove “my_dot (2).gif”' }).click();
-	const confirm = page.getByRole('dialog', { name: 'Remove “my_dot (2).gif”?' });
-	await confirm.getByRole('button', { name: 'Remove' }).click();
+	await dialog
+		.getByRole('button', { name: m.action_remove_name({ name: 'my_dot (2).gif' }) })
+		.click();
+	const confirm = page.getByRole('dialog', { name: m.remove_title({ name: 'my_dot (2).gif' }) });
+	await confirm.getByRole('button', { name: m.action_remove() }).click();
 	await expect(mine.getByRole('button')).toHaveText(['my_dot.gif']);
 	await expect.poll(source).toBe('');
-	const add = dialog.getByRole('button', { name: 'Add your own…' });
+	const add = dialog.getByRole('button', { name: m.picture_dialog_add() });
 	await expect(add).toBeFocused();
 
 	const broken = { ...file, name: 'broken.gif', buffer: Buffer.from('no') };
-	await page.getByLabel('Picture file').setInputFiles(broken);
+	await page.getByLabel(m.picture_dialog_file()).setInputFiles(broken);
 	await expect(dialog.getByRole('alert')).toBeVisible();
 	await expect(add).toBeFocused();
 	// The page knows the limit, and sends nothing that is over it.
 	const sent: string[] = [];
 	page.on('request', (asked) => asked.method() === 'POST' && sent.push(asked.url()));
 	const huge = { ...file, name: 'huge.gif', buffer: Buffer.alloc(11 * 1024 * 1024) };
-	await page.getByLabel('Picture file').setInputFiles(huge);
+	await page.getByLabel(m.picture_dialog_file()).setInputFiles(huge);
 	await expect(dialog.getByRole('alert')).toHaveText(
 		m.picture_dialog_too_large({ name: 'huge.gif', megabytes: 10 })
 	);
 	expect(sent).toEqual([]);
 	await page.keyboard.press('Escape');
 	await expect(dialog).toBeHidden();
-	await expect(field).toContainText('The effect’s own picture');
+	await expect(field).toContainText(m.shared_effects_own());
 
 	await request.delete('/api/v2/assets?path=my_dot.gif');
 	await request.put(effect, { data: { type: before.type, config: before.config } });
@@ -87,11 +98,11 @@ test('a picture from the web stays until another is chosen, and none can be type
 	expect(await source()).toBe(address);
 
 	await page.goto(`/#/lights/${PANEL}`);
-	const field = page.getByRole('button', { name: /^Picture/ });
+	const field = pictureOf(page);
 	await expect(field).toContainText('party cat.gif');
-	await expect(field).toContainText('From the web');
+	await expect(field).toContainText(m.picture_control_from_web());
 	await field.click();
-	const dialog = page.getByRole('dialog', { name: 'Choose a picture' });
+	const dialog = page.getByRole('dialog', { name: m.picture_dialog_title() });
 	await expect(dialog.getByRole('button', { name: 'Flame' })).toBeVisible();
 	await expect(dialog.getByRole('textbox')).toHaveCount(0);
 	await page.keyboard.press('Escape');
@@ -102,7 +113,7 @@ test('a picture from the web stays until another is chosen, and none can be type
 	await dialog.getByRole('button', { name: 'Flame' }).click();
 	await expect.poll(source).toBe('builtin://flame.webp');
 	await page.keyboard.press('Escape');
-	await expect(field).not.toContainText('From the web');
+	await expect(field).not.toContainText(m.picture_control_from_web());
 	await request.put(effect, { data: { type: before.type, config: before.config } });
 });
 
@@ -112,11 +123,13 @@ test('a picture that LedFx had before shows as the one in its place', async ({ p
 	const config = { image_location: 'builtin://moonman.gif' };
 	await request.put(effect, { data: { type: 'keybeat2d', config } });
 	await page.goto(`/#/lights/${PANEL}`);
-	const field = page.getByRole('button', { name: /^Picture/ });
-	await expect(field).toContainText('Rising moon');
+	const field = pictureOf(page);
+	const all: { name: string; src: string }[] = await read(request, '/api/v2/assets');
+	const { name } = all.find(({ src }) => src === 'builtin://moonrise.webp')!;
+	await expect(field).toContainText(name);
 	await field.click();
-	const dialog = page.getByRole('dialog', { name: 'Choose a picture' });
-	const moon = dialog.getByRole('button', { name: 'Rising moon' });
+	const dialog = page.getByRole('dialog', { name: m.picture_dialog_title() });
+	const moon = dialog.getByRole('button', { name, exact: true });
 	await expect(moon).toHaveAttribute('aria-pressed', 'true');
 	await request.put(effect, { data: { type: before.type, config: before.config } });
 });
@@ -142,18 +155,18 @@ test('removing a picture says what uses it, and a light that did says that it is
 	}
 	const elsewhere = await context.newPage();
 	await elsewhere.goto(`/#/lights/${SHELF}`);
-	const theirs = elsewhere.getByRole('button', { name: /^Picture/ });
+	const theirs = pictureOf(elsewhere);
 	await expect(theirs.locator('img')).toBeVisible();
 	await expect(theirs).toContainText(name);
 
 	await page.goto(`/#/lights/${PANEL}`);
-	await page.getByRole('button', { name: /^Picture/ }).click();
-	await page.getByRole('button', { name: `Remove “${name}”` }).click();
-	const question = page.getByRole('dialog', { name: `Remove “${name}”?` });
-	const uses = question.getByRole('list', { name: 'What uses it' }).getByRole('listitem');
+	await pictureOf(page).click();
+	await page.getByRole('button', { name: m.action_remove_name({ name }) }).click();
+	const question = page.getByRole('dialog', { name: m.remove_title({ name }) });
+	const uses = question.getByRole('list', { name: m.use_list_label() }).getByRole('listitem');
 	await expect(uses).toHaveCount(2);
 	await expect(uses.getByRole('link', { name: 'Shelf strip' })).toBeVisible();
-	await question.getByRole('button', { name: 'Remove' }).click();
+	await question.getByRole('button', { name: m.action_remove() }).click();
 	await expect(question).toBeHidden();
 	await expect(theirs).toContainText(m.picture_control_gone());
 
@@ -197,32 +210,34 @@ test('with many pictures, a search doesn’t hide what was added, nor stay unsee
 	});
 
 	await page.goto(`/#/lights/${PANEL}`);
-	await page.getByRole('button', { name: /^Picture/ }).click();
-	const dialog = page.getByRole('dialog', { name: 'Choose a picture' });
+	await pictureOf(page).click();
+	const dialog = page.getByRole('dialog', { name: m.picture_dialog_title() });
 	const search = dialog.getByRole('searchbox');
 	await search.fill('Star 17');
 	await expect(dialog.getByRole('region').getByRole('button')).toHaveText(['Star 17']);
 	const add = (name: string) =>
-		page.getByLabel('Picture file').setInputFiles({ name, mimeType: 'image/gif', buffer: pixel });
+		page
+			.getByLabel(m.picture_dialog_file())
+			.setInputFiles({ name, mimeType: 'image/gif', buffer: pixel });
 	await add('moon.gif');
 	await expect(dialog.getByRole('button', { name: 'moon.gif', exact: true })).toBeFocused();
 	await expect(search).toHaveValue('');
 	await add('sun.gif');
 	await expect(dialog.getByRole('button', { name: 'sun.gif', exact: true })).toBeFocused();
 
-	await dialog.getByRole('button', { name: 'Remove “sun.gif”' }).click();
-	const about = (name: string) => page.getByRole('dialog', { name: `Remove “${name}”?` });
-	await about('sun.gif').getByRole('button', { name: 'Cancel' }).click();
+	await dialog.getByRole('button', { name: m.action_remove_name({ name: 'sun.gif' }) }).click();
+	const about = (name: string) => page.getByRole('dialog', { name: m.remove_title({ name }) });
+	await about('sun.gif').getByRole('button', { name: m.action_cancel() }).click();
 	await expect(about('sun.gif')).toBeHidden();
 	await dialog.getByRole('button', { name: 'moon.gif', exact: true }).click();
-	await dialog.getByRole('button', { name: 'Remove “moon.gif”' }).click();
-	const uses = about('moon.gif').getByRole('list', { name: 'What uses it' });
+	await dialog.getByRole('button', { name: m.action_remove_name({ name: 'moon.gif' }) }).click();
+	const uses = about('moon.gif').getByRole('list', { name: m.use_list_label() });
 	await expect(uses).toContainText('Moonlight');
 	const late = page.waitForResponse((each) => each.url().includes('sun.gif'));
 	answerUse();
 	await (await late).finished();
 	await expect(uses).toContainText('Moonlight');
-	await about('moon.gif').getByRole('button', { name: 'Cancel' }).click();
+	await about('moon.gif').getByRole('button', { name: m.action_cancel() }).click();
 	await expect(about('moon.gif')).toBeHidden();
 
 	// Fewer than need a search: it stays while it hides some.

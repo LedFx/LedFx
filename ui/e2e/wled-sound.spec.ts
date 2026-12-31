@@ -4,6 +4,7 @@ import type { components } from '../src/lib/api/generated/v2';
 import { expect, read, test, choose } from './fixtures/ledfx';
 import { answerFound, foundEntry } from './fixtures/searches';
 import { m } from '../src/lib/paraglide/messages.js';
+import { ledfxTexts, quoted, typeName } from './fixtures/names';
 
 type Shown = components['schemas']['Integration_wled_audio_sync'];
 
@@ -51,15 +52,17 @@ test('from a WLED’s page to sound for it, with no address to type', async ({ p
 	const first = await add(request, SHELF);
 	const second = await add(request, STAIRS);
 	await page.goto(`/#/devices/${first}`);
-	const section = page.getByRole('region', { name: 'Sound for WLED' });
-	await section.getByRole('link', { name: 'Set this up' }).click();
-	await expect(page.getByRole('region', { name: 'What you get' })).toBeVisible();
-	const form = page.getByRole('form', { name: 'Integration settings' });
-	await expect(form.getByText('Send to')).toBeHidden();
-	await form.getByRole('button', { name: 'Add', exact: true }).click();
+	const section = page.getByRole('region', { name: typeName('integration', 'wled_audio_sync') });
+	await section.getByRole('link', { name: m.device_integrations_set_up() }).click();
+	await expect(page.getByRole('region', { name: m.integration_guide_gives() })).toBeVisible();
+	const form = page.getByRole('form', { name: m.shared_integration_settings() });
+	await expect(form.getByText(ledfxTexts.schemas_send_to_title)).toBeHidden();
+	await form.getByRole('button', { name: m.action_add(), exact: true }).click();
 
 	// Those that LedFx has are chosen, and each says how it is with it.
-	await expect(page.getByRole('heading', { name: 'Sound for WLED', level: 1 })).toBeVisible();
+	await expect(
+		page.getByRole('heading', { name: typeName('integration', 'wled_audio_sync'), level: 1 })
+	).toBeVisible();
 	await expect(page.getByRole('checkbox', { name: 'Kitchen shelf' })).toBeChecked();
 	const other = page.getByRole('checkbox', { name: 'Stairs' });
 	await expect(other).toBeChecked();
@@ -71,20 +74,24 @@ test('from a WLED’s page to sound for it, with no address to type', async ({ p
 
 	// Its own page leads here, and removing it says what that means for the sound.
 	await page.goto(`/#/devices/${second}`);
-	const back = section.getByRole('link', { name: 'Sound for WLED' });
+	const back = section.getByRole('link', { name: typeName('integration', 'wled_audio_sync') });
 	await expect(back).toBeVisible();
 	// The integration says how it is, as a bridge does beside its device.
-	await expect(section.getByText('Connected', { exact: true })).toBeVisible();
-	await choose(page, await page.getByRole('heading', { level: 1 }).innerText(), 'Remove…');
+	await expect(section.getByText(m.integration_status_connected(), { exact: true })).toBeVisible();
+	await choose(
+		page,
+		await page.getByRole('heading', { level: 1 }).innerText(),
+		m.action_remove_more()
+	);
 	const dialog = page.getByRole('dialog');
 	await expect(dialog).toContainText(
-		m.removal_integrations({ count: 1, names: '“Sound for WLED”' })
+		m.removal_integrations({ count: 1, names: quoted(typeName('integration', 'wled_audio_sync')) })
 	);
-	await dialog.getByRole('button', { name: 'Cancel' }).click();
+	await dialog.getByRole('button', { name: m.action_cancel() }).click();
 
 	await back.click();
-	await page.getByRole('combobox', { name: 'Send to' }).click();
-	await page.getByRole('option', { name: 'All WLEDs in the network' }).click();
+	await page.locator('[data-field="send_to"]').getByRole('combobox').click();
+	await page.getByRole('option', { name: ledfxTexts.schemas_send_to_choice_all }).click();
 	await expect(other).toBeHidden();
 	await expect.poll(async () => (await settings(request)).send_to).toBe('all');
 });
@@ -94,14 +101,15 @@ test('says what a WLED still needs, and sets it up when asked', async ({ page, r
 	const id = await send(request, [await add(request, SHELF), await add(request, STAIRS)]);
 	await page.goto(`/#/integrations/${id}`);
 	const row = page.getByRole('listitem').filter({ has: page.getByText('Kitchen shelf') });
-	await expect(row).toContainText('not set to receive sound');
-	await expect(row).toContainText('Sync mode: Receive');
-	await expect(row).toContainText('The WLED then restarts');
+	await expect(row).toContainText(ledfxTexts.wled_not_receiving_sound);
+	await expect(row).toContainText(m.wled_with_sound_change_mode());
+	await expect(row).toContainText(m.wled_with_sound_restarts());
 
 	shelf.lock(true);
-	const setUp = page.getByRole('button', { name: 'Set it up Kitchen shelf' });
+	const setUp = page.getByRole('button', { name: `${m.wled_with_sound_set_up()} Kitchen shelf` });
 	await setUp.click();
-	await expect(row.getByRole('alert')).toContainText('PIN');
+	const locked = ledfxTexts.wled_settings_locked.replace('{port}', '11988');
+	await expect(row.getByRole('alert')).toContainText(locked);
 	expect(shelf.sync().mode).toBe(SYNC.OFF);
 
 	shelf.lock(false);
@@ -109,14 +117,16 @@ test('says what a WLED still needs, and sets it up when asked', async ({ page, r
 	await expect(setUp).toBeEnabled();
 	await setUp.focus();
 	await page.keyboard.press('Enter');
-	await expect(row).toContainText('Setting it up.');
+	await expect(row).toContainText(m.wled_with_sound_busy());
 	await expect(setUp).toBeHidden();
-	await expect(page.getByRole('heading', { name: 'Sound for WLED', level: 1 })).toBeFocused();
+	await expect(
+		page.getByRole('heading', { name: typeName('integration', 'wled_audio_sync'), level: 1 })
+	).toBeFocused();
 	// LedFx goes on with it, whoever looks.
 	await page.reload();
-	await expect(row).toContainText('Setting it up.');
+	await expect(row).toContainText(m.wled_with_sound_busy());
 	shelf.stayAway(false);
-	await expect(row).not.toContainText('Setting it up.', { timeout: 40_000 });
+	await expect(row).not.toContainText(m.wled_with_sound_busy(), { timeout: 40_000 });
 	await expect(row.getByRole('alert')).toBeHidden();
 	await expect(setUp).toBeHidden();
 	expect(shelf.sync()).toEqual({ port: 11_988, mode: SYNC.RECEIVE });
@@ -124,8 +134,8 @@ test('says what a WLED still needs, and sets it up when asked', async ({ page, r
 
 	// One that comes back with something else changed is worth a look.
 	stairs.startWithGamma(1);
-	await page.getByRole('button', { name: 'Set it up Stairs' }).click();
-	await expect(page.getByText('Setting it up.')).toBeVisible();
+	await page.getByRole('button', { name: `${m.wled_with_sound_set_up()} Stairs` }).click();
+	await expect(page.getByText(m.wled_with_sound_busy())).toBeVisible();
 	await page.goto('/#/');
 	const isRunning = async () => {
 		const all: Shown[] = await read(request, '/api/v2/integrations');
@@ -150,10 +160,10 @@ test('a WLED that was found is added there, and gets the sound', async ({ page, 
 		]
 	});
 	await page.goto(`/#/integrations/${await send(request, [])}`);
-	await expect(page.getByRole('button', { name: 'Add Stairs' })).toBeVisible();
+	await expect(page.getByRole('button', { name: `${m.action_add()} Stairs` })).toBeVisible();
 	await expect(page.getByRole('checkbox')).toHaveCount(0);
 	await expect(page.getByText('Bulb')).toBeHidden();
-	await page.getByRole('button', { name: 'Add Stairs' }).click();
+	await page.getByRole('button', { name: `${m.action_add()} Stairs` }).click();
 	await expect(page.getByRole('checkbox', { name: 'Stairs' })).toBeChecked();
 	await expect.poll(async () => (await settings(request)).device_ids).toHaveLength(1);
 });
@@ -174,30 +184,33 @@ test('chooses one of WLED’s own effects, for one of its segments', async ({ pa
 	stairs.runPlaylist();
 	stairs.addMatrix();
 	await page.goto(`/#/integrations/${await send(request, [await add(request, STAIRS)])}`);
-	await page.getByRole('button', { name: 'Choose its effect Stairs' }).click();
-	const dialog = page.getByRole('dialog', { name: 'Effect of “Stairs”' });
-	await expect(dialog.getByText('Now: Solid')).toBeVisible();
+	await page.getByRole('button', { name: `${m.wled_with_sound_effect()} Stairs` }).click();
+	const dialog = page.getByRole('dialog', { name: m.wled_effects_title({ name: 'Stairs' }) });
+	await expect(dialog.getByText(m.wled_effects_now({ effect: 'Solid' }))).toBeVisible();
 	await expect(dialog.getByText(m.wled_effects_playlist())).toBeVisible();
-	const effects = dialog.getByRole('list', { name: 'Effects of WLED' }).getByRole('button');
-	const following = ['Gravimeter Volume', 'Freqwave Frequencies'];
-	await expect(effects).toHaveText([...following, 'GEQ Frequencies']);
+	const effects = dialog.getByRole('list', { name: m.wled_effects_list() }).getByRole('button');
+	const following = [
+		`Gravimeter ${m.wled_effects_volume()}`,
+		`Freqwave ${m.wled_effects_frequencies()}`
+	];
+	await expect(effects).toHaveText([...following, `GEQ ${m.wled_effects_frequencies()}`]);
 
 	await effects.first().click();
-	await expect(dialog.getByText('Now: Gravimeter')).toBeVisible();
+	await expect(dialog.getByText(m.wled_effects_now({ effect: 'Gravimeter' }))).toBeVisible();
 	await expect(effects.first()).toHaveAttribute('aria-pressed', 'true');
 	await expect(dialog.getByText(m.wled_effects_playlist())).toBeHidden();
 	expect(stairs.effects()).toEqual(['Gravimeter', 'Solid']);
 
-	await dialog.getByRole('combobox', { name: 'Segment' }).click();
-	await page.getByRole('option', { name: 'Segment 1' }).click();
-	await expect(dialog.getByText('Now: Solid')).toBeVisible();
-	await dialog.getByRole('button', { name: 'All', exact: true }).click();
+	await dialog.getByRole('combobox', { name: m.wled_effects_segment() }).click();
+	await page.getByRole('option', { name: m.wled_effects_segment_number({ number: 1 }) }).click();
+	await expect(dialog.getByText(m.wled_effects_now({ effect: 'Solid' }))).toBeVisible();
+	await dialog.getByRole('button', { name: m.filter_chips_all(), exact: true }).click();
 	// This one is no matrix, which GEQ needs. Numbers without an effect are never there.
 	await expect(effects).toHaveText(['Solid', 'Aurora', 'Rainbow', ...following]);
-	await dialog.getByLabel('Search effects').fill('auro');
+	await dialog.getByLabel(m.effect_picker_search()).fill('auro');
 	await expect(effects).toHaveCount(1);
 	await effects.click();
-	await expect(dialog.getByText('Now: Aurora')).toBeVisible();
+	await expect(dialog.getByText(m.wled_effects_now({ effect: 'Aurora' }))).toBeVisible();
 	expect(stairs.effects()).toEqual(['Gravimeter', 'Aurora']);
 
 	// On a low screen the whole dialog scrolls, once it has shrunk to it.
@@ -209,14 +222,14 @@ test('chooses one of WLED’s own effects, for one of its segments', async ({ pa
 
 	// Only the answer is lost: the WLED shows it.
 	stairs.loseAnswer();
-	await dialog.getByLabel('Search effects').fill('rain');
+	await dialog.getByLabel(m.effect_picker_search()).fill('rain');
 	await effects.click();
 	await expect(dialog.getByRole('alert')).toBeVisible({ timeout: 15_000 });
-	await expect(dialog.getByText('Now: Rainbow')).toBeVisible();
+	await expect(dialog.getByText(m.wled_effects_now({ effect: 'Rainbow' }))).toBeVisible();
 
 	stairs.stop();
-	await dialog.getByLabel('Search effects').fill('solid');
+	await dialog.getByLabel(m.effect_picker_search()).fill('solid');
 	await effects.click();
 	await expect(dialog.getByRole('alert')).toBeVisible({ timeout: 15_000 });
-	await expect(dialog.getByText('Now: Rainbow')).toBeVisible();
+	await expect(dialog.getByText(m.wled_effects_now({ effect: 'Rainbow' }))).toBeVisible();
 });

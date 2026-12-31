@@ -2,6 +2,8 @@ import { join } from 'node:path';
 import { chooseInput, playBeat } from '../scripts/sound.ts';
 import { expect, read, test } from './fixtures/ledfx';
 import { online } from './fixtures/online';
+import { m } from '../src/lib/paraglide/messages.js';
+import { typeName } from './fixtures/names';
 
 test.use({ config: join(import.meta.dirname, 'fixtures/empty-config.json') });
 
@@ -9,31 +11,31 @@ test('closed first steps stay closed, and a new LedFx says what needs a light', 
 	page
 }) => {
 	await page.goto('/#/');
-	const steps = page.getByRole('region', { name: 'First steps' });
+	const steps = page.getByRole('region', { name: m.first_steps_title() });
 	await expect(steps).toBeVisible();
-	await expect(page.getByRole('heading', { name: 'No lights yet' })).toBeHidden();
-	await steps.getByRole('button', { name: 'Close the first steps' }).click();
+	await expect(page.getByRole('heading', { name: m.lights_none() })).toBeHidden();
+	await steps.getByRole('button', { name: m.first_steps_close() }).click();
 	await expect(steps).toBeHidden();
 	await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
 	await page.reload();
-	await expect(page.getByRole('heading', { name: 'No lights yet' })).toBeVisible();
+	await expect(page.getByRole('heading', { name: m.lights_none() })).toBeVisible();
 	await expect(steps).toBeHidden();
 
-	await page.getByRole('link', { name: 'Explore' }).click();
-	await expect(page.getByRole('heading', { name: 'Effects' })).toBeVisible();
-	await expect(page.getByRole('link', { name: 'Effects', exact: true })).toBeHidden();
-	await expect(page.getByText('Most of this needs a light first.')).toBeVisible();
-	await page.getByRole('link', { name: 'Add a device' }).click();
-	await expect(page.getByRole('heading', { name: 'Add a device', level: 1 })).toBeVisible();
+	await page.getByRole('link', { name: m.page_explore() }).click();
+	await expect(page.getByRole('heading', { name: m.features_effects() })).toBeVisible();
+	await expect(page.getByRole('link', { name: m.features_effects(), exact: true })).toBeHidden();
+	await expect(page.getByText(m.explore_page_needs_light())).toBeVisible();
+	await page.getByRole('link', { name: m.page_add_device() }).click();
+	await expect(page.getByRole('heading', { name: m.page_add_device(), level: 1 })).toBeVisible();
 });
 
 test('the first steps come before the questions', async ({ page, request }) => {
 	await online(page, request);
 	await page.goto('/#/');
 	await expect(page.getByRole('main').getByRole('heading')).toHaveText([
-		'Lights',
-		'First steps',
-		'Two questions before you start'
+		m.page_lights(),
+		m.first_steps_title(),
+		m.first_questions_title({ count: 2 })
 	]);
 });
 
@@ -44,66 +46,68 @@ test('without a sound input the steps go on, and once done they stay away', asyn
 	const added = { type: 'dummy', config: { name: 'Shelf', pixel_count: 30 } };
 	const device = await (await request.post('/api/v2/devices', { data: added })).json();
 	await page.goto('/#/');
-	const steps = page.getByRole('region', { name: 'First steps' });
-	await expect(steps.getByRole('link', { name: 'Choose an input' })).toBeVisible();
-	await expect(steps.getByRole('button', { name: 'Save a scene' })).toBeHidden();
-	await steps.getByRole('link', { name: 'Show the effects' }).click();
-	await page.getByRole('button', { name: /^Rainbow/ }).click();
-	await expect(page.getByRole('region', { name: 'Presets' })).toBeVisible();
-	await page.getByRole('navigation').getByRole('link', { name: 'Lights' }).click();
-	await steps.getByRole('button', { name: 'Save a scene' }).click();
+	const steps = page.getByRole('region', { name: m.first_steps_title() });
+	await expect(steps.getByRole('link', { name: m.first_steps_sound_action() })).toBeVisible();
+	await expect(steps.getByRole('button', { name: m.first_steps_scene_action() })).toBeHidden();
+	await steps.getByRole('link', { name: m.first_steps_effect_action() }).click();
+	await page.getByRole('button', { name: typeName('effect', 'rainbow') }).click();
+	await expect(page.getByRole('region', { name: m.shared_presets() })).toBeVisible();
+	await page.getByRole('navigation').getByRole('link', { name: m.page_lights() }).click();
+	await steps.getByRole('button', { name: m.first_steps_scene_action() }).click();
 	const dialog = page.getByRole('dialog');
-	await dialog.getByRole('textbox', { name: 'Name' }).fill('Evening');
-	await dialog.getByRole('button', { name: 'Save' }).click();
+	await dialog.getByRole('textbox', { name: m.shared_name() }).fill('Evening');
+	await dialog.getByRole('button', { name: m.action_save() }).click();
 	await expect(steps).toBeHidden();
 
 	const [scene] = await read(request, '/api/v2/scenes');
 	await request.delete(`/api/v2/scenes/${scene.id}`);
 	await request.delete(`/api/v2/devices/${device.id}`);
-	await expect(page.getByRole('heading', { name: 'No lights yet' })).toBeVisible();
+	await expect(page.getByRole('heading', { name: m.lights_none() })).toBeVisible();
 	await expect(steps).toBeHidden();
 });
 
 test('the first steps tick themselves off as they are done', async ({ page, ledfx }) => {
 	await page.goto('/#/');
-	const steps = page.getByRole('region', { name: 'First steps' });
+	const steps = page.getByRole('region', { name: m.first_steps_title() });
 	const items = steps.getByRole('listitem');
-	const done = (count: number) => expect(items.filter({ hasText: '(done)' })).toHaveCount(count);
-	const back = () => page.getByRole('navigation').getByRole('link', { name: 'Lights' }).click();
+	const done = (count: number) =>
+		expect(items.filter({ hasText: m.first_steps_done() })).toHaveCount(count);
+	const back = () =>
+		page.getByRole('navigation').getByRole('link', { name: m.page_lights() }).click();
 	await expect(items).toHaveCount(4);
 	await done(0);
-	await steps.getByRole('link', { name: 'Explore' }).click();
-	await expect(page.getByRole('heading', { name: 'Explore', level: 1 })).toBeVisible();
+	await steps.locator('a[href$="#/explore"]').click();
+	await expect(page.getByRole('heading', { name: m.page_explore(), level: 1 })).toBeVisible();
 	await back();
 
-	await steps.getByRole('link', { name: 'Add a device' }).click();
-	await page.getByRole('link', { name: /^Dummy/ }).click();
-	await page.getByRole('textbox', { name: 'Name' }).fill('Shelf');
-	await page.getByRole('spinbutton', { name: 'Number of LEDs' }).fill('30');
-	await page.getByRole('button', { name: 'Add', exact: true }).click();
+	await steps.getByRole('link', { name: m.page_add_device() }).click();
+	await page.getByRole('link', { name: typeName('device', 'dummy') }).click();
+	await page.locator('[data-field="name"]').getByRole('textbox').fill('Shelf');
+	await page.locator('[data-field="pixel_count"]').getByRole('spinbutton').fill('30');
+	await page.getByRole('button', { name: m.action_add(), exact: true }).click();
 	await expect(page.getByRole('heading', { name: 'Shelf', level: 1 })).toBeVisible();
 	await back();
 	await done(0); // it has no LEDs, and the other steps can go on
 
 	// LedFx hears nothing without a sound card: a browser's sound is one.
 	const beat = await playBeat(ledfx.url, 'Kitchen radio');
-	await steps.getByRole('link', { name: 'Choose an input' }).click();
+	await steps.getByRole('link', { name: m.first_steps_sound_action() }).click();
 	// LedFx sends no notice about a browser's sound that starts, so the page reads again.
 	await page.reload();
 	await page.getByRole('radio', { name: /Kitchen radio/ }).check();
 	await back();
 	await done(1);
 
-	await steps.getByRole('link', { name: 'Show the effects' }).click();
-	await page.getByRole('button', { name: /^Rainbow/ }).click();
-	await expect(page.getByRole('region', { name: 'Presets' })).toBeVisible();
+	await steps.getByRole('link', { name: m.first_steps_effect_action() }).click();
+	await page.getByRole('button', { name: typeName('effect', 'rainbow') }).click();
+	await expect(page.getByRole('region', { name: m.shared_presets() })).toBeVisible();
 	await back();
 	await done(2);
 
-	await steps.getByRole('button', { name: 'Save a scene' }).click();
+	await steps.getByRole('button', { name: m.first_steps_scene_action() }).click();
 	const dialog = page.getByRole('dialog');
-	await dialog.getByRole('textbox', { name: 'Name' }).fill('Evening');
-	await dialog.getByRole('button', { name: 'Save' }).click();
+	await dialog.getByRole('textbox', { name: m.shared_name() }).fill('Evening');
+	await dialog.getByRole('button', { name: m.action_save() }).click();
 	await expect(steps).toBeHidden();
 	await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
 	beat.stop();
@@ -118,35 +122,38 @@ test('a light on the screen shows what LedFx does, before there are any LEDs', a
 		await request.delete(`/api/v2/devices/${id}`); // from the tests before
 	}
 	await page.goto('/#/');
-	const tryIt = page.getByRole('button', { name: 'Try it on the screen' });
+	const tryIt = page.getByRole('button', { name: m.on_screen_try() });
 	await tryIt.click();
-	await expect(page.getByRole('heading', { name: 'Screen', level: 1 })).toBeVisible();
-	const preview = page.getByLabel('Live preview of “Screen”');
+	await expect(page.getByRole('heading', { name: m.on_screen_name(), level: 1 })).toBeVisible();
+	const preview = page.getByLabel(m.light_preview_label({ name: m.on_screen_name() }));
 	await expect(preview).toBeVisible();
 	const [light] = await read(request, '/api/v2/virtuals');
 	expect(light.effect.type).toBe('rainbow'); // it moves without sound
-	await expect(page.getByText('LedFx can’t hear your music yet.')).toBeVisible();
+	const sound = page.getByRole('main').getByRole('status');
+	await expect(sound.getByRole('link')).toHaveAttribute('href', /#\/audio$/); // it hears none yet
 
 	// With sound, the page says that LedFx hears it.
 	const beat = await playBeat(ledfx.url, 'Kitchen radio');
 	await chooseInput(ledfx.url, 'Kitchen radio');
-	await expect(page.getByText('This effect doesn’t need any sound.')).toBeVisible();
+	await expect(sound.getByText(m.on_screen_idle())).toBeVisible();
 	await page
-		.getByRole('button', { name: /^Energy/ })
+		.getByRole('button', { name: typeName('effect', 'energy') })
 		.first()
 		.click();
-	await expect(page.getByText('LedFx hears sound, and effects move with it.')).toBeVisible();
+	await expect(sound.getByText(m.on_screen_hears())).toBeVisible();
 
 	// Real ones are the next step, and it goes as easily as it came.
-	await expect(page.getByRole('main').getByRole('link', { name: 'Add a device' })).toBeVisible();
-	await page.getByRole('button', { name: 'Remove', exact: true }).click();
-	await page.getByRole('dialog').getByRole('button', { name: 'Remove' }).click();
+	await expect(
+		page.getByRole('main').getByRole('link', { name: m.page_add_device() })
+	).toBeVisible();
+	await page.getByRole('button', { name: m.action_remove(), exact: true }).click();
+	await page.getByRole('dialog').getByRole('button', { name: m.action_remove() }).click();
 	await expect(tryIt).toBeVisible();
 	expect(await read(request, '/api/v2/devices')).toEqual([]);
 
 	// Now that LedFx has sound, it starts with an effect that follows it.
 	await tryIt.click();
-	await expect(page.getByRole('heading', { name: 'Screen', level: 1 })).toBeVisible();
+	await expect(page.getByRole('heading', { name: m.on_screen_name(), level: 1 })).toBeVisible();
 	const [next] = await read(request, '/api/v2/virtuals');
 	expect(next.effect.type).toBe('energy');
 	const [device] = await read(request, '/api/v2/devices');

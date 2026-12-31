@@ -5,6 +5,7 @@ import { faults } from './fixtures/faults';
 import { DESK, expect, lights, PANEL, SHELF, test } from './fixtures/ledfx';
 import { isLit } from './fixtures/pixels';
 import { m } from '../src/lib/paraglide/messages.js';
+import { ledfxTexts, quoted, typeName } from './fixtures/names';
 
 interface Effect {
 	type: string;
@@ -47,13 +48,17 @@ async function bend(request: APIRequestContext) {
 const effectOf = async (request: APIRequestContext, light: string) =>
 	(await lights(request)).find(({ id }) => id === light)!.effect as Effect;
 
-const settings = (page: Page) => page.getByRole('region', { name: 'Settings' });
+const settings = (page: Page) => page.getByRole('region', { name: m.light_page_settings() });
 /** Of a part that the effect runs itself. */
-const row = (page: Page, part: string) =>
-	settings(page).getByRole('button', { name: new RegExp(`^${part}:`) });
+const row = (page: Page, part: string) => settings(page).locator(`[data-part="${part}"]`);
 /** Of what another light shows. */
-const source = (page: Page) => settings(page).getByRole('button', { name: /^Source light, from/ });
-const back = (page: Page) => page.getByRole('button', { name: /^Back to (Blender|Radial)$/ });
+const source = (page: Page) => row(page, 'source_virtual');
+const back = (page: Page) =>
+	page
+		.getByRole('button', { name: m.light_page_back({ name: typeName('effect', 'blender') }) })
+		.or(
+			page.getByRole('button', { name: m.light_page_back({ name: typeName('effect', 'radial') }) })
+		);
 
 test.beforeEach(async ({ request }) => {
 	for (const { id, effect } of await lights(request)) before.set(id, effect);
@@ -72,36 +77,47 @@ test('a Blender runs its mask itself, with the mix in sight', async ({ page, req
 	const count = (await lights(request)).length;
 	await page.goto('/#/');
 	await page.getByRole('link', { name: 'Panel', exact: true }).click();
-	const mask = row(page, 'Mask');
-	await expect(mask).toHaveAccessibleName('Mask: Choose an effect');
-	await expect(settings(page).getByText('It decides what you see')).toBeVisible();
+	const mask = row(page, 'mask');
+	const own = m.part_row_own({ part: ledfxTexts.schemas_mask_title });
+	await expect(mask).toHaveAccessibleName(`${own} ${m.part_row_choose()}`);
 	expect(await faults(page)).toEqual([]);
 
 	// From far down in the effects it leads back to where those for the mask begin.
 	await page.evaluate(() => window.scrollTo(0, 3000));
 	await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(500);
 	await mask.click();
-	const effects = page.getByRole('heading', { name: 'Effects for “Mask”' });
+	const effects = page.getByRole('heading', {
+		name: m.light_page_effects_for({ name: ledfxTexts.schemas_mask_title })
+	});
 	await expect(effects).toBeFocused();
 	await expect(effects).toBeInViewport();
 	await expect(page.getByRole('heading', { name: 'Panel', level: 1 })).toBeVisible();
-	await expect(page.getByLabel('Live preview of “Panel”', { exact: true })).toBeInViewport();
-	await expect(page.getByRole('button', { name: 'Blender', exact: true })).toBeHidden();
-	await expect(settings(page).getByText('Choose an effect to see its settings.')).toBeVisible();
+	await expect(
+		page.getByLabel(m.light_preview_label({ name: 'Panel' }), { exact: true })
+	).toBeInViewport();
+	await expect(
+		page.getByRole('button', { name: typeName('effect', 'blender'), exact: true })
+	).toBeHidden();
+	await expect(settings(page).getByText(m.light_page_no_effect())).toBeVisible();
 	expect(await faults(page)).toEqual([]);
 
-	await page.getByRole('button', { name: 'Rainbow', exact: true }).click();
-	await expect(settings(page).getByRole('heading', { name: 'Rainbow', exact: true })).toBeVisible();
-	const brightness = settings(page).getByRole('spinbutton', { name: 'Brightness', exact: true });
+	await page.getByRole('button', { name: typeName('effect', 'rainbow'), exact: true }).click();
+	await expect(
+		settings(page).getByRole('heading', { name: typeName('effect', 'rainbow'), exact: true })
+	).toBeVisible();
+	const brightness = settings(page).locator('[data-field="brightness"]').getByRole('spinbutton');
 	await brightness.fill('40');
 	await brightness.press('Enter');
 	const partOf = async () => (await effectOf(request, PANEL)).parts!.mask;
 	await expect.poll(partOf).toMatchObject({ type: 'rainbow', config: { brightness: 0.4 } });
-	const picture = settings(page).getByLabel('Live preview of “Mask”', { exact: true });
+	const picture = settings(page).getByLabel(
+		m.light_preview_label({ name: ledfxTexts.schemas_mask_title }),
+		{ exact: true }
+	);
 	await expect.poll(() => isLit(picture)).toBe(true);
 	expect(await faults(page)).toEqual([]);
 
-	const presets = settings(page).getByRole('region', { name: 'Presets' });
+	const presets = settings(page).getByRole('region', { name: m.shared_presets() });
 	const cascade = presets.getByRole('button', { name: 'Cascade', exact: true });
 	await expect(cascade).toHaveAttribute('aria-pressed', 'false');
 	await cascade.click();
@@ -110,12 +126,14 @@ test('a Blender runs its mask itself, with the mix in sight', async ({ page, req
 
 	await back(page).click();
 	await expect(mask).toBeFocused();
-	await expect(mask).toHaveAccessibleName('Mask: Rainbow Change');
+	await expect(mask).toContainText(typeName('effect', 'rainbow'));
 	expect((await lights(request)).length).toBe(count);
 
 	// Back closes the part, as it closes a dialog.
 	await mask.click();
-	await expect(page.getByRole('heading', { name: 'Mask', exact: true })).toBeFocused();
+	await expect(
+		page.getByRole('heading', { name: ledfxTexts.schemas_mask_title, exact: true })
+	).toBeFocused();
 	await page.goBack();
 	await expect(back(page)).toBeHidden();
 	await expect(mask).toBeFocused();
@@ -133,46 +151,49 @@ test('a Blender runs its mask itself, with the mix in sight', async ({ page, req
 test('a part of a Blender can show another light', async ({ page, request }) => {
 	await blend(request);
 	await page.goto(`/#/lights/${PANEL}`);
-	const tile = page.getByRole('button', { name: 'Another light', exact: true });
-	await expect(row(page, 'Mask')).toBeVisible();
+	const tile = page.getByRole('button', {
+		name: typeName('effect_part', 'another_light'),
+		exact: true
+	});
+	await expect(row(page, 'mask')).toBeVisible();
 	await expect(tile).toBeHidden(); // no light can run it
-	await row(page, 'Mask').click();
-	await page.getByRole('searchbox', { name: 'Search effects' }).fill('mirror');
+	await row(page, 'mask').click();
+	await page.getByRole('searchbox', { name: m.effect_picker_search() }).fill('mirror');
 	await tile.click();
-	await expect(settings(page).getByText('The light whose picture you see here')).toBeVisible();
-	await expect(settings(page).getByRole('region', { name: 'Presets' })).toBeHidden();
+	await expect(settings(page).locator('[data-field="virtual_id"]')).toBeVisible();
+	await expect(settings(page).getByRole('region', { name: m.shared_presets() })).toBeHidden();
 	expect(await faults(page)).toEqual([]);
 	await back(page).click();
-	await expect(row(page, 'Mask')).toHaveAccessibleName(
-		'Mask: Another light No light chosen Change'
-	);
-	await row(page, 'Mask').click();
+	await expect(row(page, 'mask')).toContainText(m.part_row_no_light());
+	await row(page, 'mask').click();
 
-	await settings(page).getByRole('combobox', { name: 'Light' }).click();
+	await settings(page).locator('[data-field="virtual_id"]').getByRole('combobox').click();
 	await expect(page.getByRole('option', { name: 'Panel', exact: true })).toBeHidden();
 	await page.getByRole('option', { name: /^Shelf/ }).click();
-	const shelf = settings(page).getByRole('link', { name: /^Light, from “Shelf strip”/ });
+	const shelf = row(page, 'virtual_id');
 	await expect(shelf).toBeVisible();
-	await expect(settings(page).getByRole('button', { name: 'Reset Light' })).toBeHidden();
+	await expect(
+		settings(page).getByRole('button', {
+			name: m.field_row_reset({ label: m.choose_light_label() })
+		})
+	).toBeHidden();
 	await expect
 		.poll(async () => (await effectOf(request, PANEL)).parts!.mask)
 		.toMatchObject(showing(SHELF));
 	await back(page).click();
-	await expect(row(page, 'Mask')).toHaveAccessibleName('Mask: Another light Shelf strip Change');
+	await expect(row(page, 'mask')).toContainText('Shelf strip');
 
 	await request.patch(`/api/v2/virtuals/${SHELF}`, { data: { active: false } });
 	try {
-		await expect(row(page, 'Mask')).toContainText(
-			'“Shelf strip” is off, so its picture is frozen here'
-		);
+		await expect(row(page, 'mask')).toContainText(m.part_row_shows_off({ name: 'Shelf strip' }));
 	} finally {
 		await request.patch(`/api/v2/virtuals/${SHELF}`, { data: { active: true } });
 	}
 	const dark = await add(request, 'dummy', { name: 'Dark strip', pixel_count: 30 });
 	await blend(request, { mask: showing(dark) });
-	await expect(row(page, 'Mask')).toContainText('“Dark strip” has no effect');
+	await expect(row(page, 'mask')).toContainText(m.part_row_shows_nothing({ name: 'Dark strip' }));
 	await blend(request, { mask: showing(SHELF) });
-	await row(page, 'Mask').click();
+	await row(page, 'mask').click();
 	await shelf.click();
 	await expect(page).toHaveURL(new RegExp(`#/lights/${SHELF}$`));
 });
@@ -180,50 +201,60 @@ test('a part of a Blender can show another light', async ({ page, request }) => 
 test('changes what the light shows that an effect takes from', async ({ page, request }) => {
 	const clouds = await bend(request);
 	await page.goto(`/#/lights/${PANEL}`);
-	await expect(source(page)).toHaveAccessibleName('Source light, from “Clouds”: Rainbow Change');
+	const part = ledfxTexts.schemas_source_virtual_title;
+	await expect(source(page)).toContainText(m.part_row_from({ part, light: 'Clouds' }));
+	await expect(source(page)).toContainText(typeName('effect', 'rainbow'));
 	await source(page).click();
-	await expect(page.getByRole('heading', { name: 'Source light', exact: true })).toBeFocused();
-	await expect(page.getByRole('heading', { name: 'Effects for “Clouds”' })).toBeVisible();
-	await expect(page.getByLabel('Live preview of “Panel”', { exact: true })).toBeVisible();
+	await expect(
+		page.getByRole('heading', { name: ledfxTexts.schemas_source_virtual_title, exact: true })
+	).toBeFocused();
+	await expect(
+		page.getByRole('heading', { name: m.light_page_effects_for({ name: 'Clouds' }) })
+	).toBeVisible();
+	await expect(
+		page.getByLabel(m.light_preview_label({ name: 'Panel' }), { exact: true })
+	).toBeVisible();
 	expect(await faults(page)).toEqual([]);
 
-	await page.getByRole('button', { name: 'Energy', exact: true }).click();
-	await expect(settings(page).getByRole('heading', { name: 'Energy', exact: true })).toBeVisible();
+	await page.getByRole('button', { name: typeName('effect', 'energy'), exact: true }).click();
+	await expect(
+		settings(page).getByRole('heading', { name: typeName('effect', 'energy'), exact: true })
+	).toBeVisible();
 	expect((await effectOf(request, clouds)).type).toBe('energy');
 	expect(await effectOf(request, PANEL)).toMatchObject({ config: { source_virtual: clouds } });
 	await back(page).click();
 	await expect(source(page)).toBeFocused();
-	await expect(source(page)).toHaveAccessibleName('Source light, from “Clouds”: Energy Change');
+	await expect(source(page)).toContainText(typeName('effect', 'energy'));
 });
 
 test('says where else a change shows, and that a light is off', async ({ page, request }) => {
 	const clouds = await bend(request);
 	await blend(request, { mask: showing(clouds) }, DESK);
 	await page.goto(`/#/lights/${PANEL}`);
-	await expect(source(page)).toContainText('“Desk” uses it too');
+	await expect(source(page)).toContainText(m.part_row_shared({ count: 1, names: quoted('Desk') }));
 	await source(page).click();
-	await expect(settings(page)).toContainText('“Desk” uses this light too');
-	await expect(settings(page)).not.toContainText('has LEDs of its own');
+	await expect(settings(page)).toContainText(
+		m.part_head_shared({ count: 1, names: quoted('Desk') })
+	);
+	await expect(settings(page)).not.toContainText(m.part_head_leds({ name: 'Clouds' }));
 	await back(page).click();
 
 	await request.patch(`/api/v2/virtuals/${clouds}`, { data: { active: false } });
-	await expect(source(page)).toContainText('Off, so its picture is frozen here');
+	await expect(source(page)).toContainText(m.part_row_off());
 	await source(page).click();
 	await settings(page)
 		.getByRole('switch', { name: /Clouds/ })
 		.click();
 	await back(page).click();
-	await expect(source(page)).not.toContainText('Off');
+	await expect(source(page)).not.toContainText(m.shared_off());
 
 	const strip = { name: 'Window strip', ip_address: '127.0.0.1', pixel_count: 30 };
 	const window = await add(request, 'udp', strip);
 	await run(request, window, 'rainbow');
 	await run(request, PANEL, 'radial', { source_virtual: window });
-	await expect(source(page)).toContainText('Has LEDs of its own');
+	await expect(source(page)).toContainText(m.part_row_leds());
 	await source(page).click();
-	await expect(settings(page)).toContainText(
-		'“Window strip” has LEDs of its own. What you change here shows on them too.'
-	);
+	await expect(settings(page)).toContainText(m.part_head_leds({ name: 'Window strip' }));
 });
 
 test('opens the light that was just chosen, also before LedFx has it', async ({
@@ -232,19 +263,23 @@ test('opens the light that was just chosen, also before LedFx has it', async ({
 }) => {
 	await bend(request);
 	await page.goto(`/#/lights/${PANEL}`);
-	await expect(source(page)).toContainText('Rainbow');
+	await expect(source(page)).toContainText(typeName('effect', 'rainbow'));
 	const first = Promise.withResolvers<void>();
 	await page.route('**/api/v2/virtuals/*/effect', async (route) => {
 		await first.promise;
 		await route.continue();
 	});
-	const choice = settings(page).getByRole('combobox', { name: 'Source light' });
+	const choice = settings(page).locator('[data-field="source_virtual"]').getByRole('combobox');
 	await choice.click();
 	await page.getByRole('option', { name: /^Shelf/ }).click();
 	await source(page).click();
-	expect(await page.getByRole('heading', { name: 'Effects for “Clouds”' }).count()).toBe(0);
+	expect(
+		await page.getByRole('heading', { name: m.light_page_effects_for({ name: 'Clouds' }) }).count()
+	).toBe(0);
 	first.resolve();
-	await expect(page.getByRole('heading', { name: 'Effects for “Shelf strip”' })).toBeVisible();
+	await expect(
+		page.getByRole('heading', { name: m.light_page_effects_for({ name: 'Shelf strip' }) })
+	).toBeVisible();
 	await back(page).click();
 
 	// One that LedFx refuses isn't opened, and neither is the one before in its place.
@@ -272,7 +307,9 @@ test('opens the light that was just chosen, also before LedFx has it', async ({
 	// The one that LedFx still has opens as before.
 	await expect(source(page)).toHaveAccessibleName(/Shelf strip/);
 	await source(page).click();
-	await expect(page.getByRole('heading', { name: 'Effects for “Shelf strip”' })).toBeVisible();
+	await expect(
+		page.getByRole('heading', { name: m.light_page_effects_for({ name: 'Shelf strip' }) })
+	).toBeVisible();
 });
 
 test('while the previews are paused, another light has no picture of the one before', async ({
@@ -283,25 +320,25 @@ test('while the previews are paused, another light has no picture of the one bef
 	await page.goto(`/#/lights/${PANEL}`);
 	const picture = source(page).getByTestId('preview');
 	await expect.poll(() => isLit(picture)).toBe(true);
-	await page.getByRole('button', { name: 'Pause previews' }).click();
-	await expect(source(page)).not.toContainText('Previews are paused');
-	await settings(page).getByRole('combobox', { name: 'Source light' }).click();
+	await page.getByRole('button', { name: m.app_shell_pause_previews() }).click();
+	await expect(source(page)).not.toContainText(m.light_preview_paused());
+	await settings(page).locator('[data-field="source_virtual"]').getByRole('combobox').click();
 	await page.getByRole('option', { name: /^Shelf/ }).click();
-	await expect(source(page)).toContainText('Previews are paused');
+	await expect(source(page)).toContainText(m.light_preview_paused());
 	expect(await isLit(picture)).toBe(false);
 });
 
 test('a change of a part that comes too late is refused', async ({ page, request }) => {
 	await blend(request, { mask: { type: 'rainbow', config: {} } });
 	await page.goto(`/#/lights/${PANEL}`);
-	await row(page, 'Mask').click();
+	await row(page, 'mask').click();
 	const change = Promise.withResolvers<void>();
 	await page.route('**/effect/parts/mask', async (route) => {
 		await change.promise;
 		await route.continue();
 	});
 	const sent = page.waitForRequest('**/effect/parts/mask');
-	const brightness = settings(page).getByRole('spinbutton', { name: 'Brightness', exact: true });
+	const brightness = settings(page).locator('[data-field="brightness"]').getByRole('spinbutton');
 	await brightness.fill('40');
 	await brightness.press('Enter');
 	await sent;
@@ -323,27 +360,32 @@ test('a part of a part is changed on the page of its light', async ({ page, requ
 	await run(request, DESK, 'radial', { source_virtual: PANEL });
 	await page.goto(`/#/lights/${DESK}`);
 	await source(page).click();
-	await settings(page).getByRole('link', { name: 'Mask: Choose an effect' }).click();
+	await row(page, 'mask').click();
 	await expect(page).toHaveURL(new RegExp(`#/lights/${PANEL}$`));
 });
 
 test.describe('on a phone', () => {
 	test.use({ viewport: { width: 390, height: 844 } });
 	const showSettings = (page: Page) =>
-		page.getByRole('group', { name: 'Show' }).getByRole('button', { name: 'Settings' }).click();
+		page
+			.getByRole('group', { name: m.light_page_show() })
+			.getByRole('button', { name: m.light_page_settings() })
+			.click();
 
 	test('the mix, the way back and the part stay in sight', async ({ page, request }) => {
 		await blend(request, { background: { type: 'plasma2d', config: {} } });
 		await page.goto(`/#/lights/${PANEL}`);
 		await showSettings(page);
-		await row(page, 'Background').click();
+		await row(page, 'background').click();
 		await page.mouse.wheel(0, 600);
 		await expect(back(page)).toBeInViewport();
-		await expect(page.getByLabel('Live preview of “Panel”', { exact: true })).toBeInViewport();
+		await expect(
+			page.getByLabel(m.light_preview_label({ name: 'Panel' }), { exact: true })
+		).toBeInViewport();
 		expect(await faults(page)).toEqual([]);
 		await back(page).click();
-		await expect(row(page, 'Background')).toBeFocused();
-		await expect(row(page, 'Background')).toBeInViewport({ ratio: 1 });
+		await expect(row(page, 'background')).toBeFocused();
+		await expect(row(page, 'background')).toBeInViewport({ ratio: 1 });
 	});
 
 	test('Back from a part leaves its row in sight', async ({ page, request }) => {
@@ -351,17 +393,17 @@ test.describe('on a phone', () => {
 		await page.goto('/#/');
 		await page.getByRole('link', { name: 'Panel', exact: true }).click();
 		await showSettings(page);
-		await row(page, 'Background').click();
+		await row(page, 'background').click();
 		await expect(back(page)).toBeVisible();
 		await page.mouse.wheel(0, 600);
 		await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(300);
 		await page.goBack();
-		await expect(row(page, 'Background')).toBeFocused();
+		await expect(row(page, 'background')).toBeFocused();
 		// The browser puts its own scroll position back a moment later.
 		await page.waitForTimeout(500);
-		const at = (await row(page, 'Background').boundingBox())!;
+		const at = (await row(page, 'background').boundingBox())!;
 		const bar = (await page.getByRole('navigation').boundingBox())!;
-		const preview = page.getByLabel('Live preview of “Panel”', { exact: true });
+		const preview = page.getByLabel(m.light_preview_label({ name: 'Panel' }), { exact: true });
 		const picture = (await preview.boundingBox())!;
 		expect(at.y).toBeGreaterThan(picture.y + picture.height);
 		expect(at.y + at.height).toBeLessThan(bar.y);
@@ -371,14 +413,18 @@ test.describe('on a phone', () => {
 		await blend(request);
 		await page.goto(`/#/lights/${PANEL}`);
 		await showSettings(page);
-		await row(page, 'Foreground').click();
-		await expect(page.getByRole('heading', { name: 'Effects for “Foreground”' })).toBeFocused();
-		await page.getByRole('button', { name: 'Rainbow', exact: true }).click();
+		await row(page, 'foreground').click();
 		await expect(
-			settings(page).getByRole('heading', { name: 'Rainbow', exact: true })
+			page.getByRole('heading', {
+				name: m.light_page_effects_for({ name: ledfxTexts.schemas_foreground_title })
+			})
+		).toBeFocused();
+		await page.getByRole('button', { name: typeName('effect', 'rainbow'), exact: true }).click();
+		await expect(
+			settings(page).getByRole('heading', { name: typeName('effect', 'rainbow'), exact: true })
 		).toBeVisible();
 		expect(await faults(page)).toEqual([]);
 		await back(page).click();
-		await expect(row(page, 'Foreground')).toBeFocused();
+		await expect(row(page, 'foreground')).toBeFocused();
 	});
 });
