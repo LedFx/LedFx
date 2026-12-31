@@ -72,9 +72,9 @@ __pycache__/
 # Setups
 /installer/*
 !/installer/install.sh
+!/installer/larger_window.py
 !/installer/ledfx.nsi
 !/installer/move_shortcuts.ps1
-!/installer/privacy.txt
 !/installer/windows_version.py
 !/installer/icons
 !/installer/icons/**

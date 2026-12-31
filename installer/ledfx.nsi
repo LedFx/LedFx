@@ -29,9 +29,13 @@ Unicode true
 ; MUI Settings
 !define MUI_ABORTWARNING
 !define MUI_ICON ".\icons\install_icon.ico"
+; A larger window, so that people can read without scrolling
+!system 'python larger_window.py "${NSISDIR}\Contrib\UIs\modern.exe" ..\dist\window.exe' = 0
+!define MUI_UI "..\dist\window.exe"
 
-; Welcome page
-!define MUI_WELCOMEPAGE_TEXT "This installs LedFx ${PRODUCT_VERSION} on this computer for you only. Anyone else who uses this computer needs to run this installer themselves.$\r$\n$\r$\nIf LedFx is running, the installer closes it.$\r$\n$\r$\nYour settings are kept.$\r$\n$\r$\n$_CLICK"
+; Welcome page. Its lines end as in an ini file: NSIS keeps the text in one.
+!define MUI_WELCOMEPAGE_TEXT "This installs LedFx ${PRODUCT_VERSION} on this computer for you only. Anyone else who uses this computer needs to run this installer themselves.\r\n\r\nIf LedFx is running, the installer closes it.\r\n\r\nYour settings are kept.\r\n\r\n$_CLICK"
+!define MUI_PAGE_CUSTOMFUNCTION_PRE FillWindow
 !insertmacro MUI_PAGE_WELCOME
 ; License page
 !define MUI_LICENSEPAGE_RADIOBUTTONS
@@ -47,8 +51,10 @@ Page custom ShowOldLedFx
 ; Finish page
 !define MUI_FINISHPAGE_RUN
 !define MUI_FINISHPAGE_RUN_FUNCTION RunLedFx
-!define MUI_FINISHPAGE_SHOWREADME "https://docs.ledfx.app/en/${DOCS}/guide/first_steps.html"
+!define MUI_FINISHPAGE_SHOWREADME
+!define MUI_FINISHPAGE_SHOWREADME_FUNCTION OpenFirstSteps
 !define MUI_FINISHPAGE_SHOWREADME_TEXT "&Show the first steps in your browser"
+!define MUI_PAGE_CUSTOMFUNCTION_PRE FillWindow
 !insertmacro MUI_PAGE_FINISH
 
 ; Language files
@@ -74,24 +80,41 @@ ShowInstDetails show
 ; A file that can't be written stops the setup instead of being skipped.
 AllowSkipFiles off
 
+; The first and the last page have their own sizes, for NSIS's own window: here for the
+; larger one. The picture keeps its proportions. Less than 0 counts from the other edge.
+Function FillWindow
+  !insertmacro MUI_INSTALLOPTIONS_WRITE "ioSpecial.ini" "Field 1" "Right" "137"
+  !insertmacro MUI_INSTALLOPTIONS_WRITE "ioSpecial.ini" "Field 1" "Bottom" "-1"
+  !macro BESIDE_THE_PICTURE FIELD
+    !insertmacro MUI_INSTALLOPTIONS_WRITE "ioSpecial.ini" "Field ${FIELD}" "Left" "148"
+    !insertmacro MUI_INSTALLOPTIONS_WRITE "ioSpecial.ini" "Field ${FIELD}" "Right" "-16"
+  !macroend
+  !insertmacro BESIDE_THE_PICTURE 2
+  !insertmacro BESIDE_THE_PICTURE 3
+  !insertmacro BESIDE_THE_PICTURE 4
+  !insertmacro BESIDE_THE_PICTURE 5
+FunctionEnd
+
 ; The page about privacy. It leaves each answer in a file of its own, which LedFx takes
 ; over when it starts (ledfx/setup_answers.py).
 ${Using:StrFunc} StrStr
-; ${BST_CHECKED} or ${BST_UNCHECKED}; empty when the page was not shown
+; Each answer is "yes", "no", or empty while nobody has answered. LedFx then asks.
 Var CrashReports
 Var CrashReportsBefore
-Var CrashReportsBox
+Var CrashReportsYes ; the buttons
+Var CrashReportsNo
 Var LookForUpdates
 Var LookForUpdatesBefore
-Var LookForUpdatesBox
+Var LookForUpdatesYes
+Var LookForUpdatesNo
 
-; What was answered before. Pushed: the name of the file, and the text in config.json
-; that is a yes. Returns ${BST_CHECKED} or ${BST_UNCHECKED}.
+; What was answered before. Pushed: the name of the file, and the setting in config.json.
+; Returns the answer.
 Function ReadAnswer
   Exch $3
   Exch
   Exch $0
-  StrCpy $4 ${BST_UNCHECKED}
+  StrCpy $4 ""
   ; An answer that LedFx hasn't taken over yet counts before the config's.
   ClearErrors
   FileOpen $0 "$APPDATA\.ledfx\$0" r
@@ -99,9 +122,11 @@ Function ReadAnswer
     FileRead $0 $1
     FileClose $0
     ${If} $1 == "yes"
-      StrCpy $4 ${BST_CHECKED}
+    ${OrIf} $1 == "no"
+      StrCpy $4 $1
     ${EndIf}
-  ${Else}
+  ${EndIf}
+  ${If} $4 == ""
     ClearErrors
     FileOpen $0 "$APPDATA\.ledfx\config.json" r
     ${IfNot} ${Errors}
@@ -111,9 +136,14 @@ Function ReadAnswer
         ${If} ${Errors}
           ${Break}
         ${EndIf}
-        ${StrStr} $2 $1 $3
+        ${StrStr} $2 $1 '"$3": true'
         ${If} $2 != ""
-          StrCpy $4 ${BST_CHECKED}
+          StrCpy $4 "yes"
+          ${Break}
+        ${EndIf}
+        ${StrStr} $2 $1 '"$3": false'
+        ${If} $2 != ""
+          StrCpy $4 "no"
           ${Break}
         ${EndIf}
       ${Loop}
@@ -125,54 +155,87 @@ Function ReadAnswer
   Push $4
 FunctionEnd
 
-Function ShowPrivacy
-  ${If} $CrashReports == ""
-    Push "crash-reports-answer.txt"
-    Push '"crash_reports": true'
-    Call ReadAnswer
-    Pop $CrashReportsBefore
-    StrCpy $CrashReports $CrashReportsBefore
-    Push "check-for-updates-answer.txt"
-    Push '"check_for_updates": true'
-    Call ReadAnswer
-    Pop $LookForUpdatesBefore
-    StrCpy $LookForUpdates $LookForUpdatesBefore
+Function ReadAnswers
+  Push "crash-reports-answer.txt"
+  Push "crash_reports"
+  Call ReadAnswer
+  Pop $CrashReportsBefore
+  StrCpy $CrashReports $CrashReportsBefore
+  Push "check-for-updates-answer.txt"
+  Push "check_for_updates"
+  Call ReadAnswer
+  Pop $LookForUpdatesBefore
+  StrCpy $LookForUpdates $LookForUpdatesBefore
+FunctionEnd
+
+; A question in a box of its own: what a yes means, in as many LINES as are needed, and
+; below them Yes and No. Screen readers read the box's title as the name of the two.
+; Neither is chosen without an answer: Tab only goes to them, and Space or an arrow key
+; chooses. TOP is in dialog units, as all that is computed from it.
+!macro ASK TOP LINES QUESTION EXPLANATION YES NO ANSWER
+  !define /math EXPLANATION_TOP ${TOP} + 11
+  !define /math EXPLANATION_HEIGHT ${LINES} * 8
+  !define /math BUTTONS_TOP ${EXPLANATION_TOP} + ${EXPLANATION_HEIGHT}
+  !define /redef /math BUTTONS_TOP ${BUTTONS_TOP} + 3
+  !define /math BOX_HEIGHT ${EXPLANATION_HEIGHT} + 29
+  ${NSD_CreateGroupBox} 0 ${TOP}u 100% ${BOX_HEIGHT}u "${QUESTION}"
+  Pop $0
+  ${NSD_AddStyle} $0 ${WS_GROUP}
+  ${NSD_CreateLabel} 7u ${EXPLANATION_TOP}u -14u ${EXPLANATION_HEIGHT}u "${EXPLANATION}"
+  Pop $0
+  ${NSD_CreateFirstRadioButton} 7u ${BUTTONS_TOP}u 50u 11u "Yes"
+  Pop ${YES}
+  ${NSD_CreateAdditionalRadioButton} 61u ${BUTTONS_TOP}u 50u 11u "No"
+  Pop ${NO}
+  ${If} ${ANSWER} == "yes"
+    ${NSD_Check} ${YES}
+  ${ElseIf} ${ANSWER} == "no"
+    ${NSD_Check} ${NO}
+    ${NSD_Uncheck} ${YES} ; so that Tab goes to No
   ${EndIf}
+  !undef EXPLANATION_TOP EXPLANATION_HEIGHT BUTTONS_TOP BOX_HEIGHT
+!macroend
+
+!macro KEEP_ANSWER YES NO ANSWER
+  ${NSD_GetState} ${YES} $0
+  ${If} $0 = ${BST_CHECKED}
+    StrCpy ${ANSWER} "yes"
+  ${EndIf}
+  ${NSD_GetState} ${NO} $0
+  ${If} $0 = ${BST_CHECKED}
+    StrCpy ${ANSWER} "no"
+  ${EndIf}
+!macroend
+
+Function ShowPrivacy
   !insertmacro MUI_HEADER_TEXT "Your privacy" "What LedFx sends over the internet, and your choices."
   nsDialogs::Create 1018
   Pop $0
-  nsDialogs::CreateControl EDIT "${DEFAULT_STYLES}|${WS_TABSTOP}|${WS_VSCROLL}|${ES_MULTILINE}|${ES_READONLY}" "${WS_EX_CLIENTEDGE}" 0 0 100% 86u ""
-  Pop $1
-  ; Line by line, as a string in NSIS holds only 1024 characters.
-  InitPluginsDir
-  File "/oname=$PLUGINSDIR\privacy.txt" "privacy.txt"
-  FileOpen $2 "$PLUGINSDIR\privacy.txt" r
-  ${Do}
-    ClearErrors
-    FileRead $2 $3
-    ${If} ${Errors}
-      ${Break}
-    ${EndIf}
-    ${TrimNewLines} $3 $3
-    SendMessage $1 ${EM_REPLACESEL} 0 "STR:$3$\r$\n"
-  ${Loop}
-  FileClose $2
-  SendMessage $1 ${EM_SETSEL} 0 0
-  SendMessage $1 ${EM_SCROLLCARET} 0 0
-  ${NSD_CreateCheckbox} 0 92u 100% 12u "&Send crash reports to LedFx's developers"
-  Pop $CrashReportsBox
-  ${NSD_SetState} $CrashReportsBox $CrashReports
-  ${NSD_CreateCheckbox} 0 106u 100% 12u "&Look for new versions of LedFx about once a day"
-  Pop $LookForUpdatesBox
-  ${NSD_SetState} $LookForUpdatesBox $LookForUpdates
-  ${NSD_CreateLabel} 12u 122u 100% 12u "You can change both later: see docs.ledfx.app/en/latest/privacy.html"
+  ; docs/privacy.md has the whole of it: what stands here must be true there too.
+  !insertmacro ASK 0 3 "Send crash reports to LedFx's developers?" \
+    "When something goes wrong, LedFx sends a report to its developers through Sentry (sentry.io): your version of LedFx, the kind of system and error, where in the code it happened, and the steps before it. Messages are left out, because they can contain names and addresses." \
+    $CrashReportsYes $CrashReportsNo $CrashReports
+  !insertmacro ASK 59 2 "Look for new versions of LedFx?" \
+    "LedFx asks GitHub for the latest release when it starts, and about once a day while it runs. It never installs anything automatically." \
+    $LookForUpdatesYes $LookForUpdatesNo $LookForUpdates
+  ${NSD_CreateLabel} 0 111u 100% 8u "If you don't choose, LedFx will ask you when you open it. You can change your answers later."
   Pop $0
+  ${NSD_AddStyle} $0 ${WS_GROUP}
+  ${NSD_CreateLabel} 0 126u 100% 24u "LedFx needs no account and collects no usage statistics. It only goes online for other things that you set up, such as album covers or a picture from the web. The other side always sees your IP address."
+  Pop $0
+  ; Windows' own link: Enter opens it, where nsDialogs' link would let Enter press Next.
+  System::Call 'comctl32::InitCommonControlsEx(*l 0x800000000008)' ; ICC_LINK_CLASS
+  nsDialogs::CreateControl SysLink "${DEFAULT_STYLES}|${WS_TABSTOP}|${WS_GROUP}" 0 0 157u 150u 10u "<a>Read exactly what LedFx sends</a>"
+  Pop $0
+  ${NSD_OnNotify} $0 OpenPrivacy
+  ${NSD_OnBack} LeavePrivacy
   nsDialogs::Show
 FunctionEnd
 
+; Next and Back
 Function LeavePrivacy
-  ${NSD_GetState} $CrashReportsBox $CrashReports
-  ${NSD_GetState} $LookForUpdatesBox $LookForUpdates
+  !insertmacro KEEP_ANSWER $CrashReportsYes $CrashReportsNo $CrashReports
+  !insertmacro KEEP_ANSWER $LookForUpdatesYes $LookForUpdatesNo $LookForUpdates
 FunctionEnd
 
 ; The 64-bit one: a 32-bit one takes Program Files in a shortcut for Program Files (x86).
@@ -187,6 +250,25 @@ FunctionEnd
 ; somebody ran the setup as one.
 Function RunLedFx
   Exec '"$WINDIR\explorer.exe" "$INSTDIR\current\LedFx.exe"'
+FunctionEnd
+
+; The browser too
+!define NM_CLICK -2
+!define NM_RETURN -4
+!macro OPEN_DOCS PAGE
+  Exec '"$WINDIR\explorer.exe" "https://docs.ledfx.app/en/${DOCS}/${PAGE}"'
+!macroend
+Function OpenPrivacy
+  Pop $0 ; the link
+  Pop $1 ; what happened
+  Pop $2
+  ${If} $1 = ${NM_CLICK}
+  ${OrIf} $1 = ${NM_RETURN}
+    !insertmacro OPEN_DOCS "privacy.html"
+  ${EndIf}
+FunctionEnd
+Function OpenFirstSteps
+  !insertmacro OPEN_DOCS "guide/first_steps.html"
 FunctionEnd
 
 ; ------ The LedFx of before 3.0.0, for all users
@@ -536,17 +618,13 @@ Section /o "Start on login" SEC02
   WriteRegStr HKCU "${RUN_KEY}" "LedFx" '"$INSTDIR\current\LedFx.exe"'
 SectionEnd
 
-; Only a changed answer: LedFx still asks somebody who left a box alone, and an
-; update takes back nothing. A silent install shows no page and writes nothing.
+; Only a changed answer: LedFx still asks somebody who didn't choose, and an update
+; takes back nothing. A silent install shows no page and writes nothing.
 !macro LEAVE_ANSWER NAME ANSWER BEFORE
   ${If} ${ANSWER} != ${BEFORE}
     CreateDirectory "$APPDATA\.ledfx"
     FileOpen $0 "$APPDATA\.ledfx\${NAME}" w
-    ${If} ${ANSWER} == ${BST_CHECKED}
-      FileWrite $0 "yes"
-    ${Else}
-      FileWrite $0 "no"
-    ${EndIf}
+    FileWrite $0 ${ANSWER}
     FileClose $0
   ${EndIf}
 !macroend
@@ -582,6 +660,7 @@ Function .onInit
     Quit
   ${EndIf}
   StrCpy $INSTDIR "$LOCALAPPDATA\LedFx" ; also with /D=: Velopack has no other
+  Call ReadAnswers
   Call FindOldLedFx
   !insertmacro KEEP_LOGIN HKLM 0x80000002
   !insertmacro KEEP_LOGIN HKCU 0x80000001
