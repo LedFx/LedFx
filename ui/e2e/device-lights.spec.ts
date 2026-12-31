@@ -32,9 +32,9 @@ const linkNames = (within: Locator) =>
 			links.map((link) => link.textContent!.replaceAll('\u2060', '').replace(/\s+/g, ' ').trim())
 		);
 
-/** The name of a link: a light that is on, and its LEDs. */
-const has = (light: string, leds: string) =>
-	expect.stringMatching(new RegExp(`^${light} .*${leds} ${m.light_chip_on()}$`));
+/** What a link says after the name of a light that is on: which LEDs it has. */
+const has = (count: number, ranges: string) =>
+	expect.stringContaining(`${m.device_lights_leds({ count, ranges })} ${m.light_chip_on()}`);
 
 const shown = (page: Page) => colorsOf(panel(page).getByTestId('preview'));
 
@@ -55,11 +55,9 @@ test('a strip shows what all its lights show, and each light below its LEDs', as
 	await expect
 		.poll(() => shown(page))
 		.toBe('r'.repeat(10) + 'g'.repeat(10) + 'b'.repeat(7) + '...');
-	expect(await linkNames(panel(page))).toEqual([
-		has('Sofa', '1–10'),
-		has('Lamp', '11–20'),
-		has('Shelf', '21–27')
-	]);
+	const names = await linkNames(panel(page));
+	expect(names.map((name) => name.split(' ')[0])).toEqual(['Sofa', 'Lamp', 'Shelf']);
+	expect(names).toEqual([has(10, '1–10'), has(10, '11–20'), has(7, '21–27')]);
 
 	const strip = (await panel(page).getByTestId('preview').boundingBox())!;
 	const lamp = (await panel(page).getByRole('link', { name: /^Lamp/ }).boundingBox())!;
@@ -73,7 +71,9 @@ test('a strip shows what all its lights show, and each light below its LEDs', as
 	await fill(request, ids.Attic!, GREEN);
 	await expect(panel(page)).toContainText(m.device_lights_whole({ name: 'Attic', count: 30 }));
 	await expect.poll(() => shown(page)).toBe('g'.repeat(30));
-	expect((await linkNames(panel(page)))[0]).toEqual(has('Attic', '1–30'));
+	const [first] = await linkNames(panel(page));
+	expect(first).toMatch(/^Attic /);
+	expect(first).toEqual(has(30, '1–30'));
 });
 
 test('the keyboard reaches each light once, and the light of the whole device', async ({
