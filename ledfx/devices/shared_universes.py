@@ -422,6 +422,9 @@ class SharedUniverses(Generic[LayoutT]):
             elif gives_up:
                 group.is_broken = True
                 self._groups.remove(group)
+                # Others may draw nothing, and so stay with the sender. Without this, it
+                # would repeat its last picture beside that of the new one.
+                await group.sender.stop()
             else:
                 part.remove()
                 if a_frame_waits:

@@ -400,9 +400,9 @@ async def test_every_light_of_a_sender_that_fails_is_offline() -> None:
 async def test_lights_open_a_new_sender_when_one_of_them_gives_up(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    monkeypatch.setattr(native_packet, "FAILING_BEFORE_LOST_S", 0.0)
     async with art_net(1, 4) as [one, other]:
         [old] = one.built
-        monkeypatch.setattr(native_packet, "FAILING_BEFORE_LOST_S", 0.0)
         gone = OSError(113, "No route to host")
         with patch.object(old, "send", side_effect=gone):
 
@@ -422,6 +422,35 @@ async def test_lights_open_a_new_sender_when_one_of_them_gives_up(
             return bool(packets) and tuple(packets[-1][0][18:24]) == RED + GREEN
 
         await until(both_shine)
+
+
+async def test_a_sender_that_was_given_up_repeats_nothing(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # A light that is only shown in the page keeps its device open and draws nothing.
+    # So it never hears that the sender was given up.
+    monkeypatch.setattr(native_packet, "FAILING_BEFORE_LOST_S", 0.0)
+    context = device_context()
+    draws = await open_device(CaptureE131, context, 1, name="Draws")
+    silent = await open_device(CaptureE131, context, 1, name="Silent", channel_offset=3)
+    try:
+        [old] = draws.built
+        with patch.object(old, "send", side_effect=OSError(113, "No route to host")):
+
+            def has_a_new_sender() -> bool:
+                show(draws, RED)
+                return len(draws.built) == 2
+
+            await until(has_a_new_sender)
+        with (
+            patch.object(old, "service") as old_service,
+            patch.object(draws.built[1], "service") as new_service,
+        ):
+            await until(lambda: new_service.call_count >= 2)
+        old_service.assert_not_called()
+    finally:
+        for device in (draws, silent):
+            await device.async_shutdown()
 
 
 @pytest.mark.parametrize("change", [{"universe": 1}, {"port": 6455}])
