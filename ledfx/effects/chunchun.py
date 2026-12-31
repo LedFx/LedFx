@@ -115,12 +115,11 @@ class Chunchun(AudioReactiveEffect, GradientEffect):
         """Light the way of each bird since the last frame, at most back to the next
         bird: with many LEDs a bird passes several of them in a frame."""
         # The birds are fastest in the middle, with pi * pixel_count LEDs a wave.
-        points = np.arange(behind[0], behind[-1] + flown, 1 / (4 * self.pixel_count))
-        birds = np.searchsorted(behind, points, side="right") - 1
-        since = points - behind[birds]
-        # The oldest first, so that the newest light shows where ways cross.
-        order = np.argsort(-since, kind="stable")
-        order = order[since[order] < flown]
-        birds, since = birds[order], since[order]
-        left = self.still_there(self.config.trail) ** (since / flown)
-        pixels[self._leds_at(points[order])] = colors[birds] * left[:, np.newaxis]
+        ago = np.arange(0.0, flown, 1 / (4 * self.pixel_count))[::-1]
+        light = self.still_there(self.config.trail) ** (ago / flown)
+        # The oldest first, so that the newest light shows where ways cross. Past the
+        # next bird's place, only the last one goes on, as it has no next one.
+        together = ago < self.config.gap_size / len(behind)
+        for birds, then in ((slice(-1, None), ~together), (slice(None), together)):
+            leds = self._leds_at(np.add.outer(ago[then], behind[birds]))
+            pixels[leds] = np.multiply.outer(light[then], colors[birds])
