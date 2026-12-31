@@ -84,7 +84,7 @@ class SpotlightAudioEffect(AudioReactiveEffect, GradientEffect):
             InForms(
                 title="Most spots",
                 help="How many spots there can be at the same time. The louder the "
-                "music, the nearer it gets to that.",
+                "music, the closer it gets to that number.",
             ),
         ] = Field(
             SPOTLIGHT_MAX_ACTIVE_SPOTS,
@@ -126,7 +126,7 @@ class SpotlightAudioEffect(AudioReactiveEffect, GradientEffect):
             Color,
             InForms(
                 title="Color in the middle",
-                help="Of each spot, while Use the gradient is off.",
+                help="For each spot, while Use the gradient is off.",
             ),
         ] = Field(
             SPOTLIGHT_CENTER_COLOR,
@@ -136,7 +136,7 @@ class SpotlightAudioEffect(AudioReactiveEffect, GradientEffect):
             Color,
             InForms(
                 title="Color at the edge",
-                help="Of each spot, while Use the gradient is off.",
+                help="For each spot, while Use the gradient is off.",
             ),
         ] = Field(
             SPOTLIGHT_EDGE_COLOR,

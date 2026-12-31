@@ -31,7 +31,7 @@ Unicode true
 !define MUI_ICON ".\icons\install_icon.ico"
 
 ; Welcome page
-!define MUI_WELCOMEPAGE_TEXT "This puts LedFx ${PRODUCT_VERSION} on this computer for you. Others who use the computer run this setup themselves.$\r$\n$\r$\nIf LedFx is running, the setup closes it.$\r$\n$\r$\nYour settings stay as they are.$\r$\n$\r$\n$_CLICK"
+!define MUI_WELCOMEPAGE_TEXT "This installs LedFx ${PRODUCT_VERSION} on this computer for you only. Anyone else who uses this computer needs to run this installer themselves.$\r$\n$\r$\nIf LedFx is running, the installer closes it.$\r$\n$\r$\nYour settings are kept.$\r$\n$\r$\n$_CLICK"
 !insertmacro MUI_PAGE_WELCOME
 ; License page
 !define MUI_LICENSEPAGE_RADIOBUTTONS
@@ -137,7 +137,7 @@ Function ShowPrivacy
     Pop $LookForUpdatesBefore
     StrCpy $LookForUpdates $LookForUpdatesBefore
   ${EndIf}
-  !insertmacro MUI_HEADER_TEXT "Your privacy" "What LedFx sends over the internet, and your choice about it."
+  !insertmacro MUI_HEADER_TEXT "Your privacy" "What LedFx sends over the internet, and your choices."
   nsDialogs::Create 1018
   Pop $0
   nsDialogs::CreateControl EDIT "${DEFAULT_STYLES}|${WS_TABSTOP}|${WS_VSCROLL}|${ES_MULTILINE}|${ES_READONLY}" "${WS_EX_CLIENTEDGE}" 0 0 100% 86u ""
@@ -220,10 +220,10 @@ Function ShowOldLedFx
   ${If} $OldVersion == ""
     Abort ; no page
   ${EndIf}
-  !insertmacro MUI_HEADER_TEXT "The LedFx that you have" "LedFx ${PRODUCT_VERSION} takes its place."
+  !insertmacro MUI_HEADER_TEXT "The LedFx that you have" "LedFx ${PRODUCT_VERSION} replaces it."
   nsDialogs::Create 1018
   Pop $0
-  ${NSD_CreateLabel} 0 0 100% 120u "LedFx $OldVersion is on this computer for all users.$\r$\n$\r$\nThe new LedFx is only for you, and updates don't need an administrator any more. The setup removes the old one, and Windows asks for your permission to do so.$\r$\n$\r$\nYour settings and lights stay.$\r$\n$\r$\nIf you say No, the old LedFx stays as it is, and the new one isn't installed."
+  ${NSD_CreateLabel} 0 0 100% 120u "LedFx $OldVersion is installed on this computer for all users.$\r$\n$\r$\nThe new LedFx is installed for you only, and updates no longer need an administrator. The installer removes the old one, and Windows asks for your permission to do so.$\r$\n$\r$\nYour settings and lights are kept.$\r$\n$\r$\nIf you say No, the old LedFx stays as it is, and the new one isn't installed."
   Pop $0
   nsDialogs::Show
 FunctionEnd
@@ -466,7 +466,7 @@ Section "LedFx" SEC01
   File "move_shortcuts.ps1"
   Call IsInTheNewFolder
   ${If} $0 == "yes"
-    !insertmacro STOP "LedFx $OldVersion is in $OldFolder, where the new one goes. First uninstall it in Windows' settings, under Apps. Then run this setup again. Your settings stay."
+    !insertmacro STOP "LedFx $OldVersion is in $OldFolder, where the new one needs to go. First uninstall it in Windows Settings, under Apps. Then run this installer again. Your settings are kept."
   ${EndIf}
   ${If} ${FileExists} "$INSTDIR\current\LedFx.exe"
     StrCpy $WasThere "yes"
@@ -488,41 +488,41 @@ Section "LedFx" SEC01
   ExecWait '"$PLUGINSDIR\velopack-setup.exe" --silent' $0
   ${If} $0 != 0
   ${OrIfNot} ${FileExists} "$INSTDIR\current\LedFx.exe"
-    DetailPrint "Velopack's setup: $0. Its log is in $LOCALAPPDATA\velopack."
-    !insertmacro STOP "LedFx ${PRODUCT_VERSION} couldn't be installed. It needs 450 MB of room on the disk. A LedFx that you had before is still there."
+    DetailPrint "Velopack's installer returned $0. Its log is in $LOCALAPPDATA\velopack."
+    !insertmacro STOP "LedFx ${PRODUCT_VERSION} couldn't be installed. It needs 450 MB of free disk space. Any LedFx that you had before is still installed."
   ${EndIf}
 
   ${If} $OldVersion != ""
-    DetailPrint "Removing LedFx $OldVersion. Windows asks for your permission."
+    DetailPrint "Removing LedFx $OldVersion. Windows will ask for your permission."
     ExecShellWait "runas" "$EXEPATH" "/REMOVEOLD"
     ReadRegStr $1 HKLM "${OLD_UNINST_KEY}" "DisplayVersion"
     Call IsOldLedFxWhole
     ${If} $1 != ""
     ${AndIf} $0 == "yes"
       ${If} $WasThere == ""
-        DetailPrint "LedFx $OldVersion is still there: taking the new one away"
+        DetailPrint "LedFx $OldVersion is still installed, so the new one is being removed"
         ExecWait '"$INSTDIR\Update.exe" --uninstall --silent'
         Sleep 5000 ; after 3 seconds it deletes the folder once more: not that of a second try
       ${EndIf}
-      !insertmacro STOP "LedFx $OldVersion is still there, as it was. Either Windows didn't get your permission to remove it, or another program uses its files.$\r$\n$\r$\nTo get LedFx ${PRODUCT_VERSION}, run this setup again, and say Yes when Windows asks."
+      !insertmacro STOP "LedFx $OldVersion is still installed, unchanged. Either Windows didn't get your permission to remove it, or another program is using its files.$\r$\n$\r$\nTo install LedFx ${PRODUCT_VERSION}, run this installer again, and say Yes when Windows asks."
     ${EndIf}
     ${If} $1 != ""
-      MessageBox MB_ICONINFORMATION "LedFx ${PRODUCT_VERSION} is installed. LedFx $OldVersion can't run any more, but Windows still lists it. Run this setup again to remove the rest, and say Yes when Windows asks." /SD IDOK
+      MessageBox MB_ICONINFORMATION "LedFx ${PRODUCT_VERSION} is installed. LedFx $OldVersion can't run anymore, but Windows still lists it. Run this installer again to remove the rest, and say Yes when Windows asks." /SD IDOK
     ${EndIf}
     Call RemoveOldMenu
   ${EndIf}
 
   !insertmacro POWERSHELL '-ExecutionPolicy RemoteSigned -File "$PLUGINSDIR\move_shortcuts.ps1" "$OldFolder\LedFx.exe" "$INSTDIR\current" "$PLUGINSDIR"'
   ${If} $0 != 0
-    MessageBox MB_ICONINFORMATION "LedFx ${PRODUCT_VERSION} is installed, but not all of your old icons could be changed. If one doesn't start LedFx, make it again from LedFx's icon on the desktop." /SD IDOK
+    MessageBox MB_ICONINFORMATION "LedFx ${PRODUCT_VERSION} is installed, but not all of your old icons could be updated. If one of them doesn't start LedFx, create it again from LedFx's icon on the desktop." /SD IDOK
   ${EndIf}
 
   ${If} $OldFolder != ""
     ${If} ${FileExists} "$OldFolder\LedFx.exe"
     ${OrIf} ${FileExists} "$OldFolder\_internal\*.*"
     ${OrIf} ${FileExists} "$OldFolder\_internal.old\*.*"
-      DetailPrint "Files of the old LedFx are still in $OldFolder"
-      MessageBox MB_ICONINFORMATION "LedFx ${PRODUCT_VERSION} is installed. Files of the old LedFx are still in $OldFolder.$\r$\n$\r$\nIf they are there, you can delete the folders _internal and _internal.old, and the files LedFx.exe, LedFx.url and uninst.exe. Leave anything else: it isn't LedFx's own." /SD IDOK
+      DetailPrint "Some files of the old LedFx are still in $OldFolder"
+      MessageBox MB_ICONINFORMATION "LedFx ${PRODUCT_VERSION} is installed. Some files of the old LedFx are still in $OldFolder.$\r$\n$\r$\nYou can delete the folders _internal and _internal.old and the files LedFx.exe, LedFx.url and uninst.exe, if they are there. Leave everything else: it doesn't belong to LedFx." /SD IDOK
     ${EndIf}
   ${EndIf}
   ; Written below if "Start on login" is ticked

@@ -766,10 +766,12 @@ async def test_activate_says_which_lights_it_could_not_set(v2_client: Client) ->
     assert (await _get(v2_client, PARTY))["active"] is True
 
     resp = await v2_client.post(f"{S}/{EVERY}/activate")
-    not_set = {e["virtual_id"]: e["reason"] for e in (await resp.json())["not_set"]}
+    refusals = (await resp.json())["not_set"]
+    not_set = {e["virtual_id"]: e["reason"] for e in refusals}
+    keys = {e["virtual_id"]: e["message"]["key"] for e in refusals if e["message"]}
     assert not_set.keys() == {IDS.mirror, LOST}
     assert "nosuchtype" in not_set[IDS.mirror]
-    assert not_set[LOST] == "This light does not exist any more."
+    assert keys[LOST] == "light_gone"
     running = await (await v2_client.get(f"{BIRD}/effect")).json()
     assert running["config"]["speed"] == 0.5
 

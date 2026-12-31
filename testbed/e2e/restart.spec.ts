@@ -4,6 +4,7 @@ import { HomeAssistant } from '../setup/home-assistant.ts';
 import { PORTS } from '../testbed.ts';
 import { connectToBroker, publish } from './broker.ts';
 import { COLOR, expect, test, unplug } from './fixtures.ts';
+import texts from '../../ui/messages/en.json' with { type: 'json' };
 
 const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
 const status = (page: Page) => page.getByText('Connected', { exact: true });
@@ -129,7 +130,7 @@ test('a device says why it is offline, and no more once it is back', async ({
 	await expect.poll(async () => (await wall.pixels('nanoleaf')).length).toBe(9);
 	const { device_id } = await ledfx.light(id);
 	await page.goto(`/#/devices/${device_id}`);
-	const why = page.getByText('LedFx tries again while one of its lights is on.');
+	const why = page.getByText(texts.device_tries_again);
 	await expect(why).toBeHidden();
 	const plugIn = unplug('wall');
 	try {

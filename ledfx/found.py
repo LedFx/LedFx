@@ -70,22 +70,22 @@ ListState = Literal["starting", "listening", "off", "offline", "failed"]
 OFFLINE = Message("ledfx_is_offline", "LedFx was started with --offline.")
 NO_NETWORK = Message(
     "network_missing",
-    "This computer is on no network now. LedFx searches once it is.",
+    "This computer isn't connected to a network. LedFx will search once it is.",
 )
 IN_A_CONTAINER = Message(
     "network_hidden_by_container",
-    "LedFx runs in a container, and has heard nothing yet. Unless the container "
-    "uses its host's network, LedFx can't hear the devices on yours.",
+    "LedFx is running in a container and hasn't heard from any devices yet. Unless the "
+    "container uses its host's network, LedFx can't hear the devices on your network.",
 )
 # The types by name, such as "Govee, LIFX".
 PORT_IN_USE = Sentence(
     "devices_not_found_port_in_use",
-    "LedFx can't look for these devices, as another program uses the port that they "
-    "answer to: {types}.",
+    "LedFx can't look for these devices because another program is using the port they "
+    "reply to: {types}.",
 )
 NOT_SEARCHED = Sentence(
     "devices_not_searched",
-    "LedFx can't look for these devices now: {types}. The log has the details.",
+    "LedFx can't look for these devices right now: {types}. See the log for details.",
 )
 
 

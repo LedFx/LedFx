@@ -88,7 +88,7 @@ class Radial2d(Twod):
             CoercedFloat,
             InForms(
                 help="How far the picture is turned, in whole turns: 0.25 is a quarter "
-                "of a turn. You see no change while Edges and Twist are 0."
+                "of a turn. It has no effect while Edges and Twist are 0."
             ),
         ] = Field(0, description="static rotation", ge=-0.5, le=0.5)
         spin: Annotated[
@@ -113,8 +113,8 @@ class Radial2d(Twod):
         star: Annotated[
             CoercedFloat,
             InForms(
-                help="Below 0 the corners get sharper, as those of a star. Above 0 the "
-                "edges get wavy. Only with Straight edges, and from 3 edges on."
+                help="Below 0 the corners get sharper, like a star's. Above 0 the "
+                "edges get wavy. Only works with Straight edges and 3 or more edges."
             ),
         ] = Field(0.0, description="pull polygon points to star shape", ge=-1.0, le=1.0)
 

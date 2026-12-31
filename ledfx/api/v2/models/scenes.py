@@ -352,7 +352,7 @@ def stored_entries(
         virtual_id = entry.virtual_id
         if virtual_id in stored:
             raise Invalid(
-                Message("light_listed_twice", "This light has an entry already"),
+                Message("light_listed_twice", "This light already has an entry"),
                 loc=(*at, "virtual_id"),
             )
         kept = current.get(virtual_id)

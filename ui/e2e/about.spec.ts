@@ -1,5 +1,6 @@
 import { pasted } from './fixtures/clipboard';
 import { expect, test } from './fixtures/ledfx';
+import { m } from '../src/lib/paraglide/messages.js';
 
 test('says what LedFx is, who made it, and what to put in a report', async ({ page, request }) => {
 	const { version } = await (await request.get('/api/v2/system')).json();
@@ -11,9 +12,9 @@ test('says what LedFx is, who made it, and what to put in a report', async ({ pa
 	await expect(made.getByRole('link', { name: 'Austin Hodges' })).toBeVisible();
 	await expect(page.getByRole('link', { name: /^Guide/ })).toHaveAttribute('href', /docs\.ledfx/);
 
-	// This LedFx runs from its source, so it asks nobody.
+	// This LedFx runs with --offline, so it asks nobody.
 	await page.getByRole('button', { name: 'Check for updates' }).click();
-	await expect(page.getByText('it asks nobody')).toBeVisible();
+	await expect(page.getByText(m.update_check_offline())).toBeVisible();
 
 	await page.getByRole('button', { name: 'Copy' }).click();
 	await expect(page.getByText('Copied', { exact: true })).toBeVisible();

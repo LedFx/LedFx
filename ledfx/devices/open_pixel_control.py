@@ -47,7 +47,7 @@ READS_AGAIN_AFTER_S = 10.0
 
 SERVER_STOPPED_READING = Sentence(
     "opc_server_stopped_reading",
-    "The Open Pixel Control server at {address} no longer takes what LedFx sends.",
+    "The Open Pixel Control server at {address} no longer accepts what LedFx sends.",
 )
 
 
@@ -144,7 +144,7 @@ class OpenPixelControl(NetworkedDevice[OpcOutput]):
     TCP connection, and most servers take nothing else."""
 
     NAME = "Open Pixel Control"
-    SUMMARY = "LED controllers and programs that take Open Pixel Control."
+    SUMMARY = "LED controllers and programs that support Open Pixel Control."
     NOT_TOLD = ("pixel_count",)
     # Over TCP. Over UDP they never do.
     SENDS_CAN_WAIT = True
@@ -163,15 +163,14 @@ class OpenPixelControl(NetworkedDevice[OpcOutput]):
             OutputSetting(),
             InForms(
                 title="How LedFx sends",
-                help="Nearly every server takes TCP, and few take UDP.",
+                help="Nearly every server supports TCP, but few support UDP.",
             ),
         ] = Field("TCP", description="Whether to send over TCP or UDP")
         port: Annotated[
             int,
             OutputSetting(),
             InForms(
-                help="Where the server listens. It is 7890 unless you changed it "
-                "there.",
+                help="Where the server listens. It's 7890 unless you've changed it.",
                 advanced=True,
             ),
         ] = Field(
@@ -217,7 +216,7 @@ class OpenPixelControl(NetworkedDevice[OpcOutput]):
             raise BadValue(
                 Message(
                     "opc_too_many_pixels",
-                    "Open Pixel Control takes {most} LEDs at most.",
+                    "Open Pixel Control supports at most {most} LEDs.",
                     most=most,
                 ),
                 v1_text="OPC frame exceeds UDP payload ceiling"

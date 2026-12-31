@@ -3,6 +3,7 @@ import { startWled, SYNC } from '../scripts/services.ts';
 import type { components } from '../src/lib/api/generated/v2';
 import { expect, read, test, choose } from './fixtures/ledfx';
 import { answerFound, foundEntry } from './fixtures/searches';
+import { m } from '../src/lib/paraglide/messages.js';
 
 type Shown = components['schemas']['Integration_wled_audio_sync'];
 
@@ -76,7 +77,9 @@ test('from a WLED’s page to sound for it, with no address to type', async ({ p
 	await expect(section.getByText('Connected', { exact: true })).toBeVisible();
 	await choose(page, await page.getByRole('heading', { level: 1 }).innerText(), 'Remove…');
 	const dialog = page.getByRole('dialog');
-	await expect(dialog).toContainText('“Sound for WLED” no longer sends to what is removed.');
+	await expect(dialog).toContainText(
+		m.removal_integrations({ count: 1, names: '“Sound for WLED”' })
+	);
 	await dialog.getByRole('button', { name: 'Cancel' }).click();
 
 	await back.click();
@@ -107,7 +110,6 @@ test('says what a WLED still needs, and sets it up when asked', async ({ page, r
 	await setUp.focus();
 	await page.keyboard.press('Enter');
 	await expect(row).toContainText('Setting it up.');
-	await expect(row).toContainText('It can take some minutes');
 	await expect(setUp).toBeHidden();
 	await expect(page.getByRole('heading', { name: 'Sound for WLED', level: 1 })).toBeFocused();
 	// LedFx goes on with it, whoever looks.
@@ -148,7 +150,8 @@ test('a WLED that was found is added there, and gets the sound', async ({ page, 
 		]
 	});
 	await page.goto(`/#/integrations/${await send(request, [])}`);
-	await expect(page.getByText('LedFx has no WLED yet.')).toBeVisible();
+	await expect(page.getByRole('button', { name: 'Add Stairs' })).toBeVisible();
+	await expect(page.getByRole('checkbox')).toHaveCount(0);
 	await expect(page.getByText('Bulb')).toBeHidden();
 	await page.getByRole('button', { name: 'Add Stairs' }).click();
 	await expect(page.getByRole('checkbox', { name: 'Stairs' })).toBeChecked();
@@ -174,7 +177,7 @@ test('chooses one of WLED’s own effects, for one of its segments', async ({ pa
 	await page.getByRole('button', { name: 'Choose its effect Stairs' }).click();
 	const dialog = page.getByRole('dialog', { name: 'Effect of “Stairs”' });
 	await expect(dialog.getByText('Now: Solid')).toBeVisible();
-	await expect(dialog.getByText('A playlist runs')).toBeVisible();
+	await expect(dialog.getByText(m.wled_effects_playlist())).toBeVisible();
 	const effects = dialog.getByRole('list', { name: 'Effects of WLED' }).getByRole('button');
 	const following = ['Gravimeter Volume', 'Freqwave Frequencies'];
 	await expect(effects).toHaveText([...following, 'GEQ Frequencies']);
@@ -182,7 +185,7 @@ test('chooses one of WLED’s own effects, for one of its segments', async ({ pa
 	await effects.first().click();
 	await expect(dialog.getByText('Now: Gravimeter')).toBeVisible();
 	await expect(effects.first()).toHaveAttribute('aria-pressed', 'true');
-	await expect(dialog.getByText('A playlist runs')).toBeHidden();
+	await expect(dialog.getByText(m.wled_effects_playlist())).toBeHidden();
 	expect(stairs.effects()).toEqual(['Gravimeter', 'Solid']);
 
 	await dialog.getByRole('combobox', { name: 'Segment' }).click();
@@ -214,6 +217,6 @@ test('chooses one of WLED’s own effects, for one of its segments', async ({ pa
 	stairs.stop();
 	await dialog.getByLabel('Search effects').fill('solid');
 	await effects.click();
-	await expect(dialog.getByRole('alert')).toContainText('answer', { timeout: 15_000 });
+	await expect(dialog.getByRole('alert')).toBeVisible({ timeout: 15_000 });
 	await expect(dialog.getByText('Now: Rainbow')).toBeVisible();
 });

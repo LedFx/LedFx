@@ -32,12 +32,11 @@ TIMEOUT_S = 5.0
 # On a hub, and on the devices behind it.
 ANOTHER_BRIDGE = Message(
     "hue_bridge_is_another",
-    "This is another bridge than before, or it was reset. Press its button to pair "
-    "again.",
+    "This is a different bridge, or it was reset. Press its button to pair again.",
 )
 HUE_BUTTON_NOT_PRESSED = Message(
     "hue_button_not_pressed",
-    "Nobody has pressed the button of the Hue bridge yet. Press the round button on "
+    "The button on the Hue bridge hasn't been pressed yet. Press the round button on "
     "top of it, then try again.",
 )
 _BRIDGE_ID = re.compile(r"[0-9a-f]{16}")
@@ -203,9 +202,7 @@ async def takes_login(access: BridgeAccess, port: int) -> bool:
             if answer.status in (200, 401, 403):
                 return answer.status == 200
     raise HubTrouble(
-        Message(
-            "hue_bridge_answers_error", "The Hue bridge answers, but with an error."
-        ),
+        Message("hue_bridge_answers_error", "The Hue bridge responded with an error."),
         TroubleCode.OTHER,
     )
 
@@ -316,7 +313,7 @@ def _told_as_trouble(address: str) -> Generator[None, None, None]:
         raise HubTrouble(
             Message(
                 "address_has_another_device",
-                "Another device answers at {address}.",
+                "A different device is at {address}.",
                 address=address,
             ),
             TroubleCode.NOT_THIS_SERVICE,

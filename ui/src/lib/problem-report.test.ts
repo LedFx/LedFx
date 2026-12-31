@@ -1,10 +1,11 @@
 import { expect, test } from 'vitest';
 import { knownOf, reportUrl } from './problem-report';
+import { m } from '$lib/paraglide/messages.js';
 
 const system = { version: '3.0.0', is_release: true, platform: 'Windows-11', container: false };
 
 test.each([
-	['windows_setup', false, 'With the Windows setup'],
+	['windows_setup', false, m.installed_windows_setup()],
 	['docker', true, 'With Docker'],
 	['python_package', false, 'As a Python package, such as with pip'],
 	['python_package', true, 'As a Python package, such as with pip, in a container']

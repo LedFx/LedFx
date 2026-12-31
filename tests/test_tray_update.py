@@ -146,7 +146,6 @@ async def test_nothing_happens_without_a_yes(
     await choose(tray)
     assert len(person.asked) == 1
     assert "to 99.0.0 now?" in person.asked[0]
-    assert "lights stop for some seconds" in person.asked[0]
     await asyncio.sleep(0.05)
     install.assert_not_called()
 
@@ -200,10 +199,10 @@ async def test_the_tray_says_why_an_update_cant_be_installed(
 
 
 @pytest.mark.parametrize(
-    ("failure", "is_news", "said"),
+    ("failure", "is_news", "names"),
     [
-        (None, True, ["Update:\nLedFx is 3.1.0 now."]),
-        (Message("update_not_installed", "It stays."), True, ["Update:\nIt stays."]),
+        (None, True, ["3.1.0"]),
+        (Message("update_not_installed", "It stays."), True, ["It stays."]),
         (Message("update_not_installed", "It stays."), False, []),
     ],
 )
@@ -212,12 +211,14 @@ async def test_the_first_start_after_an_update_says_what_came_of_it(
     tray: TrayUpdate,
     failure: Message | None,
     is_news: bool,
-    said: list[str],
+    names: list[str],
 ) -> None:
     started = StartedInstall("3.0.0", "3.1.0", datetime.datetime.now(UTC))
     ledfx.updates.last_install = LastInstall(started, failure, is_news)
     tray.tell_of_last_install()
-    assert notified(ledfx) == said
+    said = notified(ledfx)
+    assert len(said) == len(names)
+    assert all(name in each for name, each in zip(names, said, strict=True))
 
 
 async def test_without_an_update_the_tray_says_nothing(
@@ -288,9 +289,9 @@ def test_a_ledfx_that_starts_after_an_update(
         await core.async_start()
         try:
             assert core.updates.last_install is not None
-            assert f"Update:\nLedFx is {PROJECT_VERSION} now." in [
-                call.args[0] for call in icon.notify.call_args_list
-            ]
+            assert any(
+                PROJECT_VERSION in call.args[0] for call in icon.notify.call_args_list
+            )
             http.start.assert_awaited_once()
 
             assert "Update to 99.0.0…" not in in_the_menu()

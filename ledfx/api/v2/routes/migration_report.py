@@ -30,7 +30,7 @@ async def _read(ledfx: LedFxCore, report_file: MigrationReportFile) -> Migration
             "The migration report",
             told=Message(
                 "migration_report_not_readable",
-                "LedFx can't read the migration report. The log has the details.",
+                "LedFx can't read the migration report. See the log for details.",
             ),
         ) from err
 

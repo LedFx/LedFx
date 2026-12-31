@@ -25,7 +25,7 @@ class ModulateEffect(Effect):
             bool,
             InForms(
                 title="Moving brightness",
-                help="A part of the light is darker, and that part moves by itself, "
+                help="A part of the light is darker, and that part moves on its own, "
                 "whatever the music does.",
             ),
         ] = Field(False, description="Brightness modulation")

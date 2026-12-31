@@ -3,6 +3,9 @@ import userEvent from '@testing-library/user-event';
 import { expect, test, vi } from 'vitest';
 import DraftBar from './draft-bar.svelte';
 import type { DraftState } from './types';
+import { m } from '$lib/paraglide/messages.js';
+
+const SHELF = { light: 'Shelf' };
 
 function show(state: Partial<DraftState>) {
 	const calls = { onotherlight: vi.fn(), onputback: vi.fn(), onshow: vi.fn(), ontestbeat: vi.fn() };
@@ -38,9 +41,9 @@ test('a light without an effect is turned off again', () => {
 	expect(screen.getByRole('button', { name: 'Switch “Shelf” off again' })).toBeVisible();
 });
 
-test('off its light it says why, and offers the way back', async () => {
+test('off its light it offers the way back', async () => {
 	const { onshow, user } = show({ isOn: false, lost: 'effect', isDark: true });
-	expect(screen.getAllByRole('status')[0]).toHaveTextContent('“Shelf” does something else now.');
+	expect(screen.getAllByRole('status')[0]).toHaveTextContent(m.draft_bar_lost_effect(SHELF));
 	expect(screen.getAllByRole('status')[1]).toHaveTextContent(/^$/);
 	expect(screen.queryByRole('button', { name: /Switch “Shelf” off/ })).toBeNull();
 	await user.click(screen.getByRole('button', { name: 'Put it on “Shelf” again' }));
@@ -60,13 +63,15 @@ test('no way back to a light that is gone', async () => {
 	expect(onotherlight).toHaveBeenCalled();
 });
 
-test('a refused, slowed or dark draft says so', () => {
+test('a refused, slowed and dark draft has a note for each', () => {
 	show({ isStale: true, slowed: 'half_size', isDark: true });
 	// The second one is for what comes below the buttons.
-	const notes = screen.getAllByRole('status')[1];
-	expect(notes).toHaveTextContent('“Shelf” shows it as it was before this change.');
-	expect(notes).toHaveTextContent('coarser');
-	expect(notes).toHaveTextContent('no layer shows');
+	const notes = [...screen.getAllByRole('status')[1]!.children].map((note) => note.textContent);
+	expect(notes.map((note) => note!.trim())).toEqual([
+		m.draft_bar_stale(SHELF),
+		m.draft_bar_coarser(),
+		m.draft_bar_dark(SHELF)
+	]);
 });
 
 test('the test beat is switched on and off', async () => {

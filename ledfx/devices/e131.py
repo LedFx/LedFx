@@ -132,7 +132,7 @@ class E131Device(AddressLookupDevice[ConnectionlessOutput[E131Output]]):
     each universe's sACN group."""
 
     NAME = "E1.31 (sACN)"
-    SUMMARY = "Stage lights and LED controllers that take sACN."
+    SUMMARY = "Stage lights and LED controllers that support sACN."
     NOT_TOLD = ("pixel_count",)
     # A UDP send never waits.
     SENDS_CAN_WAIT = False
@@ -149,8 +149,8 @@ class E131Device(AddressLookupDevice[ConnectionlessOutput[E131Output]]):
             OutputSetting(),
             InForms(
                 title="Send to",
-                help="Most controllers take both. To one address is lighter on the "
-                "network.",
+                help="Most controllers support both. Sending to one address is lighter "
+                "on the network.",
                 labels={
                     "unicast": "To one address (unicast)",
                     "multicast": "To the whole network (multicast)",
@@ -171,8 +171,8 @@ class E131Device(AddressLookupDevice[ConnectionlessOutput[E131Output]]):
                 "unicast",
                 Message(
                     "e131_address_missing",
-                    "Enter the address of the device. Or choose "
-                    '"To the whole network (multicast)" under "Send to".',
+                    'Enter the address of the device, or, under "Send to", choose "To '
+                    'the whole network (multicast)".',
                 ),
                 v1_text="unicast needs an ip_address",
             ),

@@ -35,6 +35,7 @@ from ledfx.devices.utils.rgbw_conversion import (
 )
 from tests.test_utilities.device_context import device_context
 from tests.test_utilities.device_output import flush_and_wait, settle
+from tests.test_utilities.sentences import key_of
 
 # How long a strip that is made to wait takes for its frame.
 LONG_FRAME_S = 0.5
@@ -302,7 +303,7 @@ def test_an_error_code_tells_what_it_told_before() -> None:
         output.send(np.ones((4, 3)))
     assert str(lost.value) == str(before.value)
     assert str(lost.value) == "ws2811_render failed with code -10 (DMA error)"
-    assert str(lost.value.told) == "The LED strip stopped taking frames."
+    assert key_of(lost.value.told) == "led_strip_stopped"
 
 
 async def test_a_device_shows_its_frames_through_the_memory() -> None:

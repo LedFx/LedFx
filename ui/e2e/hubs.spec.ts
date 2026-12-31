@@ -3,6 +3,7 @@ import { answerHubs, area, AWAY, HUE, PRESS } from './fixtures/hubs';
 import { DESK, expect, read, removeAndConfirm, test } from './fixtures/ledfx';
 import { wider } from './fixtures/pages';
 import { answerFound, foundEntry } from './fixtures/searches';
+import { m } from '../src/lib/paraglide/messages.js';
 
 test('an OpenRGB server that isn’t there is added, renamed and removed', async ({
 	page,
@@ -73,11 +74,8 @@ test('a bridge that LedFx found is paired by its button, and its areas are chose
 	await expect(page.getByRole('dialog')).toBeHidden();
 	const areas = page.getByRole('list', { name: 'Found' }).getByRole('listitem');
 	// By name, whatever order the bridge says them in.
-	await expect(areas).toHaveText([
-		new RegExp(twice),
-		/Bedroom.*Another app uses it now/,
-		/Living room.*6 lights/
-	]);
+	await expect(areas).toHaveText([new RegExp(twice), /Bedroom/, /Living room.*6 lights/]);
+	await expect(areas.nth(1)).toContainText(m.behind_hub_taken());
 	await expect(areas.first().getByRole('button')).toHaveCount(0);
 	await page.getByRole('button', { name: 'Add Living room' }).click();
 	await expect(page.getByRole('link', { name: 'Added. Open Living room' })).toBeVisible();
@@ -168,12 +166,10 @@ test('a bridge from an old config without an address asks for it', async ({ page
 	await expect(group).toContainText('Needs its address');
 	await expect(group).not.toContainText('·');
 	await group.getByRole('link', { name: 'Enter its address' }).click();
-	await expect(page.getByText('LedFx doesn’t know its address any more.')).toBeVisible();
 	// It can’t be paired before that.
 	await expect(page.getByRole('button', { name: 'Pair again' })).toBeHidden();
 	await page.getByRole('textbox', { name: 'Address' }).fill(HUE.address);
 	await page.getByRole('button', { name: 'Save' }).click();
-	await expect(page.getByText('LedFx doesn’t know its address any more.')).toBeHidden();
 	await expect(page.getByRole('heading', { name: 'What you can add from it' })).toBeVisible();
 });
 

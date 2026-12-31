@@ -27,7 +27,7 @@ if TYPE_CHECKING:
 
 NAME_IS_TAKEN = Message(
     "hue_area_name_taken",
-    "Another area has this name already. Rename this one in the Hue app.",
+    "Another area already has this name. Rename this one in the Hue app.",
 )
 
 

@@ -3,6 +3,7 @@ import { MusicAssistant } from '../setup/music-assistant.ts';
 import { PORTS } from '../testbed.ts';
 import { expect, inside, type LedFx, logged, test } from './fixtures.ts';
 import { pulseOf } from './frames.ts';
+import texts from '../../ui/messages/en.json' with { type: 'json' };
 
 /** LedFx only listens while an effect wants sound. */
 async function wantSound(ledfx: LedFx) {
@@ -97,7 +98,7 @@ test('LedFx is a player of Music Assistant', async ({ page, ledfx }) => {
 	expect(track?.name).toBe('Steady Beat');
 	await music.do('player_queues/play_media', { queue_id, media: [track!.uri], option: 'replace' });
 	await expect(status).toContainText('hears sound', { timeout: 15_000 });
-	const plays = page.getByRole('group', { name: 'What plays' });
+	const plays = page.getByRole('group', { name: texts.page_now_playing });
 	await expect(plays).toContainText('Steady Beat');
 	await expect(plays).toContainText('Test Bed');
 	const cover = plays.locator('img');

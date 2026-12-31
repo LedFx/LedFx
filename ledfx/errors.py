@@ -111,8 +111,8 @@ _NOT_FOUND = {
     "Trigger": Sentence("spotify_trigger_not_found", "Trigger '{id}' not found"),
     "Venue": Sentence("pad_set_not_found", "Set of pads '{id}' not found"),
     "Virtual": Sentence("light_not_found", "Light '{id}' not found"),
-    "color": Sentence("color_not_found", "color '{id}' not found"),
-    "gradient": Sentence("gradient_not_found", "gradient '{id}' not found"),
+    "color": Sentence("color_not_found", "Color '{id}' not found"),
+    "gradient": Sentence("gradient_not_found", "Gradient '{id}' not found"),
 }
 # For several ids at once. Only lights are asked for so.
 _SEVERAL_NOT_FOUND = Sentence("lights_not_found", "Lights not found: {ids}")
@@ -412,7 +412,7 @@ class SafeMode(LedFxError):
         super().__init__(
             Message(
                 "safe_mode_saves_nothing",
-                "LedFx is in safe mode, so it saves no changes",
+                "LedFx is in safe mode, so it won't save any changes",
             ),
             with_ids=f"Config changes are disabled in safe mode: {reason}",
         )

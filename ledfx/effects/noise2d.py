@@ -33,7 +33,7 @@ FRAMES_A_SECOND = 60
 class Noise2d(Twod, GradientEffect):
     NAME = "Noise"
     CATEGORY = "Matrix"
-    SUMMARY = "Soft clouds of color that drift by themselves and zoom with the bass."
+    SUMMARY = "Soft clouds of color that drift on their own and zoom with the bass."
     SEARCH_WORDS = ("fog", "marble", "ambient", "perlin")
     # add keys you want hidden or in advanced here
     HIDDEN_KEYS = Twod.HIDDEN_KEYS + [

@@ -2,6 +2,7 @@ import { expect, test } from 'vitest';
 import type { Device, Virtual } from './api/types';
 import { sayClash, sayShare, sayWhere } from './device-lights';
 import { gridOf, usesOf } from './layout/device-lights';
+import { m } from '$lib/paraglide/messages.js';
 
 const id = 'dev_a' as Device['id'];
 const light = (name: string, start: number, end: number, extra: object = {}) =>
@@ -34,23 +35,23 @@ const shelf = light('Shelf', 10, 19);
 
 test('says how many lights share the device, and what is left', () => {
 	expect(said(sofa)).toEqual({
-		share: '“Sofa” uses 10 of the 30 LEDs of this device.',
+		share: m.device_lights_one({ name: 'Sofa', used: 10, count: 30 }),
 		clash: undefined,
 		where: ['LEDs 1–10']
 	});
 	expect(said(sofa, shelf).share).toBe(
-		'2 lights share the 30 LEDs of this device. LEDs 21–30 are not used.'
+		`${m.device_lights_share({ lights: 2, count: 30 })} ${m.device_lights_unused_leds({ count: 10, ranges: '21–30' })}`
 	);
 	expect(said(sofa, light('Shelf', 10, 28)).share).toMatch(/ LED 30 is not used\.$/);
 	expect(said(sofa, shelf, light('TV', 20, 29)).share).toBe(
-		'3 lights share the 30 LEDs of this device.'
+		m.device_lights_share({ lights: 3, count: 30 })
 	);
 });
 
 test('says rows of a matrix, or how many LEDs', () => {
 	const upper = light('Upper', 0, 11);
 	expect(said(matrix, upper, light('Lower', 12, 23))).toEqual({
-		share: '2 lights share the 30 LEDs of this device. Row 5 is not used.',
+		share: `${m.device_lights_share({ lights: 2, count: 30 })} ${m.device_lights_unused_rows({ count: 1, ranges: '5' })}`,
 		clash: undefined,
 		where: ['Rows 1–2', 'Rows 3–4']
 	});

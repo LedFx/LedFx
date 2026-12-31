@@ -13,7 +13,7 @@ from ledfx.effects.hsv_effect import HSVEffect
 class Fire(AudioReactiveEffect, HSVEffect):
     NAME = "Fire"
     CATEGORY = "Atmospheric"
-    SUMMARY = "Flames that burn by themselves and flare up with the bass."
+    SUMMARY = "Flames that burn on their own and flare up with the bass."
     SEARCH_WORDS = ("campfire", "candle", "fireplace", "cozy")
 
     class Config(HSVEffect.Config):
@@ -45,8 +45,8 @@ class Fire(AudioReactiveEffect, HSVEffect):
             CoercedFloat,
             InForms(
                 title="Fade speed of the sparks",
-                help="How soon a spark goes out for a new one. Higher is brighter near "
-                "the start of the light; with lower, sparks run further.",
+                help="How soon a spark goes out to make way for a new one. Higher is "
+                "brighter near the start of the light; lower lets sparks run further.",
             ),
         ] = Field(0.5, ge=0.05, le=1.0)
 

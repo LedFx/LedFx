@@ -80,17 +80,18 @@ _NEEDS_SPACE = Sentence(
 )
 _DOWNLOAD_BROKE_OFF = Sentence(
     "update_download_broke_off",
-    "The download of LedFx {version} broke off or took too long. Check the internet "
-    "connection of LedFx's computer, then try again.",
+    "The download of LedFx {version} was interrupted or took too long. Check the "
+    "internet connection of the computer LedFx runs on, then try again.",
 )
 _NOT_STARTED = Sentence(
     "update_not_started",
-    "LedFx couldn't start the update to {version}. Its log says why.",
+    "LedFx couldn't start the update to {version}. The log explains why.",
 )
 _NOT_INSTALLED = Sentence(
     "update_not_installed",
-    "LedFx {to_version} couldn't be installed, so LedFx {from_version} goes on. Another "
-    "program may have had one of LedFx's files open, or the disk was full. Try again.",
+    "LedFx {to_version} couldn't be installed, so LedFx {from_version} keeps running. "
+    "Another program may have had one of LedFx's files open, or the disk was full. Try "
+    "again.",
 )
 
 

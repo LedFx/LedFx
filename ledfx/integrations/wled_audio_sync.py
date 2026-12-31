@@ -289,13 +289,13 @@ class _Finding:
 
 _NOT_CHECKED = _Finding(
     "not_checked",
-    Message("wled_not_checked_yet", "LedFx has not looked at this WLED yet."),
+    Message("wled_not_checked_yet", "LedFx hasn't checked this WLED yet."),
 )
 _NOT_LOOKING = _Finding(
     "not_checked",
     Message(
         "wled_checked_once_on",
-        "LedFx looks at this WLED once the integration is switched on.",
+        "LedFx checks this WLED once the integration is switched on.",
     ),
 )
 _READY = _Finding(
@@ -312,8 +312,8 @@ _CANNOT_SEND = _Finding(
 )
 _LIT_BY_LEDFX = Sentence(
     "wled_lit_by_light",
-    'LedFx lights this WLED with "{light}", so its own effects don\'t show. They do once '
-    "LedFx no longer does.",
+    "LedFx is lighting this WLED with \"{light}\", so the WLED's own effects don't show. "
+    "They come back once LedFx stops.",
 )
 
 
@@ -330,7 +330,7 @@ def _what_is_wrong_first(changes: Sequence[SettingChange]) -> tuple[WledState, M
         )
     return "other_port", Message(
         "wled_on_other_port",
-        "This WLED listens on port {wled_port}, and LedFx sends on port {port}.",
+        "This WLED listens on port {wled_port}, but LedFx sends on port {port}.",
         wled_port=first.now,
         port=first.then,
     )
@@ -353,8 +353,8 @@ class WledAudioSync(Integration):
     DESCRIPTION = "WLED's own sound effects follow what LedFx hears"
     TITLE = "Sound for WLED"
     SUMMARY = (
-        "WLED's own sound effects follow what LedFx hears, also on a WLED without "
-        "a microphone."
+        "WLED's own sound effects follow what LedFx hears, even on a WLED without a "
+        "microphone."
     )
 
     class Config(PluginConfig):
@@ -378,7 +378,7 @@ class WledAudioSync(Integration):
                     "all": "All WLEDs in the network",
                     "chosen": "The WLEDs that I choose",
                 },
-                help="All: every WLED in your network that is set to receive.",
+                help="All: every WLED on your network that is set to receive.",
             ),
         ] = Field("all", description="Which WLEDs get the sound")
         device_ids: Annotated[
@@ -398,9 +398,9 @@ class WledAudioSync(Integration):
         port: Annotated[
             CoercedInt,
             InForms(
-                help="Where the WLEDs listen. It is 11988 unless you changed it "
-                "there. Only one device may send on a port: with two, the lights "
-                "jump between them.",
+                help="Where the WLEDs listen. It's 11988 unless you've changed it. "
+                "Only one device may send on a port: with two, the lights jump between "
+                "them.",
                 advanced=True,
             ),
         ] = Field(
@@ -584,7 +584,8 @@ class WledAudioSync(Integration):
                 return (
                     TroubleCode.SETTINGS,
                     Message(
-                        "no_wled_chosen", "No WLED is chosen, so LedFx sends to none."
+                        "no_wled_chosen",
+                        "No WLED is chosen, so LedFx isn't sending to any.",
                     ),
                 )
             missing = [id for id in self._chosen() if self._address_of(id) is None]
@@ -599,13 +600,16 @@ class WledAudioSync(Integration):
         if not sender.destinations:
             return (
                 TroubleCode.LOCAL,
-                Message("computer_on_no_network", "This computer is on no network."),
+                Message(
+                    "computer_on_no_network",
+                    "This computer isn't connected to a network.",
+                ),
             )
         if sender.unreachable() == set(sender.destinations):
             return (
                 TroubleCode.LOCAL,
                 Message(
-                    "network_not_reachable", "This computer can't send to its network."
+                    "network_not_reachable", "This computer can't reach its network."
                 ),
             )
         other = self._others.sender() if self._others is not None else None
@@ -782,8 +786,8 @@ class WledAudioSync(Integration):
                 "not_hearing",
                 Message(
                     "wled_gets_no_sound",
-                    "This WLED gets no sound on port {port}. After a change of the port "
-                    "it needs a restart.",
+                    "This WLED isn't receiving sound on port {port}. After you change "
+                    "the port, it needs a restart.",
                     port=self.config.port,
                 ),
             )
@@ -886,8 +890,7 @@ class WledAudioSync(Integration):
             raise Conflict(
                 Message(
                     "wled_checked_by_active_integration",
-                    "Switch the integration on first, so that LedFx can look at the "
-                    "WLED.",
+                    "Switch the integration on first, so LedFx can check the WLED.",
                 )
             )
         if self._finding(device_id) is None and not self.is_setting_up(device_id):

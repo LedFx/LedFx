@@ -162,6 +162,10 @@ The tag run then builds and tests everything, and waits for the approval, as for
 candidate goes to GitHub as a prerelease, to PyPI, and to both Docker registries, where `latest`
 stays and [`rc`](#dockers-tag-rc) moves to it. On Discord it gets one message in the thread for candidates.
 
+That message takes two lists from the notes: what is new, from the heading that begins with "New since", and what to
+try, from "What to try". It shows only what is **bold at the beginning of a point**, the first five and the first three.
+So let those words make sense alone.
+
 A LedFx that is a candidate finds the next candidate of the same version by itself, and the final
 version once it is out. All others hear only of final versions.
 

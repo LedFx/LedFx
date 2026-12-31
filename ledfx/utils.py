@@ -649,7 +649,7 @@ def plain_title(name: str) -> str:
 GAP = "gap"
 
 
-PICTURE_NOT_STORED = Sentence("picture_not_stored", "LedFx could not store {address}")
+PICTURE_NOT_STORED = Sentence("picture_not_stored", "LedFx couldn't save {address}")
 _NOT_A_PICTURE = Sentence(
     "picture_download_not_readable",
     "This is not a picture that LedFx can read: {address}",
@@ -1433,7 +1433,7 @@ def download_picture(
         raise Invalid(
             Message(
                 "picture_type_not_supported",
-                "LedFx doesn't take pictures of this type: {address}",
+                "LedFx doesn't accept pictures of this type: {address}",
                 address=shown,
             )
         )
@@ -1489,7 +1489,7 @@ def download_picture(
         raise NotReady(
             Message(
                 "picture_server_answered_error",
-                "The server answered {status} for {address}",
+                "The server responded with {status} for {address}",
                 status=e.code,
                 address=shown,
             )
@@ -1531,7 +1531,7 @@ def download_picture(
         raise Invalid(
             Message(
                 "picture_format_or_size_not_supported",
-                "LedFx doesn't take this picture's format or size: {address}",
+                "LedFx doesn't accept this picture's format or size: {address}",
                 address=shown,
             )
         )

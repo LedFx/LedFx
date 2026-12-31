@@ -15,8 +15,8 @@ class EnergyAudioEffect(AudioReactiveEffect):
     NAME = "Energy"
     CATEGORY = "Classic"
     SUMMARY = (
-        "Three colors, for bass, mids and highs, that each reach further the "
-        "louder it gets."
+        "Three colors, for bass, mids and highs, that each reach further as their part "
+        "of the sound gets louder."
     )
     SEARCH_WORDS = ("volume", "level", "meter", "pulse", "bar")
     USES_MELBANK_RANGE = True
@@ -28,8 +28,8 @@ class EnergyAudioEffect(AudioReactiveEffect):
             bool,
             InForms(
                 title="New colors on the beat",
-                help="Each beat gives the bass, the mids or the highs in turn another "
-                "color.",
+                help="On each beat, the bass, the mids or the highs get a new color, "
+                "in turn.",
             ),
         ] = Field(False, description="Change colors in time with the beat")
         color_lows: BassColor = Field(

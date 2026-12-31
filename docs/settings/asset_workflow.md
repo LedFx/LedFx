@@ -2,17 +2,17 @@
 
 Effects such as **Image**, **GIF Player** and **Keybeat2d** show a picture on a matrix.
 
-In the settings of the effect, press the picture that it shows now. Then choose another:
+In the effect's settings, press the picture it's showing now. Then choose another one:
 
-- **Yours** are those you added with **Add your own…**.
-- **From LedFx** are those that come with it.
+- **Yours** are the ones you added with **Add your own…**.
+- **From LedFx** are the ones that come with LedFx.
 
-LedFx takes GIF, PNG, JPEG, WebP, BMP, TIFF and ICO files, also moving ones. Simple
-shapes show best.
+LedFx accepts GIF, PNG, JPEG, WebP, BMP, TIFF and ICO files, including animated ones. Simple
+shapes look best.
 
-If you add a picture under a name that is taken, LedFx asks whether to replace the old
+If you add a picture with a name that's already taken, LedFx asks whether to replace the old
 one or keep both. Replacing it changes it for every light, preset and scene that uses
-it. A light that shows it now changes when its effect starts again.
+it. A light that's showing it right now changes when its effect starts again.
 
-LedFx keeps your pictures in `assets`, inside its own folder. It reads no pictures from
-other folders of the computer. [Security](../security.md) says why.
+LedFx keeps your pictures in `assets`, inside its own folder. It doesn't read pictures from
+any other folder on the computer. [Security](../security.md) explains why.

@@ -45,7 +45,7 @@ class Concentric(Twod, GradientEffect):
             bool,
             InForms(
                 title="Run inwards",
-                help="The rings run to the middle. Off: away from it.",
+                help="The rings run toward the middle. Off: away from it.",
             ),
         ] = Field(False, description="Invert propagation direction")
         power_multiplier: Annotated[
@@ -67,14 +67,14 @@ class Concentric(Twod, GradientEffect):
             CoercedFloat,
             InForms(
                 title="Height of the rings",
-                help="At 1 they are round, and above it taller than wide.",
+                help="At 1 they're round, and above 1 taller than they are wide.",
             ),
         ] = Field(1, description="Stretches the gradient vertically", ge=0.1, le=5.0)
         center_smoothing: Annotated[
             CoercedFloat,
             InForms(
                 title="Soft middle",
-                help="How much the smallest rings run into each other. 0: not at all.",
+                help="How much the smallest rings blend into each other. 0: not at all.",
             ),
         ] = Field(0.5, description="Soften the center point", ge=0.0, le=5.0)
         # To avoid static during breaks etc...
@@ -82,7 +82,7 @@ class Concentric(Twod, GradientEffect):
             CoercedFloat,
             InForms(
                 title="Speed",
-                help="How fast the rings run by themselves, also in silence.",
+                help="How fast the rings run on their own, even in silence.",
             ),
         ] = Field(1, description="Idle motion speed", ge=0.0, le=1)
 

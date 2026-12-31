@@ -184,7 +184,9 @@ class LaunchpadDevice(Device[LaunchpadOutput]):
     """Launchpad device support"""
 
     NAME = "Launchpad"
-    SUMMARY = "The pads of a Novation Launchpad on the computer that LedFx runs on."
+    SUMMARY = (
+        "The pads of a Novation Launchpad connected to the computer that LedFx runs on."
+    )
     FINDER = LAUNCHPAD_FINDER
     ONLY_COUNT_WHEN_ADDED = ("create_segments",)
     # A MIDI message waits for the USB port.
@@ -226,8 +228,8 @@ class LaunchpadDevice(Device[LaunchpadOutput]):
             bool,
             InForms(
                 title="Shorter messages",
-                help="For a Launchpad S or an older Mini: LedFx sends less for "
-                "each picture. Turn it off if pads show wrong colors.",
+                help="For a Launchpad S or an older Mini: LedFx sends less data for "
+                "each picture. Turn it off if pads show the wrong colors.",
                 advanced=True,
             ),
         ] = Field(False, description="Dark and dangerous features of the damned")

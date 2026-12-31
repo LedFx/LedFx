@@ -25,7 +25,7 @@ from ledfx.effects.settings import (
 class ScanAudioEffect(AudioReactiveEffect, GradientEffect, ModulateEffect):
     NAME = "Scan"
     CATEGORY = "Classic"
-    SUMMARY = "A short bar that runs to and fro, faster and brighter with the bass."
+    SUMMARY = "A short bar that runs back and forth, faster and brighter with the bass."
     SEARCH_WORDS = ("knight rider", "laser", "chase", "cylon")
     ADVANCED_KEYS = AudioReactiveEffect.ADVANCED_KEYS + [
         "count",
@@ -84,7 +84,7 @@ class ScanAudioEffect(AudioReactiveEffect, GradientEffect, ModulateEffect):
             CoercedInt,
             InForms(
                 title="Bars",
-                help="How many bars run at the same time, each as far from the next.",
+                help="How many bars run at the same time, evenly spaced.",
             ),
         ] = Field(1, description="Number of scan to render", ge=1, le=10)
 

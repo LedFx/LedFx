@@ -179,7 +179,7 @@ class Ws281xOutput:
             raise OutputLost(
                 str(error),
                 told=Message(
-                    "led_strip_stopped", "The LED strip stopped taking frames."
+                    "led_strip_stopped", "The LED strip stopped accepting frames."
                 ),
             ) from error
 
@@ -198,7 +198,9 @@ class RPI_WS281X(Device[Ws281xOutput]):
     """RPi WS281X/SK6812 device support"""
 
     NAME = "Raspberry Pi (WS281x)"
-    SUMMARY = "An LED strip on a Raspberry Pi's own pins, for models before the Pi 5."
+    SUMMARY = (
+        "An LED strip wired to a Raspberry Pi's own pins, for models before the Pi 5."
+    )
     NOT_TOLD = ("pixel_count",)
     # show() waits until the strip has its frame.
     SENDS_CAN_WAIT = True
@@ -215,8 +217,7 @@ class RPI_WS281X(Device[Ws281xOutput]):
             OutputSetting(),
             InForms(
                 title="GPIO pin",
-                help="The pin of the Raspberry Pi that the data wire of the LEDs "
-                "is on.",
+                help="The Raspberry Pi pin that the LEDs' data wire is connected to.",
             ),
         ] = Field(
             10,

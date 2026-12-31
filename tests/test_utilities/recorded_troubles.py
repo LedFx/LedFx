@@ -6,6 +6,7 @@ import asyncio
 import pytest
 
 from ledfx.trouble import Trouble, TroubleCode, trouble_after_failure
+from tests.test_utilities.sentences import key_of
 
 
 class RecordedTroubles:
@@ -26,11 +27,11 @@ class RecordedTroubles:
     def codes(self) -> list[TroubleCode | None]:
         return [trouble.code for trouble in self._troubles]
 
-    async def first(self, reason: str) -> Trouble:
-        """The first trouble with this reason, once there is one."""
+    async def first(self, key: str) -> Trouble:
+        """The first trouble that says this sentence, once there is one."""
         async with asyncio.timeout(10):
             while True:
                 for trouble in self._troubles:
-                    if trouble.reason == reason:
+                    if key_of(trouble.told) == key:
                         return trouble
                 await asyncio.sleep(0.01)

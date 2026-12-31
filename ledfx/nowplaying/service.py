@@ -387,7 +387,7 @@ class NowPlayingService:
         Raises Conflict when nothing plays, or when the player can't do it now."""
         track = self._state.metadata
         if track is None:
-            raise Conflict(Message("nothing_plays_now", "Nothing plays now."))
+            raise Conflict(Message("nothing_plays_now", "Nothing is playing."))
         do = track.controls.get(action)
         if do is None:
             raise Conflict(

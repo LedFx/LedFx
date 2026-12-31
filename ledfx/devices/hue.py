@@ -365,8 +365,8 @@ class HueDevice(NetworkedDevice[HueOutput]):
             OutputSetting(),
             InForms(
                 title="Port",
-                help="Where the bridge takes the colors. It is always 2100 on a "
-                "Hue bridge.",
+                help="Where the bridge receives the colors. It's always 2100 on a Hue "
+                "bridge.",
                 advanced=True,
             ),
         ] = Field(2100, description="port")
@@ -374,8 +374,8 @@ class HueDevice(NetworkedDevice[HueOutput]):
             Literal["channel", "position"],
             OutputSetting(),
             InForms(
-                title="Order of the lamps",
-                help="Which lamp is the first LED of the light, and which the last.",
+                title="Order of the lights",
+                help="Which Hue light comes first in this light, and which comes last.",
                 labels={
                     "channel": "As they were added in the Hue app",
                     "position": "From left to right",
@@ -942,7 +942,7 @@ class HueDevice(NetworkedDevice[HueOutput]):
             raise OutputNotReady(
                 str(busy),
                 told=Message(
-                    "hue_bridge_in_use", "Another app streams to the Hue bridge."
+                    "hue_bridge_in_use", "Another app is streaming to the Hue bridge."
                 ),
             ) from None
         except HueAnotherBridge as error:
@@ -1118,7 +1118,8 @@ class HueDevice(NetworkedDevice[HueOutput]):
                 "Set up the requested Hue Entertainment zone in the Hue App",
                 told=Message(
                     "hue_area_not_found",
-                    "The Hue bridge has no entertainment area with this name. Make it in the Hue app.",
+                    "The Hue bridge has no entertainment area with this name. Create "
+                    "one in the Hue app.",
                 ),
             )
         identifier = _text(group.get("id"))

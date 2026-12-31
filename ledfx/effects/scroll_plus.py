@@ -15,7 +15,7 @@ class ScrollAudioEffect(AudioReactiveEffect):
     NAME = "Scroll+"
     CATEGORY = "Classic"
     SUMMARY = (
-        "Streaks for bass, mids and highs that cross a light in the same time, "
+        "Streaks for bass, mids and highs that take the same time to cross a light, "
         "however long it is."
     )
     SEARCH_WORDS = ("waves", "flow", "trail", "stream")

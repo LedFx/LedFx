@@ -5,7 +5,7 @@ nothing new.
 
 LedFx knows which track plays, and can show it on the lights: the colors of the cover, artist
 and title, or the cover itself. This page is about reading what plays and changing these
-settings. [What plays](../settings/now_playing.md) is the page for users.
+settings. [Now playing](../settings/now_playing.md) is the page for users.
 
 What plays comes from Sendspin, Spotify, Music Assistant, or the media players on LedFx's
 computer. LedFx reads those players only while the setting `now_playing_enabled` is on. It is

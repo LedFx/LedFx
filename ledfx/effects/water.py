@@ -54,28 +54,28 @@ class Water(AudioReactiveEffect, HSVEffect):
             CoercedFloat,
             InForms(
                 title="Height of the bass ripples",
-                help="Higher is brighter. At 0 the bass makes none.",
+                help="Higher is brighter. At 0 the bass makes no ripples.",
             ),
         ] = Field(8, description="Size of bass ripples", ge=0, le=15)
         mids_size: Annotated[
             CoercedFloat,
             InForms(
                 title="Height of the mids ripples",
-                help="Higher is brighter. At 0 the mids make none.",
+                help="Higher is brighter. At 0 the mids make no ripples.",
             ),
         ] = Field(6, description="Size of mids ripples", ge=0, le=15)
         high_size: Annotated[
             CoercedFloat,
             InForms(
                 title="Height of the highs ripples",
-                help="Higher is brighter. At 0 the highs make none.",
+                help="Higher is brighter. At 0 the highs make no ripples.",
             ),
         ] = Field(3, description="Size of high ripples", ge=0, le=15)
         viscosity: Annotated[
             CoercedFloat,
             InForms(
                 title="Reach of the ripples",
-                help="Higher lets them run further before they are gone.",
+                help="Higher lets them run further before they fade away.",
             ),
         ] = Field(6, description="Viscosity of ripples", ge=2, le=12)
 

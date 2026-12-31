@@ -35,7 +35,7 @@ class ArtNetDevice(NativePacketDevice[ArtNetSender]):
     """Art-Net output with immutable native layout and nonblocking flush ownership."""
 
     NAME = "Art-Net"
-    SUMMARY = "Stage lights and LED controllers that take Art-Net."
+    SUMMARY = "Stage lights and LED controllers that support Art-Net."
     FINDER = ARTNET_FINDER
     # A node knows its universes, not what is connected to it.
     NOT_TOLD = ("pixel_count",)
@@ -90,7 +90,8 @@ class ArtNetDevice(NativePacketDevice[ArtNetSender]):
             OutputSetting(),
             InForms(
                 title="Even number of channels",
-                help="Some devices want one, so LedFx adds a channel where it is odd.",
+                help="Some devices need one, so LedFx adds a channel when the number "
+                "is odd.",
                 advanced=True,
             ),
         ] = Field(True, description="Whether to use even packet size")
@@ -116,8 +117,7 @@ class ArtNetDevice(NativePacketDevice[ArtNetSender]):
             int,
             OutputSetting(),
             InForms(
-                help="Where the device listens. It is 6454 unless you changed it "
-                "there.",
+                help="Where the device listens. It's 6454 unless you've changed it.",
                 advanced=True,
             ),
         ] = Field(6454, description="port")

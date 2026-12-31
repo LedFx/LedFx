@@ -1,28 +1,28 @@
 # OpenRGB
 
-[OpenRGB](https://openrgb.org/) controls the lights of keyboards, fans, RAM and other
-parts of a computer. LedFx reaches them through OpenRGB's server.
+[OpenRGB](https://openrgb.org/) controls the lighting on keyboards, fans, RAM and other
+parts of a computer. LedFx controls them through OpenRGB's server.
 
 ## Setup
 
 1. In OpenRGB, open the **SDK Server** tab and press **Start Server**. OpenRGB has to
-   keep running.
-2. In LedFx, open **Devices** and press **Add a device**. If OpenRGB runs on the same
-   computer as LedFx, it can be under **Found on your network** already: press **Choose**.
+   stay running.
+2. In LedFx, open **Devices** and press **Add a device**. If OpenRGB is running on the same
+   computer as LedFx, it may already be under **Found on your network**: press **Choose**.
    Otherwise choose **OpenRGB**, type the address of the computer that OpenRGB runs on, and
-   press **Add**. `127.0.0.1` is the computer that LedFx runs on.
-3. The page of the server opens. **What you can add from it** lists what OpenRGB sees: press
-   **Add** at what you want. LedFx makes a light for each. **Also make a light for each
-   zone** gives the parts of it, such as each fan on a controller, a light of their own.
+   press **Add**. `127.0.0.1` means the computer that LedFx runs on.
+3. The server's page opens. **What you can add from it** lists what OpenRGB can see: press
+   **Add** next to what you want. LedFx creates a light for each one. **Also make a light for each
+   zone** gives each part, such as each fan on a controller, its own light.
 
 ## When something is wrong
 
-- **The server is offline.** Is it started, and is the address right? On another computer,
-  its firewall has to let port 6742 through. LedFx tries again every minute.
-- **Nothing is behind it.** OpenRGB has found no devices. Look for them in OpenRGB first,
+- **The server is offline.** Has it been started, and is the address right? If it's on another computer,
+  that computer's firewall has to let port 6742 through. LedFx tries again every minute.
+- **Nothing is behind it.** OpenRGB hasn't found any devices. Look for them in OpenRGB first,
   then press **Search again**.
-- **The wrong thing lights up.** **Device number in OpenRGB** says which of its devices
-  this is. The first is 0. LedFx stays with a device when OpenRGB numbers it anew: see
+- **The wrong thing lights up.** **Device number in OpenRGB** sets which OpenRGB device
+  this is, starting from 0. LedFx keeps track of a device when OpenRGB renumbers it: see
   [Finding devices](finding_devices.md).
 - **Some LEDs stay dark.** LedFx asks OpenRGB for the number of LEDs only when you add
   the device. If it changes in OpenRGB later, change it on the device's page too.
