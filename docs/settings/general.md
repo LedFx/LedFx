@@ -29,7 +29,6 @@ one of them its own identity, stop LedFx there, remove the `instance_id` line fr
 | Setting | What it does |
 |---|---|
 | **Scene at startup**, **Playlist at startup** | What LedFx starts with |
-| **Look for WLEDs at startup** | LedFx adds each WLED it finds |
 | **Look for devices** | LedFx looks for devices on your network, and lists them under **Add a device**. It doesn't add any automatically |
 | **Crash reports**, **Check for updates** | What LedFx may send to the internet on its own. Both are off until you choose: see [Privacy](../privacy.md) |
 

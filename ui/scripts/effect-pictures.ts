@@ -64,7 +64,6 @@ writeFileSync(
 	config,
 	JSON.stringify({
 		schema_version: 5,
-		scan_on_startup: false,
 		sendspin_always_on: false,
 		integrations: [],
 		devices: lights.map(({ device }) => device),
