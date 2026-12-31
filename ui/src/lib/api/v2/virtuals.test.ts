@@ -2,6 +2,7 @@ import { beforeEach, expect, test, vi } from 'vitest';
 import { ApiError } from '../errors';
 import { v2 } from '../http';
 import { addVirtuals } from './virtuals';
+import { m } from '$lib/paraglide/messages.js';
 
 vi.mock('../http');
 
@@ -40,5 +41,7 @@ test.each(['No room', 'No room.'])('says so when one can’t be removed again: %
 		.mockResolvedValueOnce({ id: 'a' } as never)
 		.mockRejectedValueOnce(new ApiError(500, why));
 	vi.mocked(v2.DELETE).mockRejectedValueOnce(new ApiError(0, 'LedFx didn’t answer'));
-	await expect(addVirtuals(lights)).rejects.toThrow('No room. Remove “Shelf 1” by hand.');
+	await expect(addVirtuals(lights)).rejects.toThrow(
+		m.split_lights_left({ error: 'No room.', names: m.shared_quoted({ name: 'Shelf 1' }) })
+	);
 });

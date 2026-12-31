@@ -6,10 +6,10 @@ const system = { version: '3.0.0', is_release: true, platform: 'Windows-11', con
 
 test.each([
 	['windows_setup', false, m.installed_windows_setup()],
-	['docker', true, 'With Docker'],
-	['python_package', false, 'As a Python package, such as with pip'],
-	['python_package', true, 'As a Python package, such as with pip, in a container']
-] as const)('%s, in a container: %s, is "%s"', (installation, container, install) => {
+	['docker', true, m.installed_docker()],
+	['python_package', false, m.installed_python()],
+	['python_package', true, m.installed_in_container({ how: m.installed_python() })]
+] as const)('%s, in a container: %s', (installation, container, install) => {
 	const known = knownOf({ ...system, container }, { installation });
 	expect(known).toEqual({ version: '3.0.0', system: 'Windows-11', install });
 });
@@ -26,8 +26,8 @@ test('the form gets every character as it is', () => {
 	expect(address.origin + address.pathname).toBe('https://github.com/LedFx/LedFx/issues/new');
 	expect(Object.fromEntries(address.searchParams)).toEqual({
 		template: 'bug_report.yml',
-		version: '3.0.0, not a release',
+		version: m.about_version_unreleased({ version: '3.0.0' }),
 		system: platform,
-		install: 'With uv'
+		install: m.installed_uv()
 	});
 });

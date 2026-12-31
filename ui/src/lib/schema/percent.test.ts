@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest';
 import { fromShown, toShown, withUnit } from './percent';
+import { m } from '$lib/paraglide/messages.js';
 
 test('every whole percentage comes back as it was typed, and is sent without noise', () => {
 	for (let percent = 0; percent <= 300; percent++) {
@@ -21,6 +22,6 @@ test('the value that is 100% can be another, and a number that is no share stays
 	expect(toShown(8, 100)).toBe(8);
 	expect(toShown(0.35)).toBe(0.35);
 	expect(fromShown(0.35)).toBe(0.35);
-	expect(withUnit('35', 1)).toBe('35%');
+	expect(withUnit('35', 1)).toBe(m.shared_percent({ number: '35' }));
 	expect(withUnit('0.35')).toBe('0.35');
 });

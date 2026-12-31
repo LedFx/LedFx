@@ -1,6 +1,8 @@
 import { expect, test } from 'vitest';
 import { firstSteps } from './first-steps';
 import type { LedFx } from './state/ledfx.svelte';
+import { firstNames } from './text';
+import { m } from '$lib/paraglide/messages.js';
 
 const nothing = { offers: [], virtuals: [], devices: [], scenes: [], audio: { inputs: [] } };
 const light = { id: 'vrt_1', effect: null };
@@ -29,9 +31,11 @@ test('the first step names what LedFx found', () => {
 	const about = (...names: string[]) =>
 		firstSteps({ ...nothing, offers: names.map((name) => ({ name })) } as unknown as LedFx)[0]!
 			.about;
-	expect(about('Shelf')).toContain('“Shelf”');
-	expect(about('Shelf', 'Desk', 'Bulb', 'Wall')).toContain('“Shelf”, “Desk” and 2 more');
-	expect(about()).toContain('WLED');
+	expect(about('Shelf')).toContain('Shelf');
+	expect(about('Shelf', 'Desk', 'Bulb', 'Wall')).toBe(
+		m.first_steps_device_found({ names: firstNames(['Shelf', 'Desk', 'Bulb', 'Wall'], 2) })
+	);
+	expect(about()).toBe(m.first_steps_device_about());
 });
 
 test('a light on the screen is no LEDs yet, and enough to go on', () => {

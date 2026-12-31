@@ -2,6 +2,7 @@ import { render, screen } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
 import { expect, test, vi } from 'vitest';
 import NumberInput from './number-input.svelte';
+import { m } from '$lib/paraglide/messages.js';
 
 function show(value: number, more: { percentOf?: number; keeps?: boolean } = { percentOf: 1 }) {
 	const onchange = vi.fn();
@@ -26,7 +27,7 @@ async function type(box: HTMLElement, text: string) {
 test('a share is shown, read and typed as a percentage, and reported as LedFx has it', async () => {
 	const { box, onchange } = show(0.29);
 	expect(box).toHaveValue(29);
-	expect(box).toHaveAttribute('aria-valuetext', '29%');
+	expect(box).toHaveAttribute('aria-valuetext', m.shared_percent({ number: '29' }));
 	expect(box).toHaveAttribute('max', '100');
 	await type(box, '35');
 	expect(onchange).toHaveBeenLastCalledWith(0.35);

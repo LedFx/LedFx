@@ -28,10 +28,10 @@ const all = happenings(events);
 
 test('scenes come first, by name, in our words', () => {
 	expect(all.map(({ label }) => label)).toEqual([
-		'Scene Evening starts',
-		'Scene Party starts',
-		'A light loses its effect',
-		'Effect Rainbow starts'
+		m.happenings_scene_starts({ name: 'Evening' }),
+		m.happenings_scene_starts({ name: 'Party' }),
+		m.happenings_effect_cleared(),
+		m.happenings_effect_starts({ name: 'Rainbow' })
 	]);
 });
 
@@ -40,10 +40,13 @@ test('the filter is the one that LedFx names, with its value', () => {
 });
 
 test.each([
-	[{ event: 'effect_set', filter: { effect_type: 'rainbow' } }, 'Effect Rainbow starts'],
+	[
+		{ event: 'effect_set', filter: { effect_type: 'rainbow' } },
+		m.happenings_effect_starts({ name: 'Rainbow' })
+	],
 	[
 		{ event: 'effect_set', filter: { effect_name: 'Real Strobe' } },
-		'Effect Real Strobe starts (LedFx has no effect of that name)'
+		m.happenings_effect_unknown({ name: 'Real Strobe' })
 	],
 	// A type is an id, which says nothing to people.
 	[{ event: 'effect_set', filter: { effect_type: 'old_effect' } }, m.happenings_gone()],
@@ -61,7 +64,10 @@ test('an event that this UI has never heard of is offered in the words of LedFx'
 			filters: [{ name: 'virtual_id', choices: [{ value: 'vrt_x', label: 'Shelf' }] }]
 		}
 	] as never);
-	expect(added.map(({ label }) => label)).toEqual(['Sound stopped', 'Light on: Shelf']);
+	expect(added.map(({ label }) => label)).toEqual([
+		'Sound stopped',
+		m.happenings_choice({ event: 'Light on', choice: 'Shelf' })
+	]);
 });
 
 test('a scene is told apart by its id, and never by its name', () => {

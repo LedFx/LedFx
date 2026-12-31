@@ -10,6 +10,7 @@ import {
 	region,
 	whyNot
 } from './text';
+import { m } from '$lib/paraglide/messages.js';
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -19,13 +20,14 @@ test('says which light and why', () => {
 		{ virtual_id: 'vrt_b', reason: 'It failed; the log has the details' }
 	] as { virtual_id: VirtualId; reason: string }[];
 	expect(whyNot(missed, (id) => (id === 'vrt_a' ? 'Shelf' : undefined))).toBe(
-		'Shelf: Cannot activate, no segments. A removed light: It failed; the log has the details.'
+		`${m.shared_reason({ name: 'Shelf', reason: 'Cannot activate, no segments' })}. ${m.shared_reason({ name: m.shared_removed_light(), reason: 'It failed; the log has the details' })}.`
 	);
 });
 
 test('a name that is taken gets the first free number', () => {
 	expect(freeName('Bass wave', [])).toBe('Bass wave');
-	expect(freeName('Bass wave', ['bass wave ', 'Bass wave 2', 'Rain'])).toBe('Bass wave 3');
+	const numbered = (number: number) => m.shared_numbered_name({ name: 'Bass wave', number });
+	expect(freeName('Bass wave', ['bass wave ', numbered(2), 'Rain'])).toBe(numbered(3));
 });
 
 test('a search finds what has each of its words, in any order and place', () => {
@@ -46,9 +48,12 @@ test('dates are written as where the browser is, in the language of the page', (
 });
 
 test('names the first ones and counts the rest', () => {
-	expect(firstNames(['Shelf'], 2)).toBe('“Shelf”');
-	expect(firstNames(['Shelf', 'Desk'], 2)).toBe('“Shelf” and “Desk”');
-	expect(firstNames(['Shelf', 'Desk', 'Bulb', 'Wall'], 2)).toBe('“Shelf”, “Desk” and 2 more');
+	const [shelf, desk] = ['Shelf', 'Desk'].map((name) => m.shared_quoted({ name }));
+	expect(firstNames(['Shelf'], 2)).toBe(shelf);
+	expect(firstNames(['Shelf', 'Desk'], 2)).toBe(`${shelf} and ${desk}`);
+	expect(firstNames(['Shelf', 'Desk', 'Bulb', 'Wall'], 2)).toBe(
+		`${shelf}, ${desk} and ${m.shared_and_more({ count: 2 })}`
+	);
 });
 
 test('a select offers the names in their order', () => {

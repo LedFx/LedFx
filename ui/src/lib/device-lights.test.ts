@@ -37,12 +37,14 @@ test('says how many lights share the device, and what is left', () => {
 	expect(said(sofa)).toEqual({
 		share: m.device_lights_one({ name: 'Sofa', used: 10, count: 30 }),
 		clash: undefined,
-		where: ['LEDs 1–10']
+		where: [m.device_lights_leds({ count: 10, ranges: '1–10' })]
 	});
 	expect(said(sofa, shelf).share).toBe(
 		`${m.device_lights_share({ lights: 2, count: 30 })} ${m.device_lights_unused_leds({ count: 10, ranges: '21–30' })}`
 	);
-	expect(said(sofa, light('Shelf', 10, 28)).share).toMatch(/ LED 30 is not used\.$/);
+	expect(said(sofa, light('Shelf', 10, 28)).share).toContain(
+		m.device_lights_unused_leds({ count: 1, ranges: '30' })
+	);
 	expect(said(sofa, shelf, light('TV', 20, 29)).share).toBe(
 		m.device_lights_share({ lights: 3, count: 30 })
 	);
@@ -53,28 +55,27 @@ test('says rows of a matrix, or how many LEDs', () => {
 	expect(said(matrix, upper, light('Lower', 12, 23))).toEqual({
 		share: `${m.device_lights_share({ lights: 2, count: 30 })} ${m.device_lights_unused_rows({ count: 1, ranges: '5' })}`,
 		clash: undefined,
-		where: ['Rows 1–2', 'Rows 3–4']
+		where: ['1–2', '3–4'].map((ranges) => m.device_lights_rows({ count: 2, ranges }))
 	});
 	const bit = said(matrix, upper, light('Bit', 14, 15));
-	expect(bit.where[1]).toBe('Row 3, columns 3–4');
-	expect(bit.share).toMatch(/ 16 LEDs are not used\.$/);
+	expect(bit.where[1]).toBe(
+		m.device_lights_block({ rows: '3', rowCount: 1, columns: '3–4', columnCount: 2 })
+	);
+	expect(bit.share).toContain(m.device_lights_unused_many({ count: 16 }));
 });
 
 test('says which lights can’t be on together', () => {
 	const low = light('Low', 5, 14);
-	expect(said(sofa, low).clash).toBe(
-		'“Sofa” and “Low” both use LEDs 6–10, so only one of them can be on.'
-	);
-	expect(said(matrix, sofa, low).clash).toBe(
-		'“Sofa” and “Low” share some LEDs, so only one of them can be on.'
-	);
-	expect(said(sofa, low, shelf).clash).toBe('Two lights on the same LEDs can’t be on at once.');
+	const both = { first: 'Sofa', second: 'Low' };
+	expect(said(sofa, low).clash).toBe(m.device_lights_clash_leds({ ...both, ranges: '6–10' }));
+	expect(said(matrix, sofa, low).clash).toBe(m.device_lights_clash(both));
+	expect(said(sofa, low, shelf).clash).toBe(m.device_lights_clashes());
 });
 
 test('one that has all LEDs says why the others are off', () => {
 	const own = light('Strip', 0, 29, { device_id: id });
 	expect(said(own, { ...sofa, active: false })).toMatchObject({
-		share: '“Strip” is on and uses all 30 LEDs, so the others are off.',
+		share: m.device_lights_whole({ name: 'Strip', count: 30 }),
 		clash: undefined
 	});
 });
