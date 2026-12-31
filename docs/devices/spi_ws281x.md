@@ -1,15 +1,15 @@
 # Raspberry Pi SPI
 
 The **Raspberry Pi SPI (WS281x)** device drives a WS2812B strip, or an SK6812
-strip with white LEDs (RGBW), that is wired straight to a Raspberry Pi. It is
-made for every model, and is the one to use on a Raspberry Pi 5: the
+strip with white LEDs (RGBW), that is wired directly to a Raspberry Pi. It works
+on every model, and it's the one to use on a Raspberry Pi 5: the
 **Raspberry Pi (WS281x)** device, which uses the `rpi_ws281x` library,
-supports only the models before it.
+only supports earlier models.
 
-A strip without white LEDs gets the signal of a WS2812B, which also fits a
+A strip without white LEDs gets a WS2812B signal, which also suits a
 WS2813 or WS2815. Only the SK6812 with white LEDs gets a signal of its own. An
-SK6812 without them, or a first-generation WS2812, may work, but the signal is
-outside the times in their data sheets.
+SK6812 without white LEDs, or a first-generation WS2812, may work, but the signal's
+timing is outside what their data sheets allow.
 
 ## Wiring
 
@@ -19,24 +19,24 @@ outside the times in their data sheets.
 | Ground | A ground pin, such as pin 20, and the ground of the strip's power supply |
 | 5 V | The strip's own power supply, not a pin of the Pi |
 
-How strong the power supply has to be, and what a long strip needs: see
+For how powerful the power supply has to be, and what a long strip needs, see
 [A longer strip](../guide/add_a_light.md#a-longer-strip).
 
 A strip on 5 V may not read the Pi's 3.3 V signal reliably. If colors are
 wrong or flicker, put a level shifter between the two, such as a 74AHCT125.
 
-Use bus 0 on every model before the Raspberry Pi 5. Bus 1 pauses after every
-3 bytes there, so the strip may show wrong colors.
+Use bus 0 on every model before the Raspberry Pi 5. On those models, bus 1 pauses
+after every 3 bytes, so the strip may show wrong colors.
 
 ## Setup
 
-[LedFx as you install it on any Raspberry Pi](../installing.md#raspberry-pi-installation) has all it
-needs for this.
+A normal [LedFx install on any Raspberry Pi](../installing.md#raspberry-pi-installation) has everything
+it needs for this.
 
 1. Turn SPI on: run `sudo raspi-config`, then choose **Interface Options**
    and **SPI**. For bus 1, add `dtoverlay=spi1-1cs` to
    `/boot/firmware/config.txt` instead, and restart the Pi.
-2. Let the user LedFx runs as use SPI, then log that user in again:
+2. Give the user that LedFx runs as access to SPI, then log that user out and back in:
 
    ``` console
    $ sudo usermod -aG spi $USER
@@ -50,11 +50,11 @@ needs for this.
 4. In LedFx, add a device of the type **Raspberry Pi SPI (WS281x)**. Each SPI
    bus drives one strip: a second device on the same bus stays offline.
 
-If the device stays offline, LedFx says which of these steps is missing. After
-step 2, restart LedFx. SPI turned on later is found by itself, within a
+If the device stays offline, LedFx tells you which of these steps is missing. After
+step 2, restart LedFx. If you turn SPI on later, LedFx finds it automatically within a
 minute.
 
-In Docker, give the container the bus and the group: `--device /dev/spidev0.0 --group-add $(getent group spi | cut -d: -f3)`.
+In Docker, give the container access to the bus and the group: `--device /dev/spidev0.0 --group-add $(getent group spi | cut -d: -f3)`.
 For bus 1, the device is `/dev/spidev1.0`.
 
 ## Settings
@@ -63,13 +63,13 @@ For bus 1, the device is `/dev/spidev1.0`.
   `RGB`.
 - **White LEDs**: **The strip has no white** for a strip without them. For an RGBW strip,
   **White stays off** leaves them dark, **White on top of the colors** adds white to the
-  colors, and **White in place of mixed white** replaces the white in the colors with it. White on
-  top lights all four LEDs at once: check that the power supply can take it.
+  colors, and **White instead of mixed white** shows the white in the colors with the white LEDs instead.
+  **White on top of the colors** lights all four LEDs at once, so check that the power supply can handle it.
 
 ## Strip length and frame rate
 
-A strip takes about 30 us for each RGB LED and 42 us for each RGBW LED, so
-its length sets the highest frame rate:
+Sending to a strip takes about 30 us for each RGB LED and 42 us for each RGBW LED, so
+its length limits the frame rate:
 
 | LEDs | RGB | RGBW |
 | --- | --- | --- |
@@ -82,6 +82,6 @@ RGBW LEDs. On a longer strip the LEDs after that can flicker, and LedFx warns
 about it in the log. To send up to 2730 RGB or 2048 RGBW LEDs, add
 `spidev.bufsiz=32768` to the end of the line in
 `/boot/firmware/cmdline.txt`, and restart the Pi. For a longer strip,
-take a larger number: 12 bytes for each RGB LED, 16 for each RGBW LED. A
-Raspberry Pi before the 5 pauses after 65532 bytes all the same (5461 RGB or
+use a larger number: 12 bytes for each RGB LED, 16 for each RGBW LED. Models
+before the Raspberry Pi 5 pause after 65532 bytes anyway (5461 RGB or
 4095 RGBW LEDs), and LedFx doesn't warn about that.
