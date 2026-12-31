@@ -114,8 +114,10 @@ class SlowOpens(FakeOpens):
 
     def __call__(self, source: AudioInputSource) -> None:
         if self.blocking:
+            # First: the test may put another one in its place as soon as this has begun.
+            let_go = self.let_go
             self.opening.set()
-            self.let_go.wait(timeout=10)
+            let_go.wait(timeout=10)
         super().__call__(source)
 
 
