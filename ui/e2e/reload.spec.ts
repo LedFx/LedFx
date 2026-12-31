@@ -15,6 +15,57 @@ async function hold(page: Page, url: string | RegExp) {
 	return go;
 }
 
+const looks = (page: Page) =>
+	page.evaluate(() => {
+		const { colorScheme } = getComputedStyle(document.documentElement);
+		// The page for playing live has its color on what is in the body.
+		const all = [...document.querySelectorAll('body, #app > div')];
+		const colors = all.map((each) => getComputedStyle(each).backgroundColor);
+		return { colorScheme, color: colors.findLast((color) => color !== 'rgba(0, 0, 0, 0)') };
+	});
+
+for (const [chosen, system] of [
+	['dark', 'light'],
+	['light', 'dark'],
+	['system', 'dark'],
+	['system', 'light'],
+	[undefined, 'dark'],
+	[undefined, 'light']
+] as const)
+	test.describe(`${chosen ?? 'no'} theme, ${system} system`, () => {
+		test.use({ colorScheme: system });
+		test('the page has its colors before its script runs', async ({ page }) => {
+			await page.addInitScript((mode) => {
+				if (mode) localStorage.setItem('mode-watcher-mode', mode);
+			}, chosen);
+			const go = await hold(page, /\/static\/.*\.js$/);
+			await page.goto('/#/', { waitUntil: 'commit' });
+			await expect(page.locator('#app')).toBeAttached();
+			await expect.poll(async () => (await looks(page)).color).toBeTruthy();
+			const before = await looks(page);
+			go();
+			await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+			expect(before).toEqual(await looks(page));
+		});
+	});
+
+test.describe('in the light theme', () => {
+	test.use({ colorScheme: 'light' });
+	test('the page for playing live is dark from the start', async ({ page }) => {
+		const go = await hold(page, /\/static\/.*\.js$/);
+		await page.goto('/#/live', { waitUntil: 'commit' });
+		await expect(page.locator('#app')).toBeAttached();
+		await expect.poll(async () => (await looks(page)).color).toBeTruthy();
+		const { color } = await looks(page);
+		go();
+		await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+		expect(color).toBe((await looks(page)).color);
+		// It is only that page.
+		await page.getByRole('link', { name: m.live_page_leave() }).click();
+		await expect(page.locator('html')).toHaveCSS('color-scheme', 'light');
+	});
+});
+
 /** Whether the page has said since then that LedFx is gone, or was dimmed, if only for one frame. */
 async function watchForLoss(page: Page) {
 	await page.evaluate((text) => {
