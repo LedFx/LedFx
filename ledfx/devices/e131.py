@@ -1,6 +1,7 @@
 import asyncio
 import ipaddress
 import logging
+from collections.abc import Sequence
 from contextlib import suppress
 from ipaddress import IPv4Address
 from typing import Annotated, Literal, Protocol
@@ -154,6 +155,9 @@ class SharedE131Output(E131Service):
         super().__init__(sender, context, device_name)
         self.sender = sender
 
+    def suits(self, uses: Sequence[UniverseUse[ChannelLayout]]) -> bool:
+        return True
+
     def add(self, use: UniverseUse[ChannelLayout]) -> E131Part:
         if use.priority is None:
             return self.sender.add(use.layout)
@@ -259,9 +263,9 @@ class E131Device(
             OutputSetting(),
             InForms(
                 title="Channels to skip",
-                help="How many channels of the first universe come before the LEDs. "
-                "LedFx sends 0 on them. If the device starts at channel 129, enter 128. "
-                "For most, it's 0.",
+                help="How many channels of the first universe come before the device. "
+                "LedFx sends 0 on them, unless another device uses them. If the device "
+                "starts at channel 129, enter 128. For most, it's 0.",
                 advanced=True,
             ),
         ] = Field(0, description="Channel offset within the DMX universe", ge=0)

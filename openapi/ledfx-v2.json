@@ -3281,6 +3281,12 @@
             "title": "Color order",
             "type": "string"
           },
+          "sync": {
+            "default": false,
+            "description": "For a picture that spans several universes, if one part of it changes before the rest. LedFx then tells the device when a picture is complete. The device has to support this, which is called ArtSync. It applies to every device that shares a universe with this one.",
+            "title": "Show all universes at once",
+            "type": "boolean"
+          },
           "universe": {
             "default": 0,
             "description": "DMX sends its data in blocks called universes, each with room for 170 RGB LEDs. Enter the first one that your device is set to.",
@@ -3459,7 +3465,7 @@
           },
           "channel_offset": {
             "default": 0,
-            "description": "How many channels of the first universe come before the LEDs. LedFx sends 0 on them. If the device starts at channel 129, enter 128. For most, it's 0.",
+            "description": "How many channels of the first universe come before the device. LedFx sends 0 on them, unless another device uses them. If the device starts at channel 129, enter 128. For most, it's 0.",
             "minimum": 0,
             "title": "Channels to skip",
             "type": "integer"
@@ -5134,6 +5140,11 @@
             "title": "Color order",
             "type": "string"
           },
+          "sync": {
+            "description": "For a picture that spans several universes, if one part of it changes before the rest. LedFx then tells the device when a picture is complete. The device has to support this, which is called ArtSync. It applies to every device that shares a universe with this one.",
+            "title": "Show all universes at once",
+            "type": "boolean"
+          },
           "universe": {
             "description": "DMX sends its data in blocks called universes, each with room for 170 RGB LEDs. Enter the first one that your device is set to.",
             "maximum": 63999,
@@ -5310,7 +5321,7 @@
             "type": "integer"
           },
           "channel_offset": {
-            "description": "How many channels of the first universe come before the LEDs. LedFx sends 0 on them. If the device starts at channel 129, enter 128. For most, it's 0.",
+            "description": "How many channels of the first universe come before the device. LedFx sends 0 on them, unless another device uses them. If the device starts at channel 129, enter 128. For most, it's 0.",
             "maximum": 3000000,
             "minimum": 0,
             "title": "Channels to skip",

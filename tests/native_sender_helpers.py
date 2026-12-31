@@ -53,7 +53,10 @@ class CaptureArtNet(ArtNetDevice):
     @override
     def _open_sender(self, destination: IPv4Address) -> SharedArtNetSender:
         sender = SharedArtNetSender._test_sender(
-            destination=destination, port=self.config.port, mode="capture"
+            destination=destination,
+            port=self.config.port,
+            sync=self.config.sync,
+            mode="capture",
         )
         self.built.append(sender)
         return sender

@@ -54,6 +54,10 @@ class SenderPart(Protocol):
 class SenderOfMany(Protocol[LayoutT]):
     """A shared sender of ledfx_senders, with what runs beside it."""
 
+    def suits(self, uses: Sequence[UniverseUse[LayoutT]]) -> bool:
+        """Whether it sends as these devices together want it."""
+        ...
+
     def add(self, use: UniverseUse[LayoutT]) -> SenderPart: ...
 
     def send(self) -> None:
@@ -87,10 +91,12 @@ class SharedOutput(Generic[LayoutT]):
         use: UniverseUse[LayoutT],
         group: "_Group[LayoutT]",
         part: SenderPart,
+        open_sender: Callable[[], SenderOfMany[LayoutT]],
         waits: WaitsForChannels,
     ) -> None:
         # The device's name now: it can be renamed while its output is open.
         self.name = name
+        self.open_sender = open_sender
         self.waits = waits
         self.use = use
         self._shared = shared
@@ -304,7 +310,8 @@ class SharedUniverses(Generic[LayoutT]):
         waits: WaitsForChannels,
     ) -> SharedOutput[LayoutT]:
         """An output for the device called name, beside the others that it meets at
-        destination. open_sender is for one that meets none.
+        destination. open_sender is for one that meets none, or none whose sender
+        suits it.
 
         Raises OutputNotReady if another device has its channels, or left them less than
         LEFT_FOR_GOOD_AFTER_S ago. waits is told to try again once one has left for
@@ -321,12 +328,11 @@ class SharedUniverses(Generic[LayoutT]):
             if told is not None:
                 self._waiting.add(waits)
                 raise OutputNotReady(str(told), told=told)
-        if met:
-            group = max(met, key=lambda one: len(one.members))
+        everybody = [use, *(member.use for member in members)]
+        suitable = [group for group in met if group.sender.suits(everybody)]
+        if suitable:
+            group = max(suitable, key=lambda one: len(one.members))
             part = group.sender.add(use)
-            for met_too in met:
-                if met_too is not group:
-                    self._merge(met_too, group)
         else:
             group = _Group(destination, open_sender())
             try:
@@ -335,7 +341,10 @@ class SharedUniverses(Generic[LayoutT]):
                 start_on_loop(self.loop, group.close(blackout=False))
                 raise
             self._groups.append(group)
-        output = SharedOutput(self, name, use, group, part, waits)
+        for met_too in met:
+            if met_too is not group:
+                self._merge(met_too, group)
+        output = SharedOutput(self, name, use, group, part, open_sender, waits)
         group.add(output)
         self._just_left.pop(waits, None)
         group.watch_as_needed(self.loop, self._run_blocking)
@@ -354,6 +363,18 @@ class SharedUniverses(Generic[LayoutT]):
                 for member in group.members
             )
         ]
+
+    def _change_sender(self, group: _Group[LayoutT]) -> None:
+        """Move all devices of a group to a new sender, as they want it now."""
+        try:
+            sender = group.members[0].open_sender()
+        except OSError as error:
+            _LOGGER.warning("Keeping the old sender: %s", error)
+            return
+        renewed = _Group(group.destination, sender)
+        self._groups.append(renewed)
+        self._merge(group, renewed)
+        renewed.watch_as_needed(self.loop, self._run_blocking)
 
     def _merge(self, group: _Group[LayoutT], into: _Group[LayoutT]) -> None:
         """Move all devices of a group. Their lights stay lit: the other sender shows
@@ -401,6 +422,9 @@ class SharedUniverses(Generic[LayoutT]):
             elif gives_up:
                 group.is_broken = True
                 self._groups.remove(group)
+                # Others may draw nothing, and so stay with the sender. Without this, it
+                # would repeat its last picture beside that of the new one.
+                await group.sender.stop()
             else:
                 part.remove()
                 if a_frame_waits:
@@ -409,10 +433,19 @@ class SharedUniverses(Generic[LayoutT]):
             self.loop.call_later(LEFT_FOR_GOOD_AFTER_S, self._settle, output)
 
     def _settle(self, output: SharedOutput[LayoutT]) -> None:
-        """output left a while ago, and its device is back or stays away: tell those
-        that wait for channels."""
+        """output left a while ago, and its device is back or stays away: see whether
+        the senders still suit those that stay, and tell those that wait for channels.
+        """
         if self._just_left.get(output.waits) is output:
             del self._just_left[output.waits]
+        for group in list(self._groups):
+            may_come_back = [
+                left for left in self._just_left.values() if left._group is group
+            ]
+            if not group.sender.suits(
+                [one.use for one in (*group.members, *may_come_back)]
+            ):
+                self._change_sender(group)
         waiting, self._waiting = self._waiting, WeakSet()
         for each in waiting:
             each.retry_now()
