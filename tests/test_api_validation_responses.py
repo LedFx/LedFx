@@ -41,10 +41,12 @@ from ledfx.api.virtuals import VirtualsEndpoint
 from ledfx.configuration.models import DeviceEntry, Preset, Segment, VirtualEntry
 from ledfx.configuration.plugin import PluginConfig
 from ledfx.devices import Device, DeviceManager, SerialDevice
+from ledfx.devices.artnet import ArtNetDevice
 from ledfx.devices.dummy import DummyDevice
 from ledfx.devices.e131 import E131Device
 from ledfx.devices.output_supervisor import OutputNotReady
 from ledfx.effects import EffectRegistry
+from ledfx.errors import AddressInUse
 from ledfx.integrations.spotify import Spotify
 from ledfx.playlists import PlaylistManager
 from ledfx.preset_manager import PresetManager
@@ -402,7 +404,7 @@ async def test_a_device_that_fails_to_initialise_is_not_left_registered() -> Non
 async def test_shared_ip_checks_use_config_defaults() -> None:
     ledfx = fake_ledfx()
     devices = real_devices(ledfx)
-    existing = MagicMock(type="e131")
+    existing = MagicMock(type="e131", id="old")
     existing.name = "Old"
     existing.config = E131Device.Config.model_validate(
         {"name": "Old", "ip_address": "10.0.0.5", "universe": 1}
@@ -414,9 +416,10 @@ async def test_shared_ip_checks_use_config_defaults() -> None:
             "ledfx.devices.context.look_up",
             AsyncMock(return_value=IPv4Address("10.0.0.5")),
         ),
-        pytest.raises(ValueError, match="starting universe with existing device Old"),
+        pytest.raises(AddressInUse) as refused,
     ):
         await devices.add_new_device("e131", config)
+    assert refused.value.holder_id == "old"
 
 
 def multicast_e131(
@@ -446,14 +449,41 @@ async def test_multicast_devices_on_one_universe_are_refused() -> None:
         await devices.add_new_device("e131", config)
 
 
-async def test_multicast_devices_whose_universes_overlap_are_refused() -> None:
+async def test_multicast_devices_whose_channels_overlap_are_refused() -> None:
     # Old spans universes 1 and 2 (600 channels); New starts on 2.
     ledfx = fake_ledfx()
     devices = real_devices(ledfx)
     devices._objects = {"old": multicast_e131("Old", 1, pixel_count=200)}
     config = {"name": "New", "transmission": "multicast", "universe": 2}
-    with pytest.raises(ValueError, match=r"universes \[2\] with existing device Old"):
+    with pytest.raises(AddressInUse) as refused:
         await devices.add_new_device("e131", config)
+    assert refused.value.holder_id == "old"
+    # Behind Old's 90 channels there.
+    config["channel_offset"] = 90
+    added = await devices.add_new_device("e131", config)
+    assert devices.get(added.id) is added
+
+
+async def test_an_sacn_device_beside_an_art_net_one_at_its_address_is_refused() -> None:
+    # Two protocols in one universe can't share a packet.
+    ledfx = fake_ledfx()
+    devices = real_devices(ledfx)
+    existing = MagicMock(type="artnet", id="old")
+    existing.name = "Old"
+    existing.config = ArtNetDevice.Config.model_validate(
+        {"name": "Old", "ip_address": "10.0.0.5", "universe": 1, "pixel_count": 1}
+    )
+    devices._objects = {"old": existing}
+    config = {"name": "New", "ip_address": "10.0.0.5", "pixel_count": 1}
+    with (
+        patch(
+            "ledfx.devices.context.look_up",
+            AsyncMock(return_value=IPv4Address("10.0.0.5")),
+        ),
+        pytest.raises(AddressInUse) as refused,
+    ):
+        await devices.add_new_device("e131", {**config, "channel_offset": 100})
+    assert refused.value.holder_id == "old"
 
 
 async def test_an_old_client_posting_the_multicast_keyword_gets_the_guidance() -> None:
@@ -502,7 +532,7 @@ def registered_multicast_e131(
     return device
 
 
-async def test_updates_that_add_no_shared_universe_are_applied() -> None:
+async def test_updates_that_add_no_clash_are_applied() -> None:
     # A spans universes 1 and 2, and B starts on 2: an overlap an old
     # config can hold. Edits that give neither a new universe still apply.
     ledfx = fake_ledfx()
@@ -526,7 +556,7 @@ async def test_an_update_onto_a_third_devices_universe_is_refused() -> None:
     _, response = await call_v1(
         DeviceEndpoint(ledfx), "PUT", {"config": {"universe": 3}}, device_id="a"
     )
-    assert "universes [3] with existing device C" in v1_reason(response)
+    assert "with existing device C" in v1_reason(response)
     assert a.config.universe == 1
 
 
@@ -573,7 +603,8 @@ async def test_overlapping_multicast_devices_in_a_stored_config_are_logged(
     with caplog.at_level(logging.WARNING, logger="ledfx.devices"):
         manager.create_from_config(entries)
     assert sorted(device.id for device in manager.values()) == ["a", "b"]
-    assert "A and B both send to multicast universes [2]" in caplog.text
+    [_, warned_of_b] = [record.getMessage() for record in caplog.records]
+    assert "A" in warned_of_b and "B" in warned_of_b
 
 
 async def test_multicast_devices_on_other_universes_are_checked_no_further() -> None:

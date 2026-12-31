@@ -447,6 +447,19 @@ on the loop. The device never opens or closes it itself.
   through to a device that is off. A
   connected output that fails reports itself lost
   (`supervisor.report_lost`), and the supervisor closes and reopens it.
+- **Art-Net and sACN devices that have a universe in common.** One packet has all
+  channels of a universe, so they share a sender (`SharedUniverses` in
+  `ledfx/devices/shared_universes.py`, one for each protocol in the
+  `DeviceContext`). The loop puts devices into groups and takes them out, in
+  `_make_sender` and `_disconnect`. Each device has an output of its own
+  (`SharedOutput`), so its supervisor and its `ConnectionlessOutput` work as for any
+  other. The drawing threads fill in each device's channels. Whoever completes a
+  round sends: the last of the lights that keep up, or a light that brings its second
+  frame. A light keeps up while it brought a frame in each of the last
+  `KEEPS_UP_AFTER_ROUNDS` rounds. A frame that no other follows is sent from the
+  executor, after `SENT_AFTER_S`. An error of the sender reaches each device with
+  its next frame. The first device that gives the sender up has the others open a new
+  one too. A device alone in its universes sends each frame at once.
 - **A server that hangs.** Its system still takes connections, and some data
   on each, so a frame that went out proves little. `OpcTcpOutput`
   (`ledfx/devices/open_pixel_control.py`) gives a send `SEND_TIMEOUT_S` (1 s),
@@ -535,7 +548,10 @@ Take locks in this order, and never the other way round:
    that has them
 4. `Device.lock` (`ledfx/devices/__init__.py`)
 5. a device's `device_lock`
-6. leaf locks, which call nothing that takes another lock: a device's
+6. `SharedOutput._filling` (`ledfx/devices/shared_universes.py`), held while a device
+   fills in its channels and sends. The loop takes it too, to move a device to another
+   sender
+7. leaf locks, which call nothing that takes another lock: a device's
    `OutputSupervisor` lock, its `FrameSender`'s condition, `Drawing`'s
    condition, `Events._lock`, `PreviewSampler._lock`,
    `ConfigStore._write_lock`, `rpi_ws281x._LIBRARY_LOCK` and the like.

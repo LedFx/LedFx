@@ -1,0 +1,324 @@
+"""Several Art-Net or sACN devices in one universe."""
+
+from collections.abc import AsyncGenerator, Callable
+from contextlib import asynccontextmanager
+from unittest.mock import patch
+
+import numpy as np
+import pytest
+
+from ledfx.devices import native_packet, shared_universes
+from ledfx.devices.artnet import ArtNetDevice
+from ledfx.devices.e131 import E131Device
+from ledfx.devices.universes import UniverseUse, why_not_beside
+from tests.e131_helpers import decode_packet
+from tests.native_sender_helpers import (
+    CaptureArtNet,
+    CaptureDevice,
+    CaptureE131,
+    open_device,
+)
+from tests.test_utilities.device_context import device_context
+from tests.test_utilities.device_output import reason_offline, settle
+from tests.test_utilities.waiting import until
+
+RED, GREEN, BLUE = (255, 0, 0), (0, 255, 0), (0, 0, 255)
+DARK = (0, 0, 0)
+
+
+@pytest.fixture
+def no_waiting_frame_goes_out(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Only the devices' own frames send."""
+    monkeypatch.setattr(shared_universes, "SENT_AFTER_S", 60.0)
+
+
+def show(device: CaptureDevice, color: tuple[int, int, int]) -> None:
+    device.flush(np.full((device.pixel_count, 3), color, dtype=np.float64))
+
+
+def pictures(device: CaptureArtNet) -> list[bytes]:
+    """The channels of each packet of the newest sender that device opened."""
+    return [packet[18:] for packet, _ in device.built[-1]._engine.captures()]
+
+
+@asynccontextmanager
+async def art_net(
+    *first_channels: int, **settings: object
+) -> AsyncGenerator[list[CaptureArtNet], None]:
+    """Devices of one LED each, opened in this order."""
+    context = device_context()
+    devices = [
+        await open_device(
+            CaptureArtNet,
+            context,
+            1,
+            **{"name": f"Light {first}", "dmx_start_address": first, **settings},
+        )
+        for first in first_channels
+    ]
+    try:
+        yield devices
+    finally:
+        for device in devices:
+            await device.async_shutdown()
+
+
+def bring_into_step(*devices: CaptureDevice) -> None:
+    for _ in range(shared_universes.KEEPS_UP_AFTER_ROUNDS + 1):
+        for device in devices:
+            show(device, DARK)
+
+
+async def test_a_device_alone_sends_each_frame_at_once() -> None:
+    async with art_net(1) as [device]:
+        for count, color in enumerate((RED, GREEN, BLUE), start=1):
+            show(device, color)
+            assert len(pictures(device)) == count
+            assert tuple(pictures(device)[-1][:3]) == color
+
+
+@pytest.mark.usefixtures("no_waiting_frame_goes_out")
+async def test_two_lights_of_a_universe_go_out_in_one_packet() -> None:
+    async with art_net(1, 4) as [one, other]:
+        assert len(one.built) == 1 and other.built == []
+        bring_into_step(one, other)
+        before = len(pictures(one))
+        for _ in range(3):
+            show(one, RED)
+            show(other, GREEN)
+        sent = pictures(one)[before:]
+        assert [tuple(picture[:6]) for picture in sent] == [RED + GREEN] * 3
+
+
+@pytest.mark.usefixtures("no_waiting_frame_goes_out")
+async def test_no_frame_is_lost_while_nobody_keeps_up_yet() -> None:
+    async with art_net(1, 4) as [one, other]:
+        show(one, RED)
+        show(other, GREEN)
+        assert pictures(one) == []
+        show(one, BLUE)
+        assert [tuple(picture[:6]) for picture in pictures(one)] == [RED + GREEN]
+
+
+@pytest.mark.usefixtures("no_waiting_frame_goes_out")
+async def test_a_light_that_stops_holds_the_other_up_for_one_frame() -> None:
+    async with art_net(1, 4) as [one, other]:
+        bring_into_step(one, other)
+        before = len(pictures(one))
+        show(one, RED)
+        assert len(pictures(one)) == before
+        show(one, GREEN)
+        # The first frame, and then the second, without a wait.
+        sent = pictures(one)[before:]
+        assert [tuple(picture[:3]) for picture in sent] == [RED, GREEN]
+        show(one, BLUE)
+        assert tuple(pictures(one)[-1][:3]) == BLUE
+
+
+async def test_a_frame_that_no_other_follows_goes_out_too() -> None:
+    async with art_net(1, 4) as [one, other]:
+        show(other, BLUE)
+        await until(lambda: pictures(one))
+        assert tuple(pictures(one)[-1][:6]) == DARK + BLUE
+
+
+async def test_a_device_that_leaves_takes_only_its_own_light_along() -> None:
+    async with art_net(1, 4) as [one, other]:
+        show(one, RED)
+        show(other, GREEN)
+        show(one, RED)
+        one.deactivate()
+        await settle(one)
+        assert not one.built[0].closed
+        assert tuple(pictures(one)[-1][:6]) == DARK + GREEN
+        # Alone again.
+        show(other, BLUE)
+        assert tuple(pictures(one)[-1][:6]) == DARK + BLUE
+        other.deactivate()
+        await settle(other)
+        assert one.built[0].closed
+        assert tuple(pictures(one)[-1][:6]) == DARK + DARK
+
+
+async def test_a_device_between_two_others_brings_them_together() -> None:
+    context = device_context()
+    first = await open_device(CaptureArtNet, context, 1, name="First", universe=0)
+    last = await open_device(
+        CaptureArtNet, context, 1, name="Last", universe=1, dmx_start_address=100
+    )
+    show(first, RED)
+    show(last, GREEN)
+    assert not first.built[0].closed and not last.built[0].closed
+    # Two LEDs at the end of universe 0, and two at the beginning of universe 1.
+    between = await open_device(
+        CaptureArtNet, context, 4, name="Between", dmx_start_address=505
+    )
+    try:
+        assert between.built == []
+        kept, ended = first.built[0], last.built[0]
+        if kept.closed:
+            kept, ended = ended, kept
+        await until(lambda: ended.closed)
+        assert not kept.closed
+        # The old sender ends without turning its light dark, and the other one shows
+        # the light's last color already.
+        final_packet, _ = ended._engine.captures()[-1]
+        assert any(final_packet[18:])
+        shown = {packet[14]: packet[18:] for packet, _ in kept._engine.captures()[-2:]}
+        assert tuple(shown[0][:3]) == RED
+        assert tuple(shown[1][99:102]) == GREEN
+    finally:
+        for device in (first, last, between):
+            await device.async_shutdown()
+
+
+async def test_a_device_whose_channels_are_taken_waits_for_them() -> None:
+    async with art_net(1, 2) as [one, other]:
+        assert one.online and not other.online
+        assert reason_offline(other)
+        one.deactivate()
+        await settle(one)
+        await until(lambda: other.online)
+        show(other, RED)
+        assert tuple(pictures(other)[-1][1:4]) == RED
+
+
+async def test_every_light_of_a_sender_that_fails_is_offline() -> None:
+    async with art_net(1, 4) as [one, other]:
+        gone = OSError(113, "No route to host")
+        with patch.object(one.built[0], "send", side_effect=gone):
+            for device in (one, other, one, other):
+                show(device, RED)
+            assert not one.online and not other.online
+
+
+async def test_lights_open_a_new_sender_when_one_of_them_gives_up(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    async with art_net(1, 4) as [one, other]:
+        [old] = one.built
+        monkeypatch.setattr(native_packet, "FAILING_BEFORE_LOST_S", 0.0)
+        gone = OSError(113, "No route to host")
+        with patch.object(old, "send", side_effect=gone):
+
+            def both_have_left() -> bool:
+                show(one, RED)
+                show(other, GREEN)
+                return old.closed
+
+            await until(both_have_left)
+        monkeypatch.undo()
+
+        def both_shine() -> bool:
+            show(one, RED)
+            show(other, GREEN)
+            [new] = [*one.built, *other.built][1:] or [old]
+            packets = new._engine.captures()
+            return bool(packets) and tuple(packets[-1][0][18:24]) == RED + GREEN
+
+        await until(both_shine)
+
+
+@pytest.mark.parametrize("change", [{"universe": 1}, {"port": 6455}])
+async def test_devices_that_meet_nowhere_have_senders_of_their_own(
+    change: dict[str, object],
+) -> None:
+    context = device_context()
+    one = await open_device(CaptureArtNet, context, 1, name="One")
+    other = await open_device(CaptureArtNet, context, 1, **{"name": "Other", **change})
+    assert len(one.built) == len(other.built) == 1
+    for device in (one, other):
+        await device.async_shutdown()
+
+
+async def test_sacn_devices_of_a_universe_are_one_source() -> None:
+    context = device_context()
+    one = await open_device(CaptureE131, context, 1, name="One")
+    other = await open_device(CaptureE131, context, 1, name="Other", channel_offset=3)
+    for _ in range(2):
+        show(one, RED)
+        show(other, GREEN)
+    assert other.built == []
+    [sender] = one.built
+    sent = [decode_packet(packet) for packet, _ in sender._engine.captures()]
+    [picture] = [packet for packet in sent if packet["kind"] == "data"]
+    payload = picture["payload"]
+    assert isinstance(payload, bytes)
+    assert tuple(payload[:6]) == RED + GREEN
+    for device in (one, other):
+        await device.async_shutdown()
+    assert sender.closed
+
+
+def art_net_use(**settings: object) -> UniverseUse:
+    config = {"name": "New", "ip_address": "127.0.0.1", "pixel_count": 1, **settings}
+    return ArtNetDevice.Config.model_validate(config).universe_use()
+
+
+def sacn_use(**settings: object) -> UniverseUse:
+    config = {"name": "New", "transmission": "multicast", "pixel_count": 1, **settings}
+    return E131Device.Config.model_validate(config).universe_use()
+
+
+@pytest.mark.parametrize(
+    ("use", "new", "old", "told"),
+    [
+        (
+            art_net_use,
+            {"dmx_start_address": 2},
+            {},
+            {"first": 1, "last": 3},
+        ),
+        (
+            art_net_use,
+            {"universe": 1},
+            {"pixel_count": 171},
+            {"first": 1, "last": 3, "universe": 1},
+        ),
+        (
+            sacn_use,
+            {"channel_offset": 2},
+            {},
+            {"first": 1, "last": 3},
+        ),
+        # What all devices of a universe need the same.
+        (
+            art_net_use,
+            {"dmx_start_address": 4, "packet_size": 512},
+            {},
+            {"channels": 510, "universe": 0},
+        ),
+        (
+            art_net_use,
+            {"dmx_start_address": 4, "packet_size": 511, "even_packet_size": False},
+            {"packet_size": 511},
+            {"universe": 0},
+        ),
+        (
+            sacn_use,
+            {"channel_offset": 3, "packet_priority": 120},
+            {},
+            {"priority": "100", "universe": 1},
+        ),
+    ],
+)
+def test_a_clash_names_the_other_device_and_what_it_has(
+    use: Callable[..., UniverseUse],
+    new: dict[str, object],
+    old: dict[str, object],
+    told: dict[str, object],
+) -> None:
+    clash = why_not_beside(use(**new), use(**old), "Old")
+    assert clash is not None
+    assert dict(clash.values) == {"name": "Old", **told}
+
+
+def test_other_channels_or_another_universe_do_not_clash() -> None:
+    assert (
+        why_not_beside(art_net_use(dmx_start_address=4), art_net_use(), "Old") is None
+    )
+    # Settings of a universe matter only in a universe that both have.
+    elsewhere = art_net_use(universe=1, packet_size=512)
+    assert why_not_beside(elsewhere, art_net_use(), "Old") is None
+    higher = sacn_use(universe=2, packet_priority=120)
+    assert why_not_beside(higher, sacn_use(), "Old") is None

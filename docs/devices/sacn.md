@@ -29,3 +29,10 @@ The rest are under **Advanced**:
   [the same way as for Art-Net](artnet.md#channels-before-and-after-the-leds).
 - **Color order**: try another one if the colors are swapped.
 - **White LEDs**: for strips with white LEDs. The choices are [the same as for Art-Net](artnet.md#white-leds).
+
+## Several devices in one universe
+
+This works [the same way as for Art-Net](artnet.md#several-devices-in-one-universe). Add each light as its own
+device with the same **Send to**, **Address** and **Universe**, and give each one its own **Channels to skip**.
+**Channels in a universe** and **Priority** have to be the same for all of them. On the network, they show up as
+one source, named after the device that LedFx opened first.

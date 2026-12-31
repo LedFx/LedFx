@@ -212,7 +212,7 @@ def _running_artnet() -> ArtNetDevice:
 
 async def test_output_change_replaces_the_artnet_sender() -> None:
     device = _running_artnet()
-    live, candidate = MagicMock(), MagicMock()
+    live, candidate = MagicMock(leave=AsyncMock()), MagicMock()
     with patch.object(device, "_make_sender", return_value=live):
         device.activate()
         await settle(device)
@@ -226,7 +226,7 @@ async def test_output_change_replaces_the_artnet_sender() -> None:
         make.assert_called_once()
         device.flush(np.ones((4, 3)))
         candidate.send.assert_called_once()
-        live.close.assert_called_once()
+        live.leave.assert_awaited_once()
         device.update_config({"icon_name": "mdi:lamp"})
         await settle(device)
         candidate.close.assert_not_called()
@@ -240,7 +240,7 @@ async def test_failed_config_hook_keeps_the_running_config() -> None:
     # Validation is the config hook that can reject a config: building the
     # sender happens later, when the supervisor opens it.
     device = _running_artnet()
-    live = MagicMock()
+    live = MagicMock(leave=AsyncMock())
     with patch.object(device, "_make_sender", return_value=live):
         device.activate()
         await settle(device)
@@ -254,13 +254,13 @@ async def test_failed_config_hook_keeps_the_running_config() -> None:
         assert device._config is before
         device.flush(np.ones((4, 3)))
         live.send.assert_called_once()
-        live.close.assert_not_called()
+        live.leave.assert_not_called()
         validate.side_effect = None
         with patch.object(device, "_make_sender", return_value=MagicMock()) as make:
             device.update_config({"packet_size": 512})
             await settle(device)
         make.assert_called_once()
-    live.close.assert_called_once()
+    live.leave.assert_awaited_once()
     device.deactivate()
     await settle(device)
 

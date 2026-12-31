@@ -391,7 +391,7 @@ async def test_e131_waits_for_destination_before_starting_sender() -> None:
         device_context(),
         E131Device.Config.model_validate({"name": "e131", "ip_address": "10.0.0.3"}),
     )
-    with patch("ledfx.devices.e131.E131Sender") as sender:
+    with patch("ledfx.devices.e131.SharedE131Sender") as sender:
         device.activate()
         sender.assert_not_called()
         assert device.destination is None

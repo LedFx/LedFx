@@ -157,6 +157,8 @@ class ConnectionlessOutput(Generic[NativeSenderT]):
         # Whether the peer was reported unreachable, and not reachable
         # since.
         self.failing = False
+        # Whether it raised OutputLost, as every send failed for so long.
+        self.gave_up = False
         # Clock time of the last send that failed while failing.
         self._last_failure_at = 0.0
         # Clock time of the first failed send since the last one that
@@ -185,6 +187,7 @@ class ConnectionlessOutput(Generic[NativeSenderT]):
                 self._peer_reports.report_unreachable(error)
             failing_for = failed_at - self._every_send_failing_since
             if failing_for >= self._failing_before_lost:
+                self.gave_up = True
                 raise OutputLost(
                     f"every send failed for {failing_for:.0f} s: {error}"
                 ) from error
