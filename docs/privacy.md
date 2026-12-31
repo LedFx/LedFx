@@ -23,7 +23,7 @@ As with every request on the internet, the other side sees your IP address.
 
 **The support package**, a file for a [report about a problem](howto/report.md), also stays on your computer until you post it. LedFx creates it when you ask, from its settings and from `ledfx.log.json`, where it records what it does. It leaves out passwords, names and addresses, and doesn't send the file anywhere. Anyone can read what you post on GitHub, so look through it first: short numbers aren't removed, and neither are words that LedFx also uses itself, such as `red`.
 
-Looking for devices, and sending to them, stays within your own network, unless you enter the address of a device somewhere else. LedFx looks for devices while it runs; **Look for devices** under **Settings** (`find_devices`) turns that off. **Look for WLEDs at startup** (`scan_on_startup`) is a separate setting: when it's on, LedFx also adds the WLEDs that it finds after starting.
+Looking for devices, and sending to them, stays within your own network, unless you enter the address of a device somewhere else. LedFx looks for devices while it runs; **Look for devices** under **Settings** (`find_devices`) turns that off.
 
 ## Nothing at all: `--offline`
 

@@ -61,13 +61,12 @@ function listens(port: number) {
 interface Config {
 	devices?: { type: string }[];
 	integrations?: unknown[];
-	scan_on_startup?: boolean;
 }
 
 function assertOnlyDummies(configFile: string) {
 	const config: Config = JSON.parse(readFileSync(configFile, 'utf8'));
 	const real = (config.devices ?? []).filter((device) => device.type !== 'dummy');
-	if (real.length || config.integrations?.length || config.scan_on_startup) {
+	if (real.length || config.integrations?.length) {
 		throw new Error(`${configFile} has more than dummy devices; refusing to start LedFx with it.`);
 	}
 }

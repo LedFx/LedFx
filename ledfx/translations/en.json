@@ -1706,8 +1706,6 @@
 	"schemas_saturation_threshold_title": "Strength of the colors",
 	"schemas_scale_help": "How many patches fit on the light",
 	"schemas_scale_title": "Detail",
-	"schemas_scan_on_startup_help": "LedFx adds each one it finds.",
-	"schemas_scan_on_startup_title": "Look for WLEDs at startup",
 	"schemas_scan_width_help": "How much of the light it covers.",
 	"schemas_scan_width_title": "Length of the bar",
 	"schemas_scene_id_title": "Scene",
