@@ -41,6 +41,8 @@ DISCORD_LIMIT = 2000
 VERSION = re.compile(r"v(\d+\.\d+\.\d+(?:[ab]\d+|rc\d+|-(?:alpha|beta|rc)\.\d+)?)\Z")
 FINAL_VERSION = re.compile(r"v\d+\.\d+\.\d+\Z")
 SNOWFLAKE = re.compile(r"[1-9][0-9]{0,19}\Z")
+# A point of a list, as in "- **It is quicker.** Before..." or "1. **Your lights**".
+POINT = re.compile(r"(?:[-*]|\d+\.) \*\*([^*]{1,100})\*\*")
 FALLBACK = (
     "- Release archives are available for Windows and macOS.\n"
     "- See the release notes thread for what is new."
@@ -225,14 +227,37 @@ def is_candidate(source: Source) -> bool:
     return not FINAL_VERSION.fullmatch(source["tag"])
 
 
+def bold_beginnings(notes: str, heading: str, at_most: int) -> str:
+    """The points under the first heading of notes that begins so, as a list of what is
+    bold at their beginning; empty without such a heading or such points."""
+    points: list[str] = []
+    is_under_it = False
+    for line in notes.splitlines():
+        if line.startswith("## "):
+            if points:
+                break
+            is_under_it = line.startswith(f"## {heading}")
+        elif is_under_it and (point := POINT.match(line)):
+            points.append(f"- {point[1].rstrip('.,:')}\n")
+    return "".join(points[:at_most])
+
+
 def candidate_message(source: Source) -> str:
-    repository = f"https://github.com/{source['repository']}"
-    return (
-        f"**LedFx {source['tag']} is there for testing**\n\n"
-        "It is not the finished release, and something may still go wrong. Export your "
-        "settings under Settings > Backup first, and keep that file.\n\n"
-        f"What is new, and the downloads: {source['url']}\n"
-        f"Tell us what doesn't work: <{repository}/issues/new/choose>"
+    form = (
+        f"https://github.com/{source['repository']}/issues/new?template=bug_report.yml"
+    )
+    message = f"**LedFx {source['tag'][1:]} is ready to try**\n\n"
+    if new := bold_beginnings(source["body"], "New since", 5):
+        message += f"**What's new**\n{new}\n"
+    if to_try := bold_beginnings(source["body"], "What to try", 3):
+        message += f"**Please try**\n{to_try}\n"
+    return message + (
+        "**Get it:** the release notes have the downloads, and say how to copy your "
+        f"settings first.\n{source['url']}\n\n"
+        "**Found a problem?** In LedFx, open Settings > About and press **Report a "
+        "problem**. The form that opens already has your version and system. If LedFx "
+        f"doesn't start, [open the form here](<{form}>). Not sure, or no GitHub "
+        "account? Just write in this thread."
     )
 
 
