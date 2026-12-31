@@ -57,6 +57,30 @@ def test_a_power_by_log_and_exp_is_numpys(power: float) -> None:
     np.testing.assert_allclose(found, values**power, atol=1e-6)
 
 
+@pytest.mark.parametrize("blur", [0.0, 3.5, 10.0])
+@pytest.mark.parametrize(
+    "places", [[0], [2999], [40, 41, 42], [1500], [10, 2990], [0, 1500, 2999]]
+)
+def test_strobes_spread_as_on_the_whole_light(places: list[int], blur: float) -> None:
+    """Only the LEDs near them are worked out."""
+    effect = MeltSparkle(fake_ledfx(), {"strobe_blur": blur, "strobe_decay_rate": 0})
+    effect.passed = FRAME
+    whole = np.zeros(3000)
+    whole[places] = 1
+    effect.strobe_overlay = whole.copy()
+    for _ in range(20):
+        hsv = np.ones((3000, 3)) * 0.5
+        lit = np.flatnonzero(whole)
+        effect._draw_strobes(hsv, lit[0], lit[-1])
+
+        np.testing.assert_allclose(hsv[:, 1], 0.5 - whole, rtol=0, atol=1e-12)
+        np.testing.assert_allclose(
+            hsv[:, 2], np.minimum(0.5 + whole, 1), rtol=0, atol=1e-12
+        )
+        whole = smooth(whole, blur)
+        np.testing.assert_allclose(effect.strobe_overlay, whole, rtol=0, atol=1e-12)
+
+
 @pytest.mark.parametrize("leds", [1, 2, 5, 60, 256, 5000])
 @pytest.mark.parametrize(
     "settings",

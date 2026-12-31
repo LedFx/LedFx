@@ -75,6 +75,7 @@ from ledfx.effects.melbank import (
 )
 from ledfx.effects.oneshots.oneshot import Flash, Oneshot
 from ledfx.effects.parts import EffectWithParts
+from ledfx.effects.utils.frame_memory import FrameMemory
 from ledfx.errors import (
     Conflict,
     Invalid,
@@ -477,7 +478,7 @@ class Virtual:
     # Frames in a row that raised (_frame_failed).
     _failed_frames = 0
     # The last frame that was shown. Not a copy: nothing writes to it any more,
-    # as each frame is drawn in a new array.
+    # as no other frame gets its memory while it is kept here (FrameMemory).
     _shown_frame: NDArray[np.floating] | None = None
     # assembled_frame, and the main brightness that is in it. One pair, as a Blender may
     # read it on another thread. Not there before the first frame.
@@ -548,6 +549,8 @@ class Virtual:
         self._debug_flush_total = 0.0
         self._debug_last_report = time.perf_counter()
         self._debug_flush_frames = 0
+
+        self._preview_memory = FrameMemory()
 
         # Initialize calibration cache per instance to avoid concurrent access issues
         self._calibration_cache = CalibratorPatternCache()
@@ -1473,7 +1476,8 @@ class Virtual:
         sampler = self._ledfx.preview_sampler
         if sampler.wants_virtual(self.id):
             # The renderer reuses its buffer, so the sampler gets its own copy.
-            sampler.submit(PreviewKind.VIRTUAL, self.id, physical.copy(), self.rows)
+            copy = self._preview_memory.copy_of(physical)
+            sampler.submit(PreviewKind.VIRTUAL, self.id, copy, self.rows)
         for name, picture in self._pictures_of_parts().items():
             if sampler.wants_part(self.id, name):
                 part_id = id_of_part(self.id, name)

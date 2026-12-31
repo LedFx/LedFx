@@ -33,6 +33,7 @@ from ledfx.configuration.models import EffectEntry, EffectPart
 from ledfx.configuration.plugin import PluginConfig, TypedConfig
 from ledfx.effects.settings import BackgroundColor, Blur
 from ledfx.effects.utils.blur import blur
+from ledfx.effects.utils.frame_memory import FrameMemory
 from ledfx.effects.utils.logsec_helper import LogSecHelper
 from ledfx.errors import Invalid, told_by, unknown_type
 from ledfx.events import EffectUpdatedEvent
@@ -187,6 +188,12 @@ def fast_blur_array(array: NDArray, sigma: float) -> NDArray:
     return np.convolve(array, kernel, mode="same")
 
 
+def smooth_radius(sigma: float) -> int:
+    """How far the blur of smooth reaches at most: 4 standard deviations. What is farther
+    away would count for less than 1e-5."""
+    return max(1, round(4.0 * sigma))
+
+
 def smooth(x, sigma):
     """
     Smooths a 1D array via a Gaussian filter.
@@ -202,11 +209,7 @@ def smooth(x, sigma):
     if len(x) == 0:
         raise ValueError("Cannot smooth an empty array")
 
-    # Choose a radius for the filter kernel large enough to include all significant elements. Using
-    # a radius of 4 standard deviations (rounded to int) will only truncate tail values that are of
-    # the order of 1e-5 or smaller. For very small sigma values, just use a minimal radius.
-    kernel_radius = max(1, round(4.0 * sigma))
-    filter_kernel = _gaussian_kernel1d(sigma, 0, kernel_radius)
+    filter_kernel = _gaussian_kernel1d(sigma, 0, smooth_radius(sigma))
 
     # The filter kernel will be applied by convolution in 'valid' mode, which includes only the
     # parts of the convolution in which the two signals full overlap, i.e. where the shorter signal
@@ -464,6 +467,7 @@ class Effect(BaseRegistry):
         self._config = None
         self.lock = threading.Lock()
         self.logsec = LogSecHelper(self)
+        self._frame_memory = FrameMemory()
         self.passed = 0.0
         # At 60 and at 120 frames a second a quarter or three quarters of a step are then
         # over after each: a frame a few ms early or late does as many as the others.
@@ -619,7 +623,7 @@ class Effect(BaseRegistry):
         with self.lock:
             if not hasattr(self, "pixels") or self.pixels is None:
                 return None
-            pixels = np.copy(self.pixels)
+            pixels = self._frame_memory.copy_of(self.pixels)
             # Taken with the copy: a config change after it is for the next frame.
             filters = OutputFilters(
                 flip=self.flip,

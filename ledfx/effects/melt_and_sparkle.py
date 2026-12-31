@@ -6,7 +6,7 @@ from pydantic import Field
 
 from ledfx.configuration.fields import CoercedFloat, InForms
 from ledfx.configuration.plugin import TypedConfig
-from ledfx.effects import FLASHING_NOTE, USUAL_FRAME_RATE, smooth
+from ledfx.effects import FLASHING_NOTE, USUAL_FRAME_RATE, smooth, smooth_radius
 from ledfx.effects.audio import AudioReactiveEffect
 from ledfx.effects.hsv_effect import HSVEffect
 from ledfx.effects.math import triangle
@@ -218,21 +218,27 @@ class MeltSparkle(AudioReactiveEffect, HSVEffect):
             )
             position = np.random.randint(self.pixel_count - strobe_width + 1)
             self.strobe_overlay[position : position + strobe_width] = 1.0
-        if self.strobe_overlay.any():
-            self._draw_strobes(hsv)
+        lit = np.flatnonzero(self.strobe_overlay)
+        if len(lit):
+            self._draw_strobes(hsv, first=lit[0], last=lit[-1])
 
-    def _draw_strobes(self, hsv: NDArray[np.float64]) -> None:
-        """Lay the strobes over the lava, then let them fade and spread."""
-        hsv[:, 1] -= self.strobe_overlay
-        hsv[:, 2] = np.minimum(hsv[:, 2] + self.strobe_overlay, 1.0)
-
+    def _draw_strobes(self, hsv: NDArray[np.float64], first: int, last: int) -> None:
+        """Lay the strobes over the lava, then let them fade and spread. They are between
+        these two LEDs, and the overlay is 0 elsewhere."""
         # The squares of blurs add up.
-        self.strobe_overlay *= self.still_there(self.strobe_decay_rate)
-        self.strobe_overlay = smooth(
-            self.strobe_overlay, self.strobe_blur * np.sqrt(self.steps_passed)
-        )
-        if self.strobe_overlay.max() < 1e-4:
-            self.strobe_overlay.fill(0)  # nobody can see it any more
+        blur = self.strobe_blur * np.sqrt(self.steps_passed)
+        # The LEDs that they spread to. The rest of a large light stays as it is.
+        reach = smooth_radius(blur)
+        near = slice(max(first - reach, 0), last + reach + 1)
+
+        strobes = self.strobe_overlay[near]
+        hsv[near, 1] -= strobes
+        hsv[near, 2] = np.minimum(hsv[near, 2] + strobes, 1.0)
+
+        strobes *= self.still_there(self.strobe_decay_rate)
+        strobes[:] = smooth(strobes, blur)
+        if strobes.max() < 1e-4:
+            strobes.fill(0)  # nobody can see it any more
 
 
 def _to_the_power(values: NDArray[np.floating], power: float) -> NDArray[np.float32]:
