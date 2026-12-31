@@ -31,6 +31,8 @@ class UniverseUse(Generic[LayoutT_co]):
     port: int
     # Only sACN has one.
     priority: int | None = None
+    # Whether the device wants all its universes shown at once, with ArtSync.
+    sync: bool = False
 
 
 def have_a_universe_in_common(use: UniverseUse, other: UniverseUse) -> bool:

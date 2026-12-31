@@ -15480,6 +15480,16 @@
      }
     }
    },
+   "sync": {
+    "default": false,
+    "description": "Send ArtSync after each picture",
+    "title": "Sync",
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "Try this if a picture that spans several universes doesn't change everywhere at the same time. The device has to support ArtSync. It applies to every device that shares a universe with this one.",
+     "title": "Show all universes at once"
+    }
+   },
    "port": {
     "default": 6454,
     "description": "port",

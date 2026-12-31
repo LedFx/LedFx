@@ -54,6 +54,10 @@ class SenderPart(Protocol):
 class SenderOfMany(Protocol[LayoutT]):
     """A shared sender of ledfx_senders, with what runs beside it."""
 
+    def suits(self, use: UniverseUse[LayoutT]) -> bool:
+        """Whether it can send a device as the device wants it."""
+        ...
+
     def add(self, use: UniverseUse[LayoutT]) -> SenderPart: ...
 
     def send(self) -> None:
@@ -304,7 +308,8 @@ class SharedUniverses(Generic[LayoutT]):
         waits: WaitsForChannels,
     ) -> SharedOutput[LayoutT]:
         """An output for the device called name, beside the others that it meets at
-        destination. open_sender is for one that meets none.
+        destination. open_sender is for one that meets none, or none whose sender
+        suits it.
 
         Raises OutputNotReady if another device has its channels, or left them less than
         LEFT_FOR_GOOD_AFTER_S ago. waits is told to try again once one has left for
@@ -321,12 +326,11 @@ class SharedUniverses(Generic[LayoutT]):
             if told is not None:
                 self._waiting.add(waits)
                 raise OutputNotReady(str(told), told=told)
-        if met:
-            group = max(met, key=lambda one: len(one.members))
+        everybody = [use, *(member.use for member in members)]
+        suitable = [group for group in met if all(map(group.sender.suits, everybody))]
+        if suitable:
+            group = max(suitable, key=lambda one: len(one.members))
             part = group.sender.add(use)
-            for met_too in met:
-                if met_too is not group:
-                    self._merge(met_too, group)
         else:
             group = _Group(destination, open_sender())
             try:
@@ -335,6 +339,9 @@ class SharedUniverses(Generic[LayoutT]):
                 start_on_loop(self.loop, group.close(blackout=False))
                 raise
             self._groups.append(group)
+        for met_too in met:
+            if met_too is not group:
+                self._merge(met_too, group)
         output = SharedOutput(self, name, use, group, part, waits)
         group.add(output)
         self._just_left.pop(waits, None)

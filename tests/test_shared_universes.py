@@ -212,6 +212,34 @@ async def test_the_sender_that_goes_on_has_the_last_word() -> None:
             await device.async_shutdown()
 
 
+async def test_one_device_with_art_sync_has_it_for_all_that_share_its_universe() -> (
+    None
+):
+    def codes(device: CaptureArtNet) -> list[int]:
+        """The kinds of the packets that the newest sender of device sent."""
+        packets = [packet for packet, _ in device.built[-1]._engine.captures()]
+        return [int.from_bytes(packet[8:10], "little") for packet in packets]
+
+    art_dmx, art_sync = 0x5000, 0x5200
+    context = device_context()
+    without = await open_device(CaptureArtNet, context, 1, name="Without")
+    show(without, RED)
+    assert codes(without) == [art_dmx]
+    wants_it = await open_device(
+        CaptureArtNet, context, 1, name="Wants it", dmx_start_address=4, sync=True
+    )
+    try:
+        [old] = without.built
+        await until(lambda: old.closed)
+        # The light keeps its color, and all goes out through the new sender.
+        assert codes(wants_it) == [art_dmx, art_sync]
+        picture, _ = wants_it.built[-1]._engine.captures()[0]
+        assert tuple(picture[18:24]) == RED + DARK
+    finally:
+        for device in (without, wants_it):
+            await device.async_shutdown()
+
+
 async def test_a_device_whose_channels_are_taken_waits_for_them() -> None:
     async with art_net(1, 2) as [one, other]:
         assert one.online and not other.online

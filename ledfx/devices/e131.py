@@ -154,6 +154,9 @@ class SharedE131Output(E131Service):
         super().__init__(sender, context, device_name)
         self.sender = sender
 
+    def suits(self, use: UniverseUse[ChannelLayout]) -> bool:
+        return True
+
     def add(self, use: UniverseUse[ChannelLayout]) -> E131Part:
         if use.priority is None:
             return self.sender.add(use.layout)

@@ -19,6 +19,9 @@ The other settings are under **Advanced**:
 - **White LEDs**: for a strip with white LEDs, see [below](#white-leds).
 - **Channels in a universe**: 510 is enough for 170 LEDs with three colors. With white LEDs, use 512.
 - **First channel**: the channel where the device starts in its first universe.
+- **Show all universes at once**: try this if a picture that spans several universes doesn't change everywhere at the
+  same time. LedFx then sends ArtSync after each picture, and the device waits for it. The device has to support
+  ArtSync. The setting applies to every device that shares a universe with this one.
 
 ### White LEDs
 

@@ -5100,6 +5100,12 @@ export interface components {
              */
             rgb_order?: "RGB" | "RBG" | "GRB" | "GBR" | "BRG" | "BGR";
             /**
+             * Show all universes at once
+             * @description Try this if a picture that spans several universes doesn't change everywhere at the same time. The device has to support ArtSync. It applies to every device that shares a universe with this one.
+             * @default false
+             */
+            sync?: boolean;
+            /**
              * Universe
              * @description DMX sends its data in blocks called universes, each with room for 170 RGB LEDs. Enter the first one that your device is set to.
              * @default 0
@@ -6352,6 +6358,11 @@ export interface components {
              * @enum {string}
              */
             rgb_order?: "RGB" | "RBG" | "GRB" | "GBR" | "BRG" | "BGR";
+            /**
+             * Show all universes at once
+             * @description Try this if a picture that spans several universes doesn't change everywhere at the same time. The device has to support ArtSync. It applies to every device that shares a universe with this one.
+             */
+            sync?: boolean;
             /**
              * Universe
              * @description DMX sends its data in blocks called universes, each with room for 170 RGB LEDs. Enter the first one that your device is set to.

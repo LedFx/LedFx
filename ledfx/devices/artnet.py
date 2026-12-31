@@ -37,8 +37,12 @@ _LOGGER = logging.getLogger(__name__)
 class ArtNetOutput:
     """A sender for all Art-Net devices of a group (SharedUniverses)."""
 
-    def __init__(self, sender: SharedArtNetSender) -> None:
+    def __init__(self, sender: SharedArtNetSender, sync: bool) -> None:
         self.sender = sender
+        self._sync = sync
+
+    def suits(self, use: UniverseUse[ArtNetLayout]) -> bool:
+        return self._sync or not use.sync
 
     def add(self, use: UniverseUse[ArtNetLayout]) -> ArtNetPart:
         return self.sender.add(use.layout)
@@ -137,6 +141,17 @@ class ArtNetDevice(NativePacketDevice[SharedOutput[ArtNetLayout]]):
             "None",
             description="White channel handling mode, if RGB leave as None. Commonly written as RGBW or RGBA",
         )
+        sync: Annotated[
+            bool,
+            OutputSetting(),
+            InForms(
+                title="Show all universes at once",
+                help="Try this if a picture that spans several universes doesn't change "
+                "everywhere at the same time. The device has to support ArtSync. It "
+                "applies to every device that shares a universe with this one.",
+                advanced=True,
+            ),
+        ] = Field(False, description="Send ArtSync after each picture")
         port: Annotated[
             int,
             OutputSetting(),
@@ -166,6 +181,7 @@ class ArtNetDevice(NativePacketDevice[SharedOutput[ArtNetLayout]]):
                 layout,
                 frame_size=self.pixel_count * 3,
                 port=self.port,
+                sync=self.sync,
             )
 
     config = TypedConfig(Config)
@@ -184,7 +200,7 @@ class ArtNetDevice(NativePacketDevice[SharedOutput[ArtNetLayout]]):
             (destination, self.config.port),
             self.config.universe_use(),
             lambda: self.name,
-            lambda: ArtNetOutput(self._open_sender(destination)),
+            lambda: ArtNetOutput(self._open_sender(destination), self.config.sync),
             self._supervisor,
         )
 
@@ -193,6 +209,7 @@ class ArtNetDevice(NativePacketDevice[SharedOutput[ArtNetLayout]]):
             destination=destination,
             port=self.config.port,
             broadcast=check_if_ip_is_broadcast(address_text(destination)),
+            sync=self.config.sync,
         )
 
     @override

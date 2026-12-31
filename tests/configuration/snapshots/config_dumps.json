@@ -143,7 +143,7 @@
  "v2_3_6_every_plugin.json": {
   "config": "e6cb1954b2ff6ab9e0f11c7935f6f01070c534e389f6b923757bae67ab47bea6",
   "devices:adalight": "635de9eecd3159cccdc828f90ce588b2cb34bde667a597c35351a0fdb212f12c",
-  "devices:artnet": "3eb16b3dd632a7e75d7e2af561e5916c994ec50f2693f0618d4a5d7f68937141",
+  "devices:artnet": "536454f096af1a3e6a42348e1ad1540070c647267342f11470b05f483b2b7939",
   "devices:ddp": "dd064e4a13958088aad9896f4a255f3e2c2ffe3d6405a4f1cb010c1fe4d9bdab",
   "devices:dummy": "2a4d8ddd938e7de07ed6f1930e824603eab2a99f9174fbbdfb677c221c9c6327",
   "devices:e131": "4f790576c22aecc6e666fc2d943191b59358d08a4d85ecc7b3b4521ca63d1f17",
@@ -250,7 +250,7 @@
  },
  "v0_displays.json": {
   "config": "957d92ff2340f7cfc66d3b4ce78b4d353ec512796416757bc2c9d710379586c2",
-  "devices:artnet": "ed4e5f190e6762266fc623940a47e5dc62f0f8891ea2a0b4aa086c4be5baec75",
+  "devices:artnet": "36f77276d1cb6e3df94aa69f2c10ecfae13d5258901bd2b7a6f788e8d5741498",
   "devices:e131": "f3e1ca9f7e0eaaf99479f7f17afa020e2ef6dbda2609700d7d461d50974d4cc7",
   "effects:rainbow": "9192e3027adb198c3f300013d8c49f45c5888604feb379d1cf187f78cb025b8e"
  },

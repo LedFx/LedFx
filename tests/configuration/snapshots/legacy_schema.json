@@ -648,6 +648,12 @@
       "description": "White channel handling mode, if RGB leave as None. Commonly written as RGBW or RGBA",
       "default": "None"
      },
+     "sync": {
+      "type": "boolean",
+      "title": "Sync",
+      "description": "Send ArtSync after each picture",
+      "default": false
+     },
      "port": {
       "type": "integer",
       "title": "Port",
