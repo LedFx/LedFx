@@ -1,7 +1,7 @@
 # Spotlight
 
-Spots that light up at random places on a strip and fade out. The louder the music, the more of them. A
-few come in silence too.
+Spots that light up at random places on a strip and fade out. The louder the music, the more spots there are. A
+few appear even in silence.
 
 ![Spots on a strip that light up and fade](../../_static/effects/simple/spotlight/default.webp)
 
@@ -16,16 +16,16 @@ Quick flashes can harm people with photosensitive epilepsy. A longer **Fade time
 
 These are under **Advanced**:
 
-- **Most spots** is how many there can be at once. If spots stay long, this limit is reached sooner, and new
+- **Most spots** is how many there can be at once. If spots last a long time, this limit is reached sooner, and new
   ones have to wait.
-- **Use the gradient** takes the colors from the **Gradient**. Off, each spot has the **Color in the
+- **Use the gradient** takes the colors from the **Gradient**. When it's off, each spot uses the **Color in the
   middle** and the **Color at the edge**.
-- **Color speed** is how fast new spots go through the gradient. A spot keeps its color, so with a high
+- **Color speed** is how fast new spots move through the gradient. A spot keeps its color, so with a high
   speed you see several colors at once.
 - **Colors in a spot** is how far apart the colors in the middle and at the edge are.
 
 ## Presets
 
-All three are quicker than **Default**. **Club Smooth** has spots of the same size. In
+All three are quicker than **Default**. **Club Smooth** has spots the same size as **Default**. In
 **Club Drop Max** they are half as wide and fade in a quarter of the time. **Small Spotlights** has the
-smallest and shortest.
+smallest, shortest spots.

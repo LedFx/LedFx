@@ -13,14 +13,14 @@
 </p>
 
 LedFx is a free program for a computer in your home. It listens to your music and sends live
-effects to your LED strips, panels and bulbs over the network. You control it in a browser, also from
+effects to your LED strips, panels and bulbs over the network. You control it from a browser, even on
 your phone.
 
 ![Five lights on LedFx's page, each with an effect that moves with the music](https://raw.githubusercontent.com/LedFx/LedFx/main/docs/_static/guide/lights.webp)
 
 - **Lights:** [WLED](https://kno.wled.ge/), Philips Hue, LIFX, Nanoleaf, Govee, Twinkly, OpenRGB,
-  and whatever takes Art-Net, E1.31 (sACN) or DDP. [All devices](https://docs.ledfx.app/en/latest/devices/index_devices.html)
-- **Music:** what the computer plays, a microphone or a cable, or a sound server such as
+  and anything that accepts Art-Net, E1.31 (sACN) or DDP. [All devices](https://docs.ledfx.app/en/latest/devices/index_devices.html)
+- **Music:** whatever the computer is playing, a microphone or a cable, or a sound server such as
   Music Assistant or Snapcast. [Where is your music?](https://docs.ledfx.app/en/latest/guide/where_is_your_music.html)
 
 ## Get LedFx
@@ -32,8 +32,8 @@ your phone.
 | **Linux** | A few packages, then one command: [Installing on Linux](https://docs.ledfx.app/en/latest/installing.html#linux-installation) |
 | **Docker** | `ghcr.io/ledfx/ledfx`: [how to run it](https://docs.ledfx.app/en/latest/installing.html#docker) |
 
-[Installing LedFx](https://docs.ledfx.app/en/latest/installing.html) has each of them step by step. Who builds the downloads, and
-how those for Windows will be signed, is in the [Code signing policy](https://docs.ledfx.app/en/latest/code-signing-policy.html).
+[Installing LedFx](https://docs.ledfx.app/en/latest/installing.html) covers each one step by step. Who builds the downloads, and
+how the Windows ones will be signed, is in the [Code signing policy](https://docs.ledfx.app/en/latest/code-signing-policy.html).
 
 ## First steps
 
@@ -43,9 +43,9 @@ how those for Windows will be signed, is in the [Code signing policy](https://do
 3. Press **Choose an input**: what the computer plays, a microphone or a sound server.
 4. Play some music, open your light and press the picture of an effect.
 
-[First steps](https://docs.ledfx.app/en/latest/guide/first_steps.html) goes on from here.
+[First steps](https://docs.ledfx.app/en/latest/guide/first_steps.html) continues from here.
 
-These steps are for LedFx 3.0.0. Until that is out, the download is 2.2.1, whose page looks different: see
+These steps are for LedFx 3.0.0. Until it's released, the download is 2.2.1, which looks different: see
 [its guide](https://docs.ledfx.app/en/v2.2.1/).
 
 ## Where to go next
@@ -63,9 +63,9 @@ Ask, help others and show what you built on [Discord](https://discord.gg/xyyHEqu
 
 ## Contributing
 
-Pull requests are welcome. [How to contribute](https://github.com/LedFx/LedFx/blob/main/CONTRIBUTING.md) has a list of
-issues that you can take, and the way from there. The
-[guidelines](https://docs.ledfx.app/en/latest/contributing.html) say more about pull requests, and there is a
+Pull requests are welcome. [How to contribute](https://github.com/LedFx/LedFx/blob/main/CONTRIBUTING.md) lists the
+issues that you can take, and what to do next. The
+[guidelines](https://docs.ledfx.app/en/latest/contributing.html) say more about pull requests, and there's a
 [development setup](https://docs.ledfx.app/en/latest/developer/developer.html). Everybody here follows the
 [Code of Conduct](https://github.com/LedFx/LedFx/blob/main/CODE_OF_CONDUCT.md).
 

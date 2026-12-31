@@ -6,7 +6,7 @@ clients, and changes the lights.
 
 This page is for changing that, or [adding a source](#adding-a-source). What clients see is in
 [API v2](../../api_v2.md), and in the [Now Playing API](../../apis/now_playing.md) of v1. What
-people see is in [What plays](../../settings/now_playing.md).
+people see is in [Now playing](../../settings/now_playing.md).
 
 The service and the core name no source. What they have to know of one, it says of itself in a
 `Source` (`ledfx/nowplaying/sources.py`).
@@ -217,6 +217,6 @@ A new source needs no change in `service.py` or `core.py`.
      `start()` and `stop()` in `local_players()`. For a system that has none yet, add it to
      `PLATFORMS` in `ledfx/nowplaying/local_players.py`, or clients hide the switch.
 5. Add its name to the list in `tests/test_now_playing_sources.py`, to the description of `source` in
-   `ledfx/api/v2/models/now_playing.py`, and to [What plays](../../settings/now_playing.md) and the
+   `ledfx/api/v2/models/now_playing.py`, and to [Now playing](../../settings/now_playing.md) and the
    [Now Playing API](../../apis/now_playing.md). If it sends anything to somebody, it belongs in
    [Privacy](../../privacy.md) too.
