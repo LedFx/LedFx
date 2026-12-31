@@ -233,8 +233,8 @@ def bold_beginnings(notes: str, heading: str, at_most: int) -> str:
     points: list[str] = []
     is_under_it = False
     for line in notes.splitlines():
-        if line.startswith("## "):
-            if points:
+        if line.startswith(("# ", "## ")):
+            if is_under_it:
                 break
             is_under_it = line.startswith(f"## {heading}")
         elif is_under_it and (point := POINT.match(line)):
