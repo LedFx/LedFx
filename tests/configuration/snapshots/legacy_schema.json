@@ -727,6 +727,32 @@
       "title": "Destination Id",
       "description": "DDP destination ID (1=default, 2-249=custom, 250=config, 251=status, 254=DMX, 255=all)",
       "default": 1
+     },
+     "rgb_order": {
+      "type": "string",
+      "enum": [
+       "RGB",
+       "RBG",
+       "GRB",
+       "GBR",
+       "BRG",
+       "BGR"
+      ],
+      "title": "Rgb Order",
+      "description": "The order in which the LEDs take their colors",
+      "default": "RGB"
+     },
+     "white_mode": {
+      "type": "string",
+      "enum": [
+       "None",
+       "Zero",
+       "Brighter",
+       "Accurate"
+      ],
+      "title": "White Mode",
+      "description": "How white LEDs are lit. With None, LedFx sends no white",
+      "default": "None"
      }
     },
     "required": [
@@ -1897,6 +1923,32 @@
       "title": "Minimise Traffic",
       "description": "Won't send updates if nothing has changed on the LED device",
       "default": true
+     },
+     "rgb_order": {
+      "type": "string",
+      "enum": [
+       "RGB",
+       "RBG",
+       "GRB",
+       "GBR",
+       "BRG",
+       "BGR"
+      ],
+      "title": "Rgb Order",
+      "description": "The order in which the LEDs take their colors",
+      "default": "RGB"
+     },
+     "white_mode": {
+      "type": "string",
+      "enum": [
+       "None",
+       "Zero",
+       "Brighter",
+       "Accurate"
+      ],
+      "title": "White Mode",
+      "description": "How white LEDs are lit. With None, LedFx sends no white",
+      "default": "None"
      }
     },
     "required": [

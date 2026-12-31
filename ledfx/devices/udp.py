@@ -1,4 +1,5 @@
 import logging
+from dataclasses import replace
 from ipaddress import IPv4Address
 from typing import Annotated, Literal, get_args
 
@@ -9,8 +10,10 @@ from typing_extensions import override
 from ledfx.beat import frames_drawn
 from ledfx.configuration.fields import X_REQUIRED, InForms, OneOf, OutputSetting
 from ledfx.configuration.plugin import TypedConfig
-from ledfx.devices import LED_COUNT, NetworkedDevice
+from ledfx.devices import COLOR_ORDER, LED_COUNT, WHITE_LEDS, NetworkedDevice
 from ledfx.devices.native_packet import NativePacketDevice, PacedOutput
+from ledfx.devices.utils.rgbw_conversion import RGB_MAPPING, WHITE_FUNCS_MAPPING
+from ledfx.errors import RefusedConfig
 from ledfx.messages import BadValue, Message
 
 _LOGGER = logging.getLogger(__name__)
@@ -26,6 +29,11 @@ UDPPacketType = Literal[
 ]
 SUPPORTED_PACKETS: list[str] = list(get_args(UDPPacketType))
 
+
+# The only packet with room for white, and the most LEDs that fit into one. For more,
+# the sender takes a packet without white.
+WHITE_PACKET: UDPPacketType = "DRGBW"
+MOST_WHITE_PIXELS = 364
 
 # The timeout that stands for none: the receiver waits for frames for ever.
 NO_TIMEOUT = 255
@@ -100,6 +108,27 @@ class UDPRealtimeDevice(NativePacketDevice[PacedOutput[UDPRealtimeSender]]):
             True,
             description="Won't send updates if nothing has changed on the LED device",
         )
+        rgb_order: Annotated[
+            str,
+            OneOf(RGB_MAPPING),
+            OutputSetting(),
+            replace(COLOR_ORDER, advanced=True),
+        ] = Field("RGB", description="The order in which the LEDs take their colors")
+        white_mode: Annotated[
+            str,
+            OneOf(WHITE_FUNCS_MAPPING.keys()),
+            OutputSetting(),
+            replace(
+                WHITE_LEDS,
+                help=f"{WHITE_LEDS.help} Only with the format DRGBW, and for up to "
+                f"{MOST_WHITE_PIXELS} LEDs. A WLED doesn't need this: it can make "
+                "white by itself.",
+                advanced=True,
+            ),
+        ] = Field(
+            "None",
+            description="How white LEDs are lit. With None, LedFx sends no white",
+        )
 
     config = TypedConfig(Config)
 
@@ -172,6 +201,17 @@ def check_udp_realtime_config(config: UDPRealtimeDevice.Config) -> None:
                 most=MOST_HYPERHDR_PIXELS,
             )
         )
+    if config.white_mode != "None" and (
+        config.udp_packet_type != WHITE_PACKET or config.pixel_count > MOST_WHITE_PIXELS
+    ):
+        raise RefusedConfig(
+            Message(
+                "udp_realtime_no_room_for_white",
+                "White LEDs need the format DRGBW, which takes {most} LEDs at most.",
+                most=MOST_WHITE_PIXELS,
+            ),
+            setting="white_mode",
+        )
 
 
 def keepalive_interval(config: UDPRealtimeDevice.Config) -> float:
@@ -192,4 +232,6 @@ def udp_realtime_sender(
         timeout=config.timeout,
         minimise_traffic=config.minimise_traffic,
         keepalive_interval=keepalive_interval(config),
+        rgb_order=config.rgb_order,
+        white_mode=config.white_mode,
     )

@@ -15376,6 +15376,40 @@
      "description": "For a device with several outputs: the number of the one to light. 1 is right for WLED and Falcon Player.",
      "title": "Output of the device"
     }
+   },
+   "rgb_order": {
+    "default": "RGB",
+    "description": "The order in which the LEDs take their colors",
+    "enum": [
+     "RGB",
+     "RBG",
+     "GRB",
+     "GBR",
+     "BRG",
+     "BGR"
+    ],
+    "title": "Rgb Order",
+    "type": "string",
+    "x-ledfx-v2": {
+     "description": "The order in which the LEDs take red, green and blue. Try another one if colors are swapped.",
+     "title": "Color order"
+    }
+   },
+   "white_mode": {
+    "default": "None",
+    "description": "How white LEDs are lit. With None, LedFx sends no white",
+    "enum": [
+     "None",
+     "Zero",
+     "Brighter",
+     "Accurate"
+    ],
+    "title": "White Mode",
+    "type": "string",
+    "x-ledfx-v2": {
+     "description": "What the white LEDs of an RGBW strip do. A WLED doesn't need this: it can make white by itself. If you use it there, the WLED has to be version 0.14 or newer.",
+     "title": "White LEDs"
+    }
    }
   },
   "required": [
@@ -17251,6 +17285,40 @@
     "x-ledfx-v2": {
      "description": "While all LEDs stay as they are, LedFx only repeats the picture now and then.",
      "title": "Send only changes"
+    }
+   },
+   "rgb_order": {
+    "default": "RGB",
+    "description": "The order in which the LEDs take their colors",
+    "enum": [
+     "RGB",
+     "RBG",
+     "GRB",
+     "GBR",
+     "BRG",
+     "BGR"
+    ],
+    "title": "Rgb Order",
+    "type": "string",
+    "x-ledfx-v2": {
+     "description": "The order in which the LEDs take red, green and blue. Try another one if colors are swapped.",
+     "title": "Color order"
+    }
+   },
+   "white_mode": {
+    "default": "None",
+    "description": "How white LEDs are lit. With None, LedFx sends no white",
+    "enum": [
+     "None",
+     "Zero",
+     "Brighter",
+     "Accurate"
+    ],
+    "title": "White Mode",
+    "type": "string",
+    "x-ledfx-v2": {
+     "description": "What the white LEDs of an RGBW strip do. Only with the format DRGBW, and for up to 364 LEDs. A WLED doesn't need this: it can make white by itself.",
+     "title": "White LEDs"
     }
    }
   },

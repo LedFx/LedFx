@@ -1,6 +1,7 @@
 """Real LedFx adapter lifecycle plus independent local UDP wire checks."""
 
 import asyncio
+import contextlib
 import errno
 import logging
 import socket
@@ -21,7 +22,7 @@ from ledfx_senders import (
 
 from ledfx.devices import Device
 from ledfx.devices.context import DeviceContext
-from ledfx.devices.ddp import DDPDevice
+from ledfx.devices.ddp import DDPDevice, check_ddp_config
 from ledfx.devices.native_packet import (
     NativePacketDevice,
     PacedOutput,
@@ -31,11 +32,13 @@ from ledfx.devices.osc import OSCServerDevice
 from ledfx.devices.output_supervisor import OutputNotReady
 from ledfx.devices.udp import (
     MOST_HYPERHDR_PIXELS,
+    MOST_WHITE_PIXELS,
     UDPRealtimeDevice,
     check_udp_realtime_config,
     keepalive_interval,
 )
 from ledfx.devices.wled import WLEDDevice
+from ledfx.errors import RefusedConfig
 from ledfx.events import Event
 from ledfx.messages import BadValue, message_in
 from tests.native_sender_helpers import (
@@ -87,6 +90,8 @@ def make_capture(
             mode="capture",
             destination_id=d.config.destination_id,
             port=d.config.port,
+            rgb_order=d.config.rgb_order,
+            white_mode=d.config.white_mode,
         )
     if isinstance(d, OSCServerDevice):
         return PacedOutput(
@@ -108,6 +113,8 @@ def make_capture(
                 timeout=d.config.timeout,
                 minimise_traffic=d.config.minimise_traffic,
                 keepalive_interval=keepalive_interval(d.config),
+                rgb_order=d.config.rgb_order,
+                white_mode=d.config.white_mode,
                 mode="capture",
             )
         )
@@ -818,3 +825,148 @@ async def test_a_sender_whose_every_send_fails_is_built_again(
         assert d.online and len(parts.events.fired) == 1
         d.deactivate()
         await settle(d)
+
+
+async def packets_sent(
+    cls: type[DDPDevice] | type[UDPRealtimeDevice],
+    pixels: list[list[int]],
+    **settings: object,
+) -> list[bytes]:
+    """The packets that go out for one frame, from the sender the device builds."""
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as receiver:
+        receiver.bind(("127.0.0.1", 0))
+        receiver.settimeout(0.1)
+        d = cls(
+            device_context(),
+            cls.config_model().model_validate(
+                {
+                    "name": "test",
+                    "ip_address": "127.0.0.1",
+                    "pixel_count": len(pixels),
+                    "port": receiver.getsockname()[1],
+                    **settings,
+                }
+            ),
+        )
+        d._virtuals_objs = []
+        d.activate()
+        await settle(d)
+        try:
+            d.flush(np.array(pixels, dtype=np.float64))
+            packets: list[bytes] = []
+            with contextlib.suppress(TimeoutError):
+                while True:
+                    packets.append(receiver.recvfrom(65535)[0])
+            return packets
+        finally:
+            d.deactivate()
+            await settle(d)
+
+
+ORANGE_AND_TEAL = [[250, 120, 30], [10, 200, 180]]
+
+
+async def test_ddp_without_the_new_settings_sends_what_it_always_sent() -> None:
+    # Written out, not made with the sender: ledfx-senders 0.9.1, which had neither
+    # setting, sends the same.
+    [packet] = await packets_sent(DDPDevice, ORANGE_AND_TEAL)
+    # The number 2: the sender counts up before it sends.
+    header = bytes([0x41, 2, 0x0B, 1, 0, 0, 0, 0, 0, 6])
+    assert packet == header + bytes([250, 120, 30, 10, 200, 180])
+
+
+@pytest.mark.parametrize(
+    ("packet_type", "expected"),
+    [
+        ("DRGB", [2, 1, 250, 120, 30, 10, 200, 180]),
+        ("WARLS", [1, 1, 0, 250, 120, 30, 1, 10, 200, 180]),
+        ("DRGBW", [3, 1, 250, 120, 30, 0, 10, 200, 180, 0]),
+        ("DNRGB", [4, 1, 0, 0, 250, 120, 30, 10, 200, 180]),
+        ("adaptive_smallest", [2, 1, 250, 120, 30, 10, 200, 180]),
+        ("RGB (HyperHDR)", [250, 120, 30, 10, 200, 180]),
+    ],
+)
+async def test_udp_realtime_without_the_new_settings_sends_what_it_always_sent(
+    packet_type: str, expected: list[int]
+) -> None:
+    [packet] = await packets_sent(
+        UDPRealtimeDevice, ORANGE_AND_TEAL, udp_packet_type=packet_type
+    )
+    assert packet == bytes(expected)
+
+
+async def test_ddp_sends_white_as_a_fourth_channel_and_says_so() -> None:
+    [packet] = await packets_sent(
+        DDPDevice, ORANGE_AND_TEAL, rgb_order="GRB", white_mode="Accurate"
+    )
+    # The data type 0x1B says RGBW. White comes last, whatever the order.
+    assert packet[:10] == bytes([0x41, 2, 0x1B, 1, 0, 0, 0, 0, 0, 8])
+    assert packet[10:] == bytes([90, 220, 0, 30, 190, 0, 170, 10])
+
+
+async def test_udp_realtime_sends_white_with_drgbw() -> None:
+    [packet] = await packets_sent(
+        UDPRealtimeDevice,
+        ORANGE_AND_TEAL,
+        udp_packet_type="DRGBW",
+        rgb_order="GRB",
+        white_mode="Brighter",
+    )
+    assert packet == bytes([3, 1, 120, 250, 30, 30, 200, 10, 180, 10])
+
+
+async def test_udp_realtime_has_room_for_the_white_of_364_leds() -> None:
+    # The first byte is the format. For more LEDs the sender takes DRGB (2).
+    most = [[1, 2, 3]] * MOST_WHITE_PIXELS
+    [packet] = await packets_sent(
+        UDPRealtimeDevice, most, udp_packet_type="DRGBW", white_mode="Accurate"
+    )
+    assert packet == bytes([3, 1]) + bytes([0, 1, 2, 1]) * MOST_WHITE_PIXELS
+    packets = await packets_sent(
+        UDPRealtimeDevice, [*most, [1, 2, 3]], udp_packet_type="DRGBW"
+    )
+    assert {packet[0] for packet in packets} == {2}
+
+
+@pytest.mark.parametrize(
+    "without_room",
+    [
+        {"udp_packet_type": "DRGB", "pixel_count": 10},
+        {"udp_packet_type": "DRGBW", "pixel_count": MOST_WHITE_PIXELS + 1},
+    ],
+)
+async def test_udp_realtime_says_beside_white_leds_that_there_is_no_room(
+    without_room: dict[str, object],
+) -> None:
+    d = device(UDPRealtimeDevice)
+    d.update_config(without_room)
+    with pytest.raises(RefusedConfig) as refused:
+        d.update_config({"white_mode": "Accurate"})
+    assert refused.value.setting == "white_mode"
+    assert (
+        str(refused.value)
+        == "White LEDs need the format DRGBW, which takes 364 LEDs at most."
+    )
+    assert d.config.white_mode == "None"
+    # And the other way round, once there is white.
+    d.update_config(
+        {"udp_packet_type": "DRGBW", "pixel_count": 300, "white_mode": "Accurate"}
+    )
+    with pytest.raises(RefusedConfig):
+        d.update_config(without_room)
+    assert d.pixel_count == 300
+
+
+def test_ddp_with_white_has_room_for_fewer_leds() -> None:
+    most = (2**32 - 1) // 4
+    config = DDPDevice.Config.model_validate(
+        {
+            "name": "test",
+            "ip_address": "127.0.0.1",
+            "pixel_count": most,
+            "white_mode": "Zero",
+        }
+    )
+    check_ddp_config(config)
+    with pytest.raises(BadValue, match="exceeds"):
+        check_ddp_config(config.model_copy(update={"pixel_count": most + 1}))

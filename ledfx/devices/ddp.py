@@ -1,4 +1,5 @@
 import logging
+from dataclasses import replace
 from ipaddress import IPv4Address
 from typing import Annotated
 
@@ -6,10 +7,11 @@ from ledfx_senders import DDPSender
 from pydantic import Field
 from typing_extensions import override
 
-from ledfx.configuration.fields import X_REQUIRED, InForms, OutputSetting
+from ledfx.configuration.fields import X_REQUIRED, InForms, OneOf, OutputSetting
 from ledfx.configuration.plugin import TypedConfig
-from ledfx.devices import LED_COUNT, NetworkedDevice
+from ledfx.devices import COLOR_ORDER, LED_COUNT, WHITE_LEDS, NetworkedDevice
 from ledfx.devices.native_packet import NativePacketDevice
+from ledfx.devices.utils.rgbw_conversion import RGB_MAPPING, WHITE_FUNCS_MAPPING
 from ledfx.messages import BadValue, Message
 
 _LOGGER = logging.getLogger(__name__)
@@ -59,6 +61,27 @@ class DDPDevice(NativePacketDevice[DDPSender]):
             ge=1,
             le=255,
         )
+        rgb_order: Annotated[
+            str,
+            OneOf(RGB_MAPPING),
+            OutputSetting(),
+            replace(COLOR_ORDER, advanced=True),
+        ] = Field("RGB", description="The order in which the LEDs take their colors")
+        white_mode: Annotated[
+            str,
+            OneOf(WHITE_FUNCS_MAPPING.keys()),
+            OutputSetting(),
+            replace(
+                WHITE_LEDS,
+                help=f"{WHITE_LEDS.help} A WLED doesn't need this: it can make white "
+                "by itself. If you use it there, the WLED has to be version 0.14 or "
+                "newer.",
+                advanced=True,
+            ),
+        ] = Field(
+            "None",
+            description="How white LEDs are lit. With None, LedFx sends no white",
+        )
 
     config = TypedConfig(Config)
 
@@ -76,12 +99,13 @@ class DDPDevice(NativePacketDevice[DDPSender]):
 
 def check_ddp_config(config: DDPDevice.Config) -> None:
     """Raise ValueError if no DDP sender can be built from config."""
-    if not 1 <= config.pixel_count * 3 <= 2**32 - 1:
+    channels = WHITE_FUNCS_MAPPING[config.white_mode]["channels"]
+    if not 1 <= config.pixel_count * channels <= 2**32 - 1:
         raise BadValue(
             Message(
                 "ddp_too_many_pixels",
                 "DDP takes {most} LEDs at most.",
-                most=(2**32 - 1) // 3,
+                most=(2**32 - 1) // channels,
             ),
             v1_text="DDP channel count exceeds offset range",
         )
@@ -93,4 +117,6 @@ def ddp_sender(config: DDPDevice.Config, destination: IPv4Address) -> DDPSender:
         destination=destination,
         port=config.port,
         destination_id=config.destination_id,
+        rgb_order=config.rgb_order,
+        white_mode=config.white_mode,
     )

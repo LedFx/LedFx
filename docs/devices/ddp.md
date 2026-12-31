@@ -17,5 +17,9 @@ type the **Address** and the **Number of LEDs**. The rest is right for most cont
 - **Output of the device**, under **Advanced**: 1. A controller with several outputs can have a number for
   each, which its manual says. To give each output an effect of its own, add the controller once for each
   number.
+- **Color order**, under **Advanced**: try another one if colors are swapped.
+- **White LEDs**, under **Advanced**: for a strip with white LEDs, if the controller takes white over DDP.
+  The choices are the same as [for Art-Net](artnet.md#white-leds).
 
-LedFx sends red, green and blue. It doesn't send a color for white LEDs over DDP.
+A WLED can make white by itself, so it doesn't need **White LEDs**. If you use it there all the same, the WLED
+has to be version 0.14 or newer: an older one reads the colors wrong.

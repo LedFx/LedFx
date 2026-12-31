@@ -26,7 +26,7 @@
       }
     ],
     "status": 200,
-    "body": "{\"status\": \"success\", \"payload\": {\"type\": \"success\", \"reason\": \"Created device udp\"}, \"device\": {\"type\": \"udp\", \"config\": {\"name\": \"udp\", \"icon_name\": \"mdi:led-strip\", \"center_offset\": 0, \"refresh_rate\": 60, \"ip_address\": \"192.0.2.77\", \"pixel_count\": 10, \"port\": 21324, \"udp_packet_type\": \"DRGB\", \"timeout\": 1, \"minimise_traffic\": true}, \"id\": \"dev_0000000001\", \"virtuals\": [], \"own_virtual_id\": \"vrt_0000000002\"}}"
+    "body": "{\"status\": \"success\", \"payload\": {\"type\": \"success\", \"reason\": \"Created device udp\"}, \"device\": {\"type\": \"udp\", \"config\": {\"name\": \"udp\", \"icon_name\": \"mdi:led-strip\", \"center_offset\": 0, \"refresh_rate\": 60, \"ip_address\": \"192.0.2.77\", \"pixel_count\": 10, \"port\": 21324, \"udp_packet_type\": \"DRGB\", \"timeout\": 1, \"minimise_traffic\": true, \"rgb_order\": \"RGB\", \"white_mode\": \"None\"}, \"id\": \"dev_0000000001\", \"virtuals\": [], \"own_virtual_id\": \"vrt_0000000002\"}}"
   },
   {
     "request": [
@@ -150,7 +150,9 @@
           "port": 21324,
           "udp_packet_type": "DRGB",
           "timeout": 1,
-          "minimise_traffic": true
+          "minimise_traffic": true,
+          "rgb_order": "RGB",
+          "white_mode": "None"
         }
       },
       {

@@ -3374,6 +3374,38 @@
             "x-ledfx-choice-help": {
               "120": "For effects that move by themselves. LedFx hears the music 60 times a second."
             }
+          },
+          "rgb_order": {
+            "default": "RGB",
+            "description": "The order in which the LEDs take red, green and blue. Try another one if colors are swapped.",
+            "enum": [
+              "RGB",
+              "RBG",
+              "GRB",
+              "GBR",
+              "BRG",
+              "BGR"
+            ],
+            "title": "Color order",
+            "type": "string"
+          },
+          "white_mode": {
+            "default": "None",
+            "description": "What the white LEDs of an RGBW strip do. A WLED doesn't need this: it can make white by itself. If you use it there, the WLED has to be version 0.14 or newer.",
+            "enum": [
+              "None",
+              "Zero",
+              "Brighter",
+              "Accurate"
+            ],
+            "title": "White LEDs",
+            "type": "string",
+            "x-ledfx-labels": {
+              "Accurate": "White in place of mixed white",
+              "Brighter": "White on top of the colors",
+              "None": "The strip has no white",
+              "Zero": "White stays off"
+            }
           }
         },
         "required": [
@@ -4639,6 +4671,20 @@
               "120": "For effects that move by themselves. LedFx hears the music 60 times a second."
             }
           },
+          "rgb_order": {
+            "default": "RGB",
+            "description": "The order in which the LEDs take red, green and blue. Try another one if colors are swapped.",
+            "enum": [
+              "RGB",
+              "RBG",
+              "GRB",
+              "GBR",
+              "BRG",
+              "BGR"
+            ],
+            "title": "Color order",
+            "type": "string"
+          },
           "timeout": {
             "default": 1,
             "description": "How long the device waits after LedFx stops before it shows its own effect. 255: for ever.",
@@ -4667,6 +4713,24 @@
               "RGB (HyperHDR)": "RGB (HyperHDR)",
               "WARLS": "WARLS",
               "adaptive_smallest": "Whichever is smallest"
+            }
+          },
+          "white_mode": {
+            "default": "None",
+            "description": "What the white LEDs of an RGBW strip do. Only with the format DRGBW, and for up to 364 LEDs. A WLED doesn't need this: it can make white by itself.",
+            "enum": [
+              "None",
+              "Zero",
+              "Brighter",
+              "Accurate"
+            ],
+            "title": "White LEDs",
+            "type": "string",
+            "x-ledfx-labels": {
+              "Accurate": "White in place of mixed white",
+              "Brighter": "White on top of the colors",
+              "None": "The strip has no white",
+              "Zero": "White stays off"
             }
           }
         },
@@ -5116,6 +5180,36 @@
             "type": "integer",
             "x-ledfx-choice-help": {
               "120": "For effects that move by themselves. LedFx hears the music 60 times a second."
+            }
+          },
+          "rgb_order": {
+            "description": "The order in which the LEDs take red, green and blue. Try another one if colors are swapped.",
+            "enum": [
+              "RGB",
+              "RBG",
+              "GRB",
+              "GBR",
+              "BRG",
+              "BGR"
+            ],
+            "title": "Color order",
+            "type": "string"
+          },
+          "white_mode": {
+            "description": "What the white LEDs of an RGBW strip do. A WLED doesn't need this: it can make white by itself. If you use it there, the WLED has to be version 0.14 or newer.",
+            "enum": [
+              "None",
+              "Zero",
+              "Brighter",
+              "Accurate"
+            ],
+            "title": "White LEDs",
+            "type": "string",
+            "x-ledfx-labels": {
+              "Accurate": "White in place of mixed white",
+              "Brighter": "White on top of the colors",
+              "None": "The strip has no white",
+              "Zero": "White stays off"
             }
           }
         },
@@ -6410,6 +6504,19 @@
               "120": "For effects that move by themselves. LedFx hears the music 60 times a second."
             }
           },
+          "rgb_order": {
+            "description": "The order in which the LEDs take red, green and blue. Try another one if colors are swapped.",
+            "enum": [
+              "RGB",
+              "RBG",
+              "GRB",
+              "GBR",
+              "BRG",
+              "BGR"
+            ],
+            "title": "Color order",
+            "type": "string"
+          },
           "timeout": {
             "description": "How long the device waits after LedFx stops before it shows its own effect. 255: for ever.",
             "maximum": 255,
@@ -6436,6 +6543,23 @@
               "RGB (HyperHDR)": "RGB (HyperHDR)",
               "WARLS": "WARLS",
               "adaptive_smallest": "Whichever is smallest"
+            }
+          },
+          "white_mode": {
+            "description": "What the white LEDs of an RGBW strip do. Only with the format DRGBW, and for up to 364 LEDs. A WLED doesn't need this: it can make white by itself.",
+            "enum": [
+              "None",
+              "Zero",
+              "Brighter",
+              "Accurate"
+            ],
+            "title": "White LEDs",
+            "type": "string",
+            "x-ledfx-labels": {
+              "Accurate": "White in place of mixed white",
+              "Brighter": "White on top of the colors",
+              "None": "The strip has no white",
+              "Zero": "White stays off"
             }
           }
         },
