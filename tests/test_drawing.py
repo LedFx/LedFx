@@ -228,9 +228,12 @@ class Log:
             self.threads.append(threading.current_thread().name)
             self._changed.notify_all()
 
-    def wait_for(self, done: Callable[[], bool], within: float = WAIT_S) -> None:
+    def wait_for(self, done: Callable[[], bool]) -> None:
+        """However long a busy computer takes for it. It fails when nothing at all is
+        drawn for WAIT_S."""
         with self._changed:
-            assert self._changed.wait_for(done, within), self.drawn
+            while not done():
+                assert self._changed.wait(WAIT_S) or done(), self.drawn
 
     def times(self, name: str) -> list[float]:
         return [when for who, when in self.drawn if who == name]
@@ -850,41 +853,61 @@ def test_a_warning_comes_only_when_lights_miss_their_rate(
     """At 125 fps. A computer may be busy for nearly all of the time and keep up."""
     log = Log(clock)
     all_seconds = {f"light {i}": seconds for i in range(lights)}
-    all_drawn = lights_of(clock, log, all_seconds, until=20.0, fps=125)
+    until = 20.0
+    all_drawn = lights_of(clock, log, all_seconds, until=until, fps=125)
     if steps:
         # An effect may ask for a step every ms.
-        all_drawn.append(light_that_takes(clock, 0.00001, due_in=0.001, until=20.0)[0])
+        all_drawn.append(light_that_takes(clock, 0.00001, due_in=0.001, until=until)[0])
     with caplog.at_level(logging.WARNING, logger="ledfx.drawing"):
         for drawn in all_drawn:
             faked.add(drawn)
         clock.start()
         log.wait_for(lambda: len(log.times(OVER)) == lights)
 
-    fps = len(log.times("light 0")) / 20.0
+    fps = len(log.times("light 0")) / until
     assert (fps < 124) is bool(warnings)
     assert caplog.text.count(BEHIND) == warnings
 
 
+@pytest.mark.parametrize(
+    ("seconds", "due_in"), [(0.01, 0.006), (0.02, 0.001)], ids=["on time", "too slow"]
+)
+@pytest.mark.parametrize("while_it_draws", [False, True])
 def test_a_computer_that_slept_is_not_warned_about(
     clock: FakeClock,
     faked: Drawing,
     caplog: pytest.LogCaptureFixture,
     monkeypatch: pytest.MonkeyPatch,
+    seconds: float,
+    due_in: float,
+    while_it_draws: bool,
 ) -> None:
     """The clock goes on in some systems, and the next frame is an hour late."""
     slept: list[float] = []
+
+    def sleep() -> None:
+        if clock() > 1.0 and not slept:
+            slept.append(clock())
+            clock.move(3600.0)
+
     due_sooner = faked._lanes[_LaneName.MAIN].due_sooner
     wait = due_sooner.wait
 
     def wait_and_sleep(seconds: float) -> bool:
         was_woken = wait(seconds)
-        if clock() > 1.0 and not slept:
-            slept.append(clock())
-            clock.move(3600.0)
+        if not while_it_draws:
+            sleep()
         return was_woken
 
     monkeypatch.setattr(due_sooner, "wait", wait_and_sleep)
-    light, over = light_that_takes(clock, 0.01, due_in=0.006, until=3603.0)
+    awake, over = light_that_takes(clock, seconds, due_in=due_in, until=3603.0)
+
+    def draw() -> float | None:
+        if while_it_draws:
+            sleep()
+        return awake.draw()
+
+    light = Drawn("light", draw)
     with caplog.at_level(logging.WARNING, logger="ledfx.drawing"):
         faked.add(light)
         clock.start()
