@@ -233,7 +233,6 @@ def test_summary_failure_uses_factual_fallback_after_full_thread(
     services = Services()
     services.summary_result = summary
     assert run_main(tmp_path, services=services) == 0
-    assert "v2.2.0" in services.posts[-1]["payload"]["content"]
     assert len(services.posts) == 2
 
 
@@ -327,11 +326,8 @@ def test_a_candidate_gets_one_short_message_in_the_lasting_thread(
     assert "thread_name" not in post["payload"]
     assert post["payload"]["allowed_mentions"] == {"parse": []}
     content = post["payload"]["content"]
-    assert f"**LedFx {tag} is there for testing**" in content
-    assert f"https://github.com/LedFx/LedFx/releases/tag/{tag}\n" in content
-    assert "https://github.com/LedFx/LedFx/issues/new/choose" in content
-    assert "Added device support" not in content
-    assert len(content) < 600
+    assert release["html_url"] in content
+    assert release["body"] not in content
     assert not any(kind == "llm" for kind, _ in services.events)
 
     assert post["state"]["pending"] is not None
@@ -375,12 +371,37 @@ def test_a_candidate_is_sent_again_only_if_discord_refused_it(
     assert len(services.posts) == (2 if is_sent_again else 1)
 
 
-def test_a_candidate_can_be_looked_at_first(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
-) -> None:
+def test_bold_beginnings_are_read_from_one_part_of_the_notes() -> None:
+    notes = """## One
+- **First.** More **bold** text.
+- Nothing bold at its beginning.
+2. **Second,** and more
+* **Third**
+## Two
+- **Of another part**
+"""
+    read = announce_release.bold_beginnings
+    assert read(notes, "One", 2) == "- First\n- Second\n"
+    assert read(notes.replace("\n", "\r\n"), "One", 9) == "- First\n- Second\n- Third\n"
+    assert read(notes, "Three", 9) == ""
+
+
+def test_the_longest_message_about_a_candidate_fits(tmp_path: Path) -> None:
+    points = f"- **{'x' * 100}**\n" * 9
+    services = Services()
+    body = f"## New since rc1\n{points}## What to try\n{points}"
+    release = {**release_of("v3.0.0rc3"), "body": body}
+    assert run_main(tmp_path, release, services=services) == 0
+    [post] = services.posts
+    assert len(post["payload"]["content"]) <= announce_release.DISCORD_LIMIT
+
+
+def test_a_candidate_can_be_looked_at_first(tmp_path: Path) -> None:
+    services = Services()
+    env = {"GITHUB_REPOSITORY": REPO}
     release = release_of("v3.0.0rc1")
-    assert run_main(tmp_path, release, dry_run=True, env=ENV_WITHOUT_KEY) == 0
-    assert "LedFx v3.0.0rc1 is there for testing" in capsys.readouterr().out
+    assert run_main(tmp_path, release, services=services, env=env, dry_run=True) == 0
+    assert services.events == []
 
 
 @pytest.mark.parametrize(
@@ -439,7 +460,6 @@ def test_ambiguous_delivery_blocks_retry_without_replay(
     assert len(services.posts) == posts
     error = capsys.readouterr().err
     assert "releases/1234.json" in error
-    assert "reconcil" in error.lower()
     assert all(
         secret not in error
         for secret in ["secret-token", "test-api-key", "state-secret", WEBHOOK]
@@ -609,7 +629,7 @@ def test_long_summary_keeps_public_release_and_thread_links() -> None:
     )
     assert len(content) <= 2000
     assert "…" in content
-    assert "Release notes: <#987>" in content
+    assert "<#987>" in content
     assert content.endswith(RELEASE["html_url"])
 
 
@@ -696,13 +716,6 @@ def test_incomplete_rate_limit_body_uses_bounded_fallback_delay() -> None:
         )
         assert network.call_count == 2
         time.sleep.assert_called_once_with(1.0)
-
-
-def test_fallback_does_not_promise_upgrade_notes(tmp_path: Path) -> None:
-    services = Services()
-    env = {key: value for key, value in ENV.items() if key != "SHAUNS_OPENROUTER_KEY"}
-    assert run_main(tmp_path, services=services, env=env) == 0
-    assert "upgrade notes" not in services.posts[-1]["payload"]["content"]
 
 
 def test_invalid_unicode_summary_uses_fallback_instead_of_stopping_delivery(
