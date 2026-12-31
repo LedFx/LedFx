@@ -414,6 +414,8 @@ class Updates:
         checked = self._checked_list
         if checked is None or checked.version != version:
             return None, BEING_CHECKED
+        if checked.package is None and self._checks_a_list:
+            return None, BEING_CHECKED  # again, so what came of the last time is old
         return checked.package, checked.refused
 
     def look(self, *, asked_by_user: bool = False) -> UpdateCheck:
@@ -521,6 +523,7 @@ class Updates:
                 daemon=True,  # LedFx's exit doesn't wait for it
             )
             self._checking_list.start()
+        self._tell()
 
     def _check_lists(self, version: str) -> None:
         """Check the list of this version, and of one that came out meanwhile."""
