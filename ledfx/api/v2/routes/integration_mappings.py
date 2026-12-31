@@ -169,7 +169,7 @@ async def update_mapping(
         raise Conflict(
             Message(
                 "dmx_mapping_not_usable",
-                "LedFx can't use this mapping. Put another in its place.",
+                "LedFx can't use this mapping. Replace it with another one.",
             )
         )
     before = mapping_view(mapping.settings)

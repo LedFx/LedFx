@@ -40,9 +40,8 @@ PRESS_ON_HUE = Message(
 )
 PRESS_ON_NANOLEAF = Message(
     "nanoleaf_button_needed",
-    "Hold the Nanoleaf's power button for 5 to 7 seconds, until its lights flash. For"
-    " a Skylight, choose Connect to API in the settings of the device in the Nanoleaf"
-    " app.",
+    "Hold the Nanoleaf's power button for 5 to 7 seconds, until its lights flash. For "
+    "a Skylight, choose Connect to API in the device's settings in the Nanoleaf app.",
 )
 
 

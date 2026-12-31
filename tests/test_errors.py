@@ -39,6 +39,7 @@ from ledfx.errors import (
 from ledfx.messages import BadValue, Message
 from ledfx.names import NAME_IN_BODY, NameInUse
 from tests.test_utilities.fake_ledfx import fake_ledfx
+from tests.test_utilities.sentences import key_of
 
 PING_NOT_ALLOWED = Message("ping_not_allowed", "LedFx may not ping.")
 
@@ -89,9 +90,7 @@ async def test_people_read_names_and_v1_keeps_its_text_with_the_ids() -> None:
 async def test_people_read_that_nothing_is_saved_and_v1_the_error_too() -> None:
     error = SafeMode("config.json is not valid JSON: line 3")
     assert (error.status, error.problem) == (409, "safe-mode")
-    assert error.told == Message(
-        "safe_mode_saves_nothing", "LedFx is in safe mode, so it saves no changes"
-    )
+    assert key_of(error.told) == "safe_mode_saves_nothing"
     _status, body = await _v1_call(error)
     assert body == {
         "status": "failed",

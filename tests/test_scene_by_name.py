@@ -102,18 +102,16 @@ async def test_an_id_comes_before_a_name(ledfx: MagicMock) -> None:
 
 async def test_a_spelling_that_fits_two_scenes_names_both(ledfx: MagicMock) -> None:
     assert await scene(ledfx, "GET", "Party") == PARTY
-    refused = (
-        f'"party" fits more than one scene: Party! ({PARTY_BANG}), Party ({PARTY})'
-    )
-    assert await scene(ledfx, "GET", "party") == refused
+    refused = await scene(ledfx, "GET", "party")
+    assert PARTY_BANG in refused and PARTY in refused
     body = {"id": "party", "action": "activate"}
     assert await scenes(ledfx, "PUT", body) == refused
 
 
 async def test_two_old_scenes_with_one_name_are_both_named(ledfx: MagicMock) -> None:
     ledfx.config.scenes[CALM].name = "Party"
-    refused = f'"Party" fits more than one scene: Party ({PARTY}), Party ({CALM})'
-    assert await scene(ledfx, "GET", "Party") == refused
+    refused = await scene(ledfx, "GET", "Party")
+    assert PARTY in refused and CALM in refused
 
 
 # 2.2.1 took all but the blank ones for "default".
@@ -187,9 +185,7 @@ def test_mqtt_starts_what_a_request_would(
     mqtt(ledfx)._handle_message(MagicMock(), mqtt_message("led/SCENE", sent.encode()))
     if started is None:
         activate.assert_not_called()
-        assert (
-            f'"{sent}" fits more than one scene: Party! ({PARTY_BANG})' in caplog.text
-        )
+        assert PARTY_BANG in caplog.text
     else:
         activate.assert_called_once_with(started)
 
@@ -218,7 +214,7 @@ def test_home_assistants_selector_starts_neither_of_two(
     message = mqtt_message("ha/select/ledfxsceneselect/set", b"PARTY")
     home_assistant(ledfx)._handle_message(MagicMock(), message)
     activate.assert_not_called()
-    assert '"PARTY" fits more than one scene' in caplog.text
+    assert PARTY_BANG in caplog.text
 
 
 def home_assistant(ledfx: MagicMock) -> MQTT_HASS:

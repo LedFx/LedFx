@@ -98,8 +98,8 @@ def refuse_unsupported(info: LightInfo) -> None:
             what,
             told=Message(
                 "twinkly_pro_not_supported",
-                "LedFx can't drive Twinkly Pro, Plus and Lightwall: "
-                "their LEDs can't be set one by one.",
+                "LedFx can't control Twinkly Pro, Plus and Lightwall because their "
+                "LEDs can't be set individually.",
             ),
         )
     if info.product_code.startswith("TMD"):
@@ -114,8 +114,8 @@ def refuse_unsupported(info: LightInfo) -> None:
             what,
             told=Message(
                 "twinkly_gold_and_silver_not_supported",
-                "LedFx can't drive Twinkly Gold and Silver lights: "
-                "they have no red, green and blue LEDs.",
+                "LedFx can't control Twinkly Gold and Silver lights because they have "
+                "no red, green and blue LEDs.",
             ),
         )
     if info.led_profile == "RBW" or RED_WHITE_BLUE.match(info.product_code):
@@ -123,8 +123,8 @@ def refuse_unsupported(info: LightInfo) -> None:
             what,
             told=Message(
                 "twinkly_color_order_unknown",
-                "LedFx can't drive this Twinkly of 2018 with red, warm white and "
-                "blue LEDs: the order of its colors is not known.",
+                "LedFx can't control this 2018 Twinkly with red, warm white and blue "
+                "LEDs because the order of its colors is unknown.",
             ),
         )
     if info.led_profile not in ("RGB", "RGBW"):
@@ -140,7 +140,7 @@ def refuse_unsupported(info: LightInfo) -> None:
             f"{what}, {info.led_count} of them",
             told=Message(
                 "twinkly_with_too_many_leds",
-                "LedFx can't drive this many LEDs on this Twinkly.",
+                "LedFx can't control this many LEDs on this Twinkly.",
             ),
         )
 
@@ -270,11 +270,11 @@ class TwinklyDevice(NetworkedDevice[ConnectionlessOutput[TwinklyOutput]]):
             Literal["Automatic", "Strip"],
             OutputSetting(),
             InForms(
-                help="How LedFx takes the light's LEDs.",
+                help="How LedFx arranges the light's LEDs.",
                 labels={"Automatic": "Automatic", "Strip": "Strip"},
                 choice_help={
                     "Automatic": "A matrix if they form a grid, as in a curtain.",
-                    "Strip": "Always one, in the order of the cable.",
+                    "Strip": "The LEDs follow the cable, even if they form a grid.",
                 },
             ),
         ] = Field(
@@ -388,7 +388,7 @@ class TwinklyDevice(NetworkedDevice[ConnectionlessOutput[TwinklyOutput]]):
             raise RefusedConfig(
                 refusal.told
                 or Message(
-                    "twinkly_kind_not_supported", "LedFx can't drive this Twinkly."
+                    "twinkly_kind_not_supported", "LedFx can't control this Twinkly."
                 ),
                 setting="ip_address",
             ) from None
@@ -434,8 +434,8 @@ class TwinklyDevice(NetworkedDevice[ConnectionlessOutput[TwinklyOutput]]):
                     f"no Twinkly that LedFx knows: {error}",
                     told=Message(
                         "twinkly_not_recognized",
-                        "This is not a Twinkly that LedFx can drive. The LEDs of "
-                        "Twinkly Pro, Plus and Lightwall can't be set one by one.",
+                        "This isn't a Twinkly that LedFx can control. The LEDs of "
+                        "Twinkly Pro, Plus and Lightwall can't be set individually.",
                     ),
                 ) from error
             told = what_went_wrong(error)

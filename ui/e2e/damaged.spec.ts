@@ -1,6 +1,7 @@
 import { join } from 'node:path';
 import { FIXTURE_CONFIG } from '../scripts/ledfx.ts';
 import { expect, test } from './fixtures/ledfx';
+import { m } from '../src/lib/paraglide/messages.js';
 
 test.use({ config: join(import.meta.dirname, 'fixtures/damaged-config.json') });
 
@@ -8,7 +9,9 @@ test('a LedFx that can’t read its config says so, and an import brings everyth
 	page
 }) => {
 	await page.goto('/#/');
-	const notice = page.getByRole('status').filter({ hasText: 'couldn’t read its config' });
+	const notice = page
+		.getByRole('status')
+		.filter({ hasText: m.app_shell_config_error({ reason: '' }) });
 	await expect(notice).toBeVisible();
 	await notice.getByRole('link').click();
 	await page.getByLabel('Config file').setInputFiles(FIXTURE_CONFIG);

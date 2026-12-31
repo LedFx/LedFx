@@ -21,7 +21,7 @@ LEDS_FOR_FLOAT32 = 64 * 64
 class Plasma2d(Twod, GradientEffect):
     NAME = "Plasma2d"
     CATEGORY = "Matrix"
-    SUMMARY = "Swirling waves of color that move by themselves and zoom with the bass."
+    SUMMARY = "Swirling waves of color that move on their own and zoom with the bass."
     SEARCH_WORDS = ("psychedelic", "lava", "liquid", "retro")
     HIDDEN_KEYS = Twod.HIDDEN_KEYS + [
         "background_color",
@@ -63,7 +63,8 @@ class Plasma2d(Twod, GradientEffect):
             CoercedFloat,
             InForms(
                 title="Reactivity",
-                help="How much smaller and more the waves get the louder the sound is.",
+                help="How much smaller and more numerous the waves get as the sound "
+                "gets louder.",
             ),
         ] = Field(
             0.5,
@@ -75,7 +76,7 @@ class Plasma2d(Twod, GradientEffect):
             CoercedFloat,
             InForms(
                 title="Detail",
-                help="Higher gives more and smaller waves, also in silence.",
+                help="Higher gives more and smaller waves, even in silence.",
             ),
         ] = Field(0.01, description="lower band of density", ge=0.01, le=1.0)
 

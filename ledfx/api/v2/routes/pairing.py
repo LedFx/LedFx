@@ -54,7 +54,9 @@ async def pair_hub_again(hub_id: HubIdParam, ledfx: LedFxDep, jobs: JobsDep) -> 
     hub = ledfx.hubs.get_or_raise(hub_id)
     if hub.type != "hue":
         raise Conflict(
-            Message("hub_without_pairing", '"{name}" needs no pairing.', name=hub.name)
+            Message(
+                "hub_without_pairing", '"{name}" doesn\'t need pairing.', name=hub.name
+            )
         )
     return _pair_hue(ledfx, jobs, hub.address, hub.port, None, hub)
 

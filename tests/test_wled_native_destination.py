@@ -39,7 +39,7 @@ from tests.native_sender_helpers import (
 )
 from tests.test_utilities.device_context import device_context, device_context_parts
 from tests.test_utilities.device_output import (
-    reason_offline,
+    key_offline,
     settle,
     udp_receiver,
     use_fast_retries,
@@ -696,36 +696,36 @@ def nothing_answers(url: str, *, timeout: float) -> requests.Response:
     raise requests.ConnectionError
 
 
-NOT_A_WLED = "What answers at this address is not a WLED."
-UNREADABLE = "LedFx could not read the WLED's answer."
+NOT_A_WLED = "wled_not_at_address"
+UNREADABLE = "wled_answer_not_readable"
 
 
 @pytest.mark.parametrize(
-    ("get", "reason"),
+    ("get", "key"),
     [
-        (nothing_answers, "No answer from 127.0.0.1."),
+        (nothing_answers, "address_not_answering"),
         (wled_answers(200, '{"name": "a printer"}'), NOT_A_WLED),
         (wled_answers(200, "<html>"), NOT_A_WLED),
         (wled_answers(404, ""), NOT_A_WLED),
         (wled_answers(401, ""), NOT_A_WLED),
         (wled_answers(200, '{"brand": "WLED", "leds": [1, 2]}'), UNREADABLE),
         (wled_answers(200, '{"brand": "WLED"}'), UNREADABLE),
-        (wled_answers(503, ""), "The WLED refused LedFx's request."),
+        (wled_answers(503, ""), "wled_refused_request"),
         (
             wled_answers(200, '{"brand": "WLED", "leds": {"count": 0, "rgbw": false}}'),
-            "The WLED reports no LEDs.",
+            "wled_without_leds",
         ),
     ],
 )
 async def test_an_offline_wled_says_what_is_wrong_with_it(
-    get: Get, reason: str, monkeypatch: pytest.MonkeyPatch
+    get: Get, key: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr("ledfx.utils.WLED._http", http_answered_by(get))
     device = never_probed_wled()
     with patch("ledfx.devices.wled.WLED", WLED):
         device.activate()
         await settle(device)
-        assert reason_offline(device) == reason
+        assert key_offline(device) == key
     await device.async_shutdown()
 
 

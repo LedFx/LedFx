@@ -21,7 +21,12 @@ from typing_extensions import Buffer
 
 from ledfx.devices.spi_ws281x import SPI_WS281X
 from tests.test_utilities.device_context import device_context
-from tests.test_utilities.device_output import flush_and_wait, settle, use_fast_retries
+from tests.test_utilities.device_output import (
+    flush_and_wait,
+    key_offline,
+    settle,
+    use_fast_retries,
+)
 
 # The clocks the kernel divides for the SPI bus: a Pi 5's, and a Pi core's at
 # the speeds the models before it run at.
@@ -306,24 +311,24 @@ async def test_a_bus_that_opens_while_ledfx_stops_is_closed() -> None:
 
 
 @pytest.mark.parametrize(
-    ("error", "bus", "says"),
+    ("error", "bus", "key"),
     [
-        (FileNotFoundError(), 0, "raspi-config"),
-        (FileNotFoundError(), 1, "dtoverlay=spi1-1cs"),
-        (PermissionError(), 0, "group spi"),
-        (OSError("GET http://192.0.2.9/secret"), 0, "could not be opened"),
+        (FileNotFoundError(), 0, "spi_turned_off"),
+        (FileNotFoundError(), 1, "spi_bus_1_turned_off"),
+        (PermissionError(), 0, "spi_not_allowed"),
+        (OSError("GET http://192.0.2.9/secret"), 0, "spi_bus_not_opened"),
     ],
 )
 async def test_a_bus_that_does_not_open_says_what_to_do(
-    error: OSError, bus: int, says: str
+    error: OSError, bus: int, key: str
 ) -> None:
     with an_spi_bus() as buses:
         buses.open_error = error
         device = strip(spi_bus=bus)
         device.activate()
         await settle(device)
-        assert device.trouble is not None and not device.online
-        assert says in device.trouble.reason
+        assert key_offline(device) == key
+        assert device.trouble is not None
         assert "secret" not in device.trouble.reason
         await device.async_shutdown()
 

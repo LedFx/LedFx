@@ -98,8 +98,8 @@ class _SentSound:
         if header.rows != 1 or not 1 <= header.columns <= self._most_samples:
             told = Message(
                 "sound_block_size_wrong",
-                "At this sample rate a block of sound has one row of 1 to {most}"
-                " samples",
+                "At this sample rate, a block of sound must be one row of 1 to {most} "
+                "samples",
                 most=self._most_samples,
             )
             raise ProblemError(422, "validation", told)
@@ -107,7 +107,7 @@ class _SentSound:
             raise RateLimited(
                 Message(
                     "sound_too_fast",
-                    "Sound comes faster than it is played: LedFx leaves some out",
+                    "Sound is arriving faster than it plays, so LedFx skips some",
                 )
             )
         if self._heard_by() is None:

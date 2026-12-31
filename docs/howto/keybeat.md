@@ -1,48 +1,48 @@
 # A GIF that follows the beat
 
-The effect **Keybeat2d** plays a GIF or another moving picture on a matrix, in time with your music. You
-say which of its frames have to come on a beat, and LedFx fits the speed in between.
+The **Keybeat2d** effect plays a GIF or another moving picture on a matrix, in time with your music. You
+choose which of its frames should land on a beat, and LedFx adjusts the speed in between.
 
-It needs a light with rows and columns. If you have none, try it with
+It needs a light with rows and columns. If you don't have one, try it with
 [a matrix on the screen](dummy_matrix.md#a-matrix-or-more-of-them).
 
 ## Try a ready-made one
 
-Open your light, choose **Keybeat2d** under **Matrix**, and press one of its **Presets**. Each has a picture
+Open your light, choose **Keybeat2d** under **Matrix**, and press one of its **Presets**. Each comes with a picture
 and its frames on the beat.
 
 ## Use your own picture
 
-1. Choose **Keybeat2d**, and press **Default** under **Presets**. That clears what belongs to another
+1. Choose **Keybeat2d**, and press **Default** under **Presets**. That clears the settings left from another
    picture.
-2. Press the button beside **Picture**, then **Add your own…**, and choose the file.
-   [Pictures](../settings/asset_workflow.md) says which kinds LedFx takes. Until you choose one, you see a
+2. Press the button next to **Picture**, then **Add your own…**, and choose the file.
+   [Pictures](../settings/asset_workflow.md) lists the kinds LedFx accepts. Until you choose one, you see a
    flame.
-3. Switch on **Fill the matrix** to make it as large as the matrix. **Keep the proportions** then keeps
-   it from being squeezed.
-4. If the picture jumps when it starts again, switch on **Bounce**: it plays to its end, and then
+3. Switch on **Fill the matrix** to make it as large as the matrix. **Keep the proportions** then stops
+   it from being squashed.
+4. If the picture jumps when it starts over, switch on **Bounce**: it plays to the end, and then
    backwards to the start.
 
 ## Put its frames on the beat
 
-Without more, each beat shows the next frame. For a real movement, tell LedFx the frames that have to come
-on a beat, such as those where a foot touches the floor.
+By default, each beat shows the next frame. For realistic movement, tell LedFx which frames should land
+on a beat, such as the ones where a foot touches the floor.
 
-1. Find their numbers. The first frame is 0. A program that shows the single frames of a picture tells
-   you.
-2. Type them into **Frames on the beat**, with spaces between them, such as `0 7 14`.
-3. Play music and look. Between two of these frames LedFx always takes one beat, so frames that are far
+1. Find their numbers. The first frame is 0. Any program that shows the individual frames of a picture
+   can tell you.
+2. Type them into **Frames on the beat**, separated by spaces, such as `0 7 14`.
+3. Play some music and watch. LedFx always takes one beat between two of these frames, so frames that are far
    apart go by faster.
 
 If it doesn't look right yet:
 
-- **It is too fast:** switch on **Half speed**. Then one of your frames comes on every second beat.
+- **It's too fast:** switch on **Half speed**. Then your frames land on every other beat.
 - **It stutters where it turns:** with **Bounce**, switch on **Fewer beats at the turn**.
-- **Some frames are broken or empty:** type their numbers into **Frames to leave out**. The numbers of the
-  others stay as they are.
-- **It stands still:** the picture stops while there is no sound. **Test beat**, under **Advanced**, plays a
-  steady beat in place of the one in the music, but it needs sound too.
+- **Some frames are broken or empty:** type their numbers into **Frames to leave out**. The other frames keep
+  their numbers.
+- **It stands still:** the picture stops when there's no sound. **Test beat**, under **Advanced**, plays a
+  steady beat instead of the one in the music, but it needs sound too.
 
 ## Keep it
 
-Press **Save as preset**. Every light with this effect can use it then.
+Press **Save as preset**. Then every light with this effect can use it.

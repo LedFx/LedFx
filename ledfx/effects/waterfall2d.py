@@ -53,7 +53,10 @@ class Waterfall(Twod, GradientEffect):
         )
         drop_secs: Annotated[
             CoercedFloat,
-            InForms(help="How long a sound takes from where it comes in to the edge."),
+            InForms(
+                help="How long a sound takes to travel from where it starts to the "
+                "edge."
+            ),
         ] = Field(
             3.0,
             description="Seconds for the waterfall to drop from the top to bottom of the matrix",

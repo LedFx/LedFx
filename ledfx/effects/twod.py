@@ -42,7 +42,7 @@ class Twod(AudioReactiveEffect):
             False, description="flip the image vertically"
         )
         rotate: Annotated[
-            CoercedInt, InForms(help="By how many quarter turns the picture is turned.")
+            CoercedInt, InForms(help="How many quarter turns the picture is rotated.")
         ] = Field(0, description="90 Degree rotations", ge=0, le=3)
         test: Annotated[
             bool,
@@ -61,8 +61,8 @@ class Twod(AudioReactiveEffect):
         background_mode: Annotated[
             Literal["additive", "overwrite"],
             InForms(
-                help="Where the background color shows. You see no change while it "
-                "is black.",
+                help="Where the background color shows. It has no effect while that "
+                "color is black.",
                 choice_help={
                     "additive": "Mixed into the whole picture.",
                     "overwrite": "Only where the effect draws nothing.",

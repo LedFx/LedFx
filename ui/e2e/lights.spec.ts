@@ -2,6 +2,7 @@ import type { APIRequestContext } from '@playwright/test';
 import { startLedfx } from '../scripts/ledfx.ts';
 import { DESK, expect, lights, PANEL, read, ROOM, SHELF, test } from './fixtures/ledfx';
 import { isLit, pixels } from './fixtures/pixels';
+import { m } from '../src/lib/paraglide/messages.js';
 
 const effectOf = async (request: APIRequestContext, id: string) =>
 	(await request.get(`/api/v2/virtuals/${id}`)).json().then((virtual) => virtual.effect);
@@ -237,10 +238,7 @@ test('a value LedFx refuses goes back, with the reason beside it', async ({ page
 	expect((await effectOf(request, SHELF)).config.speed).toBe(before);
 });
 
-test('a change that comes too late leaves the other effect alone, and says so', async ({
-	page,
-	request
-}) => {
+test('a change that comes too late leaves the other effect alone', async ({ page, request }) => {
 	const effect = `/api/v2/virtuals/${SHELF}/effect`;
 	const before = await effectOf(request, SHELF);
 	await page.goto(`/#/lights/${SHELF}`);
@@ -253,11 +251,14 @@ test('a change that comes too late leaves the other effect alone, and says so', 
 		}
 		await route.continue();
 	});
+	const answer = page.waitForResponse(
+		(got) => got.url().endsWith(effect) && got.request().method() === 'PATCH'
+	);
 	await speed.fill('3');
 	await speed.press('Enter');
-	await expect(
-		page.getByText(/The change wasn’t made: “Shelf strip” runs “Energy” now/)
-	).toBeVisible();
+	expect((await answer).ok()).toBe(false);
+	const said = m.effect_settings_not_made({ light: 'Shelf strip', effect: 'Energy' });
+	await expect(page.getByText(said)).toBeVisible();
 	expect((await effectOf(request, SHELF)).type).toBe('energy');
 	await request.put(effect, { data: { type: before.type, config: before.config } });
 });
@@ -362,7 +363,7 @@ test('says when silence has changed the lights', async ({ page, request }) => {
 		await route.fulfill({ json: system });
 	});
 	await page.goto('/#/');
-	const line = page.getByText('LedFx isn’t sending anything to your lights');
+	const line = page.getByText(m.lights_let_go());
 	await expect(page.getByRole('link', { name: 'Shelf strip' }).first()).toBeVisible();
 	await expect(line).toBeHidden();
 
@@ -377,9 +378,9 @@ test('says when silence has changed the lights', async ({ page, request }) => {
 
 	state = 'silence_active';
 	await request.patch('/api/v2/system', { data: { lights_off: true } });
-	await expect(page.getByText('The music has stopped. When it is back')).toBeVisible();
+	await expect(page.getByText(m.lights_silence())).toBeVisible();
 	state = 'normal';
 	await request.patch('/api/v2/system', { data: { lights_off: false } });
-	await expect(page.getByText('The music has stopped')).toBeHidden();
+	await expect(page.getByText(m.lights_silence())).toBeHidden();
 	await page.unrouteAll({ behavior: 'wait' });
 });

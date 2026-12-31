@@ -21,7 +21,7 @@ class DDPDevice(NativePacketDevice[DDPSender]):
     """DDP device support"""
 
     NAME = "DDP"
-    SUMMARY = "LED controllers that take DDP."
+    SUMMARY = "LED controllers that support DDP."
     NOT_TOLD = ("pixel_count",)
 
     class Config(NetworkedDevice.Config):
@@ -35,8 +35,7 @@ class DDPDevice(NativePacketDevice[DDPSender]):
             int,
             OutputSetting(),
             InForms(
-                help="Where the device listens. It is 4048 unless you changed it "
-                "there.",
+                help="Where the device listens. It's 4048 unless you've changed it.",
                 advanced=True,
             ),
         ] = Field(
@@ -74,8 +73,8 @@ class DDPDevice(NativePacketDevice[DDPSender]):
             replace(
                 WHITE_LEDS,
                 help=f"{WHITE_LEDS.help} A WLED doesn't need this: it can make white "
-                "by itself. If you use it there, the WLED has to be version 0.14 or "
-                "newer.",
+                "automatically. If you still use it there, the WLED has to be version "
+                "0.14 or newer.",
                 advanced=True,
             ),
         ] = Field(
@@ -104,7 +103,7 @@ def check_ddp_config(config: DDPDevice.Config) -> None:
         raise BadValue(
             Message(
                 "ddp_too_many_pixels",
-                "DDP takes {most} LEDs at most.",
+                "DDP supports at most {most} LEDs.",
                 most=(2**32 - 1) // channels,
             ),
             v1_text="DDP channel count exceeds offset range",

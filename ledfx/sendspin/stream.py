@@ -67,9 +67,9 @@ _PLAIN_SOUND = (AudioCodec.PCM, 16, 1)
 
 _SERVER_TOO_OLD = Message(
     "sendspin_server_too_old",
-    "This Sendspin server is too old for LedFx. Update Music Assistant to version "
-    "2.11 or newer. If it is that new already, something else answers at the "
-    "server's address.",
+    "This Sendspin server is too old for LedFx. Update Music Assistant to version 2.11 "
+    "or newer. If it's already that new, something else is answering at the server's "
+    "address.",
 )
 _TOO_OLD_RETRY_SECONDS = 60.0
 _MAX_RETRY_SECONDS = 30.0
@@ -85,8 +85,8 @@ def _certificate_refused(error: Exception) -> Message:
     why = str(getattr(error, "verify_message", error))
     return Message(
         "sendspin_certificate_refused",
-        "LedFx doesn't accept the certificate of this Sendspin server: {why}. The "
-        "server needs one that LedFx's computer trusts.",
+        "LedFx doesn't accept this Sendspin server's certificate: {why}. The server "
+        "needs a certificate that the computer running LedFx trusts.",
         why=why.removesuffix("."),  # one of OpenSSL's reasons ends with it
     )
 

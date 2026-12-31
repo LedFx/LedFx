@@ -743,7 +743,6 @@ async def test_import_refuses_a_file_of_another_program(v2_client: Client) -> No
     resp = await v2_client.post(f"{CONFIG}/import", json={"zz": 1})
 
     body = await expect_problem(resp, 422, "validation")
-    assert body["detail"].startswith("This is not a LedFx configuration.")
     assert body["message"]["key"] == "imported_file_not_of_ledfx"
     assert stored(v2_client).port == 7777
     core.loop.call_soon_threadsafe.assert_not_called()

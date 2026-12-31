@@ -43,7 +43,7 @@ class UDPRealtimeDevice(NativePacketDevice[PacedOutput[UDPRealtimeSender]]):
     """Generic UDP Realtime device support"""
 
     NAME = "UDP Realtime"
-    SUMMARY = "LED controllers that take WLED's realtime UDP packets, or HyperHDR's."
+    SUMMARY = "LED controllers that accept WLED's or HyperHDR's realtime UDP packets."
     NOT_TOLD = ("pixel_count",)
 
     class Config(NetworkedDevice.Config):
@@ -57,8 +57,7 @@ class UDPRealtimeDevice(NativePacketDevice[PacedOutput[UDPRealtimeSender]]):
             int,
             OutputSetting(),
             InForms(
-                help="Where the device listens. It is 21324 unless you changed it "
-                "there.",
+                help="Where the device listens. It's 21324 unless you've changed it.",
                 advanced=True,
             ),
         ] = Field(
@@ -74,7 +73,7 @@ class UDPRealtimeDevice(NativePacketDevice[PacedOutput[UDPRealtimeSender]]):
             OutputSetting(),
             InForms(
                 title="Format",
-                help="How LedFx packs the colors. The device has to know it.",
+                help="How LedFx packs the colors. The device has to support it.",
             ),
         ] = Field(
             "DRGB",
@@ -86,8 +85,8 @@ class UDPRealtimeDevice(NativePacketDevice[PacedOutput[UDPRealtimeSender]]):
             OutputSetting(),
             InForms(
                 title="Time until its own effect (seconds)",
-                help="How long the device waits after LedFx stops before it shows "
-                "its own effect. 255: for ever.",
+                help="How long the device waits after LedFx stops before it shows its "
+                "own effect. 255: forever.",
             ),
         ] = Field(
             1,
@@ -100,8 +99,8 @@ class UDPRealtimeDevice(NativePacketDevice[PacedOutput[UDPRealtimeSender]]):
             OutputSetting(),
             InForms(
                 title="Send only changes",
-                help="While all LEDs stay as they are, LedFx only repeats the "
-                "picture now and then.",
+                help="While no LEDs change, LedFx only resends the picture now and "
+                "then.",
                 advanced=True,
             ),
         ] = Field(
@@ -120,9 +119,9 @@ class UDPRealtimeDevice(NativePacketDevice[PacedOutput[UDPRealtimeSender]]):
             OutputSetting(),
             replace(
                 WHITE_LEDS,
-                help=f"{WHITE_LEDS.help} Only with the format DRGBW, and for up to "
-                f"{MOST_WHITE_PIXELS} LEDs. A WLED doesn't need this: it can make "
-                "white by itself.",
+                help=f"{WHITE_LEDS.help} Only works with the format DRGBW, and with up "
+                f"to {MOST_WHITE_PIXELS} LEDs. A WLED doesn't need this: it can make "
+                "white automatically.",
                 advanced=True,
             ),
         ] = Field(
@@ -191,7 +190,7 @@ def check_udp_realtime_config(config: UDPRealtimeDevice.Config) -> None:
         raise BadValue(
             Message(
                 "udp_realtime_too_many_pixels",
-                "The UDP realtime protocol takes {most} LEDs at most.",
+                "The UDP realtime protocol supports at most {most} LEDs.",
                 most=MOST_REALTIME_PIXELS,
             ),
             v1_text="Realtime pixel count exceeds 16-bit pixel index range",
@@ -203,8 +202,8 @@ def check_udp_realtime_config(config: UDPRealtimeDevice.Config) -> None:
         raise BadValue(
             Message(
                 "hyperhdr_too_many_pixels",
-                "HyperHDR takes {most} LEDs at most. For another receiver, "
-                "choose another format.",
+                "HyperHDR supports at most {most} LEDs. For another receiver, choose "
+                "another format.",
                 most=MOST_HYPERHDR_PIXELS,
             )
         )
@@ -219,7 +218,7 @@ def check_room_for_white(config: UDPRealtimeDevice.Config) -> None:
         raise RefusedConfig(
             Message(
                 "udp_realtime_no_room_for_white",
-                "White LEDs need the format DRGBW, which takes {most} LEDs at most.",
+                "White LEDs need the format DRGBW, which supports at most {most} LEDs.",
                 most=MOST_WHITE_PIXELS,
             ),
             setting="white_mode",

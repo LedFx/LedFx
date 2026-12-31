@@ -293,7 +293,7 @@ async def test_put_rolls_back_every_field_when_a_runtime_update_fails() -> None:
         (
             {"melbank_collection": [{"id": "m", "config": {}}]},
             ["melbank_collection"],
-            "3 or more melbanks",
+            "3",
         ),
         (
             {"melbanks": {"max_frequencies": [500]}},

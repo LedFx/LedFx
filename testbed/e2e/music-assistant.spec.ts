@@ -1,6 +1,7 @@
 import { MusicAssistant } from '../setup/music-assistant.ts';
 import { PORTS } from '../testbed.ts';
 import { COLOR, expect, type LedFx, test } from './fixtures.ts';
+import texts from '../../ui/messages/en.json' with { type: 'json' };
 
 /** Speakers of Music Assistant's own, for trying things out. LedFx is none of them. */
 const [KITCHEN, BEDROOM] = ['Demo Open Speaker', 'Demo Guest Speaker'];
@@ -41,7 +42,7 @@ test('LedFx knows the song on another speaker of Music Assistant, and pauses it'
 	const choice = page.getByRole('region', { name: 'Which speaker to follow' });
 	await expect(choice.getByRole('radio', { name: 'Whichever plays' })).toBeChecked();
 	await music.playOn(KITCHEN);
-	const plays = choice.getByRole('group', { name: 'What plays' });
+	const plays = choice.getByRole('group', { name: texts.page_now_playing });
 	await expect(plays).toContainText('Steady Beat', { timeout: 15_000 });
 	await expect(plays).toContainText('Test Bed');
 	const cover = plays.locator('img');
@@ -83,7 +84,7 @@ test('the lights take the colors of the cover that shows when that is switched o
 	await connect(ledfx);
 	await page.goto('/#/now-playing');
 	await music.playOn(KITCHEN);
-	const plays = page.getByRole('group', { name: 'What plays' });
+	const plays = page.getByRole('group', { name: texts.page_now_playing });
 	await expect(plays.locator('img')).toBeVisible({ timeout: 15_000 });
 	await wall.becomes('ddp', 50, GREEN);
 	const colors = page.getByRole('region', { name: 'Colors from the cover' }).getByRole('switch');

@@ -442,7 +442,7 @@ class SceneManager:
                 # virtual has been deleted since scene was created
                 not_set[virtual_id] = Message(
                     "light_gone",
-                    "This light does not exist any more.",
+                    "This light no longer exists.",
                 )
                 continue
             try:
@@ -458,8 +458,8 @@ class SceneManager:
             except Exception:
                 not_set[virtual_id] = Message(
                     "light_effect_not_started",
-                    "LedFx could not start the effect of this light. The log has the"
-                    " details.",
+                    "LedFx couldn't start this light's effect. See the log for "
+                    "details.",
                 )
                 _LOGGER.exception(
                     "Scene %s: failed to apply virtual %s",
@@ -987,7 +987,7 @@ class SceneManager:
             raise Conflict(
                 Message(
                     "scene_name_ambiguous",
-                    '"{name}" fits more than one scene: {scenes}',
+                    '"{name}" matches more than one scene: {scenes}',
                     name=id_or_name,
                     scenes=shown,
                 )

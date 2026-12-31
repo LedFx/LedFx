@@ -20,15 +20,15 @@ class Melt(AudioReactiveEffect, HSVEffect):
         speed: Annotated[
             CoercedFloat,
             InForms(
-                help="How fast the stripes flow by themselves. What the bass adds is "
-                "up to Reactivity."
+                help="How fast the stripes flow on their own. Reactivity sets how much "
+                "the bass adds."
             ),
         ] = Field(0.5, description="Effect Speed modifier", ge=0.001, le=1)
         reactivity: Annotated[
             CoercedFloat,
             InForms(
-                help="How much speed the bass adds to the flow. It is as much at "
-                "every Speed.",
+                help="How much speed the bass adds to the flow. It's the same at every "
+                "Speed.",
                 percent_of=1,
             ),
         ] = Field(0.5, description="Audio Reactive modifier", ge=0.0001, le=1)

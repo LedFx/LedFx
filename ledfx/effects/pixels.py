@@ -24,8 +24,8 @@ class PixelsEffect(TemporalEffect):
     NAME = "Pixels"
     CATEGORY = "Diagnostic"
     SUMMARY = (
-        "Lights a few LEDs after the other, to test the wiring, whatever the "
-        "music does."
+        "Lights a few LEDs at a time, one after another, to test the wiring, whatever "
+        "the music does."
     )
     SEARCH_WORDS = ("diagnostic", "count", "check", "order", "chase")
     HIDDEN_KEYS: ClassVar[list[str]] = [
@@ -41,7 +41,7 @@ class PixelsEffect(TemporalEffect):
             CoercedFloat,
             InForms(
                 title="Time per step (seconds)",
-                help="How long it takes until the next LEDs light up.",
+                help="How long before the next LEDs light up.",
             ),
         ] = Field(
             1.0, description="Time between each pixel step to light up", ge=0.01, le=5.0
@@ -54,21 +54,21 @@ class PixelsEffect(TemporalEffect):
             "#000000", description="Background color"
         )
         pixel_color: Annotated[
-            Color, InForms(title="Color of the LEDs", help="Of those that are lit.")
+            Color, InForms(title="Color of the LEDs", help="For the LEDs that are lit.")
         ] = Field("#FFFFFF", description="Pixel color to light up")
         build_up: Annotated[
             bool,
             InForms(
                 title="Keep them lit",
-                help="The LEDs of earlier steps stay on until the end is reached. "
-                "Off: only those of this step are on.",
+                help="LEDs from earlier steps stay on until the end. Off: only the "
+                "current step's LEDs are on.",
             ),
         ] = Field(False, description="Single or building pixels")
         color_blend: Annotated[
             bool,
             InForms(
                 title="Blend to a new color",
-                help="When you change a color, the light goes over to it with its "
+                help="When you change a color, the light switches to it with its "
                 "transition.",
             ),
         ] = Field(False, description="Restart effect on color change, for transitions")

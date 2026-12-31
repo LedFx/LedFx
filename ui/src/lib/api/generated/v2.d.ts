@@ -3728,7 +3728,7 @@ export interface components {
         AudioSettings: {
             /**
              * Audio input
-             * @description Where LedFx hears the music. Without one, it takes the computer's default input.
+             * @description Where LedFx listens to the music. If none is chosen, it uses the computer's default input.
              * @default null
              */
             audio_device_id?: string | null;
@@ -3739,7 +3739,7 @@ export interface components {
             readonly audio_device_name?: string;
             /**
              * Show beats early (ms)
-             * @description Makes up for the time that LedFx and your lights take. Raise it while beat effects light late. 0: off.
+             * @description Makes up for the delay in LedFx and your lights. Raise it if beat effects light up late. 0 turns it off.
              * @default 0
              */
             beat_advance_ms?: number;
@@ -3752,7 +3752,7 @@ export interface components {
             beat_oscillator_source?: "beats" | "phase";
             /**
              * Delay of the lights (ms)
-             * @description Raise it if the lights are ahead of the music, as with Bluetooth speakers. 1000 is a second.
+             * @description Raise it if the lights are ahead of the music, as often happens with Bluetooth speakers. 1000 is one second.
              * @default 0
              */
             delay_ms?: number;
@@ -3769,7 +3769,7 @@ export interface components {
             readonly mic_rate?: number;
             /**
              * Loudest sound that counts as silence
-             * @description Raise it if the lights move while no music plays. Lower it if they stand still while the music is quiet.
+             * @description Raise it if the lights move while no music is playing. Lower it if they stand still while the music is quiet.
              * @default 0.2
              */
             min_volume?: number;
@@ -3782,27 +3782,27 @@ export interface components {
             onset_low_latency?: "auto" | "on" | "off";
             /**
              * How to find a new sound
-             * @description For effects that react to each drum or note. hfc is right for most music. superflux is a little faster, but misses more when much plays at once.
+             * @description For effects that react to each drum or note. hfc is right for most music. superflux is a little faster, but misses more when a lot is playing at once.
              * @default hfc
              * @enum {string}
              */
             onset_method?: "energy" | "hfc" | "complex" | "phase" | "wphase" | "specdiff" | "kl" | "mkl" | "specflux" | "superflux";
             /**
              * How to find the note
-             * @description For effects that show the note that plays. pyinfft is steady, but takes a moment to follow a big jump in the melody. yinfft follows at once, but jumps about more.
+             * @description For effects that show the note being played. pyinfft is steady, but takes a moment to follow a big jump in the melody. yinfft follows at once, but jumps around more.
              * @default pyinfft
              * @enum {string}
              */
             pitch_method?: "yinfft" | "yin" | "yinfast" | "pyinfft";
             /**
              * Tolerance of the note
-             * @description Higher takes a sound for a note sooner, also one that is less clear. Changes nothing with pyinfft.
+             * @description Higher counts a sound as a note sooner, even a less clear one. Has no effect with pyinfft.
              * @default 0.8
              */
             pitch_tolerance?: number;
             /**
              * Analyses per second
-             * @description How many times a second LedFx analyses the sound.
+             * @description How many times a second LedFx analyzes the sound.
              * @default 60
              */
             readonly sample_rate?: number;
@@ -3832,12 +3832,12 @@ export interface components {
         AudioSettingsUpdate: {
             /**
              * Audio device
-             * @description Where LedFx hears the music. Without one, it takes the computer's default input.
+             * @description Where LedFx listens to the music. If none is chosen, it uses the computer's default input.
              */
             audio_device_id: string | null;
             /**
              * Show beats early (ms)
-             * @description Makes up for the time that LedFx and your lights take. Raise it while beat effects light late. 0: off.
+             * @description Makes up for the delay in LedFx and your lights. Raise it if beat effects light up late. 0 turns it off.
              * @default 0
              */
             beat_advance_ms?: number;
@@ -3850,13 +3850,13 @@ export interface components {
             beat_oscillator_source?: "beats" | "phase";
             /**
              * Delay of the lights (ms)
-             * @description Raise it if the lights are ahead of the music, as with Bluetooth speakers. 1000 is a second.
+             * @description Raise it if the lights are ahead of the music, as often happens with Bluetooth speakers. 1000 is one second.
              * @default 0
              */
             delay_ms?: number;
             /**
              * Loudest sound that counts as silence
-             * @description Raise it if the lights move while no music plays. Lower it if they stand still while the music is quiet.
+             * @description Raise it if the lights move while no music is playing. Lower it if they stand still while the music is quiet.
              * @default 0.2
              */
             min_volume?: number;
@@ -3869,21 +3869,21 @@ export interface components {
             onset_low_latency?: "auto" | "on" | "off";
             /**
              * How to find a new sound
-             * @description For effects that react to each drum or note. hfc is right for most music. superflux is a little faster, but misses more when much plays at once.
+             * @description For effects that react to each drum or note. hfc is right for most music. superflux is a little faster, but misses more when a lot is playing at once.
              * @default hfc
              * @enum {string}
              */
             onset_method?: "energy" | "hfc" | "complex" | "phase" | "wphase" | "specdiff" | "kl" | "mkl" | "specflux" | "superflux";
             /**
              * How to find the note
-             * @description For effects that show the note that plays. pyinfft is steady, but takes a moment to follow a big jump in the melody. yinfft follows at once, but jumps about more.
+             * @description For effects that show the note being played. pyinfft is steady, but takes a moment to follow a big jump in the melody. yinfft follows at once, but jumps around more.
              * @default pyinfft
              * @enum {string}
              */
             pitch_method?: "yinfft" | "yin" | "yinfast" | "pyinfft";
             /**
              * Tolerance of the note
-             * @description Higher takes a sound for a note sooner, also one that is less clear. Changes nothing with pyinfft.
+             * @description Higher counts a sound as a note sooner, even a less clear one. Has no effect with pyinfft.
              * @default 0.8
              */
             pitch_tolerance?: number;
@@ -3913,12 +3913,12 @@ export interface components {
         AudioSettingsUpdatePartial: {
             /**
              * Audio device
-             * @description Where LedFx hears the music. Without one, it takes the computer's default input.
+             * @description Where LedFx listens to the music. If none is chosen, it uses the computer's default input.
              */
             audio_device_id?: string | null;
             /**
              * Show beats early (ms)
-             * @description Makes up for the time that LedFx and your lights take. Raise it while beat effects light late. 0: off.
+             * @description Makes up for the delay in LedFx and your lights. Raise it if beat effects light up late. 0 turns it off.
              */
             beat_advance_ms?: number;
             /**
@@ -3929,12 +3929,12 @@ export interface components {
             beat_oscillator_source?: "beats" | "phase";
             /**
              * Delay of the lights (ms)
-             * @description Raise it if the lights are ahead of the music, as with Bluetooth speakers. 1000 is a second.
+             * @description Raise it if the lights are ahead of the music, as often happens with Bluetooth speakers. 1000 is one second.
              */
             delay_ms?: number;
             /**
              * Loudest sound that counts as silence
-             * @description Raise it if the lights move while no music plays. Lower it if they stand still while the music is quiet.
+             * @description Raise it if the lights move while no music is playing. Lower it if they stand still while the music is quiet.
              */
             min_volume?: number;
             /**
@@ -3945,19 +3945,19 @@ export interface components {
             onset_low_latency?: "auto" | "on" | "off";
             /**
              * How to find a new sound
-             * @description For effects that react to each drum or note. hfc is right for most music. superflux is a little faster, but misses more when much plays at once.
+             * @description For effects that react to each drum or note. hfc is right for most music. superflux is a little faster, but misses more when a lot is playing at once.
              * @enum {string}
              */
             onset_method?: "energy" | "hfc" | "complex" | "phase" | "wphase" | "specdiff" | "kl" | "mkl" | "specflux" | "superflux";
             /**
              * How to find the note
-             * @description For effects that show the note that plays. pyinfft is steady, but takes a moment to follow a big jump in the melody. yinfft follows at once, but jumps about more.
+             * @description For effects that show the note being played. pyinfft is steady, but takes a moment to follow a big jump in the melody. yinfft follows at once, but jumps around more.
              * @enum {string}
              */
             pitch_method?: "yinfft" | "yin" | "yinfast" | "pyinfft";
             /**
              * Tolerance of the note
-             * @description Higher takes a sound for a note sooner, also one that is less clear. Changes nothing with pyinfft.
+             * @description Higher counts a sound as a note sooner, even a less clear one. Has no effect with pyinfft.
              */
             pitch_tolerance?: number;
             /**
@@ -4348,48 +4348,48 @@ export interface components {
         Config: {
             /**
              * Web pages without an address
-             * @description Lets a page use LedFx that you opened from a file. Leave it off if you don't need it: every website can make such a page.
+             * @description Lets a page that you opened from a file use LedFx. Leave it off unless you need it: any website can make such a page.
              */
             allow_null_origin?: boolean;
             /**
              * Names that LedFx is reached by
-             * @description Such as ledfx.example.com, if you gave LedFx a name of your own. Local names and IP addresses always work. With * every name does.
+             * @description For example ledfx.example.com, if you've given LedFx a name of your own. Local names and IP addresses always work. * allows every name.
              */
             allowed_hosts?: string[];
             /**
              * Web pages that may use LedFx
-             * @description Their addresses, such as https://ledfx.example.com. LedFx's own page always may, and so may those in your network. With * every website can change your LedFx.
+             * @description Their addresses, such as https://ledfx.example.com. LedFx's own page is always allowed, and so are pages on your network. * lets every website change your LedFx.
              */
             allowed_origins?: string[];
             audio?: components["schemas"]["AudioSettings"];
             /**
              * Check for updates
-             * @description LedFx looks for a new version by itself, when it starts and about once a day: it asks GitHub for its newest release. Until you choose, it doesn't. When you look yourself, LedFx always asks.
+             * @description LedFx checks for a new version automatically when it starts and about once a day, by asking GitHub for its latest release. It won't do this until you choose. When you check yourself, LedFx always asks.
              */
             check_for_updates?: boolean | null;
             /**
              * Crash reports
-             * @description Send a report to LedFx's developers, at sentry.io, when something goes wrong in LedFx. A report holds the version of LedFx and Python, the kind of system, the kind of error, where in the code and in which thread it happened, and which steps in the code came before it. Messages are left out, as they can hold names of devices, addresses, files and settings. Until you choose, LedFx sends nothing.
+             * @description Sends a report to LedFx's developers, at sentry.io, when something goes wrong in LedFx. A report contains the versions of LedFx and Python, the type of system, the type of error, where in the code and in which thread it happened, and the steps in the code that led up to it. Messages are left out because they can contain names of devices, addresses, files and settings. LedFx sends nothing until you choose.
              */
             crash_reports?: boolean | null;
             /**
              * A light for each WLED segment
-             * @description LedFx also makes one for each segment when you add a WLED, whatever its own setting says.
+             * @description When you add a WLED, LedFx also makes one for each segment, whatever the WLED's own setting says.
              */
             create_segments?: boolean;
             /**
              * Developer mode
-             * @description For work on LedFx itself: mistakes in its code that LedFx otherwise only logs are errors then.
+             * @description For work on LedFx itself: mistakes in its code that LedFx would otherwise only log become errors.
              */
             dev_mode?: boolean;
             /**
              * Look for devices
-             * @description LedFx listens for devices on your network, and searches now and then. It adds none by itself.
+             * @description LedFx listens for devices on your network, and searches now and then. It doesn't add any automatically.
              */
             find_devices?: boolean;
             /**
              * Dark when a light stops
-             * @description The LEDs of a light that stops go black, also on a device that other lights still use. One that is switched off fades out first. Pausing the sending turns all lights black, too.
+             * @description When a light stops, its LEDs go black, even on a device that other lights still use. A light that's switched off fades out first. Pausing sending also turns all lights black.
              */
             flush_on_deactivate?: boolean;
             /**
@@ -4399,7 +4399,7 @@ export interface components {
             global_brightness?: number;
             /**
              * One transition for all lights
-             * @description A change to one light's transition changes that of every other light too.
+             * @description Changing one light's transition changes it for every other light too.
              */
             global_transitions?: boolean;
             /**
@@ -4410,7 +4410,7 @@ export interface components {
             /**
              * LIFX broadcast address
              * Format: ipv4
-             * @description Where LedFx asks for LIFX lights. 255.255.255.255 is the network that LedFx is in.
+             * @description Where LedFx looks for LIFX lights. 255.255.255.255 is the network that LedFx is on.
              */
             lifx_broadcast_address?: string;
             /** Melbank collection */
@@ -4418,17 +4418,17 @@ export interface components {
             melbanks?: components["schemas"]["MelbanksSettings"];
             /**
              * A light for each OpenRGB zone
-             * @description LedFx also makes one for each zone when you add a device from OpenRGB, whatever its own setting says.
+             * @description When you add a device from OpenRGB, LedFx also makes one for each zone, whatever the device's own setting says.
              */
             openrgb_create_segments?: boolean;
             /**
              * Port
-             * @description Where LedFx and its web page are reached.
+             * @description Where LedFx and its web page can be reached.
              */
             port?: number;
             /**
              * HTTPS port
-             * @description LedFx is reached here over HTTPS as well, if it has a certificate.
+             * @description LedFx can also be reached here over HTTPS, if it has a certificate.
              */
             port_s?: number;
             /**
@@ -4437,29 +4437,29 @@ export interface components {
              */
             preview_max_fps?: number;
             /**
-             * Look for WLEDs at the start
+             * Look for WLEDs at startup
              * @description LedFx adds each one it finds.
              */
             scan_on_startup?: boolean;
             /**
              * Stay connected to Sendspin
-             * @description LedFx stays a player of the chosen server while no light needs sound. Off, it connects when one does.
+             * @description LedFx stays connected to the chosen server as a player, even while no light needs sound. Off: it connects when one does.
              */
             sendspin_always_on?: boolean;
             silence_scene?: components["schemas"]["SilenceSceneSettings"];
             /**
              * Stay connected to Snapcast
-             * @description LedFx stays a client of the chosen server while no light needs sound. Off, it connects when one does.
+             * @description LedFx stays connected to the chosen server as a client, even while no light needs sound. Off: it connects when one does.
              */
             snapcast_always_on?: boolean;
             /**
-             * Playlist at the start
-             * @description It starts right after the scene at the start, and can change the same lights.
+             * Playlist at startup
+             * @description It starts right after the scene at startup, and can change the same lights.
              */
             startup_playlist_id?: string;
             /**
-             * Scene at the start
-             * @description Without one, the lights go on with what they showed when LedFx stopped.
+             * Scene at startup
+             * @description Without one, the lights carry on with what they showed when LedFx stopped.
              */
             startup_scene_id?: string;
         };
@@ -4529,7 +4529,7 @@ export interface components {
         ConfigUpdate: {
             /**
              * Web pages without an address
-             * @description Lets a page use LedFx that you opened from a file. Leave it off if you don't need it: every website can make such a page.
+             * @description Lets a page that you opened from a file use LedFx. Leave it off unless you need it: any website can make such a page.
              * @default false
              */
             allow_null_origin?: boolean;
@@ -4546,37 +4546,37 @@ export interface components {
             audio: components["schemas"]["AudioSettingsUpdate"];
             /**
              * Check for updates
-             * @description LedFx looks for a new version by itself, when it starts and about once a day: it asks GitHub for its newest release. Until you choose, it doesn't. When you look yourself, LedFx always asks.
+             * @description LedFx checks for a new version automatically when it starts and about once a day, by asking GitHub for its latest release. It won't do this until you choose. When you check yourself, LedFx always asks.
              * @default null
              */
             check_for_updates?: boolean | null;
             /**
              * Crash reports
-             * @description Send a report to LedFx's developers, at sentry.io, when something goes wrong in LedFx. A report holds the version of LedFx and Python, the kind of system, the kind of error, where in the code and in which thread it happened, and which steps in the code came before it. Messages are left out, as they can hold names of devices, addresses, files and settings. Until you choose, LedFx sends nothing.
+             * @description Sends a report to LedFx's developers, at sentry.io, when something goes wrong in LedFx. A report contains the versions of LedFx and Python, the type of system, the type of error, where in the code and in which thread it happened, and the steps in the code that led up to it. Messages are left out because they can contain names of devices, addresses, files and settings. LedFx sends nothing until you choose.
              * @default null
              */
             crash_reports?: boolean | null;
             /**
              * A light for each WLED segment
-             * @description LedFx also makes one for each segment when you add a WLED, whatever its own setting says.
+             * @description When you add a WLED, LedFx also makes one for each segment, whatever the WLED's own setting says.
              * @default false
              */
             create_segments?: boolean;
             /**
              * Developer mode
-             * @description For work on LedFx itself: mistakes in its code that LedFx otherwise only logs are errors then.
+             * @description For work on LedFx itself: mistakes in its code that LedFx would otherwise only log become errors.
              * @default false
              */
             dev_mode?: boolean;
             /**
              * Look for devices
-             * @description LedFx listens for devices on your network, and searches now and then. It adds none by itself.
+             * @description LedFx listens for devices on your network, and searches now and then. It doesn't add any automatically.
              * @default true
              */
             find_devices?: boolean;
             /**
              * Dark when a light stops
-             * @description The LEDs of a light that stops go black, also on a device that other lights still use. One that is switched off fades out first. Pausing the sending turns all lights black, too.
+             * @description When a light stops, its LEDs go black, even on a device that other lights still use. A light that's switched off fades out first. Pausing sending also turns all lights black.
              * @default true
              */
             flush_on_deactivate?: boolean;
@@ -4588,7 +4588,7 @@ export interface components {
             global_brightness?: number;
             /**
              * One transition for all lights
-             * @description A change to one light's transition changes that of every other light too.
+             * @description Changing one light's transition changes it for every other light too.
              * @default true
              */
             global_transitions?: boolean;
@@ -4601,7 +4601,7 @@ export interface components {
             /**
              * LIFX broadcast address
              * Format: ipv4
-             * @description Where LedFx asks for LIFX lights. 255.255.255.255 is the network that LedFx is in.
+             * @description Where LedFx looks for LIFX lights. 255.255.255.255 is the network that LedFx is on.
              * @default 255.255.255.255
              */
             lifx_broadcast_address?: string;
@@ -4610,19 +4610,19 @@ export interface components {
             melbanks: components["schemas"]["MelbanksSettingsUpdate"];
             /**
              * A light for each OpenRGB zone
-             * @description LedFx also makes one for each zone when you add a device from OpenRGB, whatever its own setting says.
+             * @description When you add a device from OpenRGB, LedFx also makes one for each zone, whatever the device's own setting says.
              * @default false
              */
             openrgb_create_segments?: boolean;
             /**
              * Port
-             * @description Where LedFx and its web page are reached.
+             * @description Where LedFx and its web page can be reached.
              * @default 8888
              */
             port?: number;
             /**
              * HTTPS port
-             * @description LedFx is reached here over HTTPS as well, if it has a certificate.
+             * @description LedFx can also be reached here over HTTPS, if it has a certificate.
              * @default 8443
              */
             port_s?: number;
@@ -4633,33 +4633,33 @@ export interface components {
              */
             preview_max_fps?: number;
             /**
-             * Look for WLEDs at the start
+             * Look for WLEDs at startup
              * @description LedFx adds each one it finds.
              * @default false
              */
             scan_on_startup?: boolean;
             /**
              * Stay connected to Sendspin
-             * @description LedFx stays a player of the chosen server while no light needs sound. Off, it connects when one does.
+             * @description LedFx stays connected to the chosen server as a player, even while no light needs sound. Off: it connects when one does.
              * @default true
              */
             sendspin_always_on?: boolean;
             silence_scene: components["schemas"]["SilenceSceneSettingsUpdate"];
             /**
              * Stay connected to Snapcast
-             * @description LedFx stays a client of the chosen server while no light needs sound. Off, it connects when one does.
+             * @description LedFx stays connected to the chosen server as a client, even while no light needs sound. Off: it connects when one does.
              * @default true
              */
             snapcast_always_on?: boolean;
             /**
-             * Playlist at the start
-             * @description It starts right after the scene at the start, and can change the same lights.
+             * Playlist at startup
+             * @description It starts right after the scene at startup, and can change the same lights.
              * @default
              */
             startup_playlist_id?: string;
             /**
-             * Scene at the start
-             * @description Without one, the lights go on with what they showed when LedFx stopped.
+             * Scene at startup
+             * @description Without one, the lights carry on with what they showed when LedFx stopped.
              * @default
              */
             startup_scene_id?: string;
@@ -4671,7 +4671,7 @@ export interface components {
         ConfigUpdatePartial: {
             /**
              * Web pages without an address
-             * @description Lets a page use LedFx that you opened from a file. Leave it off if you don't need it: every website can make such a page.
+             * @description Lets a page that you opened from a file use LedFx. Leave it off unless you need it: any website can make such a page.
              */
             allow_null_origin?: boolean;
             /**
@@ -4687,32 +4687,32 @@ export interface components {
             audio?: components["schemas"]["AudioSettingsUpdatePartial"];
             /**
              * Check for updates
-             * @description LedFx looks for a new version by itself, when it starts and about once a day: it asks GitHub for its newest release. Until you choose, it doesn't. When you look yourself, LedFx always asks.
+             * @description LedFx checks for a new version automatically when it starts and about once a day, by asking GitHub for its latest release. It won't do this until you choose. When you check yourself, LedFx always asks.
              */
             check_for_updates?: boolean | null;
             /**
              * Crash reports
-             * @description Send a report to LedFx's developers, at sentry.io, when something goes wrong in LedFx. A report holds the version of LedFx and Python, the kind of system, the kind of error, where in the code and in which thread it happened, and which steps in the code came before it. Messages are left out, as they can hold names of devices, addresses, files and settings. Until you choose, LedFx sends nothing.
+             * @description Sends a report to LedFx's developers, at sentry.io, when something goes wrong in LedFx. A report contains the versions of LedFx and Python, the type of system, the type of error, where in the code and in which thread it happened, and the steps in the code that led up to it. Messages are left out because they can contain names of devices, addresses, files and settings. LedFx sends nothing until you choose.
              */
             crash_reports?: boolean | null;
             /**
              * A light for each WLED segment
-             * @description LedFx also makes one for each segment when you add a WLED, whatever its own setting says.
+             * @description When you add a WLED, LedFx also makes one for each segment, whatever the WLED's own setting says.
              */
             create_segments?: boolean;
             /**
              * Developer mode
-             * @description For work on LedFx itself: mistakes in its code that LedFx otherwise only logs are errors then.
+             * @description For work on LedFx itself: mistakes in its code that LedFx would otherwise only log become errors.
              */
             dev_mode?: boolean;
             /**
              * Look for devices
-             * @description LedFx listens for devices on your network, and searches now and then. It adds none by itself.
+             * @description LedFx listens for devices on your network, and searches now and then. It doesn't add any automatically.
              */
             find_devices?: boolean;
             /**
              * Dark when a light stops
-             * @description The LEDs of a light that stops go black, also on a device that other lights still use. One that is switched off fades out first. Pausing the sending turns all lights black, too.
+             * @description When a light stops, its LEDs go black, even on a device that other lights still use. A light that's switched off fades out first. Pausing sending also turns all lights black.
              */
             flush_on_deactivate?: boolean;
             /**
@@ -4722,7 +4722,7 @@ export interface components {
             global_brightness?: number;
             /**
              * One transition for all lights
-             * @description A change to one light's transition changes that of every other light too.
+             * @description Changing one light's transition changes it for every other light too.
              */
             global_transitions?: boolean;
             /**
@@ -4733,7 +4733,7 @@ export interface components {
             /**
              * LIFX broadcast address
              * Format: ipv4
-             * @description Where LedFx asks for LIFX lights. 255.255.255.255 is the network that LedFx is in.
+             * @description Where LedFx looks for LIFX lights. 255.255.255.255 is the network that LedFx is on.
              */
             lifx_broadcast_address?: string;
             /** Melbank collection */
@@ -4741,17 +4741,17 @@ export interface components {
             melbanks?: components["schemas"]["MelbanksSettingsUpdatePartial"];
             /**
              * A light for each OpenRGB zone
-             * @description LedFx also makes one for each zone when you add a device from OpenRGB, whatever its own setting says.
+             * @description When you add a device from OpenRGB, LedFx also makes one for each zone, whatever the device's own setting says.
              */
             openrgb_create_segments?: boolean;
             /**
              * Port
-             * @description Where LedFx and its web page are reached.
+             * @description Where LedFx and its web page can be reached.
              */
             port?: number;
             /**
              * HTTPS port
-             * @description LedFx is reached here over HTTPS as well, if it has a certificate.
+             * @description LedFx can also be reached here over HTTPS, if it has a certificate.
              */
             port_s?: number;
             /**
@@ -4760,29 +4760,29 @@ export interface components {
              */
             preview_max_fps?: number;
             /**
-             * Look for WLEDs at the start
+             * Look for WLEDs at startup
              * @description LedFx adds each one it finds.
              */
             scan_on_startup?: boolean;
             /**
              * Stay connected to Sendspin
-             * @description LedFx stays a player of the chosen server while no light needs sound. Off, it connects when one does.
+             * @description LedFx stays connected to the chosen server as a player, even while no light needs sound. Off: it connects when one does.
              */
             sendspin_always_on?: boolean;
             silence_scene?: components["schemas"]["SilenceSceneSettingsUpdatePartial"];
             /**
              * Stay connected to Snapcast
-             * @description LedFx stays a client of the chosen server while no light needs sound. Off, it connects when one does.
+             * @description LedFx stays connected to the chosen server as a client, even while no light needs sound. Off: it connects when one does.
              */
             snapcast_always_on?: boolean;
             /**
-             * Playlist at the start
-             * @description It starts right after the scene at the start, and can change the same lights.
+             * Playlist at startup
+             * @description It starts right after the scene at startup, and can change the same lights.
              */
             startup_playlist_id?: string;
             /**
-             * Scene at the start
-             * @description Without one, the lights go on with what they showed when LedFx stopped.
+             * Scene at startup
+             * @description Without one, the lights carry on with what they showed when LedFx stopped.
              */
             startup_scene_id?: string;
         };
@@ -4971,13 +4971,13 @@ export interface components {
             baudrate?: number;
             /**
              * Shift along the device
-             * @description By how many LEDs the picture moves along the device. Below 0 it moves the other way.
+             * @description How many LEDs the picture moves along the device. Below 0, it moves the other way.
              * @default 0
              */
             center_offset?: number;
             /**
              * Color order
-             * @description The order in which the LEDs take red, green and blue. Try another one if colors are swapped.
+             * @description The order in which the LEDs expect red, green and blue. Try another one if colors are swapped.
              * @default RGB
              * @enum {string}
              */
@@ -5007,7 +5007,7 @@ export interface components {
             pixel_count?: number;
             /**
              * Frames per second
-             * @description How many pictures a second LedFx sends, at most. More looks smoother. Take fewer if the light can't keep up.
+             * @description How many pictures LedFx sends per second, at most. More looks smoother. Choose fewer if the light can't keep up.
              * @default 60
              * @example 10
              * @example 12
@@ -5025,7 +5025,7 @@ export interface components {
         DeviceConfigView_artnet: {
             /**
              * Shift along the device
-             * @description By how many LEDs the picture moves along the device. Below 0 it moves the other way.
+             * @description How many LEDs the picture moves along the device. Below 0, it moves the other way.
              * @default 0
              */
             center_offset?: number;
@@ -5037,7 +5037,7 @@ export interface components {
             dmx_start_address?: number;
             /**
              * Even number of channels
-             * @description Some devices want one, so LedFx adds a channel where it is odd.
+             * @description Some devices need one, so LedFx adds a channel when the number is odd.
              * @default true
              */
             even_packet_size?: boolean;
@@ -5077,25 +5077,25 @@ export interface components {
             pixels_per_device?: number;
             /**
              * Port
-             * @description Where the device listens. It is 6454 unless you changed it there.
+             * @description Where the device listens. It's 6454 unless you've changed it.
              * @default 6454
              */
             port?: number;
             /**
              * Channels after the LEDs
-             * @description The same for a device that wants something after the colors.
+             * @description The same, for a device that needs something after the colors.
              * @default
              */
             post_amble?: string;
             /**
              * Channels before the LEDs
-             * @description Values from 0 to 255 for a device that wants something before the colors, such as 255 for a dimmer. Put a comma between them.
+             * @description Values from 0 to 255 for a device that needs something before the colors, such as 255 for a dimmer. Put a comma between them.
              * @default
              */
             pre_amble?: string;
             /**
              * Frames per second
-             * @description How many pictures a second LedFx sends, at most. More looks smoother. Take fewer if the light can't keep up.
+             * @description How many pictures LedFx sends per second, at most. More looks smoother. Choose fewer if the light can't keep up.
              * @default 60
              * @example 10
              * @example 12
@@ -5110,7 +5110,7 @@ export interface components {
             refresh_rate?: number;
             /**
              * Color order
-             * @description The order in which the LEDs take red, green and blue. Try another one if colors are swapped.
+             * @description The order in which the LEDs expect red, green and blue. Try another one if colors are swapped.
              * @default RGB
              * @enum {string}
              */
@@ -5133,7 +5133,7 @@ export interface components {
         DeviceConfigView_ddp: {
             /**
              * Shift along the device
-             * @description By how many LEDs the picture moves along the device. Below 0 it moves the other way.
+             * @description How many LEDs the picture moves along the device. Below 0, it moves the other way.
              * @default 0
              */
             center_offset?: number;
@@ -5167,13 +5167,13 @@ export interface components {
             pixel_count?: number;
             /**
              * Port
-             * @description Where the device listens. It is 4048 unless you changed it there.
+             * @description Where the device listens. It's 4048 unless you've changed it.
              * @default 4048
              */
             port?: number;
             /**
              * Frames per second
-             * @description How many pictures a second LedFx sends, at most. More looks smoother. Take fewer if the light can't keep up.
+             * @description How many pictures LedFx sends per second, at most. More looks smoother. Choose fewer if the light can't keep up.
              * @default 60
              * @example 10
              * @example 12
@@ -5188,14 +5188,14 @@ export interface components {
             refresh_rate?: number;
             /**
              * Color order
-             * @description The order in which the LEDs take red, green and blue. Try another one if colors are swapped.
+             * @description The order in which the LEDs expect red, green and blue. Try another one if colors are swapped.
              * @default RGB
              * @enum {string}
              */
             rgb_order?: "RGB" | "RBG" | "GRB" | "GBR" | "BRG" | "BGR";
             /**
              * White LEDs
-             * @description What the white LEDs of an RGBW strip do. A WLED doesn't need this: it can make white by itself. If you use it there, the WLED has to be version 0.14 or newer.
+             * @description What the white LEDs of an RGBW strip do. A WLED doesn't need this: it can make white automatically. If you still use it there, the WLED has to be version 0.14 or newer.
              * @default None
              * @enum {string}
              */
@@ -5205,7 +5205,7 @@ export interface components {
         DeviceConfigView_dummy: {
             /**
              * Shift along the device
-             * @description By how many LEDs the picture moves along the device. Below 0 it moves the other way.
+             * @description How many LEDs the picture moves along the device. Below 0, it moves the other way.
              * @default 0
              */
             center_offset?: number;
@@ -5228,7 +5228,7 @@ export interface components {
             pixel_count?: number;
             /**
              * Frames per second
-             * @description How many pictures a second LedFx sends, at most. More looks smoother. Take fewer if the light can't keep up.
+             * @description How many pictures LedFx sends per second, at most. More looks smoother. Choose fewer if the light can't keep up.
              * @default 60
              * @example 10
              * @example 12
@@ -5246,7 +5246,7 @@ export interface components {
         DeviceConfigView_e131: {
             /**
              * Shift along the device
-             * @description By how many LEDs the picture moves along the device. Below 0 it moves the other way.
+             * @description How many LEDs the picture moves along the device. Below 0, it moves the other way.
              * @default 0
              */
             center_offset?: number;
@@ -5287,7 +5287,7 @@ export interface components {
             pixel_count?: number;
             /**
              * Frames per second
-             * @description How many pictures a second LedFx sends, at most. More looks smoother. Take fewer if the light can't keep up.
+             * @description How many pictures LedFx sends per second, at most. More looks smoother. Choose fewer if the light can't keep up.
              * @default 60
              * @example 10
              * @example 12
@@ -5302,7 +5302,7 @@ export interface components {
             refresh_rate?: number;
             /**
              * Send to
-             * @description Most controllers take both. To one address is lighter on the network.
+             * @description Most controllers support both. Sending to one address is lighter on the network.
              * @default unicast
              * @enum {string}
              */
@@ -5324,7 +5324,7 @@ export interface components {
         DeviceConfigView_govee: {
             /**
              * Shift along the device
-             * @description By how many LEDs the picture moves along the device. Below 0 it moves the other way.
+             * @description How many LEDs the picture moves along the device. Below 0, it moves the other way.
              * @default 0
              */
             center_offset?: number;
@@ -5335,8 +5335,8 @@ export interface components {
              */
             icon_name?: string;
             /**
-             * Send without an answer
-             * @description LedFx sends colors also while the light doesn't answer. It can't tell then whether the light is there.
+             * Send without waiting for a reply
+             * @description LedFx keeps sending colors even when the light doesn't answer. It then can't tell whether the light is there.
              * @default false
              */
             ignore_status?: boolean;
@@ -5352,13 +5352,13 @@ export interface components {
             name: string;
             /**
              * Number of segments
-             * @description As many as the Govee app shows for this light.
+             * @description The number that the Govee app shows for this light.
              * @default 1
              */
             pixel_count?: number;
             /**
              * Frames per second
-             * @description How many pictures a second LedFx sends, at most. More looks smoother. Take fewer if the light can't keep up.
+             * @description How many pictures LedFx sends per second, at most. More looks smoother. Choose fewer if the light can't keep up.
              * @default 30
              * @example 10
              * @example 12
@@ -5373,7 +5373,7 @@ export interface components {
             refresh_rate?: number;
             /**
              * Stretch over the light
-             * @description Try it if the colors cover only a part of the light.
+             * @description Try it if the colors cover only part of the light.
              * @default false
              */
             stretch_to_fit?: boolean;
@@ -5382,7 +5382,7 @@ export interface components {
         DeviceConfigView_hue: {
             /**
              * Shift along the device
-             * @description By how many LEDs the picture moves along the device. Below 0 it moves the other way.
+             * @description How many LEDs the picture moves along the device. Below 0, it moves the other way.
              * @default 0
              */
             center_offset?: number;
@@ -5403,15 +5403,15 @@ export interface components {
              */
             name: string;
             /**
-             * Order of the lamps
-             * @description Which lamp is the first LED of the light, and which the last.
+             * Order of the lights
+             * @description Which Hue light comes first in this light, and which comes last.
              * @default position
              * @enum {string}
              */
             pixel_order?: "channel" | "position";
             /**
              * Frames per second
-             * @description How many pictures a second LedFx sends, at most. More looks smoother. Take fewer if the light can't keep up.
+             * @description How many pictures LedFx sends per second, at most. More looks smoother. Choose fewer if the light can't keep up.
              * @default 60
              * @example 10
              * @example 12
@@ -5426,7 +5426,7 @@ export interface components {
             refresh_rate?: number;
             /**
              * Port
-             * @description Where the bridge takes the colors. It is always 2100 on a Hue bridge.
+             * @description Where the bridge receives the colors. It's always 2100 on a Hue bridge.
              * @default 2100
              */
             udp_port?: number;
@@ -5435,13 +5435,13 @@ export interface components {
         DeviceConfigView_launchpad: {
             /**
              * Shorter messages
-             * @description For a Launchpad S or an older Mini: LedFx sends less for each picture. Turn it off if pads show wrong colors.
+             * @description For a Launchpad S or an older Mini: LedFx sends less data for each picture. Turn it off if pads show the wrong colors.
              * @default false
              */
             alpha_options?: boolean;
             /**
              * Shift along the device
-             * @description By how many LEDs the picture moves along the device. Below 0 it moves the other way.
+             * @description How many LEDs the picture moves along the device. Below 0, it moves the other way.
              * @default 0
              */
             center_offset?: number;
@@ -5476,7 +5476,7 @@ export interface components {
             pixel_count?: number;
             /**
              * Frames per second
-             * @description How many pictures a second LedFx sends, at most. More looks smoother. Take fewer if the light can't keep up.
+             * @description How many pictures LedFx sends per second, at most. More looks smoother. Choose fewer if the light can't keep up.
              * @default 60
              * @example 10
              * @example 12
@@ -5500,7 +5500,7 @@ export interface components {
         DeviceConfigView_lifx: {
             /**
              * Shift along the device
-             * @description By how many LEDs the picture moves along the device. Below 0 it moves the other way.
+             * @description How many LEDs the picture moves along the device. Below 0, it moves the other way.
              * @default 0
              */
             center_offset?: number;
@@ -5548,7 +5548,7 @@ export interface components {
             pixel_count?: number;
             /**
              * Frames per second
-             * @description How many pictures a second LedFx sends, at most. More looks smoother. Take fewer if the light can't keep up.
+             * @description How many pictures LedFx sends per second, at most. More looks smoother. Choose fewer if the light can't keep up.
              * @default 30
              * @example 10
              * @example 12
@@ -5571,7 +5571,7 @@ export interface components {
         DeviceConfigView_nanoleaf: {
             /**
              * Shift along the device
-             * @description By how many LEDs the picture moves along the device. Below 0 it moves the other way.
+             * @description How many LEDs the picture moves along the device. Below 0, it moves the other way.
              * @default 0
              */
             center_offset?: number;
@@ -5599,7 +5599,7 @@ export interface components {
             port?: number;
             /**
              * Frames per second
-             * @description How many pictures a second LedFx sends, at most. More looks smoother. Take fewer if the light can't keep up.
+             * @description How many pictures LedFx sends per second, at most. More looks smoother. Choose fewer if the light can't keep up.
              * @default 60
              * @example 10
              * @example 12
@@ -5621,7 +5621,7 @@ export interface components {
             sync_mode?: "TCP" | "UDP";
             /**
              * Port for colors
-             * @description Where the panels take colors over UDP. It is 60222 on nearly all of them.
+             * @description Where the panels receive colors over UDP. It's 60222 on nearly all of them.
              * @default 60222
              */
             udp_port?: number;
@@ -5630,7 +5630,7 @@ export interface components {
         DeviceConfigView_open_pixel_control: {
             /**
              * Shift along the device
-             * @description By how many LEDs the picture moves along the device. Below 0 it moves the other way.
+             * @description How many LEDs the picture moves along the device. Below 0, it moves the other way.
              * @default 0
              */
             center_offset?: number;
@@ -5664,13 +5664,13 @@ export interface components {
             pixel_count?: number;
             /**
              * Port
-             * @description Where the server listens. It is 7890 unless you changed it there.
+             * @description Where the server listens. It's 7890 unless you've changed it.
              * @default 7890
              */
             port?: number;
             /**
              * Frames per second
-             * @description How many pictures a second LedFx sends, at most. More looks smoother. Take fewer if the light can't keep up.
+             * @description How many pictures LedFx sends per second, at most. More looks smoother. Choose fewer if the light can't keep up.
              * @default 60
              * @example 10
              * @example 12
@@ -5685,7 +5685,7 @@ export interface components {
             refresh_rate?: number;
             /**
              * How LedFx sends
-             * @description Nearly every server takes TCP, and few take UDP.
+             * @description Nearly every server supports TCP, but few support UDP.
              * @default TCP
              * @enum {string}
              */
@@ -5695,7 +5695,7 @@ export interface components {
         DeviceConfigView_openrgb: {
             /**
              * Shift along the device
-             * @description By how many LEDs the picture moves along the device. Below 0 it moves the other way.
+             * @description How many LEDs the picture moves along the device. Below 0, it moves the other way.
              * @default 0
              */
             center_offset?: number;
@@ -5730,7 +5730,7 @@ export interface components {
             pixel_count?: number;
             /**
              * Frames per second
-             * @description How many pictures a second LedFx sends, at most. More looks smoother. Take fewer if the light can't keep up.
+             * @description How many pictures LedFx sends per second, at most. More looks smoother. Choose fewer if the light can't keep up.
              * @default 60
              * @example 10
              * @example 12
@@ -5748,7 +5748,7 @@ export interface components {
         DeviceConfigView_osc: {
             /**
              * Shift along the device
-             * @description By how many LEDs the picture moves along the device. Below 0 it moves the other way.
+             * @description How many LEDs the picture moves along the device. Below 0, it moves the other way.
              * @default 0
              */
             center_offset?: number;
@@ -5776,7 +5776,7 @@ export interface components {
             path?: string;
             /**
              * Number of lights
-             * @description For how many LEDs or bulbs LedFx sends colors.
+             * @description How many LEDs or bulbs LedFx sends colors to.
              * @default 1
              */
             pixel_count?: number;
@@ -5788,7 +5788,7 @@ export interface components {
             port?: number;
             /**
              * Frames per second
-             * @description How many pictures a second LedFx sends, at most. More looks smoother. Take fewer if the light can't keep up.
+             * @description How many pictures LedFx sends per second, at most. More looks smoother. Choose fewer if the light can't keep up.
              * @default 60
              * @example 10
              * @example 12
@@ -5819,20 +5819,20 @@ export interface components {
         DeviceConfigView_rpi_ws281x: {
             /**
              * Shift along the device
-             * @description By how many LEDs the picture moves along the device. Below 0 it moves the other way.
+             * @description How many LEDs the picture moves along the device. Below 0, it moves the other way.
              * @default 0
              */
             center_offset?: number;
             /**
              * Color order
-             * @description The order in which the LEDs take red, green and blue. Try another one if colors are swapped.
+             * @description The order in which the LEDs expect red, green and blue. Try another one if colors are swapped.
              * @default RGB
              * @enum {string}
              */
             color_order?: "RGB" | "RBG" | "GRB" | "GBR" | "BRG" | "BGR";
             /**
              * GPIO pin
-             * @description The pin of the Raspberry Pi that the data wire of the LEDs is on.
+             * @description The Raspberry Pi pin that the LEDs' data wire is connected to.
              * @default 10
              * @enum {integer}
              */
@@ -5856,7 +5856,7 @@ export interface components {
             pixel_count?: number;
             /**
              * Frames per second
-             * @description How many pictures a second LedFx sends, at most. More looks smoother. Take fewer if the light can't keep up.
+             * @description How many pictures LedFx sends per second, at most. More looks smoother. Choose fewer if the light can't keep up.
              * @default 60
              * @example 10
              * @example 12
@@ -5881,13 +5881,13 @@ export interface components {
         DeviceConfigView_spi_ws281x: {
             /**
              * Shift along the device
-             * @description By how many LEDs the picture moves along the device. Below 0 it moves the other way.
+             * @description How many LEDs the picture moves along the device. Below 0, it moves the other way.
              * @default 0
              */
             center_offset?: number;
             /**
              * Color order
-             * @description The order in which the LEDs take red, green and blue. GRB is right for most strips; try another one if colors are swapped.
+             * @description The order in which the LEDs expect red, green and blue. GRB is right for most strips; try another one if colors are swapped.
              * @default GRB
              * @enum {string}
              */
@@ -5911,7 +5911,7 @@ export interface components {
             pixel_count?: number;
             /**
              * Frames per second
-             * @description How many pictures a second LedFx sends, at most. More looks smoother. Take fewer if the light can't keep up.
+             * @description How many pictures LedFx sends per second, at most. More looks smoother. Choose fewer if the light can't keep up.
              * @default 60
              * @example 10
              * @example 12
@@ -5926,7 +5926,7 @@ export interface components {
             refresh_rate?: number;
             /**
              * SPI bus
-             * @description Where the data wire of the LEDs is. Bus 0 is GPIO 10 (pin 19). Bus 1 is GPIO 20 (pin 38), and needs extra setup.
+             * @description Where the LEDs' data wire is connected. Bus 0 is GPIO 10 (pin 19). Bus 1 is GPIO 20 (pin 38), and needs extra setup.
              * @default 0
              * @enum {integer}
              */
@@ -5943,7 +5943,7 @@ export interface components {
         DeviceConfigView_twinkly: {
             /**
              * Shift along the device
-             * @description By how many LEDs the picture moves along the device. Below 0 it moves the other way.
+             * @description How many LEDs the picture moves along the device. Below 0, it moves the other way.
              * @default 0
              */
             center_offset?: number;
@@ -5960,7 +5960,7 @@ export interface components {
             ip_address: string;
             /**
              * Layout
-             * @description How LedFx takes the light's LEDs.
+             * @description How LedFx arranges the light's LEDs.
              * @default Automatic
              * @enum {string}
              */
@@ -5972,7 +5972,7 @@ export interface components {
             name: string;
             /**
              * Frames per second
-             * @description How many pictures a second LedFx sends, at most. More looks smoother. Take fewer if the light can't keep up.
+             * @description How many pictures LedFx sends per second, at most. More looks smoother. Choose fewer if the light can't keep up.
              * @default 60
              * @example 10
              * @example 12
@@ -5997,7 +5997,7 @@ export interface components {
         DeviceConfigView_twinkly_squares: {
             /**
              * Shift along the device
-             * @description By how many LEDs the picture moves along the device. Below 0 it moves the other way.
+             * @description How many LEDs the picture moves along the device. Below 0, it moves the other way.
              * @default 0
              */
             center_offset?: number;
@@ -6019,13 +6019,13 @@ export interface components {
             name: string;
             /**
              * Number of panels
-             * @description How many Twinkly Squares hang together, each with 8 by 8 LEDs.
+             * @description How many Twinkly Squares are connected together, each with 8 by 8 LEDs.
              * @default 1
              */
             panel_count?: number;
             /**
              * Frames per second
-             * @description How many pictures a second LedFx sends, at most. More looks smoother. Take fewer if the light can't keep up.
+             * @description How many pictures LedFx sends per second, at most. More looks smoother. Choose fewer if the light can't keep up.
              * @default 60
              * @example 10
              * @example 12
@@ -6043,7 +6043,7 @@ export interface components {
         DeviceConfigView_udp: {
             /**
              * Shift along the device
-             * @description By how many LEDs the picture moves along the device. Below 0 it moves the other way.
+             * @description How many LEDs the picture moves along the device. Below 0, it moves the other way.
              * @default 0
              */
             center_offset?: number;
@@ -6060,7 +6060,7 @@ export interface components {
             ip_address: string;
             /**
              * Send only changes
-             * @description While all LEDs stay as they are, LedFx only repeats the picture now and then.
+             * @description While no LEDs change, LedFx only resends the picture now and then.
              * @default true
              */
             minimise_traffic?: boolean;
@@ -6077,13 +6077,13 @@ export interface components {
             pixel_count?: number;
             /**
              * Port
-             * @description Where the device listens. It is 21324 unless you changed it there.
+             * @description Where the device listens. It's 21324 unless you've changed it.
              * @default 21324
              */
             port?: number;
             /**
              * Frames per second
-             * @description How many pictures a second LedFx sends, at most. More looks smoother. Take fewer if the light can't keep up.
+             * @description How many pictures LedFx sends per second, at most. More looks smoother. Choose fewer if the light can't keep up.
              * @default 60
              * @example 10
              * @example 12
@@ -6098,27 +6098,27 @@ export interface components {
             refresh_rate?: number;
             /**
              * Color order
-             * @description The order in which the LEDs take red, green and blue. Try another one if colors are swapped.
+             * @description The order in which the LEDs expect red, green and blue. Try another one if colors are swapped.
              * @default RGB
              * @enum {string}
              */
             rgb_order?: "RGB" | "RBG" | "GRB" | "GBR" | "BRG" | "BGR";
             /**
              * Time until its own effect (seconds)
-             * @description How long the device waits after LedFx stops before it shows its own effect. 255: for ever.
+             * @description How long the device waits after LedFx stops before it shows its own effect. 255: forever.
              * @default 1
              */
             timeout?: number;
             /**
              * Format
-             * @description How LedFx packs the colors. The device has to know it.
+             * @description How LedFx packs the colors. The device has to support it.
              * @default DRGB
              * @enum {string}
              */
             udp_packet_type?: "DRGB" | "WARLS" | "DRGBW" | "DNRGB" | "adaptive_smallest" | "RGB (HyperHDR)";
             /**
              * White LEDs
-             * @description What the white LEDs of an RGBW strip do. Only with the format DRGBW, and for up to 364 LEDs. A WLED doesn't need this: it can make white by itself.
+             * @description What the white LEDs of an RGBW strip do. Only works with the format DRGBW, and with up to 364 LEDs. A WLED doesn't need this: it can make white automatically.
              * @default None
              * @enum {string}
              */
@@ -6128,7 +6128,7 @@ export interface components {
         DeviceConfigView_wled: {
             /**
              * Shift along the device
-             * @description By how many LEDs the picture moves along the device. Below 0 it moves the other way.
+             * @description How many LEDs the picture moves along the device. Below 0, it moves the other way.
              * @default 0
              */
             center_offset?: number;
@@ -6156,7 +6156,7 @@ export interface components {
             name: string;
             /**
              * Frames per second
-             * @description How many pictures a second LedFx sends, at most. More looks smoother. Take fewer if the light can't keep up.
+             * @description How many pictures LedFx sends per second, at most. More looks smoother. Choose fewer if the light can't keep up.
              * @default 60
              * @example 10
              * @example 12
@@ -6171,7 +6171,7 @@ export interface components {
             refresh_rate?: number;
             /**
              * How LedFx sends to WLED
-             * @description DDP is best from WLED 0.13 on. Choose UDP for an older one.
+             * @description DDP is best for WLED 0.13 and later. Choose UDP for older versions.
              * @default DDP
              * @enum {string}
              */
@@ -6187,7 +6187,7 @@ export interface components {
         DeviceConfigView_zengee: {
             /**
              * Shift along the device
-             * @description By how many LEDs the picture moves along the device. Below 0 it moves the other way.
+             * @description How many LEDs the picture moves along the device. Below 0, it moves the other way.
              * @default 0
              */
             center_offset?: number;
@@ -6215,7 +6215,7 @@ export interface components {
             pixel_count?: number;
             /**
              * Frames per second
-             * @description How many pictures a second LedFx sends, at most. More looks smoother. Take fewer if the light can't keep up.
+             * @description How many pictures LedFx sends per second, at most. More looks smoother. Choose fewer if the light can't keep up.
              * @default 60
              * @example 10
              * @example 12
@@ -6238,12 +6238,12 @@ export interface components {
             baudrate?: number;
             /**
              * Shift along the device
-             * @description By how many LEDs the picture moves along the device. Below 0 it moves the other way.
+             * @description How many LEDs the picture moves along the device. Below 0, it moves the other way.
              */
             center_offset?: number;
             /**
              * Color order
-             * @description The order in which the LEDs take red, green and blue. Try another one if colors are swapped.
+             * @description The order in which the LEDs expect red, green and blue. Try another one if colors are swapped.
              * @enum {string}
              */
             color_order?: "RGB" | "RBG" | "GRB" | "BRG" | "GBR" | "BGR";
@@ -6269,7 +6269,7 @@ export interface components {
             pixel_count?: number;
             /**
              * Frames per second
-             * @description How many pictures a second LedFx sends, at most. More looks smoother. Take fewer if the light can't keep up.
+             * @description How many pictures LedFx sends per second, at most. More looks smoother. Choose fewer if the light can't keep up.
              * @example 10
              * @example 12
              * @example 15
@@ -6286,7 +6286,7 @@ export interface components {
         DeviceConfig_artnet_Partial: {
             /**
              * Shift along the device
-             * @description By how many LEDs the picture moves along the device. Below 0 it moves the other way.
+             * @description How many LEDs the picture moves along the device. Below 0, it moves the other way.
              */
             center_offset?: number;
             /**
@@ -6296,7 +6296,7 @@ export interface components {
             dmx_start_address?: number;
             /**
              * Even number of channels
-             * @description Some devices want one, so LedFx adds a channel where it is odd.
+             * @description Some devices need one, so LedFx adds a channel when the number is odd.
              */
             even_packet_size?: boolean;
             /**
@@ -6331,22 +6331,22 @@ export interface components {
             pixels_per_device?: number;
             /**
              * Port
-             * @description Where the device listens. It is 6454 unless you changed it there.
+             * @description Where the device listens. It's 6454 unless you've changed it.
              */
             port?: number;
             /**
              * Channels after the LEDs
-             * @description The same for a device that wants something after the colors.
+             * @description The same, for a device that needs something after the colors.
              */
             post_amble?: string;
             /**
              * Channels before the LEDs
-             * @description Values from 0 to 255 for a device that wants something before the colors, such as 255 for a dimmer. Put a comma between them.
+             * @description Values from 0 to 255 for a device that needs something before the colors, such as 255 for a dimmer. Put a comma between them.
              */
             pre_amble?: string;
             /**
              * Frames per second
-             * @description How many pictures a second LedFx sends, at most. More looks smoother. Take fewer if the light can't keep up.
+             * @description How many pictures LedFx sends per second, at most. More looks smoother. Choose fewer if the light can't keep up.
              * @example 10
              * @example 12
              * @example 15
@@ -6360,7 +6360,7 @@ export interface components {
             refresh_rate?: number;
             /**
              * Color order
-             * @description The order in which the LEDs take red, green and blue. Try another one if colors are swapped.
+             * @description The order in which the LEDs expect red, green and blue. Try another one if colors are swapped.
              * @enum {string}
              */
             rgb_order?: "RGB" | "RBG" | "GRB" | "GBR" | "BRG" | "BGR";
@@ -6380,7 +6380,7 @@ export interface components {
         DeviceConfig_ddp_Partial: {
             /**
              * Shift along the device
-             * @description By how many LEDs the picture moves along the device. Below 0 it moves the other way.
+             * @description How many LEDs the picture moves along the device. Below 0, it moves the other way.
              */
             center_offset?: number;
             /**
@@ -6410,12 +6410,12 @@ export interface components {
             pixel_count?: number;
             /**
              * Port
-             * @description Where the device listens. It is 4048 unless you changed it there.
+             * @description Where the device listens. It's 4048 unless you've changed it.
              */
             port?: number;
             /**
              * Frames per second
-             * @description How many pictures a second LedFx sends, at most. More looks smoother. Take fewer if the light can't keep up.
+             * @description How many pictures LedFx sends per second, at most. More looks smoother. Choose fewer if the light can't keep up.
              * @example 10
              * @example 12
              * @example 15
@@ -6429,13 +6429,13 @@ export interface components {
             refresh_rate?: number;
             /**
              * Color order
-             * @description The order in which the LEDs take red, green and blue. Try another one if colors are swapped.
+             * @description The order in which the LEDs expect red, green and blue. Try another one if colors are swapped.
              * @enum {string}
              */
             rgb_order?: "RGB" | "RBG" | "GRB" | "GBR" | "BRG" | "BGR";
             /**
              * White LEDs
-             * @description What the white LEDs of an RGBW strip do. A WLED doesn't need this: it can make white by itself. If you use it there, the WLED has to be version 0.14 or newer.
+             * @description What the white LEDs of an RGBW strip do. A WLED doesn't need this: it can make white automatically. If you still use it there, the WLED has to be version 0.14 or newer.
              * @enum {string}
              */
             white_mode?: "None" | "Zero" | "Brighter" | "Accurate";
@@ -6444,7 +6444,7 @@ export interface components {
         DeviceConfig_dummy_Partial: {
             /**
              * Shift along the device
-             * @description By how many LEDs the picture moves along the device. Below 0 it moves the other way.
+             * @description How many LEDs the picture moves along the device. Below 0, it moves the other way.
              */
             center_offset?: number;
             /**
@@ -6464,7 +6464,7 @@ export interface components {
             pixel_count?: number;
             /**
              * Frames per second
-             * @description How many pictures a second LedFx sends, at most. More looks smoother. Take fewer if the light can't keep up.
+             * @description How many pictures LedFx sends per second, at most. More looks smoother. Choose fewer if the light can't keep up.
              * @example 10
              * @example 12
              * @example 15
@@ -6481,7 +6481,7 @@ export interface components {
         DeviceConfig_e131_Partial: {
             /**
              * Shift along the device
-             * @description By how many LEDs the picture moves along the device. Below 0 it moves the other way.
+             * @description How many LEDs the picture moves along the device. Below 0, it moves the other way.
              */
             center_offset?: number;
             /**
@@ -6516,7 +6516,7 @@ export interface components {
             pixel_count?: number;
             /**
              * Frames per second
-             * @description How many pictures a second LedFx sends, at most. More looks smoother. Take fewer if the light can't keep up.
+             * @description How many pictures LedFx sends per second, at most. More looks smoother. Choose fewer if the light can't keep up.
              * @example 10
              * @example 12
              * @example 15
@@ -6530,7 +6530,7 @@ export interface components {
             refresh_rate?: number;
             /**
              * Send to
-             * @description Most controllers take both. To one address is lighter on the network.
+             * @description Most controllers support both. Sending to one address is lighter on the network.
              * @enum {string}
              */
             transmission?: "unicast" | "multicast";
@@ -6549,7 +6549,7 @@ export interface components {
         DeviceConfig_govee_Partial: {
             /**
              * Shift along the device
-             * @description By how many LEDs the picture moves along the device. Below 0 it moves the other way.
+             * @description How many LEDs the picture moves along the device. Below 0, it moves the other way.
              */
             center_offset?: number;
             /**
@@ -6558,8 +6558,8 @@ export interface components {
              */
             icon_name?: string;
             /**
-             * Send without an answer
-             * @description LedFx sends colors also while the light doesn't answer. It can't tell then whether the light is there.
+             * Send without waiting for a reply
+             * @description LedFx keeps sending colors even when the light doesn't answer. It then can't tell whether the light is there.
              */
             ignore_status?: boolean;
             /**
@@ -6574,12 +6574,12 @@ export interface components {
             name?: string;
             /**
              * Number of segments
-             * @description As many as the Govee app shows for this light.
+             * @description The number that the Govee app shows for this light.
              */
             pixel_count?: number;
             /**
              * Frames per second
-             * @description How many pictures a second LedFx sends, at most. More looks smoother. Take fewer if the light can't keep up.
+             * @description How many pictures LedFx sends per second, at most. More looks smoother. Choose fewer if the light can't keep up.
              * @example 10
              * @example 12
              * @example 15
@@ -6593,7 +6593,7 @@ export interface components {
             refresh_rate?: number;
             /**
              * Stretch over the light
-             * @description Try it if the colors cover only a part of the light.
+             * @description Try it if the colors cover only part of the light.
              */
             stretch_to_fit?: boolean;
         };
@@ -6601,7 +6601,7 @@ export interface components {
         DeviceConfig_hue_Partial: {
             /**
              * Shift along the device
-             * @description By how many LEDs the picture moves along the device. Below 0 it moves the other way.
+             * @description How many LEDs the picture moves along the device. Below 0, it moves the other way.
              */
             center_offset?: number;
             /**
@@ -6620,14 +6620,14 @@ export interface components {
              */
             name?: string;
             /**
-             * Order of the lamps
-             * @description Which lamp is the first LED of the light, and which the last.
+             * Order of the lights
+             * @description Which Hue light comes first in this light, and which comes last.
              * @enum {string}
              */
             pixel_order?: "channel" | "position";
             /**
              * Frames per second
-             * @description How many pictures a second LedFx sends, at most. More looks smoother. Take fewer if the light can't keep up.
+             * @description How many pictures LedFx sends per second, at most. More looks smoother. Choose fewer if the light can't keep up.
              * @example 10
              * @example 12
              * @example 15
@@ -6641,7 +6641,7 @@ export interface components {
             refresh_rate?: number;
             /**
              * Port
-             * @description Where the bridge takes the colors. It is always 2100 on a Hue bridge.
+             * @description Where the bridge receives the colors. It's always 2100 on a Hue bridge.
              */
             udp_port?: number;
         };
@@ -6649,12 +6649,12 @@ export interface components {
         DeviceConfig_launchpad_Partial: {
             /**
              * Shorter messages
-             * @description For a Launchpad S or an older Mini: LedFx sends less for each picture. Turn it off if pads show wrong colors.
+             * @description For a Launchpad S or an older Mini: LedFx sends less data for each picture. Turn it off if pads show the wrong colors.
              */
             alpha_options?: boolean;
             /**
              * Shift along the device
-             * @description By how many LEDs the picture moves along the device. Below 0 it moves the other way.
+             * @description How many LEDs the picture moves along the device. Below 0, it moves the other way.
              */
             center_offset?: number;
             /**
@@ -6684,7 +6684,7 @@ export interface components {
             pixel_count?: number;
             /**
              * Frames per second
-             * @description How many pictures a second LedFx sends, at most. More looks smoother. Take fewer if the light can't keep up.
+             * @description How many pictures LedFx sends per second, at most. More looks smoother. Choose fewer if the light can't keep up.
              * @example 10
              * @example 12
              * @example 15
@@ -6706,7 +6706,7 @@ export interface components {
         DeviceConfig_lifx_Partial: {
             /**
              * Shift along the device
-             * @description By how many LEDs the picture moves along the device. Below 0 it moves the other way.
+             * @description How many LEDs the picture moves along the device. Below 0, it moves the other way.
              */
             center_offset?: number;
             /**
@@ -6751,7 +6751,7 @@ export interface components {
             pixel_count?: number;
             /**
              * Frames per second
-             * @description How many pictures a second LedFx sends, at most. More looks smoother. Take fewer if the light can't keep up.
+             * @description How many pictures LedFx sends per second, at most. More looks smoother. Choose fewer if the light can't keep up.
              * @example 10
              * @example 12
              * @example 15
@@ -6773,12 +6773,12 @@ export interface components {
         DeviceConfig_nanoleaf_Partial: {
             /**
              * Access token
-             * @description Leave it empty: LedFx gets one when you hold the power button of the panels.
+             * @description Leave it empty. LedFx gets one when you hold down the panels' power button.
              */
             auth_token?: string | null;
             /**
              * Shift along the device
-             * @description By how many LEDs the picture moves along the device. Below 0 it moves the other way.
+             * @description How many LEDs the picture moves along the device. Below 0, it moves the other way.
              */
             center_offset?: number;
             /**
@@ -6803,7 +6803,7 @@ export interface components {
             port?: number;
             /**
              * Frames per second
-             * @description How many pictures a second LedFx sends, at most. More looks smoother. Take fewer if the light can't keep up.
+             * @description How many pictures LedFx sends per second, at most. More looks smoother. Choose fewer if the light can't keep up.
              * @example 10
              * @example 12
              * @example 15
@@ -6823,7 +6823,7 @@ export interface components {
             sync_mode?: "TCP" | "UDP";
             /**
              * Port for colors
-             * @description Where the panels take colors over UDP. It is 60222 on nearly all of them.
+             * @description Where the panels receive colors over UDP. It's 60222 on nearly all of them.
              */
             udp_port?: number;
         };
@@ -6831,7 +6831,7 @@ export interface components {
         DeviceConfig_open_pixel_control_Partial: {
             /**
              * Shift along the device
-             * @description By how many LEDs the picture moves along the device. Below 0 it moves the other way.
+             * @description How many LEDs the picture moves along the device. Below 0, it moves the other way.
              */
             center_offset?: number;
             /**
@@ -6861,12 +6861,12 @@ export interface components {
             pixel_count?: number;
             /**
              * Port
-             * @description Where the server listens. It is 7890 unless you changed it there.
+             * @description Where the server listens. It's 7890 unless you've changed it.
              */
             port?: number;
             /**
              * Frames per second
-             * @description How many pictures a second LedFx sends, at most. More looks smoother. Take fewer if the light can't keep up.
+             * @description How many pictures LedFx sends per second, at most. More looks smoother. Choose fewer if the light can't keep up.
              * @example 10
              * @example 12
              * @example 15
@@ -6880,7 +6880,7 @@ export interface components {
             refresh_rate?: number;
             /**
              * How LedFx sends
-             * @description Nearly every server takes TCP, and few take UDP.
+             * @description Nearly every server supports TCP, but few support UDP.
              * @enum {string}
              */
             sync_mode?: "TCP" | "UDP";
@@ -6889,7 +6889,7 @@ export interface components {
         DeviceConfig_openrgb_Partial: {
             /**
              * Shift along the device
-             * @description By how many LEDs the picture moves along the device. Below 0 it moves the other way.
+             * @description How many LEDs the picture moves along the device. Below 0, it moves the other way.
              */
             center_offset?: number;
             /**
@@ -6919,7 +6919,7 @@ export interface components {
             pixel_count?: number;
             /**
              * Frames per second
-             * @description How many pictures a second LedFx sends, at most. More looks smoother. Take fewer if the light can't keep up.
+             * @description How many pictures LedFx sends per second, at most. More looks smoother. Choose fewer if the light can't keep up.
              * @example 10
              * @example 12
              * @example 15
@@ -6936,7 +6936,7 @@ export interface components {
         DeviceConfig_osc_Partial: {
             /**
              * Shift along the device
-             * @description By how many LEDs the picture moves along the device. Below 0 it moves the other way.
+             * @description How many LEDs the picture moves along the device. Below 0, it moves the other way.
              */
             center_offset?: number;
             /**
@@ -6961,7 +6961,7 @@ export interface components {
             path?: string;
             /**
              * Number of lights
-             * @description For how many LEDs or bulbs LedFx sends colors.
+             * @description How many LEDs or bulbs LedFx sends colors to.
              */
             pixel_count?: number;
             /**
@@ -6971,7 +6971,7 @@ export interface components {
             port?: number;
             /**
              * Frames per second
-             * @description How many pictures a second LedFx sends, at most. More looks smoother. Take fewer if the light can't keep up.
+             * @description How many pictures LedFx sends per second, at most. More looks smoother. Choose fewer if the light can't keep up.
              * @example 10
              * @example 12
              * @example 15
@@ -6999,18 +6999,18 @@ export interface components {
         DeviceConfig_rpi_ws281x_Partial: {
             /**
              * Shift along the device
-             * @description By how many LEDs the picture moves along the device. Below 0 it moves the other way.
+             * @description How many LEDs the picture moves along the device. Below 0, it moves the other way.
              */
             center_offset?: number;
             /**
              * Color order
-             * @description The order in which the LEDs take red, green and blue. Try another one if colors are swapped.
+             * @description The order in which the LEDs expect red, green and blue. Try another one if colors are swapped.
              * @enum {string}
              */
             color_order?: "RGB" | "RBG" | "GRB" | "GBR" | "BRG" | "BGR";
             /**
              * GPIO pin
-             * @description The pin of the Raspberry Pi that the data wire of the LEDs is on.
+             * @description The Raspberry Pi pin that the LEDs' data wire is connected to.
              * @enum {integer}
              */
             gpio_pin?: 10 | 12 | 13 | 18 | 21;
@@ -7031,7 +7031,7 @@ export interface components {
             pixel_count?: number;
             /**
              * Frames per second
-             * @description How many pictures a second LedFx sends, at most. More looks smoother. Take fewer if the light can't keep up.
+             * @description How many pictures LedFx sends per second, at most. More looks smoother. Choose fewer if the light can't keep up.
              * @example 10
              * @example 12
              * @example 15
@@ -7054,12 +7054,12 @@ export interface components {
         DeviceConfig_spi_ws281x_Partial: {
             /**
              * Shift along the device
-             * @description By how many LEDs the picture moves along the device. Below 0 it moves the other way.
+             * @description How many LEDs the picture moves along the device. Below 0, it moves the other way.
              */
             center_offset?: number;
             /**
              * Color order
-             * @description The order in which the LEDs take red, green and blue. GRB is right for most strips; try another one if colors are swapped.
+             * @description The order in which the LEDs expect red, green and blue. GRB is right for most strips; try another one if colors are swapped.
              * @enum {string}
              */
             color_order?: "RGB" | "RBG" | "GRB" | "GBR" | "BRG" | "BGR";
@@ -7080,7 +7080,7 @@ export interface components {
             pixel_count?: number;
             /**
              * Frames per second
-             * @description How many pictures a second LedFx sends, at most. More looks smoother. Take fewer if the light can't keep up.
+             * @description How many pictures LedFx sends per second, at most. More looks smoother. Choose fewer if the light can't keep up.
              * @example 10
              * @example 12
              * @example 15
@@ -7094,7 +7094,7 @@ export interface components {
             refresh_rate?: number;
             /**
              * SPI bus
-             * @description Where the data wire of the LEDs is. Bus 0 is GPIO 10 (pin 19). Bus 1 is GPIO 20 (pin 38), and needs extra setup.
+             * @description Where the LEDs' data wire is connected. Bus 0 is GPIO 10 (pin 19). Bus 1 is GPIO 20 (pin 38), and needs extra setup.
              * @enum {integer}
              */
             spi_bus?: 0 | 1;
@@ -7109,7 +7109,7 @@ export interface components {
         DeviceConfig_twinkly_Partial: {
             /**
              * Shift along the device
-             * @description By how many LEDs the picture moves along the device. Below 0 it moves the other way.
+             * @description How many LEDs the picture moves along the device. Below 0, it moves the other way.
              */
             center_offset?: number;
             /**
@@ -7124,7 +7124,7 @@ export interface components {
             ip_address?: string;
             /**
              * Layout
-             * @description How LedFx takes the light's LEDs.
+             * @description How LedFx arranges the light's LEDs.
              * @enum {string}
              */
             layout?: "Automatic" | "Strip";
@@ -7135,7 +7135,7 @@ export interface components {
             name?: string;
             /**
              * Frames per second
-             * @description How many pictures a second LedFx sends, at most. More looks smoother. Take fewer if the light can't keep up.
+             * @description How many pictures LedFx sends per second, at most. More looks smoother. Choose fewer if the light can't keep up.
              * @example 10
              * @example 12
              * @example 15
@@ -7158,7 +7158,7 @@ export interface components {
         DeviceConfig_twinkly_squares_Partial: {
             /**
              * Shift along the device
-             * @description By how many LEDs the picture moves along the device. Below 0 it moves the other way.
+             * @description How many LEDs the picture moves along the device. Below 0, it moves the other way.
              */
             center_offset?: number;
             /**
@@ -7178,12 +7178,12 @@ export interface components {
             name?: string;
             /**
              * Number of panels
-             * @description How many Twinkly Squares hang together, each with 8 by 8 LEDs.
+             * @description How many Twinkly Squares are connected together, each with 8 by 8 LEDs.
              */
             panel_count?: number;
             /**
              * Frames per second
-             * @description How many pictures a second LedFx sends, at most. More looks smoother. Take fewer if the light can't keep up.
+             * @description How many pictures LedFx sends per second, at most. More looks smoother. Choose fewer if the light can't keep up.
              * @example 10
              * @example 12
              * @example 15
@@ -7200,7 +7200,7 @@ export interface components {
         DeviceConfig_udp_Partial: {
             /**
              * Shift along the device
-             * @description By how many LEDs the picture moves along the device. Below 0 it moves the other way.
+             * @description How many LEDs the picture moves along the device. Below 0, it moves the other way.
              */
             center_offset?: number;
             /**
@@ -7215,7 +7215,7 @@ export interface components {
             ip_address?: string;
             /**
              * Send only changes
-             * @description While all LEDs stay as they are, LedFx only repeats the picture now and then.
+             * @description While no LEDs change, LedFx only resends the picture now and then.
              */
             minimise_traffic?: boolean;
             /**
@@ -7230,12 +7230,12 @@ export interface components {
             pixel_count?: number;
             /**
              * Port
-             * @description Where the device listens. It is 21324 unless you changed it there.
+             * @description Where the device listens. It's 21324 unless you've changed it.
              */
             port?: number;
             /**
              * Frames per second
-             * @description How many pictures a second LedFx sends, at most. More looks smoother. Take fewer if the light can't keep up.
+             * @description How many pictures LedFx sends per second, at most. More looks smoother. Choose fewer if the light can't keep up.
              * @example 10
              * @example 12
              * @example 15
@@ -7249,24 +7249,24 @@ export interface components {
             refresh_rate?: number;
             /**
              * Color order
-             * @description The order in which the LEDs take red, green and blue. Try another one if colors are swapped.
+             * @description The order in which the LEDs expect red, green and blue. Try another one if colors are swapped.
              * @enum {string}
              */
             rgb_order?: "RGB" | "RBG" | "GRB" | "GBR" | "BRG" | "BGR";
             /**
              * Time until its own effect (seconds)
-             * @description How long the device waits after LedFx stops before it shows its own effect. 255: for ever.
+             * @description How long the device waits after LedFx stops before it shows its own effect. 255: forever.
              */
             timeout?: number;
             /**
              * Format
-             * @description How LedFx packs the colors. The device has to know it.
+             * @description How LedFx packs the colors. The device has to support it.
              * @enum {string}
              */
             udp_packet_type?: "DRGB" | "WARLS" | "DRGBW" | "DNRGB" | "adaptive_smallest" | "RGB (HyperHDR)";
             /**
              * White LEDs
-             * @description What the white LEDs of an RGBW strip do. Only with the format DRGBW, and for up to 364 LEDs. A WLED doesn't need this: it can make white by itself.
+             * @description What the white LEDs of an RGBW strip do. Only works with the format DRGBW, and with up to 364 LEDs. A WLED doesn't need this: it can make white automatically.
              * @enum {string}
              */
             white_mode?: "None" | "Zero" | "Brighter" | "Accurate";
@@ -7275,7 +7275,7 @@ export interface components {
         DeviceConfig_wled_Partial: {
             /**
              * Shift along the device
-             * @description By how many LEDs the picture moves along the device. Below 0 it moves the other way.
+             * @description How many LEDs the picture moves along the device. Below 0, it moves the other way.
              */
             center_offset?: number;
             /**
@@ -7300,7 +7300,7 @@ export interface components {
             name?: string;
             /**
              * Frames per second
-             * @description How many pictures a second LedFx sends, at most. More looks smoother. Take fewer if the light can't keep up.
+             * @description How many pictures LedFx sends per second, at most. More looks smoother. Choose fewer if the light can't keep up.
              * @example 10
              * @example 12
              * @example 15
@@ -7314,7 +7314,7 @@ export interface components {
             refresh_rate?: number;
             /**
              * How LedFx sends to WLED
-             * @description DDP is best from WLED 0.13 on. Choose UDP for an older one.
+             * @description DDP is best for WLED 0.13 and later. Choose UDP for older versions.
              * @enum {string}
              */
             sync_mode?: "DDP" | "UDP" | "E131";
@@ -7328,7 +7328,7 @@ export interface components {
         DeviceConfig_zengee_Partial: {
             /**
              * Shift along the device
-             * @description By how many LEDs the picture moves along the device. Below 0 it moves the other way.
+             * @description How many LEDs the picture moves along the device. Below 0, it moves the other way.
              */
             center_offset?: number;
             /**
@@ -7353,7 +7353,7 @@ export interface components {
             pixel_count?: number;
             /**
              * Frames per second
-             * @description How many pictures a second LedFx sends, at most. More looks smoother. Take fewer if the light can't keep up.
+             * @description How many pictures LedFx sends per second, at most. More looks smoother. Choose fewer if the light can't keep up.
              * @example 10
              * @example 12
              * @example 15
@@ -7932,33 +7932,33 @@ export interface components {
         EffectConfig_another_light: {
             /**
              * Advanced
-             * @description LedFx doesn't use it: a page can note here whether it shows the advanced settings.
+             * @description LedFx itself doesn't use this. A page can store here whether it shows the advanced settings.
              */
             advanced?: boolean | null;
             /**
              * Background brightness
-             * @description How bright the background color is. You see no change while that is black.
+             * @description How bright the background color is. It has no effect while that color is black.
              */
             background_brightness?: number;
             /**
              * Background color
              * Format: color
-             * @description Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.
+             * @description Mixed into the picture, and shown on its own where the effect draws nothing. Black means no background.
              */
             background_color?: string;
             /**
              * Blur
-             * @description Lets LEDs beside each other run into one another, for soft edges. 0: sharp.
+             * @description Blends neighboring LEDs into each other, for soft edges. 0: sharp.
              */
             blur?: number;
             /**
              * Brightness
-             * @description At 50%, all that the effect shows is half as bright.
+             * @description At 50%, everything the effect shows is half as bright.
              */
             brightness?: number;
             /**
              * Show the frame rate
-             * @description And how long LedFx takes to draw. It writes them to its log, too.
+             * @description And how long LedFx takes to draw. It also writes them to its log.
              */
             diag?: boolean;
             /**
@@ -7974,12 +7974,12 @@ export interface components {
             flip?: boolean;
             /**
              * Mirror
-             * @description Both halves of the light show the same, and what starts at one end of it starts in the middle.
+             * @description Both halves of the light show the same thing, and what would start at one end starts in the middle.
              */
             mirror?: boolean;
             /**
              * Light
-             * @description The light whose picture you see here. Until you choose one, all of the effect stays dark.
+             * @description The light whose picture you see here. Until you choose one, the whole effect stays dark.
              */
             virtual_id?: string;
         };
@@ -7987,7 +7987,7 @@ export interface components {
         EffectConfig_bands: {
             /**
              * Advanced
-             * @description LedFx doesn't use it: a page can note here whether it shows the advanced settings.
+             * @description LedFx itself doesn't use this. A page can store here whether it shows the advanced settings.
              */
             advanced?: boolean | null;
             /**
@@ -7998,13 +7998,13 @@ export interface components {
             align?: "left" | "right" | "invert" | "center";
             /**
              * Background brightness
-             * @description How bright the background color is. You see no change while that is black.
+             * @description How bright the background color is. It has no effect while that color is black.
              */
             background_brightness?: number;
             /**
              * Background color
              * Format: color
-             * @description Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.
+             * @description Mixed into the picture, and shown on its own where the effect draws nothing. Black means no background.
              */
             background_color?: string;
             /**
@@ -8014,17 +8014,17 @@ export interface components {
             band_count?: number;
             /**
              * Blur
-             * @description Lets LEDs beside each other run into one another, for soft edges. 0: sharp.
+             * @description Blends neighboring LEDs into each other, for soft edges. 0: sharp.
              */
             blur?: number;
             /**
              * Brightness
-             * @description At 50%, all that the effect shows is half as bright.
+             * @description At 50%, everything the effect shows is half as bright.
              */
             brightness?: number;
             /**
              * Show the frame rate
-             * @description And how long LedFx takes to draw. It writes them to its log, too.
+             * @description And how long LedFx takes to draw. It also writes them to its log.
              */
             diag?: boolean;
             /**
@@ -8040,7 +8040,7 @@ export interface components {
             gradient?: string;
             /**
              * Color speed
-             * @description How fast the colors of the gradient move on. At 0 they stay in place.
+             * @description How fast the colors of the gradient move along. At 0 they stay in place.
              */
             gradient_roll?: number;
             /**
@@ -8050,13 +8050,13 @@ export interface components {
             gradient_roll_bass?: number;
             /**
              * When a track with a cover plays
-             * @description LedFx has to know what plays.
+             * @description LedFx needs to know what's playing.
              * @enum {string}
              */
             gradient_source?: "auto" | "manual" | "album";
             /**
              * Mirror
-             * @description Both halves of the light show the same, and what starts at one end of it starts in the middle.
+             * @description Both halves of the light show the same thing, and what would start at one end starts in the middle.
              */
             mirror?: boolean;
         };
@@ -8064,18 +8064,18 @@ export interface components {
         EffectConfig_bands_matrix: {
             /**
              * Advanced
-             * @description LedFx doesn't use it: a page can note here whether it shows the advanced settings.
+             * @description LedFx itself doesn't use this. A page can store here whether it shows the advanced settings.
              */
             advanced?: boolean | null;
             /**
              * Background brightness
-             * @description How bright the background color is. You see no change while that is black.
+             * @description How bright the background color is. It has no effect while that color is black.
              */
             background_brightness?: number;
             /**
              * Background color
              * Format: color
-             * @description Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.
+             * @description Mixed into the picture, and shown on its own where the effect draws nothing. Black means no background.
              */
             background_color?: string;
             /**
@@ -8085,17 +8085,17 @@ export interface components {
             band_count?: number;
             /**
              * Blur
-             * @description Lets LEDs beside each other run into one another, for soft edges. 0: sharp.
+             * @description Blends neighboring LEDs into each other, for soft edges. 0: sharp.
              */
             blur?: number;
             /**
              * Brightness
-             * @description At 50%, all that the effect shows is half as bright.
+             * @description At 50%, everything the effect shows is half as bright.
              */
             brightness?: number;
             /**
              * Show the frame rate
-             * @description And how long LedFx takes to draw. It writes them to its log, too.
+             * @description And how long LedFx takes to draw. It also writes them to its log.
              */
             diag?: boolean;
             /**
@@ -8105,7 +8105,7 @@ export interface components {
             flip?: boolean;
             /**
              * Turn the gradient around
-             * @description The bars have its last colors first.
+             * @description The bars start with the gradient's last colors.
              */
             flip_gradient?: boolean;
             /**
@@ -8121,7 +8121,7 @@ export interface components {
             gradient?: string;
             /**
              * Color speed
-             * @description How fast the colors of the gradient move on. At 0 they stay in place.
+             * @description How fast the colors of the gradient move along. At 0 they stay in place.
              */
             gradient_roll?: number;
             /**
@@ -8131,13 +8131,13 @@ export interface components {
             gradient_roll_bass?: number;
             /**
              * When a track with a cover plays
-             * @description LedFx has to know what plays.
+             * @description LedFx needs to know what's playing.
              * @enum {string}
              */
             gradient_source?: "auto" | "manual" | "album";
             /**
              * Mirror
-             * @description Both halves of the light show the same, and what starts at one end of it starts in the middle.
+             * @description Both halves of the light show the same thing, and what would start at one end starts in the middle.
              */
             mirror?: boolean;
         };
@@ -8145,18 +8145,18 @@ export interface components {
         EffectConfig_bar: {
             /**
              * Advanced
-             * @description LedFx doesn't use it: a page can note here whether it shows the advanced settings.
+             * @description LedFx itself doesn't use this. A page can store here whether it shows the advanced settings.
              */
             advanced?: boolean | null;
             /**
              * Background brightness
-             * @description How bright the background color is. You see no change while that is black.
+             * @description How bright the background color is. It has no effect while that color is black.
              */
             background_brightness?: number;
             /**
              * Background color
              * Format: color
-             * @description Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.
+             * @description Mixed into the picture, and shown on its own where the effect draws nothing. Black means no background.
              */
             background_color?: string;
             /**
@@ -8166,33 +8166,33 @@ export interface components {
             beat_offset?: number;
             /**
              * Skip beats
-             * @description The light is dark on these beats.
+             * @description The light stays dark on these beats.
              * @enum {string}
              */
             beat_skip?: "none" | "odds" | "even";
             /**
              * Blur
-             * @description Lets LEDs beside each other run into one another, for soft edges. 0: sharp.
+             * @description Blends neighboring LEDs into each other, for soft edges. 0: sharp.
              */
             blur?: number;
             /**
              * Brightness
-             * @description At 50%, all that the effect shows is half as bright.
+             * @description At 50%, everything the effect shows is half as bright.
              */
             brightness?: number;
             /**
              * Color step
-             * @description How far each new color is from the last one in the gradient: at 25%, a quarter of it.
+             * @description How far along the gradient each new color is from the last one: at 25%, a quarter of the way.
              */
             color_step?: number;
             /**
              * Show the frame rate
-             * @description And how long LedFx takes to draw. It writes them to its log, too.
+             * @description And how long LedFx takes to draw. It also writes them to its log.
              */
             diag?: boolean;
             /**
              * Pace within a beat
-             * @description How the bar gets faster and slower on its way.
+             * @description How the bar speeds up and slows down as it moves.
              * @enum {string}
              */
             ease_method?: "ease_in_out" | "ease_in" | "ease_out" | "linear";
@@ -8209,7 +8209,7 @@ export interface components {
             gradient?: string;
             /**
              * Color speed
-             * @description How fast the colors of the gradient move on. At 0 they stay in place.
+             * @description How fast the colors of the gradient move along. At 0 they stay in place.
              */
             gradient_roll?: number;
             /**
@@ -8219,18 +8219,18 @@ export interface components {
             gradient_roll_bass?: number;
             /**
              * When a track with a cover plays
-             * @description LedFx has to know what plays.
+             * @description LedFx needs to know what's playing.
              * @enum {string}
              */
             gradient_source?: "auto" | "manual" | "album";
             /**
              * Swap the two halves
-             * @description Runs the two beats of the movement in the other order, so that this light and another one move against each other.
+             * @description Runs the two beats of the movement in the other order. Two Bars that start together then move against each other.
              */
             invert?: boolean;
             /**
              * Mirror
-             * @description Both halves of the light show the same, and what starts at one end of it starts in the middle.
+             * @description Both halves of the light show the same thing, and what would start at one end starts in the middle.
              */
             mirror?: boolean;
             /**
@@ -8250,28 +8250,28 @@ export interface components {
         EffectConfig_blade_power_plus: {
             /**
              * Advanced
-             * @description LedFx doesn't use it: a page can note here whether it shows the advanced settings.
+             * @description LedFx itself doesn't use this. A page can store here whether it shows the advanced settings.
              */
             advanced?: boolean | null;
             /**
              * Background brightness
-             * @description How bright the background color is. You see no change while that is black.
+             * @description How bright the background color is. It has no effect while that color is black.
              */
             background_brightness?: number;
             /**
              * Background color
              * Format: color
-             * @description Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.
+             * @description Mixed into the picture, and shown on its own where the effect draws nothing. Black means no background.
              */
             background_color?: string;
             /**
              * Blur
-             * @description Lets LEDs beside each other run into one another, for soft edges. 0: sharp.
+             * @description Blends neighboring LEDs into each other, for soft edges. 0: sharp.
              */
             blur?: number;
             /**
              * Brightness
-             * @description At 50%, all that the effect shows is half as bright.
+             * @description At 50%, everything the effect shows is half as bright.
              */
             brightness?: number;
             /**
@@ -8281,12 +8281,12 @@ export interface components {
             decay?: number;
             /**
              * Show the frame rate
-             * @description And how long LedFx takes to draw. It writes them to its log, too.
+             * @description And how long LedFx takes to draw. It also writes them to its log.
              */
             diag?: boolean;
             /**
              * Less of the middle colors
-             * @description A rainbow looks more even with less green in its middle. Off: all colors of the gradient get the same room.
+             * @description A rainbow looks more even with less green in its middle. Off: all colors of the gradient get the same space.
              */
             fix_hues?: boolean;
             /**
@@ -8308,7 +8308,7 @@ export interface components {
             gradient?: string;
             /**
              * Color speed
-             * @description How fast the colors of the gradient move on. At 0 they stay in place.
+             * @description How fast the colors of the gradient move along. At 0 they stay in place.
              */
             gradient_roll?: number;
             /**
@@ -8318,18 +8318,18 @@ export interface components {
             gradient_roll_bass?: number;
             /**
              * When a track with a cover plays
-             * @description LedFx has to know what plays.
+             * @description LedFx needs to know what's playing.
              * @enum {string}
              */
             gradient_source?: "auto" | "manual" | "album";
             /**
              * Mirror
-             * @description Both halves of the light show the same, and what starts at one end of it starts in the middle.
+             * @description Both halves of the light show the same thing, and what would start at one end starts in the middle.
              */
             mirror?: boolean;
             /**
              * Reactivity
-             * @description How far the bar jumps with the sound. At 0 there is none.
+             * @description How far the bar jumps with the sound. At 0, it doesn't jump.
              */
             multiplier?: number;
         };
@@ -8337,39 +8337,39 @@ export interface components {
         EffectConfig_bleep: {
             /**
              * Advanced
-             * @description LedFx doesn't use it: a page can note here whether it shows the advanced settings.
+             * @description LedFx itself doesn't use this. A page can store here whether it shows the advanced settings.
              */
             advanced?: boolean | null;
             /**
              * Background brightness
-             * @description How bright the background color is. You see no change while that is black.
+             * @description How bright the background color is. It has no effect while that color is black.
              */
             background_brightness?: number;
             /**
              * Background color
              * Format: color
-             * @description Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.
+             * @description Mixed into the picture, and shown on its own where the effect draws nothing. Black means no background.
              */
             background_color?: string;
             /**
              * Background mode
-             * @description Where the background color shows. You see no change while it is black.
+             * @description Where the background color shows. It has no effect while that color is black.
              * @enum {string}
              */
             background_mode?: "additive" | "overwrite";
             /**
              * Blur
-             * @description Lets LEDs beside each other run into one another, for soft edges. 0: sharp.
+             * @description Blends neighboring LEDs into each other, for soft edges. 0: sharp.
              */
             blur?: number;
             /**
              * Brightness
-             * @description At 50%, all that the effect shows is half as bright.
+             * @description At 50%, everything the effect shows is half as bright.
              */
             brightness?: number;
             /**
              * Show the frame rate
-             * @description And how long LedFx takes to draw. It writes them to its log, too.
+             * @description And how long LedFx takes to draw. It also writes them to its log.
              */
             diag?: boolean;
             /**
@@ -8406,7 +8406,7 @@ export interface components {
             frequency_range?: "Beat" | "Bass" | "Lows (beat+bass)" | "Mids" | "High";
             /**
              * Colors by loudness
-             * @description The gradient goes from quiet to loud. Off: along the time.
+             * @description The gradient goes from quiet to loud. Off: it runs across the picture.
              */
             grad_power?: boolean;
             /**
@@ -8417,7 +8417,7 @@ export interface components {
             gradient?: string;
             /**
              * Color speed
-             * @description How fast the colors of the gradient move on. At 0 they stay in place.
+             * @description How fast the colors of the gradient move along. At 0 they stay in place.
              */
             gradient_roll?: number;
             /**
@@ -8427,13 +8427,13 @@ export interface components {
             gradient_roll_bass?: number;
             /**
              * When a track with a cover plays
-             * @description LedFx has to know what plays.
+             * @description LedFx needs to know what's playing.
              * @enum {string}
              */
             gradient_source?: "auto" | "manual" | "album";
             /**
              * Mirror
-             * @description Both halves of the light show the same, and what starts at one end of it starts in the middle.
+             * @description Both halves of the light show the same thing, and what would start at one end starts in the middle.
              */
             mirror?: boolean;
             /**
@@ -8448,7 +8448,7 @@ export interface components {
             points?: number;
             /**
              * Rotate
-             * @description By how many quarter turns the picture is turned.
+             * @description How many quarter turns the picture is rotated.
              */
             rotate?: number;
             /**
@@ -8471,33 +8471,33 @@ export interface components {
         EffectConfig_blender: {
             /**
              * Advanced
-             * @description LedFx doesn't use it: a page can note here whether it shows the advanced settings.
+             * @description LedFx itself doesn't use this. A page can store here whether it shows the advanced settings.
              */
             advanced?: boolean | null;
             /**
              * Background brightness
-             * @description How bright the background color is. You see no change while that is black.
+             * @description How bright the background color is. It has no effect while that color is black.
              */
             background_brightness?: number;
             /**
              * Background color
              * Format: color
-             * @description Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.
+             * @description Mixed into the picture, and shown on its own where the effect draws nothing. Black means no background.
              */
             background_color?: string;
             /**
              * Blur
-             * @description Lets LEDs beside each other run into one another, for soft edges. 0: sharp.
+             * @description Blends neighboring LEDs into each other, for soft edges. 0: sharp.
              */
             blur?: number;
             /**
              * Brightness
-             * @description At 50%, all that the effect shows is half as bright.
+             * @description At 50%, everything the effect shows is half as bright.
              */
             brightness?: number;
             /**
              * Show the frame rate
-             * @description And how long LedFx takes to draw. It writes them to its log, too.
+             * @description And how long LedFx takes to draw. It also writes them to its log.
              */
             diag?: boolean;
             /**
@@ -8512,12 +8512,12 @@ export interface components {
             invert_mask?: boolean;
             /**
              * Cut-off of the mask
-             * @description At 100% the two mix by how bright the mask is. Below that each place shows one of them, and the lower it is, the brighter the mask has to be for the foreground.
+             * @description At 100% the two mix according to how bright the mask is. Below that, each spot shows one or the other, and the lower it is, the brighter the mask has to be to show the foreground.
              */
             mask_cutoff?: number;
             /**
              * Mirror
-             * @description Both halves of the light show the same, and what starts at one end of it starts in the middle.
+             * @description Both halves of the light show the same thing, and what would start at one end starts in the middle.
              */
             mirror?: boolean;
         };
@@ -8525,38 +8525,38 @@ export interface components {
         EffectConfig_block_reflections: {
             /**
              * Advanced
-             * @description LedFx doesn't use it: a page can note here whether it shows the advanced settings.
+             * @description LedFx itself doesn't use this. A page can store here whether it shows the advanced settings.
              */
             advanced?: boolean | null;
             /**
              * Background brightness
-             * @description How bright the background color is. You see no change while that is black.
+             * @description How bright the background color is. It has no effect while that color is black.
              */
             background_brightness?: number;
             /**
              * Background color
              * Format: color
-             * @description Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.
+             * @description Mixed into the picture, and shown on its own where the effect draws nothing. Black means no background.
              */
             background_color?: string;
             /**
              * Blur
-             * @description Lets LEDs beside each other run into one another, for soft edges. 0: sharp.
+             * @description Blends neighboring LEDs into each other, for soft edges. 0: sharp.
              */
             blur?: number;
             /**
              * Brightness
-             * @description At 50%, all that the effect shows is half as bright.
+             * @description At 50%, everything the effect shows is half as bright.
              */
             brightness?: number;
             /**
              * Show the frame rate
-             * @description And how long LedFx takes to draw. It writes them to its log, too.
+             * @description And how long LedFx takes to draw. It also writes them to its log.
              */
             diag?: boolean;
             /**
              * Less of the middle colors
-             * @description A rainbow looks more even with less green in its middle. Off: all colors of the gradient get the same room.
+             * @description A rainbow looks more even with less green in its middle. Off: all colors of the gradient get the same space.
              */
             fix_hues?: boolean;
             /**
@@ -8572,7 +8572,7 @@ export interface components {
             gradient?: string;
             /**
              * Color speed
-             * @description How fast the colors of the gradient move on. At 0 they stay in place.
+             * @description How fast the colors of the gradient move along. At 0 they stay in place.
              */
             gradient_roll?: number;
             /**
@@ -8582,13 +8582,13 @@ export interface components {
             gradient_roll_bass?: number;
             /**
              * When a track with a cover plays
-             * @description LedFx has to know what plays.
+             * @description LedFx needs to know what's playing.
              * @enum {string}
              */
             gradient_source?: "auto" | "manual" | "album";
             /**
              * Mirror
-             * @description Both halves of the light show the same, and what starts at one end of it starts in the middle.
+             * @description Both halves of the light show the same thing, and what would start at one end starts in the middle.
              */
             mirror?: boolean;
             /**
@@ -8598,7 +8598,7 @@ export interface components {
             reactivity?: number;
             /**
              * Speed
-             * @description How fast the stripes drift and change by themselves.
+             * @description How fast the stripes drift and change on their own.
              */
             speed?: number;
         };
@@ -8606,18 +8606,18 @@ export interface components {
         EffectConfig_blocks: {
             /**
              * Advanced
-             * @description LedFx doesn't use it: a page can note here whether it shows the advanced settings.
+             * @description LedFx itself doesn't use this. A page can store here whether it shows the advanced settings.
              */
             advanced?: boolean | null;
             /**
              * Background brightness
-             * @description How bright the background color is. You see no change while that is black.
+             * @description How bright the background color is. It has no effect while that color is black.
              */
             background_brightness?: number;
             /**
              * Background color
              * Format: color
-             * @description Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.
+             * @description Mixed into the picture, and shown on its own where the effect draws nothing. Black means no background.
              */
             background_color?: string;
             /**
@@ -8627,17 +8627,17 @@ export interface components {
             block_count?: number;
             /**
              * Blur
-             * @description Lets LEDs beside each other run into one another, for soft edges. 0: sharp.
+             * @description Blends neighboring LEDs into each other, for soft edges. 0: sharp.
              */
             blur?: number;
             /**
              * Brightness
-             * @description At 50%, all that the effect shows is half as bright.
+             * @description At 50%, everything the effect shows is half as bright.
              */
             brightness?: number;
             /**
              * Show the frame rate
-             * @description And how long LedFx takes to draw. It writes them to its log, too.
+             * @description And how long LedFx takes to draw. It also writes them to its log.
              */
             diag?: boolean;
             /**
@@ -8653,7 +8653,7 @@ export interface components {
             gradient?: string;
             /**
              * Color speed
-             * @description How fast the colors of the gradient move on. At 0 they stay in place.
+             * @description How fast the colors of the gradient move along. At 0 they stay in place.
              */
             gradient_roll?: number;
             /**
@@ -8663,13 +8663,13 @@ export interface components {
             gradient_roll_bass?: number;
             /**
              * When a track with a cover plays
-             * @description LedFx has to know what plays.
+             * @description LedFx needs to know what's playing.
              * @enum {string}
              */
             gradient_source?: "auto" | "manual" | "album";
             /**
              * Mirror
-             * @description Both halves of the light show the same, and what starts at one end of it starts in the middle.
+             * @description Both halves of the light show the same thing, and what would start at one end starts in the middle.
              */
             mirror?: boolean;
         };
@@ -8682,39 +8682,39 @@ export interface components {
             across?: number;
             /**
              * Advanced
-             * @description LedFx doesn't use it: a page can note here whether it shows the advanced settings.
+             * @description LedFx itself doesn't use this. A page can store here whether it shows the advanced settings.
              */
             advanced?: boolean | null;
             /**
              * Background brightness
-             * @description How bright the background color is. You see no change while that is black.
+             * @description How bright the background color is. It has no effect while that color is black.
              */
             background_brightness?: number;
             /**
              * Background color
              * Format: color
-             * @description Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.
+             * @description Mixed into the picture, and shown on its own where the effect draws nothing. Black means no background.
              */
             background_color?: string;
             /**
              * Background mode
-             * @description Where the background color shows. You see no change while it is black.
+             * @description Where the background color shows. It has no effect while that color is black.
              * @enum {string}
              */
             background_mode?: "additive" | "overwrite";
             /**
              * Blur
-             * @description Lets LEDs beside each other run into one another, for soft edges. 0: sharp.
+             * @description Blends neighboring LEDs into each other, for soft edges. 0: sharp.
              */
             blur?: number;
             /**
              * Brightness
-             * @description At 50%, all that the effect shows is half as bright.
+             * @description At 50%, everything the effect shows is half as bright.
              */
             brightness?: number;
             /**
              * Show the frame rate
-             * @description And how long LedFx takes to draw. It writes them to its log, too.
+             * @description And how long LedFx takes to draw. It also writes them to its log.
              */
             diag?: boolean;
             /**
@@ -8749,12 +8749,12 @@ export interface components {
             height?: number;
             /**
              * Mirror
-             * @description Both halves of the light show the same, and what starts at one end of it starts in the middle.
+             * @description Both halves of the light show the same thing, and what would start at one end starts in the middle.
              */
             mirror?: boolean;
             /**
              * Rotate
-             * @description By how many quarter turns the picture is turned.
+             * @description How many quarter turns the picture is rotated.
              */
             rotate?: number;
             /**
@@ -8777,33 +8777,33 @@ export interface components {
         EffectConfig_color_chord: {
             /**
              * Advanced
-             * @description LedFx doesn't use it: a page can note here whether it shows the advanced settings.
+             * @description LedFx itself doesn't use this. A page can store here whether it shows the advanced settings.
              */
             advanced?: boolean | null;
             /**
              * Background brightness
-             * @description How bright the background color is. You see no change while that is black.
+             * @description How bright the background color is. It has no effect while that color is black.
              */
             background_brightness?: number;
             /**
              * Background color
              * Format: color
-             * @description Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.
+             * @description Mixed into the picture, and shown on its own where the effect draws nothing. Black means no background.
              */
             background_color?: string;
             /**
              * Blur
-             * @description Lets LEDs beside each other run into one another, for soft edges. 0: sharp.
+             * @description Blends neighboring LEDs into each other, for soft edges. 0: sharp.
              */
             blur?: number;
             /**
              * Brightness
-             * @description At 50%, all that the effect shows is half as bright.
+             * @description At 50%, everything the effect shows is half as bright.
              */
             brightness?: number;
             /**
              * Show the frame rate
-             * @description And how long LedFx takes to draw. It writes them to its log, too.
+             * @description And how long LedFx takes to draw. It also writes them to its log.
              */
             diag?: boolean;
             /**
@@ -8828,7 +8828,7 @@ export interface components {
             level_decay_s?: number;
             /**
              * Mirror
-             * @description Both halves of the light show the same, and what starts at one end of it starts in the middle.
+             * @description Both halves of the light show the same thing, and what would start at one end starts in the middle.
              */
             mirror?: boolean;
             /**
@@ -8841,18 +8841,18 @@ export interface components {
         EffectConfig_concentric: {
             /**
              * Advanced
-             * @description LedFx doesn't use it: a page can note here whether it shows the advanced settings.
+             * @description LedFx itself doesn't use this. A page can store here whether it shows the advanced settings.
              */
             advanced?: boolean | null;
             /**
              * Background brightness
-             * @description How bright the background color is. You see no change while that is black.
+             * @description How bright the background color is. It has no effect while that color is black.
              */
             background_brightness?: number;
             /**
              * Background color
              * Format: color
-             * @description Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.
+             * @description Mixed into the picture, and shown on its own where the effect draws nothing. Black means no background.
              */
             background_color?: string;
             /**
@@ -8862,22 +8862,22 @@ export interface components {
             background_mode?: "additive" | "overwrite";
             /**
              * Blur
-             * @description Lets LEDs beside each other run into one another, for soft edges. 0: sharp.
+             * @description Blends neighboring LEDs into each other, for soft edges. 0: sharp.
              */
             blur?: number;
             /**
              * Brightness
-             * @description At 50%, all that the effect shows is half as bright.
+             * @description At 50%, everything the effect shows is half as bright.
              */
             brightness?: number;
             /**
              * Soft middle
-             * @description How much the smallest rings run into each other. 0: not at all.
+             * @description How much the smallest rings blend into each other. 0: not at all.
              */
             center_smoothing?: number;
             /**
              * Show the frame rate
-             * @description And how long LedFx takes to draw. It writes them to its log, too.
+             * @description And how long LedFx takes to draw. It also writes them to its log.
              */
             diag?: boolean;
             /**
@@ -8914,7 +8914,7 @@ export interface components {
             gradient?: string;
             /**
              * Color speed
-             * @description How fast the colors of the gradient move on. At 0 they stay in place.
+             * @description How fast the colors of the gradient move along. At 0 they stay in place.
              */
             gradient_roll?: number;
             /**
@@ -8929,23 +8929,23 @@ export interface components {
             gradient_scale?: number;
             /**
              * When a track with a cover plays
-             * @description LedFx has to know what plays.
+             * @description LedFx needs to know what's playing.
              * @enum {string}
              */
             gradient_source?: "auto" | "manual" | "album";
             /**
              * Speed
-             * @description How fast the rings run by themselves, also in silence.
+             * @description How fast the rings run on their own, even in silence.
              */
             idle_speed?: number;
             /**
              * Run inwards
-             * @description The rings run to the middle. Off: away from it.
+             * @description The rings run toward the middle. Off: away from it.
              */
             invert?: boolean;
             /**
              * Mirror
-             * @description Both halves of the light show the same, and what starts at one end of it starts in the middle.
+             * @description Both halves of the light show the same thing, and what would start at one end starts in the middle.
              */
             mirror?: boolean;
             /**
@@ -8955,12 +8955,12 @@ export interface components {
             power_multiplier?: number;
             /**
              * Rotate
-             * @description By how many quarter turns the picture is turned.
+             * @description How many quarter turns the picture is rotated.
              */
             rotate?: number;
             /**
              * Height of the rings
-             * @description At 1 they are round, and above it taller than wide.
+             * @description At 1 they're round, and above 1 taller than they are wide.
              */
             stretch_height?: number;
             /**
@@ -8973,28 +8973,28 @@ export interface components {
         EffectConfig_crawler: {
             /**
              * Advanced
-             * @description LedFx doesn't use it: a page can note here whether it shows the advanced settings.
+             * @description LedFx itself doesn't use this. A page can store here whether it shows the advanced settings.
              */
             advanced?: boolean | null;
             /**
              * Background brightness
-             * @description How bright the background color is. You see no change while that is black.
+             * @description How bright the background color is. It has no effect while that color is black.
              */
             background_brightness?: number;
             /**
              * Background color
              * Format: color
-             * @description Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.
+             * @description Mixed into the picture, and shown on its own where the effect draws nothing. Black means no background.
              */
             background_color?: string;
             /**
              * Blur
-             * @description Lets LEDs beside each other run into one another, for soft edges. 0: sharp.
+             * @description Blends neighboring LEDs into each other, for soft edges. 0: sharp.
              */
             blur?: number;
             /**
              * Brightness
-             * @description At 50%, all that the effect shows is half as bright.
+             * @description At 50%, everything the effect shows is half as bright.
              */
             brightness?: number;
             /**
@@ -9004,12 +9004,12 @@ export interface components {
             chop?: number;
             /**
              * Show the frame rate
-             * @description And how long LedFx takes to draw. It writes them to its log, too.
+             * @description And how long LedFx takes to draw. It also writes them to its log.
              */
             diag?: boolean;
             /**
              * Less of the middle colors
-             * @description A rainbow looks more even with less green in its middle. Off: all colors of the gradient get the same room.
+             * @description A rainbow looks more even with less green in its middle. Off: all colors of the gradient get the same space.
              */
             fix_hues?: boolean;
             /**
@@ -9025,7 +9025,7 @@ export interface components {
             gradient?: string;
             /**
              * Color speed
-             * @description How fast the colors of the gradient move on. At 0 they stay in place.
+             * @description How fast the colors of the gradient move along. At 0 they stay in place.
              */
             gradient_roll?: number;
             /**
@@ -9035,13 +9035,13 @@ export interface components {
             gradient_roll_bass?: number;
             /**
              * When a track with a cover plays
-             * @description LedFx has to know what plays.
+             * @description LedFx needs to know what's playing.
              * @enum {string}
              */
             gradient_source?: "auto" | "manual" | "album";
             /**
              * Mirror
-             * @description Both halves of the light show the same, and what starts at one end of it starts in the middle.
+             * @description Both halves of the light show the same thing, and what would start at one end starts in the middle.
              */
             mirror?: boolean;
             /**
@@ -9061,7 +9061,7 @@ export interface components {
             stretch?: number;
             /**
              * Sway
-             * @description How fast the stripes go to and fro.
+             * @description How fast the stripes go back and forth.
              */
             sway?: number;
         };
@@ -9074,34 +9074,34 @@ export interface components {
             add_speed?: number;
             /**
              * Advanced
-             * @description LedFx doesn't use it: a page can note here whether it shows the advanced settings.
+             * @description LedFx itself doesn't use this. A page can store here whether it shows the advanced settings.
              */
             advanced?: boolean | null;
             /**
              * Background brightness
-             * @description How bright the background color is. You see no change while that is black.
+             * @description How bright the background color is. It has no effect while that color is black.
              */
             background_brightness?: number;
             /**
              * Background color
              * Format: color
-             * @description Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.
+             * @description Mixed into the picture, and shown on its own where the effect draws nothing. Black means no background.
              */
             background_color?: string;
             /**
              * Background mode
-             * @description Where the background color shows. You see no change while it is black.
+             * @description Where the background color shows. It has no effect while that color is black.
              * @enum {string}
              */
             background_mode?: "additive" | "overwrite";
             /**
              * Blur
-             * @description Lets LEDs beside each other run into one another, for soft edges. 0: sharp.
+             * @description Blends neighboring LEDs into each other, for soft edges. 0: sharp.
              */
             blur?: number;
             /**
              * Brightness
-             * @description At 50%, all that the effect shows is half as bright.
+             * @description At 50%, everything the effect shows is half as bright.
              */
             brightness?: number;
             /**
@@ -9111,7 +9111,7 @@ export interface components {
             count?: number;
             /**
              * Show the frame rate
-             * @description And how long LedFx takes to draw. It writes them to its log, too.
+             * @description And how long LedFx takes to draw. It also writes them to its log.
              */
             diag?: boolean;
             /**
@@ -9142,7 +9142,7 @@ export interface components {
             gradient?: string;
             /**
              * Color speed
-             * @description How fast the colors of the gradient move on. At 0 they stay in place.
+             * @description How fast the colors of the gradient move along. At 0 they stay in place.
              */
             gradient_roll?: number;
             /**
@@ -9152,18 +9152,18 @@ export interface components {
             gradient_roll_bass?: number;
             /**
              * When a track with a cover plays
-             * @description LedFx has to know what plays.
+             * @description LedFx needs to know what's playing.
              * @enum {string}
              */
             gradient_source?: "auto" | "manual" | "album";
             /**
              * Fade speed of a beat
-             * @description How fast what a beat does wears off. Higher is short and sharp, lower is long and soft.
+             * @description How fast the effect of a beat wears off. Higher is short and sharp, lower is long and soft.
              */
             impulse_decay?: number;
             /**
              * Mirror
-             * @description Both halves of the light show the same, and what starts at one end of it starts in the middle.
+             * @description Both halves of the light show the same thing, and what would start at one end starts in the middle.
              */
             mirror?: boolean;
             /**
@@ -9173,7 +9173,7 @@ export interface components {
             multiplier?: number;
             /**
              * Rotate
-             * @description By how many quarter turns the picture is turned.
+             * @description How many quarter turns the picture is rotated.
              */
             rotate?: number;
             /**
@@ -9188,7 +9188,7 @@ export interface components {
             tail?: number;
             /**
              * Steps in the tail
-             * @description In how many steps the tail gets darker. More is smoother.
+             * @description In how many steps the tail fades out. More is smoother.
              */
             tail_segments?: number;
             /**
@@ -9198,7 +9198,7 @@ export interface components {
             test?: boolean;
             /**
              * Width of a line
-             * @description How much of the matrix one line takes from left to right. It is one LED at least.
+             * @description How much of the matrix's width one line takes up. It's always at least one LED.
              */
             width?: number;
         };
@@ -9206,33 +9206,33 @@ export interface components {
         EffectConfig_drop_pulse: {
             /**
              * Advanced
-             * @description LedFx doesn't use it: a page can note here whether it shows the advanced settings.
+             * @description LedFx itself doesn't use this. A page can store here whether it shows the advanced settings.
              */
             advanced?: boolean | null;
             /**
              * Background brightness
-             * @description How bright the background color is. You see no change while that is black.
+             * @description How bright the background color is. It has no effect while that color is black.
              */
             background_brightness?: number;
             /**
              * Background color
              * Format: color
-             * @description Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.
+             * @description Mixed into the picture, and shown on its own where the effect draws nothing. Black means no background.
              */
             background_color?: string;
             /**
              * Blur
-             * @description Lets LEDs beside each other run into one another, for soft edges. 0: sharp.
+             * @description Blends neighboring LEDs into each other, for soft edges. 0: sharp.
              */
             blur?: number;
             /**
              * Brightness
-             * @description At 50%, all that the effect shows is half as bright.
+             * @description At 50%, everything the effect shows is half as bright.
              */
             brightness?: number;
             /**
              * Show the frame rate
-             * @description And how long LedFx takes to draw. It writes them to its log, too.
+             * @description And how long LedFx takes to draw. It also writes them to its log.
              */
             diag?: boolean;
             /**
@@ -9247,7 +9247,7 @@ export interface components {
             flip?: boolean;
             /**
              * Mirror
-             * @description Both halves of the light show the same, and what starts at one end of it starts in the middle.
+             * @description Both halves of the light show the same thing, and what would start at one end starts in the middle.
              */
             mirror?: boolean;
             /**
@@ -9265,33 +9265,33 @@ export interface components {
         EffectConfig_energy: {
             /**
              * Advanced
-             * @description LedFx doesn't use it: a page can note here whether it shows the advanced settings.
+             * @description LedFx itself doesn't use this. A page can store here whether it shows the advanced settings.
              */
             advanced?: boolean | null;
             /**
              * Background brightness
-             * @description How bright the background color is. You see no change while that is black.
+             * @description How bright the background color is. It has no effect while that color is black.
              */
             background_brightness?: number;
             /**
              * Background color
              * Format: color
-             * @description Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.
+             * @description Mixed into the picture, and shown on its own where the effect draws nothing. Black means no background.
              */
             background_color?: string;
             /**
              * Blur
-             * @description Lets LEDs beside each other run into one another, for soft edges. 0: sharp.
+             * @description Blends neighboring LEDs into each other, for soft edges. 0: sharp.
              */
             blur?: number;
             /**
              * Brightness
-             * @description At 50%, all that the effect shows is half as bright.
+             * @description At 50%, everything the effect shows is half as bright.
              */
             brightness?: number;
             /**
              * New colors on the beat
-             * @description Each beat gives the bass, the mids or the highs in turn another color.
+             * @description On each beat, the bass, the mids or the highs get a new color, in turn.
              */
             color_cycler?: boolean;
             /**
@@ -9314,7 +9314,7 @@ export interface components {
             color_mids?: string;
             /**
              * Show the frame rate
-             * @description And how long LedFx takes to draw. It writes them to its log, too.
+             * @description And how long LedFx takes to draw. It also writes them to its log.
              */
             diag?: boolean;
             /**
@@ -9324,7 +9324,7 @@ export interface components {
             flip?: boolean;
             /**
              * Mirror
-             * @description Both halves of the light show the same, and what starts at one end of it starts in the middle.
+             * @description Both halves of the light show the same thing, and what would start at one end starts in the middle.
              */
             mirror?: boolean;
             /**
@@ -9343,38 +9343,38 @@ export interface components {
         EffectConfig_energy2: {
             /**
              * Advanced
-             * @description LedFx doesn't use it: a page can note here whether it shows the advanced settings.
+             * @description LedFx itself doesn't use this. A page can store here whether it shows the advanced settings.
              */
             advanced?: boolean | null;
             /**
              * Background brightness
-             * @description How bright the background color is. You see no change while that is black.
+             * @description How bright the background color is. It has no effect while that color is black.
              */
             background_brightness?: number;
             /**
              * Background color
              * Format: color
-             * @description Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.
+             * @description Mixed into the picture, and shown on its own where the effect draws nothing. Black means no background.
              */
             background_color?: string;
             /**
              * Blur
-             * @description Lets LEDs beside each other run into one another, for soft edges. 0: sharp.
+             * @description Blends neighboring LEDs into each other, for soft edges. 0: sharp.
              */
             blur?: number;
             /**
              * Brightness
-             * @description At 50%, all that the effect shows is half as bright.
+             * @description At 50%, everything the effect shows is half as bright.
              */
             brightness?: number;
             /**
              * Show the frame rate
-             * @description And how long LedFx takes to draw. It writes them to its log, too.
+             * @description And how long LedFx takes to draw. It also writes them to its log.
              */
             diag?: boolean;
             /**
              * Less of the middle colors
-             * @description A rainbow looks more even with less green in its middle. Off: all colors of the gradient get the same room.
+             * @description A rainbow looks more even with less green in its middle. Off: all colors of the gradient get the same space.
              */
             fix_hues?: boolean;
             /**
@@ -9390,7 +9390,7 @@ export interface components {
             gradient?: string;
             /**
              * Color speed
-             * @description How fast the colors of the gradient move on. At 0 they stay in place.
+             * @description How fast the colors of the gradient move along. At 0 they stay in place.
              */
             gradient_roll?: number;
             /**
@@ -9400,13 +9400,13 @@ export interface components {
             gradient_roll_bass?: number;
             /**
              * When a track with a cover plays
-             * @description LedFx has to know what plays.
+             * @description LedFx needs to know what's playing.
              * @enum {string}
              */
             gradient_source?: "auto" | "manual" | "album";
             /**
              * Mirror
-             * @description Both halves of the light show the same, and what starts at one end of it starts in the middle.
+             * @description Both halves of the light show the same thing, and what would start at one end starts in the middle.
              */
             mirror?: boolean;
             /**
@@ -9416,7 +9416,7 @@ export interface components {
             reactivity?: number;
             /**
              * Speed
-             * @description How fast the wave drifts and changes color by itself. At 1, one round takes about a minute.
+             * @description How fast the wave drifts and changes color on its own. At 1, one full cycle takes about a minute.
              */
             speed?: number;
         };
@@ -9424,7 +9424,7 @@ export interface components {
         EffectConfig_equalizer: {
             /**
              * Advanced
-             * @description LedFx doesn't use it: a page can note here whether it shows the advanced settings.
+             * @description LedFx itself doesn't use this. A page can store here whether it shows the advanced settings.
              */
             advanced?: boolean | null;
             /**
@@ -9435,28 +9435,28 @@ export interface components {
             align?: "left" | "right" | "invert" | "center";
             /**
              * Background brightness
-             * @description How bright the background color is. You see no change while that is black.
+             * @description How bright the background color is. It has no effect while that color is black.
              */
             background_brightness?: number;
             /**
              * Background color
              * Format: color
-             * @description Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.
+             * @description Mixed into the picture, and shown on its own where the effect draws nothing. Black means no background.
              */
             background_color?: string;
             /**
              * Blur
-             * @description Lets LEDs beside each other run into one another, for soft edges. 0: sharp.
+             * @description Blends neighboring LEDs into each other, for soft edges. 0: sharp.
              */
             blur?: number;
             /**
              * Brightness
-             * @description At 50%, all that the effect shows is half as bright.
+             * @description At 50%, everything the effect shows is half as bright.
              */
             brightness?: number;
             /**
              * Show the frame rate
-             * @description And how long LedFx takes to draw. It writes them to its log, too.
+             * @description And how long LedFx takes to draw. It also writes them to its log.
              */
             diag?: boolean;
             /**
@@ -9477,7 +9477,7 @@ export interface components {
             gradient_repeat?: number;
             /**
              * Color speed
-             * @description How fast the colors of the gradient move on. At 0 they stay in place.
+             * @description How fast the colors of the gradient move along. At 0 they stay in place.
              */
             gradient_roll?: number;
             /**
@@ -9487,13 +9487,13 @@ export interface components {
             gradient_roll_bass?: number;
             /**
              * When a track with a cover plays
-             * @description LedFx has to know what plays.
+             * @description LedFx needs to know what's playing.
              * @enum {string}
              */
             gradient_source?: "auto" | "manual" | "album";
             /**
              * Mirror
-             * @description Both halves of the light show the same, and what starts at one end of it starts in the middle.
+             * @description Both halves of the light show the same thing, and what would start at one end starts in the middle.
              */
             mirror?: boolean;
         };
@@ -9501,23 +9501,23 @@ export interface components {
         EffectConfig_equalizer2d: {
             /**
              * Advanced
-             * @description LedFx doesn't use it: a page can note here whether it shows the advanced settings.
+             * @description LedFx itself doesn't use this. A page can store here whether it shows the advanced settings.
              */
             advanced?: boolean | null;
             /**
              * Background brightness
-             * @description How bright the background color is. You see no change while that is black.
+             * @description How bright the background color is. It has no effect while that color is black.
              */
             background_brightness?: number;
             /**
              * Background color
              * Format: color
-             * @description Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.
+             * @description Mixed into the picture, and shown on its own where the effect draws nothing. Black means no background.
              */
             background_color?: string;
             /**
              * Background mode
-             * @description Where the background color shows. You see no change while it is black.
+             * @description Where the background color shows. It has no effect while that color is black.
              * @enum {string}
              */
             background_mode?: "additive" | "overwrite";
@@ -9528,12 +9528,12 @@ export interface components {
             bands?: number;
             /**
              * Blur
-             * @description Lets LEDs beside each other run into one another, for soft edges. 0: sharp.
+             * @description Blends neighboring LEDs into each other, for soft edges. 0: sharp.
              */
             blur?: number;
             /**
              * Brightness
-             * @description At 50%, all that the effect shows is half as bright.
+             * @description At 50%, everything the effect shows is half as bright.
              */
             brightness?: number;
             /**
@@ -9543,7 +9543,7 @@ export interface components {
             center?: boolean;
             /**
              * Show the frame rate
-             * @description And how long LedFx takes to draw. It writes them to its log, too.
+             * @description And how long LedFx takes to draw. It also writes them to its log.
              */
             diag?: boolean;
             /**
@@ -9585,7 +9585,7 @@ export interface components {
             gradient?: string;
             /**
              * Color speed
-             * @description How fast the colors of the gradient move on. At 0 they stay in place.
+             * @description How fast the colors of the gradient move along. At 0 they stay in place.
              */
             gradient_roll?: number;
             /**
@@ -9595,18 +9595,18 @@ export interface components {
             gradient_roll_bass?: number;
             /**
              * When a track with a cover plays
-             * @description LedFx has to know what plays.
+             * @description LedFx needs to know what's playing.
              * @enum {string}
              */
             gradient_source?: "auto" | "manual" | "album";
             /**
              * Loudest value, not the average
-             * @description Each bar shows the loudest sound in its range. Off: the average of them.
+             * @description Each bar shows the loudest sound in its range. Off: the average.
              */
             max_vs_mean?: boolean;
             /**
              * Mirror
-             * @description Both halves of the light show the same, and what starts at one end of it starts in the middle.
+             * @description Both halves of the light show the same thing, and what would start at one end starts in the middle.
              */
             mirror?: boolean;
             /**
@@ -9617,7 +9617,7 @@ export interface components {
             peak_color?: string;
             /**
              * Fall speed of the peak marks
-             * @description How fast the marks come down to the bars again.
+             * @description How fast the marks fall back to the bars.
              */
             peak_decay?: number;
             /**
@@ -9627,7 +9627,7 @@ export interface components {
             peak_marks?: boolean;
             /**
              * Size of the peak marks
-             * @description How much of the height each mark covers. On a bar it is one LED at least.
+             * @description How much of the height each mark covers. On a bar it's always at least one LED.
              */
             peak_percent?: number;
             /**
@@ -9638,17 +9638,17 @@ export interface components {
             power_gradient?: "Off" | "Solid" | "Progressive" | "Stretch";
             /**
              * Ring
-             * @description The bars stand in a ring.
+             * @description The bars are arranged in a ring.
              */
             ring?: boolean;
             /**
              * Rotate
-             * @description By how many quarter turns the picture is turned.
+             * @description How many quarter turns the picture is rotated.
              */
             rotate?: number;
             /**
              * Spin
-             * @description The ring turns with the sound. Only with Ring.
+             * @description The ring turns with the sound. Only works with Ring.
              */
             spin?: boolean;
             /**
@@ -9671,33 +9671,33 @@ export interface components {
         EffectConfig_fade: {
             /**
              * Advanced
-             * @description LedFx doesn't use it: a page can note here whether it shows the advanced settings.
+             * @description LedFx itself doesn't use this. A page can store here whether it shows the advanced settings.
              */
             advanced?: boolean | null;
             /**
              * Background brightness
-             * @description How bright the background color is. You see no change while that is black.
+             * @description How bright the background color is. It has no effect while that color is black.
              */
             background_brightness?: number;
             /**
              * Background color
              * Format: color
-             * @description Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.
+             * @description Mixed into the picture, and shown on its own where the effect draws nothing. Black means no background.
              */
             background_color?: string;
             /**
              * Blur
-             * @description Lets LEDs beside each other run into one another, for soft edges. 0: sharp.
+             * @description Blends neighboring LEDs into each other, for soft edges. 0: sharp.
              */
             blur?: number;
             /**
              * Brightness
-             * @description At 50%, all that the effect shows is half as bright.
+             * @description At 50%, everything the effect shows is half as bright.
              */
             brightness?: number;
             /**
              * Show the frame rate
-             * @description And how long LedFx takes to draw. It writes them to its log, too.
+             * @description And how long LedFx takes to draw. It also writes them to its log.
              */
             diag?: boolean;
             /**
@@ -9713,7 +9713,7 @@ export interface components {
             gradient?: string;
             /**
              * Color speed
-             * @description How fast the colors of the gradient move on. At 0 they stay in place.
+             * @description How fast the colors of the gradient move along. At 0 they stay in place.
              */
             gradient_roll?: number;
             /**
@@ -9723,13 +9723,13 @@ export interface components {
             gradient_roll_bass?: number;
             /**
              * When a track with a cover plays
-             * @description LedFx has to know what plays.
+             * @description LedFx needs to know what's playing.
              * @enum {string}
              */
             gradient_source?: "auto" | "manual" | "album";
             /**
              * Mirror
-             * @description Both halves of the light show the same, and what starts at one end of it starts in the middle.
+             * @description Both halves of the light show the same thing, and what would start at one end starts in the middle.
              */
             mirror?: boolean;
             /**
@@ -9742,44 +9742,44 @@ export interface components {
         EffectConfig_filter: {
             /**
              * Advanced
-             * @description LedFx doesn't use it: a page can note here whether it shows the advanced settings.
+             * @description LedFx itself doesn't use this. A page can store here whether it shows the advanced settings.
              */
             advanced?: boolean | null;
             /**
              * Background brightness
-             * @description How bright the background color is. You see no change while that is black.
+             * @description How bright the background color is. It has no effect while that color is black.
              */
             background_brightness?: number;
             /**
              * Background color
              * Format: color
-             * @description Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.
+             * @description Mixed into the picture, and shown on its own where the effect draws nothing. Black means no background.
              */
             background_color?: string;
             /**
              * Blur
-             * @description Lets LEDs beside each other run into one another, for soft edges. 0: sharp.
+             * @description Blends neighboring LEDs into each other, for soft edges. 0: sharp.
              */
             blur?: number;
             /**
              * Brightness boost
-             * @description Makes sounds of medium loudness brighter too. 0: as bright as they are loud.
+             * @description Makes medium-loud sounds brighter too. At 0, brightness simply follows loudness.
              */
             boost?: number;
             /**
              * Brightness
-             * @description At 50%, all that the effect shows is half as bright.
+             * @description At 50%, everything the effect shows is half as bright.
              */
             brightness?: number;
             /**
              * Color
              * Format: color
-             * @description The color of the whole light. You see no change while Use the gradient is on.
+             * @description The color of the whole light. It has no effect while Use the gradient is on.
              */
             color?: string;
             /**
              * Show the frame rate
-             * @description And how long LedFx takes to draw. It writes them to its log, too.
+             * @description And how long LedFx takes to draw. It also writes them to its log.
              */
             diag?: boolean;
             /**
@@ -9801,7 +9801,7 @@ export interface components {
             gradient?: string;
             /**
              * Color speed
-             * @description How fast the colors of the gradient move on. At 0 they stay in place.
+             * @description How fast the colors of the gradient move along. At 0 they stay in place.
              */
             gradient_roll?: number;
             /**
@@ -9811,18 +9811,18 @@ export interface components {
             gradient_roll_bass?: number;
             /**
              * When a track with a cover plays
-             * @description LedFx has to know what plays.
+             * @description LedFx needs to know what's playing.
              * @enum {string}
              */
             gradient_source?: "auto" | "manual" | "album";
             /**
              * Mirror
-             * @description Both halves of the light show the same, and what starts at one end of it starts in the middle.
+             * @description Both halves of the light show the same thing, and what would start at one end starts in the middle.
              */
             mirror?: boolean;
             /**
              * Color speed
-             * @description How fast the light goes through the gradient: at 1 in a second, near 0 in a minute. At 0 it keeps the first color. Only with Use the gradient.
+             * @description How fast the light goes through the gradient: at 1 in a second, near 0 in a minute. At 0 it keeps the first color. Only works with Use the gradient.
              */
             roll_speed?: number;
             /**
@@ -9835,28 +9835,28 @@ export interface components {
         EffectConfig_fire: {
             /**
              * Advanced
-             * @description LedFx doesn't use it: a page can note here whether it shows the advanced settings.
+             * @description LedFx itself doesn't use this. A page can store here whether it shows the advanced settings.
              */
             advanced?: boolean | null;
             /**
              * Background brightness
-             * @description How bright the background color is. You see no change while that is black.
+             * @description How bright the background color is. It has no effect while that color is black.
              */
             background_brightness?: number;
             /**
              * Background color
              * Format: color
-             * @description Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.
+             * @description Mixed into the picture, and shown on its own where the effect draws nothing. Black means no background.
              */
             background_color?: string;
             /**
              * Blur
-             * @description Lets LEDs beside each other run into one another, for soft edges. 0: sharp.
+             * @description Blends neighboring LEDs into each other, for soft edges. 0: sharp.
              */
             blur?: number;
             /**
              * Brightness
-             * @description At 50%, all that the effect shows is half as bright.
+             * @description At 50%, everything the effect shows is half as bright.
              */
             brightness?: number;
             /**
@@ -9866,17 +9866,17 @@ export interface components {
             color_shift?: number;
             /**
              * Show the frame rate
-             * @description And how long LedFx takes to draw. It writes them to its log, too.
+             * @description And how long LedFx takes to draw. It also writes them to its log.
              */
             diag?: boolean;
             /**
              * Fade speed of the sparks
-             * @description How soon a spark goes out for a new one. Higher is brighter near the start of the light; with lower, sparks run further.
+             * @description How soon a spark goes out to make way for a new one. Higher is brighter near the start of the light; lower lets sparks run further.
              */
             fade_chance?: number;
             /**
              * Less of the middle colors
-             * @description A rainbow looks more even with less green in its middle. Off: all colors of the gradient get the same room.
+             * @description A rainbow looks more even with less green in its middle. Off: all colors of the gradient get the same space.
              */
             fix_hues?: boolean;
             /**
@@ -9892,7 +9892,7 @@ export interface components {
             gradient?: string;
             /**
              * Color speed
-             * @description How fast the colors of the gradient move on. At 0 they stay in place.
+             * @description How fast the colors of the gradient move along. At 0 they stay in place.
              */
             gradient_roll?: number;
             /**
@@ -9902,7 +9902,7 @@ export interface components {
             gradient_roll_bass?: number;
             /**
              * When a track with a cover plays
-             * @description LedFx has to know what plays.
+             * @description LedFx needs to know what's playing.
              * @enum {string}
              */
             gradient_source?: "auto" | "manual" | "album";
@@ -9913,7 +9913,7 @@ export interface components {
             intensity?: number;
             /**
              * Mirror
-             * @description Both halves of the light show the same, and what starts at one end of it starts in the middle.
+             * @description Both halves of the light show the same thing, and what would start at one end starts in the middle.
              */
             mirror?: boolean;
             /**
@@ -9926,44 +9926,44 @@ export interface components {
         EffectConfig_flame2d: {
             /**
              * Advanced
-             * @description LedFx doesn't use it: a page can note here whether it shows the advanced settings.
+             * @description LedFx itself doesn't use this. A page can store here whether it shows the advanced settings.
              */
             advanced?: boolean | null;
             /**
              * Background brightness
-             * @description How bright the background color is. You see no change while that is black.
+             * @description How bright the background color is. It has no effect while that color is black.
              */
             background_brightness?: number;
             /**
              * Background color
              * Format: color
-             * @description Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.
+             * @description Mixed into the picture, and shown on its own where the effect draws nothing. Black means no background.
              */
             background_color?: string;
             /**
              * Background mode
-             * @description Where the background color shows. You see no change while it is black.
+             * @description Where the background color shows. It has no effect while that color is black.
              * @enum {string}
              */
             background_mode?: "additive" | "overwrite";
             /**
              * Blur
-             * @description Lets LEDs beside each other run into one another, for soft edges. 0: sharp.
+             * @description Blends neighboring LEDs into each other, for soft edges. 0: sharp.
              */
             blur?: number;
             /**
              * Blur (LEDs)
-             * @description How far each flame runs into the LEDs around it. 0: sharp.
+             * @description How far each flame blurs into the LEDs around it. 0: sharp.
              */
             blur_amount?: number;
             /**
              * Brightness
-             * @description At 50%, all that the effect shows is half as bright.
+             * @description At 50%, everything the effect shows is half as bright.
              */
             brightness?: number;
             /**
              * Show the frame rate
-             * @description And how long LedFx takes to draw. It writes them to its log, too.
+             * @description And how long LedFx takes to draw. It also writes them to its log.
              */
             diag?: boolean;
             /**
@@ -10011,12 +10011,12 @@ export interface components {
             mid_band?: string;
             /**
              * Mirror
-             * @description Both halves of the light show the same, and what starts at one end of it starts in the middle.
+             * @description Both halves of the light show the same thing, and what would start at one end starts in the middle.
              */
             mirror?: boolean;
             /**
              * Rotate
-             * @description By how many quarter turns the picture is turned.
+             * @description How many quarter turns the picture is rotated.
              */
             rotate?: number;
             /**
@@ -10039,39 +10039,39 @@ export interface components {
         EffectConfig_frontend: {
             /**
              * Advanced
-             * @description LedFx doesn't use it: a page can note here whether it shows the advanced settings.
+             * @description LedFx itself doesn't use this. A page can store here whether it shows the advanced settings.
              */
             advanced?: boolean | null;
             /**
              * Background brightness
-             * @description How bright the background color is. You see no change while that is black.
+             * @description How bright the background color is. It has no effect while that color is black.
              */
             background_brightness?: number;
             /**
              * Background color
              * Format: color
-             * @description Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.
+             * @description Mixed into the picture, and shown on its own where the effect draws nothing. Black means no background.
              */
             background_color?: string;
             /**
              * Background mode
-             * @description Where the background color shows. You see no change while it is black.
+             * @description Where the background color shows. It has no effect while that color is black.
              * @enum {string}
              */
             background_mode?: "additive" | "overwrite";
             /**
              * Blur
-             * @description Lets LEDs beside each other run into one another, for soft edges. 0: sharp.
+             * @description Blends neighboring LEDs into each other, for soft edges. 0: sharp.
              */
             blur?: number;
             /**
              * Brightness
-             * @description At 50%, all that the effect shows is half as bright.
+             * @description At 50%, everything the effect shows is half as bright.
              */
             brightness?: number;
             /**
              * Show the frame rate
-             * @description And how long LedFx takes to draw. It writes them to its log, too.
+             * @description And how long LedFx takes to draw. It also writes them to its log.
              */
             diag?: boolean;
             /**
@@ -10096,12 +10096,12 @@ export interface components {
             flip_vertical?: boolean;
             /**
              * Mirror
-             * @description Both halves of the light show the same, and what starts at one end of it starts in the middle.
+             * @description Both halves of the light show the same thing, and what would start at one end starts in the middle.
              */
             mirror?: boolean;
             /**
              * Rotate
-             * @description By how many quarter turns the picture is turned.
+             * @description How many quarter turns the picture is rotated.
              */
             rotate?: number;
             /**
@@ -10114,29 +10114,29 @@ export interface components {
         EffectConfig_game_of_life: {
             /**
              * Advanced
-             * @description LedFx doesn't use it: a page can note here whether it shows the advanced settings.
+             * @description LedFx itself doesn't use this. A page can store here whether it shows the advanced settings.
              */
             advanced?: boolean | null;
             /**
              * Background brightness
-             * @description How bright the background color is. You see no change while that is black.
+             * @description How bright the background color is. It has no effect while that color is black.
              */
             background_brightness?: number;
             /**
              * Background color
              * Format: color
-             * @description Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.
+             * @description Mixed into the picture, and shown on its own where the effect draws nothing. Black means no background.
              */
             background_color?: string;
             /**
              * Background mode
-             * @description Where the background color shows. You see no change while it is black.
+             * @description Where the background color shows. It has no effect while that color is black.
              * @enum {string}
              */
             background_mode?: "additive" | "overwrite";
             /**
              * Speed
-             * @description How many steps the game makes in a second when the sound is loudest.
+             * @description How many steps the game takes per second when the sound is loudest.
              */
             base_game_speed?: number;
             /**
@@ -10146,17 +10146,17 @@ export interface components {
             beat_inject?: boolean;
             /**
              * Blur
-             * @description Lets LEDs beside each other run into one another, for soft edges. 0: sharp.
+             * @description Blends neighboring LEDs into each other, for soft edges. 0: sharp.
              */
             blur?: number;
             /**
              * Brightness
-             * @description At 50%, all that the effect shows is half as bright.
+             * @description At 50%, everything the effect shows is half as bright.
              */
             brightness?: number;
             /**
              * Show the frame rate
-             * @description And how long LedFx takes to draw. It writes them to its log, too.
+             * @description And how long LedFx takes to draw. It also writes them to its log.
              */
             diag?: boolean;
             /**
@@ -10187,12 +10187,12 @@ export interface components {
             frequency_range?: "Beat" | "Bass" | "Lows (beat+bass)" | "Mids" | "High";
             /**
              * Time between checks (seconds)
-             * @description How often LedFx looks whether the cells came to a stop.
+             * @description How often LedFx checks whether the cells have stopped.
              */
             health_check_interval?: number;
             /**
              * Start again
-             * @description When LedFx fills the matrix with new cells, because the old ones came to a stop.
+             * @description When LedFx refills the matrix with new cells because the old ones have stopped.
              * @enum {string}
              */
             health_checks?: "All" | "Dead" | "Oscillating" | "None";
@@ -10203,12 +10203,12 @@ export interface components {
             impulse_decay?: number;
             /**
              * Mirror
-             * @description Both halves of the light show the same, and what starts at one end of it starts in the middle.
+             * @description Both halves of the light show the same thing, and what would start at one end starts in the middle.
              */
             mirror?: boolean;
             /**
              * Rotate
-             * @description By how many quarter turns the picture is turned.
+             * @description How many quarter turns the picture is rotated.
              */
             rotate?: number;
             /**
@@ -10221,29 +10221,29 @@ export interface components {
         EffectConfig_gifplayer: {
             /**
              * Advanced
-             * @description LedFx doesn't use it: a page can note here whether it shows the advanced settings.
+             * @description LedFx itself doesn't use this. A page can store here whether it shows the advanced settings.
              */
             advanced?: boolean | null;
             /**
              * Background brightness
-             * @description How bright the background color is. You see no change while that is black.
+             * @description How bright the background color is. It has no effect while that color is black.
              */
             background_brightness?: number;
             /**
              * Background color
              * Format: color
-             * @description Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.
+             * @description Mixed into the picture, and shown on its own where the effect draws nothing. Black means no background.
              */
             background_color?: string;
             /**
              * Background mode
-             * @description Where the background color shows. You see no change while it is black.
+             * @description Where the background color shows. It has no effect while that color is black.
              * @enum {string}
              */
             background_mode?: "additive" | "overwrite";
             /**
              * Blur
-             * @description Lets LEDs beside each other run into one another, for soft edges. 0: sharp.
+             * @description Blends neighboring LEDs into each other, for soft edges. 0: sharp.
              */
             blur?: number;
             /**
@@ -10253,12 +10253,12 @@ export interface components {
             bounce?: boolean;
             /**
              * Brightness
-             * @description At 50%, all that the effect shows is half as bright.
+             * @description At 50%, everything the effect shows is half as bright.
              */
             brightness?: number;
             /**
              * Show the frame rate
-             * @description And how long LedFx takes to draw. It writes them to its log, too.
+             * @description And how long LedFx takes to draw. It also writes them to its log.
              */
             diag?: boolean;
             /**
@@ -10283,7 +10283,7 @@ export interface components {
             flip_vertical?: boolean;
             /**
              * Frames per second
-             * @description How many pictures of the GIF play per second.
+             * @description How many frames of the GIF play per second.
              */
             gif_fps?: number;
             /**
@@ -10293,18 +10293,18 @@ export interface components {
             image_location?: string;
             /**
              * Mirror
-             * @description Both halves of the light show the same, and what starts at one end of it starts in the middle.
+             * @description Both halves of the light show the same thing, and what would start at one end starts in the middle.
              */
             mirror?: boolean;
             /**
              * Resize method
-             * @description How the picture is fitted to the light. The slower ones look smoother.
+             * @description How the picture is fitted to the light. The slower methods look smoother.
              * @enum {string}
              */
             resize_method?: "Fastest" | "Fast" | "Slow" | "Slowest";
             /**
              * Rotate
-             * @description By how many quarter turns the picture is turned.
+             * @description How many quarter turns the picture is rotated.
              */
             rotate?: number;
             /**
@@ -10317,38 +10317,38 @@ export interface components {
         EffectConfig_glitch: {
             /**
              * Advanced
-             * @description LedFx doesn't use it: a page can note here whether it shows the advanced settings.
+             * @description LedFx itself doesn't use this. A page can store here whether it shows the advanced settings.
              */
             advanced?: boolean | null;
             /**
              * Background brightness
-             * @description How bright the background color is. You see no change while that is black.
+             * @description How bright the background color is. It has no effect while that color is black.
              */
             background_brightness?: number;
             /**
              * Background color
              * Format: color
-             * @description Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.
+             * @description Mixed into the picture, and shown on its own where the effect draws nothing. Black means no background.
              */
             background_color?: string;
             /**
              * Blur
-             * @description Lets LEDs beside each other run into one another, for soft edges. 0: sharp.
+             * @description Blends neighboring LEDs into each other, for soft edges. 0: sharp.
              */
             blur?: number;
             /**
              * Brightness
-             * @description At 50%, all that the effect shows is half as bright.
+             * @description At 50%, everything the effect shows is half as bright.
              */
             brightness?: number;
             /**
              * Show the frame rate
-             * @description And how long LedFx takes to draw. It writes them to its log, too.
+             * @description And how long LedFx takes to draw. It also writes them to its log.
              */
             diag?: boolean;
             /**
              * Less of the middle colors
-             * @description A rainbow looks more even with less green in its middle. Off: all colors of the gradient get the same room.
+             * @description A rainbow looks more even with less green in its middle. Off: all colors of the gradient get the same space.
              */
             fix_hues?: boolean;
             /**
@@ -10364,7 +10364,7 @@ export interface components {
             gradient?: string;
             /**
              * Color speed
-             * @description How fast the colors of the gradient move on. At 0 they stay in place.
+             * @description How fast the colors of the gradient move along. At 0 they stay in place.
              */
             gradient_roll?: number;
             /**
@@ -10374,18 +10374,18 @@ export interface components {
             gradient_roll_bass?: number;
             /**
              * When a track with a cover plays
-             * @description LedFx has to know what plays.
+             * @description LedFx needs to know what's playing.
              * @enum {string}
              */
             gradient_source?: "auto" | "manual" | "album";
             /**
              * Mirror
-             * @description Both halves of the light show the same, and what starts at one end of it starts in the middle.
+             * @description Both halves of the light show the same thing, and what would start at one end starts in the middle.
              */
             mirror?: boolean;
             /**
              * Reactivity
-             * @description How much speed the bass adds to the stripes. It is as much at every Speed.
+             * @description How much speed the bass adds to the stripes. It's the same at every Speed.
              */
             reactivity?: number;
             /**
@@ -10395,7 +10395,7 @@ export interface components {
             saturation_threshold?: number;
             /**
              * Speed
-             * @description How fast the stripes move by themselves. What the bass adds is up to Reactivity.
+             * @description How fast the stripes move on their own. Reactivity sets how much the bass adds.
              */
             speed?: number;
         };
@@ -10403,33 +10403,33 @@ export interface components {
         EffectConfig_gradient: {
             /**
              * Advanced
-             * @description LedFx doesn't use it: a page can note here whether it shows the advanced settings.
+             * @description LedFx itself doesn't use this. A page can store here whether it shows the advanced settings.
              */
             advanced?: boolean | null;
             /**
              * Background brightness
-             * @description How bright the background color is. You see no change while that is black.
+             * @description How bright the background color is. It has no effect while that color is black.
              */
             background_brightness?: number;
             /**
              * Background color
              * Format: color
-             * @description Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.
+             * @description Mixed into the picture, and shown on its own where the effect draws nothing. Black means no background.
              */
             background_color?: string;
             /**
              * Blur
-             * @description Lets LEDs beside each other run into one another, for soft edges. 0: sharp.
+             * @description Blends neighboring LEDs into each other, for soft edges. 0: sharp.
              */
             blur?: number;
             /**
              * Brightness
-             * @description At 50%, all that the effect shows is half as bright.
+             * @description At 50%, everything the effect shows is half as bright.
              */
             brightness?: number;
             /**
              * Show the frame rate
-             * @description And how long LedFx takes to draw. It writes them to its log, too.
+             * @description And how long LedFx takes to draw. It also writes them to its log.
              */
             diag?: boolean;
             /**
@@ -10445,7 +10445,7 @@ export interface components {
             gradient?: string;
             /**
              * Color speed
-             * @description How fast the colors of the gradient move on. At 0 they stay in place.
+             * @description How fast the colors of the gradient move along. At 0 they stay in place.
              */
             gradient_roll?: number;
             /**
@@ -10455,18 +10455,18 @@ export interface components {
             gradient_roll_bass?: number;
             /**
              * When a track with a cover plays
-             * @description LedFx has to know what plays.
+             * @description LedFx needs to know what's playing.
              * @enum {string}
              */
             gradient_source?: "auto" | "manual" | "album";
             /**
              * Mirror
-             * @description Both halves of the light show the same, and what starts at one end of it starts in the middle.
+             * @description Both halves of the light show the same thing, and what would start at one end starts in the middle.
              */
             mirror?: boolean;
             /**
              * Moving brightness
-             * @description A part of the light is darker, and that part moves by itself, whatever the music does.
+             * @description A part of the light is darker, and that part moves on its own, whatever the music does.
              */
             modulate?: boolean;
             /**
@@ -10482,7 +10482,7 @@ export interface components {
             modulation_speed?: number;
             /**
              * Speed
-             * @description How fast the colors and the brightness move. You see no change while Color speed is 0 and Moving brightness is off.
+             * @description How fast the colors and the brightness move. It has no effect while Color speed is 0 and Moving brightness is off.
              */
             speed?: number;
         };
@@ -10490,33 +10490,33 @@ export interface components {
         EffectConfig_hierarchy: {
             /**
              * Advanced
-             * @description LedFx doesn't use it: a page can note here whether it shows the advanced settings.
+             * @description LedFx itself doesn't use this. A page can store here whether it shows the advanced settings.
              */
             advanced?: boolean | null;
             /**
              * Background brightness
-             * @description How bright the background color is. You see no change while that is black.
+             * @description How bright the background color is. It has no effect while that color is black.
              */
             background_brightness?: number;
             /**
              * Background color
              * Format: color
-             * @description Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.
+             * @description Mixed into the picture, and shown on its own where the effect draws nothing. Black means no background.
              */
             background_color?: string;
             /**
              * Blur
-             * @description Lets LEDs beside each other run into one another, for soft edges. 0: sharp.
+             * @description Blends neighboring LEDs into each other, for soft edges. 0: sharp.
              */
             blur?: number;
             /**
              * Brightness
-             * @description At 50%, all that the effect shows is half as bright.
+             * @description At 50%, everything the effect shows is half as bright.
              */
             brightness?: number;
             /**
              * Brightness boost
-             * @description Makes sounds of medium loudness brighter too. 0: as bright as they are loud.
+             * @description Makes medium-loud sounds brighter too. At 0, brightness simply follows loudness.
              */
             brightness_boost?: number;
             /**
@@ -10539,7 +10539,7 @@ export interface components {
             color_mids?: string;
             /**
              * Show the frame rate
-             * @description And how long LedFx takes to draw. It writes them to its log, too.
+             * @description And how long LedFx takes to draw. It also writes them to its log.
              */
             diag?: boolean;
             /**
@@ -10549,7 +10549,7 @@ export interface components {
             flip?: boolean;
             /**
              * Mirror
-             * @description Both halves of the light show the same, and what starts at one end of it starts in the middle.
+             * @description Both halves of the light show the same thing, and what would start at one end starts in the middle.
              */
             mirror?: boolean;
             /**
@@ -10572,7 +10572,7 @@ export interface components {
         EffectConfig_imagespin: {
             /**
              * Advanced
-             * @description LedFx doesn't use it: a page can note here whether it shows the advanced settings.
+             * @description LedFx itself doesn't use this. A page can store here whether it shows the advanced settings.
              */
             advanced?: boolean | null;
             /**
@@ -10582,44 +10582,44 @@ export interface components {
             album_art?: boolean;
             /**
              * Background brightness
-             * @description How bright the background color is. You see no change while that is black.
+             * @description How bright the background color is. It has no effect while that color is black.
              */
             background_brightness?: number;
             /**
              * Background color
              * Format: color
-             * @description Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.
+             * @description Mixed into the picture, and shown on its own where the effect draws nothing. Black means no background.
              */
             background_color?: string;
             /**
              * Background mode
-             * @description Where the background color shows. You see no change while it is black.
+             * @description Where the background color shows. It has no effect while that color is black.
              * @enum {string}
              */
             background_mode?: "additive" | "overwrite";
             /**
              * Smooth picture
-             * @description Looks better when the picture grows or turns, and takes LedFx a little longer.
+             * @description Looks better when the picture grows or turns, but takes LedFx a little longer.
              */
             bilinear?: boolean;
             /**
              * Blur
-             * @description Lets LEDs beside each other run into one another, for soft edges. 0: sharp.
+             * @description Blends neighboring LEDs into each other, for soft edges. 0: sharp.
              */
             blur?: number;
             /**
              * Brightness
-             * @description At 50%, all that the effect shows is half as bright.
+             * @description At 50%, everything the effect shows is half as bright.
              */
             brightness?: number;
             /**
              * Keep the corners
-             * @description Makes the picture smaller while it turns, so that all of it stays in sight. Off: its corners are cut off.
+             * @description Makes the picture smaller while it turns, so all of it stays visible. Off: its corners get cut off.
              */
             clip?: boolean;
             /**
              * Show the frame rate
-             * @description And how long LedFx takes to draw. It writes them to its log, too.
+             * @description And how long LedFx takes to draw. It also writes them to its log.
              */
             diag?: boolean;
             /**
@@ -10660,7 +10660,7 @@ export interface components {
             min_size?: number;
             /**
              * Mirror
-             * @description Both halves of the light show the same, and what starts at one end of it starts in the middle.
+             * @description Both halves of the light show the same thing, and what would start at one end starts in the middle.
              */
             mirror?: boolean;
             /**
@@ -10670,12 +10670,12 @@ export interface components {
             multiplier?: number;
             /**
              * Show a test card
-             * @description A picture for checking colors, in place of yours.
+             * @description A picture for checking colors, instead of yours.
              */
             pattern?: boolean;
             /**
              * Rotate
-             * @description By how many quarter turns the picture is turned.
+             * @description How many quarter turns the picture is rotated.
              */
             rotate?: number;
             /**
@@ -10693,59 +10693,59 @@ export interface components {
         EffectConfig_keybeat2d: {
             /**
              * Advanced
-             * @description LedFx doesn't use it: a page can note here whether it shows the advanced settings.
+             * @description LedFx itself doesn't use this. A page can store here whether it shows the advanced settings.
              */
             advanced?: boolean | null;
             /**
              * Background brightness
-             * @description How bright the background color is. You see no change while that is black.
+             * @description How bright the background color is. It has no effect while that color is black.
              */
             background_brightness?: number;
             /**
              * Background color
              * Format: color
-             * @description Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.
+             * @description Mixed into the picture, and shown on its own where the effect draws nothing. Black means no background.
              */
             background_color?: string;
             /**
              * Background mode
-             * @description Where the background color shows. You see no change while it is black.
+             * @description Where the background color shows. It has no effect while that color is black.
              * @enum {string}
              */
             background_mode?: "additive" | "overwrite";
             /**
              * Frames on the beat
-             * @description The numbers of the frames that show on a beat, such as 0 8 16. The first frame is 0. Left empty, each beat shows the next frame.
+             * @description The numbers of the frames to show on the beat, such as 0 8 16. The first frame is 0. If it's empty, each beat shows the next frame.
              */
             beat_frames?: string;
             /**
              * Blur
-             * @description Lets LEDs beside each other run into one another, for soft edges. 0: sharp.
+             * @description Blends neighboring LEDs into each other, for soft edges. 0: sharp.
              */
             blur?: number;
             /**
              * Brightness
-             * @description At 50%, all that the effect shows is half as bright.
+             * @description At 50%, everything the effect shows is half as bright.
              */
             brightness?: number;
             /**
              * Horizontal shift
-             * @description How far to the right the picture is moved, as a part of the matrix. Below 0: to the left.
+             * @description How far to the right the picture moves, as a share of the matrix. Below 0, it moves left.
              */
             center_horizontal?: number;
             /**
              * Vertical shift
-             * @description How far down the picture is moved, as a part of the matrix. Below 0: up.
+             * @description How far down the picture moves, as a share of the matrix. Below 0, it moves up.
              */
             center_vertical?: number;
             /**
              * Draw diagnostics on the light
-             * @description The beats and the frames as a graph on top of the picture, to look for what goes wrong.
+             * @description Draws the beats and the frames as a graph over the picture, to help find out what's going wrong.
              */
             deep_diag?: boolean;
             /**
              * Show the frame rate
-             * @description And how long LedFx takes to draw. It writes them to its log, too.
+             * @description And how long LedFx takes to draw. It also writes them to its log.
              */
             diag?: boolean;
             /**
@@ -10755,7 +10755,7 @@ export interface components {
             dump?: boolean;
             /**
              * Test beat
-             * @description A steady beat in place of the one in the music. The picture still stops in silence.
+             * @description A steady beat instead of the one in the music. The picture still stops when it's silent.
              */
             fake_beat?: boolean;
             /**
@@ -10780,7 +10780,7 @@ export interface components {
             force_fit?: boolean;
             /**
              * Half speed
-             * @description A frame on the beat comes on every second beat, so the picture moves half as fast.
+             * @description Beat frames come only on every second beat, so the picture moves half as fast.
              */
             half_beat?: boolean;
             /**
@@ -10795,12 +10795,12 @@ export interface components {
             image_location?: string;
             /**
              * Keep the proportions
-             * @description The picture isn't squeezed. Only with Fill the matrix.
+             * @description The picture isn't squeezed. Only works with Fill the matrix.
              */
             keep_aspect_ratio?: boolean;
             /**
              * Mirror
-             * @description Both halves of the light show the same, and what starts at one end of it starts in the middle.
+             * @description Both halves of the light show the same thing, and what would start at one end starts in the middle.
              */
             mirror?: boolean;
             /**
@@ -10815,13 +10815,13 @@ export interface components {
             ping_pong_skip?: boolean;
             /**
              * Resize method
-             * @description How the picture is fitted to the light. The slower ones look smoother.
+             * @description How the picture is fitted to the light. The slower methods look smoother.
              * @enum {string}
              */
             resize_method?: "Fastest" | "Fast" | "Slow" | "Slowest";
             /**
              * Rotate
-             * @description By how many quarter turns the picture is turned.
+             * @description How many quarter turns the picture is rotated.
              */
             rotate?: number;
             /**
@@ -10831,12 +10831,12 @@ export interface components {
             skip_frames?: string;
             /**
              * Width of the picture
-             * @description Compared to its own width. You see no change while Fill the matrix is on.
+             * @description Compared to its own width. It has no effect while Fill the matrix is on.
              */
             stretch_horizontal?: number;
             /**
              * Height of the picture
-             * @description Compared to its own height. You see no change while Fill the matrix is on.
+             * @description Compared to its own height. It has no effect while Fill the matrix is on.
              */
             stretch_vertical?: number;
             /**
@@ -10849,28 +10849,28 @@ export interface components {
         EffectConfig_lava_lamp: {
             /**
              * Advanced
-             * @description LedFx doesn't use it: a page can note here whether it shows the advanced settings.
+             * @description LedFx itself doesn't use this. A page can store here whether it shows the advanced settings.
              */
             advanced?: boolean | null;
             /**
              * Background brightness
-             * @description How bright the background color is. You see no change while that is black.
+             * @description How bright the background color is. It has no effect while that color is black.
              */
             background_brightness?: number;
             /**
              * Background color
              * Format: color
-             * @description Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.
+             * @description Mixed into the picture, and shown on its own where the effect draws nothing. Black means no background.
              */
             background_color?: string;
             /**
              * Blur
-             * @description Lets LEDs beside each other run into one another, for soft edges. 0: sharp.
+             * @description Blends neighboring LEDs into each other, for soft edges. 0: sharp.
              */
             blur?: number;
             /**
              * Brightness
-             * @description At 50%, all that the effect shows is half as bright.
+             * @description At 50%, everything the effect shows is half as bright.
              */
             brightness?: number;
             /**
@@ -10880,12 +10880,12 @@ export interface components {
             contrast?: number;
             /**
              * Show the frame rate
-             * @description And how long LedFx takes to draw. It writes them to its log, too.
+             * @description And how long LedFx takes to draw. It also writes them to its log.
              */
             diag?: boolean;
             /**
              * Less of the middle colors
-             * @description A rainbow looks more even with less green in its middle. Off: all colors of the gradient get the same room.
+             * @description A rainbow looks more even with less green in its middle. Off: all colors of the gradient get the same space.
              */
             fix_hues?: boolean;
             /**
@@ -10901,7 +10901,7 @@ export interface components {
             gradient?: string;
             /**
              * Color speed
-             * @description How fast the colors of the gradient move on. At 0 they stay in place.
+             * @description How fast the colors of the gradient move along. At 0 they stay in place.
              */
             gradient_roll?: number;
             /**
@@ -10911,18 +10911,18 @@ export interface components {
             gradient_roll_bass?: number;
             /**
              * When a track with a cover plays
-             * @description LedFx has to know what plays.
+             * @description LedFx needs to know what's playing.
              * @enum {string}
              */
             gradient_source?: "auto" | "manual" | "album";
             /**
              * Mirror
-             * @description Both halves of the light show the same, and what starts at one end of it starts in the middle.
+             * @description Both halves of the light show the same thing, and what would start at one end starts in the middle.
              */
             mirror?: boolean;
             /**
              * Response speed
-             * @description How quickly the blobs light up with the bass. With lower, a short beat shows less.
+             * @description How quickly the blobs light up with the bass. Lower makes a short beat show less.
              */
             reactivity?: number;
             /**
@@ -10935,33 +10935,33 @@ export interface components {
         EffectConfig_magnitude: {
             /**
              * Advanced
-             * @description LedFx doesn't use it: a page can note here whether it shows the advanced settings.
+             * @description LedFx itself doesn't use this. A page can store here whether it shows the advanced settings.
              */
             advanced?: boolean | null;
             /**
              * Background brightness
-             * @description How bright the background color is. You see no change while that is black.
+             * @description How bright the background color is. It has no effect while that color is black.
              */
             background_brightness?: number;
             /**
              * Background color
              * Format: color
-             * @description Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.
+             * @description Mixed into the picture, and shown on its own where the effect draws nothing. Black means no background.
              */
             background_color?: string;
             /**
              * Blur
-             * @description Lets LEDs beside each other run into one another, for soft edges. 0: sharp.
+             * @description Blends neighboring LEDs into each other, for soft edges. 0: sharp.
              */
             blur?: number;
             /**
              * Brightness
-             * @description At 50%, all that the effect shows is half as bright.
+             * @description At 50%, everything the effect shows is half as bright.
              */
             brightness?: number;
             /**
              * Show the frame rate
-             * @description And how long LedFx takes to draw. It writes them to its log, too.
+             * @description And how long LedFx takes to draw. It also writes them to its log.
              */
             diag?: boolean;
             /**
@@ -10983,7 +10983,7 @@ export interface components {
             gradient?: string;
             /**
              * Color speed
-             * @description How fast the colors of the gradient move on. At 0 they stay in place.
+             * @description How fast the colors of the gradient move along. At 0 they stay in place.
              */
             gradient_roll?: number;
             /**
@@ -10993,13 +10993,13 @@ export interface components {
             gradient_roll_bass?: number;
             /**
              * When a track with a cover plays
-             * @description LedFx has to know what plays.
+             * @description LedFx needs to know what's playing.
              * @enum {string}
              */
             gradient_source?: "auto" | "manual" | "album";
             /**
              * Mirror
-             * @description Both halves of the light show the same, and what starts at one end of it starts in the middle.
+             * @description Both halves of the light show the same thing, and what would start at one end starts in the middle.
              */
             mirror?: boolean;
         };
@@ -11007,38 +11007,38 @@ export interface components {
         EffectConfig_marching: {
             /**
              * Advanced
-             * @description LedFx doesn't use it: a page can note here whether it shows the advanced settings.
+             * @description LedFx itself doesn't use this. A page can store here whether it shows the advanced settings.
              */
             advanced?: boolean | null;
             /**
              * Background brightness
-             * @description How bright the background color is. You see no change while that is black.
+             * @description How bright the background color is. It has no effect while that color is black.
              */
             background_brightness?: number;
             /**
              * Background color
              * Format: color
-             * @description Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.
+             * @description Mixed into the picture, and shown on its own where the effect draws nothing. Black means no background.
              */
             background_color?: string;
             /**
              * Blur
-             * @description Lets LEDs beside each other run into one another, for soft edges. 0: sharp.
+             * @description Blends neighboring LEDs into each other, for soft edges. 0: sharp.
              */
             blur?: number;
             /**
              * Brightness
-             * @description At 50%, all that the effect shows is half as bright.
+             * @description At 50%, everything the effect shows is half as bright.
              */
             brightness?: number;
             /**
              * Show the frame rate
-             * @description And how long LedFx takes to draw. It writes them to its log, too.
+             * @description And how long LedFx takes to draw. It also writes them to its log.
              */
             diag?: boolean;
             /**
              * Less of the middle colors
-             * @description A rainbow looks more even with less green in its middle. Off: all colors of the gradient get the same room.
+             * @description A rainbow looks more even with less green in its middle. Off: all colors of the gradient get the same space.
              */
             fix_hues?: boolean;
             /**
@@ -11054,7 +11054,7 @@ export interface components {
             gradient?: string;
             /**
              * Color speed
-             * @description How fast the colors of the gradient move on. At 0 they stay in place.
+             * @description How fast the colors of the gradient move along. At 0 they stay in place.
              */
             gradient_roll?: number;
             /**
@@ -11064,13 +11064,13 @@ export interface components {
             gradient_roll_bass?: number;
             /**
              * When a track with a cover plays
-             * @description LedFx has to know what plays.
+             * @description LedFx needs to know what's playing.
              * @enum {string}
              */
             gradient_source?: "auto" | "manual" | "album";
             /**
              * Mirror
-             * @description Both halves of the light show the same, and what starts at one end of it starts in the middle.
+             * @description Both halves of the light show the same thing, and what would start at one end starts in the middle.
              */
             mirror?: boolean;
             /**
@@ -11088,38 +11088,38 @@ export interface components {
         EffectConfig_melt: {
             /**
              * Advanced
-             * @description LedFx doesn't use it: a page can note here whether it shows the advanced settings.
+             * @description LedFx itself doesn't use this. A page can store here whether it shows the advanced settings.
              */
             advanced?: boolean | null;
             /**
              * Background brightness
-             * @description How bright the background color is. You see no change while that is black.
+             * @description How bright the background color is. It has no effect while that color is black.
              */
             background_brightness?: number;
             /**
              * Background color
              * Format: color
-             * @description Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.
+             * @description Mixed into the picture, and shown on its own where the effect draws nothing. Black means no background.
              */
             background_color?: string;
             /**
              * Blur
-             * @description Lets LEDs beside each other run into one another, for soft edges. 0: sharp.
+             * @description Blends neighboring LEDs into each other, for soft edges. 0: sharp.
              */
             blur?: number;
             /**
              * Brightness
-             * @description At 50%, all that the effect shows is half as bright.
+             * @description At 50%, everything the effect shows is half as bright.
              */
             brightness?: number;
             /**
              * Show the frame rate
-             * @description And how long LedFx takes to draw. It writes them to its log, too.
+             * @description And how long LedFx takes to draw. It also writes them to its log.
              */
             diag?: boolean;
             /**
              * Less of the middle colors
-             * @description A rainbow looks more even with less green in its middle. Off: all colors of the gradient get the same room.
+             * @description A rainbow looks more even with less green in its middle. Off: all colors of the gradient get the same space.
              */
             fix_hues?: boolean;
             /**
@@ -11135,7 +11135,7 @@ export interface components {
             gradient?: string;
             /**
              * Color speed
-             * @description How fast the colors of the gradient move on. At 0 they stay in place.
+             * @description How fast the colors of the gradient move along. At 0 they stay in place.
              */
             gradient_roll?: number;
             /**
@@ -11145,23 +11145,23 @@ export interface components {
             gradient_roll_bass?: number;
             /**
              * When a track with a cover plays
-             * @description LedFx has to know what plays.
+             * @description LedFx needs to know what's playing.
              * @enum {string}
              */
             gradient_source?: "auto" | "manual" | "album";
             /**
              * Mirror
-             * @description Both halves of the light show the same, and what starts at one end of it starts in the middle.
+             * @description Both halves of the light show the same thing, and what would start at one end starts in the middle.
              */
             mirror?: boolean;
             /**
              * Reactivity
-             * @description How much speed the bass adds to the flow. It is as much at every Speed.
+             * @description How much speed the bass adds to the flow. It's the same at every Speed.
              */
             reactivity?: number;
             /**
              * Speed
-             * @description How fast the stripes flow by themselves. What the bass adds is up to Reactivity.
+             * @description How fast the stripes flow on their own. Reactivity sets how much the bass adds.
              */
             speed?: number;
         };
@@ -11169,18 +11169,18 @@ export interface components {
         EffectConfig_melt_and_sparkle: {
             /**
              * Advanced
-             * @description LedFx doesn't use it: a page can note here whether it shows the advanced settings.
+             * @description LedFx itself doesn't use this. A page can store here whether it shows the advanced settings.
              */
             advanced?: boolean | null;
             /**
              * Background brightness
-             * @description How bright the background color is. You see no change while that is black.
+             * @description How bright the background color is. It has no effect while that color is black.
              */
             background_brightness?: number;
             /**
              * Background color
              * Format: color
-             * @description Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.
+             * @description Mixed into the picture, and shown on its own where the effect draws nothing. Black means no background.
              */
             background_color?: string;
             /**
@@ -11190,22 +11190,22 @@ export interface components {
             bg_bright?: number;
             /**
              * Blur
-             * @description Lets LEDs beside each other run into one another, for soft edges. 0: sharp.
+             * @description Blends neighboring LEDs into each other, for soft edges. 0: sharp.
              */
             blur?: number;
             /**
              * Brightness
-             * @description At 50%, all that the effect shows is half as bright.
+             * @description At 50%, everything the effect shows is half as bright.
              */
             brightness?: number;
             /**
              * Show the frame rate
-             * @description And how long LedFx takes to draw. It writes them to its log, too.
+             * @description And how long LedFx takes to draw. It also writes them to its log.
              */
             diag?: boolean;
             /**
              * Less of the middle colors
-             * @description A rainbow looks more even with less green in its middle. Off: all colors of the gradient get the same room.
+             * @description A rainbow looks more even with less green in its middle. Off: all colors of the gradient get the same space.
              */
             fix_hues?: boolean;
             /**
@@ -11221,7 +11221,7 @@ export interface components {
             gradient?: string;
             /**
              * Color speed
-             * @description How fast the colors of the gradient move on. At 0 they stay in place.
+             * @description How fast the colors of the gradient move along. At 0 they stay in place.
              */
             gradient_roll?: number;
             /**
@@ -11231,18 +11231,18 @@ export interface components {
             gradient_roll_bass?: number;
             /**
              * When a track with a cover plays
-             * @description LedFx has to know what plays.
+             * @description LedFx needs to know what's playing.
              * @enum {string}
              */
             gradient_source?: "auto" | "manual" | "album";
             /**
              * Width of the stripes
-             * @description Higher leaves less darkness between them.
+             * @description Higher leaves less dark space between them.
              */
             lava_width?: number;
             /**
              * Mirror
-             * @description Both halves of the light show the same, and what starts at one end of it starts in the middle.
+             * @description Both halves of the light show the same thing, and what would start at one end starts in the middle.
              */
             mirror?: boolean;
             /**
@@ -11252,7 +11252,7 @@ export interface components {
             reactivity?: number;
             /**
              * Speed
-             * @description How fast the bright stripes flow. The white flashes do not follow it.
+             * @description How fast the bright stripes flow. It doesn't change the white flashes.
              */
             speed?: number;
             /**
@@ -11285,43 +11285,43 @@ export interface components {
         EffectConfig_metro: {
             /**
              * Advanced
-             * @description LedFx doesn't use it: a page can note here whether it shows the advanced settings.
+             * @description LedFx itself doesn't use this. A page can store here whether it shows the advanced settings.
              */
             advanced?: boolean | null;
             /**
              * Background brightness
-             * @description How bright the background color is. You see no change while that is black.
+             * @description How bright the background color is. It has no effect while that color is black.
              */
             background_brightness?: number;
             /**
              * Background color
              * Format: color
-             * @description Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.
+             * @description Mixed into the picture, and shown on its own where the effect draws nothing. Black means no background.
              */
             background_color?: string;
             /**
              * Blur
-             * @description Lets LEDs beside each other run into one another, for soft edges. 0: sharp.
+             * @description Blends neighboring LEDs into each other, for soft edges. 0: sharp.
              */
             blur?: number;
             /**
              * Brightness
-             * @description At 50%, all that the effect shows is half as bright.
+             * @description At 50%, everything the effect shows is half as bright.
              */
             brightness?: number;
             /**
              * Measure LedFx
-             * @description While it is on, LedFx notes how evenly it draws. Turned off, it writes that as graphs into the folder of its settings. The log says where they are.
+             * @description While it's on, LedFx records how evenly it draws. When you switch it off, it saves this as graphs in its settings folder. The log shows where.
              */
             capture?: boolean;
             /**
              * Measure the CPU over (seconds)
-             * @description How often LedFx notes how busy the processor is, while Measure LedFx is on.
+             * @description How often LedFx checks how busy the processor is, while Measure LedFx is on.
              */
             cpu_secs?: number;
             /**
              * Show the frame rate
-             * @description And how long LedFx takes to draw. It writes them to its log, too.
+             * @description And how long LedFx takes to draw. It also writes them to its log.
              */
             diag?: boolean;
             /**
@@ -11337,7 +11337,7 @@ export interface components {
             flip?: boolean;
             /**
              * Mirror
-             * @description Both halves of the light show the same, and what starts at one end of it starts in the middle.
+             * @description Both halves of the light show the same thing, and what would start at one end starts in the middle.
              */
             mirror?: boolean;
             /**
@@ -11347,12 +11347,12 @@ export interface components {
             pulse_period?: number;
             /**
              * Length of a flash
-             * @description Which share of that time the light is on.
+             * @description What share of that time the light is on.
              */
             pulse_ratio?: number;
             /**
              * Steps
-             * @description How many different flashes there are. The first is the whole light, and each next one has more and smaller parts.
+             * @description How many different flashes there are. The first is the whole light, and each one after that has more and smaller parts.
              */
             steps?: number;
         };
@@ -11360,43 +11360,43 @@ export interface components {
         EffectConfig_multi_bar: {
             /**
              * Advanced
-             * @description LedFx doesn't use it: a page can note here whether it shows the advanced settings.
+             * @description LedFx itself doesn't use this. A page can store here whether it shows the advanced settings.
              */
             advanced?: boolean | null;
             /**
              * Background brightness
-             * @description How bright the background color is. You see no change while that is black.
+             * @description How bright the background color is. It has no effect while that color is black.
              */
             background_brightness?: number;
             /**
              * Background color
              * Format: color
-             * @description Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.
+             * @description Mixed into the picture, and shown on its own where the effect draws nothing. Black means no background.
              */
             background_color?: string;
             /**
              * Blur
-             * @description Lets LEDs beside each other run into one another, for soft edges. 0: sharp.
+             * @description Blends neighboring LEDs into each other, for soft edges. 0: sharp.
              */
             blur?: number;
             /**
              * Brightness
-             * @description At 50%, all that the effect shows is half as bright.
+             * @description At 50%, everything the effect shows is half as bright.
              */
             brightness?: number;
             /**
              * Color step
-             * @description How far each new color is from the last one in the gradient: at 25%, a quarter of it.
+             * @description How far along the gradient each new color is from the last one: at 25%, a quarter of the way.
              */
             color_step?: number;
             /**
              * Show the frame rate
-             * @description And how long LedFx takes to draw. It writes them to its log, too.
+             * @description And how long LedFx takes to draw. It also writes them to its log.
              */
             diag?: boolean;
             /**
              * Pace within a beat
-             * @description How the bar gets faster and slower on its way.
+             * @description How the bar speeds up and slows down as it moves.
              * @enum {string}
              */
             ease_method?: "ease_in_out" | "ease_in" | "ease_out" | "linear";
@@ -11413,7 +11413,7 @@ export interface components {
             gradient?: string;
             /**
              * Color speed
-             * @description How fast the colors of the gradient move on. At 0 they stay in place.
+             * @description How fast the colors of the gradient move along. At 0 they stay in place.
              */
             gradient_roll?: number;
             /**
@@ -11423,13 +11423,13 @@ export interface components {
             gradient_roll_bass?: number;
             /**
              * When a track with a cover plays
-             * @description LedFx has to know what plays.
+             * @description LedFx needs to know what's playing.
              * @enum {string}
              */
             gradient_source?: "auto" | "manual" | "album";
             /**
              * Mirror
-             * @description Both halves of the light show the same, and what starts at one end of it starts in the middle.
+             * @description Both halves of the light show the same thing, and what would start at one end starts in the middle.
              */
             mirror?: boolean;
             /**
@@ -11443,39 +11443,39 @@ export interface components {
         EffectConfig_noise2d: {
             /**
              * Advanced
-             * @description LedFx doesn't use it: a page can note here whether it shows the advanced settings.
+             * @description LedFx itself doesn't use this. A page can store here whether it shows the advanced settings.
              */
             advanced?: boolean | null;
             /**
              * Background brightness
-             * @description How bright the background color is. You see no change while that is black.
+             * @description How bright the background color is. It has no effect while that color is black.
              */
             background_brightness?: number;
             /**
              * Background color
              * Format: color
-             * @description Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.
+             * @description Mixed into the picture, and shown on its own where the effect draws nothing. Black means no background.
              */
             background_color?: string;
             /**
              * Background mode
-             * @description Where the background color shows. You see no change while it is black.
+             * @description Where the background color shows. It has no effect while that color is black.
              * @enum {string}
              */
             background_mode?: "additive" | "overwrite";
             /**
              * Blur
-             * @description Lets LEDs beside each other run into one another, for soft edges. 0: sharp.
+             * @description Blends neighboring LEDs into each other, for soft edges. 0: sharp.
              */
             blur?: number;
             /**
              * Brightness
-             * @description At 50%, all that the effect shows is half as bright.
+             * @description At 50%, everything the effect shows is half as bright.
              */
             brightness?: number;
             /**
              * Show the frame rate
-             * @description And how long LedFx takes to draw. It writes them to its log, too.
+             * @description And how long LedFx takes to draw. It also writes them to its log.
              */
             diag?: boolean;
             /**
@@ -11506,7 +11506,7 @@ export interface components {
             gradient?: string;
             /**
              * Color speed
-             * @description How fast the colors of the gradient move on. At 0 they stay in place.
+             * @description How fast the colors of the gradient move along. At 0 they stay in place.
              */
             gradient_roll?: number;
             /**
@@ -11516,13 +11516,13 @@ export interface components {
             gradient_roll_bass?: number;
             /**
              * When a track with a cover plays
-             * @description LedFx has to know what plays.
+             * @description LedFx needs to know what's playing.
              * @enum {string}
              */
             gradient_source?: "auto" | "manual" | "album";
             /**
              * Fade speed of a beat
-             * @description How fast what a beat does wears off. Higher is short and sharp, lower is long and soft.
+             * @description How fast the effect of a beat wears off. Higher is short and sharp, lower is long and soft.
              */
             impulse_decay?: number;
             /**
@@ -11532,7 +11532,7 @@ export interface components {
             intensity?: number;
             /**
              * Mirror
-             * @description Both halves of the light show the same, and what starts at one end of it starts in the middle.
+             * @description Both halves of the light show the same thing, and what would start at one end starts in the middle.
              */
             mirror?: boolean;
             /**
@@ -11542,7 +11542,7 @@ export interface components {
             multiplier?: number;
             /**
              * Rotate
-             * @description By how many quarter turns the picture is turned.
+             * @description How many quarter turns the picture is rotated.
              */
             rotate?: number;
             /**
@@ -11570,7 +11570,7 @@ export interface components {
         EffectConfig_number: {
             /**
              * Advanced
-             * @description LedFx doesn't use it: a page can note here whether it shows the advanced settings.
+             * @description LedFx itself doesn't use this. A page can store here whether it shows the advanced settings.
              */
             advanced?: boolean | null;
             /**
@@ -11580,29 +11580,29 @@ export interface components {
             alpha?: boolean;
             /**
              * Background brightness
-             * @description How bright the background color is. You see no change while that is black.
+             * @description How bright the background color is. It has no effect while that color is black.
              */
             background_brightness?: number;
             /**
              * Background color
              * Format: color
-             * @description Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.
+             * @description Mixed into the picture, and shown on its own where the effect draws nothing. Black means no background.
              */
             background_color?: string;
             /**
              * Background mode
-             * @description Where the background color shows. You see no change while it is black.
+             * @description Where the background color shows. It has no effect while that color is black.
              * @enum {string}
              */
             background_mode?: "additive" | "overwrite";
             /**
              * Blur
-             * @description Lets LEDs beside each other run into one another, for soft edges. 0: sharp.
+             * @description Blends neighboring LEDs into each other, for soft edges. 0: sharp.
              */
             blur?: number;
             /**
              * Brightness
-             * @description At 50%, all that the effect shows is half as bright.
+             * @description At 50%, everything the effect shows is half as bright.
              */
             brightness?: number;
             /**
@@ -11612,12 +11612,12 @@ export interface components {
             decimal_digits?: number;
             /**
              * Draw diagnostics on the light
-             * @description The sound as a graph on top of the text, to look for what goes wrong.
+             * @description Draws the sound as a graph over the text, to help find out what's going wrong.
              */
             deep_diag?: boolean;
             /**
              * Show the frame rate
-             * @description And how long LedFx takes to draw. It writes them to its log, too.
+             * @description And how long LedFx takes to draw. It also writes them to its log.
              */
             diag?: boolean;
             /**
@@ -11654,7 +11654,7 @@ export interface components {
             gradient?: string;
             /**
              * Color speed
-             * @description How fast the colors of the gradient move on. At 0 they stay in place.
+             * @description How fast the colors of the gradient move along. At 0 they stay in place.
              */
             gradient_roll?: number;
             /**
@@ -11664,7 +11664,7 @@ export interface components {
             gradient_roll_bass?: number;
             /**
              * When a track with a cover plays
-             * @description LedFx has to know what plays.
+             * @description LedFx needs to know what's playing.
              * @enum {string}
              */
             gradient_source?: "auto" | "manual" | "album";
@@ -11675,12 +11675,12 @@ export interface components {
             height_percent?: number;
             /**
              * Fade speed of a beat
-             * @description How fast what a beat does wears off. Higher is short and sharp, lower is long and soft.
+             * @description How fast the effect of a beat wears off. Higher is short and sharp, lower is long and soft.
              */
             impulse_decay?: number;
             /**
              * Mirror
-             * @description Both halves of the light show the same, and what starts at one end of it starts in the middle.
+             * @description Both halves of the light show the same thing, and what would start at one end starts in the middle.
              */
             mirror?: boolean;
             /**
@@ -11705,13 +11705,13 @@ export interface components {
             option_2?: boolean;
             /**
              * Resize method
-             * @description How the words are turned and sized. The slower ones look smoother.
+             * @description How the words are rotated and resized. The slower methods look smoother.
              * @enum {string}
              */
             resize_method?: "Fastest" | "Fast" | "Slow";
             /**
              * Rotate
-             * @description By how many quarter turns the picture is turned.
+             * @description How many quarter turns the picture is rotated.
              */
             rotate?: number;
             /**
@@ -11732,13 +11732,13 @@ export interface components {
             test?: boolean;
             /**
              * Text
-             * @description What the light shows. {title}, {artist} and {album} are those of the song that plays.
+             * @description What the light shows. {title}, {artist} and {album} are those of the song that's playing.
              */
             text?: string;
             /**
              * Color of the text
              * Format: color
-             * @description You see no change while Use the gradient is on.
+             * @description It has no effect while Use the gradient is on.
              */
             text_color?: string;
             /**
@@ -11749,12 +11749,12 @@ export interface components {
             text_effect?: "Side Scroll" | "Spokes" | "Carousel" | "Wave" | "Pulse" | "Fade";
             /**
              * Use the gradient
-             * @description The words have its colors. Off: all have the color of the text.
+             * @description The words take the gradient's colors. Off: they all have the text color.
              */
             use_gradient?: boolean;
             /**
              * Time per word
-             * @description Spokes, Carousel, Pulse and Fade: how long a word has its turn. 1 is five seconds.
+             * @description Spokes, Carousel, Pulse and Fade: how long each word is in front. 1 is five seconds.
              */
             value_option_1?: number;
             /**
@@ -11765,7 +11765,7 @@ export interface components {
             value_source?: "BPM" | "BPM Confidence" | "Time (HH:MM)" | "Time (HH:MM:SS)";
             /**
              * Digits before the point
-             * @description The text has room for this many, and so keeps its size when the number changes.
+             * @description The text leaves room for this many, so it keeps its size when the number changes.
              */
             whole_digits?: number;
         };
@@ -11773,33 +11773,33 @@ export interface components {
         EffectConfig_pitch_spectrum: {
             /**
              * Advanced
-             * @description LedFx doesn't use it: a page can note here whether it shows the advanced settings.
+             * @description LedFx itself doesn't use this. A page can store here whether it shows the advanced settings.
              */
             advanced?: boolean | null;
             /**
              * Background brightness
-             * @description How bright the background color is. You see no change while that is black.
+             * @description How bright the background color is. It has no effect while that color is black.
              */
             background_brightness?: number;
             /**
              * Background color
              * Format: color
-             * @description Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.
+             * @description Mixed into the picture, and shown on its own where the effect draws nothing. Black means no background.
              */
             background_color?: string;
             /**
              * Blur
-             * @description Lets LEDs beside each other run into one another, for soft edges. 0: sharp.
+             * @description Blends neighboring LEDs into each other, for soft edges. 0: sharp.
              */
             blur?: number;
             /**
              * Brightness
-             * @description At 50%, all that the effect shows is half as bright.
+             * @description At 50%, everything the effect shows is half as bright.
              */
             brightness?: number;
             /**
              * Show the frame rate
-             * @description And how long LedFx takes to draw. It writes them to its log, too.
+             * @description And how long LedFx takes to draw. It also writes them to its log.
              */
             diag?: boolean;
             /**
@@ -11820,7 +11820,7 @@ export interface components {
             gradient?: string;
             /**
              * Color speed
-             * @description How fast the colors of the gradient move on. At 0 they stay in place.
+             * @description How fast the colors of the gradient move along. At 0 they stay in place.
              */
             gradient_roll?: number;
             /**
@@ -11830,18 +11830,18 @@ export interface components {
             gradient_roll_bass?: number;
             /**
              * When a track with a cover plays
-             * @description LedFx has to know what plays.
+             * @description LedFx needs to know what's playing.
              * @enum {string}
              */
             gradient_source?: "auto" | "manual" | "album";
             /**
              * Mirror
-             * @description Both halves of the light show the same, and what starts at one end of it starts in the middle.
+             * @description Both halves of the light show the same thing, and what would start at one end starts in the middle.
              */
             mirror?: boolean;
             /**
              * Response speed
-             * @description How fast the color follows the note that plays. Higher is livelier, lower is calmer.
+             * @description How fast the color follows the note being played. Higher is livelier, lower is calmer.
              */
             responsiveness?: number;
         };
@@ -11849,43 +11849,43 @@ export interface components {
         EffectConfig_pixels: {
             /**
              * Advanced
-             * @description LedFx doesn't use it: a page can note here whether it shows the advanced settings.
+             * @description LedFx itself doesn't use this. A page can store here whether it shows the advanced settings.
              */
             advanced?: boolean | null;
             /**
              * Background brightness
-             * @description How bright the background color is. You see no change while that is black.
+             * @description How bright the background color is. It has no effect while that color is black.
              */
             background_brightness?: number;
             /**
              * Background color
              * Format: color
-             * @description Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.
+             * @description Mixed into the picture, and shown on its own where the effect draws nothing. Black means no background.
              */
             background_color?: string;
             /**
              * Blur
-             * @description Lets LEDs beside each other run into one another, for soft edges. 0: sharp.
+             * @description Blends neighboring LEDs into each other, for soft edges. 0: sharp.
              */
             blur?: number;
             /**
              * Brightness
-             * @description At 50%, all that the effect shows is half as bright.
+             * @description At 50%, everything the effect shows is half as bright.
              */
             brightness?: number;
             /**
              * Keep them lit
-             * @description The LEDs of earlier steps stay on until the end is reached. Off: only those of this step are on.
+             * @description LEDs from earlier steps stay on until the end. Off: only the current step's LEDs are on.
              */
             build_up?: boolean;
             /**
              * Blend to a new color
-             * @description When you change a color, the light goes over to it with its transition.
+             * @description When you change a color, the light switches to it with its transition.
              */
             color_blend?: boolean;
             /**
              * Show the frame rate
-             * @description And how long LedFx takes to draw. It writes them to its log, too.
+             * @description And how long LedFx takes to draw. It also writes them to its log.
              */
             diag?: boolean;
             /**
@@ -11895,13 +11895,13 @@ export interface components {
             flip?: boolean;
             /**
              * Mirror
-             * @description Both halves of the light show the same, and what starts at one end of it starts in the middle.
+             * @description Both halves of the light show the same thing, and what would start at one end starts in the middle.
              */
             mirror?: boolean;
             /**
              * Color of the LEDs
              * Format: color
-             * @description Of those that are lit.
+             * @description For the LEDs that are lit.
              */
             pixel_color?: string;
             /**
@@ -11916,7 +11916,7 @@ export interface components {
             speed?: number;
             /**
              * Time per step (seconds)
-             * @description How long it takes until the next LEDs light up.
+             * @description How long before the next LEDs light up.
              */
             step_period?: number;
         };
@@ -11924,39 +11924,39 @@ export interface components {
         EffectConfig_plasma2d: {
             /**
              * Advanced
-             * @description LedFx doesn't use it: a page can note here whether it shows the advanced settings.
+             * @description LedFx itself doesn't use this. A page can store here whether it shows the advanced settings.
              */
             advanced?: boolean | null;
             /**
              * Background brightness
-             * @description How bright the background color is. You see no change while that is black.
+             * @description How bright the background color is. It has no effect while that color is black.
              */
             background_brightness?: number;
             /**
              * Background color
              * Format: color
-             * @description Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.
+             * @description Mixed into the picture, and shown on its own where the effect draws nothing. Black means no background.
              */
             background_color?: string;
             /**
              * Background mode
-             * @description Where the background color shows. You see no change while it is black.
+             * @description Where the background color shows. It has no effect while that color is black.
              * @enum {string}
              */
             background_mode?: "additive" | "overwrite";
             /**
              * Blur
-             * @description Lets LEDs beside each other run into one another, for soft edges. 0: sharp.
+             * @description Blends neighboring LEDs into each other, for soft edges. 0: sharp.
              */
             blur?: number;
             /**
              * Brightness
-             * @description At 50%, all that the effect shows is half as bright.
+             * @description At 50%, everything the effect shows is half as bright.
              */
             brightness?: number;
             /**
              * Reactivity
-             * @description How much smaller and more the waves get the louder the sound is.
+             * @description How much smaller and more numerous the waves get as the sound gets louder.
              */
             density?: number;
             /**
@@ -11966,7 +11966,7 @@ export interface components {
             density_vertical?: number;
             /**
              * Show the frame rate
-             * @description And how long LedFx takes to draw. It writes them to its log, too.
+             * @description And how long LedFx takes to draw. It also writes them to its log.
              */
             diag?: boolean;
             /**
@@ -12003,7 +12003,7 @@ export interface components {
             gradient?: string;
             /**
              * Color speed
-             * @description How fast the colors of the gradient move on. At 0 they stay in place.
+             * @description How fast the colors of the gradient move along. At 0 they stay in place.
              */
             gradient_roll?: number;
             /**
@@ -12013,18 +12013,18 @@ export interface components {
             gradient_roll_bass?: number;
             /**
              * When a track with a cover plays
-             * @description LedFx has to know what plays.
+             * @description LedFx needs to know what's playing.
              * @enum {string}
              */
             gradient_source?: "auto" | "manual" | "album";
             /**
              * Detail
-             * @description Higher gives more and smaller waves, also in silence.
+             * @description Higher gives more and smaller waves, even in silence.
              */
             lower?: number;
             /**
              * Mirror
-             * @description Both halves of the light show the same, and what starts at one end of it starts in the middle.
+             * @description Both halves of the light show the same thing, and what would start at one end starts in the middle.
              */
             mirror?: boolean;
             /**
@@ -12034,7 +12034,7 @@ export interface components {
             radius?: number;
             /**
              * Rotate
-             * @description By how many quarter turns the picture is turned.
+             * @description How many quarter turns the picture is rotated.
              */
             rotate?: number;
             /**
@@ -12052,39 +12052,39 @@ export interface components {
         EffectConfig_plasmawled: {
             /**
              * Advanced
-             * @description LedFx doesn't use it: a page can note here whether it shows the advanced settings.
+             * @description LedFx itself doesn't use this. A page can store here whether it shows the advanced settings.
              */
             advanced?: boolean | null;
             /**
              * Background brightness
-             * @description How bright the background color is. You see no change while that is black.
+             * @description How bright the background color is. It has no effect while that color is black.
              */
             background_brightness?: number;
             /**
              * Background color
              * Format: color
-             * @description Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.
+             * @description Mixed into the picture, and shown on its own where the effect draws nothing. Black means no background.
              */
             background_color?: string;
             /**
              * Background mode
-             * @description Where the background color shows. You see no change while it is black.
+             * @description Where the background color shows. It has no effect while that color is black.
              * @enum {string}
              */
             background_mode?: "additive" | "overwrite";
             /**
              * Blur
-             * @description Lets LEDs beside each other run into one another, for soft edges. 0: sharp.
+             * @description Blends neighboring LEDs into each other, for soft edges. 0: sharp.
              */
             blur?: number;
             /**
              * Brightness
-             * @description At 50%, all that the effect shows is half as bright.
+             * @description At 50%, everything the effect shows is half as bright.
              */
             brightness?: number;
             /**
              * Show the frame rate
-             * @description And how long LedFx takes to draw. It writes them to its log, too.
+             * @description And how long LedFx takes to draw. It also writes them to its log.
              */
             diag?: boolean;
             /**
@@ -12121,7 +12121,7 @@ export interface components {
             gradient?: string;
             /**
              * Color speed
-             * @description How fast the colors of the gradient move on. At 0 they stay in place.
+             * @description How fast the colors of the gradient move along. At 0 they stay in place.
              */
             gradient_roll?: number;
             /**
@@ -12131,18 +12131,18 @@ export interface components {
             gradient_roll_bass?: number;
             /**
              * When a track with a cover plays
-             * @description LedFx has to know what plays.
+             * @description LedFx needs to know what's playing.
              * @enum {string}
              */
             gradient_source?: "auto" | "manual" | "album";
             /**
              * Mirror
-             * @description Both halves of the light show the same, and what starts at one end of it starts in the middle.
+             * @description Both halves of the light show the same thing, and what would start at one end starts in the middle.
              */
             mirror?: boolean;
             /**
              * Rotate
-             * @description By how many quarter turns the picture is turned.
+             * @description How many quarter turns the picture is rotated.
              */
             rotate?: number;
             /**
@@ -12157,7 +12157,7 @@ export interface components {
             speed?: number;
             /**
              * Speed reactivity
-             * @description How much the sound drives the waves. At 0 they move by themselves.
+             * @description How much the sound drives the waves. At 0 they move on their own.
              */
             speed_multiplication?: number;
             /**
@@ -12180,18 +12180,18 @@ export interface components {
         EffectConfig_power: {
             /**
              * Advanced
-             * @description LedFx doesn't use it: a page can note here whether it shows the advanced settings.
+             * @description LedFx itself doesn't use this. A page can store here whether it shows the advanced settings.
              */
             advanced?: boolean | null;
             /**
              * Background brightness
-             * @description How bright the background color is. You see no change while that is black.
+             * @description How bright the background color is. It has no effect while that color is black.
              */
             background_brightness?: number;
             /**
              * Background color
              * Format: color
-             * @description Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.
+             * @description Mixed into the picture, and shown on its own where the effect draws nothing. Black means no background.
              */
             background_color?: string;
             /**
@@ -12201,17 +12201,17 @@ export interface components {
             bass_decay_rate?: number;
             /**
              * Blur
-             * @description Lets LEDs beside each other run into one another, for soft edges. 0: sharp.
+             * @description Blends neighboring LEDs into each other, for soft edges. 0: sharp.
              */
             blur?: number;
             /**
              * Brightness
-             * @description At 50%, all that the effect shows is half as bright.
+             * @description At 50%, everything the effect shows is half as bright.
              */
             brightness?: number;
             /**
              * Show the frame rate
-             * @description And how long LedFx takes to draw. It writes them to its log, too.
+             * @description And how long LedFx takes to draw. It also writes them to its log.
              */
             diag?: boolean;
             /**
@@ -12227,7 +12227,7 @@ export interface components {
             gradient?: string;
             /**
              * Color speed
-             * @description How fast the colors of the gradient move on. At 0 they stay in place.
+             * @description How fast the colors of the gradient move along. At 0 they stay in place.
              */
             gradient_roll?: number;
             /**
@@ -12237,13 +12237,13 @@ export interface components {
             gradient_roll_bass?: number;
             /**
              * When a track with a cover plays
-             * @description LedFx has to know what plays.
+             * @description LedFx needs to know what's playing.
              * @enum {string}
              */
             gradient_source?: "auto" | "manual" | "album";
             /**
              * Mirror
-             * @description Both halves of the light show the same, and what starts at one end of it starts in the middle.
+             * @description Both halves of the light show the same thing, and what would start at one end starts in the middle.
              */
             mirror?: boolean;
             /**
@@ -12262,39 +12262,39 @@ export interface components {
         EffectConfig_radial: {
             /**
              * Advanced
-             * @description LedFx doesn't use it: a page can note here whether it shows the advanced settings.
+             * @description LedFx itself doesn't use this. A page can store here whether it shows the advanced settings.
              */
             advanced?: boolean | null;
             /**
              * Background brightness
-             * @description How bright the background color is. You see no change while that is black.
+             * @description How bright the background color is. It has no effect while that color is black.
              */
             background_brightness?: number;
             /**
              * Background color
              * Format: color
-             * @description Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.
+             * @description Mixed into the picture, and shown on its own where the effect draws nothing. Black means no background.
              */
             background_color?: string;
             /**
              * Background mode
-             * @description Where the background color shows. You see no change while it is black.
+             * @description Where the background color shows. It has no effect while that color is black.
              * @enum {string}
              */
             background_mode?: "additive" | "overwrite";
             /**
              * Blur
-             * @description Lets LEDs beside each other run into one another, for soft edges. 0: sharp.
+             * @description Blends neighboring LEDs into each other, for soft edges. 0: sharp.
              */
             blur?: number;
             /**
              * Brightness
-             * @description At 50%, all that the effect shows is half as bright.
+             * @description At 50%, everything the effect shows is half as bright.
              */
             brightness?: number;
             /**
              * Show the frame rate
-             * @description And how long LedFx takes to draw. It writes them to its log, too.
+             * @description And how long LedFx takes to draw. It also writes them to its log.
              */
             diag?: boolean;
             /**
@@ -12330,7 +12330,7 @@ export interface components {
             frequency_range?: "Beat" | "Bass" | "Lows (beat+bass)" | "Mids" | "High";
             /**
              * Mirror
-             * @description Both halves of the light show the same, and what starts at one end of it starts in the middle.
+             * @description Both halves of the light show the same thing, and what would start at one end starts in the middle.
              */
             mirror?: boolean;
             /**
@@ -12340,12 +12340,12 @@ export interface components {
             polygon?: boolean;
             /**
              * Rotate
-             * @description By how many quarter turns the picture is turned.
+             * @description How many quarter turns the picture is rotated.
              */
             rotate?: number;
             /**
              * Rotation
-             * @description How far the picture is turned, in whole turns: 0.25 is a quarter of a turn. You see no change while Edges and Twist are 0.
+             * @description How far the picture is turned, in whole turns: 0.25 is a quarter of a turn. It has no effect while Edges and Twist are 0.
              */
             rotation?: number;
             /**
@@ -12360,7 +12360,7 @@ export interface components {
             spin?: number;
             /**
              * Star
-             * @description Below 0 the corners get sharper, as those of a star. Above 0 the edges get wavy. Only with Straight edges, and from 3 edges on.
+             * @description Below 0 the corners get sharper, like a star's. Above 0 the edges get wavy. Only works with Straight edges and 3 or more edges.
              */
             star?: number;
             /**
@@ -12388,33 +12388,33 @@ export interface components {
         EffectConfig_rain: {
             /**
              * Advanced
-             * @description LedFx doesn't use it: a page can note here whether it shows the advanced settings.
+             * @description LedFx itself doesn't use this. A page can store here whether it shows the advanced settings.
              */
             advanced?: boolean | null;
             /**
              * Background brightness
-             * @description How bright the background color is. You see no change while that is black.
+             * @description How bright the background color is. It has no effect while that color is black.
              */
             background_brightness?: number;
             /**
              * Background color
              * Format: color
-             * @description Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.
+             * @description Mixed into the picture, and shown on its own where the effect draws nothing. Black means no background.
              */
             background_color?: string;
             /**
              * Blur
-             * @description Lets LEDs beside each other run into one another, for soft edges. 0: sharp.
+             * @description Blends neighboring LEDs into each other, for soft edges. 0: sharp.
              */
             blur?: number;
             /**
              * Brightness
-             * @description At 50%, all that the effect shows is half as bright.
+             * @description At 50%, everything the effect shows is half as bright.
              */
             brightness?: number;
             /**
              * Show the frame rate
-             * @description And how long LedFx takes to draw. It writes them to its log, too.
+             * @description And how long LedFx takes to draw. It also writes them to its log.
              */
             diag?: boolean;
             /**
@@ -12457,12 +12457,12 @@ export interface components {
             mids_sensitivity?: number;
             /**
              * Mirror
-             * @description Both halves of the light show the same, and what starts at one end of it starts in the middle.
+             * @description Both halves of the light show the same thing, and what would start at one end starts in the middle.
              */
             mirror?: boolean;
             /**
              * Flash the whole light
-             * @description For this part of the sound the whole light flashes, in place of a drop.
+             * @description For this part of the sound, the whole light flashes instead of showing a drop.
              * @enum {string}
              */
             pulse_strip?: "Off" | "Lows" | "Mids" | "Highs";
@@ -12477,33 +12477,33 @@ export interface components {
         EffectConfig_rainbow: {
             /**
              * Advanced
-             * @description LedFx doesn't use it: a page can note here whether it shows the advanced settings.
+             * @description LedFx itself doesn't use this. A page can store here whether it shows the advanced settings.
              */
             advanced?: boolean | null;
             /**
              * Background brightness
-             * @description How bright the background color is. You see no change while that is black.
+             * @description How bright the background color is. It has no effect while that color is black.
              */
             background_brightness?: number;
             /**
              * Background color
              * Format: color
-             * @description Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.
+             * @description Mixed into the picture, and shown on its own where the effect draws nothing. Black means no background.
              */
             background_color?: string;
             /**
              * Blur
-             * @description Lets LEDs beside each other run into one another, for soft edges. 0: sharp.
+             * @description Blends neighboring LEDs into each other, for soft edges. 0: sharp.
              */
             blur?: number;
             /**
              * Brightness
-             * @description At 50%, all that the effect shows is half as bright.
+             * @description At 50%, everything the effect shows is half as bright.
              */
             brightness?: number;
             /**
              * Show the frame rate
-             * @description And how long LedFx takes to draw. It writes them to its log, too.
+             * @description And how long LedFx takes to draw. It also writes them to its log.
              */
             diag?: boolean;
             /**
@@ -12518,7 +12518,7 @@ export interface components {
             frequency?: number;
             /**
              * Mirror
-             * @description Both halves of the light show the same, and what starts at one end of it starts in the middle.
+             * @description Both halves of the light show the same thing, and what would start at one end starts in the middle.
              */
             mirror?: boolean;
             /**
@@ -12531,33 +12531,33 @@ export interface components {
         EffectConfig_random_flash: {
             /**
              * Advanced
-             * @description LedFx doesn't use it: a page can note here whether it shows the advanced settings.
+             * @description LedFx itself doesn't use this. A page can store here whether it shows the advanced settings.
              */
             advanced?: boolean | null;
             /**
              * Background brightness
-             * @description How bright the background color is. You see no change while that is black.
+             * @description How bright the background color is. It has no effect while that color is black.
              */
             background_brightness?: number;
             /**
              * Background color
              * Format: color
-             * @description Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.
+             * @description Mixed into the picture, and shown on its own where the effect draws nothing. Black means no background.
              */
             background_color?: string;
             /**
              * Blur
-             * @description Lets LEDs beside each other run into one another, for soft edges. 0: sharp.
+             * @description Blends neighboring LEDs into each other, for soft edges. 0: sharp.
              */
             blur?: number;
             /**
              * Brightness
-             * @description At 50%, all that the effect shows is half as bright.
+             * @description At 50%, everything the effect shows is half as bright.
              */
             brightness?: number;
             /**
              * Show the frame rate
-             * @description And how long LedFx takes to draw. It writes them to its log, too.
+             * @description And how long LedFx takes to draw. It also writes them to its log.
              */
             diag?: boolean;
             /**
@@ -12588,7 +12588,7 @@ export interface components {
             hit_relative_size?: number;
             /**
              * Mirror
-             * @description Both halves of the light show the same, and what starts at one end of it starts in the middle.
+             * @description Both halves of the light show the same thing, and what would start at one end starts in the middle.
              */
             mirror?: boolean;
             /**
@@ -12601,18 +12601,18 @@ export interface components {
         EffectConfig_real_strobe: {
             /**
              * Advanced
-             * @description LedFx doesn't use it: a page can note here whether it shows the advanced settings.
+             * @description LedFx itself doesn't use this. A page can store here whether it shows the advanced settings.
              */
             advanced?: boolean | null;
             /**
              * Background brightness
-             * @description How bright the background color is. You see no change while that is black.
+             * @description How bright the background color is. It has no effect while that color is black.
              */
             background_brightness?: number;
             /**
              * Background color
              * Format: color
-             * @description Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.
+             * @description Mixed into the picture, and shown on its own where the effect draws nothing. Black means no background.
              */
             background_color?: string;
             /**
@@ -12622,33 +12622,33 @@ export interface components {
             bass_strobe_decay_rate?: number;
             /**
              * Trigger of the large flash
-             * @description What sets off the flash of the whole light.
+             * @description What makes the whole light flash.
              * @enum {string}
              */
             bass_strobe_trigger?: "volume beat" | "tempo beat" | "onset" | "kick" | "kick (filtered)" | "snare" | "hi-hat";
             /**
              * Blur
-             * @description Lets LEDs beside each other run into one another, for soft edges. 0: sharp.
+             * @description Blends neighboring LEDs into each other, for soft edges. 0: sharp.
              */
             blur?: number;
             /**
              * Brightness
-             * @description At 50%, all that the effect shows is half as bright.
+             * @description At 50%, everything the effect shows is half as bright.
              */
             brightness?: number;
             /**
              * Time per color (seconds)
-             * @description How long the large flash keeps a color before it takes the next one.
+             * @description How long the large flash keeps a color before it switches to the next one.
              */
             color_shift_delay?: number;
             /**
              * Color step
-             * @description How far each new color of the large flash is from the last one in the gradient: at 25%, a quarter of it. At 0 it keeps one color.
+             * @description How far along the gradient each new color of the large flash is from the last one: at 25%, a quarter of the way. At 0 it keeps one color.
              */
             color_step?: number;
             /**
              * Show the frame rate
-             * @description And how long LedFx takes to draw. It writes them to its log, too.
+             * @description And how long LedFx takes to draw. It also writes them to its log.
              */
             diag?: boolean;
             /**
@@ -12664,7 +12664,7 @@ export interface components {
             gradient?: string;
             /**
              * Color speed
-             * @description How fast the colors of the gradient move on. At 0 they stay in place.
+             * @description How fast the colors of the gradient move along. At 0 they stay in place.
              */
             gradient_roll?: number;
             /**
@@ -12674,19 +12674,19 @@ export interface components {
             gradient_roll_bass?: number;
             /**
              * When a track with a cover plays
-             * @description LedFx has to know what plays.
+             * @description LedFx needs to know what's playing.
              * @enum {string}
              */
             gradient_source?: "auto" | "manual" | "album";
             /**
              * Mirror
-             * @description Both halves of the light show the same, and what starts at one end of it starts in the middle.
+             * @description Both halves of the light show the same thing, and what would start at one end starts in the middle.
              */
             mirror?: boolean;
             /**
              * Color of the small flashes
              * Format: color
-             * @description They are on top of the large one.
+             * @description They show on top of the large flash.
              */
             strobe_color?: string;
             /**
@@ -12710,23 +12710,23 @@ export interface components {
         EffectConfig_scan: {
             /**
              * Advanced
-             * @description LedFx doesn't use it: a page can note here whether it shows the advanced settings.
+             * @description LedFx itself doesn't use this. A page can store here whether it shows the advanced settings.
              */
             advanced?: boolean | null;
             /**
              * Background brightness
-             * @description How bright the background color is. You see no change while that is black.
+             * @description How bright the background color is. It has no effect while that color is black.
              */
             background_brightness?: number;
             /**
              * Background color
              * Format: color
-             * @description Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.
+             * @description Mixed into the picture, and shown on its own where the effect draws nothing. Black means no background.
              */
             background_color?: string;
             /**
              * Blur
-             * @description Lets LEDs beside each other run into one another, for soft edges. 0: sharp.
+             * @description Blends neighboring LEDs into each other, for soft edges. 0: sharp.
              */
             blur?: number;
             /**
@@ -12736,7 +12736,7 @@ export interface components {
             bounce?: boolean;
             /**
              * Brightness
-             * @description At 50%, all that the effect shows is half as bright.
+             * @description At 50%, everything the effect shows is half as bright.
              */
             brightness?: number;
             /**
@@ -12747,17 +12747,17 @@ export interface components {
             /**
              * Color of the bar
              * Format: color
-             * @description You see no change while Use the gradient is on.
+             * @description It has no effect while Use the gradient is on.
              */
             color_scan?: string;
             /**
              * Bars
-             * @description How many bars run at the same time, each as far from the next.
+             * @description How many bars run at the same time, evenly spaced.
              */
             count?: number;
             /**
              * Show the frame rate
-             * @description And how long LedFx takes to draw. It writes them to its log, too.
+             * @description And how long LedFx takes to draw. It also writes them to its log.
              */
             diag?: boolean;
             /**
@@ -12784,7 +12784,7 @@ export interface components {
             gradient?: string;
             /**
              * Color speed
-             * @description How fast the colors of the gradient move on. At 0 they stay in place.
+             * @description How fast the colors of the gradient move along. At 0 they stay in place.
              */
             gradient_roll?: number;
             /**
@@ -12794,18 +12794,18 @@ export interface components {
             gradient_roll_bass?: number;
             /**
              * When a track with a cover plays
-             * @description LedFx has to know what plays.
+             * @description LedFx needs to know what's playing.
              * @enum {string}
              */
             gradient_source?: "auto" | "manual" | "album";
             /**
              * Mirror
-             * @description Both halves of the light show the same, and what starts at one end of it starts in the middle.
+             * @description Both halves of the light show the same thing, and what would start at one end starts in the middle.
              */
             mirror?: boolean;
             /**
              * Moving brightness
-             * @description A part of the light is darker, and that part moves by itself, whatever the music does.
+             * @description A part of the light is darker, and that part moves on its own, whatever the music does.
              */
             modulate?: boolean;
             /**
@@ -12844,23 +12844,23 @@ export interface components {
         EffectConfig_scan_and_flare: {
             /**
              * Advanced
-             * @description LedFx doesn't use it: a page can note here whether it shows the advanced settings.
+             * @description LedFx itself doesn't use this. A page can store here whether it shows the advanced settings.
              */
             advanced?: boolean | null;
             /**
              * Background brightness
-             * @description How bright the background color is. You see no change while that is black.
+             * @description How bright the background color is. It has no effect while that color is black.
              */
             background_brightness?: number;
             /**
              * Background color
              * Format: color
-             * @description Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.
+             * @description Mixed into the picture, and shown on its own where the effect draws nothing. Black means no background.
              */
             background_color?: string;
             /**
              * Blur
-             * @description Lets LEDs beside each other run into one another, for soft edges. 0: sharp.
+             * @description Blends neighboring LEDs into each other, for soft edges. 0: sharp.
              */
             blur?: number;
             /**
@@ -12870,7 +12870,7 @@ export interface components {
             bounce?: boolean;
             /**
              * Brightness
-             * @description At 50%, all that the effect shows is half as bright.
+             * @description At 50%, everything the effect shows is half as bright.
              */
             brightness?: number;
             /**
@@ -12881,12 +12881,12 @@ export interface components {
             /**
              * Color of the bar
              * Format: color
-             * @description You see no change while Use the gradient is on.
+             * @description It has no effect while Use the gradient is on.
              */
             color_scan?: string;
             /**
              * Show the frame rate
-             * @description And how long LedFx takes to draw. It writes them to its log, too.
+             * @description And how long LedFx takes to draw. It also writes them to its log.
              */
             diag?: boolean;
             /**
@@ -12908,7 +12908,7 @@ export interface components {
             gradient?: string;
             /**
              * Color speed
-             * @description How fast the colors of the gradient move on. At 0 they stay in place.
+             * @description How fast the colors of the gradient move along. At 0 they stay in place.
              */
             gradient_roll?: number;
             /**
@@ -12918,13 +12918,13 @@ export interface components {
             gradient_roll_bass?: number;
             /**
              * When a track with a cover plays
-             * @description LedFx has to know what plays.
+             * @description LedFx needs to know what's playing.
              * @enum {string}
              */
             gradient_source?: "auto" | "manual" | "album";
             /**
              * Mirror
-             * @description Both halves of the light show the same, and what starts at one end of it starts in the middle.
+             * @description Both halves of the light show the same thing, and what would start at one end starts in the middle.
              */
             mirror?: boolean;
             /**
@@ -12972,28 +12972,28 @@ export interface components {
         EffectConfig_scan_multi: {
             /**
              * Advanced
-             * @description LedFx doesn't use it: a page can note here whether it shows the advanced settings.
+             * @description LedFx itself doesn't use this. A page can store here whether it shows the advanced settings.
              */
             advanced?: boolean | null;
             /**
              * Rise speed
-             * @description How fast the bars follow a sound that gets louder. Only with Smoothing.
+             * @description How fast the bars follow when the sound gets louder. Only works with Smoothing.
              */
             attack?: number;
             /**
              * Background brightness
-             * @description How bright the background color is. You see no change while that is black.
+             * @description How bright the background color is. It has no effect while that color is black.
              */
             background_brightness?: number;
             /**
              * Background color
              * Format: color
-             * @description Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.
+             * @description Mixed into the picture, and shown on its own where the effect draws nothing. Black means no background.
              */
             background_color?: string;
             /**
              * Blur
-             * @description Lets LEDs beside each other run into one another, for soft edges. 0: sharp.
+             * @description Blends neighboring LEDs into each other, for soft edges. 0: sharp.
              */
             blur?: number;
             /**
@@ -13003,7 +13003,7 @@ export interface components {
             bounce?: boolean;
             /**
              * Brightness
-             * @description At 50%, all that the effect shows is half as bright.
+             * @description At 50%, everything the effect shows is half as bright.
              */
             brightness?: number;
             /**
@@ -13031,12 +13031,12 @@ export interface components {
             color_mid?: string;
             /**
              * Fall speed
-             * @description How fast the bars follow a sound that gets quieter. Only with Smoothing.
+             * @description How fast the bars follow when the sound gets quieter. Only works with Smoothing.
              */
             decay?: number;
             /**
              * Show the frame rate
-             * @description And how long LedFx takes to draw. It writes them to its log, too.
+             * @description And how long LedFx takes to draw. It also writes them to its log.
              */
             diag?: boolean;
             /**
@@ -13057,7 +13057,7 @@ export interface components {
             gradient?: string;
             /**
              * Color speed
-             * @description How fast the colors of the gradient move on. At 0 they stay in place.
+             * @description How fast the colors of the gradient move along. At 0 they stay in place.
              */
             gradient_roll?: number;
             /**
@@ -13067,7 +13067,7 @@ export interface components {
             gradient_roll_bass?: number;
             /**
              * When a track with a cover plays
-             * @description LedFx has to know what plays.
+             * @description LedFx needs to know what's playing.
              * @enum {string}
              */
             gradient_source?: "auto" | "manual" | "album";
@@ -13079,7 +13079,7 @@ export interface components {
             input_source?: "Power" | "Melbank";
             /**
              * Mirror
-             * @description Both halves of the light show the same, and what starts at one end of it starts in the middle.
+             * @description Both halves of the light show the same thing, and what would start at one end starts in the middle.
              */
             mirror?: boolean;
             /**
@@ -13107,28 +13107,28 @@ export interface components {
         EffectConfig_scroll: {
             /**
              * Advanced
-             * @description LedFx doesn't use it: a page can note here whether it shows the advanced settings.
+             * @description LedFx itself doesn't use this. A page can store here whether it shows the advanced settings.
              */
             advanced?: boolean | null;
             /**
              * Background brightness
-             * @description How bright the background color is. You see no change while that is black.
+             * @description How bright the background color is. It has no effect while that color is black.
              */
             background_brightness?: number;
             /**
              * Background color
              * Format: color
-             * @description Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.
+             * @description Mixed into the picture, and shown on its own where the effect draws nothing. Black means no background.
              */
             background_color?: string;
             /**
              * Blur
-             * @description Lets LEDs beside each other run into one another, for soft edges. 0: sharp.
+             * @description Blends neighboring LEDs into each other, for soft edges. 0: sharp.
              */
             blur?: number;
             /**
              * Brightness
-             * @description At 50%, all that the effect shows is half as bright.
+             * @description At 50%, everything the effect shows is half as bright.
              */
             brightness?: number;
             /**
@@ -13156,7 +13156,7 @@ export interface components {
             decay?: number;
             /**
              * Show the frame rate
-             * @description And how long LedFx takes to draw. It writes them to its log, too.
+             * @description And how long LedFx takes to draw. It also writes them to its log.
              */
             diag?: boolean;
             /**
@@ -13166,7 +13166,7 @@ export interface components {
             flip?: boolean;
             /**
              * Mirror
-             * @description Both halves of the light show the same, and what starts at one end of it starts in the middle.
+             * @description Both halves of the light show the same thing, and what would start at one end starts in the middle.
              */
             mirror?: boolean;
             /**
@@ -13184,28 +13184,28 @@ export interface components {
         EffectConfig_scroll_plus: {
             /**
              * Advanced
-             * @description LedFx doesn't use it: a page can note here whether it shows the advanced settings.
+             * @description LedFx itself doesn't use this. A page can store here whether it shows the advanced settings.
              */
             advanced?: boolean | null;
             /**
              * Background brightness
-             * @description How bright the background color is. You see no change while that is black.
+             * @description How bright the background color is. It has no effect while that color is black.
              */
             background_brightness?: number;
             /**
              * Background color
              * Format: color
-             * @description Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.
+             * @description Mixed into the picture, and shown on its own where the effect draws nothing. Black means no background.
              */
             background_color?: string;
             /**
              * Blur
-             * @description Lets LEDs beside each other run into one another, for soft edges. 0: sharp.
+             * @description Blends neighboring LEDs into each other, for soft edges. 0: sharp.
              */
             blur?: number;
             /**
              * Brightness
-             * @description At 50%, all that the effect shows is half as bright.
+             * @description At 50%, everything the effect shows is half as bright.
              */
             brightness?: number;
             /**
@@ -13233,7 +13233,7 @@ export interface components {
             decay_per_sec?: number;
             /**
              * Show the frame rate
-             * @description And how long LedFx takes to draw. It writes them to its log, too.
+             * @description And how long LedFx takes to draw. It also writes them to its log.
              */
             diag?: boolean;
             /**
@@ -13243,7 +13243,7 @@ export interface components {
             flip?: boolean;
             /**
              * Mirror
-             * @description Both halves of the light show the same, and what starts at one end of it starts in the middle.
+             * @description Both halves of the light show the same thing, and what would start at one end starts in the middle.
              */
             mirror?: boolean;
             /**
@@ -13261,28 +13261,28 @@ export interface components {
         EffectConfig_single_color: {
             /**
              * Advanced
-             * @description LedFx doesn't use it: a page can note here whether it shows the advanced settings.
+             * @description LedFx itself doesn't use this. A page can store here whether it shows the advanced settings.
              */
             advanced?: boolean | null;
             /**
              * Background brightness
-             * @description How bright the background color is. You see no change while that is black.
+             * @description How bright the background color is. It has no effect while that color is black.
              */
             background_brightness?: number;
             /**
              * Background color
              * Format: color
-             * @description Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.
+             * @description Mixed into the picture, and shown on its own where the effect draws nothing. Black means no background.
              */
             background_color?: string;
             /**
              * Blur
-             * @description Lets LEDs beside each other run into one another, for soft edges. 0: sharp.
+             * @description Blends neighboring LEDs into each other, for soft edges. 0: sharp.
              */
             blur?: number;
             /**
              * Brightness
-             * @description At 50%, all that the effect shows is half as bright.
+             * @description At 50%, everything the effect shows is half as bright.
              */
             brightness?: number;
             /**
@@ -13293,7 +13293,7 @@ export interface components {
             color?: string;
             /**
              * Show the frame rate
-             * @description And how long LedFx takes to draw. It writes them to its log, too.
+             * @description And how long LedFx takes to draw. It also writes them to its log.
              */
             diag?: boolean;
             /**
@@ -13303,12 +13303,12 @@ export interface components {
             flip?: boolean;
             /**
              * Mirror
-             * @description Both halves of the light show the same, and what starts at one end of it starts in the middle.
+             * @description Both halves of the light show the same thing, and what would start at one end starts in the middle.
              */
             mirror?: boolean;
             /**
              * Moving brightness
-             * @description A part of the light is darker, and that part moves by itself, whatever the music does.
+             * @description A part of the light is darker, and that part moves on its own, whatever the music does.
              */
             modulate?: boolean;
             /**
@@ -13324,7 +13324,7 @@ export interface components {
             modulation_speed?: number;
             /**
              * Speed
-             * @description How fast the brightness moves. You see no change while Moving brightness is off.
+             * @description How fast the brightness moves. It has no effect while Moving brightness is off.
              */
             speed?: number;
         };
@@ -13332,39 +13332,39 @@ export interface components {
         EffectConfig_smoke2d: {
             /**
              * Advanced
-             * @description LedFx doesn't use it: a page can note here whether it shows the advanced settings.
+             * @description LedFx itself doesn't use this. A page can store here whether it shows the advanced settings.
              */
             advanced?: boolean | null;
             /**
              * Background brightness
-             * @description How bright the background color is. You see no change while that is black.
+             * @description How bright the background color is. It has no effect while that color is black.
              */
             background_brightness?: number;
             /**
              * Background color
              * Format: color
-             * @description Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.
+             * @description Mixed into the picture, and shown on its own where the effect draws nothing. Black means no background.
              */
             background_color?: string;
             /**
              * Background mode
-             * @description Where the background color shows. You see no change while it is black.
+             * @description Where the background color shows. It has no effect while that color is black.
              * @enum {string}
              */
             background_mode?: "additive" | "overwrite";
             /**
              * Blur
-             * @description Lets LEDs beside each other run into one another, for soft edges. 0: sharp.
+             * @description Blends neighboring LEDs into each other, for soft edges. 0: sharp.
              */
             blur?: number;
             /**
              * Brightness
-             * @description At 50%, all that the effect shows is half as bright.
+             * @description At 50%, everything the effect shows is half as bright.
              */
             brightness?: number;
             /**
              * Show the frame rate
-             * @description And how long LedFx takes to draw. It writes them to its log, too.
+             * @description And how long LedFx takes to draw. It also writes them to its log.
              */
             diag?: boolean;
             /**
@@ -13395,7 +13395,7 @@ export interface components {
             gradient?: string;
             /**
              * Color speed
-             * @description How fast the colors of the gradient move on. At 0 they stay in place.
+             * @description How fast the colors of the gradient move along. At 0 they stay in place.
              */
             gradient_roll?: number;
             /**
@@ -13405,18 +13405,18 @@ export interface components {
             gradient_roll_bass?: number;
             /**
              * When a track with a cover plays
-             * @description LedFx has to know what plays.
+             * @description LedFx needs to know what's playing.
              * @enum {string}
              */
             gradient_source?: "auto" | "manual" | "album";
             /**
              * Fade speed of a beat
-             * @description How fast what a beat does wears off. Higher is short and sharp, lower is long and soft.
+             * @description How fast the effect of a beat wears off. Higher is short and sharp, lower is long and soft.
              */
             impulse_decay?: number;
             /**
              * Mirror
-             * @description Both halves of the light show the same, and what starts at one end of it starts in the middle.
+             * @description Both halves of the light show the same thing, and what would start at one end starts in the middle.
              */
             mirror?: boolean;
             /**
@@ -13426,7 +13426,7 @@ export interface components {
             multiplier?: number;
             /**
              * Rotate
-             * @description By how many quarter turns the picture is turned.
+             * @description How many quarter turns the picture is rotated.
              */
             rotate?: number;
             /**
@@ -13454,34 +13454,34 @@ export interface components {
         EffectConfig_soap2d: {
             /**
              * Advanced
-             * @description LedFx doesn't use it: a page can note here whether it shows the advanced settings.
+             * @description LedFx itself doesn't use this. A page can store here whether it shows the advanced settings.
              */
             advanced?: boolean | null;
             /**
              * Background brightness
-             * @description How bright the background color is. You see no change while that is black.
+             * @description How bright the background color is. It has no effect while that color is black.
              */
             background_brightness?: number;
             /**
              * Background color
              * Format: color
-             * @description Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.
+             * @description Mixed into the picture, and shown on its own where the effect draws nothing. Black means no background.
              */
             background_color?: string;
             /**
              * Background mode
-             * @description Where the background color shows. You see no change while it is black.
+             * @description Where the background color shows. It has no effect while that color is black.
              * @enum {string}
              */
             background_mode?: "additive" | "overwrite";
             /**
              * Blur
-             * @description Lets LEDs beside each other run into one another, for soft edges. 0: sharp.
+             * @description Blends neighboring LEDs into each other, for soft edges. 0: sharp.
              */
             blur?: number;
             /**
              * Brightness
-             * @description At 50%, all that the effect shows is half as bright.
+             * @description At 50%, everything the effect shows is half as bright.
              */
             brightness?: number;
             /**
@@ -13491,7 +13491,7 @@ export interface components {
             density?: number;
             /**
              * Show the frame rate
-             * @description And how long LedFx takes to draw. It writes them to its log, too.
+             * @description And how long LedFx takes to draw. It also writes them to its log.
              */
             diag?: boolean;
             /**
@@ -13528,7 +13528,7 @@ export interface components {
             gradient?: string;
             /**
              * Color speed
-             * @description How fast the colors of the gradient move on. At 0 they stay in place.
+             * @description How fast the colors of the gradient move along. At 0 they stay in place.
              */
             gradient_roll?: number;
             /**
@@ -13538,23 +13538,23 @@ export interface components {
             gradient_roll_bass?: number;
             /**
              * When a track with a cover plays
-             * @description LedFx has to know what plays.
+             * @description LedFx needs to know what's playing.
              * @enum {string}
              */
             gradient_source?: "auto" | "manual" | "album";
             /**
              * Reactivity
-             * @description How much the sound drives the colors. At 0 they flow by themselves.
+             * @description How much the sound drives the colors. At 0 they flow on their own.
              */
             intensity?: number;
             /**
              * Mirror
-             * @description Both halves of the light show the same, and what starts at one end of it starts in the middle.
+             * @description Both halves of the light show the same thing, and what would start at one end starts in the middle.
              */
             mirror?: boolean;
             /**
              * Rotate
-             * @description By how many quarter turns the picture is turned.
+             * @description How many quarter turns the picture is rotated.
              */
             rotate?: number;
             /**
@@ -13572,33 +13572,33 @@ export interface components {
         EffectConfig_spectrum: {
             /**
              * Advanced
-             * @description LedFx doesn't use it: a page can note here whether it shows the advanced settings.
+             * @description LedFx itself doesn't use this. A page can store here whether it shows the advanced settings.
              */
             advanced?: boolean | null;
             /**
              * Background brightness
-             * @description How bright the background color is. You see no change while that is black.
+             * @description How bright the background color is. It has no effect while that color is black.
              */
             background_brightness?: number;
             /**
              * Background color
              * Format: color
-             * @description Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.
+             * @description Mixed into the picture, and shown on its own where the effect draws nothing. Black means no background.
              */
             background_color?: string;
             /**
              * Blur
-             * @description Lets LEDs beside each other run into one another, for soft edges. 0: sharp.
+             * @description Blends neighboring LEDs into each other, for soft edges. 0: sharp.
              */
             blur?: number;
             /**
              * Brightness
-             * @description At 50%, all that the effect shows is half as bright.
+             * @description At 50%, everything the effect shows is half as bright.
              */
             brightness?: number;
             /**
              * Show the frame rate
-             * @description And how long LedFx takes to draw. It writes them to its log, too.
+             * @description And how long LedFx takes to draw. It also writes them to its log.
              */
             diag?: boolean;
             /**
@@ -13608,7 +13608,7 @@ export interface components {
             flip?: boolean;
             /**
              * Mirror
-             * @description Both halves of the light show the same, and what starts at one end of it starts in the middle.
+             * @description Both halves of the light show the same thing, and what would start at one end starts in the middle.
              */
             mirror?: boolean;
             /**
@@ -13621,45 +13621,45 @@ export interface components {
         EffectConfig_spotlight: {
             /**
              * Advanced
-             * @description LedFx doesn't use it: a page can note here whether it shows the advanced settings.
+             * @description LedFx itself doesn't use this. A page can store here whether it shows the advanced settings.
              */
             advanced?: boolean | null;
             /**
              * Background brightness
-             * @description How bright the background color is. You see no change while that is black.
+             * @description How bright the background color is. It has no effect while that color is black.
              */
             background_brightness?: number;
             /**
              * Background color
              * Format: color
-             * @description Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.
+             * @description Mixed into the picture, and shown on its own where the effect draws nothing. Black means no background.
              */
             background_color?: string;
             /**
              * Blur
-             * @description Lets LEDs beside each other run into one another, for soft edges. 0: sharp.
+             * @description Blends neighboring LEDs into each other, for soft edges. 0: sharp.
              */
             blur?: number;
             /**
              * Brightness
-             * @description At 50%, all that the effect shows is half as bright.
+             * @description At 50%, everything the effect shows is half as bright.
              */
             brightness?: number;
             /**
              * Color in the middle
              * Format: color
-             * @description Of each spot, while Use the gradient is off.
+             * @description For each spot, while Use the gradient is off.
              */
             center_color?: string;
             /**
              * Show the frame rate
-             * @description And how long LedFx takes to draw. It writes them to its log, too.
+             * @description And how long LedFx takes to draw. It also writes them to its log.
              */
             diag?: boolean;
             /**
              * Color at the edge
              * Format: color
-             * @description Of each spot, while Use the gradient is off.
+             * @description For each spot, while Use the gradient is off.
              */
             edge_color?: string;
             /**
@@ -13680,7 +13680,7 @@ export interface components {
             gradient?: string;
             /**
              * Color speed
-             * @description How fast the colors of the gradient move on. At 0 they stay in place.
+             * @description How fast the colors of the gradient move along. At 0 they stay in place.
              */
             gradient_roll?: number;
             /**
@@ -13690,7 +13690,7 @@ export interface components {
             gradient_roll_bass?: number;
             /**
              * When a track with a cover plays
-             * @description LedFx has to know what plays.
+             * @description LedFx needs to know what's playing.
              * @enum {string}
              */
             gradient_source?: "auto" | "manual" | "album";
@@ -13701,12 +13701,12 @@ export interface components {
             gradient_speed?: number;
             /**
              * Most spots
-             * @description How many spots there can be at the same time. The louder the music, the nearer it gets to that.
+             * @description How many spots there can be at the same time. The louder the music, the closer it gets to that number.
              */
             max_active_spots?: number;
             /**
              * Mirror
-             * @description Both halves of the light show the same, and what starts at one end of it starts in the middle.
+             * @description Both halves of the light show the same thing, and what would start at one end starts in the middle.
              */
             mirror?: boolean;
             /**
@@ -13729,38 +13729,38 @@ export interface components {
         EffectConfig_strobe: {
             /**
              * Advanced
-             * @description LedFx doesn't use it: a page can note here whether it shows the advanced settings.
+             * @description LedFx itself doesn't use this. A page can store here whether it shows the advanced settings.
              */
             advanced?: boolean | null;
             /**
              * Background brightness
-             * @description How bright the background color is. You see no change while that is black.
+             * @description How bright the background color is. It has no effect while that color is black.
              */
             background_brightness?: number;
             /**
              * Background color
              * Format: color
-             * @description Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.
+             * @description Mixed into the picture, and shown on its own where the effect draws nothing. Black means no background.
              */
             background_color?: string;
             /**
              * Fade speed within a beat
-             * @description How much darker each flash of a beat is than the one before. At 0 all are as bright.
+             * @description How much darker each flash in a beat is than the one before. At 0 they're all equally bright.
              */
             beat_decay?: number;
             /**
              * Blur
-             * @description Lets LEDs beside each other run into one another, for soft edges. 0: sharp.
+             * @description Blends neighboring LEDs into each other, for soft edges. 0: sharp.
              */
             blur?: number;
             /**
              * Brightness
-             * @description At 50%, all that the effect shows is half as bright.
+             * @description At 50%, everything the effect shows is half as bright.
              */
             brightness?: number;
             /**
              * Show the frame rate
-             * @description And how long LedFx takes to draw. It writes them to its log, too.
+             * @description And how long LedFx takes to draw. It also writes them to its log.
              */
             diag?: boolean;
             /**
@@ -13776,7 +13776,7 @@ export interface components {
             gradient?: string;
             /**
              * Color speed
-             * @description How fast the colors of the gradient move on. At 0 they stay in place.
+             * @description How fast the colors of the gradient move along. At 0 they stay in place.
              */
             gradient_roll?: number;
             /**
@@ -13786,13 +13786,13 @@ export interface components {
             gradient_roll_bass?: number;
             /**
              * When a track with a cover plays
-             * @description LedFx has to know what plays.
+             * @description LedFx needs to know what's playing.
              * @enum {string}
              */
             gradient_source?: "auto" | "manual" | "album";
             /**
              * Mirror
-             * @description Both halves of the light show the same, and what starts at one end of it starts in the middle.
+             * @description Both halves of the light show the same thing, and what would start at one end starts in the middle.
              */
             mirror?: boolean;
             /**
@@ -13808,7 +13808,7 @@ export interface components {
             strobe_frequency?: "1/1 (.,. )" | "1/2 (.-. )" | "1/4 (.o. )" | "1/8 (◉◡◉ )" | "1/16 (◉﹏◉ )" | "1/32 (⊙▃⊙ )";
             /**
              * Beats with a flash
-             * @description On which beats of four it flashes. LedFx can't hear which beat is the first of a bar, so try another if it is off.
+             * @description Which of every four beats it flashes on. LedFx can't tell which beat is the first of a bar, so try another if it's off.
              * @enum {string}
              */
             strobe_pattern?: "****" | "*.*." | ".*.*" | "*..." | "...*";
@@ -13817,7 +13817,7 @@ export interface components {
         EffectConfig_texter2d: {
             /**
              * Advanced
-             * @description LedFx doesn't use it: a page can note here whether it shows the advanced settings.
+             * @description LedFx itself doesn't use this. A page can store here whether it shows the advanced settings.
              */
             advanced?: boolean | null;
             /**
@@ -13827,39 +13827,39 @@ export interface components {
             alpha?: boolean;
             /**
              * Background brightness
-             * @description How bright the background color is. You see no change while that is black.
+             * @description How bright the background color is. It has no effect while that color is black.
              */
             background_brightness?: number;
             /**
              * Background color
              * Format: color
-             * @description Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.
+             * @description Mixed into the picture, and shown on its own where the effect draws nothing. Black means no background.
              */
             background_color?: string;
             /**
              * Background mode
-             * @description Where the background color shows. You see no change while it is black.
+             * @description Where the background color shows. It has no effect while that color is black.
              * @enum {string}
              */
             background_mode?: "additive" | "overwrite";
             /**
              * Blur
-             * @description Lets LEDs beside each other run into one another, for soft edges. 0: sharp.
+             * @description Blends neighboring LEDs into each other, for soft edges. 0: sharp.
              */
             blur?: number;
             /**
              * Brightness
-             * @description At 50%, all that the effect shows is half as bright.
+             * @description At 50%, everything the effect shows is half as bright.
              */
             brightness?: number;
             /**
              * Draw diagnostics on the light
-             * @description The sound as a graph on top of the text, to look for what goes wrong.
+             * @description Draws the sound as a graph over the text, to help find out what's going wrong.
              */
             deep_diag?: boolean;
             /**
              * Show the frame rate
-             * @description And how long LedFx takes to draw. It writes them to its log, too.
+             * @description And how long LedFx takes to draw. It also writes them to its log.
              */
             diag?: boolean;
             /**
@@ -13896,7 +13896,7 @@ export interface components {
             gradient?: string;
             /**
              * Color speed
-             * @description How fast the colors of the gradient move on. At 0 they stay in place.
+             * @description How fast the colors of the gradient move along. At 0 they stay in place.
              */
             gradient_roll?: number;
             /**
@@ -13906,7 +13906,7 @@ export interface components {
             gradient_roll_bass?: number;
             /**
              * When a track with a cover plays
-             * @description LedFx has to know what plays.
+             * @description LedFx needs to know what's playing.
              * @enum {string}
              */
             gradient_source?: "auto" | "manual" | "album";
@@ -13917,12 +13917,12 @@ export interface components {
             height_percent?: number;
             /**
              * Fade speed of a beat
-             * @description How fast what a beat does wears off. Higher is short and sharp, lower is long and soft.
+             * @description How fast the effect of a beat wears off. Higher is short and sharp, lower is long and soft.
              */
             impulse_decay?: number;
             /**
              * Mirror
-             * @description Both halves of the light show the same, and what starts at one end of it starts in the middle.
+             * @description Both halves of the light show the same thing, and what would start at one end starts in the middle.
              */
             mirror?: boolean;
             /**
@@ -13942,13 +13942,13 @@ export interface components {
             option_2?: boolean;
             /**
              * Resize method
-             * @description How the words are turned and sized. The slower ones look smoother.
+             * @description How the words are rotated and resized. The slower methods look smoother.
              * @enum {string}
              */
             resize_method?: "Fastest" | "Fast" | "Slow";
             /**
              * Rotate
-             * @description By how many quarter turns the picture is turned.
+             * @description How many quarter turns the picture is rotated.
              */
             rotate?: number;
             /**
@@ -13969,13 +13969,13 @@ export interface components {
             test?: boolean;
             /**
              * Text
-             * @description What the light shows. {title}, {artist} and {album} are those of the song that plays.
+             * @description What the light shows. {title}, {artist} and {album} are those of the song that's playing.
              */
             text?: string;
             /**
              * Color of the text
              * Format: color
-             * @description You see no change while Use the gradient is on.
+             * @description It has no effect while Use the gradient is on.
              */
             text_color?: string;
             /**
@@ -13986,12 +13986,12 @@ export interface components {
             text_effect?: "Side Scroll" | "Spokes" | "Carousel" | "Wave" | "Pulse" | "Fade";
             /**
              * Use the gradient
-             * @description The words have its colors. Off: all have the color of the text.
+             * @description The words take the gradient's colors. Off: they all have the text color.
              */
             use_gradient?: boolean;
             /**
              * Time per word
-             * @description Spokes, Carousel, Pulse and Fade: how long a word has its turn. 1 is five seconds.
+             * @description Spokes, Carousel, Pulse and Fade: how long each word is in front. 1 is five seconds.
              */
             value_option_1?: number;
         };
@@ -13999,48 +13999,48 @@ export interface components {
         EffectConfig_twinklefox: {
             /**
              * Advanced
-             * @description LedFx doesn't use it: a page can note here whether it shows the advanced settings.
+             * @description LedFx itself doesn't use this. A page can store here whether it shows the advanced settings.
              */
             advanced?: boolean | null;
             /**
              * Background brightness
-             * @description How bright the background color is. You see no change while that is black.
+             * @description How bright the background color is. It has no effect while that color is black.
              */
             background_brightness?: number;
             /**
              * Background color
              * Format: color
-             * @description Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.
+             * @description Mixed into the picture, and shown on its own where the effect draws nothing. Black means no background.
              */
             background_color?: string;
             /**
              * Blur
-             * @description Lets LEDs beside each other run into one another, for soft edges. 0: sharp.
+             * @description Blends neighboring LEDs into each other, for soft edges. 0: sharp.
              */
             blur?: number;
             /**
              * Brightness
-             * @description At 50%, all that the effect shows is half as bright.
+             * @description At 50%, everything the effect shows is half as bright.
              */
             brightness?: number;
             /**
              * Density
-             * @description Which share of the LEDs is lit in silence.
+             * @description What share of the LEDs is lit when it's silent.
              */
             density?: number;
             /**
              * Density reactivity
-             * @description How many more LEDs light up the louder the sound is. At 0 it is always the same share.
+             * @description How many more LEDs light up as the sound gets louder. At 0, it's always the same share.
              */
             density_reactivity?: number;
             /**
              * Show the frame rate
-             * @description And how long LedFx takes to draw. It writes them to its log, too.
+             * @description And how long LedFx takes to draw. It also writes them to its log.
              */
             diag?: boolean;
             /**
              * Less of the middle colors
-             * @description A rainbow looks more even with less green in its middle. Off: all colors of the gradient get the same room.
+             * @description A rainbow looks more even with less green in its middle. Off: all colors of the gradient get the same space.
              */
             fix_hues?: boolean;
             /**
@@ -14062,7 +14062,7 @@ export interface components {
             gradient?: string;
             /**
              * Color speed
-             * @description How fast the colors of the gradient move on. At 0 they stay in place.
+             * @description How fast the colors of the gradient move along. At 0 they stay in place.
              */
             gradient_roll?: number;
             /**
@@ -14072,13 +14072,13 @@ export interface components {
             gradient_roll_bass?: number;
             /**
              * When a track with a cover plays
-             * @description LedFx has to know what plays.
+             * @description LedFx needs to know what's playing.
              * @enum {string}
              */
             gradient_source?: "auto" | "manual" | "album";
             /**
              * Mirror
-             * @description Both halves of the light show the same, and what starts at one end of it starts in the middle.
+             * @description Both halves of the light show the same thing, and what would start at one end starts in the middle.
              */
             mirror?: boolean;
             /**
@@ -14101,28 +14101,28 @@ export interface components {
         EffectConfig_vumeter: {
             /**
              * Advanced
-             * @description LedFx doesn't use it: a page can note here whether it shows the advanced settings.
+             * @description LedFx itself doesn't use this. A page can store here whether it shows the advanced settings.
              */
             advanced?: boolean | null;
             /**
              * Background brightness
-             * @description How bright the background color is. You see no change while that is black.
+             * @description How bright the background color is. It has no effect while that color is black.
              */
             background_brightness?: number;
             /**
              * Background color
              * Format: color
-             * @description Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.
+             * @description Mixed into the picture, and shown on its own where the effect draws nothing. Black means no background.
              */
             background_color?: string;
             /**
              * Blur
-             * @description Lets LEDs beside each other run into one another, for soft edges. 0: sharp.
+             * @description Blends neighboring LEDs into each other, for soft edges. 0: sharp.
              */
             blur?: number;
             /**
              * Brightness
-             * @description At 50%, all that the effect shows is half as bright.
+             * @description At 50%, everything the effect shows is half as bright.
              */
             brightness?: number;
             /**
@@ -14151,7 +14151,7 @@ export interface components {
             color_peak?: string;
             /**
              * Show the frame rate
-             * @description And how long LedFx takes to draw. It writes them to its log, too.
+             * @description And how long LedFx takes to draw. It also writes them to its log.
              */
             diag?: boolean;
             /**
@@ -14161,12 +14161,12 @@ export interface components {
             flip?: boolean;
             /**
              * Too loud from
-             * @description The volume from which the bar has the color of too loud. 100% is as loud as it gets.
+             * @description The volume above which the bar takes the Color of too loud. 100% is as loud as it gets.
              */
             max_volume?: number;
             /**
              * Mirror
-             * @description Both halves of the light show the same, and what starts at one end of it starts in the middle.
+             * @description Both halves of the light show the same thing, and what would start at one end starts in the middle.
              */
             mirror?: boolean;
             /**
@@ -14184,43 +14184,43 @@ export interface components {
         EffectConfig_water: {
             /**
              * Advanced
-             * @description LedFx doesn't use it: a page can note here whether it shows the advanced settings.
+             * @description LedFx itself doesn't use this. A page can store here whether it shows the advanced settings.
              */
             advanced?: boolean | null;
             /**
              * Background brightness
-             * @description How bright the background color is. You see no change while that is black.
+             * @description How bright the background color is. It has no effect while that color is black.
              */
             background_brightness?: number;
             /**
              * Background color
              * Format: color
-             * @description Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.
+             * @description Mixed into the picture, and shown on its own where the effect draws nothing. Black means no background.
              */
             background_color?: string;
             /**
              * Height of the bass ripples
-             * @description Higher is brighter. At 0 the bass makes none.
+             * @description Higher is brighter. At 0 the bass makes no ripples.
              */
             bass_size?: number;
             /**
              * Blur
-             * @description Lets LEDs beside each other run into one another, for soft edges. 0: sharp.
+             * @description Blends neighboring LEDs into each other, for soft edges. 0: sharp.
              */
             blur?: number;
             /**
              * Brightness
-             * @description At 50%, all that the effect shows is half as bright.
+             * @description At 50%, everything the effect shows is half as bright.
              */
             brightness?: number;
             /**
              * Show the frame rate
-             * @description And how long LedFx takes to draw. It writes them to its log, too.
+             * @description And how long LedFx takes to draw. It also writes them to its log.
              */
             diag?: boolean;
             /**
              * Less of the middle colors
-             * @description A rainbow looks more even with less green in its middle. Off: all colors of the gradient get the same room.
+             * @description A rainbow looks more even with less green in its middle. Off: all colors of the gradient get the same space.
              */
             fix_hues?: boolean;
             /**
@@ -14236,7 +14236,7 @@ export interface components {
             gradient?: string;
             /**
              * Color speed
-             * @description How fast the colors of the gradient move on. At 0 they stay in place.
+             * @description How fast the colors of the gradient move along. At 0 they stay in place.
              */
             gradient_roll?: number;
             /**
@@ -14246,23 +14246,23 @@ export interface components {
             gradient_roll_bass?: number;
             /**
              * When a track with a cover plays
-             * @description LedFx has to know what plays.
+             * @description LedFx needs to know what's playing.
              * @enum {string}
              */
             gradient_source?: "auto" | "manual" | "album";
             /**
              * Height of the highs ripples
-             * @description Higher is brighter. At 0 the highs make none.
+             * @description Higher is brighter. At 0 the highs make no ripples.
              */
             high_size?: number;
             /**
              * Height of the mids ripples
-             * @description Higher is brighter. At 0 the mids make none.
+             * @description Higher is brighter. At 0 the mids make no ripples.
              */
             mids_size?: number;
             /**
              * Mirror
-             * @description Both halves of the light show the same, and what starts at one end of it starts in the middle.
+             * @description Both halves of the light show the same thing, and what would start at one end starts in the middle.
              */
             mirror?: boolean;
             /**
@@ -14277,7 +14277,7 @@ export interface components {
             vertical_shift?: number;
             /**
              * Reach of the ripples
-             * @description Higher lets them run further before they are gone.
+             * @description Higher lets them run further before they fade away.
              */
             viscosity?: number;
         };
@@ -14285,23 +14285,23 @@ export interface components {
         EffectConfig_waterfall2d: {
             /**
              * Advanced
-             * @description LedFx doesn't use it: a page can note here whether it shows the advanced settings.
+             * @description LedFx itself doesn't use this. A page can store here whether it shows the advanced settings.
              */
             advanced?: boolean | null;
             /**
              * Background brightness
-             * @description How bright the background color is. You see no change while that is black.
+             * @description How bright the background color is. It has no effect while that color is black.
              */
             background_brightness?: number;
             /**
              * Background color
              * Format: color
-             * @description Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.
+             * @description Mixed into the picture, and shown on its own where the effect draws nothing. Black means no background.
              */
             background_color?: string;
             /**
              * Background mode
-             * @description Where the background color shows. You see no change while it is black.
+             * @description Where the background color shows. It has no effect while that color is black.
              * @enum {string}
              */
             background_mode?: "additive" | "overwrite";
@@ -14312,12 +14312,12 @@ export interface components {
             bands?: number;
             /**
              * Blur
-             * @description Lets LEDs beside each other run into one another, for soft edges. 0: sharp.
+             * @description Blends neighboring LEDs into each other, for soft edges. 0: sharp.
              */
             blur?: number;
             /**
              * Brightness
-             * @description At 50%, all that the effect shows is half as bright.
+             * @description At 50%, everything the effect shows is half as bright.
              */
             brightness?: number;
             /**
@@ -14327,12 +14327,12 @@ export interface components {
             center?: boolean;
             /**
              * Show the frame rate
-             * @description And how long LedFx takes to draw. It writes them to its log, too.
+             * @description And how long LedFx takes to draw. It also writes them to its log.
              */
             diag?: boolean;
             /**
              * Time to fall (seconds)
-             * @description How long a sound takes from where it comes in to the edge.
+             * @description How long a sound takes to travel from where it starts to the edge.
              */
             drop_secs?: number;
             /**
@@ -14368,7 +14368,7 @@ export interface components {
             gradient?: string;
             /**
              * Color speed
-             * @description How fast the colors of the gradient move on. At 0 they stay in place.
+             * @description How fast the colors of the gradient move along. At 0 they stay in place.
              */
             gradient_roll?: number;
             /**
@@ -14378,23 +14378,23 @@ export interface components {
             gradient_roll_bass?: number;
             /**
              * When a track with a cover plays
-             * @description LedFx has to know what plays.
+             * @description LedFx needs to know what's playing.
              * @enum {string}
              */
             gradient_source?: "auto" | "manual" | "album";
             /**
              * Loudest value, not the average
-             * @description Each bar shows the loudest sound in its range. Off: the average of them.
+             * @description Each bar shows the loudest sound in its range. Off: the average.
              */
             max_vs_mean?: boolean;
             /**
              * Mirror
-             * @description Both halves of the light show the same, and what starts at one end of it starts in the middle.
+             * @description Both halves of the light show the same thing, and what would start at one end starts in the middle.
              */
             mirror?: boolean;
             /**
              * Rotate
-             * @description By how many quarter turns the picture is turned.
+             * @description How many quarter turns the picture is rotated.
              */
             rotate?: number;
             /**
@@ -14407,33 +14407,33 @@ export interface components {
         EffectConfig_wavelength: {
             /**
              * Advanced
-             * @description LedFx doesn't use it: a page can note here whether it shows the advanced settings.
+             * @description LedFx itself doesn't use this. A page can store here whether it shows the advanced settings.
              */
             advanced?: boolean | null;
             /**
              * Background brightness
-             * @description How bright the background color is. You see no change while that is black.
+             * @description How bright the background color is. It has no effect while that color is black.
              */
             background_brightness?: number;
             /**
              * Background color
              * Format: color
-             * @description Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.
+             * @description Mixed into the picture, and shown on its own where the effect draws nothing. Black means no background.
              */
             background_color?: string;
             /**
              * Blur
-             * @description Lets LEDs beside each other run into one another, for soft edges. 0: sharp.
+             * @description Blends neighboring LEDs into each other, for soft edges. 0: sharp.
              */
             blur?: number;
             /**
              * Brightness
-             * @description At 50%, all that the effect shows is half as bright.
+             * @description At 50%, everything the effect shows is half as bright.
              */
             brightness?: number;
             /**
              * Show the frame rate
-             * @description And how long LedFx takes to draw. It writes them to its log, too.
+             * @description And how long LedFx takes to draw. It also writes them to its log.
              */
             diag?: boolean;
             /**
@@ -14449,7 +14449,7 @@ export interface components {
             gradient?: string;
             /**
              * Color speed
-             * @description How fast the colors of the gradient move on. At 0 they stay in place.
+             * @description How fast the colors of the gradient move along. At 0 they stay in place.
              */
             gradient_roll?: number;
             /**
@@ -14459,13 +14459,13 @@ export interface components {
             gradient_roll_bass?: number;
             /**
              * When a track with a cover plays
-             * @description LedFx has to know what plays.
+             * @description LedFx needs to know what's playing.
              * @enum {string}
              */
             gradient_source?: "auto" | "manual" | "album";
             /**
              * Mirror
-             * @description Both halves of the light show the same, and what starts at one end of it starts in the middle.
+             * @description Both halves of the light show the same thing, and what would start at one end starts in the middle.
              */
             mirror?: boolean;
         };
@@ -14715,7 +14715,7 @@ export interface components {
         "EffectNodeParams_bars-Input": {
             /**
              * Angle
-             * @description Where it goes on a matrix: 0 to the right, 90 down
+             * @description Its direction on a matrix: 0 is right, 90 is down
              */
             angle?: number | components["schemas"]["FollowsSound"] | components["schemas"]["ByFormula"];
             /**
@@ -14730,7 +14730,7 @@ export interface components {
             count?: number | components["schemas"]["FollowsSound"] | components["schemas"]["ByFormula"];
             /**
              * Filled
-             * @description How much of its place each bar takes
+             * @description How much of its space each bar fills
              */
             fill?: number | components["schemas"]["FollowsSound"] | components["schemas"]["ByFormula"];
             /**
@@ -14741,12 +14741,12 @@ export interface components {
             gradient?: string;
             /**
              * Softness
-             * @description How softly a bar ends
+             * @description How soft the ends of a bar are
              */
             softness?: number | components["schemas"]["FollowsSound"] | components["schemas"]["ByFormula"];
             /**
              * Speed
-             * @description How often it passes in a second. Below 0 it runs backwards
+             * @description How many times a second it passes. Below 0 it runs backwards
              */
             speed?: number | components["schemas"]["FollowsSound"] | components["schemas"]["ByFormula"];
         };
@@ -14754,7 +14754,7 @@ export interface components {
         "EffectNodeParams_bars-Output": {
             /**
              * Angle
-             * @description Where it goes on a matrix: 0 to the right, 90 down
+             * @description Its direction on a matrix: 0 is right, 90 is down
              */
             angle?: number | components["schemas"]["FollowsSound"] | components["schemas"]["ByFormula"];
             /**
@@ -14769,7 +14769,7 @@ export interface components {
             count?: number | components["schemas"]["FollowsSound"] | components["schemas"]["ByFormula"];
             /**
              * Filled
-             * @description How much of its place each bar takes
+             * @description How much of its space each bar fills
              */
             fill?: number | components["schemas"]["FollowsSound"] | components["schemas"]["ByFormula"];
             /**
@@ -14780,12 +14780,12 @@ export interface components {
             gradient?: string;
             /**
              * Softness
-             * @description How softly a bar ends
+             * @description How soft the ends of a bar are
              */
             softness?: number | components["schemas"]["FollowsSound"] | components["schemas"]["ByFormula"];
             /**
              * Speed
-             * @description How often it passes in a second. Below 0 it runs backwards
+             * @description How many times a second it passes. Below 0 it runs backwards
              */
             speed?: number | components["schemas"]["FollowsSound"] | components["schemas"]["ByFormula"];
         };
@@ -14793,7 +14793,7 @@ export interface components {
         "EffectNodeParams_gradient-Input": {
             /**
              * Angle
-             * @description Where it goes on a matrix: 0 to the right, 90 down
+             * @description Its direction on a matrix: 0 is right, 90 is down
              */
             angle?: number | components["schemas"]["FollowsSound"] | components["schemas"]["ByFormula"];
             /**
@@ -14809,7 +14809,7 @@ export interface components {
             gradient?: string;
             /**
              * There and back
-             * @description Runs through the gradient and back, so there is no hard edge
+             * @description Runs through the gradient and back, so there's no hard edge
              */
             mirrored?: boolean;
             /**
@@ -14819,12 +14819,12 @@ export interface components {
             offset?: number | components["schemas"]["FollowsSound"] | components["schemas"]["ByFormula"];
             /**
              * Repeat
-             * @description How often the gradient fits on the light
+             * @description How many times the gradient repeats along the light
              */
             repeat?: number | components["schemas"]["FollowsSound"] | components["schemas"]["ByFormula"];
             /**
              * Speed
-             * @description How often it passes in a second. Below 0 it runs backwards
+             * @description How many times a second it passes. Below 0 it runs backwards
              */
             speed?: number | components["schemas"]["FollowsSound"] | components["schemas"]["ByFormula"];
         };
@@ -14832,7 +14832,7 @@ export interface components {
         "EffectNodeParams_gradient-Output": {
             /**
              * Angle
-             * @description Where it goes on a matrix: 0 to the right, 90 down
+             * @description Its direction on a matrix: 0 is right, 90 is down
              */
             angle?: number | components["schemas"]["FollowsSound"] | components["schemas"]["ByFormula"];
             /**
@@ -14848,7 +14848,7 @@ export interface components {
             gradient?: string;
             /**
              * There and back
-             * @description Runs through the gradient and back, so there is no hard edge
+             * @description Runs through the gradient and back, so there's no hard edge
              */
             mirrored?: boolean;
             /**
@@ -14858,12 +14858,12 @@ export interface components {
             offset?: number | components["schemas"]["FollowsSound"] | components["schemas"]["ByFormula"];
             /**
              * Repeat
-             * @description How often the gradient fits on the light
+             * @description How many times the gradient repeats along the light
              */
             repeat?: number | components["schemas"]["FollowsSound"] | components["schemas"]["ByFormula"];
             /**
              * Speed
-             * @description How often it passes in a second. Below 0 it runs backwards
+             * @description How many times a second it passes. Below 0 it runs backwards
              */
             speed?: number | components["schemas"]["FollowsSound"] | components["schemas"]["ByFormula"];
         };
@@ -14924,7 +14924,7 @@ export interface components {
             brightness?: number | components["schemas"]["FollowsSound"] | components["schemas"]["ByFormula"];
             /**
              * Contrast
-             * @description How far low and high places are apart
+             * @description How far apart the low and high places are
              */
             contrast?: number | components["schemas"]["FollowsSound"] | components["schemas"]["ByFormula"];
             /**
@@ -14953,7 +14953,7 @@ export interface components {
             brightness?: number | components["schemas"]["FollowsSound"] | components["schemas"]["ByFormula"];
             /**
              * Contrast
-             * @description How far low and high places are apart
+             * @description How far apart the low and high places are
              */
             contrast?: number | components["schemas"]["FollowsSound"] | components["schemas"]["ByFormula"];
             /**
@@ -14988,12 +14988,12 @@ export interface components {
             fit?: "whole" | "fill" | "stretch";
             /**
              * Picture
-             * @description One of yours or a built-in one, also one that moves
+             * @description One of your own or a built-in one, including animated ones
              */
             image?: string;
             /**
              * Speed
-             * @description How fast one that moves runs. 1: as it was made. 0: it stands still. Below 0 it runs backwards
+             * @description How fast an animated one plays. 1: as it was made. 0: it stands still. Below 0 it plays backwards
              */
             speed?: number | components["schemas"]["FollowsSound"] | components["schemas"]["ByFormula"];
             /**
@@ -15027,12 +15027,12 @@ export interface components {
             fit?: "whole" | "fill" | "stretch";
             /**
              * Picture
-             * @description One of yours or a built-in one, also one that moves
+             * @description One of your own or a built-in one, including animated ones
              */
             image?: string;
             /**
              * Speed
-             * @description How fast one that moves runs. 1: as it was made. 0: it stands still. Below 0 it runs backwards
+             * @description How fast an animated one plays. 1: as it was made. 0: it stands still. Below 0 it plays backwards
              */
             speed?: number | components["schemas"]["FollowsSound"] | components["schemas"]["ByFormula"];
             /**
@@ -15082,7 +15082,7 @@ export interface components {
             size?: number | components["schemas"]["FollowsSound"] | components["schemas"]["ByFormula"];
             /**
              * Softness
-             * @description How softly its edge ends
+             * @description How soft its edge is
              */
             softness?: number | components["schemas"]["FollowsSound"] | components["schemas"]["ByFormula"];
             /**
@@ -15132,7 +15132,7 @@ export interface components {
             size?: number | components["schemas"]["FollowsSound"] | components["schemas"]["ByFormula"];
             /**
              * Softness
-             * @description How softly its edge ends
+             * @description How soft its edge is
              */
             softness?: number | components["schemas"]["FollowsSound"] | components["schemas"]["ByFormula"];
             /**
@@ -15188,7 +15188,7 @@ export interface components {
             brightness?: number | components["schemas"]["FollowsSound"] | components["schemas"]["ByFormula"];
             /**
              * Burst
-             * @description How much of the light a burst takes
+             * @description How much of the light a burst covers
              */
             burst?: number | components["schemas"]["FollowsSound"] | components["schemas"]["ByFormula"];
             /**
@@ -15210,7 +15210,7 @@ export interface components {
             on?: "never" | "onset" | "kick" | "snare" | "hat";
             /**
              * Steady sparks
-             * @description How often each place lights up in a second
+             * @description How many times a second each spot lights up
              */
             rate?: number | components["schemas"]["FollowsSound"] | components["schemas"]["ByFormula"];
             /**
@@ -15228,7 +15228,7 @@ export interface components {
             brightness?: number | components["schemas"]["FollowsSound"] | components["schemas"]["ByFormula"];
             /**
              * Burst
-             * @description How much of the light a burst takes
+             * @description How much of the light a burst covers
              */
             burst?: number | components["schemas"]["FollowsSound"] | components["schemas"]["ByFormula"];
             /**
@@ -15250,7 +15250,7 @@ export interface components {
             on?: "never" | "onset" | "kick" | "snare" | "hat";
             /**
              * Steady sparks
-             * @description How often each place lights up in a second
+             * @description How many times a second each spot lights up
              */
             rate?: number | components["schemas"]["FollowsSound"] | components["schemas"]["ByFormula"];
             /**
@@ -15273,19 +15273,19 @@ export interface components {
             brightness?: number | components["schemas"]["FollowsSound"] | components["schemas"]["ByFormula"];
             /**
              * Colors by
-             * @description What decides which color a tone has
+             * @description What decides which color each tone gets
              * @enum {string}
              */
             color_by?: "place" | "level";
             /**
              * Fall (ms)
-             * @description How long a tone takes to go down
+             * @description How long a tone takes to fall
              */
             fall_ms?: number;
             /**
              * Colors
              * Format: gradient
-             * @description The tones take theirs from it
+             * @description The tones take their colors from it
              */
             gradient?: string;
             /**
@@ -15295,7 +15295,7 @@ export interface components {
             mirrored?: boolean;
             /**
              * Rise (ms)
-             * @description How long a tone takes to come up
+             * @description How long a tone takes to rise
              */
             rise_ms?: number;
         };
@@ -15313,19 +15313,19 @@ export interface components {
             brightness?: number | components["schemas"]["FollowsSound"] | components["schemas"]["ByFormula"];
             /**
              * Colors by
-             * @description What decides which color a tone has
+             * @description What decides which color each tone gets
              * @enum {string}
              */
             color_by?: "place" | "level";
             /**
              * Fall (ms)
-             * @description How long a tone takes to go down
+             * @description How long a tone takes to fall
              */
             fall_ms?: number;
             /**
              * Colors
              * Format: gradient
-             * @description The tones take theirs from it
+             * @description The tones take their colors from it
              */
             gradient?: string;
             /**
@@ -15335,7 +15335,7 @@ export interface components {
             mirrored?: boolean;
             /**
              * Rise (ms)
-             * @description How long a tone takes to come up
+             * @description How long a tone takes to rise
              */
             rise_ms?: number;
         };
@@ -15359,7 +15359,7 @@ export interface components {
             count?: number;
             /**
              * Fade (ms)
-             * @description How long a color takes to go over into the next
+             * @description How long a color takes to fade into the next
              */
             fade_ms?: number | components["schemas"]["FollowsSound"] | components["schemas"]["ByFormula"];
             /**
@@ -15389,7 +15389,7 @@ export interface components {
             count?: number;
             /**
              * Fade (ms)
-             * @description How long a color takes to go over into the next
+             * @description How long a color takes to fade into the next
              */
             fade_ms?: number | components["schemas"]["FollowsSound"] | components["schemas"]["ByFormula"];
             /**
@@ -15414,7 +15414,7 @@ export interface components {
             font?: "Press Start 2P" | "8bitOperatorPlus8" | "Blade-5x8" | "Roboto Regular" | "Roboto Bold" | "Roboto Black" | "Technique";
             /**
              * Gap
-             * @description How much of the light is free before the text comes again
+             * @description How much of the light stays empty before the text repeats
              */
             gap?: number | components["schemas"]["FollowsSound"] | components["schemas"]["ByFormula"];
             /**
@@ -15430,17 +15430,17 @@ export interface components {
             size?: number;
             /**
              * Speed
-             * @description How many widths of the light it moves in a second. Below 0 it runs backwards. 0: it stays in its place. If the speed follows the sound or a formula, 0 stops it where it is
+             * @description How many light widths it moves per second. Below 0 it runs backwards. 0: it stays in its place. If the speed follows the sound or a formula, 0 stops it where it is
              */
             speed?: number | components["schemas"]["FollowsSound"] | components["schemas"]["ByFormula"];
             /**
              * Text
-             * @description One line of it
+             * @description A single line
              */
             text?: string;
             /**
              * Across
-             * @description Where the middle of a text that stands is: 0% left, 100% right
+             * @description Where the middle of still text is: 0% left, 100% right
              */
             x?: number | components["schemas"]["FollowsSound"] | components["schemas"]["ByFormula"];
             /**
@@ -15464,7 +15464,7 @@ export interface components {
             font?: "Press Start 2P" | "8bitOperatorPlus8" | "Blade-5x8" | "Roboto Regular" | "Roboto Bold" | "Roboto Black" | "Technique";
             /**
              * Gap
-             * @description How much of the light is free before the text comes again
+             * @description How much of the light stays empty before the text repeats
              */
             gap?: number | components["schemas"]["FollowsSound"] | components["schemas"]["ByFormula"];
             /**
@@ -15480,17 +15480,17 @@ export interface components {
             size?: number;
             /**
              * Speed
-             * @description How many widths of the light it moves in a second. Below 0 it runs backwards. 0: it stays in its place. If the speed follows the sound or a formula, 0 stops it where it is
+             * @description How many light widths it moves per second. Below 0 it runs backwards. 0: it stays in its place. If the speed follows the sound or a formula, 0 stops it where it is
              */
             speed?: number | components["schemas"]["FollowsSound"] | components["schemas"]["ByFormula"];
             /**
              * Text
-             * @description One line of it
+             * @description A single line
              */
             text?: string;
             /**
              * Across
-             * @description Where the middle of a text that stands is: 0% left, 100% right
+             * @description Where the middle of still text is: 0% left, 100% right
              */
             x?: number | components["schemas"]["FollowsSound"] | components["schemas"]["ByFormula"];
             /**
@@ -15503,7 +15503,7 @@ export interface components {
         "EffectNodeParams_waves-Input": {
             /**
              * Angle
-             * @description Where it goes on a matrix: 0 to the right, 90 down
+             * @description Its direction on a matrix: 0 is right, 90 is down
              */
             angle?: number | components["schemas"]["FollowsSound"] | components["schemas"]["ByFormula"];
             /**
@@ -15524,7 +15524,7 @@ export interface components {
             gradient?: string;
             /**
              * Speed
-             * @description How often it passes in a second. Below 0 it runs backwards
+             * @description How many times a second it passes. Below 0 it runs backwards
              */
             speed?: number | components["schemas"]["FollowsSound"] | components["schemas"]["ByFormula"];
             /**
@@ -15537,7 +15537,7 @@ export interface components {
         "EffectNodeParams_waves-Output": {
             /**
              * Angle
-             * @description Where it goes on a matrix: 0 to the right, 90 down
+             * @description Its direction on a matrix: 0 is right, 90 is down
              */
             angle?: number | components["schemas"]["FollowsSound"] | components["schemas"]["ByFormula"];
             /**
@@ -15558,7 +15558,7 @@ export interface components {
             gradient?: string;
             /**
              * Speed
-             * @description How often it passes in a second. Below 0 it runs backwards
+             * @description How many times a second it passes. Below 0 it runs backwards
              */
             speed?: number | components["schemas"]["FollowsSound"] | components["schemas"]["ByFormula"];
             /**
@@ -15763,7 +15763,7 @@ export interface components {
         };
         /**
          * EffectNode_picture
-         * @description A picture, or one that moves. Good as a mask
+         * @description A picture, still or animated. Good as a mask
          */
         "EffectNode_picture-Input": {
             /** ID */
@@ -15783,7 +15783,7 @@ export interface components {
         };
         /**
          * EffectNode_picture
-         * @description A picture, or one that moves. Good as a mask
+         * @description A picture, still or animated. Good as a mask
          */
         "EffectNode_picture-Output": {
             /** ID */
@@ -15883,7 +15883,7 @@ export interface components {
         };
         /**
          * EffectNode_sparks
-         * @description Places that light up and fade
+         * @description Spots that light up and fade
          */
         "EffectNode_sparks-Input": {
             /** ID */
@@ -15903,7 +15903,7 @@ export interface components {
         };
         /**
          * EffectNode_sparks
-         * @description Places that light up and fade
+         * @description Spots that light up and fade
          */
         "EffectNode_sparks-Output": {
             /** ID */
@@ -15923,7 +15923,7 @@ export interface components {
         };
         /**
          * EffectNode_spectrum
-         * @description Every tone of the sound beside the next
+         * @description Every tone in the sound, side by side
          */
         "EffectNode_spectrum-Input": {
             /** ID */
@@ -15943,7 +15943,7 @@ export interface components {
         };
         /**
          * EffectNode_spectrum
-         * @description Every tone of the sound beside the next
+         * @description Every tone in the sound, side by side
          */
         "EffectNode_spectrum-Output": {
             /** ID */
@@ -16003,7 +16003,7 @@ export interface components {
         };
         /**
          * EffectNode_text
-         * @description A line of text that stands or runs. Good as a mask
+         * @description A line of text, still or moving. Good as a mask
          */
         "EffectNode_text-Input": {
             /** ID */
@@ -16023,7 +16023,7 @@ export interface components {
         };
         /**
          * EffectNode_text
-         * @description A line of text that stands or runs. Good as a mask
+         * @description A line of text, still or moving. Good as a mask
          */
         "EffectNode_text-Output": {
             /** ID */
@@ -17447,12 +17447,12 @@ export interface components {
             address: string;
             /**
              * Name
-             * @description Left out, LedFx picks one.
+             * @description If you don't enter one, LedFx picks a name.
              */
             name?: string;
             /**
              * Port
-             * @description Where the SDK server of OpenRGB listens. It is 6742 unless you changed it there.
+             * @description Where OpenRGB's SDK server listens. It's 6742 unless you've changed it.
              */
             port?: number;
             /**
@@ -17701,19 +17701,19 @@ export interface components {
             name?: string;
             /**
              * Port
-             * @description Art-Net uses 6454. Only one program on a computer can listen there.
+             * @description Art-Net uses 6454. Only one program on a computer can listen on it.
              * @default 6454
              */
             port?: number;
             /**
-             * A desk is gone after (seconds)
+             * Desk timeout (seconds)
              * @description 0: never. Some desks only repeat themselves every 4 seconds.
              * @default 5
              */
             stale_timeout?: number;
             /**
              * Changes per second
-             * @description How often LedFx takes over what the desk sends, at most.
+             * @description How often LedFx applies what the desk sends, at most.
              * @default 60
              */
             update_fps?: number;
@@ -17722,7 +17722,7 @@ export interface components {
         IntegrationConfigView_mqtt: {
             /**
              * Certificate authority
-             * @description Used only over TLS: the path of a PEM file, on the computer LedFx runs on, with the authority that signed the broker's certificate. Leave it empty to trust the authorities that computer trusts.
+             * @description Only used with TLS: the path to a PEM file, on the computer LedFx runs on, that holds the authority that signed the broker's certificate. Leave it empty to trust the same authorities as that computer.
              * @default
              */
             ca_certificate?: string;
@@ -17740,7 +17740,7 @@ export interface components {
             name?: string;
             /**
              * Port
-             * @description Where the broker listens. It is usually 1883, or 8883 over TLS.
+             * @description Where the broker listens. It's usually 1883, or 8883 with TLS.
              * @default 1883
              */
             port?: number;
@@ -17752,14 +17752,14 @@ export interface components {
             tls?: boolean;
             /**
              * Topic
-             * @description First part of the topics LedFx uses. With 'ledfx', it starts the scene whose name or id is sent to ledfx/SCENE, and publishes to ledfx/STAT, ledfx/SCENES and ledfx/DEVICES. Each LedFx on a broker needs one of its own.
+             * @description The first part of the topics LedFx uses. With 'ledfx', it starts the scene whose name or id is sent to ledfx/SCENE, and publishes to ledfx/STAT, ledfx/SCENES and ledfx/DEVICES. Each LedFx on a broker needs one of its own.
              * @default
              * @example ledfx
              */
             topic?: string;
             /**
              * Username
-             * @description Leave it empty if the broker asks for none.
+             * @description Leave it empty if the broker doesn't ask for one.
              * @default
              */
             username?: string;
@@ -17768,7 +17768,7 @@ export interface components {
         IntegrationConfigView_mqtt_hass: {
             /**
              * Certificate authority
-             * @description Used only over TLS: the path of a PEM file, on the computer LedFx runs on, with the authority that signed the broker's certificate. Leave it empty to trust the authorities that computer trusts.
+             * @description Only used with TLS: the path to a PEM file, on the computer LedFx runs on, that holds the authority that signed the broker's certificate. Leave it empty to trust the same authorities as that computer.
              * @default
              */
             ca_certificate?: string;
@@ -17780,7 +17780,7 @@ export interface components {
             description?: string;
             /**
              * Address
-             * @description The host name or IP address of the MQTT broker. With Home Assistant's own broker, that of Home Assistant. 127.0.0.1 is the computer LedFx runs on.
+             * @description The host name or IP address of the MQTT broker. If you use Home Assistant's own broker, it's Home Assistant's address. 127.0.0.1 is the computer LedFx runs on.
              * @default 127.0.0.1
              */
             ip_address?: string;
@@ -17792,7 +17792,7 @@ export interface components {
             name?: string;
             /**
              * Port
-             * @description Where the broker listens. It is usually 1883, or 8883 over TLS.
+             * @description Where the broker listens. It's usually 1883, or 8883 with TLS.
              * @default 1883
              */
             port?: number;
@@ -17810,7 +17810,7 @@ export interface components {
             topic?: string;
             /**
              * Username
-             * @description Leave it empty if the broker asks for none.
+             * @description Leave it empty if the broker doesn't ask for one.
              * @default
              */
             username?: string;
@@ -17837,13 +17837,13 @@ export interface components {
             name?: string;
             /**
              * Port
-             * @description Where Music Assistant listens. It is 8095 unless you changed it there.
+             * @description Where Music Assistant listens. It's 8095 unless you've changed it.
              * @default 8095
              */
             port?: number;
             /**
              * Speaker
-             * @description The speaker to follow. Leave it empty for whichever plays.
+             * @description The speaker to follow. Leave it empty for whichever one is playing.
              * @default
              */
             speaker?: string;
@@ -17876,7 +17876,7 @@ export interface components {
             name?: string;
             /**
              * Port
-             * @description Where QLC+ listens for its web page. It is 9999 unless you changed it there.
+             * @description Where QLC+ listens for its web page. It's 9999 unless you've changed it.
              * @default 9999
              */
             port?: number;
@@ -17897,7 +17897,7 @@ export interface components {
             name?: string;
             /**
              * Port
-             * @description Where Soloist listens on LedFx's computer: the number after --ws. It is 9090 unless you changed it there.
+             * @description Where Soloist listens on the computer LedFx runs on: the number after --ws. It's 9090 unless you've changed it.
              * @default 9090
              */
             port?: number;
@@ -17924,13 +17924,13 @@ export interface components {
             name?: string;
             /**
              * Port
-             * @description Where the WLEDs listen. It is 11988 unless you changed it there. Only one device may send on a port: with two, the lights jump between them.
+             * @description Where the WLEDs listen. It's 11988 unless you've changed it. Only one device may send on a port: with two, the lights jump between them.
              * @default 11988
              */
             port?: number;
             /**
              * Send to
-             * @description All: every WLED in your network that is set to receive.
+             * @description All: every WLED on your network that is set to receive.
              * @default all
              * @enum {string}
              */
@@ -17960,17 +17960,17 @@ export interface components {
             name?: string;
             /**
              * Port
-             * @description Art-Net uses 6454. Only one program on a computer can listen there.
+             * @description Art-Net uses 6454. Only one program on a computer can listen on it.
              */
             port?: number;
             /**
-             * A desk is gone after (seconds)
+             * Desk timeout (seconds)
              * @description 0: never. Some desks only repeat themselves every 4 seconds.
              */
             stale_timeout?: number;
             /**
              * Changes per second
-             * @description How often LedFx takes over what the desk sends, at most.
+             * @description How often LedFx applies what the desk sends, at most.
              */
             update_fps?: number;
         };
@@ -17978,7 +17978,7 @@ export interface components {
         IntegrationConfig_mqtt: {
             /**
              * Certificate authority
-             * @description Used only over TLS: the path of a PEM file, on the computer LedFx runs on, with the authority that signed the broker's certificate. Leave it empty to trust the authorities that computer trusts.
+             * @description Only used with TLS: the path to a PEM file, on the computer LedFx runs on, that holds the authority that signed the broker's certificate. Leave it empty to trust the same authorities as that computer.
              */
             ca_certificate?: string;
             /**
@@ -17998,7 +17998,7 @@ export interface components {
             password?: string | null;
             /**
              * Port
-             * @description Where the broker listens. It is usually 1883, or 8883 over TLS.
+             * @description Where the broker listens. It's usually 1883, or 8883 with TLS.
              */
             port?: number;
             /**
@@ -18008,13 +18008,13 @@ export interface components {
             tls?: boolean;
             /**
              * Topic
-             * @description First part of the topics LedFx uses. With 'ledfx', it starts the scene whose name or id is sent to ledfx/SCENE, and publishes to ledfx/STAT, ledfx/SCENES and ledfx/DEVICES. Each LedFx on a broker needs one of its own.
+             * @description The first part of the topics LedFx uses. With 'ledfx', it starts the scene whose name or id is sent to ledfx/SCENE, and publishes to ledfx/STAT, ledfx/SCENES and ledfx/DEVICES. Each LedFx on a broker needs one of its own.
              * @example ledfx
              */
             topic: string;
             /**
              * Username
-             * @description Leave it empty if the broker asks for none.
+             * @description Leave it empty if the broker doesn't ask for one.
              */
             username?: string;
         };
@@ -18022,7 +18022,7 @@ export interface components {
         IntegrationConfig_mqtt_Partial: {
             /**
              * Certificate authority
-             * @description Used only over TLS: the path of a PEM file, on the computer LedFx runs on, with the authority that signed the broker's certificate. Leave it empty to trust the authorities that computer trusts.
+             * @description Only used with TLS: the path to a PEM file, on the computer LedFx runs on, that holds the authority that signed the broker's certificate. Leave it empty to trust the same authorities as that computer.
              */
             ca_certificate?: string;
             /**
@@ -18042,7 +18042,7 @@ export interface components {
             password?: string | null;
             /**
              * Port
-             * @description Where the broker listens. It is usually 1883, or 8883 over TLS.
+             * @description Where the broker listens. It's usually 1883, or 8883 with TLS.
              */
             port?: number;
             /**
@@ -18052,13 +18052,13 @@ export interface components {
             tls?: boolean;
             /**
              * Topic
-             * @description First part of the topics LedFx uses. With 'ledfx', it starts the scene whose name or id is sent to ledfx/SCENE, and publishes to ledfx/STAT, ledfx/SCENES and ledfx/DEVICES. Each LedFx on a broker needs one of its own.
+             * @description The first part of the topics LedFx uses. With 'ledfx', it starts the scene whose name or id is sent to ledfx/SCENE, and publishes to ledfx/STAT, ledfx/SCENES and ledfx/DEVICES. Each LedFx on a broker needs one of its own.
              * @example ledfx
              */
             topic?: string;
             /**
              * Username
-             * @description Leave it empty if the broker asks for none.
+             * @description Leave it empty if the broker doesn't ask for one.
              */
             username?: string;
         };
@@ -18066,7 +18066,7 @@ export interface components {
         IntegrationConfig_mqtt_hass: {
             /**
              * Certificate authority
-             * @description Used only over TLS: the path of a PEM file, on the computer LedFx runs on, with the authority that signed the broker's certificate. Leave it empty to trust the authorities that computer trusts.
+             * @description Only used with TLS: the path to a PEM file, on the computer LedFx runs on, that holds the authority that signed the broker's certificate. Leave it empty to trust the same authorities as that computer.
              */
             ca_certificate?: string;
             /**
@@ -18076,7 +18076,7 @@ export interface components {
             description?: string;
             /**
              * Address
-             * @description The host name or IP address of the MQTT broker. With Home Assistant's own broker, that of Home Assistant. 127.0.0.1 is the computer LedFx runs on.
+             * @description The host name or IP address of the MQTT broker. If you use Home Assistant's own broker, it's Home Assistant's address. 127.0.0.1 is the computer LedFx runs on.
              */
             ip_address?: string;
             /**
@@ -18091,7 +18091,7 @@ export interface components {
             password?: string | null;
             /**
              * Port
-             * @description Where the broker listens. It is usually 1883, or 8883 over TLS.
+             * @description Where the broker listens. It's usually 1883, or 8883 with TLS.
              */
             port?: number;
             /**
@@ -18106,7 +18106,7 @@ export interface components {
             topic?: string;
             /**
              * Username
-             * @description Leave it empty if the broker asks for none.
+             * @description Leave it empty if the broker doesn't ask for one.
              */
             username?: string;
         };
@@ -18129,12 +18129,12 @@ export interface components {
             name?: string;
             /**
              * Port
-             * @description Where Music Assistant listens. It is 8095 unless you changed it there.
+             * @description Where Music Assistant listens. It's 8095 unless you've changed it.
              */
             port?: number;
             /**
              * Speaker
-             * @description The speaker to follow. Leave it empty for whichever plays.
+             * @description The speaker to follow. Leave it empty for whichever one is playing.
              */
             speaker?: string;
             /**
@@ -18167,7 +18167,7 @@ export interface components {
             name?: string;
             /**
              * Port
-             * @description Where QLC+ listens for its web page. It is 9999 unless you changed it there.
+             * @description Where QLC+ listens for its web page. It's 9999 unless you've changed it.
              */
             port?: number;
         };
@@ -18185,7 +18185,7 @@ export interface components {
             name?: string;
             /**
              * Port
-             * @description Where Soloist listens on LedFx's computer: the number after --ws. It is 9090 unless you changed it there.
+             * @description Where Soloist listens on the computer LedFx runs on: the number after --ws. It's 9090 unless you've changed it.
              */
             port?: number;
         };
@@ -18208,12 +18208,12 @@ export interface components {
             name?: string;
             /**
              * Port
-             * @description Where the WLEDs listen. It is 11988 unless you changed it there. Only one device may send on a port: with two, the lights jump between them.
+             * @description Where the WLEDs listen. It's 11988 unless you've changed it. Only one device may send on a port: with two, the lights jump between them.
              */
             port?: number;
             /**
              * Send to
-             * @description All: every WLED in your network that is set to receive.
+             * @description All: every WLED on your network that is set to receive.
              * @enum {string}
              */
             send_to?: "all" | "chosen";
@@ -19148,7 +19148,7 @@ export interface components {
             min_frequency?: number;
             /**
              * Quiet sounds
-             * @description How bright sounds get that are quieter than the rest, such as high ones beside loud bass.
+             * @description How bright quiet sounds get next to louder ones, such as highs beside loud bass.
              * @default gain
              * @enum {string}
              */
@@ -19191,7 +19191,7 @@ export interface components {
             min_frequency?: number;
             /**
              * Quiet sounds
-             * @description How bright sounds get that are quieter than the rest, such as high ones beside loud bass.
+             * @description How bright quiet sounds get next to louder ones, such as highs beside loud bass.
              * @default gain
              * @enum {string}
              */
@@ -19232,7 +19232,7 @@ export interface components {
             min_frequency?: number;
             /**
              * Quiet sounds
-             * @description How bright sounds get that are quieter than the rest, such as high ones beside loud bass.
+             * @description How bright quiet sounds get next to louder ones, such as highs beside loud bass.
              * @enum {string}
              */
             normalization?: "gain" | "pcen";
@@ -19335,7 +19335,7 @@ export interface components {
             address: string;
             /**
              * Name
-             * @description Left out, LedFx picks one.
+             * @description If you don't enter one, LedFx picks a name.
              */
             name?: string | null;
             /** Port */
@@ -19438,7 +19438,7 @@ export interface components {
             enabled: boolean;
             /**
              * Lights
-             * @description Where the cover shows. It is made for rows, as a matrix has.
+             * @description Where the cover shows. It's meant for lights with rows, like a matrix.
              */
             virtual_ids: string[];
         };
@@ -19456,7 +19456,7 @@ export interface components {
             enabled?: boolean;
             /**
              * Lights
-             * @description Where the cover shows. It is made for rows, as a matrix has.
+             * @description Where the cover shows. It's meant for lights with rows, like a matrix.
              */
             virtual_ids?: string[];
         };
@@ -19482,7 +19482,7 @@ export interface components {
         NowPlayingGradientUpdate: {
             /**
              * Color the lights like the cover
-             * @description Effects with a gradient take one made of the cover's colors.
+             * @description Effects with a gradient use one made from the cover's colors.
              */
             enabled: boolean;
             /**
@@ -19501,7 +19501,7 @@ export interface components {
         NowPlayingGradientUpdatePartial: {
             /**
              * Color the lights like the cover
-             * @description Effects with a gradient take one made of the cover's colors.
+             * @description Effects with a gradient use one made from the cover's colors.
              */
             enabled?: boolean;
             /**
@@ -19616,12 +19616,12 @@ export interface components {
             enabled: boolean;
             /**
              * Preset
-             * @description How the text looks: a preset of the Texter effect. Without one, it has that effect's default settings.
+             * @description How the text looks: a preset of the Texter effect. Without one, it uses that effect's default settings.
              */
             preset_id: string | null;
             /**
              * Lights
-             * @description Where the text shows. It is made for rows, as a matrix has.
+             * @description Where the text shows. It's meant for lights with rows, like a matrix.
              */
             virtual_ids: string[];
         };
@@ -19639,12 +19639,12 @@ export interface components {
             enabled?: boolean;
             /**
              * Preset
-             * @description How the text looks: a preset of the Texter effect. Without one, it has that effect's default settings.
+             * @description How the text looks: a preset of the Texter effect. Without one, it uses that effect's default settings.
              */
             preset_id?: string | null;
             /**
              * Lights
-             * @description Where the text shows. It is made for rows, as a matrix has.
+             * @description Where the text shows. It's meant for lights with rows, like a matrix.
              */
             virtual_ids?: string[];
         };
@@ -21145,7 +21145,7 @@ export interface components {
             action: components["schemas"]["ActivateScene"] | components["schemas"]["GoDark"] | components["schemas"]["LetGo"];
             /**
              * Change the lights when the sound stops
-             * @description When the sound is back, the lights go on with what they did before.
+             * @description When the sound comes back, the lights go back to what they were doing.
              * @default false
              */
             enabled?: boolean;
@@ -21165,7 +21165,7 @@ export interface components {
             action: components["schemas"]["ActivateSceneBody"] | components["schemas"]["GoDark"] | components["schemas"]["LetGo"];
             /**
              * Change the lights when the sound stops
-             * @description When the sound is back, the lights go on with what they did before.
+             * @description When the sound comes back, the lights go back to what they were doing.
              * @default false
              */
             enabled?: boolean;
@@ -21185,7 +21185,7 @@ export interface components {
             action?: components["schemas"]["ActivateSceneBody"] | components["schemas"]["GoDark"] | components["schemas"]["LetGo"];
             /**
              * Change the lights when the sound stops
-             * @description When the sound is back, the lights go on with what they did before.
+             * @description When the sound comes back, the lights go back to what they were doing.
              */
             enabled?: boolean;
             /**
@@ -21258,7 +21258,7 @@ export interface components {
             client_name?: string;
             /**
              * Address
-             * @description The host name or IP address of the snapserver, without a port.
+             * @description The host name or IP address of the Snapserver, without a port.
              * @example music.local
              */
             host: string;
@@ -21269,7 +21269,7 @@ export interface components {
             name: string;
             /**
              * Port
-             * @description Where the snapserver listens for its clients. It is 1704 unless you changed it there.
+             * @description Where the Snapserver listens for its clients. It's 1704 unless you've changed it.
              */
             port?: number;
         };
@@ -21285,7 +21285,7 @@ export interface components {
             client_name: string;
             /**
              * Address
-             * @description The host name or IP address of the snapserver, without a port.
+             * @description The host name or IP address of the Snapserver, without a port.
              * @example music.local
              */
             host: string;
@@ -21296,7 +21296,7 @@ export interface components {
             name: string;
             /**
              * Port
-             * @description Where the snapserver listens for its clients. It is 1704 unless you changed it there.
+             * @description Where the Snapserver listens for its clients. It's 1704 unless you've changed it.
              */
             port: number;
         };
@@ -21312,7 +21312,7 @@ export interface components {
             client_name?: string;
             /**
              * Address
-             * @description The host name or IP address of the snapserver, without a port.
+             * @description The host name or IP address of the Snapserver, without a port.
              * @example music.local
              */
             host?: string;
@@ -21323,7 +21323,7 @@ export interface components {
             name?: string;
             /**
              * Port
-             * @description Where the snapserver listens for its clients. It is 1704 unless you changed it there.
+             * @description Where the Snapserver listens for its clients. It's 1704 unless you've changed it.
              */
             port?: number;
         };
@@ -22070,13 +22070,13 @@ export interface components {
             icon_name?: string;
             /**
              * Several devices or parts
-             * @description Only for a light of several parts: one effect goes across all of them, or each shows the same.
+             * @description Only for a light made of several parts: one effect goes across all of them, or each one shows the same thing.
              * @enum {string}
              */
             mapping?: "span" | "copy";
             /**
              * Brightness of this light
-             * @description At 50%, all that it shows is half as bright.
+             * @description At 50%, everything it shows is half as bright.
              */
             max_brightness?: number;
             /**
@@ -22086,12 +22086,12 @@ export interface components {
             name: string;
             /**
              * Preview only
-             * @description The light shows on the page alone: LedFx sends nothing to its devices.
+             * @description The light only shows on the page: LedFx sends nothing to its devices.
              */
             preview_only?: boolean;
             /**
              * Rotate
-             * @description By how many quarter turns the picture is turned.
+             * @description How many quarter turns the picture is rotated.
              */
             rotate?: number;
             /**
@@ -22101,7 +22101,7 @@ export interface components {
             rows?: number;
             /**
              * Transition
-             * @description How one effect goes over into the next.
+             * @description How one effect changes into the next.
              * @enum {string}
              */
             transition_mode?: "Add" | "Dissolve" | "Push" | "Slide" | "Iris" | "Through White" | "Through Black" | "None";
@@ -22144,13 +22144,13 @@ export interface components {
             icon_name?: string;
             /**
              * Several devices or parts
-             * @description Only for a light of several parts: one effect goes across all of them, or each shows the same.
+             * @description Only for a light made of several parts: one effect goes across all of them, or each one shows the same thing.
              * @enum {string}
              */
             mapping?: "span" | "copy";
             /**
              * Brightness of this light
-             * @description At 50%, all that it shows is half as bright.
+             * @description At 50%, everything it shows is half as bright.
              */
             max_brightness?: number;
             /**
@@ -22160,12 +22160,12 @@ export interface components {
             name?: string;
             /**
              * Preview only
-             * @description The light shows on the page alone: LedFx sends nothing to its devices.
+             * @description The light only shows on the page: LedFx sends nothing to its devices.
              */
             preview_only?: boolean;
             /**
              * Rotate
-             * @description By how many quarter turns the picture is turned.
+             * @description How many quarter turns the picture is rotated.
              */
             rotate?: number;
             /**
@@ -22175,7 +22175,7 @@ export interface components {
             rows?: number;
             /**
              * Transition
-             * @description How one effect goes over into the next.
+             * @description How one effect changes into the next.
              * @enum {string}
              */
             transition_mode?: "Add" | "Dissolve" | "Push" | "Slide" | "Iris" | "Through White" | "Through Black" | "None";
@@ -22219,14 +22219,14 @@ export interface components {
             icon_name: string;
             /**
              * Several devices or parts
-             * @description Only for a light of several parts: one effect goes across all of them, or each shows the same.
+             * @description Only for a light made of several parts: one effect goes across all of them, or each one shows the same thing.
              * @default span
              * @enum {string}
              */
             mapping: "span" | "copy";
             /**
              * Brightness of this light
-             * @description At 50%, all that it shows is half as bright.
+             * @description At 50%, everything it shows is half as bright.
              * @default 1
              */
             max_brightness: number;
@@ -22237,13 +22237,13 @@ export interface components {
             name: string;
             /**
              * Preview only
-             * @description The light shows on the page alone: LedFx sends nothing to its devices.
+             * @description The light only shows on the page: LedFx sends nothing to its devices.
              * @default false
              */
             preview_only: boolean;
             /**
              * Rotate
-             * @description By how many quarter turns the picture is turned.
+             * @description How many quarter turns the picture is rotated.
              * @default 0
              */
             rotate: number;
@@ -22255,7 +22255,7 @@ export interface components {
             rows: number;
             /**
              * Transition
-             * @description How one effect goes over into the next.
+             * @description How one effect changes into the next.
              * @default Add
              * @enum {string}
              */

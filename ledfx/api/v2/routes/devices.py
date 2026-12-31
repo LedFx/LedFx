@@ -72,7 +72,8 @@ def _hub_to_add_behind(ledfx: LedFxCore, body: DeviceCreate) -> HubEntry | None:
         if body.hub_id is not None:
             raise Invalid(
                 Message(
-                    "device_type_without_hub", "A device of this type is behind no hub"
+                    "device_type_without_hub",
+                    "This type of device isn't behind a bridge or server",
                 ),
                 loc=_HUB_IN_BODY,
             )

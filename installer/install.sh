@@ -38,7 +38,7 @@
     elif [ ! -O "$HOME" ]; then
       echo "$HOME belongs to somebody else. Run this as the user who runs LedFx, without sudo."
     elif [[ "$LEDFX_DIR" != /?* ]] || { [ -L "$HOME/.ledfx" ] && [ ! -e "$LEDFX_DIR" ]; }; then
-      echo "$HOME/.ledfx is a link that leads to no folder for LedFx. Is its disk connected?"
+      echo "$HOME/.ledfx is a link that doesn't lead to a folder. Is its disk connected?"
     elif [ "$LEDFX_DIR" = "$(readlink -f "$HOME")" ]; then
       echo "$HOME/.ledfx is a link to your home folder. LedFx needs a folder of its own."
     elif [ ! -e "$LEDFX_DIR" ]; then
@@ -47,7 +47,7 @@
       echo "$LEDFX_DIR isn't a folder that belongs to you and that you can write to."
     elif { [ -e "$LEDFX_DIR/bin" ] || [ -e "$LEDFX_DIR/lib" ]; } \
         && [ ! -f "$LEDFX_DIR/pyvenv.cfg" ] && [ ! -d "$FORMER_PROGRAM" ]; then
-      echo "$LEDFX_DIR has a folder bin or lib that isn't LedFx's."
+      echo "$LEDFX_DIR has a bin or lib folder that isn't LedFx's."
     else
       return 0
     fi
@@ -95,7 +95,7 @@ except Exception as error:
   stop-ledfx-for-new-settings () {
     stop-service
     if pgrep -u "$UID" -f '/bin/ledfx( |$)' > /dev/null; then
-      echo "LedFx is still running, and would write your present settings again. Quit it first, then run this script again."
+      echo "LedFx is still running and would save your current settings again. Quit it first, then run this script again."
       echo "Nothing was changed."
       start-service
       return 1
@@ -143,13 +143,13 @@ except Exception as error:
       if [ "$(systemctl show ledfx -p NRestarts --value)" != "$restarts" ]; then
         sudo journalctl -u ledfx -n 20 --no-pager -o cat
         echo
-        echo "LedFx is installed, but it doesn't start. The reason is above. It tries again every 5 seconds."
+        echo "LedFx is installed, but it won't start. The reason is above. It tries again every 5 seconds."
         return 1
       fi
     done
     # If it runs, then on another port, or this computer is slow
     if ! systemctl is-active --quiet ledfx; then
-      echo "LedFx is installed, but it doesn't run. Start it with: sudo systemctl restart ledfx"
+      echo "LedFx is installed, but it isn't running. Start it with: sudo systemctl restart ledfx"
       return 1
     fi
   }
@@ -159,7 +159,7 @@ except Exception as error:
       echo "This script is for Raspberry Pi OS, Debian and Ubuntu. For other systems see https://docs.ledfx.app"
       return 1
     fi
-    echo "Ensuring build environment setup correctly"
+    echo "Setting up the build environment"
     sudo apt-get update
     # pkg-config: without it, python-rtmidi can't be built where it has no wheel.
     sudo apt-get install -y gcc \
@@ -199,11 +199,11 @@ except Exception as error:
 
   former-program-is-back () {
     if ! put-former-program-back; then
-      echo "The LedFx that you had could NOT be put back. The reason is above, and the rest of it is in $FORMER_PROGRAM"
+      echo "Your previous LedFx could NOT be restored. The reason is above, and what is left of it is in $FORMER_PROGRAM"
       return 1
     fi
     if [ -f "$LEDFX_DIR/bin/ledfx" ]; then
-      echo "The LedFx that you had is back in its place."
+      echo "Your previous LedFx has been restored."
     fi
   }
 
@@ -261,15 +261,15 @@ except Exception as error:
   # pip takes the newest LedFx that this Python can run, and doesn't say that there is a newer one.
   python-note () {
     if ! python3 -c 'import sys; sys.exit(sys.version_info < (3, 11))'; then
-      echo "PLEASE NOTE: this computer has $(python3 --version), and the newest LedFx needs Python 3.11 or newer."
-      echo "You get it with a newer system: Raspberry Pi OS or Debian 12 (Bookworm), Ubuntu 24.04, or later."
+      echo "PLEASE NOTE: this computer has $(python3 --version), but the latest LedFx needs Python 3.11 or newer."
+      echo "To get it, use a newer system: Raspberry Pi OS or Debian 12 (Bookworm), Ubuntu 24.04, or later."
     fi
   }
 
   write-service () {
-    echo "Installing LedFx Service"
+    echo "Installing the LedFx service"
     if [ -f "$SERVICE_FILE" ]; then
-      echo "$SERVICE_FILE is written anew. If you changed it, make your changes again."
+      echo "$SERVICE_FILE is being rewritten. If you changed it, make your changes again."
     fi
     sudo tee "$SERVICE_FILE" > /dev/null <<EOF || return 1
 [Unit]
@@ -302,19 +302,19 @@ EOF
     fi
     curruser=$(id -un)
     IP=$(/sbin/ip -o route get to 8.8.8.8 | sed -n 's/.*src \([0-9.]\+\).*/\1/p')
-    echo "Adding $curruser to Audio Group"
+    echo "Adding $curruser to the audio group"
     sudo usermod -a -G audio "$curruser"
     if whiptail --yesno "Install LedFx as a service so it launches automatically on boot?" --yes-button "Yes" --no-button "No" "${r}" "${c}"; then
       if ! write-service; then
-        echo "LedFx is installed, but its service is NOT. Run this script again, or type $LEDFX_DIR/bin/ledfx to start."
+        echo "LedFx is installed, but its service is NOT. Run this script again, or type $LEDFX_DIR/bin/ledfx to start it."
       elif start-service && wait-for-service; then
-        echo "LedFx is now running. Please navigate to $IP:8888 in your web browser"
+        echo "LedFx is now running. Open $IP:8888 in your web browser."
       fi
     else
       remove-service
-      echo "LedFx is now installed. Please type $LEDFX_DIR/bin/ledfx to start."
+      echo "LedFx is now installed. To start it, type $LEDFX_DIR/bin/ledfx"
     fi
-    echo "If you have no audio devices in LedFx and you're on a Raspberry Pi, please run 'sudo raspi-config' and setup your audio device (System Devices -> Audio)"
+    echo "If you have no audio devices in LedFx and you're on a Raspberry Pi, please run 'sudo raspi-config' and set up your audio device (System Devices -> Audio)"
     python-note
   }
 
@@ -324,7 +324,7 @@ EOF
       return 1
     fi
     if start-service && wait-for-service; then
-      echo "All Updated, enjoy LedFx! Your settings are as they were."
+      echo "All Updated, enjoy LedFx! Your settings are unchanged."
     fi
     python-note
   }
@@ -334,22 +334,22 @@ EOF
     local away
     away=$HOME/ledfx-settings-$(date +%Y%m%d-%H%M%S)
     if ! mkdir "$away"; then
-      echo "Your settings could NOT be moved. They are still in $LEDFX_DIR, and LedFx uses them."
+      echo "Your settings could NOT be moved. They are still in $LEDFX_DIR, and LedFx will use them."
       return
     fi
     for item in "$LEDFX_DIR"/* "$LEDFX_DIR"/.[!.]*; do
       if [ -e "$item" ] && [[ " ${PROGRAM_PARTS[*]} " != *" $(basename "$item") "* ]]; then
         if ! mv "$item" "$away/"; then
-          echo "NOT all of your settings could be moved. What was moved is in $away, the rest is still in $LEDFX_DIR"
+          echo "NOT all of your settings could be moved. What was moved is in $away; the rest is still in $LEDFX_DIR"
           return
         fi
       fi
     done
-    echo "Your former settings are in $away"
+    echo "Your previous settings are in $away"
   }
 
   fresh-install () {
-    if whiptail --defaultno --yesno "Start again without your settings? They are not deleted, but moved to a folder ledfx-settings-... in your home folder." "${r}" "${c}"; then
+    if whiptail --defaultno --yesno "Start again without your settings? They won't be deleted, but moved to a ledfx-settings-... folder in your home folder." "${r}" "${c}"; then
       stop-ledfx-for-new-settings && install-ledfx without-settings
     else
       echo "Nothing was changed."
@@ -359,12 +359,12 @@ EOF
   delete-config () {
     local away
     away=$LEDFX_DIR/config.json.$(date +%Y%m%d-%H%M%S)
-    if ! whiptail --defaultno --yesno "Let LedFx start with a new configuration? The present one is kept as $away" "${r}" "${c}"; then
+    if ! whiptail --defaultno --yesno "Start LedFx with a new configuration? The current one is kept as $away" "${r}" "${c}"; then
       echo "Nothing was changed."
       return
     fi
     stop-ledfx-for-new-settings || return 1
-    mv "$LEDFX_DIR/config.json" "$away" && echo "Your former configuration is now $away"
+    mv "$LEDFX_DIR/config.json" "$away" && echo "Your previous configuration is now $away"
     start-service
     echo "Relaunch LedFx to rebuild if you aren't using a service. Otherwise you're good to go."
   }
@@ -408,10 +408,10 @@ EOF
     if [ -f "$LEDFX_DIR/config.json" ] && [ -d "$LEDFX_DIR/bin" ]; then
 
     INSTALLOPTION=$(
-    whiptail --title "LedFx Installer" --menu "Prior Installation Detected. Your settings are kept, unless you choose otherwise." "${r}" "${c}" 6 \
+    whiptail --title "LedFx Installer" --menu "LedFx is already installed. Your settings are kept unless you choose otherwise." "${r}" "${c}" 6 \
     "Update" "Update LedFx." \
     "Fresh Install" "Reinstall, and start without your settings." \
-    "Uninstall" "Removes LedFx. Asks about your settings." \
+    "Uninstall" "Remove LedFx. Asks about your settings." \
     "Repair" "Reinstall LedFx and its service."\
     "Backup Config" "Copy your configuration to your home folder." \
     "Delete Config" "Start with a new configuration." 3>&2 2>&1 1>&3

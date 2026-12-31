@@ -15,7 +15,7 @@ if TYPE_CHECKING:
 
 _ANOTHER_NOW = Sentence(
     "update_is_another_now",
-    "LedFx {version} is the newest version now. Choose the update again to install it.",
+    "LedFx {version} is now the latest version. Choose the update again to install it.",
 )
 
 

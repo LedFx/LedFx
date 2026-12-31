@@ -34,6 +34,7 @@ from ledfx.api.cache_images import CacheImagesEndpoint
 from ledfx.api.cache_images_refresh import CacheRefreshEndpoint
 from ledfx.api.get_gif_frames import GetGifFramesEndpoint
 from ledfx.libraries.cache import ImageCache
+from ledfx.utilities.security_utils import TooManyScans
 from ledfx.utils import init_image_cache
 from tests.test_utilities.blocking_calls import blocking_calls_on_the_loop
 from tests.test_utilities.fake_web import FakeWeb, fake_web
@@ -132,11 +133,9 @@ async def test_a_jpeg_that_takes_too_long_gets_no_thumbnail(
 ) -> None:
     (pictures / "photo.jpg").write_bytes(jpeg_with_scans(31))
     answer = await client.get("/api/assets/thumbnail?path=photo.jpg")
-    problem = (await answer.json())["payload"]
-    assert problem == {
+    assert (await answer.json())["payload"] == {
         "type": "error",
-        "reason": "This JPEG takes very long to open, because of how it was saved."
-        " Save it again as a PNG or JPEG.",
+        "reason": str(TooManyScans()),
     }
 
 

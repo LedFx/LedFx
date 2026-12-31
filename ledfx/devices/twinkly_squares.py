@@ -282,7 +282,8 @@ class TwinklySquaresDevice(NetworkedDevice[ConnectionlessOutput[TwinklyOutput]])
             int,
             InForms(
                 title="Number of panels",
-                help="How many Twinkly Squares hang together, each with 8 by 8 LEDs.",
+                help="How many Twinkly Squares are connected together, each with 8 by "
+                "8 LEDs.",
             ),
         ] = Field(
             1,

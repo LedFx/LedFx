@@ -451,12 +451,12 @@ def _why_not_listening(
 ) -> tuple[TroubleCode, Told]:
     if error.errno == errno.EADDRINUSE:
         return TroubleCode.IN_USE, Message(
-            "port_in_use", "Port {port} is in use by another program.", port=port
+            "port_in_use", "Another program is using port {port}.", port=port
         )
     if error.errno == errno.EADDRNOTAVAIL or isinstance(error, socket.gaierror):
         return TroubleCode.SETTINGS, Message(
             "address_not_of_this_computer",
-            "{address} is not an address of this computer.",
+            "{address} isn't one of this computer's addresses.",
             address=bind,
         )
     return TroubleCode.LOCAL, Message(
@@ -579,7 +579,8 @@ class DMXInput(Integration):
         port: Annotated[
             CoercedInt,
             InForms(
-                help="Art-Net uses 6454. Only one program on a computer can listen there.",
+                help="Art-Net uses 6454. Only one program on a computer can listen on "
+                "it.",
                 advanced=True,
             ),
         ] = Field(
@@ -593,7 +594,7 @@ class DMXInput(Integration):
             CoercedInt,
             InForms(
                 title="Changes per second",
-                help="How often LedFx takes over what the desk sends, at most.",
+                help="How often LedFx applies what the desk sends, at most.",
                 advanced=True,
             ),
         ] = Field(
@@ -607,7 +608,7 @@ class DMXInput(Integration):
         stale_timeout: Annotated[
             CoercedFloat,
             InForms(
-                title="A desk is gone after (seconds)",
+                title="Desk timeout (seconds)",
                 help="0: never. Some desks only repeat themselves every 4 seconds.",
                 advanced=True,
             ),
@@ -847,7 +848,7 @@ class DMXInput(Integration):
                 "DMX Input closed its port",
                 told=Message(
                     "dmx_input_closed_its_port",
-                    "DMX Input closed its port while LedFx searched the network.",
+                    "DMX Input closed its port while LedFx was searching the network.",
                 ),
             )
 
@@ -913,7 +914,7 @@ class DMXInput(Integration):
         except OSError as e:
             reason = Message(
                 "port_not_readable",
-                "LedFx can't read from port {port} any more.",
+                "LedFx can't read from port {port} anymore.",
                 port=self.config.port,
             )
             _LOGGER.warning("%s: %s (%s)", self.name, reason, e)

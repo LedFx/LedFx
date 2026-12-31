@@ -161,7 +161,7 @@ RECIPES: Sequence[Recipe] = (
     Recipe(
         "starry-night",
         "Starry night",
-        "Stars that twinkle on a deep blue",
+        "Stars that twinkle against a deep blue",
         Suits.BOTH,
         _definition(
             _node("sky", "solid", "Sky", color="#000022"),

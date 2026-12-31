@@ -37,8 +37,9 @@ from tests.test_utilities.device_context import (
     device_context,
     device_context_parts,
 )
-from tests.test_utilities.device_output import reason_offline, settle
+from tests.test_utilities.device_output import key_offline, reason_offline, settle
 from tests.test_utilities.fake_twinkly import FakeTwinkly
+from tests.test_utilities.sentences import refused_with
 
 LOOPBACK = IPv4Address("127.0.0.1")
 
@@ -306,26 +307,38 @@ async def test_a_rate_that_says_nothing_changes_nothing(
 
 
 @pytest.mark.parametrize(
-    ("about", "why"),
+    ("about", "key"),
     [
-        ({"led_profile": "AWW", "product_code": "TWS250GOP"}, "Gold and Silver"),
-        ({"led_profile": "RBW"}, "red, warm white and blue"),
-        ({"led_profile": "RGB", "product_code": "TW175GEUP06"}, "of 2018"),
-        ({"led_profile": "RGB", "product_code": "TWPLUSCTRLSPI21"}, "Pro, Plus"),
-        ({"led_profile": "RGB", "product_code": "TWDJ1120STP"}, "Lightwall"),
-        ({"product_code": "TMD01USB"}, "no LEDs"),
-        ({"led_profile": "XYZ"}, "kind of LEDs"),
+        (
+            {"led_profile": "AWW", "product_code": "TWS250GOP"},
+            "twinkly_gold_and_silver_not_supported",
+        ),
+        ({"led_profile": "RBW"}, "twinkly_color_order_unknown"),
+        (
+            {"led_profile": "RGB", "product_code": "TW175GEUP06"},
+            "twinkly_color_order_unknown",
+        ),
+        (
+            {"led_profile": "RGB", "product_code": "TWPLUSCTRLSPI21"},
+            "twinkly_pro_not_supported",
+        ),
+        (
+            {"led_profile": "RGB", "product_code": "TWDJ1120STP"},
+            "twinkly_pro_not_supported",
+        ),
+        ({"product_code": "TMD01USB"}, "twinkly_music_without_leds"),
+        ({"led_profile": "XYZ"}, "twinkly_led_kind_unknown"),
     ],
 )
 async def test_a_light_that_ledfx_cannot_drive_is_refused(
-    light: FakeTwinkly, about: dict[str, object], why: str
+    light: FakeTwinkly, about: dict[str, object], key: str
 ) -> None:
     light.about = about
-    with pytest.raises(RefusedConfig, match=why):
+    with refused_with(RefusedConfig, key):
         await lamp().async_initialize()
     # One that was changed for such a light later says so too.
     async with running(lamp(pixel_count=4)) as device:
-        assert why in (reason_offline(device) or "")
+        assert key_offline(device) == key
     assert light.logins == 0
 
 

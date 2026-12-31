@@ -151,7 +151,7 @@ class AudioInputConfig(LedFxModel):
         int,
         InForms(
             title="Analyses per second",
-            help="How many times a second LedFx analyses the sound.",
+            help="How many times a second LedFx analyzes the sound.",
         ),
     ] = Field(60, json_schema_extra=_RO)
     # Nothing uses it: LedFx hears at MIC_RATE.
@@ -167,8 +167,8 @@ class AudioInputConfig(LedFxModel):
         CoercedFloat,
         InForms(
             title="Loudest sound that counts as silence",
-            help="Raise it if the lights move while no music plays. Lower it if they "
-            "stand still while the music is quiet.",
+            help="Raise it if the lights move while no music is playing. Lower it if "
+            "they stand still while the music is quiet.",
             percent_of=1,
         ),
     ] = Field(0.2, ge=0.0, le=1.0)
@@ -179,7 +179,7 @@ class AudioInputConfig(LedFxModel):
     audio_device_id: str | None = Field(
         None,
         title="Audio input",
-        description="Where LedFx hears the music. Without one, it takes the "
+        description="Where LedFx listens to the music. If none is chosen, it uses the "
         "computer's default input.",
         json_schema_extra={
             X_ENUM_SOURCE: "audio_devices",
@@ -190,8 +190,8 @@ class AudioInputConfig(LedFxModel):
         CoercedInt,
         InForms(
             title="Delay of the lights (ms)",
-            help="Raise it if the lights are ahead of the music, as with Bluetooth "
-            "speakers. 1000 is a second.",
+            help="Raise it if the lights are ahead of the music, as often happens with "
+            "Bluetooth speakers. 1000 is one second.",
         ),
     ] = Field(
         0,
@@ -233,9 +233,9 @@ class AudioAnalysisConfig(LedFxModel):
         BeforeValidator(_retire_pitch_method),
         InForms(
             title="How to find the note",
-            help="For effects that show the note that plays. pyinfft is steady, but "
-            "takes a moment to follow a big jump in the melody. yinfft follows at once, "
-            "but jumps about more.",
+            help="For effects that show the note being played. pyinfft is steady, but "
+            "takes a moment to follow a big jump in the melody. yinfft follows at "
+            "once, but jumps around more.",
             advanced=True,
         ),
     ] = Field(
@@ -298,9 +298,9 @@ class AudioAnalysisConfig(LedFxModel):
         ],
         InForms(
             title="How to find a new sound",
-            help="For effects that react to each drum or note. hfc is right "
-            "for most music. superflux is a little faster, "
-            "but misses more when much plays at once.",
+            help="For effects that react to each drum or note. hfc is right for most "
+            "music. superflux is a little faster, but misses more when a lot is "
+            "playing at once.",
             advanced=True,
         ),
     ] = Field(
@@ -319,7 +319,7 @@ class AudioAnalysisConfig(LedFxModel):
             title="Faster onsets",
             help="Reports each onset 40 to 60 ms sooner, without waiting to confirm it.",
             labels={"auto": "Automatic", "on": "On", "off": "Off"},
-            choice_help={"auto": "For each method that gains from it."},
+            choice_help={"auto": "For each method that benefits from it."},
             advanced=True,
         ),
     ] = Field(
@@ -334,8 +334,8 @@ class AudioAnalysisConfig(LedFxModel):
         CoercedFloat,
         InForms(
             title="Tolerance of the note",
-            help="Higher takes a sound for a note sooner, also one that is less clear. "
-            "Changes nothing with pyinfft.",
+            help="Higher counts a sound as a note sooner, even a less clear one. Has "
+            "no effect with pyinfft.",
             advanced=True,
         ),
     ] = Field(
@@ -401,7 +401,7 @@ class AudioAnalysisConfig(LedFxModel):
             help="How LedFx tells the time between beats.",
             choice_help={
                 "beats": "Starts exactly when the tempo tracker reports it.",
-                "phase": "Closer to the music, but can be half off for a while after a drum fill.",
+                "phase": "Closer to the music, but may be half a beat off for a while after a drum fill.",
             },
             advanced=True,
         ),
@@ -421,8 +421,8 @@ class AudioAnalysisConfig(LedFxModel):
         CoercedInt,
         InForms(
             title="Show beats early (ms)",
-            help="Makes up for the time that LedFx and your lights take. Raise it "
-            "while beat effects light late. 0: off.",
+            help="Makes up for the delay in LedFx and your lights. Raise it if beat "
+            "effects light up late. 0 turns it off.",
             advanced=True,
         ),
     ] = Field(
@@ -462,7 +462,8 @@ class SilenceSceneConfig(LedFxModel):
         bool,
         InForms(
             title="Change the lights when the sound stops",
-            help="When the sound is back, the lights go on with what they did before.",
+            help="When the sound comes back, the lights go back to what they were "
+            "doing.",
             leads=True,
         ),
     ] = Field(False, description="Enable automatic silence scene handling")
@@ -597,15 +598,15 @@ class MelbanksConfig(LedFxModel):
         MelbankNormalization,
         InForms(
             title="Quiet sounds",
-            help="How bright sounds get that are quieter than the rest, such as high "
-            "ones beside loud bass.",
+            help="How bright quiet sounds get next to louder ones, such as highs "
+            "beside loud bass.",
             labels={
                 "gain": "Stay darker than loud ones",
                 "pcen": "Get bright too (experimental)",
             },
             choice_help={
                 "gain": "The loudest sound sets the level for all.",
-                "pcen": "Each part of the sound goes by its own level.",
+                "pcen": "Each part of the sound has its own level.",
             },
         ),
     ] = Field(
@@ -650,7 +651,7 @@ class _WledSetting(LedFxModel):
             raise BadValue(
                 Message(
                     "wled_setting_empty",
-                    "setting and user_enabled may be omitted, not null",
+                    "setting and user_enabled can be left out, but not set to null",
                 )
             )
         return data
@@ -703,8 +704,8 @@ class VirtualConfig(LedFxModel):
         Literal["span", "copy"],
         InForms(
             title="Several devices or parts",
-            help="Only for a light of several parts: one effect goes across "
-            "all of them, or each shows the same.",
+            help="Only for a light made of several parts: one effect goes across all "
+            "of them, or each one shows the same thing.",
             labels={
                 "span": "One effect across all of them",
                 "copy": "The same on each",
@@ -736,7 +737,7 @@ class VirtualConfig(LedFxModel):
         CoercedFloat,
         InForms(
             title="Brightness of this light",
-            help="At 50%, all that it shows is half as bright.",
+            help="At 50%, everything it shows is half as bright.",
             percent_of=1,
         ),
     ] = Field(1.0, ge=0, le=1, description="Max brightness for the device")
@@ -752,8 +753,7 @@ class VirtualConfig(LedFxModel):
     preview_only: Annotated[
         bool,
         InForms(
-            help="The light shows on the page alone: LedFx sends nothing to "
-            "its devices.",
+            help="The light only shows on the page: LedFx sends nothing to its devices.",
             advanced=True,
         ),
     ] = Field(False, description="Preview the pixels without updating the devices")
@@ -771,13 +771,13 @@ class VirtualConfig(LedFxModel):
         OneOf(_transition_modes),
         InForms(
             title="Transition",
-            help="How one effect goes over into the next.",
+            help="How one effect changes into the next.",
             choice_help={
                 "Dissolve": "LED by LED, in random order.",
                 "Push": "The old one moves out as the new one moves in.",
                 "Slide": "The new one covers the old one from one end.",
                 "Iris": "Opens from the middle.",
-                "None": "The new one is there at once.",
+                "None": "The new one appears at once.",
             },
             advanced=True,
         ),
@@ -815,7 +815,7 @@ class VirtualConfig(LedFxModel):
         CoercedInt,
         InForms(
             title="Rotate",
-            help="By how many quarter turns the picture is turned.",
+            help="How many quarter turns the picture is rotated.",
         ),
     ] = Field(0, ge=0, le=3, description="90 Degree rotations")
 
@@ -1361,13 +1361,13 @@ class LedFxConfig(HoldsSecrets):
         ),
     ] = Field("0.0.0.0", json_schema_extra={X_RESTART: True})
     port: Annotated[
-        int, InForms(help="Where LedFx and its web page are reached.", advanced=True)
+        int, InForms(help="Where LedFx and its web page can be reached.", advanced=True)
     ] = Field(8888, json_schema_extra={X_RESTART: True})
     port_s: Annotated[
         int,
         InForms(
             title="HTTPS port",
-            help="LedFx is reached here over HTTPS as well, if it has a certificate.",
+            help="LedFx can also be reached here over HTTPS, if it has a certificate.",
             advanced=True,
         ),
     ] = Field(8443, title="HTTPS Port", json_schema_extra={X_RESTART: True})
@@ -1375,7 +1375,8 @@ class LedFxConfig(HoldsSecrets):
         bool,
         InForms(
             title="Developer mode",
-            help="For work on LedFx itself: mistakes in its code that LedFx otherwise only logs are errors then.",
+            help="For work on LedFx itself: mistakes in its code that LedFx would "
+            "otherwise only log become errors.",
             advanced=True,
         ),
     ] = Field(False, json_schema_extra={X_RESTART: True})
@@ -1397,7 +1398,7 @@ class LedFxConfig(HoldsSecrets):
     ] = Field(AudioConfig(), json_schema_extra=_legacy_type("dict", {}))
     silence_scene: Annotated[
         SilenceSceneConfig,
-        InForms(help="What the lights do while no music plays."),
+        InForms(help="What the lights do while no music is playing."),
     ] = Field(
         SilenceSceneConfig(),
         json_schema_extra={
@@ -1425,8 +1426,9 @@ class LedFxConfig(HoldsSecrets):
             raise BadValue(
                 Message(
                     "melbanks_too_few",
-                    "melbank_collection needs {least} or more melbanks, for the bass, the mids"
-                    " and the highs, or none, to build them from melbanks.max_frequencies",
+                    "melbank_collection needs at least {least} melbanks (for the bass, "
+                    "the mids and the highs), or none, so that they are built from "
+                    "melbanks.max_frequencies",
                     least=MIN_MELBANKS,
                 )
             )
@@ -1474,7 +1476,7 @@ class LedFxConfig(HoldsSecrets):
         bool,
         InForms(
             title="One transition for all lights",
-            help="A change to one light's transition changes that of every other light too.",
+            help="Changing one light's transition changes it for every other light too.",
             advanced=True,
         ),
     ] = Field(
@@ -1494,14 +1496,15 @@ class LedFxConfig(HoldsSecrets):
     scan_on_startup: Annotated[
         bool,
         InForms(
-            title="Look for WLEDs at the start", help="LedFx adds each one it finds."
+            title="Look for WLEDs at startup", help="LedFx adds each one it finds."
         ),
     ] = False
     find_devices: Annotated[
         bool,
         InForms(
             title="Look for devices",
-            help="LedFx listens for devices on your network, and searches now and then. It adds none by itself.",
+            help="LedFx listens for devices on your network, and searches now and "
+            "then. It doesn't add any automatically.",
         ),
     ] = Field(
         True,
@@ -1517,8 +1520,8 @@ class LedFxConfig(HoldsSecrets):
         bool,
         InForms(
             title="A light for each WLED segment",
-            help="LedFx also makes one for each segment when you add a WLED, whatever "
-            "its own setting says.",
+            help="When you add a WLED, LedFx also makes one for each segment, whatever "
+            "the WLED's own setting says.",
             advanced=True,
         ),
     ] = False
@@ -1526,8 +1529,8 @@ class LedFxConfig(HoldsSecrets):
         bool,
         InForms(
             title="A light for each OpenRGB zone",
-            help="LedFx also makes one for each zone when you add a device from "
-            "OpenRGB, whatever its own setting says.",
+            help="When you add a device from OpenRGB, LedFx also makes one for each "
+            "zone, whatever the device's own setting says.",
             advanced=True,
         ),
     ] = False
@@ -1535,9 +1538,9 @@ class LedFxConfig(HoldsSecrets):
         bool,
         InForms(
             title="Dark when a light stops",
-            help="The LEDs of a light that stops go black, also on a device that other "
-            "lights still use. One that is switched off fades out first. Pausing the "
-            "sending turns all lights black, too.",
+            help="When a light stops, its LEDs go black, even on a device that other "
+            "lights still use. A light that's switched off fades out first. Pausing "
+            "sending also turns all lights black.",
             default=True,
             advanced=True,
         ),
@@ -1557,16 +1560,16 @@ class LedFxConfig(HoldsSecrets):
     startup_scene_id: Annotated[
         SceneIdSetting,
         InForms(
-            title="Scene at the start",
-            help="Without one, the lights go on with what they showed when LedFx "
+            title="Scene at startup",
+            help="Without one, the lights carry on with what they showed when LedFx "
             "stopped.",
         ),
     ] = SceneId("")
     startup_playlist_id: Annotated[
         PlaylistIdSetting,
         InForms(
-            title="Playlist at the start",
-            help="It starts right after the scene at the start, and can change the "
+            title="Playlist at startup",
+            help="It starts right after the scene at startup, and can change the "
             "same lights.",
         ),
     ] = PlaylistId("")
@@ -1574,7 +1577,8 @@ class LedFxConfig(HoldsSecrets):
         IPv4,
         InForms(
             title="LIFX broadcast address",
-            help="Where LedFx asks for LIFX lights. 255.255.255.255 is the network that LedFx is in.",
+            help="Where LedFx looks for LIFX lights. 255.255.255.255 is the network "
+            "that LedFx is on.",
             advanced=True,
         ),
     ] = "255.255.255.255"
@@ -1588,7 +1592,8 @@ class LedFxConfig(HoldsSecrets):
         bool,
         InForms(
             title="Stay connected to Sendspin",
-            help="LedFx stays a player of the chosen server while no light needs sound. Off, it connects when one does.",
+            help="LedFx stays connected to the chosen server as a player, even while "
+            "no light needs sound. Off: it connects when one does.",
             advanced=True,
         ),
     ] = True
@@ -1600,7 +1605,8 @@ class LedFxConfig(HoldsSecrets):
         bool,
         InForms(
             title="Stay connected to Snapcast",
-            help="LedFx stays a client of the chosen server while no light needs sound. Off, it connects when one does.",
+            help="LedFx stays connected to the chosen server as a client, even while "
+            "no light needs sound. Off: it connects when one does.",
             advanced=True,
         ),
     ] = True
@@ -1623,13 +1629,12 @@ class LedFxConfig(HoldsSecrets):
         bool | None,
         InForms(
             title="Crash reports",
-            help="Send a report to LedFx's developers, at sentry.io, when "
-            "something goes wrong in LedFx. A report holds the version of "
-            "LedFx and Python, the kind of system, the kind of error, "
-            "where in the code and in which thread it happened, and which "
-            "steps in the code came before it. Messages are left out, as they can hold "
-            "names of devices, addresses, files and settings. Until you "
-            "choose, LedFx sends nothing.",
+            help="Sends a report to LedFx's developers, at sentry.io, when something "
+            "goes wrong in LedFx. A report contains the versions of LedFx and Python, "
+            "the type of system, the type of error, where in the code and in which "
+            "thread it happened, and the steps in the code that led up to it. Messages "
+            "are left out because they can contain names of devices, addresses, files "
+            "and settings. LedFx sends nothing until you choose.",
         ),
     ] = Field(
         None,
@@ -1648,9 +1653,9 @@ class LedFxConfig(HoldsSecrets):
         bool | None,
         InForms(
             title="Check for updates",
-            help="LedFx looks for a new version by itself, when it starts and about "
-            "once a day: it asks GitHub for its newest release. Until you choose, it "
-            "doesn't. When you look yourself, LedFx always asks.",
+            help="LedFx checks for a new version automatically when it starts and "
+            "about once a day, by asking GitHub for its latest release. It won't do "
+            "this until you choose. When you check yourself, LedFx always asks.",
         ),
     ] = Field(
         None,
@@ -1666,9 +1671,9 @@ class LedFxConfig(HoldsSecrets):
         list[str],
         InForms(
             title="Web pages that may use LedFx",
-            help="Their addresses, such as https://ledfx.example.com. LedFx's "
-            "own page always may, and so may those in your network. With "
-            "* every website can change your LedFx.",
+            help="Their addresses, such as https://ledfx.example.com. LedFx's own page "
+            "is always allowed, and so are pages on your network. * lets every website "
+            "change your LedFx.",
             advanced=True,
         ),
     ] = Field(
@@ -1679,9 +1684,8 @@ class LedFxConfig(HoldsSecrets):
         list[str],
         InForms(
             title="Names that LedFx is reached by",
-            help="Such as ledfx.example.com, if you gave LedFx a name of your "
-            "own. Local names and IP addresses always work. With * every "
-            "name does.",
+            help="For example ledfx.example.com, if you've given LedFx a name of your "
+            "own. Local names and IP addresses always work. * allows every name.",
             advanced=True,
         ),
     ] = Field(
@@ -1692,9 +1696,8 @@ class LedFxConfig(HoldsSecrets):
         bool,
         InForms(
             title="Web pages without an address",
-            help="Lets a page use LedFx that you opened from a file. Leave it "
-            "off if you don't need it: every website can make such a "
-            "page.",
+            help="Lets a page that you opened from a file use LedFx. Leave it off "
+            "unless you need it: any website can make such a page.",
             advanced=True,
         ),
     ] = Field(False, description='Accept browser requests whose Origin is "null"')

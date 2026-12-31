@@ -133,8 +133,8 @@ def _tls_context(settings: TlsSettings) -> ssl.SSLContext:
         raise TlsSettingsError(
             messages.Message(
                 "certificate_authority_not_found",
-                "LedFx found no PEM certificate at the path of the certificate "
-                "authority in the settings.",
+                "LedFx found no PEM certificate at the certificate authority path in "
+                "the settings.",
             )
         )
     # Python 3.13 and newer also refuse certificates that lack some extensions,
@@ -155,7 +155,7 @@ _TLS_NOT_ACCEPTED = messages.Sentence(
 )
 _SIGNED_BY_ITSELF = messages.Sentence(
     "certificate_signed_by_itself",
-    "The MQTT broker at {address} presented a certificate signed by itself.",
+    "The MQTT broker at {address} presented a self-signed certificate.",
 )
 _EXPIRED = messages.Sentence(
     "certificate_expired",
@@ -192,7 +192,7 @@ _CONNECTION_REFUSED = messages.Sentence(
 )
 _NOT_A_BROKER = messages.Sentence(
     "mqtt_broker_not_recognised",
-    "{address} did not answer as an MQTT broker does.",
+    "{address} didn't respond like an MQTT broker.",
 )
 
 
@@ -665,13 +665,13 @@ def wildcard_in_topic(config: Mapping[str, object], told: Told) -> dict[str, Tol
 BrokerPort = Annotated[
     CoercedInt,
     InForms(
-        help="Where the broker listens. It is usually 1883, or 8883 over TLS.",
+        help="Where the broker listens. It's usually 1883, or 8883 with TLS.",
         advanced=True,
     ),
 ]
 BrokerUsername = Annotated[
     str,
-    InForms(title="Username", help="Leave it empty if the broker asks for none."),
+    InForms(title="Username", help="Leave it empty if the broker doesn't ask for one."),
 ]
 BrokerPassword = Annotated[
     str,
@@ -689,16 +689,17 @@ BrokerCaCertificate = Annotated[
     str,
     InForms(
         title="Certificate authority",
-        help="Used only over TLS: the path of a PEM file, on the computer LedFx runs on, with the authority that signed the broker's certificate. Leave it empty to trust the authorities that computer trusts.",
+        help="Only used with TLS: the path to a PEM file, on the computer LedFx runs "
+        "on, that holds the authority that signed the broker's certificate. Leave it "
+        "empty to trust the same authorities as that computer.",
     ),
 ]
 
 # v2 needs a topic, so that two LedFx on one broker don't share the default one.
 _TOPIC_IN_V2: dict[str, JsonValue] = {
-    "description": "First part of the topics LedFx uses. With 'ledfx', it starts "
-    "the scene whose name or id is sent to ledfx/SCENE, and publishes to "
-    "ledfx/STAT, ledfx/SCENES and ledfx/DEVICES. Each LedFx on a broker needs one "
-    "of its own.",
+    "description": "The first part of the topics LedFx uses. With 'ledfx', it starts "
+    "the scene whose name or id is sent to ledfx/SCENE, and publishes to ledfx/STAT, "
+    "ledfx/SCENES and ledfx/DEVICES. Each LedFx on a broker needs one of its own.",
     "examples": ["ledfx"],
 }
 
@@ -850,8 +851,8 @@ class MQTT(MqttIntegration):
             config,
             messages.Message(
                 "mqtt_topic_has_wildcard",
-                "The topic can't have + or # in it: a broker takes no message for "
-                "it then",
+                "The topic can't contain + or #, because a broker won't accept "
+                "messages for it",
             ),
         )
 

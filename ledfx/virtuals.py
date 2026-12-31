@@ -191,7 +191,8 @@ class _CannotRun(RuntimeError):
 
 
 _NO_SEGMENTS = Message(
-    "light_without_segments", "This light has no part on a device, so it can't run."
+    "light_without_segments",
+    "This light doesn't use any device's LEDs, so it can't run.",
 )
 _NO_SEGMENTS_OF_V1 = "Cannot activate, no configured device segments"
 
@@ -203,7 +204,7 @@ def _why_it_cannot_run(virtual: "Virtual", err: Exception) -> Told:
         return err.told
     _LOGGER.warning("Virtual %s can't run: %s", virtual.log_name, err)
     return Message(
-        "light_cannot_run", "LedFx can't run this light. The log has the details."
+        "light_cannot_run", "LedFx can't run this light. See the log for details."
     )
 
 
@@ -2041,7 +2042,7 @@ class Virtual:
                 self,
                 Message(
                     "light_without_stored_effect",
-                    "This light has no effect that it could run.",
+                    "This light has no effect to run.",
                 ),
                 "Cannot activate, no configured effect",
             )
@@ -4003,9 +4004,8 @@ class VirtualManager:
                     raise Conflict(
                         Message(
                             "device_needed_by_light",
-                            'The device cannot be removed: "{light}" does not work'
-                            " with the segments it would have left. The log has the"
-                            " details.",
+                            "The device can't be removed: \"{light}\" wouldn't work with "
+                            "the segments that would be left. See the log for details.",
                             light=virtual.name,
                         ),
                         with_ids=f"Device {device_id} cannot be removed: virtual "
@@ -4423,7 +4423,7 @@ class VirtualManager:
                     raise Invalid(
                         Message(
                             "light_gaps_too_long",
-                            "a light's gaps take at most {most} LEDs",
+                            "A light's gaps can cover at most {most} LEDs",
                             most=MAX_GAP_PIXELS,
                         ),
                         loc=(*loc, "end"),
@@ -5280,7 +5280,7 @@ class VirtualManager:
             raise Conflict(
                 Message(
                     "light_runs_other_effect",
-                    '"{light}" runs {running}, not {sent}',
+                    '"{light}" is running {running}, not {sent}',
                     light=virtual.name,
                     running=effect.type,
                     sent=type_id,
@@ -5351,7 +5351,7 @@ class VirtualManager:
             raise Conflict(
                 Message(
                     "light_without_devices",
-                    'LedFx doesn\'t have the devices of "{light}"',
+                    'LedFx doesn\'t have the devices that "{light}" uses',
                     light=virtual.name,
                 )
             )
@@ -5664,7 +5664,7 @@ class VirtualManager:
             raise Conflict(
                 Message(
                     "too_many_flashes",
-                    '"{light}" already runs {most} flashes',
+                    '"{light}" is already running {most} flashes',
                     light=virtual.name,
                     most=MAX_ONESHOTS_PER_VIRTUAL,
                 ),

@@ -161,8 +161,8 @@ class MQTT_HASS(MqttIntegration):
             str,
             InForms(
                 title="Address",
-                help="The host name or IP address of the MQTT broker. With Home "
-                "Assistant's own broker, that of Home Assistant. 127.0.0.1 is "
+                help="The host name or IP address of the MQTT broker. If you use Home "
+                "Assistant's own broker, it's Home Assistant's address. 127.0.0.1 is "
                 "the computer LedFx runs on.",
             ),
         ] = Field(
@@ -199,8 +199,8 @@ class MQTT_HASS(MqttIntegration):
             config,
             messages.Message(
                 "mqtt_prefix_has_wildcard",
-                "The discovery prefix can't have + or # in it: a broker takes no "
-                "message for it then",
+                "The discovery prefix can't contain + or #, because a broker won't "
+                "accept messages for it",
             ),
         )
 

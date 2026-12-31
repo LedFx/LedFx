@@ -32,7 +32,7 @@ class BarAudioEffect(AudioReactiveEffect, GradientEffect):
         )
         beat_skip: Annotated[
             Literal["none", "odds", "even"],
-            InForms(title="Skip beats", help="The light is dark on these beats."),
+            InForms(title="Skip beats", help="The light stays dark on these beats."),
         ] = Field("none", description="Skips odd or even beats")
         beat_offset: Annotated[
             CoercedFloat,
@@ -54,8 +54,8 @@ class BarAudioEffect(AudioReactiveEffect, GradientEffect):
             bool,
             InForms(
                 title="Swap the two halves",
-                help="Runs the two beats of the movement in the other order, so that "
-                "this light and another one move against each other.",
+                help="Runs the two beats of the movement in the other order. Two Bars "
+                "that start together then move against each other.",
             ),
         ] = Field(
             False,

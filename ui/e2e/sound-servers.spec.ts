@@ -1,5 +1,6 @@
 import { expect, test, read, removeAndConfirm } from './fixtures/ledfx';
 import { answerSearches, type Search } from './fixtures/searches';
+import { m } from '../src/lib/paraglide/messages.js';
 
 test('add a Snapcast server, listen to it, move it, remove it', async ({ page, request }) => {
 	const server = async () => (await request.get('/api/v2/snapcast-servers')).json();
@@ -15,7 +16,9 @@ test('add a Snapcast server, listen to it, move it, remove it', async ({ page, r
 
 	const input = page.getByRole('radio', { name: 'Living Room' });
 	await expect(input).toBeChecked();
-	await page.getByRole('link', { name: 'Settings of “Living Room”' }).click();
+	await page
+		.getByRole('link', { name: m.audio_server_settings_of({ name: 'Living Room' }) })
+		.click();
 	await expect(page.getByRole('heading', { name: 'Living Room', level: 1 })).toBeVisible();
 	await form.getByRole('textbox', { name: 'Name', exact: true }).fill('Lounge');
 	await form.getByRole('button', { name: 'Advanced' }).click();
@@ -38,7 +41,9 @@ test('add a Snapcast server, listen to it, move it, remove it', async ({ page, r
 	await expect(page.getByRole('heading', { name: 'Audio', level: 1 })).toBeVisible();
 	// LedFx still names what was chosen, which nobody can choose again.
 	await expect(page.getByRole('radio', { name: 'living-room' })).toBeDisabled();
-	await expect(page.getByRole('link', { name: 'Settings of “Lounge”' })).toBeHidden();
+	await expect(
+		page.getByRole('link', { name: m.audio_server_settings_of({ name: 'Lounge' }) })
+	).toBeHidden();
 	expect(await server()).toEqual([]);
 });
 
@@ -77,7 +82,7 @@ test('a Sendspin server that the search finds is added with a click', async ({ p
 	await expect(page.getByRole('radio', { name: /kitchen/ })).toBeDisabled();
 });
 
-test('a LedFx that can’t play FLAC says what to set on the Snapserver', async ({ page }) => {
+test('a LedFx that can’t play FLAC says so before a Snapserver is added', async ({ page }) => {
 	await page.route('**/api/v2/system', async (route) => {
 		const answer = await route.fetch();
 		const system = await answer.json();
@@ -85,7 +90,7 @@ test('a LedFx that can’t play FLAC says what to set on the Snapserver', async 
 		await route.fulfill({ response: answer, json: system });
 	});
 	await page.goto('/#/add-sound-server/snapcast');
-	await expect(page.getByText('This LedFx can’t play FLAC')).toBeVisible();
+	await expect(page.getByText(m.add_sound_server_no_flac())).toBeVisible();
 });
 
 test('a login in the address stays when something else changes', async ({ page, request }) => {
@@ -103,7 +108,7 @@ test('a login in the address stays when something else changes', async ({ page, 
 	page.on('request', (asked) => asked.method() === 'PATCH' && sent.push(asked.postDataJSON()));
 	await page.goto(`/#/sound-servers/sendspin:${id}`);
 	const form = page.getByRole('form', { name: 'Server settings' });
-	await expect(form).toContainText('This address has a login that isn’t shown.');
+	await expect(form).toContainText(m.field_row_login());
 	await form.getByRole('button', { name: 'Advanced' }).click();
 	await form.getByRole('textbox', { name: "LedFx's name there" }).fill('Lights');
 	await form.getByRole('button', { name: 'Save' }).click();

@@ -128,7 +128,7 @@ class NowPlayingGradientUpdate(NowPlayingGradientSettings):
         bool,
         InForms(
             title="Color the lights like the cover",
-            help="Effects with a gradient take one made of the cover's colors.",
+            help="Effects with a gradient use one made from the cover's colors.",
             leads=True,
         ),
     ]
@@ -171,7 +171,7 @@ class NowPlayingTrackTextUpdate(NowPlayingTrackTextSettings):
         TargetIds,
         InForms(
             title="Lights",
-            help="Where the text shows. It is made for rows, as a matrix has.",
+            help="Where the text shows. It's meant for lights with rows, like a matrix.",
         ),
     ]
     preset_id: Annotated[
@@ -180,7 +180,7 @@ class NowPlayingTrackTextUpdate(NowPlayingTrackTextSettings):
         InForms(
             title="Preset",
             help="How the text looks: a preset of the Texter effect. Without one, it "
-            "has that effect's default settings.",
+            "uses that effect's default settings.",
         ),
     ]
 
@@ -205,7 +205,8 @@ class NowPlayingAlbumArtUpdate(NowPlayingAlbumArtSettings):
         TargetIds,
         InForms(
             title="Lights",
-            help="Where the cover shows. It is made for rows, as a matrix has.",
+            help="Where the cover shows. It's meant for lights with rows, like a "
+            "matrix.",
         ),
     ]
 

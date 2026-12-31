@@ -20,7 +20,7 @@ _LOGGER = logging.getLogger(__name__)
 class Smoke2d(Twod, GradientEffect):
     NAME = "Smoke"
     CATEGORY = "Matrix"
-    SUMMARY = "Smoke that drifts by itself and zooms with the bass."
+    SUMMARY = "Smoke that drifts on its own and zooms with the bass."
     SEARCH_WORDS = ("fog", "clouds", "mist", "haze", "ambient")
 
     HIDDEN_KEYS = Twod.HIDDEN_KEYS + [
