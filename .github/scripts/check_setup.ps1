@@ -145,7 +145,7 @@ function Install($crashReports, $newVersions) {
     if (-not [Ui]::IsWindowEnabled($next)) { continue }
     if ([Ui]::Page($window) -ne $page) { continue } # it went meanwhile
     if ([Ui]::Text($next) -like "*Finish*") {
-      foreach ($text in "&Run LedFx", "Readme") {
+      foreach ($text in "&Run LedFx", "&Show the first steps") {
         $start = [Ui]::Find($page, $text)
         if ($start -eq $none) { Stop-Setup $process "The last page has no box '$text'" }
         [Ui]::SendMessage($start, 0xF1, $none, $none) | Out-Null # BM_SETCHECK: off

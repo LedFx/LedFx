@@ -1,5 +1,5 @@
 """Finding WLEDs on the network, by mDNS. find_wleds only reports them;
-add_wleds, which v1 and scan_on_startup use, adds each one."""
+add_wleds, which only v1's find_devices uses, adds each one."""
 
 import asyncio
 import logging

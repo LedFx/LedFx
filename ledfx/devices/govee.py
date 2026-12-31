@@ -290,7 +290,8 @@ class Govee(NetworkedDevice[GoveeOutput]):
             int,
             InForms(
                 title="Number of segments",
-                help="The number that the Govee app shows for this light.",
+                help="How many segments the light has. The Govee app usually shows "
+                "it under Layout and Calibration.",
             ),
         ] = Field(
             1,
@@ -307,8 +308,8 @@ class Govee(NetworkedDevice[GoveeOutput]):
             OutputSetting(),
             InForms(
                 title="Send without waiting for a reply",
-                help="LedFx keeps sending colors even when the light doesn't answer. "
-                "It then can't tell whether the light is there.",
+                help="For a light that works but shows as offline: LedFx then sends "
+                "without an answer. It can't tell you anymore if the light is really gone.",
                 advanced=True,
             ),
         ] = Field(

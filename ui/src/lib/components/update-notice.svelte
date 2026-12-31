@@ -20,7 +20,7 @@
 	const findings = $derived(report ? findingsOf(report, ledfx.nameOf) : []);
 	/** The configs of LedFx 2 had no version. */
 	const isFromLedFx2 = $derived(report?.from === 0);
-	const guide = $derived(docsUrl(ledfx.system, 'guide/page_of_ledfx_2.html'));
+	const guide = $derived(docsUrl(ledfx.system, 'guide/coming_from_ledfx_2.html'));
 
 	const dismiss = () =>
 		submission.run(async () => {

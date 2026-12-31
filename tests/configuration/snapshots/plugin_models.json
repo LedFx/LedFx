@@ -11673,7 +11673,15 @@
      "Accurate"
     ],
     "title": "White Mode",
-    "type": "string"
+    "type": "string",
+    "x-ledfx-v2": {
+     "x-ledfx-choice-help": [
+      "Accurate",
+      "Brighter",
+      "None",
+      "Zero"
+     ]
+    }
    },
    "port": {
     "default": 6454,
@@ -11885,6 +11893,10 @@
     "title": "Transmission",
     "type": "string",
     "x-ledfx-v2": {
+     "x-ledfx-choice-help": [
+      "multicast",
+      "unicast"
+     ],
      "x-ledfx-labels": [
       "multicast",
       "unicast"
@@ -11987,7 +11999,15 @@
      "Accurate"
     ],
     "title": "White Mode",
-    "type": "string"
+    "type": "string",
+    "x-ledfx-v2": {
+     "x-ledfx-choice-help": [
+      "Accurate",
+      "Brighter",
+      "None",
+      "Zero"
+     ]
+    }
    }
   },
   "required": [
@@ -12151,6 +12171,10 @@
     "title": "Pixel Order",
     "type": "string",
     "x-ledfx-v2": {
+     "x-ledfx-choice-help": [
+      "channel",
+      "position"
+     ],
      "x-ledfx-labels": [
       "channel",
       "position"
@@ -12494,7 +12518,13 @@
      "UDP"
     ],
     "title": "Sync Mode",
-    "type": "string"
+    "type": "string",
+    "x-ledfx-v2": {
+     "x-ledfx-choice-help": [
+      "TCP",
+      "UDP"
+     ]
+    }
    }
   },
   "required": [
@@ -12572,7 +12602,13 @@
      "UDP"
     ],
     "title": "Sync Mode",
-    "type": "string"
+    "type": "string",
+    "x-ledfx-v2": {
+     "x-ledfx-choice-help": [
+      "TCP",
+      "UDP"
+     ]
+    }
    },
    "port": {
     "default": 7890,
@@ -12898,7 +12934,15 @@
      "Accurate"
     ],
     "title": "White Mode",
-    "type": "string"
+    "type": "string",
+    "x-ledfx-v2": {
+     "x-ledfx-choice-help": [
+      "Accurate",
+      "Brighter",
+      "None",
+      "Zero"
+     ]
+    }
    }
   },
   "required": [
@@ -12993,7 +13037,15 @@
      "Accurate"
     ],
     "title": "White Mode",
-    "type": "string"
+    "type": "string",
+    "x-ledfx-v2": {
+     "x-ledfx-choice-help": [
+      "Accurate",
+      "Brighter",
+      "None",
+      "Zero"
+     ]
+    }
    }
   },
   "required": [
@@ -13083,7 +13135,14 @@
      "Accurate"
     ],
     "title": "White Mode",
-    "type": "string"
+    "type": "string",
+    "x-ledfx-v2": {
+     "x-ledfx-choice-help": [
+      "Accurate",
+      "Brighter",
+      "Zero"
+     ]
+    }
    }
   },
   "required": [
@@ -13243,7 +13302,17 @@
     ],
     "title": "Udp Packet Type",
     "type": "string",
-    "x-ledfx-required": true
+    "x-ledfx-required": true,
+    "x-ledfx-v2": {
+     "x-ledfx-choice-help": [
+      "DNRGB",
+      "DRGB",
+      "DRGBW",
+      "RGB (HyperHDR)",
+      "WARLS",
+      "adaptive_smallest"
+     ]
+    }
    },
    "timeout": {
     "default": 1,
@@ -13322,7 +13391,14 @@
      "E131"
     ],
     "title": "Sync Mode",
-    "type": "string"
+    "type": "string",
+    "x-ledfx-v2": {
+     "x-ledfx-choice-help": [
+      "DDP",
+      "E131",
+      "UDP"
+     ]
+    }
    },
    "timeout": {
     "default": 1,

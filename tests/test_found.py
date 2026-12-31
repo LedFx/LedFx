@@ -531,9 +531,11 @@ async def test_ledfx_keeps_a_wleds_mac_and_v1_does_not_show_it(
 
 
 @pytest.mark.parametrize("offline", [True, False])
-def test_a_core_starts_looking(
+def test_a_core_starts_looking_and_adds_nothing(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, offline: bool
 ) -> None:
+    """Also where LedFx 2 was to add every WLED at the start."""
+
     class Started(Exception):
         """Ends the start there."""
 
@@ -556,13 +558,14 @@ def test_a_core_starts_looking(
         core.hubs._tell()
 
     monkeypatch.setattr(DeviceManager, "async_initialize_devices", one_gets_a_login)
+    (tmp_path / "config.json").write_text('{"scan_on_startup": true}')
     core = LedFxCore(str(tmp_path), offline_mode=offline)
-    core.config.scan_on_startup = True
+    assert core.config.scan_on_startup
     try:
         with pytest.raises(Started):
             core.loop.run_until_complete(core.async_start())
         start.assert_called_once_with()  # which looks at offline_mode itself
-        assert add_wleds.called is not offline
+        add_wleds.assert_not_called()
     finally:
         core.thread_executor.shutdown()
         core.loop.close()

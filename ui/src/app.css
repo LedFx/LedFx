@@ -158,6 +158,15 @@
 @utility banner {
 	@apply px-4 py-2 text-center text-sm font-medium;
 }
+/* It shows only if it takes a while: there for a few frames, it would be a flash. */
+@utility shows-late {
+	animation: shows-late 0s 0.5s backwards;
+}
+@keyframes shows-late {
+	from {
+		opacity: 0;
+	}
+}
 /* What takes turns has one place, as big as the biggest of it: mark the others "invisible". */
 @utility in-turns {
 	display: grid;

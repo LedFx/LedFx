@@ -768,6 +768,17 @@ def test_old_config_with_a_retired_pitch_method_loads(tmp_path: Path) -> None:
     assert json.loads(store.serialise())["audio"]["pitch_method"] == "yinfft"
 
 
+@pytest.mark.parametrize("on", [True, False])
+def test_a_config_keeps_scan_on_startup_for_an_older_ledfx(
+    tmp_path: Path, on: bool
+) -> None:
+    _write(tmp_path, {"configuration_version": "2.3.6", "scan_on_startup": on})
+    store = ConfigStore.load(str(tmp_path))
+    assert store.error is None
+    assert not (tmp_path / QUARANTINE_FILE_NAME).exists()
+    assert json.loads(store.serialise())["scan_on_startup"] is on
+
+
 def test_a_saved_pitch_method_is_kept(tmp_path: Path) -> None:
     """yinfft was the default before pyinfft; a config that saved it keeps it."""
     _write(

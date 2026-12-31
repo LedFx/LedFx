@@ -55,10 +55,10 @@
 	{/if}
 </PageHeader>
 
+<!-- Only here, where LedFx opens. On the way to something else it would be in the way. -->
+<FirstQuestions />
 <FirstSteps save={() => (saving = true)} make={() => (making = true)} />
 <UpdateAvailable />
-<!-- Where LedFx opens. On the way to something else it would be in the way. -->
-<FirstQuestions />
 
 {#if ledfx.virtuals.length > 0}
 	<Player />
