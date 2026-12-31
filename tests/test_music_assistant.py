@@ -27,7 +27,6 @@ from tests.test_utilities.fake_music_assistant import (
     no_cover_is_fetched,
     player,
 )
-from tests.test_utilities.logged import logged
 from tests.test_utilities.ports import port_of_its_own
 from tests.test_utilities.sentences import key_of, refused_with
 from tests.test_utilities.waiting import until
@@ -79,6 +78,10 @@ def title(core: MagicMock) -> str | None:
 def cover_width(core: MagicMock) -> int | None:
     artwork = core.now_playing.get_current().artwork
     return None if artwork is None else artwork.width
+
+
+def warnings_in(caplog: pytest.LogCaptureFixture) -> list[logging.LogRecord]:
+    return [record for record in caplog.records if record.levelno >= logging.WARNING]
 
 
 async def test_a_song_on_a_speaker_is_what_plays_now(core: MagicMock) -> None:
@@ -382,7 +385,7 @@ async def test_a_speaker_that_goes_takes_its_song_along(core: MagicMock) -> None
 async def test_a_cover_that_failed_is_tried_again(
     core: MagicMock, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr("ledfx.nowplaying.cover_downloads._FIRST_WAIT_S", 0.05)
+    monkeypatch.setattr("ledfx.nowplaying.cover_downloads._WAITS_S", (0.05,))
     async with FakeMusicAssistant(player("Kitchen", "playing", media())) as server:
         picture = server.pictures.pop("bd81264fa8c869ed")
         await switched_on(core, server.port)
@@ -390,6 +393,23 @@ async def test_a_cover_that_failed_is_tried_again(
         assert cover_width(core) is None
         server.pictures["bd81264fa8c869ed"] = picture
         await until(lambda: cover_width(core) == 8)
+
+
+@pytest.mark.parametrize("picture", [None, b"broken"])
+async def test_a_cover_that_keeps_failing_is_one_line_in_the_log(
+    core: MagicMock,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+    picture: bytes | None,
+) -> None:
+    monkeypatch.setattr("ledfx.nowplaying.cover_downloads._WAITS_S", (0.01,))
+    async with FakeMusicAssistant(player("Kitchen", "playing", media())) as server:
+        del server.pictures["bd81264fa8c869ed"]
+        if picture is not None:
+            server.pictures["bd81264fa8c869ed"] = picture
+        await switched_on(core, server.port)
+        await until(lambda: len(server.picture_requests) > 3)
+        assert len(warnings_in(caplog)) == 1
 
 
 async def test_a_cover_that_fails_does_not_leave_the_last_one(core: MagicMock) -> None:
@@ -422,8 +442,7 @@ async def test_a_picture_elsewhere_in_the_network_is_not_fetched(
             player("Kitchen", "playing", media(image_url=url.replace("proxy", "s")))
         ]
         await switched_on(core, server.port)
-        provider = "ledfx.nowplaying.providers.music_assistant"
-        await until(lambda: logged(caplog, provider))
+        await until(lambda: warnings_in(caplog) != [])
         assert other.picture_requests == []
         assert cover_width(core) is None
 

@@ -26,7 +26,7 @@ from ledfx.core import LedFxCore
 from ledfx.effects import DummyEffect, Effect
 from ledfx.effects.audio import AudioInputSource
 from ledfx.effects.gradient import GradientEffect
-from ledfx.errors import Invalid
+from ledfx.errors import Invalid, LedFxError
 from ledfx.events import (
     EffectSetEvent,
     EffectUpdatedEvent,
@@ -560,10 +560,12 @@ class TestCoverWithoutAUrl:
         monkeypatch.setattr("ledfx.nowplaying.service.ARTWORK_DOWNLOAD_SECONDS", 0.3)
         started = time.monotonic()
 
-        with slow_server(HEADERS + b"x", drip=b"x") as port:
-            image = service._download_image(f"http://127.0.0.1:{port}/a.png")
+        with (
+            slow_server(HEADERS + b"x", drip=b"x") as port,
+            pytest.raises(LedFxError),
+        ):
+            service._download_image(f"http://127.0.0.1:{port}/a.png")
 
-        assert image == (None, None)
         # Not before its time was up, nor long after.
         assert 0.25 < time.monotonic() - started < 3
 
@@ -586,11 +588,13 @@ class TestCoverWithoutAUrl:
 
         with slow_server(headers + cover, hangs_up=True) as port:
             whole = service._download_image(f"http://127.0.0.1:{port}/a.png")
-        with slow_server(half, hangs_up=True) as port:
-            cut_short = service._download_image(f"http://127.0.0.1:{port}/a.png")
-
         assert whole == (cover, "image/png")
-        assert cut_short == (None, None)
+
+        with (
+            slow_server(half, hangs_up=True) as port,
+            pytest.raises(LedFxError),
+        ):
+            service._download_image(f"http://127.0.0.1:{port}/a.png")
 
     @pytest.mark.parametrize(
         ("active", "early", "published"),
