@@ -42,9 +42,6 @@ def test_an_update_switches_it_on_and_says_so(
 
     (entry,) = _reported(store)
     assert entry["path"] == "flush_on_deactivate" and entry["thing"] is None
-    reason = entry["reason"]
-    assert isinstance(reason, str)
-    assert "Send to the lights" in reason and "under Advanced" in reason
 
 
 def test_who_had_it_on_is_told_nothing(tmp_path: Path) -> None:

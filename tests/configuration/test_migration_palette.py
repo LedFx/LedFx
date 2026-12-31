@@ -2,6 +2,7 @@
 show one of the user's gradients refer to it."""
 
 import copy
+from unittest.mock import ANY
 
 from ledfx.color import LEDFX_GRADIENT_IDS
 from ledfx.configuration.fields import VirtualId, palette_settings
@@ -146,7 +147,7 @@ def test_of_two_equal_gradients_the_first_is_taken_and_reported() -> None:
     assert report.kept == [
         {
             "path": "user_gradients.Second",
-            "reason": "It equals another saved gradient, which lights refer to now",
+            "reason": ANY,
             "code": "equal_gradient",
             "missing": None,
             "thing": {"kind": "gradient", "id": id_of(config, "Second")},

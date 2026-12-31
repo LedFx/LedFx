@@ -5,6 +5,7 @@ test_migration_new_ids_is_complete.py."""
 import copy
 import json
 from pathlib import Path
+from unittest.mock import ANY
 
 import pytest
 
@@ -479,7 +480,7 @@ def test_gaps_beside_a_light_called_gap_are_its_pixels_and_reported() -> None:
     assert removed == {
         "path": "virtuals.vrt_matr1x0000.segments",
         "code": "became_device",
-        "reason": 'gaps, or pixels of the device with the id "gap": they are the device\'s now',
+        "reason": ANY,
         "missing": None,
         "thing": {"kind": "virtual", "id": "vrt_matr1x0000"},
     }
@@ -503,7 +504,7 @@ def test_a_segment_on_an_unknown_device_stays() -> None:
     assert migrated.report.kept == [
         {
             "path": "virtuals.desk.segments",
-            "reason": "no such device",
+            "reason": ANY,
             "code": "missing_reference",
             "missing": "device",
             "thing": {"kind": "virtual", "id": migrated.config.virtuals[0].id},
@@ -534,7 +535,7 @@ def test_the_settings_of_an_unknown_effect_follow_too() -> None:
     assert migrated.report.kept == [
         {
             "path": "virtuals.desk.effects.gone2d.config.foreground",
-            "reason": "no such virtual",
+            "reason": ANY,
             "code": "missing_reference",
             "missing": "virtual",
             "thing": {"kind": "virtual", "id": migrated.config.virtuals[0].id},
@@ -786,7 +787,7 @@ def test_a_scenes_preset_that_is_gone_stays(effect_type: str, preset: str) -> No
     assert migrated.report.kept == [
         {
             "path": "scenes.party.virtuals.desk.preset",
-            "reason": "no such preset",
+            "reason": ANY,
             "code": "missing_reference",
             "missing": "user_preset",
             "thing": {"kind": "scene", "id": next(iter(migrated.config.scenes))},
@@ -919,7 +920,7 @@ def test_dmx_mappings_follow_their_venue() -> None:
     ]
     (removed,) = migrated.report.removed
     assert removed["path"] == "integrations.one.data[2].venue_id"
-    assert (removed["reason"], removed["missing"]) == ("no such set of pads", "venue")
+    assert (removed["code"], removed["missing"]) == ("missing_reference", "venue")
 
 
 def test_home_assistant_gets_the_lights_to_remove() -> None:

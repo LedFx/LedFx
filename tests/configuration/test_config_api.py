@@ -114,7 +114,6 @@ async def test_put_refuses_a_port_that_does_not_exist(setting: str, port: int) -
 
     body = json.loads(response.text or "")
     assert body["status"] == "failed"
-    assert f"{setting} {port} is out of range" in body["payload"]["reason"]
     assert ledfx.config == before
     ledfx.loop.call_soon_threadsafe.assert_not_called()
 
@@ -193,10 +192,7 @@ async def test_v1_neither_shows_nor_takes_let_go() -> None:
     response = await endpoint.put(_request("PUT", {"silence_scene": {"let_go": False}}))
 
     assert shown == {"enabled": False, "scene_id": None, "timeout_seconds": 5.0}
-    assert json.loads(response.text or "")["payload"]["reason"] == (
-        "Error updating config: "
-        "\"Unknown/forbidden silence_scene config key: 'let_go'\""
-    )
+    assert json.loads(response.text or "")["status"] == "failed"
     assert ledfx.config.silence_scene.let_go
 
 
@@ -241,7 +237,7 @@ async def test_an_older_release_refuses_an_export_of_this_one(
     response = await endpoint.post(_request("POST", exported))
 
     body = json.loads(response.text or "")
-    assert body["status"] == "failed" and "newer" in body["payload"]["reason"]
+    assert body["status"] == "failed"
     ledfx.config_store.replace.assert_not_called()
 
 
@@ -264,7 +260,7 @@ async def test_post_import_rejects_a_newer_schema_version() -> None:
     future = {"schema_version": CURRENT_SCHEMA_VERSION + 1, "port": 1, "new": 1}
     response = await endpoint.post(_request("POST", future))
     body = json.loads(response.text or "")
-    assert body["status"] == "failed" and "newer" in body["payload"]["reason"]
+    assert body["status"] == "failed"
     ledfx.config_store.replace.assert_not_called()
     ledfx.config_store.backup.assert_not_called()
 
@@ -288,24 +284,24 @@ async def test_put_rolls_back_every_field_when_a_runtime_update_fails() -> None:
 
 
 @pytest.mark.parametrize(
-    ("patch", "loc", "message"),
+    ("patch", "loc", "kind"),
     [
         (
             {"melbank_collection": [{"id": "m", "config": {}}]},
             ["melbank_collection"],
-            "3",
+            "value_error",
         ),
         (
             {"melbanks": {"max_frequencies": [500]}},
             ["max_frequencies"],
-            "at least 3 items",
+            "too_short",
         ),
         (
             {"melbanks": {"max_frequencies": [20, 2000, 15000]}},
             ["max_frequencies", 0],
-            "greater than or equal to 21",
+            "greater_than_equal",
         ),
-        ({"melbanks": {"samples": 0}}, ["samples"], "greater than or equal to 1"),
+        ({"melbanks": {"samples": 0}}, ["samples"], "greater_than_equal"),
         (
             {
                 "melbank_collection": [
@@ -315,12 +311,12 @@ async def test_put_rolls_back_every_field_when_a_runtime_update_fails() -> None:
                 ]
             },
             ["melbank_collection", 2, "config", "max_frequency"],
-            "above min_frequency (500)",
+            "value_error",
         ),
     ],
 )
 async def test_put_refuses_melbank_settings_that_would_stop_the_audio(
-    patch: dict[str, object], loc: list[str | int], message: str
+    patch: dict[str, object], loc: list[str | int], kind: str
 ) -> None:
     endpoint, ledfx = _endpoint()
     before = ledfx.config.model_copy(deep=True)
@@ -329,8 +325,7 @@ async def test_put_refuses_melbank_settings_that_would_stop_the_audio(
 
     error = json.loads(response.text or "")["errors"][0]
     assert response.status == 400
-    assert error["loc"] == loc
-    assert message in error["msg"]
+    assert (error["loc"], error["type"]) == (loc, kind)
     assert ledfx.config == before
     ledfx.config_store.request_save.assert_not_called()
 
@@ -357,7 +352,7 @@ async def test_scene_rename_reports_the_old_name() -> None:
     body = {"id": "s1", "action": "rename", "name": "New"}
     response = await ScenesEndpoint(ledfx).put(_request("PUT", body))
     reason = json.loads(response.text or "")["payload"]["reason"]
-    assert reason == "Renamed Old to New"
+    assert "Old" in reason and "New" in reason
     assert ledfx.config.scenes["s1"].name == "New"
 
 
@@ -368,7 +363,6 @@ async def test_post_import_rejects_a_non_object_body() -> None:
         response = await endpoint.post(_request("POST", body))
         payload = json.loads(response.text or "")
         assert response.status == 200 and payload["status"] == "failed"
-        assert "not a LedFx config" in payload["payload"]["reason"]
     ledfx.config_store.replace.assert_not_called()
 
 

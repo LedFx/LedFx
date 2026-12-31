@@ -133,7 +133,7 @@ async def test_aborts_and_keeps_config_when_write_fails(
     response = await _call(endpoint, method)
 
     assert response.status == 500
-    assert response.text is not None and "success" not in response.text
+    assert json.loads(response.text or "")["status"] == "failed"
     assert _disk(tmp_path)["port"] == 1234
     assert store.data.port == 1234  # replace() rolled back
     assert store.error is None

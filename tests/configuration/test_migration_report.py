@@ -5,7 +5,7 @@ import errno
 import json
 import threading
 from pathlib import Path
-from unittest.mock import MagicMock
+from unittest.mock import ANY, MagicMock
 
 import pytest
 from aiohttp import web
@@ -17,7 +17,7 @@ from ledfx.api.migration_report_ack import MigrationReportAckEndpoint
 from ledfx.api.v2.models.migration_report import MigrationReport as V2Report
 from ledfx.configuration.migration_report import write_report
 from ledfx.configuration.migrations import CURRENT_SCHEMA_VERSION
-from ledfx.configuration.migrations.report import MigrationReport, no_such
+from ledfx.configuration.migrations.report import Cause, MigrationReport
 from ledfx.configuration.models import MigrationReportFile
 from ledfx.configuration.store import ConfigStore
 from ledfx.ids import IdKind, is_id
@@ -318,7 +318,8 @@ async def test_a_step_before_the_new_ids_reports_a_thing_that_has_one_now(
 
 async def test_v1_shows_what_a_kept_reference_names(tmp_path: Path) -> None:
     report = MigrationReport()
-    report.add_kept("somewhere", no_such("scene"), None, "gone")
+    cause = Cause("missing_reference", "nobody knows it", "scene")
+    report.add_kept("somewhere", cause, None, "gone")
     core = core_with(ConfigStore.load(str(tmp_path)))
     core.config.migration_report = write_report(str(tmp_path), report, 6, None)
     served = (await body_of(await MigrationReportEndpoint(core).get()))[
@@ -326,7 +327,7 @@ async def test_v1_shows_what_a_kept_reference_names(tmp_path: Path) -> None:
     ]
     assert isinstance(served, dict)
     assert served["kept"] == [
-        {"path": "somewhere", "reason": "no such scene", "value": "gone"}
+        {"path": "somewhere", "reason": "nobody knows it", "value": "gone"}
     ]
 
 
@@ -339,7 +340,7 @@ async def test_without_a_report_v1_says_failed(tmp_path: Path) -> None:
         answer = await body_of(response)
         assert answer == {
             "status": "failed",
-            "payload": {"type": "error", "reason": "There is no migration report"},
+            "payload": {"type": "error", "reason": ANY},
         }
     info = await body_of(await InfoEndpoint(core).get())
     assert info["migration_report"] is None

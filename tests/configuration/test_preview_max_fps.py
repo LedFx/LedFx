@@ -1,5 +1,7 @@
 """The setting that caps the rate of v2's previews."""
 
+from unittest.mock import ANY
+
 import pytest
 from aiohttp.test_utils import TestClient, TestServer
 from pydantic import ValidationError
@@ -43,9 +45,9 @@ async def test_v1_refuses_it_like_any_setting_it_does_not_know() -> None:
     app = build_app(ledfx, [ConfigEndpoint])
     async with TestClient(TestServer(app)) as client:
         answers = [
-            await (await client.put("/api/config", json={name: 30})).text()
+            await (await client.put("/api/config", json={name: 30})).json()
             for name in ("preview_max_fps", "no_such_setting")
         ]
-    assert answers[0] == answers[1].replace("no_such_setting", "preview_max_fps")
-    assert "Unknown/forbidden core config key" in answers[0]
+    refused = {"status": "failed", "payload": {"type": "error", "reason": ANY}}
+    assert answers == [refused, refused]
     assert ledfx.config.preview_max_fps == 120

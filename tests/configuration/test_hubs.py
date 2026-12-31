@@ -97,10 +97,11 @@ def test_a_hub_keeps_its_id_and_name_with_its_only_device(
     add(store, "a", "hue", **HUE)
     add(store, "b", "openrgb", **OPENRGB)
     hue_id, server_id = hub_ids(store)
-    store.data.hubs[0].name = "Upstairs"
+    bridge, server = store.data.hubs
+    bridge.name, name_of_server = "Upstairs", server.name
     store.store_device_settings("a", {**HUE, **changes})
     assert hub_ids(store) == [hue_id, server_id]
-    assert [hub.name for hub in store.data.hubs] == ["Upstairs", "OpenRGB server"]
+    assert [hub.name for hub in store.data.hubs] == ["Upstairs", name_of_server]
     assert settings_of(store, "a") == {**HUE, **changes}
 
 
