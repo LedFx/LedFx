@@ -468,6 +468,7 @@ LIFX_FINDER = Finder(
     search=_search_by_broadcast,
     who_is_at=_who_is_at,
     is_followed=True,
+    lets_devices_connect_first=True,  # one that has answered stays quiet for a while
 )
 
 

@@ -797,9 +797,8 @@ class LedFxCore:
         if self.tray_update is not None:
             self.tray_update.tell_of_last_install()
 
-        self.found.start()
-
         start_on_loop(self.loop, self.integrations.activate_integrations())
+        self.found.start()
 
         # The schemas stay too.
         await schemas_generated

@@ -1,7 +1,7 @@
 # Finding devices
 
 While LedFx is running, it looks for lights on your network and lists them under **Devices**, **Add a device**.
-It searches a few seconds after it starts, and then every ten minutes. Press **Search** to look right away. LedFx only
+It searches as soon as it starts, and then every ten minutes. Press **Search** to look right away. LedFx only
 lists what it finds; you choose what to add.
 
 ## When it isn't found

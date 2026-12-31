@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { untrack } from 'svelte';
 	import PlusIcon from '@lucide/svelte/icons/plus';
 	import type { Device, Hub, HubId } from '$lib/api/types';
 	import DeviceStatus from '$lib/components/device-status.svelte';
@@ -21,6 +22,8 @@
 	const [devicesInOrder, hubsInOrder] = [keptOrder<Device>(), keptOrder<Hub>()];
 	const devices = $derived(devicesInOrder(ledfx.devices));
 	const hubs = $derived(hubsInOrder(ledfx.hubs));
+	/** Nothing was here when the page opened: then it has the room for all that LedFx finds meanwhile. */
+	const wasEmpty = untrack(() => ledfx.devices.length === 0 && ledfx.hubs.length === 0);
 	/** LedFx reaches them by itself. */
 	const others = $derived(devices.filter((device) => !device.hub || !ledfx.hub(device.hub)));
 	const factsOf = ({ type, pixels, address, hub }: Device) =>
@@ -35,7 +38,7 @@
 	<Button size="lg" href={href({ name: 'add-device' })}><PlusIcon />{m.page_add_device()}</Button>
 </PageHeader>
 
-<FoundList onlyOffers class="mb-6 max-w-xl" />
+<FoundList onlyOffers={!wasEmpty} class="mb-6 max-w-xl" />
 
 {#snippet row(device: Device, heading: 'h2' | 'h3')}
 	<li

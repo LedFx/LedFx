@@ -17151,7 +17151,7 @@ export interface components {
             searching: boolean;
             /**
              * State
-             * @description listening: LedFx hears what announces itself, and searches every ten minutes. starting: the first search comes some seconds after LedFx's start. off: the setting find_devices is off. offline: LedFx runs with --offline. failed: it can't look; reason says why, and it tries again
+             * @description listening: LedFx hears what announces itself, and searches every ten minutes. starting: LedFx is about to begin. off: the setting find_devices is off. offline: LedFx runs with --offline. failed: it can't look; reason says why, and it tries again
              * @enum {string}
              */
             state: "starting" | "listening" | "off" | "offline" | "failed";
