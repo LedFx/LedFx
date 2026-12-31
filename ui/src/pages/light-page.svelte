@@ -6,7 +6,6 @@
 	import SlidersIcon from '@lucide/svelte/icons/sliders-horizontal';
 	import WandIcon from '@lucide/svelte/icons/wand-sparkles';
 	import { type VirtualId } from '$lib/api/types';
-	import { copyAndTell } from '$lib/clipboard';
 	import ByItself from '$lib/components/by-itself.svelte';
 	import EffectPicker from '$lib/components/effect-picker.svelte';
 	import EffectSettings from '$lib/components/effect-settings.svelte';
@@ -24,11 +23,12 @@
 	import RemoveLight from '$lib/components/remove-light.svelte';
 	import Switcher from '$lib/components/switcher.svelte';
 	import { Button } from '$lib/components/ui/button';
+	import { copyLinkTo, fillScreen } from '$lib/full-screen';
 	import { rowsOf } from '$lib/layout/layout';
 	import { onScreenOnly } from '$lib/on-screen';
 	import { m } from '$lib/paraglide/messages.js';
 	import { partOf } from '$lib/parts';
-	import { goTo, href } from '$lib/router.svelte';
+	import { href } from '$lib/router.svelte';
 	import { attempt } from '$lib/state/attempt';
 	import { watchDialog } from '$lib/state/open-dialogs';
 	import { inWords, listed } from '$lib/text';
@@ -162,13 +162,7 @@
 	}
 
 	const hasMouse = new MediaQuery('pointer: fine');
-	function fillScreen() {
-		// An iPhone can't: there the picture fills the window.
-		document.documentElement.requestFullscreen?.().catch(() => {});
-		goTo({ name: 'full-screen', id });
-	}
-	const copyLink = () =>
-		copyAndTell(new URL(href({ name: 'full-screen', id }), location.href).href);
+	const picture = $derived({ name: 'full-screen', id } as const);
 
 	async function start(type: string) {
 		starting = type;
@@ -227,7 +221,7 @@
 		<LightSwitch {light} />
 		<MoreMenu
 			name={light.name}
-			{copyLink}
+			copyLink={() => copyLinkTo(picture)}
 			remove={canRemove ? () => (removing = true) : undefined}
 		/>
 	</PageHeader>
@@ -251,14 +245,17 @@
 				class="sticky top-0 z-10 -mx-4 bg-background px-4 pb-3 md:mx-0 md:px-0 lg:static lg:pb-6"
 			>
 				<!-- svelte-ignore a11y_no_static_element_interactions (the button does the same) -->
-				<div class="relative" ondblclick={() => light.active && hasMouse.current && fillScreen()}>
+				<div
+					class="relative"
+					ondblclick={() => light.active && hasMouse.current && fillScreen(picture)}
+				>
 					<LightPreview {light} large />
 					{#if light.active}
 						<IconButton
 							label={m.light_page_full_screen()}
 							icon={MaximizeIcon}
 							class="absolute top-2 right-2 size-10 text-stage-foreground md:size-8"
-							onclick={fillScreen}
+							onclick={() => fillScreen(picture)}
 						/>
 					{/if}
 				</div>

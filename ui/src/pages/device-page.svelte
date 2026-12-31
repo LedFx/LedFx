@@ -14,6 +14,7 @@
 	import MoreMenu from '$lib/components/more-menu.svelte';
 	import RemoveDevice from '$lib/components/remove-device.svelte';
 	import SettingsForm from '$lib/components/settings-form.svelte';
+	import { copyLinkTo } from '$lib/full-screen';
 	import { isShared } from '$lib/layout/device-lights';
 	import { m } from '$lib/paraglide/messages.js';
 	import { href } from '$lib/router.svelte';
@@ -49,7 +50,11 @@
 		summary={type?.name ?? device.type}
 	>
 		{#snippet status()}<DeviceStatus {device} />{/snippet}
-		<MoreMenu name={device.name} remove={() => (removing = true)} />
+		<MoreMenu
+			name={device.name}
+			copyLink={() => copyLinkTo({ name: 'device-full-screen', id })}
+			remove={() => (removing = true)}
+		/>
 	</PageHeader>
 	<RemoveDevice bind:open={removing} {device} />
 	<ByItself when={!!trouble} says={trouble?.reason} isBad>

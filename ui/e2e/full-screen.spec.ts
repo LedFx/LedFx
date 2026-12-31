@@ -1,9 +1,24 @@
-// The picture of a light and nothing else: on the whole screen, and in another program by its link.
+// The picture of a light or a device and nothing else: on the whole screen, and in another program by its link.
+import { readFileSync, writeFileSync } from 'node:fs';
 import type { Page } from '@playwright/test';
 import { FIXTURE_CONFIG, startLedfx } from '../scripts/ledfx.ts';
 import { pasted } from './fixtures/clipboard';
 import { choose, expect, PANEL, SHELF, test } from './fixtures/ledfx';
-import { isLit, pixels } from './fixtures/pixels';
+import { colorsOf, isLit, pixels } from './fixtures/pixels';
+import {
+	BLUE,
+	change,
+	fill,
+	GREEN,
+	make,
+	RED,
+	removeMade,
+	rowsOfEight,
+	segmentsOn,
+	share,
+	start
+} from './fixtures/shared-device';
+import { m } from '../src/lib/paraglide/messages.js';
 
 const isFullScreen = (page: Page) => page.evaluate(() => !!document.fullscreenElement);
 const picture = (page: Page) => page.getByTestId('preview');
@@ -11,6 +26,16 @@ const enter = (page: Page) => page.getByRole('button', { name: 'Full screen', ex
 const leave = (page: Page) => page.getByRole('button', { name: 'Leave full screen' });
 const FULL = new RegExp(`#/full-screen/${PANEL}$`);
 const LIGHT = new RegExp(`#/lights/${PANEL}$`);
+/** The device of the light Panel. */
+const PANEL_LEDS = 'dev_q4r6y1bj8d';
+const linkOf = (device: string) => `/#/device-full-screen/${device}`;
+
+/** How often the page was loaded from now on. */
+function countLoads(page: Page) {
+	let loads = 0;
+	page.on('request', (request) => request.isNavigationRequest() && loads++);
+	return () => loads;
+}
 
 /** Whether the picture changes: LedFx sends it. */
 async function expectAlive(page: Page) {
@@ -92,29 +117,188 @@ test('its link is in the menu of the light', async ({ page }) => {
 	expect(await pasted(page)).toBe(new URL(`/#/full-screen/${PANEL}`, page.url()).href);
 });
 
-test('in OBS: only the picture, without a click, also after LedFx was away', async ({ page }) => {
-	test.slow();
-	await page.addInitScript(() => localStorage.setItem('ledfx-ui:previews-paused', 'true'));
-	const first = await startLedfx({ config: FIXTURE_CONFIG });
-	const port = Number(new URL(first.url).port);
-	await page.goto(`${first.url}/#/full-screen/${PANEL}`);
-	await expectAlive(page);
-	const expectNothingElse = async () => {
-		await expect(leave(page)).toHaveCSS('opacity', '0');
-		await expect(page.getByRole('status')).toHaveCount(0);
-		await expect(page.locator('body')).toHaveText(/^\s*Panel\s*$/); // for screen readers
-	};
-	await expectNothingElse();
-	await first.stop();
-	await page.waitForTimeout(1000);
-	await expectNothingElse();
-	const second = await startLedfx({ config: FIXTURE_CONFIG, port });
-	try {
+for (const [what, address] of [
+	['light', `/#/full-screen/${PANEL}`],
+	['device', linkOf(PANEL_LEDS)]
+] as const) {
+	test(`in OBS: only the picture of a ${what}, without a click, also after LedFx was away`, async ({
+		page
+	}, testInfo) => {
+		test.slow();
+		await page.addInitScript(() => localStorage.setItem('ledfx-ui:previews-paused', 'true'));
+		const loads = countLoads(page);
+		const first = await startLedfx({ config: FIXTURE_CONFIG });
+		const port = Number(new URL(first.url).port);
+		await page.goto(first.url + address);
 		await expectAlive(page);
+		const expectNothingElse = async () => {
+			await expect(leave(page)).toHaveCSS('opacity', '0');
+			await expect(page.getByRole('status')).toHaveCount(0);
+			await expect(page.locator('body')).toHaveText(/^\s*Panel\s*$/); // for screen readers
+		};
 		await expectNothingElse();
-	} finally {
-		await second.stop();
-	}
+		await first.stop();
+		await page.waitForTimeout(1000);
+		await expectNothingElse();
+		const second = await startLedfx({ config: FIXTURE_CONFIG, port });
+		try {
+			await expectAlive(page);
+			await expectNothingElse();
+		} finally {
+			await second.stop();
+		}
+
+		// No light is on when it comes back: black, until one is.
+		const config = JSON.parse(readFileSync(FIXTURE_CONFIG, 'utf8'));
+		for (const light of config.virtuals) light.active = false;
+		const dark = testInfo.outputPath('config.json');
+		writeFileSync(dark, JSON.stringify(config));
+		const third = await startLedfx({ config: dark, port });
+		try {
+			await expect(picture(page)).toBeHidden({ timeout: 20_000 });
+			await expectNothingElse();
+			await expect(page.getByRole('main')).toHaveCSS('background-color', 'rgb(0, 0, 0)');
+			const light = `${third.url}/api/v2/virtuals/${PANEL}`;
+			await page.request.patch(light, { data: { active: true } });
+			await expect(picture(page)).toBeVisible();
+			await expectAlive(page);
+			await expectNothingElse();
+			expect(loads()).toBe(1);
+		} finally {
+			await third.stop();
+		}
+	});
+}
+
+test.describe('of a device', () => {
+	test.afterEach(({ request }) => removeMade(request));
+
+	test('two links opened once follow whichever light is on', async ({ page, context, request }) => {
+		const wall = (name: string) => share(request, { config: { name, pixel_count: 30 }, parts: [] });
+		const left = await wall('Left wall');
+		const right = await wall('Right wall');
+		await fill(request, left.own, RED);
+		await fill(request, right.own, GREEN);
+		const both = await make(request, '/api/v2/virtuals', {
+			config: { name: 'Both walls' },
+			segments: [left, right].flatMap(({ device }) => segmentsOn(device, [[0, 29]]))
+		});
+
+		const other = await context.newPage();
+		const loads = [page, other].map(countLoads);
+		await page.goto(linkOf(left.device));
+		await other.goto(new URL(linkOf(right.device), page.url()).href);
+		const expectShown = async (onLeft: string, onRight: string) => {
+			await expect.poll(() => colorsOf(picture(page))).toBe(onLeft.repeat(30));
+			await expect.poll(() => colorsOf(picture(other))).toBe(onRight.repeat(30));
+		};
+		await expectShown('r', 'g');
+
+		const halves = 'rgb(0,0,255) 0%, rgb(0,0,255) 50%, rgb(255,0,0) 50%, rgb(255,0,0) 100%';
+		await start(request, both.id, 'gradient', { gradient: `linear-gradient(90deg, ${halves})` });
+		await expectShown('b', 'r');
+
+		// One of the walls alone, which turns off the light over both.
+		await change(request, left.own, { active: true });
+		await change(request, right.own, { active: true });
+		await expectShown('r', 'g');
+		expect(loads.map((count) => count())).toEqual([1, 1]);
+	});
+
+	test('its link is in the menu, for one light and for several', async ({ page, request }) => {
+		const shared = await share(request, {
+			config: { pixel_count: 30 },
+			parts: [{ name: 'Sofa', leds: [[0, 9]], color: RED }]
+		});
+		for (const [device, name] of [
+			[PANEL_LEDS, 'Panel'],
+			[shared.device, 'Attic']
+		] as const) {
+			await page.goto('about:blank'); // takes the message about the last one away
+			await page.goto(`/#/devices/${device}`);
+			await choose(page, name, m.more_menu_copy_link());
+			await expect(page.getByText(m.copy_button_done())).toBeVisible();
+			expect(await pasted(page)).toBe(new URL(linkOf(device), page.url()).href);
+		}
+	});
+
+	test('a matrix that is wired to and fro has each LED in its place', async ({ page, request }) => {
+		const { device, own, ids } = await share(request, {
+			config: { pixel_count: 64 },
+			own: { rows: 8 },
+			parts: [
+				{ name: 'Clock', leds: rowsOfEight(0, 4, true), color: RED, config: { rows: 4 } },
+				// The first two LEDs of the wire in the last row are at its right.
+				{ name: 'Dot', leds: [[56, 57]], color: BLUE }
+			]
+		});
+		await change(request, own, { segments: segmentsOn(device, rowsOfEight(0, 8, true)) });
+		await page.goto(linkOf(device));
+		const expectSquare = async () => {
+			const { width, height } = (await picture(page).boundingBox())!;
+			expect(height).toBe(await page.evaluate(() => innerHeight));
+			expect(width).toBe(height);
+		};
+		const dark = '.'.repeat(8 * 3);
+		await expect.poll(() => colorsOf(picture(page))).toBe('r'.repeat(32) + dark + '......bb');
+		await expectSquare();
+
+		// Its own light alone has all of it.
+		for (const id of [ids.Clock, ids.Dot]) await request.delete(`/api/v2/virtuals/${id}`);
+		await fill(request, own, GREEN);
+		await expect.poll(() => colorsOf(picture(page))).toBe('g'.repeat(64));
+		await expectSquare();
+	});
+
+	test('Escape and the button lead to the device', async ({ page }) => {
+		const device = page.getByRole('heading', { name: 'Panel', level: 1 });
+		await page.goto(linkOf(PANEL_LEDS));
+		await expectAlive(page);
+		await page.keyboard.press('Escape');
+		await expect(page).toHaveURL(`/#/devices/${PANEL_LEDS}`);
+		await expect(device).toBeFocused();
+
+		await page.goto('about:blank');
+		await page.goto(linkOf(PANEL_LEDS));
+		await expectAlive(page);
+		await page.mouse.move(100, 100); // shows the button
+		await leave(page).click();
+		await expect(page).toHaveURL(`/#/devices/${PANEL_LEDS}`);
+		await expect(device).toBeVisible();
+	});
+
+	test('the picture on its page fills the screen as that of a light does', async ({
+		page,
+		request
+	}) => {
+		const { device, address, ids } = await share(request, {
+			config: { pixel_count: 30 },
+			parts: [{ name: 'Sofa', leds: [[0, 9]], color: RED }]
+		});
+		await page.goto(address);
+		const fills = async () => {
+			await expect(page).toHaveURL(linkOf(device));
+			await expect.poll(() => isFullScreen(page)).toBe(true);
+			await expect.poll(() => isLit(picture(page))).toBe(true);
+		};
+		await enter(page).click();
+		await fills();
+		await page.keyboard.press('Escape');
+		await expect(page).toHaveURL(address);
+		await expect.poll(() => isLit(picture(page))).toBe(true);
+		await picture(page).dblclick();
+		await fills();
+		await picture(page).dblclick();
+		await expect(page).toHaveURL(address);
+
+		// Nothing to show: the button goes, and nothing moves.
+		await expect(enter(page)).toBeVisible();
+		const stage = page.locator('main div:has(> div > canvas[data-testid=preview])');
+		const before = await stage.boundingBox();
+		await change(request, ids.Sofa!, { active: false });
+		await expect(enter(page)).toBeHidden();
+		expect(await stage.boundingBox()).toEqual(before);
+	});
 });
 
 test.describe('on a phone whose browser has no full screen', () => {
