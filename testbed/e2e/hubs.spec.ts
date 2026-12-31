@@ -47,7 +47,10 @@ test('a Hue bridge is found, paired by its button, and shows colors; it is paire
 		await wall.bridge('locked'); // the press from before counts no more
 		await wall.bridge('forget');
 		// LedFx asks a hub once a minute.
-		await page.getByRole('button', { name: say('hub_pair_again') }).click({ timeout: 90_000 });
+		await page
+			.getByRole('button', { name: say('action_show'), exact: true })
+			.click({ timeout: 90_000 });
+		await page.getByRole('button', { name: say('hub_pair_again') }).click();
 		await toldWhatToDo(page);
 		await wall.bridge('press');
 		await expect(dialog(page)).toBeHidden();

@@ -15,6 +15,8 @@ const gone = (page: Page) =>
 async function cut(page: Page, service: string) {
 	const plugIn = unplug(service);
 	try {
+		// News that comes while the page is open is a message at first.
+		await page.getByRole('button', { name: say('action_show'), exact: true }).click();
 		await expect(gone(page)).toBeVisible();
 		await wait(5000);
 	} finally {
@@ -135,7 +137,10 @@ test('a device says why it is offline, and no more once it is back', async ({
 	await expect(why).toBeHidden();
 	const plugIn = unplug('wall');
 	try {
-		await expect(why).toBeVisible({ timeout: 30_000 });
+		await page
+			.getByRole('button', { name: say('action_show'), exact: true })
+			.click({ timeout: 30_000 });
+		await expect(why).toBeVisible();
 	} finally {
 		plugIn();
 		await wall.isBack();
