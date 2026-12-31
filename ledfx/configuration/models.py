@@ -256,7 +256,7 @@ class AudioAnalysisConfig(LedFxModel):
     # The settings page offers TEMPO_METHODS (ledfx/effects/audio.py). The type
     # stays str: a saved config may name any other aubio method, or one that
     # aubio-ledfx no longer has. aubio raises RuntimeError for a method it does
-    # not know; AudioAnalysisSource logs it and falls back to aubio's default.
+    # not know; AudioAnalysisSource logs it and falls back to "default".
     tempo_method: Annotated[
         str,
         Field(examples=["default", "beatnn"]),

@@ -2195,12 +2195,8 @@ _PART_OF_SECTION: dict[int, SongPart] = {
 # Its window stays 1024 whatever fft_size is; hop and rate are the analysis's.
 SECTIONS_WIN = 1024
 # The model also learned from the beats of this tracker, with a window of FFT_SIZE:
-# with beatnn's it finds fewer drops. Named, and not "default": that is the same
-# tracker in aubio-ledfx 1.1, but another one from 1.2.0 on.
+# with beatnn's it finds fewer drops.
 SECTIONS_TEMPO_METHOD = "specflux"
-# The names of that tracker in the installed aubio-ledfx. "default" has to go with
-# 1.2.0 (tests/test_sections_beats.py notices).
-SECTIONS_TEMPO_NAMES = frozenset({SECTIONS_TEMPO_METHOD, "default"})
 
 
 @dataclass(frozen=True)
@@ -2234,12 +2230,19 @@ class HeldNotes:
 TEMPO_METHODS = ["default", "beatnn"]
 
 
+def aubio_tempo_method(name: str) -> str:
+    """What aubio calls the tempo method that LedFx calls name. "default" is the
+    beat tracker of LedFx 2. aubio's own "default" is another one from aubio-ledfx
+    1.2.0 on."""
+    return "specflux" if name == "default" else name
+
+
 @lru_cache(maxsize=64)
 def known_tempo_method(name: str) -> str:
     """name, when aubio can find beats with it: also a method that the settings
     page does not offer. A ValueError otherwise."""
     try:
-        aubio.tempo(name, FFT_SIZE, MIC_RATE // 60, MIC_RATE)
+        aubio.tempo(aubio_tempo_method(name), FFT_SIZE, MIC_RATE // 60, MIC_RATE)
     except (RuntimeError, ValueError):  # a ValueError for a NUL character
         offered = ", ".join(TEMPO_METHODS)
         raise BadValue(
@@ -2451,18 +2454,18 @@ class AudioAnalysisSource(AudioInputSource):
         )
 
         # pitch, tempo, onset
-        self._tempo_method = self._config.tempo_method
+        self._tempo_method = aubio_tempo_method(self._config.tempo_method)
         try:
             self._tempo = aubio.tempo(self._tempo_method, *fft_params)
         except RuntimeError as err:
             # tempo_method is free text, and aubio raises for a method it
-            # does not know: keep the audio running on aubio's default.
+            # does not know: keep the audio running on "default".
             _LOGGER.error(
-                "Unknown tempo method %r (%s): using aubio's default.",
+                "Unknown tempo method %r (%s): using the default.",
                 self._config.tempo_method,
                 err,
             )
-            self._tempo_method = "default"
+            self._tempo_method = aubio_tempo_method("default")
             self._tempo = aubio.tempo(self._tempo_method, *fft_params)
         # A new tracker waits for sound: it hears no silence before it.
         self._tempo_waiting = True
@@ -2672,7 +2675,7 @@ class AudioAnalysisSource(AudioInputSource):
         """Whether self._tempo finds the very beats that the section tracker needs."""
         config = self._config
         return (
-            self._tempo_method in SECTIONS_TEMPO_NAMES
+            self._tempo_method == SECTIONS_TEMPO_METHOD
             and config.fft_size == FFT_SIZE
             and tempo_prior_bpm(config) in (None, AUBIO_DEFAULT_TEMPO_PRIOR_BPM)
             and config.beat_advance_ms == 0
