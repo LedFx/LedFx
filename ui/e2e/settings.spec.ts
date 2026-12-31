@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { expect, SHELF, test, read } from './fixtures/ledfx';
+import { m } from '../src/lib/paraglide/messages.js';
 
 test('dim all lights at once, and switch them off', async ({ page, request }) => {
 	const config = async () => (await request.get('/api/config')).json();
@@ -138,7 +139,7 @@ test('export everything, start over, and get it back from the file', async ({ pa
 		buffer: Buffer.from('not json')
 	});
 	// It says so, and asks nothing.
-	await expect(page.getByRole('listitem').filter({ hasText: 'holiday.json' })).toBeVisible();
+	await expect(page.getByText(m.config_backup_not_a_config())).toBeVisible();
 	await expect(page.getByRole('dialog')).toBeHidden();
 
 	// JSON of another program: LedFx refuses it, and goes on as it is.

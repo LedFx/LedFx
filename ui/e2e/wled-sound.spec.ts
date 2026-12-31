@@ -3,6 +3,7 @@ import { startWled, SYNC } from '../scripts/services.ts';
 import type { components } from '../src/lib/api/generated/v2';
 import { expect, read, test, choose } from './fixtures/ledfx';
 import { answerFound, foundEntry } from './fixtures/searches';
+import { m } from '../src/lib/paraglide/messages.js';
 
 type Shown = components['schemas']['Integration_wled_audio_sync'];
 
@@ -76,7 +77,9 @@ test('from a WLED’s page to sound for it, with no address to type', async ({ p
 	await expect(section.getByText('Connected', { exact: true })).toBeVisible();
 	await choose(page, await page.getByRole('heading', { level: 1 }).innerText(), 'Remove…');
 	const dialog = page.getByRole('dialog');
-	await expect(dialog).toContainText('Sound for WLED');
+	await expect(dialog).toContainText(
+		m.removal_integrations({ count: 1, names: '“Sound for WLED”' })
+	);
 	await dialog.getByRole('button', { name: 'Cancel' }).click();
 
 	await back.click();
@@ -174,6 +177,7 @@ test('chooses one of WLED’s own effects, for one of its segments', async ({ pa
 	await page.getByRole('button', { name: 'Choose its effect Stairs' }).click();
 	const dialog = page.getByRole('dialog', { name: 'Effect of “Stairs”' });
 	await expect(dialog.getByText('Now: Solid')).toBeVisible();
+	await expect(dialog.getByText(m.wled_effects_playlist())).toBeVisible();
 	const effects = dialog.getByRole('list', { name: 'Effects of WLED' }).getByRole('button');
 	const following = ['Gravimeter Volume', 'Freqwave Frequencies'];
 	await expect(effects).toHaveText([...following, 'GEQ Frequencies']);
@@ -181,7 +185,7 @@ test('chooses one of WLED’s own effects, for one of its segments', async ({ pa
 	await effects.first().click();
 	await expect(dialog.getByText('Now: Gravimeter')).toBeVisible();
 	await expect(effects.first()).toHaveAttribute('aria-pressed', 'true');
-	await expect(dialog.getByText('A playlist runs')).toBeHidden();
+	await expect(dialog.getByText(m.wled_effects_playlist())).toBeHidden();
 	expect(stairs.effects()).toEqual(['Gravimeter', 'Solid']);
 
 	await dialog.getByRole('combobox', { name: 'Segment' }).click();

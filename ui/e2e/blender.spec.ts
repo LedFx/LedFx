@@ -4,6 +4,7 @@ import type { APIRequestContext, Page } from '@playwright/test';
 import { faults } from './fixtures/faults';
 import { DESK, expect, lights, PANEL, SHELF, test } from './fixtures/ledfx';
 import { isLit } from './fixtures/pixels';
+import { m } from '../src/lib/paraglide/messages.js';
 
 interface Effect {
 	type: string;
@@ -309,6 +310,8 @@ test('a change of a part that comes too late is refused', async ({ page, request
 	const answer = page.waitForResponse('**/effect/parts/mask');
 	change.resolve();
 	expect((await answer).ok()).toBe(false);
+	const said = m.effect_settings_not_made({ light: 'Panel', effect: 'Energy' });
+	await expect(page.getByText(said)).toBeVisible();
 	expect(await effectOf(request, PANEL)).toMatchObject({
 		type: 'energy',
 		config: { brightness: 1 }

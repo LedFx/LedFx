@@ -19,7 +19,7 @@ test('a lighting desk presses a pad, and its faders set a plain color', async ({
 	await expect(page.getByRole('region', { name: 'Before you start' })).toContainText('Art-Net');
 	await page.getByRole('button', { name: 'Add', exact: true }).click();
 	const part = page.getByRole('region', { name: 'What the desk does' });
-	await expect(part).toBeVisible();
+	await expect(part).toContainText(m.dmx_links_silent());
 
 	const desk = startDesk(3);
 	desk.set(9, 255); // up all along, so it is not what was moved

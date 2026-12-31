@@ -307,6 +307,7 @@ test('make a gradient on the page, change it and remove it', async ({ page, requ
 	await expect(dialog).toBeHidden();
 
 	await page.getByRole('button', { name: 'Harbour', exact: true }).click();
+	await expect(dialog.getByText(m.swatch_dialog_no_light())).toBeVisible();
 	await dialog.getByRole('button', { name: 'Add a color', exact: true }).click();
 	await expect.poll(async () => (await harbour())?.value).toContain('50%');
 	await dialog.getByRole('button', { name: 'Done' }).click();

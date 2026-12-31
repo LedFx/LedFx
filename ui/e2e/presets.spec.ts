@@ -1,5 +1,6 @@
 import type { Locator } from '@playwright/test';
 import { expect, PANEL, SHELF, test, read, choose } from './fixtures/ledfx';
+import { m } from '../src/lib/paraglide/messages.js';
 
 test('use a preset, change it, save it, rename it, remove it', async ({ page, request }) => {
 	await page.goto(`/#/lights/${SHELF}`);
@@ -33,6 +34,7 @@ test('use a preset, change it, save it, rename it, remove it', async ({ page, re
 	await speed.press('Enter');
 	await presets.getByRole('button', { name: 'Save as preset' }).click();
 	await page.getByRole('textbox', { name: 'Name' }).fill('fast');
+	await expect(page.getByText(m.preset_picker_taken())).toBeVisible();
 	await page.getByRole('button', { name: 'Replace', exact: true }).click();
 	await expect(preset('Fast')).toHaveAttribute('aria-pressed', 'true');
 	await preset('Default').click();

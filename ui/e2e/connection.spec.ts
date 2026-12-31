@@ -1,4 +1,5 @@
 import { expect, test } from './fixtures/ledfx';
+import { m } from '../src/lib/paraglide/messages.js';
 
 test('notices a connection that died without a close, and connects again', async ({ page }) => {
 	// The first connection stops carrying anything, as after a phone slept. It stays open.
@@ -43,7 +44,7 @@ test('says that LedFx doesn’t answer when it hangs, and goes on when it answer
 	});
 	await page.goto('/#/');
 	await expect(page.getByText('Loading', { exact: true })).toBeVisible();
-	const hangs = page.getByRole('heading', { level: 1 });
+	const hangs = page.getByRole('heading', { name: m.app_shell_no_answer() });
 	await expect(hangs).toBeHidden();
 	await page.clock.runFor(10_000);
 	await expect(hangs).toBeVisible();

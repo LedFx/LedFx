@@ -334,7 +334,6 @@ async def test_a_flash_that_no_light_can_show_is_refused(
         await flash(client, hold_ms=5000, virtual_ids=[IDS.bird])
     resp = await client.post(PATH, json={"hold_ms": 5000, "virtual_ids": [IDS.bird]})
     body = await expect_problem(resp, 409, "conflict")
-    assert body["detail"] == "No light has room for another flash."
     assert body["message"] == {"key": "no_light_free_for_flash", "params": {}}
     # Flashing all of them passes over the full one.
     assert (await flash(client, hold_ms=5000))["virtual_ids"] == [IDS.matrix]

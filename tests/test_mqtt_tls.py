@@ -19,7 +19,7 @@ import ledfx.integrations.mqtt_hass as hass_module
 from ledfx.integrations import Status
 from ledfx.integrations.mqtt import MQTT
 from ledfx.integrations.mqtt_hass import MQTT_HASS
-from ledfx.messages import Told
+from ledfx.messages import Message, Told
 from ledfx.trouble import TroubleCode
 from tests.test_utilities import mqtt_certificates as certificates
 from tests.test_utilities.fake_ledfx import fake_ledfx
@@ -557,6 +557,17 @@ def test_a_failed_handshake_closes_its_connection() -> None:
     assert connection.fileno() == -1  # closed
 
 
+def _reasons_logged(caplog: pytest.LogCaptureFixture) -> list[str | None]:
+    """Which sentences the log has, by themselves or as those of an error."""
+    values = [
+        getattr(value, "told", value)
+        for record in caplog.records
+        if isinstance(record.args, tuple)
+        for value in record.args
+    ]
+    return [key_of(value) for value in values if isinstance(value, Message)]
+
+
 async def test_home_assistant_says_why_it_could_not_clean_up(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:
@@ -566,7 +577,7 @@ async def test_home_assistant_says_why_it_could_not_clean_up(
     assert isinstance(integration, MQTT_HASS)
     integration._mqtt.has_connected = True
     await integration.on_delete()
-    assert "certificate" in caplog.text
+    assert SELF_SIGNED in _reasons_logged(caplog)
     broker.stop()
 
 
@@ -596,4 +607,4 @@ async def test_home_assistant_does_not_wait_to_clean_up_without_its_authority(
     assert isinstance(integration, MQTT_HASS)
     integration._mqtt.has_connected = True
     await integration.on_delete()
-    assert "certificate" in caplog.text
+    assert NO_CERTIFICATE_THERE in _reasons_logged(caplog)

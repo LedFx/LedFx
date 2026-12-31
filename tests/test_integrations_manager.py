@@ -3,6 +3,7 @@ and owns the integrations' config."""
 
 import asyncio
 import copy
+import json
 from collections.abc import AsyncIterator
 from unittest.mock import AsyncMock, MagicMock
 
@@ -512,18 +513,24 @@ async def test_v1_refuses_a_new_wildcard_in_the_topic_and_keeps_a_stored_one(
     core.integrations.create_from_config([old])
     endpoints = build_app(core, ENDPOINTS)
 
-    async def answer(id: str | None, topic: str) -> str:
+    async def answer(id: str | None, topic: str) -> dict[str, object]:
         config = {"name": "New name" if id else "New", "topic": topic}
         body = {"id": id, "type": kind, "config": config}
-        return str(await replay(endpoints, [("POST", "/api/integrations", body)]))
+        [record] = await replay(endpoints, [("POST", "/api/integrations", body)])
+        assert isinstance(record, dict)
+        assert record["status"] == 200
+        return json.loads(record["body"])
 
     count = len(core.config.integrations)
     for id, topic in ((None, "home/#"), (old.id, "home/+")):
-        assert "success" not in await answer(id, topic)
+        refused = await answer(id, topic)
+        assert refused["status"] == "failed"
+        # The sentence is about what is wrong, and names the two wildcards.
+        assert "+" in str(refused["payload"]) and "#" in str(refused["payload"])
     assert len(core.config.integrations) == count
     assert old.config["name"] == "Old"
 
-    assert "success" in await answer(old.id, "home/#")
+    assert (await answer(old.id, "home/#"))["status"] == "success"
     assert (old.config["name"], old.config["topic"]) == ("New name", "home/#")
 
 

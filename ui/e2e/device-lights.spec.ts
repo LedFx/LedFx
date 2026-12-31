@@ -4,6 +4,7 @@ import { faults } from './fixtures/faults';
 import { expect, read, test } from './fixtures/ledfx';
 import { wider } from './fixtures/pages';
 import { pixels } from './fixtures/pixels';
+import { m } from '../src/lib/paraglide/messages.js';
 
 const RED = '#ff0000';
 const GREEN = '#00ff00';
@@ -147,6 +148,7 @@ test('the keyboard reaches each light once, and the light of the whole device', 
 			await page.keyboard.press('Tab');
 		}
 	}
+	await expect(panel(page)).toContainText(m.device_lights_all_leds({ name: 'Attic', count: 30 }));
 	await panel(page).getByRole('link', { name: /^Lamp/ }).focus();
 	await page.keyboard.press('Enter');
 	await expect(page.getByRole('heading', { name: 'Lamp', level: 1 })).toBeVisible();

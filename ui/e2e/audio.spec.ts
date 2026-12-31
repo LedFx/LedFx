@@ -2,6 +2,7 @@ import type { APIRequestContext } from '@playwright/test';
 import { chooseInput, playBeat } from '../scripts/sound.ts';
 import { DESK, expect, read, ROOM, SHELF, test } from './fixtures/ledfx';
 import { addScene, removeScene } from './fixtures/scenes';
+import { m } from '../src/lib/paraglide/messages.js';
 
 /** What LedFx has in a section of its config. */
 const sectionOf = async (request: APIRequestContext, section: string) =>
@@ -32,6 +33,7 @@ test('choose an input, see that LedFx hears it, set what counts as silence', asy
 	await minimum.fill('100');
 	await minimum.press('Enter');
 	await expect(mark).toHaveAttribute('style', /left: 100%/);
+	await expect(status).toContainText(m.spectrum_silence());
 	// The words stay, so that the slider doesn't move away under the mouse.
 	await expect(part.locator('[aria-current]')).toHaveCount(0);
 	await expect(part.getByRole('listitem')).toHaveCount(4);
@@ -198,6 +200,7 @@ test('a scene that somebody chooses while the warm light is made stays', async (
 	);
 	await make.click();
 	await made;
+	await expect(page.getByText(m.warm_silence_chosen())).toBeVisible();
 	// The warm light is there now, and goes again.
 	await expect.poll(async () => (await read(request, '/api/v2/scenes')).length).toBe(before);
 	await expect(what).toContainText('Quiet');

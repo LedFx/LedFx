@@ -205,7 +205,7 @@ async def test_audioreactive_can_be_gone_after_the_restart(
         come_back()
 
     monkeypatch.setattr(wled, "_come_back", without_it)
-    with pytest.raises(NotReady):
+    with refused_with(NotReady, "wled_restarted_without_settings"):
         await set_up(HERE, "shelf", PORT)
 
 

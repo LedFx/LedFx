@@ -7,7 +7,9 @@ const COVER = 'linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(0, 0, 255) 100%)';
 test('choose what the lights do with the track that plays', async ({ page, request }) => {
 	const uses = async () => (await read(request, '/api/v2/now-playing')).config;
 	await page.goto('/#/audio');
-	await expect(page.getByRole('group', { name: m.page_now_playing() })).toBeVisible();
+	await expect(page.getByRole('group', { name: m.page_now_playing() })).toContainText(
+		m.track_nothing()
+	);
 
 	const artwork = {
 		src: 'cover.jpg',
