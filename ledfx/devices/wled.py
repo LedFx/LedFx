@@ -382,6 +382,7 @@ class WLEDDevice(NativePacketDevice[WLEDSender]):
                 title="How LedFx sends to WLED",
                 help="DDP is best for WLED 0.13 and later. Choose UDP for older "
                 "versions.",
+                advanced=True,
             ),
         ] = Field(
             "DDP",

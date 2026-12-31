@@ -459,6 +459,7 @@ class NanoleafDevice(NetworkedDevice[NanoleafOutput]):
             InForms(
                 title="How LedFx sends to Nanoleaf",
                 help="Try TCP if the panels show nothing with UDP. UDP is faster.",
+                advanced=True,
             ),
         ] = Field("UDP", description="Streaming protocol to Nanoleaf device")
         # Read from the device at setup, not set by the user: left out of

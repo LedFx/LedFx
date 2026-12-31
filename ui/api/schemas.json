@@ -1498,6 +1498,198 @@
             }
           ]
         },
+        "gradient_source": {
+          "title": "When a track with a cover plays",
+          "description": "LedFx needs to know what's playing.",
+          "type": "string",
+          "default": "auto",
+          "enum": [
+            "auto",
+            "manual",
+            "album"
+          ],
+          "x-ledfx-labels": {
+            "album": "Take the colors of the cover",
+            "auto": "As set for now playing",
+            "manual": "Keep this gradient"
+          }
+        },
+        "gradient": {
+          "title": "Gradient",
+          "description": "The colors that the effect uses.",
+          "type": "string",
+          "format": "gradient",
+          "default": "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(255, 120, 0) 14%, rgb(255, 200, 0) 28%, rgb(0, 255, 0) 42%, rgb(0, 199, 140) 56%, rgb(0, 0, 255) 70%, rgb(128, 0, 128) 84%, rgb(255, 0, 178) 98%)"
+        },
+        "gradient_roll": {
+          "title": "Color speed",
+          "description": "How fast the colors of the gradient move along. At 0 they stay in place.",
+          "type": "number",
+          "default": 0,
+          "minimum": 0,
+          "maximum": 10
+        },
+        "gradient_roll_bass": {
+          "title": "Extra color speed with the bass",
+          "description": "How much faster the colors move while the bass is loud: at 1 up to twice as fast. Only while Color speed is above 0.",
+          "type": "number",
+          "default": 0,
+          "minimum": 0,
+          "maximum": 10
+        },
+        "speed": {
+          "title": "Speed",
+          "description": "How fast the birds fly when it is quiet. At 1 they are back after about 5 seconds.",
+          "type": "number",
+          "default": 1.0,
+          "minimum": 0.1,
+          "maximum": 10.0
+        },
+        "gap_size": {
+          "title": "Gap size",
+          "description": "How far apart the birds are. At 0% they all fly as one, and at 100% they are spread over the whole wave.",
+          "type": "number",
+          "default": 0.5,
+          "minimum": 0.0,
+          "maximum": 1.0,
+          "x-ledfx-percent-of": 1
+        },
+        "trail": {
+          "title": "Afterglow",
+          "description": "How long the light behind each bird glows. At 0% it goes out at once.",
+          "type": "number",
+          "default": 0.2,
+          "minimum": 0.0,
+          "maximum": 0.95,
+          "x-ledfx-percent-of": 1
+        },
+        "frequency_range": {
+          "title": "Frequency range",
+          "description": "The part of the sound that the effect follows.",
+          "type": "string",
+          "default": "Lows (beat+bass)",
+          "enum": [
+            "Beat",
+            "Bass",
+            "Lows (beat+bass)",
+            "Mids",
+            "High"
+          ],
+          "x-ledfx-labels": {
+            "Beat": "Deep bass",
+            "Bass": "Upper bass",
+            "Lows (beat+bass)": "All of the bass",
+            "Mids": "Mids",
+            "High": "Highs"
+          }
+        },
+        "reactivity": {
+          "title": "Reactivity",
+          "description": "How much faster the birds fly when the sound is louder. At 0 they ignore it.",
+          "type": "number",
+          "default": 2.0,
+          "minimum": 0.0,
+          "maximum": 5.0
+        }
+      },
+      "additionalProperties": true
+    },
+    "kind": "effect",
+    "type": "chunchun",
+    "name": "Chunchun",
+    "summary": "Little birds that fly back and forth in a wave, faster with the bass.",
+    "search_words": [
+      "flock",
+      "swarm",
+      "dots",
+      "pendulum",
+      "wled"
+    ],
+    "category": "Atmospheric",
+    "category_name": "Atmospheric",
+    "uses_melbank_range": false,
+    "uses_rows": false,
+    "parts": [],
+    "usable_as_part": true,
+    "advanced": [
+      "diag",
+      "gradient_source",
+      "gradient_roll_bass"
+    ],
+    "hidden": [
+      "advanced"
+    ]
+  },
+  {
+    "schema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "title": "Config",
+      "type": "object",
+      "properties": {
+        "blur": {
+          "title": "Blur",
+          "description": "Blends neighboring LEDs into each other, for soft edges. 0: sharp.",
+          "type": "number",
+          "default": 0.0,
+          "minimum": 0.0,
+          "maximum": 10
+        },
+        "flip": {
+          "title": "Turn around",
+          "description": "The effect starts at the other end of the light.",
+          "type": "boolean",
+          "default": false
+        },
+        "mirror": {
+          "title": "Mirror",
+          "description": "Both halves of the light show the same thing, and what would start at one end starts in the middle.",
+          "type": "boolean",
+          "default": false
+        },
+        "brightness": {
+          "title": "Brightness",
+          "description": "At 50%, everything the effect shows is half as bright.",
+          "type": "number",
+          "default": 1.0,
+          "minimum": 0.0,
+          "maximum": 1.0,
+          "x-ledfx-percent-of": 1
+        },
+        "background_color": {
+          "title": "Background color",
+          "description": "Mixed into the picture, and shown on its own where the effect draws nothing. Black means no background.",
+          "type": "string",
+          "format": "color",
+          "default": "#000000"
+        },
+        "background_brightness": {
+          "title": "Background brightness",
+          "description": "How bright the background color is. It has no effect while that color is black.",
+          "type": "number",
+          "default": 1.0,
+          "minimum": 0.0,
+          "maximum": 1.0,
+          "x-ledfx-percent-of": 1
+        },
+        "diag": {
+          "title": "Show the frame rate",
+          "description": "And how long LedFx takes to draw. It also writes them to its log.",
+          "type": "boolean",
+          "default": false
+        },
+        "advanced": {
+          "title": "Advanced",
+          "description": "LedFx itself doesn't use this. A page can store here whether it shows the advanced settings.",
+          "default": null,
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "flip_horizontal": {
           "title": "Flip horizontal",
           "description": "Swaps left and right.",
@@ -6717,7 +6909,7 @@
         },
         "capture": {
           "title": "Measure LedFx",
-          "description": "While it's on, LedFx records how evenly it draws. When you switch it off, it shows this as a graph on the computer it runs on.",
+          "description": "While it's on, LedFx records how evenly it draws. When you switch it off, it saves this as graphs in its settings folder. The log shows where.",
           "type": "boolean",
           "default": false
         },
@@ -13005,36 +13197,6 @@
           "type": "string",
           "default": "mdi:led-strip"
         },
-        "center_offset": {
-          "title": "Shift along the device",
-          "description": "How many LEDs the picture moves along the device. Below 0, it moves the other way.",
-          "type": "integer",
-          "default": 0,
-          "minimum": -1000000,
-          "maximum": 1000000
-        },
-        "refresh_rate": {
-          "title": "Frames per second",
-          "description": "How many pictures LedFx sends per second, at most. More looks smoother. Choose fewer if the light can't keep up.",
-          "type": "integer",
-          "default": 60,
-          "examples": [
-            10,
-            12,
-            15,
-            20,
-            24,
-            30,
-            40,
-            60,
-            120
-          ],
-          "minimum": 1,
-          "maximum": 1000,
-          "x-ledfx-choice-help": {
-            "120": "For effects that move on their own. LedFx only checks the music 60 times a second."
-          }
-        },
         "com_port": {
           "title": "Serial port",
           "description": "Where the device is plugged into the computer.",
@@ -13070,6 +13232,36 @@
             "GBR",
             "BGR"
           ]
+        },
+        "refresh_rate": {
+          "title": "Frames per second",
+          "description": "How many pictures LedFx sends per second, at most. More looks smoother. Choose fewer if the light can't keep up.",
+          "type": "integer",
+          "default": 60,
+          "examples": [
+            10,
+            12,
+            15,
+            20,
+            24,
+            30,
+            40,
+            60,
+            120
+          ],
+          "minimum": 1,
+          "maximum": 1000,
+          "x-ledfx-choice-help": {
+            "120": "For effects that move on their own. LedFx only checks the music 60 times a second."
+          }
+        },
+        "center_offset": {
+          "title": "Shift along the device",
+          "description": "How many LEDs the picture moves along the device. Below 0, it moves the other way.",
+          "type": "integer",
+          "default": 0,
+          "minimum": -1000000,
+          "maximum": 1000000
         }
       },
       "required": [
@@ -13083,8 +13275,8 @@
     "name": "Adalight",
     "summary": "An LED strip on an Arduino or a similar board, over USB.",
     "advanced": [
-      "center_offset",
-      "refresh_rate"
+      "refresh_rate",
+      "center_offset"
     ],
     "hidden": [],
     "secret": [],
@@ -13113,36 +13305,6 @@
           "type": "string",
           "default": "mdi:led-strip"
         },
-        "center_offset": {
-          "title": "Shift along the device",
-          "description": "How many LEDs the picture moves along the device. Below 0, it moves the other way.",
-          "type": "integer",
-          "default": 0,
-          "minimum": -1000000,
-          "maximum": 1000000
-        },
-        "refresh_rate": {
-          "title": "Frames per second",
-          "description": "How many pictures LedFx sends per second, at most. More looks smoother. Choose fewer if the light can't keep up.",
-          "type": "integer",
-          "default": 60,
-          "examples": [
-            10,
-            12,
-            15,
-            20,
-            24,
-            30,
-            40,
-            60,
-            120
-          ],
-          "minimum": 1,
-          "maximum": 1000,
-          "x-ledfx-choice-help": {
-            "120": "For effects that move on their own. LedFx only checks the music 60 times a second."
-          }
-        },
         "ip_address": {
           "title": "Address",
           "description": "The host name or IP address of the device.",
@@ -13164,47 +13326,13 @@
           "minimum": 0,
           "maximum": 63999
         },
-        "packet_size": {
-          "title": "Channels in a universe",
-          "description": "How many channels of each universe the device uses. 510 is enough for 170 LEDs.",
+        "port": {
+          "title": "Port",
+          "description": "Where the device listens. It's 6454 unless you've changed it.",
           "type": "integer",
-          "default": 510,
+          "default": 6454,
           "minimum": 1,
-          "maximum": 512
-        },
-        "pre_amble": {
-          "title": "Channels before the LEDs",
-          "description": "Values from 0 to 255 for a device that needs something before the colors, such as 255 for a dimmer. Put a comma between them.",
-          "type": "string",
-          "default": ""
-        },
-        "post_amble": {
-          "title": "Channels after the LEDs",
-          "description": "The same, for a device that needs something after the colors.",
-          "type": "string",
-          "default": ""
-        },
-        "pixels_per_device": {
-          "title": "LEDs for each device",
-          "description": "If several devices share these LEDs: how many each one has. The channels before and after the LEDs are sent for each. 0: one device has them all.",
-          "type": "integer",
-          "default": 0,
-          "minimum": 0,
-          "maximum": 1000000
-        },
-        "dmx_start_address": {
-          "title": "First channel",
-          "description": "The channel of the first universe that the device starts at.",
-          "type": "integer",
-          "default": 1,
-          "minimum": 1,
-          "maximum": 512
-        },
-        "even_packet_size": {
-          "title": "Even number of channels",
-          "description": "Some devices need one, so LedFx adds a channel when the number is odd.",
-          "type": "boolean",
-          "default": true
+          "maximum": 65535
         },
         "rgb_order": {
           "title": "Color order",
@@ -13238,13 +13366,77 @@
             "Accurate": "White instead of mixed white"
           }
         },
-        "port": {
-          "title": "Port",
-          "description": "Where the device listens. It's 6454 unless you've changed it.",
+        "refresh_rate": {
+          "title": "Frames per second",
+          "description": "How many pictures LedFx sends per second, at most. More looks smoother. Choose fewer if the light can't keep up.",
           "type": "integer",
-          "default": 6454,
+          "default": 60,
+          "examples": [
+            10,
+            12,
+            15,
+            20,
+            24,
+            30,
+            40,
+            60,
+            120
+          ],
           "minimum": 1,
-          "maximum": 65535
+          "maximum": 1000,
+          "x-ledfx-choice-help": {
+            "120": "For effects that move on their own. LedFx only checks the music 60 times a second."
+          }
+        },
+        "center_offset": {
+          "title": "Shift along the device",
+          "description": "How many LEDs the picture moves along the device. Below 0, it moves the other way.",
+          "type": "integer",
+          "default": 0,
+          "minimum": -1000000,
+          "maximum": 1000000
+        },
+        "packet_size": {
+          "title": "Channels in a universe",
+          "description": "How many channels of each universe the device uses. 510 is enough for 170 LEDs.",
+          "type": "integer",
+          "default": 510,
+          "minimum": 1,
+          "maximum": 512
+        },
+        "dmx_start_address": {
+          "title": "First channel",
+          "description": "The channel of the first universe that the device starts at.",
+          "type": "integer",
+          "default": 1,
+          "minimum": 1,
+          "maximum": 512
+        },
+        "pre_amble": {
+          "title": "Channels before the LEDs",
+          "description": "For devices that need something before the colors, such as 255 for a dimmer. Enter values from 0 to 255, separated by commas. Check the device's manual, because a wrong value can make the light flash constantly.",
+          "type": "string",
+          "default": ""
+        },
+        "post_amble": {
+          "title": "Channels after the LEDs",
+          "description": "The same, for devices that need something after the colors.",
+          "type": "string",
+          "default": ""
+        },
+        "pixels_per_device": {
+          "title": "LEDs for each device",
+          "description": "If several devices share these LEDs: how many each one has. The channels before and after the LEDs are sent for each. 0: one device has them all.",
+          "type": "integer",
+          "default": 0,
+          "minimum": 0,
+          "maximum": 1000000
+        },
+        "even_packet_size": {
+          "title": "Even number of channels",
+          "description": "Some devices need one, so LedFx adds a channel when the number is odd.",
+          "type": "boolean",
+          "default": true
         }
       },
       "required": [
@@ -13259,15 +13451,17 @@
     "name": "Art-Net",
     "summary": "Stage lights and LED controllers that support Art-Net.",
     "advanced": [
-      "center_offset",
+      "port",
+      "rgb_order",
+      "white_mode",
       "refresh_rate",
+      "center_offset",
       "packet_size",
+      "dmx_start_address",
       "pre_amble",
       "post_amble",
       "pixels_per_device",
-      "dmx_start_address",
-      "even_packet_size",
-      "port"
+      "even_packet_size"
     ],
     "hidden": [],
     "secret": [],
@@ -13296,13 +13490,26 @@
           "type": "string",
           "default": "mdi:led-strip"
         },
-        "center_offset": {
-          "title": "Shift along the device",
-          "description": "How many LEDs the picture moves along the device. Below 0, it moves the other way.",
+        "ip_address": {
+          "title": "Address",
+          "description": "The host name or IP address of the device.",
+          "type": "string",
+          "minLength": 1
+        },
+        "pixel_count": {
+          "title": "Number of LEDs",
+          "description": "How many LEDs the device has. With too low a number, the last ones stay dark.",
           "type": "integer",
-          "default": 0,
-          "minimum": -1000000,
+          "minimum": 1,
           "maximum": 1000000
+        },
+        "port": {
+          "title": "Port",
+          "description": "Where the device listens. It's 4048 unless you've changed it.",
+          "type": "integer",
+          "default": 4048,
+          "minimum": 1,
+          "maximum": 65535
         },
         "refresh_rate": {
           "title": "Frames per second",
@@ -13326,26 +13533,13 @@
             "120": "For effects that move on their own. LedFx only checks the music 60 times a second."
           }
         },
-        "ip_address": {
-          "title": "Address",
-          "description": "The host name or IP address of the device.",
-          "type": "string",
-          "minLength": 1
-        },
-        "pixel_count": {
-          "title": "Number of LEDs",
-          "description": "How many LEDs the device has. With too low a number, the last ones stay dark.",
+        "center_offset": {
+          "title": "Shift along the device",
+          "description": "How many LEDs the picture moves along the device. Below 0, it moves the other way.",
           "type": "integer",
-          "minimum": 1,
+          "default": 0,
+          "minimum": -1000000,
           "maximum": 1000000
-        },
-        "port": {
-          "title": "Port",
-          "description": "Where the device listens. It's 4048 unless you've changed it.",
-          "type": "integer",
-          "default": 4048,
-          "minimum": 1,
-          "maximum": 65535
         },
         "destination_id": {
           "title": "Output of the device",
@@ -13368,9 +13562,9 @@
     "name": "DDP",
     "summary": "LED controllers that support DDP.",
     "advanced": [
-      "center_offset",
-      "refresh_rate",
       "port",
+      "refresh_rate",
+      "center_offset",
       "destination_id"
     ],
     "hidden": [],
@@ -13400,12 +13594,11 @@
           "type": "string",
           "default": "mdi:led-strip"
         },
-        "center_offset": {
-          "title": "Shift along the device",
-          "description": "How many LEDs the picture moves along the device. Below 0, it moves the other way.",
+        "pixel_count": {
+          "title": "Number of LEDs",
+          "description": "How many LEDs the device has. With too low a number, the last ones stay dark.",
           "type": "integer",
-          "default": 0,
-          "minimum": -1000000,
+          "minimum": 1,
           "maximum": 1000000
         },
         "refresh_rate": {
@@ -13430,11 +13623,12 @@
             "120": "For effects that move on their own. LedFx only checks the music 60 times a second."
           }
         },
-        "pixel_count": {
-          "title": "Number of LEDs",
-          "description": "How many LEDs the device has. With too low a number, the last ones stay dark.",
+        "center_offset": {
+          "title": "Shift along the device",
+          "description": "How many LEDs the picture moves along the device. Below 0, it moves the other way.",
           "type": "integer",
-          "minimum": 1,
+          "default": 0,
+          "minimum": -1000000,
           "maximum": 1000000
         }
       },
@@ -13449,8 +13643,8 @@
     "name": "Dummy",
     "summary": "No real lights: you only see the effects on the screen.",
     "advanced": [
-      "center_offset",
-      "refresh_rate"
+      "refresh_rate",
+      "center_offset"
     ],
     "hidden": [],
     "secret": [],
@@ -13479,13 +13673,79 @@
           "type": "string",
           "default": "mdi:led-strip"
         },
-        "center_offset": {
-          "title": "Shift along the device",
-          "description": "How many LEDs the picture moves along the device. Below 0, it moves the other way.",
+        "ip_address": {
+          "title": "Address",
+          "description": "The host name or IP address of the device. Only for sending to one address.",
+          "default": null,
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "pixel_count": {
+          "title": "Number of LEDs",
+          "description": "How many LEDs the device has. With too low a number, the last ones stay dark.",
           "type": "integer",
-          "default": 0,
-          "minimum": -1000000,
+          "minimum": 1,
           "maximum": 1000000
+        },
+        "transmission": {
+          "title": "Send to",
+          "description": "Most controllers support both. Sending to one address is lighter on the network.",
+          "type": "string",
+          "default": "unicast",
+          "enum": [
+            "unicast",
+            "multicast"
+          ],
+          "x-ledfx-labels": {
+            "multicast": "To the whole network (multicast)",
+            "unicast": "To one address (unicast)"
+          }
+        },
+        "universe": {
+          "title": "Universe",
+          "description": "The first universe that the device listens to.",
+          "type": "integer",
+          "default": 1,
+          "minimum": 1,
+          "maximum": 63999
+        },
+        "rgb_order": {
+          "title": "Color order",
+          "description": "The order in which the LEDs expect red, green and blue. Try another one if colors are swapped.",
+          "type": "string",
+          "default": "RGB",
+          "enum": [
+            "RGB",
+            "RBG",
+            "GRB",
+            "GBR",
+            "BRG",
+            "BGR"
+          ]
+        },
+        "white_mode": {
+          "title": "White LEDs",
+          "description": "What the white LEDs of an RGBW strip do.",
+          "type": "string",
+          "default": "None",
+          "enum": [
+            "None",
+            "Zero",
+            "Brighter",
+            "Accurate"
+          ],
+          "x-ledfx-labels": {
+            "None": "The strip has no white",
+            "Zero": "White stays off",
+            "Brighter": "White on top of the colors",
+            "Accurate": "White instead of mixed white"
+          }
         },
         "refresh_rate": {
           "title": "Frames per second",
@@ -13509,47 +13769,13 @@
             "120": "For effects that move on their own. LedFx only checks the music 60 times a second."
           }
         },
-        "transmission": {
-          "title": "Send to",
-          "description": "Most controllers support both. Sending to one address is lighter on the network.",
-          "type": "string",
-          "default": "unicast",
-          "enum": [
-            "unicast",
-            "multicast"
-          ],
-          "x-ledfx-labels": {
-            "multicast": "To the whole network (multicast)",
-            "unicast": "To one address (unicast)"
-          }
-        },
-        "ip_address": {
-          "title": "Address",
-          "description": "The host name or IP address of the device. Only for sending to one address.",
-          "default": null,
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ]
-        },
-        "pixel_count": {
-          "title": "Number of LEDs",
-          "description": "How many LEDs the device has. With too low a number, the last ones stay dark.",
+        "center_offset": {
+          "title": "Shift along the device",
+          "description": "How many LEDs the picture moves along the device. Below 0, it moves the other way.",
           "type": "integer",
-          "minimum": 1,
+          "default": 0,
+          "minimum": -1000000,
           "maximum": 1000000
-        },
-        "universe": {
-          "title": "Universe",
-          "description": "The first universe that the device listens to.",
-          "type": "integer",
-          "default": 1,
-          "minimum": 1,
-          "maximum": 63999
         },
         "universe_size": {
           "title": "Channels in a universe",
@@ -13566,6 +13792,26 @@
           "default": 0,
           "minimum": 0,
           "maximum": 3000000
+        },
+        "pre_amble": {
+          "title": "Channels before the LEDs",
+          "description": "For devices that need something before the colors, such as 255 for a dimmer. Enter values from 0 to 255, separated by commas. Check the device's manual, because a wrong value can make the light flash constantly.",
+          "type": "string",
+          "default": ""
+        },
+        "post_amble": {
+          "title": "Channels after the LEDs",
+          "description": "The same, for devices that need something after the colors.",
+          "type": "string",
+          "default": ""
+        },
+        "pixels_per_device": {
+          "title": "LEDs for each device",
+          "description": "If several devices share these LEDs: how many each one has. The channels before and after the LEDs are sent for each. 0: one device has them all.",
+          "type": "integer",
+          "default": 0,
+          "minimum": 0,
+          "maximum": 1000000
         },
         "packet_priority": {
           "title": "Priority",
@@ -13605,10 +13851,15 @@
     "name": "E1.31 (sACN)",
     "summary": "Stage lights and LED controllers that support sACN.",
     "advanced": [
-      "center_offset",
+      "rgb_order",
+      "white_mode",
       "refresh_rate",
+      "center_offset",
       "universe_size",
       "channel_offset",
+      "pre_amble",
+      "post_amble",
+      "pixels_per_device",
       "packet_priority"
     ],
     "hidden": [],
@@ -13637,14 +13888,6 @@
           "description": "The picture beside its name.",
           "type": "string",
           "default": "mdi:led-strip"
-        },
-        "center_offset": {
-          "title": "Shift along the device",
-          "description": "How many LEDs the picture moves along the device. Below 0, it moves the other way.",
-          "type": "integer",
-          "default": 0,
-          "minimum": -1000000,
-          "maximum": 1000000
         },
         "ip_address": {
           "title": "Address",
@@ -13681,6 +13924,14 @@
             "120": "For effects that move on their own. LedFx only checks the music 60 times a second."
           }
         },
+        "center_offset": {
+          "title": "Shift along the device",
+          "description": "How many LEDs the picture moves along the device. Below 0, it moves the other way.",
+          "type": "integer",
+          "default": 0,
+          "minimum": -1000000,
+          "maximum": 1000000
+        },
         "ignore_status": {
           "title": "Send without waiting for a reply",
           "description": "LedFx keeps sending colors even when the light doesn't answer. It then can't tell whether the light is there.",
@@ -13706,8 +13957,8 @@
     "name": "Govee",
     "summary": "Govee lights that have LAN control turned on in the Govee app.",
     "advanced": [
-      "center_offset",
       "refresh_rate",
+      "center_offset",
       "ignore_status",
       "stretch_to_fit"
     ],
@@ -13738,13 +13989,18 @@
           "type": "string",
           "default": "mdi:led-strip"
         },
-        "center_offset": {
-          "title": "Shift along the device",
-          "description": "How many LEDs the picture moves along the device. Below 0, it moves the other way.",
+        "group_name": {
+          "title": "Entertainment area",
+          "description": "Its name in the Hue app.",
+          "type": "string"
+        },
+        "udp_port": {
+          "title": "Port",
+          "description": "Where the bridge receives the colors. It's always 2100 on a Hue bridge.",
           "type": "integer",
-          "default": 0,
-          "minimum": -1000000,
-          "maximum": 1000000
+          "default": 2100,
+          "minimum": 1,
+          "maximum": 65535
         },
         "refresh_rate": {
           "title": "Frames per second",
@@ -13768,18 +14024,13 @@
             "120": "For effects that move on their own. LedFx only checks the music 60 times a second."
           }
         },
-        "group_name": {
-          "title": "Entertainment area",
-          "description": "Its name in the Hue app.",
-          "type": "string"
-        },
-        "udp_port": {
-          "title": "Port",
-          "description": "Where the bridge receives the colors. It's always 2100 on a Hue bridge.",
+        "center_offset": {
+          "title": "Shift along the device",
+          "description": "How many LEDs the picture moves along the device. Below 0, it moves the other way.",
           "type": "integer",
-          "default": 2100,
-          "minimum": 1,
-          "maximum": 65535
+          "default": 0,
+          "minimum": -1000000,
+          "maximum": 1000000
         },
         "pixel_order": {
           "title": "Order of the lights",
@@ -13807,9 +14058,10 @@
     "name": "Philips Hue",
     "summary": "The lights of an entertainment area on a Philips Hue bridge.",
     "advanced": [
-      "center_offset",
+      "udp_port",
       "refresh_rate",
-      "udp_port"
+      "center_offset",
+      "pixel_order"
     ],
     "hidden": [],
     "secret": [],
@@ -13830,13 +14082,33 @@
           "description": "What you want to call it.",
           "type": "string"
         },
-        "center_offset": {
-          "title": "Shift along the device",
-          "description": "How many LEDs the picture moves along the device. Below 0, it moves the other way.",
+        "icon_name": {
+          "title": "Icon",
+          "description": "The picture beside its name.",
+          "type": "string",
+          "default": "launchpad"
+        },
+        "pixel_count": {
+          "title": "Number of pads",
+          "description": "How many pads and buttons light up.",
           "type": "integer",
-          "default": 0,
-          "minimum": -1000000,
+          "default": 81,
+          "minimum": 1,
           "maximum": 1000000
+        },
+        "rows": {
+          "title": "Rows",
+          "description": "How many rows of pads it has.",
+          "type": "integer",
+          "default": 9,
+          "minimum": 1,
+          "maximum": 4096
+        },
+        "create_segments": {
+          "title": "Also make a light for each group of pads",
+          "description": "Only when you add the Launchpad.",
+          "type": "boolean",
+          "default": false
         },
         "refresh_rate": {
           "title": "Frames per second",
@@ -13860,33 +14132,13 @@
             "120": "For effects that move on their own. LedFx only checks the music 60 times a second."
           }
         },
-        "pixel_count": {
-          "title": "Number of pads",
-          "description": "How many pads and buttons light up.",
+        "center_offset": {
+          "title": "Shift along the device",
+          "description": "How many LEDs the picture moves along the device. Below 0, it moves the other way.",
           "type": "integer",
-          "default": 81,
-          "minimum": 1,
+          "default": 0,
+          "minimum": -1000000,
           "maximum": 1000000
-        },
-        "rows": {
-          "title": "Rows",
-          "description": "How many rows of pads it has.",
-          "type": "integer",
-          "default": 9,
-          "minimum": 1,
-          "maximum": 4096
-        },
-        "icon_name": {
-          "title": "Icon",
-          "description": "The picture beside its name.",
-          "type": "string",
-          "default": "launchpad"
-        },
-        "create_segments": {
-          "title": "Also make a light for each group of pads",
-          "description": "Only when you add the Launchpad.",
-          "type": "boolean",
-          "default": false
         },
         "alpha_options": {
           "title": "Shorter messages",
@@ -13911,8 +14163,8 @@
     "name": "Launchpad",
     "summary": "The pads of a Novation Launchpad connected to the computer that LedFx runs on.",
     "advanced": [
-      "center_offset",
       "refresh_rate",
+      "center_offset",
       "alpha_options",
       "diag"
     ],
@@ -13942,14 +14194,6 @@
           "description": "The picture beside its name.",
           "type": "string",
           "default": "mdi:led-strip"
-        },
-        "center_offset": {
-          "title": "Shift along the device",
-          "description": "How many LEDs the picture moves along the device. Below 0, it moves the other way.",
-          "type": "integer",
-          "default": 0,
-          "minimum": -1000000,
-          "maximum": 1000000
         },
         "ip_address": {
           "title": "Address",
@@ -13986,6 +14230,14 @@
           "x-ledfx-choice-help": {
             "120": "For effects that move on their own. LedFx only checks the music 60 times a second."
           }
+        },
+        "center_offset": {
+          "title": "Shift along the device",
+          "description": "How many LEDs the picture moves along the device. Below 0, it moves the other way.",
+          "type": "integer",
+          "default": 0,
+          "minimum": -1000000,
+          "maximum": 1000000
         },
         "serial": {
           "title": "Serial number",
@@ -14073,8 +14325,13 @@
     "name": "LIFX",
     "summary": "LIFX bulbs, strips, tiles and other lights.",
     "advanced": [
+      "refresh_rate",
       "center_offset",
-      "refresh_rate"
+      "serial",
+      "lifx_class",
+      "lifx_type",
+      "matrix_width",
+      "matrix_height"
     ],
     "hidden": [],
     "secret": [],
@@ -14101,13 +14358,55 @@
           "type": "string",
           "default": "mdi:led-strip"
         },
-        "center_offset": {
-          "title": "Shift along the device",
-          "description": "How many LEDs the picture moves along the device. Below 0, it moves the other way.",
+        "ip_address": {
+          "title": "Address",
+          "description": "The host name or IP address of the device.",
+          "type": "string",
+          "minLength": 1
+        },
+        "auth_token": {
+          "title": "Access token",
+          "description": "Leave it empty. LedFx gets one when you hold down the panels' power button.",
+          "default": null,
+          "writeOnly": true,
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "port": {
+          "title": "Port",
+          "description": "Where the panels listen. For a Nanoleaf it is 16021.",
           "type": "integer",
-          "default": 0,
-          "minimum": -1000000,
-          "maximum": 1000000
+          "default": 16021,
+          "minimum": 1,
+          "maximum": 65535
+        },
+        "udp_port": {
+          "title": "Port for colors",
+          "description": "Where the panels receive colors over UDP. It's 60222 on nearly all of them.",
+          "type": "integer",
+          "default": 60222,
+          "minimum": 1,
+          "maximum": 65535
+        },
+        "sync_mode": {
+          "title": "How LedFx sends to Nanoleaf",
+          "description": "Try TCP if the panels show nothing with UDP. UDP is faster.",
+          "type": "string",
+          "default": "UDP",
+          "enum": [
+            "TCP",
+            "UDP"
+          ],
+          "x-ledfx-labels": {
+            "TCP": "TCP",
+            "UDP": "UDP"
+          }
         },
         "refresh_rate": {
           "title": "Frames per second",
@@ -14131,55 +14430,13 @@
             "120": "For effects that move on their own. LedFx only checks the music 60 times a second."
           }
         },
-        "ip_address": {
-          "title": "Address",
-          "description": "The host name or IP address of the device.",
-          "type": "string",
-          "minLength": 1
-        },
-        "port": {
-          "title": "Port",
-          "description": "Where the panels listen. For a Nanoleaf it is 16021.",
+        "center_offset": {
+          "title": "Shift along the device",
+          "description": "How many LEDs the picture moves along the device. Below 0, it moves the other way.",
           "type": "integer",
-          "default": 16021,
-          "minimum": 1,
-          "maximum": 65535
-        },
-        "udp_port": {
-          "title": "Port for colors",
-          "description": "Where the panels receive colors over UDP. It's 60222 on nearly all of them.",
-          "type": "integer",
-          "default": 60222,
-          "minimum": 1,
-          "maximum": 65535
-        },
-        "auth_token": {
-          "title": "Access token",
-          "description": "Leave it empty. LedFx gets one when you hold down the panels' power button.",
-          "default": null,
-          "writeOnly": true,
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ]
-        },
-        "sync_mode": {
-          "title": "How LedFx sends to Nanoleaf",
-          "description": "Try TCP if the panels show nothing with UDP. UDP is faster.",
-          "type": "string",
-          "default": "UDP",
-          "enum": [
-            "TCP",
-            "UDP"
-          ],
-          "x-ledfx-labels": {
-            "TCP": "TCP",
-            "UDP": "UDP"
-          }
+          "default": 0,
+          "minimum": -1000000,
+          "maximum": 1000000
         }
       },
       "required": [
@@ -14193,10 +14450,11 @@
     "name": "Nanoleaf",
     "summary": "Nanoleaf light panels.",
     "advanced": [
-      "center_offset",
-      "refresh_rate",
       "port",
-      "udp_port"
+      "udp_port",
+      "sync_mode",
+      "refresh_rate",
+      "center_offset"
     ],
     "hidden": [],
     "secret": [
@@ -14225,13 +14483,40 @@
           "type": "string",
           "default": "mdi:led-strip"
         },
-        "center_offset": {
-          "title": "Shift along the device",
-          "description": "How many LEDs the picture moves along the device. Below 0, it moves the other way.",
+        "ip_address": {
+          "title": "Address",
+          "description": "The host name or IP address of the device.",
+          "type": "string",
+          "minLength": 1
+        },
+        "pixel_count": {
+          "title": "Number of LEDs",
+          "description": "How many LEDs the device has. With too low a number, the last ones stay dark.",
           "type": "integer",
-          "default": 0,
-          "minimum": -1000000,
+          "minimum": 1,
           "maximum": 1000000
+        },
+        "port": {
+          "title": "Port",
+          "description": "Where the server listens. It's 7890 unless you've changed it.",
+          "type": "integer",
+          "default": 7890,
+          "minimum": 1,
+          "maximum": 65535
+        },
+        "sync_mode": {
+          "title": "How LedFx sends",
+          "description": "Nearly every server supports TCP, but few support UDP.",
+          "type": "string",
+          "default": "TCP",
+          "enum": [
+            "TCP",
+            "UDP"
+          ],
+          "x-ledfx-labels": {
+            "TCP": "TCP",
+            "UDP": "UDP"
+          }
         },
         "refresh_rate": {
           "title": "Frames per second",
@@ -14255,40 +14540,13 @@
             "120": "For effects that move on their own. LedFx only checks the music 60 times a second."
           }
         },
-        "ip_address": {
-          "title": "Address",
-          "description": "The host name or IP address of the device.",
-          "type": "string",
-          "minLength": 1
-        },
-        "pixel_count": {
-          "title": "Number of LEDs",
-          "description": "How many LEDs the device has. With too low a number, the last ones stay dark.",
+        "center_offset": {
+          "title": "Shift along the device",
+          "description": "How many LEDs the picture moves along the device. Below 0, it moves the other way.",
           "type": "integer",
-          "minimum": 1,
+          "default": 0,
+          "minimum": -1000000,
           "maximum": 1000000
-        },
-        "sync_mode": {
-          "title": "How LedFx sends",
-          "description": "Nearly every server supports TCP, but few support UDP.",
-          "type": "string",
-          "default": "TCP",
-          "enum": [
-            "TCP",
-            "UDP"
-          ],
-          "x-ledfx-labels": {
-            "TCP": "TCP",
-            "UDP": "UDP"
-          }
-        },
-        "port": {
-          "title": "Port",
-          "description": "Where the server listens. It's 7890 unless you've changed it.",
-          "type": "integer",
-          "default": 7890,
-          "minimum": 1,
-          "maximum": 65535
         },
         "channel": {
           "title": "Channel",
@@ -14311,9 +14569,10 @@
     "name": "Open Pixel Control",
     "summary": "LED controllers and programs that support Open Pixel Control.",
     "advanced": [
-      "center_offset",
-      "refresh_rate",
       "port",
+      "sync_mode",
+      "refresh_rate",
+      "center_offset",
       "channel"
     ],
     "hidden": [],
@@ -14332,19 +14591,38 @@
       "title": "Config",
       "type": "object",
       "properties": {
+        "name": {
+          "title": "Name",
+          "description": "What you want to call it.",
+          "type": "string"
+        },
         "icon_name": {
           "title": "Icon",
           "description": "The picture beside its name.",
           "type": "string",
           "default": "mdi:led-strip"
         },
-        "center_offset": {
-          "title": "Shift along the device",
-          "description": "How many LEDs the picture moves along the device. Below 0, it moves the other way.",
+        "openrgb_id": {
+          "title": "Device number in OpenRGB",
+          "description": "Which of the OpenRGB server's devices this is. The first is 0.",
           "type": "integer",
           "default": 0,
-          "minimum": -1000000,
+          "minimum": 0,
+          "maximum": 65535
+        },
+        "pixel_count": {
+          "title": "Number of LEDs",
+          "description": "LedFx asks OpenRGB for it when you add the device. If it changes in OpenRGB later, change it here, too.",
+          "type": "integer",
+          "default": 1,
+          "minimum": 1,
           "maximum": 1000000
+        },
+        "create_segments": {
+          "title": "Also make a light for each zone",
+          "description": "Only when you add the device, and if it has more than one zone.",
+          "type": "boolean",
+          "default": false
         },
         "refresh_rate": {
           "title": "Frames per second",
@@ -14368,32 +14646,13 @@
             "120": "For effects that move on their own. LedFx only checks the music 60 times a second."
           }
         },
-        "name": {
-          "title": "Name",
-          "description": "What you want to call it.",
-          "type": "string"
-        },
-        "openrgb_id": {
-          "title": "Device number in OpenRGB",
-          "description": "Which of the OpenRGB server's devices this is. The first is 0.",
+        "center_offset": {
+          "title": "Shift along the device",
+          "description": "How many LEDs the picture moves along the device. Below 0, it moves the other way.",
           "type": "integer",
           "default": 0,
-          "minimum": 0,
-          "maximum": 65535
-        },
-        "pixel_count": {
-          "title": "Number of LEDs",
-          "description": "LedFx asks OpenRGB for it when you add the device. If it changes in OpenRGB later, change it here, too.",
-          "type": "integer",
-          "default": 1,
-          "minimum": 1,
+          "minimum": -1000000,
           "maximum": 1000000
-        },
-        "create_segments": {
-          "title": "Also make a light for each zone",
-          "description": "Only when you add the device, and if it has more than one zone.",
-          "type": "boolean",
-          "default": false
         }
       },
       "required": [
@@ -14406,8 +14665,8 @@
     "name": "OpenRGB",
     "summary": "Keyboards, fans, RAM and other parts of a computer, through OpenRGB.",
     "advanced": [
-      "center_offset",
-      "refresh_rate"
+      "refresh_rate",
+      "center_offset"
     ],
     "hidden": [],
     "secret": [],
@@ -14435,36 +14694,6 @@
           "description": "The picture beside its name.",
           "type": "string",
           "default": "mdi:led-strip"
-        },
-        "center_offset": {
-          "title": "Shift along the device",
-          "description": "How many LEDs the picture moves along the device. Below 0, it moves the other way.",
-          "type": "integer",
-          "default": 0,
-          "minimum": -1000000,
-          "maximum": 1000000
-        },
-        "refresh_rate": {
-          "title": "Frames per second",
-          "description": "How many pictures LedFx sends per second, at most. More looks smoother. Choose fewer if the light can't keep up.",
-          "type": "integer",
-          "default": 60,
-          "examples": [
-            10,
-            12,
-            15,
-            20,
-            24,
-            30,
-            40,
-            60,
-            120
-          ],
-          "minimum": 1,
-          "maximum": 1000,
-          "x-ledfx-choice-help": {
-            "120": "For effects that move on their own. LedFx only checks the music 60 times a second."
-          }
         },
         "ip_address": {
           "title": "Address",
@@ -14525,6 +14754,36 @@
           "description": "The OSC address to send to. {address} stands for the number.",
           "type": "string",
           "default": "/0/dmx/{address}"
+        },
+        "refresh_rate": {
+          "title": "Frames per second",
+          "description": "How many pictures LedFx sends per second, at most. More looks smoother. Choose fewer if the light can't keep up.",
+          "type": "integer",
+          "default": 60,
+          "examples": [
+            10,
+            12,
+            15,
+            20,
+            24,
+            30,
+            40,
+            60,
+            120
+          ],
+          "minimum": 1,
+          "maximum": 1000,
+          "x-ledfx-choice-help": {
+            "120": "For effects that move on their own. LedFx only checks the music 60 times a second."
+          }
+        },
+        "center_offset": {
+          "title": "Shift along the device",
+          "description": "How many LEDs the picture moves along the device. Below 0, it moves the other way.",
+          "type": "integer",
+          "default": 0,
+          "minimum": -1000000,
+          "maximum": 1000000
         }
       },
       "required": [
@@ -14538,8 +14797,8 @@
     "name": "OSC",
     "summary": "Programs and stage gear that accept colors as OSC messages.",
     "advanced": [
-      "center_offset",
-      "refresh_rate"
+      "refresh_rate",
+      "center_offset"
     ],
     "hidden": [],
     "secret": [],
@@ -14566,43 +14825,6 @@
           "type": "string",
           "default": "mdi:led-strip"
         },
-        "center_offset": {
-          "title": "Shift along the device",
-          "description": "How many LEDs the picture moves along the device. Below 0, it moves the other way.",
-          "type": "integer",
-          "default": 0,
-          "minimum": -1000000,
-          "maximum": 1000000
-        },
-        "refresh_rate": {
-          "title": "Frames per second",
-          "description": "How many pictures LedFx sends per second, at most. More looks smoother. Choose fewer if the light can't keep up.",
-          "type": "integer",
-          "default": 60,
-          "examples": [
-            10,
-            12,
-            15,
-            20,
-            24,
-            30,
-            40,
-            60,
-            120
-          ],
-          "minimum": 1,
-          "maximum": 1000,
-          "x-ledfx-choice-help": {
-            "120": "For effects that move on their own. LedFx only checks the music 60 times a second."
-          }
-        },
-        "pixel_count": {
-          "title": "Number of LEDs",
-          "description": "How many LEDs the device has. With too low a number, the last ones stay dark.",
-          "type": "integer",
-          "minimum": 1,
-          "maximum": 1000000
-        },
         "gpio_pin": {
           "title": "GPIO pin",
           "description": "The Raspberry Pi pin that the LEDs' data wire is connected to.",
@@ -14615,6 +14837,13 @@
             18,
             21
           ]
+        },
+        "pixel_count": {
+          "title": "Number of LEDs",
+          "description": "How many LEDs the device has. With too low a number, the last ones stay dark.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1000000
         },
         "color_order": {
           "title": "Color order",
@@ -14647,6 +14876,36 @@
             "Brighter": "White on top of the colors",
             "Accurate": "White instead of mixed white"
           }
+        },
+        "refresh_rate": {
+          "title": "Frames per second",
+          "description": "How many pictures LedFx sends per second, at most. More looks smoother. Choose fewer if the light can't keep up.",
+          "type": "integer",
+          "default": 60,
+          "examples": [
+            10,
+            12,
+            15,
+            20,
+            24,
+            30,
+            40,
+            60,
+            120
+          ],
+          "minimum": 1,
+          "maximum": 1000,
+          "x-ledfx-choice-help": {
+            "120": "For effects that move on their own. LedFx only checks the music 60 times a second."
+          }
+        },
+        "center_offset": {
+          "title": "Shift along the device",
+          "description": "How many LEDs the picture moves along the device. Below 0, it moves the other way.",
+          "type": "integer",
+          "default": 0,
+          "minimum": -1000000,
+          "maximum": 1000000
         }
       },
       "required": [
@@ -14660,8 +14919,8 @@
     "name": "Raspberry Pi (WS281x)",
     "summary": "An LED strip wired to a Raspberry Pi's own pins, for models before the Pi 5.",
     "advanced": [
-      "center_offset",
-      "refresh_rate"
+      "refresh_rate",
+      "center_offset"
     ],
     "hidden": [],
     "secret": [],
@@ -14690,43 +14949,6 @@
           "type": "string",
           "default": "mdi:led-strip"
         },
-        "center_offset": {
-          "title": "Shift along the device",
-          "description": "How many LEDs the picture moves along the device. Below 0, it moves the other way.",
-          "type": "integer",
-          "default": 0,
-          "minimum": -1000000,
-          "maximum": 1000000
-        },
-        "refresh_rate": {
-          "title": "Frames per second",
-          "description": "How many pictures LedFx sends per second, at most. More looks smoother. Choose fewer if the light can't keep up.",
-          "type": "integer",
-          "default": 60,
-          "examples": [
-            10,
-            12,
-            15,
-            20,
-            24,
-            30,
-            40,
-            60,
-            120
-          ],
-          "minimum": 1,
-          "maximum": 1000,
-          "x-ledfx-choice-help": {
-            "120": "For effects that move on their own. LedFx only checks the music 60 times a second."
-          }
-        },
-        "pixel_count": {
-          "title": "Number of LEDs",
-          "description": "How many LEDs the device has. With too low a number, the last ones stay dark.",
-          "type": "integer",
-          "minimum": 1,
-          "maximum": 1000000
-        },
         "spi_bus": {
           "title": "SPI bus",
           "description": "Where the LEDs' data wire is connected. Bus 0 is GPIO 10 (pin 19). Bus 1 is GPIO 20 (pin 38), and needs extra setup.",
@@ -14736,6 +14958,13 @@
             0,
             1
           ]
+        },
+        "pixel_count": {
+          "title": "Number of LEDs",
+          "description": "How many LEDs the device has. With too low a number, the last ones stay dark.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1000000
         },
         "color_order": {
           "title": "Color order",
@@ -14768,6 +14997,36 @@
             "Brighter": "White on top of the colors",
             "Accurate": "White instead of mixed white"
           }
+        },
+        "refresh_rate": {
+          "title": "Frames per second",
+          "description": "How many pictures LedFx sends per second, at most. More looks smoother. Choose fewer if the light can't keep up.",
+          "type": "integer",
+          "default": 60,
+          "examples": [
+            10,
+            12,
+            15,
+            20,
+            24,
+            30,
+            40,
+            60,
+            120
+          ],
+          "minimum": 1,
+          "maximum": 1000,
+          "x-ledfx-choice-help": {
+            "120": "For effects that move on their own. LedFx only checks the music 60 times a second."
+          }
+        },
+        "center_offset": {
+          "title": "Shift along the device",
+          "description": "How many LEDs the picture moves along the device. Below 0, it moves the other way.",
+          "type": "integer",
+          "default": 0,
+          "minimum": -1000000,
+          "maximum": 1000000
         }
       },
       "required": [
@@ -14781,8 +15040,8 @@
     "name": "Raspberry Pi SPI (WS281x)",
     "summary": "An LED strip wired to a Raspberry Pi's SPI pin, on any model.",
     "advanced": [
-      "center_offset",
-      "refresh_rate"
+      "refresh_rate",
+      "center_offset"
     ],
     "hidden": [],
     "secret": [],
@@ -14811,13 +15070,27 @@
           "type": "string",
           "default": "mdi:led-strip"
         },
-        "center_offset": {
-          "title": "Shift along the device",
-          "description": "How many LEDs the picture moves along the device. Below 0, it moves the other way.",
-          "type": "integer",
-          "default": 0,
-          "minimum": -1000000,
-          "maximum": 1000000
+        "ip_address": {
+          "title": "Address",
+          "description": "The host name or IP address of the device.",
+          "type": "string",
+          "minLength": 1
+        },
+        "white_mode": {
+          "title": "White LEDs",
+          "description": "What the white LEDs of an RGB+W light do. Other lights have none.",
+          "type": "string",
+          "default": "Accurate",
+          "enum": [
+            "Zero",
+            "Brighter",
+            "Accurate"
+          ],
+          "x-ledfx-labels": {
+            "Zero": "White stays off",
+            "Brighter": "White on top of the colors",
+            "Accurate": "White instead of mixed white"
+          }
         },
         "refresh_rate": {
           "title": "Frames per second",
@@ -14841,11 +15114,13 @@
             "120": "For effects that move on their own. LedFx only checks the music 60 times a second."
           }
         },
-        "ip_address": {
-          "title": "Address",
-          "description": "The host name or IP address of the device.",
-          "type": "string",
-          "minLength": 1
+        "center_offset": {
+          "title": "Shift along the device",
+          "description": "How many LEDs the picture moves along the device. Below 0, it moves the other way.",
+          "type": "integer",
+          "default": 0,
+          "minimum": -1000000,
+          "maximum": 1000000
         },
         "layout": {
           "title": "Layout",
@@ -14864,22 +15139,6 @@
             "Automatic": "A matrix if they form a grid, as in a curtain.",
             "Strip": "The LEDs follow the cable, even if they form a grid."
           }
-        },
-        "white_mode": {
-          "title": "White LEDs",
-          "description": "What the white LEDs of an RGB+W light do. Other lights have none.",
-          "type": "string",
-          "default": "Accurate",
-          "enum": [
-            "Zero",
-            "Brighter",
-            "Accurate"
-          ],
-          "x-ledfx-labels": {
-            "Zero": "White stays off",
-            "Brighter": "White on top of the colors",
-            "Accurate": "White instead of mixed white"
-          }
         }
       },
       "required": [
@@ -14893,8 +15152,10 @@
     "name": "Twinkly",
     "summary": "Twinkly strings, curtains, trees and other lights, but not Squares.",
     "advanced": [
+      "white_mode",
+      "refresh_rate",
       "center_offset",
-      "refresh_rate"
+      "layout"
     ],
     "hidden": [],
     "secret": [],
@@ -14921,13 +15182,19 @@
           "type": "string",
           "default": "mdi:led-strip"
         },
-        "center_offset": {
-          "title": "Shift along the device",
-          "description": "How many LEDs the picture moves along the device. Below 0, it moves the other way.",
+        "ip_address": {
+          "title": "Address",
+          "description": "The host name or IP address of the device.",
+          "type": "string",
+          "minLength": 1
+        },
+        "panel_count": {
+          "title": "Number of panels",
+          "description": "How many Twinkly Squares are connected together, each with 8 by 8 LEDs.",
           "type": "integer",
-          "default": 0,
-          "minimum": -1000000,
-          "maximum": 1000000
+          "default": 1,
+          "minimum": 1,
+          "maximum": 4096
         },
         "refresh_rate": {
           "title": "Frames per second",
@@ -14951,19 +15218,13 @@
             "120": "For effects that move on their own. LedFx only checks the music 60 times a second."
           }
         },
-        "ip_address": {
-          "title": "Address",
-          "description": "The host name or IP address of the device.",
-          "type": "string",
-          "minLength": 1
-        },
-        "panel_count": {
-          "title": "Number of panels",
-          "description": "How many Twinkly Squares are connected together, each with 8 by 8 LEDs.",
+        "center_offset": {
+          "title": "Shift along the device",
+          "description": "How many LEDs the picture moves along the device. Below 0, it moves the other way.",
           "type": "integer",
-          "default": 1,
-          "minimum": 1,
-          "maximum": 4096
+          "default": 0,
+          "minimum": -1000000,
+          "maximum": 1000000
         }
       },
       "required": [
@@ -14977,8 +15238,8 @@
     "name": "Twinkly Squares",
     "summary": "Twinkly Squares panels.",
     "advanced": [
-      "center_offset",
-      "refresh_rate"
+      "refresh_rate",
+      "center_offset"
     ],
     "hidden": [],
     "secret": [],
@@ -15005,13 +15266,48 @@
           "type": "string",
           "default": "mdi:led-strip"
         },
-        "center_offset": {
-          "title": "Shift along the device",
-          "description": "How many LEDs the picture moves along the device. Below 0, it moves the other way.",
+        "ip_address": {
+          "title": "Address",
+          "description": "The host name or IP address of the device.",
+          "type": "string",
+          "minLength": 1
+        },
+        "pixel_count": {
+          "title": "Number of LEDs",
+          "description": "How many LEDs the device has. With too low a number, the last ones stay dark.",
           "type": "integer",
-          "default": 0,
-          "minimum": -1000000,
+          "minimum": 1,
           "maximum": 1000000
+        },
+        "udp_packet_type": {
+          "title": "Format",
+          "description": "How LedFx packs the colors. The device has to support it.",
+          "type": "string",
+          "default": "DRGB",
+          "enum": [
+            "DRGB",
+            "WARLS",
+            "DRGBW",
+            "DNRGB",
+            "adaptive_smallest",
+            "RGB (HyperHDR)"
+          ],
+          "x-ledfx-labels": {
+            "DRGB": "DRGB",
+            "WARLS": "WARLS",
+            "DRGBW": "DRGBW",
+            "DNRGB": "DNRGB",
+            "adaptive_smallest": "Whichever is smallest",
+            "RGB (HyperHDR)": "RGB (HyperHDR)"
+          }
+        },
+        "port": {
+          "title": "Port",
+          "description": "Where the device listens. It's 21324 unless you've changed it.",
+          "type": "integer",
+          "default": 21324,
+          "minimum": 1,
+          "maximum": 65535
         },
         "refresh_rate": {
           "title": "Frames per second",
@@ -15035,48 +15331,13 @@
             "120": "For effects that move on their own. LedFx only checks the music 60 times a second."
           }
         },
-        "ip_address": {
-          "title": "Address",
-          "description": "The host name or IP address of the device.",
-          "type": "string",
-          "minLength": 1
-        },
-        "pixel_count": {
-          "title": "Number of LEDs",
-          "description": "How many LEDs the device has. With too low a number, the last ones stay dark.",
+        "center_offset": {
+          "title": "Shift along the device",
+          "description": "How many LEDs the picture moves along the device. Below 0, it moves the other way.",
           "type": "integer",
-          "minimum": 1,
+          "default": 0,
+          "minimum": -1000000,
           "maximum": 1000000
-        },
-        "port": {
-          "title": "Port",
-          "description": "Where the device listens. It's 21324 unless you've changed it.",
-          "type": "integer",
-          "default": 21324,
-          "minimum": 1,
-          "maximum": 65535
-        },
-        "udp_packet_type": {
-          "title": "Format",
-          "description": "How LedFx packs the colors. The device has to support it.",
-          "type": "string",
-          "default": "DRGB",
-          "enum": [
-            "DRGB",
-            "WARLS",
-            "DRGBW",
-            "DNRGB",
-            "adaptive_smallest",
-            "RGB (HyperHDR)"
-          ],
-          "x-ledfx-labels": {
-            "DRGB": "DRGB",
-            "WARLS": "WARLS",
-            "DRGBW": "DRGBW",
-            "DNRGB": "DNRGB",
-            "adaptive_smallest": "Whichever is smallest",
-            "RGB (HyperHDR)": "RGB (HyperHDR)"
-          }
         },
         "timeout": {
           "title": "Time until its own effect (seconds)",
@@ -15105,9 +15366,10 @@
     "name": "UDP Realtime",
     "summary": "LED controllers that accept WLED's or HyperHDR's realtime UDP packets.",
     "advanced": [
-      "center_offset",
-      "refresh_rate",
       "port",
+      "refresh_rate",
+      "center_offset",
+      "timeout",
       "minimise_traffic"
     ],
     "hidden": [],
@@ -15131,13 +15393,47 @@
           "description": "What you want to call it.",
           "type": "string"
         },
-        "center_offset": {
-          "title": "Shift along the device",
-          "description": "How many LEDs the picture moves along the device. Below 0, it moves the other way.",
+        "icon_name": {
+          "title": "Icon",
+          "description": "The picture beside its name.",
+          "type": "string",
+          "default": "wled"
+        },
+        "ip_address": {
+          "title": "Address",
+          "description": "The host name or IP address of the device.",
+          "type": "string",
+          "minLength": 1
+        },
+        "timeout": {
+          "title": "Timeout",
+          "description": "Time between LedFx effect off and WLED effect activate",
           "type": "integer",
-          "default": 0,
-          "minimum": -1000000,
-          "maximum": 1000000
+          "default": 1,
+          "minimum": 0,
+          "maximum": 255
+        },
+        "create_segments": {
+          "title": "Also make a light for each segment",
+          "description": "Only when you add the WLED, and if it is a strip with more than one segment.",
+          "type": "boolean",
+          "default": false
+        },
+        "sync_mode": {
+          "title": "How LedFx sends to WLED",
+          "description": "DDP is best for WLED 0.13 and later. Choose UDP for older versions.",
+          "type": "string",
+          "default": "DDP",
+          "enum": [
+            "DDP",
+            "UDP",
+            "E131"
+          ],
+          "x-ledfx-labels": {
+            "DDP": "DDP",
+            "UDP": "UDP",
+            "E131": "E1.31"
+          }
         },
         "refresh_rate": {
           "title": "Frames per second",
@@ -15161,47 +15457,13 @@
             "120": "For effects that move on their own. LedFx only checks the music 60 times a second."
           }
         },
-        "ip_address": {
-          "title": "Address",
-          "description": "The host name or IP address of the device.",
-          "type": "string",
-          "minLength": 1
-        },
-        "sync_mode": {
-          "title": "How LedFx sends to WLED",
-          "description": "DDP is best for WLED 0.13 and later. Choose UDP for older versions.",
-          "type": "string",
-          "default": "DDP",
-          "enum": [
-            "DDP",
-            "UDP",
-            "E131"
-          ],
-          "x-ledfx-labels": {
-            "DDP": "DDP",
-            "UDP": "UDP",
-            "E131": "E1.31"
-          }
-        },
-        "timeout": {
-          "title": "Timeout",
-          "description": "Time between LedFx effect off and WLED effect activate",
+        "center_offset": {
+          "title": "Shift along the device",
+          "description": "How many LEDs the picture moves along the device. Below 0, it moves the other way.",
           "type": "integer",
-          "default": 1,
-          "minimum": 0,
-          "maximum": 255
-        },
-        "create_segments": {
-          "title": "Also make a light for each segment",
-          "description": "Only when you add the WLED, and if it is a strip with more than one segment.",
-          "type": "boolean",
-          "default": false
-        },
-        "icon_name": {
-          "title": "Icon",
-          "description": "The picture beside its name.",
-          "type": "string",
-          "default": "wled"
+          "default": 0,
+          "minimum": -1000000,
+          "maximum": 1000000
         }
       },
       "required": [
@@ -15215,8 +15477,9 @@
     "name": "WLED",
     "summary": "LED strips and matrices on a controller running WLED.",
     "advanced": [
-      "center_offset",
-      "refresh_rate"
+      "sync_mode",
+      "refresh_rate",
+      "center_offset"
     ],
     "hidden": [
       "timeout"
@@ -15247,12 +15510,18 @@
           "type": "string",
           "default": "mdi:led-strip"
         },
-        "center_offset": {
-          "title": "Shift along the device",
-          "description": "How many LEDs the picture moves along the device. Below 0, it moves the other way.",
+        "ip_address": {
+          "title": "Address",
+          "description": "The host name or IP address of the device.",
+          "type": "string",
+          "minLength": 1
+        },
+        "pixel_count": {
+          "title": "Number of LEDs",
+          "description": "1 is enough: the whole bulb shows one color.",
           "type": "integer",
-          "default": 0,
-          "minimum": -1000000,
+          "default": 1,
+          "minimum": 1,
           "maximum": 1000000
         },
         "refresh_rate": {
@@ -15277,18 +15546,12 @@
             "120": "For effects that move on their own. LedFx only checks the music 60 times a second."
           }
         },
-        "ip_address": {
-          "title": "Address",
-          "description": "The host name or IP address of the device.",
-          "type": "string",
-          "minLength": 1
-        },
-        "pixel_count": {
-          "title": "Number of LEDs",
-          "description": "1 is enough: the whole bulb shows one color.",
+        "center_offset": {
+          "title": "Shift along the device",
+          "description": "How many LEDs the picture moves along the device. Below 0, it moves the other way.",
           "type": "integer",
-          "default": 1,
-          "minimum": 1,
+          "default": 0,
+          "minimum": -1000000,
           "maximum": 1000000
         }
       },
@@ -15303,8 +15566,8 @@
     "name": "Zengge / MagicHome",
     "summary": "Wi-Fi bulbs and LED controllers that use the MagicHome app.",
     "advanced": [
-      "center_offset",
-      "refresh_rate"
+      "refresh_rate",
+      "center_offset"
     ],
     "hidden": [],
     "secret": [],

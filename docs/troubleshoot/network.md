@@ -31,7 +31,7 @@ the top: the quickest things to rule out come first.
    another controller, or lower **Frames per second** in the device's settings, under
    **Advanced**. See [WLED and pixel counts](../howto/tips.md#wled-and-pixel-counts).
 4. **Is LedFx sending in the best way?** For a WLED, check **How LedFx sends to WLED** in the
-   device's settings.
+   device's settings, under **Advanced**.
    - **DDP** is best from WLED 0.13 on.
    - **UDP** is for an older WLED.
    - **E1.31** needs a packet for every 170 LEDs.

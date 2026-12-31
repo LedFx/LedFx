@@ -11,8 +11,8 @@ automatically, so fill in:
 
 - **Address**: where the server is running.
 - **Number of LEDs**: how many LEDs LedFx sends colors for.
-- **How LedFx sends**: TCP or UDP. Nearly every server supports TCP. Choose UDP only if yours requires it.
 - **Port**, under **Advanced**: 7890, unless your server uses another one.
+- **How LedFx sends**, under **Advanced**: TCP or UDP. Nearly every server supports TCP. Choose UDP only if yours requires it.
 - **Channel**, under **Advanced**: 0 sends to every output of the server, and any other number to just that output. LedFx
   allows one device for each address and port, so it can't send to several channels on one server.
 

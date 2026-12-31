@@ -276,6 +276,7 @@ class TwinklyDevice(NetworkedDevice[ConnectionlessOutput[TwinklyOutput]]):
                     "Automatic": "A matrix if they form a grid, as in a curtain.",
                     "Strip": "The LEDs follow the cable, even if they form a grid.",
                 },
+                advanced=True,
             ),
         ] = Field(
             "Automatic",
@@ -288,6 +289,7 @@ class TwinklyDevice(NetworkedDevice[ConnectionlessOutput[TwinklyOutput]]):
             InForms(
                 title="White LEDs",
                 help="What the white LEDs of an RGB+W light do. Other lights have none.",
+                advanced=True,
             ),
         ] = Field(
             "Accurate",
