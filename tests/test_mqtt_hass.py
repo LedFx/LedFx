@@ -131,6 +131,18 @@ def test_a_command_arrives_with_a_slash_in_the_discovery_prefix() -> None:
     )
 
 
+@pytest.mark.parametrize("prefix", ["ha", "home/ha"])
+def test_a_command_for_an_id_with_a_slash_is_for_that_light(prefix: str) -> None:
+    integration, client = _playing_integration()
+    integration._config = SimpleNamespace(topic=prefix)
+
+    integration._handle_message(
+        client, mqtt_message(f"{prefix}/light/hall/lamp/set", b'{"state": "on"}')
+    )
+
+    integration._ledfx.virtuals.set_active.assert_called_once_with("hall/lamp", True)
+
+
 @pytest.mark.parametrize("payload", [b"", b"toggle", b"null", b"[1]"])
 def test_the_play_switch_ignores_what_it_does_not_know(
     payload: bytes, caplog: pytest.LogCaptureFixture
