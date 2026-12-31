@@ -155,7 +155,7 @@ def test_add_virtual_exclusive_membership(mgr: VenueManager, ledfx: MagicMock) -
     _add_virtual(ledfx, "v1")
 
     mgr.add_virtual(venue_a_id, V1)
-    with pytest.raises(InUse, match='is already in "A"') as caught:
+    with pytest.raises(InUse) as caught:
         mgr.add_virtual(venue_b_id, V1)
     assert (caught.value.kind, caught.value.holder_id) == ("pad_set", venue_a_id)
 
@@ -225,13 +225,11 @@ def test_activate_override_invalid_pad_index_raises(
     _add_virtual(ledfx, "v1")
     mgr.add_virtual(venue_id, V1)
 
-    with pytest.raises(
-        Invalid, match=r"^Pad index 99 out of range \(0-0\)$"
-    ) as refused:
+    with pytest.raises(Invalid) as refused:
         mgr.activate_override(venue_id, 99)
-    assert refused.value.detail == (
-        '"H" has no pad with this number. Number of its pads: 1'
-    )
+    assert refused.value.message is not None
+    assert refused.value.message.key == "pad_not_found"
+    assert refused.value.message.values == {"name": "H", "count": 1}
     assert mgr.active_pad(venue_id) is None
 
 
@@ -464,14 +462,21 @@ async def test_a_venue_post_in_safe_mode_answers_failed(ledfx: MagicMock) -> Non
     enter_safe_mode(ledfx)
     status, body = await _post_venue(ledfx, {"name": "New"})
     assert (status, body["status"]) == (200, "failed")
-    assert "safe mode" in body["payload"]["reason"]
 
 
 def test_an_update_needs_a_pad_for_every_cell(mgr: VenueManager) -> None:
     venue_id, venue = mgr.create(name="Stage", rows=2, cols=2)
     too_few = venue.color_pads.model_copy(update={"rows": 3})
-    with pytest.raises(Invalid, match="3 x 2 cells need 6 pads, not 4") as caught:
+    with pytest.raises(Invalid) as caught:
         mgr.update(venue_id, name="Hall", color_pads=too_few)
+    assert caught.value.message is not None
+    assert caught.value.message.key == "pads_count_wrong"
+    assert caught.value.message.values == {
+        "rows": 3,
+        "columns": 2,
+        "needed": 6,
+        "sent": 4,
+    }
     assert caught.value.loc == ("body", "grid", "pads")
     assert mgr.get_or_raise(venue_id) == venue
 

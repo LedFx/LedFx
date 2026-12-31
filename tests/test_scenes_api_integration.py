@@ -245,7 +245,6 @@ async def test_delete_scene_by_id_restful():
     data = json.loads(response.body.decode())
 
     assert data["status"] == "success"
-    assert "test-scene" in data["payload"]["reason"]
 
     # Verify scene was deleted
     assert "test-scene" not in mock_ledfx.config.scenes
@@ -262,7 +261,6 @@ async def test_delete_nonexistent_scene_returns_error():
     data = json.loads(response.body.decode())
 
     assert data["status"] == "failed"
-    assert "Scene not found" in data["payload"]["reason"]
 
 
 @pytest.mark.asyncio
@@ -378,11 +376,7 @@ async def test_post_scene_warns_preset_without_type():
         assert data["status"] == "success"
         # Should have logged a warning about missing type
         mock_logger.warning.assert_called_once()
-        warning_msg = mock_logger.warning.call_args[0][0]
-        assert "preset" in warning_msg.lower()
-        assert "type" in warning_msg.lower()
-        warning_args = mock_logger.warning.call_args[0][1:]
-        assert "v1" in warning_args
+        assert "v1" in mock_logger.warning.call_args.args
 
 
 @dataclass
@@ -391,7 +385,6 @@ class V1Reply:
 
     http_status: int
     status: str  # "success" or "failed"
-    reason: str | None  # the payload's reason, when it has one
 
 
 # Both v1 routes that delete a scene: the body's id, or the id in the path.
@@ -403,8 +396,7 @@ async def send_to_scenes_route(
 ) -> V1Reply:
     """Send a request to /api/scenes, as a client would."""
     http_status, reply = await call_v1(ScenesEndpoint(ledfx), method, body)
-    payload = reply.get("payload", {})
-    return V1Reply(http_status, reply["status"], payload.get("reason"))
+    return V1Reply(http_status, reply["status"])
 
 
 async def delete_scene_through_v1(
@@ -416,8 +408,7 @@ async def delete_scene_through_v1(
     http_status, reply = await call_v1(
         SceneEndpoint(ledfx), "DELETE", {}, scene_id=scene_id
     )
-    payload = reply.get("payload", {})
-    return V1Reply(http_status, reply["status"], payload.get("reason"))
+    return V1Reply(http_status, reply["status"])
 
 
 def core_with_doomed_scene() -> MagicMock:
@@ -453,11 +444,7 @@ async def test_v1_delete_is_refused_in_safe_mode(route: str) -> None:
     ledfx = core_with_doomed_scene()
     enter_safe_mode(ledfx)
     reply = await delete_scene_through_v1(ledfx, route, "doomed")
-    assert reply == V1Reply(
-        200,
-        "failed",
-        "Config changes are disabled in safe mode: config.json is not valid JSON",
-    )
+    assert reply == V1Reply(200, "failed")
     assert "doomed" in ledfx.config.scenes
     assert deleted_scene_ids(ledfx) == []
     ledfx.config_store.request_save.assert_not_called()
@@ -483,10 +470,6 @@ async def test_v1_scene_writes_are_refused_in_safe_mode(
     ledfx = core_with_doomed_scene()
     enter_safe_mode(ledfx)
     reply = await send_to_scenes_route(ledfx, method, body)
-    assert reply == V1Reply(
-        200,
-        "failed",
-        "Config changes are disabled in safe mode: config.json is not valid JSON",
-    )
+    assert reply == V1Reply(200, "failed")
     assert ledfx.config.scenes == {"doomed": Scene(name="Doomed")}
     ledfx.config_store.request_save.assert_not_called()

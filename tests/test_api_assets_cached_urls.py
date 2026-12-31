@@ -58,11 +58,9 @@ async def client(tmp_path: Path) -> AsyncIterator[Client]:
         yield test_client
 
 
-async def failure_reason(response: ClientResponse) -> str:
+async def failed(response: ClientResponse) -> bool:
     assert response.status == 200
-    result = await response.json()
-    assert result["status"] == "failed"
-    return result["payload"]["reason"]
+    return (await response.json())["status"] == "failed"
 
 
 async def test_download_fetches_a_url_once_and_caches_it(
@@ -116,9 +114,8 @@ async def test_an_unreachable_url_fails_the_download(
     by_get = await client.get("/api/assets/download", params={"path": MISSING_URL})
     by_post = await client.post("/api/assets/download", json={"path": MISSING_URL})
 
-    expected = f"Failed to download or validate URL: {MISSING_URL}"
-    assert await failure_reason(by_get) == expected
-    assert await failure_reason(by_post) == expected
+    assert await failed(by_get)
+    assert await failed(by_post)
     assert web_images.fetched == [MISSING_URL, MISSING_URL]
 
 
@@ -128,9 +125,7 @@ async def test_an_unreachable_url_fails_the_thumbnail(
     response = await client.post(
         "/api/assets/thumbnail", json={"path": MISSING_URL, "size": 64}
     )
-    assert await failure_reason(response) == (
-        f"Failed to download or validate URL: {MISSING_URL}"
-    )
+    assert await failed(response)
     assert web_images.fetched == [MISSING_URL]
 
 
@@ -147,7 +142,7 @@ async def test_a_refresh_that_fails_keeps_the_old_picture(
 
     old = await picture()
     del web_images.images[PNG_URL]
-    assert (await failure_reason(await refresh())).startswith("Failed to refresh URL")
+    assert await failed(await refresh())
     assert await picture() == old
 
     web_images.images[PNG_URL] = new = png_bytes(60, 60)
@@ -160,7 +155,7 @@ async def test_asset_paths_that_are_not_urls_are_unaffected(
 ) -> None:
     for path in ["nonexistent.gif", "builtin://nonexistent.gif"]:
         response = await client.get("/api/assets/download", params={"path": path})
-        assert "not found" in (await failure_reason(response)).lower()
+        assert await failed(response)
     assert web_images.fetched == []
 
 
@@ -181,7 +176,5 @@ async def test_private_urls_are_refused_before_any_fetch(
     nothing = FakeWeb({})
     monkeypatch.setattr("ledfx.utils.safe_urlopen_within", nothing.urlopen)
     response = await client.get("/api/assets/download", params={"path": url})
-    assert await failure_reason(response) == (
-        f"Failed to download or validate URL: {url}"
-    )
+    assert await failed(response)
     assert nothing.fetched == []

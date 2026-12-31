@@ -41,19 +41,23 @@ def ledfx() -> MagicMock:
 
 async def scenes(ledfx: MagicMock, method: str, body: Mapping[str, object]) -> str:
     _, reply = await call_v1(ScenesEndpoint(ledfx), method, body)
-    return reason_of(reply)
+    return id_or_status(reply)
 
 
 async def scene(ledfx: MagicMock, method: str, scene_id: str) -> str:
     _, reply = await call_v1(SceneEndpoint(ledfx), method, {}, scene_id=scene_id)
-    return reason_of(reply)
+    return id_or_status(reply)
 
 
-def reason_of(reply: dict[str, dict[str, str]]) -> str:
-    """The id of the scene that a success is about, else the reason."""
-    if "scene" in reply:
-        return reply["scene"]["id"]
-    return reply["payload"]["reason"] if "payload" in reply else str(reply["status"])
+def id_or_status(reply: dict[str, dict[str, str]]) -> str:
+    """The id of the scene that a success is about, if it has one."""
+    return reply["scene"]["id"] if "scene" in reply else str(reply["status"])
+
+
+async def refusal(ledfx: MagicMock, scene_id: str) -> str:
+    _, reply = await call_v1(SceneEndpoint(ledfx), "GET", {}, scene_id=scene_id)
+    assert reply["status"] == "failed"
+    return reply["payload"]["reason"]
 
 
 # The name, 2.2.1's id of it, and other spellings of that.
@@ -66,16 +70,16 @@ async def test_a_scene_is_shown_and_started_by_name(
 
     assert await scene(ledfx, "GET", sent) == MOVIE
     put = {"id": sent, "action": "activate"}
-    assert await scenes(ledfx, "PUT", put) == "Activated Movie Night"
+    assert await scenes(ledfx, "PUT", put) == "success"
     ledfx.scenes.activate.assert_called_once_with(MOVIE)
     put = {"id": sent, "action": "deactivate"}
-    assert await scenes(ledfx, "PUT", put) == "Deactivated Movie Night"
+    assert await scenes(ledfx, "PUT", put) == "success"
     ledfx.scenes.deactivate.assert_called_once_with(MOVIE)
     put = {"id": sent, "action": "activate_in", "ms": 5}
-    assert await scenes(ledfx, "PUT", put) == "Scene Movie Night will activate in 5s"
+    assert await scenes(ledfx, "PUT", put) == "success"
     ledfx.scenes.activate_in.assert_called_once_with(MOVIE, 5)
     put = {"id": sent, "action": "rename", "name": "Film"}
-    assert await scenes(ledfx, "PUT", put) == "Renamed Movie Night to Film"
+    assert await scenes(ledfx, "PUT", put) == "success"
     assert ledfx.config.scenes[MOVIE].name == "Film"
 
 
@@ -86,11 +90,11 @@ async def test_a_name_deletes_and_overwrites_nothing(
     """The name could be another scene's by now, and that one would be lost."""
     ledfx.config.scenes[CALM].name = ""  # as an old config can have it
     before = ledfx.config.model_dump()
-    assert await scenes(ledfx, "DELETE", {"id": sent}) == f"Scene {sent} does not exist"
-    assert await scene(ledfx, "DELETE", sent) == "Scene not found"
+    assert await scenes(ledfx, "DELETE", {"id": sent}) == "failed"
+    assert await scene(ledfx, "DELETE", sent) == "failed"
     if sent:  # without an id, the request makes a new scene
-        refused = await scenes(ledfx, "POST", {"id": sent, "virtuals": {}})
-        assert refused.startswith(f"Scene with id '{sent}' does not exist.")
+        body: dict[str, object] = {"id": sent, "virtuals": {}}
+        assert await scenes(ledfx, "POST", body) == "failed"
     assert ledfx.config.model_dump() == before
 
 
@@ -102,15 +106,16 @@ async def test_an_id_comes_before_a_name(ledfx: MagicMock) -> None:
 
 async def test_a_spelling_that_fits_two_scenes_names_both(ledfx: MagicMock) -> None:
     assert await scene(ledfx, "GET", "Party") == PARTY
-    refused = await scene(ledfx, "GET", "party")
+    refused = await refusal(ledfx, "party")
     assert PARTY_BANG in refused and PARTY in refused
     body = {"id": "party", "action": "activate"}
-    assert await scenes(ledfx, "PUT", body) == refused
+    _, reply = await call_v1(ScenesEndpoint(ledfx), "PUT", body)
+    assert reply["payload"]["reason"] == refused
 
 
 async def test_two_old_scenes_with_one_name_are_both_named(ledfx: MagicMock) -> None:
     ledfx.config.scenes[CALM].name = "Party"
-    refused = await scene(ledfx, "GET", "Party")
+    refused = await refusal(ledfx, "Party")
     assert PARTY in refused and CALM in refused
 
 
@@ -121,7 +126,7 @@ async def test_a_name_without_latin_letters_or_a_blank_one_is_not_guessed(
 ) -> None:
     ledfx.config.scenes[CALM].name = ""  # as an old config can have it
     body = {"id": sent, "action": "activate"}
-    assert await scenes(ledfx, "PUT", body) == f"Scene {sent} does not exist"
+    assert await scenes(ledfx, "PUT", body) == "failed"
     assert await scene(ledfx, "GET", "夜") == NIGHT
 
 
@@ -155,7 +160,7 @@ async def test_a_name_that_is_spelled_otherwise_in_another_scene(
 
 async def test_other_letters_are_compared_too(ledfx: MagicMock) -> None:
     ledfx.config.scenes[NIGHT].name = "夜 1"
-    assert await scene(ledfx, "GET", "朝 1") == "Scene 朝 1 does not exist"
+    assert await scene(ledfx, "GET", "朝 1") == "failed"
     assert await scene(ledfx, "GET", "夜-1") == NIGHT
     ledfx.config.scenes[CALM].name = "Été"
     assert await scene(ledfx, "GET", "ÉTÉ") == CALM

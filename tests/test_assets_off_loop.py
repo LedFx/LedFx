@@ -34,11 +34,11 @@ from ledfx.api.cache_images import CacheImagesEndpoint
 from ledfx.api.cache_images_refresh import CacheRefreshEndpoint
 from ledfx.api.get_gif_frames import GetGifFramesEndpoint
 from ledfx.libraries.cache import ImageCache
-from ledfx.utilities.security_utils import TooManyScans
 from ledfx.utils import init_image_cache
 from tests.test_utilities.blocking_calls import blocking_calls_on_the_loop
 from tests.test_utilities.fake_web import FakeWeb, fake_web
 from tests.test_utilities.jpegs import jpeg_with_scans
+from tests.test_utilities.logged import logged
 
 Client = TestClient[web.Request, web.Application]
 ENDPOINTS: list[type[RestEndpoint]] = [
@@ -133,10 +133,8 @@ async def test_a_jpeg_that_takes_too_long_gets_no_thumbnail(
 ) -> None:
     (pictures / "photo.jpg").write_bytes(jpeg_with_scans(31))
     answer = await client.get("/api/assets/thumbnail?path=photo.jpg")
-    assert (await answer.json())["payload"] == {
-        "type": "error",
-        "reason": str(TooManyScans()),
-    }
+    body = await answer.json()
+    assert (body["status"], body["payload"]["type"]) == ("failed", "error")
 
 
 async def test_the_thumbnail_route_leaves_the_loop_free(client: Client) -> None:
@@ -499,7 +497,10 @@ async def test_a_picture_deleted_meanwhile_is_not_found(
         answer = await client.delete("/api/assets?path=still.png")
 
     assert answer.status == 200
-    assert (await answer.json())["payload"]["reason"] == "Asset not found: still.png"
+    body = await answer.json()
+    assert body["status"] == "failed"
+    assert "still.png" in body["payload"]["reason"]
+    assert str(pictures) not in body["payload"]["reason"]
 
 
 async def test_an_upload_makes_its_folder_again(
@@ -670,7 +671,8 @@ async def test_the_thumbnail_of_a_file_that_is_no_picture_names_the_file(
     answer = await client.get("/api/assets/thumbnail?path=notes.png&size=16")
 
     assert answer.status == 500
-    assert "cannot identify image file 'notes.png'" in await answer.text()
+    reason = (await answer.json())["payload"]["reason"]
+    assert "notes.png" in reason and str(pictures) not in reason
 
 
 async def test_a_picture_that_cannot_be_read_is_listed_all_the_same(
@@ -727,6 +729,8 @@ async def test_the_thumbnail_route_logs_no_token(
     )
 
     assert answer.status == 500
-    assert "Returning cached thumbnail for https://images.example" in caplog.text
-    assert "Failed to generate thumbnail for https://images.example" in caplog.text
+    [from_the_cache] = logged(caplog, "ledfx.images", logging.DEBUG)
+    [failed] = logged(caplog, "ledfx.api.assets_thumbnail")
+    for line in (from_the_cache, failed):
+        assert "https://images.example" in line.getMessage()
     assert "5ec2e7" not in caplog.text

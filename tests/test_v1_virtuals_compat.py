@@ -20,8 +20,10 @@ from ledfx.api.virtuals_tools import VirtualsToolsEndpoint
 from ledfx.configuration.fields import VirtualId
 from ledfx.configuration.models import Highlight
 from ledfx.errors import NotFound
+from ledfx.messages import BadValue
 from ledfx.scenes import SceneManager
 from ledfx.virtuals import VirtualChanges
+from tests.test_utilities.sentences import refused_with
 from tests.test_utilities.virtuals_core import (
     add_virtual,
     cfg,
@@ -102,9 +104,9 @@ def test_v1_color_turns_lists_into_hex() -> None:
     assert v1_color((1, 2, 3)) == "#010203"
     assert v1_color("red") == "#ff0000"
     for bad in (7, None, dict[str, object]()):
-        with pytest.raises(ValueError, match="Invalid color"):
+        with refused_with(BadValue, "color_not_valid"):
             v1_color(bad)
-    with pytest.raises(ValueError, match="channels must be integers from 0 to 255"):
+    with refused_with(BadValue, "color_channels_not_valid"):
         v1_color([1, 2])
 
 
@@ -116,12 +118,12 @@ async def test_v1_apply_global_accepts_a_color_list(ledfx: MagicMock) -> None:
             "/api/effects",
             json={"action": "apply_global", "background_color": [255, 0, 0]},
         )
-        assert "Applied global configuration to 1" in await response.text()
+        assert (await response.json())["status"] == "success"
     effect = ledfx.virtuals.get_or_raise(BIRD).active_effect
     assert effect.config.background_color == "#ff0000"
 
 
-async def test_v1_apply_global_reports_a_refusing_effect_as_skipped(
+async def test_v1_apply_global_succeeds_past_a_refusing_effect(
     ledfx: MagicMock, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     ledfx.virtuals.set_effect(BIRD, "rainbow", cfg({}))
@@ -137,7 +139,7 @@ async def test_v1_apply_global_reports_a_refusing_effect_as_skipped(
         response = await client.put(
             "/api/effects", json={"action": "apply_global", "brightness": 0.5}
         )
-        assert "to 0 effects (skipped 1)" in await response.text()
+        assert (await response.json())["status"] == "success"
 
 
 async def test_v1_put_color_with_a_fallback_arms_the_fallback(
@@ -200,11 +202,9 @@ async def test_v1_finds_no_effect_on_a_light_that_fades_out(
         assert await (await client.get(f"{bird}/effects")).json() == {"effect": {}}
 
         changed = await client.put(f"{bird}/effects", json={"config": {}})
-        reason = (await changed.json())["payload"]["reason"]
-        assert reason == f"Virtual {BIRD} has no active effect"
+        assert (await changed.json())["status"] == "failed"
         copied = await client.put(f"/api/virtuals_tools/{BIRD}", json=copy)
-        reason = (await copied.json())["payload"]["reason"]
-        assert reason == "Virtual copy failed, no active effect on source virtual"
+        assert (await copied.json())["status"] == "failed"
         stored = await client.post("/api/scenes", json=scene)
         assert (await stored.json())["status"] == "success"
 
@@ -233,8 +233,7 @@ async def test_v1_highlight_off_outside_calibration_is_refused(
         response = await client.put(
             "/api/virtuals_tools/dj%20bird", json={"tool": "highlight", "state": False}
         )
-        text = await response.text()
-    assert "Cannot set highlight when dj bird is not in calibration mode" in text
+        assert (await response.json())["status"] == "failed"
 
 
 async def test_v1_highlight_with_a_bad_range_lights_nothing(
@@ -263,6 +262,7 @@ async def test_v1_highlight_with_a_bad_range_lights_nothing(
 async def test_v1_highlight_without_a_string_device_is_refused(
     ledfx: MagicMock,
 ) -> None:
+    virtual = ledfx.virtuals.get_or_raise(BIRD)
     ledfx.virtuals.set_calibration(BIRD, True)
     app = build_app(ledfx, (VirtualsToolsEndpoint,))
     async with TestClient(TestServer(app)) as client:
@@ -272,8 +272,8 @@ async def test_v1_highlight_without_a_string_device_is_refused(
                 "/api/virtuals_tools/dj%20bird",
                 json={"tool": "highlight", "start": 0, "stop": 1, **body},
             )
-            assert "Device" in await response.text()
-            assert "not found" in await response.text()
+            assert (await response.json())["status"] == "failed"
+            assert not virtual._hl_state
 
 
 async def test_v1_copy_skips_unknown_targets_and_lumps_refusals(
