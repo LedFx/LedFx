@@ -573,7 +573,7 @@ def in_python(clock: FakeClock, faked: Drawing, seconds: float) -> Callable[[], 
 
 def drawn_until(log: Log, end: float) -> Log:
     """What was drawn by then. The drawing goes on meanwhile."""
-    log.wait_for(lambda: log.clock() > end, within=25)  # a busy computer needs longer
+    log.wait_for(lambda: log.clock() > end)
     drawn = zip(list(log.drawn), log.threads, strict=False)
     until_then = Log(log.clock)
     for (name, when), thread in drawn:
