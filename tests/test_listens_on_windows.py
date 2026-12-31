@@ -10,6 +10,7 @@ import pytest
 
 from ledfx import name_lookup
 from ledfx.name_lookup import LedFxLoop
+from tests.test_utilities.logged import logged
 
 pytestmark = pytest.mark.skipif(
     not hasattr(name_lookup, "_Proactor"), reason="this Python goes on by itself"
@@ -61,8 +62,7 @@ def test_only_a_connection_that_ended_is_passed_over(
     try:
         if error == 64:
             assert loop.run_until_complete(serve()) == b"hello"
-            told = "A connection ended before LedFx accepted it"
-            assert caplog.messages == [told] * 3
+            assert len(logged(caplog, "ledfx.name_lookup", logging.DEBUG)) == 3
         else:
             with pytest.raises(OSError):
                 loop.run_until_complete(serve())

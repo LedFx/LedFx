@@ -18,6 +18,7 @@ from ledfx.configuration.migrations.v2 import SCENE_FIELDS, v1_to_v2
 from ledfx.configuration.migrations.v3 import v2_to_v3
 from ledfx.configuration.migrations.v5 import v4_to_v5
 from ledfx.configuration.models import Scene
+from tests.test_utilities.logged import logged
 
 LEGACY_DIR = os.path.join(os.path.dirname(__file__), "legacy")
 CURRENT_FIXTURES = os.path.join(os.path.dirname(__file__), "..", "configs")
@@ -361,7 +362,8 @@ def test_v3_logs_a_multicast_address_it_replaces(
 ) -> None:
     with caplog.at_level(logging.INFO):
         v2_to_v3({"devices": [_e131(address)]})
-    assert address in caplog.text and "multicast" in caplog.text
+    [entry] = logged(caplog, "ledfx.configuration.migrations.v3", logging.INFO)
+    assert address in entry.getMessage()
 
 
 @pytest.mark.parametrize(

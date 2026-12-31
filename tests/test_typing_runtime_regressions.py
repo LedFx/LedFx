@@ -27,9 +27,11 @@ from ledfx.configuration.plugin import PluginConfig
 from ledfx.configuration.randomize import randomize_effect_config
 from ledfx.devices import Device, DeviceManager
 from ledfx.effects import EffectRegistry
+from ledfx.errors import RefusedConfig
 from ledfx.integrations.qlc import QLC
 from ledfx.palette import Palette
 from ledfx.utils import WLED, get_local_ip, get_primary_ip
+from tests.test_utilities.sentences import refused_with
 
 
 async def test_missing_route_argument_returns_bad_request() -> None:
@@ -190,7 +192,7 @@ async def test_wled_without_address_fails_before_discovery() -> None:
     devices = object.__new__(DeviceManager)
     devices._ledfx = MagicMock()
     devices._cls = Device
-    with pytest.raises(ValueError, match="ip_address"):
+    with refused_with(RefusedConfig, "wled_address_missing"):
         await devices.add_new_device("wled", {"name": "Missing address"})
 
 

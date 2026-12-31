@@ -4,6 +4,7 @@ A setting it can't run with goes back to its default, with a warning that names
 it. The value stays in the quarantine file, and every other setting is kept."""
 
 import json
+import logging
 from collections.abc import Iterator
 from pathlib import Path
 from unittest.mock import MagicMock
@@ -43,7 +44,8 @@ BASS, MIDS, HIGHS = (
 def no_audio_subscriber_fails(caplog: pytest.LogCaptureFixture) -> Iterator[None]:
     """The audio thread logs what its subscribers raise, and goes on."""
     yield
-    assert "Audio subscriber" not in caplog.text
+    errors = [r for r in caplog.get_records("call") if r.levelno >= logging.ERROR]
+    assert [r for r in errors if r.name == "ledfx.effects.audio"] == []
 
 
 def start_with(
@@ -81,9 +83,10 @@ def test_a_missing_melbank_brings_the_default_ones_back(
         built = core.config.melbank_collection
         assert [entry.config.max_frequency for entry in built] == [*DEFAULT_MAXIMA]
         assert core.config.melbanks.samples == 30
-        assert "at melbank_collection:" in caplog.text
+        assert "melbank_collection" in caplog.text
         kept = (tmp_path / QUARANTINE_FILE_NAME).read_text().splitlines()
-        assert json.loads(kept[-1])["value"] == collection
+        record = json.loads(kept[-1])
+        assert (record["path"], record["value"]) == ("melbank_collection", collection)
 
 
 @pytest.mark.parametrize(
@@ -101,7 +104,7 @@ def test_unusable_maxima_go_back_to_the_defaults(
 
     assert core.config.melbanks.max_frequencies == DEFAULT_MAXIMA
     assert core.config.melbanks.samples == 30
-    assert "at melbanks.max_frequencies:" in caplog.text
+    assert "melbanks.max_frequencies" in caplog.text
 
 
 def test_melbanks_without_bands_go_back_to_the_default(
@@ -111,7 +114,7 @@ def test_melbanks_without_bands_go_back_to_the_default(
 
     assert core.config.melbanks.samples == MelbanksConfig().samples
     assert core.config.melbanks.peak_isolation == 0.5
-    assert "at melbanks.samples:" in caplog.text
+    assert "melbanks.samples" in caplog.text
 
 
 @pytest.mark.parametrize("coeffs_type", ["matt_mel", "mel"])
@@ -135,7 +138,7 @@ def test_a_melbank_that_ends_where_it_begins_goes_up_to_the_top(
     highs = core.config.melbank_collection[2]
     assert (highs.id, highs.config.min_frequency) == ("highs", 9000)
     assert highs.config.max_frequency == 15000
-    assert "at melbank_collection.2.config.max_frequency:" in caplog.text
+    assert "melbank_collection.2.config.max_frequency" in caplog.text
 
 
 @pytest.mark.parametrize("coeffs_type", ["matt_mel", "mel"])
@@ -158,18 +161,16 @@ def test_a_melbank_that_begins_at_the_top_begins_at_the_bottom(
     ]
     highs = core.config.melbank_collection[2].config
     assert (highs.min_frequency, highs.max_frequency) == (20, 15000)
-    assert "at melbank_collection.2.config.min_frequency:" in caplog.text
+    assert "melbank_collection.2.config.min_frequency" in caplog.text
 
 
 @pytest.mark.parametrize("top", [12000, 9999, 500, 21])
-def test_the_highs_may_end_anywhere(
-    core: MagicMock, tmp_path: Path, caplog: pytest.LogCaptureFixture, top: int
-) -> None:
+def test_the_highs_may_end_anywhere(core: MagicMock, tmp_path: Path, top: int) -> None:
     """Also below the frequencies that the virtual and freq_power ask for."""
     start_with(core, {"melbanks": {"max_frequencies": [350, 2000, top]}}, tmp_path)
 
     assert core.config.melbanks.max_frequencies == (350, 2000, top)
-    assert "Quarantined" not in caplog.text
+    assert not (tmp_path / QUARANTINE_FILE_NAME).exists()
 
 
 @pytest.mark.parametrize(

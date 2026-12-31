@@ -7,6 +7,7 @@ from ledfx.effect_builder.formula import (
     MAX_LENGTH,
     MAX_PROBLEMS,
     MAX_STEPS,
+    FormulaProblem,
     FormulaRefused,
     Numbers,
     parse_formula,
@@ -28,10 +29,14 @@ def _result(
     return parse_formula(text, values).value(values, lowest, highest)
 
 
-def _problems(text: str) -> list[tuple[int, str]]:
+def _refused(text: str) -> tuple[FormulaProblem, ...]:
     with pytest.raises(FormulaRefused) as refused:
         parse_formula(text, NAMES)
-    return [(problem.position, problem.message) for problem in refused.value.problems]
+    return refused.value.problems
+
+
+def _problems(text: str) -> list[tuple[int, str]]:
+    return [(problem.position, problem.told.key) for problem in _refused(text)]
 
 
 @pytest.mark.parametrize(
@@ -203,78 +208,91 @@ def test_a_formula_knows_the_names_it_uses() -> None:
 
 
 @pytest.mark.parametrize(
-    ("text", "position", "message"),
+    ("text", "position", "key", "values"),
     [
-        ("", 0, "The formula is empty"),
-        ("  ", 0, "The formula is empty"),
-        ("x +", 3, "Something is missing at the end"),
-        ("* x", 0, "'*' can't be here"),
-        ("(x", 0, "This bracket is never closed"),
-        ("sin(x", 3, "This bracket is never closed"),
-        ("x)", 1, "')' can't be here"),
-        ("max(1, )", 7, "')' can't be here"),
-        ("2x", 1, "An operator is missing before 'x'"),
-        ("x 2", 2, "An operator is missing before '2'"),
-        ("x(2)", 0, "x is a value, not a function"),
-        ("pi(2)", 0, "pi is a value, not a function"),
-        ("sin + 1", 0, "sin needs its values in brackets: sin(...)"),
-        ("bas", 0, "There is no name 'bas'. Did you mean bass?"),
-        ("1 + flor(x)", 4, "There is no function 'flor'. Did you mean floor?"),
-        ("zzz", 0, "There is no name 'zzz'"),
-        ("z" * 40, 0, f"There is no name '{'z' * 32}...'"),
-        ("sin()", 0, "sin takes 1 value, not 0"),
-        ("min(x)", 0, "min takes 2 to 8 values, not 1"),
-        ("clamp(x, 0)", 0, "clamp takes 3 values, not 2"),
-        ("9e99", 0, "A number can be at most 1000000"),
-        ("2 ** 17", 2, "An exponent can be from -16 to 16"),
-        ("2 ** -17", 2, "An exponent can be from -16 to 16"),
-        ("x ^ 2", 2, "'^' can't be used in a formula: write a power as **"),
-        ("bass.real", 4, "'.' can't be used in a formula"),
-        ("x[0]", 1, "'[' can't be used in a formula"),
-        ("ｘ", 0, "'ｘ' can't be used in a formula"),
-        ("２", 0, "'２' can't be used in a formula"),
+        ("", 0, "formula_empty", {}),
+        ("  ", 0, "formula_empty", {}),
+        ("x +", 3, "formula_ends_too_soon", {}),
+        ("* x", 0, "formula_symbol_not_here", {"text": "*"}),
+        ("(x", 0, "formula_bracket_not_closed", {}),
+        ("sin(x", 3, "formula_bracket_not_closed", {}),
+        ("x)", 1, "formula_symbol_not_here", {"text": ")"}),
+        ("max(1, )", 7, "formula_symbol_not_here", {"text": ")"}),
+        ("2x", 1, "formula_operator_missing", {"text": "x"}),
+        ("x 2", 2, "formula_operator_missing", {"text": "2"}),
+        ("x(2)", 0, "formula_value_is_no_function", {"name": "x"}),
+        ("pi(2)", 0, "formula_value_is_no_function", {"name": "pi"}),
+        ("sin + 1", 0, "formula_brackets_missing", {"function": "sin"}),
+        ("bas", 0, "formula_name_misspelt", {"name": "bas", "alike": "bass"}),
         (
-            "0 < x < 1",
-            6,
-            "Compare two values at a time: (a < b) * (b < c) asks for both",
+            "1 + flor(x)",
+            4,
+            "formula_function_misspelt",
+            {"name": "flor", "alike": "floor"},
         ),
+        ("zzz", 0, "formula_name_unknown", {"name": "zzz"}),
+        ("z" * 40, 0, "formula_name_unknown", {"name": f"{'z' * 32}..."}),
+        ("sin()", 0, "formula_function_takes_one", {"function": "sin", "sent": 0}),
+        (
+            "min(x)",
+            0,
+            "formula_function_takes_between",
+            {"function": "min", "least": 2, "most": 8, "sent": 1},
+        ),
+        (
+            "clamp(x, 0)",
+            0,
+            "formula_function_takes_several",
+            {"function": "clamp", "count": 3, "sent": 2},
+        ),
+        ("9e99", 0, "formula_number_too_large", {"most": 1_000_000}),
+        ("2 ** 17", 2, "formula_exponent_too_large", {"most": 16}),
+        ("2 ** -17", 2, "formula_exponent_too_large", {"most": 16}),
+        ("x ^ 2", 2, "formula_with_caret", {}),
+        ("bass.real", 4, "formula_character_not_allowed", {"character": "."}),
+        ("x[0]", 1, "formula_character_not_allowed", {"character": "["}),
+        ("ｘ", 0, "formula_character_not_allowed", {"character": "ｘ"}),
+        ("２", 0, "formula_character_not_allowed", {"character": "２"}),
+        ("0 < x < 1", 6, "formula_compares_three", {}),
     ],
 )
-def test_what_is_wrong_and_where(text: str, position: int, message: str) -> None:
-    assert _problems(text) == [(position, message)]
+def test_what_is_wrong_and_where(
+    text: str, position: int, key: str, values: dict[str, object]
+) -> None:
+    [problem] = _refused(text)
+    assert (problem.position, problem.told.key) == (position, key)
+    assert problem.told.values == values
 
 
 def test_wrong_names_and_numbers_are_found_at_once() -> None:
-    positions = [position for position, _message in _problems("bas + 1e9 + sin(1, 2)")]
+    positions = [position for position, _key in _problems("bas + 1e9 + sin(1, 2)")]
     assert positions == [0, 6, 12]
 
 
 def test_wrong_names_are_told_beside_what_can_not_be_read() -> None:
-    assert [position for position, _message in _problems("bas + (x")] == [0, 6]
+    assert [position for position, _key in _problems("bas + (x")] == [0, 6]
 
 
 def test_problems_come_in_the_order_of_the_text() -> None:
-    assert [position for position, _message in _problems("sin(bas, 1)")] == [0, 4]
+    assert [position for position, _key in _problems("sin(bas, 1)")] == [0, 4]
 
 
 def test_only_the_first_problems_are_told() -> None:
     problems = _problems("+".join(["bas"] * 50))
-    assert [position for position, _message in problems] == [
+    assert [position for position, _key in problems] == [
         4 * index for index in range(MAX_PROBLEMS)
     ]
 
 
 def test_the_length_has_a_limit() -> None:
     parse_formula("x".rjust(MAX_LENGTH), NAMES)
-    assert _problems("x".rjust(MAX_LENGTH + 1)) == [
-        (MAX_LENGTH, "A formula can have at most 500 characters")
-    ]
+    assert _problems("x".rjust(MAX_LENGTH + 1)) == [(MAX_LENGTH, "formula_too_long")]
 
 
 def test_the_steps_have_a_limit() -> None:
     parse_formula("x" + "+x" * MAX_STEPS, NAMES)
     assert _problems("x" + "+x" * (MAX_STEPS + 1)) == [
-        (1 + 2 * MAX_STEPS, "A formula can have at most 100 steps")
+        (1 + 2 * MAX_STEPS, "formula_too_many_steps")
     ]
 
 
@@ -286,8 +304,8 @@ def test_the_depth_has_a_limit(opening: str, closing: str) -> None:
         return opening * levels + "x" + closing * levels
 
     parse_formula(nested(MAX_DEPTH), NAMES)
-    [(_position, message)] = _problems(nested(MAX_DEPTH + 1))
-    assert message == "A formula can be at most 20 levels deep"
+    [(_position, key)] = _problems(nested(MAX_DEPTH + 1))
+    assert key == "formula_too_deep"
 
 
 @pytest.mark.parametrize("part", ["(x)", "abs(x)", "-x", "x ** 2"])

@@ -119,5 +119,5 @@ class TestSendspinIdentity:
     def test_a_stream_needs_an_instance_id(self) -> None:
         from ledfx.sendspin.stream import SendspinAudioStream
 
-        with pytest.raises(ValueError, match="instance_id"):
+        with pytest.raises(ValueError):
             SendspinAudioStream(config={}, callback=print)

@@ -9,11 +9,13 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
-from ledfx.errors import Conflict, Invalid, NotFound
+from ledfx.errors import Invalid, NotFound
 from ledfx.integrations import IntegrationManager
 from ledfx.integrations.qlc import QLC
+from ledfx.names import NameInUse
 from tests.test_integrations_manager import CONFIG
 from tests.test_utilities.fake_ledfx import fake_ledfx
+from tests.test_utilities.sentences import refused_with
 
 
 @pytest.fixture
@@ -36,8 +38,9 @@ async def test_a_new_integration_may_not_take_a_name_in_use(
     core: MagicMock, name: str
 ) -> None:
     before = stored_names(core)
-    with pytest.raises(Conflict, match='An integration called "QLC\\+" already'):
+    with pytest.raises(NameInUse) as refused:
         core.integrations.add("spotify", {"name": name})
+    assert refused.value.holder_name == "QLC+"
     assert stored_names(core) == before
     assert core.integrations.get("qlc-1") is None
     core.config_store.request_save.assert_not_called()
@@ -45,9 +48,9 @@ async def test_a_new_integration_may_not_take_a_name_in_use(
 
 async def test_an_integration_needs_a_name(core: MagicMock) -> None:
     before = stored_names(core)
-    with pytest.raises(Invalid, match="An integration needs a name"):
+    with refused_with(Invalid, "integration_name_missing"):
         core.integrations.add("spotify", {"name": " "})
-    with pytest.raises(Invalid, match="An integration needs a name"):
+    with refused_with(Invalid, "integration_name_missing"):
         await core.integrations.update("spotify", {"name": ""})
     assert stored_names(core) == before
     core.config_store.request_save.assert_not_called()
@@ -56,8 +59,9 @@ async def test_an_integration_needs_a_name(core: MagicMock) -> None:
 async def test_an_update_may_not_take_another_integrations_name(
     core: MagicMock,
 ) -> None:
-    with pytest.raises(Conflict, match='"QLC\\+" already exists'):
+    with pytest.raises(NameInUse) as refused:
         await core.integrations.update("spotify", {"name": "qlc+"})
+    assert refused.value.holder_name == "QLC+"
     assert stored_names(core)["spotify"] == "Spotify"
     assert core.integrations.get("spotify") is not None
 
@@ -107,8 +111,9 @@ async def test_a_name_taken_while_the_old_one_stops_is_refused(
     core.integrations.add("spotify", {"name": "desk"})
     slow_stop.finish.set()
 
-    with pytest.raises(Conflict, match='"desk" already exists'):
+    with pytest.raises(NameInUse) as refused:
         await update
+    assert refused.value.holder_name == "desk"
     assert list(stored_names(core).values()) == ["Spotify", "QLC+", "desk"]
     assert core.integrations.get("qlc") is qlc
     assert qlc.active

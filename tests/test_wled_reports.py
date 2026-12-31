@@ -127,7 +127,7 @@ async def test_a_rate_from_before_the_frames_is_not_theirs(wall: Wall) -> None:
 @pytest.mark.parametrize(
     "answers",
     [
-        WLEDNoAnswer("WLED 192.0.2.7: Failed to connect"),
+        WLEDNoAnswer("nobody is there"),
         "a router's page",
         {"leds": {"fps": "many"}},
         {"leds": None},
@@ -214,7 +214,7 @@ async def test_a_silent_one_is_left_alone_until_its_probe_reaches_it(
 async def test_whoever_begins_to_watch_a_silent_one_asks_it_once_more(
     wall: Wall,
 ) -> None:
-    wall.answers = WLEDNoAnswer("WLED 192.0.2.7: Failed to connect")
+    wall.answers = WLEDNoAnswer("nobody is there")
     await wall.each_second(30)
     assert wall.questions == 1
     wall.now += 60
@@ -258,15 +258,15 @@ async def test_its_settings_are_read_anew_for_who_comes_later(wall: Wall) -> Non
 
 async def test_a_silent_one_tells_no_settings(wall: Wall) -> None:
     await wall.each_second(3)
-    wall.answers = WLEDNoAnswer("WLED 192.0.2.7: Failed to connect")
+    wall.answers = WLEDNoAnswer("nobody is there")
     assert (await wall.each_second(15)).settings is None
 
 
 @pytest.mark.parametrize(
     "settings",
     [
-        WLEDRefused("WLED 192.0.2.7: API Error - 401", 401),
-        WLEDNoAnswer("WLED 192.0.2.7: Failed to connect"),
+        WLEDRefused("not for you", 401),
+        WLEDNoAnswer("nobody is there"),
         {"wifi": {"sleep": "often"}},
         {"wifi": None},
         "a router's page",

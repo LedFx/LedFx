@@ -13035,7 +13035,7 @@
             "x-ledfx-percent-of": 1
           },
           "strobe_width": {
-            "description": "At 0 it is one LED, and at 100% nearly the whole light.",
+            "description": "At 0 it's one LED, and at 100% the whole light.",
             "maximum": 1.0,
             "minimum": 0.0,
             "title": "Length of a flash",

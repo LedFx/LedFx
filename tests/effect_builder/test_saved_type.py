@@ -16,6 +16,7 @@ from ledfx.configuration.fields import (
     palette_settings,
 )
 from ledfx.effect_builder.description import read_description
+from ledfx.effect_builder.node_types import SolidParams, WavesParams
 from ledfx.effect_builder.saved_type import SavedEffect, become, new_saved_type
 from ledfx.effects import Effect
 from ledfx.virtuals import Virtual
@@ -80,7 +81,8 @@ def test_a_number_is_a_setting_with_its_range() -> None:
     saved_type = _type(_document("waves", {"width": 0.3}, dial))
     schema = _schema(saved_type, "width")
     assert schema["title"] == "How wide"
-    assert schema["description"] == "How much of the light one wave takes"
+    of_the_node = WavesParams.model_json_schema()["properties"]["width"]
+    assert schema["description"] == of_the_node["description"]
     assert (schema["default"], schema["minimum"], schema["maximum"]) == (0.3, 0.02, 4)
     assert "x-ledfx-varies" not in schema
     assert schema["x-ledfx-v2"] == {"x-ledfx-percent-of": 1}
@@ -88,7 +90,8 @@ def test_a_number_is_a_setting_with_its_range() -> None:
 
 def test_a_dial_without_a_label_has_the_title_of_the_nodes_setting() -> None:
     saved_type = _type(_document("solid", {}, {"param": "color"}))
-    assert _schema(saved_type, "color")["title"] == "Color"
+    of_the_node = SolidParams.model_json_schema()["properties"]["color"]
+    assert _schema(saved_type, "color")["title"] == of_the_node["title"]
 
 
 def test_a_setting_that_the_document_leaves_out_has_its_own_default() -> None:
@@ -132,8 +135,10 @@ def test_a_text_and_its_font() -> None:
     assert "Roboto Black" in _schema(saved_type, "font")["enum"]  # type: ignore[operator]
     runtime = {"runtime": 1}
     assert model.model_validate({"text": "Hello"}, context=runtime)
-    with pytest.raises(ValidationError, match="one line"):
+    with pytest.raises(ValidationError) as refused:
         model.model_validate({"text": "Hel\nlo"}, context=runtime)
+    [error] = refused.value.errors()
+    assert (error["loc"], error["type"]) == (("text",), "one_line")
 
 
 def test_the_common_settings_are_there_too() -> None:
@@ -178,8 +183,9 @@ def test_a_stored_dial_that_is_gone_is_left_out() -> None:
 @pytest.mark.parametrize("context", [RUNTIME_CONTEXT, PLAIN_COLORS_ONLY])
 def test_what_a_client_sends_must_fit(context: Json) -> None:
     model = _type(_document("waves", {}, {"param": "width"})).config_model()
-    with pytest.raises(ValidationError, match="width"):
+    with pytest.raises(ValidationError) as refused:
         model.model_validate({"width": 99}, context=context)
+    assert [error["loc"] for error in refused.value.errors()] == [("width",)]
 
 
 def test_a_common_setting_must_always_fit() -> None:

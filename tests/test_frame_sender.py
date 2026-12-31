@@ -23,6 +23,7 @@ from ledfx.devices.output_supervisor import OpenAttempt, OutputLost
 from ledfx.utils import BaseRegistry, RegistryLoader
 from tests.test_utilities.device_context import RecordingEvents, device_context
 from tests.test_utilities.device_output import flush_and_wait, settle
+from tests.test_utilities.logged import logged
 
 # Seconds a test waits for a thread before it fails; one that works waits less.
 WAIT_S = 10.0
@@ -288,7 +289,8 @@ async def test_sends_that_fail_are_logged_once_and_the_next_goes_out(
 
     assert output.sent() == ["sent 3"]
     # At most every 5 s, not for each frame.
-    assert caplog.text.count("Device strip: sending a frame failed") == 1
+    (error,) = logged(caplog, "ledfx.devices", logging.ERROR)
+    assert "strip" in error.getMessage()
     device.deactivate()
     await settle(device)
     assert output.happened[-1] == "closed"

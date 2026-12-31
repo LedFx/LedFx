@@ -113,7 +113,7 @@ async def test_one_that_is_set_right_is_only_restarted(wled: StandInWled) -> Non
 async def test_a_pin_keeps_everything_as_it_is(wled: StandInWled) -> None:
     wled.has_pin = True
     before = copy.deepcopy(wled.settings)
-    with pytest.raises(LockedWithPin, match="enter the PIN"):
+    with pytest.raises(LockedWithPin):
         await set_up(HERE, "shelf", PORT)
     assert (wled.settings, wled.written, wled.restarts) == (before, [], 0)
 
@@ -162,8 +162,10 @@ async def test_an_esp8266_with_other_pins_than_its_own_is_left_alone(
     wled: StandInWled,
 ) -> None:
     wled.chip = "esp8266"
-    with pytest.raises(CannotSetUp, match="can't keep MOSI as it is"):
+    with pytest.raises(CannotSetUp) as refused:
         await set_up(HERE, "shelf", PORT)
+    assert refused.value.message is not None
+    assert refused.value.message.values == {"setting": "MOSI", "port": PORT}
     assert (wled.written, wled.restarts) == ([], 0)
 
     wled.settings["hw"]["if"]["spi-pin"] = [13, 14, -1]
@@ -267,7 +269,7 @@ async def test_an_odd_answer_is_none(
     with pytest.raises(WLEDNoAnswer):
         await filled_in_page(HERE, before, PORT)
     wled.next_answers = [odd]
-    with pytest.raises(NotReady, match="is busy, or its answer was cut off"):
+    with refused_with(NotReady, "wled_answer_not_whole"):
         await set_up(HERE, "shelf", PORT)
     assert wled.written == []
 

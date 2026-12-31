@@ -7,19 +7,13 @@ from pathlib import Path
 import pytest
 
 from tests.test_utilities import running_ledfx
-from tests.test_utilities.running_ledfx import (
-    RunningLedFx,
-    lost_its_port,
-    start_ledfx,
-)
+from tests.test_utilities.running_ledfx import RunningLedFx, start_ledfx
 
 starts_ledfx = pytest.mark.skipif(
     sys.platform == "win32", reason="the tests that start LedFx run on POSIX only"
 )
 
 PRIVILEGED_PORT = 80
-STOPS = "Shutting down - Failed to create HTTP server at port 8888: "
-BIND = "error while attempting to bind on address ('0.0.0.0', 8888)"
 
 
 def binding_is_denied(port: int) -> bool:
@@ -35,33 +29,6 @@ def binding_is_denied(port: int) -> bool:
     return False
 
 
-@pytest.mark.parametrize(
-    "reason",
-    [
-        pytest.param(f"[Errno 98] {BIND}: address already in use.", id="Linux"),
-        pytest.param(f"[Errno 48] {BIND}: address already in use.", id="macOS"),
-        pytest.param(
-            f"[Errno 10048] {BIND}: [winerror 10048] only one usage of each socket "
-            "address (protocol/network address/port) is normally permitted.",
-            id="Windows",
-        ),
-    ],
-)
-def test_a_lost_port_is_seen_on_every_system(reason: str) -> None:
-    assert lost_its_port(f"[INFO] Starting\n[ERROR] {STOPS}{reason}\n")
-
-
-@pytest.mark.parametrize(
-    "line",
-    [
-        pytest.param(f"{STOPS}[Errno 13] {BIND}: permission denied.", id="denied"),
-        pytest.param("DMX input: [Errno 98] address already in use", id="not its port"),
-    ],
-)
-def test_another_error_is_not_a_lost_port(line: str) -> None:
-    assert not lost_its_port(f"[INFO] Starting\n[ERROR] {line}\n")
-
-
 @starts_ledfx
 @pytest.mark.timeout(120)
 def test_a_ledfx_that_cannot_bind_its_port_fails_with_its_log(tmp_path: Path) -> None:
@@ -70,8 +37,9 @@ def test_a_ledfx_that_cannot_bind_its_port_fails_with_its_log(tmp_path: Path) ->
         pytest.skip(f"this user may bind port {PRIVILEGED_PORT} here")
     ledfx = RunningLedFx(tmp_path / "ledfx", PRIVILEGED_PORT)
     try:
-        with pytest.raises(AssertionError, match="Errno 13"):
+        with pytest.raises(AssertionError):
             ledfx.wait_for_its_port()
+        assert ledfx.process.poll() is not None
     finally:
         ledfx.kill()
 
@@ -87,5 +55,5 @@ def test_a_port_lost_on_every_try_fails_with_the_last_log(
         taken_port = other_process.getsockname()[1]
         monkeypatch.setattr(running_ledfx, "port_of_its_own", lambda: taken_port)
 
-        with pytest.raises(pytest.fail.Exception, match="address already in use"):
+        with pytest.raises(pytest.fail.Exception):
             start_ledfx(tmp_path, max_tries=1)

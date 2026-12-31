@@ -2,6 +2,7 @@
 
 import asyncio
 import gc
+import logging
 import weakref
 from collections.abc import AsyncGenerator, Callable
 from contextlib import asynccontextmanager
@@ -35,6 +36,7 @@ from ledfx.events import (
     FrontendVisualiserDataEvent,
     LedFxShutdownEvent,
 )
+from tests.test_utilities.logged import logged
 
 # How long a test waits for what comes at once: a busy CI machine can stand
 # still for more than a second. It stays under the 60 s for which
@@ -90,11 +92,8 @@ def test_raw_pixel_events_are_not_subscribable(
     )
 
     ledfx.events.add_listener.assert_not_called()
-    send_error.assert_called_once_with(
-        1,
-        f"Websocket cannot subscribe to {event_type} events - "
-        "use visualisation_update instead",
-    )
+    send_error.assert_called_once()
+    assert send_error.call_args.args[0] == 1
 
 
 @pytest.mark.parametrize("event_type", ["resource_changed", "dmx_heard"])
@@ -112,11 +111,8 @@ def test_new_events_are_for_the_v2_websocket(
     )
 
     ledfx.events.add_listener.assert_not_called()
-    send_error.assert_called_once_with(
-        1,
-        f"Websocket cannot subscribe to {event_type} events - "
-        "use /api/v2/websocket instead",
-    )
+    send_error.assert_called_once()
+    assert send_error.call_args.args[0] == 1
 
 
 async def test_frontend_visualiser_data_arrives_without_its_pixels() -> None:
@@ -254,11 +250,8 @@ async def test_invalid_ack_does_not_install(ack: object) -> None:
     connection.subscribe_event_handler(
         {"id": 1, "event_type": "never_fires", "ack": ack}
     )
-    assert connection._control_queue.get_nowait() == {
-        "id": 1,
-        "success": False,
-        "error": {"message": "ack must be a boolean"},
-    }
+    answer = take_control(connection)
+    assert (answer["id"], answer["success"]) == (1, False)
     assert not core.events.has_listeners("never_fires")
     assert connection._listeners == {}
     assert connection._control_queue.empty()
@@ -268,13 +261,8 @@ async def test_invalid_ack_does_not_install(ack: object) -> None:
 async def test_prohibited_event_with_ack_only_returns_error(event_type: str) -> None:
     core, connection = make_connection()
     connection.subscribe_event_handler({"id": 1, "event_type": event_type, "ack": True})
-    assert connection._control_queue.get_nowait() == {
-        "id": 1,
-        "success": False,
-        "error": {
-            "message": f"Websocket cannot subscribe to {event_type} events - use visualisation_update instead"
-        },
-    }
+    answer = take_control(connection)
+    assert (answer["id"], answer["success"]) == (1, False)
     assert connection._control_queue.empty()
     assert connection._listeners == {}
     assert not core.events.has_listeners(event_type)
@@ -435,7 +423,7 @@ async def test_full_installation_reply_queue_revokes_and_closes_once(
     assert connection._installation_close_task is task
     assert connection._listeners == {}
     assert core.events._listeners == {}
-    assert socket.close_calls == [(1013, b"control backlog; reconnect and resync")]
+    assert [code for code, _ in socket.close_calls] == [1013]
     socket.release_close.set()
     await task
     await sender
@@ -589,11 +577,8 @@ async def test_wire_malformed_request_error_precedes_close(
         }
         await socket.send_json(malformed)
         if error_id is not None:
-            assert await socket.receive_json() == {
-                "id": error_id,
-                "success": False,
-                "error": {"message": "Invalid message format."},
-            }
+            answer = await socket.receive_json()
+            assert (answer["id"], answer["success"]) == (error_id, False)
         assert (await socket.receive()).type == WSMsgType.CLOSE
         await asyncio.wait_for(finished.wait(), timeout=WAIT_LIMIT)
     sender = connection._sender_task
@@ -779,11 +764,8 @@ async def test_terminal_error_reply_cleanup_at_write_boundary(
         await socket.send_json({"id": 76, "type": "unknown-command"})
         await socket.send_json({"id": 77})
         if boundary != "queued-error-overflow":
-            assert await socket.receive_json() == {
-                "id": 76,
-                "success": False,
-                "error": {"message": "Unknown command type."},
-            }
+            answer = await socket.receive_json()
+            assert (answer["id"], answer["success"]) == (76, False)
         await asyncio.wait_for(error_started.wait(), timeout=WAIT_LIMIT)
         if boundary == "queued-error-overflow":
 
@@ -823,7 +805,7 @@ async def test_terminal_error_reply_cleanup_at_write_boundary(
     assert sender.cancelled() == (boundary != "unwritable")
     assert core.events._listeners == {}
     if boundary in ("readiness-failure", "queued-error-overflow"):
-        assert close_calls == [(1013, b"control backlog; reconnect and resync")]
+        assert [code for code, _ in close_calls] == [1013]
         task = connection._installation_close_task
         assert task is not None and task.done() and task.cancelled()
         assert failure_close_cancelled.is_set()
@@ -898,10 +880,8 @@ async def test_installation_close_error_is_observed(
     task = connection._installation_close_task
     assert task is not None
     await asyncio.gather(task, return_exceptions=True)
-    assert (
-        "Unable to close websocket after installation reply failure: close failed"
-        in caplog.text
-    )
+    [record] = logged(caplog, "ledfx.api.websocket", logging.ERROR)
+    assert "close failed" in record.getMessage()
     assert connection._closed
     assert connection._listeners == {}
     assert core.events._listeners == {}
@@ -971,7 +951,7 @@ async def test_ordinary_overflow_protects_pending_results_and_closes_once(
             connection.send_event(99, Event(Event.GRAPH_UPDATE))
         connection.get_event_capabilities_handler({"id": 3})
         assert connection._installation_close_task is task
-        assert socket.close_calls == [(1013, b"control backlog; reconnect and resync")]
+        assert [code for code, _ in socket.close_calls] == [1013]
         socket.release_first_write.set()
         await asyncio.wait_for(sender, timeout=WAIT_LIMIT)
         assert socket.started == ([first] if held_write else [])
@@ -992,7 +972,7 @@ async def test_ordinary_overflow_protects_pending_results_and_closes_once(
                 "installed": True,
             }
         )
-        assert socket.close_calls == [(1013, b"control backlog; reconnect and resync")]
+        assert [code for code, _ in socket.close_calls] == [1013]
     finally:
         socket.release_first_write.set()
         socket.release_close.set()

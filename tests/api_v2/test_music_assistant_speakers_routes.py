@@ -74,7 +74,7 @@ async def test_it_lists_the_speakers_by_name(v2_client: Client) -> None:
 
 async def test_it_needs_a_connection(v2_client: Client) -> None:
     problem = await expect_problem(await v2_client.get(URL), 409, "conflict")
-    assert problem["detail"] == ("The integration is not connected to Music Assistant.")
+    assert problem["message"]["key"] == "music_assistant_not_connected"
 
 
 async def test_another_type_has_none(v2_client: Client) -> None:

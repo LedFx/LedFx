@@ -2,6 +2,7 @@
 plays the running playlist, and none is left after a stop."""
 
 import asyncio
+import logging
 from unittest.mock import MagicMock
 
 import pytest
@@ -10,6 +11,7 @@ from ledfx.configuration.models import Playlist, replace_model
 from ledfx.errors import NotFound
 from ledfx.playlists import PlaylistManager
 from tests.test_utilities.fake_ledfx import fake_ledfx
+from tests.test_utilities.logged import logged
 
 pytestmark = pytest.mark.asyncio
 
@@ -133,7 +135,7 @@ async def test_a_runner_that_failed_does_not_block_the_next_command(
 
     await manager.stop()
 
-    assert "Playlist runner failed" in caplog.text
+    assert len(logged(caplog, "ledfx.playlists", logging.ERROR)) == 1
     assert await manager.start(playlist_id)
     assert len(running_tasks()) == 1
     await manager.stop()

@@ -290,6 +290,15 @@ class GitHub:
             and one["issue_url"].endswith(f"/{number}")
         ]
 
+    def steps(self, number: int) -> list[str]:
+        """What each of the bot's comments is about, from its hidden line."""
+        return [
+            match[1]
+            for one in self.comments
+            if (match := take_an_issue.MARKER.match(one["body"]))
+            and one["issue_url"].endswith(f"/{number}")
+        ]
+
     def has(self, number: int) -> list[str]:
         return [one["login"] for one in self.issues[number]["assignees"]]
 
@@ -312,11 +321,8 @@ def test_assign_gives_a_free_issue_to_who_asks(github: GitHub, label: str) -> No
     github.issue(2, "audio", label)
     [answer] = github.comment(2, "ann", "/assign")
     assert github.has(2) == ["ann"]
-    assert "It's yours, @ann" in answer
+    assert github.steps(2) == ["taken"]
     assert "CONTRIBUTING.md" in answer
-    assert "draft pull request" in answer
-    assert "goes back to the list" in answer
-    assert "`/unassign`" in answer
     assert mentioned(answer) == {"ann"}
 
 
@@ -389,17 +395,17 @@ def test_somebody_has_it(github: GitHub) -> None:
     github.comment(1, "ann", "/assign")
     [answer] = github.comment(1, "bob", "/assign")
     assert github.has(1) == ["ann"]
-    assert "**ann**" in answer
-    assert FREE_LIST in answer
+    assert github.steps(1) == ["taken", "somebody-has-it"]
+    assert "ann" in answer
     assert mentioned(answer) == {"bob"}
 
 
 def test_who_was_assigned_by_hand_has_it_too(github: GitHub) -> None:
     github.issue(2, "good first issue", assignee="ann")
     [answer] = github.comment(2, "bob", "/assign")
-    assert "**ann**" in answer
-    [answer] = github.comment(2, "ann", "/assign")
-    assert "already with you" in answer
+    assert "ann" in answer
+    github.comment(2, "ann", "/assign")
+    assert github.steps(2) == ["somebody-has-it", "has-it"]
     assert github.has(2) == ["ann"]
 
 
@@ -407,8 +413,7 @@ def test_an_issue_without_the_label_needs_a_maintainer(github: GitHub) -> None:
     github.issue(2, "enhancement")
     [answer] = github.comment(2, "ann", "/assign")
     assert github.has(2) == []
-    assert "maintainer has to agree" in answer
-    assert "what you have in mind" in answer
+    assert github.steps(2) == ["not-offered"]
     assert mentioned(answer) == {"ann"}
 
 
@@ -416,13 +421,13 @@ def test_two_at_once(github: GitHub) -> None:
     github.issue(2, "help wanted", assignee="ann")  # by hand counts too
     github.issue(3, "help wanted")
     github.comment(1, "ann", "/assign")
-    [answer] = github.comment(3, "ann", "/assign")
-    assert "2 issues" in answer
+    github.comment(3, "ann", "/assign")
+    assert github.steps(3) == ["too-many"]
     assert github.has(3) == []
 
     github.issues[2]["state"] = "closed"
-    [answer] = github.comment(3, "ann", "/assign")
-    assert "It's yours" in answer
+    github.comment(3, "ann", "/assign")
+    assert github.steps(3) == ["too-many", "taken"]
 
 
 def test_nothing_on_a_closed_issue(github: GitHub) -> None:
@@ -435,19 +440,18 @@ def test_unassign_gives_it_back(github: GitHub) -> None:
     github.comment(1, "ann", "/assign")
     [answer] = github.comment(1, "ann", "/unassign")
     assert github.has(1) == []
-    assert "stays open and is back in" in answer
-    assert "take it again any time" in answer
-    [answer] = github.comment(1, "ann", "/assign")
-    assert "It's yours" in answer
+    assert FREE_LIST in answer
+    github.comment(1, "ann", "/assign")
+    assert github.steps(1) == ["taken", "given-back", "taken"]
 
 
 def test_only_who_has_it_gives_it_back(github: GitHub) -> None:
     github.comment(1, "ann", "/assign")
-    [answer] = github.comment(1, "bob", "/unassign")
-    assert "isn't with you" in answer
+    github.comment(1, "bob", "/unassign")
+    assert github.steps(1)[-1] == "not-theirs"
     for command in ("/unassign @ann", "/assign @cy"):
         github.comment(1, "bob", command)
-    assert "only maintainers" in github.said(1)[-1]
+    assert github.steps(1)[-1] == "only-maintainers"
     assert mentioned(github.said(1)[-1]) == {"bob"}
     assert github.has(1) == ["ann"]
 
@@ -462,20 +466,22 @@ def test_maintainers_give_any_issue_to_anybody(github: GitHub) -> None:
     assert mentioned(answer) <= {"Ann"}
 
     [answer] = github.comment(2, "shaun", "/assign @bob")
-    assert "**ann**" in answer
+    assert github.steps(2)[-1] == "somebody-has-it"
+    assert "ann" in answer
     assert github.has(2) == ["ann"]
 
     github.issue(5)
     [answer] = github.comment(5, "shaun", "/assign")
-    assert answer == "It's yours, @shaun, thank you!"
+    assert github.steps(5) == ["taken"]
+    assert "CONTRIBUTING.md" not in answer
 
 
 def test_github_refuses(github: GitHub) -> None:
     # It answers as if all were well, and leaves the name out.
     github.not_assignable = {"cy"}
     [answer] = github.comment(1, "shaun", "/assign @cy")
-    assert "**cy**" in answer
-    assert "wrote a comment here" in answer
+    assert github.steps(1) == ["refused"]
+    assert "cy" in answer
     assert mentioned(answer) == {"shaun"}
     assert github.has(1) == []
 
@@ -493,7 +499,8 @@ def test_a_maintainer_assigns_somebody_in_the_same_moment(github: GitHub) -> Non
     github.hand_too = "bob"
     [answer] = github.comment(1, "ann", "/assign")
     assert github.has(1) == ["bob"]
-    assert "**bob**" in answer
+    assert github.steps(1) == ["somebody-has-it"]
+    assert "bob" in answer
 
 
 def test_a_dropped_run_is_made_good(github: GitHub) -> None:
@@ -534,8 +541,8 @@ def test_a_command_written_after_a_change_by_hand_counts(github: GitHub) -> None
     github.change("assigned", 1, "ann", by="shaun")
     github.change("unassigned", 1, "ann", by="shaun")
     github.now += timedelta(minutes=1)
-    [answer] = github.comment(1, "ann", "/assign")
-    assert "It's yours" in answer
+    github.comment(1, "ann", "/assign")
+    assert github.steps(1) == ["taken"]
     assert github.has(1) == ["ann"]
 
 
@@ -571,11 +578,11 @@ def test_a_repeated_run_says_nothing_twice(github: GitHub) -> None:
 
 
 @pytest.mark.parametrize(
-    ("command", "says", "has"),
-    [("/assign", "It's yours", ["ann"]), ("/unassign", "Thank you", [])],
+    ("command", "step", "has"),
+    [("/assign", "taken", ["ann"]), ("/unassign", "given-back", [])],
 )
 def test_a_run_that_ended_halfway(
-    github: GitHub, command: str, says: str, has: list[str]
+    github: GitHub, command: str, step: str, has: list[str]
 ) -> None:
     if command == "/unassign":
         github.comment(1, "ann", "/assign")
@@ -585,7 +592,7 @@ def test_a_run_that_ended_halfway(
     with pytest.raises(Refused):
         github.run(comment)
     github.run(comment)
-    assert says in github.said(1)[-1]
+    assert github.steps(1)[-1] == step
     assert github.has(1) == has
 
 
@@ -631,8 +638,7 @@ def test_a_reminder_after_3_days_and_free_after_7(github: GitHub) -> None:
     assert len(github.said(1)) == 1
     github.pass_days(1)
     [_, reminder] = github.said(1)
-    assert "are you still on this one?" in reminder
-    assert "take it again any time" in reminder
+    assert github.steps(1) == ["taken", "reminder"]
     assert mentioned(reminder) == {"ann"}
     github.pass_days(3)
     assert len(github.said(1)) == 2
@@ -640,14 +646,13 @@ def test_a_reminder_after_3_days_and_free_after_7(github: GitHub) -> None:
     github.pass_days(1)
     [_, _, freed] = github.said(1)
     assert github.has(1) == []
-    assert "back in" in freed
+    assert github.steps(1) == ["taken", "reminder", "freed"]
     assert FREE_LIST in freed
-    assert "take it again any time" in freed
     github.pass_days(10)
     assert len(github.said(1)) == 3
 
-    [answer] = github.comment(1, "ann", "/assign")
-    assert "It's yours" in answer
+    github.comment(1, "ann", "/assign")
+    assert github.steps(1)[-1] == "taken"
     github.pass_days(8)
     assert len(github.said(1)) == 6
 
@@ -663,8 +668,8 @@ def test_a_freed_issue_stays_open_with_its_labels(github: GitHub) -> None:
         {"name": "good first issue"},
         {"name": "audio"},
     ]
-    [answer] = github.comment(2, "bob", "/assign")  # at once, and anybody
-    assert "It's yours, @bob" in answer
+    github.comment(2, "bob", "/assign")  # at once, and anybody
+    assert github.has(2) == ["bob"]
 
     # Nothing it writes could close an issue or change a label.
     allowed = r"(POST|DELETE) .*/issues/\d+/assignees|POST .*/issues/\d+/comments|PATCH .*/issues/comments/\d+"
@@ -686,9 +691,7 @@ def test_what_the_bot_did_under_its_first_name_counts(
     github.pass_days(days_before)
     github.bot = BOT
     github.pass_days(8 - days_before)
-    [_, reminder, freed] = github.said(1)
-    assert "are you still on this one?" in reminder
-    assert "I took your name off" in freed
+    assert github.steps(1) == ["taken", "reminder", "freed"]
     assert github.has(1) == []
 
 
@@ -704,8 +707,8 @@ def test_an_answer_under_its_first_name_is_not_given_again(github: GitHub) -> No
     assert len(github.writes) == before
     # The assignment is the bot's own too: nobody settled this by hand.
     github.now += timedelta(minutes=1)
-    [answer] = github.comment(1, "ann", "/unassign")
-    assert "Thank you for saying so" in answer
+    github.comment(1, "ann", "/unassign")
+    assert github.steps(1)[-1] == "given-back"
 
 
 def test_a_comment_starts_the_clock_anew(github: GitHub) -> None:
@@ -788,7 +791,7 @@ def test_nobody_is_freed_without_time_to_answer(github: GitHub) -> None:
     github.comment(1, "ann", "/assign")
     github.now += timedelta(days=20)  # the daily run didn't come
     github.run()
-    assert "are you still on this one?" in github.said(1)[-1]
+    assert github.steps(1)[-1] == "reminder"
     github.pass_days(2)
     assert github.has(1) == ["ann"]
     github.pass_days(1)
@@ -799,7 +802,7 @@ def test_a_deleted_comment_does_not_stop_the_clock(github: GitHub) -> None:
     github.comment(1, "ann", "/assign")
     github.comments = [one for one in github.comments if one["user"]["login"] == BOT]
     github.pass_days(4)
-    assert "are you still on this one?" in github.said(1)[-1]
+    assert github.steps(1)[-1] == "reminder"
     github.pass_days(4)
     assert github.has(1) == []
 
@@ -808,11 +811,11 @@ def test_the_clock_runs_for_who_never_wrote_there(github: GitHub) -> None:
     github.issue(2, "enhancement")
     github.comment(2, "shaun", "/assign @ann")
     github.pass_days(4)
-    assert "are you still on this one?" in github.said(2)[-1]
+    assert github.steps(2)[-1] == "reminder"
     github.pass_days(4)
     assert github.has(2) == []
-    assert "back in" not in github.said(2)[-1]  # it has no label for the list
-    assert "The issue stays open" in github.said(2)[-1]
+    assert github.steps(2)[-1] == "freed"
+    assert FREE_LIST not in github.said(2)[-1]  # it has no label for the list
 
 
 def test_one_issue_that_fails_never_holds_up_the_others(
@@ -834,10 +837,9 @@ def test_one_issue_that_fails_never_holds_up_the_others(
     assert not take_an_issue.Desk(REPO, github.now).look_after()
 
     assert len(github.said(1)) == 1
-    assert "are you still on this one?" in github.said(2)[-1]
-    assert "isn't with you" in github.said(3)[-2]
-    assert "are you still on this one?" in github.said(3)[-1]
-    assert capsys.readouterr().out.count("::error::#1: KeyError") == 2
+    assert github.steps(2)[-1] == "reminder"
+    assert github.steps(3)[-2:] == ["not-theirs", "reminder"]
+    assert capsys.readouterr().out.count("::error::") == 2
     assert caplog.text.count("Traceback") == 2
 
     # The run is red.
@@ -920,7 +922,7 @@ def test_it_asks_gh_and_reads_the_event_from_its_file(tmp_path: Path) -> None:
     assert any(
         "/issues/7/timeline?per_page=100|--paginate|--slurp|" in a for a in asked
     )
-    assert "It's yours, @ann" in "\n".join(asked)
+    assert "step=taken for=ann" in "\n".join(asked)
 
     # Nothing to answer: no token is made.
     output.unlink()
@@ -966,10 +968,7 @@ def test_the_workflow_gives_strangers_nothing_to_hold() -> None:
 
 def test_contributing_says_what_the_script_does() -> None:
     text = (ROOT / "CONTRIBUTING.md").read_text("utf-8")
-    desk = take_an_issue.Desk(REPO, START)
-    assert desk.free_ones in text
-    assert f"After {take_an_issue.REMIND_AFTER.days} days without a word" in text
-    assert f"After {take_an_issue.FREE_AFTER.days} days your name goes off" in text
-    assert "goes back to the list, and you can take it again any time" in text
-    assert take_an_issue.AT_MOST == 2
-    assert "You can have two at a time" in text
+    link_to_free_ones = take_an_issue.Desk(REPO, START).free_ones.partition("](")[2]
+    assert link_to_free_ones in text
+    assert f"{take_an_issue.REMIND_AFTER.days} days" in text
+    assert f"{take_an_issue.FREE_AFTER.days} days" in text

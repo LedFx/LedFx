@@ -114,7 +114,10 @@ async def test_a_name_is_used_once(v2_client: Client, name: str) -> None:
         await v2_client.patch(STAGE, json=moves),
     ):
         problem = await expect_problem(resp, 409, "conflict")
-        assert problem["detail"] == 'A set of pads called "The Bar" already exists'
+        assert problem["message"] == {
+            "key": "pad_set_name_taken",
+            "params": {"name": "The Bar"},
+        }
         assert problem["in_use_by"] == {"kind": "pad_set", "id": BAR_ID}
     assert core_of(v2_client).config.model_dump() == before
 
@@ -412,11 +415,14 @@ async def test_a_virtual_is_in_one_set(v2_client: Client) -> None:
         STAGE, json={"name": "Hall", "virtual_ids": [IDS.empty, IDS.mirror]}
     )
     problem = await expect_problem(resp, 409, "conflict")
-    assert problem["detail"] == '"Mirror" is already in "The Bar"'
+    assert problem["message"] == {
+        "key": "light_in_other_pad_set",
+        "params": {"light": "Mirror", "pad_set": "The Bar"},
+    }
     assert problem["in_use_by"] == {"kind": "pad_set", "id": BAR_ID}
     resp = await v2_client.patch(STAGE, json={"virtual_ids": [IDS.empty, "ghost"]})
     problem = await expect_problem(resp, 404, "not-found")
-    assert problem["detail"] == "Light 'ghost' not found"
+    assert problem["message"] == {"key": "light_not_found", "params": {"id": "ghost"}}
     assert await get_pad_set(v2_client) == before
 
 
@@ -513,17 +519,16 @@ async def test_a_pad_that_is_not_there(v2_client: Client, pad_index: object) -> 
 async def test_a_refused_pad_says_how_many_there_are(v2_client: Client) -> None:
     resp = await v2_client.put(ACTIVE_PAD, json={"pad_index": 2})
     problem = await expect_problem(resp, 422, "validation")
-    assert problem["detail"] == (
-        '"Stage" has no pad with this number. Number of its pads: 2'
-    )
+    assert problem["message"] == {
+        "key": "pad_not_found",
+        "params": {"name": "Stage", "count": 2},
+    }
     one_pad = {"rows": 1, "columns": 1, "pads": [{"color": "red"}]}
     resp = await v2_client.patch(STAGE, json={"grid": one_pad})
     assert resp.status == 200, await resp.text()
     resp = await v2_client.put(ACTIVE_PAD, json={"pad_index": 1})
     problem = await expect_problem(resp, 422, "validation")
-    assert problem["detail"] == (
-        '"Stage" has no pad with this number. Number of its pads: 1'
-    )
+    assert problem["message"]["params"]["count"] == 1
 
 
 async def test_delete(v2_client: Client) -> None:
@@ -553,7 +558,10 @@ async def test_unknown_pads_are_a_404(
 ) -> None:
     resp = await v2_client.request(method, f"{A}/{NO_PAD_SET}{path}", json=body)
     problem = await expect_problem(resp, 404, "not-found")
-    assert problem["detail"] == f"Set of pads '{NO_PAD_SET}' not found"
+    assert problem["message"] == {
+        "key": "pad_set_not_found",
+        "params": {"id": NO_PAD_SET},
+    }
 
 
 async def test_safe_mode_refuses_changes_but_no_press(

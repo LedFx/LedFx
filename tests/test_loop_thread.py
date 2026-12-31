@@ -23,6 +23,7 @@ from ledfx.loop_thread import (
     raise_off_the_loop,
     start_on_loop,
 )
+from tests.test_utilities.logged import logged
 from tests.test_utilities.loop_in_thread import loop_running_in_another_thread
 
 _Args = TypeVarTuple("_Args")
@@ -31,7 +32,7 @@ _Args = TypeVarTuple("_Args")
 def test_assert_loop_thread_raises_off_the_running_loop() -> None:
     with (
         loop_running_in_another_thread() as running,
-        pytest.raises(RuntimeError, match="event loop thread"),
+        pytest.raises(RuntimeError),
     ):
         assert_loop_thread(running.loop)
 
@@ -40,7 +41,7 @@ async def test_assert_loop_thread_raises_on_another_running_loop() -> None:
     # The caller runs a loop of its own (as the Sendspin thread does).
     with (
         loop_running_in_another_thread() as running,
-        pytest.raises(RuntimeError, match="event loop thread"),
+        pytest.raises(RuntimeError),
     ):
         assert_loop_thread(running.loop)
 
@@ -84,8 +85,9 @@ def test_each_method_called_from_one_line_is_logged(
         for method in (loop_only_method, other_loop_only_method):
             method(running.loop)
 
-    named = [record.message.split()[0] for record in caplog.records]
-    assert named == ["loop_only_method", "other_loop_only_method"]
+    first, second = caplog.messages
+    assert "loop_only_method" in first
+    assert "other_loop_only_method" in second
 
 
 class FirstManager:
@@ -107,11 +109,9 @@ def test_methods_of_the_same_name_are_logged_apart(
         for manager in (FirstManager(), SecondManager(), FirstManager()):
             manager.create_from_config(running.loop)
 
-    named = [record.message.split()[0] for record in caplog.records]
-    assert named == [
-        "FirstManager.create_from_config",
-        "SecondManager.create_from_config",
-    ]
+    first, second = caplog.messages
+    assert "FirstManager.create_from_config" in first
+    assert "SecondManager.create_from_config" in second
 
 
 def test_raise_off_the_loop_makes_it_raise(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -176,7 +176,7 @@ def test_call_on_loop_drops_the_call_when_the_loop_is_closed(
         queued = call_on_loop(closed_loop, calls.append, "ran")
     assert queued is False
     assert calls == []
-    assert any("Event loop closed" in record.getMessage() for record in caplog.records)
+    assert len(logged(caplog, "ledfx.loop_thread", logging.DEBUG)) == 1
 
 
 async def test_call_on_loop_says_it_queued_the_call() -> None:
@@ -484,16 +484,16 @@ async def _cancel_and_wait(tasks: set[asyncio.Task[object]]) -> None:
 async def test_start_on_loop_logs_what_the_task_raised(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    async def fail() -> None:
+    async def look_up() -> None:
         raise LookupError("resolver broke")
 
-    start_on_loop(asyncio.get_running_loop(), fail())
+    start_on_loop(asyncio.get_running_loop(), look_up())
     for _ in range(3):  # hand-off, task step, done callback
         await asyncio.sleep(0)
 
     failures = [r for r in caplog.records if r.name == "ledfx.loop_thread"]
     assert [r.levelno for r in failures] == [logging.ERROR]
-    assert "fail" in failures[0].getMessage()
+    assert "look_up" in failures[0].getMessage()
     assert failures[0].exc_info
     assert isinstance(failures[0].exc_info[1], LookupError)
 

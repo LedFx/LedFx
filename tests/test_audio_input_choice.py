@@ -307,7 +307,7 @@ def test_an_input_that_another_program_has_to_itself(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     core = refused_by_windows(portaudio, monkeypatch, IN_USE)
-    assert "-9996] (Windows: 0x8889000a AUDCLNT_E_DEVICE_IN_USE)" in caplog.text
+    assert "0x8889000a AUDCLNT_E_DEVICE_IN_USE" in caplog.text
     assert reason(core) == "audio_input_in_use_uses_another"
 
     core.audio_service.select_device(1)
@@ -322,7 +322,7 @@ def test_an_input_that_windows_refuses_for_another_reason(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     core = refused_by_windows(portaudio, monkeypatch, GONE, code=-9992)
-    assert "(Windows: 0x8889000f AUDCLNT_E_ENDPOINT_CREATE_FAILED)" in caplog.text
+    assert "0x8889000f AUDCLNT_E_ENDPOINT_CREATE_FAILED" in caplog.text
     assert reason(core) == REFUSED
 
 
@@ -345,7 +345,7 @@ def test_an_error_of_windows_that_is_left_over_is_not_said(
 ) -> None:
     core = refused_by_windows(portaudio, monkeypatch, kept, code, host_api)
     assert "[PaErrorCode" in caplog.text
-    assert "Windows:" not in caplog.text
+    assert "0x8889" not in caplog.text
     assert reason(core) == REFUSED
 
 

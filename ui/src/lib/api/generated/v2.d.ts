@@ -11388,7 +11388,7 @@ export interface components {
             strobe_threshold?: number;
             /**
              * Length of a flash
-             * @description At 0 it is one LED, and at 100% nearly the whole light.
+             * @description At 0 it's one LED, and at 100% the whole light.
              */
             strobe_width?: number;
         };

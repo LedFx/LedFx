@@ -26,7 +26,7 @@ from ledfx.messages import Message
 from ledfx.self_update import NOTE_FILE, LastInstall, StartedInstall
 from ledfx.tray_update import TrayUpdate
 from ledfx.update_list import SignedPackage, package_name
-from ledfx.updates import NONE_KNOWN, KnownUpdate
+from ledfx.updates import KnownUpdate
 from tests.test_utilities.fake_ledfx import fake_ledfx
 from tests.test_utilities.waiting import until
 
@@ -81,7 +81,7 @@ class Person:
 
 @pytest.fixture
 def install(monkeypatch: pytest.MonkeyPatch) -> MagicMock:
-    install = MagicMock(side_effect=Conflict(NONE_KNOWN))
+    install = MagicMock(side_effect=Conflict(Message("a_key", "Not now.")))
     monkeypatch.setattr(tray_update, "start_install", install)
     return install
 
@@ -90,8 +90,11 @@ def notified(ledfx: MagicMock) -> list[str]:
     return [call.args[0] for call in ledfx.icon.notify.call_args_list]
 
 
-async def until_notified(ledfx: MagicMock, said: list[str]) -> None:
-    await until(lambda: notified(ledfx) == said)
+async def until_notified(ledfx: MagicMock, *names: str) -> None:
+    """Until it has said as many things as these, and each names its own."""
+    await until(lambda: len(notified(ledfx)) == len(names))
+    said = notified(ledfx)
+    assert all(name in each for name, each in zip(names, said, strict=True))
 
 
 def test_the_item_is_there_while_ledfx_can_install_it(
@@ -184,8 +187,7 @@ async def test_after_a_yes_the_tray_starts_the_job_and_says_why_it_failed(
 
     monkeypatch.setattr(tray_update, "start_install", start)
     await choose(tray)
-    said = ["Update:\nLedFx is downloading 99.0.0.", "Update:\nIt broke off."]
-    await until_notified(ledfx, said)
+    await until_notified(ledfx, "99.0.0", "It broke off.")
 
 
 async def test_the_tray_says_why_an_update_cant_be_installed(
@@ -196,7 +198,7 @@ async def test_the_tray_says_why_an_update_cant_be_installed(
 ) -> None:
     monkeypatch.setattr(tray_update, "_is_confirmed", Person(answer=True))
     await choose(tray)
-    await until_notified(ledfx, [f"Update:\n{NONE_KNOWN}"])
+    await until_notified(ledfx, "Not now.")
 
 
 @pytest.mark.parametrize(

@@ -8857,18 +8857,8 @@
     },
     {
       "path": "tests/test_assets.py",
-      "name": "not-iterable",
-      "concise_description": "`in` is not supported between `Literal['Empty path']` and `None`"
-    },
-    {
-      "path": "tests/test_assets.py",
       "name": "implicit-any-parameter",
       "concise_description": "`test_absolute_path_rejected` is missing an annotation for parameter `temp_config_dir`"
-    },
-    {
-      "path": "tests/test_assets.py",
-      "name": "not-iterable",
-      "concise_description": "`in` is not supported between `Literal['Absolute paths are not allowed']` and `None`"
     },
     {
       "path": "tests/test_assets.py",
@@ -8907,11 +8897,6 @@
     },
     {
       "path": "tests/test_assets.py",
-      "name": "not-iterable",
-      "concise_description": "`in` is not supported between `Literal['Absolute paths are not allowed']` and `None`"
-    },
-    {
-      "path": "tests/test_assets.py",
       "name": "implicit-any-parameter",
       "concise_description": "`test_create_dirs_option` is missing an annotation for parameter `temp_config_dir`"
     },
@@ -8929,11 +8914,6 @@
       "path": "tests/test_assets.py",
       "name": "missing-attribute",
       "concise_description": "Object of class `NoneType` has no attribute `endswith`"
-    },
-    {
-      "path": "tests/test_assets.py",
-      "name": "not-iterable",
-      "concise_description": "`in` is not supported between `Literal['not allowed']` and `None`"
     },
     {
       "path": "tests/test_assets.py",

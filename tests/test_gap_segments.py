@@ -11,7 +11,7 @@ from ledfx.api.virtual import VirtualEndpoint
 from ledfx.beat import frames_drawn
 from ledfx.configuration.fields import VirtualId
 from ledfx.configuration.models import Segment
-from ledfx.errors import Invalid
+from ledfx.errors import Invalid, UnknownId
 from ledfx.virtuals import MAX_GAP_PIXELS
 from tests.test_utilities.device_core import (
     add_device,
@@ -63,8 +63,9 @@ def test_a_gap_takes_pixels_and_lights_nothing(
 
 
 def test_no_other_id_is_a_gap(ledfx: MagicMock) -> None:
-    with pytest.raises(Invalid, match="Unknown device: gap-sign"):
+    with pytest.raises(UnknownId) as caught:
         ledfx.virtuals.set_segments(SIGN, [Segment("gap-sign", 0, 9, False)])
+    assert (caught.value.kind, caught.value.id) == ("device", "gap-sign")
 
 
 @pytest.mark.parametrize("sent", ["gap-sign", "gap-other", "gap-"])
@@ -113,7 +114,12 @@ def test_gaps_past_the_limit_are_refused_at_the_one_that_passes_it(
     with pytest.raises(Invalid) as caught:
         ledfx.virtuals.set_segments(SIGN, segments)
     assert caught.value.loc == ("body", "segments", 2, "end")
-    assert str(MAX_GAP_PIXELS) in str(caught.value)
+    message = caught.value.message
+    assert message is not None
+    assert (message.key, message.values) == (
+        "light_gaps_too_long",
+        {"most": MAX_GAP_PIXELS},
+    )
     assert ledfx.virtuals.get_or_raise(SIGN).segments == [["strip", 0, 9, False]]
     ledfx.config_store.request_save.assert_not_called()
 

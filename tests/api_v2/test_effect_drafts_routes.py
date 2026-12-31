@@ -370,7 +370,7 @@ async def test_a_shape_that_takes_too_long_later_is_told(
         "problem": {
             "node": None,
             "loc": ["body", "shape"],
-            "msg": "This effect takes too long to draw at this size",
+            "msg": ANY,
             "message": {"key": "effect_too_slow_at_size", "params": {}},
         },
     }

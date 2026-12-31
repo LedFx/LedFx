@@ -176,7 +176,10 @@ async def test_v1_shows_it_keeps_it_and_refuses_a_new_one(ledfx: MagicMock) -> N
         )
         assert (await kept.json())["segments"] == ROOM_SEGMENTS[:2]
         refused = await client.post("/api/virtuals/room", json=new)
-        assert "Invalid device id: other" in await refused.text()
+        answer = await refused.json()
+        assert refused.status == 200
+        assert answer["status"] == "failed"
+        assert "other" in answer["payload"]["reason"]
         shown = (await (await client.get("/api/virtuals/room")).json())["room"]
         assert shown["segments"] == ROOM_SEGMENTS[:2]
         assert shown["pixel_count"] == 15

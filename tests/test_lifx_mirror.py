@@ -270,7 +270,7 @@ async def test_an_unreachable_device_logs_one_line_without_a_traceback(
         await device.async_shutdown()
 
     record = _connect_warning(caplog)
-    assert "could not read its layout: no response" in record.getMessage()
+    assert "no response" in record.getMessage()
     assert not record.exc_info
 
 

@@ -23,6 +23,7 @@ from ledfx.integrations.mqtt_hass import MQTT_HASS
 from ledfx.integrations.qlc import QLC
 from ledfx.trouble import TroubleCode
 from tests.test_utilities.fake_ledfx import fake_ledfx
+from tests.test_utilities.logged import logged
 from tests.test_utilities.loopback_broker import (
     BAD_LOGIN,
     NOT_AUTHORISED,
@@ -469,7 +470,8 @@ async def test_a_login_is_not_logged_when_qlc_is_not_found(
     with patch("ledfx.integrations.qlc.look_up", AsyncMock(side_effect=not_found)):
         reason = await _after_connecting(integration)
     assert reason == "address_not_found"
-    assert "the address of broker could not be found" in caplog.text
+    [warning] = logged(caplog, "ledfx.integrations.qlc")
+    assert "broker" in warning.getMessage()
     assert "hunter2" not in caplog.text
     await integration.deactivate()
 
@@ -477,13 +479,14 @@ async def test_a_login_is_not_logged_when_qlc_is_not_found(
 async def test_a_login_is_not_logged_when_the_clean_up_reaches_no_broker(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    integration = _integration("mqtt_hass", host="someone:hunter2@broker")
+    integration = _integration("mqtt_hass", host="someone:hunter2@attic")
     assert isinstance(integration, MQTT_HASS)
     integration._mqtt.has_connected = True
     not_reached = AsyncMock(return_value=None)
     with patch.object(integration._mqtt, "connect_to_publish", not_reached):
         await integration.on_delete()
-    assert "Could not reach the MQTT broker at broker to" in caplog.text
+    [warning] = logged(caplog, "ledfx.integrations.mqtt_hass")
+    assert "attic" in warning.getMessage()
     assert "hunter2" not in caplog.text
 
 

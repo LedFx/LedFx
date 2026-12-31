@@ -21,7 +21,7 @@ from pydantic_core import PydanticCustomError
 
 from ledfx.api.v2.core.app import BOUND_ROUTES_KEY
 from ledfx.api.v2.core.live import LIVE_KEY
-from ledfx.api.v2.core.message import MessageKey
+from ledfx.api.v2.core.message import MessageKey, message_key
 from ledfx.api.v2.core.partial import PatchValidationError
 from ledfx.api.v2.core.problem import (
     LOC_WITHOUT_MODEL,
@@ -52,6 +52,13 @@ from ledfx.errors import (
 )
 from ledfx.messages import Message
 from ledfx.names import NameInUse
+from tests.test_utilities.logged import logged
+from tests.test_utilities.sentences import key_of
+
+INTERNAL_ERROR = MessageKey(key="internal_error", params={})
+FIRST_100_OF_250 = MessageKey(
+    key="too_many_values_not_valid", params={"count": 250, "shown": 100}
+)
 
 
 class _Body(BaseModel):
@@ -63,9 +70,7 @@ def _refuse(speed: int) -> int:
 
 
 def _not_a_color(value: str) -> str:
-    raise RefusedConfig(
-        Message("color_not_valid", "Invalid color: {value}", value=value)
-    )
+    raise RefusedConfig(Message("color_not_valid", "No {value} here", value=value))
 
 
 def _validation_error() -> ValidationError:
@@ -75,52 +80,49 @@ def _validation_error() -> ValidationError:
 
 
 @pytest.mark.parametrize(
-    ("exc", "status", "suffix", "detail"),
+    ("exc", "status", "suffix", "key"),
     [
+        (NotFound("Virtual", "kitchen"), 404, "not-found", "light_not_found"),
+        (Conflict("Preset is built in"), 409, "conflict", None),
+        (Invalid("Bad segment"), 422, "validation", None),
         (
-            NotFound("Virtual", "kitchen"),
-            404,
-            "not-found",
-            "Light 'kitchen' not found",
-        ),
-        (Conflict("Preset is built in"), 409, "conflict", "Preset is built in"),
-        (Invalid("Bad segment"), 422, "validation", "Bad segment"),
-        (
-            Unavailable(
-                "Ping", told=Message("ping_not_allowed", "LedFx may not ping.")
-            ),
+            Unavailable("Ping", told=Message("no_ping", "Not a single ping")),
             503,
             "unavailable",
-            "LedFx may not ping.",
+            "no_ping",
         ),
-        (
-            SafeMode("config.json is invalid"),
-            409,
-            "safe-mode",
-            SafeMode("").detail,  # and not the reason
-        ),
+        (SafeMode("on a whim"), 409, "safe-mode", "safe_mode_saves_nothing"),
     ],
 )
 def test_domain_errors_keep_status_suffix_and_detail(
-    exc: LedFxError, status: int, suffix: str, detail: str
+    exc: LedFxError, status: int, suffix: str, key: str | None
 ) -> None:
     problem = problem_for(exc, "req-00000000")
     assert problem.status == status
     assert problem.type == PROBLEM_PREFIX + suffix
     assert problem.title == exc.title
-    assert problem.detail == detail
+    assert problem.detail == exc.detail
+    assert key_of(exc.told) == key
+    assert problem.message == message_key(exc.told)
     assert problem.instance == "req-00000000"
     assert problem.errors is None
+
+
+def test_a_problem_does_not_say_why_ledfx_is_in_safe_mode() -> None:
+    problem = problem_for(SafeMode("on a whim"), "req-1")
+    assert "whim" not in problem.model_dump_json()
 
 
 def test_many_missing_ids_are_capped_in_the_detail_and_listed_in_errors() -> None:
     ids = [f"v{i}" for i in range(150)]
     problem = problem_for(NotFound("Virtual", *ids), "req-1")
     named = ", ".join(f"'v{i}'" for i in range(10))
-    assert problem.detail == f"Lights not found: {named} and 140 more"
+    assert problem.message == MessageKey(
+        key="many_lights_not_found", params={"ids": named, "more": 140}
+    )
     assert problem.errors is not None
-    assert [e.msg for e in problem.errors] == [
-        f"Light 'v{i}' not found" for i in range(MAX_PROBLEM_ERRORS)
+    assert [(e.type, e.params) for e in problem.errors] == [
+        ("light_not_found", {"id": f"v{i}"}) for i in range(MAX_PROBLEM_ERRORS)
     ]
 
 
@@ -132,12 +134,10 @@ def test_invalid_with_a_loc_names_it_in_errors() -> None:
 
 
 def test_a_sentence_with_a_key_brings_the_key_and_its_values() -> None:
-    error = Conflict(Message("light_not_active", '"{name}" is not active', name="Sofa"))
+    error = Conflict(Message("too_soft", "{name} is too soft", name="Sofa"))
     problem = problem_for(error, "req-1")
-    assert problem.detail == '"Sofa" is not active'
-    assert problem.message == MessageKey(
-        key="light_not_active", params={"name": "Sofa"}
-    )
+    assert problem.detail == "Sofa is too soft"
+    assert problem.message == MessageKey(key="too_soft", params={"name": "Sofa"})
     assert problem_for(Conflict("Busy"), "req-1").message is None
 
 
@@ -174,7 +174,7 @@ def test_a_field_error_of_pydantic_has_the_limit() -> None:
 
 
 def test_a_value_may_hold_half_an_emoji() -> None:
-    cut = Message("light_not_active", '"{name}" is not active', name="Sofa \ud83d")
+    cut = Message("too_soft", "{name} is too soft", name="Sofa \ud83d")
     for error in (Conflict(cut), Invalid(cut, loc=("body", "name"))):
         response = problem_response(problem_for(error, "req-1"))
         assert isinstance(response.body, bytes)
@@ -195,7 +195,7 @@ def test_validation_problem_is_422_with_pydantic_errors_and_no_input() -> None:
     )
     assert problem.status == 422
     assert problem.type == PROBLEM_PREFIX + "validation"
-    assert problem.detail == "1 invalid value(s)"
+    assert problem.message == MessageKey(key="values_not_valid", params={"count": 1})
     assert problem.errors is not None
     assert [e.loc for e in problem.errors] == [["count"]]
     assert problem.errors[0].type == "int_parsing"
@@ -204,7 +204,8 @@ def test_validation_problem_is_422_with_pydantic_errors_and_no_input() -> None:
 
 def test_an_escaped_validation_error_is_a_500_without_field_names() -> None:
     problem = problem_for(_validation_error(), "req-1")
-    assert (problem.status, problem.detail) == (500, "Internal error")
+    assert problem.status == 500
+    assert problem.message == INTERNAL_ERROR
     assert problem.errors is None
     assert "count" not in problem.model_dump_json()
 
@@ -213,24 +214,18 @@ def test_a_validators_reason_stands_alone_and_calls_a_virtual_a_light() -> None:
     class Settings(BaseModel):
         mask: Annotated[str, AfterValidator(LiveIds("virtual", list))]
         speed: Annotated[int, AfterValidator(_refuse)]
-        count: int
 
     with pytest.raises(ValidationError) as refused:
-        Settings.model_validate({"mask": "ghost", "speed": 1, "count": "many"})
-    assert [error.msg for error in validation_errors(refused.value)] == [
-        "No light has the id 'ghost'",
-        "Too fast",
-        "Input should be a valid integer, unable to parse string as an integer",
-    ]
-    # v1's text
-    first = refused.value.errors()[0]["msg"]
-    assert first == "Value error, No virtual has the id 'ghost'"
+        Settings.model_validate({"mask": "ghost", "speed": 1})
+    mask, speed = validation_errors(refused.value)
+    assert (mask.type, mask.params) == ("light_id_unknown", {"id": "ghost"})
+    assert speed.msg == "Too fast"  # without pydantic's "Value error, "
 
 
 def _json_object(value: object) -> object:
     """Refuses with pydantic's name for it, but without its values."""
     if not isinstance(value, dict):
-        raise PydanticCustomError("model_type", "Input should be an object")
+        raise PydanticCustomError("model_type", "No object")
     return value
 
 
@@ -377,7 +372,8 @@ def test_unlisted_http_statuses_are_titled_by_their_standard_phrase() -> None:
     assert forbidden.title == "Forbidden"
     unavailable = problem_for(web.HTTPServiceUnavailable(), "req-1")
     assert unavailable.title == "Service Unavailable"
-    assert problem_for(web.HTTPNotFound(), "req-1").title == "Not found"
+    # A listed one has the title of LedFx's own error.
+    assert problem_for(web.HTTPNotFound(), "req-1").title == NotFound.title
 
 
 def test_method_not_allowed_keeps_the_allow_header() -> None:
@@ -397,7 +393,7 @@ def test_anything_else_is_500_without_the_exception_text() -> None:
     problem = problem_for(RuntimeError("secret path /home/x"), "req-1")
     assert problem.status == 500
     assert problem.type == PROBLEM_PREFIX + "internal"
-    assert problem.detail == "Internal error"
+    assert problem.message == INTERNAL_ERROR
     assert "secret" not in problem.model_dump_json()
 
 
@@ -410,7 +406,7 @@ def test_instance_ids_are_req_plus_8_hex() -> None:
 def test_problem_response_is_problem_json_without_null_errors() -> None:
     problem = Problem(
         type=PROBLEM_PREFIX + "not-found",
-        title="Not found",
+        title="Lost",
         status=404,
         detail="x",
         instance="req-1",
@@ -421,7 +417,7 @@ def test_problem_response_is_problem_json_without_null_errors() -> None:
     assert response.headers["Allow"] == "GET"
     assert json.loads(response.text or "") == {
         "type": "urn:ledfx:problem:not-found",
-        "title": "Not found",
+        "title": "Lost",
         "status": 404,
         "detail": "x",
         "instance": "req-1",
@@ -444,7 +440,7 @@ def test_a_problem_lists_at_most_100_errors() -> None:
     problem = validation_problem(validation_errors(info.value, ("body",)))
     assert problem.errors is not None
     assert len(problem.errors) == 100
-    assert problem.detail == "250 invalid value(s) (first 100 of 250 errors)"
+    assert message_key(problem.told) == FIRST_100_OF_250
 
 
 def test_a_patch_validation_problem_lists_at_most_100_errors() -> None:
@@ -456,13 +452,15 @@ def test_a_patch_validation_problem_lists_at_most_100_errors() -> None:
     assert problem.status == 422
     assert problem.errors is not None
     assert len(problem.errors) == 100
-    assert problem.detail == "250 invalid value(s) (first 100 of 250 errors)"
+    assert message_key(problem.told) == FIRST_100_OF_250
 
 
 def test_the_log_has_the_reason_that_the_client_does_not_get(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    told = Message("network_not_searched", "LedFx can't search the network now.")
-    error = Unavailable("Searching the network", "[Errno 101]", told=told)
+    told = Message("nobody_home", "Nobody is home.")
+    error = Unavailable("Visiting", "[Errno 101]", told=told)
     assert logged_problem(error, "GET /x").detail == str(told)
-    assert "Searching the network is not available: [Errno 101]" in caplog.text
+    [line] = logged(caplog, "ledfx.api.v2.core.problem")
+    assert "Visiting" in line.getMessage()
+    assert "[Errno 101]" in line.getMessage()

@@ -12,6 +12,7 @@ from ledfx.errors import Conflict, Invalid
 from ledfx.playlists import PlaylistManager
 from ledfx.scenes import SceneManager
 from tests.test_utilities.fake_ledfx import fake_ledfx
+from tests.test_utilities.sentences import refused_with
 from tests.test_utilities.virtuals_core import running_core
 
 
@@ -39,7 +40,7 @@ def test_a_new_scene_may_not_take_a_name_in_use(
     ledfx: MagicMock, scenes: SceneManager, name: str
 ) -> None:
     before = scene_names(ledfx)
-    with pytest.raises(Conflict, match='A scene called "Chill" already exists'):
+    with refused_with(Conflict, "scene_name_taken"):
         scenes.create(Scene(name=name))
     assert scene_names(ledfx) == before
     ledfx.config_store.request_save.assert_not_called()
@@ -47,11 +48,11 @@ def test_a_new_scene_may_not_take_a_name_in_use(
 
 def test_a_scene_needs_a_name(ledfx: MagicMock, scenes: SceneManager) -> None:
     before = scene_names(ledfx)
-    with pytest.raises(Invalid, match="A scene needs a name"):
+    with refused_with(Invalid, "scene_name_missing"):
         scenes.create(Scene(name="  "))
-    with pytest.raises(Invalid, match="A scene needs a name"):
+    with refused_with(Invalid, "scene_name_missing"):
         scenes.rename("chill", "")
-    with pytest.raises(Invalid, match="A scene needs a name"):
+    with refused_with(Invalid, "scene_name_missing"):
         scenes.replace("chill", Scene(name=""))
     assert scene_names(ledfx) == before
     ledfx.config_store.request_save.assert_not_called()
@@ -70,9 +71,9 @@ def test_a_stored_scene_without_a_name_can_be_saved_and_renamed(
 def test_a_scene_rename_may_not_take_another_scenes_name(
     ledfx: MagicMock, scenes: SceneManager
 ) -> None:
-    with pytest.raises(Conflict, match='"Chill" already exists'):
+    with refused_with(Conflict, "scene_name_taken"):
         scenes.rename("party", "chill")
-    with pytest.raises(Conflict, match='"Chill" already exists'):
+    with refused_with(Conflict, "scene_name_taken"):
         scenes.replace("party", Scene(name="Chill"))
     assert ledfx.config.scenes["party"].name == "Party"
     ledfx.config_store.request_save.assert_not_called()
@@ -130,7 +131,7 @@ async def test_a_new_playlist_may_not_take_a_name_in_use(
     playlists: PlaylistManager,
 ) -> None:
     before = playlist_names(playlists)
-    with pytest.raises(Conflict, match='A playlist called "Evening" already exists'):
+    with refused_with(Conflict, "playlist_name_taken"):
         await playlists.create_or_replace({"name": " evening", "items": []})
     assert playlist_names(playlists) == before
 
@@ -141,7 +142,7 @@ async def test_a_playlist_needs_a_name(
     playlists: PlaylistManager, given_id: str | None, blank: str
 ) -> None:
     before = playlist_names(playlists)
-    with pytest.raises(Invalid, match="A playlist needs a name"):
+    with refused_with(Invalid, "playlist_name_missing"):
         await playlists.create_or_replace({"id": given_id, "name": blank, "items": []})
     assert playlist_names(playlists) == before
 
@@ -149,7 +150,7 @@ async def test_a_playlist_needs_a_name(
 async def test_a_playlist_update_may_not_take_another_playlists_name(
     playlists: PlaylistManager,
 ) -> None:
-    with pytest.raises(Conflict, match='"Evening" already exists'):
+    with refused_with(Conflict, "playlist_name_taken"):
         await playlists.create_or_replace(
             {"id": "morning", "name": "EVENING", "items": []}
         )

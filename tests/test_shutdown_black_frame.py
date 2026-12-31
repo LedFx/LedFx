@@ -25,6 +25,8 @@ from ledfx.events import Event, Events, LedFxShutdownEvent
 from ledfx.virtuals import EffectRejected, Virtual, VirtualManager
 from tests.test_utilities.device_context import context_of_core
 from tests.test_utilities.fake_ledfx import core_device_frames, fake_ledfx
+from tests.test_utilities.logged import logged
+from tests.test_utilities.sentences import key_of
 from tests.test_utilities.virtuals_core import (
     add_virtual,
     cfg,
@@ -156,7 +158,7 @@ async def test_a_light_whose_frame_hangs_does_not_hold_up_the_stop(
     await run_listeners()
 
     assert time.perf_counter() - asked_at < 2
-    assert "did not end" in caplog.text
+    assert len(logged(caplog, "ledfx.virtuals")) == 1
     assert not virtual.active
     assert not device.is_active()
     assert not frames[-1].any()
@@ -526,7 +528,8 @@ async def test_a_virtual_cannot_be_activated_once_ledfx_stops(
     core.events.fire_event(LedFxShutdownEvent())
     await run_listeners()
 
-    with pytest.raises(RuntimeError, match="LedFx is stopping$"):  # as v1 says it
+    with pytest.raises(RuntimeError) as refused:
         virtual.activate()
+    assert key_of(getattr(refused.value, "told", None)) == "ledfx_is_stopping"
 
     assert not virtual.active

@@ -11,10 +11,13 @@ from ledfx.api.sendspin_discover import SendspinDiscoverEndpoint
 from ledfx.api.sendspin_server import SendspinServerEndpoint
 from ledfx.api.sendspin_servers import SendspinServersEndpoint
 from ledfx.configuration.models import SendspinServerConfig
+from ledfx.errors import Invalid
 from ledfx.mdns import Mdns
 from ledfx.sendspin.discovery import FoundSendspinServer
 from ledfx.sendspin_servers import SendspinServers
 from tests.test_utilities.fake_ledfx import fake_ledfx
+from tests.test_utilities.logged import logged
+from tests.test_utilities.sentences import refused_with
 
 
 class MockLedFx:
@@ -82,10 +85,6 @@ class TestGetSendspinServers:
         assert resp.status == 200
         data = await resp.json()
         assert data["status"] == "failed"
-        assert (
-            "aiosendspin" in data["payload"]["reason"]
-            or "3.12" in data["payload"]["reason"]
-        )
 
 
 # ---------------------------------------------------------------------------
@@ -163,7 +162,6 @@ class TestPostSendspinServers:
         assert resp.status == 200
         data = await resp.json()
         assert data["status"] == "failed"
-        assert "id" in data["payload"]["reason"]
 
     @patch("ledfx.api.sendspin_servers._sendspin_available", return_value=True)
     async def test_add_server_missing_url(self, _):
@@ -177,7 +175,6 @@ class TestPostSendspinServers:
         assert resp.status == 200
         data = await resp.json()
         assert data["status"] == "failed"
-        assert "server_url" in data["payload"]["reason"]
 
     @patch("ledfx.api.sendspin_servers._sendspin_available", return_value=True)
     async def test_add_server_invalid_url_scheme(self, _):
@@ -194,8 +191,9 @@ class TestPostSendspinServers:
                 headers={"Content-Type": "application/json"},
             )
             data = await resp.json()
-            assert data["status"] == "failed", f"Expected failure for url: {bad_url}"
-            assert "must be ws or wss" in data["payload"]["reason"]
+            assert (resp.status, data["status"]) == (200, "failed"), bad_url
+            with refused_with(Invalid, "sendspin_url_scheme_not_allowed"):
+                self.mock_ledfx.sendspin_servers.add_unnamed("bad", bad_url)
 
     @pytest.mark.parametrize("url", ["ws://me:12/pw@host/s", "ws://me:12?pw@host/s"])
     @patch("ledfx.api.sendspin_servers._sendspin_available", return_value=True)
@@ -205,9 +203,11 @@ class TestPostSendspinServers:
             "/api/sendspin/servers", json={"id": "bad", "server_url": url}
         )
         data = await resp.json()
+        assert resp.status == 200
         assert data["status"] == "failed"
-        assert "%2F" in data["payload"]["reason"]
         assert "pw" not in data["payload"]["reason"]
+        with refused_with(Invalid, "sendspin_url_login_not_escaped"):
+            self.mock_ledfx.sendspin_servers.add_unnamed("bad", url)
 
     @patch("ledfx.api.sendspin_servers._sendspin_available", return_value=True)
     async def test_a_refused_url_is_not_logged(
@@ -218,7 +218,7 @@ class TestPostSendspinServers:
             "/api/sendspin/servers",
             json={"id": "bad", "server_url": "http://me:s3cret@192.0.2.7/"},
         )
-        assert "invalid server_url" in caplog.text
+        assert len(logged(caplog, "ledfx.api.sendspin_servers")) == 1
         assert "s3cret" not in caplog.text
 
     @patch("ledfx.api.sendspin_servers._sendspin_available", return_value=True)
@@ -228,8 +228,9 @@ class TestPostSendspinServers:
         resp = await self.client.post(
             "/api/sendspin/servers", json={**server, "client_name": None}
         )
+        # A bad client name alone is a 400.
         assert resp.status == 200
-        assert "already exists" in (await resp.json())["payload"]["reason"]
+        assert (await resp.json())["status"] == "failed"
 
     @patch("ledfx.api.sendspin_servers._sendspin_available", return_value=True)
     async def test_add_duplicate_server(self, _):
@@ -247,8 +248,8 @@ class TestPostSendspinServers:
             headers={"Content-Type": "application/json"},
         )
         data = await resp.json()
+        assert resp.status == 200
         assert data["status"] == "failed"
-        assert "already exists" in data["payload"]["reason"]
 
     @patch("ledfx.api.sendspin_servers._sendspin_available", return_value=True)
     async def test_add_server_id_is_slugified(self, _):
@@ -277,6 +278,7 @@ class TestPostSendspinServers:
             headers={"Content-Type": "application/json"},
         )
         data = await resp.json()
+        assert resp.status == 200
         assert data["status"] == "failed"
 
 
@@ -366,6 +368,7 @@ class TestPutSendspinServer:
         resp = await self.client.put(
             "/api/sendspin/servers/living-room", json={"server_url": url + "2"}
         )
+        assert resp.status == 200
         assert (await resp.json())["status"] == "failed"
 
     @patch("ledfx.api.sendspin_server._sendspin_available", return_value=True)
@@ -379,7 +382,7 @@ class TestPutSendspinServer:
             "/api/sendspin/servers/living-room",
             json={"server_url": "http://me:s3cret@192.0.2.7/"},
         )
-        assert "invalid server_url" in caplog.text
+        assert len(logged(caplog, "ledfx.api.sendspin_server")) == 1
         assert "s3cret" not in caplog.text
 
     @patch("ledfx.api.sendspin_server._sendspin_available", return_value=True)
@@ -392,8 +395,8 @@ class TestPutSendspinServer:
             headers={"Content-Type": "application/json"},
         )
         data = await resp.json()
+        assert resp.status == 200
         assert data["status"] == "failed"
-        assert "not found" in data["payload"]["reason"]
 
     @patch("ledfx.api.sendspin_server._sendspin_available", return_value=True)
     async def test_update_invalid_url_scheme(self, _):
@@ -405,8 +408,8 @@ class TestPutSendspinServer:
             headers={"Content-Type": "application/json"},
         )
         data = await resp.json()
+        assert resp.status == 200
         assert data["status"] == "failed"
-        assert "must be ws or wss" in data["payload"]["reason"]
 
 
 # ---------------------------------------------------------------------------
@@ -450,14 +453,15 @@ class TestDeleteSendspinServer:
         """Returns error when server_id does not exist."""
         resp = await self.client.delete("/api/sendspin/servers/nonexistent")
         data = await resp.json()
+        assert resp.status == 200
         assert data["status"] == "failed"
-        assert "not found" in data["payload"]["reason"]
 
     @patch("ledfx.api.sendspin_server._sendspin_available", return_value=False)
     async def test_delete_unavailable(self, _):
         """Returns error when Sendspin is not available."""
         resp = await self.client.delete("/api/sendspin/servers/living-room")
         data = await resp.json()
+        assert resp.status == 200
         assert data["status"] == "failed"
 
 

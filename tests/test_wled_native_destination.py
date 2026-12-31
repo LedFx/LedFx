@@ -46,8 +46,10 @@ from tests.test_utilities.device_output import (
 )
 from tests.test_utilities.fake_wled import WLEDInfo, fake_wled, wled_info
 from tests.test_utilities.fake_wled_http import Get, http_answered_by
+from tests.test_utilities.logged import logged
 
 MODES = ["UDP", "DDP", "E131"]
+NOBODY_THERE = "nobody at 127.0.0.1"
 
 
 @pytest.fixture(autouse=True)
@@ -419,7 +421,7 @@ async def test_a_probe_at_load_that_finds_a_new_led_count_is_not_a_failure(
     ):
         await device.async_initialize()
     assert device.pixel_count == 3
-    assert "not probed" not in caplog.text
+    assert logged(caplog, "ledfx.devices.wled", logging.INFO) == []
     await device.async_shutdown()
 
 
@@ -453,7 +455,7 @@ class UnreachableWLED:
 
     async def refuse(self) -> WLEDInfo:
         self.probe_times.append(asyncio.get_running_loop().time())
-        raise WLEDNoAnswer("WLED 127.0.0.1: Failed to connect")
+        raise WLEDNoAnswer(NOBODY_THERE)
 
 
 CallbackArgs = TypeVarTuple("CallbackArgs")
@@ -506,9 +508,7 @@ async def test_an_unreachable_wled_is_retried_less_often_and_warned_about_once(
         await settle(device)
     # Each probe after the first waited longer than the one before it.
     assert retry_waits.waits[:2] == [0.051, 0.102]
-    failures = [
-        record for record in caplog.records if "Failed to connect" in record.message
-    ]
+    failures = [r for r in caplog.records if NOBODY_THERE in r.getMessage()]
     warnings = [record for record in failures if record.levelno >= logging.WARNING]
     assert len(warnings) == 1
     # Not ready, not a bug: no traceback.
@@ -536,10 +536,9 @@ async def test_a_wled_whose_reply_has_the_wrong_shape_is_not_ready(
         device.activate()
         await settle(device)
     [warning] = caplog.records
-    assert "probing it failed" in warning.getMessage()
     # Not ready, not a bug: no traceback.
     assert warning.exc_info is None
-    assert not device.online and wled_sender(device) is None
+    assert key_offline(device) == UNREADABLE and wled_sender(device) is None
     await device.async_shutdown()
 
 
@@ -571,11 +570,10 @@ async def test_a_wled_that_reports_no_leds_is_not_ready(
         device.activate()
         await settle(device)
     [warning] = caplog.records
-    assert "probing it failed" in warning.getMessage()
     # Not ready, not a bug: no traceback.
     assert warning.exc_info is None
     # Still never probed: it streams nothing, rather than to one LED.
-    assert not device.online and wled_sender(device) is None
+    assert key_offline(device) == "wled_without_leds" and wled_sender(device) is None
     await device.async_shutdown()
 
 
@@ -834,12 +832,6 @@ async def test_a_wled_never_probed_is_added_without_its_segments() -> None:
     assert await device.find_sub_virtuals() == []
 
 
-PROBE_REFUSED_WARNING = (
-    "Device wled: preparing it failed: probing it failed: "
-    "WLED 127.0.0.1: Failed to connect"
-)
-
-
 class JSONAPIDown:
     """Stands in for ledfx.utils.WLED at a device whose JSON API does not
     answer the first refusals probes, then reports led_count LEDs.
@@ -858,7 +850,7 @@ class JSONAPIDown:
     async def probe(self) -> WLEDInfo:
         self.probe_times.append(asyncio.get_running_loop().time())
         if len(self.probe_times) <= self.refusals:
-            raise WLEDNoAnswer("WLED 127.0.0.1: Failed to connect")
+            raise WLEDNoAnswer(NOBODY_THERE)
         return wled_info(self.led_count)
 
 
@@ -897,7 +889,8 @@ async def test_a_wled_with_a_stored_led_count_streams_and_is_offline_while_its_p
         assert wled_sender(device) is not None
         await wait_until_online(device, True)
     assert len(json_api.probe_times) == 3
-    assert warnings_in(caplog) == [PROBE_REFUSED_WARNING]
+    [warning] = warnings_in(caplog)
+    assert NOBODY_THERE in warning
     await device.async_shutdown()
 
 
@@ -919,8 +912,8 @@ async def test_a_wled_that_is_switched_off_is_warned_about_once(
             device.flush(np.ones((1, 3)))
             device.flush(np.ones((1, 3)))
         await settle(device)
-    assert len(warnings_in(caplog)) == 1
-    assert "probing it failed" in warnings_in(caplog)[0]
+    [warning] = warnings_in(caplog)
+    assert NOBODY_THERE in warning
     assert not device.online
     await device.async_shutdown()
 
@@ -941,7 +934,8 @@ async def test_a_wled_whose_sends_fail_shows_offline(
     ):
         device.flush(np.ones((1, 3)))
     assert not device.online
-    assert warnings_in(caplog) == ["Device wled: cannot send: [Errno 111] refused"]
+    [warning] = warnings_in(caplog)
+    assert "[Errno 111] refused" in warning
     await device.async_shutdown()
 
 
@@ -959,7 +953,7 @@ async def test_an_idle_wled_is_probed_once_when_loaded_and_again_when_wanted(
         # Idle: nothing is failing to stream, so no warning.
         assert len(json_api.probe_times) == 1
         assert warnings_in(caplog) == []
-        assert "not probed" in caplog.text
+        assert len(logged(caplog, "ledfx.devices.wled", logging.INFO)) == 1
         device.activate()
         await settle(device)
         async with asyncio.timeout(2):
@@ -1015,7 +1009,7 @@ class ScriptedJSONAPI:
         answer = self.answers[min(self.probes, len(self.answers) - 1)]
         self.probes += 1
         if answer is None:
-            raise WLEDNoAnswer("WLED 127.0.0.1: Failed to connect")
+            raise WLEDNoAnswer(NOBODY_THERE)
         return wled_info(answer)
 
 

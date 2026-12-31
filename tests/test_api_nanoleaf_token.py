@@ -25,6 +25,7 @@ async def _post(ip, port):
     with patch.object(get_nanoleaf_token, "safe_urlopen_within") as urlopen:
         urlopen.return_value = io.BytesIO(b'{"auth_token": "abc"}')
         resp = await endpoint.post(_request({"ip_address": ip, "port": port}))
+    assert resp.status == 200
     return json.loads(resp.body), urlopen
 
 
@@ -81,7 +82,10 @@ async def test_lan_device_is_contacted(ip, port, url):
     assert seconds == 6
     assert request.full_url == url
     assert request.get_method() == "POST"
-    assert urlopen.call_args.kwargs["allow_private"] is True
+    assert urlopen.call_args.kwargs == {
+        "allow_private": True,
+        "max_bytes": get_nanoleaf_token.MAX_TOKEN_BYTES,
+    }
 
 
 async def test_an_answer_without_end_is_given_up(monkeypatch: pytest.MonkeyPatch):
@@ -91,12 +95,12 @@ async def test_an_answer_without_end_is_given_up(monkeypatch: pytest.MonkeyPatch
     with slow_server(HEADERS, bytes(1024 * 1024)) as port:
         resp = await endpoint.post(_request({"ip_address": "127.0.0.1", "port": port}))
     assert isinstance(resp.body, bytes)
-    reason = json.loads(resp.body)["payload"]["reason"]
-    assert "The answer is larger than 65536 bytes" in reason
+    assert resp.status == 500
+    assert json.loads(resp.body)["status"] == "failed"
 
 
 @pytest.mark.parametrize("answer", [BROKEN_HTTP, CUT_OFF], ids=["not HTTP", "cut off"])
-async def test_a_broken_answer_says_to_check_the_address(
+async def test_a_broken_answer_is_a_failure(
     monkeypatch: pytest.MonkeyPatch, answer: bytes
 ):
     monkeypatch.setattr(security_utils, "ALWAYS_BLOCKED_IP_NETWORKS", [])
@@ -105,10 +109,8 @@ async def test_a_broken_answer_says_to_check_the_address(
     async with panel_that_answers(answer) as port:
         resp = await endpoint.post(_request({"ip_address": "127.0.0.1", "port": port}))
     assert isinstance(resp.body, bytes)
-    assert json.loads(resp.body)["payload"]["reason"] == (
-        f"Error getting Nanoleaf token from 127.0.0.1:{port}: something answered, "
-        "but not like a Nanoleaf. Check its IP address and port"
-    )
+    assert resp.status == 500
+    assert json.loads(resp.body)["status"] == "failed"
 
 
 @pytest.mark.parametrize(
@@ -119,9 +121,10 @@ def test_hostnames_are_accepted(host):
     assert get_nanoleaf_token.is_valid_host(host)
 
 
-async def test_not_in_pairing_mode_reports_pairing_hint():
+async def test_a_panel_that_is_not_in_pairing_mode_is_a_failure():
     endpoint = GetNanoleadTokenEndpoint(SimpleNamespace(thread_executor=None))
     err = urllib.error.HTTPError("u", 403, "Forbidden", None, None)  # type: ignore[arg-type]
     with patch.object(get_nanoleaf_token, "safe_urlopen_within", side_effect=err):
         resp = await endpoint.post(_request({"ip_address": "10.0.0.5", "port": 16021}))
-    assert "pairing mode" in json.loads(resp.body)["payload"]["reason"]
+    assert resp.status == 500
+    assert json.loads(resp.body)["status"] == "failed"

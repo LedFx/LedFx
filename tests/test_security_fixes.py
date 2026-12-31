@@ -2,6 +2,7 @@
 
 import importlib
 import json
+import re
 import subprocess
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
@@ -181,7 +182,8 @@ def test_another_refusal_ends_the_run_with_url_and_body(
     with pytest.raises(RuntimeError) as error:
         tool.fetch(f"{API}/{path}")
 
-    assert str(error.value) == f"{API}/{path}: 403 {body}"
+    for part in (f"{API}/{path}", "403", body):
+        assert part in str(error.value)
 
 
 def test_a_python_name_is_found_however_it_is_written(
@@ -222,6 +224,12 @@ def test_a_package_that_never_waits_gets_no_date(
     assert "{ ours = false }" in (tmp_path / "pyproject.toml").read_text()
 
 
+def printed_lists(capsys: pytest.CaptureFixture[str]) -> tuple[str, str]:
+    """What is raised and what isn't. Each list has a bold line above it."""
+    _, raised, left = re.split(r"(?m)^\*\*.*$", capsys.readouterr().out)
+    return raised, left
+
+
 def test_a_young_fix_gets_a_dated_entry_and_old_entries_go(
     tool: ModuleType,
     monkeypatch: pytest.MonkeyPatch,
@@ -244,8 +252,9 @@ def test_a_young_fix_gets_a_dated_entry_and_old_entries_go(
         f'exclude-newer-package = {{ ours = false, urllib3 = "{until}" }}\n'
         'link-mode = "copy"\n'
     )
-    raised, left = capsys.readouterr().out.split("**Not raised")
-    assert "`urllib3` 2.8.0 in `uv.lock`, fixed in 2.8.1: [GHSA-1]" in raised
+    raised, left = printed_lists(capsys)
+    for part in ("urllib3", "2.8.0", "uv.lock", "2.8.1", "[GHSA-1]"):
+        assert part in raised
     assert "urllib3" not in left
 
 
@@ -291,6 +300,6 @@ def test_what_it_cannot_raise_it_leaves_and_lists(
 
     assert (tmp_path / "uv.lock").read_bytes() == lock
     assert "urllib3" not in (tmp_path / "pyproject.toml").read_text()
-    raised, left = capsys.readouterr().out.split("**Not raised")
+    raised, left = printed_lists(capsys)
     assert "urllib3" not in raised
-    assert "`urllib3` 2.8.0" in left
+    assert "urllib3" in left and "2.8.0" in left

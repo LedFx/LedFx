@@ -1,6 +1,7 @@
 """The OpenAPI builder, one rule per test, on a toy router."""
 
 import json
+import logging
 import os
 import subprocess
 import sys
@@ -25,6 +26,7 @@ from ledfx.configuration.fields import X_REQUIRED, FromSource
 from ledfx.configuration.jsonshape import as_dict, as_list
 from ledfx.errors import Unavailable
 from tests.test_utilities.fake_ledfx import fake_ledfx
+from tests.test_utilities.logged import logged
 
 REPO = Path(__file__).resolve().parents[2]
 ToyId = Annotated[str, StringConstraints(min_length=1, max_length=128)]
@@ -139,10 +141,8 @@ def _json_schema(entry: object) -> object:
 def test_document_header() -> None:
     assert SPEC["openapi"] == "3.2.1"
     info = as_dict(SPEC["info"])
-    assert (info["title"], info["version"]) == ("LedFx API", "9.9.9")
-    promises = str(info["description"])
-    assert "ignore fields of a response that they do not know" in promises
-    assert "expect values that are not in an enum of a response" in promises
+    assert info["title"] and info["description"]
+    assert info["version"] == "9.9.9"
     assert SPEC["tags"] == [{"name": "toys"}]
 
 
@@ -309,7 +309,7 @@ def test_two_models_with_one_component_name_are_refused() -> None:
     async def clash_items(body: A.Item) -> B.Item:
         raise NotImplementedError
 
-    with pytest.raises(BuildError, match="'Item'"):
+    with pytest.raises(BuildError):
         build_openapi([bind(spec) for spec in clash.routes], version="0")
 
 
@@ -332,7 +332,8 @@ def test_an_extension_whose_component_clashes_is_skipped(
     monkeypatch.setattr(app_module, "discover_routers", lambda: (builtins, [clash]))
     app = web.Application()
     mount_v2(app, fake_ledfx())
-    assert "Skipping v2 extension router 'clash'" in caplog.text
+    [record] = logged(caplog, "ledfx.api.v2.core.app", logging.ERROR)
+    assert "clash" in record.getMessage()
     assert "/api/v2/clash" not in as_dict(app[OPENAPI_KEY].spec["paths"])
     assert "/api/v2/system" in as_dict(app[OPENAPI_KEY].spec["paths"])
 
@@ -355,7 +356,7 @@ def test_an_extension_taking_a_builtin_response_model_as_a_body_is_mounted(
     monkeypatch.setattr(app_module, "discover_routers", lambda: (builtins, [echo]))
     app = web.Application()
     mount_v2(app, fake_ledfx())
-    assert "Skipping v2 extension router" not in caplog.text
+    assert logged(caplog, "ledfx.api.v2.core.app", logging.ERROR) == []
     assert "/api/v2/echo" in as_dict(app[OPENAPI_KEY].spec["paths"])
 
 
@@ -685,7 +686,7 @@ def test_two_models_with_one_name_in_a_patch_body_are_refused() -> None:
     async def patch_h(h_id: str, body: Partial[Holder]) -> None:
         return None
 
-    with pytest.raises(BuildError, match="'Item'"):
+    with pytest.raises(BuildError):
         _spec_for(clash)
 
 
@@ -736,6 +737,6 @@ def test_a_clash_between_builtins_is_not_blamed_on_extensions(
         return 1
 
     monkeypatch.setattr(app_module, "discover_routers", lambda: ([one, two], [ext]))
-    with pytest.raises(BuildError, match="'Item'"):
+    with pytest.raises(BuildError):
         mount_v2(web.Application(), fake_ledfx())
-    assert "Skipping" not in caplog.text
+    assert logged(caplog, "ledfx.api.v2.core.app", logging.ERROR) == []

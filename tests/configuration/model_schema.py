@@ -9,6 +9,7 @@ import pkgutil
 
 from pydantic.json_schema import JsonSchemaValue
 
+from ledfx.configuration.fields import X_CHOICE_HELP, X_LABELS, X_V2
 from ledfx.utils import BaseRegistry
 
 _LOGGER = logging.getLogger(__name__)
@@ -41,8 +42,25 @@ def _registry_classes() -> list[tuple[str, type[BaseRegistry]]]:
     return [p for plugins in _registry_by_kind().values() for p in plugins]
 
 
+def _without_words(schema: object, *, of_v2: bool = False) -> object:
+    """schema without the words that only API v2 shows. Of labels and help for the
+    values of a choice, the values stay."""
+    if isinstance(schema, list):
+        return [_without_words(one) for one in schema]
+    if not isinstance(schema, dict):
+        return schema
+    if not of_v2:
+        rest = {k: _without_words(v, of_v2=k == X_V2) for k, v in schema.items()}
+        return {k: v for k, v in rest.items() if k != X_V2 or v}
+    return {
+        key: list(value) if key in {X_LABELS, X_CHOICE_HELP} else value
+        for key, value in schema.items()
+        if key not in {"title", "description"}
+    }
+
+
 def _normalise(schema: JsonSchemaValue) -> JsonSchemaValue:
-    schema = json.loads(json.dumps(schema))
+    schema = json.loads(json.dumps(_without_words(schema)))
     schema.pop("title", None)  # class name: auto "<type>" vs source "Config"
     return schema
 
@@ -65,11 +83,7 @@ def write_model_snapshot(schemas: dict[str, JsonSchemaValue] | None = None) -> N
 
 def _without_v2(schema: object) -> object:
     if isinstance(schema, dict):
-        return {
-            key: _without_v2(value)
-            for key, value in schema.items()
-            if key != "x-ledfx-v2"
-        }
+        return {key: _without_v2(value) for key, value in schema.items() if key != X_V2}
     if isinstance(schema, list):
         return [_without_v2(value) for value in schema]
     return schema
@@ -78,7 +92,7 @@ def _without_v2(schema: object) -> object:
 def with_v2_renewed(
     recorded: dict[str, JsonSchemaValue], current: dict[str, JsonSchemaValue]
 ) -> dict[str, JsonSchemaValue]:
-    """recorded, with what only API v2 shows, such as titles and help, as it is now.
+    """recorded, with what only API v2 shows, such as a percentage, as it is now.
     A plugin that also changed in what v1 shows stays as it is, for a person to look
     at. json.dumps, because the order of the settings counts too."""
     return {

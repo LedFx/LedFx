@@ -32,9 +32,12 @@ from ledfx.configuration.migrations import CURRENT_SCHEMA_VERSION
 from ledfx.configuration.models import Segment, VirtualEntry
 from ledfx.configuration.store import ConfigStore
 from ledfx.errors import Invalid, NotFound
+from ledfx.messages import BadValue
 from ledfx.scenes import SceneManager
 from ledfx.virtuals import VirtualManager
 from tests.test_utilities.fake_ledfx import core_device_frames, fake_ledfx
+from tests.test_utilities.logged import logged
+from tests.test_utilities.sentences import key_of, refused_with
 
 DEVICE = DeviceId("dev-1")
 
@@ -677,7 +680,7 @@ class TestEmptySegmentDefensiveBehavior:
             segments=[],
         )
         effect = MagicMock()
-        with pytest.raises(ValueError, match="Cannot activate"):
+        with refused_with(BadValue, "light_without_segments"):
             virtual.set_effect(effect)
 
     def test_activate_raises_runtime_error_for_no_segments(self):
@@ -689,8 +692,9 @@ class TestEmptySegmentDefensiveBehavior:
             "Empty 2",
             segments=[],
         )
-        with pytest.raises(RuntimeError, match="Cannot activate"):
+        with pytest.raises(RuntimeError) as refused:
             virtual.activate()
+        assert key_of(getattr(refused.value, "told", None)) == "light_without_segments"
 
     def test_create_from_config_catches_value_error(self):
         """Even if set_effect raises ValueError, startup should not crash."""
@@ -781,10 +785,8 @@ class TestLogging:
         with caplog.at_level(logging.WARNING, logger="ledfx.virtuals"):
             ledfx.virtuals.create_from_config(_entries(config))
 
-        assert any(
-            "v-log" in record.message and "no device segments" in record.message
-            for record in caplog.records
-        ), f"Expected warning about v-log, got: {[r.message for r in caplog.records]}"
+        [record] = logged(caplog, "ledfx.virtuals")
+        assert "v-log" in record.getMessage()
 
 
 class TestRestoreRepairsEffectHistory:

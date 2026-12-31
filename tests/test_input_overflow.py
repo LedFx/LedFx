@@ -1,7 +1,5 @@
 """Audio the input lost is counted, and warned about at most once a minute."""
 
-import logging
-
 import numpy as np
 import pytest
 
@@ -15,6 +13,7 @@ from tests.test_utilities.clock import HandClock
 from tests.test_utilities.fake_ledfx import fake_ledfx
 from tests.test_utilities.fake_loop import FakeLoop
 from tests.test_utilities.fake_sounddevice import CallbackFlags
+from tests.test_utilities.logged import logged
 
 BLOCK = np.zeros(MIC_RATE // 60, np.float32)
 NO_FLAGS = CallbackFlags(0x0)
@@ -49,19 +48,15 @@ def source(
     return source
 
 
-def warnings_in(caplog: pytest.LogCaptureFixture) -> list[str]:
-    return [r.getMessage() for r in caplog.records if r.levelno == logging.WARNING]
-
-
 def test_the_first_overflow_is_warned_about_on_the_loop(
     source: AudioInputSource, core: FakeCore, caplog: pytest.LogCaptureFixture
 ) -> None:
     source._audio_sample_callback(BLOCK, len(BLOCK), None, INPUT_OVERFLOW)
 
-    assert warnings_in(caplog) == []  # nothing is written on the audio thread
+    assert not logged(caplog, "ledfx.effects.audio")  # nothing on the audio thread
     core.loop.run_ready()
-    [warning] = warnings_in(caplog)
-    assert "lost audio 1 time(s)" in warning
+    [warning] = logged(caplog, "ledfx.effects.audio")
+    assert warning.args == (1,)
 
 
 def test_a_run_of_overflows_is_one_warning_a_minute_with_the_count(
@@ -76,9 +71,9 @@ def test_a_run_of_overflows_is_one_warning_a_minute_with_the_count(
     source._audio_sample_callback(BLOCK, len(BLOCK), None, INPUT_OVERFLOW)
     core.loop.run_ready()
 
-    first, second = warnings_in(caplog)
-    assert "lost audio 1 time(s)" in first
-    assert "lost audio 60 time(s)" in second
+    first, second = logged(caplog, "ledfx.effects.audio")
+    assert first.args == (1,)
+    assert second.args == (60,)
 
 
 @pytest.mark.parametrize("status", [None, NO_FLAGS, INPUT_UNDERFLOW])
@@ -92,4 +87,4 @@ def test_a_block_without_an_overflow_warns_about_nothing(
     source._audio_sample_callback(BLOCK, len(BLOCK), None, status)
     core.loop.run_ready()
 
-    assert warnings_in(caplog) == []
+    assert not logged(caplog, "ledfx.effects.audio")

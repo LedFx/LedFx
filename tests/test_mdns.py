@@ -14,6 +14,7 @@ import ledfx.mdns
 from ledfx.errors import Unavailable
 from ledfx.mdns import Mdns
 from tests.test_utilities.fake_mdns import Advertised, FakeMdns
+from tests.test_utilities.sentences import refused_with
 
 LAMPS = "_lamp._tcp.local."
 FANS = "_fan._tcp.local."
@@ -315,7 +316,7 @@ async def test_a_search_that_is_stopped_as_the_start_fails_logs_no_error(
 
 
 @pytest.mark.usefixtures("fake")
-async def test_a_search_that_cannot_start_says_so(
+async def test_a_search_that_cannot_start_is_refused(
     mdns: Mdns, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     async def never_ready(zeroconf: object) -> None:
@@ -324,7 +325,7 @@ async def test_a_search_that_cannot_start_says_so(
     monkeypatch.setattr(
         ledfx.mdns.AsyncZeroconf, "async_wait_for_start", never_ready, raising=False
     )
-    with pytest.raises(Unavailable, match="mDNS did not start"):
+    with refused_with(Unavailable, "network_not_searched"):
         await search(mdns)
 
 

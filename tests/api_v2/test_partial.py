@@ -166,9 +166,7 @@ def test_partial_of_an_aliased_model_is_a_build_error() -> None:
         return 1
 
     for spec in router.routes:
-        with pytest.raises(
-            BuildError, match=r"can't take aliases \(_Aliased\.led_count"
-        ):
+        with pytest.raises(BuildError):
             bind(spec)
 
 
@@ -236,7 +234,10 @@ async def test_a_stored_field_conflict_is_a_409_problem(
     assert response.status == 409
     problem = await response.json()
     assert problem["type"] == "urn:ledfx:problem:conflict"
-    assert "config.pixel_count" in problem["detail"]
+    assert problem["message"] == {
+        "key": "stored_setting_not_valid",
+        "params": {"setting": "config.pixel_count"},
+    }
 
 
 class MaybeNested(BaseModel):

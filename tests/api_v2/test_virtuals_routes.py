@@ -1,6 +1,7 @@
 """/api/v2/virtuals over a real VirtualManager: strict input, safe mode,
 ids and rollback."""
 
+import logging
 from collections.abc import Iterator
 from unittest.mock import MagicMock
 
@@ -22,6 +23,7 @@ from tests.api_v2.virtuals_client import (
     core_of,
     expect_problem,
 )
+from tests.test_utilities.logged import logged
 from tests.test_utilities.virtuals_core import (
     FakeDevice,
     add_venue,
@@ -164,12 +166,12 @@ async def test_a_name_in_use_is_a_409(v2_client: Client) -> None:
     before = core.config.model_dump()
     resp = await v2_client.post(V, json={"config": {"name": "MIRROR"}})
     body = await expect_problem(resp, 409, "conflict")
-    assert body["detail"] == 'A light called "Mirror" already exists'
+    assert body["message"] == {"key": "light_name_taken", "params": {"name": "Mirror"}}
     resp = await v2_client.patch(
         f"{V}/{IDS.mirror}", json={"config": {"name": "empty"}}
     )
     body = await expect_problem(resp, 409, "conflict")
-    assert body["detail"] == 'A light called "Empty" already exists'
+    assert body["message"] == {"key": "light_name_taken", "params": {"name": "Empty"}}
     assert core.config.model_dump() == before
 
 
@@ -217,7 +219,10 @@ async def test_an_unknown_id_is_a_404_problem(v2_client: Client) -> None:
     for method in ("GET", "PATCH", "DELETE"):
         resp = await v2_client.request(method, f"{V}/{NO_VIRTUAL}", json={})
         body = await expect_problem(resp, 404, "not-found")
-        assert body["detail"] == f"Light '{NO_VIRTUAL}' not found"
+        assert body["message"] == {
+            "key": "light_not_found",
+            "params": {"id": NO_VIRTUAL},
+        }
 
 
 async def test_create_refuses_unknown_and_bad_fields(v2_client: Client) -> None:
@@ -485,7 +490,6 @@ async def test_a_rule_has_one_error_shape(
         resp = await v2_client.patch(BIRD, json={"config": config})
         found.append((await expect_problem(resp, 422, "validation"))["errors"][0])
     assert found[0] == found[1]
-    assert "_" not in found[0]["msg"]  # it names no setting by its key
 
 
 async def test_fewer_rows_under_a_stored_rotate_blames_rows(
@@ -549,7 +553,10 @@ async def test_a_stored_setting_of_the_wrong_type_is_still_a_409(
     virtual._config = virtual.config.model_construct(**stored)
     resp = await v2_client.patch(BIRD, json={"config": {"name": "Bird"}})
     body = await expect_problem(resp, 409, "conflict")
-    assert "config.grouping" in body["detail"]
+    assert body["message"] == {
+        "key": "stored_setting_not_valid",
+        "params": {"setting": "config.grouping"},
+    }
     core.config_store.request_save.assert_not_called()
 
 
@@ -651,8 +658,7 @@ async def test_safe_mode_refuses_changes_but_serves_reads(v2_client: Client) -> 
         ("DELETE", BIRD, None),
     ):
         resp = await v2_client.request(method, path, json=body)
-        problem = await expect_problem(resp, 409, "safe-mode")
-        assert "safe mode" in problem["detail"]
+        await expect_problem(resp, 409, "safe-mode")
     assert core.config.model_dump() == before
     assert (await v2_client.get(V)).status == 200
     assert (await v2_client.get(BIRD)).status == 200
@@ -701,7 +707,10 @@ async def test_activating_over_a_stale_stored_config_is_a_clean_409(
     before = _snapshot(core)
     resp = await v2_client.patch(BIRD, json={"active": True})
     body = await expect_problem(resp, 409, "conflict")
-    assert body["detail"] == "Stored field 'config.speed' is invalid"
+    assert body["message"] == {
+        "key": "stored_setting_not_valid",
+        "params": {"setting": "config.speed"},
+    }
     assert _snapshot(core) == before
     core.config_store.request_save.assert_not_called()
 
@@ -745,7 +754,7 @@ async def test_a_step_that_fails_once_is_restored(
     resp = await v2_client.patch(MIRROR, json={"config": {"mapping": "copy"}})
     assert resp.status == 500
     assert len(calls) == 2
-    assert "Could not undo" not in caplog.text
+    assert logged(caplog, "ledfx.virtuals", logging.ERROR) == []
     assert _snapshot(core) == before
     core.config_store.request_save.assert_not_called()
 

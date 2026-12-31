@@ -212,7 +212,7 @@ async def test_an_action_that_is_not_listed_is_a_409(v2_client: Client) -> None:
     core_of(v2_client).now_playing.set_metadata("spotify", song)
     refused = await v2_client.post(f"{NOW_PLAYING}/previous")
     problem = await expect_problem(refused, 409, "conflict")
-    assert problem["detail"] == "The player can't do that at the moment."
+    assert problem["message"]["key"] == "player_cannot_now"
     pause.assert_not_awaited()
 
 

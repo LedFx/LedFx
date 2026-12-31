@@ -77,10 +77,8 @@ from tests.test_zengge_lifecycle import FakeBulb
 HERE = IPv4Address("127.0.0.1")
 ONE_LED = {"pixel_count": 1}
 FOUR_LEDS = {"pixel_count": 4}
-NOT_WLED = RefusedConfig(
-    Message("device_not_wled", "Device is not WLED compatible"), setting="ip_address"
-)
-TOLD = Message("device_address_missing", "The device has no address in its settings.")
+NOT_WLED = RefusedConfig(Message("device_not_wled", "No WLED"), setting="ip_address")
+TOLD = Message("some_key", "Some text")
 
 
 @pytest.fixture(autouse=True)

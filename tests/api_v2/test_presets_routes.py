@@ -33,6 +33,10 @@ NO_PRESET = "ghost"
 DUSK = "linear-gradient(90deg, #0000ff 0%, #800080 100%)"
 # A virtual whose effect's plugin is gone.
 OLD = "vrt_g0ne000000"
+STORED_SPEED_NOT_VALID = {
+    "key": "stored_setting_not_valid",
+    "params": {"setting": "config.speed"},
+}
 
 
 class PresetJson(TypedDict):
@@ -230,7 +234,7 @@ async def test_a_stored_setting_of_the_wrong_type_has_to_be_replaced(
 
     resp = await v2_client.patch(f"{P}/{SLOW}", json={"config": {"brightness": 0.5}})
     problem = await expect_problem(resp, 409, "conflict")
-    assert "speed" in problem["detail"]
+    assert problem["message"] == STORED_SPEED_NOT_VALID
     assert _stored(v2_client)[SLOW] == broken
 
     await _apply(v2_client, "rainbow", FAST)
@@ -309,7 +313,7 @@ async def test_a_built_in_preset_cannot_change(
 
     for resp in (renamed, changed, deleted):
         problem = await expect_problem(resp, 409, "conflict")
-        assert "built-in" in problem["detail"]
+        assert problem["message"]["key"] == "builtin_preset_not_changeable"
     assert preset_id in {p["id"] for p in await _list(v2_client)}
 
 
@@ -498,7 +502,7 @@ async def test_a_preset_the_effect_no_longer_takes_is_a_conflict(
     )
 
     problem = await expect_problem(resp, 409, "conflict")
-    assert "config.speed" in problem["detail"]
+    assert problem["message"] == STORED_SPEED_NOT_VALID
     assert await (await v2_client.get(f"{BIRD}/effect")).json() is None
     shown = {p["id"]: p["effect"]["config"] for p in await _list(v2_client)}
     assert (shown[FAST]["speed"], shown[SLOW]["speed"]) == (1000.0, 0.5)

@@ -38,7 +38,9 @@ from ledfx.integrations.mqtt_hass import MQTT_HASS
 from ledfx.messages import Told
 from ledfx.utils import get_primary_ip
 from tests.test_utilities.fake_ledfx import fake_ledfx
+from tests.test_utilities.logged import logged
 from tests.test_utilities.mqtt_message import mqtt_message
+from tests.test_utilities.sentences import key_of
 from tests.test_utilities.virtuals_core import add_virtual, install_virtuals
 
 if TYPE_CHECKING:
@@ -645,7 +647,7 @@ async def test_deleting_gives_up_on_a_broker_that_does_not_answer(
     await _wait_until_stopped(cleanup_client)
     assert cleanup_client.published == []
     assert cleanup_client.calls[-2:] == ["disconnect", "loop_stop"]
-    assert "Could not reach the MQTT broker" in caplog.text
+    assert len(logged(caplog, hass_module.__name__)) == 1
 
 
 @pytest.mark.parametrize("kind", ["mqtt_hass", "mqtt"])
@@ -854,7 +856,8 @@ async def test_a_refused_connection_is_not_handed_to_the_integration(
     assert heard.connected == []
     assert heard.shown == []
     assert owner.has_connected is False
-    assert "refused" in caplog.text
+    assert len(logged(caplog, mqtt_module.__name__)) == 1
+    assert [key_of(told) for told in heard.failures] == ["mqtt_login_not_accepted"]
     await owner.stop()
 
 
@@ -936,7 +939,7 @@ async def test_a_stop_that_fails_counts_as_stopped(
     with monkeypatch.context() as patched:
         patched.setattr(mqtt_module, "_disconnect_and_stop", broken)
         assert await owner.stop()
-    assert "did not stop cleanly" in caplog.text
+    assert len(logged(caplog, mqtt_module.__name__, logging.ERROR)) == 1
     _the_only_client().loop_stop()
 
 
@@ -1124,7 +1127,8 @@ async def test_a_deletion_does_not_wait_for_a_stuck_client(
     cleanup_client.stop_may_finish.set()
 
     assert ended_at_once
-    assert "did not confirm that these were removed" in caplog.text
+    [warning] = logged(caplog, hass_module.__name__)
+    assert "light/ledfxscene" in warning.getMessage()
     await _wait_until_stopped(cleanup_client)
 
 
@@ -1151,7 +1155,7 @@ async def test_a_new_integration_does_not_wait_for_ever(
     client = await _wait_for_client_number(3)  # the clean-up still waits
 
     assert client.on_connect == replacement._mqtt.on_connect
-    assert "connects before the clean-up of a deleted integration" in caplog.text
+    assert len(logged(caplog, hass_module.__name__)) == 1
     _report_connection(managed.integration, cleanup_client)
     await removing
 

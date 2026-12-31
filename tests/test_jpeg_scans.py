@@ -105,11 +105,10 @@ def test_a_file_that_breaks_off_is_no_trouble(cut_at: int) -> None:
 # ---- where pictures come in, and where they are opened
 
 
-@pytest.mark.usefixtures("nothing_is_decoded")
-def test_v1_refuses_the_upload(tmp_path: Path) -> None:
-    saved, _path, error = save_asset(str(tmp_path), "photo.jpg", TOO_MANY)
+def test_v1_refuses_the_upload(nothing_is_decoded: MagicMock, tmp_path: Path) -> None:
+    saved, _path, _error = save_asset(str(tmp_path), "photo.jpg", TOO_MANY)
     assert not saved
-    assert error == "Image validation failed (invalid format or dimensions)"
+    nothing_is_decoded.assert_not_called()  # save_asset catches what it raises
     assert not list((tmp_path / "assets").glob("*"))
 
 
@@ -126,9 +125,7 @@ def test_its_colors_are_not_worked_out(
     nothing_is_decoded: MagicMock, caplog: pytest.LogCaptureFixture
 ) -> None:
     found = extract_gradient_metadata(io.BytesIO(TOO_MANY))
-    assert [(r.getMessage(), r.exc_info) for r in caplog.records] == [
-        ("No colors of a JPEG with too many scans", None)
-    ]
+    assert [r.exc_info for r in caplog.records] == [None]
     assert found["metadata"]["pattern"] == "fallback"
     nothing_is_decoded.assert_not_called()
 
@@ -144,8 +141,8 @@ def test_an_effect_shows_its_own_picture_instead(tmp_path: Path) -> None:
 
 
 @pytest.mark.usefixtures("nothing_is_decoded")
-def test_a_built_effect_says_why_it_has_no_picture() -> None:
-    with pytest.raises(TooManyScans, match="Save it again"):
+def test_a_built_effect_does_not_decode_the_picture() -> None:
+    with pytest.raises(TooManyScans):
         decode_picture(io.BytesIO(TOO_MANY))
 
 

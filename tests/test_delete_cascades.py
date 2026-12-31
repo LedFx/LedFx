@@ -18,6 +18,7 @@ from ledfx.playlists import PlaylistManager
 from ledfx.preset_manager import PresetManager
 from ledfx.scenes import SceneManager
 from tests.test_utilities.fake_ledfx import fake_ledfx
+from tests.test_utilities.logged import logged
 from tests.test_utilities.resource_changes import resource_changes
 from tests.test_utilities.song_moments import stored_triggers, with_song_moments
 from tests.test_utilities.stored_listeners import without_ids
@@ -181,10 +182,8 @@ async def test_a_deleted_scene_leaves_the_playlists(
     scene, and the log says so; one that had none is kept."""
     with caplog.at_level(logging.INFO, logger="ledfx.playlists"):
         await core.scenes.destroy("chill")
-    assert (
-        "Playlist Evening (evening) deleted: its only scene, Chill (chill), was deleted"
-        in (caplog.messages)
-    )
+    [deleted] = logged(caplog, "ledfx.playlists", logging.INFO)
+    assert deleted.args == ("Evening (evening)", "Chill (chill)")
     assert playlist_scenes(core) == {"morning": ["party"], "everything": []}
     assert core.config.startup_playlist_id == ""
     saves.assert_called_once_with()

@@ -6,6 +6,7 @@ Tests cache operations: hit/miss, LRU eviction, refresh, clear, persistence, met
 
 import io
 import json
+import logging
 import os
 import threading
 from unittest.mock import MagicMock, patch
@@ -16,6 +17,7 @@ from PIL import Image
 from ledfx.libraries.cache import ImageCache
 from ledfx.utils import get_image_cache, init_image_cache, open_gif, open_image
 from tests.test_utilities.clock import HandClock, set_wall_clock
+from tests.test_utilities.logged import logged
 
 
 @pytest.fixture
@@ -578,7 +580,7 @@ def test_concurrent_puts_keep_metadata_consistent(
     done.set()
     stats.join()
 
-    assert "Failed to save cache metadata" not in caplog.text
+    assert not logged(caplog, "ledfx.libraries.cache", logging.ERROR)
     with open(cache.metadata_file) as file:
         saved = json.load(file)
     assert saved["total_count"] == len(saved["cache_entries"]) == 160

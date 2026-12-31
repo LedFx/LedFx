@@ -61,9 +61,9 @@ async def test_it_lists_what_was_found_and_whether_ledfx_looks(
     assert (await (await v2_client.get(FOUND)).json())["state"] == "off"
     core.offline_mode = True
     answer = await (await v2_client.get(FOUND)).json()
-    assert (answer["state"], answer["reason"]) == (
+    assert (answer["state"], answer["message"]) == (
         "offline",
-        "LedFx was started with --offline.",
+        {"key": "ledfx_is_offline", "params": {}},
     )
 
 

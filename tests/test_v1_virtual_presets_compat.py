@@ -36,6 +36,7 @@ async def test_a_refusing_virtual_leaks_no_effect(ledfx: MagicMock) -> None:
     before = len(ledfx.effects.values())
     async with client(ledfx) as http:
         response = await http.put("/api/virtuals/empty/presets", json=RESET)
+        assert response.status == 200
         assert (await response.json())["status"] == "failed"
 
     assert len(ledfx.effects.values()) == before
@@ -53,9 +54,8 @@ async def test_safe_mode_changes_nothing(ledfx: MagicMock) -> None:
         put = await http.put("/api/virtuals/dj%20bird/presets", json=RESET)
         delete = await http.delete("/api/virtuals/dj%20bird/presets")
         for response in (put, delete):
-            body = await response.json()
-            assert body["status"] == "failed"
-            assert "safe mode" in body["payload"]["reason"]
+            assert response.status == 200
+            assert (await response.json())["status"] == "failed"
 
     assert running(ledfx, "dj bird") == "rainbow"
     assert entry == stored

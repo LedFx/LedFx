@@ -11,8 +11,10 @@ import pytest
 
 from ledfx.devices import NetworkedDevice
 from ledfx.devices.nanoleaf import NanoleafDevice
+from ledfx.messages import BadValue
 from tests.test_utilities.device_context import device_context
 from tests.test_utilities.fake_nanoleaf import FakeNanoleaf, running_nanoleaf
+from tests.test_utilities.sentences import refused_with
 
 PANELS = {"layout": {"positionData": [{"x": 0, "y": 0, "panelId": 7}]}}
 
@@ -64,10 +66,11 @@ async def test_an_info_timeout_is_a_value_error() -> None:
         with (
             patch.object(NetworkedDevice, "async_initialize", AsyncMock()),
             patch("ledfx.devices.nanoleaf.REQUEST_TIMEOUT_S", 0.1),
-            pytest.raises(ValueError, match="could not fetch Nanoleaf info"),
+            pytest.raises(ValueError) as raised,
         ):
             await device.async_initialize()
         await device.async_shutdown()
+    assert isinstance(raised.value.__cause__, TimeoutError)
 
 
 @pytest.mark.parametrize(
@@ -90,7 +93,7 @@ async def test_a_result_from_a_changed_address_is_refused(
             # The device is edited while the request is in flight.
             device._config = device._config.with_values(ip_address="192.0.2.99")
             panel.release_info.set()
-            with pytest.raises(ValueError, match="address changed"):
+            with refused_with(BadValue, "nanoleaf_address_changed"):
                 await setup
         update_config.assert_not_called()
         await device.async_shutdown()

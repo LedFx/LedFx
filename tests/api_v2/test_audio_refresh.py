@@ -161,9 +161,10 @@ async def test_a_look_that_goes_wrong_fails_at_once(
     monkeypatch.setattr(AudioInputSource, "refresh_device_list", broken)
     job = await ended(v2_client, await refresh(v2_client))
     assert job["status"] == "failed"
-    assert cast(Json, job["problem"])["detail"] == (
-        "LedFx could not list the sound inputs."
-    )
+    assert cast(Json, job["problem"])["message"] == {
+        "key": "audio_inputs_not_listed",
+        "params": {},
+    }
 
 
 async def test_the_job_also_waits_for_a_source_that_starts_meanwhile(

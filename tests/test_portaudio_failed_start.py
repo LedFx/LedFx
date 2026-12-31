@@ -27,6 +27,7 @@ from tests.test_utilities.audio_core import (
     wait_out_the_idle_window,
 )
 from tests.test_utilities.clock import HandClock
+from tests.test_utilities.sentences import key_of
 
 # Counts its imports, and fails until there is a file "up" beside it.
 SOUNDDEVICE = """
@@ -144,8 +145,7 @@ def test_an_effect_that_starts_does_not_try_again(sounddevice: StandIn) -> None:
     effects_come_and_go(core)
 
     assert sounddevice.imports() == 0
-    problem = core.audio_service.input_problem()
-    assert str(problem) == "LedFx found no audio input."
+    assert key_of(core.audio_service.input_problem()) == "audio_inputs_missing"
 
 
 def tried_at(core: MagicMock, sounddevice: StandIn, clock: HandClock) -> list[int]:

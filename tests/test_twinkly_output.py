@@ -31,8 +31,9 @@ from tests.test_utilities.device_context import (
     device_context,
     device_context_parts,
 )
-from tests.test_utilities.device_output import reason_offline, settle
+from tests.test_utilities.device_output import settle
 from tests.test_utilities.fake_twinkly import FakeTwinkly, FakeUDPClients
+from tests.test_utilities.sentences import key_of
 
 
 @pytest.fixture
@@ -355,9 +356,8 @@ async def test_a_layout_with_two_leds_in_one_place_says_so(
     device = squares(monkeypatch)
     device.activate()
     await settle(device)
-    assert reason_offline(device) == (
-        "LedFx can't use the LED layout that the Twinkly reports."
-    )
+    assert device.trouble is not None and not device.online
+    assert key_of(device.trouble.told) == "twinkly_layout_not_usable"
     await device.async_shutdown()
 
 

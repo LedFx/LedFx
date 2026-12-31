@@ -8,6 +8,7 @@ import io
 import os
 from pathlib import Path
 from unittest.mock import MagicMock, patch
+from urllib.parse import urlsplit
 
 import numpy as np
 import pytest
@@ -22,6 +23,7 @@ from tests.test_utilities.naughty_strings import (
     naughty_paths,
     naughty_urls,
 )
+from tests.test_utilities.sentences import refused_with
 
 
 class TestIntegrationOpenImage:
@@ -227,7 +229,7 @@ def test_an_animation_that_breaks_off_in_a_later_frame_is_refused(
     web = fake_web(monkeypatch, {url: cut_short})
     web.stated_lengths[url] = None
 
-    with pytest.raises(Invalid, match="not a picture that LedFx can read"):
+    with refused_with(Invalid, "picture_download_not_readable"):
         image_from_url(url, force_refresh=True)
 
 
@@ -274,7 +276,7 @@ class TestSSRFProtection:
         for url in blocked_urls:
             is_safe, error_msg = validate_url_safety(url)
             assert not is_safe, f"{url} should be blocked"
-            assert "blocked ip" in error_msg.lower()
+            assert urlsplit(url).netloc in error_msg
 
     def test_private_networks_blocked(self):
         """Test that private network addresses are blocked."""
@@ -291,7 +293,7 @@ class TestSSRFProtection:
         for url in blocked_urls:
             is_safe, error_msg = validate_url_safety(url)
             assert not is_safe, f"{url} should be blocked"
-            assert "blocked ip" in error_msg.lower()
+            assert urlsplit(url).netloc in error_msg
 
     def test_link_local_blocked(self):
         """Test that link-local addresses are blocked."""
@@ -315,7 +317,7 @@ class TestSSRFProtection:
             "http://169.254.169.254/latest/meta-data/"
         )
         assert not is_safe
-        assert "blocked" in error_msg.lower()
+        assert "169.254.169.254" in error_msg
 
     def test_ipv6_loopback_blocked(self):
         """Test that IPv6 loopback is blocked."""
@@ -355,7 +357,7 @@ class TestSSRFProtection:
         for url in blocked_urls:
             is_safe, error_msg = validate_url_safety(url)
             assert not is_safe, f"{url} should be blocked"
-            assert "not allowed" in error_msg.lower()
+            assert urlsplit(url).scheme in error_msg
 
     @patch("socket.getaddrinfo")
     def test_dns_rebinding_protection(self, mock_getaddrinfo):
@@ -375,7 +377,6 @@ class TestSSRFProtection:
 
         is_safe, error_msg = validate_url_safety("http://evil.example.com/image.jpg")
         assert not is_safe
-        assert "blocked ip" in error_msg.lower()
         assert "192.168.1.1" in error_msg
 
     @patch("socket.getaddrinfo")

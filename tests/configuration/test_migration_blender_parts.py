@@ -29,6 +29,7 @@ from ledfx.effects.audio import AudioReactiveEffect
 from ledfx.effects.twod import Twod
 from ledfx.ids import IdKind
 from tests.test_utilities.fake_ledfx import fake_ledfx
+from tests.test_utilities.logged import logged
 
 Raw = dict[str, object]
 
@@ -212,11 +213,10 @@ def setup(caplog: pytest.LogCaptureFixture) -> Setup:
     return Setup()
 
 
-def why_it_stays(caplog: pytest.LogCaptureFixture, light_id: str) -> str:
-    """From the log, which has one line for it."""
-    stays = f"({light_id}) stays beside its Blender: "
-    [line] = [line for line in caplog.messages if stays in line]
-    return line.split(stays)[1]
+def is_logged_once(caplog: pytest.LogCaptureFixture, light_id: str) -> bool:
+    """Whether the step says one thing of this light. An error isn't one."""
+    records = logged(caplog, blender_parts.__name__, logging.INFO)
+    return sum(light_id in record.getMessage() for record in records) == 1
 
 
 # ---- the usual setup ----
@@ -480,36 +480,35 @@ def in_a_scene_that_leaves_the_blender(setup: Setup) -> None:
 
 
 @pytest.mark.parametrize(
-    ("change", "why"),
+    "change",
     [
-        (with_pads, "a set of pads"),
-        (with_dmx, "an integration"),
-        (with_qlc, "an integration"),
-        (with_qlc_for_its_effect, "QLC+ waits"),
-        (with_now_playing, "Now Playing"),
-        (with_radial, "another effect"),
-        (with_radial_that_goes, "another effect"),
-        (in_another_light, "another light is made of it"),
-        (chosen_later, "another Blender has it"),
-        (larger, "another size"),
-        (other_rows, "another size"),
-        (other_groups, "another size"),
-        (shifted, "shifted"),
-        (dimmed, "a brightness of its own"),
-        (other_frequencies, "other frequencies"),
-        (unknown_effect, "can't run its effect"),
-        (a_blender_itself, "can't run its effect"),
-        (switched_off, "switched off"),
-        (stopped, "switched off"),
-        (in_a_scene_without_the_blender, 'but not "Wall"'),
-        (in_a_scene_that_leaves_the_blender, 'the scene "Red mask"'),
+        with_pads,
+        with_dmx,
+        with_qlc,
+        with_qlc_for_its_effect,
+        with_now_playing,
+        with_radial,
+        with_radial_that_goes,
+        in_another_light,
+        chosen_later,
+        larger,
+        other_rows,
+        other_groups,
+        shifted,
+        dimmed,
+        other_frequencies,
+        unknown_effect,
+        a_blender_itself,
+        switched_off,
+        stopped,
+        in_a_scene_without_the_blender,
+        in_a_scene_that_leaves_the_blender,
     ],
 )
 def test_one_that_is_there_for_more_stays_as_it_is(
     setup: Setup,
     caplog: pytest.LogCaptureFixture,
     change: Callable[[Setup], None],
-    why: str,
 ) -> None:
     change(setup)
     setup.scene("Party", wall=blender(), mask=FIRE)
@@ -521,7 +520,7 @@ def test_one_that_is_there_for_more_stays_as_it_is(
     assert "dev_mask0000" in out.devices
     if change is not a_blender_itself:
         assert out.lights[MASK] == before
-    assert why in why_it_stays(caplog, MASK)
+    assert is_logged_once(caplog, MASK)
     assert setup.report.is_empty  # nothing looks different
     # The others went.
     assert out.parts()["background"] == RED
@@ -603,7 +602,7 @@ def test_blenders_of_different_sizes_share_one(
     """It has the size of the first, so its own size isn't why."""
     setup.lights[STRIP] = light(STRIP, "Strip", blender(), rows=1)
     assert setup.converted().parts()["mask"] == another(MASK)
-    assert why_it_stays(caplog, MASK) == "Blenders of different sizes use it"
+    assert is_logged_once(caplog, MASK)
 
 
 def test_one_that_cannot_be_read_does_not_hold_up_the_rest(
@@ -677,7 +676,7 @@ def test_a_light_whose_settings_it_cannot_read_stays(
     out = setup.converted()
     assert MASK in out.lights
     assert out.parts()["mask"] == another(MASK)
-    assert why_it_stays(caplog, MASK) == "one of the settings can't be read"
+    assert is_logged_once(caplog, MASK)
 
 
 def test_an_effect_whose_turn_it_cannot_read(
@@ -686,7 +685,7 @@ def test_an_effect_whose_turn_it_cannot_read(
     text: Raw = {"type": "texter2d", "config": {"text": "LedFx", "rotate": "1"}}
     setup.lights[FRONT] = for_blender(FRONT, "foreground", text, rotate=1)
     assert setup.converted().parts()["foreground"] == another(FRONT)
-    assert why_it_stays(caplog, FRONT) == "one of the settings can't be read"
+    assert is_logged_once(caplog, FRONT)
 
 
 def test_what_does_not_matter_for_its_effect(setup: Setup) -> None:
@@ -705,7 +704,7 @@ def test_only_a_preset_uses_it(setup: Setup, caplog: pytest.LogCaptureFixture) -
     setup.preset("blender", "pst_mix", blender()["config"])
     out = setup.converted()
     assert MASK in out.lights
-    assert "no light has that Blender now" in why_it_stays(caplog, MASK)
+    assert is_logged_once(caplog, MASK)
 
 
 def test_a_preset_for_lights_that_are_turned_differently(
@@ -713,8 +712,8 @@ def test_a_preset_for_lights_that_are_turned_differently(
 ) -> None:
     setup.preset("blender", "pst_mix", blender()["config"])
     setup.lights[STRIP] = light(STRIP, "Strip", blender(), rotate=1)
-    setup.converted()
-    assert "turned in different ways" in why_it_stays(caplog, FRONT)
+    assert FRONT in setup.converted().lights
+    assert is_logged_once(caplog, FRONT)
 
 
 # ---- what is damaged ----

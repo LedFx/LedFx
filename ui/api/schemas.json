@@ -6753,7 +6753,7 @@
         },
         "strobe_width": {
           "title": "Length of a flash",
-          "description": "At 0 it is one LED, and at 100% nearly the whole light.",
+          "description": "At 0 it's one LED, and at 100% the whole light.",
           "type": "number",
           "default": 0.3,
           "minimum": 0.0,

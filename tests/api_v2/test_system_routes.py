@@ -10,7 +10,7 @@ import threading
 from datetime import UTC
 from pathlib import Path
 from types import SimpleNamespace
-from unittest.mock import MagicMock
+from unittest.mock import ANY, MagicMock
 
 import pytest
 import serial.tools.list_ports
@@ -31,6 +31,7 @@ from ledfx.update_list import SignedPackage, package_name
 from ledfx.updates import INSTALLED_OTHERWISE, NONE_KNOWN
 from tests.api_v2.virtuals_client import Client, core_of, expect_problem
 from tests.test_utilities.fake_ledfx import fake_ledfx
+from tests.test_utilities.logged import logged
 from tests.test_utilities.virtuals_core import enter_safe_mode, install_virtuals
 
 SYSTEM = "/api/v2/system"
@@ -71,7 +72,7 @@ async def test_get_answers_what_a_client_needs_at_its_start(v2_client: Client) -
     assert resp.status == 200
     assert await resp.json() == {
         "id": INSTANCE_ID,
-        "name": "LedFx Controller",
+        "name": ANY,
         "version": PROJECT_VERSION,
         "api_versions": ["v1", "v2"],
         "github_sha": None,
@@ -369,7 +370,7 @@ async def test_a_check_names_the_latest_release_and_ledfx_remembers_it(
         "last_check_failed": False,
         "installation": "source",
         "can_install": False,
-        "cannot_install_reason": str(INSTALLED_OTHERWISE),
+        "cannot_install_reason": ANY,
         "cannot_install_message": {"key": INSTALLED_OTHERWISE.key, "params": {}},
         "install_job_id": None,
         "last_install": None,
@@ -815,7 +816,8 @@ async def test_a_client_writes_one_line_a_second_to_the_log(
 
     assert first.status == 204
     await expect_problem(second, 429, "rate-limited")
-    assert caplog.messages == ["Frontend log: page loaded"]
+    [line] = logged(caplog, "ledfx.client_log", logging.INFO)
+    assert "page loaded" in line.getMessage()
 
 
 @pytest.mark.parametrize("text", ["", "\n\u00e9", "x" * 201])

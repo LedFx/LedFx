@@ -34,6 +34,8 @@ from tests.test_utilities.virtuals_core import enter_safe_mode
 
 REPORT = "/api/v2/system/migration-report"
 SEEN = {"acknowledged": True}
+NO_VIRTUAL = Cause("missing_reference", "why the virtual is missing", "virtual")
+NO_SCENE = Cause("missing_reference", "why the scene is missing", "scene")
 # The report names it, but it was deleted since.
 DELETED_PLAYLIST = {"kind": "playlist", "id": None, "name": None, "effect_id": None}
 
@@ -50,11 +52,11 @@ def v2_ledfx(tmp_path: Path) -> MagicMock:
     report.ids["user_presets"]["rainbow"] = {"calm": "pre_ca1m000000"}
     report.add_renamed("scene", "scn_party00000", "Party", "Party (2)")
     party: Thing = {"kind": "scene", "id": "scn_party00000"}
-    report.add_removed("scenes.party.virtuals.gone", no_such("virtual"), party)
-    report.add_removed("startup_scene_id", no_such("scene"), None)
+    report.add_removed("scenes.party.virtuals.gone", NO_VIRTUAL, party)
+    report.add_removed("startup_scene_id", NO_SCENE, None)
     night: Thing = {"kind": "playlist", "id": "pls_deleted000"}
-    report.add_kept("playlists.night.items.0", no_such("scene"), night, "gone")
-    report.add_kept("playlists.night.items.1", no_such("scene"), night)
+    report.add_kept("playlists.night.items.0", NO_SCENE, night, "gone")
+    report.add_kept("playlists.night.items.1", NO_SCENE, night)
     core.config.migration_report = write_report(
         str(tmp_path), report, 0, "/somewhere/config_backup_VERSION_0.json"
     )
@@ -98,7 +100,7 @@ async def test_the_report_is_served(v2_client: Client, v2_ledfx: MagicMock) -> N
         "removed": [
             {
                 "path": "scenes.party.virtuals.gone",
-                "reason": "no such virtual",
+                "reason": NO_VIRTUAL.reason,
                 "code": "missing_reference",
                 "missing": "virtual",
                 "thing": {
@@ -110,7 +112,7 @@ async def test_the_report_is_served(v2_client: Client, v2_ledfx: MagicMock) -> N
             },
             {
                 "path": "startup_scene_id",
-                "reason": "no such scene",
+                "reason": NO_SCENE.reason,
                 "code": "missing_reference",
                 "missing": "scene",
                 "thing": None,
@@ -119,7 +121,7 @@ async def test_the_report_is_served(v2_client: Client, v2_ledfx: MagicMock) -> N
         "kept": [
             {
                 "path": "playlists.night.items.0",
-                "reason": "no such scene",
+                "reason": NO_SCENE.reason,
                 "code": "missing_reference",
                 "missing": "scene",
                 "thing": DELETED_PLAYLIST,
@@ -127,7 +129,7 @@ async def test_the_report_is_served(v2_client: Client, v2_ledfx: MagicMock) -> N
             },
             {
                 "path": "playlists.night.items.1",
-                "reason": "no such scene",
+                "reason": NO_SCENE.reason,
                 "code": "missing_reference",
                 "missing": "scene",
                 "thing": DELETED_PLAYLIST,
@@ -220,7 +222,7 @@ async def test_the_report_calls_a_venue_a_pad_set(
     shown = await (await v2_client.get(REPORT)).json()
     assert shown["renamed"][0]["kind"] == "pad_set"
     (removed,) = shown["removed"]
-    assert (removed["missing"], removed["reason"]) == ("pad_set", "no such set of pads")
+    assert removed["missing"] == "pad_set"
 
 
 # As main wrote it at e763f4cdb, for a Govee light with 300 segments and two

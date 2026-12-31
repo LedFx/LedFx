@@ -103,7 +103,7 @@ async def test_a_wled_is_set_up_after_a_look_at_what_changes(
     assert await the_shelf(v2_client, once_not="not_checked") == {
         "device_id": SHELF,
         "state": "off",
-        "reason": "AudioReactive is switched off in this WLED.",
+        "reason": ANY,
         "message": {"key": "wled_sound_switched_off", "params": {}},
         "lit_by_ledfx": False,
         "changes": changes,
@@ -403,7 +403,7 @@ async def test_a_segment_that_is_gone_after_the_choice(
         WLED_EFFECT_URL, json={"segment_id": 0, "wled_effect_id": 4}
     )
     problem = await expect_problem(resp, 422, "validation")
-    assert "This WLED has no such segment." in str(problem)
+    assert problem["errors"][0]["type"] == "wled_without_segment"
 
 
 async def test_the_effects_fit_the_segments_after_the_choice(
@@ -521,9 +521,7 @@ async def test_a_wled_that_does_not_tell_its_effects_now(
     problem = await expect_problem(
         await v2_client.get(WLED_EFFECT_URL), 503, "unavailable"
     )
-    assert problem["detail"] == (
-        "This WLED is busy, or its answer was cut off. Try again."
-    )
+    assert problem["message"]["key"] == "wled_answer_not_whole"
 
 
 async def test_a_wled_that_is_gone_does_not_answer(
