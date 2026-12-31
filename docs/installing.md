@@ -114,7 +114,7 @@ This is for macOS 14 or newer.
     could not verify it. Press **Done**, not **Move to Bin** (or **Trash**). Then open **System Settings > Privacy &
     Security**, scroll down, press **Open Anyway** beside LedFx, and confirm.
 4.  From macOS 15 on, macOS asks whether LedFx may find devices on your local network: allow it, or
-    LedFx can't send anything to your lights. It also asks for [access to sound](settings/directing_audio.md#macos).
+    LedFx can't send anything to your lights. It also asks for [access to sound](settings/audio.md#macos).
 5.  Open <http://localhost:8888> in your browser.
 
 To update LedFx, quit it and do the same with the new release. When Finder asks, replace the old app.
@@ -327,7 +327,7 @@ music, you need another AirPlay speaker.
 ```
 
 LedFx then listens to that computer's default input, and you can
-[direct the sound to it](settings/directing_audio.md#linux). PulseAudio on that computer usually starts
+[direct the sound to it](settings/audio.md#linux). PulseAudio on that computer usually starts
 when you log in, so start the container after that.
 
 ## Which processor

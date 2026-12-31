@@ -1,4 +1,4 @@
-# Sentences for people
+# Messages and errors
 
 LedFx tells people things: why it refused a request, why a device is offline, what
 is wrong with a setting. It says them in English. Along with the English, API v2 sends

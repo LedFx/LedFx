@@ -6,7 +6,7 @@ nothing new.
 Assets are pictures that effects, scenes and playlists show. There are two kinds:
 
 - The user's, in the folder `assets` of LedFx's configuration folder. The client chooses the
-  folders in it. [Pictures](../settings/asset_workflow.md) is the page for users.
+  folders in it. [Pictures and GIFs](../settings/pictures.md) is the page for users.
 - LedFx's own, which can't be changed.
 
 | Method | Path | Purpose |
