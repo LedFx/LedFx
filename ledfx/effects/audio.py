@@ -2191,6 +2191,13 @@ _PART_OF_SECTION: dict[int, SongPart] = {
 # fft_size (4096) instead, it misses breakdowns and drops it finds at 1024.
 # Its window stays 1024 whatever fft_size is; hop and rate are the analysis's.
 SECTIONS_WIN = 1024
+# The model also learned from the beats of this tracker, with a window of FFT_SIZE:
+# with beatnn's it finds fewer drops. Named, and not "default": that is the same
+# tracker in aubio-ledfx 1.1, but another one from 1.2.0 on.
+SECTIONS_TEMPO_METHOD = "specflux"
+# The names of that tracker in the installed aubio-ledfx. "default" has to go with
+# 1.2.0 (tests/test_sections_beats.py notices).
+SECTIONS_TEMPO_NAMES = frozenset({SECTIONS_TEMPO_METHOD, "default"})
 
 
 @dataclass(frozen=True)
@@ -2504,6 +2511,8 @@ class AudioAnalysisSource(AudioInputSource):
         # (with this analysis's window and hop), and only fed while read.
         self._sections_demand = Demand()
         self._sections: aubio.sections | None = None
+        # Its beat tracker, while self._tempo doesn't find the same beats.
+        self._sections_tempo: aubio.tempo | None = None
 
         # freq power
         self.freq_power_raw = np.zeros(len(self.freq_max_mels))
@@ -2662,14 +2671,40 @@ class AudioAnalysisSource(AudioInputSource):
         if self._sections_demand.next_block():
             self._sections_compute()
 
+    def _tempo_suits_sections(self) -> bool:
+        """Whether self._tempo finds the very beats that the section tracker needs."""
+        config = self._config
+        return (
+            self._tempo_method in SECTIONS_TEMPO_NAMES
+            and config.fft_size == FFT_SIZE
+            and tempo_prior_bpm(config) in (None, AUBIO_DEFAULT_TEMPO_PRIOR_BPM)
+            and config.beat_advance_ms == 0
+        )
+
+    def _run_sections_tempo(self) -> aubio.tempo:
+        """The beat tracker for the section tracker, run on this block: self._tempo
+        if it suits, else one of its own. That one waits for sound and starts afresh
+        with self._tempo, but takes none of the settings for the lights' beats."""
+        self.bpm_beat_now()  # runs self._tempo, or finds that it waits for sound
+        if self._tempo_suits_sections():
+            self._sections_tempo = None
+            return self._tempo
+        tempo = self._sections_tempo
+        if tempo is None:
+            hop = MIC_RATE // self._config.sample_rate
+            tempo = aubio.tempo(SECTIONS_TEMPO_METHOD, FFT_SIZE, hop, MIC_RATE)
+            self._sections_tempo = tempo
+        if not self._tempo_waiting:
+            tempo(self.audio_sample(raw=True))
+        return tempo
+
     @cache  # noqa: B019
     def _sections_compute(self) -> "SongSection | None":
         finder = self._sections
         if finder is None:
             return None
-        self.bpm_beat_now()  # the tracker has run on this block: sections reads its beats
         try:
-            finder(self.audio_sample(raw=True), self._tempo)
+            finder(self.audio_sample(raw=True), self._run_sections_tempo())
         except (ValueError, TypeError) as e:
             _LOGGER.warning("%s", e)
             return None
@@ -2693,8 +2728,9 @@ class AudioAnalysisSource(AudioInputSource):
         the section, its intensity, the riser before an expected drop, and
         whether a drop starts on this block. None when a block is longer than
         the tracker's window, which it does not take (an audio sample_rate under
-        30). The tracker reads the beat tracker's beats; it is built on the
-        first read and only fed while something reads it."""
+        30). Its beats don't depend on the settings for the lights' beats
+        (_run_sections_tempo). Built on the first read, and only fed while
+        something reads it."""
         if self._sections is None:
             hop = MIC_RATE // self._config.sample_rate
             if hop > SECTIONS_WIN:
@@ -2749,6 +2785,7 @@ class AudioAnalysisSource(AudioInputSource):
         )
         self._tempo = aubio.tempo(self._tempo_method, *fft_params)
         apply_tempo_prior(self._tempo, self._config)
+        self._sections_tempo = None  # a new one with the next sound
         self._tempo_waiting = True
         # The oscillators finish the beat that they are in, and rest.
         beats = int(self._beats_since_counted())

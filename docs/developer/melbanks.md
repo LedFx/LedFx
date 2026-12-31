@@ -96,6 +96,10 @@ LedFx computes these only while something reads them:
 
 The drums (`drums()` and what reads it) stop after 1 s without a read.
 
+The song sections need the beats that their model learned from: those of aubio's
+`specflux`. If the lights' beat tracker doesn't find the same ones, LedFx runs a
+second tracker for the sections, also only while something reads them.
+
 A read brings the value up to the current block. Two need a moment after a
 break: `volume_beat_now()` reports no beat until it has 0.2 s of history, and
 `pitch()` is right once 8 blocks have passed.
