@@ -76,7 +76,8 @@ QLC+ or switch off **Lighting desk** in LedFx.
    - **Desk timeout (seconds)** (5): after that long, the lights go back to their
      effects. Some programs only repeat unchanged DMX every 4 seconds: with a
      lower value, the lights then flip back and forth.
-   - **Keep the last color when the desk stops** leaves the lights as they are instead.
+
+   **Keep the last color when the desk stops**, above **Advanced**, leaves the lights as they are instead.
 
 ### Step 3 &mdash; Choose what the desk does
 

@@ -1,7 +1,7 @@
 # Installation and Setup
 
-LedFx runs on a computer with Windows, macOS or Linux, on a Raspberry Pi, or in Docker. Your
-lights and that computer have to be on the same network.
+LedFx runs on a computer with Windows, macOS or Linux, on a Raspberry Pi, in Docker, or as an app
+in Home Assistant. Your lights and that computer have to be on the same network.
 
 | You have | Go to |
 |---|---|
@@ -10,6 +10,7 @@ lights and that computer have to be on the same network.
 | Linux | [A package or two, then one command](#linux-installation) |
 | A Raspberry Pi | [The same, with two more packages](#raspberry-pi-installation) |
 | A server or a NAS with Docker | [The Docker image](#docker) |
+| Home Assistant OS | [The app](guide/home_assistant.md#run-ledfx-in-home-assistant) |
 
 The official LedFx downloads are on
 [github.com/LedFx/LedFx/releases](https://github.com/LedFx/LedFx/releases), which
