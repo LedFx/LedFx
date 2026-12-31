@@ -49,9 +49,9 @@ for an **Access token** if something in front of LedFx requires one. LedFx itsel
 
 ### If you used MQTT before
 
-- **With the LedFx app,** the setup tells you that the lights from MQTT will go away, and
+- **If you use the LedFx app,** the setup tells you that the lights from MQTT will go away, and
   removes LedFx's MQTT connection to Home Assistant once you confirm.
-- **With LedFx on another computer,** a repair called "Home Assistant shows the lights of LedFx
+- **If you use LedFx without the app,** a repair called "Home Assistant shows the lights of LedFx
   twice" appears under **Settings > System > Repairs**. Choose **Delete the MQTT connection**.
 
 The integration's lights are new entities, so choose them again in your automations and
