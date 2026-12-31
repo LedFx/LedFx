@@ -49,7 +49,7 @@ While LedFx is using the light, it sets its brightness to 100%. When LedFx stops
 
 - **The light is offline.** LedFx asks the light for its status before it sends colors. The reply comes back to UDP
   port 4002 on the computer LedFx runs on, so the firewall has to let it through, and no other program there can use
-  that port. If you can't change that, switch on **Send without an answer** under **Advanced**. LedFx then can't tell
+  that port. If you can't change that, switch on **Send without waiting for a reply** under **Advanced**. LedFx then can't tell
   whether the light is reachable.
 - **The colors only cover part of the light.** Check the number of segments, then try **Stretch over the
   light** under **Advanced**.

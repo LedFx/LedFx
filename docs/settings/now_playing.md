@@ -1,9 +1,9 @@
-# What plays
+# Now playing
 
 When LedFx knows which track is playing, your lights can take on the colors of its cover, show
 the cover, or scroll the artist and title across.
 
-Open **Audio** and press **Show it on your lights**.
+Open **Audio** and press **Show what's playing**.
 
 ## Who says what plays
 

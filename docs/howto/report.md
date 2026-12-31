@@ -30,7 +30,7 @@ privately](https://github.com/LedFx/LedFx/security/advisories/new).
 ## One file with everything
 
 1. Repeat what isn't working, so that it shows up in the log.
-2. Open **Settings**, then **About**, and press **File for a report**. It's also under **Log**.
+2. Open **Settings**, then **About**, and press **Report file**. It's also under **Log**.
 3. Look through it: press a section to read it.
 4. Press **Save the file**, and drop it into your report or your post.
 

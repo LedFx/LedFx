@@ -37,7 +37,7 @@ loud. It does nothing when **Color speed** is 0.
 ### When a track with a cover plays
 
 Under **Advanced**, for effects with a gradient: whether they use the colors of the album cover. LedFx
-has to know what's playing: see [Now Playing](../settings/now_playing.md).
+has to know what's playing: see [Now playing](../settings/now_playing.md).
 
 ## Strips
 

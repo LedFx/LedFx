@@ -117,7 +117,7 @@ days.
 
 ## Do you want the title and the cover too?
 
-That's a separate question. [What plays](../settings/now_playing.md) can get them from Music Assistant, or
+That's a separate question. [Now playing](../settings/now_playing.md) can get them from Music Assistant, or
 from the players on LedFx's computer, on Windows and Linux. A cable, a microphone and Snapcast only provide
 the sound.
 

@@ -63,7 +63,7 @@ For bus 1, the device is `/dev/spidev1.0`.
   `RGB`.
 - **White LEDs**: **The strip has no white** for a strip without them. For an RGBW strip,
   **White stays off** leaves them dark, **White on top of the colors** adds white to the
-  colors, and **White in place of mixed white** shows the white in the colors with the white LEDs instead.
+  colors, and **White instead of mixed white** shows the white in the colors with the white LEDs instead.
   **White on top of the colors** lights all four LEDs at once, so check that the power supply can handle it.
 
 ## Strip length and frame rate

@@ -8,8 +8,8 @@ can hear your music will do: see [Where is your music?](where_is_your_music.md)
 
 ## Where LedFx learns the song
 
-The **What plays** page shows what LedFx knows: open **Audio**, then **Show it on your lights**.
-If it shows the song and the time within it, you can choose moments. [What plays](../settings/now_playing.md)
+The **Now playing** page shows what LedFx knows: open **Audio**, then **Show what's playing**.
+If it shows the song and the time within it, you can choose moments. [Now playing](../settings/now_playing.md)
 explains what can tell LedFx this: Music Assistant, a Sendspin server, Spotify, or a player on the computer LedFx runs on.
 
 A radio station doesn't say how long a song is, so its songs never start a scene.
@@ -17,7 +17,7 @@ A radio station doesn't say how long a song is, so its songs never start a scene
 ## Choose a moment
 
 1. Save the [scene](../settings/scenes.md) that you want.
-2. Open the **What plays** page, and play the song.
+2. Open the **Now playing** page, and play the song.
 3. Under **Scenes in songs**, press **Start a scene here** at the right moment. LedFx saves that
    moment, so you can take your time choosing the scene.
 

@@ -6,7 +6,7 @@ LedFx runs on your computer and talks to the lights and devices on your network.
 |---|---|---|---|---|
 | **Crash reports** | LedFx's developers, at [Sentry](https://sentry.io/privacy/) | Only if you agreed, when something goes wrong in LedFx | The version of LedFx and Python, the kind of system, the kind of error, where in the code and in which thread it happened, and which steps in the code came before it | Off until you turn it on: **Crash reports** under **Settings** (`crash_reports`) |
 | **Checking for a new version** | [GitHub](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement) | Only if you agreed: right away, when LedFx starts, and about once a day while it runs. If one of its own checks gets no answer, LedFx tries again within the hour. Also whenever you check for updates yourself | A request for the latest release. A release candidate also asks for the last ten releases | Off until you turn it on: **Check for updates** under **Settings** (`check_for_updates`) |
-| **Looking up album covers** | [MusicBrainz](https://metabrainz.org/privacy) and the [Cover Art Archive](https://coverartarchive.org/) at the [Internet Archive](https://archive.org/about/terms) | Only with [Now Playing](settings/now_playing.md) on, when a player on this computer starts a track and gives no cover, or a song starts on Spotify's Soloist | The artist, the title and the album | Off until you turn it on: **Players on LedFx's computer** under **Audio**, **Show it on your lights** (`now_playing_enabled`) |
+| **Looking up album covers** | [MusicBrainz](https://metabrainz.org/privacy) and the [Cover Art Archive](https://coverartarchive.org/) at the [Internet Archive](https://archive.org/about/terms) | Only with [Now playing](settings/now_playing.md) on, when a player on this computer starts a track and gives no cover, or a song starts on Spotify's Soloist | The artist, the title and the album | Off until you turn it on: **Players on LedFx's computer** under **Audio**, **Show what's playing** (`now_playing_enabled`) |
 | **Pictures from the web** | The website with the picture | When an effect, a scene or a cover uses a web address. Music Assistant and Sendspin servers can provide such an address for a cover. LedFx keeps a copy, so not every time | The address of the picture | Use pictures from your computer. For covers, switch off or remove Music Assistant, or choose an input other than the Sendspin server |
 | **Services you connect** | The address you enter: an MQTT broker, Home Assistant, QLC+, Music Assistant, a Sendspin or Snapcast server | While you use them | What the service is for, such as the names of your scenes. For Music Assistant: the access token that you created there, which is sent to no other address, and play, pause and skip when you press them. Music Assistant tells LedFx what's playing, and provides the covers | Remove them from LedFx. Most run in your own network |
 
@@ -23,7 +23,7 @@ As with every request on the internet, the other side sees your IP address.
 
 **The support package**, a file for a [report about a problem](howto/report.md), also stays on your computer until you post it. LedFx creates it when you ask, from its settings and from `ledfx.log.json`, where it records what it does. It leaves out passwords, names and addresses, and doesn't send the file anywhere. Anyone can read what you post on GitHub, so look through it first: short numbers aren't removed, and neither are words that LedFx also uses itself, such as `red`.
 
-Looking for devices, and sending to them, stays within your own network, unless you enter the address of a device somewhere else. LedFx looks for devices while it runs; **Look for devices** under **Settings** (`find_devices`) turns that off. **Look for WLEDs at the start** (`scan_on_startup`) is a separate setting: when it's on, LedFx also adds the WLEDs that it finds after starting.
+Looking for devices, and sending to them, stays within your own network, unless you enter the address of a device somewhere else. LedFx looks for devices while it runs; **Look for devices** under **Settings** (`find_devices`) turns that off. **Look for WLEDs at startup** (`scan_on_startup`) is a separate setting: when it's on, LedFx also adds the WLEDs that it finds after starting.
 
 ## Nothing at all: `--offline`
 
@@ -31,7 +31,7 @@ With the [command line option](launch.md) `--offline`, LedFx sends no crash repo
 
 ## Crash reports
 
-LedFx doesn't send any until someone agrees, and no answer counts as a no. You can answer in several ways, and change your answer at any time:
+LedFx doesn't send any until someone agrees, and not answering counts as a no. You can answer in several ways, and change your answer at any time:
 
 - in LedFx's Windows installer
 - on LedFx's page, under **Lights**, in the box of questions before you start: check **Send crash reports**, or leave it unchecked, and press **Save**
@@ -47,7 +47,7 @@ Importing settings never turns crash reports on.
 
 ## The look for a new version
 
-LedFx doesn't check automatically until someone agrees, and no answer counts as a no. You can answer in several ways, and change your answer at any time:
+LedFx doesn't check automatically until someone agrees, and not answering counts as a no. You can answer in several ways, and change your answer at any time:
 
 - in LedFx's Windows installer
 - on LedFx's page, under **Lights**, in the same box: check **Look for new versions**, or leave it unchecked
@@ -55,7 +55,7 @@ LedFx doesn't check automatically until someone agrees, and no answer counts as 
 - start LedFx once with `--check-for-updates yes`, or `no`. LedFx stores the answer
 - write `"check_for_updates": true`, or `false`, into `config.json` while LedFx isn't running
 
-If you check yourself, you always get an answer, whatever the setting says: **Check for updates** on the page, under **About**, and **Check for Update** in the menu of LedFx's icon each ask GitHub once.
+If you check yourself, you always get an answer, whatever the setting says: **Check for updates**, under **About** or in the menu of LedFx's icon, asks GitHub once.
 
 LedFx 2 checked at every start without asking you, so LedFx also asks you when you update from it. Importing settings never turns checking on. As an app in Home Assistant, LedFx never checks automatically, whatever the setting says: Home Assistant handles its updates.
 

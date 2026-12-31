@@ -73,7 +73,7 @@ QLC+ or switch off **Lighting desk** in LedFx.
    - **Port** (`6454`) is the port that Art-Net uses. Only one program on a computer can
      listen on it. If another program already does, the log says that the port is in use.
    - **Changes per second** (60) is how often LedFx reads what the desk sends.
-   - **A desk is gone after (seconds)** (5): after that long, the lights go back to their
+   - **Desk timeout (seconds)** (5): after that long, the lights go back to their
      effects. Some programs only repeat unchanged DMX every 4 seconds: with a
      lower value, the lights then flip back and forth.
    - **Keep the last color when the desk stops** leaves the lights as they are instead.

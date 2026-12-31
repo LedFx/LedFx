@@ -10,7 +10,7 @@ like.
 
 Press a playlist to play it, and press it again to pause it. The player then appears on the page, with the previous scene,
 pause, the next scene and stop. To have LedFx start with a playlist, choose it as
-**Playlist at the start** in the [settings](general.md).
+**Playlist at startup** in the [settings](general.md).
 
 ## Change it
 

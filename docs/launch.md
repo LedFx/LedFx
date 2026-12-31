@@ -11,7 +11,7 @@ LedFx doesn't need any options, but you can use them to change how it starts.
 | `-c`, `--config` | A different folder for the settings |
 | `--offline` | Sends no crash reports, never checks for updates and doesn't look for devices, whatever the settings say. A search you start yourself still works |
 | `--pause-all` | Doesn't send effects to the lights until you switch on **Send to the lights** in the settings. Until then, LedFx sends black, or nothing at all if you switched off **Dark when a light stops** |
-| `--clear-effects` | Turns off the effects that were running before. A **Scene at the start**, if you chose one, still starts |
+| `--clear-effects` | Turns off the effects that were running before. A **Scene at startup**, if you chose one, still starts |
 | `--clear-config` | Starts with new, empty settings. The old ones are kept in the same folder, in a file that begins with `config_backup_DELETE`. |
 | `--crash-reports yes`, or `no` | Whether LedFx sends [crash reports](privacy.md#crash-reports) to its developers. LedFx remembers the answer. In a shortcut, it applies again at every start |
 | `--check-for-updates yes`, or `no` | Whether LedFx [checks for a new version](privacy.md#the-look-for-a-new-version) automatically, when it starts and about once a day. The same applies to this answer |
