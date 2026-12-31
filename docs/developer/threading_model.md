@@ -27,6 +27,7 @@ counts its threads: `Worker_0`, `Worker_1`.
 | --- | --- | --- |
 | `MainThread` | The main loop, or the tray's icon if LedFx has one | `ledfx/__main__.py` |
 | `Main loop` | The main loop, beside the tray's icon | `ledfx/__main__.py` |
+| `Console log` | Writes the log to the console. A console can stop taking text, and then only this thread waits | `ledfx/console_log.py` |
 | `Drawing 1`, `Drawing 2`, `Drawing slow lights`, `Drawing watch`. One that takes the place of a thread whose draw hangs: `Drawing 1 after hang` | See [Drawing](#drawing) | `ledfx/drawing.py` |
 | `Sender: <device>` | Sends the frames of a device whose sends can wait | `ledfx/devices/frame_sender.py` |
 | `Audio: PortAudio` | Hears an input of this computer. PortAudio starts it, and its first block names it | `ledfx/effects/audio.py` |

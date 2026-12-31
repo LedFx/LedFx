@@ -3,7 +3,6 @@
 import io
 import logging
 import re
-import sys
 import threading
 from collections.abc import Iterator
 from pathlib import Path
@@ -11,7 +10,7 @@ from typing import NamedTuple
 
 import pytest
 
-from ledfx.__main__ import setup_logging
+from tests.test_utilities.setup_log import logging_set_up, shown_on
 
 _LOGGER = logging.getLogger("ledfx.test_log_format")
 
@@ -26,26 +25,11 @@ class Log(NamedTuple):
 
 
 @pytest.fixture
-def log(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Log]:
+def log(tmp_path: Path) -> Iterator[Log]:
     """The log as LedFx sets it up at the start."""
     console = io.StringIO()
-    monkeypatch.setattr(sys, "stderr", console)
-    root = logging.getLogger()
-    # setup_logging changes the level of these, and adds its handlers.
-    quiet = ("aiohttp.access", "zeroconf", "lifx", "PIL", "urllib3")
-    monkeypatch.setattr(threading, "excepthook", threading.excepthook)
-    monkeypatch.setattr(sys, "excepthook", sys.excepthook)
-    loggers = [root, *map(logging.getLogger, quiet)]
-    levels = [logger.level for logger in loggers]
-    handlers = list(root.handlers)
-    setup_logging(logging.INFO, str(tmp_path))
-    yield Log(tmp_path / "ledfx.log", console)
-    for handler in set(root.handlers) - set(handlers):
-        root.removeHandler(handler)
-        if isinstance(handler, logging.FileHandler):
-            handler.close()
-    for logger, level in zip(loggers, levels, strict=True):
-        logger.setLevel(level)
+    with logging_set_up(logging.INFO, tmp_path, console):
+        yield Log(tmp_path / "ledfx.log", console)
 
 
 def own_lines(text: str) -> list[str]:
@@ -75,7 +59,7 @@ def own_lines(text: str) -> list[str]:
 def test_a_message_is_one_line(log: Log, name: str, shown: str) -> None:
     _LOGGER.warning("Device %s: went away", name)
     [in_file] = own_lines(log.file.read_text(encoding="utf-8"))
-    [on_console] = own_lines(log.console.getvalue())
+    [on_console] = own_lines(shown_on(log.console))
     assert in_file.endswith(f"WARNING  Device {shown}: went away")
     assert on_console.endswith(f": Device {shown}: went away")
 
