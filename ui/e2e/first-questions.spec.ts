@@ -13,8 +13,10 @@ const stored = async (request: APIRequestContext) => {
 const answer = (request: APIRequestContext, data: object) =>
 	request.patch('/api/v2/config', { data });
 const NONE = { check_for_updates: null, crash_reports: null };
-const both = (page: Page) => page.getByRole('region', { name: 'Two questions before you start' });
-const one = (page: Page) => page.getByRole('region', { name: 'A question before you start' });
+const asks = (page: Page, count: number) =>
+	page.getByRole('region', { name: m.first_questions_title({ count }) });
+const both = (page: Page) => asks(page, 2);
+const one = (page: Page) => asks(page, 1);
 
 test.afterEach(async ({ request }) => {
 	await answer(request, NONE);
@@ -54,8 +56,9 @@ test('keeps both answers at once: an empty box is a no', async ({ page, request 
 	expect(await stored(request)).toEqual({ check_for_updates: true, crash_reports: false });
 	await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
 
-	// Without its answers LedFx asks again, and no box is ticked from before.
+	// Without its answers LedFx asks again on the next visit, and no box is ticked from before.
 	await answer(request, NONE);
+	await page.reload();
 	await expect(both(page)).toBeVisible();
 	for (const box of await both(page).getByRole('checkbox').all())
 		await expect(box).not.toBeChecked();
@@ -170,5 +173,6 @@ test.describe('on a phone', () => {
 test('does not ask when LedFx is offline', async ({ page }) => {
 	await page.goto('/#/');
 	await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-	await expect(page.getByText('before you start')).toBeHidden();
+	await expect(both(page)).toBeHidden();
+	await expect(one(page)).toBeHidden();
 });

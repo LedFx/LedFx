@@ -34,7 +34,7 @@ With the [command line option](launch.md) `--offline`, LedFx sends no crash repo
 LedFx doesn't send any until someone agrees, and not answering counts as a no. You can answer in several ways, and change your answer at any time:
 
 - in LedFx's Windows installer
-- on LedFx's page, under **Lights**, in the box of questions before you start: check **Send crash reports**, or leave it unchecked, and press **Save**
+- on LedFx's page, under **Lights**, in the box with the housekeeping questions: check **Send crash reports**, or leave it unchecked, and press **Save**
 - later with **Crash reports** under **Settings**: make your choice, and press **Save**. It applies immediately. Another client can show the setting too
 - start LedFx once with `--crash-reports yes`, or `no`. LedFx stores the answer
 - write `"crash_reports": true`, or `false`, into `config.json` while LedFx isn't running
