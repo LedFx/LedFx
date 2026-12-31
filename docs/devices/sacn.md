@@ -1,29 +1,31 @@
 # E1.31 (sACN)
 
-sACN, also called E1.31, sends DMX, the language of stage lights, over the network, as
-[Art-Net](artnet.md) does. DMX counts in *universes* of 512 channels. An LED takes three of them, for red,
+sACN, also called E1.31, sends DMX over the network, just like [Art-Net](artnet.md). DMX is the language of
+stage lights. It's divided into *universes* of 512 channels, and each LED uses three of them: one each for red,
 green and blue.
 
-For a WLED, choose the type **WLED** instead. If your controller takes DDP too, choose [DDP](ddp.md): it has
-no universes, so there is less to set up.
+For a WLED, choose the type **WLED** instead. If your controller also supports [DDP](ddp.md) and only needs
+colors, choose that: there are no universes, so there's less to set up. Use sACN for lights that need other
+channels too, such as a dimmer.
 
 ## Settings
 
-LedFx can't find sACN devices by itself, so enter these yourself:
+LedFx can't find sACN devices automatically, so enter these yourself:
 
-- **Send to**: most controllers take both. To one address is lighter on the network, and needs the **Address**.
-  To the whole network needs none.
+- **Send to**: most controllers support both options. Sending to one address puts less load on your network, but
+  you have to enter the **Address**. Sending to the whole network doesn't need one.
 - **Number of LEDs**: how many LEDs the device has.
-- **Universe**: the first one that the device listens to. LedFx goes on in the next universe when one is
-  full. sACN counts from 1.
+- **Universe**: the first universe the device listens to. When it's full, LedFx continues in the next one. sACN
+  counts from 1.
 
-The others are under **Advanced**:
+The rest are under **Advanced**:
 
-- **Channels in a universe**: 510 is enough for 170 LEDs with three colors. With white LEDs, take 512.
-- **Channels to skip**: how many channels of the first universe come before the device. If its manual or its
-  display says that it starts at channel 129, skip 128.
+- **Channels in a universe**: 510 is enough for 170 LEDs with three colors. Use 512 if you have white LEDs.
+- **Channels to skip**: how many channels of the first universe come before the device. If its manual or display
+  says it starts at channel 129, skip 128.
 - **Priority**: if several programs send to the device, it follows the one with the highest number.
-- **Channels before the LEDs**, **Channels after the LEDs** and **LEDs for each device**: for lights that want
-  something else beside the color, such as a dimmer. They work [as with Art-Net](artnet.md#channels-before-and-after-the-leds).
-- **Color order**: try another one if colors are swapped.
-- **White LEDs**: for a strip with white LEDs. The choices are the same as [for Art-Net](artnet.md#white-leds).
+- **Channels before the LEDs**, **Channels after the LEDs** and **LEDs for each device**: for lights that need
+  more than colors, such as a value for a dimmer. They work
+  [the same way as for Art-Net](artnet.md#channels-before-and-after-the-leds).
+- **Color order**: try another one if the colors are swapped.
+- **White LEDs**: for strips with white LEDs. The choices are [the same as for Art-Net](artnet.md#white-leds).

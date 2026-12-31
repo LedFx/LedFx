@@ -1,6 +1,7 @@
 import asyncio
 import ipaddress
 import logging
+from contextlib import suppress
 from dataclasses import replace
 from ipaddress import IPv4Address
 from typing import Annotated, Literal
@@ -44,7 +45,7 @@ from ledfx.devices.utils.rgbw_conversion import RGB_MAPPING, WHITE_FUNCS_MAPPING
 from ledfx.errors import RefusedConfig
 from ledfx.loop_thread import wait_despite_cancel
 from ledfx.messages import BadValue, Message
-from ledfx.utils import check_if_ip_is_broadcast, extract_uint8_seq
+from ledfx.utils import check_if_ip_is_broadcast
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -408,6 +409,8 @@ def is_sacn_group(address: Host | IPv4Address) -> bool:
 def channel_layout(config: E131Device.Config) -> ChannelLayout:
     """The universes and channels config spans. Raises RefusedConfig for a
     layout E1.31 cannot address."""
+    before = _channel_values(config.pre_amble, "pre_amble")
+    after = _channel_values(config.post_amble, "post_amble")
     try:
         return ChannelLayout(
             config.pixel_count * 3,
@@ -415,8 +418,8 @@ def channel_layout(config: E131Device.Config) -> ChannelLayout:
             config.universe_size,
             config.channel_offset,
             pixels_per_device=config.pixels_per_device,
-            pre_amble=bytes(extract_uint8_seq(config.pre_amble)),
-            post_amble=bytes(extract_uint8_seq(config.post_amble)),
+            pre_amble=before,
+            post_amble=after,
             rgb_order=config.rgb_order,
             white_mode=config.white_mode,
         )
@@ -428,6 +431,22 @@ def channel_layout(config: E131Device.Config) -> ChannelLayout:
             ),
             with_ids=str(err),
         ) from err
+
+
+def _channel_values(text: str, setting: str) -> bytes:
+    """The values in text. Raises RefusedConfig if there is anything else: without it,
+    all colors after it would get the wrong channels."""
+    values = text.replace(",", " ").split()
+    if all(value.isascii() and value.isdecimal() for value in values):
+        with suppress(ValueError):
+            return bytes(int(value) for value in values)
+    raise RefusedConfig(
+        Message(
+            "e131_channel_values",
+            "Enter numbers from 0 to 255, separated by commas.",
+        ),
+        setting=setting,
+    )
 
 
 def e131_sender(

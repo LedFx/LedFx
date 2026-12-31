@@ -1,7 +1,9 @@
 """Which channel of an sACN universe gets what."""
 
 import numpy as np
+import pytest
 
+from ledfx.errors import RefusedConfig
 from tests.e131_helpers import decode_packet
 from tests.native_sender_helpers import CaptureE131, capture_packets, make_device
 
@@ -54,6 +56,18 @@ async def test_each_light_gets_its_channels_before_and_after_the_color() -> None
         pixels_per_device=1,
     )
     assert sent == {1: _filled(0, 255, 0, 250, 120, 30, 7, 255, 0, 10, 200, 180, 7)}
+
+
+@pytest.mark.parametrize("setting", ["pre_amble", "post_amble"])
+@pytest.mark.parametrize("values", ["256", "255, x", "-1", "1.5"])
+async def test_what_is_no_channel_value_is_refused(setting: str, values: str) -> None:
+    device = await make_device(CaptureE131, 1)
+    try:
+        with pytest.raises(RefusedConfig) as refused:
+            device.update_config({setting: values})
+        assert refused.value.setting == setting
+    finally:
+        await device.async_shutdown()
 
 
 async def test_colors_go_out_in_the_order_of_the_leds_with_white_last() -> None:

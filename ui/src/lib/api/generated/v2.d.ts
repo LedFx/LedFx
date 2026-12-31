@@ -5083,13 +5083,13 @@ export interface components {
             port?: number;
             /**
              * Channels after the LEDs
-             * @description The same for a device that wants something after the colors.
+             * @description The same, for devices that need something after the colors.
              * @default
              */
             post_amble?: string;
             /**
              * Channels before the LEDs
-             * @description Values from 0 to 255 for a device that wants something before the colors, such as 255 for a dimmer. Put a comma between them. Look them up in its manual: a wrong one can make a light flash all the time.
+             * @description For devices that need something before the colors, such as 255 for a dimmer. Enter values from 0 to 255, separated by commas. Check the device's manual, because a wrong value can make the light flash constantly.
              * @default
              */
             pre_amble?: string;
@@ -5279,13 +5279,13 @@ export interface components {
             pixels_per_device?: number;
             /**
              * Channels after the LEDs
-             * @description The same for a device that wants something after the colors.
+             * @description The same, for devices that need something after the colors.
              * @default
              */
             post_amble?: string;
             /**
              * Channels before the LEDs
-             * @description Values from 0 to 255 for a device that wants something before the colors, such as 255 for a dimmer. Put a comma between them. Look them up in its manual: a wrong one can make a light flash all the time.
+             * @description For devices that need something before the colors, such as 255 for a dimmer. Enter values from 0 to 255, separated by commas. Check the device's manual, because a wrong value can make the light flash constantly.
              * @default
              */
             pre_amble?: string;
@@ -6340,12 +6340,12 @@ export interface components {
             port?: number;
             /**
              * Channels after the LEDs
-             * @description The same for a device that wants something after the colors.
+             * @description The same, for devices that need something after the colors.
              */
             post_amble?: string;
             /**
              * Channels before the LEDs
-             * @description Values from 0 to 255 for a device that wants something before the colors, such as 255 for a dimmer. Put a comma between them. Look them up in its manual: a wrong one can make a light flash all the time.
+             * @description For devices that need something before the colors, such as 255 for a dimmer. Enter values from 0 to 255, separated by commas. Check the device's manual, because a wrong value can make the light flash constantly.
              */
             pre_amble?: string;
             /**
@@ -6513,12 +6513,12 @@ export interface components {
             pixels_per_device?: number;
             /**
              * Channels after the LEDs
-             * @description The same for a device that wants something after the colors.
+             * @description The same, for devices that need something after the colors.
              */
             post_amble?: string;
             /**
              * Channels before the LEDs
-             * @description Values from 0 to 255 for a device that wants something before the colors, such as 255 for a dimmer. Put a comma between them. Look them up in its manual: a wrong one can make a light flash all the time.
+             * @description For devices that need something before the colors, such as 255 for a dimmer. Enter values from 0 to 255, separated by commas. Check the device's manual, because a wrong value can make the light flash constantly.
              */
             pre_amble?: string;
             /**

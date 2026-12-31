@@ -227,14 +227,14 @@ WHITE_LEDS = InForms(
 FIRST_UNIVERSE = InForms(help="The first universe that the device listens to.")
 CHANNELS_BEFORE_LEDS = InForms(
     title="Channels before the LEDs",
-    help="Values from 0 to 255 for a device that wants something before the colors, "
-    "such as 255 for a dimmer. Put a comma between them. Look them up in its manual: a "
-    "wrong one can make a light flash all the time.",
+    help="For devices that need something before the colors, such as 255 for a dimmer. "
+    "Enter values from 0 to 255, separated by commas. Check the device's manual, "
+    "because a wrong value can make the light flash constantly.",
     advanced=True,
 )
 CHANNELS_AFTER_LEDS = InForms(
     title="Channels after the LEDs",
-    help="The same for a device that wants something after the colors.",
+    help="The same, for devices that need something after the colors.",
     advanced=True,
 )
 LEDS_FOR_EACH_DEVICE = InForms(
