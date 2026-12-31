@@ -11,7 +11,10 @@ from typing import NamedTuple
 
 from ledfx.log_records import Named, Said
 from ledfx.support_package.cleaning import LEFT_OUT, Cleaner, Plain
+from ledfx.support_package.pause import pause
 from ledfx.support_package.shipped import is_shipped
+
+_LINES_AT_ONCE = 50
 
 # The libraries that have a part in LedFx's faults, beside Python's own.
 _LIBRARIES = frozenset(
@@ -166,7 +169,9 @@ def shown_text(said: Said, cleaner: Cleaner) -> Line:
 
 
 def shown_lines(records: Iterable[bytes], cleaner: Cleaner) -> Iterator[Line]:
-    for record in records:
+    for number, record in enumerate(records, 1):
+        if number % _LINES_AT_ONCE == 0:
+            pause()
         try:
             parts = json.loads(record)
             when = datetime.datetime.fromtimestamp(parts["time"])

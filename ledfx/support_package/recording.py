@@ -15,12 +15,14 @@ from ledfx.drawing import Draw
 from ledfx.log_records import Named, Said
 from ledfx.support_package.cleaning import LEFT_OUT, Cleaner, Plain
 from ledfx.support_package.computer import Load
+from ledfx.support_package.pause import pause
 
 # Windows counts processor time in steps of 16 ms: right for all frames of some seconds
 # together, and wrong for one.
 COUNTS_IN_STEPS = sys.platform == "win32"
 # About 1 MB, and a quarter of that in the zip.
 MOST_ROWS = 25_000
+_ROWS_AT_ONCE = 1000
 _MOST_PREVIEWS = 50
 
 
@@ -256,7 +258,10 @@ def frames_csv(recording: Recording, cleaner: Cleaner) -> str:
         if light_id is not None
     }
     rows = ["light,what,began_ms,late_ms,took_ms,computing_ms,thread"]
-    for draw in sorted(recording.draws, key=lambda one: one.began)[:MOST_ROWS]:
+    draws = sorted(recording.draws, key=lambda one: one.began)[:MOST_ROWS]
+    for number, draw in enumerate(draws, 1):
+        if number % _ROWS_AT_ONCE == 0:
+            pause()
         light_id = draw.drawn.light_id
         # A draft on no light has none.
         word = "" if light_id is None else words[light_id]

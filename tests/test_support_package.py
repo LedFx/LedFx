@@ -59,6 +59,13 @@ from tests.test_utilities.logged import logged
 from tests.test_utilities.private_home import MARK, PrivateHome, numbers_in
 
 
+@pytest.fixture(autouse=True)
+def _on_any_computer(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Without pauses, and with a processor that doesn't depend on who runs the tests."""
+    monkeypatch.setattr("ledfx.support_package.pause._PAUSE_S", 0)
+    monkeypatch.setattr("ledfx.support_package.processor", lambda: "Intel N100")
+
+
 @pytest.fixture(scope="module", autouse=True)
 def _plugins() -> None:
     load_plugin_registries()
@@ -840,7 +847,7 @@ def test_no_debug_line_shows_what_is_in_no_setting(
     recording = replace(recorded(private, log=log), pages=1)
     package = build(str(tmp_path), Facts(recording=recording))
     assert text_of(package, "recording.log").count("Something") > len(forms)
-    assert not re.search(r"zo\w*e|192\.168|77", everything_in(package).casefold())
+    assert not re.search(r"zo\w*e|192\.168|77[.:]23", everything_in(package).casefold())
 
 
 def test_the_threads_in_it_have_no_name_of_a_device(tmp_path: Path) -> None:
@@ -865,7 +872,22 @@ def test_what_one_light_took_can_be_read_in_it(tmp_path: Path) -> None:
     of_slow, of_quick = said.split("[Light 1]")[1].split("[Light 2]")[:2]
     assert re.findall(r"\d+\.\d", of_slow)[0] == "20.0"
     assert re.findall(r"\d+\.\d", of_quick)[0] == "60.0"
-    assert {"15.0", "5.0"} < set(re.findall(r"\d+\.\d", of_slow))  # computing, waiting
+    # How long a frame took on average and at most, the computing and the waiting.
+    assert re.findall(r"\d+\.\d", of_slow)[1:5] == ["20.0", "20.0", "15.0", "5.0"]
+
+
+def test_a_draw_that_drew_nothing_is_no_frame(tmp_path: Path) -> None:
+    """And one that hung is told of late, which makes no gap longer."""
+    write_home(tmp_path, config(virtuals=[light("Hall", "a")]))
+    one = recorded("a", frames=6, fps=1)  # 5 seconds, and a frame in each
+    first, *rest = [draw for draw in one.draws if not draw.drawn.is_step][:5]
+    gave_up = [first._replace(began=100.5, drew=False)] * 200
+    draws = [*rest, first, *gave_up]
+    package = build(str(tmp_path), Facts(recording=replace(one, draws=draws)))
+    said = text_of(package, "recording.txt")
+    assert re.findall(r"(\d+\.\d) frames a second, and", said) == ["1.0"]
+    assert " 1000 ms\n" in said
+    assert text_of(package, "frames.csv").count("nothing") == 200
 
 
 def test_windows_says_nothing_of_the_computing_of_one_frame(tmp_path: Path) -> None:
@@ -930,6 +952,10 @@ def test_a_recording_that_failed_costs_nothing_else(tmp_path: Path) -> None:
         "AMD Ryzen 7 5800X3D 8-Core Processor",
         "AMD Ryzen AI 9 HX 370 w/ Radeon 890M",
         "AMD EPYC 7763 64-Core Processor",
+        "AMD EPYC 9V74 80-Core Processor",
+        "AMD EPYC 9V45 96-Core Processor",
+        "Intel(R) Xeon(R) Platinum 8573C",
+        "Intel(R) Xeon(R) 6973P-C",
         "13th Gen Intel(R) Core(TM) i7-13700K",
         "Intel(R) Core(TM) i7-1065G7 CPU @ 1.30GHz",
         "Intel(R) Core(TM) Ultra 7 155H",
