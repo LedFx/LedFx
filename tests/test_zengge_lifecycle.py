@@ -21,7 +21,7 @@ from ledfx.devices.zengee import ZenggeDevice
 from tests.test_utilities.device_context import ToldLights, device_context
 from tests.test_utilities.device_output import (
     flush_and_wait,
-    reason_offline,
+    key_offline,
     settle,
     use_fast_retries,
 )
@@ -286,9 +286,7 @@ async def test_zengge_does_not_send_to_the_bulb_of_another_device(
         device.hardware_id = "dc4f22e6462e"
         device.leave_anothers_light()
         await until(lambda: bulbs.bulbs[0].calls == ["on", "close"])
-        assert reason_offline(device) == (
-            "The light of another device answers at this address."
-        )
+        assert key_offline(device) == "device_address_has_another_light"
         await asyncio.sleep(0.2)
         assert len(bulbs.bulbs) == 1
         lights.is_the_light_of_another = False

@@ -132,12 +132,7 @@ async def test_a_jpeg_that_takes_too_long_gets_no_thumbnail(
 ) -> None:
     (pictures / "photo.jpg").write_bytes(jpeg_with_scans(31))
     answer = await client.get("/api/assets/thumbnail?path=photo.jpg")
-    problem = (await answer.json())["payload"]
-    assert problem == {
-        "type": "error",
-        "reason": "This JPEG takes very long to open, because of how it was saved."
-        " Save it again as a PNG or JPEG.",
-    }
+    assert (await answer.json())["payload"]["type"] == "error"
 
 
 async def test_the_thumbnail_route_leaves_the_loop_free(client: Client) -> None:

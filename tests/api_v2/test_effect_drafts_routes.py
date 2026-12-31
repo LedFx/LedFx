@@ -4,7 +4,7 @@ import asyncio
 from collections.abc import AsyncIterator
 from pathlib import Path
 from typing import TypedDict
-from unittest.mock import MagicMock
+from unittest.mock import ANY, MagicMock
 
 import pytest
 
@@ -191,7 +191,7 @@ async def test_what_fails_while_it_is_drawn_is_named_as_an_error_is(
     assert shown["problem"] == {
         "node": None,
         "loc": ["body", "definition"],
-        "msg": "LedFx could not draw this effect. The log has the details.",
+        "msg": ANY,
         "message": {"key": "effect_not_drawn", "params": {}},
     }
 

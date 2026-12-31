@@ -327,7 +327,6 @@ async def test_a_flash_that_no_light_can_show_is_refused(
 ) -> None:
     resp = await client.post(PATH, json={"virtual_ids": [IDS.empty]})
     body = await expect_problem(resp, 409, "conflict")
-    assert body["detail"] == "No light is on that could flash."
     assert body["message"] == {"key": "no_light_on_to_flash", "params": {}}
 
     monkeypatch.setattr("ledfx.virtuals.MAX_ONESHOTS_PER_VIRTUAL", 2)

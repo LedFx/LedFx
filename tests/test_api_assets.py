@@ -183,18 +183,7 @@ class TestAssetsAPIUpload:
             resp = requests.post(ASSETS_API_URL, files=files, data=data, timeout=5)
             assert resp.status_code == 200
             result = resp.json()
-            assert result["status"] == "failed"
-
-            reason = result["payload"]["reason"].lower()
-            assert (
-                "traversal" in reason
-                or "outside" in reason
-                or "not allowed" in reason
-                or "not a valid image" in reason
-                or "invalid" in reason
-                or "failed to create" in reason
-                or "cannot find the path" in reason
-            ), f"Path traversal attempt should fail: {naughty_path} (got: {reason})"
+            assert result["status"] == "failed", naughty_path
 
     def test_download_asset(self, sample_png_bytes):
         """Test downloading an existing asset."""

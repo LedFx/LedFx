@@ -34,6 +34,7 @@ from ledfx.virtuals import (
     repaired_config,
     restarts_effect,
 )
+from tests.test_utilities.sentences import key_of, refused_with
 from tests.test_utilities.virtuals_core import (
     add_virtual,
     cfg,
@@ -566,7 +567,7 @@ def test_patch_effect_refuses_a_patch_checked_against_another_type(
     """A fallback can swap the effect between the caller's check and the
     patch; the patch must then not reach the new effect."""
     ledfx.virtuals.set_effect(BIRD, "rainbow", cfg({"speed": 2.0}))
-    with pytest.raises(Conflict, match="runs rainbow, not single_color"):
+    with refused_with(Conflict, "light_runs_other_effect"):
         ledfx.virtuals.patch_effect(BIRD, cfg({"speed": 3.0}), type_id="single_color")
     assert _setting(ledfx, "speed") == 2.0
     ledfx.virtuals.patch_effect(BIRD, cfg({"speed": 3.0}), type_id="rainbow")
@@ -1088,9 +1089,7 @@ def test_the_text_of_a_foreign_error_goes_to_the_log_alone(
     )
     with pytest.raises(EffectRejected) as refused:
         ledfx.virtuals.set_effect(BIRD, "rainbow", cfg({}))
-    assert refused.value.detail == (
-        "LedFx can't run this light. The log has the details."
-    )
+    assert key_of(refused.value.told) == "light_cannot_run"
     assert "no such library" in caplog.text
     assert "no such library" in str(refused.value)  # what v1 answers
 
@@ -1101,7 +1100,9 @@ def test_copy_effect_reaches_each_target(ledfx: MagicMock) -> None:
     ledfx.virtuals.set_effect(MIRROR, "single_color", cfg({}))
     stale = _effect(ledfx, "mirror")
     not_set = ledfx.virtuals.copy_effect(BIRD, [MIRROR, EMPTY, EMPTY])
-    assert list(not_set) == ["empty"] and "no part on a device" in str(not_set["empty"])
+    assert {id: key_of(told) for id, told in not_set.items()} == {
+        "empty": "light_without_segments"
+    }
     copied = _effect(ledfx, "mirror")
     assert copied is not stale
     assert (copied.type, copied.config.as_dict()["speed"]) == ("rainbow", 3.0)

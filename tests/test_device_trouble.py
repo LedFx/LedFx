@@ -19,8 +19,10 @@ from ledfx.devices.open_pixel_control import OpenPixelControl
 from ledfx.devices.openrgb import OpenRGB
 from ledfx.devices.output_supervisor import OutputNotReady, OutputT
 from ledfx.devices.udp import UDPRealtimeDevice
+from ledfx.messages import Message
 from tests.test_utilities.device_context import device_context
 from tests.test_utilities.device_output import flush_and_wait, settle
+from tests.test_utilities.sentences import key_of
 
 # What a library's error can hold, and a person must never be shown.
 SECRET_ERROR = "GET http://192.0.2.9/api/secret-token/state failed"
@@ -38,14 +40,15 @@ def adalight(com_port: str) -> AdalightDevice:
     )
 
 
-async def reason_after_opening(device: Device[OutputT]) -> str:
+async def reason_after_opening(device: Device[OutputT]) -> str | None:
+    """Which sentence says why it is offline: its key."""
     device.activate()
     await settle(device)
     trouble = device.trouble
     await device.async_shutdown()
     assert trouble is not None and not device.online
     assert "secret-token" not in trouble.reason and "192.0.2.9" not in trouble.reason
-    return trouble.reason
+    return key_of(trouble.told)
 
 
 async def test_a_device_nobody_has_tried_has_no_trouble() -> None:
@@ -56,13 +59,14 @@ async def test_a_device_nobody_has_tried_has_no_trouble() -> None:
 
 async def test_an_address_that_is_not_found_says_so() -> None:
     device = openrgb("pc.test")
-    failed = OutputNotReady(SECRET_ERROR, told="Its address could not be found")
+    told = Message("address_not_found", "Its address could not be found")
+    failed = OutputNotReady(SECRET_ERROR, told=told)
     with patch("ledfx.devices.context.look_up", side_effect=failed):
         # Looked up by a refresh, then by an open.
         await device.resolve_address()
         assert device.trouble is not None
-        assert device.trouble.reason == "Its address could not be found"
-        assert await reason_after_opening(device) == "Its address could not be found"
+        assert device.trouble.told == told
+        assert await reason_after_opening(device) == told.key
 
 
 async def test_a_server_that_does_not_answer_is_named_by_its_address() -> None:
@@ -70,17 +74,17 @@ async def test_a_server_that_does_not_answer_is_named_by_its_address() -> None:
         "ledfx.devices.openrgb.EndingOpenRGBClient", side_effect=OSError(SECRET_ERROR)
     ):
         reason = await reason_after_opening(openrgb())
-    assert reason == "No answer from 127.0.0.1."
+    assert reason == "address_not_answering"
 
 
 async def test_a_serial_port_that_does_not_open_says_so() -> None:
     with patch("serial.Serial", side_effect=serial.SerialException(SECRET_ERROR)):
         reason = await reason_after_opening(adalight("/dev/ttyTEST"))
-    assert reason == "The serial port could not be opened. Is the device plugged in?"
+    assert reason == "serial_port_not_opened"
 
 
 async def test_a_device_without_a_serial_port_asks_for_one() -> None:
-    assert await reason_after_opening(adalight("")) == "No serial port is chosen."
+    assert await reason_after_opening(adalight("")) == "serial_port_missing"
 
 
 async def test_a_lost_port_is_named_and_the_error_is_not_quoted() -> None:
@@ -94,7 +98,7 @@ async def test_a_lost_port_is_named_and_the_error_is_not_quoted() -> None:
         ):
             flush_and_wait(device, np.zeros((1, 3)))
     assert device.trouble is not None
-    assert device.trouble.reason == "The connection to loop:// was lost."
+    assert key_of(device.trouble.told) == "connection_lost"
     await device.async_shutdown()
 
 
@@ -103,7 +107,7 @@ async def test_a_bug_in_an_open_does_not_blame_the_device() -> None:
     device = Govee(device_context(), Govee.Config.model_validate(config))
     with patch.object(device, "_connect_to", side_effect=RuntimeError(SECRET_ERROR)):
         reason = await reason_after_opening(device)
-    assert reason == "LedFx could not connect to 127.0.0.1."
+    assert reason == "connection_not_made"
 
 
 @pytest.mark.parametrize(
@@ -129,9 +133,9 @@ async def test_the_address_of_an_e131_device(
         (
             UDPRealtimeDevice,
             65537,
-            "The UDP realtime protocol takes 65536 LEDs at most.",
+            "udp_realtime_too_many_pixels",
         ),
-        (OpenPixelControl, 21846, "Open Pixel Control takes 21845 LEDs at most."),
+        (OpenPixelControl, 21846, "opc_too_many_pixels"),
     ],
 )
 async def test_too_many_pixels_for_the_protocol_are_named(
@@ -152,9 +156,7 @@ async def test_a_stored_light_with_too_many_leds_for_hyperhdr_says_so() -> None:
     device = UDPRealtimeDevice(
         device_context(), UDPRealtimeDevice.Config.model_validate(config)
     )
-    assert await reason_after_opening(device) == (
-        "HyperHDR takes 500 LEDs at most. For another receiver, choose another format."
-    )
+    assert await reason_after_opening(device) == ("hyperhdr_too_many_pixels")
 
 
 def _is_written_out(told: ast.expr) -> bool:

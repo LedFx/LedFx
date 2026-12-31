@@ -165,10 +165,10 @@ async def test_get_says_why_nothing_is_saved_in_a_sentence_for_people(
     core = core_of(v2_client)
     enter_safe_mode(core)
     core.config_store.told = Message(
-        "settings_file_has_mistake", "config.json has a mistake in line {line}.", line=3
+        "settings_file_has_mistake", "There is a mistake in line {line}.", line=3
     )
     body = await (await v2_client.get(SYSTEM)).json()
-    assert body["config_error"] == "config.json has a mistake in line 3."
+    assert body["config_error"] == "There is a mistake in line 3."
     assert body["config_error_message"] == {
         "key": "settings_file_has_mistake",
         "params": {"line": 3},

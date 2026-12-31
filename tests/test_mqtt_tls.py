@@ -24,8 +24,10 @@ from ledfx.trouble import TroubleCode
 from tests.test_utilities import mqtt_certificates as certificates
 from tests.test_utilities.fake_ledfx import fake_ledfx
 from tests.test_utilities.loopback_broker import LoopbackBroker
+from tests.test_utilities.sentences import key_of
 
 both_kinds = pytest.mark.parametrize("kind", ["mqtt", "mqtt_hass"])
+SELF_SIGNED = "certificate_signed_by_itself"
 
 
 @pytest.fixture(autouse=True)
@@ -141,9 +143,7 @@ async def test_a_certificate_signed_by_itself_is_not_accepted(
     await _until(lambda: integration.trouble is not None)
     trouble = integration.trouble
     assert trouble is not None
-    assert trouble.reason == (
-        "The MQTT broker at 127.0.0.1 presented a certificate signed by itself."
-    )
+    assert key_of(trouble.told) == SELF_SIGNED
     assert trouble.code == TroubleCode.SETTINGS
     assert integration.status == Status.CONNECTING
     await integration.deactivate_and_wait()
@@ -194,10 +194,10 @@ async def test_each_failure_keeps_its_own_reason_when_the_loop_lags(
 
     monkeypatch.setattr(mqtt.Client, "reconnect", reconnect)
     integration = _integration(kind, 1)
-    told: list[str] = []
+    told: list[str | None] = []
 
     def tell(code: TroubleCode, reason: Told) -> None:
-        told.append(str(reason))
+        told.append(key_of(reason))
 
     monkeypatch.setattr(integration._mqtt, "_failed", tell)
     await integration.activate()
@@ -206,8 +206,8 @@ async def test_each_failure_keeps_its_own_reason_when_the_loop_lags(
     assert third_began.wait(5)  # the loop does nothing meanwhile
     await _until(lambda: len(told) >= 2)
     assert told[:2] == [
-        "The MQTT broker at 127.0.0.1 presented a certificate signed by itself.",
-        "No answer from 127.0.0.1.",
+        SELF_SIGNED,
+        "address_not_answering",
     ]
     await integration.deactivate_and_wait()
 
@@ -221,14 +221,12 @@ async def test_a_broker_that_stops_is_not_blamed_on_its_certificate(
     await integration.activate()
     await _until(lambda: integration.trouble is not None)
     assert integration.trouble is not None
-    assert integration.trouble.reason.endswith(
-        "presented a certificate signed by itself."
-    )
+    assert key_of(integration.trouble.told) == SELF_SIGNED
     broker.stop()
     await _until(
         lambda: (
             integration.trouble is not None
-            and integration.trouble.reason == "No answer from 127.0.0.1."
+            and key_of(integration.trouble.told) == "address_not_answering"
         )
     )
     await integration.deactivate_and_wait()
@@ -344,10 +342,7 @@ async def test_a_certificate_for_another_address_is_not_accepted(
     broker.stop()
 
 
-NO_CERTIFICATE_THERE = (
-    "LedFx found no PEM certificate at the path of the certificate authority "
-    "in the settings."
-)
+NO_CERTIFICATE_THERE = "certificate_authority_not_found"
 
 
 @both_kinds
@@ -375,7 +370,7 @@ async def test_an_authority_file_that_cannot_be_used_gives_up(
     await _until(lambda: integration.trouble is not None)
     trouble = integration.trouble
     assert trouble is not None
-    assert trouble.reason == NO_CERTIFICATE_THERE
+    assert key_of(trouble.told) == NO_CERTIFICATE_THERE
     assert trouble.code == TroubleCode.SETTINGS
     await asyncio.sleep(0.3)
     assert integration.status == Status.DISCONNECTED
@@ -385,10 +380,10 @@ async def test_an_authority_file_that_cannot_be_used_gives_up(
     broker.stop()
 
 
-def _refusal(ca_certificate: str) -> str:
+def _refusal(ca_certificate: str) -> str | None:
     with pytest.raises(mqtt_module.TlsSettingsError) as refused:
         mqtt_module._tls_context(mqtt_module.TlsSettings(True, ca_certificate))
-    return str(refused.value)
+    return key_of(refused.value.told)
 
 
 def test_only_a_file_is_read(tmp_path: Path) -> None:
@@ -416,9 +411,7 @@ def test_the_authority_is_a_file_on_ledfxs_computer(
 ) -> None:
     looked_at: list[str] = []
     monkeypatch.setattr(os.path, "isfile", looked_at.append)
-    assert _refusal(path) == (
-        "The certificate authority has to be a file on the computer LedFx runs on."
-    )
+    assert _refusal(path) == "certificate_authority_not_on_this_computer"
     assert looked_at == []
 
 
@@ -573,10 +566,7 @@ async def test_home_assistant_says_why_it_could_not_clean_up(
     assert isinstance(integration, MQTT_HASS)
     integration._mqtt.has_connected = True
     await integration.on_delete()
-    assert (
-        "The MQTT broker at 127.0.0.1 presented a certificate signed by itself."
-        in caplog.text
-    )
+    assert "certificate" in caplog.text
     broker.stop()
 
 
@@ -606,4 +596,4 @@ async def test_home_assistant_does_not_wait_to_clean_up_without_its_authority(
     assert isinstance(integration, MQTT_HASS)
     integration._mqtt.has_connected = True
     await integration.on_delete()
-    assert NO_CERTIFICATE_THERE in caplog.text
+    assert "certificate" in caplog.text

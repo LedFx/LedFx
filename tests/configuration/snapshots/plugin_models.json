@@ -17003,7 +17003,7 @@
      "description": "How LedFx arranges the light's LEDs.",
      "x-ledfx-choice-help": {
       "Automatic": "A matrix if they form a grid, as in a curtain.",
-      "Strip": "Always a strip, in the order along the cable."
+      "Strip": "The LEDs follow the cable, even if they form a grid."
      },
      "x-ledfx-labels": {
       "Automatic": "Automatic",
