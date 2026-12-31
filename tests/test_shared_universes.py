@@ -365,12 +365,15 @@ async def test_the_highest_priority_counts_for_all_that_share_a_universe(
             await device.async_shutdown()
 
 
+@pytest.mark.parametrize("priority", [90, 100])
 async def test_devices_that_no_longer_meet_have_their_own_priority_again(
-    monkeypatch: pytest.MonkeyPatch,
+    monkeypatch: pytest.MonkeyPatch, priority: int
 ) -> None:
     monkeypatch.setattr(shared_universes, "LEFT_FOR_GOOD_AFTER_S", 0.01)
     context = device_context()
-    low = await open_device(CaptureE131, context, 1, name="Low", packet_priority=90)
+    low = await open_device(
+        CaptureE131, context, 1, name="Low", packet_priority=priority
+    )
     high = await open_device(
         CaptureE131, context, 1, name="High", universe=2, channel_offset=100
     )
@@ -378,23 +381,36 @@ async def test_devices_that_no_longer_meet_have_their_own_priority_again(
     between = await open_device(
         CaptureE131, context, 4, name="Between", channel_offset=504
     )
-    devices = (low, high, between)
+    devices = [low, high, between]
     try:
-        await until(lambda: low.built[0].closed)
+        await until(lambda: low.built[0].closed or high.built[0].closed)
         for _ in range(2):
             for device in devices:
                 show(device, RED)
         await between.async_shutdown()
-        await until(lambda: len(low.built) == 2)
+        await until(lambda: not low.built[-1].closed and not high.built[-1].closed)
         # Never dark, not even before their next frames.
         for device in (low, high):
             sent = [decode_packet(p) for p, _ in device.built[-1]._engine.captures()]
-            [levels] = [p["payload"] for p in sent if p["kind"] == "data"]
-            assert isinstance(levels, bytes)
-            assert bytes(RED) in levels
-        assert set(priorities(low)) == {90}
+            pictures_sent = [p["payload"] for p in sent if p["kind"] == "data"]
+            assert pictures_sent
+            for levels in pictures_sent:
+                assert isinstance(levels, bytes) and bytes(RED) in levels
+        assert set(priorities(low)) == {priority}
+        # What comes to one of them later doesn't concern the other.
+        later = await open_device(
+            CaptureE131,
+            context,
+            1,
+            name="Later",
+            channel_offset=3,
+            packet_priority=150,
+        )
+        devices.append(later)
+        show(high, RED)
+        assert not high.built[-1].closed
         assert set(priorities(high)) == {100}
-        assert low.online and high.online
+        assert low.online and high.online and later.online
     finally:
         for device in devices:
             await device.async_shutdown()

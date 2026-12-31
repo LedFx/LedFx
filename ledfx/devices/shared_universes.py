@@ -386,7 +386,7 @@ class SharedUniverses(Generic[LayoutT]):
         ]
 
     def _give_senders_that_suit(self) -> None:
-        """Give the devices of a group new senders if theirs doesn't suit them any more.
+        """Give the devices of a group a new sender if theirs doesn't suit them any more.
         Those that no longer meet, as one between them has left, get one each."""
         failed = False
         for group in list(self._groups):
@@ -398,8 +398,8 @@ class SharedUniverses(Generic[LayoutT]):
                 for cluster in _that_meet([*group.members, *may_come_back])
                 if any(one in group.members for one in cluster)
             ]
-            if all(
-                group.sender.suits([one.use for one in cluster]) for cluster in clusters
+            if len(clusters) == 1 and group.sender.suits(
+                [one.use for one in clusters[0]]
             ):
                 continue
             try:
