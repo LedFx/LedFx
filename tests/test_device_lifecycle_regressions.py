@@ -212,7 +212,7 @@ def _running_artnet() -> ArtNetDevice:
 
 async def test_output_change_replaces_the_artnet_sender() -> None:
     device = _running_artnet()
-    live, candidate = MagicMock(leave=AsyncMock()), MagicMock()
+    live, candidate = MagicMock(leave=AsyncMock()), MagicMock(leave=AsyncMock())
     with patch.object(device, "_make_sender", return_value=live):
         device.activate()
         await settle(device)
@@ -229,7 +229,8 @@ async def test_output_change_replaces_the_artnet_sender() -> None:
         live.leave.assert_awaited_once()
         device.update_config({"icon_name": "mdi:lamp"})
         await settle(device)
-        candidate.close.assert_not_called()
+        make.assert_called_once()
+        candidate.leave.assert_not_called()
         deactivate.assert_not_called()
         activate.assert_not_called()
     device.deactivate()
@@ -256,7 +257,8 @@ async def test_failed_config_hook_keeps_the_running_config() -> None:
         live.send.assert_called_once()
         live.leave.assert_not_called()
         validate.side_effect = None
-        with patch.object(device, "_make_sender", return_value=MagicMock()) as make:
+        renewed = MagicMock(leave=AsyncMock())
+        with patch.object(device, "_make_sender", return_value=renewed) as make:
             device.update_config({"packet_size": 512})
             await settle(device)
         make.assert_called_once()

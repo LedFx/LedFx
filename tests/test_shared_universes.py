@@ -11,7 +11,7 @@ import pytest
 from ledfx_senders.artnet import ArtNetLayout
 
 from ledfx.devices import native_packet, shared_universes
-from ledfx.devices.artnet import ArtNetDevice
+from ledfx.devices.artnet import ArtNetDevice, ArtNetOutput
 from ledfx.devices.e131 import E131Device
 from ledfx.devices.native_packet import ConnectionlessOutput
 from ledfx.devices.output_supervisor import OpenAttempt
@@ -197,6 +197,8 @@ async def test_a_light_that_is_changed_keeps_its_channels() -> None:
         async def open_after_a_while(
             destination: IPv4Address, attempt: OpenAttempt
         ) -> ConnectionlessOutput[SharedOutput[ArtNetLayout]]:
+            # The other one tries again now and then, whoever leaves.
+            other._supervisor.retry_now()
             await asyncio.sleep(0.1)
             return await open_again(destination, attempt)
 
@@ -204,6 +206,50 @@ async def test_a_light_that_is_changed_keeps_its_channels() -> None:
             one.update_config({"rgb_order": "GRB"})
             await settle(one)
         assert one.online and not other.online
+
+
+async def test_a_light_that_comes_while_the_last_one_leaves_stays_lit() -> None:
+    async with art_net(1, 4) as [one, other]:
+        other.deactivate()
+        await settle(other)
+        begins, may_end = asyncio.Event(), asyncio.Event()
+
+        async def take_a_while(output: ArtNetOutput) -> None:
+            begins.set()
+            await may_end.wait()
+
+        with patch.object(ArtNetOutput, "stop", take_a_while):
+            one.deactivate()
+            await begins.wait()
+            other.activate()
+            await settle(other)
+            show(other, GREEN)
+            before = len(pictures(other))
+            may_end.set()
+            await settle(one)
+        # Sent after the last picture of the other sender, which is dark.
+        after = pictures(other)[before:]
+        assert [tuple(picture[3:6]) for picture in after] == [GREEN]
+
+
+async def test_an_error_does_not_end_the_wait_for_frames() -> None:
+    context = device_context()
+    one = await open_device(CaptureE131, context, 1, name="One")
+    other = await open_device(CaptureE131, context, 1, name="Other", channel_offset=3)
+    try:
+        # How ledfx-senders says that the system refuses a packet as invalid.
+        refused = ValueError("sACN send failed: Invalid argument (os error 22)")
+        with patch.object(one.built[0], "send", side_effect=refused) as send:
+            show(one, RED)
+            await until(lambda: send.called)
+            show(one, RED)
+            assert not one.online
+        with patch.object(one.built[0], "send") as send:
+            show(other, GREEN)
+            await until(lambda: send.called)
+    finally:
+        for device in (one, other):
+            await device.async_shutdown()
 
 
 async def test_every_light_of_a_sender_that_fails_is_offline() -> None:

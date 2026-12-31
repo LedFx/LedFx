@@ -36,7 +36,7 @@ from ledfx.devices import (
 )
 from ledfx.devices.addresses import Host, OptionalHost, address_text
 from ledfx.devices.context import DeviceContext
-from ledfx.devices.native_packet import ConnectionlessOutput
+from ledfx.devices.native_packet import ConnectionlessOutput, refused_by_the_system
 from ledfx.devices.output_supervisor import (
     FrameDropped,
     OpenAttempt,
@@ -161,7 +161,13 @@ class SharedE131Output(E131Service):
         return self.sender.add(use.layout, priority=use.priority)
 
     def send(self) -> None:
-        self.sender.send()
+        try:
+            self.sender.send()
+        except ValueError as error:
+            refused = refused_by_the_system(error)
+            if refused is None:
+                raise
+            raise refused from error
 
     async def stop(self) -> None:
         await self.stop_service()
