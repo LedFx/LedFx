@@ -116,7 +116,7 @@ LedFx itself is a device too, with:
 | **Scene** | The scene your lights are showing, whoever started it |
 | **All lights** | Turns every light off, and back on with what it was showing |
 | **Brightness of all lights** | At 50%, every light is half as bright as it's set to |
-| **Send to the lights** | When it's off, LedFx stops sending pictures, so that another program can control the lights |
+| **Send to the lights** | When it's off, the effects stop. [What the lights show then](#with-either) |
 | **Playlist**, **Next scene**, **Previous scene**, **Pause playlist** | Start and control one of your [playlists](../settings/playlists.md) |
 | **Sound input** | Chooses what LedFx listens to |
 | **Sound** | Whether LedFx hears something |
@@ -142,7 +142,7 @@ Home Assistant now has a device called **LedFx**, with:
 | **Lights** | Turns off the lights that LedFx is using. When you turn them on again, they show whatever is running |
 | **Scene Selector** | Starts one of your scenes |
 | **Audio Selector** | Chooses what LedFx listens to |
-| **Send to the lights** | When it's off, LedFx stops sending pictures |
+| **Send to the lights** | When it's off, the effects stop. [What the lights show then](#with-either) |
 | **Transition Type**, **Transition_Time** | How the lights change from one effect to the next |
 | **Used Pixels** | How many LEDs LedFx is using |
 
@@ -152,9 +152,10 @@ A light running the **Blender** effect appears as one light, with the three effe
 [mixes](effects.md#mix-effects-with-the-blender). A light that it shows as **Another light** appears
 too.
 
-When **Send to the lights** is off, what your lights show depends on **Dark when a light stops** in
-LedFx's settings. While it's on, as it is unless you changed it, all lights stay dark. If it's off,
-a WLED shows its own effect instead, and other lights keep their last picture.
+When **Send to the lights** is off, all lights stay dark, because LedFx keeps sending black. To let
+another program control the lights, first switch off **Dark when a light stops** under **Settings >
+Advanced** in LedFx. A WLED then goes back to its own effect, and other lights keep their last
+picture.
 
 ## Use it in automations
 
