@@ -38,6 +38,7 @@ async def test_put_unknown_key_is_rejected_with_legacy_snackbar() -> None:
     endpoint, ledfx = _endpoint()
     response = await endpoint.put(_request("PUT", {"bogus": 1}))
     body = json.loads(response.text or "")
+    assert response.status == 200
     assert body["status"] == "failed" and "bogus" in body["payload"]["reason"]
     ledfx.config_store.request_save.assert_not_called()
 
@@ -59,6 +60,7 @@ async def test_put_readonly_key_is_rejected() -> None:
     endpoint, _ = _endpoint()
     response = await endpoint.put(_request("PUT", {"instance_id": "x"}))
     body = json.loads(response.text or "")
+    assert response.status == 200
     assert body["status"] == "failed" and "instance_id" in body["payload"]["reason"]
 
 
@@ -87,6 +89,7 @@ async def test_put_non_permitted_core_key_is_rejected(key: str) -> None:
     endpoint, ledfx = _endpoint()
     response = await endpoint.put(_request("PUT", {key: None}))
     body = json.loads(response.text or "")
+    assert response.status == 200
     assert body["status"] == "failed" and key in body["payload"]["reason"]
     ledfx.config_store.request_save.assert_not_called()
 
@@ -113,6 +116,7 @@ async def test_put_refuses_a_port_that_does_not_exist(setting: str, port: int) -
     response = await endpoint.put(_request("PUT", {setting: port}))
 
     body = json.loads(response.text or "")
+    assert response.status == 200
     assert body["status"] == "failed"
     assert ledfx.config == before
     ledfx.loop.call_soon_threadsafe.assert_not_called()
@@ -192,6 +196,7 @@ async def test_v1_neither_shows_nor_takes_let_go() -> None:
     response = await endpoint.put(_request("PUT", {"silence_scene": {"let_go": False}}))
 
     assert shown == {"enabled": False, "scene_id": None, "timeout_seconds": 5.0}
+    assert response.status == 200
     assert json.loads(response.text or "")["status"] == "failed"
     assert ledfx.config.silence_scene.let_go
 
@@ -237,6 +242,7 @@ async def test_an_older_release_refuses_an_export_of_this_one(
     response = await endpoint.post(_request("POST", exported))
 
     body = json.loads(response.text or "")
+    assert response.status == 200
     assert body["status"] == "failed"
     ledfx.config_store.replace.assert_not_called()
 
@@ -260,6 +266,7 @@ async def test_post_import_rejects_a_newer_schema_version() -> None:
     future = {"schema_version": CURRENT_SCHEMA_VERSION + 1, "port": 1, "new": 1}
     response = await endpoint.post(_request("POST", future))
     body = json.loads(response.text or "")
+    assert response.status == 200
     assert body["status"] == "failed"
     ledfx.config_store.replace.assert_not_called()
     ledfx.config_store.backup.assert_not_called()
@@ -418,6 +425,7 @@ async def test_invalid_integration_update_keeps_the_running_integration() -> Non
     ledfx.integrations.get_class.return_value = Spotify
     body = {"id": "sp", "type": "spotify", "config": {"name": ["not", "a", "name"]}}
     response = await IntegrationsEndpoint(ledfx).post(_request("POST", body))
+    assert response.status == 400
     assert json.loads(response.text or "")["status"] == "failed"
     ledfx.integrations.destroy.assert_not_called()
     ledfx.integrations.create.assert_not_called()

@@ -670,6 +670,7 @@ async def test_integration_info_filter_needs_an_object() -> None:
     request = v1_request("GET", [])
     request.body_exists = True
     response = await IntegrationsEndpoint(ledfx).get(request)
+    assert response.status == 200
     assert json.loads(response.text or "")["status"] == "failed"
 
 

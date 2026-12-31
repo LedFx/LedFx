@@ -44,10 +44,11 @@ async def test_v1_refuses_it_like_any_setting_it_does_not_know() -> None:
     ledfx = fake_ledfx()
     app = build_app(ledfx, [ConfigEndpoint])
     async with TestClient(TestServer(app)) as client:
-        answers = [
-            await (await client.put("/api/config", json={name: 30})).json()
-            for name in ("preview_max_fps", "no_such_setting")
-        ]
-    refused = {"status": "failed", "payload": {"type": "error", "reason": ANY}}
-    assert answers == [refused, refused]
+        for name in ("preview_max_fps", "no_such_setting"):
+            answer = await client.put("/api/config", json={name: 30})
+            assert answer.status == 200
+            assert await answer.json() == {
+                "status": "failed",
+                "payload": {"type": "error", "reason": ANY},
+            }
     assert ledfx.config.preview_max_fps == 120

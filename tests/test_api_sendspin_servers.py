@@ -191,7 +191,7 @@ class TestPostSendspinServers:
                 headers={"Content-Type": "application/json"},
             )
             data = await resp.json()
-            assert data["status"] == "failed", f"Expected failure for url: {bad_url}"
+            assert (resp.status, data["status"]) == (200, "failed"), bad_url
             with refused_with(Invalid, "sendspin_url_scheme_not_allowed"):
                 self.mock_ledfx.sendspin_servers.add_unnamed("bad", bad_url)
 

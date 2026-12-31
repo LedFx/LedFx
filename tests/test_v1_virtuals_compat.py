@@ -291,6 +291,7 @@ async def test_v1_copy_skips_unknown_targets_and_lumps_refusals(
             response = await client.put(
                 "/api/virtuals_tools/dj%20bird", json={"tool": "copy", "target": target}
             )
+            assert response.status == 200
             return (await response.json())["status"]
 
         assert await copy("ghost", "empty") == "failed"

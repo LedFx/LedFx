@@ -260,6 +260,7 @@ async def test_delete_nonexistent_scene_returns_error():
     response = await endpoint.delete("missing-scene")
     data = json.loads(response.body.decode())
 
+    assert response.status == 200
     assert data["status"] == "failed"
 
 

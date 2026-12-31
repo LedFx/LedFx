@@ -1050,9 +1050,10 @@ async def test_v1_neither_shows_nor_takes_the_setting(name: str) -> None:
     async with TestClient(TestServer(app)) as client:
         config = await (await client.get("/api/config")).text()
         form = await (await client.get("/api/schema", json="core")).text()
-        refused = await (await client.put("/api/config", json={name: False})).json()
+        answer = await client.put("/api/config", json={name: False})
+        refused = await answer.json()
     for shown in (config, form, str(export_schema(LedFxConfig))):
         assert "visualisation_fps" in shown
         assert name not in shown
-    assert refused["status"] == "failed"
+    assert (answer.status, refused["status"]) == (200, "failed")
     assert getattr(ledfx.config, name) == before

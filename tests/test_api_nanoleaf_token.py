@@ -25,6 +25,7 @@ async def _post(ip, port):
     with patch.object(get_nanoleaf_token, "safe_urlopen_within") as urlopen:
         urlopen.return_value = io.BytesIO(b'{"auth_token": "abc"}')
         resp = await endpoint.post(_request({"ip_address": ip, "port": port}))
+    assert resp.status == 200
     return json.loads(resp.body), urlopen
 
 
@@ -94,6 +95,7 @@ async def test_an_answer_without_end_is_given_up(monkeypatch: pytest.MonkeyPatch
     with slow_server(HEADERS, bytes(1024 * 1024)) as port:
         resp = await endpoint.post(_request({"ip_address": "127.0.0.1", "port": port}))
     assert isinstance(resp.body, bytes)
+    assert resp.status == 500
     assert json.loads(resp.body)["status"] == "failed"
 
 
@@ -107,6 +109,7 @@ async def test_a_broken_answer_is_a_failure(
     async with panel_that_answers(answer) as port:
         resp = await endpoint.post(_request({"ip_address": "127.0.0.1", "port": port}))
     assert isinstance(resp.body, bytes)
+    assert resp.status == 500
     assert json.loads(resp.body)["status"] == "failed"
 
 
@@ -123,4 +126,5 @@ async def test_a_panel_that_is_not_in_pairing_mode_is_a_failure():
     err = urllib.error.HTTPError("u", 403, "Forbidden", None, None)  # type: ignore[arg-type]
     with patch.object(get_nanoleaf_token, "safe_urlopen_within", side_effect=err):
         resp = await endpoint.post(_request({"ip_address": "10.0.0.5", "port": 16021}))
+    assert resp.status == 500
     assert json.loads(resp.body)["status"] == "failed"

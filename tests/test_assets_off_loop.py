@@ -134,6 +134,7 @@ async def test_a_jpeg_that_takes_too_long_gets_no_thumbnail(
     (pictures / "photo.jpg").write_bytes(jpeg_with_scans(31))
     answer = await client.get("/api/assets/thumbnail?path=photo.jpg")
     body = await answer.json()
+    assert answer.status == 200
     assert (body["status"], body["payload"]["type"]) == ("failed", "error")
 
 

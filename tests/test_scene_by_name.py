@@ -40,12 +40,14 @@ def ledfx() -> MagicMock:
 
 
 async def scenes(ledfx: MagicMock, method: str, body: Mapping[str, object]) -> str:
-    _, reply = await call_v1(ScenesEndpoint(ledfx), method, body)
+    status, reply = await call_v1(ScenesEndpoint(ledfx), method, body)
+    assert status == 200
     return id_or_status(reply)
 
 
 async def scene(ledfx: MagicMock, method: str, scene_id: str) -> str:
-    _, reply = await call_v1(SceneEndpoint(ledfx), method, {}, scene_id=scene_id)
+    status, reply = await call_v1(SceneEndpoint(ledfx), method, {}, scene_id=scene_id)
+    assert status == 200
     return id_or_status(reply)
 
 

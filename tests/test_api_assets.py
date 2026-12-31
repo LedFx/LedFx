@@ -880,6 +880,7 @@ class TestAssetsAPIThumbnail:
                 json={"path": "test_too_many_frames.gif", "size": 64},
                 timeout=5,
             )
+            assert resp.status_code == 200
             assert resp.json()["status"] == "failed"
 
             # The static first-frame thumbnail still works.
