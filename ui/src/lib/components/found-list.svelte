@@ -15,6 +15,7 @@
 	import { attempt } from '$lib/state/attempt';
 	import { useLedFx } from '$lib/state/ledfx.svelte';
 	import { byName, firstNames, inWords } from '$lib/text';
+	import BusyText from './busy-text.svelte';
 	import ByItself from './by-itself.svelte';
 	import FindPanel from './find-panel.svelte';
 	import FoundDeviceRow from './found-device.svelte';
@@ -233,7 +234,11 @@
 						disabled={addingAll}
 						onclick={addAll}
 					>
-						{addingAll ? m.found_row_adding() : m.found_list_add_all({ count: addable.length })}
+						<BusyText
+							busy={addingAll}
+							text={m.found_list_add_all({ count: addable.length })}
+							meanwhile={m.found_row_adding()}
+						/>
 					</Button>
 				{/if}
 				{#if ignored.length > 0}

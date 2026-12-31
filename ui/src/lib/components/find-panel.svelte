@@ -6,6 +6,7 @@
 	import { m } from '$lib/paraglide/messages.js';
 	import { Submission } from '$lib/state/submission.svelte';
 	import { keptOrder } from '$lib/text';
+	import BusyText from './busy-text.svelte';
 	import ErrorText from './error-text.svelte';
 
 	interface Props {
@@ -90,11 +91,11 @@
 			{#if children}<div class="basis-full">{@render children()}</div>{/if}
 			<Button type="submit" size="lg" variant={isAside ? 'outline' : 'default'} disabled={searches}>
 				<RadarIcon class={[searches && 'motion-safe:animate-pulse']} />
-				{searches
-					? m.find_panel_searching()
-					: found
-						? m.find_panel_search_again()
-						: m.action_search()}
+				<BusyText
+					busy={searches}
+					text={found ? m.find_panel_search_again() : m.action_search()}
+					meanwhile={m.find_panel_searching()}
+				/>
 			</Button>
 		</div>
 	</form>

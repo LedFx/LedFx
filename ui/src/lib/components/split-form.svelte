@@ -19,6 +19,7 @@
 	import { useLedFx } from '$lib/state/ledfx.svelte';
 	import { Submission } from '$lib/state/submission.svelte';
 	import { isSameName } from '$lib/text';
+	import BusyText from './busy-text.svelte';
 	import ErrorText from './error-text.svelte';
 	import NumberInput from './schema-form/number-input.svelte';
 	import SplitPicture from './split-picture.svelte';
@@ -161,7 +162,11 @@
 		<Dialog.Footer>
 			<Button variant="outline" size="lg" onclick={onclose}>{m.action_cancel()}</Button>
 			<Button type="submit" size="lg" disabled={submission.busy || problems.some(Boolean)}>
-				{submission.busy ? m.split_form_making() : m.split_form_make({ count })}
+				<BusyText
+					busy={submission.busy}
+					text={m.split_form_make({ count })}
+					meanwhile={m.split_form_making()}
+				/>
 			</Button>
 		</Dialog.Footer>
 	</form>
