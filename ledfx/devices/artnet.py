@@ -1,5 +1,5 @@
 import logging
-from collections.abc import Generator
+from collections.abc import Generator, Sequence
 from contextlib import contextmanager
 from ipaddress import IPv4Address
 from typing import Annotated
@@ -41,8 +41,8 @@ class ArtNetOutput:
         self.sender = sender
         self._sync = sync
 
-    def suits(self, use: UniverseUse[ArtNetLayout]) -> bool:
-        return self._sync or not use.sync
+    def suits(self, uses: Sequence[UniverseUse[ArtNetLayout]]) -> bool:
+        return self._sync == any(use.sync for use in uses)
 
     def add(self, use: UniverseUse[ArtNetLayout]) -> ArtNetPart:
         return self.sender.add(use.layout)

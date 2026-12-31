@@ -1,6 +1,7 @@
 import asyncio
 import ipaddress
 import logging
+from collections.abc import Sequence
 from contextlib import suppress
 from ipaddress import IPv4Address
 from typing import Annotated, Literal, Protocol
@@ -154,7 +155,7 @@ class SharedE131Output(E131Service):
         super().__init__(sender, context, device_name)
         self.sender = sender
 
-    def suits(self, use: UniverseUse[ChannelLayout]) -> bool:
+    def suits(self, uses: Sequence[UniverseUse[ChannelLayout]]) -> bool:
         return True
 
     def add(self, use: UniverseUse[ChannelLayout]) -> E131Part:

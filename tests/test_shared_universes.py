@@ -212,32 +212,89 @@ async def test_the_sender_that_goes_on_has_the_last_word() -> None:
             await device.async_shutdown()
 
 
-async def test_one_device_with_art_sync_has_it_for_all_that_share_its_universe() -> (
-    None
-):
-    def codes(device: CaptureArtNet) -> list[int]:
-        """The kinds of the packets that the newest sender of device sent."""
-        packets = [packet for packet, _ in device.built[-1]._engine.captures()]
-        return [int.from_bytes(packet[8:10], "little") for packet in packets]
+ART_DMX, ART_SYNC = 0x5000, 0x5200
 
-    art_dmx, art_sync = 0x5000, 0x5200
+
+def codes(device: CaptureArtNet) -> list[int]:
+    """The kinds of the packets that the newest sender of device sent."""
+    packets = [packet for packet, _ in device.built[-1]._engine.captures()]
+    return [int.from_bytes(packet[8:10], "little") for packet in packets]
+
+
+@asynccontextmanager
+async def one_of_two_with_art_sync() -> AsyncGenerator[
+    tuple[CaptureArtNet, CaptureArtNet], None
+]:
+    """Two lights of a universe, both lit. Only the second one wants ArtSync."""
     context = device_context()
     without = await open_device(CaptureArtNet, context, 1, name="Without")
     show(without, RED)
-    assert codes(without) == [art_dmx]
+    assert codes(without) == [ART_DMX]
     wants_it = await open_device(
         CaptureArtNet, context, 1, name="Wants it", dmx_start_address=4, sync=True
     )
     try:
-        [old] = without.built
-        await until(lambda: old.closed)
-        # The light keeps its color, and all goes out through the new sender.
-        assert codes(wants_it) == [art_dmx, art_sync]
-        picture, _ = wants_it.built[-1]._engine.captures()[0]
-        assert tuple(picture[18:24]) == RED + DARK
+        yield without, wants_it
     finally:
         for device in (without, wants_it):
             await device.async_shutdown()
+
+
+async def test_one_device_with_art_sync_has_it_for_all_that_share_its_universe() -> (
+    None
+):
+    async with one_of_two_with_art_sync() as (without, wants_it):
+        [old] = without.built
+        await until(lambda: old.closed)
+        # The light keeps its color, and all goes out through the new sender.
+        assert codes(wants_it) == [ART_DMX, ART_SYNC]
+        assert tuple(pictures(wants_it)[0][:6]) == RED + DARK
+
+
+async def test_art_sync_ends_when_it_is_switched_off() -> None:
+    async with one_of_two_with_art_sync() as (without, wants_it):
+        [with_sync] = wants_it.built
+        wants_it.update_config({"sync": False})
+        await settle(wants_it)
+        await until(lambda: with_sync.closed)
+        show(without, RED)
+        show(wants_it, GREEN)
+        show(without, RED)
+        assert without.online and wants_it.online
+        assert set(codes(wants_it)) == {ART_DMX}
+        # The other light was never dark.
+        assert {tuple(picture[:3]) for picture in pictures(wants_it)} == {RED}
+
+
+async def test_art_sync_ends_when_the_device_that_wants_it_is_gone(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(shared_universes, "LEFT_FOR_GOOD_AFTER_S", 0.01)
+    async with one_of_two_with_art_sync() as (without, wants_it):
+        [with_sync] = wants_it.built
+        await wants_it.async_shutdown()
+        await until(lambda: with_sync.closed)
+        show(without, RED)
+        assert len(without.built) == 2 and without.online
+        assert set(codes(without)) == {ART_DMX}
+        assert {tuple(picture[:6]) for picture in pictures(without)} == {RED + DARK}
+        # Nor did the sender with ArtSync turn it dark as it ended.
+        final_pictures = [
+            packet[18:21]
+            for packet, _ in with_sync._engine.captures()
+            if packet[8:10] == ART_DMX.to_bytes(2, "little")
+        ]
+        assert {tuple(picture) for picture in final_pictures} == {RED}
+
+
+async def test_a_device_with_art_sync_that_is_changed_keeps_its_sender() -> None:
+    async with one_of_two_with_art_sync() as (without, wants_it):
+        [with_sync] = wants_it.built
+        wants_it.update_config({"rgb_order": "GRB"})
+        await settle(wants_it)
+        show(without, RED)
+        show(wants_it, GREEN)
+        assert wants_it.built == [with_sync] and not with_sync.closed
 
 
 async def test_a_device_whose_channels_are_taken_waits_for_them() -> None:
