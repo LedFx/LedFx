@@ -11943,6 +11943,51 @@
     "minimum": 0,
     "title": "Packet Priority",
     "type": "integer"
+   },
+   "pre_amble": {
+    "default": "",
+    "description": "Channel bytes to insert before the RGB data",
+    "title": "Pre Amble",
+    "type": "string"
+   },
+   "post_amble": {
+    "default": "",
+    "description": "Channel bytes to insert after the RGB data",
+    "title": "Post Amble",
+    "type": "string"
+   },
+   "pixels_per_device": {
+    "default": 0,
+    "description": "How many LEDs each light has. pre_amble and post_amble are sent for each light. With 0, one light has all LEDs",
+    "minimum": 0,
+    "title": "Pixels Per Device",
+    "type": "integer"
+   },
+   "rgb_order": {
+    "default": "RGB",
+    "description": "The order in which the LEDs take their colors",
+    "enum": [
+     "RGB",
+     "RBG",
+     "GRB",
+     "GBR",
+     "BRG",
+     "BGR"
+    ],
+    "title": "Rgb Order",
+    "type": "string"
+   },
+   "white_mode": {
+    "default": "None",
+    "description": "How white LEDs are lit. With None, LedFx sends no white",
+    "enum": [
+     "None",
+     "Zero",
+     "Brighter",
+     "Accurate"
+    ],
+    "title": "White Mode",
+    "type": "string"
    }
   },
   "required": [
