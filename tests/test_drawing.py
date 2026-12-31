@@ -228,9 +228,9 @@ class Log:
             self.threads.append(threading.current_thread().name)
             self._changed.notify_all()
 
-    def wait_for(self, done: Callable[[], bool]) -> None:
+    def wait_for(self, done: Callable[[], bool], within: float = WAIT_S) -> None:
         with self._changed:
-            assert self._changed.wait_for(done, WAIT_S), self.drawn
+            assert self._changed.wait_for(done, within), self.drawn
 
     def times(self, name: str) -> list[float]:
         return [when for who, when in self.drawn if who == name]

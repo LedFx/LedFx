@@ -17,7 +17,7 @@ from typing_extensions import override
 
 from ledfx import virtuals
 from ledfx.configuration.fields import VirtualId
-from ledfx.drawing import Drawing
+from ledfx.drawing import Drawing, Drawn
 from ledfx.effects import EffectRegistry
 from ledfx.effects.temporal import TemporalEffect
 from ledfx.virtuals import FAILED_FRAMES_BEFORE_DARK, LOCK_RETRY_S, Virtual
@@ -270,6 +270,17 @@ def test_a_light_is_drawn_at_one_of_the_rates(
     pause = virtual.draw_frame()
     assert pause is not None
     assert pause <= 1 / drawn
+
+
+def test_the_drawing_hears_of_another_rate(core: MagicMock) -> None:
+    """Whether a second thread helps may change with it (Drawing._choose_threads)."""
+    virtual, device = red_light(core)
+    virtual._frames = Drawn("light", virtual.draw_frame)
+    device.max_refresh_rate = 30
+
+    virtual.invalidate_cached_props()
+
+    core.drawing.has_changed.assert_called_once_with(virtual._frames)
 
 
 @pytest.mark.parametrize(

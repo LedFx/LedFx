@@ -120,6 +120,17 @@ def test_what_can_be_a_part(ledfx: MagicMock) -> None:
     assert blender.parts == {}
 
 
+def test_the_drawing_hears_of_another_part(ledfx: MagicMock) -> None:
+    """Whether one drawing thread is better or two has to be found out again."""
+    blender = with_plain_parts(ledfx)
+    ledfx.drawing = MagicMock()
+    ledfx.drawing.has_run_for.return_value = 0.0
+
+    assert light(ledfx).try_to_put_part(blender, "mask", plain(ledfx, "black"))
+
+    ledfx.drawing.has_changed.assert_called_once_with(light(ledfx)._frames)
+
+
 def test_a_changed_part_leaves_the_others_running(ledfx: MagicMock) -> None:
     blender = with_plain_parts(ledfx)
     before = dict(blender.parts)
