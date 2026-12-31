@@ -109,7 +109,7 @@ Usually not. The lights react just as well without it.
 | The app or the browser, on LedFx's computer | Nothing more: choose what the computer plays |
 | On a phone, and LedFx's computer has the app open | In Spotify on your phone, choose that computer from the devices |
 | On a phone, and LedFx's computer has speakers but no screen | **Soloist** |
-| In several rooms, or on speakers in your network | Music Assistant. Its [Spotify Connect](https://www.music-assistant.io/plugins/spotify-connect/) shows a group of speakers as one device in Spotify. It includes Soloist, so don't install it separately |
+| In several rooms, or on speakers in your network | Music Assistant. Its [Spotify Connect](https://www.music-assistant.io/plugins/spotify-connect/) shows a group of speakers as one device in Spotify. It downloads Soloist itself, so you don't need to install it |
 | On an Echo, a TV or a speaker that you want to keep using | A cable or a microphone |
 
 Soloist needs a key, which only a Premium account can create, and a new version at least every 90
