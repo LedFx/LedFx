@@ -21,7 +21,13 @@ from typing_extensions import override
 
 from ledfx.configuration.fields import InForms, OutputSetting
 from ledfx.configuration.plugin import TypedConfig
-from ledfx.devices import MatrixShape, NetworkedDevice, Preparation
+from ledfx.devices import (
+    WHITE_LED_LINES,
+    WHITE_LEDS,
+    MatrixShape,
+    NetworkedDevice,
+    Preparation,
+)
 from ledfx.devices.context import DeviceContext
 from ledfx.devices.native_packet import ConnectionlessOutput
 from ledfx.devices.output_supervisor import (
@@ -270,12 +276,13 @@ class TwinklyDevice(NetworkedDevice[ConnectionlessOutput[TwinklyOutput]]):
             Literal["Automatic", "Strip"],
             OutputSetting(),
             InForms(
-                help="How LedFx arranges the light's LEDs.",
+                help="Whether effects see the light as a picture or as one long strip.",
                 labels={"Automatic": "Automatic", "Strip": "Strip"},
                 choice_help={
-                    "Automatic": "A matrix if they form a grid, as in a curtain.",
-                    "Strip": "The LEDs follow the cable, even if they form a grid.",
+                    "Automatic": "A picture if the LEDs form a grid, as in a curtain.",
+                    "Strip": "In the order of the cable, even if the LEDs form a grid.",
                 },
+                advanced=True,
             ),
         ] = Field(
             "Automatic",
@@ -285,9 +292,15 @@ class TwinklyDevice(NetworkedDevice[ConnectionlessOutput[TwinklyOutput]]):
         white_mode: Annotated[
             Literal["Zero", "Brighter", "Accurate"],
             OutputSetting(),
-            InForms(
-                title="White LEDs",
-                help="What the white LEDs of an RGB+W light do. Other lights have none.",
+            replace(
+                WHITE_LEDS,
+                help="For RGB+W lights, which have white LEDs beside the red, green and "
+                "blue ones. Other lights ignore this.",
+                choice_help={
+                    mode: line
+                    for mode, line in WHITE_LED_LINES.items()
+                    if mode != "None"
+                },
             ),
         ] = Field(
             "Accurate",

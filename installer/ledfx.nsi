@@ -47,7 +47,8 @@ Page custom ShowOldLedFx
 ; Finish page
 !define MUI_FINISHPAGE_RUN
 !define MUI_FINISHPAGE_RUN_FUNCTION RunLedFx
-!define MUI_FINISHPAGE_SHOWREADME "https://docs.ledfx.app/en/${DOCS}/configuring.html"
+!define MUI_FINISHPAGE_SHOWREADME "https://docs.ledfx.app/en/${DOCS}/guide/first_steps.html"
+!define MUI_FINISHPAGE_SHOWREADME_TEXT "&Show the first steps in your browser"
 !insertmacro MUI_PAGE_FINISH
 
 ; Language files

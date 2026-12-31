@@ -33,7 +33,7 @@ LEDs**: if the number is too low, the last ones stay dark.
 
 | You have | Choose |
 |---|---|
-| A strip or matrix with WLED | **WLED**. LedFx reads the number of LEDs and the size of a matrix from it. If it runs a version older than WLED 0.13, set **How LedFx sends to WLED** to UDP |
+| A strip or matrix with WLED | **WLED**. LedFx reads the number of LEDs and the size of a matrix from it. If it runs a version older than WLED 0.13, set **How LedFx sends to WLED**, under **Advanced**, to UDP |
 | Philips Hue | **Philips Hue**, through its bridge: see [Philips Hue](../devices/hue.md) |
 | Keyboard, fans or RAM with lights | **OpenRGB**, through its server: see [OpenRGB](../devices/openrgb.md) |
 | LIFX, Nanoleaf, Govee, Twinkly, Twinkly Squares | The type with that name: see [Devices](../devices/index_devices.rst) |

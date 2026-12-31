@@ -12,20 +12,20 @@ channels too, such as a dimmer.
 
 LedFx can't find sACN devices automatically, so enter these yourself:
 
-- **Send to**: most controllers support both options. Sending to one address puts less load on your network, but
-  you have to enter the **Address**. Sending to the whole network doesn't need one.
+- **Address**: where the device is. Leave it empty if you send to the whole network.
 - **Number of LEDs**: how many LEDs the device has.
+- **Send to**: most controllers support both options. Sending to one address puts less load on your network.
 - **Universe**: the first universe the device listens to. When it's full, LedFx continues in the next one. sACN
   counts from 1.
 
 The rest are under **Advanced**:
 
+- **Color order**: try another one if the colors are swapped.
+- **White LEDs**: for strips with white LEDs. The choices are [the same as for Art-Net](artnet.md#white-leds).
 - **Channels in a universe**: 510 is enough for 170 LEDs with three colors. Use 512 if you have white LEDs.
 - **Channels to skip**: how many channels of the first universe come before the device. If its manual or display
   says it starts at channel 129, skip 128.
-- **Priority**: if several programs send to the device, it follows the one with the highest number.
 - **Channels before the LEDs**, **Channels after the LEDs** and **LEDs for each device**: for lights that need
   more than colors, such as a value for a dimmer. They work
   [the same way as for Art-Net](artnet.md#channels-before-and-after-the-leds).
-- **Color order**: try another one if the colors are swapped.
-- **White LEDs**: for strips with white LEDs. The choices are [the same as for Art-Net](artnet.md#white-leds).
+- **Priority**: if several programs send to the device, it follows the one with the highest number.

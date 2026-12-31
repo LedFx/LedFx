@@ -39,7 +39,7 @@
 
 {#snippet row(device: Device, heading: 'h2' | 'h3')}
 	<li
-		class="relative grid gap-x-6 gap-y-2 p-4 focus-within:bg-accent/40 hover:bg-accent/40 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_6rem] sm:items-center"
+		class="relative grid gap-x-6 gap-y-2 p-4 focus-within:bg-accent/40 hover:bg-accent/40 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_9rem] sm:items-center"
 	>
 		<div class="min-w-0">
 			<svelte:element this={heading} class="truncate font-medium">
