@@ -5,7 +5,6 @@ import asyncio
 import io
 import json
 import logging
-import sys
 import threading
 import urllib.request
 from collections.abc import Iterator, Mapping
@@ -24,7 +23,6 @@ from sentry_sdk.envelope import Envelope
 from sentry_sdk.transport import HttpTransport
 from typing_extensions import override
 
-from ledfx.__main__ import setup_logging
 from ledfx.api.device import DeviceEndpoint
 from ledfx.api.log import LogEndpoint
 from ledfx.api.v2.core.registry import load_plugin_registries
@@ -52,6 +50,7 @@ from tests.test_utilities.device_context import device_context
 from tests.test_utilities.fake_ledfx import fake_ledfx
 from tests.test_utilities.logged import logged
 from tests.test_utilities.ports import port_of_its_own
+from tests.test_utilities.setup_log import logging_set_up, shown_on
 from tests.test_utilities.virtuals_core import install_virtuals
 
 # In every dummy secret. Hex, as the Hue's client key must be.
@@ -132,29 +131,15 @@ def reports(monkeypatch: pytest.MonkeyPatch) -> Iterator[list[str]]:
 
 
 @pytest.fixture
-def log_file(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]:
+def console() -> io.StringIO:
+    return io.StringIO()
+
+
+@pytest.fixture
+def log_file(tmp_path: Path, console: io.StringIO) -> Iterator[Path]:
     """The log file of a LedFx started with -vv, which logs the most."""
-    root = logging.getLogger()
-    handlers = list(root.handlers)
-    levels = {
-        logger: logger.level
-        for logger in (
-            root,
-            *(
-                logging.getLogger(name)
-                for name in ("aiohttp.access", "zeroconf", "lifx", "PIL", "urllib3")
-            ),
-        )
-    }
-    monkeypatch.setattr(threading, "excepthook", threading.excepthook)
-    monkeypatch.setattr(sys, "excepthook", sys.excepthook)
-    setup_logging(logging.DEBUG, str(tmp_path))
-    yield Path(get_log_file_location(str(tmp_path)))
-    for handler in [h for h in root.handlers if h not in handlers]:
-        root.removeHandler(handler)
-        handler.close()
-    for logger, level in levels.items():
-        logger.setLevel(level)
+    with logging_set_up(logging.DEBUG, tmp_path, console):
+        yield Path(get_log_file_location(str(tmp_path)))
 
 
 # --- a whole LedFx ----------------------------------------------------------
@@ -405,13 +390,9 @@ def test_the_log_has_no_urls_of_requests(log_file: Path, panel_port: int) -> Non
 
 
 async def test_no_library_logs_what_could_be_secret_in_a_url(
-    log_file: Path, reports: list[str]
+    log_file: Path, console: io.StringIO, reports: list[str]
 ) -> None:
     """In the message, its arguments, an error and a traceback."""
-    console = io.StringIO()
-    for handler in logging.getLogger().handlers:
-        if type(handler) is logging.StreamHandler:
-            handler.setStream(console)
     library = logging.getLogger("some.library")
     library.info("Connecting to %s", f"ws://me:{MARK}@first/sendspin")
     library.info(f"Connecting to ws://second/{MARK}")
@@ -428,7 +409,7 @@ async def test_no_library_logs_what_could_be_secret_in_a_url(
     with log_queue.reader() as records:
         streamed = records.get_nowait()
     failed, noticed = reports
-    for text in (log, console.getvalue()):
+    for text in (log, shown_on(console)):
         assert "ws://first/sendspin" in text
         assert "ws://second/<...>" in text
         assert MARK not in text
