@@ -68,7 +68,8 @@ test('change a setting that takes effect after a restart', async ({ page, reques
 	await form.getByRole('button', { name: 'Save' }).click();
 	await expect(waits).toBeVisible();
 	await page.getByRole('button', { name: 'Restart…' }).click();
-	const isGone = connection.waitForEvent('close');
+	// Not with waitForEvent: WebKit says that the socket failed before it closes, and that would throw.
+	const isGone = new Promise((done) => connection.once('close', done));
 	await page.getByRole('dialog').getByRole('button', { name: 'Restart' }).click();
 	await isGone;
 	// The page reads everything again once LedFx is back, which can be before it says that LedFx was away.
