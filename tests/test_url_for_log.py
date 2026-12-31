@@ -13,6 +13,7 @@ import pytest
 from PIL import Image
 
 from ledfx import utils
+from ledfx.errors import LedFxError
 from ledfx.libraries.cache import ImageCache
 from ledfx.nowplaying.service import NowPlayingService
 from ledfx.utilities.security_utils import (
@@ -305,7 +306,8 @@ def test_artwork_that_cannot_be_downloaded_is_logged_without_its_secrets(
     url: str, caplog: pytest.LogCaptureFixture
 ) -> None:
     caplog.set_level(logging.DEBUG)
-    assert NowPlayingService(MagicMock())._download_image(url) == (None, None)
+    with pytest.raises(LedFxError):
+        NowPlayingService(MagicMock())._download_image(url)
     assert "http://192.0.2.1/a.png : InvalidURL" in caplog.text
     assert SECRET not in caplog.text
 

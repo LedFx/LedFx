@@ -1412,14 +1412,16 @@ def download_picture(
     allow_private: bool = False,
     own_server: Server | None = None,
     may_be_missing: bool = False,
+    log_level: int = logging.WARNING,
 ) -> DownloadedPicture:
     """The whole picture at an http(s) URL, downloaded and checked. It is not
     cached. allow_private also takes an address on the user's own network, and
     own_server that server's (see Server). With may_be_missing, the log doesn't
-    warn of a 404. Raises as image_from_url() does."""
+    warn of a 404. log_level is for a caller that warns by itself. Raises as
+    image_from_url() does."""
     shown = url_for_log(url)
     if not is_allowed_image_extension(url):
-        _LOGGER.warning("URL has invalid image extension: %s", shown)
+        _LOGGER.log(log_level, "URL has invalid image extension: %s", shown)
         raise Invalid(
             Message(
                 "picture_type_not_supported",
@@ -1432,7 +1434,7 @@ def download_picture(
     # to the log alone.
     is_safe, reason = validate_url_safety(url, allow_private, own_server)
     if not is_safe:
-        _LOGGER.warning("URL blocked for security: %s - %s", shown, reason)
+        _LOGGER.log(log_level, "URL blocked for security: %s - %s", shown, reason)
         raise Invalid(
             Message(
                 "picture_address_not_allowed",
@@ -1458,7 +1460,8 @@ def download_picture(
         ) as response:
             content_length = response.headers.get("Content-Length")
             if content_length and int(content_length) > MAX_IMAGE_SIZE_BYTES:
-                _LOGGER.warning(
+                _LOGGER.log(
+                    log_level,
                     "Image too large: %s bytes (max %s)",
                     content_length,
                     MAX_IMAGE_SIZE_BYTES,
@@ -1470,11 +1473,11 @@ def download_picture(
             if content_length and len(data) < int(content_length):
                 raise IncompleteRead(data, int(content_length) - len(data))
     except DownloadTooLarge as e:
-        _LOGGER.warning("Image exceeded size limit during download")
+        _LOGGER.log(log_level, "Image exceeded size limit during download")
         raise too_large from e
     except urllib.error.HTTPError as e:
         is_no_news = may_be_missing and e.code == 404
-        level = logging.DEBUG if is_no_news else logging.WARNING
+        level = logging.DEBUG if is_no_news else log_level
         _LOGGER.log(level, "HTTP error fetching %s: %s %s", shown, e.code, e.reason)
         raise NotReady(
             Message(
@@ -1485,7 +1488,7 @@ def download_picture(
             )
         ) from e
     except urllib.error.URLError as e:
-        _LOGGER.warning("URL error fetching %s: %s", shown, e.reason)
+        _LOGGER.log(log_level, "URL error fetching %s: %s", shown, e.reason)
         raise NotReady(
             Message(
                 "picture_server_not_reached",
@@ -1494,7 +1497,7 @@ def download_picture(
             )
         ) from e
     except (OSError, HTTPException, ValueError) as e:
-        _LOGGER.warning("Failed to open image: %s : %s", shown, error_for_log(e))
+        _LOGGER.log(log_level, "Failed to open image: %s : %s", shown, error_for_log(e))
         raise NotReady(
             Message(
                 "picture_download_failed",
@@ -1503,21 +1506,21 @@ def download_picture(
             )
         ) from e
     if len(data) > MAX_IMAGE_SIZE_BYTES:
-        _LOGGER.warning("Image exceeded size limit during download")
+        _LOGGER.log(log_level, "Image exceeded size limit during download")
         raise too_large
 
     try:
         image = Image.open(io.BytesIO(data))
     except Exception as e:
-        _LOGGER.warning("Failed to open image: %s : %s", shown, error_for_log(e))
+        _LOGGER.log(log_level, "Failed to open image: %s : %s", shown, error_for_log(e))
         raise Invalid(_NOT_A_PICTURE(address=shown)) from e
     try:
         refuse_too_many_scans(image)
     except TooManyScans as e:
-        _LOGGER.warning("Too many scans in a JPEG: %s", shown)
+        _LOGGER.log(log_level, "Too many scans in a JPEG: %s", shown)
         raise Invalid(e.told) from None
-    if not validate_pil_image(image):
-        _LOGGER.warning("Invalid PIL format or dimensions: %s", shown)
+    if not validate_pil_image(image, log_level):
+        _LOGGER.log(log_level, "Invalid PIL format or dimensions: %s", shown)
         raise Invalid(
             Message(
                 "picture_format_or_size_not_supported",
@@ -1531,7 +1534,9 @@ def download_picture(
         try:
             _decode_every_frame(data)
         except Exception as e:
-            _LOGGER.warning("Failed to decode image: %s : %s", shown, error_for_log(e))
+            _LOGGER.log(
+                log_level, "Failed to decode image: %s : %s", shown, error_for_log(e)
+            )
             raise Invalid(_NOT_A_PICTURE(address=shown)) from e
 
     content_type = headers.get("Content-Type", "image/jpeg")
