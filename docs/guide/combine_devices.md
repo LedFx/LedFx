@@ -25,7 +25,8 @@ Choose how many, and drag the borders. Each part becomes a new light, and the ol
 takes over as soon as you give it an effect.
 
 To see which light uses which LEDs, and which are unused, open the device on the **Devices** page. It
-also shows a live view of the whole device.
+also shows a live view of the whole device. If a light covers several devices, the page says which part
+of the light this device is.
 
 ## Change the parts
 

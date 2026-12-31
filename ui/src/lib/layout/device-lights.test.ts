@@ -5,6 +5,7 @@ import {
 	isShared,
 	lanesOf,
 	pairsOf,
+	partOf,
 	rowsForEveryLed,
 	stretchesIn,
 	unusedOf,
@@ -34,22 +35,30 @@ const straight = own([part(0, 15)], { rows: 4 });
 const places = (...found: number[]) => new Set(found);
 
 describe('a device is shared', () => {
+	const whole = own([part(0, 9)]);
+	const room = light('room', [part(0, 19, false, 'dev_b'), part(0, 9, true)]);
+
 	test('once a light has only a part of it', () => {
-		const whole = own([part(0, 9)]);
-		const room = light('room', [part(0, 19, false, 'dev_b'), part(0, 9, true)]);
-		expect(isShared(strip(10), [whole, room])).toBe(false);
 		expect(isShared(strip(10), [whole, light('left', [part(0, 4)])])).toBe(true);
 		expect(isShared(strip(10), [own([part(0, 8)])])).toBe(true);
 	});
 
-	test('but not without lights, and not while nobody knows how long it is', () => {
+	test('and once several lights have all of it', () => {
+		expect(isShared(strip(10), [whole, room])).toBe(true);
+	});
+
+	test('but not by one light that has all of it, wherever else that is', () => {
+		expect(isShared(strip(10), [whole])).toBe(false);
+		expect(isShared(strip(10), [room])).toBe(false);
+	});
+
+	test('nor without lights, and not while nobody knows how long it is', () => {
 		expect(isShared(strip(10), [])).toBe(false);
-		expect(isShared(strip(0), [light('left', [part(0, 4)])])).toBe(false);
+		expect(isShared(strip(0), [light('left', [part(0, 4)]), room])).toBe(false);
 	});
 
 	test('and not by a light that only has LEDs which are gone', () => {
 		const old = light('old', [part(10, 19)]);
-		const whole = own([part(0, 9)]);
 		expect(isShared(strip(10), [whole, old])).toBe(false);
 	});
 
@@ -92,7 +101,7 @@ describe('where the LEDs are', () => {
 		const lights = [own([part(0, 7)], { rows: 2 }), light('left', [part(0, 3)])];
 		const grid = gridOf(strip(16), lights);
 		expect(grid).toMatchObject({ across: 16, down: 1 });
-		expect(unusedOf(grid, usesOf(strip(16), grid, lights)).size).toBe(8);
+		expect(unusedOf(grid, usesOf(strip(16), grid, lights, false)).size).toBe(8);
 	});
 });
 
@@ -162,9 +171,74 @@ function from(start: number, end: number) {
 	return { start, end };
 }
 
+describe('which part of a light over several devices a device is', () => {
+	const other = (start: number, end: number) => part(start, end, false, 'dev_b');
+	const gap = (count: number) => part(0, count - 1, false, GAP);
+	/** Two strips of 5 in each of two rows. This device is the second one. */
+	const PICTURE = [other(0, 4), part(0, 4), other(5, 9), other(10, 14)];
+
+	test.each<[string, Segment[], object, Where]>([
+		['LEDs', [other(0, 9), part(0, 4)], {}, { kind: 'leds', stretches: [from(10, 14)] }],
+		[
+			'turned round',
+			[other(0, 9), part(0, 4, true)],
+			{},
+			{ kind: 'leds', stretches: [from(10, 14)] }
+		],
+		[
+			'in two pieces',
+			[part(0, 2), other(0, 9), part(3, 4)],
+			{},
+			{ kind: 'leds', stretches: [from(0, 2), from(13, 14)] }
+		],
+		[
+			'after a gap, which counts as in the light’s settings',
+			[other(0, 9), gap(5), part(0, 4)],
+			{},
+			{ kind: 'leds', stretches: [from(15, 19)] }
+		],
+		[
+			'a part of a row',
+			PICTURE,
+			{ rows: 2 },
+			{ kind: 'block', rows: from(0, 0), columns: from(5, 9) }
+		],
+		['a row', [other(0, 4), part(0, 4)], { rows: 2 }, { kind: 'rows', stretches: [from(1, 1)] }],
+		[
+			'columns',
+			[part(0, 1), other(0, 2), part(2, 3, true), other(3, 5)],
+			{ rows: 2 },
+			{ kind: 'columns', stretches: [from(0, 1)] }
+		],
+		[
+			'without LEDs that are gone',
+			[other(0, 9), part(0, 9)],
+			{},
+			{ kind: 'leds', stretches: [from(10, 14)] }
+		]
+	])('%s', (_, segments, config, where) => {
+		expect(partOf(strip(5), light('room', segments, { config }))).toEqual(where);
+	});
+
+	test('nothing for a light that is on this device only', () => {
+		expect(partOf(strip(5), light('left', [part(0, 2), gap(2), part(3, 4)]))).toBeUndefined();
+	});
+
+	test('nothing when each device shows the whole light', () => {
+		const copy = light('room', [other(0, 9), part(0, 4)], { config: { mapping: 'copy' } });
+		expect(partOf(strip(5), copy)).toBeUndefined();
+	});
+
+	test('nothing when LedFx leaves its LEDs out, as they fill no row', () => {
+		const uneven = light('room', [other(0, 9), part(0, 0)], { config: { rows: 2 } });
+		expect(partOf(strip(5), uneven)).toBeUndefined();
+	});
+});
+
 describe('which light uses what', () => {
-	const uses = (pixels: number, ...lights: Virtual[]) =>
-		usesOf(strip(pixels), gridOf(strip(pixels), lights), lights);
+	const usesWith = (hasOwn: boolean, pixels: number, ...lights: Virtual[]) =>
+		usesOf(strip(pixels), gridOf(strip(pixels), lights), lights, hasOwn);
+	const uses = (pixels: number, ...lights: Virtual[]) => usesWith(false, pixels, ...lights);
 	const names = (all: { light: Virtual }[]) => all.map(({ light }) => light.name);
 	const whole = own([part(0, 9)]);
 	const [left, right] = [light('left', [part(0, 4)]), light('right', [part(5, 7)])];
@@ -173,9 +247,9 @@ describe('which light uses what', () => {
 		expect(names(uses(10, right, left))).toEqual(['left', 'right']);
 	});
 
-	test('the device’s own light comes first, and only while it is on', () => {
+	test('the device’s own light comes first, and only if asked for', () => {
 		expect(names(uses(10, whole, left))).toEqual(['left']);
-		expect(names(uses(10, left, { ...whole, active: true }))).toEqual(['own', 'left']);
+		expect(names(usesWith(true, 10, left, whole))).toEqual(['own', 'left']);
 		expect(names(uses(10, own([part(0, 8)]), left))).toEqual(['own', 'left']); // not all of it
 	});
 
