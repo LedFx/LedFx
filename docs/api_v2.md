@@ -656,9 +656,9 @@ Settings schemas, for making forms (`?language=` for [their texts](#texts-for-pe
 Behaviour worth knowing:
 
 - LedFx listens for devices while it runs, whether a page is open or not. It
-  searches some seconds after it starts, and then every ten minutes, and within a
-  minute after its computer came onto another network. The setting
-  `find_devices` turns that off, and so does `--offline`. What it finds is in
+  searches as soon as it has started, and when `find_devices` is turned on. After that it
+  searches every ten minutes, and within a minute after its computer came onto another network. With
+  `find_devices` off it does none of this, nor with `--offline`. What it finds is in
   `GET /found-devices`; it never adds anything automatically. To search now, use
   `POST /discovery/{type}`: what that finds comes into the list too, also with
   the setting off. MQTT brokers and Sendspin servers are only in the job's `result`.

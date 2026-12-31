@@ -86,6 +86,9 @@ class Finder:
     # Not for a type that LedFx sends a login to, as anybody can claim to be that
     # light, and not where two lights can have one id.
     is_followed: bool = False
+    # Whether a search waits while a device of this type that LedFx has is connecting:
+    # it could take the answer that the device waits for, or keep it waiting.
+    lets_devices_connect_first: bool = False
     # What people have to turn on before LedFx can find it.
     has_to_be_on: str | None = None
 

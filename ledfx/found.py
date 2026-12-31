@@ -4,6 +4,7 @@ itself while it runs, and adds nothing: people do."""
 import asyncio
 import hashlib
 import logging
+from collections import defaultdict
 from collections.abc import Mapping
 from contextlib import AsyncExitStack
 from dataclasses import dataclass, replace
@@ -42,10 +43,10 @@ if TYPE_CHECKING:
 
 _LOGGER = logging.getLogger(__name__)
 
-# The first search waits until LedFx has connected to its devices: a search for
-# some of them uses the port that those answer to.
-FIRST_SEARCH_AFTER_S = 10.0
 SEARCH_EVERY_S = 600.0
+# How long a search waits at most for LedFx's own devices of the type to connect, or
+# to fail (Finder.lets_devices_connect_first). Nearly all do much sooner.
+CONNECTING_TAKES_AT_MOST_S = 10.0
 # When the network can't be searched, the next try. It may come up later.
 TRY_AGAIN_AFTER_S = 60.0
 # How often it looks whether this computer came onto another network. That asks the
@@ -147,13 +148,13 @@ class FoundList:
         # What each announced service said last, by its name.
         self._announced: dict[str, _Announced] = {}
         self._reading: set[asyncio.Task[None]] = set()
-        # What said goodbye since the last search began: a look-up of it can still
-        # be running.
+        # What said goodbye since the last search for its type began: a look-up of it
+        # can still be running.
         self._gone: set[str] = set()
-        # Who answered the search that runs, by key, and at which addresses.
-        self._answered: dict[str, set[str]] = {}
-        # One search at a time: they share _answered.
-        self._search_lock = asyncio.Lock()
+        # Who answered the search that runs for a type, by key, and at which addresses.
+        self._answered: defaultdict[str, dict[str, set[str]]] = defaultdict(dict)
+        # One search for a type at a time: they share what answered.
+        self._search_locks: defaultdict[str, asyncio.Lock] = defaultdict(asyncio.Lock)
         # The looks that run for lights that got another address, by key.
         self._following: dict[str, asyncio.Task[None]] = {}
         # Those it has looked for since the last search of all.
@@ -207,7 +208,7 @@ class FoundList:
                 isinstance(error, AnswersGoElsewhere) for error in self._failed.values()
             )
             sentence = PORT_IN_USE if all_for_the_port else NOT_SEARCHED
-            return sentence(types=", ".join(self._failed))
+            return sentence(types=", ".join(sorted(self._failed)))
         return None
 
     def items(self) -> list[FoundDevice]:
@@ -308,14 +309,14 @@ class FoundList:
             seen = replace(seen, name=known.seen.name, said_its_name=True)
         else:
             seen = replace(seen, name=name)
-        self._has_answered(key, seen)
+        self._has_answered(type_id, key, seen)
         self._entries[key] = _Entry(type_id, seen)
         self._tell()
         self._follow_lights()
         return key
 
-    def _has_answered(self, key: str, seen: Seen) -> None:
-        addresses = self._answered.setdefault(key, set())
+    def _has_answered(self, type_id: str, key: str, seen: Seen) -> None:
+        addresses = self._answered[type_id].setdefault(key, set())
         addresses.update(seen.addresses)
         if seen.address is not None:
             addresses.add(seen.address)
@@ -377,7 +378,6 @@ class FoundList:
         self._searching = False
 
     async def _run(self) -> None:
-        await asyncio.sleep(FIRST_SEARCH_AFTER_S)
         while True:
             try:
                 await self._listen_and_search()
@@ -439,46 +439,67 @@ class FoundList:
         return is_new
 
     async def _search(self, *, on_this_computer: bool = False) -> None:
-        """Ask for each type in turn: that keeps each burst of packets small, as
-        the lights may be on the same Wi-Fi. What didn't answer for a while
-        leaves the list. With on_this_computer, only for the types that need no
-        network: OpenRGB, and what is attached."""
+        """Ask for all types at the same time, with a small packet or two for each.
+        What didn't answer for a while leaves the list. With on_this_computer, only
+        for the types that need no network: OpenRGB, and what is attached."""
         self._searching = True
         self._looked_for.clear()
         self._tell()
         try:
-            for type_id, finder in self._finders().items():
-                if on_this_computer and finder.needs_the_network:
-                    continue
-                name = self._ledfx.devices.classes()[type_id].NAME
-                try:
-                    await self._who_answers(type_id, finder)
-                    self._failed.pop(name, None)
-                except Unavailable as error:
-                    self._failed[name] = error
-                    self._log_once(f"Can't look for {name} devices: {error.reason}")
-                except Exception:
-                    # A fault with one type is none with the others.
-                    _LOGGER.exception("The search for %s devices failed", type_id)
-                else:
-                    self._count_missed(type_id)
+            async with asyncio.TaskGroup() as searches:
+                for type_id, finder in self._finders().items():
+                    if not (on_this_computer and finder.needs_the_network):
+                        searches.create_task(self._search_for_type(type_id, finder))
         finally:
             self._searching = False
             self._tell()
         self._leave_anothers_lights()
         self._follow_lights()
 
+    async def _search_for_type(self, type_id: str, finder: Finder) -> None:
+        """Its part of a search of all. A fault with one type is none with the
+        others."""
+        name = self._ledfx.devices.classes()[type_id].NAME
+        try:
+            if finder.lets_devices_connect_first:
+                await self._let_devices_connect(type_id)
+            answered = await self._who_answers(type_id, finder)
+        except Unavailable as error:
+            self._failed[name] = error
+            self._log_once(f"Can't look for {name} devices: {error.reason}")
+        except Exception:
+            _LOGGER.exception("The search for %s devices failed", type_id)
+        else:
+            self._failed.pop(name, None)
+            self._count_missed(type_id, answered)
+
+    async def _let_devices_connect(self, type_id: str) -> None:
+        """Until none of LedFx's devices of this type is connecting: each has, or it
+        failed and waits to try again."""
+        await asyncio.gather(
+            *(
+                device.wait_until_output_settles(CONNECTING_TAKES_AT_MOST_S)
+                for device in self._ledfx.devices.values()
+                if device.type == type_id
+            )
+        )
+
     async def _who_answers(self, type_id: str, finder: Finder) -> dict[str, set[str]]:
         """The addresses of each that answers a search for this type, by key."""
-        async with self._search_lock:
-            self._answered = {}
+        async with self._search_locks[type_id]:
+            answered: dict[str, set[str]] = {}
+            self._answered[type_id] = answered
             await self._search_for(type_id, finder)
-            return self._answered
+            return answered
 
     async def _search_for(self, type_id: str, finder: Finder) -> None:
         announcement = finder.announcement
         if announcement is not None:
-            self._gone.clear()
+            self._gone = {
+                name
+                for name in self._gone
+                if not name.endswith(announcement.service_type)
+            }
             await self._ledfx.mdns.search(
                 announcement.service_type,
                 MDNS_SEARCH_S,
@@ -487,11 +508,11 @@ class FoundList:
         if finder.search is not None:
             await finder.search(self._ledfx)
 
-    def _count_missed(self, type_id: str) -> None:
+    def _count_missed(self, type_id: str, answered: Mapping[str, set[str]]) -> None:
         for key, entry in tuple(self._entries.items()):
             if entry.type != type_id:
                 continue
-            entry.missed = 0 if key in self._answered else entry.missed + 1
+            entry.missed = 0 if key in answered else entry.missed + 1
             if entry.missed >= SEARCHES_UNTIL_GONE:
                 self._forget(key)
 
@@ -537,7 +558,7 @@ class FoundList:
         )
         before = self._announced.get(info.name)
         if before is not None and before.said == said and before.key in self._entries:
-            self._has_answered(before.key, before.seen)
+            self._has_answered(type_id, before.key, before.seen)
             return
         seen = await announcement.read(info)
         key = None if seen is None else self.note(type_id, seen)
