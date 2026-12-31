@@ -4,7 +4,7 @@
 -->
 <script lang="ts">
 	import { Button } from '$lib/components/ui/button';
-	import { installsItself, newerOf } from '$lib/newer';
+	import { installsItself, isBeingChecked, newerOf } from '$lib/newer';
 	import { m } from '$lib/paraglide/messages.js';
 	import { useLedFx } from '$lib/state/ledfx.svelte';
 	import BusyText from './busy-text.svelte';
@@ -25,13 +25,8 @@
 		if (ledfx.install.isUnderWay) return m.update_button_progress();
 		return installsItself(updates) ? m.update_now_button() : m.update_button_how();
 	});
-	/** LedFx still checks the new version. */
 	const isTooSoon = $derived(
-		!!updates &&
-			isNewer &&
-			installsItself(updates) &&
-			!updates.can_install &&
-			!ledfx.install.isUnderWay
+		!!updates && isNewer && isBeingChecked(updates) && !ledfx.install.isUnderWay
 	);
 </script>
 

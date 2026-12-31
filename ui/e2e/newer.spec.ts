@@ -247,6 +247,7 @@ for (const width of [1440, 390, 320]) {
 		await watchPlaces(page);
 		const update = box.getByRole('button', { name: m.update_now_button() });
 		await expect(update).toBeDisabled();
+		await expect(box).toContainText(CHECKING.cannot_install_reason);
 		change(READY);
 		tell('update', null);
 		await expect(update).toBeEnabled();

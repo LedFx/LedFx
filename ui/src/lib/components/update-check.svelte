@@ -3,7 +3,7 @@
 	import { ParaglideMessage } from '@inlang/paraglide-js-svelte';
 	import type { Updates } from '$lib/api/types';
 	import { focusTitle } from '$lib/focus';
-	import { installsItself, looksByItself, newerOf } from '$lib/newer';
+	import { isBeingChecked, looksByItself, newerOf } from '$lib/newer';
 	import { m } from '$lib/paraglide/messages.js';
 	import { useLedFx } from '$lib/state/ledfx.svelte';
 	import { Submission } from '$lib/state/submission.svelte';
@@ -38,7 +38,7 @@
 	const release = $derived(newerOf(updates));
 	let open = $state(false);
 	const text = $derived.by(() => {
-		if (request.failed) return request.problem; // none once LedFx is back: that look found nothing out
+		if (request.failed) return; // that look found nothing out
 		const status = updates?.last_check_failed ? 'check_failed' : updates?.status;
 		return status && TEXTS[status];
 	});
@@ -49,11 +49,13 @@
 		<UpdateButton bind:open {check} isChecking={request.busy} />
 		<!-- It has room for two lines from the start, beside the button or under it. -->
 		<div role="status" class="flex min-h-10 min-w-48 flex-1 flex-col text-sm sm:justify-center">
-			{#if updates && release}
+			{#if request.problem}
+				<p>{request.problem}</p>
+			{:else if updates && release}
 				<p>
 					{#if ledfx.install.isUnderWay}
 						{m.update_available_under_way()}
-					{:else if installsItself(updates) && !updates.can_install}
+					{:else if isBeingChecked(updates)}
 						{updates.cannot_install_reason}
 					{:else}
 						<ParaglideMessage message={m.update_check_out} inputs={{ version: release.version }}>

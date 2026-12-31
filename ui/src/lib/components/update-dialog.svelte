@@ -4,10 +4,13 @@
 	import { Button } from '$lib/components/ui/button';
 	import * as Dialog from '$lib/components/ui/dialog';
 	import { docsUrl } from '$lib/docs';
-	import { installsItself, newerOf, pageOf } from '$lib/newer';
+	import { canTryAgain, installsItself, newerOf, pageOf } from '$lib/newer';
 	import { m } from '$lib/paraglide/messages.js';
 	import { useLedFx } from '$lib/state/ledfx.svelte';
+	import { Submission } from '$lib/state/submission.svelte';
+	import BusyText from './busy-text.svelte';
 	import CopyButton from './copy-button.svelte';
+	import ErrorText from './error-text.svelte';
 	import OutsideLink from './outside-link.svelte';
 	import UpdateNow from './update-now.svelte';
 
@@ -20,6 +23,12 @@
 	$effect(() => {
 		if (!release) open = false;
 	});
+
+	const request = new Submission();
+	const tryAgain = () =>
+		request.run(async () => {
+			ledfx.updates = await ledfx.api.checkForUpdate();
+		});
 
 	/** As docs/installing.md has it. */
 	const HOW: Partial<
@@ -44,7 +53,7 @@
 </script>
 
 {#if updates && release}
-	<Dialog.Root bind:open>
+	<Dialog.Root bind:open onOpenChangeComplete={() => request.clear()}>
 		<Dialog.Content class="max-h-[85dvh] overflow-y-auto sm:max-w-lg">
 			<Dialog.Header>
 				<Dialog.Title>
@@ -93,7 +102,17 @@
 				</div>
 			{/if}
 			{#if page && how?.to === 'page'}
+				<ErrorText message={request.problem} over={request.over} />
 				<Dialog.Footer>
+					{#if canTryAgain(updates)}
+						<Button variant="outline" size="lg" disabled={request.busy} onclick={tryAgain}>
+							<BusyText
+								busy={request.busy}
+								text={m.action_try_again()}
+								meanwhile={m.update_check_looking()}
+							/>
+						</Button>
+					{/if}
 					<Button size="lg" href={page} target="_blank" rel="noreferrer">
 						{m.update_dialog_get()}
 					</Button>

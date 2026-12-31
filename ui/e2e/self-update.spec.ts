@@ -197,6 +197,29 @@ test('says why it can’t now, and how to get it otherwise', async ({ page }) =>
 	await expect(dialog.getByRole('button', { name: m.update_now_button() })).toBeHidden();
 	await expect(dialog.getByRole('link', { name: m.update_dialog_get() })).toBeVisible();
 
+	// Another try can end better.
+	knows({ cannot_install_reason: checking, cannot_install_message: being });
+	await expect(dialog.getByRole('button', { name: m.action_try_again() })).toBeHidden();
+	knows({
+		cannot_install_reason: reason,
+		cannot_install_message: { key: 'update_not_downloaded', params: { version: '99.0.0' } }
+	});
+	const again = dialog.getByRole('button', { name: m.action_try_again() });
+	await expect(again).toBeVisible();
+	await page.route('**/api/v2/system/update/check', async (route) => {
+		knows({ can_install: true, cannot_install_reason: null, cannot_install_message: null });
+		await route.fallback();
+	});
+	await again.click();
+	await expect(dialog.getByRole('button', { name: m.update_now_button() })).toBeEnabled();
+	await expect(again).toBeHidden();
+	expect(await dialog.evaluate((each) => each.contains(document.activeElement))).toBe(true);
+	knows({
+		can_install: false,
+		cannot_install_reason: reason,
+		cannot_install_message: refused
+	});
+
 	// About says it beside its button, and shows how in the same window.
 	await page.goto('/#/about');
 	const main = page.getByRole('main');

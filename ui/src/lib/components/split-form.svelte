@@ -109,6 +109,7 @@
 				max={most}
 				step={1}
 				keeps
+				readonly={submission.busy}
 				class="w-20"
 				onchange={recount}
 			/>

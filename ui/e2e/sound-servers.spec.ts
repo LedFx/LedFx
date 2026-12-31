@@ -54,8 +54,12 @@ test('a Sendspin server that the search finds is added with a click', async ({ p
 	const searches: Record<string, Search> = {};
 	await answerSearches(page, searches);
 	await page.goto('/#/add-sound-server');
-	await page.getByRole('button', { name: 'Search' }).click();
+	const search = page.getByRole('button', { name: 'Search' });
+	await page.evaluate(() => document.fonts.ready);
+	const width = (await search.boundingBox())!.width;
+	await search.click();
 	await expect(page.getByText('Nothing was found.')).toBeVisible();
+	expect((await search.boundingBox())!.width).toBe(width); // though it says something else now
 
 	searches.sendspin = { result: [{ ...found, server_id: null }] };
 	await page.getByRole('button', { name: 'Search again' }).click();

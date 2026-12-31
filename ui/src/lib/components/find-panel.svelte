@@ -95,6 +95,7 @@
 					busy={searches}
 					text={found ? m.find_panel_search_again() : m.action_search()}
 					meanwhile={m.find_panel_searching()}
+					others={[m.action_search(), m.find_panel_search_again()]}
 				/>
 			</Button>
 		</div>
