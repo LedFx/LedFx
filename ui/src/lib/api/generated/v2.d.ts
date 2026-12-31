@@ -5101,7 +5101,7 @@ export interface components {
             rgb_order?: "RGB" | "RBG" | "GRB" | "GBR" | "BRG" | "BGR";
             /**
              * Universe
-             * @description DMX sends its data in blocks called universes, each with room for 170 LEDs. Enter the first one that your device is set to.
+             * @description DMX sends its data in blocks called universes, each with room for 170 RGB LEDs. Enter the first one that your device is set to.
              * @default 0
              */
             universe?: number;
@@ -5222,7 +5222,7 @@ export interface components {
             center_offset?: number;
             /**
              * Channels to skip
-             * @description How many channels of the first universe LedFx leaves out. If the device starts at channel 129, enter 128. For most, it's 0.
+             * @description How many channels of the first universe come before the LEDs. LedFx sends 0 on them. If the device starts at channel 129, enter 128. For most, it's 0.
              * @default 0
              */
             channel_offset?: number;
@@ -5304,7 +5304,7 @@ export interface components {
             transmission?: "unicast" | "multicast";
             /**
              * Universe
-             * @description DMX sends its data in blocks called universes, each with room for 170 LEDs. Enter the first one that your device is set to.
+             * @description DMX sends its data in blocks called universes, each with room for 170 RGB LEDs. Enter the first one that your device is set to.
              * @default 1
              */
             universe?: number;
@@ -6354,7 +6354,7 @@ export interface components {
             rgb_order?: "RGB" | "RBG" | "GRB" | "GBR" | "BRG" | "BGR";
             /**
              * Universe
-             * @description DMX sends its data in blocks called universes, each with room for 170 LEDs. Enter the first one that your device is set to.
+             * @description DMX sends its data in blocks called universes, each with room for 170 RGB LEDs. Enter the first one that your device is set to.
              */
             universe?: number;
             /**
@@ -6462,7 +6462,7 @@ export interface components {
             center_offset?: number;
             /**
              * Channels to skip
-             * @description How many channels of the first universe LedFx leaves out. If the device starts at channel 129, enter 128. For most, it's 0.
+             * @description How many channels of the first universe come before the LEDs. LedFx sends 0 on them. If the device starts at channel 129, enter 128. For most, it's 0.
              */
             channel_offset?: number;
             /**
@@ -6533,7 +6533,7 @@ export interface components {
             transmission?: "unicast" | "multicast";
             /**
              * Universe
-             * @description DMX sends its data in blocks called universes, each with room for 170 LEDs. Enter the first one that your device is set to.
+             * @description DMX sends its data in blocks called universes, each with room for 170 RGB LEDs. Enter the first one that your device is set to.
              */
             universe?: number;
             /**
