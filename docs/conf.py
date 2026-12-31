@@ -165,7 +165,10 @@ html_static_path = ["_static"]
 
 # The install script, at the top of the site: the docs of the newest release are
 # https://docs.ledfx.app/en/stable/, so /en/stable/install.sh is that release's script.
-html_extra_path = ["../installer/install.sh"]
+#
+# _moved has a page at each old address that people may still have a link to. It leads on to
+# the new one.
+html_extra_path = ["../installer/install.sh", "_moved"]
 
 html_show_sourcelink = False
 
