@@ -1,7 +1,12 @@
 """How often a light is drawn, on a clock that the test moves: it keeps its frame rate
-although each sleep ends a little late, and makes up for no more than that."""
+although each sleep ends a little late, and makes up for no more than that. And when: soon
+after a block of sound, if the thread has time."""
 
+import math
+import random
+import threading
 from collections.abc import Callable, Iterator
+from functools import partial
 from itertools import pairwise
 from types import SimpleNamespace
 from unittest.mock import MagicMock
@@ -74,12 +79,34 @@ class Lights:
         self._takes[name] = takes
 
     def draw_until(self, seconds: float) -> None:
-        """Draw until then, and nothing after that."""
+        """Draw until then, and nothing after that. Each second on the clock has WAIT_S
+        for itself: a slow computer may take longer for all of them, but one that never
+        comes fails."""
         self.clock.start()
-        self.log.wait_for(
-            lambda: bool(self.log.drawn) and self.log.drawn[-1][1] >= seconds
-        )
-        self.core.drawing.stop(WAIT_S)
+        try:
+            for until in [*range(1, math.ceil(seconds)), seconds]:
+                self.log.wait_for(partial(self._has_drawn_until, until))
+        finally:
+            self.core.drawing.stop(WAIT_S)
+
+    def _has_drawn_until(self, seconds: float) -> bool:
+        return bool(self.log.drawn) and self.log.drawn[-1][1] >= seconds
+
+    def play(self, pauses: Iterator[float]) -> list[float]:
+        """Let blocks of sound come on a thread of their own, with these pauses between
+        them. Returns when they came."""
+        came: list[float] = []
+
+        def sound() -> None:
+            for pause in pauses:
+                self.clock.move(pause)
+                came.append(self.clock())
+                self.core.drawing.sound_came()
+
+        thread = threading.Thread(target=sound, daemon=True)
+        self.clock.begins(thread, 0.0)
+        thread.start()
+        return came
 
     def frames_between(self, name: str, start: float, end: float) -> int:
         return sum(start <= when < end for when in self.log.times(name))
@@ -241,3 +268,177 @@ def test_what_moves_in_steps_can_count_the_frames_by_their_time(
 
     between = pauses(shown[1:])
     assert between == pytest.approx([1 / fps] * len(between), abs=1e-9)
+
+
+# By then a light at 60 is in step with the sound.
+IN_STEP_S = 4.0
+
+
+def even_sound(seconds: float) -> Iterator[float]:
+    return iter([1 / 60] * int(60 * seconds))
+
+
+def uneven_sound(seconds: float) -> Iterator[float]:
+    """Blocks that come at any time, 60 a second."""
+    chance = random.Random(1)
+    return iter([chance.uniform(0, 2 / 60) for _ in range(int(60 * seconds))])
+
+
+def test_lights_show_a_block_soon_after_it_came(lights: Lights) -> None:
+    """Not up to a frame later, by a clock of their own."""
+    names = [f"light {number}" for number in range(5)]
+    for name in names:
+        lights.add(name, lambda: 0.0003, fps=60)
+    came = lights.play(even_sound(6))
+
+    lights.draw_until(5.9)
+
+    for block in (when for when in came if IN_STEP_S < when < 5.8):
+        for name in names:
+            shown = next(when for when in lights.log.times(name) if when >= block)
+            assert shown - block < 0.003
+
+
+@pytest.mark.parametrize("fps", [120, 60, 40, 24])
+def test_a_light_gets_in_step_without_an_uneven_pause(lights: Lights, fps: int) -> None:
+    lights.add("light", lambda: 0.0003, fps)
+    lights.play(even_sound(6))
+
+    lights.draw_until(5.9)
+
+    waited = pauses(lights.log.times("light"))[1:]
+    assert waited == pytest.approx([1 / fps] * len(waited), rel=0.005)
+    assert lights.frames_between("light", 0, 5) == pytest.approx(5 * fps, abs=1)
+
+
+def test_what_moves_in_steps_does_not_notice_that(lights: Lights) -> None:
+    light = lights.add("light", lambda: 0.0, fps=60)
+    shown: list[float] = []
+
+    def takes() -> float:
+        assert light.frame_at is not None
+        shown.append(light.frame_at)
+        return 0.0001
+
+    lights.takes_from("light", takes)
+    lights.play(even_sound(3))
+
+    lights.draw_until(2.9)
+
+    moved = pauses(lights.log.times("light"))[1:]
+    assert max(moved) - min(moved) > 5e-5
+    between = pauses(shown)
+    assert between == pytest.approx([1 / 60] * len(between), abs=1e-9)
+
+
+@pytest.mark.timeout(120)  # tens of thousands of frames
+@pytest.mark.parametrize(
+    ("sound", "count", "takes_ms"),
+    [
+        (even_sound, 20, 0.9),
+        (even_sound, 20, 0.79),
+        (even_sound, 1, 4.5),
+        (uneven_sound, 1, 0.3),
+    ],
+    ids=["too much", "hardly time to spare", "long frames", "uneven sound"],
+)
+def test_lights_keep_to_their_own_clocks(
+    lights: Lights,
+    sound: Callable[[float], Iterator[float]],
+    count: int,
+    takes_ms: float,
+) -> None:
+    """Where getting in step would cost some of them frames, or bring nothing. With
+    hardly any time to spare, the first one moves by next to nothing, and now and then
+    changes places with the next."""
+    names = [f"light {number}" for number in range(count)]
+    for name in names:
+        lights.add(name, lambda: takes_ms / 1000, fps=60)
+    lights.play(sound(20))
+
+    lights.draw_until(19.9)
+
+    settled = [when for when in lights.log.times(names[0]) if when > 15]
+    waited = pauses(settled)
+    expected = max(1 / 60, count * takes_ms / 1000)
+    others = [pause for pause in waited if abs(pause - expected) > 1.2e-5]
+    assert len(others) <= 0.02 * len(waited)
+
+
+def test_a_long_draw_keeps_all_to_their_own_clocks(lights: Lights) -> None:
+    """A quick light that moved could end up just behind it, and wait each time."""
+    lights.add("quick", lambda: 0.0003, fps=60)
+    lights.add("long", lambda: 0.005, fps=60)
+    lights.play(iter([0.008, *even_sound(6)]))  # halfway between two of its frames
+
+    lights.draw_until(5.9)
+
+    # The first few draws of the long one don't make it one yet.
+    settled = [when for when in lights.log.times("quick") if when > 1]
+    waited = pauses(settled)
+    assert waited == pytest.approx([1 / 60] * len(waited), abs=2e-6)
+
+
+def test_long_draws_that_come_and_go_while_the_thread_never_waits(
+    lights: Lights,
+) -> None:
+    """It looks for them only before a wait. Until then no light moves, whether it has
+    looked before or not, and at the first wait it knows."""
+    clock = lights.clock
+    drawn = [
+        lights.add(f"light {number}", lambda: 0.0006 if clock() < 2 else 0.0002, fps=60)
+        for number in range(20)
+    ]
+    moved: list[tuple[float, bool]] = []
+
+    def takes() -> float:
+        moved.append((clock(), any(light._sooner_by for light in drawn)))
+        return 0.0052 if clock() < 4 else 0.0002  # 17.2 ms in all until 2
+
+    lights.add("long", takes, fps=60)
+    lights.play(iter([0.008, *even_sound(6)]))
+
+    lights.draw_until(5.9)
+
+    while_busy = pauses([when for when in lights.log.times("light 0") if when < 2])
+    assert min(while_busy) > 1 / 60 + 1e-4
+    assert not any(has_moved for when, has_moved in moved if when < 4)
+    assert all(has_moved for when, has_moved in moved if when > 4.5)
+
+
+def test_a_light_that_only_made_room_still_keeps_all_to_their_own_clocks(
+    lights: Lights,
+) -> None:
+    """It is soon tried beside them again. Were they in a row by then, it would hold them
+    up for longer each time, until it makes room again."""
+    others = [lights.add(f"light {number}", lambda: 0.0005, 60) for number in range(20)]
+    while_late: list[bool] = []
+
+    def takes() -> float:
+        if threading.current_thread().name == "Drawing slow lights":
+            while_late.append(any(light._sooner_by for light in others))
+        return 0.012  # 22 ms in all, of the 16.7 between two frames
+
+    lights.add("long", takes, fps=60)
+    lights.play(iter([0.008, *even_sound(6)]))
+
+    lights.draw_until(5.9)
+
+    assert len(while_late) > 60
+    assert not any(while_late)
+
+
+def test_late_work_does_not_keep_the_others_from_the_sound(lights: Lights) -> None:
+    lights.add("late work", lambda: 0.03, fps=60)
+    lights.add("quick", lambda: 0.0003, fps=60)
+    came = lights.play(even_sound(13))
+
+    lights.draw_until(12.9)
+
+    times = lights.log.times("quick")
+    delays = [
+        next(when for when in times if when >= block) - block
+        for block in came
+        if 10 < block < 12.8  # it has been late work since 7
+    ]
+    assert max(delays) < 0.003

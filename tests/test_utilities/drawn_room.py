@@ -37,6 +37,7 @@ class DrawnRoom:
         core.loop = self.loop = FakeLoop()
         core.drawing = MagicMock(spec=Drawing)
         core.drawing.has_run_for.return_value = 0.0
+        core.drawing.sooner_by.return_value = 0.0
         core.drawing.remove_all.return_value = list[object]()
         clock = SimpleNamespace(
             monotonic=self.loop.time, perf_counter=self.loop.time, time=self.loop.time

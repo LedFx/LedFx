@@ -2052,6 +2052,7 @@ class AudioInputSource:
         self.pre_process_audio()
         self._invalidate_caches()
         self._invoke_callbacks()
+        self._ledfx.drawing.sound_came()
 
     def _invoke_callbacks(self):
         """Tell every subscriber about the new block."""

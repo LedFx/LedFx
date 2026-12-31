@@ -58,6 +58,7 @@ def core() -> Iterator[MagicMock]:
     """A core whose lights are drawn only when a test calls draw_frame."""
     ledfx = install_virtuals(fake_ledfx())
     ledfx.drawing = MagicMock(spec=Drawing)
+    ledfx.drawing.sooner_by.return_value = 0.0
     yield ledfx
     stop_virtuals(ledfx)
 

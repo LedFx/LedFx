@@ -469,10 +469,14 @@ class Virtual:
     _frames: Drawn | None = None
     # When its next frame is due (time.perf_counter). Only draw_frame uses it.
     _frame_due = float("-inf")
-    # When the frame that is drawn now was due, or MADE_UP_AT_MOST_S before it began if
-    # that is later. From one to the next is the time that the frame rate gives, unless
-    # one was missed or late. None before the first.
+    # The time of the frame that is drawn now, for what moves in steps. From one to the
+    # next is the time that the frame rate gives, unless one was missed or late: when it
+    # was due, or MADE_UP_AT_MOST_S before it began if that is later, and _sooner_by. None
+    # before the first.
     frame_at: float | None = None
+    # By how much its frames have come sooner in all, to be in step with the sound
+    # (Drawing.sooner_by).
+    _sooner_by = 0.0
     # Frames in a row that raised (_frame_failed).
     _failed_frames = 0
     # The last frame that was shown. Not a copy: nothing writes to it any more,
@@ -1734,7 +1738,7 @@ class Virtual:
         if not lock.acquire(blocking=False):
             return LOCK_RETRY_S
         frame_at = max(min(start_time, self._frame_due), start_time - MADE_UP_AT_MOST_S)
-        self.frame_at = frame_at
+        self.frame_at = frame_at + self._sooner_by
         try:
             switching = self._switching
             if switching is not None:
@@ -1795,9 +1799,16 @@ class Virtual:
             if self.lock is not lock:
                 call_on_loop(self._ledfx.loop, self._left_frame_ended, lock)
 
+        between = self._between_two_frames()
+        due = frame_at + between
+        frames = self._frames  # once: the loop may let go of it
+        if frames is not None:
+            sooner_by = self._ledfx.drawing.sooner_by(frames, due, between)
+            self._sooner_by += sooner_by
+            due -= sooner_by
         # The least pause is 1 ms.
         now = time.perf_counter()
-        due_in = max(0.001, frame_at + self._between_two_frames() - now)
+        due_in = max(0.001, due - now)
         self._frame_due = now + due_in
         return due_in
 

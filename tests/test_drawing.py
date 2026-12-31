@@ -230,7 +230,7 @@ class Log:
 
     def wait_for(self, done: Callable[[], bool]) -> None:
         with self._changed:
-            assert self._changed.wait_for(done, WAIT_S), self.drawn
+            assert self._changed.wait_for(done, WAIT_S), f"last: {self.drawn[-6:]}"
 
     def times(self, name: str) -> list[float]:
         return [when for who, when in self.drawn if who == name]
