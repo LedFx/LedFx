@@ -955,6 +955,28 @@ async def test_a_list_that_ledfx_refuses_says_why_and_is_checked_again(
     assert (await look_and_check(ledfx)).package == signed("99.0.0")
 
 
+async def test_ledfx_says_that_it_checks_a_refused_list_again(
+    ledfx: MagicMock, lists: SignedLists
+) -> None:
+    lists.refuses = True
+    await look_and_check(ledfx)
+    lists.answers.clear()
+
+    def look_again() -> None:
+        ledfx.updates.look()
+
+    # That it has looked, and that it checks the list.
+    assert await notices(ledfx, look_again) == 2
+    assert ledfx.updates.known().no_package is BEING_CHECKED
+
+    def refuse_again() -> None:
+        lists.answers.set()
+        ledfx.updates._checking_list.join(5)
+
+    assert await notices(ledfx, refuse_again) == 1
+    assert ledfx.updates.known().no_package == NOT_ACCEPTED(version="99.0.0")
+
+
 async def test_a_check_that_breaks_is_not_the_last_word(
     ledfx: MagicMock, lists: SignedLists, monkeypatch: pytest.MonkeyPatch
 ) -> None:
