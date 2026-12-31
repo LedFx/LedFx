@@ -8667,7 +8667,7 @@ export interface components {
             frequency_range?: "Beat" | "Bass" | "Lows (beat+bass)" | "Mids" | "High";
             /**
              * Gap size
-             * @description How far the birds are apart. At 0% they all fly as one, and at 100% they are spread over the whole wave.
+             * @description How far apart the birds are. At 0% they all fly as one, and at 100% they are spread over the whole wave.
              */
             gap_size?: number;
             /**
@@ -8699,7 +8699,7 @@ export interface components {
             mirror?: boolean;
             /**
              * Reactivity
-             * @description How much faster the birds fly the louder the sound is. At 0 they don't follow it.
+             * @description How much faster the birds fly when the sound is louder. At 0 they ignore it.
              */
             reactivity?: number;
             /**
@@ -8708,8 +8708,8 @@ export interface components {
              */
             speed?: number;
             /**
-             * Trail
-             * @description How long the light behind a bird takes to go out. At 0% it goes out at once.
+             * Afterglow
+             * @description How long the light behind each bird glows. At 0% it goes out at once.
              */
             trail?: number;
         };

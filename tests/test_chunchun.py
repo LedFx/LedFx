@@ -82,6 +82,45 @@ def test_the_trail_goes_out_as_fast_at_30_and_120_frames_a_second() -> None:
     assert left[0] == pytest.approx(left[1])
 
 
+@pytest.mark.parametrize(
+    ("gap_size", "lowest", "highest"),
+    # From the middle, the first bird flies up past more than 50 LEDs.
+    [(0.0, 500, 566), (0.5, 0, 554), (1.0, 0, 999)],
+)
+def test_the_trail_has_no_gaps_when_a_bird_passes_many_leds(
+    gap_size: float, lowest: int, highest: int
+) -> None:
+    effect = _effect(1000, trail=0.8, gap_size=gap_size, speed=2.0)
+    _hear(effect, 1.0)
+    lit = _lit(_draw(effect, 1 / 60))
+    assert lit == list(range(lit[0], lit[-1] + 1))
+    assert (lit[0], lit[-1]) == pytest.approx((lowest, highest), abs=2)
+
+
+def test_the_light_on_the_way_is_dimmer_the_longer_ago_the_bird_was_there() -> None:
+    white = "linear-gradient(90deg, rgb(255, 255, 255) 0%, rgb(255, 255, 255) 100%)"
+    effect = _effect(1000, trail=0.5, gap_size=0.0, speed=10.0, gradient=white)
+    way = _draw(effect, 1 / 60)
+    leds = _lit(way)
+    assert len(leds) > 50
+    light = way[leds, 0]
+    assert (np.diff(light) >= 0).all()
+    assert light[0] == pytest.approx(255 * 0.5, rel=0.05)
+    assert light[-1] == pytest.approx(255)
+
+
+def test_the_bird_that_passed_last_colors_the_way() -> None:
+    red_to_blue = "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(0, 0, 255) 100%)"
+    effect = _effect(1000, trail=0.9, gap_size=0.1, speed=10.0, gradient=red_to_blue)
+    _hear(effect, 1.0)
+    pixels = _draw(effect, 1 / 60)
+    way = pixels[_lit(pixels)]
+    # They fly up, the red one first, and each passes where the next ones are now.
+    assert (np.diff(way[:, 0] / way.sum(-1)) >= -1e-9).all()
+    assert way[0, 2] > way[0, 0]
+    assert way[-1, 0] > way[-1, 2]
+
+
 def test_the_sound_makes_them_faster_and_they_do_not_jump() -> None:
     effect = _effect()
     before = effect.wave
