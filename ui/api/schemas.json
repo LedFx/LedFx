@@ -16784,6 +16784,14 @@
           "minimum": 0,
           "maximum": 200
         },
+        "beat_hold_s": {
+          "title": "Keep the beat during silence (seconds)",
+          "description": "How long beat effects keep going after the sound stops. Raise it if they stop during a break in a song. Lower it if they go on for too long when the music is over.",
+          "type": "number",
+          "default": 2.0,
+          "minimum": 0.5,
+          "maximum": 10.0
+        },
         "sample_rate": {
           "title": "Analyses per second",
           "description": "How many times a second LedFx analyzes the sound.",
@@ -16855,7 +16863,8 @@
       "tempo_range",
       "tempo_bpm",
       "beat_oscillator_source",
-      "beat_advance_ms"
+      "beat_advance_ms",
+      "beat_hold_s"
     ],
     "hidden": [
       "mic_rate"
@@ -16863,6 +16872,7 @@
     "changeable": [
       "audio_device_id",
       "beat_advance_ms",
+      "beat_hold_s",
       "beat_oscillator_source",
       "delay_ms",
       "min_volume",
@@ -17437,6 +17447,7 @@
             "tempo_bpm": 120,
             "beat_oscillator_source": "beats",
             "beat_advance_ms": 0,
+            "beat_hold_s": 2.0,
             "sample_rate": 60,
             "mic_rate": 44100,
             "fft_size": 4096,
@@ -17959,6 +17970,14 @@
               "default": 0,
               "minimum": 0,
               "maximum": 200
+            },
+            "beat_hold_s": {
+              "title": "Keep the beat during silence (seconds)",
+              "description": "How long beat effects keep going after the sound stops. Raise it if they stop during a break in a song. Lower it if they go on for too long when the music is over.",
+              "type": "number",
+              "default": 2.0,
+              "minimum": 0.5,
+              "maximum": 10.0
             },
             "sample_rate": {
               "title": "Analyses per second",

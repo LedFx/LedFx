@@ -438,6 +438,18 @@ class AudioAnalysisConfig(LedFxModel):
             "it while beat effects light late."
         ),
     )
+    # Below half a second, the gaps between the beats of a drum would count as the end
+    # of the music, and no beat would be found. v1 doesn't show it (V2_ONLY_SETTINGS).
+    beat_hold_s: Annotated[
+        CoercedFloat,
+        InForms(
+            title="Keep the beat during silence (seconds)",
+            help="How long beat effects keep going after the sound stops. Raise it if "
+            "they stop during a break in a song. Lower it if they go on for too long "
+            "when the music is over.",
+            advanced=True,
+        ),
+    ] = Field(2.0, ge=0.5, le=10.0, json_schema_extra={X_LEGACY: {"omit": True}})
 
 
 # Frozen: LedFxConfig and the live audio/melbank objects share these instances,
