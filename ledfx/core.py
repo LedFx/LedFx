@@ -52,6 +52,7 @@ from ledfx.integrations import IntegrationManager
 from ledfx.log_queue import LogQueue
 from ledfx.log_records import VersionText
 from ledfx.loop_thread import (
+    call_on_loop,
     raise_off_the_loop_in_dev_mode,
     start_on_loop,
 )
@@ -227,6 +228,10 @@ class LedFxCore:
         if self.config.debug_asyncio:
             self.loop.set_debug(True)
 
+        # Whether the page can be opened, and whether "Open" in the tray was chosen
+        # before that. Written on the loop only.
+        self._page_can_be_opened = False
+        self._open_ui_when_possible = False
         if self.icon:
             self.setup_icon_menu()
 
@@ -428,6 +433,20 @@ class LedFxCore:
                 url,
             )
 
+    def open_ui_from_tray(self) -> None:
+        """Open the page. While LedFx is still starting, it opens once it's ready."""
+        if self._page_can_be_opened:
+            self.open_ui()
+        else:
+            call_on_loop(self.loop, self._open_ui_once_possible)
+
+    def _open_ui_once_possible(self) -> None:
+        """Loop only."""
+        if self._page_can_be_opened:  # since the click
+            self.open_ui()
+        else:
+            self._open_ui_when_possible = True
+
     def setup_icon_menu(self):
         import pystray
 
@@ -435,7 +454,7 @@ class LedFxCore:
         self.icon.menu = pystray.Menu(
             pystray.MenuItem(f"LedFx - {PROJECT_VERSION}", None, enabled=False),
             pystray.Menu.SEPARATOR,
-            pystray.MenuItem("Open", self.open_ui, default=True),
+            pystray.MenuItem("Open", self.open_ui_from_tray, default=True),
             pystray.MenuItem("Check for Update", self.check_for_updates_from_tray),
             self.tray_update.menu_item(),
             pystray.MenuItem("Quit LedFx", self.quit_from_tray),
@@ -765,7 +784,8 @@ class LedFxCore:
             self.audio_service.watch_pipewire()
 
         # Only open the UI once devices and virtuals have been initialized
-        if open_ui:
+        self._page_can_be_opened = True
+        if open_ui or self._open_ui_when_possible:
             self.open_ui()
 
         if self.tray_update is not None:
