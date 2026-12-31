@@ -8,6 +8,7 @@
 	import { useLedFx } from '$lib/state/ledfx.svelte';
 	import { Submission } from '$lib/state/submission.svelte';
 	import { isSameName } from '$lib/text';
+	import BusyText from '../busy-text.svelte';
 	import ErrorText from '../error-text.svelte';
 	import SwatchRemove from '../swatch-remove.svelte';
 	import { swatchOf } from './palette';
@@ -70,11 +71,11 @@
 			onkeydown={saveByEnter}
 		/>
 		<Button variant="outline" disabled={!canSave} onclick={save}>
-			{submission.busy
-				? m.action_saving()
-				: namesake && !namesake.builtin
-					? m.action_replace()
-					: m.action_save()}
+			<BusyText
+				busy={submission.busy}
+				text={namesake && !namesake.builtin ? m.action_replace() : m.action_save()}
+				meanwhile={m.action_saving()}
+			/>
 		</Button>
 	</div>
 	{#if namesake && !namesake.builtin}

@@ -26,7 +26,7 @@ _YES = 6
 
 
 class TrayUpdate:
-    """Shows "Update to 3.1.0…" while LedFx can install that version, asks before it
+    """Shows "Update to 3.1.0 now…" while LedFx can install that version, asks before it
     does, and tells what came of it."""
 
     def __init__(self, ledfx: "LedFxCore", icon: "pystray.Icon") -> None:
@@ -39,7 +39,7 @@ class TrayUpdate:
         import pystray
 
         def text(_: pystray.MenuItem) -> str:
-            return f"Update to {self._version()}…"
+            return f"Update to {self._version()} now…"
 
         def is_shown(_: pystray.MenuItem) -> bool:
             return self._version() is not None
@@ -71,7 +71,8 @@ class TrayUpdate:
         try:
             yes = _is_confirmed(
                 f"Update LedFx {PROJECT_VERSION} to {version} now?\n\n"
-                "The lights stop for a few seconds, and LedFx restarts automatically."
+                "LedFx downloads it, checks it and restarts. Your lights go dark for "
+                "about ten seconds."
             )
         finally:
             self._asking.release()

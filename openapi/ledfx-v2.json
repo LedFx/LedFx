@@ -8876,6 +8876,152 @@
         "title": "EffectConfig_blocks",
         "type": "object"
       },
+      "EffectConfig_chunchun": {
+        "properties": {
+          "advanced": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "LedFx itself doesn't use this. A page can store here whether it shows the advanced settings.",
+            "title": "Advanced"
+          },
+          "background_brightness": {
+            "description": "How bright the background color is. It has no effect while that color is black.",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Background brightness",
+            "type": "number",
+            "x-ledfx-percent-of": 1
+          },
+          "background_color": {
+            "description": "Mixed into the picture, and shown on its own where the effect draws nothing. Black means no background.",
+            "format": "color",
+            "title": "Background color",
+            "type": "string"
+          },
+          "blur": {
+            "description": "Blends neighboring LEDs into each other, for soft edges. 0: sharp.",
+            "maximum": 10,
+            "minimum": 0.0,
+            "title": "Blur",
+            "type": "number"
+          },
+          "brightness": {
+            "description": "At 50%, everything the effect shows is half as bright.",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Brightness",
+            "type": "number",
+            "x-ledfx-percent-of": 1
+          },
+          "diag": {
+            "description": "And how long LedFx takes to draw. It also writes them to its log.",
+            "title": "Show the frame rate",
+            "type": "boolean"
+          },
+          "flip": {
+            "description": "The effect starts at the other end of the light.",
+            "title": "Turn around",
+            "type": "boolean"
+          },
+          "frequency_range": {
+            "description": "The part of the sound that the effect follows.",
+            "enum": [
+              "Beat",
+              "Bass",
+              "Lows (beat+bass)",
+              "Mids",
+              "High"
+            ],
+            "title": "Frequency range",
+            "type": "string",
+            "x-ledfx-labels": {
+              "Bass": "Upper bass",
+              "Beat": "Deep bass",
+              "High": "Highs",
+              "Lows (beat+bass)": "All of the bass",
+              "Mids": "Mids"
+            }
+          },
+          "gap_size": {
+            "description": "How far apart the birds are. At 0% they all fly as one, and at 100% they are spread over the whole wave.",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Gap size",
+            "type": "number",
+            "x-ledfx-percent-of": 1
+          },
+          "gradient": {
+            "description": "The colors that the effect uses.",
+            "format": "gradient",
+            "title": "Gradient",
+            "type": "string"
+          },
+          "gradient_roll": {
+            "description": "How fast the colors of the gradient move along. At 0 they stay in place.",
+            "maximum": 10,
+            "minimum": 0,
+            "title": "Color speed",
+            "type": "number"
+          },
+          "gradient_roll_bass": {
+            "description": "How much faster the colors move while the bass is loud: at 1 up to twice as fast. Only while Color speed is above 0.",
+            "maximum": 10,
+            "minimum": 0,
+            "title": "Extra color speed with the bass",
+            "type": "number"
+          },
+          "gradient_source": {
+            "description": "LedFx needs to know what's playing.",
+            "enum": [
+              "auto",
+              "manual",
+              "album"
+            ],
+            "title": "When a track with a cover plays",
+            "type": "string",
+            "x-ledfx-labels": {
+              "album": "Take the colors of the cover",
+              "auto": "As set for now playing",
+              "manual": "Keep this gradient"
+            }
+          },
+          "mirror": {
+            "description": "Both halves of the light show the same thing, and what would start at one end starts in the middle.",
+            "title": "Mirror",
+            "type": "boolean"
+          },
+          "reactivity": {
+            "description": "How much faster the birds fly when the sound is louder. At 0 they ignore it.",
+            "maximum": 5.0,
+            "minimum": 0.0,
+            "title": "Reactivity",
+            "type": "number"
+          },
+          "speed": {
+            "description": "How fast the birds fly when it is quiet. At 1 they are back after about 5 seconds.",
+            "maximum": 10.0,
+            "minimum": 0.1,
+            "title": "Speed",
+            "type": "number"
+          },
+          "trail": {
+            "description": "How long the light behind each bird glows. At 0% it goes out at once.",
+            "maximum": 0.95,
+            "minimum": 0.0,
+            "title": "Afterglow",
+            "type": "number",
+            "x-ledfx-percent-of": 1
+          }
+        },
+        "title": "EffectConfig_chunchun",
+        "type": "object"
+      },
       "EffectConfig_clone": {
         "properties": {
           "across": {
@@ -21822,6 +21968,10 @@
                 "unevaluatedProperties": false
               },
               {
+                "$ref": "#/components/schemas/EffectConfig_chunchun",
+                "unevaluatedProperties": false
+              },
+              {
                 "$ref": "#/components/schemas/EffectConfig_clone",
                 "unevaluatedProperties": false
               },
@@ -22158,6 +22308,7 @@
                 "bleep": "#/components/schemas/EffectState_bleep",
                 "block_reflections": "#/components/schemas/EffectState_block_reflections",
                 "blocks": "#/components/schemas/EffectState_blocks",
+                "chunchun": "#/components/schemas/EffectState_chunchun",
                 "clone": "#/components/schemas/EffectState_clone",
                 "color_chord": "#/components/schemas/EffectState_color_chord",
                 "concentric": "#/components/schemas/EffectState_concentric",
@@ -22243,6 +22394,9 @@
               },
               {
                 "$ref": "#/components/schemas/EffectState_blocks"
+              },
+              {
+                "$ref": "#/components/schemas/EffectState_chunchun"
               },
               {
                 "$ref": "#/components/schemas/EffectState_clone"
@@ -22549,6 +22703,10 @@
                 "unevaluatedProperties": false
               },
               {
+                "$ref": "#/components/schemas/EffectConfig_chunchun",
+                "unevaluatedProperties": false
+              },
+              {
                 "$ref": "#/components/schemas/EffectConfig_clone",
                 "unevaluatedProperties": false
               },
@@ -22847,6 +23005,10 @@
               },
               {
                 "$ref": "#/components/schemas/EffectConfig_blocks",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_chunchun",
                 "unevaluatedProperties": false
               },
               {
@@ -23319,6 +23481,10 @@
                 "unevaluatedProperties": false
               },
               {
+                "$ref": "#/components/schemas/EffectConfig_chunchun",
+                "unevaluatedProperties": false
+              },
+              {
                 "$ref": "#/components/schemas/EffectConfig_clone",
                 "unevaluatedProperties": false
               },
@@ -23597,6 +23763,7 @@
                     "blender": "#/components/schemas/EffectState_blender",
                     "block_reflections": "#/components/schemas/EffectState_block_reflections",
                     "blocks": "#/components/schemas/EffectState_blocks",
+                    "chunchun": "#/components/schemas/EffectState_chunchun",
                     "clone": "#/components/schemas/EffectState_clone",
                     "color_chord": "#/components/schemas/EffectState_color_chord",
                     "concentric": "#/components/schemas/EffectState_concentric",
@@ -23685,6 +23852,9 @@
                   },
                   {
                     "$ref": "#/components/schemas/EffectState_blocks"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_chunchun"
                   },
                   {
                     "$ref": "#/components/schemas/EffectState_clone"
@@ -24241,6 +24411,47 @@
           "config"
         ],
         "title": "EffectState_blocks",
+        "type": "object"
+      },
+      "EffectState_chunchun": {
+        "properties": {
+          "config": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/EffectConfig_chunchun"
+              }
+            ],
+            "required": [
+              "blur",
+              "flip",
+              "mirror",
+              "brightness",
+              "background_color",
+              "background_brightness",
+              "diag",
+              "gradient_source",
+              "gradient",
+              "gradient_roll",
+              "gradient_roll_bass",
+              "speed",
+              "gap_size",
+              "trail",
+              "frequency_range",
+              "reactivity"
+            ],
+            "type": "object"
+          },
+          "type": {
+            "const": "chunchun",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "config"
+        ],
+        "title": "EffectState_chunchun",
         "type": "object"
       },
       "EffectState_clone": {
@@ -33620,6 +33831,7 @@
                     "blender": "#/components/schemas/EffectState_blender",
                     "block_reflections": "#/components/schemas/EffectState_block_reflections",
                     "blocks": "#/components/schemas/EffectState_blocks",
+                    "chunchun": "#/components/schemas/EffectState_chunchun",
                     "clone": "#/components/schemas/EffectState_clone",
                     "color_chord": "#/components/schemas/EffectState_color_chord",
                     "concentric": "#/components/schemas/EffectState_concentric",
@@ -33708,6 +33920,9 @@
                   },
                   {
                     "$ref": "#/components/schemas/EffectState_blocks"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_chunchun"
                   },
                   {
                     "$ref": "#/components/schemas/EffectState_clone"
@@ -33949,6 +34164,10 @@
               },
               {
                 "$ref": "#/components/schemas/EffectConfig_blocks",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_chunchun",
                 "unevaluatedProperties": false
               },
               {
@@ -34507,6 +34726,33 @@
                   "gradient_roll",
                   "gradient_roll_bass",
                   "block_count"
+                ],
+                "type": "object"
+              },
+              {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/EffectConfig_chunchun",
+                    "unevaluatedProperties": false
+                  }
+                ],
+                "required": [
+                  "blur",
+                  "flip",
+                  "mirror",
+                  "brightness",
+                  "background_color",
+                  "background_brightness",
+                  "diag",
+                  "gradient_source",
+                  "gradient",
+                  "gradient_roll",
+                  "gradient_roll_bass",
+                  "speed",
+                  "gap_size",
+                  "trail",
+                  "frequency_range",
+                  "reactivity"
                 ],
                 "type": "object"
               },
@@ -36254,6 +36500,10 @@
                 "unevaluatedProperties": false
               },
               {
+                "$ref": "#/components/schemas/EffectConfig_chunchun",
+                "unevaluatedProperties": false
+              },
+              {
                 "$ref": "#/components/schemas/EffectConfig_clone",
                 "unevaluatedProperties": false
               },
@@ -37304,6 +37554,7 @@
                     "blender": "#/components/schemas/EffectState_blender",
                     "block_reflections": "#/components/schemas/EffectState_block_reflections",
                     "blocks": "#/components/schemas/EffectState_blocks",
+                    "chunchun": "#/components/schemas/EffectState_chunchun",
                     "clone": "#/components/schemas/EffectState_clone",
                     "color_chord": "#/components/schemas/EffectState_color_chord",
                     "concentric": "#/components/schemas/EffectState_concentric",
@@ -37392,6 +37643,9 @@
                   },
                   {
                     "$ref": "#/components/schemas/EffectState_blocks"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_chunchun"
                   },
                   {
                     "$ref": "#/components/schemas/EffectState_clone"
@@ -38392,6 +38646,10 @@
               },
               {
                 "$ref": "#/components/schemas/EffectConfig_blocks",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/EffectConfig_chunchun",
                 "unevaluatedProperties": false
               },
               {
@@ -40504,6 +40762,7 @@
                     "blender": "#/components/schemas/EffectState_blender",
                     "block_reflections": "#/components/schemas/EffectState_block_reflections",
                     "blocks": "#/components/schemas/EffectState_blocks",
+                    "chunchun": "#/components/schemas/EffectState_chunchun",
                     "clone": "#/components/schemas/EffectState_clone",
                     "color_chord": "#/components/schemas/EffectState_color_chord",
                     "concentric": "#/components/schemas/EffectState_concentric",
@@ -40592,6 +40851,9 @@
                   },
                   {
                     "$ref": "#/components/schemas/EffectState_blocks"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_chunchun"
                   },
                   {
                     "$ref": "#/components/schemas/EffectState_clone"
@@ -41400,6 +41662,7 @@
                     "blender": "#/components/schemas/EffectState_blender",
                     "block_reflections": "#/components/schemas/EffectState_block_reflections",
                     "blocks": "#/components/schemas/EffectState_blocks",
+                    "chunchun": "#/components/schemas/EffectState_chunchun",
                     "clone": "#/components/schemas/EffectState_clone",
                     "color_chord": "#/components/schemas/EffectState_color_chord",
                     "concentric": "#/components/schemas/EffectState_concentric",
@@ -41488,6 +41751,9 @@
                   },
                   {
                     "$ref": "#/components/schemas/EffectState_blocks"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_chunchun"
                   },
                   {
                     "$ref": "#/components/schemas/EffectState_clone"
@@ -41925,6 +42191,7 @@
                     "blender": "#/components/schemas/EffectState_blender",
                     "block_reflections": "#/components/schemas/EffectState_block_reflections",
                     "blocks": "#/components/schemas/EffectState_blocks",
+                    "chunchun": "#/components/schemas/EffectState_chunchun",
                     "clone": "#/components/schemas/EffectState_clone",
                     "color_chord": "#/components/schemas/EffectState_color_chord",
                     "concentric": "#/components/schemas/EffectState_concentric",
@@ -42013,6 +42280,9 @@
                   },
                   {
                     "$ref": "#/components/schemas/EffectState_blocks"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_chunchun"
                   },
                   {
                     "$ref": "#/components/schemas/EffectState_clone"
@@ -61577,6 +61847,7 @@
                           "blender": "#/components/schemas/EffectState_blender",
                           "block_reflections": "#/components/schemas/EffectState_block_reflections",
                           "blocks": "#/components/schemas/EffectState_blocks",
+                          "chunchun": "#/components/schemas/EffectState_chunchun",
                           "clone": "#/components/schemas/EffectState_clone",
                           "color_chord": "#/components/schemas/EffectState_color_chord",
                           "concentric": "#/components/schemas/EffectState_concentric",
@@ -61665,6 +61936,9 @@
                         },
                         {
                           "$ref": "#/components/schemas/EffectState_blocks"
+                        },
+                        {
+                          "$ref": "#/components/schemas/EffectState_chunchun"
                         },
                         {
                           "$ref": "#/components/schemas/EffectState_clone"
@@ -61946,6 +62220,7 @@
                           "blender": "#/components/schemas/EffectState_blender",
                           "block_reflections": "#/components/schemas/EffectState_block_reflections",
                           "blocks": "#/components/schemas/EffectState_blocks",
+                          "chunchun": "#/components/schemas/EffectState_chunchun",
                           "clone": "#/components/schemas/EffectState_clone",
                           "color_chord": "#/components/schemas/EffectState_color_chord",
                           "concentric": "#/components/schemas/EffectState_concentric",
@@ -62034,6 +62309,9 @@
                         },
                         {
                           "$ref": "#/components/schemas/EffectState_blocks"
+                        },
+                        {
+                          "$ref": "#/components/schemas/EffectState_chunchun"
                         },
                         {
                           "$ref": "#/components/schemas/EffectState_clone"
@@ -62466,6 +62744,7 @@
                             "blender": "#/components/schemas/EffectState_blender",
                             "block_reflections": "#/components/schemas/EffectState_block_reflections",
                             "blocks": "#/components/schemas/EffectState_blocks",
+                            "chunchun": "#/components/schemas/EffectState_chunchun",
                             "clone": "#/components/schemas/EffectState_clone",
                             "color_chord": "#/components/schemas/EffectState_color_chord",
                             "concentric": "#/components/schemas/EffectState_concentric",
@@ -62554,6 +62833,9 @@
                           },
                           {
                             "$ref": "#/components/schemas/EffectState_blocks"
+                          },
+                          {
+                            "$ref": "#/components/schemas/EffectState_chunchun"
                           },
                           {
                             "$ref": "#/components/schemas/EffectState_clone"
@@ -63436,6 +63718,7 @@
                           "blender": "#/components/schemas/EffectState_blender",
                           "block_reflections": "#/components/schemas/EffectState_block_reflections",
                           "blocks": "#/components/schemas/EffectState_blocks",
+                          "chunchun": "#/components/schemas/EffectState_chunchun",
                           "clone": "#/components/schemas/EffectState_clone",
                           "color_chord": "#/components/schemas/EffectState_color_chord",
                           "concentric": "#/components/schemas/EffectState_concentric",
@@ -63524,6 +63807,9 @@
                         },
                         {
                           "$ref": "#/components/schemas/EffectState_blocks"
+                        },
+                        {
+                          "$ref": "#/components/schemas/EffectState_chunchun"
                         },
                         {
                           "$ref": "#/components/schemas/EffectState_clone"
@@ -63834,6 +64120,7 @@
                           "blender": "#/components/schemas/EffectState_blender",
                           "block_reflections": "#/components/schemas/EffectState_block_reflections",
                           "blocks": "#/components/schemas/EffectState_blocks",
+                          "chunchun": "#/components/schemas/EffectState_chunchun",
                           "clone": "#/components/schemas/EffectState_clone",
                           "color_chord": "#/components/schemas/EffectState_color_chord",
                           "concentric": "#/components/schemas/EffectState_concentric",
@@ -63922,6 +64209,9 @@
                         },
                         {
                           "$ref": "#/components/schemas/EffectState_blocks"
+                        },
+                        {
+                          "$ref": "#/components/schemas/EffectState_chunchun"
                         },
                         {
                           "$ref": "#/components/schemas/EffectState_clone"

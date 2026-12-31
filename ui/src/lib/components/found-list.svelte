@@ -15,6 +15,7 @@
 	import { attempt } from '$lib/state/attempt';
 	import { useLedFx } from '$lib/state/ledfx.svelte';
 	import { byName, firstNames, inWords } from '$lib/text';
+	import BusyText from './busy-text.svelte';
 	import ByItself from './by-itself.svelte';
 	import FindPanel from './find-panel.svelte';
 	import FoundDeviceRow from './found-device.svelte';
@@ -113,8 +114,11 @@
 	);
 	const rows = $state<Record<string, FoundDeviceRow | undefined>>({});
 	let addingAll = $state(false);
+	/** How many the button offers. Each leaves the list once it is added, so not while that goes on. */
+	let offered = $state(0);
 	/** One after another: each that can't be added says why in its row. */
 	async function addAll() {
+		offered = addable.length;
 		addingAll = true;
 		for (const { key } of addable) await rows[key]?.press();
 		addingAll = false;
@@ -233,7 +237,11 @@
 						disabled={addingAll}
 						onclick={addAll}
 					>
-						{addingAll ? m.found_row_adding() : m.found_list_add_all({ count: addable.length })}
+						<BusyText
+							busy={addingAll}
+							text={m.found_list_add_all({ count: addingAll ? offered : addable.length })}
+							meanwhile={m.found_row_adding()}
+						/>
 					</Button>
 				{/if}
 				{#if ignored.length > 0}
