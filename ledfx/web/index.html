@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+		<meta name="color-scheme" content="dark light" />
+		<link rel="icon" href="./static/icons/favicon.ico" />
+		<link rel="apple-touch-icon" href="./static/icons/apple-touch-icon.png" />
+		<link rel="manifest" href="./manifest.json" />
+		<title>LedFx</title>
+		<script>
+			// Written for old browsers. The theme is there with the first thing that the browser paints:
+			// ModeWatcher (src/App.svelte) makes the same choice, but only once the page's script runs.
+			// The page for playing live and those that fill the screen with a picture are always dark.
+			(function () {
+				var chosen = localStorage.getItem('mode-watcher-mode');
+				var isLight =
+					chosen === 'light' ||
+					(chosen !== 'dark' && matchMedia('(prefers-color-scheme: light)').matches);
+				if (/^#\/(live|(device-)?full-screen)(\/|$)/.test(location.hash)) isLight = false;
+				var page = document.documentElement;
+				if (!isLight) page.classList.add('dark');
+				page.style.colorScheme = isLight ? 'light' : 'dark';
+			})();
+		</script>
+		<script type="module" crossorigin src="./static/index-BFZ6X4c_.js"></script>
+		<link rel="stylesheet" crossorigin href="./static/index-BhBlp7zQ.css">
+	</head>
+	<body>
+		<div id="app"></div>
+		<noscript>LedFx needs JavaScript.</noscript>
+		<template id="not-started">
+			<main style="max-width: 36rem; margin: 15vh auto; padding: 0 1rem; font: 1rem/1.5 sans-serif">
+				<h1 style="font-size: 1.5rem; font-weight: bold">
+					LedFx’s page can’t start in this browser
+				</h1>
+				<p style="margin: 1em 0">
+					Reload the page. If that doesn’t help, the browser is too old: the page needs Chrome 111,
+					Edge 111, Firefox 128, Safari 16.4, or a newer version of them.
+				</p>
+				<p>
+					Update the browser, or open LedFx on another phone, tablet or computer. Your lights and
+					scenes are in LedFx, not in the browser, so they are there too.
+				</p>
+			</main>
+		</template>
+		<script>
+			// Written for old browsers. src/main.ts takes the text away as it starts.
+			addEventListener('load', function () {
+				var text = document.getElementById('not-started');
+				if (!text) return;
+				document.body.appendChild(text.content);
+			});
+		</script>
+	</body>
+</html>
