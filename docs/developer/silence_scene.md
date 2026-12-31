@@ -1,7 +1,7 @@
 # What LedFx does in silence
 
 When the sound stops for long enough, LedFx can start a scene, make the lights dark, or let go of
-them. When the sound is back, the lights go on with what they did before. The code is
+them. When the sound comes back, the lights go back to what they were doing. The code is
 `SilenceSceneController` (`ledfx/silence_scene.py`). For people it is under
 [Sound and silence](../settings/directing_audio.md#when-the-sound-stops).
 

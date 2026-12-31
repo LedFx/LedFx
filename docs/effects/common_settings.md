@@ -1,14 +1,14 @@
 # Common Settings
 
-Many effects share these settings. A light shows only those that its effect uses, and some of
+Many effects share these settings. A light only shows the ones its effect uses, and some of
 them are under **Advanced**.
 
 ## All
 
 ### Brightness
 
-How bright this effect is. The light has a brightness of its own too, in its **Light settings**,
-and **Brightness of all lights** is on the **Lights** page. All three count together.
+How bright this effect is. The light also has its own brightness, in its **Light settings**,
+and **Brightness of all lights** is on the **Lights** page. All three combine.
 
 ### Frequency range
 
@@ -24,7 +24,7 @@ The part of the sound that the effect follows:
 
 ### Background color
 
-Is mixed into the picture, and shows alone where the effect draws nothing. Black is no
+Mixed into the picture, and shown on its own where the effect draws nothing. Black means no
 background. **Background brightness** makes it darker.
 
 ### Color speed
@@ -32,32 +32,32 @@ background. **Background brightness** makes it darker.
 Moves the colors of the gradient along the light. At 0 they stay in place.
 
 **Extra color speed with the bass**, under **Advanced**, moves them faster while the bass is
-loud. It does nothing while **Color speed** is 0.
+loud. It does nothing when **Color speed** is 0.
 
 ### When a track with a cover plays
 
-Under **Advanced**, for effects with a gradient: whether they take the colors of the cover. LedFx
-has to know what plays: see [Now Playing](../settings/now_playing.md).
+Under **Advanced**, for effects with a gradient: whether they use the colors of the album cover. LedFx
+has to know what's playing: see [Now playing](../settings/now_playing.md).
 
 ## Strips
 
-- **Blur** lets LEDs beside each other run into one another.
+- **Blur** blends neighboring LEDs into each other.
 - **Turn around** starts the effect at the other end.
-- **Mirror** shows the same on both halves of the light, from the middle outwards.
+- **Mirror** shows the same thing on both halves of the light, from the middle outwards.
 
 ## Matrix
 
 - **Rotate** turns the picture by quarter turns.
-- **Flip horizontal** swaps left and right, and **Flip vertical** top and bottom. Both are under
+- **Flip horizontal** swaps left and right, and **Flip vertical** swaps top and bottom. Both are under
   **Advanced**.
-- **Background mode**, under **Advanced**, is where the background color shows. **Added to the
+- **Background mode**, under **Advanced**, sets where the background color shows. **Added to the
   picture** mixes it into everything. **Behind the picture** shows it only where the effect draws
   nothing.
-- **Show a test pattern**, under **Advanced**, draws a white frame, and a line from each corner. The
-  red one starts at the top left. If it doesn't on your matrix, change
+- **Show a test pattern**, under **Advanced**, draws a white frame and a line from each corner. The
+  red line starts at the top left. If it doesn't on your matrix, change
   [where the LEDs are](../howto/mapping.md).
 
 ## Show the frame rate
 
-Under **Advanced**: how many pictures a second LedFx draws for this light, and how long one takes.
+Under **Advanced**: shows how many pictures a second LedFx draws for this light, and how long each one takes.
 See [The frame rate of an effect](../troubleshoot/network.md#the-frame-rate-of-an-effect).

@@ -54,7 +54,7 @@ What do you want to do?
       :link: /howto/virtuals
       :link-type: doc
 
-      One light of several devices, and where its LEDs are.
+      One light from several devices, and where its LEDs are.
 
    .. grid-item-card:: :octicon:`home;1.1em` Use Home Assistant
       :link: /guide/home_assistant
