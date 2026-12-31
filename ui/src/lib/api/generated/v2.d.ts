@@ -4949,13 +4949,13 @@ export interface components {
         DeviceConfigView_adalight: {
             /**
              * Baud rate
-             * @description How many bits per second LedFx sends. The device has to be set to the same number.
+             * @description How many bits per second LedFx sends. Enter the number that is set in the device's own program, or it can't read the colors.
              * @default 500000
              */
             baudrate?: number;
             /**
              * Shift along the device
-             * @description How many LEDs the picture moves along the device. Below 0, it moves the other way.
+             * @description Moves the effect along the device by this many LEDs. What goes past the end comes in again at the start. Below 0, it moves the other way.
              * @default 0
              */
             center_offset?: number;
@@ -4968,7 +4968,7 @@ export interface components {
             color_order?: "RGB" | "RBG" | "GRB" | "BRG" | "GBR" | "BGR";
             /**
              * Serial port
-             * @description Where the device is plugged into the computer.
+             * @description The port that the device is plugged into. It has a name such as COM3 on Windows, or /dev/ttyUSB0 on Linux.
              * @default
              */
             com_port?: string;
@@ -5009,19 +5009,19 @@ export interface components {
         DeviceConfigView_artnet: {
             /**
              * Shift along the device
-             * @description How many LEDs the picture moves along the device. Below 0, it moves the other way.
+             * @description Moves the effect along the device by this many LEDs. What goes past the end comes in again at the start. Below 0, it moves the other way.
              * @default 0
              */
             center_offset?: number;
             /**
              * First channel
-             * @description The channel of the first universe that the device starts at.
+             * @description The channel where the device starts in its first universe. It's 1 unless you've set another one on the device.
              * @default 1
              */
             dmx_start_address?: number;
             /**
              * Even number of channels
-             * @description Some devices need one, so LedFx adds a channel when the number is odd.
+             * @description Some devices only accept an even number, so LedFx adds a channel when the number is odd. Switch it off only if that causes trouble.
              * @default true
              */
             even_packet_size?: boolean;
@@ -5033,7 +5033,7 @@ export interface components {
             icon_name?: string;
             /**
              * Address
-             * @description The host name or IP address of the device.
+             * @description The device's IP address or host name. Your router usually lists it.
              */
             ip_address: string;
             /**
@@ -5043,7 +5043,7 @@ export interface components {
             name: string;
             /**
              * Channels in a universe
-             * @description How many channels of each universe the device uses. 510 is enough for 170 LEDs.
+             * @description How many channels LedFx fills in each universe. 510 is right for most: that's 170 LEDs with three colors. Use 512 for strips with white LEDs.
              * @default 510
              */
             packet_size?: number;
@@ -5055,25 +5055,25 @@ export interface components {
             pixel_count?: number;
             /**
              * LEDs for each device
-             * @description If several devices share these LEDs: how many each one has. The channels before and after the LEDs are sent for each. 0: one device has them all.
+             * @description For several devices of the same kind in a row: how many LEDs each one has. LedFx then sends the channels before and after the LEDs for each of them. With 0, one device has them all.
              * @default 0
              */
             pixels_per_device?: number;
             /**
              * Port
-             * @description Where the device listens. It's 6454 unless you've changed it.
+             * @description The network port that the device listens on. Leave it at 6454 unless you've changed it on the device.
              * @default 6454
              */
             port?: number;
             /**
              * Channels after the LEDs
-             * @description The same, for a device that needs something after the colors.
+             * @description For devices that need something after the colors, such as 255 for a dimmer. Enter values from 0 to 255, separated by commas, as the device's manual says.
              * @default
              */
             post_amble?: string;
             /**
              * Channels before the LEDs
-             * @description Values from 0 to 255 for a device that needs something before the colors, such as 255 for a dimmer. Put a comma between them.
+             * @description For devices that need something before the colors, such as 255 for a dimmer. Enter values from 0 to 255, separated by commas. Check the device's manual, because a wrong value can make the light flash constantly.
              * @default
              */
             pre_amble?: string;
@@ -5101,13 +5101,13 @@ export interface components {
             rgb_order?: "RGB" | "RBG" | "GRB" | "GBR" | "BRG" | "BGR";
             /**
              * Universe
-             * @description The first universe that the device listens to.
+             * @description DMX sends its data in blocks called universes, each with room for 170 LEDs. Enter the first one that your device is set to.
              * @default 0
              */
             universe?: number;
             /**
              * White LEDs
-             * @description What the white LEDs of an RGBW strip do.
+             * @description For RGBW strips, which have white LEDs beside the red, green and blue ones. If yours has none, leave this at "No white LEDs".
              * @default None
              * @enum {string}
              */
@@ -5117,13 +5117,13 @@ export interface components {
         DeviceConfigView_ddp: {
             /**
              * Shift along the device
-             * @description How many LEDs the picture moves along the device. Below 0, it moves the other way.
+             * @description Moves the effect along the device by this many LEDs. What goes past the end comes in again at the start. Below 0, it moves the other way.
              * @default 0
              */
             center_offset?: number;
             /**
              * Output of the device
-             * @description For a device with several outputs: the number of the one to light. 1 is right for WLED and Falcon Player.
+             * @description Which output of the device lights up, if it has several. 1 is right for WLED and Falcon Player.
              * @default 1
              */
             destination_id?: number;
@@ -5135,7 +5135,7 @@ export interface components {
             icon_name?: string;
             /**
              * Address
-             * @description The host name or IP address of the device.
+             * @description The device's IP address or host name. Your router usually lists it.
              */
             ip_address: string;
             /**
@@ -5151,7 +5151,7 @@ export interface components {
             pixel_count?: number;
             /**
              * Port
-             * @description Where the device listens. It's 4048 unless you've changed it.
+             * @description The network port that the device listens on. Leave it at 4048 unless you've changed it on the device.
              * @default 4048
              */
             port?: number;
@@ -5175,7 +5175,7 @@ export interface components {
         DeviceConfigView_dummy: {
             /**
              * Shift along the device
-             * @description How many LEDs the picture moves along the device. Below 0, it moves the other way.
+             * @description Moves the effect along the device by this many LEDs. What goes past the end comes in again at the start. Below 0, it moves the other way.
              * @default 0
              */
             center_offset?: number;
@@ -5216,13 +5216,13 @@ export interface components {
         DeviceConfigView_e131: {
             /**
              * Shift along the device
-             * @description How many LEDs the picture moves along the device. Below 0, it moves the other way.
+             * @description Moves the effect along the device by this many LEDs. What goes past the end comes in again at the start. Below 0, it moves the other way.
              * @default 0
              */
             center_offset?: number;
             /**
              * Channels to skip
-             * @description How many channels of the first universe come before the LEDs.
+             * @description How many channels of the first universe LedFx leaves out. If the device starts at channel 129, enter 128. For most, it's 0.
              * @default 0
              */
             channel_offset?: number;
@@ -5234,7 +5234,7 @@ export interface components {
             icon_name?: string;
             /**
              * Address
-             * @description The host name or IP address of the device. Only for sending to one address.
+             * @description The device's IP address or host name. Only needed if LedFx sends to one address.
              * @default null
              */
             ip_address?: string | null;
@@ -5245,7 +5245,7 @@ export interface components {
             name: string;
             /**
              * Priority
-             * @description If several programs send to the device, it follows the one with the highest number.
+             * @description If several programs send to the device, it follows the one with the highest number. 100 is the standard value.
              * @default 100
              */
             packet_priority?: number;
@@ -5272,20 +5272,20 @@ export interface components {
             refresh_rate?: number;
             /**
              * Send to
-             * @description Most controllers support both. Sending to one address is lighter on the network.
+             * @description Whether LedFx sends to this device only, or to everything on your network. Most devices support both.
              * @default unicast
              * @enum {string}
              */
             transmission?: "unicast" | "multicast";
             /**
              * Universe
-             * @description The first universe that the device listens to.
+             * @description DMX sends its data in blocks called universes, each with room for 170 LEDs. Enter the first one that your device is set to.
              * @default 1
              */
             universe?: number;
             /**
              * Channels in a universe
-             * @description How many channels of each universe the device uses. 510 is enough for 170 LEDs.
+             * @description How many channels LedFx fills in each universe. 510 is right for most: that's 170 LEDs with three colors. Use 512 for strips with white LEDs.
              * @default 510
              */
             universe_size?: number;
@@ -5294,7 +5294,7 @@ export interface components {
         DeviceConfigView_govee: {
             /**
              * Shift along the device
-             * @description How many LEDs the picture moves along the device. Below 0, it moves the other way.
+             * @description Moves the effect along the device by this many LEDs. What goes past the end comes in again at the start. Below 0, it moves the other way.
              * @default 0
              */
             center_offset?: number;
@@ -5306,13 +5306,13 @@ export interface components {
             icon_name?: string;
             /**
              * Send without waiting for a reply
-             * @description LedFx keeps sending colors even when the light doesn't answer. It then can't tell whether the light is there.
+             * @description For a light that works but shows as offline: LedFx then sends without an answer. It can't tell you anymore if the light is really gone.
              * @default false
              */
             ignore_status?: boolean;
             /**
              * Address
-             * @description The host name or IP address of the device.
+             * @description The device's IP address or host name. Your router usually lists it.
              */
             ip_address: string;
             /**
@@ -5322,7 +5322,7 @@ export interface components {
             name: string;
             /**
              * Number of segments
-             * @description The number that the Govee app shows for this light.
+             * @description How many segments the light has. The Govee app usually shows it under Layout and Calibration.
              * @default 1
              */
             pixel_count?: number;
@@ -5352,13 +5352,13 @@ export interface components {
         DeviceConfigView_hue: {
             /**
              * Shift along the device
-             * @description How many LEDs the picture moves along the device. Below 0, it moves the other way.
+             * @description Moves the effect along the device by this many LEDs. What goes past the end comes in again at the start. Below 0, it moves the other way.
              * @default 0
              */
             center_offset?: number;
             /**
              * Entertainment area
-             * @description Its name in the Hue app.
+             * @description The Entertainment area to light up. Enter its name as it is in the Hue app.
              */
             group_name: string;
             /**
@@ -5374,7 +5374,7 @@ export interface components {
             name: string;
             /**
              * Order of the lights
-             * @description Which Hue light comes first in this light, and which comes last.
+             * @description The order in which an effect runs through the Hue lights.
              * @default position
              * @enum {string}
              */
@@ -5411,19 +5411,19 @@ export interface components {
             alpha_options?: boolean;
             /**
              * Shift along the device
-             * @description How many LEDs the picture moves along the device. Below 0, it moves the other way.
+             * @description Moves the effect along the device by this many LEDs. What goes past the end comes in again at the start. Below 0, it moves the other way.
              * @default 0
              */
             center_offset?: number;
             /**
              * Also make a light for each group of pads
-             * @description Only when you add the Launchpad.
+             * @description Only when you add the Launchpad. Each group can then have an effect of its own.
              * @default false
              */
             create_segments?: boolean;
             /**
              * Write times to the log
-             * @description How long LedFx takes to send each picture.
+             * @description Writes to the log how long LedFx takes to send each picture. Only useful for finding out why a Launchpad lags.
              * @default false
              */
             diag?: boolean;
@@ -5440,7 +5440,7 @@ export interface components {
             name: string;
             /**
              * Number of pads
-             * @description How many pads and buttons light up.
+             * @description How many pads and buttons light up, including the ones along the edges. It's 81 for most Launchpads.
              * @default 81
              */
             pixel_count?: number;
@@ -5461,7 +5461,7 @@ export interface components {
             refresh_rate?: number;
             /**
              * Rows
-             * @description How many rows of pads it has.
+             * @description How many rows of pads and buttons it has, including the ones along the edges. It's 9 for most Launchpads.
              * @default 9
              */
             rows?: number;
@@ -5470,7 +5470,7 @@ export interface components {
         DeviceConfigView_lifx: {
             /**
              * Shift along the device
-             * @description How many LEDs the picture moves along the device. Below 0, it moves the other way.
+             * @description Moves the effect along the device by this many LEDs. What goes past the end comes in again at the start. Below 0, it moves the other way.
              * @default 0
              */
             center_offset?: number;
@@ -5482,27 +5482,27 @@ export interface components {
             icon_name?: string;
             /**
              * Address
-             * @description The host name or IP address of the device.
+             * @description The device's IP address or host name. Your router usually lists it.
              */
             ip_address: string;
             /**
              * LIFX class
-             * @description The type of light that LedFx's LIFX library found.
+             * @description What LedFx's LIFX library calls this type of light. Useful when you report a problem.
              */
             readonly lifx_class?: string | null;
             /**
              * Kind of light
-             * @description A light, a strip, a matrix or a mirror.
+             * @description What LedFx found: a light with one color, a strip, a matrix or a mirror.
              */
             readonly lifx_type?: string | null;
             /**
              * Height (LEDs)
-             * @description Of a matrix.
+             * @description How many rows of LEDs a matrix has. Other lights have no height.
              */
             readonly matrix_height?: number | null;
             /**
              * Width (LEDs)
-             * @description Of a matrix.
+             * @description How many LEDs a matrix has side by side. Other lights have no width.
              */
             readonly matrix_width?: number | null;
             /**
@@ -5512,7 +5512,7 @@ export interface components {
             name: string;
             /**
              * Number of LEDs
-             * @description LedFx asks the light for it when it connects.
+             * @description LedFx reads it from the light when it connects, so you don't have to enter it.
              * @default 1
              */
             pixel_count?: number;
@@ -5533,7 +5533,7 @@ export interface components {
             refresh_rate?: number;
             /**
              * Serial number
-             * @description LedFx read it from the light.
+             * @description LedFx reads it from the light. It helps you tell several lights apart.
              */
             readonly serial?: string | null;
         };
@@ -5541,7 +5541,7 @@ export interface components {
         DeviceConfigView_nanoleaf: {
             /**
              * Shift along the device
-             * @description How many LEDs the picture moves along the device. Below 0, it moves the other way.
+             * @description Moves the effect along the device by this many LEDs. What goes past the end comes in again at the start. Below 0, it moves the other way.
              * @default 0
              */
             center_offset?: number;
@@ -5553,7 +5553,7 @@ export interface components {
             icon_name?: string;
             /**
              * Address
-             * @description The host name or IP address of the device.
+             * @description The device's IP address or host name. Your router usually lists it.
              */
             ip_address: string;
             /**
@@ -5563,7 +5563,7 @@ export interface components {
             name: string;
             /**
              * Port
-             * @description Where the panels listen. For a Nanoleaf it is 16021.
+             * @description The network port that the panels listen on. For a Nanoleaf, it's 16021.
              * @default 16021
              */
             port?: number;
@@ -5584,14 +5584,14 @@ export interface components {
             refresh_rate?: number;
             /**
              * How LedFx sends to Nanoleaf
-             * @description Try TCP if the panels show nothing with UDP. UDP is faster.
+             * @description How the colors travel over your network. Change it only if the panels show nothing.
              * @default UDP
              * @enum {string}
              */
             sync_mode?: "TCP" | "UDP";
             /**
              * Port for colors
-             * @description Where the panels receive colors over UDP. It's 60222 on nearly all of them.
+             * @description The network port that receives the colors over UDP. It's 60222 on nearly every Nanoleaf.
              * @default 60222
              */
             udp_port?: number;
@@ -5600,7 +5600,7 @@ export interface components {
         DeviceConfigView_open_pixel_control: {
             /**
              * Shift along the device
-             * @description How many LEDs the picture moves along the device. Below 0, it moves the other way.
+             * @description Moves the effect along the device by this many LEDs. What goes past the end comes in again at the start. Below 0, it moves the other way.
              * @default 0
              */
             center_offset?: number;
@@ -5618,7 +5618,7 @@ export interface components {
             icon_name?: string;
             /**
              * Address
-             * @description The host name or IP address of the device.
+             * @description The device's IP address or host name. Your router usually lists it.
              */
             ip_address: string;
             /**
@@ -5634,7 +5634,7 @@ export interface components {
             pixel_count?: number;
             /**
              * Port
-             * @description Where the server listens. It's 7890 unless you've changed it.
+             * @description The network port that the server listens on. Leave it at 7890 unless you've changed it on the server.
              * @default 7890
              */
             port?: number;
@@ -5655,7 +5655,7 @@ export interface components {
             refresh_rate?: number;
             /**
              * How LedFx sends
-             * @description Nearly every server supports TCP, but few support UDP.
+             * @description How the colors travel over your network. The server has to support it.
              * @default TCP
              * @enum {string}
              */
@@ -5665,13 +5665,13 @@ export interface components {
         DeviceConfigView_openrgb: {
             /**
              * Shift along the device
-             * @description How many LEDs the picture moves along the device. Below 0, it moves the other way.
+             * @description Moves the effect along the device by this many LEDs. What goes past the end comes in again at the start. Below 0, it moves the other way.
              * @default 0
              */
             center_offset?: number;
             /**
              * Also make a light for each zone
-             * @description Only when you add the device, and if it has more than one zone.
+             * @description Only when you add the device, and if it has more than one zone. Each zone can then have an effect of its own.
              * @default false
              */
             create_segments?: boolean;
@@ -5718,7 +5718,7 @@ export interface components {
         DeviceConfigView_osc: {
             /**
              * Shift along the device
-             * @description How many LEDs the picture moves along the device. Below 0, it moves the other way.
+             * @description Moves the effect along the device by this many LEDs. What goes past the end comes in again at the start. Below 0, it moves the other way.
              * @default 0
              */
             center_offset?: number;
@@ -5730,7 +5730,7 @@ export interface components {
             icon_name?: string;
             /**
              * Address
-             * @description The host name or IP address of the device.
+             * @description The device's IP address or host name. Your router usually lists it.
              */
             ip_address: string;
             /**
@@ -5740,7 +5740,7 @@ export interface components {
             name: string;
             /**
              * Path
-             * @description The OSC address to send to. {address} stands for the number.
+             * @description The OSC address that your program expects the colors at. LedFx replaces {address} with a number.
              * @default /0/dmx/{address}
              */
             path?: string;
@@ -5752,7 +5752,7 @@ export interface components {
             pixel_count?: number;
             /**
              * Port
-             * @description Where the program or device listens for OSC.
+             * @description The network port that your program or device listens on for OSC. Look it up in its settings.
              * @default 9000
              */
             port?: number;
@@ -5773,14 +5773,14 @@ export interface components {
             refresh_rate?: number;
             /**
              * Send type
-             * @description How LedFx packs the colors into OSC messages.
+             * @description How your program expects the colors. Look in its manual, or try one after the other.
              * @default One_Argument
              * @enum {string}
              */
             send_type?: "One_Argument" | "Three_Arguments" | "Three_Addresses" | "All_To_One";
             /**
              * First number
-             * @description The number that {address} in the path starts with. It goes up by one with each message.
+             * @description The number that replaces {address} in the path of the first message. It goes up by one with each message.
              * @default 0
              */
             starting_addr?: number;
@@ -5789,7 +5789,7 @@ export interface components {
         DeviceConfigView_rpi_ws281x: {
             /**
              * Shift along the device
-             * @description How many LEDs the picture moves along the device. Below 0, it moves the other way.
+             * @description Moves the effect along the device by this many LEDs. What goes past the end comes in again at the start. Below 0, it moves the other way.
              * @default 0
              */
             center_offset?: number;
@@ -5802,7 +5802,7 @@ export interface components {
             color_order?: "RGB" | "RBG" | "GRB" | "GBR" | "BRG" | "BGR";
             /**
              * GPIO pin
-             * @description The Raspberry Pi pin that the LEDs' data wire is connected to.
+             * @description The Raspberry Pi pin that the LEDs' data wire is connected to. These are GPIO numbers, not positions in the row of pins.
              * @default 10
              * @enum {integer}
              */
@@ -5841,7 +5841,7 @@ export interface components {
             refresh_rate?: number;
             /**
              * White LEDs
-             * @description What the white LEDs of an RGBW strip do.
+             * @description For RGBW strips, which have white LEDs beside the red, green and blue ones. If yours has none, leave this at "No white LEDs".
              * @default None
              * @enum {string}
              */
@@ -5851,7 +5851,7 @@ export interface components {
         DeviceConfigView_spi_ws281x: {
             /**
              * Shift along the device
-             * @description How many LEDs the picture moves along the device. Below 0, it moves the other way.
+             * @description Moves the effect along the device by this many LEDs. What goes past the end comes in again at the start. Below 0, it moves the other way.
              * @default 0
              */
             center_offset?: number;
@@ -5903,7 +5903,7 @@ export interface components {
             spi_bus?: 0 | 1;
             /**
              * White LEDs
-             * @description What the white LEDs of an RGBW strip (SK6812) do. A WS2812B strip has none.
+             * @description For RGBW strips such as the SK6812, which have white LEDs beside the red, green and blue ones. For a WS2812B strip, leave this at "No white LEDs".
              * @default None
              * @enum {string}
              */
@@ -5913,7 +5913,7 @@ export interface components {
         DeviceConfigView_twinkly: {
             /**
              * Shift along the device
-             * @description How many LEDs the picture moves along the device. Below 0, it moves the other way.
+             * @description Moves the effect along the device by this many LEDs. What goes past the end comes in again at the start. Below 0, it moves the other way.
              * @default 0
              */
             center_offset?: number;
@@ -5925,12 +5925,12 @@ export interface components {
             icon_name?: string;
             /**
              * Address
-             * @description The host name or IP address of the device.
+             * @description The device's IP address or host name. Your router usually lists it.
              */
             ip_address: string;
             /**
              * Layout
-             * @description How LedFx arranges the light's LEDs.
+             * @description Whether effects see the light as a picture or as one long strip.
              * @default Automatic
              * @enum {string}
              */
@@ -5957,7 +5957,7 @@ export interface components {
             refresh_rate?: number;
             /**
              * White LEDs
-             * @description What the white LEDs of an RGB+W light do. Other lights have none.
+             * @description For RGB+W lights, which have white LEDs beside the red, green and blue ones. Other lights ignore this.
              * @default Accurate
              * @enum {string}
              */
@@ -5967,7 +5967,7 @@ export interface components {
         DeviceConfigView_twinkly_squares: {
             /**
              * Shift along the device
-             * @description How many LEDs the picture moves along the device. Below 0, it moves the other way.
+             * @description Moves the effect along the device by this many LEDs. What goes past the end comes in again at the start. Below 0, it moves the other way.
              * @default 0
              */
             center_offset?: number;
@@ -5979,7 +5979,7 @@ export interface components {
             icon_name?: string;
             /**
              * Address
-             * @description The host name or IP address of the device.
+             * @description The device's IP address or host name. Your router usually lists it.
              */
             ip_address: string;
             /**
@@ -6013,7 +6013,7 @@ export interface components {
         DeviceConfigView_udp: {
             /**
              * Shift along the device
-             * @description How many LEDs the picture moves along the device. Below 0, it moves the other way.
+             * @description Moves the effect along the device by this many LEDs. What goes past the end comes in again at the start. Below 0, it moves the other way.
              * @default 0
              */
             center_offset?: number;
@@ -6025,12 +6025,12 @@ export interface components {
             icon_name?: string;
             /**
              * Address
-             * @description The host name or IP address of the device.
+             * @description The device's IP address or host name. Your router usually lists it.
              */
             ip_address: string;
             /**
              * Send only changes
-             * @description While no LEDs change, LedFx only resends the picture now and then.
+             * @description While the picture stays the same, LedFx only sends it now and then. That's easier on your network.
              * @default true
              */
             minimise_traffic?: boolean;
@@ -6047,7 +6047,7 @@ export interface components {
             pixel_count?: number;
             /**
              * Port
-             * @description Where the device listens. It's 21324 unless you've changed it.
+             * @description The network port that the device listens on. Leave it at 21324 unless you've changed it on the device.
              * @default 21324
              */
             port?: number;
@@ -6068,13 +6068,13 @@ export interface components {
             refresh_rate?: number;
             /**
              * Time until its own effect (seconds)
-             * @description How long the device waits after LedFx stops before it shows its own effect. 255: forever.
+             * @description How long the device waits after LedFx stops before it goes back to its own effect. With 255, it waits forever.
              * @default 1
              */
             timeout?: number;
             /**
              * Format
-             * @description How LedFx packs the colors. The device has to support it.
+             * @description How LedFx packs the colors for sending. The device has to support it: DRGB is right for most.
              * @default DRGB
              * @enum {string}
              */
@@ -6084,13 +6084,13 @@ export interface components {
         DeviceConfigView_wled: {
             /**
              * Shift along the device
-             * @description How many LEDs the picture moves along the device. Below 0, it moves the other way.
+             * @description Moves the effect along the device by this many LEDs. What goes past the end comes in again at the start. Below 0, it moves the other way.
              * @default 0
              */
             center_offset?: number;
             /**
              * Also make a light for each segment
-             * @description Only when you add the WLED, and if it is a strip with more than one segment.
+             * @description Only when you add the WLED, and if it is a strip with more than one segment. Each segment can then have an effect of its own.
              * @default false
              */
             create_segments?: boolean;
@@ -6102,7 +6102,7 @@ export interface components {
             icon_name?: string;
             /**
              * Address
-             * @description The host name or IP address of the device.
+             * @description The device's IP address or host name. Your router usually lists it.
              */
             ip_address: string;
             /**
@@ -6127,14 +6127,14 @@ export interface components {
             refresh_rate?: number;
             /**
              * How LedFx sends to WLED
-             * @description DDP is best for WLED 0.13 and later. Choose UDP for older versions.
+             * @description DDP is right for most. Choose UDP only if your WLED is older than version 0.13.
              * @default DDP
              * @enum {string}
              */
             sync_mode?: "DDP" | "UDP" | "E131";
             /**
-             * Timeout
-             * @description Time between LedFx effect off and WLED effect activate
+             * Time until its own effect (seconds)
+             * @description Not used: WLED decides when it goes back to its own effect.
              * @default 1
              */
             timeout?: number;
@@ -6143,7 +6143,7 @@ export interface components {
         DeviceConfigView_zengee: {
             /**
              * Shift along the device
-             * @description How many LEDs the picture moves along the device. Below 0, it moves the other way.
+             * @description Moves the effect along the device by this many LEDs. What goes past the end comes in again at the start. Below 0, it moves the other way.
              * @default 0
              */
             center_offset?: number;
@@ -6155,7 +6155,7 @@ export interface components {
             icon_name?: string;
             /**
              * Address
-             * @description The host name or IP address of the device.
+             * @description The device's IP address or host name. Your router usually lists it.
              */
             ip_address: string;
             /**
@@ -6189,12 +6189,12 @@ export interface components {
         DeviceConfig_adalight_Partial: {
             /**
              * Baud rate
-             * @description How many bits per second LedFx sends. The device has to be set to the same number.
+             * @description How many bits per second LedFx sends. Enter the number that is set in the device's own program, or it can't read the colors.
              */
             baudrate?: number;
             /**
              * Shift along the device
-             * @description How many LEDs the picture moves along the device. Below 0, it moves the other way.
+             * @description Moves the effect along the device by this many LEDs. What goes past the end comes in again at the start. Below 0, it moves the other way.
              */
             center_offset?: number;
             /**
@@ -6205,7 +6205,7 @@ export interface components {
             color_order?: "RGB" | "RBG" | "GRB" | "BRG" | "GBR" | "BGR";
             /**
              * Serial port
-             * @description Where the device is plugged into the computer.
+             * @description The port that the device is plugged into. It has a name such as COM3 on Windows, or /dev/ttyUSB0 on Linux.
              */
             com_port?: string;
             /**
@@ -6242,17 +6242,17 @@ export interface components {
         DeviceConfig_artnet_Partial: {
             /**
              * Shift along the device
-             * @description How many LEDs the picture moves along the device. Below 0, it moves the other way.
+             * @description Moves the effect along the device by this many LEDs. What goes past the end comes in again at the start. Below 0, it moves the other way.
              */
             center_offset?: number;
             /**
              * First channel
-             * @description The channel of the first universe that the device starts at.
+             * @description The channel where the device starts in its first universe. It's 1 unless you've set another one on the device.
              */
             dmx_start_address?: number;
             /**
              * Even number of channels
-             * @description Some devices need one, so LedFx adds a channel when the number is odd.
+             * @description Some devices only accept an even number, so LedFx adds a channel when the number is odd. Switch it off only if that causes trouble.
              */
             even_packet_size?: boolean;
             /**
@@ -6262,7 +6262,7 @@ export interface components {
             icon_name?: string;
             /**
              * Address
-             * @description The host name or IP address of the device.
+             * @description The device's IP address or host name. Your router usually lists it.
              */
             ip_address?: string;
             /**
@@ -6272,7 +6272,7 @@ export interface components {
             name?: string;
             /**
              * Channels in a universe
-             * @description How many channels of each universe the device uses. 510 is enough for 170 LEDs.
+             * @description How many channels LedFx fills in each universe. 510 is right for most: that's 170 LEDs with three colors. Use 512 for strips with white LEDs.
              */
             packet_size?: number;
             /**
@@ -6282,22 +6282,22 @@ export interface components {
             pixel_count?: number;
             /**
              * LEDs for each device
-             * @description If several devices share these LEDs: how many each one has. The channels before and after the LEDs are sent for each. 0: one device has them all.
+             * @description For several devices of the same kind in a row: how many LEDs each one has. LedFx then sends the channels before and after the LEDs for each of them. With 0, one device has them all.
              */
             pixels_per_device?: number;
             /**
              * Port
-             * @description Where the device listens. It's 6454 unless you've changed it.
+             * @description The network port that the device listens on. Leave it at 6454 unless you've changed it on the device.
              */
             port?: number;
             /**
              * Channels after the LEDs
-             * @description The same, for a device that needs something after the colors.
+             * @description For devices that need something after the colors, such as 255 for a dimmer. Enter values from 0 to 255, separated by commas, as the device's manual says.
              */
             post_amble?: string;
             /**
              * Channels before the LEDs
-             * @description Values from 0 to 255 for a device that needs something before the colors, such as 255 for a dimmer. Put a comma between them.
+             * @description For devices that need something before the colors, such as 255 for a dimmer. Enter values from 0 to 255, separated by commas. Check the device's manual, because a wrong value can make the light flash constantly.
              */
             pre_amble?: string;
             /**
@@ -6322,12 +6322,12 @@ export interface components {
             rgb_order?: "RGB" | "RBG" | "GRB" | "GBR" | "BRG" | "BGR";
             /**
              * Universe
-             * @description The first universe that the device listens to.
+             * @description DMX sends its data in blocks called universes, each with room for 170 LEDs. Enter the first one that your device is set to.
              */
             universe?: number;
             /**
              * White LEDs
-             * @description What the white LEDs of an RGBW strip do.
+             * @description For RGBW strips, which have white LEDs beside the red, green and blue ones. If yours has none, leave this at "No white LEDs".
              * @enum {string}
              */
             white_mode?: "None" | "Zero" | "Brighter" | "Accurate";
@@ -6336,12 +6336,12 @@ export interface components {
         DeviceConfig_ddp_Partial: {
             /**
              * Shift along the device
-             * @description How many LEDs the picture moves along the device. Below 0, it moves the other way.
+             * @description Moves the effect along the device by this many LEDs. What goes past the end comes in again at the start. Below 0, it moves the other way.
              */
             center_offset?: number;
             /**
              * Output of the device
-             * @description For a device with several outputs: the number of the one to light. 1 is right for WLED and Falcon Player.
+             * @description Which output of the device lights up, if it has several. 1 is right for WLED and Falcon Player.
              */
             destination_id?: number;
             /**
@@ -6351,7 +6351,7 @@ export interface components {
             icon_name?: string;
             /**
              * Address
-             * @description The host name or IP address of the device.
+             * @description The device's IP address or host name. Your router usually lists it.
              */
             ip_address?: string;
             /**
@@ -6366,7 +6366,7 @@ export interface components {
             pixel_count?: number;
             /**
              * Port
-             * @description Where the device listens. It's 4048 unless you've changed it.
+             * @description The network port that the device listens on. Leave it at 4048 unless you've changed it on the device.
              */
             port?: number;
             /**
@@ -6388,7 +6388,7 @@ export interface components {
         DeviceConfig_dummy_Partial: {
             /**
              * Shift along the device
-             * @description How many LEDs the picture moves along the device. Below 0, it moves the other way.
+             * @description Moves the effect along the device by this many LEDs. What goes past the end comes in again at the start. Below 0, it moves the other way.
              */
             center_offset?: number;
             /**
@@ -6425,12 +6425,12 @@ export interface components {
         DeviceConfig_e131_Partial: {
             /**
              * Shift along the device
-             * @description How many LEDs the picture moves along the device. Below 0, it moves the other way.
+             * @description Moves the effect along the device by this many LEDs. What goes past the end comes in again at the start. Below 0, it moves the other way.
              */
             center_offset?: number;
             /**
              * Channels to skip
-             * @description How many channels of the first universe come before the LEDs.
+             * @description How many channels of the first universe LedFx leaves out. If the device starts at channel 129, enter 128. For most, it's 0.
              */
             channel_offset?: number;
             /**
@@ -6440,7 +6440,7 @@ export interface components {
             icon_name?: string;
             /**
              * Address
-             * @description The host name or IP address of the device. Only for sending to one address.
+             * @description The device's IP address or host name. Only needed if LedFx sends to one address.
              */
             ip_address?: string | null;
             /**
@@ -6450,7 +6450,7 @@ export interface components {
             name?: string;
             /**
              * Priority
-             * @description If several programs send to the device, it follows the one with the highest number.
+             * @description If several programs send to the device, it follows the one with the highest number. 100 is the standard value.
              */
             packet_priority?: number;
             /**
@@ -6474,18 +6474,18 @@ export interface components {
             refresh_rate?: number;
             /**
              * Send to
-             * @description Most controllers support both. Sending to one address is lighter on the network.
+             * @description Whether LedFx sends to this device only, or to everything on your network. Most devices support both.
              * @enum {string}
              */
             transmission?: "unicast" | "multicast";
             /**
              * Universe
-             * @description The first universe that the device listens to.
+             * @description DMX sends its data in blocks called universes, each with room for 170 LEDs. Enter the first one that your device is set to.
              */
             universe?: number;
             /**
              * Channels in a universe
-             * @description How many channels of each universe the device uses. 510 is enough for 170 LEDs.
+             * @description How many channels LedFx fills in each universe. 510 is right for most: that's 170 LEDs with three colors. Use 512 for strips with white LEDs.
              */
             universe_size?: number;
         };
@@ -6493,7 +6493,7 @@ export interface components {
         DeviceConfig_govee_Partial: {
             /**
              * Shift along the device
-             * @description How many LEDs the picture moves along the device. Below 0, it moves the other way.
+             * @description Moves the effect along the device by this many LEDs. What goes past the end comes in again at the start. Below 0, it moves the other way.
              */
             center_offset?: number;
             /**
@@ -6503,12 +6503,12 @@ export interface components {
             icon_name?: string;
             /**
              * Send without waiting for a reply
-             * @description LedFx keeps sending colors even when the light doesn't answer. It then can't tell whether the light is there.
+             * @description For a light that works but shows as offline: LedFx then sends without an answer. It can't tell you anymore if the light is really gone.
              */
             ignore_status?: boolean;
             /**
              * Address
-             * @description The host name or IP address of the device.
+             * @description The device's IP address or host name. Your router usually lists it.
              */
             ip_address?: string;
             /**
@@ -6518,7 +6518,7 @@ export interface components {
             name?: string;
             /**
              * Number of segments
-             * @description The number that the Govee app shows for this light.
+             * @description How many segments the light has. The Govee app usually shows it under Layout and Calibration.
              */
             pixel_count?: number;
             /**
@@ -6545,12 +6545,12 @@ export interface components {
         DeviceConfig_hue_Partial: {
             /**
              * Shift along the device
-             * @description How many LEDs the picture moves along the device. Below 0, it moves the other way.
+             * @description Moves the effect along the device by this many LEDs. What goes past the end comes in again at the start. Below 0, it moves the other way.
              */
             center_offset?: number;
             /**
              * Entertainment area
-             * @description Its name in the Hue app.
+             * @description The Entertainment area to light up. Enter its name as it is in the Hue app.
              */
             group_name?: string;
             /**
@@ -6565,7 +6565,7 @@ export interface components {
             name?: string;
             /**
              * Order of the lights
-             * @description Which Hue light comes first in this light, and which comes last.
+             * @description The order in which an effect runs through the Hue lights.
              * @enum {string}
              */
             pixel_order?: "channel" | "position";
@@ -6598,17 +6598,17 @@ export interface components {
             alpha_options?: boolean;
             /**
              * Shift along the device
-             * @description How many LEDs the picture moves along the device. Below 0, it moves the other way.
+             * @description Moves the effect along the device by this many LEDs. What goes past the end comes in again at the start. Below 0, it moves the other way.
              */
             center_offset?: number;
             /**
              * Also make a light for each group of pads
-             * @description Only when you add the Launchpad.
+             * @description Only when you add the Launchpad. Each group can then have an effect of its own.
              */
             create_segments?: boolean;
             /**
              * Write times to the log
-             * @description How long LedFx takes to send each picture.
+             * @description Writes to the log how long LedFx takes to send each picture. Only useful for finding out why a Launchpad lags.
              */
             diag?: boolean;
             /**
@@ -6623,7 +6623,7 @@ export interface components {
             name?: string;
             /**
              * Number of pads
-             * @description How many pads and buttons light up.
+             * @description How many pads and buttons light up, including the ones along the edges. It's 81 for most Launchpads.
              */
             pixel_count?: number;
             /**
@@ -6642,7 +6642,7 @@ export interface components {
             refresh_rate?: number;
             /**
              * Rows
-             * @description How many rows of pads it has.
+             * @description How many rows of pads and buttons it has, including the ones along the edges. It's 9 for most Launchpads.
              */
             rows?: number;
         };
@@ -6650,7 +6650,7 @@ export interface components {
         DeviceConfig_lifx_Partial: {
             /**
              * Shift along the device
-             * @description How many LEDs the picture moves along the device. Below 0, it moves the other way.
+             * @description Moves the effect along the device by this many LEDs. What goes past the end comes in again at the start. Below 0, it moves the other way.
              */
             center_offset?: number;
             /**
@@ -6660,27 +6660,27 @@ export interface components {
             icon_name?: string;
             /**
              * Address
-             * @description The host name or IP address of the device.
+             * @description The device's IP address or host name. Your router usually lists it.
              */
             ip_address?: string;
             /**
              * LIFX class
-             * @description The type of light that LedFx's LIFX library found.
+             * @description What LedFx's LIFX library calls this type of light. Useful when you report a problem.
              */
             readonly lifx_class?: string | null;
             /**
              * Kind of light
-             * @description A light, a strip, a matrix or a mirror.
+             * @description What LedFx found: a light with one color, a strip, a matrix or a mirror.
              */
             readonly lifx_type?: string | null;
             /**
              * Height (LEDs)
-             * @description Of a matrix.
+             * @description How many rows of LEDs a matrix has. Other lights have no height.
              */
             readonly matrix_height?: number | null;
             /**
              * Width (LEDs)
-             * @description Of a matrix.
+             * @description How many LEDs a matrix has side by side. Other lights have no width.
              */
             readonly matrix_width?: number | null;
             /**
@@ -6690,7 +6690,7 @@ export interface components {
             name?: string;
             /**
              * Number of LEDs
-             * @description LedFx asks the light for it when it connects.
+             * @description LedFx reads it from the light when it connects, so you don't have to enter it.
              */
             pixel_count?: number;
             /**
@@ -6709,7 +6709,7 @@ export interface components {
             refresh_rate?: number;
             /**
              * Serial number
-             * @description LedFx read it from the light.
+             * @description LedFx reads it from the light. It helps you tell several lights apart.
              */
             readonly serial?: string | null;
         };
@@ -6717,12 +6717,12 @@ export interface components {
         DeviceConfig_nanoleaf_Partial: {
             /**
              * Access token
-             * @description Leave it empty. LedFx gets one when you hold down the panels' power button.
+             * @description The key that lets LedFx control the panels. Leave it empty: LedFx gets one when you hold down their power button for 5 to 7 seconds.
              */
             auth_token?: string | null;
             /**
              * Shift along the device
-             * @description How many LEDs the picture moves along the device. Below 0, it moves the other way.
+             * @description Moves the effect along the device by this many LEDs. What goes past the end comes in again at the start. Below 0, it moves the other way.
              */
             center_offset?: number;
             /**
@@ -6732,7 +6732,7 @@ export interface components {
             icon_name?: string;
             /**
              * Address
-             * @description The host name or IP address of the device.
+             * @description The device's IP address or host name. Your router usually lists it.
              */
             ip_address?: string;
             /**
@@ -6742,7 +6742,7 @@ export interface components {
             name?: string;
             /**
              * Port
-             * @description Where the panels listen. For a Nanoleaf it is 16021.
+             * @description The network port that the panels listen on. For a Nanoleaf, it's 16021.
              */
             port?: number;
             /**
@@ -6761,13 +6761,13 @@ export interface components {
             refresh_rate?: number;
             /**
              * How LedFx sends to Nanoleaf
-             * @description Try TCP if the panels show nothing with UDP. UDP is faster.
+             * @description How the colors travel over your network. Change it only if the panels show nothing.
              * @enum {string}
              */
             sync_mode?: "TCP" | "UDP";
             /**
              * Port for colors
-             * @description Where the panels receive colors over UDP. It's 60222 on nearly all of them.
+             * @description The network port that receives the colors over UDP. It's 60222 on nearly every Nanoleaf.
              */
             udp_port?: number;
         };
@@ -6775,7 +6775,7 @@ export interface components {
         DeviceConfig_open_pixel_control_Partial: {
             /**
              * Shift along the device
-             * @description How many LEDs the picture moves along the device. Below 0, it moves the other way.
+             * @description Moves the effect along the device by this many LEDs. What goes past the end comes in again at the start. Below 0, it moves the other way.
              */
             center_offset?: number;
             /**
@@ -6790,7 +6790,7 @@ export interface components {
             icon_name?: string;
             /**
              * Address
-             * @description The host name or IP address of the device.
+             * @description The device's IP address or host name. Your router usually lists it.
              */
             ip_address?: string;
             /**
@@ -6805,7 +6805,7 @@ export interface components {
             pixel_count?: number;
             /**
              * Port
-             * @description Where the server listens. It's 7890 unless you've changed it.
+             * @description The network port that the server listens on. Leave it at 7890 unless you've changed it on the server.
              */
             port?: number;
             /**
@@ -6824,7 +6824,7 @@ export interface components {
             refresh_rate?: number;
             /**
              * How LedFx sends
-             * @description Nearly every server supports TCP, but few support UDP.
+             * @description How the colors travel over your network. The server has to support it.
              * @enum {string}
              */
             sync_mode?: "TCP" | "UDP";
@@ -6833,12 +6833,12 @@ export interface components {
         DeviceConfig_openrgb_Partial: {
             /**
              * Shift along the device
-             * @description How many LEDs the picture moves along the device. Below 0, it moves the other way.
+             * @description Moves the effect along the device by this many LEDs. What goes past the end comes in again at the start. Below 0, it moves the other way.
              */
             center_offset?: number;
             /**
              * Also make a light for each zone
-             * @description Only when you add the device, and if it has more than one zone.
+             * @description Only when you add the device, and if it has more than one zone. Each zone can then have an effect of its own.
              */
             create_segments?: boolean;
             /**
@@ -6880,7 +6880,7 @@ export interface components {
         DeviceConfig_osc_Partial: {
             /**
              * Shift along the device
-             * @description How many LEDs the picture moves along the device. Below 0, it moves the other way.
+             * @description Moves the effect along the device by this many LEDs. What goes past the end comes in again at the start. Below 0, it moves the other way.
              */
             center_offset?: number;
             /**
@@ -6890,7 +6890,7 @@ export interface components {
             icon_name?: string;
             /**
              * Address
-             * @description The host name or IP address of the device.
+             * @description The device's IP address or host name. Your router usually lists it.
              */
             ip_address?: string;
             /**
@@ -6900,7 +6900,7 @@ export interface components {
             name?: string;
             /**
              * Path
-             * @description The OSC address to send to. {address} stands for the number.
+             * @description The OSC address that your program expects the colors at. LedFx replaces {address} with a number.
              */
             path?: string;
             /**
@@ -6910,7 +6910,7 @@ export interface components {
             pixel_count?: number;
             /**
              * Port
-             * @description Where the program or device listens for OSC.
+             * @description The network port that your program or device listens on for OSC. Look it up in its settings.
              */
             port?: number;
             /**
@@ -6929,13 +6929,13 @@ export interface components {
             refresh_rate?: number;
             /**
              * Send type
-             * @description How LedFx packs the colors into OSC messages.
+             * @description How your program expects the colors. Look in its manual, or try one after the other.
              * @enum {string}
              */
             send_type?: "One_Argument" | "Three_Arguments" | "Three_Addresses" | "All_To_One";
             /**
              * First number
-             * @description The number that {address} in the path starts with. It goes up by one with each message.
+             * @description The number that replaces {address} in the path of the first message. It goes up by one with each message.
              */
             starting_addr?: number;
         };
@@ -6943,7 +6943,7 @@ export interface components {
         DeviceConfig_rpi_ws281x_Partial: {
             /**
              * Shift along the device
-             * @description How many LEDs the picture moves along the device. Below 0, it moves the other way.
+             * @description Moves the effect along the device by this many LEDs. What goes past the end comes in again at the start. Below 0, it moves the other way.
              */
             center_offset?: number;
             /**
@@ -6954,7 +6954,7 @@ export interface components {
             color_order?: "RGB" | "RBG" | "GRB" | "GBR" | "BRG" | "BGR";
             /**
              * GPIO pin
-             * @description The Raspberry Pi pin that the LEDs' data wire is connected to.
+             * @description The Raspberry Pi pin that the LEDs' data wire is connected to. These are GPIO numbers, not positions in the row of pins.
              * @enum {integer}
              */
             gpio_pin?: 10 | 12 | 13 | 18 | 21;
@@ -6989,7 +6989,7 @@ export interface components {
             refresh_rate?: number;
             /**
              * White LEDs
-             * @description What the white LEDs of an RGBW strip do.
+             * @description For RGBW strips, which have white LEDs beside the red, green and blue ones. If yours has none, leave this at "No white LEDs".
              * @enum {string}
              */
             white_mode?: "None" | "Zero" | "Brighter" | "Accurate";
@@ -6998,7 +6998,7 @@ export interface components {
         DeviceConfig_spi_ws281x_Partial: {
             /**
              * Shift along the device
-             * @description How many LEDs the picture moves along the device. Below 0, it moves the other way.
+             * @description Moves the effect along the device by this many LEDs. What goes past the end comes in again at the start. Below 0, it moves the other way.
              */
             center_offset?: number;
             /**
@@ -7044,7 +7044,7 @@ export interface components {
             spi_bus?: 0 | 1;
             /**
              * White LEDs
-             * @description What the white LEDs of an RGBW strip (SK6812) do. A WS2812B strip has none.
+             * @description For RGBW strips such as the SK6812, which have white LEDs beside the red, green and blue ones. For a WS2812B strip, leave this at "No white LEDs".
              * @enum {string}
              */
             white_mode?: "None" | "Zero" | "Brighter" | "Accurate";
@@ -7053,7 +7053,7 @@ export interface components {
         DeviceConfig_twinkly_Partial: {
             /**
              * Shift along the device
-             * @description How many LEDs the picture moves along the device. Below 0, it moves the other way.
+             * @description Moves the effect along the device by this many LEDs. What goes past the end comes in again at the start. Below 0, it moves the other way.
              */
             center_offset?: number;
             /**
@@ -7063,12 +7063,12 @@ export interface components {
             icon_name?: string;
             /**
              * Address
-             * @description The host name or IP address of the device.
+             * @description The device's IP address or host name. Your router usually lists it.
              */
             ip_address?: string;
             /**
              * Layout
-             * @description How LedFx arranges the light's LEDs.
+             * @description Whether effects see the light as a picture or as one long strip.
              * @enum {string}
              */
             layout?: "Automatic" | "Strip";
@@ -7093,7 +7093,7 @@ export interface components {
             refresh_rate?: number;
             /**
              * White LEDs
-             * @description What the white LEDs of an RGB+W light do. Other lights have none.
+             * @description For RGB+W lights, which have white LEDs beside the red, green and blue ones. Other lights ignore this.
              * @enum {string}
              */
             white_mode?: "Zero" | "Brighter" | "Accurate";
@@ -7102,7 +7102,7 @@ export interface components {
         DeviceConfig_twinkly_squares_Partial: {
             /**
              * Shift along the device
-             * @description How many LEDs the picture moves along the device. Below 0, it moves the other way.
+             * @description Moves the effect along the device by this many LEDs. What goes past the end comes in again at the start. Below 0, it moves the other way.
              */
             center_offset?: number;
             /**
@@ -7112,7 +7112,7 @@ export interface components {
             icon_name?: string;
             /**
              * Address
-             * @description The host name or IP address of the device.
+             * @description The device's IP address or host name. Your router usually lists it.
              */
             ip_address?: string;
             /**
@@ -7144,7 +7144,7 @@ export interface components {
         DeviceConfig_udp_Partial: {
             /**
              * Shift along the device
-             * @description How many LEDs the picture moves along the device. Below 0, it moves the other way.
+             * @description Moves the effect along the device by this many LEDs. What goes past the end comes in again at the start. Below 0, it moves the other way.
              */
             center_offset?: number;
             /**
@@ -7154,12 +7154,12 @@ export interface components {
             icon_name?: string;
             /**
              * Address
-             * @description The host name or IP address of the device.
+             * @description The device's IP address or host name. Your router usually lists it.
              */
             ip_address?: string;
             /**
              * Send only changes
-             * @description While no LEDs change, LedFx only resends the picture now and then.
+             * @description While the picture stays the same, LedFx only sends it now and then. That's easier on your network.
              */
             minimise_traffic?: boolean;
             /**
@@ -7174,7 +7174,7 @@ export interface components {
             pixel_count?: number;
             /**
              * Port
-             * @description Where the device listens. It's 21324 unless you've changed it.
+             * @description The network port that the device listens on. Leave it at 21324 unless you've changed it on the device.
              */
             port?: number;
             /**
@@ -7193,12 +7193,12 @@ export interface components {
             refresh_rate?: number;
             /**
              * Time until its own effect (seconds)
-             * @description How long the device waits after LedFx stops before it shows its own effect. 255: forever.
+             * @description How long the device waits after LedFx stops before it goes back to its own effect. With 255, it waits forever.
              */
             timeout?: number;
             /**
              * Format
-             * @description How LedFx packs the colors. The device has to support it.
+             * @description How LedFx packs the colors for sending. The device has to support it: DRGB is right for most.
              * @enum {string}
              */
             udp_packet_type?: "DRGB" | "WARLS" | "DRGBW" | "DNRGB" | "adaptive_smallest" | "RGB (HyperHDR)";
@@ -7207,12 +7207,12 @@ export interface components {
         DeviceConfig_wled_Partial: {
             /**
              * Shift along the device
-             * @description How many LEDs the picture moves along the device. Below 0, it moves the other way.
+             * @description Moves the effect along the device by this many LEDs. What goes past the end comes in again at the start. Below 0, it moves the other way.
              */
             center_offset?: number;
             /**
              * Also make a light for each segment
-             * @description Only when you add the WLED, and if it is a strip with more than one segment.
+             * @description Only when you add the WLED, and if it is a strip with more than one segment. Each segment can then have an effect of its own.
              */
             create_segments?: boolean;
             /**
@@ -7222,7 +7222,7 @@ export interface components {
             icon_name?: string;
             /**
              * Address
-             * @description The host name or IP address of the device.
+             * @description The device's IP address or host name. Your router usually lists it.
              */
             ip_address?: string;
             /**
@@ -7246,13 +7246,13 @@ export interface components {
             refresh_rate?: number;
             /**
              * How LedFx sends to WLED
-             * @description DDP is best for WLED 0.13 and later. Choose UDP for older versions.
+             * @description DDP is right for most. Choose UDP only if your WLED is older than version 0.13.
              * @enum {string}
              */
             sync_mode?: "DDP" | "UDP" | "E131";
             /**
-             * Timeout
-             * @description Time between LedFx effect off and WLED effect activate
+             * Time until its own effect (seconds)
+             * @description Not used: WLED decides when it goes back to its own effect.
              */
             timeout?: number;
         };
@@ -7260,7 +7260,7 @@ export interface components {
         DeviceConfig_zengee_Partial: {
             /**
              * Shift along the device
-             * @description How many LEDs the picture moves along the device. Below 0, it moves the other way.
+             * @description Moves the effect along the device by this many LEDs. What goes past the end comes in again at the start. Below 0, it moves the other way.
              */
             center_offset?: number;
             /**
@@ -7270,7 +7270,7 @@ export interface components {
             icon_name?: string;
             /**
              * Address
-             * @description The host name or IP address of the device.
+             * @description The device's IP address or host name. Your router usually lists it.
              */
             ip_address?: string;
             /**

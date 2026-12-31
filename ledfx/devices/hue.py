@@ -355,7 +355,11 @@ class HueDevice(NetworkedDevice[HueOutput]):
         group_name: Annotated[
             str,
             OutputSetting(),
-            InForms(title="Entertainment area", help="Its name in the Hue app."),
+            InForms(
+                title="Entertainment area",
+                help="The Entertainment area to light up. Enter its name as it is in "
+                "the Hue app.",
+            ),
         ] = Field(
             description="Entertainment zone group name",
             json_schema_extra={X_REQUIRED: True},
@@ -375,10 +379,14 @@ class HueDevice(NetworkedDevice[HueOutput]):
             OutputSetting(),
             InForms(
                 title="Order of the lights",
-                help="Which Hue light comes first in this light, and which comes last.",
+                help="The order in which an effect runs through the Hue lights.",
                 labels={
                     "channel": "As they were added in the Hue app",
                     "position": "From left to right",
+                },
+                choice_help={
+                    "channel": "In the order that the Hue bridge lists them.",
+                    "position": "By where you placed them in the area in the app.",
                 },
                 advanced=True,
             ),

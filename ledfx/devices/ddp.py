@@ -33,7 +33,8 @@ class DDPDevice(NativePacketDevice[DDPSender]):
             int,
             OutputSetting(),
             InForms(
-                help="Where the device listens. It's 4048 unless you've changed it.",
+                help="The network port that the device listens on. Leave it at 4048 unless "
+                "you've changed it on the device.",
                 advanced=True,
             ),
         ] = Field(
@@ -48,8 +49,8 @@ class DDPDevice(NativePacketDevice[DDPSender]):
             OutputSetting(),
             InForms(
                 title="Output of the device",
-                help="For a device with several outputs: the number of the one to "
-                "light. 1 is right for WLED and Falcon Player.",
+                help="Which output of the device lights up, if it has several. 1 is "
+                "right for WLED and Falcon Player.",
                 advanced=True,
             ),
         ] = Field(

@@ -29,7 +29,10 @@ class OSCServerDevice(NativePacketDevice[PacedOutput[OSCSender]]):
         port: Annotated[
             int,
             OutputSetting(),
-            InForms(help="Where the program or device listens for OSC."),
+            InForms(
+                help="The network port that your program or device listens on for OSC. "
+                "Look it up in its settings."
+            ),
         ] = Field(
             9000,
             description="Port of the OSC server",
@@ -54,7 +57,8 @@ class OSCServerDevice(NativePacketDevice[PacedOutput[OSCSender]]):
             Literal["One_Argument", "Three_Arguments", "Three_Addresses", "All_To_One"],
             OutputSetting(),
             InForms(
-                help="How LedFx packs the colors into OSC messages.",
+                help="How your program expects the colors. Look in its manual, or try "
+                "one after the other.",
                 labels={
                     "One_Argument": "A message per LED, as a list",
                     "Three_Arguments": "A message per LED, three numbers",
@@ -62,10 +66,10 @@ class OSCServerDevice(NativePacketDevice[PacedOutput[OSCSender]]):
                     "All_To_One": "One message for all LEDs",
                 },
                 choice_help={
-                    "One_Argument": "The argument is a list: [R, G, B].",
-                    "Three_Arguments": "They are R, G and B.",
-                    "Three_Addresses": "R, G and B go to consecutive addresses.",
-                    "All_To_One": "It holds a list of lists: [[R, G, B], [R, G, B], …].",
+                    "One_Argument": "Each message holds one list: [R, G, B].",
+                    "Three_Arguments": "Each message holds R, G and B, one after the other.",
+                    "Three_Addresses": "R, G and B each go to an address of their own.",
+                    "All_To_One": "It holds a list for each LED: [[R, G, B], [R, G, B], …].",
                 },
             ),
         ] = Field(
@@ -78,8 +82,8 @@ class OSCServerDevice(NativePacketDevice[PacedOutput[OSCSender]]):
             OutputSetting(),
             InForms(
                 title="First number",
-                help="The number that {address} in the path starts with. It goes "
-                "up by one with each message.",
+                help="The number that replaces {address} in the path of the first message. "
+                "It goes up by one with each message.",
             ),
         ] = Field(
             0,
@@ -91,7 +95,8 @@ class OSCServerDevice(NativePacketDevice[PacedOutput[OSCSender]]):
             str,
             OutputSetting(),
             InForms(
-                help="The OSC address to send to. {address} stands for the number."
+                help="The OSC address that your program expects the colors at. LedFx "
+                "replaces {address} with a number."
             ),
         ] = Field(
             "/0/dmx/{address}",

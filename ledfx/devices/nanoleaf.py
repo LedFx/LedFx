@@ -427,7 +427,8 @@ class NanoleafDevice(NetworkedDevice[NanoleafOutput]):
             int,
             OutputSetting(),
             InForms(
-                help="Where the panels listen. For a Nanoleaf it is 16021.",
+                help="The network port that the panels listen on. For a Nanoleaf, it's "
+                "16021.",
                 advanced=True,
             ),
         ] = Field(16021, description="port")
@@ -436,8 +437,8 @@ class NanoleafDevice(NetworkedDevice[NanoleafOutput]):
             OutputSetting(),
             InForms(
                 title="Port for colors",
-                help="Where the panels receive colors over UDP. It's 60222 on nearly "
-                "all of them.",
+                help="The network port that receives the colors over UDP. It's 60222 on "
+                "nearly every Nanoleaf.",
                 advanced=True,
             ),
         ] = Field(60222, description="port")
@@ -447,8 +448,8 @@ class NanoleafDevice(NetworkedDevice[NanoleafOutput]):
             OutputSetting(),
             InForms(
                 title="Access token",
-                help="Leave it empty. LedFx gets one when you hold down the panels' "
-                "power button.",
+                help="The key that lets LedFx control the panels. Leave it empty: LedFx "
+                "gets one when you hold down their power button for 5 to 7 seconds.",
             ),
         ] = Field(
             None, description="Auth token", json_schema_extra={X_OMIT_DEFAULT: True}
@@ -458,7 +459,12 @@ class NanoleafDevice(NetworkedDevice[NanoleafOutput]):
             OutputSetting(),
             InForms(
                 title="How LedFx sends to Nanoleaf",
-                help="Try TCP if the panels show nothing with UDP. UDP is faster.",
+                help="How the colors travel over your network. Change it only if the "
+                "panels show nothing.",
+                choice_help={
+                    "UDP": "Faster, and right for most.",
+                    "TCP": "Slower. Try it if the panels stay dark.",
+                },
                 advanced=True,
             ),
         ] = Field("UDP", description="Streaming protocol to Nanoleaf device")
