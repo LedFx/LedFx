@@ -697,6 +697,14 @@
             "title": "Show beats early (ms)",
             "type": "integer"
           },
+          "beat_hold_s": {
+            "default": 2.0,
+            "description": "How long beat effects keep going after the sound stops. Raise it if they stop during a break in a song. Lower it if they go on for too long when the music is over.",
+            "maximum": 10.0,
+            "minimum": 0.5,
+            "title": "Keep the beat during silence (seconds)",
+            "type": "number"
+          },
           "beat_oscillator_source": {
             "default": "beats",
             "description": "How LedFx tells the time between beats.",
@@ -904,6 +912,14 @@
             "title": "Show beats early (ms)",
             "type": "integer"
           },
+          "beat_hold_s": {
+            "default": 2.0,
+            "description": "How long beat effects keep going after the sound stops. Raise it if they stop during a break in a song. Lower it if they go on for too long when the music is over.",
+            "maximum": 10.0,
+            "minimum": 0.5,
+            "title": "Keep the beat during silence (seconds)",
+            "type": "number"
+          },
           "beat_oscillator_source": {
             "default": "beats",
             "description": "How LedFx tells the time between beats.",
@@ -1094,6 +1110,13 @@
             "minimum": 0,
             "title": "Show beats early (ms)",
             "type": "integer"
+          },
+          "beat_hold_s": {
+            "description": "How long beat effects keep going after the sound stops. Raise it if they stop during a break in a song. Lower it if they go on for too long when the music is over.",
+            "maximum": 10.0,
+            "minimum": 0.5,
+            "title": "Keep the beat during silence (seconds)",
+            "type": "number"
           },
           "beat_oscillator_source": {
             "description": "How LedFx tells the time between beats.",

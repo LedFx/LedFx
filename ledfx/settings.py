@@ -30,6 +30,7 @@ from ledfx.configuration.models import (
     replace_model,
 )
 from ledfx.configuration.permitted_keys import PERMITTED_KEYS
+from ledfx.configuration.schema import without_v2_settings
 from ledfx.configuration.store import new_config
 from ledfx.effects.melbank import built_by_ledfx
 from ledfx.errors import Invalid, LedFxError
@@ -289,13 +290,11 @@ class Settings:
         for name in changed:
             setattr(config, name, getattr(candidate, name))
         sent = dict(top_level)
+        # v1's event of the change doesn't show v2's settings.
         if audio:
-            sent["audio"] = audio
+            sent["audio"] = without_v2_settings(audio)
         if silence_scene:
-            # Without let_go, which v1's event of the change doesn't show.
-            sent["silence_scene"] = {
-                name: value for name, value in silence_scene.items() if name != "let_go"
-            }
+            sent["silence_scene"] = without_v2_settings(silence_scene)
         try:
             if input_chosen:
                 self._ledfx.audio_service.let_portaudio_try_again()
