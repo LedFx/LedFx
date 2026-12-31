@@ -7,7 +7,7 @@
 | The [latest release](https://github.com/LedFx/LedFx/releases/latest) | Yes |
 | Every older one | No: please update |
 
-If you let LedFx check for updates, it tells you when there is a newer release. It never updates automatically. If you used the Windows installer, press **Update now** on LedFx's page. Otherwise download the new version, or update the Python package or the container the way you installed it.
+LedFx can tell you when there is a newer release, but it never updates automatically. If you installed LedFx 3.0.0 or newer with the Windows installer, press **Update now** on LedFx's page. Otherwise, download the new version and install it, or update the Python package or the container the way you installed it.
 
 ## Report a vulnerability
 

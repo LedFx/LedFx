@@ -61,8 +61,8 @@ must be off in the installer, or LedFx starts twice.
 
 An update keeps the options that you added to LedFx's icons.
 
-**Mac, with the app:** open **System Settings > General > Login Items & Extensions**, press the button
-to add a login item, and choose LedFx.
+**Mac, with the app:** open **System Settings > General > Login Items & Extensions** (**Login Items** on
+macOS 14), press the button to add a login item, and choose LedFx.
 
 **Linux, installed with uv:**
 
