@@ -49,7 +49,8 @@ class UDPRealtimeDevice(NativePacketDevice[PacedOutput[UDPRealtimeSender]]):
             int,
             OutputSetting(),
             InForms(
-                help="Where the device listens. It's 21324 unless you've changed it.",
+                help="The network port that the device listens on. Leave it at 21324 unless "
+                "you've changed it on the device.",
                 advanced=True,
             ),
         ] = Field(
@@ -65,7 +66,18 @@ class UDPRealtimeDevice(NativePacketDevice[PacedOutput[UDPRealtimeSender]]):
             OutputSetting(),
             InForms(
                 title="Format",
-                help="How LedFx packs the colors. The device has to support it.",
+                help="How LedFx packs the colors for sending. The device has to support "
+                "it: DRGB is right for most.",
+                choice_help={
+                    "DRGB": "Right for most. With more than 486 LEDs, LedFx uses DNRGB instead.",
+                    "WARLS": "Sends only the LEDs that change. For up to 255 LEDs.",
+                    "DRGBW": "Has room for white LEDs, but LedFx leaves them off. For up to 364 "
+                    "LEDs.",
+                    "DNRGB": "Splits long strips into several packets, with up to 485 LEDs each.",
+                    "adaptive_smallest": "LedFx picks WARLS, DRGB or DNRGB for each "
+                    "picture.",
+                    "RGB (HyperHDR)": "Only for the program HyperHDR, with up to 500 LEDs.",
+                },
             ),
         ] = Field(
             "DRGB",
@@ -77,8 +89,8 @@ class UDPRealtimeDevice(NativePacketDevice[PacedOutput[UDPRealtimeSender]]):
             OutputSetting(),
             InForms(
                 title="Time until its own effect (seconds)",
-                help="How long the device waits after LedFx stops before it shows its "
-                "own effect. 255: forever.",
+                help="How long the device waits after LedFx stops before it goes back to "
+                "its own effect. With 255, it waits forever.",
                 advanced=True,
             ),
         ] = Field(
@@ -92,8 +104,8 @@ class UDPRealtimeDevice(NativePacketDevice[PacedOutput[UDPRealtimeSender]]):
             OutputSetting(),
             InForms(
                 title="Send only changes",
-                help="While no LEDs change, LedFx only resends the picture now and "
-                "then.",
+                help="While the picture stays the same, LedFx only sends it now and "
+                "then. That's easier on your network.",
                 advanced=True,
             ),
         ] = Field(

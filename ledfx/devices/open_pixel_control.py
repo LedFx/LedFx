@@ -163,7 +163,12 @@ class OpenPixelControl(NetworkedDevice[OpcOutput]):
             OutputSetting(),
             InForms(
                 title="How LedFx sends",
-                help="Nearly every server supports TCP, but few support UDP.",
+                help="How the colors travel over your network. The server has to support "
+                "it.",
+                choice_help={
+                    "TCP": "Right for nearly every server.",
+                    "UDP": "Only if your server needs it. Few support it.",
+                },
                 advanced=True,
             ),
         ] = Field("TCP", description="Whether to send over TCP or UDP")
@@ -171,7 +176,8 @@ class OpenPixelControl(NetworkedDevice[OpcOutput]):
             int,
             OutputSetting(),
             InForms(
-                help="Where the server listens. It's 7890 unless you've changed it.",
+                help="The network port that the server listens on. Leave it at 7890 "
+                "unless you've changed it on the server.",
                 advanced=True,
             ),
         ] = Field(

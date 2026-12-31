@@ -183,7 +183,7 @@ LedFx publishes standard JSON Schema for every effect, device type, integration,
 - Beside each schema LedFx lists what goes under *Advanced* (`advanced`) and what doesn't show (`hidden`).
 - A setting that the schema's `if`/`then` requires is marked as needed while the condition holds, and isn't under *Advanced* then.
 - **Every device type has its settings in the same order** (`SETTINGS_IN_ORDER` in `ledfx/devices/__init__.py`). At once it shows what somebody needs for the first light: name, icon, address, number of LEDs, universe, and what tells which device or port it is. Everything else is under *Advanced*. Only strips wired to this computer show the color order and the white LEDs at once, because nothing else can set them there.
-- A setting's `description` is behind a button in an effect's form, because most repeat the label. In LedFx's own settings it stays in sight.
+- A setting's `description` is behind a button beside its name, which is always in sight, but quiet. In LedFx's own settings the text itself stays in sight. A choice that doesn't explain itself has a line below it in the list.
 - An unknown `format` or source falls back to text. A new kind in LedFx is therefore usable on day one, and gets a better control later.
 - **A rule to keep:** no component may test for an effect's or a device's type. If one needs special treatment, the schema must say so.
 

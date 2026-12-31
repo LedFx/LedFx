@@ -24,11 +24,11 @@ The other settings are under **Advanced**:
 
 An LED with white uses four channels, with white last.
 
-- **The strip has no white**: three channels for each LED.
-- **White stays off**: the fourth channel is sent, but it's always 0.
-- **White on top of the colors**: white is set to the amount that red, green and blue have in common, and those
+- **No white LEDs**: three channels for each LED.
+- **Keep them off**: the fourth channel is sent, but it's always 0.
+- **Add them for more brightness**: white is set to the amount that red, green and blue have in common, and those
   stay as they are. This is the brightest option.
-- **White instead of mixed white**: the same, but that amount is taken away from red, green and blue.
+- **Use them for white**: the same, but that amount is taken away from red, green and blue.
 
 A universe holds 128 of these LEDs. Set **Channels in a universe** to 512, or LedFx splits the 128th LED across
 two universes.

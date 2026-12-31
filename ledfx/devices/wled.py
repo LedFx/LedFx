@@ -6,7 +6,7 @@ import time
 from abc import ABC, abstractmethod
 from collections.abc import Generator
 from contextlib import contextmanager, suppress
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from ipaddress import IPv4Address
 from typing import Annotated, Literal, NotRequired, assert_never
 
@@ -380,16 +380,27 @@ class WLEDDevice(NativePacketDevice[WLEDSender]):
             OutputSetting(),
             InForms(
                 title="How LedFx sends to WLED",
-                help="DDP is best for WLED 0.13 and later. Choose UDP for older "
-                "versions.",
+                help="DDP is right for most. Choose UDP only if your WLED is older than "
+                "version 0.13.",
+                choice_help={
+                    "DDP": "Best for WLED 0.13 and later.",
+                    "UDP": "For older versions.",
+                    "E131": "Needs matching settings under Sync Interfaces in WLED.",
+                },
                 advanced=True,
             ),
         ] = Field(
             "DDP",
             description="Streaming protocol to WLED device. Recommended: DDP for 0.13 or later. Use UDP for older versions.",
         )
-        # Nothing uses it: WLED itself decides when it goes back to its own effect.
-        timeout: Annotated[int, HIDDEN] = Field(
+        timeout: Annotated[
+            int,
+            replace(
+                HIDDEN,
+                title="Time until its own effect (seconds)",
+                help="Not used: WLED decides when it goes back to its own effect.",
+            ),
+        ] = Field(
             1,
             description="Time between LedFx effect off and WLED effect activate",
             ge=0,
@@ -400,7 +411,7 @@ class WLEDDevice(NativePacketDevice[WLEDSender]):
             InForms(
                 title="Also make a light for each segment",
                 help="Only when you add the WLED, and if it is a strip with more than "
-                "one segment.",
+                "one segment. Each segment can then have an effect of its own.",
             ),
         ] = Field(False, description="Import WLED segments into LedFx")
         icon_name: Annotated[str, ICON] = Field(

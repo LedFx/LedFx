@@ -1233,6 +1233,22 @@ async def test_a_device_shows_at_once_only_what_the_first_light_needs(
         assert not AT_ONCE & set(advanced), type_id
 
 
+def test_every_setting_of_a_device_has_a_help_text_of_its_own() -> None:
+    """Without one, v2 would show the description that v1 has, for programmers. A choice
+    has a line under each value, unless the values are names or numbers."""
+    for type_id, device in registered(Device).items():
+        model = device.config_model()
+        shown = in_forms(model)
+        settings = as_dict(export_schema(model, api="v2")["properties"])
+        for name, setting in settings.items():
+            assert name in shown and shown[name].help, f"{type_id}.{name}"
+            values = as_list(as_dict(setting).get("enum"))
+            if name in NAMES or not any(isinstance(value, str) for value in values):
+                continue
+            lines = as_dict(as_dict(setting).get(X_CHOICE_HELP))
+            assert set(lines) == set(values), f"{type_id}.{name}"
+
+
 async def test_every_device_type_has_its_settings_in_the_same_order(
     v2_client: Client,
 ) -> None:

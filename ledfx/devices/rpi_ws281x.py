@@ -218,7 +218,8 @@ class RPI_WS281X(Device[Ws281xOutput]):
             OutputSetting(),
             InForms(
                 title="GPIO pin",
-                help="The Raspberry Pi pin that the LEDs' data wire is connected to.",
+                help="The Raspberry Pi pin that the LEDs' data wire is connected to. These "
+                "are GPIO numbers, not positions in the row of pins.",
             ),
         ] = Field(
             10,

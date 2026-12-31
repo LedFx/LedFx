@@ -244,6 +244,15 @@ SETTINGS_IN_ORDER = (
     "pixels_per_device",
 )
 
+# What the choices of WHITE_LEDS do (ledfx/devices/utils/rgbw_conversion.py).
+WHITE_LED_LINES = {
+    "None": "For RGB strips, which only have red, green and blue.",
+    "Zero": "White is mixed from red, green and blue.",
+    "Brighter": "They light up in addition to red, green and blue.",
+    "Accurate": "They make the white part of a color, instead of red, green and blue "
+    "together.",
+}
+
 # How forms show settings that several device types have.
 LED_COUNT = InForms(
     title="Number of LEDs",
@@ -259,10 +268,15 @@ COLOR_ORDER = InForms(
 )
 WHITE_LEDS = InForms(
     title="White LEDs",
-    help="What the white LEDs of an RGBW strip do.",
+    help="For RGBW strips, which have white LEDs beside the red, green and blue ones. "
+    'If yours has none, leave this at "No white LEDs".',
+    choice_help=WHITE_LED_LINES,
     advanced=True,
 )
-FIRST_UNIVERSE = InForms(help="The first universe that the device listens to.")
+FIRST_UNIVERSE = InForms(
+    help="DMX sends its data in blocks called universes, each with room for 170 LEDs. "
+    "Enter the first one that your device is set to."
+)
 CHANNELS_BEFORE_LEDS = InForms(
     title="Channels before the LEDs",
     help="For devices that need something before the colors, such as 255 for a dimmer. "
@@ -272,19 +286,21 @@ CHANNELS_BEFORE_LEDS = InForms(
 )
 CHANNELS_AFTER_LEDS = InForms(
     title="Channels after the LEDs",
-    help="The same, for devices that need something after the colors.",
+    help="For devices that need something after the colors, such as 255 for a dimmer. "
+    "Enter values from 0 to 255, separated by commas, as the device's manual says.",
     advanced=True,
 )
 LEDS_FOR_EACH_DEVICE = InForms(
     title="LEDs for each device",
-    help="If several devices share these LEDs: how many each one has. The channels "
-    "before and after the LEDs are sent for each. 0: one device has them all.",
+    help="For several devices of the same kind in a row: how many LEDs each one has. "
+    "LedFx then sends the channels before and after the LEDs for each of them. With 0, "
+    "one device has them all.",
     advanced=True,
 )
 UNIVERSE_CHANNELS = InForms(
     title="Channels in a universe",
-    help="How many channels of each universe the device uses. 510 is enough for 170 "
-    "LEDs.",
+    help="How many channels LedFx fills in each universe. 510 is right for most: "
+    "that's 170 LEDs with three colors. Use 512 for strips with white LEDs.",
     advanced=True,
 )
 FRAMES_PER_SECOND = InForms(
@@ -378,8 +394,8 @@ class Device(BaseRegistry, Generic[OutputT]):
             int,
             InForms(
                 title="Shift along the device",
-                help="How many LEDs the picture moves along the device. Below 0, it "
-                "moves the other way.",
+                help="Moves the effect along the device by this many LEDs. What goes past "
+                "the end comes in again at the start. Below 0, it moves the other way.",
                 advanced=True,
             ),
         ] = Field(
@@ -1894,7 +1910,10 @@ class NetworkedDevice(AddressLookupDevice[OutputT]):
         ip_address: Annotated[
             Host,
             OutputSetting(),
-            InForms(title="Address", help="The host name or IP address of the device."),
+            InForms(
+                title="Address",
+                help="The device's IP address or host name. Your router usually lists it.",
+            ),
         ] = Field(
             description="Hostname or IP address of the device",
             json_schema_extra={X_REQUIRED: True},
@@ -2055,7 +2074,8 @@ class SerialDevice(Device[OutputT]):
             OutputSetting(),
             InForms(
                 title="Serial port",
-                help="Where the device is plugged into the computer.",
+                help="The port that the device is plugged into. It has a name such as "
+                "COM3 on Windows, or /dev/ttyUSB0 on Linux.",
             ),
         ] = Field(
             "",
@@ -2067,8 +2087,8 @@ class SerialDevice(Device[OutputT]):
             OutputSetting(),
             InForms(
                 title="Baud rate",
-                help="How many bits per second LedFx sends. The device has to be set to "
-                "the same number.",
+                help="How many bits per second LedFx sends. Enter the number that is set "
+                "in the device's own program, or it can't read the colors.",
             ),
         ] = Field(
             500000,

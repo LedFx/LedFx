@@ -26,7 +26,7 @@ where they are.
 | Setting | What it does |
 |---|---|
 | Address | The IP address of the light |
-| White LEDs, under **Advanced** | For an RGB+W light. **White instead of mixed white** takes what red, green and blue have in common and shows it with the white LEDs instead. **White on top of the colors** adds that white on top. **White stays off** uses only the colors. Other lights don't have white LEDs |
+| White LEDs, under **Advanced** | For an RGB+W light. **Use them for white** takes what red, green and blue have in common and shows it with the white LEDs instead. **Add them for more brightness** adds that white on top. **Keep them off** uses only the colors. Other lights don't have white LEDs |
 | Layout, under **Advanced** | **Automatic**: a matrix if the light's LEDs form a grid, as a curtain's do, otherwise a strip. **Strip**: always a strip, in the order of the cable |
 
 LedFx goes by where the LEDs are, not by what the light is called. Most trees and
