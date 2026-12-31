@@ -28,11 +28,11 @@ import os
 import sys
 import threading
 import time
-import traceback
 from collections import Counter
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 
+from ledfx.log_records import Stack
 from ledfx.timed_condition import TimedCondition
 
 _LOGGER = logging.getLogger(__name__)
@@ -160,12 +160,12 @@ def _gil_is_on() -> bool:
     return is_on()
 
 
-def _stack_of(thread: threading.Thread) -> str:
-    """Where thread is now, for the log; empty once it has ended."""
+def _stack_of(thread: threading.Thread) -> Stack | None:
+    """Where thread is now, for the log; None once it has ended."""
     if thread.ident is None:
-        return ""
+        return None
     frame = sys._current_frames().get(thread.ident)
-    return "".join(traceback.format_stack(frame)) if frame else ""
+    return Stack(frame) if frame else None
 
 
 class WhenItHangs(enum.Enum):
@@ -948,7 +948,7 @@ class Drawing:
         # First: if that fails, the watch tries it again.
         thread = entry.drawing_on
         self._start_thread(self._lanes[entry.lane], in_place_of=thread)
-        stack = _stack_of(thread) if thread else ""
+        stack = _stack_of(thread) if thread else None
         drawn = entry.drawn
         if drawn.when_it_hangs is WhenItHangs.IS_DROPPED:
             _LOGGER.warning(

@@ -12,10 +12,12 @@ tests/test_log_texts.py checks all of LedFx's code for that.
 import json
 import logging
 import sys
+import traceback
 from collections.abc import Mapping
 from logging.handlers import RotatingFileHandler
 from numbers import Real
 from pathlib import Path
+from types import FrameType
 
 from typing_extensions import override
 
@@ -30,6 +32,7 @@ _LONGEST_LINE = 20_000
 _LONGEST_TEXT = 300
 _LONGEST_LIST = 50
 _MOST_FRAMES = 12
+_MOST_FRAMES_OF_A_STACK = 40
 _MOST_CAUSES = 4
 
 
@@ -47,6 +50,28 @@ class Said:
         return self.text % self.values if self.values else self.text
 
 
+class Stack:
+    """Where a thread is, as a value of a line in the log. ledfx.log has it as Python
+    writes it, with folders; a support package only the names in the code."""
+
+    def __init__(self, innermost: FrameType) -> None:
+        """innermost: the frame that runs now. It is read at once, as it goes on."""
+        self.text = "".join(traceback.format_stack(innermost))
+        # The module, the function and the line, the innermost last.
+        self.frames: list[tuple[str, str, int]] = [
+            (_module_of(frame), frame.f_code.co_qualname, line)
+            for frame, line in traceback.walk_stack(innermost)
+        ][::-1]
+
+    @override
+    def __str__(self) -> str:
+        return self.text
+
+
+def _module_of(frame: FrameType) -> str:
+    return str(frame.f_globals.get("__name__"))
+
+
 class VersionText(str):
     """The version of a program, as a value of a line in the log. A support package shows
     only what is marked as one: "7.5.2016" can also be the name of a light."""
@@ -61,6 +86,8 @@ def _value(value: object) -> object:
         return float(value)  # one of numpy's
     if isinstance(value, Said):
         return {"text": value.text, "values": [_value(one) for one in value.values]}
+    if isinstance(value, Stack):
+        return {"stack": value.frames[-_MOST_FRAMES_OF_A_STACK:]}
     if isinstance(value, VersionText):
         return {"version": value[:_LONGEST_TEXT]}
     if isinstance(value, Message):
@@ -84,7 +111,7 @@ def _error(error: BaseException, causes: int = _MOST_CAUSES) -> dict[str, object
     frames: list[tuple[str, int]] = []
     at = error.__traceback__
     while at is not None:
-        frames.append((str(at.tb_frame.f_globals.get("__name__")), at.tb_lineno))
+        frames.append((_module_of(at.tb_frame), at.tb_lineno))
         at = at.tb_next
     parts: dict[str, object] = {
         "error": kind.__name__,

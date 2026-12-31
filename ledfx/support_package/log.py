@@ -22,6 +22,7 @@ _LIBRARIES = frozenset(
         "flux_led",
         "ledfx_senders",
         "lifx",
+        "mss",
         "numpy",
         "openrgb",
         "paho",
@@ -59,6 +60,8 @@ class _Writer:
         if isinstance(value, Mapping):
             if "error" in value:
                 return self.error(value)
+            if "stack" in value:
+                return "\n".join(_stack(value["stack"]))
             if "version" in value:
                 return self._keep(self._cleaner.version(str(value["version"])))
             if "text" in value:
@@ -132,6 +135,15 @@ def _frames(error: Mapping[str, object]) -> Iterator[tuple[str, object]]:
     for frame in frames if isinstance(frames, list) else ():
         if isinstance(frame, list) and len(frame) == 2:
             yield str(frame[0]), frame[1]
+
+
+def _stack(frames: object) -> Iterator[str]:
+    """Where a thread was, but nothing about code that isn't LedFx's, Python's or a
+    library's."""
+    for module, function, line in frames if isinstance(frames, list) else ():
+        yield (
+            f"    {module}:{line} {function}" if is_known(module) else f"    {LEFT_OUT}"
+        )
 
 
 def shown_lines(records: Iterable[bytes], cleaner: Cleaner) -> Iterator[Line]:
