@@ -20,6 +20,8 @@
 		<h2 id="{uid}-title" class="text-base font-medium">{title}</h2>
 		{#if actions}<div class={['-mt-1.5', !about && '-mb-1.5']}>{@render actions()}</div>{/if}
 	</div>
-	{#if about}<p class="mb-3 max-w-prose text-sm text-muted-foreground">{about}</p>{/if}
+	{#if about}
+		<p class="mb-3 max-w-prose text-sm wrap-anywhere text-muted-foreground">{about}</p>
+	{/if}
 	{@render children()}
 </section>
