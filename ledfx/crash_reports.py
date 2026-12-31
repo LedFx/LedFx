@@ -84,6 +84,7 @@ THREADS = frozenset(
         "Audio: Snapcast",
         "Audio change",
         "Audio devices",
+        "Console log",
         "Cover download",
         "Drawing 1",
         "Drawing 2",
