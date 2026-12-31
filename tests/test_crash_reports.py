@@ -1056,4 +1056,5 @@ async def test_v1_neither_shows_nor_takes_the_setting(name: str) -> None:
         assert "visualisation_fps" in shown
         assert name not in shown
     assert (answer.status, refused["status"]) == (200, "failed")
+    assert name in refused["payload"]["reason"]
     assert getattr(ledfx.config, name) == before
