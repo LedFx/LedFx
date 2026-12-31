@@ -62,8 +62,8 @@ class Soap2D(Twod, GradientEffect):
             CoercedFloat,
             InForms(
                 title="Reactivity",
-                help="How much the sound drives the colors. At 0 they flow by "
-                "themselves.",
+                help="How much the sound drives the colors. At 0 they flow on their "
+                "own.",
             ),
         ] = Field(
             1.0,

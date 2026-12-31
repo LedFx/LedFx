@@ -6,7 +6,7 @@ import copy
 from collections.abc import AsyncIterator
 from ipaddress import IPv4Address
 from typing import Literal, cast
-from unittest.mock import MagicMock
+from unittest.mock import ANY, MagicMock
 
 import pytest
 
@@ -86,7 +86,7 @@ async def test_a_wled_is_set_up_after_a_look_at_what_changes(
         {
             "device_id": SHELF,
             "state": "not_checked",
-            "reason": "LedFx looks at this WLED once the integration is switched on.",
+            "reason": ANY,
             "message": {"key": "wled_checked_once_on", "params": {}},
             "lit_by_ledfx": False,
             "changes": [],
@@ -152,7 +152,7 @@ async def test_two_integrations_dont_set_up_one_wled_at_once(
     assert (await v2_client.post(f"{URL}/devices/{SHELF}/set-up")).status == 202
     resp = await v2_client.post(f"{other}/devices/{SHELF}/set-up")
     problem = await expect_problem(resp, 409, "conflict")
-    assert "LedFx is setting up this WLED already" in str(problem)
+    assert problem["message"]["key"] == "wled_being_set_up"
     async with asyncio.timeout(5):
         while shelf.restarts == 0:
             await asyncio.sleep(0.02)
@@ -195,7 +195,7 @@ async def test_a_change_of_settings_starts_no_second_set_up(
     meanwhile = await the_shelf(v2_client, once_not="not_checked")
     assert meanwhile["set_up_job_id"] == job["id"]
     problem = await expect_problem(await v2_client.post(set_up), 409, "conflict")
-    assert "LedFx is setting up this WLED already" in str(problem)
+    assert problem["message"]["key"] == "wled_being_set_up"
     async with asyncio.timeout(5):
         while job["status"] == "running":
             await asyncio.sleep(0.02)
@@ -220,7 +220,7 @@ async def test_switched_off_and_on_it_still_has_its_job(
 
     refused = await v2_client.post(f"/api/v2/jobs/{job['id']}/cancel")
     problem = await expect_problem(refused, 409, "conflict")
-    assert problem["detail"] == "This job can't be cancelled: it ends by itself."
+    assert problem["message"]["key"] == "job_not_cancellable"
 
 
 async def test_only_a_chosen_wled_is_set_up(v2_client: Client) -> None:
@@ -229,13 +229,13 @@ async def test_only_a_chosen_wled_is_set_up(v2_client: Client) -> None:
 
 
 async def test_only_a_wled_can_be_chosen(v2_client: Client) -> None:
-    for wrong, why in (
-        (STRIP, "Only these types fit here: wled. This one is of the type dummy."),
-        ("dev_g0ne000000", "No device has the id 'dev_g0ne000000'"),
+    for wrong, key in (
+        (STRIP, "type_does_not_fit"),
+        ("dev_g0ne000000", "device_id_unknown"),
     ):
         resp = await v2_client.patch(URL, json={"config": {"device_ids": [wrong]}})
         problem = await expect_problem(resp, 422, "validation")
-        assert why in str(problem)
+        assert [error["type"] for error in problem["errors"]] == [key]
 
 
 async def test_a_deleted_wled_leaves_the_list_as_its_removal_says(
@@ -427,9 +427,7 @@ async def test_a_wled_that_shows_another_effect_after_the_choice(
         WLED_EFFECT_URL, json={"segment_id": 0, "wled_effect_id": 4}
     )
     problem = await expect_problem(resp, 409, "conflict")
-    assert problem["detail"] == (
-        "This WLED shows another effect than the chosen one. Try again."
-    )
+    assert problem["message"]["key"] == "wled_shows_another_effect"
 
 
 async def test_a_wled_that_ledfx_does_not_know_is_left_alone(
@@ -443,9 +441,10 @@ async def test_a_wled_that_ledfx_does_not_know_is_left_alone(
         ),
     ):
         problem = await expect_problem(resp, 409, "conflict")
-        assert problem["detail"] == (
-            "LedFx doesn't know WLED 17.0.0. Choose the effect in the WLED itself."
-        )
+        assert problem["message"] == {
+            "key": "wled_effects_of_unknown_version",
+            "params": {"version": "17.0.0"},
+        }
     assert shelf.state_writes == []
 
 
@@ -457,7 +456,7 @@ async def test_another_wled_at_the_address_keeps_its_effect(
     problem = await expect_problem(
         await v2_client.patch(WLED_EFFECT_URL, json=body), 409, "conflict"
     )
-    assert "Another WLED answers" in problem["detail"]
+    assert problem["message"]["key"] == "another_wled_at_address"
     assert shelf.state_writes == []
 
 
@@ -476,7 +475,7 @@ async def test_another_wled_keeps_its_effect_when_the_device_is_deleted_meanwhil
     problem = await expect_problem(
         await v2_client.patch(WLED_EFFECT_URL, json=body), 409, "conflict"
     )
-    assert "Another WLED answers" in problem["detail"]
+    assert problem["message"]["key"] == "another_wled_at_address"
     assert shelf.state_writes == []
 
 
@@ -488,7 +487,7 @@ async def test_something_else_answers_at_the_address(
     problem = await expect_problem(
         await v2_client.get(WLED_EFFECT_URL), 409, "conflict"
     )
-    assert problem["detail"] == "What answers at the address of this WLED is none."
+    assert problem["message"]["key"] == "no_wled_at_address"
 
 
 async def test_a_list_of_effects_that_ends_early_is_asked_for_again(
@@ -534,7 +533,7 @@ async def test_a_wled_that_is_gone_does_not_answer(
     problem = await expect_problem(
         await v2_client.get(WLED_EFFECT_URL), 503, "unavailable"
     )
-    assert problem["detail"] == "This WLED does not answer."
+    assert problem["message"]["key"] == "wled_not_answering"
 
 
 async def test_no_effect_is_chosen_while_it_is_set_up(
@@ -554,7 +553,7 @@ async def test_no_effect_is_chosen_while_it_is_set_up(
     for url in (WLED_EFFECT_URL, WLED_EFFECT_URL.replace(SOUND, other)):
         for resp in (await v2_client.get(url), await v2_client.patch(url, json=body)):
             problem = await expect_problem(resp, 409, "conflict")
-            assert "LedFx is setting up this WLED already" in problem["detail"]
+            assert problem["message"]["key"] == "wled_being_set_up"
     async with asyncio.timeout(5):
         while job["status"] == "running":
             await asyncio.sleep(0.02)

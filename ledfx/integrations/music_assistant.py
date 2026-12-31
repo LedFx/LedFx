@@ -56,7 +56,7 @@ _TOO_OLD = Sentence(
 )
 _NOT_MUSIC_ASSISTANT = Sentence(
     "music_assistant_not_recognised",
-    "{address} did not answer as Music Assistant does.",
+    "{address} didn't respond like Music Assistant.",
 )
 _TLS_NOT_ACCEPTED = Sentence(
     "music_assistant_tls_not_accepted",
@@ -64,7 +64,8 @@ _TLS_NOT_ACCEPTED = Sentence(
 )
 _CERTIFICATE_NOT_TRUSTED = Sentence(
     "music_assistant_certificate_not_trusted",
-    "LedFx's computer does not trust the certificate of Music Assistant at {address}.",
+    "The computer LedFx runs on doesn't trust Music Assistant's certificate at "
+    "{address}.",
 )
 
 
@@ -112,7 +113,7 @@ class MusicAssistant(Integration):
     NAME = "Music Assistant"
     DESCRIPTION = "Know what plays on the speakers of Music Assistant"
     TITLE = "Music Assistant"
-    SUMMARY = "LedFx knows the song that plays on your speakers in Music Assistant."
+    SUMMARY = "LedFx knows which song is playing on your Music Assistant speakers."
 
     class Config(PluginConfig):
         name: Annotated[
@@ -141,7 +142,8 @@ class MusicAssistant(Integration):
         port: Annotated[
             CoercedInt,
             InForms(
-                help="Where Music Assistant listens. It is 8095 unless you changed it there.",
+                help="Where Music Assistant listens. It's 8095 unless you've changed "
+                "it.",
                 advanced=True,
             ),
         ] = Field(
@@ -171,7 +173,8 @@ class MusicAssistant(Integration):
             str,
             InForms(
                 title="Speaker",
-                help="The speaker to follow. Leave it empty for whichever plays.",
+                help="The speaker to follow. Leave it empty for whichever one is "
+                "playing.",
             ),
         ] = Field("", description="Id of the player to follow; empty for any")
 
@@ -200,7 +203,7 @@ class MusicAssistant(Integration):
         return {
             "token": Message(
                 "music_assistant_token_missing",
-                "Enter an access token of Music Assistant.",
+                "Enter a Music Assistant access token.",
             )
         }
 
@@ -268,8 +271,8 @@ class MusicAssistant(Integration):
                 TroubleCode.WRONG_LOGIN,
                 Message(
                     "music_assistant_token_not_accepted",
-                    "Music Assistant doesn't accept the access token. Make a new one "
-                    "there, and enter it here.",
+                    "Music Assistant doesn't accept the access token. Create a new one "
+                    "there and enter it here.",
                 ),
             )
 

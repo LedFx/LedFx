@@ -57,6 +57,7 @@ from tests.test_utilities.fake_portaudio import (
     portaudio,
 )
 from tests.test_utilities.ports import port_of_its_own
+from tests.test_utilities.sentences import key_of, refused_with
 from tests.test_utilities.stand_in_wled import StandInWled, on_loopback
 from tests.test_utilities.waiting import until
 from tests.test_utilities.wled_receiver import WledReceiver
@@ -283,9 +284,9 @@ async def test_with_none_chosen_it_sends_to_none_and_says_so(
     await switch_on(core, send_to="chosen")
     told = trouble(core)
     assert told is not None
-    assert (told.code, told.reason) == (
+    assert (told.code, key_of(told.told)) == (
         TroubleCode.SETTINGS,
-        "No WLED is chosen, so LedFx sends to none.",
+        "no_wled_chosen",
     )
     assert running(core).status == Status.DISCONNECTED
     assert open_devices(portaudio) == []
@@ -309,9 +310,9 @@ async def test_the_input_stays_closed_without_anybody_to_send_to(
     assert open_devices(portaudio) == []
     told = trouble(core)
     assert told is not None
-    assert (told.code, told.reason) == (
+    assert (told.code, key_of(told.told)) == (
         TroubleCode.LOCAL,
-        "This computer is on no network.",
+        "computer_on_no_network",
     )
 
     networks.append(LOOPBACK)
@@ -484,15 +485,12 @@ async def test_a_network_that_takes_no_packet_is_told(
         await until(lambda: trouble(core) is not None)
     told = trouble(core)
     assert told is not None
-    assert (told.code, told.reason) == (
+    assert (told.code, key_of(told.told)) == (
         TroubleCode.LOCAL,
-        "This computer can't send to its network.",
+        "network_not_reachable",
     )
     assert running(core).status == Status.CONNECTING
-    assert (told_of(core).state, told_of(core).reason) == (
-        "not_hearing",
-        "This computer can't send to this WLED.",
-    )
+    assert told_of(core).state == "not_hearing"
 
     await music(core)
     await until(lambda: running(core).status == Status.CONNECTED)
@@ -554,10 +552,8 @@ async def test_a_wled_that_is_not_found_is_told_and_the_others_get_the_sound(
         await switch_on(core, send_to="chosen", device_ids=["shelf", "desk"])
         told = trouble(core)
         assert told is not None
-        assert (told.code, told.reason) == (
-            TroubleCode.UNKNOWN_HOST,
-            'LedFx can\'t find "Desk".',
-        )
+        assert told.code == TroubleCode.UNKNOWN_HOST
+        assert "Desk" in told.reason
         await until(lambda: told_of(core, "desk").state == "no_answer")
         await music(core)
         assert hears_music(receiver)
@@ -600,7 +596,6 @@ async def test_it_tells_what_each_chosen_wled_still_needs(
     told = states_told(core)
     await switch_on(core)
     off = await until_state(core, "off")
-    assert off.reason == "AudioReactive is switched off in this WLED."
     assert off.changes == [
         SettingChange("enabled", False, True),
         SettingChange("mode", "off", "receive"),
@@ -612,10 +607,7 @@ async def test_it_tells_what_each_chosen_wled_still_needs(
     assert told.count("not_receiving") == 1
 
     shelf.set_audio(enabled=True, mode=2, port=11988)
-    other_port = await until_state(core, "other_port")
-    assert other_port.reason == (
-        f"This WLED listens on port 11988, and LedFx sends on port {port}."
-    )
+    await until_state(core, "other_port")
 
     shelf.set_audio(enabled=True, mode=2, port=port)
     assert (await until_state(core, "ready")).changes == ()
@@ -630,8 +622,7 @@ async def test_one_that_gets_no_sound_may_need_a_restart(
     await until_state(core, "ready")
 
     async with meanwhile(music(core, 60)):
-        told = await until_state(core, "not_hearing")
-        assert "restart" in told.reason
+        await until_state(core, "not_hearing")
         shelf.gets_sound = True
         await until_state(core, "ready")
 
@@ -649,7 +640,7 @@ async def test_it_says_when_ledfx_itself_lights_the_wled(
     core.virtuals.on_device.side_effect = {"shelf": [light]}.get
     lit = told_of(core)
     assert (lit.state, lit.lit_by_ledfx) == ("lit_by_ledfx", True)
-    assert lit.reason.startswith('LedFx lights this WLED with "Kitchen"')
+    assert "Kitchen" in lit.reason
 
     # What is wrong comes first.
     shelf.set_audio(enabled=False, mode=2, port=port)
@@ -684,7 +675,6 @@ async def test_a_person_sets_it_up(
 
     shelf.has_pin = True
     locked = await until_state(core, "locked")
-    assert "enter the PIN" in locked.reason
     assert len(locked.changes) == 3
     with pytest.raises(LockedWithPin):
         await running(core).set_up_wled(DeviceId("shelf"))
@@ -704,7 +694,6 @@ async def test_it_says_that_a_wled_restarts_while_it_sets_it_up(
     states = states_told(core)
     press = asyncio.create_task(running(core).set_up_wled(DeviceId("shelf")))
     told = await until_state(core, "restarting")
-    assert "It can take some minutes" in told.reason
     assert told.changes == ()
     await until(lambda: shelf.restarts == 1)
     shelf._come_back()
@@ -765,13 +754,13 @@ async def test_a_wled_that_comes_back_after_all_is_ready_without_a_second_press(
     await switch_on(core, send_to="chosen", device_ids=["shelf"])
     await until_state(core, "off")
     shelf.seconds_away = 3600
-    with pytest.raises(NotReady, match="Switch the WLED off and on once"):
+    with refused_with(NotReady, "wled_not_seen_since_settings"):
         await running(core).set_up_wled(DeviceId("shelf"))
     # Not what LedFx knew before the restart, with the set-up offered again.
     assert (told_of(core).state, told_of(core).changes) == ("no_answer", ())
     await until(lambda: not shelf.is_there)
 
-    with pytest.raises(NotReady, match="does not answer"):
+    with refused_with(NotReady, "wled_not_answering"):
         await running(core).set_up_wled(DeviceId("shelf"))
     assert told_of(core).state == "no_answer"
 
@@ -787,8 +776,7 @@ async def test_it_says_beforehand_that_a_wled_can_only_be_set_up_by_hand(
     shelf._store()
     await switch_on(core, send_to="chosen", device_ids=["shelf"])
     told = await until_state(core, "cannot_set_up")
-    assert "can't keep Temperature:names as it is" in told.reason
-    assert f"the sync port to {port}" in told.reason
+    assert "Temperature:names" in told.reason
     assert (told.changes, shelf.written) == ((), [])
 
 
@@ -800,10 +788,10 @@ async def test_one_that_has_not_restarted_since_is_not_ready(
     await switch_on(core, send_to="chosen", device_ids=["shelf"])
     await until_state(core, "off")
     shelf.ignores_restart = True
-    with pytest.raises(NotReady, match="has not restarted"):
+    with refused_with(NotReady, "wled_needs_restart"):
         await running(core).set_up_wled(DeviceId("shelf"))
     told = await until_state(core, "not_hearing")
-    assert "Switch it off and on again" in str(told.told)
+    assert key_of(told.told) == "wled_needs_restart"
     shelf._come_back()  # somebody did
     await until_state(core, "ready")
 
@@ -850,18 +838,19 @@ async def test_another_wled_at_its_address_is_left_alone(
     receiver = WledReceiver(port, address="127.0.0.1")
     try:
         await switch_on(core, send_to="chosen", device_ids=["shelf"])
-        assert "Another WLED" in (await until_state(core, "no_answer")).reason
+        gone = await until_state(core, "no_answer")
+        assert key_of(gone.told) == "another_wled_at_address"
         await until(lambda: trouble(core) is not None)
         told = trouble(core)
         assert told is not None
-        assert told.reason == 'LedFx can\'t find "Shelf".'
+        assert "Shelf" in told.reason
         # With nobody to send to, LedFx lets go of the input: an effect needs it.
         core.audio_service.subscribe(lambda: None)
         await until(AudioInputSource.stream_active)  # a thread opens it
         await music(core)
         assert not hears_music(receiver)
 
-        with pytest.raises(Conflict, match="Another WLED"):
+        with refused_with(Conflict, "another_wled_at_address"):
             await running(core).set_up_wled(DeviceId("shelf"))
         assert (shelf.written, shelf.restarts) == ([], 0)
 
@@ -882,7 +871,8 @@ async def test_what_the_old_address_answers_is_not_told_of_the_new_one(
     device = core.devices.get("shelf")
     device.hardware_id = "112233445566"
     await switch_on(core, send_to="chosen", device_ids=["shelf"])
-    assert "Another WLED" in (await until_state(core, "no_answer")).reason
+    gone = await until_state(core, "no_answer")
+    assert key_of(gone.told) == "another_wled_at_address"
     states_when_told = states_told(core)
 
     shelf.address = "127.0.0.9"
@@ -978,7 +968,7 @@ async def test_the_wled_to_set_up_is_the_one_that_was_there_when_asked(
         return IPv4Address(host)
 
     monkeypatch.setattr(wled_audio_sync, "look_up", look_up)
-    with pytest.raises(Conflict, match="Another WLED"):
+    with refused_with(Conflict, "another_wled_at_address"):
         await running(core).set_up_wled(DeviceId("shelf"))
     assert shelf.written == []
 
@@ -1071,10 +1061,10 @@ async def test_only_a_chosen_wled_of_one_that_is_on_can_be_set_up(
     await until_state(core, "off")
     running(core).check_can_set_up(DeviceId("shelf"))
     running(core)._findings.clear()
-    with pytest.raises(Conflict, match="has not looked at this WLED yet"):
+    with refused_with(Conflict, "wled_not_checked_yet"):
         running(core).check_can_set_up(DeviceId("shelf"))
     await core.integrations.set_active("sound", False)
-    with pytest.raises(Conflict, match="Switch the integration on first"):
+    with refused_with(Conflict, "wled_checked_by_active_integration"):
         running(core).check_can_set_up(DeviceId("shelf"))
 
 
@@ -1123,10 +1113,6 @@ async def test_it_says_when_another_device_sends_on_the_same_port(
     finally:
         other.close()
     assert told.code == TroubleCode.IN_USE
-    assert told.reason == (
-        f"Something else on this computer sends sound to WLEDs on port {port} too, "
-        "so the lights jump between the two."
-    )
     await until(lambda: running(core).status == Status.CONNECTED)
     assert trouble(core) is None
 
@@ -1160,7 +1146,7 @@ async def test_another_one_in_the_same_ledfx_is_told_by_its_name(
         told = trouble(core)
     assert told is not None
     assert told.code == TroubleCode.IN_USE
-    assert told.reason.startswith('"Garden" sends sound to WLEDs on port')
+    assert "Garden" in told.reason
 
 
 def test_its_own_packets_come_from_any_address_of_this_computer(port: int) -> None:

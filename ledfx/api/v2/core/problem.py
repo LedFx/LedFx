@@ -283,7 +283,7 @@ def _problem(
 # What the web server refuses by itself, by HTTP status.
 _OF_THE_SERVER: dict[int, Told] = {
     404: Message("api_path_unknown", "The API has nothing at this path."),
-    405: Message("request_method_not_allowed", "This path doesn't take this method."),
+    405: Message("request_method_not_allowed", "This path doesn't allow this method."),
     413: Message("request_too_large", "The request is too large."),
 }
 

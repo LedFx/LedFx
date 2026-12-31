@@ -41,8 +41,7 @@ LIST_SECONDS = 15.0
 
 NOT_ACCEPTED = Sentence(
     "update_not_accepted",
-    "The update to LedFx {version} didn't pass LedFx's check, so LedFx doesn't install "
-    "it.",
+    "The update to LedFx {version} failed LedFx's check, so it won't be installed.",
 )
 NOT_DOWNLOADED = Sentence(
     "update_not_downloaded", "LedFx couldn't download the update to {version}."
@@ -59,7 +58,8 @@ def signed_package(version: str) -> SignedPackage:
             raise Conflict(
                 Message(
                     "update_without_key",
-                    "This LedFx can't update itself: it has no key to check updates with.",
+                    "This copy of LedFx can't update itself because it has no key to "
+                    "check updates with.",
                 )
             )
         answer = download_from_github(source.address_of(version, list_name(version)))
@@ -74,8 +74,8 @@ def signed_package(version: str) -> SignedPackage:
         raise Conflict(
             Message(
                 "update_check_missing",
-                "This LedFx can't update itself: its cryptography library can't check "
-                "updates.",
+                "This copy of LedFx can't update itself because its cryptography "
+                "library can't check updates.",
             )
         ) from error
     except (OSError, HTTPException, ValueError) as error:

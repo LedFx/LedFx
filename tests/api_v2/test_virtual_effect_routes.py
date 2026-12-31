@@ -99,7 +99,7 @@ async def test_put_checks_the_config_against_the_type(
 async def test_put_refusals_are_conflicts(v2_client: Client) -> None:
     resp = await v2_client.put(f"{V}/{IDS.empty}/effect", json={"type": "rainbow"})
     body = await expect_problem(resp, 409, "conflict")
-    assert "no part on a device" in body["detail"]
+    assert body["message"]["key"] == "light_without_segments"
     core = core_of(v2_client)
     core.virtuals.set_segments(
         VirtualId(IDS.bird),
@@ -240,7 +240,10 @@ async def test_patch_on_an_effect_swapped_after_the_check_is_a_conflict(
     monkeypatch.setattr(virtual_effect, "checked_change", swap_then_check)
     resp = await v2_client.patch(EFFECT, json={"config": {"speed": 3.0}})
     body = await expect_problem(resp, 409, "conflict")
-    assert body["detail"] == '"dj bird" runs single_color, not rainbow'
+    assert body["message"] == {
+        "key": "light_runs_other_effect",
+        "params": {"light": "dj bird", "running": "single_color", "sent": "rainbow"},
+    }
 
 
 def test_a_stored_setting_of_the_wrong_type_is_a_409() -> None:
@@ -270,7 +273,10 @@ async def test_patch_for_another_type_changes_nothing(v2_client: Client) -> None
         EFFECT, json={"type": "single_color", "config": {"color": "#ff0000"}}
     )
     body = await expect_problem(resp, 409, "conflict")
-    assert body["detail"] == '"dj bird" runs rainbow, not single_color'
+    assert body["message"] == {
+        "key": "light_runs_other_effect",
+        "params": {"light": "dj bird", "running": "rainbow", "sent": "single_color"},
+    }
     assert core.config.model_dump() == saved
     core.config_store.request_save.assert_not_called()
 
@@ -328,24 +334,23 @@ async def test_a_refusal_has_the_name_of_the_virtual_and_not_its_id(
 ) -> None:
     async def refusal(method: str, path: str, body: object) -> object:
         resp = await v2_client.request(method, f"{BIRD}{path}", json=body)
-        return (await expect_problem(resp, 409, "conflict"))["detail"]
+        return (await expect_problem(resp, 409, "conflict"))["message"]
 
     await v2_client.patch(BIRD, json={"config": {"name": "Shelf"}})
     copy = {"virtual_ids": [IDS.mirror]}
-    assert await refusal("POST", "/copy-effect", copy) == (
-        '"Shelf" has no active effect.'
-    )
-    assert await refusal("PATCH", "/effect", {"config": {"blur": 1}}) == (
-        '"Shelf" has no active effect.'
-    )
-    assert await refusal("PATCH", "", {"active": True}) == (
-        "This light has no effect that it could run."
-    )
+    none = {"key": "light_without_effect", "params": {"light": "Shelf"}}
+    assert await refusal("POST", "/copy-effect", copy) == none
+    assert await refusal("PATCH", "/effect", {"config": {"blur": 1}}) == none
+    assert await refusal("PATCH", "", {"active": True}) == {
+        "key": "light_without_stored_effect",
+        "params": {},
+    }
     await _put(v2_client, {"type": "rainbow"})
     energy = {"type": "energy", "config": {"blur": 1}}
-    assert await refusal("PATCH", "/effect", energy) == (
-        '"Shelf" runs rainbow, not energy'
-    )
+    assert await refusal("PATCH", "/effect", energy) == {
+        "key": "light_runs_other_effect",
+        "params": {"light": "Shelf", "running": "rainbow", "sent": "energy"},
+    }
 
 
 async def test_patch_without_an_effect_is_a_conflict(v2_client: Client) -> None:

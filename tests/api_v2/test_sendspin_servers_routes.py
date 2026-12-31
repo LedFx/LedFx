@@ -96,9 +96,7 @@ async def test_a_url_without_ws_is_told_what_it_looks_like(
 ) -> None:
     resp = await v2_client.post(SERVERS, json={"name": "Office", "server_url": url})
     problem = await expect_problem(resp, 422, "validation")
-    assert problem["errors"][0]["msg"] == (
-        "The address starts with ws:// or wss://, as in ws://music.local:8927/sendspin."
-    )
+    assert problem["errors"][0]["type"] == "sendspin_url_scheme_not_allowed"
 
 
 async def test_a_refused_url_is_not_repeated(
@@ -195,7 +193,7 @@ async def test_without_sendspin_every_route_is_a_503(
         await v2_client.delete(KITCHEN),
     ):
         problem = await expect_problem(resp, 503, "unavailable")
-        assert problem["detail"] == "This LedFx can't use Sendspin."
+        assert problem["message"]["key"] == "sendspin_not_available"
     assert list(core_of(v2_client).config.sendspin_servers) == ["kitchen"]
 
 

@@ -54,7 +54,7 @@ def wrong_with_server_url(url: object) -> BadValue | None:
         return BadValue(
             Message(
                 "sendspin_url_scheme_not_allowed",
-                "The address starts with ws:// or wss://, as in "
+                "The address must start with ws:// or wss://, as in "
                 "ws://music.local:8927/sendspin.",
             ),
             v1_text=f"server_url scheme '{parsed.scheme}' is not allowed; must be ws or wss",

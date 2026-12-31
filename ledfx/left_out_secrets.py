@@ -346,11 +346,11 @@ def _same_destination(
 
 
 _TLS_IS_OFF = Sentence(
-    "secret_needed_tls_off", "Enter the {secret} again: TLS is off now"
+    "secret_needed_tls_off", "Enter the {secret} again, because TLS is now off"
 )
 _ADDRESS_CHANGED = Sentence(
     "secret_needed_address_changed",
-    "Enter the {secret} again: the address or port has changed",
+    "Enter the {secret} again, because the address or port has changed",
 )
 
 

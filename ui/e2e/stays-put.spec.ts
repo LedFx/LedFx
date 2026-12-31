@@ -7,6 +7,7 @@ import { online } from './fixtures/online';
 import { everyPage } from './fixtures/pages';
 import { addScene, removeScene } from './fixtures/scenes';
 import { answerFound, foundEntry, measureToo, noticesOf } from './fixtures/searches';
+import { m } from '../src/lib/paraglide/messages.js';
 
 type Schemas = components['schemas'];
 
@@ -290,7 +291,7 @@ test('no setting moves when LedFx is back, and none still says that it doesn’t
 
 	await page.route('**/api/v2/**', (route) => route.abort());
 	await sliders.first().press('ArrowRight');
-	const noAnswer = page.getByText('LedFx doesn’t answer.');
+	const noAnswer = page.getByText(m.errors_no_answer());
 	await expect(noAnswer).toBeVisible();
 	const places = () =>
 		sliders.evaluateAll((all) => all.map((each) => each.getBoundingClientRect().y));
@@ -318,7 +319,7 @@ test('a gradient that LedFx didn’t take can be changed again without losing ho
 	const middle = page.getByRole('dialog').getByRole('slider').nth(1);
 	await page.route('**/api/v2/gradients/**', (route) => route.abort());
 	await middle.press('ArrowRight');
-	const noAnswer = page.getByText('LedFx doesn’t answer.');
+	const noAnswer = page.getByText(m.errors_no_answer());
 	await expect(noAnswer).toBeVisible();
 	await expect(middle).toHaveValue('50');
 
@@ -342,7 +343,7 @@ test('the example of a crash report is as high before LedFx is back', async ({ p
 	await page.route('**/crash-report-example', (route) => route.abort());
 	await page.getByRole('button', { name: 'an example' }).click();
 	const dialog = page.getByRole('dialog');
-	await expect(dialog.getByText('LedFx doesn’t answer.')).toBeVisible();
+	await expect(dialog.getByText(m.errors_no_answer())).toBeVisible();
 	const place = await dialog.boundingBox();
 	await page.unroute('**/crash-report-example');
 	await breakOff();
@@ -356,7 +357,7 @@ test('no dialog moves when LedFx is back, and none still says that it doesn’t 
 }) => {
 	const breakOff = await breaksOff(page);
 	const scene = await addScene(request, 'Morning', SHELF, 'rain');
-	const noAnswer = page.getByRole('dialog').getByText('LedFx doesn’t answer.');
+	const noAnswer = page.getByRole('dialog').getByText(m.errors_no_answer());
 
 	/** Presses the button while LedFx is gone. */
 	const isStill = async (name: string) => {

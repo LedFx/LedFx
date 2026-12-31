@@ -122,7 +122,7 @@ class Keybeat2d(Twod, GifBase):
             CoercedInt,
             InForms(
                 title="Width of the picture",
-                help="Compared to its own width. You see no change while Fill the "
+                help="Compared to its own width. It has no effect while Fill the "
                 "matrix is on.",
                 percent_of=100,
             ),
@@ -133,7 +133,7 @@ class Keybeat2d(Twod, GifBase):
             CoercedInt,
             InForms(
                 title="Height of the picture",
-                help="Compared to its own height. You see no change while Fill the "
+                help="Compared to its own height. It has no effect while Fill the "
                 "matrix is on.",
                 percent_of=100,
             ),
@@ -143,8 +143,8 @@ class Keybeat2d(Twod, GifBase):
         center_horizontal: Annotated[
             CoercedInt,
             InForms(
-                help="How far to the right the picture is moved, as a part of the "
-                "matrix. Below 0: to the left.",
+                help="How far to the right the picture moves, as a share of the "
+                "matrix. Below 0, it moves left.",
                 percent_of=100,
             ),
         ] = Field(
@@ -156,8 +156,8 @@ class Keybeat2d(Twod, GifBase):
         center_vertical: Annotated[
             CoercedInt,
             InForms(
-                help="How far down the picture is moved, as a part of the matrix. "
-                "Below 0: up.",
+                help="How far down the picture moves, as a share of the matrix. Below "
+                "0, it moves up.",
                 percent_of=100,
             ),
         ] = Field(
@@ -173,9 +173,8 @@ class Keybeat2d(Twod, GifBase):
             str,
             InForms(
                 title="Frames on the beat",
-                help="The numbers of the frames that show on a beat, such as 0 8 16. "
-                "The first frame is 0. Left empty, each beat shows the next "
-                "frame.",
+                help="The numbers of the frames to show on the beat, such as 0 8 16. "
+                "The first frame is 0. If it's empty, each beat shows the next frame.",
             ),
         ] = Field("", description="Frame index to interpolate beats between")
         skip_frames: Annotated[
@@ -188,23 +187,23 @@ class Keybeat2d(Twod, GifBase):
         deep_diag: Annotated[
             bool,
             InForms(
-                help="The beats and the frames as a graph on top of the picture, to "
-                "look for what goes wrong."
+                help="Draws the beats and the frames as a graph over the picture, to "
+                "help find out what's going wrong."
             ),
         ] = Field(False, description="Diagnostic overlayed on matrix")
         fake_beat: Annotated[
             bool,
             InForms(
                 title="Test beat",
-                help="A steady beat in place of the one in the music. The picture "
-                "still stops in silence.",
+                help="A steady beat instead of the one in the music. The picture still "
+                "stops when it's silent.",
             ),
         ] = Field(False, description="Trigger test code with 0.05 beat per frame")
         keep_aspect_ratio: Annotated[
             bool,
             InForms(
                 title="Keep the proportions",
-                help="The picture isn't squeezed. Only with Fill the matrix.",
+                help="The picture isn't squeezed. Only works with Fill the matrix.",
             ),
         ] = Field(False, description="Preserve aspect ratio if force fit")
         force_fit: Annotated[
@@ -237,8 +236,8 @@ class Keybeat2d(Twod, GifBase):
             bool,
             InForms(
                 title="Half speed",
-                help="A frame on the beat comes on every second beat, so the picture "
-                "moves half as fast.",
+                help="Beat frames come only on every second beat, so the picture moves "
+                "half as fast.",
             ),
         ] = Field(False, description="half the beat input impulse, slow things down")
         image_brightness: Annotated[

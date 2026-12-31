@@ -135,7 +135,7 @@ async def _attached_launchpad() -> LaunchpadModel | None:
             "The MIDI system",
             f"no answer in {MIDI_TIMEOUT_S:g} s",
             told=Message(
-                "midi_not_answering", "The MIDI system of this computer doesn't answer."
+                "midi_not_answering", "This computer's MIDI system isn't responding."
             ),
         )
     return asked.result()

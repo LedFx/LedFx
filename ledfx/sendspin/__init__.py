@@ -43,5 +43,7 @@ def ensure_sendspin_available() -> None:
     if not SENDSPIN_AVAILABLE:
         raise Unavailable(
             "Sendspin",
-            told=Message("sendspin_not_available", "This LedFx can't use Sendspin."),
+            told=Message(
+                "sendspin_not_available", "This copy of LedFx can't use Sendspin."
+            ),
         )

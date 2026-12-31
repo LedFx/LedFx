@@ -178,7 +178,7 @@ class SPI_WS281X(Device[SpiStripOutput]):
     """WS2812B and SK6812 RGBW strips over SPI, for any Raspberry Pi"""
 
     NAME = "Raspberry Pi SPI (WS281x)"
-    SUMMARY = "An LED strip on a Raspberry Pi's SPI pin, for every model."
+    SUMMARY = "An LED strip wired to a Raspberry Pi's SPI pin, on any model."
     NOT_TOLD = ("pixel_count",)
     # An SPI write waits until the strip has its frame.
     SENDS_CAN_WAIT = True
@@ -195,7 +195,7 @@ class SPI_WS281X(Device[SpiStripOutput]):
             OutputSetting(),
             InForms(
                 title="SPI bus",
-                help="Where the data wire of the LEDs is. Bus 0 is GPIO 10 (pin "
+                help="Where the LEDs' data wire is connected. Bus 0 is GPIO 10 (pin "
                 "19). Bus 1 is GPIO 20 (pin 38), and needs extra setup.",
             ),
         ] = Field(
@@ -209,9 +209,8 @@ class SPI_WS281X(Device[SpiStripOutput]):
             OutputSetting(),
             InForms(
                 title="Color order",
-                help="The order in which the LEDs take red, green and blue. GRB is "
-                "right for most strips; try another one if colors are "
-                "swapped.",
+                help="The order in which the LEDs expect red, green and blue. GRB is "
+                "right for most strips; try another one if colors are swapped.",
             ),
         ] = Field(
             "GRB",
@@ -277,7 +276,8 @@ class SPI_WS281X(Device[SpiStripOutput]):
                 f"no permission to open {address}",
                 told=Message(
                     "spi_not_allowed",
-                    "LedFx may not use SPI. Add the user it runs as to the group spi, log that user in again and restart LedFx.",
+                    "LedFx isn't allowed to use SPI. Add the user it runs as to the "
+                    "spi group, log that user out and back in, and restart LedFx.",
                 ),
             ) from error
         except BlockingIOError as error:

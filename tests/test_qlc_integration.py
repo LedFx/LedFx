@@ -16,6 +16,7 @@ from ledfx.trouble import TroubleCode
 from tests.test_utilities.fake_ledfx import fake_ledfx
 from tests.test_utilities.ports import port_of_its_own
 from tests.test_utilities.recorded_troubles import RecordedTroubles
+from tests.test_utilities.sentences import key_of
 from tests.test_utilities.stand_in_qlc import ConsoleAnswer, StandInQlc
 from tests.test_utilities.waiting import until
 
@@ -171,20 +172,18 @@ async def _never_answer(_: web.Request) -> web.Response:
     raise AssertionError("unreachable")
 
 
-NEEDS_NEWER = (
-    "LedFx needs QLC+ 5.2 or newer, and 127.0.0.1 did not answer as that does."
-)
+NEEDS_NEWER = "qlc_too_old"
 
 
 async def check_it_says_why_it_does_not_connect(
-    answer_console: ConsoleAnswer, code: TroubleCode, reason: str
+    answer_console: ConsoleAnswer, code: TroubleCode, key: str
 ) -> None:
     async with StandInQlc(answer_console=answer_console) as qlc:
         integration = qlc_integration(qlc.port)
         await integration.activate()
         await until(lambda: integration.trouble is not None)
         assert integration.trouble is not None
-        assert integration.trouble.reason == reason
+        assert key_of(integration.trouble.told) == key
         assert integration.trouble.code == code
         assert integration.status == Status.CONNECTING
         assert await integration.get_widgets() == []
@@ -193,7 +192,7 @@ async def check_it_says_why_it_does_not_connect(
 
 
 @pytest.mark.parametrize(
-    ("answer_console", "code", "reason"),
+    ("answer_console", "code", "key"),
     [
         # QLC+ 4, 5.0 and 5.1
         pytest.param(_not_found, TroubleCode.TOO_OLD, NEEDS_NEWER, id="404"),
@@ -202,21 +201,21 @@ async def check_it_says_why_it_does_not_connect(
         pytest.param(
             _wants_a_login,
             TroubleCode.WRONG_LOGIN,
-            "QLC+ at 127.0.0.1 asks for a login, and LedFx can't give one.",
+            "qlc_asks_for_login",
             id="login",
         ),
         pytest.param(
             _server_error,
             TroubleCode.NOT_THIS_SERVICE,
-            "127.0.0.1 did not answer as QLC+ does.",
+            "qlc_not_recognised",
             id="error",
         ),
     ],
 )
 async def test_without_a_console_it_does_not_connect_and_says_why(
-    answer_console: ConsoleAnswer, code: TroubleCode, reason: str
+    answer_console: ConsoleAnswer, code: TroubleCode, key: str
 ) -> None:
-    await check_it_says_why_it_does_not_connect(answer_console, code, reason)
+    await check_it_says_why_it_does_not_connect(answer_console, code, key)
 
 
 async def test_when_qlc_never_answers_it_says_so_after_the_time_limit(
@@ -225,7 +224,7 @@ async def test_when_qlc_never_answers_it_says_so_after_the_time_limit(
     # Only here: a busy machine needs longer than this for an answer.
     monkeypatch.setattr("ledfx.integrations.qlc.CONSOLE_TIMEOUT", 0.2)
     await check_it_says_why_it_does_not_connect(
-        _never_answer, TroubleCode.NO_ANSWER, "No answer from 127.0.0.1."
+        _never_answer, TroubleCode.NO_ANSWER, "address_not_answering"
     )
 
 
@@ -432,7 +431,7 @@ async def test_it_connects_again_after_qlc_closed(
         await until(lambda: integration.status == Status.CONNECTED)
 
         await qlc.close_connections()
-        await troubles.first("The connection to 127.0.0.1 was lost.")
+        await troubles.first("connection_lost")
         await until(lambda: integration.status == Status.CONNECTED)
         assert integration.trouble is None
         assert troubles.codes == [TroubleCode.LOST]
@@ -452,8 +451,8 @@ async def test_it_connects_again_after_qlc_was_restarted(
     async with StandInQlc(port=port):
         await integration.activate()
         await until(lambda: integration.status == Status.CONNECTED)
-    lost = await troubles.first("The connection to 127.0.0.1 was lost.")
-    not_answering = await troubles.first("No answer from 127.0.0.1.")
+    lost = await troubles.first("connection_lost")
+    not_answering = await troubles.first("address_not_answering")
     assert not_answering.since == lost.since
 
     await integration._send_payload({"1": 255})
@@ -474,7 +473,7 @@ async def test_it_notices_a_qlc_that_no_longer_answers(
     async with StandInQlc(answers_pings=False) as qlc:
         integration = qlc_integration(qlc.port)
         await integration.activate()
-        await troubles.first("The connection to 127.0.0.1 was lost.")
+        await troubles.first("connection_lost")
         assert integration.status == Status.CONNECTING
         await integration.deactivate()
 
@@ -546,7 +545,7 @@ async def test_it_looks_up_the_address_again_after_a_loss(
         await until(lambda: integration.status == Status.CONNECTED)
         assert look_up.await_count == 1
         look_up.side_effect = OutputNotReady("the host did not resolve")
-    await troubles.first("127.0.0.1 was not found in the network.")
+    await troubles.first("address_not_found")
     assert integration.status == Status.CONNECTING
 
     look_up.side_effect = None
@@ -574,7 +573,7 @@ async def test_a_websocket_that_gets_no_answer_is_tried_again(
     async with StandInQlc(accepts_websockets=False) as qlc:
         integration = qlc_integration(qlc.port)
         await integration.activate()
-        await troubles.first("No answer from 127.0.0.1.")
+        await troubles.first("address_not_answering")
         assert integration.status == Status.CONNECTING
         await integration.deactivate()
 

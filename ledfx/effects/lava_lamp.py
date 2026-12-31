@@ -31,8 +31,8 @@ class Lavalamp(AudioReactiveEffect, HSVEffect):
             CoercedFloat,
             InForms(
                 title="Response speed",
-                help="How quickly the blobs light up with the bass. With lower, a "
-                "short beat shows less.",
+                help="How quickly the blobs light up with the bass. Lower makes a "
+                "short beat show less.",
             ),
         ] = Field(0.3, description="Audio Reactive modifier", ge=0.00001, le=0.9)
 

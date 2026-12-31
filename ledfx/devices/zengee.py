@@ -88,7 +88,7 @@ class ZenggeDevice(NetworkedDevice[ZenggeOutput]):
     """Zengge/MagicHome/FluxLED device support"""
 
     NAME = "Zengge / MagicHome"
-    SUMMARY = "Wi-Fi bulbs and LED controllers of the MagicHome app."
+    SUMMARY = "Wi-Fi bulbs and LED controllers that use the MagicHome app."
     FINDER = ZENGGE_FINDER
     # A TCP send waits for the bulb.
     SENDS_CAN_WAIT = True

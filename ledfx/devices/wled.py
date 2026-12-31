@@ -60,9 +60,7 @@ _LOGGER = logging.getLogger(__name__)
 NOT_WLED_STATUSES = {401, 404}
 # What Arduino's Wi-Fi library tells while it doesn't know it.
 NO_MAC_ADDRESS = "000000000000"
-NOT_A_WLED = Message(
-    "wled_not_at_address", "What answers at this address is not a WLED."
-)
+NOT_A_WLED = Message("wled_not_at_address", "The device at this address isn't a WLED.")
 
 
 def wled_refused_because(error: WLEDRefused) -> Message:
@@ -372,7 +370,7 @@ class WLEDDevice(NativePacketDevice[WLEDSender]):
     """
 
     NAME = "WLED"
-    SUMMARY = "LED strips and matrices on a controller with WLED."
+    SUMMARY = "LED strips and matrices on a controller running WLED."
     FINDER = WLED_FINDER
     ONLY_COUNT_WHEN_ADDED = ("create_segments",)
 
@@ -382,7 +380,8 @@ class WLEDDevice(NativePacketDevice[WLEDSender]):
             OutputSetting(),
             InForms(
                 title="How LedFx sends to WLED",
-                help="DDP is best from WLED 0.13 on. Choose UDP for an older one.",
+                help="DDP is best for WLED 0.13 and later. Choose UDP for older "
+                "versions.",
             ),
         ] = Field(
             "DDP",
@@ -582,7 +581,9 @@ class WLEDDevice(NativePacketDevice[WLEDSender]):
             self.type, self.id, its_own, mac
         )
         if self._is_another_light:
-            told = Message("wled_is_another", "Another WLED answers at this address.")
+            told = Message(
+                "wled_is_another", "A different WLED is answering at this address."
+            )
             output = self.open_output
             if output is not None:  # which sends to the other one
                 self._supervisor.report_lost(output, "another WLED answers", told=told)

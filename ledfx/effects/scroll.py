@@ -15,7 +15,7 @@ class ScrollAudioEffect(AudioReactiveEffect):
     NAME = "Scroll"
     CATEGORY = "Classic"
     SUMMARY = (
-        "Streaks that run along the light with every sound, in a color each for "
+        "Streaks that run along the light with every sound, in a different color for "
         "bass, mids and highs."
     )
     SEARCH_WORDS = ("waves", "flow", "trail", "stream")

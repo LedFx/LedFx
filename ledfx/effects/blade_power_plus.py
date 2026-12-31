@@ -37,7 +37,7 @@ class BladePowerPlus(AudioReactiveEffect, HSVEffect):
             CoercedFloat,
             InForms(
                 title="Reactivity",
-                help="How far the bar jumps with the sound. At 0 there is none.",
+                help="How far the bar jumps with the sound. At 0, it doesn't jump.",
                 percent_of=1,
             ),
         ] = Field(

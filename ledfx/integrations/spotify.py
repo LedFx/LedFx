@@ -129,8 +129,8 @@ class Spotify(Integration):
     )
     TITLE = "Spotify"
     SUMMARY = (
-        "LedFx knows the song that you play on Spotify, through Soloist, Spotify's own "
-        "speaker program."
+        "LedFx knows which song you're playing on Spotify, through Soloist, Spotify's "
+        "own speaker program."
     )
 
     class Config(PluginConfig):
@@ -149,8 +149,8 @@ class Spotify(Integration):
         port: Annotated[
             CoercedInt,
             InForms(
-                help="Where Soloist listens on LedFx's computer: the number after "
-                "--ws. It is 9090 unless you changed it there.",
+                help="Where Soloist listens on the computer LedFx runs on: the number "
+                "after --ws. It's 9090 unless you've changed it.",
                 advanced=True,
             ),
         ] = Field(9090, description="Port of Soloist's WebSocket", ge=1, le=65535)
@@ -217,7 +217,7 @@ class Spotify(Integration):
                 raise Conflict(
                     Message(
                         "spotify_trigger_taken",
-                        'This moment of the song activates the scene "{scene}" already',
+                        'This moment in the song already activates the scene "{scene}"',
                         scene=names.get(other_scene, other_scene),
                     ),
                     with_ids=f"Trigger {trigger_id} already belongs to scene {other_scene}",
@@ -374,8 +374,8 @@ class Spotify(Integration):
             TroubleCode.NO_ANSWER,
             Message(
                 "spotify_soloist_not_answering",
-                "Soloist, Spotify's speaker program, does not answer on LedFx's "
-                "computer at port {port}.",
+                "Soloist, Spotify's speaker program, isn't responding on port {port} "
+                "of the computer LedFx runs on.",
                 port=self.config.port,
             ),
         )
@@ -414,8 +414,8 @@ class Spotify(Integration):
                 TroubleCode.WRONG_LOGIN,
                 Message(
                     "spotify_soloist_not_chosen",
-                    'Soloist runs, but nobody has chosen it yet. Choose "{speaker}" as '
-                    "the speaker in your Spotify app.",
+                    "Soloist is running, but nobody has chosen it yet. Choose "
+                    '"{speaker}" as the speaker in your Spotify app.',
                     speaker=state.device_name,
                 ),
             )

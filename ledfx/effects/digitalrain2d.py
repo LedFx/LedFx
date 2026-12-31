@@ -66,8 +66,8 @@ class DigitalRain2d(Twod, GradientEffect):
             CoercedInt,
             InForms(
                 title="Width of a line",
-                help="How much of the matrix one line takes from left to right. It is "
-                "one LED at least.",
+                help="How much of the matrix's width one line takes up. It's always at "
+                "least one LED.",
                 percent_of=100,
             ),
         ] = Field(1, description="Width of code lines as % of matrix", ge=1, le=30)
@@ -98,7 +98,7 @@ class DigitalRain2d(Twod, GradientEffect):
             CoercedInt,
             InForms(
                 title="Steps in the tail",
-                help="In how many steps the tail gets darker. More is smoother.",
+                help="In how many steps the tail fades out. More is smoother.",
             ),
         ] = Field(10, description="Number of tail segments", ge=2, le=30)
         impulse_decay: BeatFade = Field(

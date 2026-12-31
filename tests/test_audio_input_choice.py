@@ -39,6 +39,7 @@ from tests.test_utilities.fake_portaudio import (
     open_devices,
     portaudio,
 )
+from tests.test_utilities.sentences import key_of
 
 __all__ = ["portaudio"]  # a fixture
 
@@ -253,13 +254,13 @@ def test_choosing_the_wanted_input_again_leaves_the_stand_in(
 
 
 def reason(core: MagicMock) -> str | None:
-    """What the page says of the chosen input."""
+    """Which sentence the page says of the chosen input: its key."""
     status = core.audio_service.input_status()
     assert status.state != "failed"  # there is sound, of another input
-    return None if status.reason is None else str(status.reason)
+    return key_of(status.reason)
 
 
-REFUSED = "LedFx couldn't open mic, so it listens to line."
+REFUSED = "audio_input_refused_uses_another"
 
 
 WASAPI = 13
@@ -307,9 +308,7 @@ def test_an_input_that_another_program_has_to_itself(
 ) -> None:
     core = refused_by_windows(portaudio, monkeypatch, IN_USE)
     assert "-9996] (Windows: 0x8889000a AUDCLNT_E_DEVICE_IN_USE)" in caplog.text
-    assert reason(core) == (
-        "Another program has mic to itself, so LedFx listens to line."
-    )
+    assert reason(core) == "audio_input_in_use_uses_another"
 
     core.audio_service.select_device(1)
 
@@ -422,14 +421,14 @@ def test_an_input_that_came_back_was_not_refused(
 ) -> None:
     core = with_a_stand_in(portaudio)
     plug_in(portaudio, core, "line")
-    assert reason(core) == "mic isn't available, so LedFx listens to line."
+    assert reason(core) == "audio_input_missing_uses_another"
 
     # It is listed again, and LedFx hasn't tried it yet.
     portaudio.listed = ["line", "mic"]
     monkeypatch.setattr(
         audio_devices, "_portaudio_devices", audio_module._list_portaudio_devices()
     )
-    assert reason(core) == "mic is available, but LedFx listens to line."
+    assert reason(core) == "audio_input_not_used_uses_another"
 
 
 @pytest.mark.parametrize(

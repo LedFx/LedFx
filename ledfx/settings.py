@@ -80,8 +80,8 @@ def _not_a_config() -> Invalid:
     return Invalid(
         Message(
             "imported_file_not_of_ledfx",
-            "This is not a LedFx configuration. Choose a file that LedFx exported, or"
-            " a config.json.",
+            "This isn't a LedFx settings file. Choose a file that LedFx exported, or a "
+            "config.json.",
         ),
         with_ids="Imported config is not a LedFx config.",
     )
@@ -446,8 +446,8 @@ class Settings:
             raise ConfigNotLoaded(
                 Message(
                     "settings_not_loaded",
-                    "LedFx could not load config.json, so it runs on the default"
-                    " settings and can't export yours. Copy config.json itself.",
+                    "LedFx couldn't load config.json, so it's running with the default "
+                    "settings and can't export yours. Copy config.json itself.",
                 )
             )
         config: dict[str, object] = json.loads(self._ledfx.config_store.serialise())

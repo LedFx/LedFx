@@ -23,7 +23,7 @@ NextStep = Literal["add", "pair", "choose", "change_address"]
 FoundKind = Literal["device", "hub"]
 NETWORK_NOT_SEARCHED = Message(
     "network_not_searched",
-    "LedFx can't search the network now. The log has the details.",
+    "LedFx can't search the network right now. See the log for details.",
 )
 
 

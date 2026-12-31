@@ -36,7 +36,7 @@ class Imagespin(Twod):
     NAME = "Image"
     CATEGORY = "Matrix"
     SUMMARY = (
-        "Shows a picture or photo of yours that grows with the bass, and can spin."
+        "Shows a picture or photo of your own, which grows with the bass and can spin."
     )
     SEARCH_WORDS = ("photograph", "logo", "cover", "png", "jpg")
     # image spin supports alpha so allow background color
@@ -48,7 +48,7 @@ class Imagespin(Twod):
             bool,
             InForms(
                 title="Show a test card",
-                help="A picture for checking colors, in place of yours.",
+                help="A picture for checking colors, instead of yours.",
             ),
         ] = Field(False, description="use a test pattern")
         frequency_range: FrequencyRange = Field(
@@ -84,7 +84,7 @@ class Imagespin(Twod):
             bool,
             InForms(
                 title="Smooth picture",
-                help="Looks better when the picture grows or turns, and takes LedFx a "
+                help="Looks better when the picture grows or turns, but takes LedFx a "
                 "little longer.",
             ),
         ] = Field(
@@ -98,8 +98,8 @@ class Imagespin(Twod):
             bool,
             InForms(
                 title="Keep the corners",
-                help="Makes the picture smaller while it turns, so that all of it "
-                "stays in sight. Off: its corners are cut off.",
+                help="Makes the picture smaller while it turns, so all of it stays "
+                "visible. Off: its corners get cut off.",
             ),
         ] = Field(
             False,

@@ -256,6 +256,7 @@ async def test_what_ledfx_says_of_an_input_has_its_servers_name(
     monkeypatch.setattr(AudioInputSource, "_last_active", index)
     monkeypatch.setattr(AudioInputSource, "_last_device_name", hall)
     body = await (await v2_client.get("/api/v2/audio/devices")).json()
-    assert body["reason"] == (
-        "Bath Room is available, but LedFx listens to Hall & Stairs."
-    )
+    assert body["message"] == {
+        "key": "audio_input_not_used_uses_another",
+        "params": {"name": "Bath Room", "other": "Hall & Stairs"},
+    }

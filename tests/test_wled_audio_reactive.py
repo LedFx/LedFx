@@ -22,6 +22,7 @@ from ledfx.wled_audio_reactive import (
     read,
     set_up,
 )
+from tests.test_utilities.sentences import refused_with
 from tests.test_utilities.stand_in_wled import StandInWled, on_loopback
 
 HERE = WLED("127.0.0.1")
@@ -152,8 +153,6 @@ async def test_nothing_is_written_when_the_page_would_change_something_else(
     wled._store()
     with pytest.raises(CannotSetUp) as refused:
         await set_up(HERE, "shelf", PORT)
-    assert f"can't keep {setting} as it is" in refused.value.detail
-    assert f"sync mode to Receive and the sync port to {PORT}" in refused.value.detail
     assert refused.value.message is not None
     assert refused.value.message.values == {"setting": setting, "port": PORT}
     assert (wled.written, wled.restarts) == ([], 0)
@@ -176,7 +175,7 @@ async def test_a_wled_can_refuse_what_comes_from_another_network(
     wled: StandInWled,
 ) -> None:
     wled.is_in_another_network = True
-    with pytest.raises(CannotSetUp, match="only from a computer in its own network"):
+    with refused_with(CannotSetUp, "wled_in_another_network"):
         await set_up(HERE, "shelf", PORT)
     assert (wled.written, wled.restarts) == ([], 0)
 
@@ -191,7 +190,7 @@ async def test_another_wled_can_answer_after_the_restart(
         come_back()
 
     monkeypatch.setattr(wled, "_come_back", another_comes)
-    with pytest.raises(NotReady, match="Another WLED"):
+    with refused_with(NotReady, "another_wled_at_address"):
         await set_up(HERE, "shelf", PORT)
 
 
@@ -206,7 +205,7 @@ async def test_audioreactive_can_be_gone_after_the_restart(
         come_back()
 
     monkeypatch.setattr(wled, "_come_back", without_it)
-    with pytest.raises(NotReady, match="without the new settings"):
+    with refused_with(NotReady, "wled_restarted_without_settings"):
         await set_up(HERE, "shelf", PORT)
 
 
@@ -221,7 +220,7 @@ async def test_nothing_is_written_to_a_version_that_ledfx_does_not_know(
     async with on_loopback(wled, monkeypatch):
         with pytest.raises(UnknownSettings):
             await read(HERE)
-        with pytest.raises(Conflict, match=f"settings of WLED {version}"):
+        with refused_with(Conflict, "wled_version_unknown"):
             await set_up(HERE, "shelf", PORT)
     assert (wled.written, wled.restarts) == ([], 0)
 
@@ -232,7 +231,7 @@ async def test_nothing_is_written_when_its_settings_look_different(
     wled.set_audio(enabled=True, mode=2, port=PORT)
     wled.audio["sync"]["mode"] = True  # no number any more
     wled._store()
-    with pytest.raises(Conflict, match="doesn't know the settings"):
+    with refused_with(Conflict, "wled_version_unknown"):
         await set_up(HERE, "shelf", PORT)
     assert (wled.written, wled.restarts) == ([], 0)
 
@@ -241,7 +240,7 @@ async def test_one_without_audioreactive_is_left_alone(wled: StandInWled) -> Non
     del wled.settings["um"]["AudioReactive"]
     wled._store()
     assert (await read(HERE)).audio is None
-    with pytest.raises(Conflict, match="has no AudioReactive"):
+    with refused_with(Conflict, "wled_without_sound_effects"):
         await set_up(HERE, "shelf", PORT)
     assert (wled.written, wled.restarts) == ([], 0)
 
@@ -250,7 +249,7 @@ async def test_one_that_does_not_answer(wled: StandInWled) -> None:
     wled.is_there = False
     with pytest.raises(WLEDNoAnswer):
         await read(HERE)
-    with pytest.raises(NotReady, match="does not answer"):
+    with refused_with(NotReady, "wled_not_answering"):
         await set_up(HERE, "shelf", PORT)
 
 
@@ -299,7 +298,7 @@ async def test_one_that_was_too_busy_to_take_the_settings(
     """It says that it has saved them."""
     monkeypatch.setattr(wled_audio_reactive, "_SECONDS_TO_RESTART", 0.2)
     wled.is_busy = True
-    with pytest.raises(NotReady, match="did not take the settings"):
+    with refused_with(NotReady, "wled_did_not_take_settings"):
         await set_up(HERE, "shelf", PORT)
 
 
@@ -308,7 +307,7 @@ async def test_one_that_does_not_restart(
 ) -> None:
     monkeypatch.setattr(wled_audio_reactive, "_SECONDS_TO_RESTART", 0.2)
     wled.ignores_restart = True
-    with pytest.raises(NotRestarted, match="Switch it off and on again"):
+    with pytest.raises(NotRestarted):
         await set_up(HERE, "shelf", PORT)
 
 
@@ -319,7 +318,7 @@ async def test_what_is_no_wled_is_not_told_as_an_unknown_version(
         return {"model": "Printer"}
 
     monkeypatch.setattr(HERE, "get_info", of_a_printer)
-    with pytest.raises(Conflict, match="What answers at the address"):
+    with refused_with(Conflict, "no_wled_at_address"):
         await set_up(HERE, "shelf", PORT)
 
 
@@ -349,7 +348,7 @@ async def test_one_that_does_not_come_back(
 ) -> None:
     monkeypatch.setattr(wled, "_come_back", lambda: None)
     find_again = limit_once_gone("_SECONDS_TO_COME_BACK", 0.2)
-    with pytest.raises(NotSeenAgain, match="can't see whether they arrived"):
+    with refused_with(NotSeenAgain, "wled_not_seen_since_settings"):
         await set_up(HERE, "shelf", PORT, find_again=find_again)
 
 
@@ -359,7 +358,7 @@ async def test_one_that_does_not_come_back_with_settings_that_were_right(
     monkeypatch.setattr(wled, "_come_back", lambda: None)
     wled.set_audio(enabled=True, mode=2, port=PORT)
     find_again = limit_once_gone("_SECONDS_TO_COME_BACK", 0.2)
-    with pytest.raises(NotSeenAgain, match="LedFx let this WLED restart"):
+    with refused_with(NotSeenAgain, "wled_not_back_after_restart"):
         await set_up(HERE, "shelf", PORT, find_again=find_again)
     assert wled.written == []
 

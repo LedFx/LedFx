@@ -23,14 +23,14 @@ class Glitch(AudioReactiveEffect, HSVEffect):
         speed: Annotated[
             CoercedFloat,
             InForms(
-                help="How fast the stripes move by themselves. What the bass adds is "
-                "up to Reactivity."
+                help="How fast the stripes move on their own. Reactivity sets how much "
+                "the bass adds."
             ),
         ] = Field(0.5, description="Effect Speed modifier", ge=0.00001, le=10.0)
         reactivity: Annotated[
             CoercedFloat,
             InForms(
-                help="How much speed the bass adds to the stripes. It is as much at "
+                help="How much speed the bass adds to the stripes. It's the same at "
                 "every Speed.",
                 percent_of=1,
             ),

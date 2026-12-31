@@ -16,8 +16,8 @@ class BandsMatrixAudioEffect(AudioReactiveEffect, GradientEffect):
     NAME = "Bands Matrix"
     CATEGORY = "2D"
     SUMMARY = (
-        "Columns in the colors of a gradient, one for each range from bass to "
-        "treble, that grow with its volume."
+        "Columns in the colors of a gradient, one for each range from bass to treble, "
+        "that grow as it gets louder."
     )
     SEARCH_WORDS = ("equalizer", "spectrum", "bars", "frequency")
     USES_MELBANK_RANGE = True
@@ -29,7 +29,7 @@ class BandsMatrixAudioEffect(AudioReactiveEffect, GradientEffect):
             bool,
             InForms(
                 title="Turn the gradient around",
-                help="The bars have its last colors first.",
+                help="The bars start with the gradient's last colors.",
             ),
         ] = Field(False, description="Flip Gradient")
         flip_horizontal: Annotated[bool, InForms(help="Swaps left and right.")] = Field(
