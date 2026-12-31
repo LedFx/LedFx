@@ -1004,7 +1004,7 @@
 	"lights_let_go": "The music has stopped, so LedFx isn’t sending anything to your lights. It starts again when the music does.",
 	"lights_none": "No lights yet",
 	"lights_none_about": "LedFx makes a light for each device.",
-	"lights_not_sending": "LedFx isn’t sending anything to your lights right now. You can change that here:",
+	"lights_not_sending": "LedFx isn’t sending its effects to your lights right now. You can change that here:",
 	"lights_off_about": "Everything that LedFx lights goes dark. Lights that it doesn’t use stay as they are.",
 	"lights_off_button": "Lights off",
 	"lights_off_cant": "The lights couldn’t be switched off",
@@ -1028,7 +1028,7 @@
 			}
 		}
 	],
-	"lights_paused": "LedFx isn’t sending anything to your lights right now.",
+	"lights_paused": "LedFx isn’t sending its effects to your lights right now.",
 	"lights_silence": "The music has stopped. When it starts again, your lights carry on with what they were doing.",
 	"limits_at_least": "Enter a number of at least {min}.",
 	"limits_at_most": "Enter a number of at most {max}.",

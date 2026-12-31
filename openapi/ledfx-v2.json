@@ -8200,7 +8200,7 @@
             }
           },
           "invert": {
-            "description": "Runs the two beats of the movement in the other order. Of two Bars that start together, one then fills while the other empties.",
+            "description": "Runs the two beats of the movement in the other order. Two Bars that start together then move against each other.",
             "title": "Swap the two halves",
             "type": "boolean"
           },
@@ -13372,7 +13372,7 @@
             "type": "boolean"
           },
           "value_option_1": {
-            "description": "Spokes, Carousel, Pulse and Fade: how long each word is shown. 1 is five seconds.",
+            "description": "Spokes, Carousel, Pulse and Fade: how long each word is in front. 1 is five seconds.",
             "maximum": 1.0,
             "minimum": 0.0,
             "title": "Time per word",
@@ -13566,7 +13566,7 @@
             "type": "boolean"
           },
           "color_blend": {
-            "description": "When you change a color, the light fades to it using its transition.",
+            "description": "When you change a color, the light switches to it with its transition.",
             "title": "Blend to a new color",
             "type": "boolean"
           },
@@ -16710,7 +16710,7 @@
             "type": "boolean"
           },
           "value_option_1": {
-            "description": "Spokes, Carousel, Pulse and Fade: how long each word is shown. 1 is five seconds.",
+            "description": "Spokes, Carousel, Pulse and Fade: how long each word is in front. 1 is five seconds.",
             "maximum": 1.0,
             "minimum": 0.0,
             "title": "Time per word",
@@ -27892,7 +27892,7 @@
             "type": "string"
           },
           "name": {
-            "description": "If you leave it empty, LedFx picks one.",
+            "description": "If you don't enter one, LedFx picks a name.",
             "maxLength": 128,
             "minLength": 1,
             "title": "Name",
@@ -31510,7 +31510,7 @@
                 "type": "null"
               }
             ],
-            "description": "If you leave it empty, LedFx picks one.",
+            "description": "If you don't enter one, LedFx picks a name.",
             "title": "Name"
           },
           "port": {

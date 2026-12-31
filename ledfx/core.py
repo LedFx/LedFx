@@ -94,7 +94,7 @@ from ledfx.song_moments import SongMoments
 from ledfx.song_parts import SongParts
 from ledfx.spectrum import Spectrum
 from ledfx.tray_update import TrayUpdate
-from ledfx.updates import Updates
+from ledfx.updates import Updates, UpdateStatus
 from ledfx.utils import (
     currently_frozen,
     get_sorted_physical_ips,
@@ -130,6 +130,14 @@ def freeze_what_stays() -> None:
     gc.unfreeze()
     gc.collect()
     gc.freeze()
+
+
+# What the tray says of a look for updates that found none.
+NOTHING_NEW: dict[UpdateStatus, str] = {
+    "check_failed": "LedFx couldn't check for updates",
+    "up_to_date": "LedFx is up to date",
+    "not_a_release": "This copy of LedFx isn't a release, so there are no updates to check for",
+}
 
 
 class LedFxCore:
@@ -499,11 +507,7 @@ class LedFxCore:
                 else "Checking for updates...",
             )
         status, latest = self.updates.look(asked_by_user=asked_by_user)
-        nothing_new = {
-            "check_failed": "LedFx couldn't check for updates",
-            "up_to_date": "LedFx is up to date",
-            "not_a_release": "This copy of LedFx isn't a release, so there are no updates to check for",
-        }.get(status)
+        nothing_new = NOTHING_NEW.get(status)
         if nothing_new is not None:
             if asked_by_user:
                 show_in_tray(self, nothing_new)

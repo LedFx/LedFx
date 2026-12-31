@@ -31,7 +31,7 @@ class NanoleafPairing(BaseModel):
     address: HubAddress
     port: HubPort = 16021
     name: HubName | None = Field(
-        None, description="If you leave it empty, LedFx picks one."
+        None, description="If you don't enter one, LedFx picks a name."
     )
 
 

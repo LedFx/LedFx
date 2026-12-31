@@ -8173,7 +8173,7 @@ export interface components {
             gradient_source?: "auto" | "manual" | "album";
             /**
              * Swap the two halves
-             * @description Runs the two beats of the movement in the other order. Of two Bars that start together, one then fills while the other empties.
+             * @description Runs the two beats of the movement in the other order. Two Bars that start together then move against each other.
              */
             invert?: boolean;
             /**
@@ -11702,7 +11702,7 @@ export interface components {
             use_gradient?: boolean;
             /**
              * Time per word
-             * @description Spokes, Carousel, Pulse and Fade: how long each word is shown. 1 is five seconds.
+             * @description Spokes, Carousel, Pulse and Fade: how long each word is in front. 1 is five seconds.
              */
             value_option_1?: number;
             /**
@@ -11828,7 +11828,7 @@ export interface components {
             build_up?: boolean;
             /**
              * Blend to a new color
-             * @description When you change a color, the light fades to it using its transition.
+             * @description When you change a color, the light switches to it with its transition.
              */
             color_blend?: boolean;
             /**
@@ -13939,7 +13939,7 @@ export interface components {
             use_gradient?: boolean;
             /**
              * Time per word
-             * @description Spokes, Carousel, Pulse and Fade: how long each word is shown. 1 is five seconds.
+             * @description Spokes, Carousel, Pulse and Fade: how long each word is in front. 1 is five seconds.
              */
             value_option_1?: number;
         };
@@ -17395,7 +17395,7 @@ export interface components {
             address: string;
             /**
              * Name
-             * @description If you leave it empty, LedFx picks one.
+             * @description If you don't enter one, LedFx picks a name.
              */
             name?: string;
             /**
@@ -19283,7 +19283,7 @@ export interface components {
             address: string;
             /**
              * Name
-             * @description If you leave it empty, LedFx picks one.
+             * @description If you don't enter one, LedFx picks a name.
              */
             name?: string | null;
             /** Port */

@@ -76,11 +76,14 @@ class Flashes:
                 raise Conflict(
                     Message(
                         "no_light_free_for_flash",
-                        "No light has room for another flash.",
+                        "None of the chosen lights has room for another flash.",
                     )
                 )
             raise Conflict(
-                Message("no_light_on_to_flash", "No light is on, so nothing can flash.")
+                Message(
+                    "no_light_on_to_flash",
+                    "None of the chosen lights is on, so nothing can flash.",
+                )
             )
         started = RunningFlash(
             new_id(IdKind.FLASH, self._running), params, first.times, on_lights
