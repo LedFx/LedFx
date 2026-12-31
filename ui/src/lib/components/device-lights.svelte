@@ -1,8 +1,11 @@
 <!-- What a device shows, live, and which of its LEDs each light uses. For a device that lights share. -->
 <script lang="ts">
 	import { ParaglideMessage } from '@inlang/paraglide-js-svelte';
+	import MaximizeIcon from '@lucide/svelte/icons/maximize';
+	import { MediaQuery } from 'svelte/reactivity';
 	import type { Device, Virtual } from '$lib/api/types';
 	import { rangesOf, sayClash, sayShare, sayWhere } from '$lib/device-lights';
+	import { fillScreen } from '$lib/full-screen';
 	import {
 		gridOf,
 		lanesOf,
@@ -17,7 +20,9 @@
 	import { href } from '$lib/router.svelte';
 	import { useLedFx } from '$lib/state/ledfx.svelte';
 	import DevicePreview from './device-preview.svelte';
+	import IconButton from './icon-button.svelte';
 	import LightChip from './light-chip.svelte';
+	import { isLit } from './light-preview.svelte';
 	import PageSection from './page-section.svelte';
 
 	let { device }: { device: Device } = $props();
@@ -35,6 +40,10 @@
 			(light) => light.device_id === device.id && !uses.some((use) => use.light === light)
 		)
 	);
+
+	const showsPicture = $derived(lights.some(isLit));
+	const hasMouse = new MediaQuery('pointer: fine');
+	const fill = () => fillScreen({ name: 'device-full-screen', id: device.id });
 
 	const isMatrix = $derived(grid.down > 1);
 	/** A light goes along the LEDs of a strip, or down the rows of a matrix. */
@@ -88,6 +97,23 @@
 		return { dot: room >= 14 + 8 * number.length + 4, number: room >= 6.4 * number.length };
 	};
 </script>
+
+{#snippet picture(size: { large?: boolean; slim?: boolean })}
+	<!-- svelte-ignore a11y_no_static_element_interactions (the button does the same) -->
+	<div ondblclick={() => showsPicture && hasMouse.current && fill()}>
+		<DevicePreview {device} {grid} {...size} />
+	</div>
+{/snippet}
+
+<!-- Not on the picture, as on a light's page: a strip is so low here that it would cover LEDs. -->
+{#snippet fullScreen()}
+	<IconButton
+		label={m.light_page_full_screen()}
+		icon={MaximizeIcon}
+		class={['size-10 text-muted-foreground md:size-8', !showsPicture && 'invisible']}
+		onclick={fill}
+	/>
+{/snippet}
 
 {#snippet dot(light: Virtual)}
 	<span class={['size-2 shrink-0 rounded-full', light.active ? 'bg-primary' : 'bg-input']}></span>
@@ -234,19 +260,23 @@
 	</ul>
 {/snippet}
 
-<PageSection title={m.device_lights_which()} about={sayShare(grid, uses, device.pixels)}>
+<PageSection
+	title={m.device_lights_which()}
+	about={sayShare(grid, uses, device.pixels)}
+	actions={fullScreen}
+>
 	<div class="relative overflow-hidden panel">
 		<div bind:clientWidth={width}>
 			{#if !isMatrix}
-				<DevicePreview {device} {grid} slim />
+				{@render picture({ slim: true })}
 				{@render alongStrip()}
 			{:else if areBeside}
 				<div class="flex">
-					<div class="shrink-0"><DevicePreview {device} {grid} slim /></div>
+					<div class="shrink-0">{@render picture({ slim: true })}</div>
 					<div class="relative my-4 mr-4 ml-3 flex-1">{@render inPlace(named)}</div>
 				</div>
 			{:else}
-				<div class="bg-stage"><DevicePreview {device} {grid} large /></div>
+				<div class="bg-stage">{@render picture({ large: true })}</div>
 				{@render belowMatrix()}
 			{/if}
 		</div>

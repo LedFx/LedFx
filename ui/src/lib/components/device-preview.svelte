@@ -8,7 +8,7 @@
 	import { isLit } from './light-preview.svelte';
 	import LivePicture from './live-picture.svelte';
 
-	interface Props extends Pick<ComponentProps<typeof LivePicture>, 'large' | 'slim'> {
+	interface Props extends Pick<ComponentProps<typeof LivePicture>, 'large' | 'full' | 'slim'> {
 		device: Device;
 		grid: Grid;
 	}
