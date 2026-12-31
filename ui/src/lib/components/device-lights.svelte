@@ -250,9 +250,9 @@
 				{@render belowMatrix()}
 			{/if}
 		</div>
-		{#if clash}<p class="border-t px-4 py-2.5 text-sm">{clash}</p>{/if}
+		{#if clash}<p class="border-t px-4 py-2.5 text-sm wrap-anywhere">{clash}</p>{/if}
 		{#if ownLight}
-			<p class="border-t px-4 py-2.5 text-sm">
+			<p class="border-t px-4 py-2.5 text-sm wrap-anywhere">
 				<ParaglideMessage
 					message={m.device_lights_all_leds}
 					inputs={{ name: ownLight.name, count: device.pixels }}
