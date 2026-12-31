@@ -11,7 +11,7 @@
 		/** What that sentence can change to by itself. */
 		aboutOthers?: readonly string[];
 		actions?: Snippet;
-		children: Snippet;
+		children?: Snippet;
 	}
 	let { title, about, aboutOthers = [], actions, children, ...rest }: Props = $props();
 	const uid = $props.id();
@@ -28,5 +28,5 @@
 			<SteadyText others={aboutOthers}>{about}</SteadyText>
 		</p>
 	{/if}
-	{@render children()}
+	{@render children?.()}
 </section>
