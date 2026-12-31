@@ -135,11 +135,15 @@ class E131Device(AddressLookupDevice[ConnectionlessOutput[E131Output]]):
             OutputSetting(),
             InForms(
                 title="Send to",
-                help="Most controllers support both. Sending to one address is lighter "
-                "on the network.",
+                help="Whether LedFx sends to this device only, or to everything on your "
+                "network. Most devices support both.",
                 labels={
                     "unicast": "To one address (unicast)",
                     "multicast": "To the whole network (multicast)",
+                },
+                choice_help={
+                    "unicast": "Right for most. You enter the device's address.",
+                    "multicast": "Needs no address, but puts more load on your network.",
                 },
             ),
         ] = Field(
@@ -164,8 +168,8 @@ class E131Device(AddressLookupDevice[ConnectionlessOutput[E131Output]]):
             ),
             InForms(
                 title="Address",
-                help="The host name or IP address of the device. Only for sending "
-                "to one address.",
+                help="The device's IP address or host name. Only needed if LedFx sends to "
+                "one address.",
             ),
         ] = Field(
             None, description="Hostname or IP address of the device (unicast only)"
@@ -191,7 +195,9 @@ class E131Device(AddressLookupDevice[ConnectionlessOutput[E131Output]]):
             OutputSetting(),
             InForms(
                 title="Channels to skip",
-                help="How many channels of the first universe come before the LEDs.",
+                help="How many channels of the first universe come before the LEDs. "
+                "LedFx sends 0 on them. If the device starts at channel 129, enter 128. "
+                "For most, it's 0.",
                 advanced=True,
             ),
         ] = Field(0, description="Channel offset within the DMX universe", ge=0)
@@ -201,7 +207,7 @@ class E131Device(AddressLookupDevice[ConnectionlessOutput[E131Output]]):
             InForms(
                 title="Priority",
                 help="If several programs send to the device, it follows the one "
-                "with the highest number.",
+                "with the highest number. 100 is the standard value.",
                 advanced=True,
             ),
         ] = Field(

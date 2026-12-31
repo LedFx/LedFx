@@ -117,7 +117,7 @@
 	{/if}
 {/snippet}
 
-<div class="group/field @container grid gap-1.5" data-field={field.key}>
+<div class="@container grid gap-1.5" data-field={field.key}>
 	<!--
 		Where there is room, a slider sits on the line of its label: an effect has up to 25 settings,
 		and more of them stay in sight next to the preview.

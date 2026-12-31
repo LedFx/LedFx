@@ -200,7 +200,8 @@ class LaunchpadDevice(Device[LaunchpadOutput]):
             OutputSetting(),
             InForms(
                 title="Number of pads",
-                help="How many pads and buttons light up.",
+                help="How many pads and buttons light up, including the ones along the "
+                "edges. It's 81 for most Launchpads.",
             ),
         ] = Field(
             81,
@@ -208,7 +209,13 @@ class LaunchpadDevice(Device[LaunchpadOutput]):
             ge=1,
             json_schema_extra={X_REQUIRED: True},
         )
-        rows: Annotated[int, InForms(help="How many rows of pads it has.")] = Field(
+        rows: Annotated[
+            int,
+            InForms(
+                help="How many rows of pads and buttons it has, including the ones "
+                "along the edges. It's 9 for most Launchpads."
+            ),
+        ] = Field(
             9,
             description="Number of individual rows",
             ge=1,
@@ -221,7 +228,8 @@ class LaunchpadDevice(Device[LaunchpadOutput]):
             bool,
             InForms(
                 title="Also make a light for each group of pads",
-                help="Only when you add the Launchpad.",
+                help="Only when you add the Launchpad. Each group can then have an "
+                "effect of its own.",
             ),
         ] = Field(False, description="Auto-Generate a virtual for each segments")
         alpha_options: Annotated[
@@ -237,7 +245,8 @@ class LaunchpadDevice(Device[LaunchpadOutput]):
             bool,
             InForms(
                 title="Write times to the log",
-                help="How long LedFx takes to send each picture.",
+                help="Writes to the log how long LedFx takes to send each picture. Only "
+                "useful for finding out why a Launchpad lags.",
                 advanced=True,
             ),
         ] = Field(False, description="enable timing diagnostics in logger")

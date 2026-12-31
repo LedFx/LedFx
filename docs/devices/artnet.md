@@ -11,24 +11,24 @@ universe. It can't tell how many LEDs are connected or what color order they use
 - **Number of LEDs**: how many LEDs the device has.
 - **Universe**: the first universe the device listens to. When a universe is full, LedFx continues in the
   next one. Art-Net counts from 0, but some devices and programs count from 1, so their universe 1 is universe 0 here.
-- **Color order**: try another one if the colors are swapped.
-- **White LEDs**: for a strip with white LEDs, see [below](#white-leds).
 
 The other settings are under **Advanced**:
 
+- **Port**: 6454, unless you changed it on the device.
+- **Color order**: try another one if the colors are swapped.
+- **White LEDs**: for a strip with white LEDs, see [below](#white-leds).
 - **Channels in a universe**: 510 is enough for 170 LEDs with three colors. With white LEDs, use 512.
 - **First channel**: the channel where the device starts in its first universe.
-- **Port**: 6454, unless you changed it on the device.
 
 ### White LEDs
 
 An LED with white uses four channels, with white last.
 
-- **The strip has no white**: three channels for each LED.
-- **White stays off**: the fourth channel is sent, but it's always 0.
-- **White on top of the colors**: white is set to the amount that red, green and blue have in common, and those
+- **No white LEDs**: three channels for each LED.
+- **Keep them off**: the fourth channel is sent, but it's always 0.
+- **Add them for more brightness**: white is set to the amount that red, green and blue have in common, and those
   stay as they are. This is the brightest option.
-- **White instead of mixed white**: the same, but that amount is taken away from red, green and blue.
+- **Use them for white**: the same, but that amount is taken away from red, green and blue.
 
 A universe holds 128 of these LEDs. Set **Channels in a universe** to 512, or LedFx splits the 128th LED across
 two universes.

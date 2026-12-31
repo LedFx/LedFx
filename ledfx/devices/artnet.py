@@ -59,8 +59,10 @@ class ArtNetDevice(NativePacketDevice[ArtNetSender]):
             OutputSetting(),
             InForms(
                 title="Channels before the LEDs",
-                help="Values from 0 to 255 for a device that needs something before "
-                "the colors, such as 255 for a dimmer. Put a comma between them.",
+                help="For devices that need something before the colors, such as 255 "
+                "for a dimmer. Enter values from 0 to 255, separated by commas. Check "
+                "the device's manual, because a wrong value can make the light flash "
+                "constantly.",
                 advanced=True,
             ),
         ] = Field("", description="Channel bytes to insert before the RGB data")
@@ -69,7 +71,9 @@ class ArtNetDevice(NativePacketDevice[ArtNetSender]):
             OutputSetting(),
             InForms(
                 title="Channels after the LEDs",
-                help="The same, for a device that needs something after the colors.",
+                help="For devices that need something after the colors, such as 255 for "
+                "a dimmer. Enter values from 0 to 255, separated by commas, as the "
+                "device's manual says.",
                 advanced=True,
             ),
         ] = Field("", description="Channel bytes to insert after the RGB data")
@@ -78,9 +82,9 @@ class ArtNetDevice(NativePacketDevice[ArtNetSender]):
             OutputSetting(),
             InForms(
                 title="LEDs for each device",
-                help="If several devices share these LEDs: how many each one has. "
-                "The channels before and after the LEDs are sent for each. 0: "
-                "one device has them all.",
+                help="For several devices of the same kind in a row: how many LEDs each "
+                "one has. LedFx then sends the channels before and after the LEDs for "
+                "each of them. With 0, one device has them all.",
                 advanced=True,
             ),
         ] = Field(
@@ -93,7 +97,8 @@ class ArtNetDevice(NativePacketDevice[ArtNetSender]):
             OutputSetting(),
             InForms(
                 title="First channel",
-                help="The channel of the first universe that the device starts at.",
+                help="The channel where the device starts in its first universe. It's 1 "
+                "unless you've set another one on the device.",
                 advanced=True,
             ),
         ] = Field(1, description="The start address within the universe", ge=1, le=512)
@@ -102,8 +107,8 @@ class ArtNetDevice(NativePacketDevice[ArtNetSender]):
             OutputSetting(),
             InForms(
                 title="Even number of channels",
-                help="Some devices need one, so LedFx adds a channel when the number "
-                "is odd.",
+                help="Some devices only accept an even number, so LedFx adds a channel "
+                "when the number is odd. Switch it off only if that causes trouble.",
                 advanced=True,
             ),
         ] = Field(True, description="Whether to use even packet size")
@@ -129,7 +134,8 @@ class ArtNetDevice(NativePacketDevice[ArtNetSender]):
             int,
             OutputSetting(),
             InForms(
-                help="Where the device listens. It's 6454 unless you've changed it.",
+                help="The network port that the device listens on. Leave it at 6454 unless "
+                "you've changed it on the device.",
                 advanced=True,
             ),
         ] = Field(6454, description="port")
