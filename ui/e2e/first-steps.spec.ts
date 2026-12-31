@@ -2,6 +2,7 @@ import { join } from 'node:path';
 import { chooseInput, playBeat } from '../scripts/sound.ts';
 import { expect, read, test } from './fixtures/ledfx';
 import { online } from './fixtures/online';
+import { m } from '../src/lib/paraglide/messages.js';
 
 test.use({ config: join(import.meta.dirname, 'fixtures/empty-config.json') });
 
@@ -27,13 +28,13 @@ test('closed first steps stay closed, and a new LedFx says what needs a light', 
 	await expect(page.getByRole('heading', { name: 'Add a device', level: 1 })).toBeVisible();
 });
 
-test('the first steps come before the questions', async ({ page, request }) => {
+test('the questions come before the first steps', async ({ page, request }) => {
 	await online(page, request);
 	await page.goto('/#/');
 	await expect(page.getByRole('main').getByRole('heading')).toHaveText([
-		'Lights',
-		'First steps',
-		'Two questions before you start'
+		m.page_lights(),
+		m.first_questions_title({ count: 2 }),
+		m.first_steps_title()
 	]);
 });
 

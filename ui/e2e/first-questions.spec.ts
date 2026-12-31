@@ -13,8 +13,10 @@ const stored = async (request: APIRequestContext) => {
 const answer = (request: APIRequestContext, data: object) =>
 	request.patch('/api/v2/config', { data });
 const NONE = { check_for_updates: null, crash_reports: null };
-const both = (page: Page) => page.getByRole('region', { name: 'Two questions before you start' });
-const one = (page: Page) => page.getByRole('region', { name: 'A question before you start' });
+const asks = (page: Page, count: number) =>
+	page.getByRole('region', { name: m.first_questions_title({ count }) });
+const both = (page: Page) => asks(page, 2);
+const one = (page: Page) => asks(page, 1);
 
 test.afterEach(async ({ request }) => {
 	await answer(request, NONE);
@@ -170,5 +172,6 @@ test.describe('on a phone', () => {
 test('does not ask when LedFx is offline', async ({ page }) => {
 	await page.goto('/#/');
 	await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-	await expect(page.getByText('before you start')).toBeHidden();
+	await expect(both(page)).toBeHidden();
+	await expect(one(page)).toBeHidden();
 });
