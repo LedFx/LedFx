@@ -926,7 +926,8 @@ class MQTT_HASS(MqttIntegration):
             if msg.payload == b"online":
                 self._answer_after_a_wait(client)
             return
-        segs = msg.topic.split("/")
+        # The discovery prefix may have slashes of its own.
+        segs = msg.topic.rsplit("/", 2)
         text = payload_text(msg)
         if text is None:
             return
@@ -937,9 +938,9 @@ class MQTT_HASS(MqttIntegration):
             payload = text
 
         # React to SET commands
-        if segs[3] != "set":
+        if segs[-1] != "set":
             return
-        virtualid = VirtualId(segs[2])
+        virtualid = VirtualId(segs[-2])
 
         if virtualid in SWITCHES and payload not in ("ON", "OFF"):
             _LOGGER.warning(

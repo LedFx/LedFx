@@ -117,6 +117,20 @@ def test_the_play_switch_does_what_it_is_told(paused: bool, payload: bytes) -> N
     )
 
 
+def test_a_command_arrives_with_a_slash_in_the_discovery_prefix() -> None:
+    integration, client = _playing_integration()
+    integration._config = SimpleNamespace(topic="home/ha")
+
+    integration._handle_message(
+        client, mqtt_message("home/ha/switch/ledfxplay/set", b"OFF")
+    )
+
+    integration._ledfx.virtuals.set_paused.assert_called_once_with(True)
+    client.publish.assert_called_once_with(
+        "home/ha/switch/ledfxplay/state", "OFF", retain=True
+    )
+
+
 @pytest.mark.parametrize("payload", [b"", b"toggle", b"null", b"[1]"])
 def test_the_play_switch_ignores_what_it_does_not_know(
     payload: bytes, caplog: pytest.LogCaptureFixture
