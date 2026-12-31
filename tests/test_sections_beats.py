@@ -212,11 +212,13 @@ def test_after_silence_it_hears_the_music_from_its_first_block(
     _play(source, _silence(0.5) + music + _silence(TEMPO_RESTART_SILENCE_S + 1))
     _play(source, music)
 
+    own = trackers[-1]
+
     alone = aubio.tempo("specflux", FFT_SIZE, len(music[0]), MIC_RATE)
     for block in music:
         alone(block)
-    own = [tracker for tracker in trackers if tracker.method == "specflux"]
-    assert own[-1].found() == _found(alone)
+    assert own.method == "specflux"
+    assert own.found() == _found(alone)
     assert alone.get_bpm() > 0
 
 
