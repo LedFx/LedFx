@@ -1915,7 +1915,7 @@
 	"schemas_strobe_trigger_choice_volume_beat": "Jump in the bass",
 	"schemas_strobe_trigger_help": "What sets off the flashes on a part of the light.",
 	"schemas_strobe_trigger_title": "Trigger of the small flashes",
-	"schemas_strobe_width_help": "At 0 it is one LED, and at 100% nearly the whole light.",
+	"schemas_strobe_width_help": "At 0 it's one LED, and at 100% the whole light.",
 	"schemas_strobe_width_title": "Length of a flash",
 	"schemas_surge_help": "How much louder the bass has to come back to set off the white flash at once. Higher: fewer false flashes, but some come late.",
 	"schemas_surge_title": "Jump of the bass at a drop",
