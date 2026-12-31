@@ -15,9 +15,9 @@ class FoundDevices(BaseModel):
 
     state: ListState = Field(
         description="listening: LedFx hears what announces itself, and searches "
-        "every ten minutes. starting: the first search comes some seconds after "
-        "LedFx's start. off: the setting find_devices is off. offline: LedFx runs "
-        "with --offline. failed: it can't look; reason says why, and it tries again"
+        "every ten minutes. starting: LedFx is about to begin. off: the setting "
+        "find_devices is off. offline: LedFx runs with --offline. failed: it can't "
+        "look; reason says why, and it tries again"
     )
     reason: str | None = Field(
         description="Why it is so, or what keeps LedFx from finding anything or "
