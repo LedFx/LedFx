@@ -5,12 +5,14 @@ import copy
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
 from itertools import pairwise
+from typing import cast
 
 import aubio
 import numpy as np
 import pytest
 
 from ledfx.color import LEDFX_GRADIENT_IDS, LEDFX_GRADIENTS
+from ledfx.configuration.models import AudioConfig
 from ledfx.effect_builder.description import read_description
 from ledfx.effect_builder.frame import Floats, Grid
 from ledfx.effect_builder.listen import Listener
@@ -25,6 +27,7 @@ from tests.test_utilities.fake_ledfx import fake_ledfx
 FPS = MIC_RATE // HOP
 BEAT_S = 0.5
 MUSIC_S = 8
+HOLD_S = AudioConfig().beat_hold_s
 EACH_WAY = pytest.mark.parametrize("follows", ["beats", "phase"])
 
 
@@ -99,7 +102,7 @@ def test_it_rests_at_the_end_of_a_beat(
 ) -> None:
     song = song_of(follows)
     _hear(song.play())
-    _hear(song.silence(2))
+    _hear(song.silence(HOLD_S + 1))
     at_rest = song.bars[-1]
     assert at_rest % 1 == pytest.approx(0.999)
 
@@ -113,7 +116,7 @@ def test_it_goes_on_with_the_next_beat(
 ) -> None:
     song = song_of(follows)
     _hear(song.play())
-    _hear(song.silence(5))
+    _hear(song.silence(HOLD_S + 3))
     before = len(song.bars) - 1
     _hear(song.play())
 
@@ -124,15 +127,105 @@ def test_it_goes_on_with_the_next_beat(
 
 
 @EACH_WAY
+@pytest.mark.parametrize("break_s", [0.5, HOLD_S - 0.5])
 def test_a_short_break_keeps_the_beat(
-    song_of: Callable[[str], Song], follows: str
+    song_of: Callable[[str], Song], follows: str, break_s: float
 ) -> None:
     song = song_of(follows)
     _hear(song.play())
     before = len(song.bars) - 1
-    _hear(song.silence(0.5))
+    _hear(song.silence(break_s))
+    _hear(song.play(2))
 
-    assert sum(_beats_moved(song.bars[before:])) == pytest.approx(1, abs=0.3)
+    moved = _beats_moved(song.bars[before:])
+    assert -0.5 <= min(moved) and max(moved) < 0.5
+    assert sum(moved) == pytest.approx((break_s + 2) / BEAT_S, abs=0.3)
+
+
+class _PhaseThatRests:
+    """aubio's beat tracker, but its phase is 0 once silence has lasted this long."""
+
+    def __init__(self, tempo: aubio.tempo, after_s: float) -> None:
+        self._tempo = tempo
+        self._rests_after = after_s * FPS
+        self._silent_blocks = 0
+
+    def __getattr__(self, name: str) -> object:
+        return getattr(self._tempo, name)
+
+    def __call__(self, sound: Floats) -> object:
+        self._silent_blocks = 0 if sound.any() else self._silent_blocks + 1
+        return self._tempo(sound)
+
+    def _rests(self) -> bool:
+        return self._silent_blocks > self._rests_after
+
+    def get_phase(self) -> float:
+        return 0.0 if self._rests() else self._tempo.get_phase()
+
+    def get_pulse(self) -> float:
+        return 0.0 if self._rests() else self._tempo.get_pulse()
+
+
+@pytest.mark.parametrize("phase_rests_after_s", [None, 0, 2])
+@pytest.mark.parametrize(
+    ("hold_s", "break_s"), [(2, 0.8), (10, 0.8), (10, 3), (10, 6), (10, 8)]
+)
+def test_the_bar_goes_on_after_a_break_in_which_the_phase_rests(
+    song_of: Callable[[str], Song],
+    hold_s: float,
+    break_s: float,
+    phase_rests_after_s: float | None,
+) -> None:
+    song = song_of("phase")
+    song.source.update_config(
+        {"beat_oscillator_source": "phase", "beat_hold_s": hold_s}
+    )
+    if phase_rests_after_s is not None:
+        tracker = _PhaseThatRests(song.source._tempo, phase_rests_after_s)
+        song.source._tempo = cast(aubio.tempo, tracker)
+    _hear(song.play())
+    before = len(song.bars) - 1
+    _hear(song.silence(break_s))
+    _hear(song.play(2))
+
+    moved = _beats_moved(song.bars[before:])
+    assert -0.5 <= min(moved) and max(moved) < 0.5
+    assert sum(moved) == pytest.approx((break_s + 2) / BEAT_S, abs=0.3)
+
+
+@EACH_WAY
+@pytest.mark.parametrize("hold_s", [0.5, 4.0])
+def test_a_new_time_to_hold_the_beat_counts_at_once(
+    song_of: Callable[[str], Song], follows: str, hold_s: float
+) -> None:
+    song = song_of(follows)
+    _hear(song.play())
+    tracker = song.source._tempo
+    song.source.update_config(
+        {"beat_oscillator_source": follows, "beat_hold_s": hold_s}
+    )
+    assert song.source._tempo is tracker
+
+    # The last click is over before its beat is.
+    _hear(song.silence(hold_s - BEAT_S))
+    assert song.source.has_beat()
+    _hear(song.silence(BEAT_S))
+    assert not song.source.has_beat()
+
+
+@EACH_WAY
+def test_the_shortest_time_is_longer_than_the_gap_between_two_beats(
+    song_of: Callable[[str], Song], follows: str
+) -> None:
+    """Between two clicks it is silent."""
+    song = song_of(follows)
+    song.source.update_config({"beat_oscillator_source": follows, "beat_hold_s": 0.5})
+    _hear(song.play())
+    before = len(song.bars) - 1
+    _hear(song.play(4))
+
+    assert sum(_beats_moved(song.bars[before:])) == pytest.approx(8, abs=0.3)
 
 
 @EACH_WAY
@@ -169,7 +262,7 @@ def test_dancing_colors_stops_with_the_music(
 
     assert changes(song.silence(5)) == 0
     assert changes(song.play()) > 10
-    changes(song.silence(1.1))
+    changes(song.silence(HOLD_S + 0.1))
     assert changes(song.silence(5)) == 0
     assert changes(song.play()) > 10
 
@@ -181,7 +274,7 @@ def test_strobe_rests_dark(song_of: Callable[[str], Song], follows: str) -> None
     strobe.pixels = np.zeros((1, 3))
     strobe.on_activate(1)
     _hear(song.play())
-    _hear(song.silence(2))
+    _hear(song.silence(HOLD_S + 1))
     for _ in song.silence(5):
         strobe.audio_data_updated(song.source)
         strobe.render()

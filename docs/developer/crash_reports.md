@@ -36,7 +36,7 @@ Before LedFx takes a new major version of the SDK, read its migration guide and 
 
 - a client, through `PATCH /api/v2/config`. API v1 refuses the setting
 - `--crash-reports yes` or `no`, or `"crash_reports": true` in `config.json` while LedFx is stopped
-- LedFx's setup, which leaves `yes` or `no` in `crash-reports-answer.txt` in the config folder (`ledfx/setup_answers.py`; `check-for-updates-answer.txt` is the same for `check_for_updates`). LedFx deletes the file when it starts, and counts the answer once. While `config.json` can't be saved, a yes in it doesn't count, and a no waits in the file until it can be stored
+- LedFx's setup, which leaves nothing if nobody chose, and otherwise `yes` or `no` in `crash-reports-answer.txt` in the config folder (`ledfx/setup_answers.py`; `check-for-updates-answer.txt` is the same for `check_for_updates`). LedFx deletes the file when it starts, and counts the answer once. While `config.json` can't be saved, a yes in it doesn't count, and a no waits in the file until it can be stored
 
 An imported config never changes the answer, and a reset forgets it.
 

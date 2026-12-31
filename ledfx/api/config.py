@@ -21,7 +21,7 @@ from ledfx.configuration.models import (
     LedFxConfig,
     SongMoment,
 )
-from ledfx.configuration.schema import V2_ONLY_SETTINGS
+from ledfx.configuration.schema import V2_ONLY_SETTINGS, without_v2_settings
 from ledfx.consts import LEGACY_CONFIGURATION_VERSION
 from ledfx.devices import Device
 from ledfx.errors import Invalid
@@ -38,20 +38,15 @@ CONFIG_KEYS = frozenset((*LedFxConfig.model_fields, *RUNTIME_KEYS)) - (
 )
 
 
-def _without_v2_settings(section: Mapping[str, object]) -> dict[str, object]:
-    return {
-        name: value for name, value in section.items() if name not in V2_ONLY_SETTINGS
-    }
-
-
 def _refuse_v2_settings(patch: Mapping[str, object]) -> None:
     """Refuse v2's settings as any other that v1 doesn't know."""
     for key in V2_ONLY_SETTINGS:
         if key in patch:
             raise Invalid(f"Unknown/forbidden core config key: '{key}'")
-    silence_scene = patch.get("silence_scene")
-    if isinstance(silence_scene, dict) and "let_go" in silence_scene:
-        raise Invalid("Unknown/forbidden silence_scene config key: 'let_go'")
+    for name, key in (("silence_scene", "let_go"), ("audio", "beat_hold_s")):
+        section = patch.get(name)
+        if isinstance(section, dict) and key in section:
+            raise Invalid(f"Unknown/forbidden {name} config key: '{key}'")
 
 
 def _refuse_impossible_ports(patch: Mapping[str, object]) -> None:
@@ -82,7 +77,7 @@ def _as_v1_shows(entry: DeviceEntry, config: LedFxConfig) -> dict[str, object]:
         # Then those that the type doesn't declare, such as a Hue's pixel_count.
         settings = in_order | settings
     shown = entry.model_copy(update={"hub_id": None, "config": settings})
-    return _without_v2_settings(json_dump(shown))
+    return without_v2_settings(json_dump(shown))
 
 
 def _with_triggers(entry: IntegrationEntry, config: LedFxConfig) -> dict[str, object]:
@@ -159,8 +154,8 @@ class ConfigEndpoint(RestEndpoint):
         dumped["integrations"] = integrations
         # GET has always shown the resolved audio device (the old schema resolved it).
         audio = resolve_audio_config(AudioConfig, json_dump(config.audio))
-        dumped["audio"] = _without_v2_settings(audio)
-        dumped["silence_scene"] = _without_v2_settings(json_dump(config.silence_scene))
+        dumped["audio"] = without_v2_settings(audio)
+        dumped["silence_scene"] = without_v2_settings(json_dump(config.silence_scene))
         response = {
             key: (self._runtime_value(key) if key in RUNTIME_KEYS else dumped[key])
             for key in keys

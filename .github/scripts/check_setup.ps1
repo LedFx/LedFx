@@ -1,13 +1,14 @@
 # Click through LedFx's setup as a person would, and check that the answers about
 # crash reports and new versions are the ones that LedFx then uses. It deletes LedFx's config folder.
-# With the setup of an old LedFx, that one is there at first.
+# With the setup of an old LedFx, that one is there at first. A picture of each page goes
+# into the folder setup-pages.
 param([Parameter(Mandatory)][string]$Setup, [string]$Old)
 $ErrorActionPreference = "Stop"
 if (-not $env:CI) { throw "Only for CI: this deletes LedFx's config folder" }
 $Setup = Resolve-Path $Setup
 
 Add-Type @"
-using System; using System.Runtime.InteropServices; using System.Text;
+using System; using System.Collections.Generic; using System.Linq; using System.Runtime.InteropServices; using System.Text;
 public class Ui {
   delegate bool Each(IntPtr h, IntPtr l);
   [DllImport("user32.dll")] static extern bool EnumWindows(Each e, IntPtr l);
@@ -33,6 +34,30 @@ public class Ui {
     return IntPtr.Zero;
   }
   public static bool Installs(IntPtr page) { return FindWindowEx(page, IntPtr.Zero, "msctls_progress32", null) != IntPtr.Zero; }
+  [StructLayout(LayoutKind.Sequential)] public struct Rect { public int Left, Top, Right, Bottom; }
+  [StructLayout(LayoutKind.Sequential)] struct Input { public int size, flags; public IntPtr active, focus, capture, menuOwner, moveSize, caret; public Rect caretAt; }
+  [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out Rect r);
+  [DllImport("user32.dll")] static extern bool GetGUIThreadInfo(uint thread, ref Input i);
+  [DllImport("user32.dll")] static extern int GetWindowLong(IntPtr h, int what);
+  [DllImport("user32.dll")] static extern int GetClassName(IntPtr h, StringBuilder s, int n);
+  [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+  [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
+  [DllImport("user32.dll")] static extern void keybd_event(byte key, byte scan, uint flags, IntPtr extra);
+  public static void Press(byte key) { // as a keyboard does
+    uint extended = key >= 0x25 && key <= 0x28 ? 1u : 0u; // an arrow
+    keybd_event(key, 0, extended, IntPtr.Zero); keybd_event(key, 0, extended | 2, IntPtr.Zero);
+  }
+  public static IntPtr Focus(IntPtr h) { // which control of the window has the keyboard
+    int pid; var i = new Input(); i.size = Marshal.SizeOf(i);
+    return GetGUIThreadInfo(GetWindowThreadProcessId(h, out pid), ref i) ? i.focus : IntPtr.Zero;
+  }
+  public static string Class(IntPtr h) { var s = new StringBuilder(256); GetClassName(h, s, 256); return s.ToString(); }
+  public static IntPtr Link(IntPtr page) { return FindWindowEx(page, IntPtr.Zero, "SysLink", null); }
+  public static IntPtr[] Radios(IntPtr page) { // from top to bottom, and in a row from the left
+    var found = new List<IntPtr>();
+    EnumChildWindows(page, (c, l) => { if (IsWindowVisible(c) && Class(c) == "Button" && (GetWindowLong(c, -16) & 15) == 9) found.Add(c); return true; }, IntPtr.Zero);
+    return found.OrderBy(c => { Rect r; GetWindowRect(c, out r); return r.Top * 10000 + r.Left; }).ToArray();
+  }
   public static string Describe(int pid) { // the program's visible windows, and what is in them
     var s = new StringBuilder();
     EnumWindows((h, l) => {
@@ -99,28 +124,114 @@ function Click($control) {
 }
 function IsTicked($box) { [Ui]::SendMessage($box, 0xF0, $none, $none) -eq 1 } # BM_GETCHECK
 
+
+Add-Type -AssemblyName System.Drawing
+$folder = New-Item -ItemType Directory -Force "setup-pages"
+function Save-Picture($window, $name) {
+  $at = New-Object Ui+Rect
+  if (-not [Ui]::GetWindowRect($window, [ref]$at)) { return }
+  $picture = New-Object Drawing.Bitmap ($at.Right - $at.Left), ($at.Bottom - $at.Top)
+  $from = [Drawing.Graphics]::FromImage($picture)
+  $from.CopyFromScreen($at.Left, $at.Top, 0, 0, $picture.Size)
+  $picture.Save("$folder\$name.png")
+  $from.Dispose(); $picture.Dispose()
+}
+
 function Stop-Setup($process, $why) {
   $seen = [Ui]::Describe($process.Id)
   $running = (Get-Process LedFx -ErrorAction SilentlyContinue).Count
+  if ($process.MainWindowHandle -ne $none) { Save-Picture $process.MainWindowHandle "stopped" }
   $process.Kill()
   throw "$why. LedFx runs $running times. The setup showed:`n$seen"
 }
 
-# Go through the setup. For each of the two boxes, $true or $false sets it, and $null
-# leaves it alone. Returns whether they were ticked when they were shown.
+# The page about privacy has two questions, each with Yes and No in this order.
+function Get-Chosen($radios) {
+  $ticked = @($radios | ForEach-Object { IsTicked $_ })
+  $said = foreach ($first in 0, 2) {
+    if ($ticked[$first] -and $ticked[$first + 1]) { "both" }
+    elseif ($ticked[$first]) { "yes" }
+    elseif ($ticked[$first + 1]) { "no" }
+    else { "none" }
+  }
+  $said -join ", "
+}
+
+$tab, $enter, $space, $down = 9, 13, 32, 0x28
+function Press-Key($window, $key) {
+  foreach ($try in 1..20) {
+    if ([Ui]::GetForegroundWindow() -eq $window) { break }
+    [Ui]::SetForegroundWindow($window) | Out-Null
+    Start-Sleep -Milliseconds 200
+  }
+  if ([Ui]::GetForegroundWindow() -ne $window) { throw "The setup doesn't have the keyboard" }
+  [Ui]::Press($key)
+  Start-Sleep -Milliseconds 200
+}
+# Tab through the whole page, twice. Returns what had the keyboard, one after another.
+function Read-WithTab($window) {
+  foreach ($press in 1..16) {
+    Press-Key $window $tab
+    [Ui]::Focus($window)
+  }
+}
+function Move-To($window, $control) {
+  foreach ($press in 1..16) {
+    if ([Ui]::Focus($window) -eq $control) { return }
+    Press-Key $window $tab
+  }
+  throw "Tab doesn't reach '$([Ui]::Text($control))'"
+}
+
+# Enter goes on: the keyboard starts on Next, not on a box or a link.
+function Test-Start($window) {
+  $at = [Ui]::Focus($window)
+  if ($at -ne [Ui]::GetDlgItem($window, 1)) { throw "The page starts on '$([Ui]::Text($at))'" }
+}
+
+# Closes the program that shows this address or file, or throws when none does
+function Stop-Viewer($address) {
+  foreach ($try in 1..60) {
+    $viewer = @(Get-CimInstance Win32_Process |
+      Where-Object { $_.Name -ne "explorer.exe" -and $_.CommandLine -like "*$address*" })
+    if ($viewer) {
+      "$($viewer[0].Name) shows $address" | Out-Host
+      Stop-Process -Id $viewer.ProcessId -Force -ErrorAction SilentlyContinue
+      return
+    }
+    Start-Sleep -Milliseconds 500
+  }
+  throw "Nothing shows $address"
+}
+function Open-Link($window, $address) { # with the keyboard
+  $link = [Ui]::Link([Ui]::Page($window))
+  if ($link -eq $none) { throw "The page has no link" }
+  Move-To $window $link
+  Press-Key $window $enter
+  Stop-Viewer $address
+}
+
+# Go through the setup, and return the answers that the page about privacy showed: "yes",
+# "no" or "none" about crash reports, and then about new versions.
+#
+# $crashReports and $newVersions, "yes" or "no", are clicked; $null leaves a question
+# alone. With $keys, a block that gets the window and the four buttons does all that is to
+# be done on the page, and leaves it with the keyboard. $AndBack goes back from the page once:
+# then the answers have to be the same again. On the first page, "Start on login" has to be
+# $login, and is clicked with $ClickLogin. With $Pictures, Enter leaves the first and the last page.
 #
 # Next is clicked once on each page, and never on the one that installs. The setup
 # leaves that one by itself, but shows it, with Next enabled, until the last page
 # is ready: a click then counts for the last page, whose boxes are still ticked,
 # and starts LedFx.
-function Install($crashReports, $newVersions) {
-  $boxes = @(
-    @{ text = "&Send crash reports"; tick = $crashReports; shown = $null }
-    @{ text = "&Look for new versions"; tick = $newVersions; shown = $null }
-  )
+function Install($crashReports, $newVersions, $keys, $login, [switch]$ClickLogin, [switch]$AndBack, [switch]$Pictures) {
   $process = Start-Process $Setup -PassThru
-  $end = (Get-Date).AddSeconds(90)
+  $end = (Get-Date).AddSeconds(120)
   $done = $none # the page that Next was clicked on
+  $shown = $null
+  $chosen = $null
+  $visits = 0
+  $number = 0
   while (-not $process.HasExited) {
     if ((Get-Date) -gt $end) { Stop-Setup $process "The setup is stuck" }
     Start-Sleep -Milliseconds 200
@@ -129,37 +240,76 @@ function Install($crashReports, $newVersions) {
     $window = $process.MainWindowHandle
     if ([Ui]::GetLastActivePopup($window) -ne $window) { Stop-Setup $process "The setup asks something" }
     $page = [Ui]::Page($window)
-    if ($page -eq $none -or $page -eq $done -or [Ui]::Installs($page)) { continue }
-
-    $accept = [Ui]::Find($page, "I &accept")
-    if ($accept -ne $none -and -not (IsTicked $accept)) { Click $accept }
-    $clicked = $false
-    foreach ($each in $boxes) {
-      $box = [Ui]::Find($page, $each.text)
-      if ($box -eq $none) { continue }
-      if ($null -eq $each.shown) { $each.shown = IsTicked $box }
-      if ($null -ne $each.tick -and $each.tick -ne (IsTicked $box)) { Click $box; $clicked = $true }
+    if ($page -eq $none -or $page -eq $done) { continue }
+    if ([Ui]::Installs($page)) {
+      if ($Pictures) { Save-Picture $window "installing" }
+      continue
     }
-    if ($clicked) { continue }
-    $next = [Ui]::GetDlgItem($window, 1)
+
+    $button = 1 # Next
+    $box = [Ui]::Find($page, "&Start on login")
+    if ($box -ne $none -and $visits -eq 0) {
+      if ($null -ne $login -and (IsTicked $box) -ne $login) { Stop-Setup $process "Start on login isn't $login" }
+      if ($ClickLogin) { Click $box }
+      if ($Pictures) {
+        Start-Sleep -Milliseconds 500; $number++; Save-Picture $window "$number"
+        try {
+          Test-Start $window
+          Move-To $window $box
+          Open-Link $window "LICENSE.txt" | Out-Null
+          Move-To $window ([Ui]::GetDlgItem($window, 1))
+          Press-Key $window $enter
+        } catch { Stop-Setup $process $_ }
+        $done = $page
+        continue
+      }
+    }
+    $radios = [Ui]::Radios($page)
+    if ($radios.Count -eq 4) {
+      $visits++
+      $now = Get-Chosen $radios
+      if ($visits -eq 1) {
+        $shown = $now
+        if ($Pictures) { Start-Sleep -Milliseconds 500; $number++; Save-Picture $window "$number" }
+        if ($keys) {
+          try { & $keys $window $radios | Out-Null } catch { Stop-Setup $process $_ }
+          $done = $page
+          continue
+        }
+        foreach ($answer in @{ said = $crashReports; first = 0 }, @{ said = $newVersions; first = 2 }) {
+          if ($answer.said) { Click $radios[$answer.first + [int]($answer.said -eq "no")] }
+        }
+        $chosen = Get-Chosen $radios
+        $wanted = $shown -split ", "
+        if ($crashReports) { $wanted[0] = $crashReports }
+        if ($newVersions) { $wanted[1] = $newVersions }
+        if ($chosen -ne ($wanted -join ", ")) { Stop-Setup $process "Clicked, but it has $chosen" }
+      } elseif ($now -ne $chosen) { Stop-Setup $process "Back again, it has $now instead of $chosen" }
+      if ($AndBack -and $visits -eq 1) { $button = 3 }
+    }
+    $next = [Ui]::GetDlgItem($window, $button)
     if (-not [Ui]::IsWindowEnabled($next)) { continue }
     if ([Ui]::Page($window) -ne $page) { continue } # it went meanwhile
-    if ([Ui]::Text($next) -like "*Finish*") {
+    if ($Pictures) { Start-Sleep -Milliseconds 500; $number++; Save-Picture $window "$number" }
+    if ([Ui]::Text([Ui]::GetDlgItem($window, 1)) -like "*Finish*") {
       foreach ($text in "&Run LedFx", "&Show the first steps") {
         $start = [Ui]::Find($page, $text)
         if ($start -eq $none) { Stop-Setup $process "The last page has no box '$text'" }
         [Ui]::SendMessage($start, 0xF1, $none, $none) | Out-Null # BM_SETCHECK: off
       }
+      if ($Pictures) {
+        try { Test-Start $window; Press-Key $window $enter } catch { Stop-Setup $process $_ }
+        $done = $page
+        continue
+      }
     }
-    # WM_COMMAND, what a click on Next sends. A posted BM_CLICK does nothing on a
-    # custom page right after NSIS's licence page.
-    [Ui]::PostMessage($window, 0x111, [IntPtr]1, $next) | Out-Null
+    # WM_COMMAND, what a click on Next sends
+    [Ui]::PostMessage($window, 0x111, [IntPtr]$button, $next) | Out-Null
     $done = $page
   }
-  foreach ($each in $boxes) {
-    if ($null -eq $each.shown) { throw "The setup didn't show the box '$($each.text)'" }
-  }
-  $boxes.shown -join ", "
+  if ($null -eq $shown) { throw "The setup didn't show the questions" }
+  if ($AndBack -and $visits -ne 2) { throw "The setup didn't go back: $visits" }
+  $shown
 }
 
 function Start-LedFx {
@@ -174,6 +324,7 @@ function Get-Stored {
   $stored = Get-Content "$config\config.json" -Raw | ConvertFrom-Json
   "$($stored.crash_reports), $($stored.check_for_updates)"
 }
+function Get-Login { (Get-ItemProperty "HKCU:\Software\Microsoft\Windows\CurrentVersion\Run").LedFx }
 function Expect($what, $is, $wanted) {
   if ($is -ne $wanted) { throw "$($what): $is instead of $wanted" }
   "ok: $($what): $is"
@@ -185,30 +336,59 @@ if ($Old) {
   Expect "the old LedFx" (Test-Path "C:\Program Files\LedFx\LedFx.exe") $true
 }
 # The answers are about crash reports, and then about new versions.
-Expect "first setup, ticked" (Install $true $null) "False, False"
+
+# Whoever only looks has said nothing: neither Tab nor Enter on a button is an answer.
+$looks = {
+  param($window, $radios)
+  Open-Link $window "https://docs.ledfx.app/*/privacy.html"
+  $seen = Read-WithTab $window
+  "Tab went to: " + (($seen | Select-Object -Unique | ForEach-Object { "$([Ui]::Class($_)) '$([Ui]::Text($_))'" }) -join ", ") | Out-Host
+  foreach ($first in 0, 2) {
+    if ($seen -notcontains $radios[$first]) { throw "Tab doesn't reach question $first" }
+  }
+  if ((Get-Chosen $radios) -ne "none, none") { throw "Tab chose $(Get-Chosen $radios)" }
+  Move-To $window $radios[0]
+  Press-Key $window $enter
+}
+Expect "first setup, shown" (Install -keys $looks -Pictures) "none, none"
 Expect "the old LedFx" (Test-Path "C:\Program Files\LedFx") $false
-Expect "answers waiting" (Get-Answers) "yes, none"
-Expect "setup again before LedFx starts, ticked" (Install $null $true) "True, False"
-Expect "answers waiting, one box left alone" (Get-Answers) "yes, yes"
+Expect "the license is installed" (Test-Path "$env:LOCALAPPDATA\LedFx\current\LICENSE.txt") $true
+Expect "answers waiting, nothing chosen" (Get-Answers) "none, none"
+
+Expect "setup again before LedFx starts, shown" (Install "yes" $null -AndBack -login $false -ClickLogin) "none, none"
+Expect "Start on login, turned on" (Get-Login) "`"$env:LOCALAPPDATA\LedFx\current\LedFx.exe`""
+Expect "answers waiting, one question left alone" (Get-Answers) "yes, none"
 Start-LedFx
 Expect "answers waiting, LedFx took them" (Get-Answers) "none, none"
-Expect "stored" (Get-Stored) "True, True"
+Expect "stored" (Get-Stored) "True, "
 
-Expect "setup after a stored yes, ticked" (Install $null $null) "True, True"
-Expect "answers waiting, boxes left alone" (Get-Answers) "none, none"
+$choosesNo = {
+  param($window, $radios)
+  Move-To $window $radios[2]
+  Press-Key $window $space
+  if ((Get-Chosen $radios) -ne "yes, yes") { throw "Space chose $(Get-Chosen $radios)" }
+  Press-Key $window $down
+  if ((Get-Chosen $radios) -ne "yes, no") { throw "The arrow chose $(Get-Chosen $radios)" }
+  Save-Picture $window "with answers"
+  Press-Key $window $enter
+}
+Expect "setup after one stored yes, shown" (Install -keys $choosesNo) "yes, none"
+Expect "answers waiting, chosen with the keyboard" (Get-Answers) "none, no"
+Start-LedFx
+Expect "stored" (Get-Stored) "True, False"
 
-[IO.File]::WriteAllText($answers[0], "yes")
-Expect "setup with a yes waiting, ticked" (Install $false $null) "True, True"
-Expect "answers waiting, one box unticked" (Get-Answers) "no, none"
+Expect "setup after a yes and a no, shown" (Install $null $null -login $true) "yes, no"
+Expect "Start on login, left on" ([bool](Get-Login)) $true
+Expect "answers waiting, both left alone" (Get-Answers) "none, none"
+
+[IO.File]::WriteAllText($answers[1], "yes")
+Expect "setup with a yes waiting, shown" (Install "no" $null -login $true -ClickLogin) "yes, yes"
+Expect "Start on login, turned off" ([bool](Get-Login)) $false
+Expect "answers waiting, a yes turned to a no" (Get-Answers) "no, yes"
 Start-LedFx
 Expect "answers waiting, LedFx took them" (Get-Answers) "none, none"
 Expect "stored" (Get-Stored) "False, True"
 
-Expect "setup after a no, ticked" (Install $null $false) "False, True"
-Expect "answers waiting, the other box unticked" (Get-Answers) "none, no"
-Start-LedFx
-Expect "stored" (Get-Stored) "False, False"
-
 Start-Process -Wait $Setup -ArgumentList "/S"
 Expect "answers waiting after a silent setup" (Get-Answers) "none, none"
-Expect "stored" (Get-Stored) "False, False"
+Expect "stored" (Get-Stored) "False, True"

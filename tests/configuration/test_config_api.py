@@ -209,6 +209,26 @@ async def test_v1s_event_of_a_change_leaves_let_go_out() -> None:
     assert event.config == {"silence_scene": {"enabled": True}}
 
 
+async def test_v1_neither_shows_nor_takes_beat_hold_s() -> None:
+    endpoint, ledfx = _endpoint({"audio": {"beat_hold_s": 4}})
+    ledfx.audio_service.apply_audio_config = MagicMock()
+
+    shown = (await _full_export(endpoint))["audio"]
+    answers = [
+        (await endpoint.put(_request("PUT", {"audio": {name: 3}}))).text or ""
+        for name in ("beat_hold_s", "no_such_setting")
+    ]
+
+    assert isinstance(shown, dict) and "beat_advance_ms" in shown
+    assert "beat_hold_s" not in shown
+    assert answers[0] == answers[1].replace("no_such_setting", "beat_hold_s")
+    assert ledfx.config.audio.beat_hold_s == 4
+
+    ledfx.settings.update({"audio": {"beat_hold_s": 3, "min_volume": 0.3}})
+    (event,) = [call.args[0] for call in ledfx.events.fire_event.call_args_list]
+    assert event.config == {"audio": {"min_volume": 0.3}}
+
+
 async def _full_export(endpoint: ConfigEndpoint) -> dict[str, object]:
     """The whole config, as the frontend's export button saves it."""
     request = make_mocked_request("GET", "/api/config")

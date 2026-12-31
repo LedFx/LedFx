@@ -21,7 +21,7 @@ Found a security hole? [Report it privately](https://github.com/LedFx/LedFx/secu
 |---|---|
 | `Host not allowed` | You opened LedFx using a name that it doesn't know, such as `ledfx.example.com`. Add the name to `allowed_hosts`: see [Names that LedFx answers to](#names-that-ledfx-answers-to) |
 | `Origin not allowed` | A page from another website wants to use LedFx. If you want to allow that, add its address to `allowed_origins`: see [Which web pages may use LedFx](#which-web-pages-may-use-ledfx) |
-| It doesn't accept the path of a picture | LedFx doesn't read pictures from other folders. [Add the picture](settings/asset_workflow.md) to LedFx |
+| It doesn't accept the path of a picture | LedFx doesn't read pictures from other folders. [Add the picture](settings/pictures.md) to LedFx |
 
 LedFx's page doesn't have these two settings, because a mistake there could lock you out or let others in.
 Set them in one of these ways:

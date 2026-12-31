@@ -2,6 +2,7 @@ import { join } from 'node:path';
 import { chooseInput, playBeat } from '../scripts/sound.ts';
 import { expect, read, test } from './fixtures/ledfx';
 import { online } from './fixtures/online';
+import { answerFound, foundEntry } from './fixtures/searches';
 import { m } from '../src/lib/paraglide/messages.js';
 
 test.use({ config: join(import.meta.dirname, 'fixtures/empty-config.json') });
@@ -26,6 +27,33 @@ test('closed first steps stay closed, and a new LedFx says what needs a light', 
 	await expect(page.getByText('Most of this needs a light first.')).toBeVisible();
 	await page.getByRole('link', { name: 'Add a device' }).click();
 	await expect(page.getByRole('heading', { name: 'Add a device', level: 1 })).toBeVisible();
+});
+
+test('an empty Devices page lists what is found while it is open, and nothing moves', async ({
+	page
+}) => {
+	const change = await answerFound(page, {});
+	await page.goto('/#/devices');
+	const found = page.getByRole('region', { name: m.found_list_title() });
+	await expect(found).toBeVisible();
+	const places = () =>
+		Promise.all(
+			[
+				page.getByRole('link', { name: m.page_add_device() }),
+				found.getByRole('button', { name: m.find_panel_search_again() }),
+				page.getByRole('heading', { name: m.devices_page_empty() })
+			].map((each) => each.boundingBox())
+		);
+	const before = await places();
+
+	const entry = { type: 'hue', kind: 'hub', next_step: 'pair', address: '192.0.2.12' } as const;
+	const bridges = ['Attic', 'Hall'].map((name) => foundEntry({ ...entry, key: name, name }));
+	for (const count of [1, 2]) {
+		change({ items: bridges.slice(0, count) });
+		await expect(found.getByRole('listitem')).toHaveCount(count);
+		expect(await places()).toEqual(before);
+	}
+	await expect(found.getByRole('button', { name: `${m.found_list_set_up()} Hall` })).toBeVisible();
 });
 
 test('the questions come before the first steps', async ({ page, request }) => {

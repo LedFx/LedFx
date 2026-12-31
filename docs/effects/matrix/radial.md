@@ -8,7 +8,7 @@ the other light is in the middle, and its last LED is at the edge.
 ## Set it up
 
 1. You need a second light for the effect to take its picture from. A strip that only shows on screen is enough: add a
-   [dummy device](../../howto/dummy_matrix.md#a-matrix-or-more-of-them) with 128 LEDs. The number doesn't have to
+   [dummy device](../../guide/try_without_lights.md#a-matrix-or-more-of-them) with 128 LEDs. The number doesn't have to
    match the matrix.
 2. Give that light an effect. One that follows the music, such as **Scan** or **Energy**, makes the
    shape move with it.

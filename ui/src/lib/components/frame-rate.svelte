@@ -86,7 +86,7 @@
 		},
 		light: {
 			text: m.frame_rate_advice_light,
-			page: 'howto/tips.html#wled-and-pixel-counts'
+			page: 'howto/how_many_leds.html#wled-and-pixel-counts'
 		}
 	};
 	const closing = $derived(`${light}/${held.shown}`);
