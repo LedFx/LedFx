@@ -1,7 +1,7 @@
 # Contributing to LedFx
 
 Thank you for helping. LedFx is made by volunteers, and pull requests are welcome: for the code, the
-[web page](https://github.com/LedFx/LedFx/blob/main/ui/README.md) or [these pages](README.md).
+[web page](https://github.com/LedFx/LedFx/blob/main/ui/README.md) or [these pages](developer/docs.md).
 
 [Development setup](developer/developer.md) shows how to run LedFx from its code. Everybody here follows the
 [Code of Conduct](https://github.com/LedFx/LedFx/blob/main/CODE_OF_CONDUCT.md). Found a problem and don't

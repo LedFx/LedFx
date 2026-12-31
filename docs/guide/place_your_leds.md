@@ -1,4 +1,4 @@
-# Where the LEDs are
+# Tell LedFx where your LEDs are
 
 An effect for a matrix draws a picture. For it to look right, LedFx has to know where each
 LED is: how a panel is wired, or where your strips hang.

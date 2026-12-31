@@ -55,7 +55,7 @@ has to know what's playing: see [Now playing](../settings/now_playing.md).
   nothing.
 - **Show a test pattern**, under **Advanced**, draws a white frame and a line from each corner. The
   red line starts at the top left. If it doesn't on your matrix, change
-  [where the LEDs are](../howto/mapping.md).
+  [where the LEDs are](../guide/place_your_leds.md).
 
 ## Show the frame rate
 

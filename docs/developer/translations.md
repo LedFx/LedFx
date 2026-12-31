@@ -4,7 +4,7 @@ LedFx writes its texts in English. A client can show them in another language, i
 ways:
 
 - **What arises**, such as a refusal or what is wrong with a device, has a key and its
-  values beside the English ([Sentences for people](messages.md)).
+  values beside the English ([Messages and errors](messages.md)).
 - **What is always there**, the titles, help and choices of the settings, stands in the
   schemas. Nobody writes a key for them.
 

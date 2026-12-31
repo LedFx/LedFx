@@ -1,4 +1,4 @@
-# Document Development
+# Work on the docs
 
 The docs are in the `docs` folder, mostly in Markdown. [Read the Docs](https://docs.ledfx.app/)
 rebuilds them after each change on `main`.
@@ -24,7 +24,8 @@ Task**, then the task. It installs LedFx as well, so first follow the
 
 - A new page needs an entry in `index.rst`, in `devices/index_devices.rst` or in
   `effects/index_effects.rst`.
-- LedFx, its release notes and other sites link to these pages. Don't rename or move any of them.
+- LedFx, its release notes and other sites link to these pages. If you rename or move one, put a page in
+  `docs/_moved` that leads from its old address to the new one, like those already there.
 - Use relative links between pages, such as `../guide/effects.md`: they work on GitHub too.
 - `npm run screenshots` in `ui/` regenerates the pictures in `docs/_static/guide`, and the preview pictures in
   `docs/_static/effects`. It needs ffmpeg for the animated ones. The README also shows `lights.webp`.
@@ -41,7 +42,7 @@ the pages under **API** and **For developers** are for programmers.
   has tried something with a real device, say so.
 - **Each fact lives on one page.** The others link to it.
 - **Use the names that LedFx's page uses,** in bold: **Add a device**, not `devices` or "the plus
-  button". Its wording is in [Names and help of settings](developer/setting_texts.md). A light is a
+  button". Its wording is in [Names and help of settings](setting_texts.md). A light is a
   *light*, not a virtual. Setting names from `config.json` belong on the API pages.
 - **Leave out what the page shows beside a setting,** such as its range and its starting value.
 - **Write for today.** No "now supports", "currently" or "coming soon". What changed in a version belongs

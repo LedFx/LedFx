@@ -55,7 +55,7 @@ token again.
 | **Artist and title** | They scroll across the light, which then carries on with what it was doing |
 | **The cover** | The light shows it, and then carries on with what it was doing |
 
-Under **Scenes in songs**, you choose the [moments in a song](../guide/spotify.md) when a
+Under **Scenes in songs**, you choose the [moments in a song](../guide/song_moments.md) when a
 scene starts. For the three switches, you choose the lights. Artist and title, and the cover, look best on a matrix.
 
 A single effect can behave differently from the others: **When a track with a cover plays**,

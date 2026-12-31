@@ -5,7 +5,7 @@ What do you see?
 - [LedFx's page doesn't open](#ledfxs-page-doesnt-open)
 - [A light stays dark, or shows something else](#a-light-stays-dark-or-shows-something-else)
 - [Lights stutter, freeze or lag behind](network.md)
-- [Lights don't follow the music, or LedFx hears nothing](../settings/directing_audio.md#when-it-doesnt-look-right)
+- [Lights don't follow the music, or LedFx hears nothing](../settings/audio.md#when-it-doesnt-look-right)
 - [LedFx doesn't find a light](../devices/finding_devices.md#when-it-isnt-found)
 - [LedFx doesn't start, or your lights and scenes are gone](#ledfx-doesnt-start-or-your-settings-are-gone)
 - [An update went wrong, and you want the older LedFx back](#go-back-to-an-older-ledfx)
@@ -218,7 +218,7 @@ If you start LedFx with `-c`, it uses the folder that you give there.
 | `config_backup_….json` | [Copies](#copies-that-ledfx-makes) of it |
 | `ledfx.log` | What LedFx did. Older ones end in `.1` to `.5` |
 | `ledfx.log.json` | The same for a [support package](../launch.md), in parts. Don't post it: it isn't cleaned |
-| `assets` | [Pictures](../settings/asset_workflow.md) that you added |
+| `assets` | [Pictures](../settings/pictures.md) that you added |
 
 On Windows, the program itself is in `%LocalAppData%\LedFx` if you used the installer. An update replaces what's
 in there, so don't keep anything of your own in it.

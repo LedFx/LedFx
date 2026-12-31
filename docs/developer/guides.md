@@ -20,7 +20,7 @@ gradient_extraction
 dev_notes/now_playing_architecture
 dev_notes/audio-device-persistence-strategy
 silence_scene
-../howto/complex_segments
+sending_frames
 ```
 
 ## Texts
