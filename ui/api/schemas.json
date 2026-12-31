@@ -508,7 +508,7 @@
         },
         "invert": {
           "title": "Swap the two halves",
-          "description": "Runs the two beats of the movement in the other order. Of two Bars that start together, one then fills while the other empties.",
+          "description": "Runs the two beats of the movement in the other order. Two Bars that start together then move against each other.",
           "type": "boolean",
           "default": false
         }
@@ -7368,7 +7368,7 @@
         },
         "value_option_1": {
           "title": "Time per word",
-          "description": "Spokes, Carousel, Pulse and Fade: how long each word is shown. 1 is five seconds.",
+          "description": "Spokes, Carousel, Pulse and Fade: how long each word is in front. 1 is five seconds.",
           "type": "number",
           "default": 0.5,
           "minimum": 0.0,
@@ -7868,7 +7868,7 @@
         },
         "color_blend": {
           "title": "Blend to a new color",
-          "description": "When you change a color, the light fades to it using its transition.",
+          "description": "When you change a color, the light switches to it with its transition.",
           "type": "boolean",
           "default": false
         }
@@ -11881,7 +11881,7 @@
         },
         "value_option_1": {
           "title": "Time per word",
-          "description": "Spokes, Carousel, Pulse and Fade: how long each word is shown. 1 is five seconds.",
+          "description": "Spokes, Carousel, Pulse and Fade: how long each word is in front. 1 is five seconds.",
           "type": "number",
           "default": 0.5,
           "minimum": 0.0,
@@ -15970,7 +15970,7 @@
       "properties": {
         "name": {
           "title": "Name",
-          "description": "If you leave it empty, LedFx picks one.",
+          "description": "If you don't enter one, LedFx picks a name.",
           "type": "string",
           "minLength": 1,
           "maxLength": 128

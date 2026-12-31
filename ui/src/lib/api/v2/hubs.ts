@@ -59,7 +59,12 @@ export async function getHubs(): Promise<Hub[]> {
 
 /** For a type that needs no pairing. One that doesn't answer is added too. */
 export async function addHub(type: HubTypeId, config: Settings): Promise<HubId> {
-	const body = { type, ...config } as components['schemas']['HubCreate'];
+	// LedFx picks a name when there is none. It takes no empty one.
+	const body = {
+		type,
+		...config,
+		name: config.name || undefined
+	} as components['schemas']['HubCreate'];
 	return (await answer(v2.POST('/api/v2/hubs', { body }))).id as HubId;
 }
 

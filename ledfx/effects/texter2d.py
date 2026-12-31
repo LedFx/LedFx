@@ -98,8 +98,8 @@ class Texter2d(Twod, GradientEffect):
         value_option_1: Annotated[
             CoercedFloat,
             InForms(
-                help="Spokes, Carousel, Pulse and Fade: how long each word is shown. 1 "
-                "is five seconds."
+                help="Spokes, Carousel, Pulse and Fade: how long each word is in front. "
+                "1 is five seconds."
             ),
         ] = Field(
             0.5, description="general value slider for text effects", ge=0.0, le=1.0

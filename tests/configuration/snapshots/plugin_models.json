@@ -735,7 +735,7 @@
     "title": "Invert",
     "type": "boolean",
     "x-ledfx-v2": {
-     "description": "Runs the two beats of the movement in the other order. Of two Bars that start together, one then fills while the other empties.",
+     "description": "Runs the two beats of the movement in the other order. Two Bars that start together then move against each other.",
      "title": "Swap the two halves"
     }
    }
@@ -8535,7 +8535,7 @@
     "title": "Value Option 1",
     "type": "number",
     "x-ledfx-v2": {
-     "description": "Spokes, Carousel, Pulse and Fade: how long each word is shown. 1 is five seconds."
+     "description": "Spokes, Carousel, Pulse and Fade: how long each word is in front. 1 is five seconds."
     }
    },
    "font": {
@@ -9080,7 +9080,7 @@
     "title": "Color Blend",
     "type": "boolean",
     "x-ledfx-v2": {
-     "description": "When you change a color, the light fades to it using its transition.",
+     "description": "When you change a color, the light switches to it with its transition.",
      "title": "Blend to a new color"
     }
    }
@@ -13706,7 +13706,7 @@
     "title": "Value Option 1",
     "type": "number",
     "x-ledfx-v2": {
-     "description": "Spokes, Carousel, Pulse and Fade: how long each word is shown. 1 is five seconds."
+     "description": "Spokes, Carousel, Pulse and Fade: how long each word is in front. 1 is five seconds."
     }
    },
    "font": {

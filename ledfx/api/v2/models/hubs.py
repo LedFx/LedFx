@@ -181,7 +181,7 @@ class OpenRGBServerSettings(BaseModel):
     # None only when it is left out: PATCH can't take a name away.
     name: HubName | SkipJsonSchema[None] = Field(
         None,
-        description="If you leave it empty, LedFx picks one.",
+        description="If you don't enter one, LedFx picks a name.",
         title="Name",
         json_schema_extra=_without_default,
     )

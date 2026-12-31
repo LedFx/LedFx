@@ -68,7 +68,7 @@ class PixelsEffect(TemporalEffect):
             bool,
             InForms(
                 title="Blend to a new color",
-                help="When you change a color, the light fades to it using its "
+                help="When you change a color, the light switches to it with its "
                 "transition.",
             ),
         ] = Field(False, description="Restart effect on color change, for transitions")
