@@ -131,25 +131,10 @@ class VuMeterAudioEffect(AudioReactiveEffect):
         if volume > volume_max:
             self.pixels[volume_max:volume] = self.color_max
         if self.peak_percent > 0:
-            peak_start = min(int(self.pixel_count * self.volume_peak), self.pixel_count)
-            peak_end = min(
-                peak_start + int(self.peak_percent * (self.pixel_count / 100.0)),
-                self.pixel_count,
-            )
-            self.pixels[peak_start:peak_end] = self.color_peak
-            min_peak_start = max(
-                0,
-                min(
-                    int(self.pixel_count * (1 - self.volume_min_peak)),
-                    self.pixel_count,
-                ),
-            )
-            min_peak_end = max(
-                0,
-                min(
-                    min_peak_start
-                    - int(self.peak_percent * (self.pixel_count / 100.0)),
-                    self.pixel_count,
-                ),
-            )
-            self.pixels[min_peak_end:min_peak_start] = self.color_peak
+            # Both marks are always whole on the light, however short it is.
+            width = max(1, int(self.peak_percent * (self.pixel_count / 100.0)))
+            last_start = self.pixel_count - width
+            peak = min(int(self.pixel_count * self.volume_peak), last_start)
+            min_peak = int(self.pixel_count * (1 - self.volume_min_peak)) - width
+            for start in (peak, max(0, min(min_peak, last_start))):
+                self.pixels[start : start + width] = self.color_peak
