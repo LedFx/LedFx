@@ -1,6 +1,6 @@
 import ledfx_assets
 
-PROJECT_VERSION = "3.0.0"  # x-release-please-version
+PROJECT_VERSION = "3.0.0rc3"  # x-release-please-version
 PROJECT_NAME = "LedFx"
 PROJECT_AUTHOR = "LedFx Developers"
 
