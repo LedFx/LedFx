@@ -89,7 +89,8 @@ What do you want to do?
 Do you write a program of your own? See :doc:`the API </api_v2>`. Do you want to work on LedFx
 itself? See :doc:`how to contribute </contributing>`.
 
-These pages are about LedFx 3. If yours looks different, see :doc:`/guide/page_of_ledfx_2`.
+These pages are about LedFx 3. If you know LedFx 2, or yours looks different, see
+:doc:`/guide/coming_from_ledfx_2`.
 
 You can also ask on `Discord <https://discord.gg/xyyHEquZKQ>`_. LedFx's code is on
 `GitHub <https://github.com/LedFx/LedFx>`_, under the GNU GPLv3 license.
@@ -117,7 +118,7 @@ You can also ask on `Discord <https://discord.gg/xyyHEquZKQ>`_. LedFx's code is 
    /guide/lights_off
    /settings/general
    /howto/example_config
-   /guide/page_of_ledfx_2
+   /guide/coming_from_ledfx_2
 
 .. toctree::
    :hidden:

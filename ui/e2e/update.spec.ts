@@ -36,7 +36,7 @@ test('an old setup is all there after the update, which says what it changed', a
 	await expect(dialog.getByRole('listitem')).toContainText(findings);
 
 	const guide = dialog.getByRole('link', { name: 'what the new page doesn’t have' });
-	await expect(guide).toHaveAttribute('href', /\/guide\/page_of_ledfx_2\.html$/);
+	await expect(guide).toHaveAttribute('href', /\/guide\/coming_from_ledfx_2\.html$/);
 	expect(await faults(page)).toEqual([]);
 
 	await dialog.getByRole('link', { name: 'See these moments' }).click();
