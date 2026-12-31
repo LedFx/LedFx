@@ -45,6 +45,8 @@ then the user and password or the **Access token**, then the rest.
 - **Port**: the help says what listens there and what the usual number is. Put it under **Advanced**,
   unless there is no usual number.
 - Also put under **Advanced** anything that someone with one ordinary controller never needs.
+- For a device, the same settings are in the same order in every type: see `SETTINGS_IN_ORDER` in
+  `ledfx/devices/__init__.py`. **Icon** comes right after **Name** there.
 
 After a change, generate [the catalogue](translations.md#the-catalogue) and
 [the API's schemas](developer.md#the-v2-openapi-spec) again, and look for the old name in `docs/`.

@@ -61,10 +61,10 @@ For bus 1, the device is `/dev/spidev1.0`.
 
 - **Color order**: `GRB` suits most strips. If red and green are swapped, try
   `RGB`.
-- **White LEDs**: **The strip has no white** for a strip without them. For an RGBW strip,
-  **White stays off** leaves them dark, **White on top of the colors** adds white to the
-  colors, and **White instead of mixed white** shows the white in the colors with the white LEDs instead.
-  **White on top of the colors** lights all four LEDs at once, so check that the power supply can handle it.
+- **White LEDs**: **No white LEDs** for a strip without them. For an RGBW strip,
+  **Keep them off** leaves them dark, **Add them for more brightness** adds white to the
+  colors, and **Use them for white** shows the white in the colors with the white LEDs instead.
+  **Add them for more brightness** lights all four LEDs at once, so check that the power supply can handle it.
 
 ## Strip length and frame rate
 

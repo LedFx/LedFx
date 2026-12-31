@@ -48,9 +48,7 @@
 				.filter(({ kind }) => kinds.includes(kind))
 				.sort((a, b) => kinds.indexOf(a.kind) - kinds.indexOf(b.kind))
 		);
-		const rest = some
-			.filter((field) => !colors.includes(field) && !toggles.includes(field))
-			.sort((a, b) => Number(b.required) - Number(a.required));
+		const rest = some.filter((field) => !colors.includes(field) && !toggles.includes(field));
 		return [lead, colors, rest, toggles].filter((each) => each.length > 0);
 	}
 

@@ -22,7 +22,7 @@ app and press **Search again**.
 Each Hue light in the area is one LED of the light in LedFx. So is each part of a Hue light that the bridge
 can control separately. LedFx sends 30 frames a second.
 
-**Order of the lights** sets which one comes first:
+**Order of the lights**, under **Advanced**, sets which one comes first:
 
 - **From left to right** follows where you placed them in the area in the Hue app.
 - **As they were added in the Hue app** is the order LedFx used before this setting existed. Devices

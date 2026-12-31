@@ -252,8 +252,8 @@ class OpenRGB(NetworkedDevice[OpenRGBOutput]):
             int,
             OutputSetting(),
             InForms(
-                help="Where OpenRGB's SDK server listens. It's 6742 unless you've "
-                "changed it.",
+                help="The network port that OpenRGB's SDK server listens on. Leave it at "
+                "6742 unless you've changed it in OpenRGB.",
                 advanced=True,
             ),
         ] = Field(
@@ -267,7 +267,8 @@ class OpenRGB(NetworkedDevice[OpenRGBOutput]):
             bool,
             InForms(
                 title="Also make a light for each zone",
-                help="Only when you add the device, and if it has more than one zone.",
+                help="Only when you add the device, and if it has more than one zone. "
+                "Each zone can then have an effect of its own.",
             ),
         ] = Field(
             False,
