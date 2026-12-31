@@ -2,15 +2,18 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
 	import type { HTMLAttributes } from 'svelte/elements';
+	import SteadyText from './steady-text.svelte';
 
 	interface Props extends Omit<HTMLAttributes<HTMLElement>, 'title'> {
 		title: string;
 		/** A sentence below the heading. */
 		about?: string;
+		/** What that sentence can change to by itself. */
+		aboutOthers?: readonly string[];
 		actions?: Snippet;
 		children: Snippet;
 	}
-	let { title, about, actions, children, ...rest }: Props = $props();
+	let { title, about, aboutOthers = [], actions, children, ...rest }: Props = $props();
 	const uid = $props.id();
 </script>
 
@@ -21,7 +24,9 @@
 		{#if actions}<div class={['-mt-1.5', !about && '-mb-1.5']}>{@render actions()}</div>{/if}
 	</div>
 	{#if about}
-		<p class="mb-3 max-w-prose text-sm wrap-anywhere text-muted-foreground">{about}</p>
+		<p class="mb-3 max-w-prose text-sm wrap-anywhere text-muted-foreground">
+			<SteadyText others={aboutOthers}>{about}</SteadyText>
+		</p>
 	{/if}
 	{@render children()}
 </section>

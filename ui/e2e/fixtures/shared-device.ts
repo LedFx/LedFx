@@ -21,7 +21,7 @@ export const segmentsOn = (device: string, leds: Part['leds']) =>
 /** Makes a device or a light, which removeMade takes away again. */
 export async function make(request: APIRequestContext, path: string, data: object) {
 	const response = await request.post(path, { data });
-	expect(response, await response.text()).toBeOK();
+	await expect(response, await response.text()).toBeOK();
 	const thing = await response.json();
 	made.push(thing.id);
 	return thing;
@@ -59,6 +59,31 @@ export async function share(
 		ids,
 		address: `/#/devices/${device.id}`
 	};
+}
+
+/**
+ * Eight strips of 50 LEDs, each with a light of its own, and one light over all of them: a matrix with
+ * two strips in each of its four rows.
+ */
+export async function eightStrips(
+	request: APIRequestContext,
+	{ strip = 'Strip', big = 'Stage' } = {}
+) {
+	const strips: { id: string; own: string; address: string }[] = [];
+	for (let number = 1; number <= 8; number++) {
+		const config = { name: `${strip} ${number}`, pixel_count: 50 };
+		const { id, own_virtual_id: own } = await make(request, '/api/v2/devices', {
+			type: 'dummy',
+			config
+		});
+		strips.push({ id, own, address: `/#/devices/${id}` });
+	}
+	const segments = strips.flatMap(({ id }) => segmentsOn(id, [[0, 49]]));
+	const stage = await make(request, '/api/v2/virtuals', {
+		config: { name: big, rows: 4 },
+		segments
+	});
+	return { strips, stage: stage.id as string };
 }
 
 /** Changes a light. */

@@ -7,10 +7,22 @@ import { online } from './fixtures/online';
 import { everyPage } from './fixtures/pages';
 import { addScene, removeScene } from './fixtures/scenes';
 import { answerFound, foundEntry, measureToo, noticesOf } from './fixtures/searches';
+import {
+	change,
+	eightStrips,
+	fill,
+	make,
+	RED,
+	removeMade,
+	segmentsOn,
+	share
+} from './fixtures/shared-device';
 import { m } from '../src/lib/paraglide/messages.js';
 import { ledfxTexts } from './fixtures/names';
 
 type Schemas = components['schemas'];
+
+test.afterEach(({ request }) => removeMade(request));
 
 const NO_SOUND = 'The sound card is gone.';
 const TROUBLE = {
@@ -249,6 +261,72 @@ for (const width of [1280, 390, 320]) {
 		expect(await others()).toEqual([]);
 		await request.delete(`${all}/${id}`);
 		await request.put(effect, { data: { type, config } });
+	});
+}
+
+for (const width of [1280, 390, 320]) {
+	test(`nothing moves on a device’s page of ${width} pixels when a light goes on or off`, async ({
+		page,
+		request
+	}) => {
+		test.setTimeout(3 * test.info().timeout);
+		await page.setViewportSize({ width, height: 800 });
+		const long = 'The strip behind the curtain at the back';
+		const { strips, stage } = await eightStrips(request, { strip: long, big: `${long}, all` });
+		const strip = strips[0]!;
+
+		// Three lights on a part each, two of them on the same LEDs, and one that has all of it.
+		const parts = await share(request, {
+			config: { name: 'Shelf', pixel_count: 60 },
+			parts: [
+				{ name: 'Left', leds: [[0, 29]] },
+				{ name: 'Middle', leds: [[20, 39]] },
+				{ name: 'All of the shelf', leds: [[0, 59]] }
+			]
+		});
+		// A light beside the rows of a matrix, and one that has to be below it.
+		const matrix = await share(request, {
+			config: { name: 'Window', pixel_count: 64 },
+			own: { rows: 8 },
+			parts: [
+				{ name: 'Upper half', leds: [[0, 31]] },
+				{ name: 'Corner', leds: [[32, 33]] }
+			]
+		});
+		const [other] = await read(request, '/api/v2/devices');
+		const room = await make(request, '/api/v2/virtuals', {
+			config: { name: 'Room' },
+			segments: [...segmentsOn(other.id, [[0, 9]]), ...segmentsOn(matrix.device, [[0, 63]])]
+		});
+
+		for (const { address, lights } of [
+			{ address: strip.address, lights: [stage, strip.own] },
+			{ address: parts.address, lights: Object.values(parts.ids) },
+			{ address: matrix.address, lights: [...Object.values(matrix.ids), room.id] }
+		]) {
+			// The page opens with all of them off, with the first and with the second, and goes on to each.
+			for (const atFirst of [undefined, ...lights.slice(0, 2)]) {
+				const turnOff = async () => {
+					for (const light of lights) await change(request, light, { active: false });
+				};
+				await turnOff();
+				if (atFirst) await fill(request, atFirst, RED);
+				await page.goto('about:blank');
+				await page.goto(address);
+				const panel = page.getByRole('region', { name: m.device_lights_which() });
+				const on = panel.getByRole('button', { name: m.light_page_full_screen() });
+				await expect(on).toBeVisible({ visible: !!atFirst });
+				await expect(loading(page)).toHaveCount(0);
+				await keepPlaces(page);
+				for (const next of [...lights, undefined]) {
+					await turnOff();
+					await expect(on).toBeHidden();
+					if (next) await fill(request, next, RED);
+					if (next) await expect(on).toBeVisible();
+					expect.soft(await moved(page), `${address}, ${atFirst} → ${next}`).toEqual([]);
+				}
+			}
+		}
 	});
 }
 
