@@ -253,7 +253,7 @@ def _items(
             raise Invalid(
                 Message(
                     "playlist_items_not_allowed",
-                    "A playlist that plays every scene has no items",
+                    "A playlist that plays every scene can't have items",
                 ),
                 loc=("body", "every_scene"),
             )

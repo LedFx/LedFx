@@ -55,7 +55,7 @@ class TrayUpdate:
         last = self._ledfx.updates.last_install
         if last is None or not last.is_news:
             return
-        now = f"LedFx is {last.install.to_version} now."
+        now = f"LedFx is now version {last.install.to_version}."
         notify(self._ledfx, "Update", last.failure or now)
 
     def ask(self) -> None:
@@ -71,7 +71,7 @@ class TrayUpdate:
         try:
             yes = _is_confirmed(
                 f"Update LedFx {PROJECT_VERSION} to {version} now?\n\n"
-                "The lights stop for some seconds, and LedFx starts again by itself."
+                "The lights stop for a few seconds, and LedFx restarts automatically."
             )
         finally:
             self._asking.release()

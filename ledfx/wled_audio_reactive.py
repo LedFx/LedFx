@@ -119,65 +119,67 @@ class WledSetUp:
 
 
 # Each is whole, so that it can be said in other languages.
-NO_ANSWER = Sentence("wled_not_answering", "This WLED does not answer.")
+NO_ANSWER = Sentence("wled_not_answering", "This WLED isn't responding.")
 _NO_WHOLE_ANSWER = Sentence(
     "wled_answer_not_whole", "This WLED is busy, or its answer was cut off. Try again."
 )
 ANOTHER_WLED = Sentence(
-    "another_wled_at_address", "Another WLED answers at the address of this one."
+    "another_wled_at_address", "A different WLED is answering at this WLED's address."
 )
 NO_SOUND_EFFECTS = Sentence(
     "wled_without_sound_effects",
-    "This WLED has no AudioReactive, so its effects can't follow sound. An ESP32 has it "
-    "from WLED 0.15 on, an ESP8266 from WLED 16 on.",
+    "This WLED has no AudioReactive, so its effects can't follow sound. An ESP32 has "
+    "it from WLED 0.15 onward, and an ESP8266 from WLED 16 onward.",
 )
 NO_WLED = Sentence(
-    "no_wled_at_address", "What answers at the address of this WLED is none."
+    "no_wled_at_address", "The device at this WLED's address isn't a WLED."
 )
 _VERSION_UNKNOWN = Sentence(
     "wled_version_unknown",
-    "LedFx doesn't know the settings of WLED {version}. To do it yourself, open Config, "
-    "Usermods, AudioReactive in the WLED. Switch it on, set the sync mode to Receive "
-    "and the sync port to {port}, save, and restart the WLED.",
+    "LedFx doesn't know the settings of WLED {version}. To set it up yourself, open "
+    "Config, then Usermods, then AudioReactive in the WLED. Switch it on, set the sync "
+    "mode to Receive and the sync port to {port}, save, and restart the WLED.",
 )
 NEEDS_RESTART = Sentence(
     "wled_needs_restart",
-    "The settings of this WLED are right, but it has not restarted since they changed. "
+    "This WLED's settings are correct, but it hasn't restarted since they changed. "
     "Switch it off and on again.",
 )
 RESTARTING = Sentence(
     "wled_restarting",
-    "This WLED gets its settings and restarts. It can take some minutes until it can be "
-    "reached again.",
+    "This WLED is receiving its settings and restarting. It may take a few minutes "
+    "before it can be reached again.",
 )
 NOT_SEEN_SINCE_SETTINGS = Sentence(
     "wled_not_seen_since_settings",
-    "LedFx sent the new settings to this WLED, and can't reach it since. So LedFx can't "
-    "see whether they arrived. Switch the WLED off and on once.",
+    "LedFx sent the new settings to this WLED and hasn't been able to reach it since, "
+    "so it can't tell whether they arrived. Switch the WLED off and on again.",
 )
 NOT_BACK = Sentence(
     "wled_not_back_after_restart",
-    "LedFx let this WLED restart, and can't reach it since. Switch it off and on once.",
+    "LedFx restarted this WLED and hasn't been able to reach it since. Switch it off "
+    "and on again.",
 )
 _LOCKED = Sentence(
     "wled_settings_locked",
-    "The settings of this WLED are locked with a PIN. Open them in a browser, enter the "
-    "PIN, and try again. To do it yourself, open Config, Usermods, AudioReactive in the "
-    "WLED. Switch it on, set the sync mode to Receive and the sync port to {port}, "
-    "save, and restart the WLED.",
+    "This WLED's settings are locked with a PIN. Open them in a browser, enter the "
+    "PIN, and try again. To set it up yourself, open Config, then Usermods, then "
+    "AudioReactive in the WLED. Switch it on, set the sync mode to Receive and the "
+    "sync port to {port}, save, and restart the WLED.",
 )
 _WOULD_LOSE_A_SETTING = Sentence(
     "wled_would_lose_setting",
-    "The settings page of this WLED can't keep {setting} as it is, so LedFx leaves the "
-    "WLED alone. To do it yourself, open Config, Usermods, AudioReactive in the WLED. "
-    "Switch it on, set the sync mode to Receive and the sync port to {port}, save, and "
-    "restart the WLED. {setting} changes with that.",
+    "This WLED's settings page can't keep {setting} as it is, so LedFx leaves the WLED "
+    "alone. To set it up yourself, open Config, then Usermods, then AudioReactive in "
+    "the WLED. Switch it on, set the sync mode to Receive and the sync port to {port}, "
+    "save, and restart the WLED. This also changes {setting}.",
 )
 _IN_ANOTHER_NETWORK = Sentence(
     "wled_in_another_network",
-    "This WLED takes settings only from a computer in its own network. To do it "
-    "yourself, open Config, Usermods, AudioReactive in the WLED. Switch it on, set the "
-    "sync mode to Receive and the sync port to {port}, save, and restart the WLED.",
+    "This WLED only accepts settings from a computer on its own network. To set it up "
+    "yourself, open Config, then Usermods, then AudioReactive in the WLED. Switch it "
+    "on, set the sync mode to Receive and the sync port to {port}, save, and restart "
+    "the WLED.",
 )
 
 
@@ -525,7 +527,7 @@ async def _after_its_restart(
     raise NotReady(
         Message(
             "wled_did_not_take_settings",
-            "The WLED did not take the settings. Try again.",
+            "The WLED didn't apply the settings. Try again.",
         )
     )
 

@@ -21,8 +21,8 @@ class FrontendEffect(Twod):
     NAME = "Frontend"
     CATEGORY = "Matrix"
     SUMMARY = (
-        "Shows what another program sends, or stays dark, and follows the music only "
-        "as that program does."
+        "Shows what another program sends, or stays dark, and only follows the music "
+        "if that program does."
     )
     SEARCH_WORDS = ("screen", "video", "animation", "web")
     HIDDEN_KEYS = Twod.HIDDEN_KEYS + [

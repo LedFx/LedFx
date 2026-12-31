@@ -170,7 +170,7 @@ class LiveMessages:
                 "too-large",
                 Message(
                     "message_too_large",
-                    "A JSON message can take {most_bytes} bytes",
+                    "A JSON message can be at most {most_bytes} bytes",
                     most_bytes=MAX_TEXT_BYTES,
                 ),
             )
@@ -185,7 +185,7 @@ class LiveMessages:
     def _model_for(self, message: object) -> type[ClientMessage]:
         if not isinstance(message, dict):
             raise refused_at(
-                [], Message("message_not_an_object", "A message is a JSON object")
+                [], Message("message_not_an_object", "A message must be a JSON object")
             )
         message_type = message.get("type")
         if not isinstance(message_type, str) or message_type not in self._by_type:

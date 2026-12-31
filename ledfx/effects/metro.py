@@ -59,7 +59,7 @@ class MetroEffect(AudioReactiveEffect):
     NAME = "Metro"
     CATEGORY = "Diagnostic"
     SUMMARY = (
-        "Flashes at a steady pace, to test how well lights run together, "
+        "Flashes at a steady pace, to test how well lights stay in sync, "
         "whatever the music does. "
         f"{FLASHING_NOTE}"
     )
@@ -82,7 +82,7 @@ class MetroEffect(AudioReactiveEffect):
             CoercedFloat,
             InForms(
                 title="Length of a flash",
-                help="Which share of that time the light is on.",
+                help="What share of that time the light is on.",
                 percent_of=1,
             ),
         ] = Field(0.3, description="Flash to blank ratio", ge=0.1, le=0.9)
@@ -91,7 +91,7 @@ class MetroEffect(AudioReactiveEffect):
             InForms(
                 title="Steps",
                 help="How many different flashes there are. The first is the whole "
-                "light, and each next one has more and smaller parts.",
+                "light, and each one after that has more and smaller parts.",
             ),
         ] = Field(4, description="Steps of pattern division to loop", ge=1, le=6)
         background_color: BackgroundColor = Field(
@@ -108,15 +108,15 @@ class MetroEffect(AudioReactiveEffect):
             bool,
             InForms(
                 title="Measure LedFx",
-                help="While it is on, LedFx notes how evenly it draws. Turned off, it "
-                "writes that as graphs into the folder of its settings. The log says "
-                "where they are.",
+                help="While it's on, LedFx records how evenly it draws. When you "
+                "switch it off, it saves this as graphs in its settings folder. The "
+                "log shows where.",
             ),
         ] = Field(False, description="graph capture, on to start, off to dump")
         cpu_secs: Annotated[
             CoercedFloat,
             InForms(
-                help="How often LedFx notes how busy the processor is, while Measure "
+                help="How often LedFx checks how busy the processor is, while Measure "
                 "LedFx is on."
             ),
         ] = Field(

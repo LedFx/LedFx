@@ -136,7 +136,8 @@ async def choose_effect(
         raise Conflict(
             Message(
                 "wled_shows_another_effect",
-                "This WLED shows another effect than the chosen one. Try again.",
+                "This WLED is showing a different effect from the one you chose. Try "
+                "again.",
             )
         )
     return after
@@ -173,7 +174,7 @@ async def _effects_of(wled: WLED, mac: str | None) -> list[WledEffect]:
         raise Conflict(
             Message(
                 "wled_effects_of_unknown_version",
-                "LedFx doesn't know WLED {version}. Choose the effect in the WLED "
+                "LedFx doesn't recognize WLED {version}. Choose the effect in the WLED "
                 "itself.",
                 version=info["ver"],
             )

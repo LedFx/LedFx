@@ -7,17 +7,14 @@ from ledfx.configuration.fields import CoercedFloat, CoercedInt, Color, InForms
 
 Blur = Annotated[
     CoercedFloat,
-    InForms(
-        help="Lets LEDs beside each other run into one another, for soft edges. "
-        "0: sharp."
-    ),
+    InForms(help="Blends neighboring LEDs into each other, for soft edges. 0: sharp."),
 ]
 BackgroundColor = Annotated[
     Color,
     InForms(
         title="Background color",
-        help="Is mixed into the picture, and shows alone where the effect draws "
-        "nothing. Black: no background.",
+        help="Mixed into the picture, and shown on its own where the effect draws "
+        "nothing. Black means no background.",
     ),
 ]
 
@@ -47,9 +44,7 @@ BarCount = Annotated[
 ]
 ShowsLoudest = Annotated[
     bool,
-    InForms(
-        help="Each bar shows the loudest sound in its range. Off: the average of them."
-    ),
+    InForms(help="Each bar shows the loudest sound in its range. Off: the average."),
 ]
 UseGradient = Annotated[
     bool,
@@ -63,23 +58,23 @@ BeatFade = Annotated[
     CoercedFloat,
     InForms(
         title="Fade speed of a beat",
-        help="How fast what a beat does wears off. Higher is short and sharp, lower is "
-        "long and soft.",
+        help="How fast the effect of a beat wears off. Higher is short and sharp, "
+        "lower is long and soft.",
     ),
 ]
 EaseMethod = Annotated[
     Literal["ease_in_out", "ease_in", "ease_out", "linear"],
     InForms(
         title="Pace within a beat",
-        help="How the bar gets faster and slower on its way.",
+        help="How the bar speeds up and slows down as it moves.",
     ),
 ]
 ColorStep = Annotated[
     CoercedFloat,
     InForms(
         title="Color step",
-        help="How far each new color is from the last one in the gradient: at "
-        "25%, a quarter of it.",
+        help="How far along the gradient each new color is from the last one: at 25%, "
+        "a quarter of the way.",
         percent_of=1,
     ),
 ]
@@ -103,7 +98,7 @@ RunnerColor = Annotated[
     Color,
     InForms(
         title="Color of the bar",
-        help="You see no change while Use the gradient is on.",
+        help="It has no effect while Use the gradient is on.",
     ),
 ]
 RunnerReactivity = Annotated[

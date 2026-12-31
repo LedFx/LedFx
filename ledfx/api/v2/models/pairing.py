@@ -30,7 +30,9 @@ class NanoleafPairing(BaseModel):
     type: Literal["nanoleaf"]
     address: HubAddress
     port: HubPort = 16021
-    name: HubName | None = Field(None, description="Left out, LedFx picks one.")
+    name: HubName | None = Field(
+        None, description="If you leave it empty, LedFx picks one."
+    )
 
 
 PairingCreate = Annotated[

@@ -34,7 +34,7 @@ class ColorChord(AudioReactiveEffect):
     NAME = "Color Chord"
     CATEGORY = "Classic"
     SUMMARY = (
-        "Shows each note that plays as a stretch in its own color, wider and "
+        "Shows each note being played as a stretch in its own color, wider and "
         "brighter as it gets stronger."
     )
     SEARCH_WORDS = ("pitch", "harmony", "melody", "key", "tone")

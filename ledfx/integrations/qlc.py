@@ -54,13 +54,13 @@ WEBSOCKET_OPEN_TIMEOUT = 10
 
 _TOO_OLD = Sentence(
     "qlc_too_old",
-    "LedFx needs QLC+ 5.2 or newer, and {address} did not answer as that does.",
+    "LedFx needs QLC+ 5.2 or newer, and {address} didn't respond like that version.",
 )
 _ASKS_FOR_LOGIN = Sentence(
     "qlc_asks_for_login",
-    "QLC+ at {address} asks for a login, and LedFx can't give one.",
+    "QLC+ at {address} asks for a login, which LedFx can't provide.",
 )
-_NOT_QLC = Sentence("qlc_not_recognised", "{address} did not answer as QLC+ does.")
+_NOT_QLC = Sentence("qlc_not_recognised", "{address} didn't respond like QLC+.")
 
 
 class NoConsole(Exception):
@@ -236,7 +236,7 @@ class QLC(Integration):
     NAME = "QLC+"
     DESCRIPTION = "Web Api Integration for Q Light Controller Plus"
     TITLE = "QLC+"
-    SUMMARY = "Scenes and effects of LedFx press buttons and move sliders in QLC+."
+    SUMMARY = "LedFx's scenes and effects press buttons and move sliders in QLC+."
 
     class Config(PluginConfig):
         name: Annotated[
@@ -266,8 +266,8 @@ class QLC(Integration):
         port: Annotated[
             CoercedInt,
             InForms(
-                help="Where QLC+ listens for its web page. It is 9999 unless you changed "
-                "it there.",
+                help="Where QLC+ listens for its web page. It's 9999 unless you've "
+                "changed it.",
                 advanced=True,
             ),
         ] = Field(

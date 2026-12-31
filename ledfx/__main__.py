@@ -59,9 +59,9 @@ def _whose_folder(config_dir: str) -> str:
     user = f"{os.getuid()}:{os.getgid()}"
     return (
         f"LedFx can't write to {config_dir}. In this container it runs as the user"
-        f" {user}, and this folder, or a file in it, belongs to another one.\n"
-        "To put it right, run this once where Docker runs, with the name of your"
-        " container instead of ledfx, and then start the container again:\n"
+        f" {user}, and this folder, or a file in it, belongs to another user.\n"
+        "To fix this, run this once on the computer where Docker runs, with your"
+        " container's name instead of ledfx, and then start the container again:\n"
         f"docker run --rm --volumes-from ledfx busybox chown -R {user} {config_dir}"
     )
 
@@ -169,7 +169,7 @@ def parse_args():
         "--open-ui",
         dest="open_ui",
         action="store_true",
-        help="Automatically open the webinterface",
+        help="Open the web interface automatically",
     )
     parser.add_argument(
         "-v",
@@ -206,7 +206,7 @@ def parse_args():
     parser.add_argument(
         "--host",
         dest="host",
-        help="The address to host LedFx web interface",
+        help="The address that LedFx's web interface listens on",
         default=None,
         type=str,
     )
@@ -217,33 +217,33 @@ def parse_args():
         "--tray",
         dest="tray",
         action="store_true",
-        help="Force LedFx system tray icon",
+        help="Always show LedFx's icon in the system tray",
     )
 
     group.add_argument(
         "--no-tray",
         dest="no_tray",
         action="store_true",
-        help="Force no LedFx system tray icon",
+        help="Never show LedFx's icon in the system tray",
     )
 
     parser.add_argument(
         "--offline",
         dest="offline_mode",
         action="store_true",
-        help="Send no crash reports, and don't check for updates or look for devices, whatever the settings say",
+        help="Don't send crash reports, check for updates or look for devices, whatever the settings say",
     )
     parser.add_argument(
         "--crash-reports",
         dest="crash_reports",
         choices=("yes", "no"),
-        help="Send crash reports to LedFx's developers, or don't. LedFx stores the answer: once is enough",
+        help="Send crash reports to LedFx's developers, or don't. LedFx remembers the answer, so once is enough",
     )
     parser.add_argument(
         "--check-for-updates",
         dest="check_for_updates",
         choices=("yes", "no"),
-        help="Look for a new version of LedFx at the start and once a day, or don't. LedFx stores the answer: once is enough",
+        help="Check for a new version of LedFx at startup and once a day, or don't. LedFx remembers the answer, so once is enough",
     )
     parser.add_argument(
         "--support-package",
@@ -251,14 +251,14 @@ def parse_args():
         metavar="FOLDER",
         nargs="?",
         const="",
-        help="Write a zip file for a report about a problem into FOLDER, or else into your home folder (in a container: into the folder of the settings), and exit. It has the log and the settings, without passwords and names. Works when LedFx doesn't start",
+        help="Write a zip file for a problem report to FOLDER, or else to your home folder (in a container: to the settings folder), and exit. It contains the log and the settings, without passwords and names. Works even when LedFx doesn't start",
         default=None,
     )
     parser.add_argument(
         "--sentry-crash-test",
         dest="sentry_test",
         action="store_true",
-        help="Crash LedFx, to test the crash reports of a LedFx that sends them",
+        help="Crash LedFx on purpose, to test crash reports when LedFx sends them",
     )
     parser.add_argument(
         "--ci-smoke-test",
@@ -303,21 +303,21 @@ def parse_args():
         "--clear-config",
         dest="clear_config",
         action="store_true",
-        help="Launch LedFx, backup the config, clear the config, and continue with a clean startup",
+        help="Launch LedFx, back up the config, clear it, and continue with a clean startup",
     )
 
     parser.add_argument(
         "--clear-effects",
         dest="clear_effects",
         action="store_true",
-        help="Launch LedFx, load the config, clear all active effects on all virtuals. Effect configurations are persisted, just turned off",
+        help="Launch LedFx, load the config, and turn off the active effects on all lights. Their settings are kept",
     )
 
     parser.add_argument(
         "--pause-all",
         dest="pause_all",
         action="store_true",
-        help="Start LedFx with all virtuals paused",
+        help="Start LedFx with all lights paused",
     )
 
     return parser.parse_args()

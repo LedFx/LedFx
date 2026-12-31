@@ -54,8 +54,8 @@ class Strobe(AudioReactiveEffect, GradientEffect):
             CoercedFloat,
             InForms(
                 title="Fade speed within a beat",
-                help="How much darker each flash of a beat is than the one before. At "
-                "0 all are as bright.",
+                help="How much darker each flash in a beat is than the one before. At "
+                "0 they're all equally bright.",
             ),
         ] = Field(
             2,
@@ -67,8 +67,8 @@ class Strobe(AudioReactiveEffect, GradientEffect):
             Literal["****", "*.*.", ".*.*", "*...", "...*"],
             InForms(
                 title="Beats with a flash",
-                help="On which beats of four it flashes. LedFx can't hear which beat "
-                "is the first of a bar, so try another if it is off.",
+                help="Which of every four beats it flashes on. LedFx can't tell which "
+                "beat is the first of a bar, so try another if it's off.",
                 labels={
                     "****": "Every beat",
                     "*.*.": "The first and the third",

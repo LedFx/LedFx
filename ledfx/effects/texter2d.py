@@ -77,7 +77,7 @@ TEXT_EFFECT_MAPPING = {
 class Texter2d(Twod, GradientEffect):
     NAME = "Texter"
     CATEGORY = "Matrix"
-    SUMMARY = "Shows your text, which scrolls by itself or moves with the music."
+    SUMMARY = "Shows your text, which scrolls on its own or moves with the music."
     SEARCH_WORDS = ("words", "message", "banner", "ticker", "letters", "sign")
     # add keys you want hidden or in advanced here
     HIDDEN_KEYS = Twod.HIDDEN_KEYS + []
@@ -98,8 +98,8 @@ class Texter2d(Twod, GradientEffect):
         value_option_1: Annotated[
             CoercedFloat,
             InForms(
-                help="Spokes, Carousel, Pulse and Fade: how long a word has its turn. "
-                "1 is five seconds."
+                help="Spokes, Carousel, Pulse and Fade: how long each word is shown. 1 "
+                "is five seconds."
             ),
         ] = Field(
             0.5, description="general value slider for text effects", ge=0.0, le=1.0
@@ -113,8 +113,8 @@ class Texter2d(Twod, GradientEffect):
         text: Annotated[
             str,
             InForms(
-                help="What the light shows. {title}, {artist} and {album} are those "
-                "of the song that plays."
+                help="What the light shows. {title}, {artist} and {album} are those of "
+                "the song that's playing."
             ),
         ] = Field("Your text here", description="Your text to display")
         height_percent: Annotated[
@@ -135,14 +135,15 @@ class Texter2d(Twod, GradientEffect):
             Color,
             InForms(
                 title="Color of the text",
-                help="You see no change while Use the gradient is on.",
+                help="It has no effect while Use the gradient is on.",
             ),
         ] = Field("#FFFFFF", description="Color of text")
         resize_method: Annotated[
             str,
             OneOf([resize_method.value for resize_method in ResizeMethods]),
             InForms(
-                help="How the words are turned and sized. The slower ones look smoother."
+                help="How the words are rotated and resized. The slower methods look "
+                "smoother."
             ),
         ] = Field(
             ResizeMethods.BILINEAR.value,
@@ -155,24 +156,26 @@ class Texter2d(Twod, GradientEffect):
                 help="How the words move.",
                 choice_help={
                     "Wave": "Each word drifts, and turns and grows with the sound.",
-                    "Carousel": "The words stand in a ring that turns. The one in front is the largest.",
+                    "Carousel": "The words sit in a turning ring. The one in front is "
+                    "the largest.",
                     "Pulse": "One word at a time, which grows with the bass.",
-                    "Fade": "One word at a time. Each gives way slowly to the next.",
+                    "Fade": "One word at a time. Each one slowly fades into the next.",
                 },
             ),
         ] = Field("Side Scroll", description="Text effect to apply to configuration")
         deep_diag: Annotated[
             bool,
             InForms(
-                help="The sound as a graph on top of the text, to look for what goes "
-                "wrong."
+                help="Draws the sound as a graph over the text, to help find out "
+                "what's going wrong."
             ),
         ] = Field(False, description="Diagnostic overlayed on matrix")
         use_gradient: Annotated[
             bool,
             InForms(
                 title="Use the gradient",
-                help="The words have its colors. Off: all have the color of the text.",
+                help="The words take the gradient's colors. Off: they all have the "
+                "text color.",
             ),
         ] = Field(False, description="Use gradient for word colors")
         impulse_decay: BeatFade = Field(

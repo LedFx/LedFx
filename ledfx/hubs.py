@@ -71,9 +71,9 @@ HUB_KINDS: Mapping[HubType, HubKind] = {
         word="bridge",
         not_usable=Sentence(
             "device_bridge_not_usable",
-            'The bridge "{name}" of this device can\'t be used now.',
+            "This device's bridge, \"{name}\", can't be used right now.",
         ),
-        summary="Lights up the lamps of your Philips Hue entertainment areas.",
+        summary="Controls the lights in your Philips Hue entertainment areas.",
         nothing_behind="This bridge has no entertainment area. Make one in the Hue"
         " app, under Settings, Entertainment areas.",
     ),
@@ -82,11 +82,11 @@ HUB_KINDS: Mapping[HubType, HubKind] = {
         word="server",
         not_usable=Sentence(
             "device_server_not_usable",
-            'The server "{name}" of this device can\'t be used now.',
+            "This device's server, \"{name}\", can't be used right now.",
         ),
         summary="Lights up the RGB parts of a computer that runs OpenRGB.",
-        nothing_behind="OpenRGB has found no devices on its computer. Look for them"
-        " in OpenRGB there first.",
+        nothing_behind="OpenRGB hasn't found any devices on its computer. Look for "
+        "them in OpenRGB on that computer first.",
     ),
 }
 
@@ -233,7 +233,9 @@ class HubManager:
         if is_elsewhere and hub.type == "hue":
             if port != hub.port:
                 raise Invalid(
-                    Message("hue_bridge_port_fixed", "A Hue bridge has no other port"),
+                    Message(
+                        "hue_bridge_port_fixed", "A Hue bridge can't use another port"
+                    ),
                     loc=("body", "port"),
                 )
             certificate = await self._certificate_of_same(hub, address)
@@ -273,7 +275,8 @@ class HubManager:
             raise InUse(
                 Message(
                     "hub_has_devices",
-                    '"{name}" still has devices. Remove them first, or with it.',
+                    '"{name}" still has devices. Remove them first, or remove them '
+                    "along with it.",
                     name=hub.name,
                 ),
                 "device",
@@ -309,7 +312,7 @@ class HubManager:
                 raise InUse(
                     Message(
                         "openrgb_server_address_taken",
-                        '"{name}" is at this address and port',
+                        '"{name}" is already at this address and port',
                         name=hub.name,
                     ),
                     "hub",
@@ -322,8 +325,8 @@ class HubManager:
         pair_again = NeedsPairing(
             Message(
                 "hue_bridge_not_recognised",
-                "LedFx can't tell that this is the same bridge. Pair with the one at"
-                " {address}.",
+                "LedFx can't confirm that this is the same bridge. Pair with the one "
+                "at {address}.",
                 address=address,
             )
         )
@@ -361,7 +364,7 @@ class HubManager:
             raise Conflict(
                 Message(
                     "hub_changed_meanwhile",
-                    '"{name}" was changed meanwhile. Try again.',
+                    '"{name}" changed in the meantime. Try again.',
                     name=hub.name,
                 )
             )
@@ -708,7 +711,9 @@ def ensure_not_restarting(ledfx: "LedFxCore") -> None:
     or a reset has replaced the config. For a change after a wait."""
     if ledfx.stopping or ledfx.config_store.replaced:
         raise NotReady(
-            Message("ledfx_is_restarting", "LedFx is restarting. Try again after that.")
+            Message(
+                "ledfx_is_restarting", "LedFx is restarting. Try again when it's back."
+            )
         )
 
 

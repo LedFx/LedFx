@@ -38,7 +38,7 @@ router = Router(tag="integrations")
 
 _BEING_SET_UP = Sentence(
     "wled_being_set_up",
-    "LedFx is setting up this WLED already. Try again once that has ended.",
+    "LedFx is already setting up this WLED. Try again when it's finished.",
 )
 
 

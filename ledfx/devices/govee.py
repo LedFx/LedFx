@@ -290,7 +290,7 @@ class Govee(NetworkedDevice[GoveeOutput]):
             int,
             InForms(
                 title="Number of segments",
-                help="As many as the Govee app shows for this light.",
+                help="The number that the Govee app shows for this light.",
             ),
         ] = Field(
             1,
@@ -307,8 +307,8 @@ class Govee(NetworkedDevice[GoveeOutput]):
             OutputSetting(),
             InForms(
                 title="Send without an answer",
-                help="LedFx sends colors also while the light doesn't answer. It "
-                "can't tell then whether the light is there.",
+                help="LedFx keeps sending colors even when the light doesn't answer. "
+                "It then can't tell whether the light is there.",
                 advanced=True,
             ),
         ] = Field(
@@ -320,7 +320,7 @@ class Govee(NetworkedDevice[GoveeOutput]):
             OutputSetting(),
             InForms(
                 title="Stretch over the light",
-                help="Try it if the colors cover only a part of the light.",
+                help="Try it if the colors cover only part of the light.",
                 advanced=True,
             ),
         ] = Field(
@@ -367,8 +367,8 @@ class Govee(NetworkedDevice[GoveeOutput]):
                 f"cannot open its UDP socket, try the ignore status setting: {error}",
                 told=Message(
                     "govee_port_not_opened",
-                    "The port that Govee lights answer on could not be opened. "
-                    'To use the light all the same, turn on "Send without an answer".',
+                    "LedFx couldn't open the port that Govee lights reply on. To use "
+                    'the light anyway, switch on "Send without an answer".',
                 ),
             ) from error
         output = GoveeOutput(udp, str(destination), stretch_to_fit)
@@ -414,7 +414,7 @@ class Govee(NetworkedDevice[GoveeOutput]):
                     "the Govee was away, and may have left streaming mode",
                     told=Message(
                         "govee_was_away",
-                        "The Govee light stopped answering for a while.",
+                        "The Govee light stopped responding for a while.",
                     ),
                 ),
                 # One more than for a device that tells whether it streams:

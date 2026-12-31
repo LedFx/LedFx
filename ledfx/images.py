@@ -226,7 +226,7 @@ def _saying_what_is_wrong(src: str) -> Generator[None, None, None]:
         raise Invalid(
             Message(
                 "picture_has_too_many_frames",
-                "The picture has too many frames, or too large ones",
+                "The picture has too many frames, or frames that are too large",
             )
         ) from None
     except TooManyScans as e:
@@ -355,7 +355,7 @@ def image_cache() -> ImageCache:
             "The image cache",
             told=Message(
                 "picture_copies_not_available",
-                "LedFx can't use its copies of pictures from the web now.",
+                "LedFx can't use its copies of pictures from the web right now.",
             ),
         )
     return cache

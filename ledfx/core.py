@@ -501,15 +501,15 @@ class LedFxCore:
         if asked_by_user:
             show_in_tray(
                 self,
-                "LedFx runs with --offline: it doesn't check"
+                "LedFx is running with --offline, so it doesn't check for updates"
                 if self.offline_mode
                 else "Checking for updates...",
             )
         status, latest = self.updates.look(asked_by_user=asked_by_user)
         nothing_new = {
-            "check_failed": "Unable to get update information",
+            "check_failed": "LedFx couldn't check for updates",
             "up_to_date": "LedFx is up to date",
-            "not_a_release": "This LedFx is not a release: no updates to look for",
+            "not_a_release": "This copy of LedFx isn't a release, so there are no updates to check for",
         }.get(status)
         if nothing_new is not None:
             if asked_by_user:
@@ -523,7 +523,7 @@ class LedFxCore:
             and (asked_by_user or latest.version != self._version_told)
         ):
             self._version_told = latest.version
-            show_in_tray(self, f"New version of LedFx available: {latest.version}")
+            show_in_tray(self, f"A new version of LedFx is available: {latest.version}")
             if not asked_by_user:
                 return
             try:
@@ -673,7 +673,9 @@ class LedFxCore:
         _LOGGER.info("Starting LedFx, listening on %s:%s", self.host, self.port)
         self.config_store.hold_saves()
 
-        show_in_tray(self, "Started in background.\nUse the tray icon to open.")
+        show_in_tray(
+            self, "LedFx is running in the background.\nUse the tray icon to open it."
+        )
 
         # Initialize image cache
         cache_config = self.config.image_cache

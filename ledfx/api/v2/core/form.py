@@ -19,7 +19,7 @@ FORM_MEDIA_TYPE = "multipart/form-data"
 
 
 _FILE_TOO_LARGE = Sentence("file_too_large", "This file is larger than {most_mb} MB.")
-_SENT_TWICE = Message("form_part_sent_twice", "Send this once")
+_SENT_TWICE = Message("form_part_sent_twice", "Send this only once")
 
 
 @dataclass(frozen=True)

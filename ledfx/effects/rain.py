@@ -17,8 +17,8 @@ class RainAudioEffect(AudioReactiveEffect):
     NAME = "Rain"
     CATEGORY = "Classic"
     SUMMARY = (
-        "Drops that splash in a color each for bass, mids and highs, whenever "
-        "one gets louder. "
+        "Drops that splash, in a different color for bass, mids and highs, "
+        "whenever one of them gets louder. "
         f"{FLASHING_NOTE}"
     )
     SEARCH_WORDS = ("ripples", "water", "storm", "drums")
@@ -36,8 +36,8 @@ class RainAudioEffect(AudioReactiveEffect):
             Literal["Off", "Lows", "Mids", "Highs"],
             InForms(
                 title="Flash the whole light",
-                help="For this part of the sound the whole light flashes, in place of "
-                "a drop.",
+                help="For this part of the sound, the whole light flashes instead of "
+                "showing a drop.",
             ),
         ] = Field("Off", description="Pulse the entire strip to the beat")
         mids_color: MidsColor = Field(

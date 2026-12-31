@@ -117,8 +117,8 @@ class Number(Texter2d):
             CoercedInt,
             InForms(
                 title="Digits before the point",
-                help="The text has room for this many, and so keeps its size when the "
-                "number changes.",
+                help="The text leaves room for this many, so it keeps its size when "
+                "the number changes.",
             ),
         ] = Field(
             3,

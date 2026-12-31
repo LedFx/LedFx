@@ -32,7 +32,7 @@ class BarAudioEffect(AudioReactiveEffect, GradientEffect):
         )
         beat_skip: Annotated[
             Literal["none", "odds", "even"],
-            InForms(title="Skip beats", help="The light is dark on these beats."),
+            InForms(title="Skip beats", help="The light stays dark on these beats."),
         ] = Field("none", description="Skips odd or even beats")
         beat_offset: Annotated[
             CoercedFloat,

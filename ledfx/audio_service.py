@@ -258,8 +258,8 @@ class AudioService:
                 "this computer's sound system doesn't answer",
                 told=Message(
                     "sound_system_not_answering",
-                    "This computer's sound system doesn't answer, so LedFx can't list "
-                    "the sound inputs.",
+                    "This computer's sound system isn't responding, so LedFx can't "
+                    "list the sound inputs.",
                 ),
             )
         error = look.result()
@@ -599,14 +599,14 @@ class AudioService:
                 )
             return Message(
                 "audio_input_missing_uses_another",
-                "{name} isn't available, so LedFx listens to {other}.",
+                "{name} isn't available, so LedFx is listening to {other}.",
                 name=name_for_people(chosen.full_name),
                 other=name_for_people(active.full_name),
             )
         if active is None:
             return Message(
                 "audio_input_not_used",
-                "{name} is available, but LedFx doesn't listen to it.",
+                "{name} is available, but LedFx isn't listening to it.",
                 name=name_for_people(chosen.full_name),
             )
         refused = None if self._source is None else self._source.refused_input
@@ -614,20 +614,21 @@ class AudioService:
             if refused.in_use:
                 return Message(
                     "audio_input_in_use_uses_another",
-                    "Another program has {name} to itself, so LedFx listens to {other}.",
+                    "Another program is using {name} exclusively, so LedFx is "
+                    "listening to {other}.",
                     name=name_for_people(chosen.full_name),
                     other=name_for_people(active.full_name),
                 )
             return Message(
                 "audio_input_refused_uses_another",
-                "LedFx couldn't open {name}, so it listens to {other}.",
+                "LedFx couldn't open {name}, so it's listening to {other}.",
                 name=name_for_people(chosen.full_name),
                 other=name_for_people(active.full_name),
             )
         # It came back, and LedFx hasn't tried it yet.
         return Message(
             "audio_input_not_used_uses_another",
-            "{name} is available, but LedFx listens to {other}.",
+            "{name} is available, but LedFx is listening to {other}.",
             name=name_for_people(chosen.full_name),
             other=name_for_people(active.full_name),
         )
