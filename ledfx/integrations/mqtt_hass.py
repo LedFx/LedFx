@@ -926,7 +926,10 @@ class MQTT_HASS(MqttIntegration):
             if msg.payload == b"online":
                 self._answer_after_a_wait(client)
             return
-        segs = msg.topic.split("/")
+        # <prefix>/<kind>/<id>/set, where the prefix and the id may have slashes
+        # of their own.
+        entity = msg.topic.removeprefix(f"{self.config.topic}/").partition("/")[2]
+        entity, _, command = entity.rpartition("/")
         text = payload_text(msg)
         if text is None:
             return
@@ -937,9 +940,9 @@ class MQTT_HASS(MqttIntegration):
             payload = text
 
         # React to SET commands
-        if segs[3] != "set":
+        if command != "set":
             return
-        virtualid = VirtualId(segs[2])
+        virtualid = VirtualId(entity)
 
         if virtualid in SWITCHES and payload not in ("ON", "OFF"):
             _LOGGER.warning(
