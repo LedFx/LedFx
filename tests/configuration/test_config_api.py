@@ -118,6 +118,8 @@ async def test_put_refuses_a_port_that_does_not_exist(setting: str, port: int) -
     body = json.loads(response.text or "")
     assert response.status == 200
     assert body["status"] == "failed"
+    reason = body["payload"]["reason"]
+    assert setting in reason and str(port) in reason
     assert ledfx.config == before
     ledfx.loop.call_soon_threadsafe.assert_not_called()
 

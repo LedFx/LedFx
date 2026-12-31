@@ -25,7 +25,7 @@ from ledfx.sendspin_servers import SendspinServers
 from ledfx.snapcast_servers import SnapcastServers
 from tests.api_v2.virtuals_client import Client, core_of, expect_problem, told
 from tests.test_utilities.fake_ledfx import fake_ledfx
-from tests.test_utilities.v1_requests import call_v1
+from tests.test_utilities.v1_requests import call_v1, v1_reason
 
 
 @dataclass(frozen=True)
@@ -239,6 +239,7 @@ async def test_v1_goes_by_the_id_and_shows_no_name(
     body = {"id": "Kitchen", **kind.settings}
     status, answer = await call_v1(kind.v1_list(core), "POST", body)
     assert (status, answer["status"]) == (200, "failed")
+    assert "kitchen" in v1_reason(answer)
     body = {"name": "Oven", "client_name": "Lights"}
     _, answer = await call_v1(kind.v1_server(core), "PUT", body, server_id="kitchen")
     assert answer["status"] == "success"
