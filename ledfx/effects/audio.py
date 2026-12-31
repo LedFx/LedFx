@@ -2778,16 +2778,11 @@ class AudioAnalysisSource(AudioInputSource):
             return 0
 
     def _restart_tempo(self):
-        """A new beat tracker, with the same method and prior, that waits for
-        sound."""
-        fft_params = (
-            self._config.fft_size,
-            MIC_RATE // self._config.sample_rate,
-            MIC_RATE,
-        )
-        self._tempo = aubio.tempo(self._tempo_method, *fft_params)
-        apply_tempo_prior(self._tempo, self._config)
-        self._sections_tempo = None  # a new one with the next sound
+        """The beat trackers forget what they have heard, as new ones with the same
+        settings, and wait for sound."""
+        self._tempo.reset()
+        if self._sections_tempo is not None:
+            self._sections_tempo.reset()
         self._tempo_waiting = True
         # The oscillators finish the beat that they are in, and rest.
         beats = int(self._beats_since_counted())
@@ -2915,7 +2910,7 @@ class AudioAnalysisSource(AudioInputSource):
         tracked on the beat or off it. So a tracker hears no silence before
         the sound it follows: a new one waits for sound, and after
         config.beat_hold_s of silence (volume at or below min_volume) the
-        tracker is replaced by a new one. In a shorter gap, a break in a song,
+        tracker forgets all it has heard. In a shorter gap, a break in a song,
         it goes on with the beat it has found.
         """
         if self.is_loud():

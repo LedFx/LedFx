@@ -243,6 +243,35 @@ def test_each_beat_is_told_once_for_as_long_as_it_is_kept(
     assert end - (BEAT_S * FPS + 3) <= kept[-1] <= end
 
 
+@pytest.mark.parametrize("tempo_method", ["default", "beatnn"])
+def test_after_silence_the_tracker_finds_what_a_new_one_finds(
+    song_of: Callable[[str], Song], tempo_method: str
+) -> None:
+    settings = {
+        "tempo_method": tempo_method,
+        "tempo_range": "fast",
+        "beat_advance_ms": 40,
+        "beat_hold_s": 1,
+    }
+
+    def found(song: Song) -> list[tuple[float, ...]]:
+        tempo = song.source._tempo
+        return [
+            (tempo.is_beat(), tempo.get_last(), tempo.get_bpm(), tempo.get_phase())
+            for _ in song.play()
+        ]
+
+    used, new = song_of("beats"), song_of("beats")
+    for song in used, new:
+        song.source.update_config(settings)
+    _hear(used.play(5))
+    _hear(used.silence(3))
+
+    again = found(used)
+    assert again == found(new)
+    assert again[-1][2] > 0
+
+
 @EACH_WAY
 def test_the_shortest_time_is_longer_than_the_gap_between_two_beats(
     song_of: Callable[[str], Song], follows: str
