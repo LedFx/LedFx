@@ -206,12 +206,15 @@ class MetroEffect(AudioReactiveEffect):
                 if step_count == 0:
                     self.pixels[0 : self.pixel_count] = self.flash_color
                 else:
-                    step_div = pow(2, step_count - 1)
+                    # Each part needs an LED that is on and one that is off.
+                    step_div = min(
+                        pow(2, step_count - 1), max(1, self.pixel_count // 2)
+                    )
                     chunk = int(self.pixel_count / (step_div))
                     for blocks in range(step_div):
                         start_pixel = blocks * chunk
-                        end_pixel = start_pixel + int(chunk / 2)
-                        self.pixels[start_pixel : end_pixel - 1] = self.flash_color
+                        end_pixel = start_pixel + max(1, int(chunk / 2) - 1)
+                        self.pixels[start_pixel:end_pixel] = self.flash_color
                 self.was_flash = True
 
         if self.graph_cpu is not None and now - self.last_cpu > self.config.cpu_secs:

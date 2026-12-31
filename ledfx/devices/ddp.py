@@ -35,7 +35,8 @@ class DDPDevice(NativePacketDevice[DDPSender]):
             int,
             OutputSetting(),
             InForms(
-                help="Where the device listens. It's 4048 unless you've changed it.",
+                help="The network port that the device listens on. Leave it at 4048 unless "
+                "you've changed it on the device.",
                 advanced=True,
             ),
         ] = Field(
@@ -50,8 +51,8 @@ class DDPDevice(NativePacketDevice[DDPSender]):
             OutputSetting(),
             InForms(
                 title="Output of the device",
-                help="For a device with several outputs: the number of the one to "
-                "light. 1 is right for WLED and Falcon Player.",
+                help="Which output of the device lights up, if it has several. 1 is "
+                "right for WLED and Falcon Player.",
                 advanced=True,
             ),
         ] = Field(
@@ -64,7 +65,7 @@ class DDPDevice(NativePacketDevice[DDPSender]):
             str,
             OneOf(RGB_MAPPING),
             OutputSetting(),
-            replace(COLOR_ORDER, advanced=True),
+            COLOR_ORDER,
         ] = Field("RGB", description="The order in which the LEDs take their colors")
         white_mode: Annotated[
             str,
@@ -75,7 +76,6 @@ class DDPDevice(NativePacketDevice[DDPSender]):
                 help=f"{WHITE_LEDS.help} A WLED doesn't need this: it can make white "
                 "automatically. If you still use it there, the WLED has to be version "
                 "0.14 or newer.",
-                advanced=True,
             ),
         ] = Field(
             "None",

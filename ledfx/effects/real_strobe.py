@@ -206,12 +206,7 @@ class Strobe(AudioReactiveEffect, GradientEffect):
 
         if self.hits.take(self.now):
             strobe_width = min(self.strobe_width, self.pixel_count)
-            length_diff = self.pixel_count - strobe_width
-            position = (
-                0
-                if length_diff == 0
-                else np.random.randint(self.pixel_count - strobe_width)
-            )
+            position = np.random.randint(self.pixel_count - strobe_width + 1)
             self.strobe_overlay[position : position + strobe_width] = self.strobe_color
 
         pixels += self.strobe_overlay

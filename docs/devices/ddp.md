@@ -14,12 +14,12 @@ Open **Devices**, press **Add a device** and choose **DDP**. LedFx can't find DD
 type the **Address** and the **Number of LEDs**. The other settings suit most controllers:
 
 - **Port**, under **Advanced**: 4048, unless you changed it on the controller.
-- **Output of the device**, under **Advanced**: 1. A controller with several outputs can have a number for
-  each one; its manual tells you which. To give each output its own effect, add the controller once for each
-  number.
 - **Color order**, under **Advanced**: try another one if the colors are swapped.
 - **White LEDs**, under **Advanced**: for a strip with white LEDs, if the controller supports white over DDP.
   The choices are the same as [for Art-Net](artnet.md#white-leds).
+- **Output of the device**, under **Advanced**: 1. A controller with several outputs can have a number for
+  each one; its manual tells you which. To give each output its own effect, add the controller once for each
+  number.
 
 A WLED can make white automatically, so it doesn't need **White LEDs**. If you still use it there, the WLED
 has to be version 0.14 or newer: older versions get the colors wrong.

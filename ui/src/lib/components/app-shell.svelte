@@ -45,7 +45,6 @@
 		}
 	]);
 
-	const connected = $derived(ledfx.status === 'ready');
 	const newer = $derived(newsOf(ledfx.updates));
 
 	/** A LedFx that hangs takes the request, and never answers. */
@@ -76,7 +75,8 @@
 				const help = { label: m.app_shell_choose_input(), page: { name: 'audio' } } as const;
 				return { text: m.app_shell_no_hearing({ reason: audio.reason ?? '' }), help };
 			}
-			if (connected && error) return { text: m.app_shell_out_of_date({ reason: error }) };
+			if (ledfx.status === 'ready' && error)
+				return { text: m.app_shell_out_of_date({ reason: error }) };
 		}
 	);
 
@@ -134,18 +134,20 @@
 					<span class="sr-only md:not-sr-only md:ml-1.5">{label}</span>
 				</Button>
 			{/each}
-			{#if ledfx.system}
-				<a
-					href={href({ name: 'about' })}
-					class="mt-1 hidden rounded-md px-3 py-1 text-xs text-muted-foreground tabular-nums hover:text-foreground md:block"
-				>
-					{m.shared_ledfx_version({ version: ledfx.system.version })}
-					<!-- Its room is there before it: the buttons above stand on it. -->
-					<span class="block min-h-4 text-primary-strong">
-						{newer && m.app_shell_newer({ version: newer.version })}
-					</span>
-				</a>
-			{/if}
+			<!-- The room of its two lines is there before them: the buttons above stand on it. -->
+			<div class="mt-1 hidden min-h-10 md:block">
+				{#if ledfx.system}
+					<a
+						href={href({ name: 'about' })}
+						class="block rounded-md px-3 py-1 text-xs text-muted-foreground tabular-nums hover:text-foreground"
+					>
+						{m.shared_ledfx_version({ version: ledfx.system.version })}
+						<span class="block min-h-4 text-primary-strong">
+							{newer && m.app_shell_newer({ version: newer.version })}
+						</span>
+					</a>
+				{/if}
+			</div>
 		</div>
 	</header>
 {/snippet}
@@ -160,12 +162,12 @@
 	<main class={['min-w-0 flex-1', !isLive && 'pb-20 md:pb-0']}>
 		<!-- It lies over the page, which can't be used meanwhile. -->
 		<div role="status" class="sticky top-0 z-20 h-0">
-			{#if ledfx.loaded && !connected}
+			{#if ledfx.loaded && ledfx.isAway}
 				<p class="bg-primary banner text-primary-foreground"><UpdateAway /></p>
 			{/if}
 		</div>
 		<!-- It is there before its text, so that a screen reader hears it. -->
-		<div role="status" inert={ledfx.loaded && !connected}>
+		<div role="status" inert={ledfx.loaded && ledfx.isAway}>
 			<ByItself
 				bind:this={lines[0]}
 				when={ledfx.loaded && !!wrong}
@@ -211,10 +213,10 @@
 		<div class={['mx-auto max-w-[96rem] px-4', !isLive && 'py-4 md:p-6 lg:p-8']}>
 			{#if ledfx.loaded}
 				<!-- Without a connection a control would do nothing, so none can be used. -->
-				<div inert={!connected} class={[!connected && 'opacity-60']}>
+				<div inert={ledfx.isAway} class={[ledfx.isAway && 'opacity-60']}>
 					{@render children()}
 				</div>
-			{:else if ledfx.status === 'reconnecting' || ledfx.error || isLate}
+			{:else if ledfx.isAway || ledfx.error || isLate}
 				<div class="grid min-h-[60dvh] place-content-center justify-items-center gap-2 text-center">
 					<BrandMark large class="mb-2 size-16" />
 					<h1 class="text-xl font-semibold">{m.app_shell_no_answer()}</h1>
@@ -223,7 +225,7 @@
 					</p>
 				</div>
 			{:else}
-				<div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+				<div class="grid shows-late gap-4 sm:grid-cols-2 xl:grid-cols-3">
 					<span class="sr-only">{m.shared_loading()}</span>
 					{#each { length: 3 }, i (i)}<Skeleton class="h-44 rounded-xl" />{/each}
 				</div>

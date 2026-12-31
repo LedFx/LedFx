@@ -1493,12 +1493,8 @@ class LedFxConfig(HoldsSecrets):
     effect_definitions: dict[str, EffectDefinition] = Field(
         dict[str, EffectDefinition](), json_schema_extra={X_LEGACY: {"omit": True}}
     )
-    scan_on_startup: Annotated[
-        bool,
-        InForms(
-            title="Look for WLEDs at startup", help="LedFx adds each one it finds."
-        ),
-    ] = False
+    # Nothing reads it since 3.0.0. It is kept for v1, and for people who go back to 2.2.1.
+    scan_on_startup: bool = False
     find_devices: Annotated[
         bool,
         InForms(
