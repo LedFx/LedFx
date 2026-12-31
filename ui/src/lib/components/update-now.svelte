@@ -18,7 +18,7 @@
 		checking: m.update_now_checking(),
 		installing: m.update_now_installing()
 	};
-	const isAway = $derived(install.isHandedOver || (install.mayBeAway && ledfx.status !== 'ready'));
+	const isAway = $derived(install.isHandedOver || (install.mayBeAway && ledfx.isAway));
 	/** Not at once: the second press of a double click can land on the button that the first one brought. */
 	const SOON_MS = 500;
 	let isReady = $state(false);
