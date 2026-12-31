@@ -252,12 +252,12 @@ def candidate_message(source: Source) -> str:
     if to_try := bold_beginnings(source["body"], "What to try", 3):
         message += f"**Please try**\n{to_try}\n"
     return message + (
-        "**Get it:** the release notes have the downloads, and say how to copy your "
-        f"settings first.\n{source['url']}\n\n"
+        "**Get it:** the downloads are in the release notes, along with how to back up "
+        f"your settings first.\n{source['url']}\n\n"
         "**Found a problem?** In LedFx, open Settings > About and press **Report a "
-        "problem**. The form that opens already has your version and system. If LedFx "
-        f"doesn't start, [open the form here](<{form}>). Not sure, or no GitHub "
-        "account? Just write in this thread."
+        "problem**. The form that opens already has your version and system filled in. "
+        f"If LedFx doesn't start, [open the form here](<{form}>). Not sure, or don't "
+        "have a GitHub account? Just post in this thread."
     )
 
 
