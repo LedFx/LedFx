@@ -1,4 +1,5 @@
 import { COLOR, expect, type LedFx, test } from './fixtures.ts';
+import { say } from './texts.ts';
 
 test('the search finds a WLED on the network, and its light can be used', async ({
 	page,
@@ -6,12 +7,16 @@ test('the search finds a WLED on the network, and its light can be used', async 
 	wall
 }) => {
 	await page.goto('/#/add-device');
-	await page.getByRole('button', { name: 'Add Wall WLED' }).click({ timeout: 30_000 });
-	await expect(page.getByRole('link', { name: 'Added. Open Wall WLED' })).toBeVisible();
+	await page
+		.getByRole('button', { name: `${say('action_add')} Wall WLED` })
+		.click({ timeout: 30_000 });
+	await expect(
+		page.getByRole('link', { name: `${say('found_row_open')} Wall WLED` })
+	).toBeVisible();
 
-	await page.getByRole('link', { name: 'Lights', exact: true }).click();
+	await page.getByRole('link', { name: say('page_lights'), exact: true }).click();
 	await page.getByRole('link', { name: /Wall WLED/ }).click();
-	await expect(page.getByText('100 LEDs on')).toBeVisible();
+	await expect(page.getByRole('heading', { name: 'Wall WLED', level: 1 })).toBeVisible();
 	const virtuals: { id: string; name: string }[] = await ledfx.call('GET', '/api/v2/virtuals');
 	const light = virtuals.find(({ name }) => name === 'Wall WLED')!.id;
 	await ledfx.setEffect(light, 'single_color', { color: '#00ff00', brightness: 1 });

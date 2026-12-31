@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 import { ACCOUNT } from '../setup/accounts.ts';
 import { expect, inside } from './fixtures.ts';
+import { say } from './texts.ts';
 
 /** Sends what starts a scene, to the topic that connectToBroker's users give LedFx. */
 export function publish(message: string) {
@@ -19,15 +20,16 @@ export async function connectToBroker(
 	password = ACCOUNT.password
 ) {
 	await page.goto(`/#/add-integration/${integration}`);
-	const form = page.getByRole('form', { name: 'Integration settings' });
-	const all = { Address: 'mosquitto', Username: ACCOUNT.username, ...settings };
-	for (const [name, value] of Object.entries(all)) {
-		await form.getByLabel(new RegExp(`^${name}`)).fill(value);
+	const form = page.getByRole('form', { name: say('shared_integration_settings') });
+	const all = { ip_address: 'mosquitto', username: ACCOUNT.username, password, ...settings };
+	for (const [setting, value] of Object.entries(all)) {
+		await form.locator(`[data-field="${setting}"] input`).fill(value);
 	}
-	await form.getByLabel('Password', { exact: true }).fill(password);
-	await form.getByRole('button', { name: 'Add', exact: true }).click();
+	await form.getByRole('button', { name: say('action_add'), exact: true }).click();
 	if (password === ACCOUNT.password) {
-		await expect(page.getByText('Connected', { exact: true })).toBeVisible();
+		await expect(
+			page.getByText(say('integration_status_connected'), { exact: true })
+		).toBeVisible();
 	}
 	return form;
 }

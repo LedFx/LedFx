@@ -62,7 +62,7 @@ test('a message starts a scene of any name', async ({ page, ledfx, wall }) => {
 	const shelf = await ledfx.addShelf();
 	const colors = ['#ff0000', '#00ff00', '#0000ff', '#ff0000', '#00ff00', '#0000ff'];
 	for (const [i, name] of NAMES.entries()) await addScene(ledfx, name, shelf, colors[i]!);
-	await connectToBroker(page, 'mqtt', { Topic: 'ledfx' });
+	await connectToBroker(page, 'mqtt', { topic: 'ledfx' });
 	for (const [i, name] of NAMES.entries()) {
 		publish(name);
 		await wall.becomes('ddp', 50, colors[i]!);

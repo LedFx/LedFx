@@ -2,6 +2,7 @@
 import { COUNT, DEVICES } from './devices.ts';
 import { COLOR, expect, type LedFx, test } from './fixtures.ts';
 import { longestGap } from './frames.ts';
+import { say } from './texts.ts';
 
 const show = (ledfx: LedFx, device: string, parts: object[], duration_s = 60) =>
 	ledfx.call('PUT', `/api/v2/devices/${device}/test-pattern`, { parts, duration_s });
@@ -96,27 +97,30 @@ test('the UI finds the wiring on the LEDs themselves', async ({ page, ledfx, wal
 	await ledfx.setEffect(id, 'single_color', { ...COLOR, color: '#0000ff' });
 	await wall.becomes('ddp', 64, '#0000ff');
 	await page.goto(`/#/light-layout/${id}`);
-	const form = page.getByRole('form', { name: 'Where the LEDs are' });
-	await form.getByRole('spinbutton', { name: 'Across' }).fill('8');
-	await form.getByRole('spinbutton', { name: 'Across' }).press('Tab');
-	await expect(form.getByRole('spinbutton', { name: 'Down' })).toHaveValue('8');
-	await form.getByRole('button', { name: 'Find the order of the LEDs' }).click();
+	const form = page.getByRole('form', { name: say('shared_led_places') });
+	await form.getByRole('spinbutton', { name: say('layout_block_across') }).fill('8');
+	await form.getByRole('spinbutton', { name: say('layout_block_across') }).press('Tab');
+	await expect(form.getByRole('spinbutton', { name: say('layout_block_down') })).toHaveValue('8');
+	await form.getByRole('button', { name: say('layout_block_find') }).click();
 	await wall.shows('ddp', [
 		[1, '#ffffff'],
 		[63, '#000000']
 	]);
-	await form.getByRole('button', { name: 'At the top left' }).click();
+	await form.getByRole('button', { name: say('find_wiring_at_top_left') }).click();
 	await wall.shows('ddp', [
 		[8, '#ffffff'],
 		[56, '#000000']
 	]);
-	await form.getByRole('button', { name: 'Across', exact: true }).click();
+	await form.getByRole('button', { name: say('find_wiring_across'), exact: true }).click();
 	await wall.shows('ddp', [
 		[8, '#000000'],
 		[1, '#ffffff'],
 		[55, '#000000']
 	]);
 	await page.goto('/#/');
-	await page.getByRole('dialog').getByRole('button', { name: 'Leave' }).click();
+	await page
+		.getByRole('dialog')
+		.getByRole('button', { name: say('leave_dialog_leave') })
+		.click();
 	await wall.becomes('ddp', 64, '#0000ff');
 });
