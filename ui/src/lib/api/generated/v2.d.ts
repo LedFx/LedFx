@@ -4437,11 +4437,6 @@ export interface components {
              */
             preview_max_fps?: number;
             /**
-             * Look for WLEDs at startup
-             * @description LedFx adds each one it finds.
-             */
-            scan_on_startup?: boolean;
-            /**
              * Stay connected to Sendspin
              * @description LedFx stays connected to the chosen server as a player, even while no light needs sound. Off: it connects when one does.
              */
@@ -4633,12 +4628,6 @@ export interface components {
              */
             preview_max_fps?: number;
             /**
-             * Look for WLEDs at startup
-             * @description LedFx adds each one it finds.
-             * @default false
-             */
-            scan_on_startup?: boolean;
-            /**
              * Stay connected to Sendspin
              * @description LedFx stays connected to the chosen server as a player, even while no light needs sound. Off: it connects when one does.
              * @default true
@@ -4759,11 +4748,6 @@ export interface components {
              * @description The limit for previews in API v2, even if a page asks for more. A lower value saves work on a small computer; the lights keep their own frame rate.
              */
             preview_max_fps?: number;
-            /**
-             * Look for WLEDs at startup
-             * @description LedFx adds each one it finds.
-             */
-            scan_on_startup?: boolean;
             /**
              * Stay connected to Sendspin
              * @description LedFx stays connected to the chosen server as a player, even while no light needs sound. Off: it connects when one does.
@@ -23565,7 +23549,7 @@ export interface operations {
     get_config: {
         parameters: {
             query?: {
-                key?: ("host" | "port" | "port_s" | "dev_mode" | "melbank_collection" | "preview_max_fps" | "global_transitions" | "scan_on_startup" | "find_devices" | "create_segments" | "openrgb_create_segments" | "flush_on_deactivate" | "global_brightness" | "startup_scene_id" | "startup_playlist_id" | "lifx_broadcast_address" | "sendspin_always_on" | "snapcast_always_on" | "crash_reports" | "check_for_updates" | "allowed_origins" | "allowed_hosts" | "allow_null_origin" | "audio" | "melbanks" | "silence_scene")[] | null;
+                key?: ("host" | "port" | "port_s" | "dev_mode" | "melbank_collection" | "preview_max_fps" | "global_transitions" | "find_devices" | "create_segments" | "openrgb_create_segments" | "flush_on_deactivate" | "global_brightness" | "startup_scene_id" | "startup_playlist_id" | "lifx_broadcast_address" | "sendspin_always_on" | "snapcast_always_on" | "crash_reports" | "check_for_updates" | "allowed_origins" | "allowed_hosts" | "allow_null_origin" | "audio" | "melbanks" | "silence_scene")[] | null;
             };
             header?: never;
             path?: never;

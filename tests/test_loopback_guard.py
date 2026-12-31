@@ -53,7 +53,7 @@ def own_address() -> str:
 
 
 @pytest.mark.usefixtures("on_a_network")
-async def test_find_devices_and_scan_on_startup_are_refused(
+async def test_find_devices_is_refused(
     refusals: Refusals,
 ) -> None:
     with refusals.expected(f"multicast group on interface {NOT_THIS_MACHINE}"):

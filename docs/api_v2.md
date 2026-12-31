@@ -659,9 +659,7 @@ Behaviour worth knowing:
   searches some seconds after it starts, and then every ten minutes, and within a
   minute after its computer came onto another network. The setting
   `find_devices` turns that off, and so does `--offline`. What it finds is in
-  `GET /found-devices`; it never adds anything by itself. Only `scan_on_startup` does: with that
-  on, LedFx looks for WLEDs once at its start, asks each one, and adds it, also with
-  `find_devices` off, but not with `--offline`. To search now, use
+  `GET /found-devices`; it never adds anything automatically. To search now, use
   `POST /discovery/{type}`: what that finds comes into the list too, also with
   the setting off. MQTT brokers and Sendspin servers are only in the job's `result`.
 - An entry's `next_step` says what a client does with it. `add`: create a device
@@ -1468,8 +1466,8 @@ than one call. The options of a call can differ.
 | `POST /api/colors` | `POST /colors`, `PATCH /colors/{color_id}`, `POST /gradients`, `PATCH /gradients/{gradient_id}` |
 | `DELETE /api/colors` | `DELETE /colors/{color_id}`, `DELETE /gradients/{gradient_id}` |
 | `DELETE /api/colors/{color_id}` | `DELETE /colors/{color_id}`, `DELETE /gradients/{gradient_id}` |
-| `GET /api/config` | `GET /config`, `GET /now-playing`, `GET /config/export`. Not carried over: `wled_preferences`, which LedFx stores and nothing reads, and the settings of v1's previews: `transmission_mode`, `visualisation_fps`, `visualisation_maxlen` and `ui_brightness_boost`. Nor `lifx_discovery_timeout`, which only `/api/find_lifx` waits for |
-| `PUT /api/config` | `PATCH /config`, `PATCH /now-playing`, `POST /system/restart`. Not carried over: `wled_preferences`, which LedFx stores and nothing reads, and the settings of v1's previews: `transmission_mode`, `visualisation_fps`, `visualisation_maxlen` and `ui_brightness_boost`. Nor `lifx_discovery_timeout`, which only `/api/find_lifx` waits for |
+| `GET /api/config` | `GET /config`, `GET /now-playing`, `GET /config/export`. Not carried over: `wled_preferences`, which LedFx stores and nothing reads, and the settings of v1's previews: `transmission_mode`, `visualisation_fps`, `visualisation_maxlen` and `ui_brightness_boost`. Nor `lifx_discovery_timeout`, which only `/api/find_lifx` waits for, nor `scan_on_startup`, which no longer does anything |
+| `PUT /api/config` | `PATCH /config`, `PATCH /now-playing`, `POST /system/restart`. Not carried over: `wled_preferences`, which LedFx stores and nothing reads, and the settings of v1's previews: `transmission_mode`, `visualisation_fps`, `visualisation_maxlen` and `ui_brightness_boost`. Nor `lifx_discovery_timeout`, which only `/api/find_lifx` waits for, nor `scan_on_startup`, which no longer does anything |
 | `POST /api/config` | `POST /config/import` |
 | `DELETE /api/config` | `POST /config/reset` |
 | `GET /api/audio/devices` | `GET /audio/devices` |

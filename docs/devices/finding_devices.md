@@ -91,6 +91,4 @@ If the wrong one lights up, change **Device number in OpenRGB** on the device's 
 Under **Settings**, switch off **Look for devices**. **Search** still works, but LedFx no longer follows a light to its new
 address.
 
-**Look for WLEDs at startup** is a different setting: when it's on, LedFx adds every WLED it finds when it starts, without asking.
-
-With the [command line option](../launch.md) `--offline`, LedFx does neither. It looks only when you press **Search**.
+The [command line option](../launch.md) `--offline` does the same: LedFx looks only when you press **Search**.
