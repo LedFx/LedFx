@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test';
 import type { components } from '../../src/lib/api/generated/v2';
 
 export type Updates = components['schemas']['LedFxUpdate'];
-const RELEASE = {
+export const RELEASE = {
 	version: '99.0.0',
 	url: 'https://github.com/LedFx/LedFx/releases/tag/v99.0.0',
 	age_days: 3,

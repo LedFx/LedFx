@@ -19,11 +19,23 @@
 		installing: m.update_now_installing()
 	};
 	const isAway = $derived(install.isHandedOver || (install.mayBeAway && ledfx.status !== 'ready'));
+	/** Not at once: the second press of a double click can land on the button that the first one brought. */
+	const SOON_MS = 500;
+	let isReady = $state(false);
+	$effect(() => {
+		if (install.step) return;
+		const timer = setTimeout(() => (isReady = true), SOON_MS);
+		return () => {
+			clearTimeout(timer);
+			isReady = false;
+		};
+	});
 	const percent = $derived(install.step?.percent ?? undefined);
 </script>
 
+{#if !isAway && (install.step || updates.can_install)}<p>{m.update_now_about()}</p>{/if}
 <!-- Only the step is read out, not each percent. -->
-<p role="status">
+<p role="status" class="empty:hidden">
 	{#if isAway}
 		{m.update_now_away()}
 	{:else if install.step && ledfx.isLost}
@@ -31,7 +43,7 @@
 	{:else if install.step}
 		{STEPS[install.step.doing]}
 	{:else}
-		{updates.cannot_install_reason ?? m.update_now_about()}
+		{updates.cannot_install_reason}
 	{/if}
 </p>
 {#if install.step && !isAway && !ledfx.isLost}
@@ -64,7 +76,7 @@
 			{/if}
 		{:else}
 			<Button variant="outline" size="lg" onclick={later}>{m.update_now_later()}</Button>
-			<Button size="lg" disabled={!updates.can_install} onclick={() => install.start()}>
+			<Button size="lg" disabled={!isReady || !updates.can_install} onclick={() => install.start()}>
 				{m.update_now_button()}
 			</Button>
 		{/if}
