@@ -246,6 +246,11 @@ class RPI_WS281X(Device[Ws281xOutput]):
 
     config = TypedConfig(Config)
 
+    @property
+    @override
+    def address(self) -> str:
+        return f"GPIO {self.config.gpio_pin}"
+
     @override
     async def _connect(self, attempt: OpenAttempt) -> Ws281xOutput:
         """Begin a strip for the config, off the loop. Break-before-make:
