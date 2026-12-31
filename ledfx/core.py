@@ -815,8 +815,6 @@ class LedFxCore:
             self.tray_update.tell_of_last_install()
 
         self.found.start()
-        if self.config.scan_on_startup and not self.offline_mode:
-            self.wled_discovery.add_wleds()
 
         start_on_loop(self.loop, self.integrations.activate_integrations())
 

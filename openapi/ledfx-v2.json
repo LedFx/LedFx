@@ -2166,11 +2166,6 @@
             "title": "Most preview frames per second",
             "type": "integer"
           },
-          "scan_on_startup": {
-            "description": "LedFx adds each one it finds.",
-            "title": "Look for WLEDs at startup",
-            "type": "boolean"
-          },
           "sendspin_always_on": {
             "description": "LedFx stays connected to the chosen server as a player, even while no light needs sound. Off: it connects when one does.",
             "title": "Stay connected to Sendspin",
@@ -2464,12 +2459,6 @@
             "title": "Most preview frames per second",
             "type": "integer"
           },
-          "scan_on_startup": {
-            "default": false,
-            "description": "LedFx adds each one it finds.",
-            "title": "Look for WLEDs at startup",
-            "type": "boolean"
-          },
           "sendspin_always_on": {
             "default": true,
             "description": "LedFx stays connected to the chosen server as a player, even while no light needs sound. Off: it connects when one does.",
@@ -2653,11 +2642,6 @@
             "minimum": 1,
             "title": "Most preview frames per second",
             "type": "integer"
-          },
-          "scan_on_startup": {
-            "description": "LedFx adds each one it finds.",
-            "title": "Look for WLEDs at startup",
-            "type": "boolean"
           },
           "sendspin_always_on": {
             "description": "LedFx stays connected to the chosen server as a player, even while no light needs sound. Off: it connects when one does.",
@@ -44231,7 +44215,6 @@
                       "melbank_collection",
                       "preview_max_fps",
                       "global_transitions",
-                      "scan_on_startup",
                       "find_devices",
                       "create_segments",
                       "openrgb_create_segments",
@@ -44253,7 +44236,7 @@
                     ],
                     "type": "string"
                   },
-                  "maxItems": 26,
+                  "maxItems": 25,
                   "type": "array"
                 },
                 {

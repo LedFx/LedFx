@@ -437,6 +437,7 @@ async def test_v2s_forms_leave_out_what_only_v1_heeds(v2_client: Client) -> None
         "visualisation_maxlen",
         "ui_brightness_boost",
         "lifx_discovery_timeout",
+        "scan_on_startup",
     }
     settings = as_dict(as_dict(core["schema"])["properties"])
     assert not v1s & set(settings)
@@ -691,9 +692,7 @@ async def test_the_config_shows_the_everyday_settings_first(v2_client: Client) -
     }
     assert everyday["audio"] == {"audio_device_id", "delay_ms", "min_volume"}
     assert everyday["melbanks"] == {"samples", "max_frequencies", "normalization"}
-    assert {"scan_on_startup", "startup_scene_id", "global_brightness"} <= everyday[
-        "core"
-    ]
+    assert {"find_devices", "startup_scene_id", "global_brightness"} <= everyday["core"]
     assert everyday["core"].isdisjoint({"host", "port", "allowed_origins"})
 
 

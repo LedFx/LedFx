@@ -59,7 +59,8 @@ _V1_SETTINGS = (
     "`wled_preferences`, which LedFx stores and nothing reads, and the settings of"
     " v1's previews: `transmission_mode`, `visualisation_fps`,"
     " `visualisation_maxlen` and `ui_brightness_boost`. Nor"
-    " `lifx_discovery_timeout`, which only `/api/find_lifx` waits for"
+    " `lifx_discovery_timeout`, which only `/api/find_lifx` waits for, nor"
+    " `scan_on_startup`, which no longer does anything"
 )
 _TOOL_NAMES = "It only lists tool names, and in v2 each tool is a path of its own"
 
