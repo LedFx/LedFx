@@ -274,7 +274,7 @@ class TwinklyDevice(NetworkedDevice[ConnectionlessOutput[TwinklyOutput]]):
                 labels={"Automatic": "Automatic", "Strip": "Strip"},
                 choice_help={
                     "Automatic": "A matrix if they form a grid, as in a curtain.",
-                    "Strip": "Always a strip, in the order along the cable.",
+                    "Strip": "The LEDs follow the cable, even if they form a grid.",
                 },
             ),
         ] = Field(

@@ -401,7 +401,7 @@ class AudioAnalysisConfig(LedFxModel):
             help="How LedFx tells the time between beats.",
             choice_help={
                 "beats": "Starts exactly when the tempo tracker reports it.",
-                "phase": "Closer to the music, but can be half a beat off for a few beats after a drum fill.",
+                "phase": "Closer to the music, but may be half a beat off for a while after a drum fill.",
             },
             advanced=True,
         ),

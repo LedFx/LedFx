@@ -14862,7 +14862,7 @@
           },
           "x-ledfx-choice-help": {
             "Automatic": "A matrix if they form a grid, as in a curtain.",
-            "Strip": "Always a strip, in the order along the cable."
+            "Strip": "The LEDs follow the cable, even if they form a grid."
           }
         },
         "white_mode": {
@@ -16445,7 +16445,7 @@
           },
           "x-ledfx-choice-help": {
             "beats": "Starts exactly when the tempo tracker reports it.",
-            "phase": "Closer to the music, but can be half a beat off for a few beats after a drum fill."
+            "phase": "Closer to the music, but may be half a beat off for a while after a drum fill."
           }
         },
         "beat_advance_ms": {
@@ -17627,7 +17627,7 @@
               },
               "x-ledfx-choice-help": {
                 "beats": "Starts exactly when the tempo tracker reports it.",
-                "phase": "Closer to the music, but can be half a beat off for a few beats after a drum fill."
+                "phase": "Closer to the music, but may be half a beat off for a while after a drum fill."
               }
             },
             "beat_advance_ms": {
