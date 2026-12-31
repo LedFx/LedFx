@@ -55,6 +55,9 @@ class _RecordingTempo:
     def set_phase_advance_ms(self, advance_ms: float) -> None:
         pass
 
+    def set_hold_s(self, seconds: float) -> None:
+        pass
+
 
 @pytest.fixture
 def source(monkeypatch: pytest.MonkeyPatch) -> AudioAnalysisSource:

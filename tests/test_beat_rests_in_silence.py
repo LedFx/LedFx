@@ -38,6 +38,7 @@ class Song:
     source: AudioAnalysisSource
     clock: list[float]
     bars: list[float] = field(default_factory=list)
+    beats: list[bool] = field(default_factory=list)
 
     def _blocks(self, sound: Floats) -> Iterator[None]:
         for start in range(0, len(sound), HOP):
@@ -46,6 +47,7 @@ class Song:
                 sound[start : start + HOP], HOP, None, None
             )
             self.bars.append(self.source.bar_oscillator())
+            self.beats.append(self.source.bpm_beat_now())
             yield
 
     def play(self, seconds: float = MUSIC_S) -> Iterator[None]:
@@ -208,10 +210,37 @@ def test_a_new_time_to_hold_the_beat_counts_at_once(
     assert song.source._tempo is tracker
 
     # The last click is over before its beat is.
+    before = len(song.beats)
     _hear(song.silence(hold_s - BEAT_S))
     assert song.source.has_beat()
     _hear(song.silence(BEAT_S))
     assert not song.source.has_beat()
+    assert sum(song.beats[before:]) == pytest.approx(hold_s / BEAT_S, abs=1)
+
+
+@EACH_WAY
+@pytest.mark.parametrize("hold_s", [0.5, 2, 10])
+@pytest.mark.parametrize("tempo_method", ["default", "beatnn"])
+def test_each_beat_is_told_once_for_as_long_as_it_is_kept(
+    song_of: Callable[[str], Song], follows: str, hold_s: float, tempo_method: str
+) -> None:
+    song = song_of(follows)
+    song.source.update_config(
+        {
+            "beat_oscillator_source": follows,
+            "beat_hold_s": hold_s,
+            "tempo_method": tempo_method,
+        }
+    )
+    _hear(song.play())
+    start = len(song.beats)
+    _hear(song.silence(hold_s + 3))
+
+    beats = np.flatnonzero(song.beats)
+    kept = beats[beats >= start - BEAT_S * FPS]
+    assert np.diff(kept) == pytest.approx(BEAT_S * FPS, abs=3)
+    end = start + hold_s * FPS
+    assert end - (BEAT_S * FPS + 3) <= kept[-1] <= end
 
 
 @EACH_WAY

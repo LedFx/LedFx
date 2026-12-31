@@ -75,6 +75,9 @@ class _FakeTempo:
     def set_phase_advance_ms(self, advance_ms: float) -> None:
         self.advance_ms = advance_ms
 
+    def set_hold_s(self, seconds: float) -> None:
+        pass
+
     def get_phase(self) -> float:
         self.phase_calls += 1
         return self.phase
