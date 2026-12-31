@@ -37,8 +37,8 @@ class PlainFormulas:
         bright = bright**power * config.bg_bright
 
         if is_hit:
-            length = np.clip(int(config.strobe_width**3 * leds), 1, leds - 1)
-            start = np.random.randint(leds - length)
+            length = np.clip(int(config.strobe_width**3 * leds), 1, leds)
+            start = np.random.randint(leds - length + 1)
             self.strobes[start : start + length] = 1
         shown = np.column_stack(
             [hues, 1 - self.strobes, np.minimum(bright + self.strobes, 1)]
