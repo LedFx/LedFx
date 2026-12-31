@@ -132,6 +132,9 @@ SHARE_DRAWING_BEHIND = 0.8
 # for this long, a lane had no time to spare: when it only ever waited for a light
 # that is too slow by itself. That one is due again after the shortest pause.
 WARN_AFTER_S = 10.0
+# When none of a lane's draws ended for this long, the computer slept, as a draw that
+# hangs leaves the lane much sooner. Some systems' clocks go on meanwhile.
+SLEPT_FOR_S = 1.0
 SHORTEST_PAUSE_S = 0.001
 # Seconds between two warnings about it.
 BEHIND_LOG_INTERVAL_S = 600.0
@@ -317,6 +320,8 @@ class _Lane:
     late_by: float = 0.0
     # Since when it has had no time to spare, and when it last warned about that.
     no_time_since: float | None = None
+    # When its last draw ended.
+    drew_at: float = float("-inf")
     behind_logged_at: float = float("-inf")
 
     @property
@@ -871,8 +876,11 @@ class Drawing:
         if lane.behind_since is None:
             lane.behind_since, lane.drew_for = began, 0.0
         lane.drew_for += ended - began
-        if lane.no_time_since is None:
+        if ended - lane.drew_at >= SLEPT_FOR_S:
+            lane.no_time_since = ended
+        elif lane.no_time_since is None:
             lane.no_time_since = began
+        lane.drew_at = ended
         behind_for = ended - lane.no_time_since
         if (
             behind_for < WARN_AFTER_S

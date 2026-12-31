@@ -1,45 +1,44 @@
 # Art-Net
 
-Art-Net sends DMX, the language of stage lights, over the network. Many LED controllers take it too. DMX
-counts in *universes* of 512 channels. An LED takes three of them, for red, green and blue.
+Art-Net sends DMX, the language of stage lights, over the network. Many LED controllers support it too. DMX
+is divided into *universes* of 512 channels. Each LED uses three of them, for red, green and blue.
 
-LedFx [finds Art-Net nodes](finding_devices.md) by itself, with their address and first
-universe. It can't tell how many LEDs are connected, nor in which order they take
-their colors: enter that yourself.
+LedFx [finds Art-Net nodes](finding_devices.md) automatically, along with their address and first
+universe. It can't tell how many LEDs are connected or what color order they use, so enter those yourself.
 
 ## Settings
 
 - **Number of LEDs**: how many LEDs the device has.
-- **Universe**: the first one that the device listens to. LedFx goes on in the next universe when one is
-  full. Art-Net counts from 0. Some devices and programs count from 1: their universe 1 is then 0 here.
-- **Color order**: try another one if colors are swapped.
+- **Universe**: the first universe the device listens to. When a universe is full, LedFx continues in the
+  next one. Art-Net counts from 0, but some devices and programs count from 1, so their universe 1 is universe 0 here.
+- **Color order**: try another one if the colors are swapped.
 - **White LEDs**: for a strip with white LEDs, see [below](#white-leds).
 
-The others are under **Advanced**:
+The other settings are under **Advanced**:
 
-- **Channels in a universe**: 510 is enough for 170 LEDs with three colors. With white LEDs, take 512.
-- **First channel**: where the device starts in its first universe.
+- **Channels in a universe**: 510 is enough for 170 LEDs with three colors. With white LEDs, use 512.
+- **First channel**: the channel where the device starts in its first universe.
 - **Port**: 6454, unless you changed it on the device.
 
 ### White LEDs
 
-An LED with white takes four channels, and white comes last.
+An LED with white uses four channels, with white last.
 
 - **The strip has no white**: three channels for each LED.
-- **White stays off**: the fourth channel is there, but always 0.
-- **White on top of the colors**: white gets as much as red, green and blue have in common, and these stay
-  as they are. This is the brightest.
-- **White in place of mixed white**: the same, but red, green and blue get that much less.
+- **White stays off**: the fourth channel is sent, but it's always 0.
+- **White on top of the colors**: white is set to the amount that red, green and blue have in common, and those
+  stay as they are. This is the brightest option.
+- **White instead of mixed white**: the same, but that amount is taken away from red, green and blue.
 
-A universe holds 128 such LEDs. Set **Channels in a universe** to 512, or LedFx puts the 128th LED half in one
-universe and half in the next.
+A universe holds 128 of these LEDs. Set **Channels in a universe** to 512, or LedFx splits the 128th LED across
+two universes.
 
 ### Channels before and after the LEDs
 
-Some DMX lights want something else beside the colors, such as a channel for the brightness. Type the values from
-0 to 255, with a comma between them. They always stay the same.
+Some DMX lights need other channels besides the colors, such as one for brightness. Enter values from
+0 to 255, separated by commas. These values never change.
 
-| The light wants | Channels before the LEDs | Channels after the LEDs | LedFx sends |
+| The light expects | Channels before the LEDs | Channels after the LEDs | LedFx sends |
 |---|---|---|---|
 | Brightness, then the color | `255` | | `255, R, G, B` |
 | The color, then brightness | | `255` | `R, G, B, 255` |
@@ -47,9 +46,9 @@ Some DMX lights want something else beside the colors, such as a channel for the
 
 ### LEDs for each device
 
-Several DMX lights of the same kind can share a universe, one after the other. Each wants its own channels before and
-after the color. Add them as one device, and type how many LEDs each of them has under **LEDs for each device**. With
-0, one light has all of them.
+Several DMX lights of the same kind can share a universe, one after another, each with its own channels before
+and after the color. Add them as one device, and enter how many LEDs each one has under **LEDs for each device**.
+With 0, all the LEDs belong to one light.
 
 For example, with 6 LEDs, `255` before and `0, 0` after them:
 

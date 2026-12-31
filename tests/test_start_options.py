@@ -1,6 +1,9 @@
 """What --pause-all and --host mean to a LedFx that starts."""
 
+import asyncio
+import socket
 from collections.abc import Iterator
+from pathlib import Path
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
@@ -8,10 +11,15 @@ import pytest
 from ledfx.configuration.models import VirtualEntry
 from ledfx.core import LedFxCore
 from ledfx.http_manager import HttpServer
+from ledfx.log_queue import LogQueue
 from ledfx.silence_scene import StartupRecoveryOutcome
 from ledfx.virtuals import Virtual
+from tests.test_cli_exit_codes import FakeTrayIcon, tray_without_display
 from tests.test_utilities.fake_ledfx import fake_ledfx
+from tests.test_utilities.ports import port_of_its_own
 from tests.test_utilities.virtuals_core import PLAIN_IDS, running_core
+
+__all__ = ["tray_without_display"]  # a fixture
 
 # The running core below draws nothing by itself.
 draw_frame = Virtual.draw_frame
@@ -92,3 +100,51 @@ def test_the_browser_opens_the_host_that_ledfx_listens_on(
     core.open_ui()
 
     browser.open.assert_called_once_with(opened)
+
+
+@pytest.mark.parametrize("host", ["0.0.0.0", "127.0.0.1"])
+def test_open_in_the_tray_waits_until_the_page_is_there(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    tray_without_display: FakeTrayIcon,
+    host: str,
+) -> None:
+    monkeypatch.setattr("ledfx.core.freeze_what_stays", MagicMock())
+    monkeypatch.setattr(LogQueue, "install", MagicMock())
+    icon = tray_without_display
+    port = port_of_its_own()
+    opened: list[str] = []
+
+    def open_in_the_browser(url: str) -> None:
+        socket.create_connection(("127.0.0.1", port), timeout=5).close()
+        opened.append(url)
+
+    browser = MagicMock(open=open_in_the_browser)
+    monkeypatch.setattr("ledfx.core.webbrowser.get", MagicMock(return_value=browser))
+    start = HttpServer.start
+
+    async def start_after_two_clicks(
+        server: HttpServer, ssl_certs: tuple[str, str] | None
+    ) -> bool:
+        # The tray has a thread of its own.
+        await asyncio.to_thread(icon.click, "Open")
+        await asyncio.to_thread(icon.click, "Open")
+        assert opened == []
+        return await start(server, ssl_certs)
+
+    monkeypatch.setattr(HttpServer, "start", start_after_two_clicks)
+    core = LedFxCore(str(tmp_path), icon=icon, host=host, port=port, offline_mode=True)
+
+    async def run() -> None:
+        try:
+            await core.async_start()
+            assert len(opened) == 1
+            await asyncio.to_thread(icon.click, "Open")
+            assert opened == [opened[0]] * 2
+        finally:
+            await core.async_stop(4)
+
+    try:
+        core.loop.run_until_complete(run())
+    finally:
+        core.loop.close()

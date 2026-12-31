@@ -1,8 +1,8 @@
 Effects
 =======
 
-You choose an effect by its picture, on the page of a light: see :doc:`/guide/effects`. The **i**
-beside a setting says what it does. The pages here are for effects that need more words than that.
+You choose an effect by its picture on a light's page: see :doc:`/guide/effects`. The **i**
+next to a setting explains what it does. These pages cover effects that need more explanation than that.
 
 .. toctree::
    :maxdepth: 1
