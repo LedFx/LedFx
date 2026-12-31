@@ -149,6 +149,13 @@ class UDPRealtimeDevice(NativePacketDevice[PacedOutput[UDPRealtimeSender]]):
         return super()._output_setting_names() | {"refresh_rate"}
 
     @override
+    async def async_initialize(self) -> None:
+        # A stored one still loads, and says what is wrong when it opens.
+        if self.is_being_added:
+            check_room_for_white(self.config)
+        await super().async_initialize()
+
+    @override
     def _validate_configuration(self) -> None:
         check_udp_realtime_config(self.config)
 
@@ -201,6 +208,11 @@ def check_udp_realtime_config(config: UDPRealtimeDevice.Config) -> None:
                 most=MOST_HYPERHDR_PIXELS,
             )
         )
+    check_room_for_white(config)
+
+
+def check_room_for_white(config: UDPRealtimeDevice.Config) -> None:
+    """Raise RefusedConfig if the packets have no channel for white LEDs."""
     if config.white_mode != "None" and (
         config.udp_packet_type != WHITE_PACKET or config.pixel_count > MOST_WHITE_PIXELS
     ):

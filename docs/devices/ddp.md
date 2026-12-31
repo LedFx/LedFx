@@ -2,8 +2,8 @@
 
 [DDP](http://www.3waylabs.com/ddp/) (Distributed Display Protocol) sends colors to LED controllers
 over the network. If your controller takes DDP as well as [Art-Net](artnet.md) or E1.31, choose DDP. It
-has no universes, so there is less to set up. A packet holds the colors of 480 LEDs, where one universe
-of the others holds 170.
+has no universes, so there is less to set up. A packet holds the colors of 480 LEDs, or of 360 if LedFx
+sends white too. One universe of the others holds 170 at most.
 
 [ESPixelStick](https://github.com/forkineye/ESPixelStick) takes it, for example. For a WLED, choose the
 type **WLED** instead: LedFx then uses DDP too, and reads the number of LEDs by itself.
