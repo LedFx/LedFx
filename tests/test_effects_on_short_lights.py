@@ -63,6 +63,10 @@ def test_the_flashes_of_melt_and_sparkle_reach_both_ends(leds: int) -> None:
         effect.hits.add(effect.now)
         effect.passed = 1 / 60
         effect.render()
+        # A flash has to be there at all: on a one-LED light `argmax` of an
+        # overlay with nothing in it is 0 too, so the set below would accept a
+        # render that flashes nowhere.
+        assert effect.strobe_overlay.any()
         starts.add(int(np.argmax(effect.strobe_overlay)))
     assert starts == set(range(leds))
 
