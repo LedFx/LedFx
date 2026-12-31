@@ -283,9 +283,11 @@ async def test_the_devices_endpoint_refuses_a_device_change_in_safe_mode() -> No
     source = MagicMock(spec=AudioAnalysisSource)
     give_audio_source(ledfx, source)
 
-    _, response = await call_v1(AudioDevicesEndpoint(ledfx), "PUT", {"audio_device": 2})
+    status, response = await call_v1(
+        AudioDevicesEndpoint(ledfx), "PUT", {"audio_device": 2}
+    )
 
-    assert response["status"] == "failed"
+    assert (status, response["status"]) == (200, "failed")
     assert ledfx.config.audio.audio_device == 1
     source.update_config_in_turn.assert_not_called()
 

@@ -80,10 +80,10 @@ async def test_v1_switches_and_deletes_a_listener_by_the_name() -> None:
 @pytest.mark.parametrize("method", ["PUT", "DELETE"])
 async def test_v1_is_told_the_name_it_sent(method: str) -> None:
     core, _qlc = await qlc_core([])
-    _, answer = await call_v1(
+    status, answer = await call_v1(
         QLCEndpoint(core), method, RAINBOW_SET, integration_id="qlc"
     )
-    assert answer["status"] == "failed"
+    assert (status, answer["status"]) == (200, "failed")
     assert "Rainbow" in answer["payload"]["reason"]
 
 

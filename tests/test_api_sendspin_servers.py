@@ -203,6 +203,7 @@ class TestPostSendspinServers:
             "/api/sendspin/servers", json={"id": "bad", "server_url": url}
         )
         data = await resp.json()
+        assert resp.status == 200
         assert data["status"] == "failed"
         assert "pw" not in data["payload"]["reason"]
         with refused_with(Invalid, "sendspin_url_login_not_escaped"):
@@ -247,6 +248,7 @@ class TestPostSendspinServers:
             headers={"Content-Type": "application/json"},
         )
         data = await resp.json()
+        assert resp.status == 200
         assert data["status"] == "failed"
 
     @patch("ledfx.api.sendspin_servers._sendspin_available", return_value=True)
@@ -276,6 +278,7 @@ class TestPostSendspinServers:
             headers={"Content-Type": "application/json"},
         )
         data = await resp.json()
+        assert resp.status == 200
         assert data["status"] == "failed"
 
 
@@ -391,6 +394,7 @@ class TestPutSendspinServer:
             headers={"Content-Type": "application/json"},
         )
         data = await resp.json()
+        assert resp.status == 200
         assert data["status"] == "failed"
 
     @patch("ledfx.api.sendspin_server._sendspin_available", return_value=True)
@@ -403,6 +407,7 @@ class TestPutSendspinServer:
             headers={"Content-Type": "application/json"},
         )
         data = await resp.json()
+        assert resp.status == 200
         assert data["status"] == "failed"
 
 
@@ -447,6 +452,7 @@ class TestDeleteSendspinServer:
         """Returns error when server_id does not exist."""
         resp = await self.client.delete("/api/sendspin/servers/nonexistent")
         data = await resp.json()
+        assert resp.status == 200
         assert data["status"] == "failed"
 
     @patch("ledfx.api.sendspin_server._sendspin_available", return_value=False)
@@ -454,6 +460,7 @@ class TestDeleteSendspinServer:
         """Returns error when Sendspin is not available."""
         resp = await self.client.delete("/api/sendspin/servers/living-room")
         data = await resp.json()
+        assert resp.status == 200
         assert data["status"] == "failed"
 
 

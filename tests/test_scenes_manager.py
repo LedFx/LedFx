@@ -22,6 +22,7 @@ from ledfx.events import (
 from ledfx.ids import IdKind, is_id
 from ledfx.playlists import PlaylistManager
 from ledfx.scenes import SceneManager
+from tests.test_utilities.sentences import key_of
 from tests.test_utilities.virtuals_core import (
     add_virtual,
     cfg,
@@ -636,7 +637,8 @@ def test_the_log_names_the_scene_and_the_virtual(
         {"name": "Odd one", "virtuals": {"dj bird": {"type": "single_color"}}}
     )
     with caplog.at_level(logging.WARNING, logger="ledfx.scenes"):
-        scenes.activate("odd")
+        not_set = scenes.start("odd")
+    assert key_of(not_set["dj bird"]) == "scene_entry_without_settings"
     [refused] = caplog.messages
     assert "Odd one (odd)" in refused and "Dance floor (dj bird)" in refused
     caplog.clear()

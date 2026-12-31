@@ -206,6 +206,7 @@ class TestListAndAdd:
         client, *_ = api
         resp = await client.post("/api/snapcast/servers", data="{nope")
         data = await resp.json()
+        assert resp.status == 400
         assert data["status"] == "failed"
 
 
@@ -269,6 +270,7 @@ class TestUpdateAndDelete:
         client, *_ = api
         resp = await client.delete("/api/snapcast/servers/nope")
         data = await resp.json()
+        assert resp.status == 200
         assert data["status"] == "failed"
 
 

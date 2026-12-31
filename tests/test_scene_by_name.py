@@ -55,8 +55,8 @@ def id_or_status(reply: dict[str, dict[str, str]]) -> str:
 
 
 async def refusal(ledfx: MagicMock, scene_id: str) -> str:
-    _, reply = await call_v1(SceneEndpoint(ledfx), "GET", {}, scene_id=scene_id)
-    assert reply["status"] == "failed"
+    status, reply = await call_v1(SceneEndpoint(ledfx), "GET", {}, scene_id=scene_id)
+    assert (status, reply["status"]) == (200, "failed")
     return reply["payload"]["reason"]
 
 

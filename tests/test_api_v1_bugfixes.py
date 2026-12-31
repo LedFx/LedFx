@@ -126,10 +126,12 @@ async def test_preset_lookup_does_not_swallow_cancellation(
 async def test_built_in_presets_are_read_only(
     method: str, body: dict[str, str]
 ) -> None:
-    ledfx = fake_ledfx()
     effect_id = next(iter(ledfx_presets))
     preset_id = next(iter(ledfx_presets[effect_id]))
     before = copy.deepcopy(ledfx_presets[effect_id])
+    # The user's own one with the same id is not meant.
+    theirs = {effect_id: {preset_id: {"name": "Mine", "config": {}}}}
+    ledfx = fake_ledfx({"user_presets": theirs})
     try:
         status, reply = await call_v1(
             PresetsEndpoint(ledfx),
@@ -140,6 +142,7 @@ async def test_built_in_presets_are_read_only(
         assert status == 200
         assert reply["status"] == "failed"
         assert ledfx_presets[effect_id] == before
+        assert ledfx.config.user_presets[effect_id][preset_id].name == "Mine"
         ledfx.config_store.request_save.assert_not_called()
     finally:
         ledfx_presets[effect_id].clear()

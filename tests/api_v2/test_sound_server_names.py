@@ -237,8 +237,8 @@ async def test_v1_goes_by_the_id_and_shows_no_name(
         {"port"} if kind is SNAPCAST else set()
     )
     body = {"id": "Kitchen", **kind.settings}
-    _, answer = await call_v1(kind.v1_list(core), "POST", body)
-    assert answer["status"] == "failed"
+    status, answer = await call_v1(kind.v1_list(core), "POST", body)
+    assert (status, answer["status"]) == (200, "failed")
     body = {"name": "Oven", "client_name": "Lights"}
     _, answer = await call_v1(kind.v1_server(core), "PUT", body, server_id="kitchen")
     assert answer["status"] == "success"
