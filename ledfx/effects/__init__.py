@@ -33,6 +33,7 @@ from ledfx.configuration.models import EffectEntry, EffectPart
 from ledfx.configuration.plugin import PluginConfig, TypedConfig
 from ledfx.effects.settings import BackgroundColor, Blur
 from ledfx.effects.utils.blur import blur
+from ledfx.effects.utils.frame_memory import FrameMemory
 from ledfx.effects.utils.logsec_helper import LogSecHelper
 from ledfx.errors import Invalid, told_by, unknown_type
 from ledfx.events import EffectUpdatedEvent
@@ -464,6 +465,7 @@ class Effect(BaseRegistry):
         self._config = None
         self.lock = threading.Lock()
         self.logsec = LogSecHelper(self)
+        self._frame_memory = FrameMemory()
         self.passed = 0.0
         # At 60 and at 120 frames a second a quarter or three quarters of a step are then
         # over after each: a frame a few ms early or late does as many as the others.
@@ -619,7 +621,7 @@ class Effect(BaseRegistry):
         with self.lock:
             if not hasattr(self, "pixels") or self.pixels is None:
                 return None
-            pixels = np.copy(self.pixels)
+            pixels = self._frame_memory.copy_of(self.pixels)
             # Taken with the copy: a config change after it is for the next frame.
             filters = OutputFilters(
                 flip=self.flip,
