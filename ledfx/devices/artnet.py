@@ -146,8 +146,9 @@ class ArtNetDevice(NativePacketDevice[SharedOutput[ArtNetLayout]]):
             OutputSetting(),
             InForms(
                 title="Show all universes at once",
-                help="Try this if a picture that spans several universes doesn't change "
-                "everywhere at the same time. The device has to support ArtSync. It "
+                help="For a picture that spans several universes, if one part of it "
+                "changes before the rest. LedFx then tells the device when a picture is "
+                "complete. The device has to support this, which is called ArtSync. It "
                 "applies to every device that shares a universe with this one.",
                 advanced=True,
             ),

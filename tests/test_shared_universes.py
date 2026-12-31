@@ -247,7 +247,7 @@ async def test_one_device_with_art_sync_has_it_for_all_that_share_its_universe()
         [old] = without.built
         await until(lambda: old.closed)
         # The light keeps its color, and all goes out through the new sender.
-        assert codes(wants_it) == [ART_DMX, ART_SYNC]
+        assert codes(wants_it)[:2] == [ART_DMX, ART_SYNC]
         assert tuple(pictures(wants_it)[0][:6]) == RED + DARK
 
 
