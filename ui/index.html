@@ -8,6 +8,21 @@
 		<link rel="apple-touch-icon" href="/static/icons/apple-touch-icon.png" />
 		<link rel="manifest" href="/manifest.json" />
 		<title>LedFx</title>
+		<script>
+			// Written for old browsers. The theme is there with the first thing that the browser paints:
+			// ModeWatcher (src/App.svelte) makes the same choice, but only once the page's script runs.
+			// The pages for playing live and for one light on the whole screen are always dark.
+			(function () {
+				var chosen = localStorage.getItem('mode-watcher-mode');
+				var isLight =
+					chosen === 'light' ||
+					(chosen !== 'dark' && matchMedia('(prefers-color-scheme: light)').matches);
+				if (/^#\/(live|full-screen)(\/|$)/.test(location.hash)) isLight = false;
+				var page = document.documentElement;
+				if (!isLight) page.classList.add('dark');
+				page.style.colorScheme = isLight ? 'light' : 'dark';
+			})();
+		</script>
 	</head>
 	<body>
 		<div id="app"></div>
