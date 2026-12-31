@@ -4,7 +4,7 @@ On your matrix, shows the pictures that another program sends to LedFx.
 
 ```{note}
 LedFx's own page doesn't send any, so with this effect alone the light stays dark. The BG Visualiser, whose
-picture it used to show, was on [LedFx 2's page](../../guide/page_of_ledfx_2.md).
+picture it used to show, was on LedFx 2's page: see [Coming from LedFx 2](../../guide/coming_from_ledfx_2.md).
 ```
 
 ## Set it up

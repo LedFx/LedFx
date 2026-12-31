@@ -1,5 +1,6 @@
 import logging
 from collections.abc import Callable
+from dataclasses import replace
 from typing import Annotated
 
 import numpy as np
@@ -72,7 +73,7 @@ class AdalightDevice(SerialDevice[AdalightOutput]):
         color_order: Annotated[
             str,
             OneOf(list(COLOR_ORDERS)),
-            COLOR_ORDER,
+            replace(COLOR_ORDER, advanced=False),
         ] = Field(
             "RGB", description="Color order", json_schema_extra={X_REQUIRED: True}
         )

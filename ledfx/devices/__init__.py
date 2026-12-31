@@ -212,21 +212,73 @@ class SubVirtual:
     rows: int
 
 
+# The order in which forms show the settings of a device: the same for every type, among
+# those shown at once and among the advanced ones. A setting that isn't here comes after
+# these, where its type declares it.
+SETTINGS_IN_ORDER = (
+    "name",
+    "icon_name",
+    # Which device it is, or where it is connected.
+    "ip_address",
+    "com_port",
+    "baudrate",
+    "gpio_pin",
+    "spi_bus",
+    "group_name",
+    "openrgb_id",
+    "port",
+    "udp_port",
+    "sync_mode",
+    # What it has.
+    "pixel_count",
+    "color_order",
+    "rgb_order",
+    "white_mode",
+    # What LedFx sends.
+    "refresh_rate",
+    "center_offset",
+    "packet_size",
+    "universe_size",
+    "dmx_start_address",
+    "channel_offset",
+    "pre_amble",
+    "post_amble",
+    "pixels_per_device",
+)
+
+# What the choices of WHITE_LEDS do (ledfx/devices/utils/rgbw_conversion.py).
+WHITE_LED_LINES = {
+    "None": "For RGB strips, which only have red, green and blue.",
+    "Zero": "White is mixed from red, green and blue.",
+    "Brighter": "They light up in addition to red, green and blue.",
+    "Accurate": "They make the white part of a color, instead of red, green and blue "
+    "together.",
+}
+
 # How forms show settings that several device types have.
 LED_COUNT = InForms(
     title="Number of LEDs",
     help="How many LEDs the device has. With too low a number, the last ones stay dark.",
 )
 ICON = InForms(title="Icon", help="The picture beside its name.")
+# Strips wired to this computer show these two at once: nothing else can set them there.
 COLOR_ORDER = InForms(
     title="Color order",
     help="The order in which the LEDs expect red, green and blue. Try another one if "
     "colors are swapped.",
+    advanced=True,
 )
 WHITE_LEDS = InForms(
-    title="White LEDs", help="What the white LEDs of an RGBW strip do."
+    title="White LEDs",
+    help="For RGBW strips, which have white LEDs beside the red, green and blue ones. "
+    'If yours has none, leave this at "No white LEDs".',
+    choice_help=WHITE_LED_LINES,
+    advanced=True,
 )
-FIRST_UNIVERSE = InForms(help="The first universe that the device listens to.")
+FIRST_UNIVERSE = InForms(
+    help="DMX sends its data in blocks called universes, each with room for 170 RGB "
+    "LEDs. Enter the first one that your device is set to."
+)
 CHANNELS_BEFORE_LEDS = InForms(
     title="Channels before the LEDs",
     help="For devices that need something before the colors, such as 255 for a dimmer. "
@@ -236,19 +288,21 @@ CHANNELS_BEFORE_LEDS = InForms(
 )
 CHANNELS_AFTER_LEDS = InForms(
     title="Channels after the LEDs",
-    help="The same, for devices that need something after the colors.",
+    help="For devices that need something after the colors, such as 255 for a dimmer. "
+    "Enter values from 0 to 255, separated by commas, as the device's manual says.",
     advanced=True,
 )
 LEDS_FOR_EACH_DEVICE = InForms(
     title="LEDs for each device",
-    help="If several devices share these LEDs: how many each one has. The channels "
-    "before and after the LEDs are sent for each. 0: one device has them all.",
+    help="For several devices of the same kind in a row: how many LEDs each one has. "
+    "LedFx then sends the channels before and after the LEDs for each of them. With 0, "
+    "one device has them all.",
     advanced=True,
 )
 UNIVERSE_CHANNELS = InForms(
     title="Channels in a universe",
-    help="How many channels of each universe the device uses. 510 is enough for 170 "
-    "LEDs.",
+    help="How many channels LedFx fills in each universe. 510 is right for most: "
+    "that's 170 LEDs with three colors. Use 512 for strips with white LEDs.",
     advanced=True,
 )
 FRAMES_PER_SECOND = InForms(
@@ -342,8 +396,8 @@ class Device(BaseRegistry, Generic[OutputT]):
             int,
             InForms(
                 title="Shift along the device",
-                help="How many LEDs the picture moves along the device. Below 0, it "
-                "moves the other way.",
+                help="Moves the effect along the device by this many LEDs. What goes past "
+                "the end comes in again at the start. Below 0, it moves the other way.",
                 advanced=True,
             ),
         ] = Field(
@@ -1863,7 +1917,10 @@ class NetworkedDevice(AddressLookupDevice[OutputT]):
         ip_address: Annotated[
             Host,
             OutputSetting(),
-            InForms(title="Address", help="The host name or IP address of the device."),
+            InForms(
+                title="Address",
+                help="The device's IP address or host name. Your router usually lists it.",
+            ),
         ] = Field(
             description="Hostname or IP address of the device",
             json_schema_extra={X_REQUIRED: True},
@@ -2024,7 +2081,8 @@ class SerialDevice(Device[OutputT]):
             OutputSetting(),
             InForms(
                 title="Serial port",
-                help="Where the device is plugged into the computer.",
+                help="The port that the device is plugged into. It has a name such as "
+                "COM3 on Windows, or /dev/ttyUSB0 on Linux.",
             ),
         ] = Field(
             "",
@@ -2036,8 +2094,8 @@ class SerialDevice(Device[OutputT]):
             OutputSetting(),
             InForms(
                 title="Baud rate",
-                help="How many bits per second LedFx sends. The device has to be set to "
-                "the same number.",
+                help="How many bits per second LedFx sends. Enter the number that is set "
+                "in the device's own program, or it can't read the colors.",
             ),
         ] = Field(
             500000,

@@ -64,6 +64,7 @@ import { CHANGES, readingAfter } from './changes';
 import { connection } from './connection.svelte';
 import { Install } from './install.svelte';
 import { latest } from './latest';
+import { Outage } from './outage.svelte';
 
 /** Until what could not be read is read again. */
 const RETRY_MS = 3000;
@@ -132,11 +133,16 @@ export class LedFx {
 
 	readonly previews: Previews;
 	#live: Live;
+	#outage = new Outage();
 	#fields = new WeakMap<SettingsSchema, Field[]>();
 
 	constructor() {
 		this.#live = new Live({
-			onStatus: (status) => (this.status = status),
+			onStatus: (status) => {
+				this.status = status;
+				if (status === 'reconnecting') this.#outage.begins();
+				else if (status === 'ready') this.#outage.ends();
+			},
 			onReady: () => {
 				connection.times++;
 				this.install.isBack();
@@ -159,8 +165,12 @@ export class LedFx {
 	}
 
 	connect(): () => void {
+		window.addEventListener('beforeunload', this.#outage.leaves);
 		this.#live.connect();
-		return () => this.#live.close();
+		return () => {
+			window.removeEventListener('beforeunload', this.#outage.leaves);
+			this.#live.close();
+		};
 	}
 
 	#readers: Record<Topic, () => Promise<void>> = {
@@ -345,9 +355,14 @@ export class LedFx {
 		return this.#live.onFrameRate(id, listener);
 	}
 
-	/** LedFx can't be reached, and that it installs an update is not why. */
+	/** LedFx can't be reached, for longer than a moment. */
+	get isAway(): boolean {
+		return this.#outage.isFelt;
+	}
+
+	/** It is away, and that it installs an update is not why. */
 	get isLost(): boolean {
-		return this.status !== 'ready' && !this.install.mayBeAway;
+		return this.isAway && !this.install.mayBeAway;
 	}
 
 	/** Why the last update that LedFx installed itself didn't go. */

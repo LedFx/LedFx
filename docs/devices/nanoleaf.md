@@ -26,7 +26,7 @@ from left to right. Lights without panels, such as strings, have as many LEDs as
 
 ## When it doesn't work
 
-- **The panels show nothing.** Set **How LedFx sends to Nanoleaf** to TCP. That is slower.
+- **The panels show nothing.** Under **Advanced**, set **How LedFx sends to Nanoleaf** to TCP. That is slower.
 - **You reset the Nanoleaf.** It has forgotten LedFx. Open the device under **Devices**, remove
   the stored **Access token** and press **Save**. Hold the power button as in step 2, then within 30
   seconds press **Restart LedFx** in the settings.

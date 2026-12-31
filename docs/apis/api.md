@@ -288,6 +288,9 @@ It takes these keys:
 - the sections `audio`, `melbanks`, `wled_preferences` and `silence_scene`, each an
   object. What you don't name in a section stays as it is.
 
+`scan_on_startup` no longer does anything: since LedFx 3.0.0, LedFx doesn't add WLEDs when it starts.
+To search for WLEDs and add them, use [/api/find_devices](#apifind_devices).
+
 [/api/schemas](#apischemas) has their types, ranges and defaults. Any other key fails.
 Devices, virtuals, scenes and so on have routes of their own.
 

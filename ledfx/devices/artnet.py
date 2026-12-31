@@ -104,7 +104,8 @@ class ArtNetDevice(NativePacketDevice[SharedOutput[ArtNetLayout]]):
             OutputSetting(),
             InForms(
                 title="First channel",
-                help="The channel of the first universe that the device starts at.",
+                help="The channel where the device starts in its first universe. It's 1 "
+                "unless you've set another one on the device.",
                 advanced=True,
             ),
         ] = Field(1, description="The start address within the universe", ge=1, le=512)
@@ -113,8 +114,8 @@ class ArtNetDevice(NativePacketDevice[SharedOutput[ArtNetLayout]]):
             OutputSetting(),
             InForms(
                 title="Even number of channels",
-                help="Some devices need one, so LedFx adds a channel when the number "
-                "is odd.",
+                help="Some devices only accept an even number, so LedFx adds a channel "
+                "when the number is odd. Switch it off only if that causes trouble.",
                 advanced=True,
             ),
         ] = Field(True, description="Whether to use even packet size")
@@ -140,7 +141,8 @@ class ArtNetDevice(NativePacketDevice[SharedOutput[ArtNetLayout]]):
             int,
             OutputSetting(),
             InForms(
-                help="Where the device listens. It's 6454 unless you've changed it.",
+                help="The network port that the device listens on. Leave it at 6454 unless "
+                "you've changed it on the device.",
                 advanced=True,
             ),
         ] = Field(6454, description="port")

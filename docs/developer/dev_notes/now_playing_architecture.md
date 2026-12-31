@@ -202,9 +202,9 @@ A new source needs no change in `service.py` or `core.py`.
    - With the bytes in hand, prepare the cover with `prepare_off_the_loop()`. If that returns one,
      show it with `now_playing.publish_artwork()`.
    - With an address, `CoverDownloads.get()` in `ledfx/nowplaying/cover_downloads.py` gets the
-     bytes on a thread, with a function of yours that calls `download_picture()`, and returns
-     `(None, None)` when that raises a `LedFxError`. It makes one download at a time, and leaves an
-     address that failed alone for a while. Call `worked()` or
+     bytes on a thread, with a function of yours that calls `download_picture()` with
+     `log_level=logging.DEBUG` and lets its `LedFxError` through. It makes one download at a time,
+     warns once of an address that fails, and leaves that alone for a while. Call `worked()` or
      `failed()` once you know whether the cover was any use.
 
    If a track of a source with `brings_covers` has none, call `clear_artwork(SOURCE_ID)`. Only one
