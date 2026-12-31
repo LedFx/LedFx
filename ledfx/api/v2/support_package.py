@@ -12,31 +12,28 @@ from ledfx.api.v2.core.jobs import Jobs
 from ledfx.api.v2.models.devices import DeviceBase
 from ledfx.api.v2.models.integrations import IntegrationBase
 from ledfx.api.v2.models.trouble import Trouble
+from ledfx.api.v2.recording import record
 from ledfx.api.v2.routes.devices import list_devices
 from ledfx.api.v2.routes.integrations import list_integrations
 from ledfx.api.v2.routes.virtuals import list_virtuals
 from ledfx.devices.wled import WLEDDevice
 from ledfx.effects import Effect
-from ledfx.frame_times import FrameTimes
-from ledfx.log_records import VersionText
+from ledfx.log_records import Named, VersionText
 from ledfx.settings import ConfigNotLoaded
 from ledfx.support_package import (
     Facts,
-    Named,
     Plain,
     SupportPackage,
     build,
     name_of,
 )
+from ledfx.support_package.recording import Recording
 from ledfx.support_package.shipped import is_shipped
 
 if TYPE_CHECKING:
     from ledfx.core import LedFxCore
 
 _LOGGER = logging.getLogger(__name__)
-
-# LedFx measures a light over a second (ledfx.frame_times).
-_LONGEST_MEASURE_S = 2.5
 
 # By the jobs of the LedFx that makes it: each LedFx has its own.
 _being_made: WeakKeyDictionary[Jobs, asyncio.Task[SupportPackage]] = WeakKeyDictionary()
@@ -61,7 +58,12 @@ async def _make(ledfx: "LedFxCore", jobs: Jobs) -> SupportPackage:
 
 
 async def _facts(ledfx: "LedFxCore", jobs: Jobs) -> Facts:
-    frame_times = await _measured(ledfx)
+    recording: Recording | Exception
+    try:
+        recording = await record(ledfx)
+    except Exception as error:
+        _LOGGER.exception("The support package has no recording")
+        recording = error
     sound = ledfx.audio_service.input_status()
     inputs = [*sound.inputs, *([] if sound.missing is None else [sound.missing])]
     config: Mapping[str, object] | None = None
@@ -88,12 +90,13 @@ async def _facts(ledfx: "LedFxCore", jobs: Jobs) -> Facts:
             ],
         },
         lights={
-            "lights": await _or_why_not(lambda: _lights(ledfx, frame_times)),
+            "lights": await _or_why_not(lambda: _lights(ledfx)),
             "devices": await _or_why_not(lambda: _devices(ledfx)),
             "connections": await _or_why_not(lambda: _connections(ledfx, jobs)),
         },
         config=config,
         sound_inputs=[known.full_name for known in inputs],
+        recording=recording,
     )
 
 
@@ -106,33 +109,6 @@ async def _or_why_not(
     except Exception as error:
         _LOGGER.exception("A part of the support package is missing")
         return {"not_known": name_of(error)}
-
-
-async def _measured(ledfx: "LedFxCore") -> dict[str, FrameTimes]:
-    """How fast each light is drawn that shows something, by its id."""
-    active = [virtual.id for virtual in ledfx.virtuals.values() if virtual.active]
-    measured: dict[str, FrameTimes] = {}
-    all_measured = asyncio.Event()
-
-    def keep(virtual_id: str, times: FrameTimes) -> None:
-        measured[virtual_id] = times
-        if len(measured) == len(active):
-            all_measured.set()
-
-    def keep_for(virtual_id: str) -> Callable[[FrameTimes], None]:
-        return lambda times: keep(virtual_id, times)
-
-    stops = [ledfx.frame_timer.watch(one, keep_for(one)) for one in active]
-    try:
-        if active:
-            async with asyncio.timeout(_LONGEST_MEASURE_S):
-                await all_measured.wait()
-    except TimeoutError:
-        pass  # one that isn't drawn, which is worth to know
-    finally:
-        for stop in stops:
-            stop()
-    return measured
 
 
 def _said_by(plugin: type | None, text: str) -> str:
@@ -155,25 +131,18 @@ def _trouble(trouble: Trouble | None, plugin: type | None) -> dict[str, object]:
     }
 
 
-async def _lights(
-    ledfx: "LedFxCore", frame_times: Mapping[str, FrameTimes]
-) -> list[Mapping[str, object]]:
+async def _lights(ledfx: "LedFxCore") -> list[Mapping[str, object]]:
     shown: list[Mapping[str, object]] = []
     for light in await list_virtuals(ledfx):
         effect = getattr(light.effect, "type", None)
-        about: dict[str, object] = {
-            "light": Named(light.id),
-            "active": light.active,
-            "effect": effect and _said_by(Effect.registry().get(effect), effect),
-            "leds": light.led_count,
-        }
-        if (times := frame_times.get(light.id)) is not None:
-            about |= {
-                "frames_per_second": times.fps,
-                "wanted_frames_per_second": times.target_fps,
-                "longest_gap_ms": times.longest_gap_s * 1000,
+        shown.append(
+            {
+                "light": Named(light.id),
+                "active": light.active,
+                "effect": effect and _said_by(Effect.registry().get(effect), effect),
+                "leds": light.led_count,
             }
-        shown.append(about)
+        )
     return shown
 
 

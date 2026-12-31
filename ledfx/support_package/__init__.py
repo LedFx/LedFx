@@ -35,7 +35,9 @@ from ledfx.consts import PROJECT_VERSION
 from ledfx.installation import installation_kind
 from ledfx.log_records import Named, VersionText, read_records
 from ledfx.support_package.cleaning import LEFT_OUT, Cleaner, Plain
-from ledfx.support_package.log import Line, is_known, shown_lines
+from ledfx.support_package.computer import processor
+from ledfx.support_package.log import Line, is_known, shown_lines, shown_text
+from ledfx.support_package.recording import Recording, frames_csv, summary
 from ledfx.support_package.settings import KnownSettings, settings_shown
 from ledfx.updates import is_release
 from ledfx.utils import currently_frozen, runs_in_container
@@ -78,6 +80,8 @@ class Facts:
     # None: LedFx runs on its default settings, as config.json did not load.
     config: Mapping[str, object] | None = None
     sound_inputs: Sequence[str] = ()
+    # An error: why there is none.
+    recording: Recording | Exception | None = None
 
 
 class PackedFile(NamedTuple):
@@ -146,15 +150,46 @@ def build(
     leaking = cleaner.leaks(texts - own_texts, own_texts)
     not_shown += len(leaking)
     documents = {name: _without(shown, leaking) for name, shown in documents.items()}
+    recorded, not_shown_of_it = _recorded(facts.recording, cleaner)
+    not_shown += not_shown_of_it
     files = [
         *(PackedFile(name, _as_json(shown)) for name, shown in documents.items()),
-        PackedFile("ledfx.log", "".join(f"{line}\n" for line in lines)),
+        PackedFile("ledfx.log", _as_text(lines)),
+        *recorded,
     ]
-    read_me = _read_me(now, cleaner, lines, not_shown, no_log)
+    is_recorded = isinstance(facts.recording, Recording)
+    read_me = _read_me(now, cleaner, lines, not_shown, no_log, is_recorded=is_recorded)
     packed = (PackedFile("read-me.txt", read_me), *files)
     return SupportPackage(
         f"ledfx-support-{now:%Y-%m-%d}.zip", packed, _zipped(packed, now)
     )
+
+
+def _recorded(
+    recording: Recording | Exception | None, cleaner: Cleaner
+) -> tuple[list[PackedFile], int]:
+    """What was recorded, as files, and how many lines only the last check left out."""
+    if not isinstance(recording, Recording):
+        why = (
+            "LedFx wasn't running"
+            if recording is None
+            else f"Something went wrong ({name_of(recording)})"
+        )
+        said = f"{why}, so there is no recording of what it did.\n"
+        return [PackedFile("recording.txt", said)], 0
+    said = [shown_text(one, cleaner) for one in summary(recording, os.cpu_count() or 1)]
+    text, not_in_text = _checked_lines(said, cleaner)
+    log, not_in_log = _checked_lines(shown_lines(recording.log, cleaner), cleaner)
+    files = [
+        PackedFile("recording.txt", _as_text(text)),
+        PackedFile("recording.log", _as_text(log)),
+        PackedFile("frames.csv", frames_csv(recording, cleaner)),
+    ]
+    return files, not_in_text + not_in_log
+
+
+def _as_text(lines: Iterable[str]) -> str:
+    return "".join(f"{line}\n" for line in lines)
 
 
 def _checked_lines(lines: Iterable[Line], cleaner: Cleaner) -> tuple[list[str], int]:
@@ -263,6 +298,7 @@ def _about_this_installation() -> dict[str, object]:
         "container": runs_in_container(),
         "system": Plain(_system()),
         "python": Plain(platform.python_version()),
+        "processor": Plain(processor()),
         "processors": os.cpu_count(),
         "memory_gb": _memory_gb(),
     }
@@ -316,6 +352,8 @@ def _read_me(
     lines: Sequence[str],
     not_shown: int,
     no_log: str,
+    *,
+    is_recorded: bool,
 ) -> str:
     begins = no_log or (
         f"The log begins on {lines[0][:16]}." if lines else "The log is empty."
@@ -335,6 +373,16 @@ def _read_me(
             "  lights.json    the lights, devices and connections, and what was wrong",
             "  settings.json  the settings",
             "  ledfx.log      what LedFx did, from oldest to newest",
+            *(
+                [
+                    "  recording.txt  how fast each light was, and how busy the computer was,",
+                    "                 in the seconds before this file was made",
+                    "  recording.log  the log of these seconds, with more details",
+                    "  frames.csv     each frame of these seconds",
+                ]
+                if is_recorded
+                else ["  recording.txt  why there is no recording"]
+            ),
             "",
             f"{begins} Nothing earlier is in it: LedFx has only written the log",
             "this is made from since version 3.0.0. Times are in the computer's local time,",
