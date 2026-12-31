@@ -120,7 +120,11 @@ test('About says that LedFx does not look by itself, and turns it on', async ({
 	expect(await faults(page)).toEqual([]);
 	await turnOn.click();
 	await expect(turnOn).toBeHidden();
+	await expect(page.getByText(m.update_check_by_itself())).toBeVisible();
 	expect((await stored(request)).check_for_updates).toBe(true);
+	// Somebody turns it off again on another page.
+	await answer(request, { check_for_updates: false });
+	await expect(turnOn).toBeVisible();
 });
 
 test('About says why turning that on failed, also while a newer LedFx is out', async ({
