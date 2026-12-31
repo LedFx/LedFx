@@ -110,7 +110,10 @@ async def test_put_refusals_are_conflicts(v2_client: Client) -> None:
         f"{V}/{IDS.matrix}/effect", json={"type": "single_color", "restore_after_s": 5}
     )
     body = await expect_problem(resp, 409, "conflict")
-    assert body["detail"] == '"matrix" is being streamed to.'
+    assert body["message"] == {
+        "key": "light_streamed_to",
+        "params": {"light": "matrix"},
+    }
 
 
 async def test_put_with_a_stale_stored_config_is_a_409(v2_client: Client) -> None:
@@ -121,7 +124,10 @@ async def test_put_with_a_stale_stored_config_is_a_409(v2_client: Client) -> Non
     known = len(list(core.effects))
     resp = await v2_client.put(EFFECT, json={"type": "rainbow"})
     body = await expect_problem(resp, 409, "conflict")
-    assert body["detail"] == "Stored field 'config.speed' is invalid"
+    assert body["message"] == {
+        "key": "stored_setting_not_valid",
+        "params": {"setting": "config.speed"},
+    }
     assert len(list(core.effects)) == known
     # Sending the setting replaces the stale one.
     await _put(v2_client, {"type": "rainbow", "config": {"speed": 2.0}})
@@ -288,7 +294,10 @@ async def test_patch_for_a_type_while_none_runs_is_a_conflict(
         EFFECT, json={"type": "rainbow", "config": {"speed": 3.0}}
     )
     body = await expect_problem(resp, 409, "conflict")
-    assert body["detail"] == '"dj bird" has no active effect.'
+    assert body["message"] == {
+        "key": "light_without_effect",
+        "params": {"light": "dj bird"},
+    }
 
 
 async def test_patch_for_a_type_means_the_temporary_effect_while_it_runs(
@@ -356,7 +365,10 @@ async def test_a_refusal_has_the_name_of_the_virtual_and_not_its_id(
 async def test_patch_without_an_effect_is_a_conflict(v2_client: Client) -> None:
     resp = await v2_client.patch(EFFECT, json={"config": {"speed": 3.0}})
     body = await expect_problem(resp, 409, "conflict")
-    assert body["detail"] == '"dj bird" has no active effect.'
+    assert body["message"] == {
+        "key": "light_without_effect",
+        "params": {"light": "dj bird"},
+    }
 
 
 async def test_put_changes_the_type(v2_client: Client) -> None:
@@ -377,7 +389,7 @@ async def test_an_unregistered_stored_effect_is_an_unknown_plugin(
     assert history == [unknown]
     resp = await v2_client.put(f"{V}/{OLD}/effect", json={"type": "gone"})
     body = await expect_problem(resp, 422, "validation")
-    assert body["detail"] == "Unknown effect type: gone"
+    assert body["errors"][0]["type"] == "effect_type_unknown"
     assert body["errors"][0]["loc"] == ["body", "type"]
 
 
@@ -430,7 +442,10 @@ async def test_delete_from_the_history(v2_client: Client) -> None:
     assert [h["type"] for h in history] == ["single_color"]
     resp = await v2_client.delete(f"{BIRD}/effect-history/rainbow")
     body = await expect_problem(resp, 404, "not-found")
-    assert body["detail"] == "Effect 'rainbow' not found"
+    assert body["message"] == {
+        "key": "effect_not_found",
+        "params": {"id": "rainbow"},
+    }
 
 
 async def test_fallback(v2_client: Client) -> None:
@@ -486,7 +501,7 @@ async def test_put_refuses_a_setting_naming_a_missing_virtual(
     )
     body = await expect_problem(resp, 422, "validation")
     assert body["errors"][0]["loc"] == ["body", "config", "source_virtual"]
-    assert body["errors"][0]["msg"] == "No light has the id 'ghost'"
+    assert body["errors"][0]["type"] == "light_id_unknown"
 
 
 @pytest.mark.parametrize("effect_type", ["blender", "radial"])
@@ -549,7 +564,7 @@ async def test_a_patch_is_checked_with_the_stored_settings(v2_client: Client) ->
     with pytest.warns(UserWarning, match="field_name='background_color'"):
         resp = await v2_client.patch(f"{BIRD}/effect", json=patch)
     body = await expect_problem(resp, 409, "conflict")
-    assert "background_color" in body["detail"]
+    assert body["message"]["params"] == {"setting": "config.background_color"}
 
 
 async def test_put_takes_a_setting_naming_a_live_virtual(v2_client: Client) -> None:

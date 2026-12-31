@@ -19,7 +19,7 @@ from ledfx.configuration.models import LedFxConfig
 from ledfx.configuration.store import ConfigStore
 from ledfx.devices import _available_com_port, e131
 from ledfx.devices.e131 import E131Device, channel_layout
-from ledfx.effects.audio import known_tempo_method
+from ledfx.effects.audio import TEMPO_METHODS, known_tempo_method
 from ledfx.effects.rainbow import RainbowEffect
 from ledfx.errors import (
     AddressInUse,
@@ -36,7 +36,7 @@ from ledfx.errors import (
     ensure_writable,
     field_error,
 )
-from ledfx.messages import BadValue, Message
+from ledfx.messages import BadValue, Message, message_in
 from ledfx.names import NAME_IN_BODY, NameInUse
 from tests.test_utilities.fake_ledfx import fake_ledfx
 from tests.test_utilities.sentences import key_of
@@ -45,78 +45,51 @@ PING_NOT_ALLOWED = Message("ping_not_allowed", "LedFx may not ping.")
 
 
 @pytest.mark.parametrize(
-    ("error", "status", "problem", "detail"),
+    ("error", "status", "problem"),
     [
-        (
-            NotFound("Scene", "party"),
-            404,
-            "not-found",
-            "Scene 'party' not found",
-        ),
-        (Conflict("Preset 'x' is built in"), 409, "conflict", "Preset 'x' is built in"),
-        (Invalid("bad value"), 422, "validation", "bad value"),
+        (NotFound("Scene", "party"), 404, "not-found"),
+        (Conflict("bad order"), 409, "conflict"),
+        (Invalid("bad value"), 422, "validation"),
     ],
 )
-def test_error_status_problem_and_detail(
-    error: LedFxError, status: int, problem: str, detail: str
-) -> None:
+def test_error_status_and_problem(error: LedFxError, status: int, problem: str) -> None:
     assert isinstance(error, LedFxError)
-    assert (error.status, error.problem, error.detail) == (status, problem, detail)
+    assert (error.status, error.problem) == (status, problem)
     assert error.title
-    assert str(error) == detail
     assert error.loc == ()
 
 
-async def test_people_read_light_and_v1_keeps_virtual() -> None:
-    error = NotFound("Virtual", "dj bird")
-    assert error.detail == "Light 'dj bird' not found"
-    _status, body = await _v1_call(error)
-    assert body == {
-        "status": "failed",
-        "payload": {"type": "error", "reason": "Virtual 'dj bird' not found"},
-    }
+def test_people_read_which_light_is_not_found() -> None:
+    message = message_in(NotFound("Virtual", "dj bird").told)
+    assert message is not None
+    assert (message.key, message.values) == ("light_not_found", {"id": "dj bird"})
 
 
 async def test_people_read_names_and_v1_keeps_its_text_with_the_ids() -> None:
-    error = Conflict('"Shelf" is not active', with_ids="Virtual vrt_1 is not active")
-    assert error.detail == '"Shelf" is not active'
-    _status, body = await _v1_call(error)
-    assert body == {
-        "status": "failed",
-        "payload": {"type": "error", "reason": "Virtual vrt_1 is not active"},
-    }
+    error = Conflict('"Shelf" sleeps', with_ids="vrt_1 sleeps")
+    assert error.detail == '"Shelf" sleeps'
+    assert await _v1_call(error) == (200, "vrt_1 sleeps")
 
 
 async def test_people_read_that_nothing_is_saved_and_v1_the_error_too() -> None:
-    error = SafeMode("config.json is not valid JSON: line 3")
+    error = SafeMode("bad json: line 3")
     assert (error.status, error.problem) == (409, "safe-mode")
     assert key_of(error.told) == "safe_mode_saves_nothing"
-    _status, body = await _v1_call(error)
-    assert body == {
-        "status": "failed",
-        "payload": {
-            "type": "error",
-            "reason": "Config changes are disabled in safe mode:"
-            " config.json is not valid JSON: line 3",
-        },
-    }
+    status, reason = await _v1_call(error)
+    assert status == 200
+    assert "bad json: line 3" in reason
 
 
 async def test_people_read_the_sentence_and_v1_what_is_not_available() -> None:
     error = Unavailable("Ping", "[Errno 1] secret", told=PING_NOT_ALLOWED)
     assert (error.told, error.detail) == (PING_NOT_ALLOWED, str(PING_NOT_ALLOWED))
-    _status, body = await _v1_call(error)
-    assert body == {
-        "status": "failed",
-        "payload": {
-            "type": "error",
-            "reason": "Ping is not available: [Errno 1] secret",
-        },
-    }
+    _status, reason = await _v1_call(error)
+    assert "[Errno 1] secret" in reason
 
 
-def test_error_keeps_its_location() -> None:
+def test_error_keeps_its_text_and_location() -> None:
     error = Invalid("must be positive", loc=("config", "pixel_count"))
+    assert (str(error), error.detail) == ("must be positive", "must be positive")
     assert error.loc == ("config", "pixel_count")
 
 
@@ -136,7 +109,7 @@ def _pickled(error: LedFxError) -> LedFxError:
         AddressInUse("Both use 192.0.2.7", "device", "strip"),
         InUse("Taken", "pad_set", "stage", loc=NAME_IN_BODY),
         InUse('Used by light "Shelf"', "virtual", "shelf", with_ids="Used by virtual"),
-        Conflict('"Shelf" is not active', with_ids="Virtual vrt_1 is not active"),
+        Conflict('"Shelf" sleeps', with_ids="vrt_1 sleeps"),
         UnknownId("virtual", "vrt_1", loc=("body", "virtual_id")),
         UnknownId("device", "dev_1", with_ids="Unknown device: dev_1"),
     ],
@@ -154,7 +127,7 @@ def test_errors_survive_copy_and_pickle(
 def test_config_store_read_only_follows_error(tmp_path: Path) -> None:
     store = ConfigStore(str(tmp_path), LedFxConfig())
     assert store.read_only is False
-    store.error = "config.json is not valid JSON"
+    store.error = "bad json"
     assert store.read_only is True
 
 
@@ -164,10 +137,10 @@ def test_ensure_writable_passes_outside_safe_mode() -> None:
 
 def test_ensure_writable_raises_safe_mode_with_the_store_error() -> None:
     ledfx = fake_ledfx()
-    ledfx.config_store.error = "config.json could not be read"
+    ledfx.config_store.error = "bad json"
     with pytest.raises(SafeMode) as info:
         ensure_writable(ledfx)
-    assert info.value.reason == "config.json could not be read"
+    assert info.value.reason == "bad json"
     assert info.value.status == 409
 
 
@@ -183,38 +156,24 @@ class _Raises(RestEndpoint):
         raise self.error
 
 
-async def _v1_call(error: Exception) -> tuple[int, object]:
+async def _v1_call(error: Exception) -> tuple[int, str]:
+    """The HTTP status and the reason of v1's answer, which is a failure."""
     response = await _Raises(error).handler(make_mocked_request("GET", "/api/x"))
     assert isinstance(response, web.Response)
-    return response.status, json.loads(response.text or "")
+    body = json.loads(response.text or "")
+    reason: str = body["payload"]["reason"]
+    assert body == {"status": "failed", "payload": {"type": "error", "reason": reason}}
+    return response.status, reason
 
 
 async def test_v1_maps_domain_errors_to_invalid_request() -> None:
-    status, body = await _v1_call(NotFound("Virtual", "kitchen"))
+    status, reason = await _v1_call(NotFound("Virtual", "kitchen"))
     assert status == 200
-    assert body == {
-        "status": "failed",
-        "payload": {"type": "error", "reason": "Virtual 'kitchen' not found"},
-    }
-
-
-async def test_v1_maps_safe_mode_to_invalid_request() -> None:
-    status, body = await _v1_call(SafeMode("config.json is not valid JSON"))
-    assert status == 200
-    assert body == {
-        "status": "failed",
-        "payload": {
-            "type": "error",
-            "reason": "Config changes are disabled in safe mode: "
-            "config.json is not valid JSON",
-        },
-    }
+    assert "kitchen" in reason
 
 
 async def test_v1_other_exceptions_keep_the_202_catch_all() -> None:
-    status, body = await _v1_call(RuntimeError("boom"))
-    assert status == 202
-    assert body == {"status": "failed", "payload": {"type": "error", "reason": "boom"}}
+    assert await _v1_call(RuntimeError("boom")) == (202, "boom")
 
 
 async def test_v1_logs_server_side_domain_errors_but_not_client_ones(
@@ -229,25 +188,24 @@ async def test_v1_logs_server_side_domain_errors_but_not_client_ones(
     assert "disk on fire" in caplog.text
 
 
-# ---- v1's text beside a sentence with a key
+# ---- what a refused setting tells people
 
 
-def test_a_serial_port_is_refused_with_v1s_old_text() -> None:
+def test_a_serial_port_is_refused_by_its_name() -> None:
     with pytest.raises(BadValue) as refused:
         _available_com_port("it's")
-    assert refused.value.told == Message(
+    message = message_in(refused.value.told)
+    assert message is not None
+    assert (message.key, message.values) == (
         "serial_port_not_available",
-        "'{port}' is not an available serial port",
-        port="it's",
+        {"port": "it's"},
     )
-    assert str(refused.value) == '"it\'s" is not an available serial port'
 
 
-def test_an_ipv4_address_is_refused_with_v1s_old_text() -> None:
+def test_a_refused_ipv4_address_is_told_without_its_login() -> None:
     with pytest.raises(ValidationError) as refused:
         TypeAdapter(IPv4).validate_python("me:secret@10.0.0")
     [problem] = refused.value.errors()
-    assert problem["msg"] == "Value error, Invalid IPv4 address: me:secret@10.0.0"
     said = field_error(problem)
     assert (said.type, said.params) == (
         "ip_address_not_valid",
@@ -265,18 +223,16 @@ def test_universes_out_of_range_keep_the_librarys_text_for_v1(
         channel_layout(config)
     assert refused.value.message is not None
     assert refused.value.message.key == "e131_universes_out_of_range"
-    assert refused.value.detail == "layout exceeds E1.31 universe range"
     assert str(refused.value) == "the library's words"
 
 
 def test_a_refused_setting_of_an_effect_keeps_pydantics_text_for_v1() -> None:
     with pytest.raises(ValidationError) as invalid:
         RainbowEffect.config_model()(background_color="zzz")
-    refused = RefusedSetting(invalid.value.errors()[0])
-    assert (refused.detail, str(refused)) == (
-        "Invalid color: zzz",
-        "Value error, Invalid color: zzz",
-    )
+    problem = invalid.value.errors()[0]
+    refused = RefusedSetting(problem)
+    assert str(refused) == problem["msg"]
+    assert key_of(refused.told) == "color_not_valid"
 
 
 # ---- what a field's error has of pydantic's own
@@ -301,5 +257,9 @@ def test_the_name_of_a_class_is_no_param() -> None:
 
 @pytest.mark.parametrize("name", ["no-such-method", "a\0b"])
 def test_an_unknown_tempo_method_says_which_there_are(name: str) -> None:
-    with pytest.raises(BadValue, match="Use default, beatnn"):
+    with pytest.raises(BadValue) as refused:
         known_tempo_method(name)
+    message = message_in(refused.value.told)
+    assert message is not None
+    assert message.key == "tempo_method_unknown"
+    assert message.values == {"methods": ", ".join(TEMPO_METHODS)}

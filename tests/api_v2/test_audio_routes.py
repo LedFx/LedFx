@@ -164,7 +164,7 @@ async def test_an_input_that_could_not_be_opened(
 ) -> None:
     list_devices(monkeypatch, {1: MIC})
     choose(core_of(v2_client), {"audio_device": 1, "audio_device_name": MIC})
-    source.problem = "LedFx could not open USB Microphone."
+    source.problem = "It makes strange noises."
 
     body = await read(v2_client)
 
@@ -185,7 +185,7 @@ async def test_an_open_input_that_ledfx_cannot_read(
     choose(core_of(v2_client), {"audio_device": 1, "audio_device_name": HALL})
     open_on(monkeypatch, 1, HALL)
     core_of(v2_client).audio_service.report_volume(volume)
-    source.problem = "LedFx can't read opus."
+    source.problem = "It makes strange noises."
 
     body = await read(v2_client)
 
@@ -262,7 +262,10 @@ async def test_a_browser_that_left(
     open_on(monkeypatch, 4, PHONE)
     body = await read(v2_client)
     assert (body["state"], body["active_id"]) == ("silent", None)
-    assert body["reason"] == "phone isn't available."
+    assert body["message"] == {
+        "key": "audio_input_missing",
+        "params": {"name": "phone"},
+    }
 
 
 @pytest.mark.parametrize("new", ["two", "one more"])

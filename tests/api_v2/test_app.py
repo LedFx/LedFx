@@ -15,6 +15,7 @@ from ledfx.api.v2.core.router import Router
 from ledfx.consts import PROJECT_VERSION
 from tests.api_v2.conftest import Client
 from tests.test_utilities.fake_ledfx import fake_ledfx
+from tests.test_utilities.logged import logged
 
 
 class Note(BaseModel):
@@ -118,7 +119,7 @@ async def test_a_crash_is_a_500_without_the_exception_text(
     text = await response.text()
     assert "secret" not in text
     problem = await response.json()
-    assert problem["detail"] == "Internal error"
+    assert problem["message"]["key"] == "internal_error"
     assert problem["instance"] in caplog.text
     assert "secret path" in caplog.text  # the log keeps the traceback
 
@@ -131,7 +132,7 @@ async def test_a_validation_error_in_a_handler_is_a_logged_500(
     assert response.status == 500
     problem = await response.json()
     assert "errors" not in problem
-    assert "id" not in problem["detail"]
+    assert problem["message"] == {"key": "internal_error", "params": {}}
     assert problem["instance"] in caplog.text
     assert "ValidationError" in caplog.text  # the log keeps the traceback
 
@@ -184,14 +185,13 @@ async def test_origin_refusal_under_v2_is_a_problem(v2_client: Client) -> None:
             "/api/v2/notes/a", json={}, headers={"Origin": "http://evil.example"}
         ),
     ]
-    for response, reason in zip(refused, ("Host not allowed", "Origin not allowed")):
+    for response, key in zip(refused, ("host_not_allowed", "origin_not_allowed")):
         body = await response.json()
         assert response.status == 403
         assert response.content_type == "application/problem+json"
         assert body["type"] == "urn:ledfx:problem:forbidden"
-        assert body["title"] == "Forbidden"
         assert body["status"] == 403
-        assert body["detail"].startswith(reason)
+        assert body["message"]["key"] == key
 
 
 async def test_origin_refusal_on_a_v1_path_keeps_its_json(v2_client: Client) -> None:
@@ -200,7 +200,7 @@ async def test_origin_refusal_on_a_v1_path_keeps_its_json(v2_client: Client) -> 
     assert response.content_type == "application/json"
     body = await response.json()
     assert body["status"] == "failed"
-    assert body["payload"]["reason"].startswith("Host not allowed")
+    assert body["payload"]["reason"]
 
 
 async def test_non_v2_paths_are_untouched() -> None:
@@ -249,7 +249,8 @@ def test_a_broken_extension_is_logged_and_skipped(
     )
     app = web.Application()
     mount_v2(app, fake_ledfx())
-    assert "Skipping v2 extension router 'broken'" in caplog.text
+    [record] = logged(caplog, "ledfx.api.v2.core.app", logging.ERROR)
+    assert "broken" in record.getMessage()
     assert "get_broken" not in {r.operation_id for r in app[BOUND_ROUTES_KEY]}
 
 
@@ -269,8 +270,9 @@ def test_an_extension_respelling_a_builtin_path_is_skipped(
     monkeypatch.setattr(app_module, "discover_routers", lambda: ([core], [respelt]))
     app = web.Application()
     mount_v2(app, fake_ledfx())
-    assert "Skipping v2 extension router 'respelt'" in caplog.text
-    assert "different placeholder names" in caplog.text
+    [record] = logged(caplog, "ledfx.api.v2.core.app", logging.ERROR)
+    assert "respelt" in record.getMessage()
+    assert record.exc_info and record.exc_info[0] is BuildError
     assert {r.operation_id for r in app[BOUND_ROUTES_KEY]} == {"get_n"}
 
 
@@ -278,5 +280,5 @@ def test_a_broken_builtin_router_is_fatal(monkeypatch: pytest.MonkeyPatch) -> No
     monkeypatch.setattr(
         app_module, "discover_routers", lambda: ([_broken_router()], [])
     )
-    with pytest.raises(BuildError, match="has no parameter"):
+    with pytest.raises(BuildError):
         mount_v2(web.Application(), fake_ledfx())

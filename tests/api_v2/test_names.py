@@ -2,6 +2,7 @@
 
 from collections.abc import Mapping
 from dataclasses import dataclass, field
+from unittest.mock import ANY
 
 import pytest
 
@@ -115,14 +116,10 @@ async def test_a_blank_name_is_refused_in_a_sentence(
     before = core_of(v2_client).config.model_dump()
     status, problem = await named.send(v2_client, name)
     assert status == 422
-    assert str(problem["detail"]).endswith(" needs a name"), problem
+    key = f"{named.names}_name_missing"
+    assert problem["message"] == {"key": key, "params": {}}
     assert problem["errors"] == [
-        {
-            "loc": named.loc,
-            "msg": problem["detail"],
-            "type": f"{named.names}_name_missing",
-            "params": {},
-        }
+        {"loc": named.loc, "msg": ANY, "type": key, "params": {}}
     ]
     assert core_of(v2_client).config.model_dump() == before
 
@@ -153,7 +150,7 @@ async def test_a_control_character_is_refused(
     assert problem["errors"] == [
         {
             "loc": named.loc,
-            "msg": "A name can't have a line break, a tab or another control character",
+            "msg": ANY,
             "type": "name_has_control_character",
             "params": {},
         }
@@ -262,4 +259,4 @@ async def test_a_mapping_needs_no_name(v2_client: Client) -> None:
 async def test_pads_without_a_name_are_told_so(v2_client: Client) -> None:
     resp = await v2_client.post("/api/v2/pad-sets", json={"name": " "})
     problem = await expect_problem(resp, 422, "validation")
-    assert problem["detail"] == "A set of pads needs a name"
+    assert problem["message"]["key"] == "pad_set_name_missing"

@@ -405,7 +405,8 @@ async def test_a_tempo_method_that_aubio_does_not_know(v2_client: Client) -> Non
     assert other.status == 200, await other.text()
     assert (await other.json())["config"]["audio"]["tempo_method"] == "gone"
     [error] = (await expect_problem(again, 422, "validation"))["errors"]
-    assert "Use default" in error["msg"]
+    assert error["type"] == "tempo_method_unknown"
+    assert "beatnn" in str(error["params"]["methods"])
     assert known.status == 200, await known.text()
     assert stored(v2_client).audio.tempo_method == "hfc"
 
@@ -733,7 +734,7 @@ async def test_import_refuses_a_config_of_a_newer_version(v2_client: Client) -> 
     resp = await v2_client.post(f"{CONFIG}/import", json={"schema_version": 9999})
 
     body = await expect_problem(resp, 422, "validation")
-    assert "newer version" in body["detail"]
+    assert body["message"]["key"] == "imported_file_too_new"
 
 
 async def test_import_refuses_a_file_of_another_program(v2_client: Client) -> None:
@@ -771,7 +772,7 @@ async def test_there_is_no_export_of_a_config_that_did_not_load(
     refused = await client.get(f"{CONFIG}/export")
 
     body = await expect_problem(refused, 409, "config-not-loaded")
-    assert "config.json" in body["detail"]
+    assert body["message"]["key"] == "settings_not_loaded"
     assert (await client.post(f"{CONFIG}/import", json={"devices": []})).status == 202
     assert (await client.get(f"{CONFIG}/export")).status == 200
 
@@ -860,7 +861,7 @@ async def test_a_full_disk_is_a_problem_that_says_so(
     )
 
     body = await expect_problem(resp, 500, "config-not-written")
-    assert "nothing was changed" in body["detail"]
+    assert body["message"]["key"] == "settings_not_written"
 
 
 @pytest.mark.parametrize(

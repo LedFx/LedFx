@@ -17,6 +17,7 @@ from ledfx import behind_hubs, openrgb_discovery
 from ledfx import hubs as hubs_module
 from ledfx.api.device import DeviceEndpoint
 from ledfx.api.virtual import VirtualEndpoint
+from ledfx.configuration.hubs import HUB_NAMES
 from ledfx.configuration.migrations.hubs import give_devices_hubs
 from ledfx.configuration.migrations.report import MigrationReport
 from ledfx.configuration.models import HubEntry
@@ -40,6 +41,7 @@ from tests.test_hubs_are_watched import (
 from tests.test_utilities.clock import HandClock, set_wall_clock
 from tests.test_utilities.device_core import ADDRESS_OF_HOST, core_on_a_fake_network
 from tests.test_utilities.fake_openrgb import About, FakeOpenRGB, ServerDevice
+from tests.test_utilities.logged import logged
 from tests.test_utilities.virtuals_core import add_virtual, enter_safe_mode
 from tests.test_utilities.waiting import until
 from tests.v1_golden.harness import Step, build_app, replay
@@ -203,7 +205,7 @@ async def test_the_areas_of_a_bridge(
             "used_by_another_app": True,
             # LedFx has a device by that name, for the first one.
             "add": None,
-            "cannot_add": str(behind_hubs.NAME_IS_TAKEN),
+            "cannot_add": ANY,
             "message": {"key": "hue_area_name_taken", "params": {}},
         },
     ]
@@ -377,7 +379,7 @@ async def test_a_bridge_that_does_not_know_ledfx_lists_nothing(
     network.bridges[OLD].knows_login = False
     response = await v2_client.get(f"{BRIDGE}/available-devices")
     problem = await expect_problem(response, 409, "needs-pairing")
-    assert "no longer accepts LedFx" in problem["detail"]
+    assert problem["message"]["key"] == "hue_pairing_lost"
 
 
 async def test_who_is_silent_lists_nothing(
@@ -389,11 +391,15 @@ async def test_who_is_silent_lists_nothing(
     """Not what LedFx knew before either."""
     FakeOpenRGB("127.0.0.1", 1).install(monkeypatch, openrgb_discovery)
     network.bridges.clear()
-    for hub, said in ((BRIDGE, "No answer from"), (SERVER, "No OpenRGB server")):
+    for hub, key in (
+        (BRIDGE, "address_not_answering"),
+        (SERVER, "openrgb_server_not_answering"),
+    ):
         response = await v2_client.get(f"{hub}/available-devices")
         problem = await expect_problem(response, 503, "unavailable")
-        assert said in problem["detail"]
-    assert '"Upstairs": No answer from' in caplog.text  # the log names the hub
+        assert problem["message"]["key"] == key
+    of_bridge, _ = logged(caplog, "ledfx.api.v2.core.problem")
+    assert "Upstairs" in of_bridge.getMessage()  # the log names the hub
 
 
 async def test_a_hub_that_changes_while_it_is_asked_lists_nothing(
@@ -462,7 +468,8 @@ async def test_what_is_behind_a_hub_can_be_added_as_it_is_listed(
     entry = core.config_store.device_entry(device["id"])
     assert entry.hub_id == "hub_server0000"
     assert not {"ip_address", "port"} & entry.config.keys()
-    assert "dropped" not in caplog.text  # nobody has named another address
+    # Nobody has named another address.
+    assert logged(caplog, "ledfx.configuration.models") == []
     assert core.config.hubs == hubs
     assert [d["device_id"] for d in await behind(v2_client, SERVER)] == [
         BOARD,
@@ -517,7 +524,7 @@ async def test_a_setting_of_the_hub_is_none_of_a_device(
         "ip_address",
         "username",
     ]
-    assert all("hub_id" in error["msg"] for error in problem["errors"])
+    assert {error["type"] for error in problem["errors"]} == {"setting_of_hub"}
     assert addresses(core_of(v2_client))[LOUNGE] == OLD
 
 
@@ -601,7 +608,7 @@ async def test_a_hub_that_could_not_be_asked_is_offline_at_once(
     problem = await expect_problem(response, 503, "unavailable")
     hub = await answer_of(v2_client)
     assert hub["online"] is False
-    assert str(as_json(hub["trouble"])["reason"]) in problem["detail"]
+    assert as_json(hub["trouble"])["message"] == problem["message"]
 
 
 async def test_a_hub_that_answers_again_is_online_at_once(
@@ -772,7 +779,10 @@ async def test_an_unknown_hub(v2_client: Client, method: str) -> None:
     body = {"name": "New"} if method == "PATCH" else None
     response = await v2_client.request(method, f"{HUBS}/hub_gh0st00000", json=body)
     problem = await expect_problem(response, 404, "not-found")
-    assert problem["detail"] == "Bridge or server 'hub_gh0st00000' not found"
+    assert problem["message"] == {
+        "key": "hub_not_found",
+        "params": {"id": "hub_gh0st00000"},
+    }
 
 
 # ---- adding ----
@@ -785,7 +795,7 @@ async def test_a_server_is_added_whether_or_not_it_answers(
     response = await v2_client.post(HUBS, json=body)
     there = await response.json()
     assert response.status == 201
-    assert (there["name"], there["online"]) == ("OpenRGB server", True)
+    assert (there["name"], there["online"]) == (HUB_NAMES["openrgb"], True)
 
     body = {"type": "openrgb", "address": "127.0.0.1", "port": 1, "name": "Attic"}
     response = await v2_client.post(HUBS, json=body)
@@ -847,7 +857,7 @@ async def test_a_server_that_is_known_by_its_host_name_is_not_added_again(
     problem = await expect_problem(
         await v2_client.post(HUBS, json=body), 409, "conflict"
     )
-    assert hub.name in problem["detail"]
+    assert problem["in_use_by"] == {"kind": "hub", "id": hub.id}
     body = {**body, "port": 1 if hub.port != 1 else 2}
     assert (await v2_client.post(HUBS, json=body)).status == 201
 

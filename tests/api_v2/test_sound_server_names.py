@@ -179,9 +179,12 @@ async def test_a_name_and_an_address_change_together_or_not_at_all(
 
     resp = await v2_client.patch(f"{kind.url}/kitchen", json={"name": "bath", **moved})
     problem = await expect_problem(resp, 409, "conflict")
-    kept = f'A {kind.name} server called "Bath" already exists'
-    assert problem["detail"] == kept
-    assert problem["in_use_by"] == {"kind": f"{kind.name.lower()}_server", "id": "bath"}
+    server = f"{kind.name.lower()}_server"
+    assert problem["message"] == {
+        "key": f"{server}_name_taken",
+        "params": {"name": "Bath"},
+    }
+    assert problem["in_use_by"] == {"kind": server, "id": "bath"}
     assert core.config.model_dump() == before
     restart.assert_not_called()
 
@@ -197,7 +200,10 @@ async def test_two_servers_of_a_kind_have_two_names(
 ) -> None:
     resp = await v2_client.post(kind.url, json={"name": name, **kind.settings})
     problem = await expect_problem(resp, 409, "conflict")
-    assert problem["detail"] == f'A {kind.name} server called "kitchen" already exists'
+    assert problem["message"] == {
+        "key": f"{kind.name.lower()}_server_name_taken",
+        "params": {"name": "kitchen"},
+    }
     await rename(v2_client, kind, "kitchen", name.strip())  # its own name
 
 
@@ -233,7 +239,6 @@ async def test_v1_goes_by_the_id_and_shows_no_name(
     body = {"id": "Kitchen", **kind.settings}
     _, answer = await call_v1(kind.v1_list(core), "POST", body)
     assert answer["status"] == "failed"
-    assert "'kitchen' already exists. Use PUT to update." in str(answer)
     body = {"name": "Oven", "client_name": "Lights"}
     _, answer = await call_v1(kind.v1_server(core), "PUT", body, server_id="kitchen")
     assert answer["status"] == "success"

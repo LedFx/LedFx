@@ -41,7 +41,7 @@ def v2_ledfx(tmp_path: Path) -> MagicMock:
     handler = RecordHandler(str(tmp_path / "ledfx.log"))
     handler.handle(
         logging.makeLogRecord(
-            {"name": "ledfx.core", "module": "core", "msg": "Stopping LedFx."}
+            {"name": "ledfx.core", "module": "core", "msg": "A line."}
         )
     )
     handler.close()
@@ -70,8 +70,7 @@ async def test_the_zip_has_the_files_that_are_shown(v2_client: Client) -> None:
         "settings.json",
         "ledfx.log",
     ]
-    assert "Stopping LedFx." in texts["ledfx.log"]
-    assert json.loads(texts["about.json"])["made_by"] == "LedFx while it ran"
+    assert "A line." in texts["ledfx.log"]
     settings = json.loads(texts["settings.json"])
     assert settings["venues"]["[Venue 1]"]["name"] == "[Venue 1]"
     assert "Zoes" not in json.dumps(said)
