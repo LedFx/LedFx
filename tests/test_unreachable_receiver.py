@@ -167,6 +167,18 @@ async def test_a_device_is_offline_from_its_receiver_closing_until_it_is_back(
                 assert device.online
 
 
+@pytest.mark.parametrize("protocol", PROTOCOLS)
+async def test_a_frame_with_bad_numbers_leaves_the_device_online(
+    protocol: ProtocolName,
+) -> None:
+    port = port_of_its_own()
+    with udp_receiver(port):
+        async with streaming_device(protocol, port) as device:
+            with pytest.raises(ValueError):
+                device.flush(np.full((1, 3), np.nan))
+            assert device.online
+
+
 async def stream_static_frame(
     device: StreamingDevice, clock: HandMovedClock, seconds: float
 ) -> list[bool]:
