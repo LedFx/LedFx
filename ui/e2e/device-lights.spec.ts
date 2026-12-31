@@ -1,75 +1,24 @@
 // Which light uses which LEDs, on the page of a device that several lights share.
-import type { APIRequestContext, Locator, Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { faults } from './fixtures/faults';
 import { expect, read, test } from './fixtures/ledfx';
 import { wider } from './fixtures/pages';
-import { pixels } from './fixtures/pixels';
+import { colorsOf } from './fixtures/pixels';
+import {
+	BLUE,
+	fill,
+	GREEN,
+	make,
+	RED,
+	removeMade,
+	rowsOfEight as rows,
+	segmentsOn,
+	share,
+	type Part
+} from './fixtures/shared-device';
 import { m } from '../src/lib/paraglide/messages.js';
 
-const RED = '#ff0000';
-const GREEN = '#00ff00';
-const BLUE = '#0000ff';
-
-interface Part {
-	name: string;
-	/** From the first LED to the last, and whether they run backwards. */
-	leds: [start: number, end: number, invert?: boolean][];
-	color?: string;
-	config?: object;
-}
-
-const made: string[] = [];
-const segmentsOn = (device: string, leds: Part['leds']) =>
-	leds.map(([start, end, invert = false]) => ({ device_id: device, start, end, invert }));
-
-async function post(request: APIRequestContext, path: string, data: object) {
-	const response = await request.post(path, { data });
-	expect(response, await response.text()).toBeOK();
-	return response.json();
-}
-
-/** A dummy device and lights on it, each in one color. One without a color stays off. */
-async function share(
-	request: APIRequestContext,
-	{ config, parts, own }: { config: object; parts: Part[]; own?: object }
-) {
-	const device = await post(request, '/api/v2/devices', {
-		type: 'dummy',
-		config: { name: 'Attic', ...config }
-	});
-	made.push(device.id);
-	if (own) {
-		const changes = { config: own };
-		expect(
-			await request.patch(`/api/v2/virtuals/${device.own_virtual_id}`, { data: changes })
-		).toBeOK();
-	}
-	const ids: Record<string, string> = { Attic: device.own_virtual_id };
-	for (const { name, leds, color, config } of parts) {
-		const light = await post(request, '/api/v2/virtuals', {
-			config: { name, ...config },
-			segments: segmentsOn(device.id, leds)
-		});
-		made.push(light.id);
-		ids[name] = light.id;
-		if (color) await fill(request, light.id, color);
-	}
-	return { device: device.id as string, ids, address: `/#/devices/${device.id}` };
-}
-
-const fill = async (request: APIRequestContext, light: string, color: string) =>
-	expect(
-		await request.put(`/api/v2/virtuals/${light}/effect`, {
-			data: { type: 'single_color', config: { color } }
-		})
-	).toBeOK();
-
-test.afterEach(async ({ request }) => {
-	for (const id of made.splice(0).reverse()) {
-		const kind = id.startsWith('dev_') ? 'devices' : 'virtuals';
-		await request.delete(`/api/v2/${kind}/${id}`);
-	}
-});
+test.afterEach(({ request }) => removeMade(request));
 
 const panel = (page: Page) => page.getByRole('region', { name: m.device_lights_which() });
 /** Without the word joiners that keep a range on one line. */
@@ -87,14 +36,7 @@ const linkNames = (within: Locator) =>
 const has = (light: string, leds: string) =>
 	expect.stringMatching(new RegExp(`^${light} .*${leds} ${m.light_chip_on()}$`));
 
-/** What the preview shows: a letter for each LED, r, g, b or a dot for a dark one. */
-async function shown(page: Page): Promise<string> {
-	const leds = (await pixels(panel(page).getByTestId('preview'))).match(/\d+,\d+,\d+,\d+/g) ?? [];
-	return leds
-		.map((led) => led.split(',').map(Number))
-		.map(([r = 0, g = 0, b = 0]) => (r > 99 ? 'r' : g > 99 ? 'g' : b > 99 ? 'b' : '.'))
-		.join('');
-}
+const shown = (page: Page) => colorsOf(panel(page).getByTestId('preview'));
 
 const THREE: Part[] = [
 	{ name: 'Sofa', leds: [[0, 9]], color: RED },
@@ -178,14 +120,6 @@ test('two lights on the same LEDs lie below each other, and the page says what t
 });
 
 test.describe('a matrix', () => {
-	/** Eight rows of eight. */
-	const rows = (from: number, to: number, isZigzag = false): Part['leds'] =>
-		Array.from({ length: to - from }, (_, i) => from + i).map((row) => [
-			row * 8,
-			row * 8 + 7,
-			isZigzag && row % 2 === 1
-		]);
-
 	test('has its lights beside their rows, and is put right when it is wired to and fro', async ({
 		page,
 		request
@@ -286,7 +220,10 @@ test('a device that begins at another LED still shows each light above its name'
 });
 
 test('a device with a light for itself only stays as it was', async ({ page, request }) => {
-	const { address, ids } = await share(request, { config: { pixel_count: 30 }, parts: [] });
+	const { address, ids, device } = await share(request, {
+		config: { pixel_count: 30 },
+		parts: []
+	});
 	await fill(request, ids.Attic!, RED);
 	await page.goto(address);
 	await expect(
@@ -296,8 +233,8 @@ test('a device with a light for itself only stays as it was', async ({ page, req
 	await expect(page.getByTestId('preview')).toHaveCount(0);
 	// Also when a light over several devices has all of it.
 	const [other] = await read(request, '/api/v2/devices');
-	const segments = [made[0]!, other.id].flatMap((device) => segmentsOn(device, [[0, 29]]));
-	made.push((await post(request, '/api/v2/virtuals', { config: { name: 'Room' }, segments })).id);
+	const segments = [device, other.id].flatMap((each) => segmentsOn(each, [[0, 29]]));
+	await make(request, '/api/v2/virtuals', { config: { name: 'Room' }, segments });
 	await expect(page.getByRole('link', { name: `Room ${m.light_chip_off()}` })).toBeVisible();
 	await expect(panel(page)).toHaveCount(0);
 });

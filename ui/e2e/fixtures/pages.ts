@@ -55,6 +55,7 @@ export async function everyPage(request: APIRequestContext, named = (name: strin
 		'add-sound-server/snapcast',
 		'devices',
 		`devices/${device.id}`,
+		`device-full-screen/${device.id}`,
 		'add-device',
 		'add-device/e131',
 		'add-device/openrgb',

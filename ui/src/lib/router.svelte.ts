@@ -31,6 +31,7 @@ export type Route =
 	| { name: 'add-sound-server'; type?: string }
 	| { name: 'devices' }
 	| { name: 'device'; id: DeviceId }
+	| { name: 'device-full-screen'; id: DeviceId }
 	| { name: 'hub'; id: HubId }
 	| { name: 'add-device'; type?: string }
 	| { name: 'explore' }
@@ -81,6 +82,7 @@ const ROUTES: { name: Address['name']; section: string; params?: (typeof PARAMS)
 	{ name: 'add-integration', section: 'add-integration', params: ['type'] },
 	{ name: 'devices', section: 'devices' },
 	{ name: 'device', section: 'devices', params: ['id'] },
+	{ name: 'device-full-screen', section: 'device-full-screen', params: ['id'] },
 	{ name: 'hub', section: 'hubs', params: ['id'] },
 	{ name: 'add-device', section: 'add-device' },
 	{ name: 'add-device', section: 'add-device', params: ['type'] }

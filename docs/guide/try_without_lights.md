@@ -34,8 +34,13 @@ screen. Press **Esc** to go back. On an iPhone, it fills the window.
 2. In OBS, add a **Browser** source and paste the link as its **URL**.
 3. Set its **Width** to 1920 and its **Height** to 1080, or to the size of your canvas.
 
-The source shows only the pixels, on black. The link stays the same if you rename the light,
-and the picture comes back automatically after LedFx restarts. Start LedFx before OBS: if the
+Each device has a link like this too: open **Devices**, choose the device and press **⋯**. A light's
+link always shows that light, while a device's link shows whatever is on its LEDs, no matter which
+light is on. So if you have a dummy for each wall of a stage, use the links of the devices: each
+wall then shows its own light, or its part of a light that covers all the walls.
+
+The source shows only the pixels, on black. The link stays the same if you rename the light or the
+device, and the picture comes back automatically after LedFx restarts. Start LedFx before OBS: if the
 source stays empty, open its properties and press **Refresh cache of current page**.
 
 If OBS is running on another computer, open LedFx at the address of the computer it runs on, not at

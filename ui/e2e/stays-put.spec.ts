@@ -166,8 +166,7 @@ for (const width of [1280, 390, 320]) {
 			await Promise.all(reads);
 			const isSaid = page.getByText(NO_SOUND).first();
 			// The page with nothing but the pixels says nothing.
-			if (!page.url().includes('/full-screen/'))
-				await expect(isSaid).toBeVisible({ visible: busy });
+			if (!page.url().includes('full-screen/')) await expect(isSaid).toBeVisible({ visible: busy });
 		};
 
 		for (const address of pages.addresses) {
