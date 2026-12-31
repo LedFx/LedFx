@@ -1,15 +1,18 @@
 """Nothing private gets into a support package: people post it for everybody to read."""
 
+import inspect
 import io
 import json
 import logging
 import re
 import subprocess
 import sys
+import threading
 import zipfile
 from collections.abc import Iterable, Iterator
 from errno import ECONNREFUSED, errorcode
 from pathlib import Path
+from types import FrameType, FunctionType
 
 import pytest
 from typing_extensions import override
@@ -20,9 +23,10 @@ from ledfx.configuration.migrations import CURRENT_SCHEMA_VERSION
 from ledfx.configuration.models import LedFxConfig
 from ledfx.devices import Device
 from ledfx.devices.output_supervisor import OutputNotReady
+from ledfx.drawing import Drawing, Drawn, WhenItHangs
 from ledfx.effects import Effect
 from ledfx.integrations import Integration
-from ledfx.log_records import RecordHandler, Said, VersionText
+from ledfx.log_records import RecordHandler, Said, Stack, VersionText
 from ledfx.messages import Message
 from ledfx.support_package import (
     Facts,
@@ -638,6 +642,54 @@ def test_ledfx_runs_without_the_file_and_says_so_once(
         handler.close()
     assert caplog.messages.count("Fine") == 3
     assert sum("Can't write" in message for message in caplog.messages) == 1
+
+
+def test_a_draw_that_hangs_says_where_it_was(tmp_path: Path) -> None:
+    """In LedFx, Python and the libraries, but not in code of somebody's own, which the
+    draw of this test stands for."""
+    write_home(tmp_path, config(virtuals=[light("Annas desk")]))
+    handler = RecordHandler(str(tmp_path / "ledfx.log"))
+    logger = logging.getLogger("ledfx.drawing")
+    logger.addHandler(handler)
+    dropped, let_go = threading.Event(), threading.Event()
+
+    def annas_draw() -> None:
+        let_go.wait(10)
+
+    drawing = Drawing()
+    name = "Virtual Annas desk (vrt_0123456789)"
+    drawing.add(Drawn(name, annas_draw, WhenItHangs.IS_DROPPED, dropped.set))
+    try:
+        assert dropped.wait(10)
+    finally:
+        let_go.set()
+        drawing.stop(10)
+        logger.removeHandler(handler)
+        handler.close()
+
+    first, *frames = log_of(tmp_path)
+    assert "[Light 1]" in first
+    # The module, the line and the function of each, the innermost last.
+    in_ledfx = [frame for frame in frames if frame.startswith("    ledfx.drawing:")]
+    assert re.fullmatch(r" +ledfx\.drawing:\d+ Drawing\._draw", in_ledfx[-1])
+    assert frames[frames.index(in_ledfx[-1]) + 1] == "    [...]"
+    assert any(re.fullmatch(r" +threading:\d+ Event\.wait", frame) for frame in frames)
+    shown = everything_in(build(str(tmp_path)))
+    assert "nna" not in shown
+    assert str(Path(__file__).parent) not in shown
+
+
+def test_a_screen_that_cannot_be_read_shows_in_the_stack(tmp_path: Path) -> None:
+    """Clone draws what mss reads from the screen."""
+
+    def read_the_screen() -> FrameType | None:
+        return inspect.currentframe()
+
+    name = {"__name__": "mss.base"}
+    frame = FunctionType(read_the_screen.__code__, {**name, "inspect": inspect})()
+    assert frame is not None
+    write_home(tmp_path, config(), record("It hangs:\n%s", Stack(frame)))
+    assert re.search(r"^ +mss\.base:\d+ ", "\n".join(log_of(tmp_path)), re.MULTILINE)
 
 
 # ---- what is stored ----

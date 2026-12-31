@@ -2783,6 +2783,10 @@ class VirtualManager:
         # Set while pixels change hands (turning_devices_off_afterwards).
         self._keeps_devices_on = False
         self._holds_pads_back = False
+        # What the log said last: whether each virtual is active, and whether another
+        # one streams to its device; and the devices in use.
+        self._logged_as: dict[VirtualId, tuple[bool, bool]] = {}
+        self._devices_logged_in_use: set[DeviceId] = set()
         # The virtuals switched off for others, for each noting_switched_off.
         self._noting: list[list[Virtual]] = []
         # Whom to tell when the draft on a light has to leave it.
@@ -6181,16 +6185,6 @@ class VirtualManager:
 
         # go through each device in the registry and work out its streaming state
         # if it has segments, but its paired virtual is not active, then it should it must be streaming
-        _LOGGER.info(
-            "-------------------------------------------------------------------------------"
-        )
-        _LOGGER.info(
-            "%-45s %-29s%-10s%-10s", "Virtual", "Own device", "Active", "Streaming"
-        )
-        _LOGGER.info(
-            "-------------------------------------------------------------------------------"
-        )
-
         for virtual in self.values():
             # A device's own virtual is streamed to when another virtual
             # uses its device. Its id may differ from the device's.
@@ -6200,23 +6194,31 @@ class VirtualManager:
                 self._ledfx.events.fire_event(
                     ResourceChangedEvent(Resource.VIRTUAL, virtual.id)
                 )
+        self._log_changes(active_devices)
 
-            own_device = self._ledfx.devices.get(virtual.is_device)
-            _LOGGER.info(
-                "%-45s %-29s%-10s%-10s",
-                virtual.log_name,
-                own_device.name if own_device is not None else "-",
-                virtual.active,
-                virtual.streaming,
-            )
-        _LOGGER.info(
-            "Active devices: %s",
-            [
-                device.log_name
-                for device in self._ledfx.devices.values()
-                if device.id in active_devices
-            ],
-        )
+    def _log_changes(self, devices_in_use: set[DeviceId]) -> None:
+        """Log which lights and devices are on now and weren't before, or the other way
+        round. Not all of them each time: with many lights, there would be room for
+        little else in the log. That a device is off is logged as it is deactivated."""
+        logged_before, self._logged_as = self._logged_as, {}
+        for virtual in self.values():
+            is_now = (virtual.active, virtual.streaming)
+            self._logged_as[virtual.id] = is_now
+            if is_now == logged_before.get(virtual.id, (False, False)):
+                continue
+            if virtual.active:
+                _LOGGER.info("Virtual %s is on", virtual.log_name)
+            elif virtual.streaming:
+                _LOGGER.info(
+                    "Virtual %s: another one uses its device", virtual.log_name
+                )
+            else:
+                _LOGGER.info("Virtual %s is off", virtual.log_name)
+        newly_in_use = devices_in_use - self._devices_logged_in_use
+        for device in self._ledfx.devices.values():
+            if device.id in newly_in_use:
+                _LOGGER.info("Device %s is in use", device.log_name)
+        self._devices_logged_in_use = devices_in_use
 
 
 def _has_pixels(virtual: Virtual) -> bool:

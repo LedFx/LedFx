@@ -25,6 +25,7 @@ _LOGGER.warning(f"Device {name}: {error}")  # no: the name would be shown to eve
 
 - Log an error itself, and not `str(error)`: then its type, place and cause are shown. Its own text is not, as it can quote anything.
 - A sentence with values that is itself a value: `Said("cannot send: %s", error)`.
+- Where a thread is: `Stack(frame)`. The module, line and function of each call are shown, if the module is LedFx's, Python's or a library's. `ledfx.log` has the lines of the code too, with their folders.
 - The version of a program: `VersionText(package.version)`. Without it, a version is left out, as "7.5.2016" can also be the name of a light.
 - An error with a `Message` (`told`, or `message`) is shown with that sentence.
 
