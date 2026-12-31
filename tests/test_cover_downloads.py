@@ -1,6 +1,7 @@
 """Getting covers from their addresses (ledfx.nowplaying.cover_downloads)."""
 
 import asyncio
+import logging
 import threading
 import time
 from collections.abc import Iterator
@@ -8,27 +9,35 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
+from ledfx.errors import NotReady
+from ledfx.messages import Message
 from ledfx.nowplaying.cover_downloads import CoverDownloads
 
 RED, BLUE = "http://music.test/red", "http://music.test/blue"
 COVER = (b"a picture", "image/png")
-NONE = (None, None)
+NOT_THERE = NotReady(Message("gone", "Gone"))
+
+
+def fails(_url: str) -> tuple[bytes, str]:
+    raise NOT_THERE
 
 
 class HeldDownload:
     """A download that ends when the test lets it. Use it in a `with`."""
 
-    def __init__(self, outcome: tuple[bytes, str] | tuple[None, None]) -> None:
+    def __init__(self, outcome: tuple[bytes, str] | NotReady) -> None:
         self.asked_for: list[str] = []
         self._outcome = outcome
         self._loop = asyncio.get_running_loop()
         self._may_end = threading.Event()
         self._has_started = asyncio.Event()
 
-    def __call__(self, url: str) -> tuple[bytes, str] | tuple[None, None]:
+    def __call__(self, url: str) -> tuple[bytes, str]:
         self.asked_for.append(url)
         self._loop.call_soon_threadsafe(self._has_started.set)
         assert self._may_end.wait(10)
+        if isinstance(self._outcome, NotReady):
+            raise self._outcome
         return self._outcome
 
     async def start(self, covers: CoverDownloads, url: str) -> asyncio.Task[object]:
@@ -88,9 +97,9 @@ async def test_an_address_that_failed_is_left_alone_longer_each_time(
     clock: MagicMock,
 ) -> None:
     covers = CoverDownloads()
-    download = MagicMock(return_value=NONE)
+    download = MagicMock(side_effect=NOT_THERE)
     waits: list[int] = []
-    for _ in range(8):
+    for _ in range(4):
         assert await covers.get(RED, download) is None
         asked = download.call_count
         started = clock.return_value
@@ -99,12 +108,12 @@ async def test_an_address_that_failed_is_left_alone_longer_each_time(
             clock.return_value += 1
         assert download.call_count == asked
         waits.append(clock.return_value - started)
-    assert waits == [5, 10, 20, 40, 80, 160, 300, 300]
+    assert waits == [5, 60, 300, 300]
 
 
 async def test_a_failure_holds_back_no_other_address(clock: MagicMock) -> None:
     covers = CoverDownloads()
-    await covers.get(RED, lambda _: NONE)
+    await covers.get(RED, fails)
     assert await covers.get(BLUE, lambda _: COVER) == COVER
 
 
@@ -129,7 +138,7 @@ async def test_the_wait_is_short_again_after_it_worked(clock: MagicMock) -> None
 
 async def test_a_failure_counts_also_when_nobody_waits_for_it() -> None:
     covers = CoverDownloads()
-    download = HeldDownload(NONE)
+    download = HeldDownload(NOT_THERE)
     waiting = await download.start(covers, RED)
     waiting.cancel()
     download.end()
@@ -141,7 +150,7 @@ async def test_a_failure_from_before_it_forgot_them_does_not_count() -> None:
     """The server connected again meanwhile, and may have the cover now."""
     covers = CoverDownloads()
     covers.failed(BLUE)
-    download = HeldDownload(NONE)
+    download = HeldDownload(NOT_THERE)
     waiting = await download.start(covers, RED)
     covers.forget_failures()
     download.end()
@@ -157,3 +166,23 @@ async def test_it_remembers_the_latest_failures_only(clock: MagicMock) -> None:
         covers.failed(str(number))
     assert not covers.has_to_wait("0")
     assert all(covers.has_to_wait(str(number)) for number in range(1, 33))
+
+
+async def test_the_log_warns_once_of_a_cover_until_it_works_or_another_one_fails(
+    clock: MagicMock, caplog: pytest.LogCaptureFixture
+) -> None:
+    covers = CoverDownloads()
+
+    async def warnings_of(url: str, tries: int) -> int:
+        caplog.clear()
+        for _ in range(tries):
+            clock.return_value += 300
+            assert await covers.get(url, fails) is None
+        return sum(record.levelno >= logging.WARNING for record in caplog.records)
+
+    assert await warnings_of(RED, tries=3) == 1
+    covers.forget_failures()  # as after each loss of the connection
+    assert await warnings_of(RED, tries=2) == 0
+    assert await warnings_of(BLUE, tries=2) == 1
+    covers.worked(BLUE)
+    assert await warnings_of(BLUE, tries=2) == 1
