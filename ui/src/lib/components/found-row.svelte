@@ -5,6 +5,7 @@
 	import { Button } from '$lib/components/ui/button';
 	import { m } from '$lib/paraglide/messages.js';
 	import { Submission } from '$lib/state/submission.svelte';
+	import BusyText from './busy-text.svelte';
 	import ErrorText from './error-text.svelte';
 
 	interface Props {
@@ -35,8 +36,10 @@
 </script>
 
 <!-- A button is read with the name of its row: "Add Desk lamp". -->
-{#snippet button(what: string, text: string, props: object)}
-	<Button {...props} id="{uid}-{what}" aria-labelledby="{uid}-{what} {uid}-name">{text}</Button>
+{#snippet button(what: string, text: string, props: object, meanwhile?: string)}
+	<Button {...props} id="{uid}-{what}" aria-labelledby="{uid}-{what} {uid}-name">
+		{#if meanwhile}<BusyText busy={submission.busy} {text} {meanwhile} />{:else}{text}{/if}
+	</Button>
 {/snippet}
 
 <li class="py-2 text-sm">
@@ -70,11 +73,12 @@
 				{#if typeof add === 'string'}
 					{@render button('add', action, { variant: 'outline', href: add })}
 				{:else if add}
-					{@render button('add', submission.busy ? m.found_row_adding() : action, {
-						variant: 'outline',
-						disabled: submission.busy,
-						onclick: press
-					})}
+					{@render button(
+						'add',
+						action,
+						{ variant: 'outline', disabled: submission.busy, onclick: press },
+						m.found_row_adding()
+					)}
 				{/if}
 			</div>
 		{/if}

@@ -1,14 +1,13 @@
 <!-- Whether there is a newer LedFx, as LedFx knows it, and a button to look now. -->
 <script lang="ts">
 	import { ParaglideMessage } from '@inlang/paraglide-js-svelte';
-	import { toast } from 'svelte-sonner';
 	import type { Updates } from '$lib/api/types';
-	import { Button } from '$lib/components/ui/button';
 	import { focusTitle } from '$lib/focus';
-	import { looksByItself, newerOf } from '$lib/newer';
+	import { isBeingChecked, looksByItself, newerOf } from '$lib/newer';
 	import { m } from '$lib/paraglide/messages.js';
 	import { useLedFx } from '$lib/state/ledfx.svelte';
 	import { Submission } from '$lib/state/submission.svelte';
+	import UpdateButton from './update-button.svelte';
 	import UpdateDialog from './update-dialog.svelte';
 
 	const ledfx = useLedFx();
@@ -17,13 +16,14 @@
 		request.run(async () => {
 			ledfx.updates = await ledfx.api.checkForUpdate();
 		});
+	/** What that says takes the place of the question. */
+	let hasTurnedOn = $state(false);
 	const turnOn = () =>
 		request.run(async () => {
 			await ledfx.api.updateConfig({ check_for_updates: true });
+			hasTurnedOn = true;
 			await focusTitle();
-			toast.success(m.update_check_by_itself());
 		});
-	let open = $state(false);
 
 	const TEXTS: Record<Updates['status'], string> = {
 		available: '',
@@ -36,26 +36,45 @@
 	};
 	const updates = $derived(ledfx.updates);
 	const release = $derived(newerOf(updates));
+	let open = $state(false);
 	const text = $derived.by(() => {
-		if (request.problem) return request.problem;
 		const status = updates?.last_check_failed ? 'check_failed' : updates?.status;
 		return status && TEXTS[status];
 	});
 </script>
 
-<div class="flex flex-wrap items-center gap-x-4 gap-y-2">
-	{#if release}
-		<Button size="lg" onclick={() => (open = true)}>{m.shared_whats_new()}</Button>
-	{/if}
-	<Button size="lg" variant="outline" disabled={request.busy} onclick={check}>
-		{request.busy ? m.update_check_looking() : m.update_check_button()}
-	</Button>
-	<div role="status" class="text-sm">
-		{#if release}<p>{m.shared_update_out({ version: release.version })}</p>{/if}
-		{#if text}<p>{text}</p>{/if}
+<div class="grid gap-2">
+	<div class="flex flex-wrap items-center gap-x-4 gap-y-2">
+		<UpdateButton bind:open {check} isChecking={request.busy} />
+		<!-- It has room for two lines from the start, beside the button or under it. -->
+		<div role="status" class="flex min-h-10 min-w-48 flex-1 flex-col text-sm sm:justify-center">
+			{#if request.problem}
+				<p>{request.problem}</p>
+			{:else if updates && release}
+				<p>
+					{#if ledfx.install.isUnderWay}
+						{m.update_available_under_way()}
+					{:else if isBeingChecked(updates)}
+						{updates.cannot_install_reason}
+					{:else}
+						<ParaglideMessage message={m.update_check_out} inputs={{ version: release.version }}>
+							{#snippet news({ children })}
+								<button type="button" class="text-link" onclick={() => (open = true)}>
+									{@render children?.()}
+								</button>
+							{/snippet}
+						</ParaglideMessage>
+					{/if}
+				</p>
+			{:else if text}
+				<p>{text}</p>
+			{/if}
+		</div>
 	</div>
-	{#if looksByItself(ledfx) === false || looksByItself(ledfx) === null}
-		<p class="basis-full text-sm text-muted-foreground">
+	{#if hasTurnedOn}
+		<p role="status" class="text-sm text-muted-foreground">{m.update_check_by_itself()}</p>
+	{:else if looksByItself(ledfx) === false || looksByItself(ledfx) === null}
+		<p class="text-sm text-muted-foreground">
 			<ParaglideMessage message={m.update_check_not_by_itself}>
 				{#snippet on({ children })}
 					<button type="button" class="text-link" onclick={turnOn}>{@render children?.()}</button>

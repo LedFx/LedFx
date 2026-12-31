@@ -54,8 +54,8 @@ Then open `LedFx.exe` in its folder.
 If you let LedFx check for updates, the **Lights** page tells you when there is a newer version. You can
 also press **Check for updates** under **About**. Then:
 
-1.  Press **Update…** under **Lights**, or **What’s new** under **About**, and then **Update now**. Or
-    right-click LedFx's icon beside the clock, and choose **Update to …**.
+1.  Press **Update now** under **Lights** or under **About**, and again in the window that opens. Or
+    right-click LedFx's icon beside the clock, and choose **Update to … now**.
 2.  LedFx downloads the new version, checks that it comes from us, and restarts. Your lights are dark for
     about ten seconds.
 
