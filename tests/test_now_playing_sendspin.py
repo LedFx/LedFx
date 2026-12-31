@@ -2,6 +2,8 @@
 
 import asyncio
 import io
+import ipaddress
+import logging
 import threading
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
@@ -15,7 +17,9 @@ from PIL import Image
 
 from ledfx.assets import Assets
 from ledfx.core import LedFxCore
+from ledfx.errors import NotReady
 from ledfx.events import Event
+from ledfx.messages import Message
 from ledfx.nowplaying.models import TrackMetadata
 from ledfx.nowplaying.providers import sendspin
 from ledfx.nowplaying.providers.sendspin import (
@@ -23,7 +27,9 @@ from ledfx.nowplaying.providers.sendspin import (
     SendspinNowPlayingProvider,
 )
 from ledfx.nowplaying.service import NowPlayingService, PreparedArtwork
+from ledfx.utilities import security_utils
 from tests.test_utilities.fake_ledfx import fake_ledfx
+from tests.test_utilities.fake_music_assistant import FakeMusicAssistant
 from tests.test_utilities.jpegs import jpeg_with_scans
 
 # ------------------------------------------------------------------
@@ -50,6 +56,20 @@ class _ServerStatePayload:
 # ------------------------------------------------------------------
 # Fixtures
 # ------------------------------------------------------------------
+
+
+_NOT_THERE = NotReady(Message("gone", "Gone"))
+
+
+def _gives(answer: tuple[bytes, str] | NotReady) -> Callable[[str], tuple[bytes, str]]:
+    """A download with this outcome."""
+
+    def download(_url: str) -> tuple[bytes, str]:
+        if isinstance(answer, NotReady):
+            raise answer
+        return answer
+
+    return download
 
 
 class _DummyEvents:
@@ -504,10 +524,10 @@ async def test_a_stop_does_not_wait_for_a_cover_server(
     downloading = asyncio.Event()
     server_answers = threading.Event()
 
-    def download(url: str) -> tuple[None, None]:
+    def download(url: str) -> tuple[bytes, str]:
         loop.call_soon_threadsafe(downloading.set)
         server_answers.wait(10)
-        return None, None
+        raise _NOT_THERE
 
     with patch.object(ledfx.now_playing, "_download_image", download):
         provider.on_metadata(
@@ -975,7 +995,7 @@ async def test_the_url_gets_its_turn_when_the_streamed_cover_is_no_use(
 
 
 _NO_USE = [
-    pytest.param((None, None), id="not downloaded"),
+    pytest.param(_NOT_THERE, id="not downloaded"),
     pytest.param((b"broken", "image/png"), id="broken"),
 ]
 
@@ -985,13 +1005,13 @@ async def test_a_url_that_is_no_use_takes_the_last_urls_cover_off(
     provider: SendspinNowPlayingProvider,
     ledfx: _DummyLedFx,
     url_downloads: _UrlDownloads,
-    answer: tuple[bytes, str] | tuple[None, None],
+    answer: tuple[bytes, str] | NotReady,
 ) -> None:
     url_downloads.allow()
     service = ledfx.now_playing
 
-    def download(url: str) -> tuple[bytes, str] | tuple[None, None]:
-        return (encoded("PNG"), "image/png") if url == _A else answer
+    def download(url: str) -> tuple[bytes, str]:
+        return _gives((encoded("PNG"), "image/png") if url == _A else answer)(url)
 
     async def play(title: str, url: str) -> None:
         _tells(provider, title, url)
@@ -1023,7 +1043,7 @@ async def test_a_second_url_that_is_no_use_leaves_the_tracks_cover_on(
         await covers_are_done(provider)
         cover = service.get_current().artwork
         assert cover
-        download.return_value = (None, None)
+        download.side_effect = _NOT_THERE
         _tells(provider, "A", f"{_A}?again")
         await covers_are_done(provider)
         assert download.call_count == 2
@@ -1057,8 +1077,8 @@ def _shows(service: NowPlayingService) -> tuple[str | None, str | None]:
     ("url", "answer", "frame"),
     [
         pytest.param(_A, (encoded("PNG"), "image/png"), None, id="url"),
-        pytest.param(_A, (None, None), encoded("PNG"), id="streamed"),
-        pytest.param(None, (None, None), encoded("PNG"), id="streamed without a url"),
+        pytest.param(_A, _NOT_THERE, encoded("PNG"), id="streamed"),
+        pytest.param(None, _NOT_THERE, encoded("PNG"), id="streamed without a url"),
     ],
 )
 async def test_a_song_that_shows_again_has_its_own_cover(
@@ -1066,14 +1086,14 @@ async def test_a_song_that_shows_again_has_its_own_cover(
     ledfx: _DummyLedFx,
     url_downloads: _UrlDownloads,
     url: str | None,
-    answer: tuple[bytes, str] | tuple[None, None],
+    answer: tuple[bytes, str] | NotReady,
     frame: bytes | None,
     server_tells: bool,
 ) -> None:
     """The server streams it only once."""
     service = ledfx.now_playing
     url_downloads.allow()
-    with patch.object(service, "_download_image", return_value=answer):
+    with patch.object(service, "_download_image", side_effect=_gives(answer)):
         _tells(provider, "On LedFx", url)
         if frame is not None:
             provider.on_artwork(0, frame)
@@ -1098,7 +1118,7 @@ async def test_a_song_without_a_cover_does_not_keep_another_sources(
 ) -> None:
     service = ledfx.now_playing
     url_downloads.allow()
-    with patch.object(service, "_download_image", return_value=(None, None)):
+    with patch.object(service, "_download_image", side_effect=_NOT_THERE):
         _tells(provider, "On LedFx", url)
         await covers_are_done(provider)
         _plays_elsewhere(service)
@@ -1117,8 +1137,8 @@ async def test_the_next_song_loads_while_another_source_shows(
     """Its cover comes before it plays, and shows with it."""
     service = ledfx.now_playing
     url_downloads.allow()
-    answer = (None, None) if streamed else (encoded("PNG", 9), "image/png")
-    with patch.object(service, "_download_image", return_value=answer):
+    answer = _NOT_THERE if streamed else (encoded("PNG", 9), "image/png")
+    with patch.object(service, "_download_image", side_effect=_gives(answer)):
         _tells(provider, "First", _A)
         if streamed:
             provider.on_artwork(0, encoded("PNG"))
@@ -1163,7 +1183,7 @@ async def test_covers_stay_right_after_a_track_without_one(
         if provider._worker:
             await provider._worker
 
-    with patch.object(service, "_download_image", return_value=(None, None)):
+    with patch.object(service, "_download_image", side_effect=_NOT_THERE):
         for number, frame in enumerate(frames):
             if cover_first:
                 await stream(frame)
@@ -1182,13 +1202,15 @@ async def test_a_url_that_is_no_use_leaves_the_tracks_own_cover_on(
     provider: SendspinNowPlayingProvider,
     ledfx: _DummyLedFx,
     url_downloads: _UrlDownloads,
-    answer: tuple[bytes, str] | tuple[None, None],
+    answer: tuple[bytes, str] | NotReady,
     early: bool,
 ) -> None:
     """Some servers stream covers, and tell URLs that only they can reach."""
     url_downloads.hold()
     service = ledfx.now_playing
-    with patch.object(service, "_download_image", return_value=answer) as download:
+    with patch.object(
+        service, "_download_image", side_effect=_gives(answer)
+    ) as download:
         _tells(provider, "A", _A)
         provider.on_artwork(0, encoded("PNG"))
         assert provider._worker
@@ -1427,12 +1449,12 @@ async def test_shared_url_keeps_inflight_download(
     loop = asyncio.get_running_loop()
     url = "https://example.com/album.png"
 
-    def download(address: str) -> tuple[bytes, str] | tuple[None, None]:
+    def download(address: str) -> tuple[bytes, str]:
         assert address == url
         loop.call_soon_threadsafe(started.set)
         assert release.wait(5)
         if clear:
-            return None, None
+            raise _NOT_THERE
         buf = io.BytesIO()
         Image.new("RGB", (8, 8), "blue").save(buf, format="PNG")
         return buf.getvalue(), "image/png"
@@ -1542,7 +1564,7 @@ async def test_failed_url_backoff_is_independent_of_metadata_rate(
     with (
         patch("ledfx.nowplaying.cover_downloads.monotonic", return_value=100) as clock,
         patch.object(
-            ledfx.now_playing, "_download_image", return_value=(None, None)
+            ledfx.now_playing, "_download_image", side_effect=_NOT_THERE
         ) as download,
     ):
         await request("a")
@@ -1553,12 +1575,33 @@ async def test_failed_url_backoff_is_independent_of_metadata_rate(
         clock.return_value = 105
         await request("a")
         assert download.call_count == 3
-        clock.return_value = 111
+        clock.return_value = 164
         await request("a")
         assert download.call_count == 3
-        clock.return_value = 115
+        clock.return_value = 165
         await request("a")
         assert download.call_count == 4
+
+
+async def test_a_cover_that_keeps_failing_is_one_line_in_the_log(
+    provider: SendspinNowPlayingProvider,
+    url_downloads: _UrlDownloads,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    url_downloads.allow()
+    # 127.0.0.1 stands in for a server on the network.
+    blocked = [ipaddress.ip_network("192.0.2.0/24")]
+    monkeypatch.setattr(security_utils, "ALWAYS_BLOCKED_IP_NETWORKS", blocked)
+    monkeypatch.setattr("ledfx.nowplaying.cover_downloads._WAITS_S", (0.0,))
+    async with FakeMusicAssistant() as server:
+        url = f"http://127.0.0.1:{server.port}/imageproxy/gone"
+        for _ in range(3):
+            _tells(provider, "Song", url)
+            await covers_are_done(provider)
+        assert len(server.picture_requests) == 3
+    warnings = [r for r in caplog.records if r.levelno >= logging.WARNING]
+    assert len(warnings) == 1
 
 
 @pytest.mark.parametrize("reuse_url", [False, True])
@@ -1611,7 +1654,7 @@ async def test_shared_url_and_superseded_preparation(
             metadata("B", "https://example.com/b.png")
             try:
                 await asyncio.wait_for(started.wait(), 3)
-                download.return_value = (None, None)
+                download.side_effect = _NOT_THERE
                 metadata("B", "https://example.com/c.png")
                 if reuse_url:
                     metadata("C", "https://example.com/b.png")
@@ -1636,11 +1679,11 @@ async def test_superseded_download_finishes_before_next_request(
     loop = asyncio.get_running_loop()
     requests = []
 
-    def download(url: str) -> tuple[None, None]:
+    def download(url: str) -> tuple[bytes, str]:
         requests.append(url)
         loop.call_soon_threadsafe(started.set)
         assert release.wait(5)
-        return None, None
+        raise _NOT_THERE
 
     def request(url: str) -> None:
         provider.on_metadata(
@@ -1695,9 +1738,7 @@ class TestSendspinProviderClear:
                 artwork_url="https://example.com/art.jpg",
             )
         )
-        with patch.object(
-            ledfx.now_playing, "_download_image", return_value=(None, None)
-        ):
+        with patch.object(ledfx.now_playing, "_download_image", side_effect=_NOT_THERE):
             provider.on_metadata(payload)
             await covers_are_done(provider)
         provider.clear()
@@ -1843,7 +1884,9 @@ async def test_a_waiting_song_goes_on_and_keeps_its_cover(
     service = ledfx.now_playing
     url_downloads.allow()
     answer = (encoded("PNG"), "image/png")
-    with patch.object(service, "_download_image", return_value=answer) as download:
+    with patch.object(
+        service, "_download_image", side_effect=_gives(answer)
+    ) as download:
         _tells(provider, "First", _A)
         await covers_are_done(provider)
         _tells_paused(provider, "First", _A)

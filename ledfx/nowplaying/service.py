@@ -1345,17 +1345,16 @@ class NowPlayingService:
         extension = _EXTENSION_MAP.get(content_type, ".jpg")
         return f"{NOW_PLAYING_FOLDER}/{NOW_PLAYING_COVER}{extension}"
 
-    def _download_image(self, url: str) -> tuple[bytes, str] | tuple[None, None]:
-        """A cover's bytes and content type, or (None, None) when it can't be
-        downloaded whole. A music server is often on the user's own network, so
-        an address there is taken too. The log says what went wrong."""
-        try:
-            picture = download_picture(
-                url, timeout=ARTWORK_DOWNLOAD_SECONDS, allow_private=True
-            )
-        except LedFxError as error:
-            _LOGGER.warning("No cover: %s", error.detail)
-            return None, None
+    def _download_image(self, url: str) -> tuple[bytes, str]:
+        """A cover's bytes and content type. A music server is often on the user's
+        own network, so an address there is taken too. Raises a LedFxError when it
+        can't be downloaded whole."""
+        picture = download_picture(
+            url,
+            timeout=ARTWORK_DOWNLOAD_SECONDS,
+            allow_private=True,
+            log_level=logging.DEBUG,  # CoverDownloads warns, once
+        )
         return picture.data, picture.content_type
 
     def _update_current_gradient(self) -> None:
