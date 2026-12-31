@@ -5,6 +5,7 @@ import copy
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
 from itertools import pairwise
+from typing import cast
 
 import aubio
 import numpy as np
@@ -131,6 +132,58 @@ def test_a_short_break_keeps_the_beat(
     song_of: Callable[[str], Song], follows: str, break_s: float
 ) -> None:
     song = song_of(follows)
+    _hear(song.play())
+    before = len(song.bars) - 1
+    _hear(song.silence(break_s))
+    _hear(song.play(2))
+
+    moved = _beats_moved(song.bars[before:])
+    assert -0.5 <= min(moved) and max(moved) < 0.5
+    assert sum(moved) == pytest.approx((break_s + 2) / BEAT_S, abs=0.3)
+
+
+class _PhaseThatRests:
+    """aubio's beat tracker, but its phase is 0 once silence has lasted this long."""
+
+    def __init__(self, tempo: aubio.tempo, after_s: float) -> None:
+        self._tempo = tempo
+        self._rests_after = after_s * FPS
+        self._silent_blocks = 0
+
+    def __getattr__(self, name: str) -> object:
+        return getattr(self._tempo, name)
+
+    def __call__(self, sound: Floats) -> object:
+        self._silent_blocks = 0 if sound.any() else self._silent_blocks + 1
+        return self._tempo(sound)
+
+    def _rests(self) -> bool:
+        return self._silent_blocks > self._rests_after
+
+    def get_phase(self) -> float:
+        return 0.0 if self._rests() else self._tempo.get_phase()
+
+    def get_pulse(self) -> float:
+        return 0.0 if self._rests() else self._tempo.get_pulse()
+
+
+@pytest.mark.parametrize("phase_rests_after_s", [None, 0, 2])
+@pytest.mark.parametrize(
+    ("hold_s", "break_s"), [(2, 0.8), (10, 0.8), (10, 3), (10, 6), (10, 8)]
+)
+def test_the_bar_goes_on_after_a_break_in_which_the_phase_rests(
+    song_of: Callable[[str], Song],
+    hold_s: float,
+    break_s: float,
+    phase_rests_after_s: float | None,
+) -> None:
+    song = song_of("phase")
+    song.source.update_config(
+        {"beat_oscillator_source": "phase", "beat_hold_s": hold_s}
+    )
+    if phase_rests_after_s is not None:
+        tracker = _PhaseThatRests(song.source._tempo, phase_rests_after_s)
+        song.source._tempo = cast(aubio.tempo, tracker)
     _hear(song.play())
     before = len(song.bars) - 1
     _hear(song.silence(break_s))

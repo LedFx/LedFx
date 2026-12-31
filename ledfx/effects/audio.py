@@ -3157,10 +3157,10 @@ class AudioAnalysisSource(AudioInputSource):
         # so the counting fallback carries on from there.
         last = self._last_phase
         if last is None:
-            self._phase_count = self.beat_counter
-            if self._beat_rests and self._beats_since_counted() - phase > 0.5:
-                # From the end of a beat it goes on with the next, not back.
-                self._phase_count = (self._phase_count + 1) % 4
+            # The counting ran on without the phase, in a break in a song: go on from
+            # there. At rest it is at the end of a beat, and goes on with the next.
+            beats = max(0, round(self._beats_since_counted() - phase))
+            self._phase_count = (self.beat_counter + beats) % 4
         elif last - phase > 0.5:
             self._phase_count = (self._phase_count + 1) % 4
         elif phase - last > 0.5:
