@@ -586,6 +586,72 @@ async def test_an_update_finds_a_clash_with_a_device_at_the_same_address() -> No
     assert by_name.config.dmx_start_address == 1
 
 
+def lights_in_a_row(
+    ledfx: MagicMock,
+    device_type: type[ArtNetDevice | E131Device],
+    universe_size: int,
+    *pixel_counts: int,
+) -> list[ArtNetDevice | E131Device]:
+    """Lights at one address. Each starts at the channel after the one before it."""
+    devices = real_devices(ledfx)
+    lights = []
+    channel = 0
+    for number, pixel_count in enumerate(pixel_counts):
+        universe, skipped = divmod(channel, universe_size)
+        place = (
+            {"dmx_start_address": skipped + 1, "packet_size": universe_size}
+            if device_type is ArtNetDevice
+            else {"channel_offset": skipped, "universe_size": universe_size}
+        )
+        light = device_type(
+            ledfx,
+            device_type.Config.model_validate(
+                {
+                    "name": f"Light {number}",
+                    "ip_address": "10.0.0.5",
+                    "pixel_count": pixel_count,
+                    "universe": universe + 1,
+                    **place,
+                }
+            ),
+        )
+        light.__dict__["_id"] = f"light-{number}"
+        light._destination = IPv4Address("10.0.0.5")
+        lights.append(light)
+        channel += pixel_count * 3
+    devices._objects = {light.id: light for light in lights}
+    return lights
+
+
+@pytest.mark.parametrize("pixel_counts", [(10, 10), (10, 10, 10), (300, 300, 300)])
+@pytest.mark.parametrize(
+    ("device_type", "universe_size", "setting", "value"),
+    [
+        (E131Device, 510, "universe_size", 512),
+        (E131Device, 510, "packet_priority", 150),
+        (ArtNetDevice, 510, "packet_size", 512),
+        (ArtNetDevice, 511, "even_packet_size", False),
+    ],
+)
+async def test_lights_that_share_a_universe_can_be_changed_one_after_the_other(
+    device_type: type[ArtNetDevice | E131Device],
+    universe_size: int,
+    setting: str,
+    value: object,
+    pixel_counts: tuple[int, ...],
+) -> None:
+    ledfx = fake_ledfx()
+    for light in lights_in_a_row(ledfx, device_type, universe_size, *pixel_counts):
+        status, response = await call_v1(
+            DeviceEndpoint(ledfx),
+            "PUT",
+            {"config": {setting: value}},
+            device_id=light.id,
+        )
+        assert (status, response["status"]) == (200, "success"), response
+        assert light.config.as_dict()[setting] == value
+
+
 async def test_clearing_the_address_of_a_multicast_device_stores_none() -> None:
     # The frontend's edit form sends an empty field as "".
     ledfx = fake_ledfx()
