@@ -79,7 +79,13 @@ from ledfx.devices.output_supervisor import (
     OutputT,
     OutputUnsupported,
 )
-from ledfx.devices.universes import UniverseUse, why_not_beside
+from ledfx.devices.universes import (
+    UNIVERSE_SETTING_DIFFERS,
+    UniverseUse,
+    channels_overlap,
+    have_a_universe_in_common,
+    why_not_beside,
+)
 from ledfx.errors import (
     AddressInUse,
     Conflict,
@@ -3094,23 +3100,41 @@ class DeviceManager(RegistryLoader[Device]):
     ) -> None:
         """Refuse new_config if it clashes with a device that old_config didn't clash
         with: an old config can hold such a clash, and editing anything else must still
-        work."""
+        work. Devices that already share a universe may change its shared settings
+        (size, even channels, priority) one after the other as long as their channels
+        do not overlap."""
         if not isinstance(new_config, Device.Config):
             return
         clashed: set[str] = set()
+        shared_before: set[str] = set()
         address: IPv4Address | None = None
         if isinstance(old_config, Device.Config):
             device = self.get(device_id)
             found = None if device is None else looked_up_destination(device)
-            clashed = {
-                other.id for other, _ in self._clashes(old_config, device_id, found)
-            }
+            old_use = old_config.universe_use()
+            if old_use is not None:
+                for other in self._nearby_universe_devices(old_config, found):
+                    its_use = other.config.universe_use()
+                    if (
+                        other.id == device_id
+                        or its_use is None
+                        or its_use.port != old_use.port
+                    ):
+                        continue
+                    if have_a_universe_in_common(old_use, its_use):
+                        shared_before.add(other.id)
+                    if why_not_beside(old_use, its_use, other.name) is not None:
+                        clashed.add(other.id)
             if getattr(old_config, "ip_address", None) == getattr(
                 new_config, "ip_address", None
             ):
                 address = found
         self._refuse_taken_channels(
-            new_config, address, device_id=device_id, may_clash_with=clashed
+            new_config,
+            address,
+            device_id=device_id,
+            may_clash_with=clashed,
+            may_differ_settings_with=shared_before,
         )
 
     def _refuse_taken_channels(
@@ -3120,12 +3144,28 @@ class DeviceManager(RegistryLoader[Device]):
         *,
         device_id: str | None = None,
         may_clash_with: Collection[str] = (),
+        may_differ_settings_with: Collection[str] = (),
     ) -> None:
         """Raise AddressInUse if another device has one of the channels that config
         takes in an Art-Net or sACN universe, or another setting of that universe."""
+        use = config.universe_use()
         for other, clash in self._clashes(config, device_id, address):
             if other.id in may_clash_with:
                 continue
+            if (
+                other.id in may_differ_settings_with
+                and clash.key in UNIVERSE_SETTING_DIFFERS
+                and use is not None
+            ):
+                its_use = other.config.universe_use()
+                overlap = (
+                    None
+                    if its_use is None
+                    else channels_overlap(use, its_use, other.name)
+                )
+                if overlap is None:
+                    continue
+                clash = overlap
             target = (
                 "multicast"
                 if config.multicast_universes()
@@ -3137,6 +3177,19 @@ class DeviceManager(RegistryLoader[Device]):
             )
             _LOGGER.info("%s", msg)
             raise AddressInUse(clash, "device", other.id, with_ids=msg)
+
+    def _nearby_universe_devices(
+        self,
+        config: "Device.Config",
+        address: IPv4Address | None = None,
+    ) -> list[Device]:
+        if config.multicast_universes():
+            return [
+                known
+                for known in self._known_devices()
+                if known.config.multicast_universes()
+            ]
+        return self.devices_at(getattr(config, "ip_address", None), address)
 
     def _clashes(
         self,
@@ -3150,14 +3203,7 @@ class DeviceManager(RegistryLoader[Device]):
         use = config.universe_use()
         if use is None:
             return []
-        if config.multicast_universes():
-            nearby = [
-                known
-                for known in self._known_devices()
-                if known.config.multicast_universes()
-            ]
-        else:
-            nearby = self.devices_at(getattr(config, "ip_address", None), address)
+        nearby = self._nearby_universe_devices(config, address)
         clashes: list[tuple[Device, Message]] = []
         for other in nearby:
             its_use = other.config.universe_use()

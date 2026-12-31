@@ -586,6 +586,204 @@ async def test_an_update_finds_a_clash_with_a_device_at_the_same_address() -> No
     assert by_name.config.dmx_start_address == 1
 
 
+def _registered_e131(
+    ledfx: MagicMock, device_id: str, name: str, **settings: object
+) -> E131Device:
+    device = E131Device(
+        ledfx,
+        E131Device.Config.model_validate(
+            {
+                "name": name,
+                "ip_address": "10.0.0.5",
+                "pixel_count": 1,
+                **settings,
+            }
+        ),
+    )
+    device.__dict__["_id"] = device_id
+    device._destination = IPv4Address("10.0.0.5")
+    return device
+
+
+def _registered_artnet(
+    ledfx: MagicMock, device_id: str, name: str, **settings: object
+) -> ArtNetDevice:
+    device = ArtNetDevice(
+        ledfx,
+        ArtNetDevice.Config.model_validate(
+            {
+                "name": name,
+                "ip_address": "10.0.0.5",
+                "pixel_count": 1,
+                **settings,
+            }
+        ),
+    )
+    device.__dict__["_id"] = device_id
+    device._destination = IPv4Address("10.0.0.5")
+    return device
+
+
+@pytest.mark.parametrize(
+    ("setting", "old", "new"),
+    [
+        ("universe_size", 510, 512),
+        ("packet_priority", 100, 120),
+    ],
+)
+async def test_sacn_devices_sharing_a_universe_can_change_shared_settings_in_turn(
+    setting: str, old: int, new: int
+) -> None:
+    ledfx = fake_ledfx()
+    devices = real_devices(ledfx)
+    a = _registered_e131(
+        ledfx, "a", "A", universe=1, channel_offset=0, **{setting: old}
+    )
+    b = _registered_e131(
+        ledfx, "b", "B", universe=1, channel_offset=3, **{setting: old}
+    )
+    devices._objects = {"a": a, "b": b}
+    endpoint = DeviceEndpoint(ledfx)
+
+    _, first = await call_v1(endpoint, "PUT", {"config": {setting: new}}, device_id="a")
+    assert first["status"] == "success", first
+    assert getattr(a.config, setting) == new
+
+    _, second = await call_v1(
+        endpoint, "PUT", {"config": {setting: new}}, device_id="b"
+    )
+    assert second["status"] == "success", second
+    assert getattr(b.config, setting) == new
+
+
+@pytest.mark.parametrize(
+    ("base", "setting", "old", "new"),
+    [
+        ({}, "packet_size", 510, 512),
+        ({"packet_size": 511}, "even_packet_size", True, False),
+    ],
+)
+async def test_artnet_devices_sharing_a_universe_can_change_shared_settings_in_turn(
+    base: dict[str, object], setting: str, old: object, new: object
+) -> None:
+    ledfx = fake_ledfx()
+    devices = real_devices(ledfx)
+    a = _registered_artnet(
+        ledfx, "a", "A", universe=0, dmx_start_address=1, **base, **{setting: old}
+    )
+    b = _registered_artnet(
+        ledfx, "b", "B", universe=0, dmx_start_address=4, **base, **{setting: old}
+    )
+    devices._objects = {"a": a, "b": b}
+    endpoint = DeviceEndpoint(ledfx)
+
+    _, first = await call_v1(endpoint, "PUT", {"config": {setting: new}}, device_id="a")
+    assert first["status"] == "success", first
+    assert getattr(a.config, setting) == new
+
+    _, second = await call_v1(
+        endpoint, "PUT", {"config": {setting: new}}, device_id="b"
+    )
+    assert second["status"] == "success", second
+    assert getattr(b.config, setting) == new
+
+
+async def test_three_devices_in_a_row_can_change_universe_size_in_turn() -> None:
+    ledfx = fake_ledfx()
+    devices = real_devices(ledfx)
+    a = _registered_e131(ledfx, "a", "A", universe=1, channel_offset=0)
+    b = _registered_e131(ledfx, "b", "B", universe=1, channel_offset=3)
+    c = _registered_e131(ledfx, "c", "C", universe=1, channel_offset=6)
+    devices._objects = {"a": a, "b": b, "c": c}
+    endpoint = DeviceEndpoint(ledfx)
+
+    for device_id, device in (("a", a), ("b", b), ("c", c)):
+        _, resp = await call_v1(
+            endpoint, "PUT", {"config": {"universe_size": 512}}, device_id=device_id
+        )
+        assert resp["status"] == "success", resp
+        assert device.config.universe_size == 512
+
+
+async def test_long_strip_sharing_next_universe_can_change_universe_size_in_turn() -> (
+    None
+):
+    ledfx = fake_ledfx()
+    devices = real_devices(ledfx)
+    a = _registered_e131(
+        ledfx, "a", "A", universe=1, pixel_count=200, universe_size=510
+    )
+    b = _registered_e131(
+        ledfx,
+        "b",
+        "B",
+        universe=2,
+        channel_offset=90,
+        pixel_count=10,
+        universe_size=510,
+    )
+    devices._objects = {"a": a, "b": b}
+    endpoint = DeviceEndpoint(ledfx)
+
+    _, first = await call_v1(
+        endpoint, "PUT", {"config": {"universe_size": 512}}, device_id="a"
+    )
+    assert first["status"] == "success", first
+    assert a.config.universe_size == 512
+
+    _, second = await call_v1(
+        endpoint, "PUT", {"config": {"universe_size": 512}}, device_id="b"
+    )
+    assert second["status"] == "success", second
+    assert b.config.universe_size == 512
+
+
+async def test_changing_universe_size_with_overlapping_channels_is_still_refused() -> (
+    None
+):
+    ledfx = fake_ledfx()
+    devices = real_devices(ledfx)
+    a = _registered_e131(
+        ledfx, "a", "A", universe=1, channel_offset=0, universe_size=510
+    )
+    b = _registered_e131(
+        ledfx, "b", "B", universe=1, channel_offset=3, universe_size=510
+    )
+    devices._objects = {"a": a, "b": b}
+    _, resp = await call_v1(
+        DeviceEndpoint(ledfx),
+        "PUT",
+        {"config": {"universe_size": 512, "channel_offset": 3}},
+        device_id="a",
+    )
+    assert resp["status"] == "failed", resp
+    assert "with existing device B" in v1_reason(resp)
+    assert a.config.universe_size == 510
+
+
+async def test_moving_into_another_universe_with_different_size_is_still_refused() -> (
+    None
+):
+    ledfx = fake_ledfx()
+    devices = real_devices(ledfx)
+    a = _registered_e131(
+        ledfx, "a", "A", universe=1, channel_offset=0, universe_size=512
+    )
+    b = _registered_e131(
+        ledfx, "b", "B", universe=2, channel_offset=3, universe_size=510
+    )
+    devices._objects = {"a": a, "b": b}
+    _, resp = await call_v1(
+        DeviceEndpoint(ledfx),
+        "PUT",
+        {"config": {"universe": 2}},
+        device_id="a",
+    )
+    assert resp["status"] == "failed", resp
+    assert "with existing device B" in v1_reason(resp)
+    assert a.config.universe == 1
+
+
 async def test_clearing_the_address_of_a_multicast_device_stores_none() -> None:
     # The frontend's edit form sends an empty field as "".
     ledfx = fake_ledfx()

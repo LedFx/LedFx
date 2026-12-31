@@ -7,6 +7,7 @@ from ledfx_senders.sharing import (
     ChannelsTaken,
     UniverseLayout,
     UniverseSettingsDiffer,
+    channels_in,
     check_can_share,
     shared_universes,
 )
@@ -35,8 +36,33 @@ class UniverseUse(Generic[LayoutT_co]):
     sync: bool = False
 
 
+UNIVERSE_SETTING_DIFFERS = frozenset(
+    {
+        "universe_size_differs",
+        "universe_even_channels_differ",
+        "universe_priority_differs",
+    }
+)
+
+
 def have_a_universe_in_common(use: UniverseUse, other: UniverseUse) -> bool:
     return bool(shared_universes(use.layout, other.layout))
+
+
+def channels_overlap(use: UniverseUse, other: UniverseUse, name: str) -> Message | None:
+    """Why use's channels overlap other's in any shared universe, or None if they
+    don't. Checks each shared universe separately so differing universe sizes don't
+    hide an overlap."""
+    for universe in shared_universes(use.layout, other.layout):
+        mine = channels_in(use.layout, universe)
+        theirs = channels_in(other.layout, universe)
+        if mine and theirs and max(mine[0], theirs[0]) <= min(mine[-1], theirs[-1]):
+            return _taken(
+                ChannelsTaken(other.layout, universe, theirs[0], theirs[-1]),
+                use,
+                name,
+            )
+    return None
 
 
 def why_not_beside(use: UniverseUse, other: UniverseUse, name: str) -> Message | None:
