@@ -131,8 +131,11 @@ def test_a_short_break_keeps_the_beat(
     _hear(song.play())
     before = len(song.bars) - 1
     _hear(song.silence(0.5))
+    _hear(song.play(2))
 
-    assert sum(_beats_moved(song.bars[before:])) == pytest.approx(1, abs=0.3)
+    moved = _beats_moved(song.bars[before:])
+    assert -0.5 <= min(moved) and max(moved) < 0.5
+    assert sum(moved) == pytest.approx(2.5 / BEAT_S, abs=0.3)
 
 
 @EACH_WAY

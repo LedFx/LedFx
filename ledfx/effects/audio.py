@@ -3111,8 +3111,11 @@ class AudioAnalysisSource(AudioInputSource):
             if oscillator is not None:
                 return oscillator
         if beat_now:
+            # The tracker reports no beats in a break in a song, and the oscillator
+            # ran on: it goes on from there.
+            beats = max(1, round(self._beats_since_counted()))
             self._beat_rests = False
-            self.beat_counter = (self.beat_counter + 1) % 4
+            self.beat_counter = (self.beat_counter + beats) % 4
             self.beat_period = self._tempo.get_period_s()
             self.beat_timestamp = self.block_time()
             oscillator = self.beat_counter
