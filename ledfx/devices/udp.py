@@ -118,8 +118,12 @@ class UDPRealtimeDevice(NativePacketDevice[PacedOutput[UDPRealtimeSender]]):
     @property
     @override
     def keeps_last_frame(self) -> bool:
-        # Without a timeout, the receiver never goes back to its own.
-        return self.config.timeout == NO_TIMEOUT
+        # Without a timeout, the receiver never goes back to its own. HyperHDR always
+        # does (HYPERHDR_WAITS_S).
+        return (
+            self.config.timeout == NO_TIMEOUT
+            and self.config.udp_packet_type != HYPERHDR_PACKET
+        )
 
     @property
     @override
@@ -159,6 +163,9 @@ HYPERHDR_PACKET: UDPPacketType = "RGB (HyperHDR)"
 # HyperHDR takes a frame as one datagram of plain RGB. It drops any that is longer
 # than 1500 bytes, and WLED's packets with an index, as it knows no other format.
 MOST_HYPERHDR_PIXELS = 500
+# It gives the LEDs back after this long without a packet. The timeout doesn't count:
+# its packets have no room for it.
+HYPERHDR_WAITS_S = 3
 
 
 def check_udp_realtime_config(config: UDPRealtimeDevice.Config) -> None:
@@ -189,8 +196,11 @@ def check_udp_realtime_config(config: UDPRealtimeDevice.Config) -> None:
 def keepalive_interval(config: UDPRealtimeDevice.Config) -> float:
     """Seconds between repeats of an unchanged frame, so the device does
     not time out and fall back to its own effects."""
+    timeout = config.timeout
+    if config.udp_packet_type == HYPERHDR_PACKET:
+        timeout = min(timeout, HYPERHDR_WAITS_S)
     frames_a_second = frames_drawn(config.refresh_rate)
-    return ((config.timeout * frames_a_second - 1) // 2) / frames_a_second
+    return ((timeout * frames_a_second - 1) // 2) / frames_a_second
 
 
 def udp_realtime_sender(
