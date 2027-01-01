@@ -19,6 +19,7 @@ melbanks
 gradient_extraction
 dev_notes/now_playing_architecture
 dev_notes/audio-device-persistence-strategy
+dev_notes/source_folders
 silence_scene
 sending_frames
 ```
