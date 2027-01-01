@@ -228,15 +228,12 @@ class MelbankProcessorConfig(MelbankConfig):
 
 def _mel_bands(config: MelbankProcessorConfig, *, htk: bool = False) -> TriangleBands:
     """Bands spaced evenly on Slaney's mel scale, or on HTK's."""
-    mels = np.linspace(
-        aubio.hztomel(config.min_frequency, htk=htk),
-        aubio.hztomel(config.max_frequency, htk=htk),
-        config.samples + 2,
+    edges = aubio.mel_frequencies(
+        config.samples + 2, config.min_frequency, config.max_frequency, htk=htk
     )
-    # To mel and back, MAX_FREQ comes out as 15000.02: aubio warns of an edge above
-    # half the sample rate.
-    edges = np.minimum(aubio.meltohz(mels, htk=htk), MAX_FREQ)
-    return TriangleBands.from_edges(edges)
+    # By rounding, the last one can be a little above MAX_FREQ: aubio warns of an edge
+    # above half the sample rate.
+    return TriangleBands.from_edges(np.minimum(edges, MAX_FREQ))
 
 
 def _bark_bands(config: MelbankProcessorConfig) -> TriangleBands:
