@@ -572,7 +572,7 @@ class QLC(Integration):
             pages = await client.read_console()
         except (NoConsole, aiohttp.ClientError, TimeoutError, RuntimeError) as e:
             # RuntimeError: its session was closed meanwhile.
-            _LOGGER.warning("QLC+ %s did not send its widgets: %r", self.name, e)
+            _LOGGER.warning("QLC+ %s did not send its widgets: %r", self.log_name, e)
             raise NotReady(
                 Message("qlc_widgets_not_sent", "QLC+ did not send its widgets")
             ) from e
@@ -617,7 +617,7 @@ class QLC(Integration):
                 case unknown:
                     _LOGGER.warning(
                         "QLC+ %s: left out a widget it can't read: %s",
-                        self.name,
+                        self.log_name,
                         unknown,
                     )
         return widgets
@@ -667,7 +667,7 @@ class QLC(Integration):
             if generation == self._connect_generation:
                 _LOGGER.warning(
                     "QLC+ %s: the address of %s could not be found",
-                    self.name,
+                    self.log_name,
                     self._shown_address(),
                 )
                 self._give_up(
@@ -700,13 +700,13 @@ class QLC(Integration):
                 retry_after=RETRY_AFTER,
             )
         except Exception:
-            _LOGGER.exception("QLC+ %s does not connect again", self.name)
+            _LOGGER.exception("QLC+ %s does not connect again", self.log_name)
             self._give_up(TroubleCode.OTHER, told_of(self.address, NOT_CONNECTED))
 
     async def _connect_once(self, client: "QLCWebsocketClient") -> None:
         """Returns once the connection is closed or lost."""
         await client.connect()
-        _LOGGER.info("QLC+ %s is connected at %s", self.name, client.domain)
+        _LOGGER.info("QLC+ %s is connected at %s", self.log_name, client.domain)
         self._show_connected(True)
         await client.wait_until_closed()
 
@@ -716,7 +716,7 @@ class QLC(Integration):
         if failure is None:
             _LOGGER.warning(
                 "QLC+ %s: the connection was lost. Connecting again in %ss",
-                self.name,
+                self.log_name,
                 RETRY_AFTER,
             )
             self._show_connected(False)

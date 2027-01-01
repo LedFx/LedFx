@@ -210,6 +210,7 @@ class ArtNetDevice(NativePacketDevice[SharedOutput[ArtNetLayout]]):
             (destination, self.config.port),
             self.config.universe_use(),
             lambda: self.name,
+            lambda: self.log_name,
             open_sender,
             self._supervisor,
         )

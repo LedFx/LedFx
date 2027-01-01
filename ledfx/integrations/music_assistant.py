@@ -266,7 +266,7 @@ class MusicAssistant(Integration):
                     retry_after=RETRY_AFTER,
                 )
         except _TokenNotAccepted:
-            _LOGGER.warning("%s does not accept LedFx's token", self.name)
+            _LOGGER.warning("%s does not accept LedFx's token", self.log_name)
             self._give_up(
                 TroubleCode.WRONG_LOGIN,
                 Message(
@@ -286,7 +286,7 @@ class MusicAssistant(Integration):
         return await send(request)
 
     def _connection_ended(self, failure: Exception | None) -> None:
-        _LOGGER.debug("The connection to %s ended: %r", self.name, failure)
+        _LOGGER.debug("The connection to %s ended: %r", self.log_name, failure)
         self._show_connected(False)
         match failure:
             case None:
@@ -377,7 +377,7 @@ class MusicAssistant(Integration):
                 case _Message(message_id=_Asked.LOGIN | _Asked.PLAYERS):
                     raise _NotMusicAssistant
                 case _Message(message_id=_Asked.CONTROL, error_code=int() as code):
-                    _LOGGER.warning("A speaker of %s refused: %s", self.name, code)
+                    _LOGGER.warning("A speaker of %s refused: %s", self.log_name, code)
                 case _Message(event="player_added" | "player_updated"):
                     self._speakers.hear(Player.model_validate(message.data))
                 case _Message(event="player_removed", object_id=str() as player_id):

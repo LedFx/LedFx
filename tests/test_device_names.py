@@ -4,6 +4,7 @@ refused when another device, or a virtual other than its own, has the
 name (finding 18 of the ids plan: renames never checked names)."""
 
 import asyncio
+import logging
 from collections.abc import AsyncIterator, Callable, Generator
 from contextlib import contextmanager
 from ipaddress import IPv4Address
@@ -367,3 +368,15 @@ async def test_a_part_is_numbered_past_a_devices_name(core: MagicMock) -> None:
     part = core.virtuals.part_virtual(desk_id, "front")
     assert part is not None
     assert part.name == "Desk-Front (2)"
+
+
+async def test_a_renamed_device_keeps_its_id_in_the_log(
+    core: MagicMock, caplog: pytest.LogCaptureFixture
+) -> None:
+    device = desk(core)
+    with caplog.at_level(logging.INFO, logger="ledfx.devices"):
+        for name in ("Desk 2", "Desk 3"):
+            core.devices.update_device_config(device, {"name": name})
+    updates = [line for line in caplog.messages if "config updated" in line]
+    assert len(updates) == 2
+    assert all(f"({device.id})" in line for line in updates)

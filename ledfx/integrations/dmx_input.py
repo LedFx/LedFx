@@ -881,14 +881,14 @@ class DMXInput(Integration):
                 sock = _open_port(addresses)
             except OSError as e:
                 code, reason = _why_not_listening(e, bind, port)
-                _LOGGER.warning("%s: %s (%s)", self.name, reason, e)
+                _LOGGER.warning("%s: %s (%s)", self.log_name, reason, e)
                 self._give_up(code, reason)
                 return
             self._port = _ArtNetPort(sock, self._on_dmx, local_ip, port)
             self._read_task = self._ledfx.loop.create_task(self._read(self._port))
             self._update_task = self._ledfx.loop.create_task(self._update_loop())
             await super().connect(
-                f"{self.name} listens for Art-Net on {bind}:{port}, "
+                f"{self.log_name} listens for Art-Net on {bind}:{port}, "
                 f"and answers ArtPoll as {local_ip}"
             )
 
@@ -914,7 +914,7 @@ class DMXInput(Integration):
             self._release_all()
             self._streams.clear()
             self._tell_what_it_hears()
-            await super().disconnect(f"{self.name} stopped")
+            await super().disconnect(f"{self.log_name} stopped")
 
     # ------------------------------------------------------------------
     # Art-Net intake (runs on the loop thread, kept tiny)
@@ -929,7 +929,7 @@ class DMXInput(Integration):
                 "LedFx can't read from port {port} anymore.",
                 port=self.config.port,
             )
-            _LOGGER.warning("%s: %s (%s)", self.name, reason, e)
+            _LOGGER.warning("%s: %s (%s)", self.log_name, reason, e)
             self._give_up(TroubleCode.LOCAL, reason)
             # Not from here: disconnect waits for this task.
             start_on_loop(self._ledfx.loop, self.disconnect())
@@ -953,7 +953,7 @@ class DMXInput(Integration):
                     _LOGGER.warning(
                         "%s: %s sends DMX for universe %s, which %s sends "
                         "already. LedFx follows the first one",
-                        self.name,
+                        self.log_name,
                         source,
                         universe,
                         stream.source,

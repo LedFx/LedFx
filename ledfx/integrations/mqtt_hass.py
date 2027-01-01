@@ -56,7 +56,7 @@ from ledfx.integrations.mqtt import (
     wildcard_in_topic,
 )
 from ledfx.messages import Told
-from ledfx.names import first_free_name, name_and_id
+from ledfx.names import first_free_name
 from ledfx.old_effect_types import current_effect_type
 from ledfx.presets import ledfx_presets
 from ledfx.utilities.security_utils import host_for_people
@@ -1222,7 +1222,7 @@ class MQTT_HASS(MqttIntegration):
                 "%s connects before the clean-up of a deleted integration has "
                 "ended: Home Assistant may miss some of LedFx's entities until "
                 "it connects again",
-                name_and_id(self.name, self.id),
+                self.log_name,
             )
 
     @override

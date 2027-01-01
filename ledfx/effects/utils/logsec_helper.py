@@ -86,7 +86,9 @@ class LogSecHelper:
             rssi=info.wifi.rssi,
             qual=info.wifi.signal,
         )
-        _LOGGER.info("%s:%s wled info: %s", virtual.name, self.effect.name, self.phy)
+        _LOGGER.info(
+            "%s:%s wled info: %s", virtual.log_name, self.effect.name, self.phy
+        )
 
     def log_sec(self, current_time):
         self.current_time = current_time

@@ -140,4 +140,4 @@ class ZenggeDevice(NetworkedDevice[ZenggeOutput]):
         try:
             await self._run_blocking(output.let_go if has_left else output.close)
         except OSError as error:
-            _LOGGER.warning("%s was not turned off: %s", self.name, error)
+            _LOGGER.warning("%s was not turned off: %s", self.log_name, error)

@@ -566,7 +566,9 @@ class Device(BaseRegistry, Generic[OutputT]):
 
         # Names only: configs can hold credentials such as a Hue DTLS key.
         _LOGGER.info(
-            "Device %s config updated (changed keys: %s).", self.name, sorted(changed)
+            "Device %s config updated (changed keys: %s).",
+            self.log_name,
+            sorted(changed),
         )
 
         # Fired outside the device locks. The VirtualManager fits the
@@ -714,7 +716,7 @@ class Device(BaseRegistry, Generic[OutputT]):
         # after the check.
         frame_buffer = self._pixels
         if not self.is_active() or frame_buffer is None:
-            _LOGGER.warning("Cannot update pixels of inactive device %s", self.name)
+            _LOGGER.warning("Cannot update pixels of inactive device %s", self.log_name)
             return None
 
         # update each segment from this virtual, and nobody sends a part of them
@@ -731,7 +733,7 @@ class Device(BaseRegistry, Generic[OutputT]):
                                 "Device %s: scatter assignment failed - "
                                 "dst_indices shape: %s, "
                                 "pixels shape: %s, error: %s",
-                                self.name,
+                                self.log_name,
                                 np.shape(dst_indices),
                                 pixels.shape,
                                 e,
@@ -939,7 +941,7 @@ class Device(BaseRegistry, Generic[OutputT]):
         wanted = self._supervisor.wanted
         if wanted and self.SENDS_CAN_WAIT and self._frame_sender is None:
             self._frame_sender = FrameSender(
-                self._name_for_log(), self._send_waiting, self._drop_waiting
+                self.name, self._send_waiting, self._drop_waiting
             )
 
     @final
@@ -1105,7 +1107,7 @@ class Device(BaseRegistry, Generic[OutputT]):
             now = time.monotonic()
             if now - self._send_error_logged_at >= self.SEND_ERROR_LOG_INTERVAL_S:
                 self._send_error_logged_at = now
-                _LOGGER.exception("Device %s: sending a frame failed", self.name)
+                _LOGGER.exception("Device %s: sending a frame failed", self.log_name)
         finally:
             self._supervisor.finish_send(output, sent)
 
@@ -1300,7 +1302,7 @@ class Device(BaseRegistry, Generic[OutputT]):
                 raise OutputNotReady("superseded while preparing")
 
     def _name_for_log(self) -> str:
-        return self.name
+        return self.log_name
 
     def _address_for_people(self) -> str | None:
         return self.address
@@ -1501,7 +1503,7 @@ class Device(BaseRegistry, Generic[OutputT]):
         except Exception:
             _LOGGER.warning(
                 "Device %s: could not send black before deactivating",
-                self.name,
+                self.log_name,
                 exc_info=True,
             )
 
@@ -1764,7 +1766,9 @@ class AddressLookupDevice(Device[OutputT]):
 
     def _use_destination(self, destination: IPv4Address) -> None:
         """Act on what a refresh found. The caller holds device_lock."""
-        _LOGGER.info("Device %s: Resolved destination to %s", self.name, destination)
+        _LOGGER.info(
+            "Device %s: Resolved destination to %s", self.log_name, destination
+        )
         if destination != self._destination:
             self._is_now_at(destination)
             # An output open, or opening, to the old address reopens to
@@ -1779,7 +1783,7 @@ class AddressLookupDevice(Device[OutputT]):
     def _mark_unresolved(self, error: OutputNotReady) -> None:
         """A refresh did not find the address. The caller holds
         device_lock."""
-        _LOGGER.warning("Device %s: %s", self.name, error)
+        _LOGGER.warning("Device %s: %s", self.log_name, error)
         self._supervisor.report_lookup(found=False, told=error.told)
 
     @final
@@ -2021,13 +2025,15 @@ async def shut_down(device: Device) -> None:
         shutdown.add_done_callback(_shutdown_left_running_finished)
         _LOGGER.warning(
             "Device %s: shutdown did not finish within %s s; left running",
-            device.name,
+            device.log_name,
             device.SHUTDOWN_TIMEOUT_S,
         )
         return
     error = shutdown.exception()
     if error is not None:
-        _LOGGER.warning("Device %s: async shutdown failed", device.name, exc_info=error)
+        _LOGGER.warning(
+            "Device %s: async shutdown failed", device.log_name, exc_info=error
+        )
 
 
 def looked_up_destination(device: Device) -> IPv4Address | None:
@@ -2538,12 +2544,12 @@ class DeviceManager(RegistryLoader[Device]):
                 # Its text quotes what the device answered: maybe a token.
                 _LOGGER.warning(
                     "Device %s: setting it up failed: an unexpected %s",
-                    device.name,
+                    device.log_name,
                     result.title,
                 )
             elif isinstance(result, BaseException):
                 _LOGGER.warning(
-                    "Device %s: setting it up failed: %s", device.name, result
+                    "Device %s: setting it up failed: %s", device.log_name, result
                 )
 
     async def add(
@@ -3178,8 +3184,8 @@ class DeviceManager(RegistryLoader[Device]):
                 _LOGGER.warning(
                     "Device %s can't share a universe with %s: %s Only the first one to "
                     "open will light up",
-                    device.name,
-                    other.name,
+                    device.log_name,
+                    other.log_name,
                     clash,
                 )
 

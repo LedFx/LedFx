@@ -812,11 +812,11 @@ class FoundList:
         try:
             self._ledfx.devices.follow_to(device, address)
         except (LedFxError, ValueError) as error:
-            _LOGGER.warning("Can't use %s at %s: %s", device.name, address, error)
+            _LOGGER.warning("Can't use %s at %s: %s", device.log_name, address, error)
             return False
         _LOGGER.info(
             "%s moved from %s to %s. LedFx uses the new address",
-            device.name,
+            device.log_name,
             before,
             address,
         )

@@ -104,7 +104,7 @@ async def test_a_connection_that_never_closes_is_given_up(
 ) -> None:
     monkeypatch.setattr(integrations_module, "CLOSE_TIMEOUT", 0.01)
     slow = integration(active=True)
-    slow.name = "desk"
+    slow.log_name = "desk"
     slow.deactivate_and_wait.side_effect = never_ends
     manager = IntegrationManager(fake_ledfx())
     monkeypatch.setattr(manager, "values", lambda: [slow])
@@ -119,7 +119,7 @@ async def test_a_failing_close_stops_no_other(
     monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:
     failing, other = integration(active=True), integration(active=True)
-    failing.name = "desk"
+    failing.log_name = "desk"
     failing.deactivate_and_wait.side_effect = OSError("no route")
     manager = IntegrationManager(fake_ledfx())
     monkeypatch.setattr(manager, "values", lambda: [failing, other])

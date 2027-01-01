@@ -151,3 +151,41 @@ def test_it_finds(line: str) -> None:
 )
 def test_it_lets_pass(line: str) -> None:
     assert not list(problems(line))
+
+
+# Each of these has a log_name: "Kitchen (dev_7k2m9x4qwe)". The id stays when somebody
+# renames it, and finds it when another has its name by now.
+WITH_A_LOG_NAME = {"self", "device", "other", "virtual", "wled", "integration"}
+
+
+def _bare_names(source: str) -> Iterator[str]:
+    """Where source logs only the name of a device, a virtual or an integration."""
+    for node in ast.walk(ast.parse(source)):
+        if (
+            isinstance(node, ast.Call)
+            and isinstance(node.func, ast.Attribute)
+            and node.func.attr in LEVELS | {"log"}
+            and ast.unparse(node.func.value) == "_LOGGER"
+        ):
+            for value in node.args:
+                if ast.unparse(value) in {f"{one}.name" for one in WITH_A_LOG_NAME}:
+                    yield f"{node.lineno}: {ast.unparse(node)}"
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        *sorted((LEDFX / "devices").rglob("*.py")),
+        *sorted((LEDFX / "integrations").rglob("*.py")),
+        LEDFX / "found.py",
+        LEDFX / "virtuals.py",
+    ],
+    ids=lambda path: str(path.relative_to(LEDFX)),
+)
+def test_what_has_an_id_is_logged_with_it(path: Path) -> None:
+    assert not list(_bare_names(path.read_text(encoding="utf-8"))), "Use log_name"
+
+
+def test_it_finds_a_bare_name() -> None:
+    assert list(_bare_names("_LOGGER.info('Device %s is off', self.name)"))
+    assert not list(_bare_names("_LOGGER.info('Device %s is off', self.log_name)"))
