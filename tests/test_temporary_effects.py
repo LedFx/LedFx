@@ -544,6 +544,53 @@ def test_its_finished_cycle_ends_a_temporary_effect(ledfx: MagicMock) -> None:
     assert running_type(ledfx, BIRD) == "single_color"
 
 
+def leaving_type(ledfx: MagicMock) -> str | None:
+    """The type of the effect that BIRD's transition mixes with the one it runs."""
+    leaving = ledfx.virtuals.get_or_raise(BIRD).leaving_effect
+    return leaving.type if isinstance(leaving, Effect) else None
+
+
+@pytest.mark.parametrize("transition", [None, False, True])
+def test_one_shows_the_lights_transition_if_it_is_asked_to(
+    ledfx: MagicMock, transition: bool | None
+) -> None:
+    ledfx.virtuals.set_effect(BIRD, "single_color", cfg({}))
+    bird = ledfx.virtuals.set_effect(
+        BIRD, "rainbow", cfg({}), fallback=30.0, transition=transition
+    )
+    assert leaving_type(ledfx) == ("single_color" if transition else None)
+
+    temporary = temporary_effects_of(ledfx).running_on(bird)
+    assert temporary is not None
+    run_end_timer(ledfx, temporary)
+
+    assert running_type(ledfx, BIRD) == "single_color"
+    assert leaving_type(ledfx) == ("rainbow" if transition else None)
+
+
+def test_a_text_that_scrolled_past_does_not_begin_again_while_it_leaves(
+    ledfx: MagicMock,
+) -> None:
+    ledfx.virtuals.set_effect(BIRD, "single_color", cfg({}))
+    bird = ledfx.virtuals.set_effect(
+        BIRD, "texter2d", cfg({}), fallback=30.0, transition=True
+    )
+    text = bird.active_effect
+
+    temporary_effects_of(ledfx)._on_effect_cycle_complete(
+        EffectCycleCompleteEvent(BIRD, text.id, text.instance_number)
+    )
+
+    assert [effect.type for effect in bird.shown_effects()] == ["single_color"]
+    assert isinstance(bird.leaving_effect, DummyEffect)  # out of black, not at once
+
+
+def test_a_normal_effect_can_cut_in(ledfx: MagicMock) -> None:
+    ledfx.virtuals.set_effect(BIRD, "single_color", cfg({}))
+    ledfx.virtuals.set_effect(BIRD, "rainbow", cfg({}), transition=False)
+    assert ledfx.virtuals.get_or_raise(BIRD).leaving_effect is None
+
+
 def test_a_restarted_temporary_effect_ends_with_its_own_cycle(
     ledfx: MagicMock,
 ) -> None:

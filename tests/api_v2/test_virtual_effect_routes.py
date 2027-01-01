@@ -116,6 +116,19 @@ async def test_put_refusals_are_conflicts(v2_client: Client) -> None:
     }
 
 
+async def test_put_can_show_the_transition_of_a_temporary_effect(
+    v2_client: Client,
+) -> None:
+    bird = core_of(v2_client).virtuals.get_or_raise(VirtualId(IDS.bird))
+    await _put(v2_client, {"type": "rainbow"})
+    signal: dict[str, object] = {"type": "single_color", "restore_after_s": 60}
+    await _put(v2_client, {**signal, "transition": True})
+    assert bird.leaving_effect is not None
+    await _put(v2_client, {"type": "rainbow"})
+    await _put(v2_client, signal)
+    assert bird.leaving_effect is None
+
+
 async def test_put_with_a_stale_stored_config_is_a_409(v2_client: Client) -> None:
     core = core_of(v2_client)
     entry = core.virtuals.get_or_raise(VirtualId(IDS.bird)).entry
