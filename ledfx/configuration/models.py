@@ -300,7 +300,8 @@ class AudioAnalysisConfig(LedFxModel):
             title="How to find a new sound",
             help="For effects that react to each drum or note. hfc is right for most "
             "music. superflux is a little faster, but misses more when a lot is "
-            "playing at once.",
+            "playing at once. wphase finds many sounds, but also reacts again and "
+            "again while a long chord is held.",
             advanced=True,
         ),
     ] = Field(
