@@ -3791,7 +3791,7 @@ export interface components {
             onset_low_latency?: "auto" | "on" | "off";
             /**
              * How to find a new sound
-             * @description For effects that react to each drum or note. hfc is right for most music. superflux is a little faster, but misses more when a lot is playing at once.
+             * @description For effects that react to each drum or note. hfc is right for most music. superflux is a little faster, but misses more when a lot is playing at once. wphase finds many sounds, but also reacts again and again while a long chord is held.
              * @default hfc
              * @enum {string}
              */
@@ -3884,7 +3884,7 @@ export interface components {
             onset_low_latency?: "auto" | "on" | "off";
             /**
              * How to find a new sound
-             * @description For effects that react to each drum or note. hfc is right for most music. superflux is a little faster, but misses more when a lot is playing at once.
+             * @description For effects that react to each drum or note. hfc is right for most music. superflux is a little faster, but misses more when a lot is playing at once. wphase finds many sounds, but also reacts again and again while a long chord is held.
              * @default hfc
              * @enum {string}
              */
@@ -3965,7 +3965,7 @@ export interface components {
             onset_low_latency?: "auto" | "on" | "off";
             /**
              * How to find a new sound
-             * @description For effects that react to each drum or note. hfc is right for most music. superflux is a little faster, but misses more when a lot is playing at once.
+             * @description For effects that react to each drum or note. hfc is right for most music. superflux is a little faster, but misses more when a lot is playing at once. wphase finds many sounds, but also reacts again and again while a long chord is held.
              * @enum {string}
              */
             onset_method?: "energy" | "hfc" | "complex" | "phase" | "wphase" | "specdiff" | "kl" | "mkl" | "specflux" | "superflux";
