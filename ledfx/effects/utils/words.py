@@ -260,9 +260,9 @@ class Sentence:
         for word in words:
             wordblock = Textblock(word, self.font, disp_size)
             self.wordblocks.append(wordblock)
-            _LOGGER.debug("Wordblock %s created", word)
         self.space_block = Textblock(" ", self.font, disp_size)
         self.wordcount = len(self.wordblocks)
+        _LOGGER.debug("%d words are ready to be drawn", self.wordcount)
         self.color_points = np.array(
             [idx / max(1, self.wordcount - 1) for idx in range(self.wordcount)]
         )
