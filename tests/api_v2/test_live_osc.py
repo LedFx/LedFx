@@ -104,6 +104,18 @@ async def test_nothing_is_heard_once_it_is_off(
     assert off["udp"] == off["tcp"] == {"listens": False, "why_not": None}
 
 
+async def test_what_it_counted_is_gone_once_it_is_off(
+    live: LiveClient, v2_ledfx: MagicMock
+) -> None:
+    """Whoever watches would else go on seeing it: after a change of the settings, an
+    integration that is off tells of nothing."""
+    osc_of(v2_ledfx).read_udp(b"no OSC")
+    await live.ask("subscribe_osc", 7, integration_id=OSC)
+    assert (await heard(live))["unreadable"] == 1
+    await v2_ledfx.integrations.set_active(OSC, False)
+    assert (await heard(live))["unreadable"] == 0
+
+
 async def test_why_it_cannot_listen_at_all_is_told(
     live: LiveClient, v2_ledfx: MagicMock
 ) -> None:
