@@ -1059,6 +1059,39 @@ def test_a_light_that_hung_until_it_was_switched_off_stood_still() -> None:
     assert (did.longest_gap, did.on_s, did.went_off) == (8.0, 9.0, 9.0)
 
 
+def test_a_slow_frame_that_ends_after_the_light_went_off_does_not_switch_it_on() -> (
+    None
+):
+    kept = KeptDraws(100.0)
+    kept.are_on({"a"}, 100.0)
+    for draw in frames_of("a", [0, 0.5, 1]):
+        kept.keep(draw)
+    (slow, back) = frames_of("a", [1.1, 5.5])
+    kept.are_on(set(), 102.0)
+    kept.keep(slow)  # somebody switched the light off while it was drawn
+    did = kept.until(102.9).lights["a"]
+    assert (did.frames, did.longest_gap) == (4, 0.5)
+    assert (did.on_s, did.went_off) == (1.0, 1.0)
+
+    kept.are_on(set(), 105.0)
+    kept.keep(back)
+    did = kept.until(105.75).lights["a"]
+    assert (did.frames, did.longest_gap) == (5, 0.5)
+    assert (did.on_s, did.went_off) == (1.25, None)
+
+
+def test_a_light_that_was_on_only_between_two_looks_is_off() -> None:
+    """Its first frame ends after LedFx has looked."""
+    kept = KeptDraws(100.0)
+    kept.are_on(set(), 101.0)
+    kept.are_on(set(), 102.0)
+    (slow,) = frames_of("a", [1.5])
+    kept.keep(slow)
+    did = kept.until(102.9).lights["a"]
+    assert (did.frames, did.on_s, did.longest_gap) == (1, 0.0, 0.0)
+    assert (did.came_on, did.went_off) == (1.5, 1.5)
+
+
 def test_draws_can_come_while_the_file_is_made() -> None:
     kept = KeptDraws(100.0)
     for one in steady("b", 90):  # it takes a while to read these

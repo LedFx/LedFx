@@ -162,6 +162,7 @@ class KeptDraws:
 
     def __init__(self, began: float) -> None:
         self._began = began
+        self._looked = began  # when are_on was last told which lights are on
         self._sources: dict[tuple[str | None, bool], _Source] = {}
         # Guards what follows, and worst of each source. Held once a second by each.
         self._lock = threading.Lock()
@@ -194,8 +195,11 @@ class KeptDraws:
         last_began, now = source.last_began, source.now
         if last_began is not None:
             now = self._with_gap(now, last_began, draw.began)
-        if source.on_since is None and draw.began > (source.went_off or self._began):
-            source.goes_on(draw.began)
+        if source.on_since is None:
+            if draw.began > self._looked:
+                source.goes_on(draw.began)
+            elif source.came_on is None:  # it was only on between two looks
+                source.came_on = source.went_off = draw.began
         source.now = now._replace(
             frames=now.frames + 1,
             longest_draw=max(now.longest_draw, draw.took),
@@ -207,6 +211,8 @@ class KeptDraws:
 
     def are_on(self, light_ids: Collection[str], now: float) -> None:
         """These lights are on now, and no others: what is off doesn't stand still."""
+        # First: a frame that began before now and ends meanwhile switches no light on.
+        self._looked = now
         for light_id in light_ids:
             source = self._source(light_id, False)
             if source.on_since is None:
