@@ -100,6 +100,14 @@ from ledfx.events import (
     VirtualUpdateEvent,
     is_automated,
 )
+from ledfx.frame_layers import (
+    ColorOverride,
+    FrameLayers,
+    GradientOverride,
+    LedLayers,
+    Recolor,
+    Wash,
+)
 from ledfx.ids import IdKind, is_id, new_id
 from ledfx.keep_sending import Repeater
 from ledfx.loop_thread import assert_loop_thread, call_on_loop
@@ -387,45 +395,6 @@ def repaired_config(config: VirtualConfig) -> VirtualConfig:
     return config
 
 
-def _apply_gradient_override(
-    frame: np.ndarray, lut: np.ndarray, lut_size: int
-) -> np.ndarray:
-    """Recolor *frame* using a gradient LUT indexed by per-pixel hue.
-
-    The effect's per-pixel **brightness** (HSV value = max RGB channel) is
-    preserved so beats, scrolls, and animations continue to show motion.
-    The *hue* of each pixel is used to select which gradient color to use,
-    so a scrolling rainbow remaps cleanly to the override gradient palette.
-
-    Args:
-        frame:    N×3 float array (0–255), the assembled effect output.
-        lut:      L×3 float array (0–255), pre-sampled gradient at L positions.
-        lut_size: number of LUT entries (L).
-
-    Returns:
-        N×3 float array with gradient colors scaled by the effect's brightness.
-    """
-    f = frame / 255.0  # (N, 3) in [0, 1]
-    r, g, b = f[:, 0], f[:, 1], f[:, 2]
-    maxc = np.maximum(np.maximum(r, g), b)  # HSV value (brightness)
-    minc = np.minimum(np.minimum(r, g), b)
-    diff = maxc - minc
-
-    hue = np.zeros(len(frame), dtype=float)
-    chromatic = diff > 1e-6
-    mr = chromatic & (r == maxc)
-    mg = chromatic & (g == maxc) & ~mr
-    mb = chromatic & (b == maxc) & ~mr & ~mg
-    hue[mr] = ((g[mr] - b[mr]) / diff[mr]) % 6
-    hue[mg] = (b[mg] - r[mg]) / diff[mg] + 2
-    hue[mb] = (r[mb] - g[mb]) / diff[mb] + 4
-    hue /= 6.0  # normalise to [0, 1]
-
-    indices = np.clip((hue * (lut_size - 1)).astype(int), 0, lut_size - 1)
-    # Scale gradient color by the effect's per-pixel brightness
-    return lut[indices] * maxc[:, np.newaxis]
-
-
 @dataclass(frozen=True)
 class OffBecause:
     """LedFx switched a light off, as another one took its place."""
@@ -483,7 +452,7 @@ class Virtual:
     # assembled_frame, and the main brightness that is in it. One pair, as a Blender may
     # read it on another thread. Not there before the first frame.
     _assembled: tuple[NDArray[np.floating] | None, float]
-    # The main brightness as the frame that is drawn now has it.
+    # The main brightness that is in the frame that is drawn now.
     _dimmed_by: float = 1.0
 
     def _checked_frequency_range(self, config: VirtualConfig) -> VirtualConfig:
@@ -1767,34 +1736,8 @@ class Virtual:
                 frame = self.assemble_frame()
                 if self.lock is not lock:
                     return None  # it hung, and was left behind
-                wash = None if self._paused else self._dmx_wash
-                if frame is not None and not self._paused:
-                    # DMX wash takeover (fixture mode) wins over everything:
-                    # replace the frame with a solid color × dimmer.
-                    if wash is not None:
-                        frame = np.tile(wash, (len(frame), 1))
-                    # Nothing tints a draft: people see the colors they build. Nor
-                    # a frame that is the pad's color itself.
-                    elif self._shows_pad_only or (
-                        self._draft is not None and not self._draft.is_dark
-                    ):
-                        pass
-                    # Apply color override as a gel/tint keeping the effect's animation.
-                    elif self._color_override_lut is not None:
-                        # Gradient override: map each pixel's hue to the gradient LUT,
-                        # preserving the effect's per-pixel brightness (animation).
-                        frame = _apply_gradient_override(
-                            frame,
-                            self._color_override_lut,
-                            self._GRADIENT_LUT_SIZE,
-                        )
-                    elif self._color_override_frame is not None:
-                        # Solid color override: tint by per-pixel luminance so the
-                        # effect's brightness pattern (beats, pulses) is preserved.
-                        luminance = np.max(frame, axis=1, keepdims=True) / 255.0
-                        frame = self._color_override_frame * luminance
                 # Only now, as it is: a Blender may read it on another thread.
-                self._assembled = (frame, self._dimmed_by if wash is None else 1)
+                self._assembled = (frame, self._dimmed_by)
                 if frame is not None and not self._paused:
                     if not self._config.preview_only:
                         self.flush()
@@ -1944,62 +1887,90 @@ class Virtual:
         """
         Assembles the frame to be flushed.
         """
+        lock = self.lock  # another one once this frame hangs, and is left behind
         frame = self._draw_effect()
-        if frame is not None:
-            np.clip(frame, 0, 255, out=frame)
+        if frame is None:
+            return None
+        layers = self._layers_over_the_effect()
+        frame = layers.moved(frame)
+        if layers.transition is not None and not self._mix_in_leaving(
+            layers.transition, frame, layers
+        ):
+            return None  # it hung, and is gone
+        if self.lock is lock:
+            self._dimmed_by = layers.dimmed_by
+        return layers.colored(frame)
 
-            if self._config.center_offset:
-                frame = np.roll(frame, self._config.center_offset, axis=0)
+    def _layers_over_the_effect(self) -> FrameLayers:
+        """The caller holds self.lock."""
+        return FrameLayers(
+            center_offset=self._config.center_offset,
+            transition=self._transition_to_draw(),
+            brightness=self._config.max_brightness,
+            main_brightness=self._ledfx.config.global_brightness,
+            recolor=self._recolor(),
+        )
 
-            # This part handles blending two effects together
-            transition = self._transition
-            leaving = None if transition is None else transition.leaving
-            transition_frame = None
-            if (
-                transition is not None
-                and not transition.is_drawn
-                and leaving is not None
-                and leaving.is_active
-                and hasattr(leaving, "pixels")
-            ):
-                transition_frame = self._draw_leaving(leaving)
-                if transition.leaving is not leaving:
-                    return None  # it hung, and is gone
-                if transition_frame is None:
-                    self._transition_is_drawn(transition)
-            if transition is not None and transition_frame is not None:
-                np.clip(transition_frame, 0, 255, out=transition_frame)
+    def _recolor(self) -> Recolor | None:
+        """The color that lies over what the effect draws now. The caller holds
+        self.lock."""
+        wash = self._dmx_wash  # once: the loop may take it off meanwhile
+        if wash is not None:
+            return Wash(wash)
+        # Nothing tints a draft: people see the colors they build. Nor a frame that is
+        # the pad's color itself.
+        shows_draft = self._draft is not None and not self._draft.is_dark
+        if self._shows_pad_only or shows_draft:
+            return None
+        if self._color_override_lut is not None:
+            return GradientOverride(self._color_override_lut)
+        if self._color_override_frame is not None:
+            return ColorOverride(self._color_override_frame)
+        return None
 
-                if self._config.center_offset:
-                    transition_frame = np.roll(
-                        transition_frame,
-                        self._config.center_offset,
-                        axis=0,
-                    )
+    def _transition_to_draw(self) -> Transition | None:
+        """The transition, while the effect that leaves still draws."""
+        transition = self._transition
+        if transition is None or transition.is_drawn:
+            return None
+        leaving = transition.leaving
+        draws = leaving is not None and leaving.is_active and hasattr(leaving, "pixels")
+        return transition if draws else None
 
-                # 0 = previous effect and 1 = next effect
-                weight = transition.progress(time.perf_counter())
+    def _mix_in_leaving(
+        self,
+        transition: Transition,
+        frame: NDArray[np.floating],
+        layers: FrameLayers,
+    ) -> bool:
+        """Mix the effect that leaves into frame. False if it hung, and is gone."""
+        leaving = transition.leaving
+        if leaving is None:
+            return True  # the loop has just let go of it
+        leaving_frame = self._draw_leaving(leaving)
+        if transition.leaving is not leaving:
+            return False
+        if leaving_frame is None:
+            self._transition_is_drawn(transition)
+            return True
+        leaving_frame = layers.moved(leaving_frame)
 
-                # the effective pixel count can change without _reactivate_effect,
-                # so rebuild the masks when they no longer fit the frame
-                if self.transitions.pixel_count != len(frame):
-                    self.transitions = Transitions(len(frame))
+        # 0 = previous effect and 1 = next effect
+        weight = transition.progress(time.perf_counter())
 
-                # we will pre validate the transition, which will generate a sentry report if it fails and return False
-                if self.transitions.pre_validate(frame, transition_frame):
-                    # only call the transition effect if it will not crash
-                    mix = self.transitions[self._config.transition_mode]
-                    mix(self.transitions, frame, transition_frame, weight)
-                if weight == 1:
-                    self._transition_is_drawn(transition)
+        # the effective pixel count can change without _reactivate_effect,
+        # so rebuild the masks when they no longer fit the frame
+        if self.transitions.pixel_count != len(frame):
+            self.transitions = Transitions(len(frame))
 
-            if self._config.max_brightness != 1:
-                np.multiply(frame, self._config.max_brightness, frame)
-            main_brightness = self._ledfx.config.global_brightness
-            if main_brightness != 1:
-                np.multiply(frame, main_brightness, frame)
-            self._dimmed_by = main_brightness
-        return frame
+        # we will pre validate the transition, which will generate a sentry report if it fails and return False
+        if self.transitions.pre_validate(frame, leaving_frame):
+            # only call the transition effect if it will not crash
+            mix = self.transitions[self._config.transition_mode]
+            mix(self.transitions, frame, leaving_frame, weight)
+        if weight == 1:
+            self._transition_is_drawn(transition)
+        return True
 
     @property
     def assembled_frame(self) -> NDArray[np.floating] | None:
@@ -2132,6 +2103,7 @@ class Virtual:
             return
 
         self._advance_oneshots()
+        layers = self._layers_over_the_frame()
 
         if self._config.mapping == "span":
             # In span mode we can calculate the final pixels once for all segments
@@ -2149,11 +2121,11 @@ class Virtual:
         if (
             self._config.mapping == "span"
             and self._device_remap
-            and not self._calibration
+            and not layers.shows_test_colors
         ):
-            self._flush_at_once(pixels)
+            self._flush_at_once(pixels, layers)
         else:
-            self._flush_by_segment(pixels)
+            self._flush_by_segment(pixels, layers)
 
         if debug_track:
             flush_time = time.perf_counter() - flush_start
@@ -2170,7 +2142,15 @@ class Virtual:
                 self._debug_flush_total = 0.0
                 self._debug_flush_frames = 0
 
-    def _flush_by_segment(self, pixels):
+    def _layers_over_the_frame(self) -> LedLayers:
+        """The caller holds self.lock."""
+        return LedLayers(
+            flashes=tuple(self._oneshots),
+            switching=self._switching,
+            shows_test_colors=self.calibrating,
+        )
+
+    def _flush_by_segment(self, pixels, layers: LedLayers) -> None:
         """
         Flush segment by segment.
         Handles calibration, span mode, and copy mode.
@@ -2179,10 +2159,10 @@ class Virtual:
             data = []
             device = self._ledfx.devices.get(device_id)
             if device is not None and device.is_active():
-                if self._calibration:
+                if layers.shows_test_colors:
                     # Reset color sequence for each device to maintain consistency
                     self._calibration_cache.reset_color_sequence()
-                    self.render_calibration(data, device, segments, device_id)
+                    self.render_calibration(data, device, segments, device_id, layers)
                 elif self._config.mapping == "span":
                     for (
                         start,
@@ -2192,10 +2172,8 @@ class Virtual:
                         device_end,
                     ) in segments:
                         seg = pixels[start:stop:step]
-                        # Where we override segment
-                        for oneshot in self._oneshots:
-                            oneshot.apply(seg, start, stop)
-                        data.append((self._dimmed(seg), device_start, device_end))
+                        layers.flash(seg, start, stop)
+                        data.append((layers.dimmed(seg), device_start, device_end))
                 elif self._config.mapping == "copy":
                     for (
                         start,
@@ -2215,12 +2193,11 @@ class Virtual:
                         seg = self._effective_to_physical_pixels(
                             seg, target_physical_len
                         )
-                        for oneshot in self._oneshots:
-                            oneshot.apply(seg, start, stop)
-                        data.append((self._dimmed(seg), device_start, device_end))
+                        layers.flash(seg, start, stop)
+                        data.append((layers.dimmed(seg), device_start, device_end))
                 self._send_to_device(device, data)
 
-    def _flush_at_once(self, pixels: NDArray[np.floating]) -> None:
+    def _flush_at_once(self, pixels: NDArray[np.floating], layers: LedLayers) -> None:
         """
         Flush all pixels of a device at once, through the precompiled device
         remap: the same pixels as _flush_by_segment, quicker with many short
@@ -2237,26 +2214,20 @@ class Virtual:
                     # Extract pixels using fancy indexing
                     seg = pixels[src_indices]
 
-                    # Apply oneshots to the entire device pixel set
-                    # Virtual range spans from min to max of src_indices
-                    for oneshot in self._oneshots:
+                    if layers.flashes:
+                        # Apply oneshots to the entire device pixel set
+                        # Virtual range spans from min to max of src_indices
                         virtual_start = int(src_indices.min())
                         virtual_end = int(src_indices.max())
-                        oneshot.apply(seg, virtual_start, virtual_end)
-                    if self._oneshots:
+                        layers.flash(seg, virtual_start, virtual_end)
                         # Segment by segment, a one-shot draws into the frame
                         # itself, which the preview shows afterwards.
                         pixels[src_indices] = seg
 
                     # Use new scatter mode: send pixels with dst indices
-                    data = [(self._dimmed(seg), dst_indices)]
+                    data = [(layers.dimmed(seg), dst_indices)]
 
                     self._send_to_device(device, data)
-
-    def _dimmed(self, pixels: NDArray[np.float64]) -> NDArray[np.float64]:
-        """What of pixels goes to the LEDs while the light is switched on or off."""
-        switching = self._switching  # once: the loop may end it meanwhile
-        return pixels if switching is None else pixels * switching.level
 
     def _send_to_device(self, device: Device, data: Sequence[SegmentPixels]) -> None:
         """Hand this virtual's segments to the device. When the device sends
@@ -2268,7 +2239,7 @@ class Virtual:
         if sent_frame is not None:
             self._device_frames.publish(device.id, sent_frame)
 
-    def render_calibration(self, data, device, segments, device_id):
+    def render_calibration(self, data, device, segments, device_id, layers: LedLayers):
         """
         Renders the calibration data to the virtual output
         """
@@ -2296,7 +2267,7 @@ class Virtual:
 
         # Append patterns to data
         for pattern, (device_start, device_end) in zip(patterns, device_positions):
-            data.append((self._dimmed(pattern), device_start, device_end))
+            data.append((layers.dimmed(pattern), device_start, device_end))
 
         # render the highlight
         if self._hl_state and device_id == self._hl_device:
@@ -2309,7 +2280,7 @@ class Virtual:
                 self._hl_step,
             )
 
-            data.append((self._dimmed(pattern), self._hl_start, self._hl_end))
+            data.append((layers.dimmed(pattern), self._hl_start, self._hl_end))
 
     def add_oneshot(self, oneshot: Oneshot) -> bool:
         """Start a one-shot. False if the virtual is not active, or already

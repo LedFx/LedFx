@@ -39,6 +39,7 @@ def virtual_running(ledfx: MagicMock, effect_type: str) -> Virtual:
 def shown(virtual: Virtual, *drawn: list[float]) -> np.ndarray:
     """Render one frame in which the effect drew these pixels, and return what
     the virtual shows for them."""
+    virtual.end_transition()
     frame = np.zeros((virtual.effective_pixel_count, 3))
     frame[: len(drawn)] = drawn
 
@@ -46,7 +47,7 @@ def shown(virtual: Virtual, *drawn: list[float]) -> np.ndarray:
         virtual._active = False
         return frame
 
-    with patch.object(virtual, "assemble_frame", draw_the_last_frame):
+    with patch.object(virtual, "_draw_effect", draw_the_last_frame):
         virtual._active = True
         render_loop(virtual)
     assert virtual.assembled_frame is not None
