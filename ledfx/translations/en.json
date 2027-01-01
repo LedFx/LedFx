@@ -1545,7 +1545,7 @@
 	"schemas_onset_method_choice_specflux": "Spectral flux",
 	"schemas_onset_method_choice_superflux": "SuperFlux",
 	"schemas_onset_method_choice_wphase": "Weighted phase (wphase)",
-	"schemas_onset_method_help": "For effects that react to each drum or note. hfc is right for most music. superflux is a little faster, but misses more when a lot is playing at once.",
+	"schemas_onset_method_help": "For effects that react to each drum or note. hfc is right for most music. superflux is a little faster, but misses more when a lot is playing at once. wphase finds many sounds, but also reacts again and again while a long chord is held.",
 	"schemas_onset_method_title": "How to find a new sound",
 	"schemas_opacity_help": "How much of it shows",
 	"schemas_opacity_title": "Opacity",
