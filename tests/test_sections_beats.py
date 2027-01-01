@@ -158,6 +158,19 @@ def test_the_sections_dont_depend_on_the_settings_for_the_lights_beats(
     assert len(set(heard)) > 5  # the beats were found, and gave it something to say
 
 
+@pytest.mark.parametrize("hold_s", [3, 10])
+@pytest.mark.parametrize("method", ["beatnn", "default"])
+def test_the_sections_dont_count_the_beats_that_are_kept_in_silence(
+    monkeypatch: pytest.MonkeyPatch, method: str, hold_s: float
+) -> None:
+    """Whether they have a beat tracker of their own or share the lights'."""
+    source = _source(monkeypatch, tempo_method=method, beat_hold_s=hold_s)
+    music = _music(20)
+    sound = music[:720] + _silence(hold_s - 0.2) + music[720:]
+
+    assert _play(source, sound) == _expected(sound)
+
+
 def test_reading_the_sections_leaves_the_lights_beats_as_they_are(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
