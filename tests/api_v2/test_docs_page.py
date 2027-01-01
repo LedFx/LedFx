@@ -45,6 +45,7 @@ async def test_docs_page_has_the_csp_and_mounts_scalar(v2_client: Client) -> Non
         "withDefaultFonts": False,
         "hideClientButton": True,
         "hideTestRequestButton": True,
+        "hideOpenInAiLinks": True,
         "telemetry": False,
         "showDeveloperTools": "never",
         "agent": {"disabled": True},
