@@ -43,9 +43,7 @@ if TYPE_CHECKING:
 
 _LOGGER = logging.getLogger(__name__)
 
-_RELEASES_DSN = (
-    "https://dc6070345a8dfa1f2f24433d16f7a133@o482797.ingest.sentry.io/4506350233321472"
-)
+_RELEASES_DSN = "https://c06069794ae37cfa592386f87fc73d9b@o482797.ingest.us.sentry.io/4512701405921280"
 _DEVELOPMENT_DSN = (
     "https://b192934eebd517c86bf7e9c512b3888a@o482797.ingest.sentry.io/4506350241841152"
 )
