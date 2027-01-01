@@ -38,7 +38,7 @@ class DevicesJson(TypedDict):
     state: str
     reason: str | None
     beat_reason: str | None
-    beat_message: MessageJson | None
+    beat_reason_message: MessageJson | None
 
 
 async def read(client: Client) -> DevicesJson:
@@ -134,7 +134,7 @@ async def test_the_inputs_with_nothing_chosen(
         "reason": None,
         "message": None,
         "beat_reason": None,
-        "beat_message": None,
+        "beat_reason_message": None,
     }
 
 
@@ -335,11 +335,11 @@ async def test_a_beat_found_in_another_way_than_chosen(
 ) -> None:
     list_devices(monkeypatch, {1: MIC})
     before = await read(v2_client)
-    assert (before["beat_reason"], before["beat_message"]) == (None, None)
+    assert (before["beat_reason"], before["beat_reason_message"]) == (None, None)
     source.beat = Message("live_beat_too_slow", "It is too slow.")
     after = await read(v2_client)
     # No fault of the input.
     assert (after["reason"], after["state"]) == (before["reason"], before["state"])
     assert after["beat_reason"] == "It is too slow."
-    assert after["beat_message"] is not None
-    assert after["beat_message"]["key"] == "live_beat_too_slow"
+    assert after["beat_reason_message"] is not None
+    assert after["beat_reason_message"]["key"] == "live_beat_too_slow"

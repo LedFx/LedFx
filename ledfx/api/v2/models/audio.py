@@ -53,7 +53,7 @@ class AudioDevices(BaseModel):
     reason: str | None
     message: MessageKey | None = Field(description=WHICH_SENTENCE.format("reason"))
     beat_reason: str | None
-    beat_message: MessageKey | None = Field(
+    beat_reason_message: MessageKey | None = Field(
         description=WHICH_SENTENCE.format("beat_reason")
     )
 
@@ -72,5 +72,5 @@ class AudioDevices(BaseModel):
             else without_half_characters(str(status.reason)),
             message=message_key(status.reason),
             beat_reason=None if status.beat_reason is None else str(status.beat_reason),
-            beat_message=message_key(status.beat_reason),
+            beat_reason_message=message_key(status.beat_reason),
         )

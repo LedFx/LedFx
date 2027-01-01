@@ -25,7 +25,7 @@ test('names what lists an input for people', () => {
 		reason: null,
 		message: null,
 		beat_reason: 'too slow',
-		beat_message: null
+		beat_reason_message: null
 	});
 	expect(beatReason).toBe('too slow');
 	expect(inputs.map(({ system }) => system)).toEqual([

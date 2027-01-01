@@ -538,17 +538,6 @@
             ],
             "title": "Active"
           },
-          "beat_message": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/MessageKey"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Which sentence beat_reason is, for a client in another language. Null when there is none, or when it has no key yet: show the English"
-          },
           "beat_reason": {
             "anyOf": [
               {
@@ -559,6 +548,17 @@
               }
             ],
             "title": "Beat reason"
+          },
+          "beat_reason_message": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MessageKey"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Which sentence beat_reason is, for a client in another language. Null when there is none, or when it has no key yet: show the English"
           },
           "chosen_id": {
             "anyOf": [
@@ -619,7 +619,7 @@
           "reason",
           "message",
           "beat_reason",
-          "beat_message"
+          "beat_reason_message"
         ],
         "title": "AudioDevices",
         "type": "object"

@@ -3676,10 +3676,10 @@ export interface components {
         AudioDevices: {
             /** Active */
             active_id: string | null;
-            /** @description Which sentence beat_reason is, for a client in another language. Null when there is none, or when it has no key yet: show the English */
-            beat_message: components["schemas"]["MessageKey"] | null;
             /** Beat reason */
             beat_reason: string | null;
+            /** @description Which sentence beat_reason is, for a client in another language. Null when there is none, or when it has no key yet: show the English */
+            beat_reason_message: components["schemas"]["MessageKey"] | null;
             /** Chosen */
             chosen_id: string | null;
             /** Items */
