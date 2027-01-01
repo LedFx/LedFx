@@ -83,7 +83,8 @@ class _Handler(BaseHTTPRequestHandler):
             return
         self.send_response(200)
         self.end_headers()
-        self.wfile.write(b"internal" if ":" in self.server.server_address[0] else b"ok")
+        is_internal = isinstance(self.server, _IPv6Server)
+        self.wfile.write(b"internal" if is_internal else b"ok")
 
     def log_message(self, format: str, *args: object) -> None:
         pass

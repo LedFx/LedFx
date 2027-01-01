@@ -40,5 +40,5 @@ jobs:
       - name: LedFx takes the signature
         working-directory: release-tools
         env:
-          UV_PYTHON: "3.12"
+          UV_PYTHON: "3.14"
         run: uv run --locked python .github/scripts/check_signed_update.py "$VERSION" ../release-assets

@@ -33,7 +33,7 @@ permissions:
   contents: read
 
 env:
-  UV_PYTHON: "3.12" # wheel, OpenAPI spec; test jobs and frozen builds override
+  UV_PYTHON: "3.14" # wheel, OpenAPI spec; test jobs and frozen builds override
   GHCR_IMAGE: ghcr.io/ledfx/ledfx
   DOCKERHUB_IMAGE: ledfxorg/ledfx
 
@@ -356,7 +356,7 @@ jobs:
       # injected into this workflow at all, so it stays credential-free.
 
   # The committed /api/v2 contract. openapi/ledfx-v2.json is generated in one
-  # canonical environment (Linux, Python 3.12 from UV_PYTHON, every extra), so
+  # canonical environment (Linux, Python 3.14 from UV_PYTHON, every extra), so
   # only this job runs the drift test. oasdiff then compares it with the base
   # branch's copy; the api-break label skips that comparison.
   openapi:

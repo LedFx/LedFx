@@ -32,7 +32,7 @@ from ledfx.translations import ENGLISH, LANGUAGE_NAME
 from tests.test_utilities.sentence_scan import custom_errors, keyed_sentences, sources
 
 COMMAND = (
-    "uv run --isolated --locked --python 3.12 --all-extras --dev "
+    "uv run --isolated --locked --python 3.14 --all-extras --dev "
     "python -m tests.catalogue"
 )
 _SCHEMA_OF_A_FILE = "https://inlang.com/schema/inlang-message-format"

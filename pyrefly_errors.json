@@ -12097,11 +12097,6 @@
     },
     {
       "path": "tests/test_ssrf_guard.py",
-      "name": "bad-index",
-      "concise_description": "Cannot index into `Buffer`"
-    },
-    {
-      "path": "tests/test_ssrf_guard.py",
       "name": "missing-override-decorator",
       "concise_description": "Class member `_Handler.log_message` overrides a member in a parent class but is missing an `@override` decorator"
     },

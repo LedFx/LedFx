@@ -89,7 +89,7 @@ jobs:
         continue-on-error: true
         env:
           CFLAGS: -Wno-incompatible-function-pointer-types
-        run: uv run --locked --python 3.12 --all-extras --dev python tools/generated_files.py
+        run: uv run --locked --python 3.14 --all-extras --dev python tools/generated_files.py
 
       # Also cancels other workflows on this commit: a fix commit replaces it.
       - id: autofix

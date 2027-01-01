@@ -1,7 +1,7 @@
 """openapi/ledfx-v2.json is the spec this code builds.
 
 Only the canonical environment sets LEDFX_CANONICAL_SPEC=1: Linux, Python
-3.12, every extra (the CI openapi job). Elsewhere optional plugins may be
+3.14, every extra (the CI openapi job). Elsewhere optional plugins may be
 missing, and the build is then a subset of the committed spec.
 """
 
@@ -21,7 +21,7 @@ CATALOGUE = ROOT / "ledfx" / "translations" / "en.json"
 
 canonical_only = pytest.mark.skipif(
     os.environ.get("LEDFX_CANONICAL_SPEC") != "1",
-    reason="the committed spec is generated on Linux, Python 3.12, all extras "
+    reason="the committed spec is generated on Linux, Python 3.14, all extras "
     "(the CI openapi job sets LEDFX_CANONICAL_SPEC=1)",
 )
 
@@ -33,7 +33,7 @@ def test_committed_spec_is_current() -> None:
     assert built == committed, (
         "openapi/ledfx-v2.json is stale: run "
         "`uv run ledfx --dump-openapi openapi/ledfx-v2.json` "
-        "(Linux, Python 3.12, uv sync --all-extras --dev). "
+        "(Linux, Python 3.14, uv sync --all-extras --dev). "
         "info.version is API_VERSION in ledfx/api/v2/core/app.py: bump it by hand "
         "when the contract changes."
     )
