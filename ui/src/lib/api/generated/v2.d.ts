@@ -18759,13 +18759,13 @@ export interface components {
          * @description What came of the last update that LedFx installed itself.
          */
         LastInstall: {
-            /** @description Which sentence failure_reason is, for a client in another language. Null when there is none, or when it has no key yet: show the English */
-            failure_message: components["schemas"]["MessageKey"] | null;
             /**
              * Failure reason
              * @description Why it did not succeed, for people, or null when it did
              */
             failure_reason: string | null;
+            /** @description Which sentence failure_reason is, for a client in another language. Null when there is none, or when it has no key yet: show the English */
+            failure_reason_message: components["schemas"]["MessageKey"] | null;
             /** From version */
             from_version: string;
             /**
@@ -18822,13 +18822,13 @@ export interface components {
              * @description Whether this LedFx can install latest itself now, with POST /system/update/install. It can some seconds after it has heard of a newer one, once it has checked that one. If not, cannot_install_reason says why, and installation how people get it
              */
             can_install: boolean;
-            /** @description Which sentence cannot_install_reason is, for a client in another language. Null when there is none, or when it has no key yet: show the English */
-            cannot_install_message: components["schemas"]["MessageKey"] | null;
             /**
              * Cannot install reason
              * @description Why it can't, for people, or null when it can
              */
             cannot_install_reason: string | null;
+            /** @description Which sentence cannot_install_reason is, for a client in another language. Null when there is none, or when it has no key yet: show the English */
+            cannot_install_reason_message: components["schemas"]["MessageKey"] | null;
             /**
              * Checked at
              * @description When LedFx heard of latest

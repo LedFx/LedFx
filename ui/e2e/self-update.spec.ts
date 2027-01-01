@@ -24,7 +24,7 @@ const LAST = {
 	started_at: '2026-12-26T12:00:00Z',
 	succeeded: true,
 	failure_reason: null,
-	failure_message: null
+	failure_reason_message: null
 } satisfies Updates['last_install'];
 
 async function updatable(page: Page) {
@@ -182,7 +182,11 @@ test('says why it can’t now, and how to get it otherwise', async ({ page }) =>
 	const { knows } = await updatable(page);
 	const being = { key: 'update_being_checked', params: {} };
 	const checking = 'LedFx is checking the new version.';
-	knows({ can_install: false, cannot_install_reason: checking, cannot_install_message: being });
+	knows({
+		can_install: false,
+		cannot_install_reason: checking,
+		cannot_install_reason_message: being
+	});
 	await page.goto('/#/');
 	await page.getByRole('button', { name: m.shared_whats_new() }).click();
 	const dialog = page.getByRole('dialog');
@@ -192,22 +196,22 @@ test('says why it can’t now, and how to get it otherwise', async ({ page }) =>
 
 	const reason = 'It didn’t pass LedFx’s check.';
 	const refused = { key: 'update_not_accepted', params: { version: '99.0.0' } };
-	knows({ cannot_install_reason: reason, cannot_install_message: refused });
+	knows({ cannot_install_reason: reason, cannot_install_reason_message: refused });
 	await expect(dialog).toContainText(reason);
 	await expect(dialog.getByRole('button', { name: m.update_now_button() })).toBeHidden();
 	await expect(dialog.getByRole('link', { name: m.update_dialog_get() })).toBeVisible();
 
 	// Another try can end better.
-	knows({ cannot_install_reason: checking, cannot_install_message: being });
+	knows({ cannot_install_reason: checking, cannot_install_reason_message: being });
 	await expect(dialog.getByRole('button', { name: m.action_try_again() })).toBeHidden();
 	knows({
 		cannot_install_reason: reason,
-		cannot_install_message: { key: 'update_not_downloaded', params: { version: '99.0.0' } }
+		cannot_install_reason_message: { key: 'update_not_downloaded', params: { version: '99.0.0' } }
 	});
 	const again = dialog.getByRole('button', { name: m.action_try_again() });
 	await expect(again).toBeVisible();
 	await page.route('**/api/v2/system/update/check', async (route) => {
-		knows({ can_install: true, cannot_install_reason: null, cannot_install_message: null });
+		knows({ can_install: true, cannot_install_reason: null, cannot_install_reason_message: null });
 		await route.fallback();
 	});
 	await again.click();
@@ -217,7 +221,7 @@ test('says why it can’t now, and how to get it otherwise', async ({ page }) =>
 	knows({
 		can_install: false,
 		cannot_install_reason: reason,
-		cannot_install_message: refused
+		cannot_install_reason_message: refused
 	});
 
 	// About says it beside its button, and shows how in the same window.
@@ -226,7 +230,7 @@ test('says why it can’t now, and how to get it otherwise', async ({ page }) =>
 	await main.getByRole('button', { name: m.update_button_how() }).click();
 	await expect(dialog).toContainText(reason);
 	await page.keyboard.press('Escape');
-	knows({ cannot_install_reason: checking, cannot_install_message: being });
+	knows({ cannot_install_reason: checking, cannot_install_reason_message: being });
 	await expect(main).toContainText(checking);
 	await expect(main.getByRole('button', { name: m.update_now_button() })).toBeDisabled();
 });

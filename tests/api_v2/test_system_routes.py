@@ -371,7 +371,7 @@ async def test_a_check_names_the_latest_release_and_ledfx_remembers_it(
         "installation": "source",
         "can_install": False,
         "cannot_install_reason": ANY,
-        "cannot_install_message": {"key": INSTALLED_OTHERWISE.key, "params": {}},
+        "cannot_install_reason_message": {"key": INSTALLED_OTHERWISE.key, "params": {}},
         "install_job_id": None,
         "last_install": None,
     }
@@ -599,14 +599,16 @@ async def test_can_install_and_the_install_give_the_same_reason(
 ) -> None:
     shown = await update_of(v2_client)
     assert shown["can_install"] is True
-    assert shown["cannot_install_reason"] is shown["cannot_install_message"] is None
+    assert (
+        shown["cannot_install_reason"] is shown["cannot_install_reason_message"] is None
+    )
 
     core_of(v2_client).offline_mode = True
     shown = await update_of(v2_client)
     assert shown["can_install"] is False
     problem = await expect_problem(await v2_client.post(INSTALL), 409, "conflict")
     assert problem["detail"] == shown["cannot_install_reason"]
-    assert problem["message"] == shown["cannot_install_message"]
+    assert problem["message"] == shown["cannot_install_reason_message"]
     assert not installing.packages
 
 
@@ -651,7 +653,7 @@ async def test_the_next_start_says_what_came_of_the_update(
         "started_at": "2026-12-27T00:00:00Z",
         "succeeded": failure is None,
         "failure_reason": None if failure is None else "It stays as it was.",
-        "failure_message": None
+        "failure_reason_message": None
         if failure is None
         else {"key": "update_not_installed", "params": {}},
     }
