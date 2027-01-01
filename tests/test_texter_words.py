@@ -1,5 +1,6 @@
 """How Texter's words are painted: turned, sized and colored."""
 
+import logging
 import math
 
 import numpy as np
@@ -135,3 +136,13 @@ def test_a_word_grows_with_the_sound_up_to_a_limit(
     sine, cosine = math.sin(angle * 2 * math.pi), math.cos(angle * 2 * math.pi)
     pixels = (width * cosine + height * sine) * (width * sine + height * cosine)
     assert pixels < 34e6
+
+
+def test_the_log_has_no_word_of_the_text(caplog: pytest.LogCaptureFixture) -> None:
+    """Somebody typed it, or it is the song that plays."""
+    with caplog.at_level(logging.DEBUG, logger="ledfx.effects.utils.words"):
+        Sentence("Xylo Quartz", "Roboto Bold", 20, (64, 64))
+    assert caplog.messages
+    logged = " ".join(caplog.messages)
+    assert "Xylo" not in logged
+    assert "Quartz" not in logged
