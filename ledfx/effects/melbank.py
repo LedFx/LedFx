@@ -214,9 +214,7 @@ class Melbank:
                 aubio.hztomel(self._config.max_frequency),
                 self._config.samples + 2,
             )
-            self.melbank_frequencies = np.array(
-                [aubio.meltohz(mel) for mel in melbank_mel]
-            ).astype(np.float32)
+            self.melbank_frequencies = aubio.meltohz(melbank_mel)
             # To mel and back, MAX_FREQ comes out as 15000.02: aubio warns of an
             # edge above half the sample rate.
             np.minimum(self.melbank_frequencies, MAX_FREQ, out=self.melbank_frequencies)
@@ -280,9 +278,7 @@ class Melbank:
                 aubio.hztomel(self._config.max_frequency),
                 self._config.samples + 2,
             )
-            self.melbank_frequencies = np.array(
-                [aubio.meltohz(mel) for mel in melbank_mel[1:-1]]
-            ).astype(np.float32)
+            self.melbank_frequencies = aubio.meltohz(melbank_mel[1:-1])
 
         # HTK mel coefficients
         elif self._config.coeffs_type == "htk":
@@ -299,9 +295,7 @@ class Melbank:
                 aubio.hztomel(self._config.max_frequency, htk=True),
                 self._config.samples + 2,
             )
-            self.melbank_frequencies = np.array(
-                [aubio.meltohz(mel, htk=True) for mel in melbank_mel[1:-1]]
-            ).astype(np.float32)
+            self.melbank_frequencies = aubio.meltohz(melbank_mel[1:-1], htk=True)
 
         # Coefficients based on Scott's audio reactive led project
         elif self._config.coeffs_type == "scott":
