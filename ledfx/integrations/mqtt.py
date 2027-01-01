@@ -766,7 +766,7 @@ class MqttIntegration(Integration):
                 tls=_tls_settings(config),
             )
         except TlsSettingsError as error:
-            _LOGGER.warning("%s %s: %s", self.TITLE, self.name, error)
+            _LOGGER.warning("%s %s: %s", self.TITLE, self.log_name, error)
             self._give_up(TroubleCode.SETTINGS, error.told)
 
     async def _connect_broker_to_publish(

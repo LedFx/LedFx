@@ -309,7 +309,7 @@ class SPI_WS281X(Device[SpiStripOutput]):
             _LOGGER.warning(
                 "Device %s: %s LEDs go out over SPI without a pause, and this "
                 "strip has %s: the LEDs after that may flicker%s",
-                self.name,
+                self.log_name,
                 limit // bytes_per_led,
                 config.pixel_count,
                 advice,

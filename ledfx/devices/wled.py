@@ -212,7 +212,8 @@ class SenderRuntime:
     """Where a sender's background work runs: an E1.31 sender is serviced
     every 0.25 s, on the loop and in the executor."""
 
-    device_name: str
+    device_name: str  # an E1.31 sender tells it to whoever listens
+    log_name: str
     context: DeviceContext
 
 
@@ -335,7 +336,7 @@ class E131Mode(SyncMode):
         runtime: SenderRuntime,
     ) -> WLEDSender:
         sender = e131_sender(self.sender_config(wled), destination, runtime.device_name)
-        return start_e131_output(sender, runtime.context, runtime.device_name)
+        return start_e131_output(sender, runtime.context, runtime.log_name)
 
 
 @dataclass
@@ -519,7 +520,7 @@ class WLEDDevice(NativePacketDevice[WLEDSender]):
 
     @override
     def _make_sender(self, destination: IPv4Address) -> WLEDSender:
-        runtime = SenderRuntime(device_name=self.name, context=self._context)
+        runtime = SenderRuntime(self.name, self.log_name, self._context)
         return self._sync_mode().open(self.config, destination, runtime)
 
     @override
@@ -573,7 +574,7 @@ class WLEDDevice(NativePacketDevice[WLEDSender]):
             _LOGGER.info(
                 "%s has another MAC address than before, and LedFx doesn't find the one "
                 "from before. It takes this one as the replacement",
-                self.name,
+                self.log_name,
             )
         if led_count_changed:
             # Outside device_lock: the virtuals take their own locks.
@@ -625,7 +626,7 @@ class WLEDDevice(NativePacketDevice[WLEDSender]):
         try:
             await self._prepare_after_adding()
         except OutputNotReady as reason:
-            _LOGGER.info("Device %s: not probed: %s", self.name, reason)
+            _LOGGER.info("Device %s: not probed: %s", self.log_name, reason)
 
     @override
     async def find_sub_virtuals(self) -> list[SubVirtual]:
@@ -636,7 +637,7 @@ class WLEDDevice(NativePacketDevice[WLEDSender]):
         if self.config.pixel_count is None:
             _LOGGER.info(
                 "Device %s: its segments were not imported: it was never probed",
-                self.name,
+                self.log_name,
             )
             return sub_virtuals
         if self.config.create_segments or self._context.settings.create_segments:
@@ -647,14 +648,16 @@ class WLEDDevice(NativePacketDevice[WLEDSender]):
                 _LOGGER.warning(
                     "Device %s: its segments were not imported: LedFx could not "
                     "read them (%s faults)",
-                    self.name,
+                    self.log_name,
                     error.error_count(),
                 )
                 return sub_virtuals
             except (ValueError, KeyError, TypeError) as error:
                 # The device is added without them, as before.
                 _LOGGER.warning(
-                    "Device %s: its segments were not imported: %s", self.name, error
+                    "Device %s: its segments were not imported: %s",
+                    self.log_name,
+                    error,
                 )
                 return sub_virtuals
             if not segments:

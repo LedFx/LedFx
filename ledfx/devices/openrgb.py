@@ -366,7 +366,7 @@ class OpenRGB(NetworkedDevice[OpenRGBOutput]):
                 "Device %s: its LED count and zones were not read, so it has %s "
                 "LEDs and no virtuals for its zones. To get them, remove it and "
                 "add it again once OpenRGB answers: %s",
-                self.name,
+                self.log_name,
                 self.pixel_count,
                 reason,
             )
@@ -400,7 +400,7 @@ class OpenRGB(NetworkedDevice[OpenRGBOutput]):
             _LOGGER.warning(
                 "Device %s has %s pixels in LedFx, but OpenRGB's device %s (%s) has "
                 "%s LEDs. Check its OpenRGB ID, or change its pixel count.",
-                self.name,
+                self.log_name,
                 self.pixel_count,
                 output.device.id,
                 output.device.name,

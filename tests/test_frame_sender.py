@@ -288,7 +288,7 @@ async def test_sends_that_fail_are_logged_once_and_the_next_goes_out(
 
     assert output.sent() == ["sent 3"]
     # At most every 5 s, not for each frame.
-    assert caplog.text.count("Device strip: sending a frame failed") == 1
+    assert caplog.text.count("Device strip (None): sending a frame failed") == 1
     device.deactivate()
     await settle(device)
     assert output.happened[-1] == "closed"

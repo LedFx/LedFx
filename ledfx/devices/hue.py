@@ -521,7 +521,7 @@ class HueDevice(NetworkedDevice[HueOutput]):
                 self._warned_position_fallback = True
                 _LOGGER.warning(
                     "Hue device %s has no usable light positions; using channel order",
-                    self.name,
+                    self.log_name,
                 )
         return ids
 
@@ -997,7 +997,7 @@ class HueDevice(NetworkedDevice[HueOutput]):
                 self._supervisor.report_lost(output, "Hue stream failed")
                 return
             except Exception:
-                _LOGGER.exception("Device %s: the Hue keepalive failed", self.name)
+                _LOGGER.exception("Device %s: the Hue keepalive failed", self.log_name)
                 self._supervisor.report_lost(output, "Hue keepalive failed")
                 return
 
@@ -1229,7 +1229,9 @@ class HueDevice(NetworkedDevice[HueOutput]):
                     reason.told or AREA_NOT_READ,
                     v1_text=f"Hue zone not discovered: {reason}",
                 ) from None
-            _LOGGER.info("Device %s: zone not discovered yet: %s", self.name, reason)
+            _LOGGER.info(
+                "Device %s: zone not discovered yet: %s", self.log_name, reason
+            )
         except OutputUnsupported as problem:
             raise BadValue(
                 problem.told or AREA_NOT_READ, v1_text=str(problem)

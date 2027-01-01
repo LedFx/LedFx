@@ -109,7 +109,7 @@ class Integration(BaseRegistry):
             start_on_loop(self._ledfx.loop, self.deactivate())
 
     async def activate(self):
-        _LOGGER.info("Activating %s integration", getattr(self.config, "name"))  # noqa: B009 - declared by subclasses
+        _LOGGER.info("Activating %s integration", self.log_name)
         self._active = True
         self._set_status(Status.CONNECTING)
         activation = self._activations.next()
@@ -135,9 +135,7 @@ class Integration(BaseRegistry):
             return
         unusable = list(self.unusable_settings(self._config.as_dict()).values())
         if unusable:
-            _LOGGER.warning(
-                "%s does not connect: %s", name_and_id(self.name, self.id), unusable[0]
-            )
+            _LOGGER.warning("%s does not connect: %s", self.log_name, unusable[0])
             self._give_up(TroubleCode.SETTINGS, unusable[0])
             return
         try:
@@ -145,7 +143,7 @@ class Integration(BaseRegistry):
         except NotAHostName:
             _LOGGER.warning(
                 "The address of %s is not the name of a host",
-                name_and_id(self.name, self.id),
+                self.log_name,
             )
             if activation.is_current():
                 self._give_up(
@@ -171,12 +169,12 @@ class Integration(BaseRegistry):
         off meanwhile, and then doesn't connect. Nothing by default."""
 
     def _begin_deactivating(self) -> None:
-        _LOGGER.info("Deactivating %s integration", getattr(self.config, "name"))  # noqa: B009 - declared by subclasses
+        _LOGGER.info("Deactivating %s integration", self.log_name)
         self._active = False
         self._set_state(Status.DISCONNECTING, None)
 
     async def reconnect(self):
-        _LOGGER.info("Reconnecting %s integration", getattr(self.config, "name"))  # noqa: B009 - declared by subclasses
+        _LOGGER.info("Reconnecting %s integration", self.log_name)
         self._set_status(Status.DISCONNECTING)
         await self.disconnect()
         self._set_status(Status.CONNECTING)
@@ -297,6 +295,11 @@ class Integration(BaseRegistry):
     @property
     def name(self) -> str:
         return getattr(self.config, "name")  # noqa: B009 - declared by subclasses
+
+    @property
+    def log_name(self) -> str:
+        """The integration as the log shows it, as Device.log_name."""
+        return name_and_id(self.name, self.id)
 
     @classmethod
     def name_in(cls, config: Mapping[str, object]) -> str:
@@ -743,11 +746,11 @@ class IntegrationManager(RegistryLoader[Integration]):
         except TimeoutError:
             _LOGGER.warning(
                 "%s did not close its connection within %s seconds",
-                integration.name,
+                integration.log_name,
                 CLOSE_TIMEOUT,
             )
         except Exception:  # the others must still close
-            _LOGGER.exception("%s failed to close its connection", integration.name)
+            _LOGGER.exception("%s failed to close its connection", integration.log_name)
 
     async def activate_integrations(self):
         for integration in self.values():

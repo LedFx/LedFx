@@ -418,11 +418,11 @@ class TwinklySquaresDevice(NetworkedDevice[ConnectionlessOutput[TwinklyOutput]])
         except (OSError, ValueError) as error:
             raise OutputNotReady(f"could not start real-time mode: {error}") from error
         output = ConnectionlessOutput(
-            TwinklyOutput(ctrl, layout.gather), self._supervisor, self.name
+            TwinklyOutput(ctrl, layout.gather), self._supervisor, self.log_name
         )
         self._watch = SessionWatch(
             self._context.loop,
-            self.name,
+            self.log_name,
             ask=lambda: ask_for_real_time(ctrl, started_at),
             frames_sent=lambda: output.frames_sent,
             report_forgotten=lambda: self._supervisor.report_lost(
@@ -450,7 +450,7 @@ class TwinklySquaresDevice(NetworkedDevice[ConnectionlessOutput[TwinklyOutput]])
             await self._run_blocking(output.close)
         except (OSError, ValueError) as error:
             _LOGGER.warning(
-                "Twinkly %s did not leave real-time mode: %s", self.name, error
+                "Twinkly %s did not leave real-time mode: %s", self.log_name, error
             )
 
     def build_twinkly_perm(self, coords_xy, width, height, flip_y=True):

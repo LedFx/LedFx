@@ -142,7 +142,7 @@ async def _ask(wled: WLEDDevice, watched: _Watched) -> None:
         said = await wled.wled.get_info()
         wled.keep_answer(said, clock())
     except ValueError as error:
-        _LOGGER.debug("WLED %s says nothing of itself: %s", wled.name, error)
+        _LOGGER.debug("WLED %s says nothing of itself: %s", wled.log_name, error)
         watched.silent_since = clock()
         return
     # After the other answer: a WLED that makes one refuses to make another.
@@ -156,7 +156,7 @@ async def _settings(wled: WLEDDevice) -> WledSettings | None:
         return WledSettings.model_validate(await wled.wled.get_settings())
     except ValueError:
         # Without the error's text, which can quote what else is in them.
-        _LOGGER.debug("WLED %s doesn't tell its settings", wled.name)
+        _LOGGER.debug("WLED %s doesn't tell its settings", wled.log_name)
         return None
 
 

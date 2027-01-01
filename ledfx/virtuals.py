@@ -604,14 +604,14 @@ class Virtual:
             _LOGGER.warning(
                 "Virtual '%s': its segment on %s lights nothing, as there is no "
                 "such device",
-                self.name,
+                self.log_name,
                 device_id,
             )
             return segment
         _LOGGER.warning(
             "Invalid segment pixels in Virtual '%s': segment('%s' (%s, %s)) valid pixels between (0, %s)",
-            self.name,
-            device.name,
+            self.log_name,
+            device.log_name,
             start_pixel,
             end_pixel,
             device.pixel_count - 1,

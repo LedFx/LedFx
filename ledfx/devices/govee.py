@@ -375,14 +375,14 @@ class Govee(NetworkedDevice[GoveeOutput]):
         output = GoveeOutput(udp, str(destination), stretch_to_fit)
         try:
             if not ignore_status:
-                _LOGGER.info("Fetching govee %s device info...", self.name)
+                _LOGGER.info("Fetching govee %s device info...", self.log_name)
                 # The receive blocks, so it runs in the executor.
                 with self._asking(destination, no_answer=(OSError, OutputNotReady)):
                     async with udp.turn:
                         reply = await self._run_blocking(output.status_reply)
                     if reply is None:
                         raise OutputNotReady("did not answer the status enquiry")
-                _LOGGER.info("%s status: %s", self.name, reply)
+                _LOGGER.info("%s status: %s", self.log_name, reply)
             await asyncio.sleep(ACTIVATION_DELAY_S)
             with self.device_lock:
                 # Under device_lock, as a stop or config change marks the
@@ -403,11 +403,11 @@ class Govee(NetworkedDevice[GoveeOutput]):
             # It never streamed: nothing to switch off.
             udp.release()
             raise
-        _LOGGER.info("Govee %s streaming", self.name)
+        _LOGGER.info("Govee %s streaming", self.log_name)
         if not ignore_status:
             self._watch = SessionWatch(
                 self._context.loop,
-                self.name,
+                self.log_name,
                 ask=lambda: self._ask_whether_it_is_on(output),
                 frames_sent=lambda: output.frames_sent,
                 report_forgotten=lambda: self._supervisor.report_lost(

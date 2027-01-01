@@ -319,7 +319,7 @@ async def test_a_shrink_logs_a_running_virtuals_clamp_once(
         if record.getMessage().startswith("Invalid segment pixels")
     ]
     expected_warning = (
-        "Invalid segment pixels in Virtual 'half': segment('lamp' (25, 49)) "
+        "Invalid segment pixels in Virtual 'half (half)': segment('lamp (lamp)' (25, 49)) "
         "valid pixels between (0, 29)"
     )
     assert clamp_warnings == [expected_warning]
