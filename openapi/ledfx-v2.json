@@ -538,6 +538,28 @@
             ],
             "title": "Active"
           },
+          "beat_message": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MessageKey"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Which sentence beat_reason is, for a client in another language. Null when there is none, or when it has no key yet: show the English"
+          },
+          "beat_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Beat reason"
+          },
           "chosen_id": {
             "anyOf": [
               {
@@ -595,7 +617,9 @@
           "active_id",
           "state",
           "reason",
-          "message"
+          "message",
+          "beat_reason",
+          "beat_message"
         ],
         "title": "AudioDevices",
         "type": "object"
@@ -839,20 +863,23 @@
           },
           "tempo_method": {
             "default": "beatnn",
-            "description": "Try the other one if the lights miss the beat.",
+            "description": "Try another one if the lights miss the beat.",
             "examples": [
-              "default",
-              "beatnn"
+              "beatnn",
+              "livebeat",
+              "default"
             ],
             "title": "How to find the beat",
             "type": "string",
             "x-ledfx-choice-help": {
-              "beatnn": "Better for most music.",
-              "default": "Better for some songs."
+              "beatnn": "Best for dance music, and good for most other music.",
+              "default": "Worth a try if the other two miss the beat.",
+              "livebeat": "Better for rock, pop, jazz and classical. Uses a bit more of your computer."
             },
             "x-ledfx-labels": {
               "beatnn": "With a small neural network (beatnn)",
-              "default": "As in LedFx 2"
+              "default": "As in LedFx 2",
+              "livebeat": "With a larger neural network (Beat This! Live)"
             }
           },
           "tempo_range": {
@@ -1034,22 +1061,25 @@
           },
           "tempo_method": {
             "default": "beatnn",
-            "description": "Try the other one if the lights miss the beat.",
+            "description": "Try another one if the lights miss the beat.",
             "examples": [
-              "default",
-              "beatnn"
+              "beatnn",
+              "livebeat",
+              "default"
             ],
             "maxLength": 64,
             "minLength": 1,
             "title": "How to find the beat",
             "type": "string",
             "x-ledfx-choice-help": {
-              "beatnn": "Better for most music.",
-              "default": "Better for some songs."
+              "beatnn": "Best for dance music, and good for most other music.",
+              "default": "Worth a try if the other two miss the beat.",
+              "livebeat": "Better for rock, pop, jazz and classical. Uses a bit more of your computer."
             },
             "x-ledfx-labels": {
               "beatnn": "With a small neural network (beatnn)",
-              "default": "As in LedFx 2"
+              "default": "As in LedFx 2",
+              "livebeat": "With a larger neural network (Beat This! Live)"
             }
           },
           "tempo_range": {
@@ -1223,22 +1253,25 @@
             "type": "integer"
           },
           "tempo_method": {
-            "description": "Try the other one if the lights miss the beat.",
+            "description": "Try another one if the lights miss the beat.",
             "examples": [
-              "default",
-              "beatnn"
+              "beatnn",
+              "livebeat",
+              "default"
             ],
             "maxLength": 64,
             "minLength": 1,
             "title": "How to find the beat",
             "type": "string",
             "x-ledfx-choice-help": {
-              "beatnn": "Better for most music.",
-              "default": "Better for some songs."
+              "beatnn": "Best for dance music, and good for most other music.",
+              "default": "Worth a try if the other two miss the beat.",
+              "livebeat": "Better for rock, pop, jazz and classical. Uses a bit more of your computer."
             },
             "x-ledfx-labels": {
               "beatnn": "With a small neural network (beatnn)",
-              "default": "As in LedFx 2"
+              "default": "As in LedFx 2",
+              "livebeat": "With a larger neural network (Beat This! Live)"
             }
           },
           "tempo_range": {
@@ -43627,7 +43660,7 @@
     },
     "/api/v2/audio/devices": {
       "get": {
-        "description": "An input keeps its id when it is unplugged and comes back. Equal inputs are\ntold apart by their order in the list, so when one of them goes, another\ncan take its id. The chosen input stays in the list while it is unplugged,\nwith available false.\n\nchosen_id is null until an input is chosen or first opened: with none\nchosen, LedFx opens the system's default and keeps it as the choice.\nactive_id is the input that is open now. It is another one than the chosen\none while LedFx uses a substitute.\n\nstate is running (within the last second it was louder than the audio\nsetting min_volume), silent, failed (no input could be opened, or LedFx\ncan't read what the open one sends) or idle: nothing needs audio, so the\ninput is closed. reason says in a sentence what is wrong with the chosen\ninput, and is null when all is well.",
+        "description": "An input keeps its id when it is unplugged and comes back. Equal inputs are\ntold apart by their order in the list, so when one of them goes, another\ncan take its id. The chosen input stays in the list while it is unplugged,\nwith available false.\n\nchosen_id is null until an input is chosen or first opened: with none\nchosen, LedFx opens the system's default and keeps it as the choice.\nactive_id is the input that is open now. It is another one than the chosen\none while LedFx uses a substitute.\n\nstate is running (within the last second it was louder than the audio\nsetting min_volume), silent, failed (no input could be opened, or LedFx\ncan't read what the open one sends) or idle: nothing needs audio, so the\ninput is closed. reason says in a sentence what is wrong with the chosen\ninput, and is null when all is well.\n\nbeat_reason says why LedFx finds the beat in another way than chosen, and is null\nwhen it does as chosen.",
         "operationId": "list_audio_devices",
         "responses": {
           "200": {

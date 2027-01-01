@@ -224,6 +224,7 @@ def _as_v2_says(v1_schema: object, model: type[BaseModel]) -> dict[str, object]:
             "title": shown.title,
             "description": shown.help,
             "default": shown.default,
+            "examples": shown.examples,
             X_LABELS: shown.labels,
             X_CHOICE_HELP: shown.choice_help,
             X_LEADS: shown.leads or None,

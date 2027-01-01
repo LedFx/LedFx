@@ -200,6 +200,7 @@ def install_virtuals(ledfx: MagicMock, ids: CoreIds = PLAIN_IDS) -> MagicMock:
     ledfx.effects = EffectRegistry(ledfx)
     source = MagicMock(spec=AudioAnalysisSource)
     source.input_problem.return_value = None
+    source.beat_problem.return_value = None
     give_audio_source(ledfx, source)
     ledfx.presets = PresetManager(ledfx)
     ledfx.asset_work = AssetWork()

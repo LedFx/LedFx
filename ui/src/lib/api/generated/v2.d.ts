@@ -125,6 +125,9 @@ export interface paths {
          *     can't read what the open one sends) or idle: nothing needs audio, so the
          *     input is closed. reason says in a sentence what is wrong with the chosen
          *     input, and is null when all is well.
+         *
+         *     beat_reason says why LedFx finds the beat in another way than chosen, and is null
+         *     when it does as chosen.
          */
         get: operations["list_audio_devices"];
         put?: never;
@@ -3673,6 +3676,10 @@ export interface components {
         AudioDevices: {
             /** Active */
             active_id: string | null;
+            /** @description Which sentence beat_reason is, for a client in another language. Null when there is none, or when it has no key yet: show the English */
+            beat_message: components["schemas"]["MessageKey"] | null;
+            /** Beat reason */
+            beat_reason: string | null;
             /** Chosen */
             chosen_id: string | null;
             /** Items */
@@ -3823,10 +3830,11 @@ export interface components {
             tempo_bpm?: number;
             /**
              * How to find the beat
-             * @description Try the other one if the lights miss the beat.
+             * @description Try another one if the lights miss the beat.
              * @default beatnn
-             * @example default
              * @example beatnn
+             * @example livebeat
+             * @example default
              */
             tempo_method?: string;
             /**
@@ -3910,10 +3918,11 @@ export interface components {
             tempo_bpm?: number;
             /**
              * How to find the beat
-             * @description Try the other one if the lights miss the beat.
+             * @description Try another one if the lights miss the beat.
              * @default beatnn
-             * @example default
              * @example beatnn
+             * @example livebeat
+             * @example default
              */
             tempo_method?: string;
             /**
@@ -3987,9 +3996,10 @@ export interface components {
             tempo_bpm?: number;
             /**
              * How to find the beat
-             * @description Try the other one if the lights miss the beat.
-             * @example default
+             * @description Try another one if the lights miss the beat.
              * @example beatnn
+             * @example livebeat
+             * @example default
              */
             tempo_method?: string;
             /**

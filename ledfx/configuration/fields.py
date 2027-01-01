@@ -130,7 +130,8 @@ class InForms:
     v1's stay as they are.
 
     title and help: its name and text, in place of the field's title and
-    description. labels: what people call the values of a choice, by value.
+    description. examples: the choices it offers, in place of the field's. labels: what
+    people call the values of a choice, by value.
     choice_help: a line about a value that needs one, by value. It stands under the
     label: under 80 characters, and without the label's words.
     default: what a new config has (new_config), where v1 goes on saying what a config
@@ -142,6 +143,7 @@ class InForms:
 
     title: str | None = None
     help: str | None = None
+    examples: Sequence[str] | None = field(default=None, hash=False)
     labels: Mapping[str, str] | None = field(default=None, hash=False)
     choice_help: Mapping[str, str] | None = field(default=None, hash=False)
     default: object = field(default=None, hash=False)
@@ -158,6 +160,8 @@ class InForms:
             said["title"] = self.title
         if self.help is not None:
             said["description"] = self.help
+        if self.examples is not None:
+            said["examples"] = list(self.examples)
         if self.labels is not None:
             said[X_LABELS] = dict(self.labels)
         if self.choice_help is not None:

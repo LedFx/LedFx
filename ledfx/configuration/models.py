@@ -253,7 +253,7 @@ class AudioAnalysisConfig(LedFxModel):
             "and reports a pitch for many frames with no note in them."
         ),
     )
-    # The settings page offers TEMPO_METHODS (ledfx/effects/audio.py). The type
+    # API v1 offers TEMPO_METHODS (ledfx/effects/audio.py). The type
     # stays str: a saved config may name any other aubio method, or one that
     # aubio-ledfx no longer has. aubio raises RuntimeError for a method it does
     # not know; AudioAnalysisSource logs it and falls back to "default".
@@ -263,14 +263,18 @@ class AudioAnalysisConfig(LedFxModel):
         JsonExtra({X_LEGACY_SOURCE: "tempo_methods"}),
         InForms(
             title="How to find the beat",
-            help="Try the other one if the lights miss the beat.",
+            help="Try another one if the lights miss the beat.",
+            examples=["beatnn", "livebeat", "default"],
             labels={
-                "default": "As in LedFx 2",
                 "beatnn": "With a small neural network (beatnn)",
+                "livebeat": "With a larger neural network (Beat This! Live)",
+                "default": "As in LedFx 2",
             },
             choice_help={
-                "default": "Better for some songs.",
-                "beatnn": "Better for most music.",
+                "beatnn": "Best for dance music, and good for most other music.",
+                "livebeat": "Better for rock, pop, jazz and classical. Uses a bit more "
+                "of your computer.",
+                "default": "Worth a try if the other two miss the beat.",
             },
             default=TEMPO_METHOD_OF_A_NEW_CONFIG,
             advanced=True,

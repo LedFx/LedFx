@@ -19,7 +19,7 @@ from ledfx.configuration.models import LedFxConfig
 from ledfx.configuration.store import ConfigStore
 from ledfx.devices import _available_com_port, e131
 from ledfx.devices.e131 import E131Device, channel_layout
-from ledfx.effects.audio import TEMPO_METHODS, known_tempo_method
+from ledfx.effects.audio import LIVE_BEAT, TEMPO_METHODS, known_tempo_method
 from ledfx.effects.rainbow import RainbowEffect
 from ledfx.errors import (
     AddressInUse,
@@ -262,4 +262,4 @@ def test_an_unknown_tempo_method_says_which_there_are(name: str) -> None:
     message = message_in(refused.value.told)
     assert message is not None
     assert message.key == "tempo_method_unknown"
-    assert message.values == {"methods": ", ".join(TEMPO_METHODS)}
+    assert message.values == {"methods": ", ".join([*TEMPO_METHODS, LIVE_BEAT])}

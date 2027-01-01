@@ -16650,20 +16650,23 @@
         },
         "tempo_method": {
           "title": "How to find the beat",
-          "description": "Try the other one if the lights miss the beat.",
+          "description": "Try another one if the lights miss the beat.",
           "type": "string",
           "default": "beatnn",
           "examples": [
-            "default",
-            "beatnn"
+            "beatnn",
+            "livebeat",
+            "default"
           ],
           "x-ledfx-labels": {
             "beatnn": "With a small neural network (beatnn)",
-            "default": "As in LedFx 2"
+            "default": "As in LedFx 2",
+            "livebeat": "With a larger neural network (Beat This! Live)"
           },
           "x-ledfx-choice-help": {
-            "beatnn": "Better for most music.",
-            "default": "Better for some songs."
+            "beatnn": "Best for dance music, and good for most other music.",
+            "default": "Worth a try if the other two miss the beat.",
+            "livebeat": "Better for rock, pop, jazz and classical. Uses a bit more of your computer."
           }
         },
         "onset_method": {
@@ -17837,20 +17840,23 @@
             },
             "tempo_method": {
               "title": "How to find the beat",
-              "description": "Try the other one if the lights miss the beat.",
+              "description": "Try another one if the lights miss the beat.",
               "type": "string",
               "default": "beatnn",
               "examples": [
-                "default",
-                "beatnn"
+                "beatnn",
+                "livebeat",
+                "default"
               ],
               "x-ledfx-labels": {
                 "beatnn": "With a small neural network (beatnn)",
-                "default": "As in LedFx 2"
+                "default": "As in LedFx 2",
+                "livebeat": "With a larger neural network (Beat This! Live)"
               },
               "x-ledfx-choice-help": {
-                "beatnn": "Better for most music.",
-                "default": "Better for some songs."
+                "beatnn": "Best for dance music, and good for most other music.",
+                "default": "Worth a try if the other two miss the beat.",
+                "livebeat": "Better for rock, pop, jazz and classical. Uses a bit more of your computer."
               }
             },
             "onset_method": {

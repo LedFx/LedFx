@@ -28,6 +28,9 @@ async def list_audio_devices(ledfx: LedFxDep) -> AudioDevices:
     can't read what the open one sends) or idle: nothing needs audio, so the
     input is closed. reason says in a sentence what is wrong with the chosen
     input, and is null when all is well.
+
+    beat_reason says why LedFx finds the beat in another way than chosen, and is null
+    when it does as chosen.
     """
     return AudioDevices.of(ledfx.audio_service.input_status())
 
