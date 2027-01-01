@@ -6,12 +6,16 @@ from pathlib import Path
 
 import pytest
 
+from ledfx.configuration.half_emoji import json_dump
+from ledfx.configuration.migrations import CURRENT_SCHEMA_VERSION
 from ledfx.configuration.migrations.blender_parts import give_blenders_parts
 from ledfx.configuration.migrations.hubs import give_devices_hubs
 from ledfx.configuration.migrations.new_ids import give_new_ids
 from ledfx.configuration.migrations.palette import give_the_palette_ids
 from ledfx.configuration.migrations.report import MigrationReport
+from ledfx.configuration.models import Scene
 from ledfx.configuration.store import QUARANTINE_FILE_NAME, ConfigStore
+from ledfx.consts import LEGACY_CONFIGURATION_VERSION
 from ledfx.ids import IdKind, is_id
 
 HERE = os.path.dirname(__file__)
@@ -37,6 +41,23 @@ def test_every_known_config_loads_without_quarantine_and_round_trips(
     reloaded = ConfigStore.load(str(tmp_path))
     assert reloaded.serialise() == first
     assert json.loads(first)["configuration_version"] == "2.3.6"
+
+
+@pytest.mark.parametrize("name", ["灯", "灯\ud83d"], ids=["whole", "half_an_emoji"])
+@pytest.mark.parametrize("source", CORPUS, ids=os.path.basename)
+def test_a_config_is_saved_as_json_would_write_it(
+    tmp_path: Path, source: str, name: str
+) -> None:
+    """pydantic writes it. An update of pydantic must not change people's files."""
+    shutil.copy(source, tmp_path / "config.json")
+    store = ConfigStore.load(str(tmp_path))
+    store.data.scenes["scn_0123456789"] = Scene(name=name)
+    settings = {
+        **json_dump(store.data),
+        "schema_version": CURRENT_SCHEMA_VERSION,
+        "configuration_version": LEGACY_CONFIGURATION_VERSION,
+    }
+    assert store.serialise() == json.dumps(settings, ensure_ascii=False, indent=4)
 
 
 @pytest.mark.parametrize("source", CORPUS, ids=os.path.basename)
