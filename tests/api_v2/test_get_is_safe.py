@@ -131,6 +131,8 @@ READ_CALLS = frozenset(
         "clients",  # who watches the previews
         "record",  # the same for all draws and previews, for a support package
         "record()",
+        "add_listener",  # the same for what happens meanwhile, such as a new effect
+        "add_listener()",
         "count_listeners",
         "__bool__",
         "look_soon",  # the same, when a hub that was asked has another answer now

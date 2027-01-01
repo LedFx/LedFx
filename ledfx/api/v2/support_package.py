@@ -12,7 +12,8 @@ from ledfx.api.v2.core.jobs import Jobs
 from ledfx.api.v2.models.devices import DeviceBase
 from ledfx.api.v2.models.integrations import IntegrationBase
 from ledfx.api.v2.models.trouble import Trouble
-from ledfx.api.v2.recording import record
+from ledfx.api.v2.problem_recording import ProblemRecorder
+from ledfx.api.v2.recording import Recorder, record_for_a_while
 from ledfx.api.v2.routes.devices import list_devices
 from ledfx.api.v2.routes.integrations import list_integrations
 from ledfx.api.v2.routes.virtuals import list_virtuals
@@ -35,32 +36,67 @@ if TYPE_CHECKING:
 
 _LOGGER = logging.getLogger(__name__)
 
-# By the jobs of the LedFx that makes it: each LedFx has its own.
-_being_made: WeakKeyDictionary[Jobs, asyncio.Task[SupportPackage]] = WeakKeyDictionary()
+# What a package has of what LedFx did: what somebody recorded, and whether that still
+# ran, or else whether it is recorded for it.
+_Recorded = tuple[Recorder, bool] | bool
+_A_FILE = Plain("LedFx was making a report file")
+_NOTE_EVERY_S = 1.0
+# By the jobs of the LedFx that makes them: each LedFx has its own.
+_being_made: WeakKeyDictionary[Jobs, dict[_Recorded, asyncio.Task[SupportPackage]]] = (
+    WeakKeyDictionary()
+)
 
 
-async def support_package(ledfx: "LedFxCore", jobs: Jobs) -> SupportPackage:
+async def support_package(
+    ledfx: "LedFxCore", jobs: Jobs, problem: ProblemRecorder, *, record: bool
+) -> SupportPackage:
     """The support package of now. Who asks while one is being made gets that one.
 
     The work ends by itself when a client goes, as a thread can't be stopped. LedFx
     keeps nothing of it. Loop only."""
-    task = _being_made.get(jobs)
+    recorder = problem.recorder
+    recorded = record if recorder is None else (recorder, problem.is_running)
+    being_made = _being_made.setdefault(jobs, {})
+    task = being_made.get(recorded)
     if task is None:
-        task = asyncio.create_task(_make(ledfx, jobs))
-        _being_made[jobs] = task
-        task.add_done_callback(lambda _done: _being_made.pop(jobs, None))
+        task = asyncio.create_task(_make(ledfx, jobs, problem, recorded))
+        being_made[recorded] = task
+
+        def forget(_done: asyncio.Task[SupportPackage]) -> None:
+            del being_made[recorded]
+            if not being_made:
+                _being_made.pop(jobs, None)
+
+        task.add_done_callback(forget)
     return await asyncio.shield(task)
 
 
-async def _make(ledfx: "LedFxCore", jobs: Jobs) -> SupportPackage:
-    facts = await _facts(ledfx, jobs)
+async def _make(
+    ledfx: "LedFxCore", jobs: Jobs, problem: ProblemRecorder, recorded: _Recorded
+) -> SupportPackage:
+    made = asyncio.create_task(_put_together(ledfx, jobs, recorded))
+    # It takes lights some frames. Who records meanwhile should find that among the rest.
+    while not made.done():
+        if problem.recorder is not None:
+            problem.recorder.note(_A_FILE)
+        await asyncio.wait({made}, timeout=_NOTE_EVERY_S)
+    return await made
+
+
+async def _put_together(
+    ledfx: "LedFxCore", jobs: Jobs, recorded: _Recorded
+) -> SupportPackage:
+    facts = await _facts(ledfx, jobs, recorded)
     return await asyncio.to_thread(build, ledfx.config_dir, facts)
 
 
-async def _facts(ledfx: "LedFxCore", jobs: Jobs) -> Facts:
-    recording: Recording | Exception
+async def _facts(ledfx: "LedFxCore", jobs: Jobs, recorded: _Recorded) -> Facts:
+    recording: Recording | Exception | None = None
     try:
-        recording = await record(ledfx)
+        if isinstance(recorded, tuple):
+            recording = await recorded[0].recording()
+        elif recorded:
+            recording = await record_for_a_while(ledfx)
     except Exception as error:
         _LOGGER.exception("The support package has no recording")
         recording = error

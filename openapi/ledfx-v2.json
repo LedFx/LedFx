@@ -36764,6 +36764,56 @@
         "title": "ProblemDetailError",
         "type": "object"
       },
+      "ProblemRecording": {
+        "description": "What LedFx records while somebody makes a problem happen.",
+        "properties": {
+          "duration_s": {
+            "description": "How long it is until now",
+            "title": "Duration (seconds)",
+            "type": "number"
+          },
+          "ended_by_itself": {
+            "title": "Ended by itself",
+            "type": "boolean"
+          },
+          "longest_s": {
+            "description": "It ends by itself after that",
+            "title": "Longest (seconds)",
+            "type": "number"
+          },
+          "started_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started at"
+          },
+          "state": {
+            "description": "stopped: it is in the next support package",
+            "enum": [
+              "none",
+              "running",
+              "stopped"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "state",
+          "started_at",
+          "duration_s",
+          "longest_s",
+          "ended_by_itself"
+        ],
+        "title": "ProblemRecording",
+        "type": "object"
+      },
       "RefreshPicture": {
         "additionalProperties": false,
         "description": "POST /image-cache/refresh: the picture to download.",
@@ -59442,6 +59492,324 @@
         ]
       }
     },
+    "/api/v2/system/problem-recording": {
+      "delete": {
+        "operationId": "delete_problem_recording",
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Request Entity Too Large"
+          },
+          "415": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Throw the recording away, also while it runs.",
+        "tags": [
+          "system"
+        ]
+      },
+      "get": {
+        "description": "There is one at most, which all clients share. It is gone once LedFx has been\nrestarted.",
+        "operationId": "get_problem_recording",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemRecording"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Get whether LedFx records what it does, for a support package.",
+        "tags": [
+          "system"
+        ]
+      }
+    },
+    "/api/v2/system/problem-recording/start": {
+      "post": {
+        "description": "LedFx records how fast each light is drawn, how busy the computer is, and the log\nwith more details. One that runs already goes on; one that was stopped makes way.\nIt ends by itself after longest_s.",
+        "operationId": "start_problem_recording",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemRecording"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Request Entity Too Large"
+          },
+          "415": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Start recording what LedFx does, so that somebody can make a problem happen.",
+        "tags": [
+          "system"
+        ]
+      }
+    },
+    "/api/v2/system/problem-recording/stop": {
+      "post": {
+        "description": "LedFx keeps it for an hour, or until it is deleted or the next one starts. Answers\n409 if there is none, as after a restart.",
+        "operationId": "stop_problem_recording",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemRecording"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Request Entity Too Large"
+          },
+          "415": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Stop recording, and keep it for the next support package.",
+        "tags": [
+          "system"
+        ]
+      }
+    },
     "/api/v2/system/restart": {
       "post": {
         "operationId": "restart",
@@ -59632,8 +60000,19 @@
     },
     "/api/v2/system/support-package": {
       "get": {
-        "description": "It has the log, the settings, the state of the lights and the version. Passwords\nand keys are left out. Names, ids and addresses are replaced, the same one by the\nsame word everywhere, such as [Light 1]. No program finds everything: show the\ntexts in files before somebody saves the zip, and say that everybody can read what\nis posted.\n\nLedFx sends it nowhere and keeps no copy, and the zip holds exactly the texts in\nfiles.\n\nLedFx first records for about 5 seconds what it does, so the problem should be\nhappening meanwhile. While one is being made, another request gets the same one. It\nalso works in safe mode.",
+        "description": "It has the log, the settings, the state of the lights and the version. Passwords\nand keys are left out. Names, ids and addresses are replaced, the same one by the\nsame word everywhere, such as [Light 1]. No program finds everything: show the\ntexts in files before somebody posts the zip, and say that everybody can read what\nis posted.\n\nLedFx sends it nowhere and keeps no copy, and the zip holds exactly the texts in\nfiles.\n\nWhat somebody recorded (POST /system/problem-recording/start) is in it, also while that\nstill runs. Without one, LedFx first records for about 10 seconds what it does;\nwith record=false it doesn't, and answers at once. While one is being made, another\nrequest gets the same one. It also works in safe mode.",
         "operationId": "get_support_package",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "record",
+            "required": false,
+            "schema": {
+              "default": true,
+              "type": "boolean"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {

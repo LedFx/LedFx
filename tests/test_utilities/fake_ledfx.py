@@ -69,6 +69,7 @@ def fake_ledfx(config: dict[str, object] | None = None) -> MagicMock:
     # Nobody watches a draft: with an answer that is a mock, it would be drawn.
     ledfx.preview_sampler.fps_wanted.return_value = None
     ledfx.preview_sampler.wants_draft.return_value = False
+    ledfx.events.count_listeners.return_value = 0
     ledfx.config_store = MagicMock(spec=ConfigStore)
     ledfx.config_store.data = LedFxConfig.model_validate(config or {})
     ledfx.config = ledfx.config_store.data

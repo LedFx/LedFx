@@ -289,7 +289,7 @@ class SavedEffects:
         self._stored[effect_id].name = name
         saved_type = self._types.get(effect_id)
         if saved_type is not None:
-            saved_type.NAME = name
+            saved_type.NAME = Named(name)
         self._changed(effect_id, "changed")
 
     def _offer_stored(self, effect_id: str, stored: EffectDefinition) -> None:

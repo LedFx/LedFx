@@ -13,8 +13,9 @@ import json
 import logging
 import sys
 import traceback
-from collections import Counter
-from collections.abc import Mapping
+from collections import Counter, deque
+from collections.abc import Mapping, Sequence
+from contextlib import nullcontext
 from logging.handlers import RotatingFileHandler
 from numbers import Real
 from pathlib import Path
@@ -35,7 +36,8 @@ _LONGEST_LIST = 50
 _MOST_FRAMES = 12
 _MOST_FRAMES_OF_A_STACK = 40
 _MOST_CAUSES = 4
-_MOST_LINES_OF_A_PLACE = 200
+_MOST_LINES_OF_A_PLACE = 200  # in so many seconds:
+_COUNTS_FOR_S = 10.0
 _MOST_BYTES_RECORDED = 3_000_000
 
 
@@ -216,29 +218,30 @@ class RecordHandler(RotatingFileHandler):
 
 
 class RecordedLines(logging.Handler):
-    """Keeps every line for a few seconds, for a support package: also those of LedFx
+    """Keeps every line for some minutes, for a support package: also those of LedFx
     that ledfx.log leaves out. While it is installed, each costs the time to write it as
-    JSON, so what logs again and again is left out after a while."""
+    JSON, so what logs again and again is left out for a while. When there are too many,
+    the oldest go."""
 
     def __init__(self) -> None:
         super().__init__()
-        self.lines: list[bytes] = []
+        self._lines: deque[bytes] = deque()
         self.left_out = 0
         self._bytes = 0
         self._of_a_place: Counter[tuple[str, int]] = Counter()
+        self._counts_since = 0.0
 
     @override
     def emit(self, record: logging.LogRecord) -> None:
         # Of a library's line only the module is shown: hundreds of them say nothing.
         if record.levelno < logging.INFO and not is_ours(record):
             return
+        if record.created - self._counts_since > _COUNTS_FOR_S:
+            self._of_a_place.clear()
+            self._counts_since = record.created
         place = (record.name, record.lineno)
         self._of_a_place[place] += 1
-        is_too_much = (
-            self._of_a_place[place] > _MOST_LINES_OF_A_PLACE
-            or self._bytes > _MOST_BYTES_RECORDED
-        )
-        if is_too_much:
+        if self._of_a_place[place] > _MOST_LINES_OF_A_PLACE:
             self.left_out += 1
             return
         try:
@@ -247,7 +250,15 @@ class RecordedLines(logging.Handler):
             self.handleError(record)
             return
         self._bytes += len(line)
-        self.lines.append(line)
+        self._lines.append(line)
+        while self._bytes > _MOST_BYTES_RECORDED:
+            self._bytes -= len(self._lines.popleft())
+            self.left_out += 1
+
+    @property
+    def lines(self) -> Sequence[bytes]:
+        with self.lock or nullcontext():  # other threads log meanwhile
+            return list(self._lines)
 
 
 def read_records(log_file: str) -> list[bytes]:

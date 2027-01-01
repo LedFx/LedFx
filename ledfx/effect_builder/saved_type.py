@@ -25,6 +25,7 @@ from ledfx.effect_builder.effect import BuiltEffect
 from ledfx.effect_builder.program import palette_ids
 from ledfx.effect_builder.version import version_of
 from ledfx.effects import Effect
+from ledfx.log_records import Named
 
 if TYPE_CHECKING:
     from ledfx.core import LedFxCore
@@ -162,7 +163,7 @@ def become(
     update_config."""
     before = _dial_defaults(getattr(saved_type, "CONFIG_MODEL", SavedEffectConfig))
     model = _config_model(saved_type.__name__, dial_fields(description))
-    saved_type.NAME = name
+    saved_type.NAME = Named(name)
     saved_type.DESCRIPTION = description
     saved_type.CONFIG_MODEL = model
     now = _dial_defaults(model)

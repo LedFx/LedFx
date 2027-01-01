@@ -79,6 +79,7 @@ async def test_the_zip_has_the_files_that_are_shown(v2_client: Client) -> None:
         "settings.json",
         "ledfx.log",
         "recording.txt",
+        "recording.json",
         "recording.log",
         "frames.csv",
     ]
@@ -135,13 +136,13 @@ async def test_whoever_asks_while_it_records_gets_that_one(
 ) -> None:
     monkeypatch.setattr(recording, "RECORD_FOR_S", 0.3)
     recorded: list[object] = []
-    record = recording.record
+    record = recording.record_for_a_while
 
     async def counted(ledfx: "LedFxCore") -> Recording:
         recorded.append(ledfx)
         return await record(ledfx)
 
-    monkeypatch.setattr(made_here, "record", counted)
+    monkeypatch.setattr(made_here, "record_for_a_while", counted)
     first = asyncio.create_task(v2_client.get(PATH))
     await until_built(recorded)
     answers = [await v2_client.get(PATH), await first]
