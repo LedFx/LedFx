@@ -48,4 +48,5 @@ LedFx makes a light for each device, and you can make more:
 | The lights lag or stutter | [What to check first](../troubleshoot/network.md#what-to-check-first) |
 | Your lights and scenes in Home Assistant | [Home Assistant](home_assistant.md) |
 | A lighting desk or QLC+ beside LedFx | [Lighting desk](../howto/soundswitch_dmx.md) |
+| Buttons and faders of TouchOSC, QLab or Companion | [Buttons and faders over OSC](../howto/osc_control.md) |
 | Windows blocks or removes LedFx | [What to do then](../installing.md#when-windows-blocks-or-removes-ledfx) |
