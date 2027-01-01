@@ -733,7 +733,10 @@ async def test_a_device_follows_its_light_to_another_address(
     await until(lambda: told)
     assert len(told) == 1
     assert [r.getMessage() for r in caplog.records if r.name == "ledfx.found"] == [
-        f"My {type} moved from 127.0.0.99 to {address}. LedFx uses the new address"
+        (
+            f"{device.log_name} moved from 127.0.0.99 to {address}. "
+            "LedFx uses the new address"
+        )
     ]
     assert core.found.items() == []
 
@@ -1455,7 +1458,7 @@ async def test_an_address_that_ledfx_refuses_is_a_warning(
     core.found.start()
     await until(lambda: refuse.called)
     await followed(core)
-    assert "Can't use My wled at 127.0.0.2: no" in caplog.text
+    assert f"Can't use {device.log_name} at 127.0.0.2: no" in caplog.text
     assert (address_of(device), device.hardware_id) == ("127.0.0.99", "aabbccddeeff")
 
 
@@ -1602,7 +1605,9 @@ async def test_a_replaced_board_is_taken_with_one_line_in_the_log(
         device.activate()
         await until(lambda: kitchen.hardware_id == "0011223344aa")
     assert device.online
-    assert caplog.text.count("Kitchen has another MAC address than before") == 1
+    assert (
+        caplog.text.count("Kitchen (kitchen) has another MAC address than before") == 1
+    )
 
 
 @pytest.mark.parametrize("why", [None, "switched off", "offline"])

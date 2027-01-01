@@ -160,7 +160,7 @@ async def test_the_first_device_behind_a_bridge_fails_and_the_others_go_on(
 ) -> None:
     bridge.zone_names = ["Hall"]
     await core.devices.async_initialize_devices()
-    assert "Device Lounge: setting it up failed" in caplog.text
+    assert "Device Lounge (Lounge): setting it up failed" in caplog.text
     assert "Device Hall" not in caplog.text
     assert stored_settings(core, "Hall")["entertainment_id"]
 

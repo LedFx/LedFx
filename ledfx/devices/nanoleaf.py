@@ -611,7 +611,7 @@ class NanoleafDevice(NetworkedDevice[NanoleafOutput]):
             if reply.stream_port is None:
                 _LOGGER.warning(
                     "%s named no stream port: streaming to port %s",
-                    self.name,
+                    self.log_name,
                     udp_port,
                 )
             else:
@@ -622,10 +622,10 @@ class NanoleafDevice(NetworkedDevice[NanoleafOutput]):
             version=version,
             panel_ids=panel_ids,
         )
-        output = ConnectionlessOutput(sender, self._supervisor, self.name)
+        output = ConnectionlessOutput(sender, self._supervisor, self.log_name)
         self._watch = SessionWatch(
             self._context.loop,
-            self.name,
+            self.log_name,
             ask=lambda: ask_for_external_control(session, url),
             frames_sent=lambda: output.frames_sent,
             report_forgotten=lambda: self._supervisor.report_lost(
@@ -666,7 +666,9 @@ class NanoleafDevice(NetworkedDevice[NanoleafOutput]):
                 # report about an output no longer published is ignored.
                 self._supervisor.report_lost(output, f"WriteTCP failure: {error!r}")
             except Exception:
-                _LOGGER.exception("Device %s: sending a TCP frame failed", self.name)
+                _LOGGER.exception(
+                    "Device %s: sending a TCP frame failed", self.log_name
+                )
                 self._supervisor.report_lost(output, "WriteTCP failure")
                 return
             else:

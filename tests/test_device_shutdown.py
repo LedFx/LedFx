@@ -153,7 +153,7 @@ async def test_a_blocking_drain_does_not_hold_up_shutdown(
     with caplog.at_level(logging.WARNING, logger="ledfx.devices"):
         await shut_down(device)
     assert time.monotonic() - started < 0.5
-    assert "Device output: shutdown did not finish" in caplog.text
+    assert "Device output (None): shutdown did not finish" in caplog.text
 
 
 @BaseRegistry.no_registration

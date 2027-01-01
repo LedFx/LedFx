@@ -835,7 +835,7 @@ async def test_a_wled_never_probed_is_added_without_its_segments() -> None:
 
 
 PROBE_REFUSED_WARNING = (
-    "Device wled: preparing it failed: probing it failed: "
+    "Device wled (None): preparing it failed: probing it failed: "
     "WLED 127.0.0.1: Failed to connect"
 )
 
@@ -941,7 +941,9 @@ async def test_a_wled_whose_sends_fail_shows_offline(
     ):
         device.flush(np.ones((1, 3)))
     assert not device.online
-    assert warnings_in(caplog) == ["Device wled: cannot send: [Errno 111] refused"]
+    assert warnings_in(caplog) == [
+        "Device wled (None): cannot send: [Errno 111] refused"
+    ]
     await device.async_shutdown()
 
 

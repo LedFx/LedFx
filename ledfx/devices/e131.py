@@ -312,14 +312,16 @@ class E131Device(AddressLookupDevice[ConnectionlessOutput[E131Output]]):
         # it under the same lock.
         with self.device_lock:
             sender = self._make_sender(destination)
-        return ConnectionlessOutput(sender, self._supervisor, self.name)
+        return ConnectionlessOutput(sender, self._supervisor, self.log_name)
 
     def _make_sender(self, destination: IPv4Address | None) -> E131Output:
         """Build the serviced sender to destination, or with None to each
         universe's multicast group: as NativePacketDevice._make_sender,
         the sender the output wraps. Called with device_lock held."""
         return start_e131_output(
-            e131_sender(self.config, destination, self.name), self._context, self.name
+            e131_sender(self.config, destination, self.name),
+            self._context,
+            self.log_name,
         )
 
     @override

@@ -214,7 +214,7 @@ async def test_one_of_two_devices_moves_though_the_other_can_not(
         "127.0.0.5",
         "127.0.0.6",
     ]
-    assert "Can't use zengee at 127.0.0.6: no" in caplog.text
+    assert "Can't use zengee (my-zengee) at 127.0.0.6: no" in caplog.text
 
 
 async def test_an_address_that_one_of_two_gets_by_hand_meanwhile_stays(

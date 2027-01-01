@@ -573,7 +573,8 @@ async def test_overlapping_multicast_devices_in_a_stored_config_are_logged(
     with caplog.at_level(logging.WARNING, logger="ledfx.devices"):
         manager.create_from_config(entries)
     assert sorted(device.id for device in manager.values()) == ["a", "b"]
-    assert "A and B both send to multicast universes [2]" in caplog.text
+    a, b = (device.log_name for device in manager.values())
+    assert f"{a} and {b} both send to multicast universes [2]" in caplog.text
 
 
 async def test_multicast_devices_on_other_universes_are_checked_no_further() -> None:
