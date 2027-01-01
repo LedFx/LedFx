@@ -1736,7 +1736,7 @@ jobs:
         env:
           SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN_V2 }}
           SENTRY_ORG: ledfx-org
-          SENTRY_PROJECT: ledfx-v2-rel
+          SENTRY_PROJECT: ledfx-v3
         with:
           environment: production
           release: ledfx@${{ needs.plan.outputs.version }}

@@ -1,6 +1,6 @@
 # Crash reports
 
-LedFx sends crash reports to its developers' projects at [Sentry](https://sentry.io), and only when the user agrees: the setting `crash_reports` is `null` until somebody chooses, and only `true` sends. `--offline` stops them whatever the setting says. Releases report to the project `ledfx-v2-rel`, everything else, such as a checkout, to another one.
+LedFx sends crash reports to its developers' projects at [Sentry](https://sentry.io), and only when the user agrees: the setting `crash_reports` is `null` until somebody chooses, and only `true` sends. `--offline` stops them whatever the setting says. Releases report to the project `ledfx-v3`, everything else, such as a checkout, to `ledfx-v2-dev`. LedFx 2 and the first candidates of 3.0.0 report to `ledfx-v2-rel`, so that an error LedFx 2 sends very often can't keep out reports of LedFx 3.
 
 ## What sends one
 
@@ -50,7 +50,7 @@ LedFx crashes while it starts, and the report goes to Sentry: from a checkout to
 
 ## Check list for the maintainers
 
-Check these in Sentry before a release that changes what is sent, and once a year. They hold for both projects.
+Check these in Sentry before a release that changes what is sent, and once a year. They hold for all three projects.
 
 - **Where:** the address that LedFx sends to belongs to an organization in Sentry's United States region. Sentry [can't move an organization](https://docs.sentry.io/organization/data-storage-location/) to another region.
 - **How long:** Sentry keeps errors for [at most 90 days](https://docs.sentry.io/security-legal-pii/security/data-retention-periods/) on LedFx's plan, a sponsored one for open source, and [backups](https://sentry.io/security/) of them for at most 14 days more. LedFx sends nothing but errors. If the plan has changed, correct the time here and in [Privacy](../privacy.md). A report keeps the time of the plan it came in under, so after a change to a shorter time, the pages keep the longer one until the reports from before are gone.
