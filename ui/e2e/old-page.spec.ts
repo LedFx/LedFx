@@ -87,6 +87,8 @@ test('the service worker of LedFx 2 makes way, and takes its page along', async 
 	const server = await updateWithWorker(context, ledfx.url);
 	const after = await context.newPage();
 	await after.goto(`${server.url}#/Scenes`);
+	// The old page needs about 3 seconds to make way. Only then does this one begin to load.
+	await expect(after.getByRole('heading', { name: 'The page of LedFx 2' })).toBeHidden();
 	await expect(after.getByRole('heading', { name: m.page_scenes(), level: 1 })).toBeVisible();
 	await expect(after).toHaveURL(`${server.url}#/Scenes`);
 	await expect.poll(() => workersOf(after)).toBe(0);
@@ -134,8 +136,9 @@ test('the service worker that the page had at /classic/ makes way too', async ({
 	const server = await updateWithWorker(context, ledfx.url, '/classic/');
 	const after = await context.newPage();
 	await after.goto(`${server.url}classic/#/Scenes`);
-	await expect(after.getByRole('heading', { name: m.page_scenes(), level: 1 })).toBeVisible();
+	// The old page needs about 3 seconds to make way. Only then does this one begin to load.
 	await expect(after).toHaveURL(`${server.url}#/Scenes`);
+	await expect(after.getByRole('heading', { name: m.page_scenes(), level: 1 })).toBeVisible();
 	server.stop();
 });
 
