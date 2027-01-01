@@ -213,7 +213,7 @@ class LedFxCore:
             for virtual in self.config.virtuals:
                 virtual.effect = None
         self.host = host if host else self.config.host
-        self.port = port if port else self.config.port
+        self.port = self.config.port if port is None else port
         self.port_s = port_s if port_s else self.config.port_s
         self.ci_testing = ci_testing
         self.offline_mode = offline_mode
@@ -800,6 +800,7 @@ class LedFxCore:
         # websockets and REST endpoints are fully ready before the UI opens.
         if await self.http.start(get_ssl_certs(config_dir=self.config_dir)):
             self.config_store.release_saves()
+            self.port = self.http.port  # Port 0 is another one by now.
 
         # Start audio device monitor for OS-level device change notifications
         if not SENDSPIN_ONLY:
