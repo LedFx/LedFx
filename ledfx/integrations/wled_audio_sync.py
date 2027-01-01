@@ -463,7 +463,7 @@ class WledAudioSync(Integration):
             self._others = _OtherSenders(self.config.port, self._sender.is_from_here)
         except OSError as error:
             # It sends all the same.
-            _LOGGER.info("%s can't tell whether others send: %s", self.name, error)
+            _LOGGER.info("%s can't tell whether others send: %s", self.log_name, error)
         else:
             self._tasks.append(asyncio.create_task(self._hear_others(self._others)))
 
@@ -559,7 +559,7 @@ class WledAudioSync(Integration):
             try:
                 self._found[host] = await look_up(host)
             except OutputNotReady as error:
-                _LOGGER.debug("%s: %s", self.name, error)
+                _LOGGER.debug("%s: %s", self.log_name, error)
 
         hosts = {self._host_of(device_id) for device_id in self._chosen()}
         await asyncio.gather(*(look_up_one(host) for host in hosts if host is not None))
@@ -651,7 +651,7 @@ class WledAudioSync(Integration):
         try:
             await others.listen()
         except OSError as error:
-            _LOGGER.info("%s no longer hears who else sends: %s", self.name, error)
+            _LOGGER.info("%s no longer hears who else sends: %s", self.log_name, error)
 
     # ---- the chosen WLEDs --------------------------------------------------
 

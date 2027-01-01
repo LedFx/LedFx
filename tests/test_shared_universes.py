@@ -456,6 +456,13 @@ async def test_a_device_whose_channels_are_taken_waits_for_them() -> None:
         assert tuple(pictures(other)[-1][1:4]) == RED
 
 
+async def test_people_read_the_name_of_who_has_the_channels_without_its_id() -> None:
+    async with art_net(1, 2) as [one, other]:
+        assert one.log_name != one.name
+        assert one.name in reason_offline(other)
+        assert one.log_name not in reason_offline(other)
+
+
 async def test_a_light_that_is_changed_keeps_its_channels() -> None:
     async with art_net(1, 2) as [one, other]:
         assert one.online and not other.online

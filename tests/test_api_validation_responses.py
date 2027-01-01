@@ -694,7 +694,8 @@ async def test_overlapping_multicast_devices_in_a_stored_config_are_logged(
     # Each of the two is told about the other.
     warnings = logged(caplog, "ledfx.devices")
     named = [w.args[:2] for w in warnings if isinstance(w.args, tuple)]
-    assert named == [("A", "B"), ("B", "A")]
+    a, b = (device.log_name for device in manager.values())
+    assert named == [(a, b), (b, a)]
 
 
 async def test_multicast_devices_on_other_universes_are_checked_no_further() -> None:

@@ -406,7 +406,7 @@ class TwinklyDevice(NetworkedDevice[ConnectionlessOutput[TwinklyOutput]]):
                 setting="ip_address",
             ) from None
         except OutputNotReady as reason:
-            _LOGGER.info("Device %s: not read: %s", self.name, reason)
+            _LOGGER.info("Device %s: not read: %s", self.log_name, reason)
 
     async def _read_light(self, address: IPv4Address, layout: str) -> FoundLight:
         async with TwinklyClient(address) as client:
@@ -475,7 +475,7 @@ class TwinklyDevice(NetworkedDevice[ConnectionlessOutput[TwinklyOutput]]):
         info, placement = light.info, light.placement
         _LOGGER.info(
             "Device %s: Twinkly %s, %s %s LEDs on %s x %s pixels, frame version %s",
-            self.name,
+            self.log_name,
             info.product_code,
             info.led_count,
             info.led_profile,
@@ -487,7 +487,7 @@ class TwinklyDevice(NetworkedDevice[ConnectionlessOutput[TwinklyOutput]]):
             _LOGGER.info(
                 "Device %s is in a Twinkly group. LedFx drives this light alone: "
                 "add the others too, and span them with a virtual",
-                self.name,
+                self.log_name,
             )
 
     def _open_sender(
@@ -525,10 +525,10 @@ class TwinklyDevice(NetworkedDevice[ConnectionlessOutput[TwinklyOutput]]):
             raise OutputNotReady(
                 f"could not start real-time mode: {error}", told=told
             ) from error
-        output = ConnectionlessOutput(stream, self._supervisor, self.name)
+        output = ConnectionlessOutput(stream, self._supervisor, self.log_name)
         self._watch = SessionWatch(
             self._context.loop,
-            self.name,
+            self.log_name,
             ask=lambda: self._ask_and_renew(stream),
             frames_sent=lambda: output.frames_sent,
             report_forgotten=lambda: self._supervisor.report_lost(
@@ -605,7 +605,7 @@ class TwinklyDevice(NetworkedDevice[ConnectionlessOutput[TwinklyOutput]]):
         try:
             await client.set_brightness(FULL_BRIGHTNESS)
         except RequestRefused as refusal:
-            _LOGGER.warning("Device %s stays dimmed: %s", self.name, refusal)
+            _LOGGER.warning("Device %s stays dimmed: %s", self.log_name, refusal)
 
     async def _ask_and_renew(self, stream: TwinklyOutput) -> SessionAnswer:
         """Ask the light whether it still streams, and log in again before its
@@ -620,7 +620,9 @@ class TwinklyDevice(NetworkedDevice[ConnectionlessOutput[TwinklyOutput]]):
             await self._run_blocking(stream.sender.set_token, client.login.frame_token)
             await client.set_mode("rt")
         except TwinklyError as error:
-            _LOGGER.info("Device %s: could not renew its login: %s", self.name, error)
+            _LOGGER.info(
+                "Device %s: could not renew its login: %s", self.log_name, error
+            )
             # Its old token may be gone: open the output anew.
             return SessionAnswer.FORGOT
         return SessionAnswer.STREAMS
@@ -640,7 +642,9 @@ class TwinklyDevice(NetworkedDevice[ConnectionlessOutput[TwinklyOutput]]):
                 await self._put_back(stream)
         except (TwinklyError, TimeoutError) as error:
             _LOGGER.warning(
-                "Device %s may not do what it did before LedFx: %r", self.name, error
+                "Device %s may not do what it did before LedFx: %r",
+                self.log_name,
+                error,
             )
         finally:
             stream.close()
@@ -667,7 +671,7 @@ class TwinklyDevice(NetworkedDevice[ConnectionlessOutput[TwinklyOutput]]):
                 except RequestRefused as refusal:
                     self._brightness_owed = (address, before.brightness)
                     _LOGGER.warning(
-                        "Device %s keeps its brightness: %s", self.name, refusal
+                        "Device %s keeps its brightness: %s", self.log_name, refusal
                     )
             await stream.client.set_mode(before.mode, before.effect_id)
         self._before = None

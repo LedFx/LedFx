@@ -90,14 +90,17 @@ class SharedOutput(Generic[LayoutT]):
         self,
         shared: "SharedUniverses[LayoutT]",
         name: Callable[[], str],
+        log_name: Callable[[], str],
         use: UniverseUse[LayoutT],
         group: "_Group[LayoutT]",
         part: SenderPart,
         open_sender: OpenSender[LayoutT],
         waits: WaitsForChannels,
     ) -> None:
-        # The device's name now: it can be renamed while its output is open.
+        # The device's name now, for people and for the log: it can be renamed while its
+        # output is open.
         self.name = name
+        self.log_name = log_name
         self.open_sender = open_sender
         self.waits = waits
         self.use = use
@@ -126,7 +129,7 @@ class SharedOutput(Generic[LayoutT]):
         that was for."""
         # A render already in flight may have the previous pixel count.
         if frame.size != self.use.frame_size:
-            _LOGGER.warning("Dropping stale frame for %s", self.name())
+            _LOGGER.warning("Dropping stale frame for %s", self.log_name())
             raise FrameDropped(f"rendered for {frame.size} channels")
         with self._filling:
             self._last_frame = frame
@@ -327,6 +330,7 @@ class SharedUniverses(Generic[LayoutT]):
         destination: Hashable,
         use: UniverseUse[LayoutT],
         name: Callable[[], str],
+        log_name: Callable[[], str],
         open_sender: OpenSender[LayoutT],
         waits: WaitsForChannels,
     ) -> SharedOutput[LayoutT]:
@@ -365,7 +369,9 @@ class SharedUniverses(Generic[LayoutT]):
         for met_too in met:
             if met_too is not group:
                 self._merge(met_too, group)
-        output = SharedOutput(self, name, use, group, part, open_sender, waits)
+        output = SharedOutput(
+            self, name, log_name, use, group, part, open_sender, waits
+        )
         group.add(output)
         self._just_left.pop(waits, None)
         group.watch_as_needed(self.loop, self._run_blocking)

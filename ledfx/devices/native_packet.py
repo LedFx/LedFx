@@ -272,6 +272,6 @@ class NativePacketDevice(NetworkedDevice[ConnectionlessOutput[NativeSenderT]]):
         return ConnectionlessOutput(
             sender,
             self._supervisor,
-            self.name,
+            self.log_name,
             quiet_before_reachable=quiet_before_reachable,
         )

@@ -658,7 +658,9 @@ class LifxDevice(NetworkedDevice[LifxOutput]):
             except OutputNotReady as reason:
                 if attempt.is_current():
                     # Detected again before the output first opens.
-                    _LOGGER.warning("LIFX %s: Detection failed: %s", self.name, reason)
+                    _LOGGER.warning(
+                        "LIFX %s: Detection failed: %s", self.log_name, reason
+                    )
                     return
 
     @override
@@ -673,7 +675,7 @@ class LifxDevice(NetworkedDevice[LifxOutput]):
         try:
             with self._asking(destination, no_answer=no_lifx_answered()):
                 detection = await detect_lifx_device(
-                    str(destination), self._port, self.name
+                    str(destination), self._port, self.log_name
                 )
                 if detection is None:
                     raise NoLifxThere(f"no LIFX device answered at {destination}")
@@ -881,14 +883,14 @@ class LifxDevice(NetworkedDevice[LifxOutput]):
         try:
             with self._asking(destination, no_answer=no_lifx_answered()):
                 await device.ensure_capabilities()
-                _LOGGER.info("LIFX %s: Configured as single bulb", self.name)
+                _LOGGER.info("LIFX %s: Configured as single bulb", self.log_name)
                 await device.set_power(True)
         except (LifxError, OSError) as error:
             raise OutputNotReady(f"Connection failed: {error}") from error
         return LifxLightOutput(
             device,
             self._context.loop,
-            self.name,
+            self.log_name,
             self._fade_ms,
             self._supervisor,
         )
@@ -930,7 +932,7 @@ class LifxDevice(NetworkedDevice[LifxOutput]):
         except LifxTimeoutError as error:
             raise OutputNotReady(f"could not read its layout: {error}") from error
         frames = LifxFrames(device, sender, pixel_count)
-        return ConnectionlessOutput(frames, self._supervisor, self.name)
+        return ConnectionlessOutput(frames, self._supervisor, self.log_name)
 
     async def _make_sender(
         self, device: "Light", destination: IPv4Address, pixel_count: int
@@ -947,7 +949,7 @@ class LifxDevice(NetworkedDevice[LifxOutput]):
             source_pixels = order.source_pixels(pixel_count)
         _LOGGER.info(
             "LIFX %s: streaming %d pixels to %d LEDs",
-            self.name,
+            self.log_name,
             pixel_count,
             len(source_pixels),
         )
@@ -969,9 +971,9 @@ class LifxDevice(NetworkedDevice[LifxOutput]):
         try:
             await device.set_power(False)
         except TimeoutError:
-            _LOGGER.warning("LIFX %s: Power off timed out", self.name)
+            _LOGGER.warning("LIFX %s: Power off timed out", self.log_name)
         except (LifxError, OSError) as e:
-            _LOGGER.warning("LIFX %s: Power off error: %s", self.name, e)
+            _LOGGER.warning("LIFX %s: Power off error: %s", self.log_name, e)
 
     async def _close_after_failure(self, device: "Light") -> None:
         from lifx import LifxError
@@ -979,7 +981,7 @@ class LifxDevice(NetworkedDevice[LifxOutput]):
         try:
             await device.close()
         except (LifxError, OSError):
-            _LOGGER.debug("LIFX %s: Device close failed after an error", self.name)
+            _LOGGER.debug("LIFX %s: Device close failed after an error", self.log_name)
 
     @override
     async def _disconnect(self, output: LifxOutput) -> None:
@@ -998,7 +1000,7 @@ class LifxDevice(NetworkedDevice[LifxOutput]):
             try:
                 await device.close()
             except (LifxError, OSError) as e:
-                _LOGGER.warning("LIFX %s: Close error: %s", self.name, e)
+                _LOGGER.warning("LIFX %s: Close error: %s", self.log_name, e)
 
     @property
     def effective_refresh_rate(self):

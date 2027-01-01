@@ -421,7 +421,7 @@ class E131Device(
         # it under the same lock.
         with self.device_lock:
             sender = self._make_sender(destination)
-        return ConnectionlessOutput(sender, self._supervisor, self.name)
+        return ConnectionlessOutput(sender, self._supervisor, self.log_name)
 
     def _make_sender(
         self, destination: IPv4Address | None
@@ -433,6 +433,7 @@ class E131Device(
             destination,
             self.config.universe_use(),
             lambda: self.name,
+            lambda: self.log_name,
             lambda uses: self._open_sender(destination, _highest_priority(uses)),
             self._supervisor,
         )
@@ -441,7 +442,7 @@ class E131Device(
         self, destination: IPv4Address | None, priority: int
     ) -> SharedE131Output:
         sender = SharedE131Sender(_destinations(destination), source_name=self.name)
-        output = SharedE131Output(sender, self._context, self.name, priority)
+        output = SharedE131Output(sender, self._context, self.log_name, priority)
         output.start_service()
         return output
 

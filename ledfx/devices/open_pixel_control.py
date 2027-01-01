@@ -249,7 +249,7 @@ class OpenPixelControl(NetworkedDevice[OpcOutput]):
             config = self.config
             if config.sync_mode == "UDP":
                 return ConnectionlessOutput(
-                    self._make_sender(destination), self._supervisor, self.name
+                    self._make_sender(destination), self._supervisor, self.log_name
                 )
         try:
             connection = await self._run_blocking(
