@@ -11,7 +11,8 @@ import socket
 import subprocess
 import sys
 import threading
-from collections.abc import Callable, Iterator
+import time
+from collections.abc import Callable, Iterator, Mapping
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -25,8 +26,10 @@ import sentry_sdk.logger
 from aiohttp import web
 from aiohttp.test_utils import TestClient, TestServer
 from pydantic import ValidationError
+from sentry_sdk.consts import EndpointType
 from sentry_sdk.crons import capture_checkin
 from sentry_sdk.envelope import Envelope
+from sentry_sdk.integrations import logging as sentry_logging
 from sentry_sdk.spotlight import SpotlightClient
 from sentry_sdk.transport import HttpTransport
 from sentry_sdk.types import Event
@@ -42,15 +45,23 @@ from ledfx.configuration.schema import export_schema
 from ledfx.configuration.store import ConfigStore
 from ledfx.core import LedFxCore
 from ledfx.crash_reports import (
+    MOST_KINDS,
     _ReportSender,
+    _SentLately,
     clean_report,
     example_report,
     start_crash_reports,
     stop_crash_reports,
 )
 from ledfx.log_queue import LogQueue
+from ledfx.virtuals import Virtual
 from tests.test_utilities.fake_ledfx import fake_ledfx, give_real_store
 from tests.test_utilities.logged import logged
+from tests.test_utilities.virtuals_core import (
+    add_virtual,
+    install_virtuals,
+    stop_virtuals,
+)
 from tests.v1_golden.harness import build_app
 
 _LOGGER = logging.getLogger("ledfx.test")
@@ -544,6 +555,200 @@ def test_a_report_with_a_file_is_not_sent(sent: list[Envelope]) -> None:
     assert sent == []
 
 
+# ---- what goes on failing ----
+
+MINUTE = 60.0
+HOUR = 60 * MINUTE
+
+
+@pytest.fixture
+def wait(monkeypatch: pytest.MonkeyPatch) -> Callable[[float], None]:
+    """Moves on the clocks of the lights and of the reports. They stand still
+    otherwise."""
+    now = 1000.0
+
+    def moved_on(seconds: float) -> None:
+        nonlocal now
+        now += seconds
+
+    monkeypatch.setattr(time, "perf_counter", lambda: now)
+    monkeypatch.setattr("ledfx.crash_reports.monotonic", lambda: now)
+    return moved_on
+
+
+@pytest.fixture
+def light() -> Iterator[Virtual]:
+    core = install_virtuals(fake_ledfx())
+    core.drawing = MagicMock()  # only a test draws a frame
+    color = {"type": "single_color", "config": {"color": "#ff0000"}}
+    yield add_virtual(core, "strip", "strip", [["strip", 0, 7, False]], effect=color)
+    stop_virtuals(core)
+
+
+def fails() -> None:
+    raise ValueError("an effect's bug")
+
+
+def fails_elsewhere() -> None:
+    raise ValueError("an effect's bug")
+
+
+def test_a_light_that_fails_for_hours_sends_one_report(
+    sent: list[Envelope],
+    light: Virtual,
+    wait: Callable[[float], None],
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    start_crash_reports()
+
+    def draw(hours: float, render: Callable[[], None]) -> None:
+        monkeypatch.setattr(light.active_effect, "_render", render)
+        for _ in range(int(hours * HOUR / 5)):
+            wait(5)
+            light.draw_frame()
+
+    draw(4, fails)
+    assert len(reports(sent)) == 1
+    # The log has all of them.
+    assert len(logged(caplog, "ledfx.virtuals", logging.ERROR)) == 4 * HOUR / 5
+
+    for _ in range(3):  # also when they take turns
+        draw(0.1, fails_elsewhere)
+        draw(0.1, fails)
+    assert len(reports(sent)) == 2
+
+    draw(0.4, lambda: None)
+    draw(0.1, fails)
+    assert len(reports(sent)) == 2  # it was quiet for less than half an hour
+
+    draw(0.5, lambda: None)
+    draw(4, fails)
+    assert len(reports(sent)) == 3
+
+
+def test_what_never_goes_quiet_sends_one_report_a_day(
+    sent: list[Envelope], wait: Callable[[float], None]
+) -> None:
+    start_crash_reports()
+    for _ in range(3 * 24 * 6):
+        fail(RuntimeError("boom"))
+        wait(10 * MINUTE)
+    assert len(reports(sent)) == 3
+
+
+def test_no_report_is_made_to_be_dropped(
+    sent: list[Envelope], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Without free file handles, asyncio has over a thousand errors a second. If this
+    fails with a new version of the SDK, see _ErrorsInTheLog."""
+    made = MagicMock(wraps=sentry_logging.event_from_exception)
+    monkeypatch.setattr(sentry_logging, "event_from_exception", made)
+    start_crash_reports()
+    for _ in range(1000):
+        fail(OSError(24, "Too many open files"))
+    assert len(reports(sent)) == 1
+    made.assert_called_once()
+
+
+def test_errors_that_nobody_catches_are_dropped_too(
+    sent: list[Envelope],
+) -> None:
+    start_crash_reports()
+    for _ in range(3):
+        try:
+            fails()
+        except ValueError as error:
+            sentry_sdk.capture_exception(error)
+    assert len(reports(sent)) == 1
+
+
+def test_what_fails_in_many_threads_at_once_sends_one_report(
+    sent: list[Envelope],
+) -> None:
+    start_crash_reports()
+    all_ready = threading.Barrier(8)
+
+    def work() -> None:
+        all_ready.wait(10)
+        fail(RuntimeError("boom"))
+
+    threads = [threading.Thread(target=work) for _ in range(8)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join(10)
+    assert len(reports(sent)) == 1
+
+
+def test_lines_without_an_error_are_told_apart_by_their_place(
+    sent: list[Envelope],
+) -> None:
+    start_crash_reports()
+    for attempt in range(5):
+        _LOGGER.error("Could not save %d", attempt)
+    assert len(reports(sent)) == 1
+    _LOGGER.error("Could not save %d", 0)
+    assert len(reports(sent)) == 2
+
+
+def test_the_way_to_a_line_tells_it_apart(sent: list[Envelope]) -> None:
+    """assert_loop_thread logs for whoever calls it, with the stack."""
+
+    def report() -> None:
+        _LOGGER.error("Not on the loop", stack_info=True)
+
+    start_crash_reports()
+    for _ in range(3):
+        report()
+    report()
+    assert len(reports(sent)) == 2
+
+
+def test_two_faults_that_end_in_the_same_library_are_told_apart(
+    sent: list[Envelope],
+) -> None:
+    """A library raises the same error at the same place for all that call it."""
+    start_crash_reports()
+    for module in ("ledfx.scenes", "ledfx.playlists") * 3:
+        of_ledfx = {"__name__": module, "json": json}
+        try:
+            exec("json.loads('{')", of_ledfx)  # noqa: S102
+        except ValueError:
+            _LOGGER.exception("Can't read it")
+    assert len(reports(sent)) == 2
+
+
+def test_an_error_with_another_cause_is_another_one(sent: list[Envelope]) -> None:
+    start_crash_reports()
+    for cause in (fails, fails_elsewhere, fails):
+        try:
+            try:
+                cause()
+            except ValueError as error:
+                raise RuntimeError("could not be drawn") from error
+        except RuntimeError:
+            _LOGGER.exception("A part failed")
+    assert len(reports(sent)) == 2
+
+
+def test_reports_that_are_turned_on_again_start_anew(sent: list[Envelope]) -> None:
+    for turn in range(1, 3):
+        start_crash_reports()
+        for _ in range(3):
+            fail(RuntimeError("boom"))
+        assert len(reports(sent)) == turn
+        stop_crash_reports()
+
+
+def test_only_so_many_kinds_are_remembered() -> None:
+    sent_lately = _SentLately()
+    for kind in range(3 * MOST_KINDS):
+        assert sent_lately.add("often") == (kind == 0)
+        assert sent_lately.add(kind)
+    assert len(sent_lately._kinds) == MOST_KINDS
+
+
 # ---- what goes over the wire ----
 
 
@@ -595,6 +800,60 @@ def our_sentry(monkeypatch: pytest.MonkeyPatch) -> Iterator[list[Request]]:
         stop_crash_reports()
     server.shutdown()
     server.server_close()
+
+
+def test_a_report_that_can_not_be_sent_is_tried_again(
+    our_sentry: list[Request], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Without free file handles there is no connection to Sentry either. Once there
+    are some, the errors end, and no other report would say it."""
+    monkeypatch.setattr("ledfx.crash_reports.TRIES_AFTER_S", (0.0, 0.01, 0.01))
+    request = HttpTransport._request
+    tries: list[OSError] = []
+
+    def connect(
+        sender: HttpTransport,
+        method: str,
+        endpoint_type: EndpointType,
+        body: bytes,
+        headers: Mapping[str, str],
+    ) -> object:
+        if len(tries) < 2:
+            tries.append(OSError(24, "Too many open files"))
+            raise tries[-1]
+        return request(sender, method, endpoint_type, body, headers)
+
+    monkeypatch.setattr(HttpTransport, "_request", connect)
+    start_crash_reports()
+    for _ in range(100):
+        fail(OSError(24, "Too many open files"))
+    sentry_sdk.flush(10)
+    assert len(our_sentry) == 1
+
+
+def test_a_report_that_waits_for_its_next_try_ends_with_the_reports(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    tried = threading.Event()
+
+    def no_connection(*_args: object) -> None:
+        tried.set()
+        raise OSError(24, "Too many open files")
+
+    monkeypatch.setattr(HttpTransport, "_request", no_connection)
+    start_crash_reports()
+    try:
+        fail(RuntimeError("boom"))
+        assert tried.wait(10)
+        [worker] = [
+            thread
+            for thread in threading.enumerate()
+            if thread.name == "sentry-sdk.BackgroundWorker"
+        ]
+    finally:
+        stop_crash_reports()
+    worker.join(5)  # the next try is due after 10 s
+    assert not worker.is_alive()
 
 
 def use_all_of_the_sdk() -> None:
@@ -1018,7 +1277,7 @@ def test_what_waits_when_the_user_says_no_is_not_sent(
     try:
         fail(RuntimeError("first"))
         assert sending.wait(10)
-        fail(RuntimeError("second"))
+        fail(ValueError("second"))
         [worker] = [
             thread
             for thread in threading.enumerate()

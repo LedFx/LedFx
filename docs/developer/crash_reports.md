@@ -9,6 +9,19 @@ LedFx sends crash reports to its developers' projects at [Sentry](https://sentry
 
 So log what is no fault of LedFx, such as a light without power, as a warning at most. The exceptions for a connection that the other side ended (`ConnectionResetError`, `ConnectionAbortedError`) send none. Nor does what aiosendspin logs about its connection, as those are faults of the server.
 
+## One report for what goes on failing
+
+A light that can't be drawn logs an error every 5 seconds, for as long as that goes on. Only the first one is sent. `_SentLately` in `ledfx/crash_reports.py` drops each report of a kind that went out before, until that kind hasn't come for half an hour. One that never stops is sent once a day. This holds for every error, whoever logs it, so a loop needs nothing of its own for it. The log still has all of them.
+
+Two reports are of the same kind if these are the same:
+
+- the type of the error, the line that raised it, and the last line of LedFx's own code on the way there. An error that was raised from another one, or a group of errors, counts with all of them
+- without an error, the place that logged the line, and the way there if the line has it (`stack_info=True`)
+
+Texts don't count, so two lights with the same fault send one report. LedFx forgets what it has sent when it stops, and when somebody turns the reports off.
+
+A report that can't be sent is tried again 3 times, for about 11 minutes. So one about file handles that ran out gets through once some are free.
+
 ## What is in a report
 
 `clean_report` in `ledfx/crash_reports.py` makes a report from a list of what may be in it. To see one, open `GET /api/v2/system/crash-report-example`.
