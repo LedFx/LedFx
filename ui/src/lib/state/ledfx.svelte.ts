@@ -9,6 +9,7 @@ import {
 	type SongPart,
 	type Topic
 } from '$lib/api/live';
+import type { Notice } from '$lib/api/notices';
 import {
 	GAP,
 	type Audio,
@@ -65,6 +66,7 @@ import { CHANGES, readingAfter } from './changes';
 import { connection } from './connection.svelte';
 import { Install } from './install.svelte';
 import { latest } from './latest';
+import { readLights } from './lights';
 import { Outage } from './outage.svelte';
 
 /** Until what could not be read is read again. */
@@ -76,8 +78,12 @@ const RETRY_MS = 3000;
  */
 export class LedFx {
 	/** LedFx's API. A change reads what it changed (./changes) before it resolves. */
-	readonly api = readingAfter(api, CHANGES, (topics) =>
-		Promise.all(topics.map((topic) => this.refresh(topic)))
+	readonly api = readingAfter(api, CHANGES, (changes) =>
+		Promise.all(
+			changes.map((each) =>
+				typeof each === 'string' ? this.refresh(each) : this.refresh('lights', [each])
+			)
+		)
 	);
 	readonly install = new Install(this.api);
 	readonly problem = new RecordedProblem(this.api);
@@ -152,7 +158,8 @@ export class LedFx {
 			}
 		});
 		this.previews = new Previews(this.#live);
-		for (const topic of TOPICS) this.#live.onChanged(topic, () => void this.refresh(topic));
+		for (const topic of TOPICS)
+			this.#live.onChanged(topic, (notices) => void this.refresh(topic, notices));
 		this.#live.onEffectSchemaChanged((type) => this.#rereadSchemas(type));
 	}
 
@@ -175,15 +182,22 @@ export class LedFx {
 		};
 	}
 
+	/** What of the lights is out of date: what these notices name, or everything (null). */
+	#staleLights: Notice[] | null = null;
 	#readers: Record<Topic, () => Promise<void>> = {
-		// shortcut: any change reads every light again. One small request; read single ones if a setup
-		// with hundreds of lights ever makes it slow.
 		lights: this.#reader('lights', async () => {
-			[this.virtuals, this.devices, this.system] = await Promise.all([
-				api.virtuals(),
-				api.devices(),
-				api.system()
-			]);
+			const stale = this.#staleLights;
+			this.#staleLights = [];
+			try {
+				({
+					virtuals: this.virtuals,
+					devices: this.devices,
+					system: this.system
+				} = await readLights(this, stale));
+			} catch (error) {
+				this.#staleLights = null;
+				throw error;
+			}
 		}),
 		hubs: this.#reader('hubs', async () => {
 			this.hubs = await api.hubs();
@@ -283,8 +297,13 @@ export class LedFx {
 		void this.#readSchemas();
 	}
 
-	/** Reads a topic again. After a change of our own: LedFx's notice about it may come later. */
-	refresh(topic: Topic): Promise<void> {
+	/**
+	 * Reads a topic again. After a change of our own: LedFx's notice about it may come later. Of the
+	 * lights only what the notices name, if there are any.
+	 */
+	refresh(topic: Topic, notices?: Notice[]): Promise<void> {
+		if (topic === 'lights')
+			this.#staleLights = notices && this.#staleLights ? [...this.#staleLights, ...notices] : null;
 		return this.#readers[topic]();
 	}
 

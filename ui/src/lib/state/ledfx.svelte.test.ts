@@ -1,13 +1,14 @@
 import { flushSync } from 'svelte';
-import { beforeEach, afterEach, expect, test, vi } from 'vitest';
+import { beforeEach, afterEach, describe, expect, test, vi } from 'vitest';
 import { api } from '$lib/api/client';
 import { ApiError } from '$lib/api/errors';
 import type { LiveOptions } from '$lib/api/live';
+import type { Notice } from '$lib/api/notices';
 import { LedFx } from './ledfx.svelte';
 
 let live: LiveOptions;
 let schemaChanged: (type: string | null) => void;
-const listeners: Record<string, () => void> = {};
+const listeners: Record<string, (notices?: Notice[]) => void> = {};
 vi.mock('$lib/api/live', async (original) => ({
 	...(await original<object>()),
 	Live: class {
@@ -33,7 +34,7 @@ vi.mock('$lib/api/client', () => {
 	const reads = { schemas, updateReport: none, updates: none, presets: vi.fn(async () => []) };
 	const names = ['virtuals', 'devices', 'system', 'scenes', 'playlists', 'player', 'venues'];
 	names.push('integrations', 'palette', 'audio', 'soundServers', 'nowPlaying', 'config');
-	names.push('savedEffects', 'effectType', 'onNetwork', 'hubs');
+	names.push('savedEffects', 'effectType', 'onNetwork', 'hubs', 'virtual', 'device');
 	return {
 		api: { ...Object.fromEntries(names.map((name) => [name, vi.fn(async () => [])])), ...reads }
 	};
@@ -156,4 +157,47 @@ test('a saved effect that no light can run is still called by its name', async (
 	await connect();
 	ledfx.savedEffects = [{ id: 'eff_2', name: 'From a newer LedFx', available: false } as never];
 	expect(ledfx.effectName('eff_2')).toBe('From a newer LedFx');
+});
+
+describe('of the lights', () => {
+	const light = (id: string, name: string) => ({ id, name, effect: null }) as never;
+	const changed = (id: string): Notice => ({ resource: 'virtual', id, change: 'changed' });
+	beforeEach(async () => {
+		vi.mocked(api.virtuals)
+			.mockReset()
+			.mockResolvedValue([light('vrt_a', 'A'), light('vrt_b', 'B')]);
+		vi.mocked(api.virtual).mockReset();
+		await connect();
+		vi.mocked(api.virtuals).mockClear();
+	});
+
+	test('a notice that comes while one is read is not lost', async () => {
+		let answer!: (light: never) => void;
+		vi.mocked(api.virtual)
+			.mockReturnValueOnce(new Promise((done) => (answer = done)))
+			.mockResolvedValueOnce(light('vrt_b', 'B2'))
+			.mockResolvedValueOnce(light('vrt_a', 'A3'));
+		listeners.lights!([changed('vrt_a')]);
+		listeners.lights!([changed('vrt_b')]);
+		listeners.lights!([changed('vrt_a')]);
+		answer(light('vrt_a', 'A2'));
+		await settle();
+		expect(ledfx.virtuals.map(({ name }) => name)).toEqual(['A3', 'B2']);
+		expect(api.virtuals).not.toHaveBeenCalled();
+	});
+
+	test('all are read after a reconnect, also those that no notice named', async () => {
+		vi.mocked(api.virtuals).mockResolvedValue([light('vrt_c', 'C')]);
+		await connect();
+		expect(ledfx.virtuals.map(({ name }) => name)).toEqual(['C']);
+	});
+
+	test('all are read after one could not be', async () => {
+		vi.mocked(api.virtual).mockRejectedValueOnce(down);
+		vi.mocked(api.virtuals).mockResolvedValue([light('vrt_a', 'A2'), light('vrt_b', 'B2')]);
+		listeners.lights!([changed('vrt_a')]);
+		await vi.advanceTimersByTimeAsync(3000);
+		expect(ledfx.virtuals.map(({ name }) => name)).toEqual(['A2', 'B2']);
+		expect(ledfx.error).toBeUndefined();
+	});
 });

@@ -106,7 +106,7 @@ export class Live {
 	connect = () => this.#socket.connect();
 	close = () => this.#socket.close();
 
-	onChanged(topic: Topic, listener: () => void): () => void {
+	onChanged(topic: Topic, listener: (notices: Notice[]) => void): () => void {
 		return this.#notices.on(TOPIC_OF[topic], listener);
 	}
 

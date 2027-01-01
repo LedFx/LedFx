@@ -1,8 +1,18 @@
 import type { api as Api } from '$lib/api/client';
 import type { Topic } from '$lib/api/live';
+import type { Notice } from '$lib/api/notices';
+import type { VirtualId } from '$lib/api/types';
 
 type Calls = typeof Api;
-type Changes = { [Name in keyof Calls]?: readonly Topic[] };
+/** A topic, or only what this names of the lights: as LedFx's own notice would. */
+type Change = Topic | Notice;
+type Changes = {
+	[Name in keyof Calls]?:
+		readonly Change[] | ((...args: Parameters<Calls[Name]>) => readonly Change[]);
+};
+
+const SYSTEM: Notice = { resource: 'system', id: null, change: 'changed' };
+const light = (id: VirtualId): Notice => ({ resource: 'virtual', id, change: 'changed' });
 
 /**
  * What each call that changes something changes, in what the store keeps. The store reads it again
@@ -62,8 +72,8 @@ export const CHANGES = {
 	setIntegrationActive: ['integrations'],
 	setUpWled: ['integrations'],
 	setLightDeskPaused: ['lights'],
-	setLightsOff: ['lights'],
-	setPaused: ['lights'],
+	setLightsOff: [SYSTEM],
+	setPaused: [SYSTEM],
 	setPlayersAsked: ['nowPlaying'],
 	setScenePicture: ['scenes'],
 	setVenueDeskPaused: ['venues'],
@@ -74,9 +84,10 @@ export const CHANGES = {
 	startScene: ['lights', 'scenes'],
 	stopRecording: ['problem'],
 	turn: ['lights'],
-	updateConfig: ['config', 'lights'],
+	// Some settings wait for a restart, which LedFx says of itself.
+	updateConfig: ['config', SYSTEM],
 	updateDevice: ['lights'],
-	updateEffect: ['lights'],
+	updateEffect: (place) => [light(place.light)],
 	updateHub: ['hubs', 'lights'],
 	updateIntegration: ['integrations'],
 	updateNowPlaying: ['nowPlaying'],
@@ -93,14 +104,17 @@ export const CHANGES = {
 export function readingAfter(
 	calls: Calls,
 	changes: Changes,
-	read: (topics: readonly Topic[]) => Promise<unknown>
+	read: (changes: readonly Change[]) => Promise<unknown>
 ): Calls {
 	const wrapped: Record<string, unknown> = { ...calls };
-	for (const [name, topics] of Object.entries(changes)) {
+	for (const [name, changed] of Object.entries(changes)) {
 		const call = calls[name as keyof Calls] as (...args: unknown[]) => Promise<unknown>;
+		const changedBy = (typeof changed === 'function' ? changed : () => changed) as (
+			...args: unknown[]
+		) => readonly Change[];
 		wrapped[name] = async (...args: unknown[]) => {
 			const result = await call(...args);
-			const reading = read(topics);
+			const reading = read(changedBy(...args));
 			if (!name.startsWith('remove')) await reading;
 			return result;
 		};

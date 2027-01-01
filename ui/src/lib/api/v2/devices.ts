@@ -64,6 +64,10 @@ export async function getDevices(): Promise<Device[]> {
 	return ((await answer(v2.GET('/api/v2/devices'))) as (Shown | NotLoaded)[]).map(read);
 }
 
+export async function getDevice(id: DeviceId): Promise<Device> {
+	return read((await answer(v2.GET('/api/v2/devices/{device_id}', at(id)))) as Shown | NotLoaded);
+}
+
 /** Adds a device. LedFx makes a light for it: its id is in the answer. */
 export async function addDevice(
 	type: string,
