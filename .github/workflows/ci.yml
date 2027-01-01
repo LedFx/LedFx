@@ -621,7 +621,7 @@ jobs:
         with:
           persist-credentials: false
           repository: LedFx/home-assistant-integration
-          ref: aba9191668f4a551fe7c9df703e048024507264b # 1.0.0rc5
+          ref: d116976e765d9a74d8399f6c6ac61ceeac5a2b49 # 1.0.0rc6
           path: home-assistant-integration
       - name: Install system dependencies
         timeout-minutes: 10
