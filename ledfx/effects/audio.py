@@ -90,6 +90,7 @@ from ledfx.configuration.models import (
 )
 from ledfx.effects import Effect
 from ledfx.effects.demand import Demand
+from ledfx.effects.live_beat import LiveBeat
 from ledfx.effects.lows_clock import LowsClock
 from ledfx.effects.math import ExpFilter
 from ledfx.effects.melbank import FFT_SIZE, MIC_RATE, Melbanks
@@ -2222,9 +2223,12 @@ class HeldNotes:
     ids: np.ndarray  # kept while the note lasts; 0: no note
 
 
-# The tempo methods the settings page offers. aubio takes the names of its onset
-# methods too; a config may still use one.
+# The tempo methods that API v1 offers. aubio takes the names of its onset methods
+# too; a config may still use one.
 TEMPO_METHODS = ["default", "beatnn"]
+# The settings page offers this one too: a larger network, on a thread of its own
+# (ledfx/effects/live_beat.py). beatnn runs beside it, for when it has no answer.
+LIVE_BEAT = "livebeat"
 
 
 def aubio_tempo_method(name: str) -> str:
@@ -2238,10 +2242,12 @@ def aubio_tempo_method(name: str) -> str:
 def known_tempo_method(name: str) -> str:
     """name, when aubio can find beats with it: also a method that the settings
     page does not offer. A ValueError otherwise."""
+    if name == LIVE_BEAT:
+        return name
     try:
         aubio.tempo(aubio_tempo_method(name), FFT_SIZE, MIC_RATE // 60, MIC_RATE)
     except (RuntimeError, ValueError):  # a ValueError for a NUL character
-        offered = ", ".join(TEMPO_METHODS)
+        offered = ", ".join([*TEMPO_METHODS, LIVE_BEAT])
         raise BadValue(
             Message(
                 "tempo_method_unknown",
@@ -2390,6 +2396,9 @@ class AudioAnalysisSource(AudioInputSource):
     # reads drums(), and again once none has for DRUMS_IDLE_S.
     _drums: aubio.drums | None
     _drums_pvoc: aubio.pvoc | None
+    # The live beat network, if it is chosen, and whether LedFx goes by its beats now.
+    _live_beat: LiveBeat | None = None
+    _live_beat_counts = False
 
     def __init__(self, ledfx, config, silence_observer: SilenceObserver):
         super().__init__(ledfx, config, silence_observer)
@@ -2454,6 +2463,7 @@ class AudioAnalysisSource(AudioInputSource):
 
         # pitch, tempo, onset
         self._tempo_method = aubio_tempo_method(self._config.tempo_method)
+        self._choose_live_beat(fft_params[1])
         try:
             self._tempo = aubio.tempo(self._tempo_method, *fft_params)
         except RuntimeError as err:
@@ -2528,6 +2538,46 @@ class AudioAnalysisSource(AudioInputSource):
         self.beat_prev_time = timeit.default_timer()  # on block_time's clock
         self.beat_power_history = deque(maxlen=self.beat_power_history_len)
 
+    def _choose_live_beat(self, hop: int) -> None:
+        """Have the live beat network ready if it is chosen. Sound starts it."""
+        before, self._live_beat = self._live_beat, None
+        if before is not None:
+            before.close()
+            if before.problem is not None:
+                self._tell_beat_problem()
+        self._live_beat_counts = False
+        if self._tempo_method != LIVE_BEAT:
+            return
+        self._tempo_method = "beatnn"
+        self._live_beat = LiveBeat(
+            hop, MIC_RATE, self._config.beat_hold_s, self._tell_beat_problem
+        )
+
+    def _tell_beat_problem(self) -> None:
+        """The clients read beat_problem() again."""
+        if not self._ledfx.stopping:
+            self._ledfx.events.fire_event(
+                ResourceChangedEvent(Resource.AUDIO_DEVICE, None)
+            )
+
+    def _heard_live(self) -> LiveBeat | None:
+        """The live beat network, while LedFx goes by its beats."""
+        return self._live_beat if self._live_beat_counts else None
+
+    def beat_problem(self) -> Told | None:
+        """Why LedFx doesn't find the beat in the way that is chosen, for people. Safe
+        from any thread."""
+        return None if self._live_beat is None else self._live_beat.problem
+
+    @override
+    def _analyse(self) -> None:
+        super()._analyse()
+        # Last, so that the network's thread takes no time from this block. Like the
+        # tracker, it hears no silence before the music.
+        live_beat = self._live_beat
+        if live_beat is not None and not self._tempo_waiting:
+            live_beat.hand_over(self._raw_audio_sample)
+
     def _index_melbanks(self) -> None:
         """Find the bands of the melbanks that freq_power and
         volume_beat_now read."""
@@ -2596,6 +2646,8 @@ class AudioAnalysisSource(AudioInputSource):
             if changed and changed <= _LIVE_ANALYSIS_KEYS:
                 # Keep the tracker, and the beat it has found.
                 apply_tempo_prior(self._tempo, self._config)
+                if self._live_beat is not None:
+                    self._live_beat.hold_s = self._config.beat_hold_s
                 phase = phase_oscillator_enabled(self._config)
                 if phase != self._phase_oscillator:
                     self._phase_oscillator = phase
@@ -2606,11 +2658,25 @@ class AudioAnalysisSource(AudioInputSource):
 
     def tempo_bpm(self) -> float:
         """The tempo the beat tracker hears, in beats per minute."""
+        if (live := self._heard_live()) is not None:
+            return live.answer.bpm
         return self._tempo.get_bpm()
 
     def tempo_confidence(self) -> float:
         """How sure the beat tracker is of its tempo."""
+        if (live := self._heard_live()) is not None:
+            return live.answer.confidence
         return self._tempo.get_confidence()
+
+    def _tempo_period_s(self) -> float:
+        """Seconds from beat to beat."""
+        if (live := self._heard_live()) is not None:
+            period = live.answer.period_s
+            if period > 0:
+                return period
+            # Its first beats come before either of them knows a tempo.
+            return self._tempo.get_period_s() or self.beat_period
+        return self._tempo.get_period_s()
 
     def _invalidate_caches(self):
         """Invalidates the cache for all melbank related data"""
@@ -2781,6 +2847,9 @@ class AudioAnalysisSource(AudioInputSource):
         if self._sections_tempo is not None:
             self._sections_tempo.reset()
         self._tempo_waiting = True
+        if self._live_beat is not None:
+            self._live_beat.start_anew()
+            self._live_beat_counts = False
         # The oscillators finish the beat that they are in, and rest.
         beats = int(self._beats_since_counted())
         self.beat_counter = (self.beat_counter + beats) % 4
@@ -2925,10 +2994,20 @@ class AudioAnalysisSource(AudioInputSource):
         try:
             tempo = self._tempo
             tempo(self.audio_sample(raw=True))
-            return tempo.is_beat()
+            beat = tempo.is_beat()
         except ValueError as e:
             _LOGGER.warning("%s", e)
-            return False
+            beat = False
+        live_beat = self._live_beat
+        if live_beat is None:
+            return beat
+        live = live_beat.hear(self._config.beat_advance_ms / 1000)
+        if self._live_beat_counts != (live is not None):
+            self._live_beat_counts = live is not None
+            # The phase of the one isn't that of the other. The count goes on.
+            self._last_phase = None
+            self._phase_shown = None
+        return beat if live is None else live
 
     def _volume_beat_tick(self):
         """Keep the beat power history going while something reads
@@ -3102,7 +3181,7 @@ class AudioAnalysisSource(AudioInputSource):
         """
         # update tempo and oscillator
         beat_now = self.bpm_beat_now()  # runs the tracker on this frame
-        if self._phase_oscillator:
+        if self._phase_oscillator or self._heard_live() is not None:
             oscillator = self._phase_bar_oscillator()
             if oscillator is not None:
                 return oscillator
@@ -3112,7 +3191,7 @@ class AudioAnalysisSource(AudioInputSource):
             beats = max(1, round(self._beats_since_counted()))
             self._beat_rests = False
             self.beat_counter = (self.beat_counter + beats) % 4
-            self.beat_period = self._tempo.get_period_s()
+            self.beat_period = self._tempo_period_s()
             self.beat_timestamp = self.block_time()
             oscillator = self.beat_counter
         else:
@@ -3138,8 +3217,13 @@ class AudioAnalysisSource(AudioInputSource):
         is followed; across 0 it takes the count back too, so the oscillator
         never jumps by a whole beat.
         """
-        phase = float(self._tempo.get_phase())
-        if phase == 0.0 and self._tempo.get_pulse() == 0.0:
+        if (live := self._heard_live()) is not None:
+            live_phase = live.phase(self._config.beat_advance_ms / 1000)
+            phase, has_phase = live_phase or 0.0, live_phase is not None
+        else:
+            phase = float(self._tempo.get_phase())
+            has_phase = phase != 0.0 or self._tempo.get_pulse() != 0.0
+        if not has_phase:
             # aubio reports a phase of 0 with a pulse of 0 only when it has
             # none: on the beat (phase 0) the pulse is 1.
             self._last_phase = None
@@ -3173,7 +3257,7 @@ class AudioAnalysisSource(AudioInputSource):
         self._beat_rests = False
         self.beat_counter = self._phase_count
         # Where the counting fallback starts from if the phase drops out.
-        self.beat_period = self._tempo.get_period_s()
+        self.beat_period = self._tempo_period_s()
         self.beat_timestamp = self.block_time() - phase * self.beat_period
         return position
 

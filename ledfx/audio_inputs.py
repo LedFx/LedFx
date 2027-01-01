@@ -76,6 +76,8 @@ class InputStatus:
     active_id: str | None
     state: InputState
     reason: Told | None
+    # Why the beat isn't found in the chosen way.
+    beat_reason: Told | None
 
 
 def split_name(full_name: str) -> tuple[str, str]:

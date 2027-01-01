@@ -10,6 +10,7 @@ from ledfx import audio_devices
 from ledfx.audio_inputs import AudioInput, input_id
 from ledfx.configuration.models import AudioConfig
 from ledfx.effects.audio import AudioInputSource, RefusedInput
+from ledfx.messages import Message
 from tests.api_v2.virtuals_client import Client, MessageJson, core_of
 from tests.test_audio_input_choice import list_devices
 
@@ -36,6 +37,8 @@ class DevicesJson(TypedDict):
     active_id: str | None
     state: str
     reason: str | None
+    beat_reason: str | None
+    beat_reason_message: MessageJson | None
 
 
 async def read(client: Client) -> DevicesJson:
@@ -55,9 +58,13 @@ class FakeSource:
     def __init__(self) -> None:
         self.problem: str | None = None
         self.refused_input: RefusedInput | None = None
+        self.beat: Message | None = None
 
     def input_problem(self) -> str | None:
         return self.problem
+
+    def beat_problem(self) -> Message | None:
+        return self.beat
 
     def find_chosen_by(self, audio: AudioConfig) -> AudioInput | None:
         return audio_devices.find_stored_input(
@@ -126,6 +133,8 @@ async def test_the_inputs_with_nothing_chosen(
         "state": "idle",
         "reason": None,
         "message": None,
+        "beat_reason": None,
+        "beat_reason_message": None,
     }
 
 
@@ -316,3 +325,18 @@ async def test_reading_changes_nothing(
     assert core.audio_service.source is None
     restart.assert_not_called()
     core.config_store.request_save.assert_not_called()
+
+
+async def test_a_beat_found_in_another_way_than_chosen(
+    v2_client: Client, source: FakeSource, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    list_devices(monkeypatch, {1: MIC})
+    before = await read(v2_client)
+    assert (before["beat_reason"], before["beat_reason_message"]) == (None, None)
+    source.beat = Message("live_beat_too_slow", "It is too slow.")
+    after = await read(v2_client)
+    # No fault of the input.
+    assert (after["reason"], after["state"]) == (before["reason"], before["state"])
+    assert after["beat_reason"] == "It is too slow."
+    assert after["beat_reason_message"] is not None
+    assert after["beat_reason_message"]["key"] == "live_beat_too_slow"

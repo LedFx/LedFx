@@ -1,10 +1,12 @@
 import { expect, test } from 'vitest';
+import type { components } from './generated/v2';
 import { inLanguage, type Sentences } from './sentences';
 
 const GERMAN: Sentences = {
 	light_not_active: '„{name}“ ist nicht an',
 	greater_than: 'Nimm mehr als {gt}.',
 	config_unreadable: 'Die Einstellungen sind nicht lesbar.',
+	live_beat_too_slow: 'Der Computer ist zu langsam.',
 	leds_missing: {
 		value: 'count',
 		forms: { one: '{count} LED fehlt', other: '{count} LEDs fehlen' }
@@ -23,6 +25,23 @@ test('each sentence is in the language of the page, wherever it is in the answer
 	]);
 	const system = { config_error: 'Broken', config_error_message: key('config_unreadable') };
 	expect(said(system).config_error).toBe('Die Einstellungen sind nicht lesbar.');
+});
+
+test('why the beat is found in another way is told apart from what is wrong with the input', () => {
+	const audio: components['schemas']['AudioDevices'] = {
+		items: [],
+		chosen_id: null,
+		active_id: null,
+		state: 'failed',
+		reason: '"Sofa" is not active',
+		message: key('light_not_active', { name: 'Sofa' }),
+		beat_reason: 'Too slow',
+		beat_reason_message: key('live_beat_too_slow')
+	};
+	expect(said(audio)).toMatchObject({
+		reason: '„Sofa“ ist nicht an',
+		beat_reason: 'Der Computer ist zu langsam.'
+	});
 });
 
 test('a refused setting has its key as its type', () => {
