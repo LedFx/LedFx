@@ -46,6 +46,7 @@ export const CHANGES = {
 	removePreset: ['lights'],
 	// The lights forget the settings they kept for it.
 	removeSavedEffect: ['effects', 'lights'],
+	removeRecording: ['problem'],
 	removeScene: ['scenes', 'playlists'],
 	removeSwatch: ['palette'],
 	removeSoundServer: ['audio'],
@@ -69,7 +70,9 @@ export const CHANGES = {
 	setVenueLights: ['venues'],
 	startEffect: ['lights'],
 	startPlaylist: ['playlists'],
+	startRecording: ['problem'],
 	startScene: ['lights', 'scenes'],
+	stopRecording: ['problem'],
 	turn: ['lights'],
 	updateConfig: ['config', 'lights'],
 	updateDevice: ['lights'],

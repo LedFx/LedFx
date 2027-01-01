@@ -16,9 +16,30 @@ export const getCrashReportExample = (): Promise<components['schemas']['CrashRep
 /** The files that others need to find a problem, and one zip file with just these in it. */
 export type SupportPackage = components['schemas']['SupportPackage'];
 
-/** LedFx makes it anew each time, which can take some seconds. */
-export const getSupportPackage = (signal: AbortSignal): Promise<SupportPackage> =>
-	answer(v2.GET('/api/v2/system/support-package', { signal }));
+/**
+ * LedFx makes it anew each time, with what was recorded. Without a recording it records for 10
+ * seconds first, unless `record` is false.
+ */
+export const getSupportPackage = (record: boolean, signal?: AbortSignal): Promise<SupportPackage> =>
+	answer(v2.GET('/api/v2/system/support-package', { params: { query: { record } }, signal }));
+
+/** What LedFx records while somebody makes a problem happen. */
+export type ProblemRecording = components['schemas']['ProblemRecording'];
+
+export const getRecording = (): Promise<ProblemRecording> =>
+	answer(v2.GET('/api/v2/system/problem-recording'));
+
+/** One that runs already goes on. */
+export const startRecording = (): Promise<ProblemRecording> =>
+	answer(v2.POST('/api/v2/system/problem-recording/start'));
+
+export const stopRecording = (): Promise<ProblemRecording> =>
+	answer(v2.POST('/api/v2/system/problem-recording/stop'));
+
+/** Throws it away, also while it runs. */
+export async function removeRecording(): Promise<void> {
+	await answer(v2.DELETE('/api/v2/system/problem-recording'));
+}
 
 export const getSystem = (): Promise<System> => answer(v2.GET('/api/v2/system'));
 
