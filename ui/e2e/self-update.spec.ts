@@ -182,7 +182,11 @@ test('says why it can’t now, and how to get it otherwise', async ({ page }) =>
 	const { knows } = await updatable(page);
 	const being = { key: 'update_being_checked', params: {} };
 	const checking = 'LedFx is checking the new version.';
-	knows({ can_install: false, cannot_install_reason: checking, cannot_install_reason_message: being });
+	knows({
+		can_install: false,
+		cannot_install_reason: checking,
+		cannot_install_reason_message: being
+	});
 	await page.goto('/#/');
 	await page.getByRole('button', { name: m.shared_whats_new() }).click();
 	const dialog = page.getByRole('dialog');
