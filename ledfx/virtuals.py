@@ -872,8 +872,8 @@ class Virtual:
 
         A primitive: only the VirtualManager calls it (TemporaryEffects
         changes effects through the manager), and the manager decides the
-        transition (VirtualManager._swap_effect), so that a temporary effect cuts
-        in and out with none.
+        transition (VirtualManager._swap_effect): a temporary effect cuts in and
+        out, unless it was asked to show one.
 
         Raises:
             ValueError: If no configured device segments are available.
@@ -971,6 +971,15 @@ class Virtual:
             else:
                 self.clear_active_effect()
                 self._begin_transition(None, 0, when_over)
+
+    def go_black(self) -> None:
+        """Draw nothing in place of the running effect, so that the next one comes
+        out of black. A primitive: only TemporaryEffects calls it, and then brings
+        back what ran before."""
+        assert_loop_thread(self._ledfx.loop)
+        with self._between_frames():
+            self.clear_active_effect()
+            self._active_effect = DummyEffect(self.effective_pixel_count)
 
     def _can_mix(self) -> bool:
         """Whether the light has a transition that its effect can leave with."""
@@ -4600,6 +4609,7 @@ class VirtualManager:
         *,
         parts: Mapping[str, EffectPart] | None = None,
         fallback: float | None = None,
+        transition: bool | None = None,
         store: bool = True,
         goes_on_from: "BuiltEffect | None" = None,
     ) -> Virtual:
@@ -4614,7 +4624,9 @@ class VirtualManager:
         unregistered type, Conflict for a fallback on a virtual that is
         streamed to or for a stored config that no longer validates, and
         EffectRejected when the virtual cannot run the effect. Every check
-        runs before an effect is created. With store False the effect only
+        runs before an effect is created. transition is whether the virtual's
+        transition is shown, with fallback also when the current effect comes back;
+        None shows it only without fallback. With store False the effect only
         runs: nothing is stored or saved, so a restart brings back the stored
         effect. A built effect draws on from where goes_on_from is.
         """
@@ -4638,7 +4650,9 @@ class VirtualManager:
             effect.chosen_places = effect.PARTS
         if goes_on_from is not None and isinstance(effect, BuiltEffect):
             effect.go_on_from(goes_on_from)
-        self._start_effect(virtual, effect, fallback, store=store)
+        self._start_effect(
+            virtual, effect, fallback, transition=transition, store=store
+        )
         if store:
             self._ledfx.config_store.request_save()
         return virtual
@@ -4663,7 +4677,7 @@ class VirtualManager:
         previous: PreviousEffect,
         *,
         run: bool,
-        transition: bool = True,
+        transition: bool | None = None,
     ) -> Effect:
         """Give virtual the effect it had before. Paused, it takes no pixels:
         the virtuals running there run on. Raises EffectRejected."""
@@ -5045,16 +5059,17 @@ class VirtualManager:
         self._draft_makes_way(virtual)
 
     def _swap_effect(
-        self, virtual: Virtual, effect: Effect, *, transition: bool = True
+        self, virtual: Virtual, effect: Effect, *, transition: bool | None = None
     ) -> list[Virtual]:
         """Run effect on virtual: the one place the manager swaps effects
-        in. A temporary effect cuts in with no transition, as does any
-        effect while a temporary one runs; otherwise the virtual's
-        transition settings apply. Returns the virtuals that are paused now,
+        in. It cuts in if transition is False, and under a draft. None: also while a
+        temporary effect runs. Otherwise the virtual's transition settings apply. Returns the virtuals that are paused now,
         as it took their pixels. Raises what Virtual.set_effect raises."""
         # Starting an effect runs the virtual on its pixels.
         with self._making_way_for(virtual, virtual.segments) as paused:
-            if self._changes_cut(virtual):
+            if transition is None:
+                transition = not self._changes_cut(virtual)
+            elif virtual.draft is not None:
                 transition = False
             virtual.set_effect(effect, transition=transition)
         return [other for other in paused if not other.active]
@@ -5097,14 +5112,17 @@ class VirtualManager:
         previous: PreviousEffect | None,
         resume_active: bool,
         off_because: OffBecause | None,
+        *,
+        transition: bool = False,
     ) -> None:
         """A temporary effect on virtual has ended (TemporaryEffects calls
         this, on the loop): bring back previous, the effect it replaced, or
         clear the virtual if nothing ran before it. The virtual runs if
         resume_active, unless another one has taken its pixels meanwhile: it
-        takes none back. The temporary effect cuts out with no
-        transition (TemporaryEffects has already let it go, so _swap_effect
-        would not know). What it brings back is stored as the virtual's
+        takes none back. The temporary effect cuts out, unless transition asks
+        for the virtual's own (TemporaryEffects has already let it go, so
+        _swap_effect would not know). One that leaves the virtual off always cuts:
+        those that it displaced get their pixels back at once. What it brings back is stored as the virtual's
         effect, unless it ran unstored before; the stored pause state is the
         user's, which a temporary effect leaves alone. off_because is why it was
         off before."""
@@ -5124,7 +5142,7 @@ class VirtualManager:
                     virtual,
                     previous,
                     run=resume_active and pixels_are_free,
-                    transition=False,
+                    transition=transition,
                 )
             except Exception as err:
                 # The temporary effect still runs, and nothing else ends it.
@@ -5152,6 +5170,7 @@ class VirtualManager:
         effect: Effect,
         fallback: float | None = None,
         *,
+        transition: bool | None = None,
         store: bool = True,
         keep_active: bool = False,
     ) -> None:
@@ -5161,6 +5180,7 @@ class VirtualManager:
         Starting an effect makes the virtual active, and that is stored with
         the config, except for a fallback (temporary) effect, which stores
         nothing: its end brings back the previous effect and pause state.
+        transition is as in set_effect.
         keep_active is for a restart of the running effect
         (a color patch, randomize, reset): the virtual keeps its pause state,
         at runtime and stored. A temporary effect stays one: its time runs on,
@@ -5174,15 +5194,15 @@ class VirtualManager:
         previous = effect_to_bring_back(virtual)
         off_because = virtual.off_because
         starts_temporary = fallback is not None
+        if transition is None and starts_temporary:
+            transition = False
         restarts_temporary = keep_active and self._temporary_effects.is_running(virtual)
         displaced: list[Virtual] = []
         try:
             if keep_active and not was_active:
                 virtual.set_effect(effect, transition=False, run=False)
             else:
-                displaced = self._swap_effect(
-                    virtual, effect, transition=not starts_temporary
-                )
+                displaced = self._swap_effect(virtual, effect, transition=transition)
         except (ValueError, RuntimeError) as err:
             self._discard_refused(virtual, effect)
             raise EffectRejected(effect, virtual, err) from err
@@ -5195,6 +5215,7 @@ class VirtualManager:
                 resume_active=was_active or was_displaced,
                 off_because=off_because,
                 displaced=displaced,
+                transition=transition is True,
             )
         elif restarts_temporary:
             self._temporary_effects.restarted(virtual, effect)
