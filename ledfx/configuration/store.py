@@ -15,6 +15,8 @@ import threading
 from collections.abc import Callable, Collection, Generator, Iterable, Mapping
 from pathlib import Path
 
+from pydantic_core import PydanticSerializationError
+
 from ledfx.configuration.half_emoji import json_dump
 from ledfx.configuration.hubs import drop_if_unused, store_settings
 from ledfx.configuration.lenient import lenient_validate
@@ -491,11 +493,23 @@ class ConfigStore:
 
     # ---- saving --------------------------------------------------------
     def serialise(self) -> str:
-        view = json_dump(self.data)
-        view["schema_version"] = CURRENT_SCHEMA_VERSION
-        view["configuration_version"] = LEGACY_CONFIGURATION_VERSION
-        # No sort_keys: scenes, presets and playlists keep the order that they have.
-        return json.dumps(view, ensure_ascii=False, indent=4)
+        """The text of config.json. Nothing else runs on the loop meanwhile, and no
+        light is drawn, so pydantic writes it straight from the models: with some MB of
+        settings, dicts and then json would take 1.5 to 5 times as long."""
+        try:
+            # It writes NaN as null, but no number of the settings can be one.
+            settings = self.data.model_dump_json(indent=4)
+        except PydanticSerializationError:  # a text in it holds half an emoji
+            settings = json.dumps(json_dump(self.data), ensure_ascii=False, indent=4)
+        versions = json.dumps(
+            {
+                "schema_version": CURRENT_SCHEMA_VERSION,
+                "configuration_version": LEGACY_CONFIGURATION_VERSION,
+            },
+            indent=4,
+        )
+        # One object of the two: the versions come after the last setting.
+        return settings.removesuffix("\n}") + "," + versions.removeprefix("{")
 
     def _blocked(self) -> bool:
         if self.error is None:
