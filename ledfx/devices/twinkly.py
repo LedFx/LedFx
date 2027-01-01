@@ -13,7 +13,7 @@ from ipaddress import IPv4Address
 from typing import Annotated, Literal
 
 import numpy as np
-from ledfx_senders import TwinklySender
+from led_protocols import TwinklySender
 from numpy.typing import NDArray
 from pydantic import Field
 from pydantic.json_schema import SkipJsonSchema

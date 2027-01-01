@@ -4,8 +4,8 @@ from contextlib import contextmanager
 from ipaddress import IPv4Address
 from typing import Annotated
 
-from ledfx_senders import SharedArtNetSender
-from ledfx_senders.artnet import ArtNetLayout, ArtNetPart
+from led_protocols import SharedArtNetSender
+from led_protocols.artnet import ArtNetLayout, ArtNetPart
 from pydantic import Field
 from typing_extensions import override
 

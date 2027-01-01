@@ -1,5 +1,5 @@
 hiddenimports = [
-    "ledfx_senders._native",
+    "led_protocols._native",
     "paho",
     "paho.mqtt",
     "paho.mqtt.client",

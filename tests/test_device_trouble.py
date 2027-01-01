@@ -7,7 +7,7 @@ from unittest.mock import patch
 import numpy as np
 import pytest
 import serial
-from ledfx_senders.e131_packet import DEFAULT_PORT
+from led_protocols.e131_packet import DEFAULT_PORT
 from serial.urlhandler import protocol_loop
 
 import ledfx

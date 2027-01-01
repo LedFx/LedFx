@@ -5,7 +5,7 @@ from typing import cast
 
 import numpy as np
 import pytest
-from ledfx_senders.encoders import encode_openrgb
+from led_protocols.encoders import encode_openrgb
 
 from ledfx.devices.openrgb import send_out
 

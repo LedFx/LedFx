@@ -2,7 +2,7 @@ import logging
 from ipaddress import IPv4Address
 from typing import Annotated, Literal, get_args
 
-from ledfx_senders import UDPRealtimeSender
+from led_protocols import UDPRealtimeSender
 from pydantic import Field
 from typing_extensions import override
 

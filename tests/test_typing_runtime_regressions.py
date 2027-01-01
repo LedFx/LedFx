@@ -338,7 +338,7 @@ def test_osc_device_deactivates_twice() -> None:
 
 
 async def test_wled_sync_mode_change_opens_the_new_sender() -> None:
-    from ledfx_senders import E131Sender, UDPRealtimeSender
+    from led_protocols import E131Sender, UDPRealtimeSender
 
     from ledfx.devices.wled import WLEDDevice
     from tests.native_sender_helpers import RecordingWLED, sender_that_receives

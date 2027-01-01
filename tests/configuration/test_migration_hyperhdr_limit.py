@@ -6,7 +6,7 @@ from pathlib import Path
 
 import numpy as np
 import pytest
-from ledfx_senders import UDPRealtimeSender
+from led_protocols import UDPRealtimeSender
 
 from ledfx.configuration.migrations.hyperhdr_limit import (
     HYPERHDR,

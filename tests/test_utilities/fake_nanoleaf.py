@@ -14,7 +14,7 @@ from ipaddress import IPv4Address
 
 import pytest
 from aiohttp import web
-from ledfx_senders import NanoleafSender
+from led_protocols import NanoleafSender
 
 TOKEN = "token"
 # A second address the panel answers at, for a device that moves.

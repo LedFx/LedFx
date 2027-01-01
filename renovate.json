@@ -74,7 +74,7 @@
       "matchPackageNames": [
         "aubio-ledfx",
         "audio-hotplug",
-        "ledfx-senders",
+        "led-protocols",
         "pyfastnoiselite-ledfx",
         "samplerate-ledfx"
       ],
@@ -87,9 +87,9 @@
       "automerge": false
     },
     {
-      "description": "ledfx-senders has an upper limit in pyproject.toml. For a version above it, bump would write a limit of one patch release (<0.8.1), where this moves on to the next minor (<0.9.0). Inside the limit it updates uv.lock.",
+      "description": "led-protocols has an upper limit in pyproject.toml. For a version above it, bump would write a limit of one patch release (<0.8.1), where this moves on to the next minor (<0.9.0). Inside the limit it updates uv.lock.",
       "matchPackageNames": [
-        "ledfx-senders"
+        "led-protocols"
       ],
       "rangeStrategy": "update-lockfile"
     }

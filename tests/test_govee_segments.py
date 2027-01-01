@@ -5,7 +5,7 @@ from pathlib import Path
 
 import numpy as np
 import pytest
-from ledfx_senders.encoders import encode_govee
+from led_protocols.encoders import encode_govee
 from pydantic import ValidationError
 
 from ledfx.configuration.migrations.govee_segments import (

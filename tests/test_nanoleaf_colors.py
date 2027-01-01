@@ -1,6 +1,6 @@
 """Nanoleaf's TCP frames convert colors as its UDP frames do: levels
 clamp to 0..255, then truncate, and a NaN or infinite level is refused
-(ValueError) in both modes. TCP frames are encoded by ledfx_senders'
+(ValueError) in both modes. TCP frames are encoded by led_protocols'
 encode_nanoleaf_anim_data, which replaced an encoder of LedFx's own."""
 
 from collections.abc import AsyncGenerator
@@ -9,8 +9,8 @@ from unittest.mock import patch
 
 import numpy as np
 import pytest
-from ledfx_senders import NanoleafSender
-from ledfx_senders.encoders import encode_nanoleaf_anim_data
+from led_protocols import NanoleafSender
+from led_protocols.encoders import encode_nanoleaf_anim_data
 from numpy.typing import NDArray
 
 from ledfx.devices.nanoleaf import NanoleafDevice

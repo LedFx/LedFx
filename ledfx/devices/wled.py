@@ -10,7 +10,7 @@ from dataclasses import dataclass, field, replace
 from ipaddress import IPv4Address
 from typing import Annotated, Literal, NotRequired, assert_never
 
-from ledfx_senders import DDPSender, UDPRealtimeSender
+from led_protocols import DDPSender, UDPRealtimeSender
 from pydantic import (
     BaseModel,
     ConfigDict,

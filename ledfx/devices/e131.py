@@ -7,9 +7,9 @@ from ipaddress import IPv4Address
 from typing import Annotated, Literal, Protocol
 
 import numpy as np
-from ledfx_senders import E131Sender, SharedE131Sender
-from ledfx_senders.e131 import ChannelLayout, E131Destinations, E131Part
-from ledfx_senders.e131_packet import DEFAULT_PORT
+from led_protocols import E131Sender, SharedE131Sender
+from led_protocols.e131 import ChannelLayout, E131Destinations, E131Part
+from led_protocols.e131_packet import DEFAULT_PORT
 from numpy.typing import NDArray
 from pydantic import Field, ValidationInfo, field_validator
 from typing_extensions import override

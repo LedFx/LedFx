@@ -3,7 +3,7 @@
 from dataclasses import dataclass
 from typing import Generic
 
-from ledfx_senders.sharing import (
+from led_protocols.sharing import (
     ChannelsTaken,
     UniverseLayout,
     check_can_share,

@@ -24,7 +24,7 @@ _LIBRARIES = frozenset(
         "aiosendspin",
         "audio_hotplug",
         "flux_led",
-        "ledfx_senders",
+        "led_protocols",
         "lifx",
         "mss",
         "numpy",

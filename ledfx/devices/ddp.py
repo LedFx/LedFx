@@ -2,7 +2,7 @@ import logging
 from ipaddress import IPv4Address
 from typing import Annotated
 
-from ledfx_senders import DDPSender
+from led_protocols import DDPSender
 from pydantic import Field
 from typing_extensions import override
 

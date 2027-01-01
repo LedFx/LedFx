@@ -32,7 +32,7 @@ import serial
 import serial.tools.list_ports
 from icmplib import Host as PingResult
 from icmplib import async_ping
-from ledfx_senders.e131_packet import DEFAULT_PORT
+from led_protocols.e131_packet import DEFAULT_PORT
 from numpy.typing import NDArray
 from pydantic import Field, TypeAdapter, ValidationError
 from typing_extensions import override

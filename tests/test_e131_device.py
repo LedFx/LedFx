@@ -5,8 +5,8 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import numpy as np
 import pytest
-from ledfx_senders import E131Sender, SharedE131Sender
-from ledfx_senders.e131 import ChannelLayout, E131Destinations
+from led_protocols import E131Sender, SharedE131Sender
+from led_protocols.e131 import ChannelLayout, E131Destinations
 from pydantic import ValidationError
 
 from ledfx.configuration.lenient import lenient_validate

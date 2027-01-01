@@ -12,7 +12,7 @@ from unittest.mock import AsyncMock, patch
 
 import numpy as np
 import pytest
-from ledfx_senders import (
+from led_protocols import (
     DDPSender,
     OPCSender,
     OSCSender,
