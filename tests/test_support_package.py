@@ -17,6 +17,7 @@ from collections.abc import Collection, Iterable, Iterator, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 from errno import ECONNREFUSED, errorcode
+from itertools import cycle
 from pathlib import Path
 from random import Random
 from types import FrameType, FunctionType
@@ -68,6 +69,7 @@ from ledfx.support_package.recording import (
     Recording,
     Stretch,
 )
+from ledfx.support_package.recording_text import summary
 from ledfx.support_package.shipped import is_shipped
 from tests.test_utilities.logged import logged
 from tests.test_utilities.private_home import MARK, PrivateHome, numbers_in
@@ -1059,6 +1061,39 @@ def test_a_light_that_hung_until_it_was_switched_off_stood_still() -> None:
     assert (did.longest_gap, did.on_s, did.went_off) == (8.0, 9.0, 9.0)
 
 
+def test_a_slow_frame_that_ends_after_the_light_went_off_does_not_switch_it_on() -> (
+    None
+):
+    kept = KeptDraws(100.0)
+    kept.are_on({"a"}, 100.0)
+    for draw in frames_of("a", [0, 0.5, 1]):
+        kept.keep(draw)
+    (slow, back) = frames_of("a", [1.1, 5.5])
+    kept.are_on(set(), 102.0)
+    kept.keep(slow)  # somebody switched the light off while it was drawn
+    did = kept.until(102.9).lights["a"]
+    assert (did.frames, did.longest_gap) == (4, 0.5)
+    assert (did.on_s, did.went_off) == (1.0, 1.0)
+
+    kept.are_on(set(), 105.0)
+    kept.keep(back)
+    did = kept.until(105.75).lights["a"]
+    assert (did.frames, did.longest_gap) == (5, 0.5)
+    assert (did.on_s, did.went_off) == (1.25, None)
+
+
+def test_a_light_that_was_on_only_between_two_looks_is_off() -> None:
+    """Its first frame ends after LedFx has looked."""
+    kept = KeptDraws(100.0)
+    kept.are_on(set(), 101.0)
+    kept.are_on(set(), 102.0)
+    (slow,) = frames_of("a", [1.5])
+    kept.keep(slow)
+    did = kept.until(102.9).lights["a"]
+    assert (did.frames, did.on_s, did.longest_gap) == (1, 0.0, 0.0)
+    assert (did.came_on, did.went_off) == (1.5, 1.5)
+
+
 def test_draws_can_come_while_the_file_is_made() -> None:
     kept = KeptDraws(100.0)
     for one in steady("b", 90):  # it takes a while to read these
@@ -1180,54 +1215,59 @@ def test_the_seconds_of_all_lights_have_a_limit(
     assert other["seconds"] is None
 
 
-def test_the_text_says_what_the_figures_say(tmp_path: Path) -> None:
-    """Every number of the text is one of the figures, and the other way round where the
-    text has room."""
+def test_the_text_has_the_values_of_the_figures(tmp_path: Path) -> None:
+    """Of each light, of the worst moments, and how much was left out."""
     write_home(tmp_path, config(virtuals=[light("Hall", "a"), light("Bath", "b")]))
     draws = [
-        one._replace(took=0.0123, late=0.0045, worked=0.0067)
-        for one in [*steady("a", 60, but=range(0, 60, 4)), *steady("b", 60, but=[7])]
+        one._replace(took=took, late=took / 3, worked=0.0067)
+        for light_draws in (
+            steady("a", 60, but=range(0, 60, 4)),
+            steady("b", 60, but=[7]),
+        )
+        for one, took in zip(light_draws, cycle([0.0123, 0.0234]), strict=False)
     ]
     draws.sort(key=lambda one: one.began)
     happened = [Happened(7.2, Plain("a scene was started"))]
     recording = recorded("a", "b", seconds=60, draws=draws, happened=happened)
     recording = replace(recording, drawn=replace(recording.drawn, left_out=7_200_000))
-    package = build(str(tmp_path), Facts(recording=recording))
-    figures, said = figures_in(package), text_of(package, "recording.txt")
+    figures = figures_of(recording, 4)
+    said = [line.values for line in summary(figures)]
 
-    of_lights, _, after = said.partition("WHEN IT WAS WORST")
-    for one in figures["lights"]:
-        text = of_lights.split(f"{one['light']}: ")[1].split("  [Light")[0]
-        for number in (
-            f"{one['leds']} LEDs, {one['effect']}",
-            f"{one['fps']:.1f} frames",
-            f"{one['took_ms_average']:.1f} ms",
-            f"{one['took_ms_longest']:.1f} at most",
-            f"{one['computing_ms_average']:.1f} ms",
-            f"{one['waiting_ms_average']:.1f} waiting",
-            f"{one['effect_ms_average']:.1f} ms",
-            f"{one['late_ms_average']:.1f} ms late",
-            f"{one['longest_gap_ms']:.0f} ms\n",
-            f"{one['one_processor_percent']:.0f} % busy",
-        ):
-            assert number in text
+    lights, moments = figures["lights"], figures["moments"]
+    first_lines = [
+        said.index((one["light"], one["leds"], one["effect"])) for one in lights
+    ]
+    ends = [*first_lines[1:], len(said)]
+    for one, first_line, end in zip(lights, first_lines, ends, strict=True):
+        assert set(said[first_line:end]) >= {
+            (one["fps"], one["wanted_fps"]),
+            (one["took_ms_average"], one["took_ms_longest"]),
+            (one["computing_ms_average"], one["waiting_ms_average"]),
+            (one["effect_ms_average"],),
+            (one["late_ms_average"], one["late_ms_longest"]),
+            (one["longest_gap_ms"],),
+            (one["one_processor_percent"],),
+        }
         seconds = one["seconds"]
         assert seconds is not None
         assert sum(seconds["frames"]) == one["frames"]
         assert max(seconds["longest_gap_ms"]) == round(one["longest_gap_ms"], 1)
         assert max(seconds["longest_draw_ms"]) == round(one["took_ms_longest"], 1)
         assert max(seconds["latest_ms"]) == round(one["late_ms_longest"], 1)
-    moments = figures["moments"]
-    gaps = re.findall(r"(\[Light \d\])\D+(\d+) ms\n", after)
-    assert gaps == [(one["light"], f"{one['gap_ms']:.0f}") for one in moments[:10]]
-    assert f" {len(moments) - 10} " in after
-    with_scene = [one for one in moments if one["just_before"]]
-    assert [one["just_before"] for one in with_scene] == [{"a scene was started": 1}]
-    assert f" {figures['frames']['left_out']} " in said
+    worst = [(one["light"], one["gap_ms"]) for one in moments[:10]]
+    assert [line for line in said if line in worst] == worst
+    assert (len(moments) - 10,) in said
+    [with_scene] = [one for one in moments if one["just_before"]]
+    assert with_scene["just_before"] == {"a scene was started": 1}
+
+    package = build(str(tmp_path), Facts(recording=recording))
+    in_file = figures_in(package)
+    # A number this large could also be somebody's phone's.
+    assert in_file["frames"]["left_out"] == 7_200_000
+    assert "7200000" in text_of(package, "recording.txt")
     # No time zone: it would tell where somebody lives.
-    assert figures["started_at"] == "2027-01-01T12:00:00.000"
+    assert in_file["started_at"] == "2027-01-01T12:00:00.000"
     assert "+11" not in everything_in(package)
-    assert figures["frames"]["left_out"] == 7_200_000
 
 
 def test_ten_minutes_of_lights_that_are_always_slow_are_counted_quickly() -> None:
