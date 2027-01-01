@@ -15,7 +15,13 @@
 		/** LedFx couldn't say what there is, which is then said above. */
 		failed?: boolean;
 		/** Where they are turned on and off, one that is neither can only be removed. */
-		about: (link: Link) => { label: string; summary: string; isOn?: boolean };
+		about: (link: Link) => {
+			label: string;
+			summary: string;
+			/** The summary is in no language, as an address, so no browser translates it. */
+			isLiteral?: boolean;
+			isOn?: boolean;
+		};
 		/** When there are none. */
 		empty: string;
 		/** What the button says that makes a new one. */
@@ -84,13 +90,14 @@
 	</Button>
 </div>
 
-{#snippet row(link: Link, { label, summary, isOn }: ReturnType<typeof about>)}
+{#snippet row(link: Link, { label, summary, isLiteral, isOn }: ReturnType<typeof about>)}
 	<li class="flex items-center gap-1 py-3 pr-2 pl-4 md:pl-5">
 		<div class="mr-2 min-w-0 flex-1">
 			<h3 class="truncate text-sm font-medium">{label}</h3>
 			<p
 				class={['text-sm text-muted-foreground', isOn !== undefined && 'truncate']}
 				title={summary}
+				translate={isLiteral ? 'no' : undefined}
 			>
 				{summary}
 			</p>

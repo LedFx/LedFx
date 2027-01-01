@@ -1,0 +1,63 @@
+// What sends OSC messages to LedFx: which button or fader somebody uses now, and its range.
+
+/** What a button or a fader can do. */
+export type OscDoes = 'scene' | 'playlist' | 'next' | 'stop' | 'off' | 'pad' | 'brightness';
+
+interface Came {
+	message: string;
+	/** When it came last, in milliseconds. Only compared with each other: it is LedFx's clock. */
+	at: number;
+	times: number;
+}
+
+/** A message that comes again within this comes by itself, as a clock does, or its fader still moves. */
+const QUIET_MS = 2000;
+
+/** Finds the button or fader that somebody uses, among all that LedFx hears from now on. */
+export class Finder {
+	#before: ReadonlyMap<string, Came> | undefined;
+	readonly #used = new Set<string>();
+	readonly #others = new Set<string>();
+
+	/** The messages that came meanwhile, and that nobody seems to send. */
+	get byThemselves(): string[] {
+		return [...this.#others];
+	}
+
+	/** heard: newest first. What was there the first time is not what somebody uses. */
+	used(heard: readonly Came[]): string | undefined {
+		const before = this.#before;
+		this.#before = new Map(heard.map((each) => [each.message, each]));
+		if (!before) return undefined;
+		let found: string | undefined;
+		for (const { message, at, times } of heard.toReversed()) {
+			const last = before.get(message);
+			if (last?.times === times) continue;
+			if (!last || at - last.at > QUIET_MS) {
+				this.#used.add(message);
+				found ??= message;
+			} else if (!this.#used.has(message)) this.#others.add(message);
+		}
+		return found;
+	}
+}
+
+export interface OscRange {
+	/** What a fader sends at 0%. It can be more than at 100%. */
+	darkAt: number;
+	fullAt: number;
+}
+
+/** What faders send at their top, in the programs that there are. */
+const TOPS = [1, 100, 127, 255];
+
+/** The range of a fader, from the lowest and the highest that it sent. */
+export function rangeOf(low: number, high: number): OscRange {
+	// A volume in decibels goes up to 0, and a pan from -1 to 1.
+	if (low < 0 && high > low) return { darkAt: low, fullAt: high };
+	return { darkAt: Math.min(0, low), fullAt: TOPS.find((top) => high <= top) ?? high };
+}
+
+/** Where in its range a fader is, from 0 to 1. */
+export const shareOf = (value: number, { darkAt, fullAt }: OscRange) =>
+	Math.min(1, Math.max(0, (value - darkAt) / (fullAt - darkAt)));

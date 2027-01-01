@@ -51,6 +51,7 @@ export const CHANGES = {
 	removeDmxLink: ['integrations', 'venues', 'lights'],
 	removeHub: ['hubs', 'lights'],
 	removeIntegration: ['integrations'],
+	removeOscLink: ['integrations'],
 	removePlaylist: ['playlists'],
 	// A light says which preset it matches.
 	removePreset: ['lights'],
@@ -66,6 +67,7 @@ export const CHANGES = {
 	retakeScene: ['scenes'],
 	saveDraft: ['effects', 'lights'],
 	saveDmxLink: ['integrations', 'venues', 'lights'],
+	saveOscLink: ['integrations'],
 	savePlaylist: ['playlists'],
 	savePreset: ['lights'],
 	setDeskPaused: ['integrations'],

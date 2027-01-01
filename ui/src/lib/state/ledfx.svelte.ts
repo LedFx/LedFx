@@ -30,6 +30,7 @@ import {
 	type NowPlaying,
 	type Offer,
 	type OnNetwork,
+	type OscLive,
 	type Palette,
 	type Place,
 	type Player,
@@ -371,6 +372,11 @@ export class LedFx {
 	/** Calls the listener with what a lighting desk sends, until the returned function is called. */
 	onDmx(id: IntegrationId, listener: (values: DmxValues) => void): () => void {
 		return this.#live.onDmx(id, listener);
+	}
+
+	/** Calls the listener with the OSC messages that come, until the returned function is called. */
+	onOsc(id: IntegrationId, listener: (live: OscLive) => void): () => void {
+		return this.#live.onOsc(id, listener);
 	}
 
 	/** Calls the listener with new lines of LedFx's log, and how many were left out before them. */

@@ -32,6 +32,10 @@ export const dayAndTime = (date: Date) =>
 export const withStop = (sentence: string) =>
 	/[.!?…。！？]$/.test(sentence) ? sentence : `${sentence}.`;
 
+/** As somebody set it in the program that sends it: 0.6200000047683716 is 0.62. */
+export const numberAsSent = (number: number) =>
+	String(Number.isInteger(number) ? number : +number.toPrecision(6));
+
 /** "A, B, C": a bare list, in a card or a table. */
 export const listed = (names: string[]) => names.join(', ');
 

@@ -51,6 +51,7 @@ import {
 	startDraft
 } from './v2/effect-drafts';
 import { getDmxLinks, removeDmxLink, saveDmxLink, setDmxLinkActive } from './v2/dmx';
+import { getOscLinks, removeOscLink, saveOscLink, setOscLinkActive } from './v2/osc';
 import {
 	addPicture,
 	getAcceptedPictures,
@@ -269,6 +270,10 @@ export const api = {
 	saveDmxLink,
 	setDmxLinkActive,
 	removeDmxLink,
+	oscLinks: getOscLinks,
+	saveOscLink,
+	setOscLinkActive,
+	removeOscLink,
 	setUpWled,
 	endOfSetUp,
 	wledEffects: getWledEffects,

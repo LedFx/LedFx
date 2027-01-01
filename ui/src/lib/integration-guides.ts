@@ -8,12 +8,14 @@ import MessageSquareIcon from '@lucide/svelte/icons/message-square';
 import LampIcon from '@lucide/svelte/icons/lamp-desk';
 import SpeakerIcon from '@lucide/svelte/icons/speaker';
 import SlidersIcon from '@lucide/svelte/icons/sliders-vertical';
+import FadersIcon from '@lucide/svelte/icons/sliders-horizontal';
 import type { Integration, Settings } from '$lib/api/types';
 import BrokerSearch from '$lib/components/broker-search.svelte';
 import DmxLinks from '$lib/components/dmx-links.svelte';
 import HomeAssistantEntities from '$lib/components/home-assistant-entities.svelte';
 import MqttMessages from '$lib/components/mqtt-messages.svelte';
 import MusicAssistantSearch from '$lib/components/music-assistant-search.svelte';
+import OscLinks from '$lib/components/osc-links.svelte';
 import QlcLinks from '$lib/components/qlc-links.svelte';
 import SongMoments from '$lib/components/song-moments.svelte';
 import SpeakerChoice from '$lib/components/speaker-choice.svelte';
@@ -169,6 +171,29 @@ export const GUIDES: Partial<Record<string, Guide>> = {
 		],
 		checks: [m.integration_guides_desk_check_port, m.integration_guides_desk_check_docker],
 		use: { title: m.integration_guides_desk_use, part: DmxLinks }
+	},
+	// https://hexler.net/touchosc/manual/connections-osc
+	// https://qlab.app/docs/v5/networking/network-cues/
+	// https://bitfocus.io/connections/generic-osc
+	osc_control: {
+		icon: FadersIcon,
+		gives: [
+			m.integration_guides_osc_gives_buttons,
+			m.integration_guides_osc_gives_faders,
+			m.integration_guides_osc_gives_choose
+		],
+		needs: [
+			{
+				title: m.integration_guides_osc_program_title,
+				text: m.integration_guides_osc_program_text
+			},
+			{
+				title: m.integration_guides_osc_port_title,
+				text: m.integration_guides_osc_port_text
+			}
+		],
+		checks: [m.integration_guides_osc_check_port, m.integration_guides_osc_check_docker],
+		use: { title: m.integration_guides_osc_use, part: OscLinks }
 	},
 	// https://kno.wled.ge/advanced/audio-reactive/
 	wled_audio_sync: {
