@@ -30,6 +30,7 @@ from ledfx.devices.open_pixel_control import OpenPixelControl
 from ledfx.devices.osc import OSCServerDevice
 from ledfx.devices.output_supervisor import OutputNotReady
 from ledfx.devices.udp import (
+    HYPERHDR_WAITS_S,
     MOST_HYPERHDR_PIXELS,
     UDPRealtimeDevice,
     check_udp_realtime_config,
@@ -684,6 +685,19 @@ async def test_osc_output_paths_and_refresh_rate_reconfigure_native() -> None:
         assert keepalive_interval(u.config) == 14 / 30
         u.deactivate()
         await settle(u)
+
+
+@pytest.mark.parametrize("timeout", [1, 3, 10, 255])
+async def test_hyperhdr_never_waits_three_seconds_for_a_still_picture(
+    timeout: int,
+) -> None:
+    d = device(UDPRealtimeDevice)
+    d.update_config({"udp_packet_type": "RGB (HyperHDR)", "timeout": timeout})
+    assert keepalive_interval(d.config) <= timeout / 2
+    # Even if one packet is lost.
+    assert keepalive_interval(d.config) < HYPERHDR_WAITS_S / 2
+    d.update_config({"udp_packet_type": "DRGB", "timeout": 10})
+    assert keepalive_interval(d.config) > 4
 
 
 @pytest.mark.parametrize(
