@@ -568,6 +568,18 @@ def test_one_shows_the_lights_transition_if_it_is_asked_to(
     assert leaving_type(ledfx) == ("rainbow" if transition else None)
 
 
+@pytest.mark.parametrize("transition", [None, True])
+def test_a_renewal_shows_the_transition_only_if_it_is_asked_to(
+    ledfx: MagicMock, transition: bool | None
+) -> None:
+    ledfx.virtuals.set_effect(BIRD, "single_color", cfg({}))
+    start_temporary(ledfx, BIRD, "rainbow")
+    ledfx.virtuals.set_effect(
+        BIRD, "scroll", cfg({}), fallback=30.0, transition=transition
+    )
+    assert leaving_type(ledfx) == ("rainbow" if transition else None)
+
+
 def test_a_text_that_scrolled_past_does_not_begin_again_while_it_leaves(
     ledfx: MagicMock,
 ) -> None:

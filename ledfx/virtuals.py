@@ -4673,7 +4673,7 @@ class VirtualManager:
         previous: PreviousEffect,
         *,
         run: bool,
-        transition: bool = True,
+        transition: bool | None = None,
     ) -> Effect:
         """Give virtual the effect it had before. Paused, it takes no pixels:
         the virtuals running there run on. Raises EffectRejected."""
@@ -5055,16 +5055,17 @@ class VirtualManager:
         self._draft_makes_way(virtual)
 
     def _swap_effect(
-        self, virtual: Virtual, effect: Effect, *, transition: bool = True
+        self, virtual: Virtual, effect: Effect, *, transition: bool | None = None
     ) -> list[Virtual]:
         """Run effect on virtual: the one place the manager swaps effects
-        in. Any effect cuts in with no transition while a temporary one runs, and
-        so does a temporary one, unless the caller wants its transition; otherwise
-        the virtual's transition settings apply. Returns the virtuals that are paused now,
+        in. It cuts in if transition is False, and under a draft. None: also while a
+        temporary effect runs. Otherwise the virtual's transition settings apply. Returns the virtuals that are paused now,
         as it took their pixels. Raises what Virtual.set_effect raises."""
         # Starting an effect runs the virtual on its pixels.
         with self._making_way_for(virtual, virtual.segments) as paused:
-            if self._changes_cut(virtual):
+            if transition is None:
+                transition = not self._changes_cut(virtual)
+            elif virtual.draft is not None:
                 transition = False
             virtual.set_effect(effect, transition=transition)
         return [other for other in paused if not other.active]
@@ -5189,8 +5190,8 @@ class VirtualManager:
         previous = effect_to_bring_back(virtual)
         off_because = virtual.off_because
         starts_temporary = fallback is not None
-        if transition is None:
-            transition = not starts_temporary
+        if transition is None and starts_temporary:
+            transition = False
         restarts_temporary = keep_active and self._temporary_effects.is_running(virtual)
         displaced: list[Virtual] = []
         try:
@@ -5210,7 +5211,7 @@ class VirtualManager:
                 resume_active=was_active or was_displaced,
                 off_because=off_because,
                 displaced=displaced,
-                transition=transition,
+                transition=transition is True,
             )
         elif restarts_temporary:
             self._temporary_effects.restarted(virtual, effect)
