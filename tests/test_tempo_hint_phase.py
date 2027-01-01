@@ -75,6 +75,9 @@ class _FakeTempo:
     def set_phase_advance_ms(self, advance_ms: float) -> None:
         self.advance_ms = advance_ms
 
+    def set_hold_s(self, seconds: float) -> None:
+        pass
+
     def get_phase(self) -> float:
         self.phase_calls += 1
         return self.phase
@@ -247,24 +250,6 @@ def test_analysis_applies_the_range_to_its_tracker(
     source = _source(tempo_range="house")
     assert _fake(source).params == FFT_PARAMS
     assert _fake(source).prior_calls == [(128.0, 1.0)]
-
-
-# ---- the beat advance -------------------------------------------------------
-
-
-@pytest.mark.parametrize("advance_ms", [0, 26, 200])
-def test_every_tracker_gets_the_advance(
-    monkeypatch: pytest.MonkeyPatch, advance_ms: int
-) -> None:
-    _use(monkeypatch)
-    source = _source(beat_advance_ms=advance_ms)
-    first = _fake(source)
-    assert first.advance_ms == advance_ms
-
-    source._restart_tempo()  # sound after silence
-
-    assert source._tempo is not first
-    assert _fake(source).advance_ms == advance_ms
 
 
 # ---- live changes -----------------------------------------------------------
@@ -531,9 +516,12 @@ def test_real_tracker_takes_each_preset(
 
 @pytest.mark.parametrize("advance_ms", [0, 26, 200])
 def test_real_tracker_takes_the_advance(advance_ms: int) -> None:
-    tempo = _source(beat_advance_ms=advance_ms)._tempo
+    source = _source(beat_advance_ms=advance_ms)
+    assert source._tempo.get_phase_advance_ms() == pytest.approx(advance_ms)
 
-    assert tempo.get_phase_advance_ms() == pytest.approx(advance_ms)
+    source._restart_tempo()  # sound after silence
+
+    assert source._tempo.get_phase_advance_ms() == pytest.approx(advance_ms)
 
 
 def test_real_tracker_keeps_aubios_fast_response() -> None:

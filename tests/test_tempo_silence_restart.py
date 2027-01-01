@@ -8,7 +8,6 @@ scored a beat F-measure from 0.04 to 0.84 depending on that count alone.
 
 import copy
 import threading
-from typing import ClassVar
 
 import aubio
 import numpy as np
@@ -30,15 +29,17 @@ _START_VOLUME_FILTER = copy.deepcopy(AudioInputSource._volume_filter)
 class _RecordingTempo:
     """aubio.tempo: records every frame it is given, and never beats."""
 
-    made: ClassVar[list["_RecordingTempo"]] = []
-
     def __init__(self, method: str = "default", *params: int) -> None:
         self.heard: list[np.ndarray] = []
-        _RecordingTempo.made.append(self)
+        self.forgotten: list[list[np.ndarray]] = []
 
     def __call__(self, sample: np.ndarray) -> list[float]:
         self.heard.append(np.array(sample, copy=True))
         return [0.0]
+
+    def reset(self) -> None:
+        self.forgotten.append(self.heard)
+        self.heard = []
 
     def is_beat(self) -> bool:
         return False
@@ -55,12 +56,14 @@ class _RecordingTempo:
     def set_phase_advance_ms(self, advance_ms: float) -> None:
         pass
 
+    def set_hold_s(self, seconds: float) -> None:
+        pass
+
 
 @pytest.fixture
 def source(monkeypatch: pytest.MonkeyPatch) -> AudioAnalysisSource:
     """An AudioAnalysisSource fed through its audio callback, as a stream
     feeds it, with a recording tempo tracker."""
-    _RecordingTempo.made = []
     monkeypatch.setattr(audio_module.aubio, "tempo", _RecordingTempo)
     monkeypatch.setattr(
         AudioInputSource, "_volume_filter", copy.deepcopy(_START_VOLUME_FILTER)
@@ -122,7 +125,7 @@ def test_the_tracker_hears_the_music_from_its_first_frame(
     assert _heard_the_music_only(_recording(source), music)
 
 
-def test_silence_after_music_starts_a_fresh_tracker(
+def test_after_silence_the_tracker_starts_afresh(
     source: AudioAnalysisSource,
 ) -> None:
     """The same clip played again after a pause is tracked as the first time:
@@ -130,11 +133,11 @@ def test_silence_after_music_starts_a_fresh_tracker(
     music = _music(90)
     _play(source, music + _silence(RESTART_FRAMES + 25) + music)
 
-    first, second = _RecordingTempo.made[-2:]
-    assert source._tempo is second
-    assert _heard_the_music_only(second, music)
-    # The first tracker heard the clip and the silence before the restart.
-    assert len(first.heard) == len(music) + RESTART_FRAMES - 1
+    tracker = _recording(source)
+    assert _heard_the_music_only(tracker, music)
+    # It heard the first clip and the silence before the restart.
+    [first] = tracker.forgotten
+    assert len(first) == len(music) + RESTART_FRAMES - 1
 
 
 def test_a_short_gap_keeps_the_tracker(source: AudioAnalysisSource) -> None:
@@ -146,6 +149,7 @@ def test_a_short_gap_keeps_the_tracker(source: AudioAnalysisSource) -> None:
 
     tracker = _recording(source)
     assert len(tracker.heard) == 2 * len(music) + gap
+    assert tracker.forgotten == []
 
 
 def test_no_beat_is_reported_in_silence(source: AudioAnalysisSource) -> None:

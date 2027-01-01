@@ -2286,9 +2286,11 @@ def apply_tempo_prior(tempo: aubio.tempo, config: AudioConfig) -> None:
     """Centre the tempo's prior on config's tempo range. aubio takes a
     new prior while it tracks, from its next tempo estimate. A fresh tracker
     on "auto" is left alone; one with another centre goes back to aubio's
-    120 bpm. Also has it report its beats config.beat_advance_ms early."""
+    120 bpm. Also has it report its beats config.beat_advance_ms early, and go on
+    with them through config.beat_hold_s of silence."""
     centre = tempo_prior_bpm(config)
     tempo.set_phase_advance_ms(config.beat_advance_ms)
+    tempo.set_hold_s(config.beat_hold_s)
     if centre is None:
         centre = AUBIO_DEFAULT_TEMPO_PRIOR_BPM
     if tempo.get_prior() == centre and tempo.get_prior_width() == 1.0:
@@ -2776,16 +2778,11 @@ class AudioAnalysisSource(AudioInputSource):
             return 0
 
     def _restart_tempo(self):
-        """A new beat tracker, with the same method and prior, that waits for
-        sound."""
-        fft_params = (
-            self._config.fft_size,
-            MIC_RATE // self._config.sample_rate,
-            MIC_RATE,
-        )
-        self._tempo = aubio.tempo(self._tempo_method, *fft_params)
-        apply_tempo_prior(self._tempo, self._config)
-        self._sections_tempo = None  # a new one with the next sound
+        """The beat trackers forget what they have heard, as new ones with the same
+        settings, and wait for sound."""
+        self._tempo.reset()
+        if self._sections_tempo is not None:
+            self._sections_tempo.reset()
         self._tempo_waiting = True
         # The oscillators finish the beat that they are in, and rest.
         beats = int(self._beats_since_counted())
@@ -2913,8 +2910,8 @@ class AudioAnalysisSource(AudioInputSource):
         tracked on the beat or off it. So a tracker hears no silence before
         the sound it follows: a new one waits for sound, and after
         config.beat_hold_s of silence (volume at or below min_volume) the
-        tracker is replaced by a new one. A shorter gap, a break in a song,
-        keeps the beat it has found.
+        tracker forgets all it has heard. In a shorter gap, a break in a song,
+        it goes on with the beat it has found.
         """
         if self.is_loud():
             self._silent_frames = 0
@@ -3113,8 +3110,8 @@ class AudioAnalysisSource(AudioInputSource):
             if oscillator is not None:
                 return oscillator
         if beat_now:
-            # The tracker reports no beats in a break in a song, and the oscillator
-            # ran on: it goes on from there.
+            # The tracker can leave beats out, as while it looks for the tempo, and
+            # the oscillator ran on: it goes on from there.
             beats = max(1, round(self._beats_since_counted()))
             self._beat_rests = False
             self.beat_counter = (self.beat_counter + beats) % 4
@@ -3157,8 +3154,8 @@ class AudioAnalysisSource(AudioInputSource):
         # so the counting fallback carries on from there.
         last = self._last_phase
         if last is None:
-            # The counting ran on without the phase, in a break in a song: go on from
-            # there. At rest it is at the end of a beat, and goes on with the next.
+            # The counting ran on without the phase, as before there was a tempo: go on
+            # from there. At rest it is at the end of a beat, and goes on with the next.
             beats = max(0, round(self._beats_since_counted() - phase))
             self._phase_count = (self.beat_counter + beats) % 4
         elif last - phase > 0.5:
