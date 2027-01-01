@@ -100,6 +100,7 @@ from ledfx.events import (
 from ledfx.finding import Finder
 from ledfx.ids import IdKind, new_id
 from ledfx.keep_sending import Repeater
+from ledfx.log_records import Named
 from ledfx.loop_thread import (
     Generation,
     GenerationTicket,
@@ -3114,8 +3115,8 @@ class DeviceManager(RegistryLoader[Device]):
                     _LOGGER.warning(
                         "Devices %s and %s both send to multicast universes %s: "
                         "their frames mix. Move one of them to other universes.",
-                        device.name,
-                        later_device.name,
+                        Named(device.name),
+                        Named(later_device.name),
                         sorted(shared),
                     )
 

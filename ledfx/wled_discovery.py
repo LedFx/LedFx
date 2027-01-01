@@ -26,6 +26,7 @@ from ledfx.finding import (
     devices_for,
     has_device,
 )
+from ledfx.log_records import Named
 from ledfx.loop_thread import log_failure_of, start_on_loop
 from ledfx.names import reported_name
 from ledfx.utils import WLED
@@ -96,7 +97,7 @@ def read_wled_host(info: AsyncServiceInfo) -> WLEDHost | None:
         if not addresses:
             _LOGGER.warning(
                 "Can't use the WLED %r: it gave no IPv4 address, and its host name %s",
-                info.name,
+                Named(info.name),
                 reason,
             )
             return None
@@ -105,14 +106,16 @@ def read_wled_host(info: AsyncServiceInfo) -> WLEDHost | None:
             "Using the address %s of the WLED %r: its host name %s. "
             "If that address changes, LedFx loses it. Correct the mDNS name "
             "in the WLED's WiFi settings.",
-            name,
-            info.name,
+            Named(name),
+            Named(info.name),
             reason,
         )
     if not addresses and _only_mdns_knows(name):
-        _LOGGER.info("Leaving out the WLED %r: it gave no IPv4 address", info.name)
+        _LOGGER.info(
+            "Leaving out the WLED %r: it gave no IPv4 address", Named(info.name)
+        )
         return None
-    _LOGGER.info("Found WLED device: %s", name)
+    _LOGGER.info("Found WLED device: %s", Named(name))
     return WLEDHost(name, addresses)
 
 
@@ -234,7 +237,7 @@ class WLEDDiscovery:
         try:
             name = (await WLED(host.reachable_at).get_config())["name"]
         except (ValueError, KeyError, TypeError) as reason:
-            _LOGGER.debug("The WLED at %s gave no name: %r", host.name, reason)
+            _LOGGER.debug("The WLED at %s gave no name: %r", Named(host.name), reason)
             return host.name
         return reported_name(name, otherwise=host.name)
 

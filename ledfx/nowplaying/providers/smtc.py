@@ -16,6 +16,7 @@ from collections.abc import Callable
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING, TypeVar
 
+from ledfx.log_records import Named
 from ledfx.loop_thread import (
     Generation,
     GenerationTicket,
@@ -553,7 +554,7 @@ class SMTCNowPlayingProvider:
                 playing=playing,
             ),
         )
-        _LOGGER.debug("SMTC: metadata pushed for %s", title)
+        _LOGGER.debug("SMTC: metadata pushed for %s", Named(title))
 
         # Artwork arrives when it arrives. Keep the task so stop() can cancel
         # it, and drop the previous track's read so its art cannot land late

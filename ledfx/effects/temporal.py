@@ -44,7 +44,7 @@ class TemporalEffect(Effect):
         super().__init__(ledfx, config)
         # One for the effect's whole life: adding it to the drawing again
         # does nothing.
-        self._steps = Drawn(f"Effect {self.name}", self._planned_step)
+        self._steps = Drawn(f"Effect {self.name}", self._planned_step, is_step=True)
         # Held for a step by the drawing, or by the frame that takes the first one.
         # They can be on two threads. Nobody waits for it.
         self._stepping = threading.Lock()
@@ -155,6 +155,8 @@ class TemporalEffect(Effect):
         # on_activate of its own.
         self._last_step = None
         self._first_step_was_early = False
+        # Only now: __init__ doesn't know the light. A draft's screen has no id.
+        self._steps.light_id = getattr(self._virtual, "id", None)
         self._ledfx.drawing.add(self._steps)
 
     def deactivate(self):

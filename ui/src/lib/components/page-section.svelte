@@ -8,7 +8,7 @@
 		/** A sentence below the heading. */
 		about?: string;
 		actions?: Snippet;
-		children: Snippet;
+		children?: Snippet;
 	}
 	let { title, about, actions, children, ...rest }: Props = $props();
 	const uid = $props.id();
@@ -21,5 +21,5 @@
 		{#if actions}<div class={['-mt-1.5', !about && '-mb-1.5']}>{@render actions()}</div>{/if}
 	</div>
 	{#if about}<p class="mb-3 max-w-prose text-sm text-muted-foreground">{about}</p>{/if}
-	{@render children()}
+	{@render children?.()}
 </section>

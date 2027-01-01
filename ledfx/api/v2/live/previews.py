@@ -14,6 +14,7 @@ from ledfx.beat import frames_drawn
 from ledfx.effect_builder.screen import SCREEN_FPS
 from ledfx.preview import (
     MAX_FPS,
+    PreviewClient,
     PreviewFrame,
     PreviewKind,
     PreviewStream,
@@ -158,7 +159,8 @@ def _send_frames(
     def send(frame: PreviewFrame) -> None:
         connection.send_newest(message.id, PREVIEW_FRAME.pack(message.id, *frame))
 
-    connection.on_close(ledfx.preview_sampler.watch(stream, send))
+    client = PreviewClient(connection.client_id, connection.is_obs)
+    connection.on_close(ledfx.preview_sampler.watch(stream, send, client))
     fps = ledfx.preview_sampler.fps_of(stream)
     # A virtual without a device is not drawn, and has no rate.
     return Ok(id=message.id, fps=min(fps, light_fps) if light_fps else fps)

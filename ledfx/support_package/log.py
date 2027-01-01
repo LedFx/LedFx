@@ -9,8 +9,12 @@ from collections.abc import Iterable, Iterator, Mapping
 from contextlib import suppress
 from typing import NamedTuple
 
-from ledfx.support_package.cleaning import LEFT_OUT, Cleaner
+from ledfx.log_records import Named, Said
+from ledfx.support_package.cleaning import LEFT_OUT, Cleaner, Plain
+from ledfx.support_package.pause import pause
 from ledfx.support_package.shipped import is_shipped
+
+_LINES_AT_ONCE = 50
 
 # The libraries that have a part in LedFx's faults, beside Python's own.
 _LIBRARIES = frozenset(
@@ -57,6 +61,12 @@ class _Writer:
         self.values: list[str] = []
 
     def value(self, value: object) -> str:
+        # These two are never from a stored line, where each value is as JSON has it.
+        if isinstance(value, Plain):
+            self.own_texts.append(value)
+            return value
+        if isinstance(value, Named):
+            return self._name(value)
         if isinstance(value, Mapping):
             if "error" in value:
                 return self.error(value)
@@ -64,12 +74,17 @@ class _Writer:
                 return "\n".join(_stack(value["stack"]))
             if "version" in value:
                 return self._keep(self._cleaner.version(str(value["version"])))
+            if "name" in value:
+                return self._name(str(value["name"]))
             if "text" in value:
                 return self.text(value["text"], value.get("values"))
             return LEFT_OUT
         if isinstance(value, list):
             return f"[{', '.join(self.value(one) for one in value)}]"
         return self._keep(str(self._cleaner.value(value)))
+
+    def _name(self, name: str) -> str:
+        return self._keep(self._cleaner.word(name) or LEFT_OUT)
 
     def _keep(self, shown: str) -> str:
         self.values.append(shown)
@@ -146,8 +161,17 @@ def _stack(frames: object) -> Iterator[str]:
         )
 
 
+def shown_text(said: Said, cleaner: Cleaner) -> Line:
+    """A text of LedFx's own with its values, as a line."""
+    writer = _Writer(cleaner)
+    shown = writer.text(said.text, list(said.values))
+    return Line(shown, writer.own_texts, writer.values)
+
+
 def shown_lines(records: Iterable[bytes], cleaner: Cleaner) -> Iterator[Line]:
-    for record in records:
+    for number, record in enumerate(records, 1):
+        if number % _LINES_AT_ONCE == 0:
+            pause()
         try:
             parts = json.loads(record)
             when = datetime.datetime.fromtimestamp(parts["time"])

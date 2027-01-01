@@ -115,6 +115,11 @@ class Connection:
 
     # What a message handler uses
 
+    @property
+    def is_obs(self) -> bool:
+        """Whether the client is a browser source of OBS, which says so."""
+        return "OBS/" in self.request.headers.get("User-Agent", "")
+
     def on_close(self, callback: Callable[[], None]) -> None:
         """Call callback once what the message being handled opens has ended:
         closed, replaced, or with the connection."""

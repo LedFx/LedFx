@@ -30,6 +30,7 @@ from ledfx.finding import (
     learn_hardware_id,
     moved_devices,
 )
+from ledfx.log_records import Named
 from ledfx.loop_thread import assert_loop_thread, log_failure_of
 from ledfx.mdns import Hearer, card_of_each_address
 from ledfx.messages import Message, Sentence, Told
@@ -537,7 +538,7 @@ class FoundList:
         try:
             info = await self._ledfx.mdns.host_of(announcement.service_type, name)
         except (Unavailable, BadTypeInNameException) as error:
-            _LOGGER.debug("Leaving out %r: %s", name, error)
+            _LOGGER.debug("Leaving out %r: %s", Named(name), error)
             return
         if info is not None:
             await self._read(type_id, announcement, info)

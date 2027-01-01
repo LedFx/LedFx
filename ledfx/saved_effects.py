@@ -32,6 +32,7 @@ from ledfx.effect_builder.saved_type import (
 from ledfx.errors import Conflict, NotFound, ensure_writable
 from ledfx.events import Resource, ResourceChangedEvent
 from ledfx.ids import IdKind, is_id, new_id
+from ledfx.log_records import Named
 from ledfx.loop_thread import assert_loop_thread
 from ledfx.messages import Message, Sentence
 from ledfx.names import (
@@ -230,7 +231,7 @@ class SavedEffects:
         self._types.pop(effect_id, None)
         self._problems.pop(effect_id, None)
         del self._stored[effect_id]
-        _LOGGER.info("Deleted effect: %s", name)
+        _LOGGER.info("Deleted effect: %s", Named(name))
         self._changed(effect_id, "removed")
 
     def replace_in_definitions(self, palette_id: str, value: str) -> None:
@@ -275,7 +276,7 @@ class SavedEffects:
             name=name, definition=dict(description.document)
         )
         self._problems.pop(effect_id, None)
-        _LOGGER.info("Saved effect: %s", name)
+        _LOGGER.info("Saved effect: %s", Named(name))
         holders: Mapping[HolderKind, Sequence[str]] = {
             "virtual": self._ledfx.virtuals.follow_change(effect_id, change),
             "scene": self._ledfx.scenes.follow_change(effect_id, change),
