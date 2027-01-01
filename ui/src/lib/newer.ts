@@ -16,7 +16,7 @@ export const newsOf = (updates: Updates | null): Release | undefined =>
 
 /** LedFx still checks whether the new version comes from us. */
 export const isBeingChecked = (updates: Updates): boolean =>
-	updates.cannot_install_message?.key === 'update_being_checked';
+	updates.cannot_install_reason_message?.key === 'update_being_checked';
 
 /** LedFx installs it itself, or can once it has checked it. */
 export const installsItself = (updates: Updates): boolean =>
@@ -25,7 +25,7 @@ export const installsItself = (updates: Updates): boolean =>
 /** That check failed, and another look can end better: there was no answer, or not the right one. */
 export const canTryAgain = (updates: Updates): boolean =>
 	['update_not_downloaded', 'update_not_accepted'].includes(
-		updates.cannot_install_message?.key ?? ''
+		updates.cannot_install_reason_message?.key ?? ''
 	);
 
 /** Its page on GitHub. The address comes from outside: a link may only lead to a page, not run anything. */

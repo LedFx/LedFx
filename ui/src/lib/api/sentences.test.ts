@@ -27,6 +27,31 @@ test('each sentence is in the language of the page, wherever it is in the answer
 	expect(said(system).config_error).toBe('Die Einstellungen sind nicht lesbar.');
 });
 
+test('a message beside a reason, with no field of its own name, is the key of the reason', () => {
+	const update = {
+		cannot_install_reason: 'A newer LedFx is available, but it cannot be installed here.',
+		cannot_install_reason_message: key('config_unreadable'),
+		failure_reason: '"Sofa" is not active',
+		failure_reason_message: key('light_not_active', { name: 'Sofa' })
+	};
+	expect(said(update)).toMatchObject({
+		cannot_install_reason: 'Die Einstellungen sind nicht lesbar.',
+		failure_reason: '„Sofa“ ist nicht an'
+	});
+});
+
+test('when there is a field of its own name, a message is not the key of the reason', () => {
+	const answer = {
+		config_error: 'Broken',
+		config_error_reason: 'Why it broke',
+		config_error_message: key('config_unreadable')
+	};
+	expect(said(answer)).toMatchObject({
+		config_error: 'Die Einstellungen sind nicht lesbar.',
+		config_error_reason: 'Why it broke'
+	});
+});
+
 test('why the beat is found in another way is told apart from what is wrong with the input', () => {
 	const audio: components['schemas']['AudioDevices'] = {
 		items: [],
