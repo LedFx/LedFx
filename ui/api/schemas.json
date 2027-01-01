@@ -13524,6 +13524,44 @@
           "minimum": 1,
           "maximum": 65535
         },
+        "rgb_order": {
+          "title": "Color order",
+          "description": "The order in which the LEDs expect red, green and blue. Try another one if colors are swapped.",
+          "type": "string",
+          "default": "RGB",
+          "enum": [
+            "RGB",
+            "RBG",
+            "GRB",
+            "GBR",
+            "BRG",
+            "BGR"
+          ]
+        },
+        "white_mode": {
+          "title": "White LEDs",
+          "description": "For RGBW strips, which have white LEDs beside the red, green and blue ones. If yours has none, leave this at \"No white LEDs\". A WLED doesn't need this: it can make white automatically. If you still use it there, the WLED has to be version 0.14 or newer.",
+          "type": "string",
+          "default": "None",
+          "enum": [
+            "None",
+            "Zero",
+            "Brighter",
+            "Accurate"
+          ],
+          "x-ledfx-labels": {
+            "None": "No white LEDs",
+            "Zero": "Keep them off",
+            "Brighter": "Add them for more brightness",
+            "Accurate": "Use them for white"
+          },
+          "x-ledfx-choice-help": {
+            "Accurate": "They make the white part of a color, instead of red, green and blue together.",
+            "Brighter": "They light up in addition to red, green and blue.",
+            "None": "For RGB strips, which only have red, green and blue.",
+            "Zero": "White is mixed from red, green and blue."
+          }
+        },
         "refresh_rate": {
           "title": "Frames per second",
           "description": "How many pictures LedFx sends per second, at most. More looks smoother. Choose fewer if the light can't keep up.",
@@ -13576,6 +13614,8 @@
     "summary": "LED controllers that support DDP.",
     "advanced": [
       "port",
+      "rgb_order",
+      "white_mode",
       "refresh_rate",
       "center_offset",
       "destination_id"
@@ -15355,7 +15395,7 @@
           "x-ledfx-choice-help": {
             "DNRGB": "Splits long strips into several packets, with up to 485 LEDs each.",
             "DRGB": "Right for most. With more than 486 LEDs, LedFx uses DNRGB instead.",
-            "DRGBW": "Has room for white LEDs, but LedFx leaves them off. For up to 364 LEDs.",
+            "DRGBW": "For RGBW strips with up to 364 LEDs.",
             "RGB (HyperHDR)": "Only for the program HyperHDR, with up to 500 LEDs.",
             "WARLS": "Sends only the LEDs that change. For up to 255 LEDs.",
             "adaptive_smallest": "LedFx picks WARLS, DRGB or DNRGB for each picture."
@@ -15368,6 +15408,44 @@
           "default": 21324,
           "minimum": 1,
           "maximum": 65535
+        },
+        "rgb_order": {
+          "title": "Color order",
+          "description": "The order in which the LEDs expect red, green and blue. Try another one if colors are swapped.",
+          "type": "string",
+          "default": "RGB",
+          "enum": [
+            "RGB",
+            "RBG",
+            "GRB",
+            "GBR",
+            "BRG",
+            "BGR"
+          ]
+        },
+        "white_mode": {
+          "title": "White LEDs",
+          "description": "For RGBW strips, which have white LEDs beside the red, green and blue ones. If yours has none, leave this at \"No white LEDs\". Only works with the format DRGBW, and with up to 364 LEDs. A WLED doesn't need this: it can make white automatically.",
+          "type": "string",
+          "default": "None",
+          "enum": [
+            "None",
+            "Zero",
+            "Brighter",
+            "Accurate"
+          ],
+          "x-ledfx-labels": {
+            "None": "No white LEDs",
+            "Zero": "Keep them off",
+            "Brighter": "Add them for more brightness",
+            "Accurate": "Use them for white"
+          },
+          "x-ledfx-choice-help": {
+            "Accurate": "They make the white part of a color, instead of red, green and blue together.",
+            "Brighter": "They light up in addition to red, green and blue.",
+            "None": "For RGB strips, which only have red, green and blue.",
+            "Zero": "White is mixed from red, green and blue."
+          }
         },
         "refresh_rate": {
           "title": "Frames per second",
@@ -15427,6 +15505,8 @@
     "summary": "LED controllers that accept WLED's or HyperHDR's realtime UDP packets.",
     "advanced": [
       "port",
+      "rgb_order",
+      "white_mode",
       "refresh_rate",
       "center_offset",
       "timeout",

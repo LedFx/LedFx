@@ -732,6 +732,32 @@ async def test_an_unused_device_says_whether_it_answered(
             },
             ["body", "config"],
         ),
+        # The default format has no white. DRGBW has, for 364 LEDs at most.
+        (
+            {
+                "type": "udp",
+                "config": {
+                    "name": "New",
+                    "ip_address": "127.0.0.9",
+                    "pixel_count": 5,
+                    "white_mode": "Accurate",
+                },
+            },
+            ["body", "config", "white_mode"],
+        ),
+        (
+            {
+                "type": "udp",
+                "config": {
+                    "name": "New",
+                    "ip_address": "127.0.0.9",
+                    "pixel_count": 365,
+                    "udp_packet_type": "DRGBW",
+                    "white_mode": "Accurate",
+                },
+            },
+            ["body", "config", "white_mode"],
+        ),
         # 256 is no value of a channel. Left out, it would move all colors.
         (
             {

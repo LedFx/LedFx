@@ -5354,6 +5354,20 @@ export interface components {
              * @example 120
              */
             refresh_rate?: number;
+            /**
+             * Color order
+             * @description The order in which the LEDs expect red, green and blue. Try another one if colors are swapped.
+             * @default RGB
+             * @enum {string}
+             */
+            rgb_order?: "RGB" | "RBG" | "GRB" | "GBR" | "BRG" | "BGR";
+            /**
+             * White LEDs
+             * @description For RGBW strips, which have white LEDs beside the red, green and blue ones. If yours has none, leave this at "No white LEDs". A WLED doesn't need this: it can make white automatically. If you still use it there, the WLED has to be version 0.14 or newer.
+             * @default None
+             * @enum {string}
+             */
+            white_mode?: "None" | "Zero" | "Brighter" | "Accurate";
         };
         /** DeviceConfigView_dummy */
         DeviceConfigView_dummy: {
@@ -6283,6 +6297,13 @@ export interface components {
              */
             refresh_rate?: number;
             /**
+             * Color order
+             * @description The order in which the LEDs expect red, green and blue. Try another one if colors are swapped.
+             * @default RGB
+             * @enum {string}
+             */
+            rgb_order?: "RGB" | "RBG" | "GRB" | "GBR" | "BRG" | "BGR";
+            /**
              * Time until its own effect (seconds)
              * @description How long the device waits after LedFx stops before it goes back to its own effect. With 255, it waits forever.
              * @default 1
@@ -6295,6 +6316,13 @@ export interface components {
              * @enum {string}
              */
             udp_packet_type?: "DRGB" | "WARLS" | "DRGBW" | "DNRGB" | "adaptive_smallest" | "RGB (HyperHDR)";
+            /**
+             * White LEDs
+             * @description For RGBW strips, which have white LEDs beside the red, green and blue ones. If yours has none, leave this at "No white LEDs". Only works with the format DRGBW, and with up to 364 LEDs. A WLED doesn't need this: it can make white automatically.
+             * @default None
+             * @enum {string}
+             */
+            white_mode?: "None" | "Zero" | "Brighter" | "Accurate";
         };
         /** DeviceConfigView_wled */
         DeviceConfigView_wled: {
@@ -6604,6 +6632,18 @@ export interface components {
              * @example 120
              */
             refresh_rate?: number;
+            /**
+             * Color order
+             * @description The order in which the LEDs expect red, green and blue. Try another one if colors are swapped.
+             * @enum {string}
+             */
+            rgb_order?: "RGB" | "RBG" | "GRB" | "GBR" | "BRG" | "BGR";
+            /**
+             * White LEDs
+             * @description For RGBW strips, which have white LEDs beside the red, green and blue ones. If yours has none, leave this at "No white LEDs". A WLED doesn't need this: it can make white automatically. If you still use it there, the WLED has to be version 0.14 or newer.
+             * @enum {string}
+             */
+            white_mode?: "None" | "Zero" | "Brighter" | "Accurate";
         };
         /** DeviceConfig_dummy_Partial */
         DeviceConfig_dummy_Partial: {
@@ -7440,6 +7480,12 @@ export interface components {
              */
             refresh_rate?: number;
             /**
+             * Color order
+             * @description The order in which the LEDs expect red, green and blue. Try another one if colors are swapped.
+             * @enum {string}
+             */
+            rgb_order?: "RGB" | "RBG" | "GRB" | "GBR" | "BRG" | "BGR";
+            /**
              * Time until its own effect (seconds)
              * @description How long the device waits after LedFx stops before it goes back to its own effect. With 255, it waits forever.
              */
@@ -7450,6 +7496,12 @@ export interface components {
              * @enum {string}
              */
             udp_packet_type?: "DRGB" | "WARLS" | "DRGBW" | "DNRGB" | "adaptive_smallest" | "RGB (HyperHDR)";
+            /**
+             * White LEDs
+             * @description For RGBW strips, which have white LEDs beside the red, green and blue ones. If yours has none, leave this at "No white LEDs". Only works with the format DRGBW, and with up to 364 LEDs. A WLED doesn't need this: it can make white automatically.
+             * @enum {string}
+             */
+            white_mode?: "None" | "Zero" | "Brighter" | "Accurate";
         };
         /** DeviceConfig_wled_Partial */
         DeviceConfig_wled_Partial: {

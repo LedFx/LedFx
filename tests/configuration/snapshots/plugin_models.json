@@ -11779,6 +11779,40 @@
     "minimum": 1,
     "title": "Destination Id",
     "type": "integer"
+   },
+   "rgb_order": {
+    "default": "RGB",
+    "description": "The order in which the LEDs take their colors",
+    "enum": [
+     "RGB",
+     "RBG",
+     "GRB",
+     "GBR",
+     "BRG",
+     "BGR"
+    ],
+    "title": "Rgb Order",
+    "type": "string"
+   },
+   "white_mode": {
+    "default": "None",
+    "description": "How white LEDs are lit. With None, LedFx sends no white",
+    "enum": [
+     "None",
+     "Zero",
+     "Brighter",
+     "Accurate"
+    ],
+    "title": "White Mode",
+    "type": "string",
+    "x-ledfx-v2": {
+     "x-ledfx-choice-help": [
+      "Accurate",
+      "Brighter",
+      "None",
+      "Zero"
+     ]
+    }
    }
   },
   "required": [
@@ -13333,6 +13367,40 @@
     "description": "Won't send updates if nothing has changed on the LED device",
     "title": "Minimise Traffic",
     "type": "boolean"
+   },
+   "rgb_order": {
+    "default": "RGB",
+    "description": "The order in which the LEDs take their colors",
+    "enum": [
+     "RGB",
+     "RBG",
+     "GRB",
+     "GBR",
+     "BRG",
+     "BGR"
+    ],
+    "title": "Rgb Order",
+    "type": "string"
+   },
+   "white_mode": {
+    "default": "None",
+    "description": "How white LEDs are lit. With None, LedFx sends no white",
+    "enum": [
+     "None",
+     "Zero",
+     "Brighter",
+     "Accurate"
+    ],
+    "title": "White Mode",
+    "type": "string",
+    "x-ledfx-v2": {
+     "x-ledfx-choice-help": [
+      "Accurate",
+      "Brighter",
+      "None",
+      "Zero"
+     ]
+    }
    }
   },
   "required": [
