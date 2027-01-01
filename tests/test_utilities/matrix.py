@@ -10,6 +10,7 @@ import numpy as np
 from ledfx.configuration.models import VirtualConfig
 from ledfx.devices import MatrixShape
 from ledfx.effects.audio import AudioAnalysisSource
+from ledfx.effects.melbank import FrequencyRange
 from ledfx.effects.twod import Twod
 from tests.test_utilities.fake_ledfx import fake_ledfx, give_audio_source
 
@@ -26,6 +27,7 @@ class MatrixVirtual:
         self.refresh_rate = 62
         self.frame_at: float | None = None  # a test draws it when it likes
         self.config = VirtualConfig.model_validate({"name": "matrix", "rows": rows})
+        self.frequency_range = FrequencyRange(20, 15000)
         self.pixel_count = self.effective_pixel_count = rows * columns
 
     @property
