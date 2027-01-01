@@ -3,10 +3,13 @@ import logging
 # import time
 from collections import namedtuple
 from collections.abc import Collection, Sequence
+from dataclasses import dataclass
 from math import log
+from typing import Self
 
 import aubio
 import numpy as np
+from numpy.typing import NDArray
 
 # import sounddevice as sd
 from ledfx.configuration.models import (
@@ -110,6 +113,40 @@ def fill_empty_bands(coeffs: np.ndarray) -> np.ndarray:
     return empty
 
 
+@dataclass(frozen=True)
+class BandFilters:
+    """The filters of a melbank's bands, and where each band has its center."""
+
+    filterbank: aubio.filterbank
+    centers_hz: NDArray[np.floating]
+
+
+@dataclass(frozen=True)
+class TriangleBands:
+    """Each band starts at the center of the one before it and ends at the center of
+    the next."""
+
+    lowest_hz: float
+    centers_hz: NDArray[np.float32]
+    highest_hz: float
+
+    @classmethod
+    def from_edges(cls, edges_hz: NDArray[np.float32]) -> Self:
+        lowest, *centers, highest = edges_hz
+        return cls(float(lowest), np.array(centers, dtype=np.float32), float(highest))
+
+    @property
+    def edges_hz(self) -> NDArray[np.float32]:
+        return np.array(
+            [self.lowest_hz, *self.centers_hz, self.highest_hz], dtype=np.float32
+        )
+
+    def filters(self) -> BandFilters:
+        filterbank = aubio.filterbank(len(self.centers_hz), FFT_SIZE)
+        filterbank.set_triangle_bands(self.edges_hz, MIC_RATE)
+        return BandFilters(filterbank, self.centers_hz)
+
+
 # Log-spaced "mel" triangle bands: (scale, offset, base).
 # - scott_mel: based on Scott's audio reactive LED project (kept alongside
 #   "scott" for science despite slight differences)
@@ -127,7 +164,7 @@ def _build_log_mel_filterbank(
     scale: float,
     offset: float,
     base: int,
-) -> tuple[aubio.filterbank, np.ndarray]:
+) -> BandFilters:
     melbank_scaled = np.linspace(
         scale * log(1 + (min_frequency / offset), base),
         scale * log(1 + (max_frequency / offset), base),
@@ -136,15 +173,12 @@ def _build_log_mel_filterbank(
     edges = np.array(
         [offset * (base ** (val / scale)) - offset for val in melbank_scaled]
     ).astype(np.float32)
-
-    filterbank = aubio.filterbank(samples, FFT_SIZE)
-    filterbank.set_triangle_bands(edges, MIC_RATE)
-    return filterbank, edges[1:-1]
+    return TriangleBands.from_edges(edges).filters()
 
 
 def _build_fixed_filterbank(
     ranges: Collection[FrequencyRange],
-) -> tuple[aubio.filterbank, np.ndarray]:
+) -> BandFilters:
     upper_edges_hz = np.zeros(len(ranges))
     lower_edges_hz = np.zeros(len(ranges))
     for idx, value in enumerate(ranges):
@@ -164,7 +198,7 @@ def _build_fixed_filterbank(
 
     filterbank = aubio.filterbank(len(center_frequencies_hz), FFT_SIZE)
     filterbank.set_coeffs(melmat.astype(np.float32))
-    return filterbank, center_frequencies_hz
+    return BandFilters(filterbank, center_frequencies_hz)
 
 
 def _hop_size(audio: object) -> int:
@@ -192,6 +226,91 @@ class MelbankProcessorConfig(MelbankConfig):
     pcen_time_constant: float = 0.4
 
 
+def _mel_bands(config: MelbankProcessorConfig, *, htk: bool = False) -> TriangleBands:
+    """Bands spaced evenly on Slaney's mel scale, or on HTK's."""
+    mels = np.linspace(
+        aubio.hztomel(config.min_frequency, htk=htk),
+        aubio.hztomel(config.max_frequency, htk=htk),
+        config.samples + 2,
+    )
+    # To mel and back, MAX_FREQ comes out as 15000.02: aubio warns of an edge above
+    # half the sample rate.
+    edges = np.minimum(aubio.meltohz(mels, htk=htk), MAX_FREQ)
+    return TriangleBands.from_edges(edges)
+
+
+def _bark_bands(config: MelbankProcessorConfig) -> TriangleBands:
+    barks = np.linspace(
+        6.0 * np.arcsinh(config.min_frequency / 600.0),
+        6.0 * np.arcsinh(config.max_frequency / 600.0),
+        config.samples + 2,
+    )
+    edges = (600.0 * np.sinh(barks / 6.0)).astype(np.float32)
+    return TriangleBands.from_edges(edges)
+
+
+def _build_slaney_filterbank() -> BandFilters:
+    """Always 40 bands from 133 Hz to 6000 Hz: up to 1000 Hz evenly spaced, above it
+    by a factor."""
+    filterbank = aubio.filterbank(40, FFT_SIZE)
+    filterbank.set_mel_coeffs_slaney(MIC_RATE)
+
+    lowest_frequency = 133.3
+    linear_spacing = 66.6666666
+    log_spacing = 1.0711703
+    linear_filters = 13
+    log_filters = 27
+    linear = lowest_frequency + np.arange(0, linear_filters) * linear_spacing
+    logarithmic = linear[-1] * np.power(log_spacing, np.arange(1, log_filters + 1))
+    centers = np.hstack((linear, logarithmic)).astype(np.float32)
+    return BandFilters(filterbank, centers)
+
+
+def _build_scott_filterbank(config: MelbankProcessorConfig) -> BandFilters:
+    """Coefficients based on Scott's audio reactive led project."""
+    melmat, center_frequencies_hz, _freqs = mel.compute_melmat(
+        num_mel_bands=config.samples,
+        freq_min=config.min_frequency,
+        freq_max=config.max_frequency,
+        num_fft_bands=int(FFT_SIZE // 2) + 1,
+        sample_rate=MIC_RATE,
+    )
+    filterbank = aubio.filterbank(config.samples, FFT_SIZE)
+    filterbank.set_coeffs(melmat.astype(np.float32))
+    return BandFilters(filterbank, center_frequencies_hz)
+
+
+def _build_filters(config: MelbankProcessorConfig) -> BandFilters:
+    """The bands that config asks for, with the spacing of its coeffs_type."""
+    spacing = config.coeffs_type
+    if spacing == "triangle":
+        return _mel_bands(config).filters()
+    if spacing == "bark":
+        return _bark_bands(config).filters()
+    if spacing == "slaney":
+        return _build_slaney_filterbank()
+    if spacing in ("mel", "htk"):
+        # aubio makes the same bands itself, each with the same area.
+        htk = spacing == "htk"
+        filterbank = aubio.filterbank(config.samples, FFT_SIZE)
+        set_coeffs = filterbank.set_mel_coeffs_htk if htk else filterbank.set_mel_coeffs
+        set_coeffs(MIC_RATE, config.min_frequency, config.max_frequency)
+        return BandFilters(filterbank, _mel_bands(config, htk=htk).centers_hz)
+    if spacing == "scott":
+        return _build_scott_filterbank(config)
+    if spacing in _LOG_MEL_PARAMS:
+        return _build_log_mel_filterbank(
+            config.min_frequency,
+            config.max_frequency,
+            config.samples,
+            *_LOG_MEL_PARAMS[spacing],
+        )
+    if spacing in ("fixed", "fixed_simple"):
+        ranges = FREQUENCY_RANGES if spacing == "fixed" else FREQUENCY_RANGES_SIMPLE
+        return _build_fixed_filterbank(ranges.values())
+    raise ValueError(f"Unknown coeffs_type {spacing}")
+
+
 class Melbank:
     """A single melbank"""
 
@@ -207,139 +326,12 @@ class Melbank:
         # https://www.desmos.com/calculator/xxa2l9radu
         self.power_factor = np.tan(0.5 * np.pi * (self._config.peak_isolation + 1) / 2)
 
-        # Few difference coefficient types for experimentation
-        if self._config.coeffs_type == "triangle":
-            melbank_mel = np.linspace(
-                aubio.hztomel(self._config.min_frequency),
-                aubio.hztomel(self._config.max_frequency),
-                self._config.samples + 2,
-            )
-            self.melbank_frequencies = aubio.meltohz(melbank_mel)
-            # To mel and back, MAX_FREQ comes out as 15000.02: aubio warns of an
-            # edge above half the sample rate.
-            np.minimum(self.melbank_frequencies, MAX_FREQ, out=self.melbank_frequencies)
-
-            self.filterbank = aubio.filterbank(self._config.samples, FFT_SIZE)
-            self.filterbank.set_triangle_bands(self.melbank_frequencies, MIC_RATE)
-            self.melbank_frequencies = self.melbank_frequencies[1:-1]
-
-        elif self._config.coeffs_type == "bark":
-            melbank_bark = np.linspace(
-                6.0 * np.arcsinh(self._config.min_frequency / 600.0),
-                6.0 * np.arcsinh(self._config.max_frequency / 600.0),
-                self._config.samples + 2,
-            )
-            self.melbank_frequencies = (600.0 * np.sinh(melbank_bark / 6.0)).astype(
-                np.float32
-            )
-
-            self.filterbank = aubio.filterbank(self._config.samples, FFT_SIZE)
-            self.filterbank.set_triangle_bands(self.melbank_frequencies, MIC_RATE)
-            self.melbank_frequencies = self.melbank_frequencies[1:-1]
-
-        # Slaney coefficients will always produce 40 samples spanning 133Hz to
-        # 6000Hz
-        elif self._config.coeffs_type == "slaney":
-            self.filterbank = aubio.filterbank(40, FFT_SIZE)
-            self.filterbank.set_mel_coeffs_slaney(MIC_RATE)
-
-            # Sanley frequencies are linear-log spaced where 133Hz to 1000Hz is linear
-            # spaced and 1000Hz to 6000Hz is log spaced. It also produced a hardcoded
-            # 40 samples.
-            lowestFrequency = 133.3
-            linearSpacing = 66.6666666
-            logSpacing = 1.0711703
-            linearFilters = 13
-            logFilters = 27
-            linearSpacedFreqs = (
-                lowestFrequency + np.arange(0, linearFilters) * linearSpacing
-            )
-            logSpacedFreqs = linearSpacedFreqs[-1] * np.power(
-                logSpacing, np.arange(1, logFilters + 1)
-            )
-
-            self._config = replace_model(self._config, samples=40)
-            self.melbank_frequencies = np.hstack(
-                (linearSpacedFreqs, logSpacedFreqs)
-            ).astype(np.float32)
-
-        # Standard mel coefficients
-        elif self._config.coeffs_type == "mel":
-            self.filterbank = aubio.filterbank(self._config.samples, FFT_SIZE)
-            self.filterbank.set_mel_coeffs(
-                MIC_RATE,
-                self._config.min_frequency,
-                self._config.max_frequency,
-            )
-            # The labels are the band centres aubio uses: samples + 2 edges
-            # spaced evenly on Slaney's mel scale, band i peaking at edge i + 1.
-            melbank_mel = np.linspace(
-                aubio.hztomel(self._config.min_frequency),
-                aubio.hztomel(self._config.max_frequency),
-                self._config.samples + 2,
-            )
-            self.melbank_frequencies = aubio.meltohz(melbank_mel[1:-1])
-
-        # HTK mel coefficients
-        elif self._config.coeffs_type == "htk":
-            self.filterbank = aubio.filterbank(self._config.samples, FFT_SIZE)
-            self.filterbank.set_mel_coeffs_htk(
-                MIC_RATE,
-                self._config.min_frequency,
-                self._config.max_frequency,
-            )
-            # The labels are the band centres aubio uses: samples + 2 edges
-            # spaced evenly on the HTK mel scale, band i peaking at edge i + 1.
-            melbank_mel = np.linspace(
-                aubio.hztomel(self._config.min_frequency, htk=True),
-                aubio.hztomel(self._config.max_frequency, htk=True),
-                self._config.samples + 2,
-            )
-            self.melbank_frequencies = aubio.meltohz(melbank_mel[1:-1], htk=True)
-
-        # Coefficients based on Scott's audio reactive led project
-        elif self._config.coeffs_type == "scott":
-            (
-                melmat,
-                center_frequencies_hz,
-                _freqs,
-            ) = mel.compute_melmat(
-                num_mel_bands=self._config.samples,
-                freq_min=self._config.min_frequency,
-                freq_max=self._config.max_frequency,
-                num_fft_bands=int(FFT_SIZE // 2) + 1,
-                sample_rate=MIC_RATE,
-            )
-            self.filterbank = aubio.filterbank(self._config.samples, FFT_SIZE)
-            self.filterbank.set_coeffs(melmat.astype(np.float32))
-            self.melbank_frequencies = center_frequencies_hz
-
-        elif self._config.coeffs_type in _LOG_MEL_PARAMS:
-            scale, offset, base = _LOG_MEL_PARAMS[self._config.coeffs_type]
-            self.filterbank, self.melbank_frequencies = _build_log_mel_filterbank(
-                self._config.min_frequency,
-                self._config.max_frequency,
-                self._config.samples,
-                scale,
-                offset,
-                base,
-            )
-
-        elif self._config.coeffs_type in ("fixed", "fixed_simple"):
-            ranges = (
-                FREQUENCY_RANGES
-                if self._config.coeffs_type == "fixed"
-                else FREQUENCY_RANGES_SIMPLE
-            ).values()
-            self.filterbank, self.melbank_frequencies = _build_fixed_filterbank(ranges)
-            self._config = replace_model(
-                self._config, samples=len(self.melbank_frequencies)
-            )
-
-        else:
-            raise ValueError(f"Unknown coeffs_type {self._config.coeffs_type}")
-
-        self.melbank_frequencies = self.melbank_frequencies.astype(int)
+        filters = _build_filters(self._config)
+        self.filterbank = filters.filterbank
+        # The center of each band, cut to whole Hz.
+        self.melbank_frequencies: NDArray[np.int_] = filters.centers_hz.astype(int)
+        # Some spacings have a number of bands of their own.
+        self._config = replace_model(self._config, samples=len(filters.centers_hz))
 
         coeffs = self.filterbank.get_coeffs()
         peaks = np.max(coeffs, axis=-1)
