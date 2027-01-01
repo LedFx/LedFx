@@ -3,7 +3,6 @@
 import type { components } from './generated/v2';
 
 type Schemas = components['schemas'];
-
 /** By key: a text, or its forms for a number in it. */
 export type Sentences = Schemas['Translation']['messages'];
 type Values = Schemas['MessageKey']['params'];
