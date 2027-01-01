@@ -12,7 +12,10 @@ let qlc: QlcPlus;
 const lamps = () => qlc.dmxValues(LAMPS);
 test.beforeAll(async () => (qlc = await QlcPlus.connect(`localhost:${PORTS['QLC+']}`)));
 // It keeps what a test did to it, also one that failed halfway.
-test.afterEach(async () => {
+test.afterEach(async ({ ledfx }) => {
+	// First, or its slider on the way back to 0 darkens LedFx for the tests that follow.
+	await ledfx.clear();
+	await ledfx.call('PATCH', '/api/v2/config', { global_brightness: 1 });
 	if ((await lamps())[0] !== 0) qlc.press(STROBE);
 	qlc.set(MASTER, 0);
 	qlc.set(FLASH, 0);
@@ -122,4 +125,54 @@ test('a button in QLC+ presses a pad in LedFx, over Art-Net', async ({ page, led
 	await expect.poll(pressed).toBe(1);
 	qlc.press(STROBE);
 	await expect.poll(pressed).toBe(null);
+});
+
+test('a button and a slider in QLC+ start a scene and set the brightness, over OSC', async ({
+	page,
+	ledfx
+}) => {
+	await makeScenes(ledfx, 'Evening');
+	await page.goto('/#/add-integration/osc_control');
+	await page.getByRole('button', { name: say('action_add'), exact: true }).click();
+	const part = page.getByRole('region', { name: say('integration_guides_osc_use') });
+	const dialog = page.getByRole('dialog');
+	const message = dialog.getByLabel(say('osc_link_dialog_message'), { exact: true });
+	const choose = async (field: string, option: string) => {
+		await dialog.getByLabel(field, { exact: true }).click();
+		await page.getByRole('option', { name: option, exact: true }).click();
+	};
+	const add = () => part.getByRole('button', { name: say('action_add'), exact: true }).click();
+	const save = async () => {
+		await dialog.getByRole('button', { name: say('action_save') }).click();
+		await expect(dialog).toBeHidden();
+	};
+
+	// Its messages have the universe and the channel, both counted from 0.
+	await add();
+	await expect(dialog.getByRole('status')).toHaveText(say('osc_link_dialog_use'));
+	qlc.press(STROBE);
+	await expect(message).toHaveValue('/0/dmx/0');
+	await choose(say('osc_link_dialog_does'), say('osc_link_dialog_does_scene'));
+	await choose(say('osc_link_dialog_scene'), 'Evening');
+	await save();
+	qlc.press(STROBE);
+	await expect.poll(lamps).toEqual([0, 0, 0]);
+	const isActive = async () => (await ledfx.call('GET', '/api/v2/scenes'))[0].active as boolean;
+	expect(await isActive()).toBe(false);
+	qlc.press(STROBE);
+	await expect.poll(isActive).toBe(true);
+	await expect(part).toContainText(say('osc_links_did_start', { name: 'Evening' }));
+
+	await add();
+	qlc.set(MASTER, 255);
+	await expect(message).toHaveValue('/0/dmx/1');
+	await choose(say('osc_link_dialog_does'), say('osc_link_dialog_does_brightness'));
+	await expect(dialog.getByLabel(say('osc_link_dialog_full_at'))).toHaveValue('1');
+	await save();
+	const brightness = async () =>
+		(await ledfx.call('GET', '/api/v2/config')).global_brightness as number;
+	qlc.set(MASTER, 51);
+	await expect.poll(brightness).toBeCloseTo(0.2);
+	qlc.set(MASTER, 255);
+	await expect.poll(brightness).toBe(1);
 });
