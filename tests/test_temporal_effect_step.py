@@ -319,3 +319,13 @@ def test_a_frame_sees_no_half_done_step(
     assert any(shown.any() for shown, _ in seen)
     for shown, as_it_was_first in seen:
         np.testing.assert_array_equal(shown, as_it_was_first)
+
+
+def test_a_step_says_which_light_it_is_for() -> None:
+    """A recording for a report file counts it for that light, and not as a frame."""
+    effect = running(RainbowEffect)
+    light = MagicMock(pixel_count=8, effective_pixel_count=8, id="vrt_a")
+    effect.deactivate()
+    effect.activate(light)
+    [steps] = effect.own_draws
+    assert (steps.light_id, steps.is_step) == ("vrt_a", True)

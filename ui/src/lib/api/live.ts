@@ -30,6 +30,7 @@ const TOPIC_OF = {
 	nowPlaying: ['now_playing'],
 	config: ['config'],
 	report: ['migration_report'],
+	problem: ['problem_recording'],
 	updates: ['update']
 } satisfies Record<string, Resource[]>;
 

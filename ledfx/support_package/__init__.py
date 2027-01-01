@@ -17,7 +17,7 @@ import re
 import socket
 import sys
 import zipfile
-from collections.abc import Iterable, Iterator, Mapping, Sequence
+from collections.abc import Collection, Iterable, Iterator, Mapping, Sequence
 from contextlib import suppress
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -36,8 +36,10 @@ from ledfx.installation import installation_kind
 from ledfx.log_records import Named, VersionText, read_records
 from ledfx.support_package.cleaning import LEFT_OUT, Cleaner, Plain
 from ledfx.support_package.computer import processor
+from ledfx.support_package.figures import a_line_each, figures_of, no_figures
 from ledfx.support_package.log import Line, is_known, shown_lines, shown_text
-from ledfx.support_package.recording import Recording, frames_csv, summary
+from ledfx.support_package.recording import Recording, frames_csv
+from ledfx.support_package.recording_text import summary
 from ledfx.support_package.settings import KnownSettings, settings_shown
 from ledfx.updates import is_release
 from ledfx.utils import currently_frozen, runs_in_container
@@ -115,6 +117,9 @@ def build(
         cleaner.add_config(config)
     for name in facts.sound_inputs:
         cleaner.add_sound_input(name)
+    if isinstance(facts.recording, Recording):
+        for light in facts.recording.lights:
+            cleaner.add_name("Light", light.light_id)  # it can be deleted by now
     _add_computer(cleaner)
 
     about = {
@@ -144,21 +149,20 @@ def build(
         if config is None
         else settings_shown(config, known, cleaner),
     }
-    # There should be none, but this does not trust the rest.
-    texts = set(_texts_in(list(documents.values())))
-    own_texts = {text for text in texts if isinstance(text, Plain)}
-    leaking = cleaner.leaks(texts - own_texts, own_texts)
-    not_shown += len(leaking)
-    documents = {name: _without(shown, leaking) for name, shown in documents.items()}
+    checked, not_shown_of_them = _checked(list(documents.values()), cleaner)
+    documents = dict(zip(documents, checked, strict=True))
+    not_shown += not_shown_of_them
     recorded, not_shown_of_it = _recorded(facts.recording, cleaner)
+    if running is not None and facts.recording is None:
+        recorded.clear()  # nobody wanted one
     not_shown += not_shown_of_it
     files = [
         *(PackedFile(name, _as_json(shown)) for name, shown in documents.items()),
         PackedFile("ledfx.log", _as_text(lines)),
         *recorded,
     ]
-    is_recorded = isinstance(facts.recording, Recording)
-    read_me = _read_me(now, cleaner, lines, not_shown, no_log, is_recorded=is_recorded)
+    names = [file.name for file in files]
+    read_me = _read_me(now, cleaner, lines, not_shown, no_log, names)
     packed = (PackedFile("read-me.txt", read_me), *files)
     return SupportPackage(
         f"ledfx-support-{now:%Y-%m-%d}.zip", packed, _zipped(packed, now)
@@ -169,23 +173,61 @@ def _recorded(
     recording: Recording | Exception | None, cleaner: Cleaner
 ) -> tuple[list[PackedFile], int]:
     """What was recorded, as files, and how many lines only the last check left out."""
-    if not isinstance(recording, Recording):
-        why = (
-            "LedFx wasn't running"
-            if recording is None
-            else f"Something went wrong ({name_of(recording)})"
-        )
-        said = f"{why}, so there is no recording of what it did.\n"
-        return [PackedFile("recording.txt", said)], 0
-    said = [shown_text(one, cleaner) for one in summary(recording, os.cpu_count() or 1)]
+    if isinstance(recording, Recording):
+        try:
+            return _files_of(recording, cleaner)
+        except Exception as error:  # the log is more than nothing
+            _LOGGER.exception("The support package has no recording")
+            return _no_recording(error), 0
+    return _no_recording(recording), 0
+
+
+def _no_recording(error: Exception | None) -> list[PackedFile]:
+    why = (
+        "LedFx wasn't running"
+        if error is None
+        else f"Something went wrong ({name_of(error)})"
+    )
+    said = Plain(f"{why}, so there is no recording of what it did.")
+    return [
+        PackedFile("recording.txt", f"{said}\n"),
+        PackedFile("recording.json", _as_json(no_figures(said))),
+    ]
+
+
+def _files_of(recording: Recording, cleaner: Cleaner) -> tuple[list[PackedFile], int]:
+    figures = figures_of(recording, os.cpu_count() or 1)
+    said = [shown_text(one, cleaner) for one in summary(figures)]
     text, not_in_text = _checked_lines(said, cleaner)
+    [shown], not_in_figures = _checked([_figures_shown(figures, cleaner)], cleaner)
     log, not_in_log = _checked_lines(shown_lines(recording.log, cleaner), cleaner)
     files = [
         PackedFile("recording.txt", _as_text(text)),
+        PackedFile("recording.json", a_line_each(shown)),
         PackedFile("recording.log", _as_text(log)),
         PackedFile("frames.csv", frames_csv(recording, cleaner)),
     ]
-    return files, not_in_text + not_in_log
+    return files, not_in_text + not_in_log + not_in_figures
+
+
+def _figures_shown(value: object, cleaner: Cleaner) -> object:
+    """As _cleaned. But LedFx has measured the numbers, so a large one is nobody's."""
+    if isinstance(value, Mapping):
+        return {Plain(key): _figures_shown(one, cleaner) for key, one in value.items()}
+    if isinstance(value, list):
+        if value and not isinstance(value[0], (str, Mapping)):
+            return value
+        return [_figures_shown(one, cleaner) for one in value]
+    return _cleaned(value, cleaner) if isinstance(value, str) else value
+
+
+def _checked(shown: list[object], cleaner: Cleaner) -> tuple[list[object], int]:
+    """Without the texts that have something private in them after all, and how many
+    those were. There should be none, but this does not trust the rest."""
+    texts = set(_texts_in(shown))
+    own_texts = {text for text in texts if isinstance(text, Plain)}
+    leaking = cleaner.leaks(texts - own_texts, own_texts)
+    return [_without(one, leaking) for one in shown], len(leaking)
 
 
 def _as_text(lines: Iterable[str]) -> str:
@@ -346,14 +388,27 @@ def _cleaned(value: object, cleaner: Cleaner) -> object:
     return cleaner.value(value)
 
 
+_OF_A_RECORDING = (
+    (
+        "recording.txt",
+        "  recording.txt  how fast each light was while LedFx recorded, and when it was worst",
+    ),
+    (
+        "recording.json",
+        "  recording.json the same in numbers and with each second, for programs",
+    ),
+    ("recording.log", "  recording.log  the log of that time, with more details"),
+    ("frames.csv", "  frames.csv     the last frames, and those of the worst seconds"),
+)
+
+
 def _read_me(
     now: datetime.datetime,
     cleaner: Cleaner,
     lines: Sequence[str],
     not_shown: int,
     no_log: str,
-    *,
-    is_recorded: bool,
+    files: Collection[str],
 ) -> str:
     begins = no_log or (
         f"The log begins on {lines[0][:16]}." if lines else "The log is empty."
@@ -373,16 +428,7 @@ def _read_me(
             "  lights.json    the lights, devices and connections, and what was wrong",
             "  settings.json  the settings",
             "  ledfx.log      what LedFx did, from oldest to newest",
-            *(
-                [
-                    "  recording.txt  how fast each light was, and how busy the computer was,",
-                    "                 in the seconds before this file was made",
-                    "  recording.log  the log of these seconds, with more details",
-                    "  frames.csv     each frame of these seconds",
-                ]
-                if is_recorded
-                else ["  recording.txt  why there is no recording"]
-            ),
+            *(line for name, line in _OF_A_RECORDING if name in files),
             "",
             f"{begins} Nothing earlier is in it: LedFx has only written the log",
             "this is made from since version 3.0.0. Times are in the computer's local time,",

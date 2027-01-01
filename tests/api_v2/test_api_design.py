@@ -38,6 +38,7 @@ SINGLETONS = {
     "migration-report",
     "now-playing",
     "playlist-player",
+    "problem-recording",
     "removal",
     "support-package",
     "system",

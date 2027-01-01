@@ -11,20 +11,59 @@ A zip file that people add to a report on GitHub: `GET /api/v2/system/support-pa
 | `lights.json` | The state of the lights, devices and connections, and what is wrong. Only from a LedFx that runs |
 | `settings.json` | The settings |
 | `ledfx.log` | The log, made from `ledfx.log.json` |
-| `recording.txt` | How fast each light was, how busy the computer was, and who watched the previews, for a person to read. Without a running LedFx, only that there is no recording |
-| `recording.log` | The log of these seconds, with the lines of LedFx that `ledfx.log` leaves out |
-| `frames.csv` | Each frame of these seconds, and each step of an effect. `nothing` is a draw that failed, or that had to wait while the light was being changed |
+| `recording.txt` | How fast each light was, when it was worst, how busy the computer was, and who watched the previews, for a person to read. Without a running LedFx, only that there is no recording |
+| `recording.json` | The same in numbers, and what the text has no room for, for a program to read: [its fields](#the-fields-of-recordingjson) |
+| `recording.log` | The log of that time, with the lines of LedFx that `ledfx.log` leaves out |
+| `frames.csv` | The last frames, and those of the worst seconds of each light, with the steps of the effects. `nothing` is a draw that failed, or that had to wait while the light was being changed |
 
 ## The recording
 
-A running LedFx records for five seconds before it makes the file (`ledfx/api/v2/recording.py`), whatever its settings say. Whoever asks meanwhile gets the same file. Nothing is measured before and after.
+Somebody starts it, makes the problem happen, and stops it (`/api/v2/system/problem-recording`, `ledfx/api/v2/problem_recording.py`). It ends by itself after ten minutes. Without one, LedFx records for ten seconds before it makes the file. `Recorder` in `ledfx/api/v2/recording.py` does both, whatever the settings say. Nothing is measured before and after.
 
-- **The log:** a handler of its own keeps every line of LedFx's, and those of libraries from INFO on. Neither `ledfx.log` nor the console gets more than else. What one place logs more than 200 times is left out, and `recording.txt` says how many lines that were.
-- **The frames:** `Drawing.record()` tells of each draw when it was due, when it began, how long it took and how much of that its thread was computing. The rest is waiting: for another thread, a lock or the computer. Windows counts the computing in steps of 16 ms, so `frames.csv` leaves it out there, and only the average in `recording.txt` means something.
+- **The log:** a handler of its own keeps every line of LedFx's, and those of libraries from INFO on. Neither `ledfx.log` nor the console gets more than else. What one place logs more than 200 times in 10 seconds is left out. Of more than 3 MB the oldest lines go. `recording.txt` says how many lines that were.
+- **The frames:** `Drawing.record()` tells of each draw when it was due, when it began, how long it took and how much of that its thread was computing. The rest is waiting: for another thread, a lock or the computer. Windows counts the computing in steps of 16 ms, and most draws begin just after one: a light that drew for 1.0 ms each time had computed for 0. So nothing is said of it there.
+- **What stays of ten minutes:** `KeptDraws` (`ledfx/support_package/kept_draws.py`) has 24 bytes for each second of each light, and the 20,000 newest draws. Of the older ones, those of each light's worst seconds stay.
+- **A light counts only while it's on.** LedFx looks once a second which ones are. So one that is switched off or deleted doesn't look slow.
+- **When it was worst:** the ten longest times that a light stood still, with the time of day, and what was going on then. Lights that stood still together are one of these. `recording.json` has all of them.
 - **The computer:** `ledfx/support_package/computer.py`. Of the processor's name, only words are shown that processors are known to have.
 - **The previews:** `PreviewSampler.record()` tells of each frame that was handed to who watches. Browser sources of OBS say in their `User-Agent` that they are.
 
-`recording.txt` is made of `Said(…)` lines, which are cleaned as a line of the log is.
+`figures_of()` in `ledfx/support_package/figures.py` computes what there is to say, once. `recording.json` has these figures, and `recording.txt` is written from them (`ledfx/support_package/recording_text.py`), as `Said(…)` lines, which are cleaned as a line of the log is. If that fails, the package has the log and the rest without them.
+
+### The fields of recording.json
+
+The unit is in the name: `_s` are seconds, and for a moment those since the recording began; `_ms` are milliseconds; `_percent` of a processor, or of the computer. `null` is what isn't known, and never 0. **If a field goes or means something else, give `FORMAT` the next number.** A new field needs none.
+
+| Field | What it is |
+|---|---|
+| `format` | 1 |
+| `why_none` | A sentence if there is no recording, and then there are no other fields. Else `null` |
+| `started_at`, `duration_s` | When it began, in local time as in the other files, and how long it is |
+| `computer` | `processors`; `all_programs_percent`: how busy all programs kept the computer; `ledfx_processors`: how many of them LedFx used, 1.0 is all the time of one; `threads_percent`: what each kind of LedFx's threads used of one, with the drawing threads that ended meanwhile |
+| `watched` | `pages` and `obs_sources` that watched a preview; `listeners_of_v1`: those of the old API; `mb_a_second` for all previews |
+| `log_lines`, `frames` | How many were `kept` in `recording.log` and `frames.csv`, and how many `left_out` |
+| `stretches` | Every 5 seconds: `began_s`, `ended_s`, `all_programs_percent`, `ledfx_processors`, and how many pages and programs were `watching` |
+| `happened` | What can make a light stand still: `at_s` and `what`, without names. The newest 2,000 |
+| `moments` | When lights stood still, the worst first: `began_s`, the `light` and its `gap_ms`; `longest_draw_ms` and `latest_ms` in that second; how many `other_lights` stood still too; `all_programs_percent`, `ledfx_processors` and `watching` then; `just_before`: what happened from 2 seconds before, and how often |
+| `lights` | One for each light that was on, first those with too few frames: see below |
+| `previews` | The largest first: `source`, `kind`, `rows`, `columns`, `fps`, `wanted_fps`, `watchers` (`null` for the old API), `is_of_v1` |
+
+Of a light, only the time counts that it was on:
+
+| Field | What it is |
+|---|---|
+| `light`, `leds`, `effect` | The word for it, such as `[Light 1]`, as in every file; its size; its effect at the end |
+| `fps`, `wanted_fps`, `frames` | Frames a second, how many there should be, and all of them |
+| `on_s`, `came_on_s`, `went_off_s`, `was_deleted` | How long it was on, when it came on first, and when it went off if it stayed off |
+| `sends_frames` | If not, its frames went to no device |
+| `drew_nothing` | How often its effect failed, or had to wait as the light was being changed |
+| `took_ms_average`, `took_ms_longest` | How long a frame took |
+| `computing_ms_average`, `waiting_ms_average` | How much of that was computing. `null` on Windows |
+| `effect_ms_average` | How much of it was the effect |
+| `late_ms_average`, `late_ms_longest` | How long after it was due a frame began |
+| `longest_gap_ms` | The longest time from one frame to the next |
+| `one_processor_percent` | How busy it kept one processor, with the steps of its effect. `null` on Windows |
+| `seconds` | Its seconds, in lists that are all as long: `second`, `frames`, `longest_gap_ms`, `longest_draw_ms`, `latest_ms`. A second without a frame isn't in them, but the last one can be. `null` for the steadiest lights if all lights together have more than 60,000 |
 
 ## The log
 
