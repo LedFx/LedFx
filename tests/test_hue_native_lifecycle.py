@@ -17,7 +17,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import numpy as np
 import pytest
 import requests
-from ledfx_senders.frames import Frame
+from led_protocols.frames import Frame
 
 from ledfx.assets import AssetWork
 from ledfx.audio_service import AudioService

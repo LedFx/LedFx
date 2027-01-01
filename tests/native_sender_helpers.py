@@ -11,7 +11,7 @@ from typing import Protocol, TypeVar
 from unittest.mock import MagicMock, patch
 
 import numpy as np
-from ledfx_senders import (
+from led_protocols import (
     DDPSender,
     E131Sender,
     OPCSender,
@@ -20,7 +20,7 @@ from ledfx_senders import (
     SharedE131Sender,
     UDPRealtimeSender,
 )
-from ledfx_senders.e131 import ChannelLayout, E131Destinations
+from led_protocols.e131 import ChannelLayout, E131Destinations
 from numpy.typing import NDArray
 from typing_extensions import override
 

@@ -11,7 +11,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import numpy as np
 import pytest
-from ledfx_senders import LifxSender
+from led_protocols import LifxSender
 from lifx import Light, MultiZoneLight
 from lifx.exceptions import LifxNetworkError, LifxTimeoutError
 from lifx.network.connection import DeviceConnection

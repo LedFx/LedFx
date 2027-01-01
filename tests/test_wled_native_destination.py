@@ -18,7 +18,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import numpy as np
 import pytest
 import requests
-from ledfx_senders import DDPSender
+from led_protocols import DDPSender
 from pydantic import JsonValue
 
 from ledfx.devices import MatrixShape

@@ -5,7 +5,7 @@ from typing import Annotated
 
 import numpy as np
 import serial
-from ledfx_senders.encoders import encode_adalight
+from led_protocols.encoders import encode_adalight
 from numpy.typing import NDArray
 from pydantic import Field
 from typing_extensions import override

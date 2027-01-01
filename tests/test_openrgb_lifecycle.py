@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from unittest.mock import patch
 
 import numpy as np
-from ledfx_senders.encoders import encode_openrgb
+from led_protocols.encoders import encode_openrgb
 
 from ledfx.devices.openrgb import OpenRGB
 from tests.test_utilities.device_context import device_context

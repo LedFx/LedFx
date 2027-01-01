@@ -832,8 +832,8 @@ class LedFxCore:
             _LOGGER.info("No module is missing")
             # Frozen/Docker jobs must load and exercise the shipped extension.
             # Capture mode never opens a socket or contacts a physical receiver.
-            from ledfx_senders import E131Sender
-            from ledfx_senders.e131 import ChannelLayout, E131Destinations
+            from led_protocols import E131Sender
+            from led_protocols.e131 import ChannelLayout, E131Destinations
 
             sender = E131Sender._test_sender(
                 ChannelLayout(3),

@@ -3,7 +3,7 @@ authors = [{ name = "LedFx Developers" }]
 license = { text = "GPL-3.0 License" }
 requires-python = ">=3.11,<3.16"
 dependencies = [
-    "ledfx-senders>=0.11.0,<0.12.0",
+    "led-protocols>=0.12.0,<0.13.0",
     "numpy>=2.0.0,<3.0.0",
     "cffi>=0.16.0",
     # 3.14.0 is the first to stop a multipart part.read() at client_max_size,
@@ -141,13 +141,13 @@ exclude-newer = "14 days"
 # Our own packages: released and reviewed by us, so no wait. renovate.json has
 # the same list. A date lets in one younger release, such as a security fix, and no
 # newer one. security-fixes.yml adds these and takes them out after 14 days.
-exclude-newer-package = { ledfx-senders = false, aubio-ledfx = false, audio-hotplug = false, pyfastnoiselite-ledfx = false, samplerate-ledfx = false, linkify-it-py = "2026-12-19T07:02:00Z", soupsieve = "2026-12-19T16:48:00Z", starlette = "2026-12-19T14:20:00Z", python-dotenv = "2026-12-26T03:56:00Z" }
+exclude-newer-package = { led-protocols = false, aubio-ledfx = false, audio-hotplug = false, pyfastnoiselite-ledfx = false, samplerate-ledfx = false, linkify-it-py = "2026-12-19T07:02:00Z", soupsieve = "2026-12-19T16:48:00Z", starlette = "2026-12-19T14:20:00Z", python-dotenv = "2026-12-26T03:56:00Z" }
 default-groups = []
 # The Sphinx for an older Python doesn't take docutils 0.23. .readthedocs.yml has
 # the same version.
 dependency-groups.docs.requires-python = ">=3.13"
 # The sender is distributed separately; never bootstrap Rust in the application.
-no-build-package = ["ledfx-senders"]
+no-build-package = ["led-protocols"]
 # cryptography 49 dropped x86_64 macOS. Built from source there it links
 # Homebrew's libssl.3.dylib, which clashes with Python's own libssl in the
 # frozen macOS Intel app (ImportError: SSL_get0_group_name). 48.0.1 is the

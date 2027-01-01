@@ -1,4 +1,4 @@
-"""Devices whose output is one native packet sender (ledfx_senders)."""
+"""Devices whose output is one native packet sender (led_protocols)."""
 
 import logging
 import time

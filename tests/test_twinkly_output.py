@@ -8,7 +8,7 @@ import numpy as np
 import pytest
 import requests
 import xled
-from ledfx_senders.encoders import RGBGather
+from led_protocols.encoders import RGBGather
 from numpy.typing import NDArray
 from requests.adapters import BaseAdapter
 from xled.control import REALTIME_UDP_PORT_NUMBER

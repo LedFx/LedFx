@@ -10,7 +10,7 @@ network, so each one is also recorded, and tests/conftest.py fails the test
 that was running.
 
 It sees what goes through Python's socket module and asyncio. Extension
-modules that open their own sockets (ledfx_senders) are not covered.
+modules that open their own sockets (led_protocols) are not covered.
 """
 
 import ctypes

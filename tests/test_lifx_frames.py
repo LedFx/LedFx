@@ -9,7 +9,7 @@ from unittest.mock import AsyncMock, Mock
 
 import numpy as np
 import pytest
-from ledfx_senders import LifxSender
+from led_protocols import LifxSender
 from lifx import Animator, MatrixLight, MirrorLight, MultiZoneLight
 from lifx.exceptions import LifxUnsupportedCommandError
 from lifx_emulator import EmulatedLifxServer

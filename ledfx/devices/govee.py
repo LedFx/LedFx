@@ -7,7 +7,7 @@ from ipaddress import IPv4Address
 from typing import Annotated, Final, Literal, Protocol
 
 import numpy as np
-from ledfx_senders.encoders import encode_govee
+from led_protocols.encoders import encode_govee
 from numpy.typing import NDArray
 from pydantic import Field, TypeAdapter
 from typing_extensions import TypedDict, override

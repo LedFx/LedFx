@@ -23,7 +23,7 @@ exclude-newer-span = "P14D"
 [options.exclude-newer-package]
 aubio-ledfx = false
 audio-hotplug = false
-ledfx-senders = false
+led-protocols = false
 linkify-it-py = "2026-12-19T07:02:00Z"
 pyfastnoiselite-ledfx = false
 python-dotenv = "2026-12-26T03:56:00Z"
@@ -1501,6 +1501,60 @@ wheels = [
 ]
 
 [[package]]
+name = "led-protocols"
+version = "0.12.0"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "numpy", version = "2.4.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
+    { name = "numpy", version = "2.5.5", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/01/eb/23f9ffd980c78c4b8c81d1926958a29d682b402b2328a8ee6ec1ca183f63/led_protocols-0.12.0.tar.gz", hash = "sha256:efeb5d78540c4e65efba562e87ec3ceba38c119a2898800338bcb9c571447516", size = 319371, upload-time = "2027-01-01T03:29:56.966Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/96/23/d895bd000315dbcc52411f0b1923d17f6cd1ae95793f9cd142147ce25f3e/led_protocols-0.12.0-cp311-cp311-macosx_10_12_x86_64.whl", hash = "sha256:b9ecde41ffe8880df362df9dc57d603b1380fd1535a47f5d2115019fed59087d", size = 1351614, upload-time = "2027-01-01T03:28:50.342Z" },
+    { url = "https://files.pythonhosted.org/packages/06/3d/734fca924806634db08aee7d36e8ecb39b1f181a0462401e7884ade9d3d7/led_protocols-0.12.0-cp311-cp311-macosx_11_0_arm64.whl", hash = "sha256:a26c385a259c3f7f4668f6f5257405339ee1daed9e7c45951a2ba147d8dfd2ab", size = 1291602, upload-time = "2027-01-01T03:28:51.943Z" },
+    { url = "https://files.pythonhosted.org/packages/50/cf/b83e4829a11323e9e49c1cdb2fc73770820b94fe2f381714fe54130d3590/led_protocols-0.12.0-cp311-cp311-manylinux_2_28_aarch64.whl", hash = "sha256:e07c13a6a0d0a14919d835d5b052fb5f09d5ad2c45f10308885a00b8b9e85b6b", size = 1451023, upload-time = "2027-01-01T03:28:53.838Z" },
+    { url = "https://files.pythonhosted.org/packages/bb/bd/88a3ec078cfa7c9f26773a330635212a22a3baf83c158386cc530b7b6161/led_protocols-0.12.0-cp311-cp311-manylinux_2_28_x86_64.whl", hash = "sha256:38ee55108068118cad4698b4610cd28483163c94c6802a5237eaa9fabcfa4e67", size = 1494215, upload-time = "2027-01-01T03:28:55.247Z" },
+    { url = "https://files.pythonhosted.org/packages/45/9c/569fcd033b021a9c78478eb19dbfa54c72e9f41de53f9aa0762ecdb35e7e/led_protocols-0.12.0-cp311-cp311-manylinux_2_31_armv7l.whl", hash = "sha256:4c1d8a27b3dd6362b3fdda0f3595836cbedb75b17076739c256adb5e6011b9ba", size = 1304682, upload-time = "2027-01-01T03:28:56.894Z" },
+    { url = "https://files.pythonhosted.org/packages/1a/11/b2d7a364ff83cdaf626a88b4233d446bae3128188225efd3f9c95c132a47/led_protocols-0.12.0-cp311-cp311-win_amd64.whl", hash = "sha256:ba88db78d99b40c54f3f7ea27168d8b357e0568f097bd4cbfd17b73d45e9ffd7", size = 1171699, upload-time = "2027-01-01T03:28:58.555Z" },
+    { url = "https://files.pythonhosted.org/packages/22/9e/b565220c807cbd157b9b44ec253ad45cf1e9f7ba370416d091d1e8535352/led_protocols-0.12.0-cp312-cp312-macosx_10_13_x86_64.whl", hash = "sha256:f1dd821e3bcc8b794bdeb1c3f35f860bdf067f98d6a826dc15366be8b8a07f6f", size = 1359427, upload-time = "2027-01-01T03:29:00.186Z" },
+    { url = "https://files.pythonhosted.org/packages/34/29/69f6d8c8528c2aceccb1f9047c18ae0aca1fe430317bc53bdab47866caa7/led_protocols-0.12.0-cp312-cp312-macosx_11_0_arm64.whl", hash = "sha256:c92e5e7b237cbbbe3185ad0cde181ef37b6a8987d84e60ab4ec6ddf1c12e0010", size = 1284574, upload-time = "2027-01-01T03:29:02.14Z" },
+    { url = "https://files.pythonhosted.org/packages/86/c4/68bd2304c246ce9a09617388c8f4a6deda78a92de97dc282fbcbee64ef53/led_protocols-0.12.0-cp312-cp312-manylinux_2_28_aarch64.whl", hash = "sha256:2c35532abe97df0bd3dd16438d21390c72367e847688d2ff52cc385a73be6a9f", size = 1442626, upload-time = "2027-01-01T03:29:03.864Z" },
+    { url = "https://files.pythonhosted.org/packages/af/95/3d046642c4bdedd8fbef18fbfbf6616281893db31298b1d461ef43c39e2d/led_protocols-0.12.0-cp312-cp312-manylinux_2_28_x86_64.whl", hash = "sha256:2ee533a268a3a03810af87c96270a02e990c7ddcd35645138d487937a66772c1", size = 1488358, upload-time = "2027-01-01T03:29:05.515Z" },
+    { url = "https://files.pythonhosted.org/packages/8c/63/b1ec16d4fa21b95b7333f4f2dbd3dcab43bb8c76fe97a2e36611d57c28f0/led_protocols-0.12.0-cp312-cp312-manylinux_2_31_armv7l.whl", hash = "sha256:3f24a8839052ff75d029fade6c0c1777059b9c1845117b8ea7225675a387f8d0", size = 1298627, upload-time = "2027-01-01T03:29:07.342Z" },
+    { url = "https://files.pythonhosted.org/packages/bc/69/0ea4185c3120201ab5e934718ebf8b84de79667c86d5cb5f3da185c3c888/led_protocols-0.12.0-cp312-cp312-win_amd64.whl", hash = "sha256:c0596c1db22272d28122caa21931885e07e22475ec128ed25d2ab10fc4bfd78a", size = 1167675, upload-time = "2027-01-01T03:29:09.272Z" },
+    { url = "https://files.pythonhosted.org/packages/59/d0/e72a65a0e2e73ad5e321b8cdb0224d2ccec9c0bf35eb3168fe9629835c4d/led_protocols-0.12.0-cp313-cp313-macosx_10_13_x86_64.whl", hash = "sha256:89812b41c5d675537cfdc2d976cfb926d68bcd4e5f04213d05e08cb2d3ec598f", size = 1359151, upload-time = "2027-01-01T03:29:10.631Z" },
+    { url = "https://files.pythonhosted.org/packages/ee/70/2de3bd0c1029ebd1b489eb8deb2d6fc0eda6a035def2628fefbcc1bf1b7e/led_protocols-0.12.0-cp313-cp313-macosx_11_0_arm64.whl", hash = "sha256:42949701af2f34785204651f4fe8a4928c53230fe2df81bbb16d809df9007c2d", size = 1285237, upload-time = "2027-01-01T03:29:11.945Z" },
+    { url = "https://files.pythonhosted.org/packages/02/33/9be8da378cac5f1a917388255be0fde37ade4ea792a77b79875310eb0d85/led_protocols-0.12.0-cp313-cp313-manylinux_2_28_aarch64.whl", hash = "sha256:c3e6e0694aa65377db5bdcda04a1162fe00cd7191447864dc0c6284caea3730c", size = 1443612, upload-time = "2027-01-01T03:29:13.526Z" },
+    { url = "https://files.pythonhosted.org/packages/76/08/426d6cfc587bccb2313669b5a7b5c8ee4d8779a17c640b214f78c4530384/led_protocols-0.12.0-cp313-cp313-manylinux_2_28_x86_64.whl", hash = "sha256:cdb8860b9a0c19a390162054ae627e55b9906e31ca5ece372145f99b7ba1ac0a", size = 1487682, upload-time = "2027-01-01T03:29:15.116Z" },
+    { url = "https://files.pythonhosted.org/packages/4f/d0/ce357c66d25c1371bfb8c31b959e71bf8f91fac6060f4e721648b609c80e/led_protocols-0.12.0-cp313-cp313-manylinux_2_31_armv7l.whl", hash = "sha256:42ace20bd034da4982b3804ff9741e75b0947bb4d5b5e6643e8108f5fa9bb04f", size = 1296993, upload-time = "2027-01-01T03:29:16.623Z" },
+    { url = "https://files.pythonhosted.org/packages/bb/cf/d31eb966866f78e957fe36a0d48523501125e36fe9c5b844e30150a12f0d/led_protocols-0.12.0-cp313-cp313-win_amd64.whl", hash = "sha256:b4152db722fa9cfeb9244d75d8bf4b6f402ff004aa86cdcecabcb097073e0f09", size = 1166920, upload-time = "2027-01-01T03:29:18Z" },
+    { url = "https://files.pythonhosted.org/packages/ad/b9/3a6e169c92e948680648dec075d84dff4edb7595705fc8359b68e8fe7c03/led_protocols-0.12.0-cp314-cp314-macosx_10_15_x86_64.whl", hash = "sha256:6fb2716051cfffe8027e5c93f1453b2c407411472d19a195e119d4efec480d0c", size = 1359831, upload-time = "2027-01-01T03:29:19.565Z" },
+    { url = "https://files.pythonhosted.org/packages/7c/ef/269a140efa0c2fc8e684ff7bf8615882de287687ae35d10ef45f13f38409/led_protocols-0.12.0-cp314-cp314-macosx_11_0_arm64.whl", hash = "sha256:91022f6b52b1f30b4ba205eb62af48ed0a5c0ebaebe91febd9e7edbf611e71fd", size = 1286079, upload-time = "2027-01-01T03:29:21.169Z" },
+    { url = "https://files.pythonhosted.org/packages/f6/87/f6e2b1537866208c7264c2e503ec4c25d8ce04d2989c0694524e3cca514f/led_protocols-0.12.0-cp314-cp314-manylinux_2_28_aarch64.whl", hash = "sha256:93e24286326fc610eeb05259d74c4052877448da6bca7d4e7d3a047fcd1b7bf2", size = 1442739, upload-time = "2027-01-01T03:29:22.769Z" },
+    { url = "https://files.pythonhosted.org/packages/3b/ee/2a63d4504e54f9a3a47ea827f00067dfe5b91edd8fe90c4925b75f4dd32a/led_protocols-0.12.0-cp314-cp314-manylinux_2_28_x86_64.whl", hash = "sha256:821e779a5d9a4821682a6d31908fa3e276320b4830e12af67cfff2dd99ea7f3c", size = 1488428, upload-time = "2027-01-01T03:29:24.443Z" },
+    { url = "https://files.pythonhosted.org/packages/fa/8f/c9844054f2589733b54e3fd5e75206588dd4cb189d3ee7f389a8791fe67d/led_protocols-0.12.0-cp314-cp314-manylinux_2_31_armv7l.whl", hash = "sha256:761c63b1197bd8a43e9da2e2252f31f2aa0c9600aadcc88cd9446fa7d5584b6f", size = 1298028, upload-time = "2027-01-01T03:29:25.775Z" },
+    { url = "https://files.pythonhosted.org/packages/1d/cc/d3bdd417628c24a407776dc2259657d357968ccde760ae31a6b5848ba1da/led_protocols-0.12.0-cp314-cp314-win_amd64.whl", hash = "sha256:2c4d01cae6e2ff752439928d399d4379e194c4e518058b318bcae1e2b96adb78", size = 1199756, upload-time = "2027-01-01T03:29:27.137Z" },
+    { url = "https://files.pythonhosted.org/packages/0d/b1/d2291f49e85d31508dd8037a52f679ce02d5e34e92f78586d3533b8f7640/led_protocols-0.12.0-cp314-cp314t-macosx_10_15_x86_64.whl", hash = "sha256:90ebf1ce90acab43a21bb096482db6fbcf9a4ae178c823d0983decc89fa996e1", size = 1359746, upload-time = "2027-01-01T03:29:28.494Z" },
+    { url = "https://files.pythonhosted.org/packages/86/fd/c00d37c02c717b4e1d66d4f26bbc431f72b8dc2529fc30d0eb255deb929f/led_protocols-0.12.0-cp314-cp314t-macosx_11_0_arm64.whl", hash = "sha256:f4d382ce4d37de6950343665db0ffa95745df4f77c8691a4874e6f4aa6e40220", size = 1282497, upload-time = "2027-01-01T03:29:30.322Z" },
+    { url = "https://files.pythonhosted.org/packages/9f/8b/2162cf93ec28a9bd1d4cf7e27804ac01b1a5de9113de4d6745c7f77dcea7/led_protocols-0.12.0-cp314-cp314t-manylinux_2_28_aarch64.whl", hash = "sha256:5254afa5ae8168226524b9662433f89a3bfc953715344b0964f7198e53e848b6", size = 1443012, upload-time = "2027-01-01T03:29:31.73Z" },
+    { url = "https://files.pythonhosted.org/packages/64/68/e688b74330f4f7289f3949b278d29c2df5ff636f7029d5a4e8a19910add6/led_protocols-0.12.0-cp314-cp314t-manylinux_2_28_x86_64.whl", hash = "sha256:94eb451be2e531c3a3a2c3fb406d77af243772e2819f5c728e70af22499c61d3", size = 1488169, upload-time = "2027-01-01T03:29:33.115Z" },
+    { url = "https://files.pythonhosted.org/packages/83/f0/5c51cce63b0d1159a6c982fb271617f5eb9d9f5795073f128abd20f00c6b/led_protocols-0.12.0-cp314-cp314t-manylinux_2_31_armv7l.whl", hash = "sha256:0ffde82c627c165c77cbc829f599fe1357a12b8bab7e751bd4dc27685387e063", size = 1298350, upload-time = "2027-01-01T03:29:34.663Z" },
+    { url = "https://files.pythonhosted.org/packages/6d/a4/953344d6683da6b76902a74215e13c1476c0bfd84700ca12aa7130b57c4f/led_protocols-0.12.0-cp314-cp314t-win_amd64.whl", hash = "sha256:439283934999e7ec95b5c30344462b5eecc50860f19f58166eecf1ffda5d7623", size = 1196776, upload-time = "2027-01-01T03:29:36.371Z" },
+    { url = "https://files.pythonhosted.org/packages/ca/72/0c8fd5eb17aa0b845f1fe8c2beec82fe065b63b6a044b16e87eb7d158329/led_protocols-0.12.0-cp315-cp315-macosx_10_15_x86_64.whl", hash = "sha256:ffcc1045135706c0ec912238db716591dbfc0eac9173bfe747779cc0a091550e", size = 1360088, upload-time = "2027-01-01T03:29:37.786Z" },
+    { url = "https://files.pythonhosted.org/packages/04/3a/a85b0bb11004b0504ae3417bda6864560cc4e96c198043bc555668011803/led_protocols-0.12.0-cp315-cp315-macosx_11_0_arm64.whl", hash = "sha256:9fffb8bbdb2dfd100e10ca26806444374fd35e6beab06e5005c158f836e38488", size = 1286014, upload-time = "2027-01-01T03:29:39.185Z" },
+    { url = "https://files.pythonhosted.org/packages/46/cf/f547af6895755d5fa9020a5111cb0d51ad06dbd9ac921d0a32b945a488bd/led_protocols-0.12.0-cp315-cp315-manylinux_2_28_aarch64.whl", hash = "sha256:1ec994ca740c7178a37ec29704149e2c3677902db02eee3f1d39f703db2afc8d", size = 1444458, upload-time = "2027-01-01T03:29:40.972Z" },
+    { url = "https://files.pythonhosted.org/packages/9e/bd/8c9285e2b30f5f7c58dfe4a3141cb485a35f5a2cf6ef37bca6f5c98d4ea7/led_protocols-0.12.0-cp315-cp315-manylinux_2_28_x86_64.whl", hash = "sha256:7dc1ebbf749b9d2841a8803c7e31225992cd19ecacb0b6ea273cf2074c0ba7af", size = 1488514, upload-time = "2027-01-01T03:29:42.698Z" },
+    { url = "https://files.pythonhosted.org/packages/08/dc/f5c666acbc412dbbcd4912a8c1408092e5cc26f533b9395767829f85bc8e/led_protocols-0.12.0-cp315-cp315-manylinux_2_31_armv7l.whl", hash = "sha256:dff7aeef451500aa0152a71ffad30c87f13105be1375bc54cc6a17d07fb3b2c9", size = 1298649, upload-time = "2027-01-01T03:29:44.183Z" },
+    { url = "https://files.pythonhosted.org/packages/58/03/722f80c4b2681f722ad001906132a6074d3e2c414753f7efb6c3cf6a705a/led_protocols-0.12.0-cp315-cp315-win_amd64.whl", hash = "sha256:f3b3b3ff0c39281d771438af488f8cb45a246c1bb097fe78e3f652415d1a8dde", size = 1199888, upload-time = "2027-01-01T03:29:45.702Z" },
+    { url = "https://files.pythonhosted.org/packages/a3/92/5518aa422f43f4e326c3d990bfd708480992d86266a11fadb7a2271996ec/led_protocols-0.12.0-cp315-cp315t-macosx_10_15_x86_64.whl", hash = "sha256:39c8540e9fd85a87d58c1d1ec56fce92e50d7898681ceb3c0c3247e44baa17ab", size = 1359963, upload-time = "2027-01-01T03:29:47.682Z" },
+    { url = "https://files.pythonhosted.org/packages/6a/a7/dfae1a78b0ea406d88570c877bf14b43d264f214197728d3dccb78a3e22e/led_protocols-0.12.0-cp315-cp315t-macosx_11_0_arm64.whl", hash = "sha256:8bac97223b93eac119d74a15dd0a28dc22b2d2a97aa87b6529d2658ca09a5416", size = 1282900, upload-time = "2027-01-01T03:29:49.107Z" },
+    { url = "https://files.pythonhosted.org/packages/48/7b/526d53f2f726dd4dccaf4f6f12a8bcdcbd2e159a0f7ea99383294ea11642/led_protocols-0.12.0-cp315-cp315t-manylinux_2_28_aarch64.whl", hash = "sha256:745a2edc842c5f1afea1e574d0f5b76b3f4d046e30ad6923bb9662b9162282a8", size = 1444377, upload-time = "2027-01-01T03:29:50.561Z" },
+    { url = "https://files.pythonhosted.org/packages/67/ed/477e6c0a60d160fda564aa1d684eeb7103968f9d7fb4806529a31b895033/led_protocols-0.12.0-cp315-cp315t-manylinux_2_28_x86_64.whl", hash = "sha256:ac2a93b2d40009470fc6fc205f35860b4e38d05a45c185227efa7b691d833576", size = 1487935, upload-time = "2027-01-01T03:29:52.285Z" },
+    { url = "https://files.pythonhosted.org/packages/26/9e/36336c00c5f097f57852b91d67c0fea84dd669bddc10980f42774c981119/led_protocols-0.12.0-cp315-cp315t-manylinux_2_31_armv7l.whl", hash = "sha256:a8c4cb4803c7bdac341fa96984c1c2cc2bbd2bcda0dd73816f4a7cba371fb331", size = 1299167, upload-time = "2027-01-01T03:29:54.196Z" },
+    { url = "https://files.pythonhosted.org/packages/4a/93/4a768742ba0b51d79cb01deda3a49cd6edadb336990e761bd0e5b8242c98/led_protocols-0.12.0-cp315-cp315t-win_amd64.whl", hash = "sha256:3420d088f1e9705fc7342614f85cdc84a7bc5e28bb9af5419b68d6c86735012d", size = 1196547, upload-time = "2027-01-01T03:29:55.691Z" },
+]
+
+[[package]]
 name = "ledfx"
 version = "3.1.0.dev0"
 source = { editable = "." }
@@ -1518,7 +1572,7 @@ dependencies = [
     { name = "flux-led" },
     { name = "icmplib" },
     { name = "ifaddr" },
-    { name = "ledfx-senders" },
+    { name = "led-protocols" },
     { name = "lifx-async" },
     { name = "mss" },
     { name = "multidict" },
@@ -1609,7 +1663,7 @@ requires-dist = [
     { name = "flux-led", specifier = ">=1.0.4" },
     { name = "icmplib", specifier = ">=3.0.4" },
     { name = "ifaddr", specifier = ">=0.2.0" },
-    { name = "ledfx-senders", specifier = ">=0.11.0,<0.12.0" },
+    { name = "led-protocols", specifier = ">=0.12.0,<0.13.0" },
     { name = "lifx-async", specifier = ">=7.11.2" },
     { name = "mss", specifier = "~=10.2.0" },
     { name = "multidict", specifier = ">=6.0.4" },
@@ -1680,60 +1734,6 @@ docs = [
     { name = "sphinxcontrib-mermaid", marker = "python_full_version >= '3.13'" },
 ]
 updater = [{ name = "velopack", specifier = "==1.2.161" }]
-
-[[package]]
-name = "ledfx-senders"
-version = "0.11.0"
-source = { registry = "https://pypi.org/simple" }
-dependencies = [
-    { name = "numpy", version = "2.4.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
-    { name = "numpy", version = "2.5.5", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
-]
-sdist = { url = "https://files.pythonhosted.org/packages/65/a8/744dba42af19c42311d81966718defa4710ddd5b75d3afdbfebd78a0a411/ledfx_senders-0.11.0.tar.gz", hash = "sha256:71cd40e5c190919b9f61822eecc036a4a06106ab35e3f91489da0d8f57556d0f", size = 318735, upload-time = "2026-12-31T14:56:26.536Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/bc/b3/4ad80e2379f62957ade71c2bafb20e57f97e1338b8aa2498306aabe5452f/ledfx_senders-0.11.0-cp311-cp311-macosx_10_12_x86_64.whl", hash = "sha256:28f11c7a14ec1d9729bbaa6f0feedada50bd95c2ab99b8f93bf8d990f17e1672", size = 1351396, upload-time = "2026-12-31T14:55:29.031Z" },
-    { url = "https://files.pythonhosted.org/packages/1b/6b/0856d03fdb5fe11d8bf5fd7a0ed4d60f5133839dc4cb0e41b7aec42693b4/ledfx_senders-0.11.0-cp311-cp311-macosx_11_0_arm64.whl", hash = "sha256:206f8b05faa903a868c225091050572f3887d15b4d3d7d420b559de4e581d124", size = 1291457, upload-time = "2026-12-31T14:55:30.443Z" },
-    { url = "https://files.pythonhosted.org/packages/83/c2/708cfc81e3d2963b4599603101fdc92f54ea0e8465305ebb38258c9cf39d/ledfx_senders-0.11.0-cp311-cp311-manylinux_2_28_aarch64.whl", hash = "sha256:4bd3ee82d653e2cbd77961256f8da0d80af14d4510ba1e9d77422a2e9149207c", size = 1450874, upload-time = "2026-12-31T14:55:31.732Z" },
-    { url = "https://files.pythonhosted.org/packages/b8/5a/f9973cbcc3e23b698d30f8a4a39ea432e35e456336b87ce3b9e0a2583d1d/ledfx_senders-0.11.0-cp311-cp311-manylinux_2_28_x86_64.whl", hash = "sha256:4a9efb7a71aade0bc3adbf6976dfbdffbce532ea4b0fe65d00734851f84a9557", size = 1493986, upload-time = "2026-12-31T14:55:33.184Z" },
-    { url = "https://files.pythonhosted.org/packages/8f/f0/f12c97f92737ae9e8d8eaaa8bebd1998d820e825897c82820b063b91a05a/ledfx_senders-0.11.0-cp311-cp311-manylinux_2_31_armv7l.whl", hash = "sha256:dd29ca6f0b25df4cf44ced9c538ba7eed145f561b539e0ede8b00324490afd94", size = 1304617, upload-time = "2026-12-31T14:55:34.598Z" },
-    { url = "https://files.pythonhosted.org/packages/50/e3/74bc4439d361cc7d03c5e78697c2c15d4b6bf932957e53e20b4c5595df36/ledfx_senders-0.11.0-cp311-cp311-win_amd64.whl", hash = "sha256:fbcad9dbc86032f3357f96a59482769e002ff6a1bfb60466028f4d8199ce53ad", size = 1171439, upload-time = "2026-12-31T14:55:35.81Z" },
-    { url = "https://files.pythonhosted.org/packages/7a/ff/822a46c117c85bbef96949ee52785f281a256424e0f5594738c583bda216/ledfx_senders-0.11.0-cp312-cp312-macosx_10_13_x86_64.whl", hash = "sha256:b31b996a25f2bbbec84e9eda7631a2c49c0a38fb766b5dcef381364b32838dbc", size = 1359232, upload-time = "2026-12-31T14:55:37.302Z" },
-    { url = "https://files.pythonhosted.org/packages/3f/ff/5ec0d0466b363309b596795ceb6aab7b28a3fa69dfd0cd0e1afa97b078ce/ledfx_senders-0.11.0-cp312-cp312-macosx_11_0_arm64.whl", hash = "sha256:296077224f194134cd7989ed03f6db9dfe6405cc261c4d5bb52e60928b4b1e44", size = 1284430, upload-time = "2026-12-31T14:55:38.578Z" },
-    { url = "https://files.pythonhosted.org/packages/77/87/eb43d535fb4abd19fc8beebebd05190938ca15c6f227ac37d010e334b695/ledfx_senders-0.11.0-cp312-cp312-manylinux_2_28_aarch64.whl", hash = "sha256:7a5ec42e038cad99de173094b5e1b47bd3b722ad07addf2110342b1b6f0d3a08", size = 1442285, upload-time = "2026-12-31T14:55:39.86Z" },
-    { url = "https://files.pythonhosted.org/packages/73/fd/8a21d01e43f59fda3eb6f03e60bd793f4a5d9ac0ae77756a1a505cc6320b/ledfx_senders-0.11.0-cp312-cp312-manylinux_2_28_x86_64.whl", hash = "sha256:e1aea7b57c9f135f40addca2f8e50d11e3d0cfd0ff3be6a4b7bb4a7bb7fa7787", size = 1488128, upload-time = "2026-12-31T14:55:41.107Z" },
-    { url = "https://files.pythonhosted.org/packages/ef/45/691d8f6a94545f779f9d262614910e2bafd4b3e1cc4d786e643d32bddcf6/ledfx_senders-0.11.0-cp312-cp312-manylinux_2_31_armv7l.whl", hash = "sha256:49314ce8cd989cbb27ba4f4941e9bdb28283669a4ca303c776253305279fada1", size = 1298401, upload-time = "2026-12-31T14:55:42.27Z" },
-    { url = "https://files.pythonhosted.org/packages/93/fd/31da136b8ba809a1c3eea24a84e40df005c6ddc8d3ad600c60fe9897fe92/ledfx_senders-0.11.0-cp312-cp312-win_amd64.whl", hash = "sha256:8e6f9df08386de9b48f04b0698bc589d044bb00154773c4088f0f17ec8ed871c", size = 1167408, upload-time = "2026-12-31T14:55:43.56Z" },
-    { url = "https://files.pythonhosted.org/packages/b3/2a/c93e2331c7bd18515a1a65c3e55f9d87799ee530799586067984856820b4/ledfx_senders-0.11.0-cp313-cp313-macosx_10_13_x86_64.whl", hash = "sha256:fdb41bb914fa3dddc34d04717f5ecec22d54a650b03944bf91a529165ab5ba96", size = 1358886, upload-time = "2026-12-31T14:55:44.966Z" },
-    { url = "https://files.pythonhosted.org/packages/37/72/517fd5eb9c7113e0eb28a2020c50861bf046669ff96f2593bcb878884861/ledfx_senders-0.11.0-cp313-cp313-macosx_11_0_arm64.whl", hash = "sha256:fa346b33a3d8058eba16dd97221296926f1f9ff0fcac17fd3d221c921a3b5a9f", size = 1285100, upload-time = "2026-12-31T14:55:46.166Z" },
-    { url = "https://files.pythonhosted.org/packages/28/7a/76094a2cc61640cae10d71e3c42c21ff0bd59e654e3773c6cafdd486ff9b/ledfx_senders-0.11.0-cp313-cp313-manylinux_2_28_aarch64.whl", hash = "sha256:d101df73c3148592d97489c69b0577623030c10976628f829457590cc539496a", size = 1443431, upload-time = "2026-12-31T14:55:47.673Z" },
-    { url = "https://files.pythonhosted.org/packages/5b/5c/a4e73b6edc649307d60cc4db4d96b2cbeff1ba8ad06ef3417732e35459b8/ledfx_senders-0.11.0-cp313-cp313-manylinux_2_28_x86_64.whl", hash = "sha256:55671c6a62e760a1222e95bb932ef574c410dab34d3a79773ec509a47152753f", size = 1487450, upload-time = "2026-12-31T14:55:49.15Z" },
-    { url = "https://files.pythonhosted.org/packages/c4/ca/86c9ee190faa499c5b77ae070f39b132df1906a53ddca5da9a97ad5979f6/ledfx_senders-0.11.0-cp313-cp313-manylinux_2_31_armv7l.whl", hash = "sha256:f2e047c344aef12117a4625baee421c81e9814b4548eb082952a857bb7d9418f", size = 1297170, upload-time = "2026-12-31T14:55:50.356Z" },
-    { url = "https://files.pythonhosted.org/packages/74/68/1e1bb8804a6b967d192626813bb8fa9fe14d880fa941594702c6c6331821/ledfx_senders-0.11.0-cp313-cp313-win_amd64.whl", hash = "sha256:a50218dcb3d25804df7b9841b6c2b14aacf6e08dd7b4083f3ebafcdf95c83a6b", size = 1166690, upload-time = "2026-12-31T14:55:51.687Z" },
-    { url = "https://files.pythonhosted.org/packages/a7/0a/14630c4784f7e515532dfb8d994f3d015e89d28388958ec0ea1123fcd509/ledfx_senders-0.11.0-cp314-cp314-macosx_10_15_x86_64.whl", hash = "sha256:9901e15d582116825be14ef623f779b4b6cfe9d552b8c84e41034cb630159601", size = 1359598, upload-time = "2026-12-31T14:55:53.256Z" },
-    { url = "https://files.pythonhosted.org/packages/15/d6/f971cb36adcd601fa727ffa31f8045aef51a806eae5c1f8f6fb1a3a4d163/ledfx_senders-0.11.0-cp314-cp314-macosx_11_0_arm64.whl", hash = "sha256:d5f088045f384b69267e80d0d734036303a7e71f4ac09ebe8049342abf8c4c76", size = 1285764, upload-time = "2026-12-31T14:55:54.557Z" },
-    { url = "https://files.pythonhosted.org/packages/c8/a2/08f57da0e5178521b419a36b0c7a7e0d4fabd0a02708dbc489eac44c2598/ledfx_senders-0.11.0-cp314-cp314-manylinux_2_28_aarch64.whl", hash = "sha256:91616ed62b17c9896099aab2a75cd531b278c935b79d889a2d89b7c87be01019", size = 1441997, upload-time = "2026-12-31T14:55:56.487Z" },
-    { url = "https://files.pythonhosted.org/packages/cf/83/f0916f2114e0e9c9465161ef3d65e42ed19a859a1ec58f57bfa7773de1c3/ledfx_senders-0.11.0-cp314-cp314-manylinux_2_28_x86_64.whl", hash = "sha256:7ced4dea39d53454951b313a2b9ea5792e002e2f954851c470156813f96f7356", size = 1488160, upload-time = "2026-12-31T14:55:58.307Z" },
-    { url = "https://files.pythonhosted.org/packages/1c/6e/39f42ecb2fdcaddf15d30fe9f279a7953f1b9643d69ab44c8f7045b7ef7b/ledfx_senders-0.11.0-cp314-cp314-manylinux_2_31_armv7l.whl", hash = "sha256:a7548088980480036144e732d2bd0cd17718ac0f1d9135402b22f1dc43750fd4", size = 1297770, upload-time = "2026-12-31T14:55:59.971Z" },
-    { url = "https://files.pythonhosted.org/packages/96/60/5f96086cd060e1544a3a3e082b69afeefa01ceb5e6320fa8874361d41f03/ledfx_senders-0.11.0-cp314-cp314-win_amd64.whl", hash = "sha256:ef1201dbfbe2424e16d37a9ddc6103ba4ae9ef6bfcff4d6255f10412db9770bc", size = 1199539, upload-time = "2026-12-31T14:56:01.272Z" },
-    { url = "https://files.pythonhosted.org/packages/79/7c/082883eaa4eb8babbbc677b01bc735a24b5a33a0e72d0173acec7c6b244d/ledfx_senders-0.11.0-cp314-cp314t-macosx_10_15_x86_64.whl", hash = "sha256:412e075b52cb682cd87a5d0eb9600b608e582882c90213474ff8ea1af4e943b7", size = 1359547, upload-time = "2026-12-31T14:56:02.669Z" },
-    { url = "https://files.pythonhosted.org/packages/cd/5d/9b655dfd2a5c75ecceaa3158b002d73f5fcdb8e28195d6374174ba7ccc28/ledfx_senders-0.11.0-cp314-cp314t-macosx_11_0_arm64.whl", hash = "sha256:a4cd94facfac5bdd2ab972f3f9b28317594d02cff86253ede53a6267924d7e4b", size = 1282294, upload-time = "2026-12-31T14:56:04.006Z" },
-    { url = "https://files.pythonhosted.org/packages/86/ff/db1551135b19cae2d7abd33551e111707d558276ccc39eacaff7615ecfda/ledfx_senders-0.11.0-cp314-cp314t-manylinux_2_28_aarch64.whl", hash = "sha256:4da45774c791ff9cd63c19052eb02f85157617f116364da436c07d5f30c76c05", size = 1442606, upload-time = "2026-12-31T14:56:05.217Z" },
-    { url = "https://files.pythonhosted.org/packages/ee/cb/301586ad2f368b239c8c5c968fc552dba35166251432b5e638f79385121c/ledfx_senders-0.11.0-cp314-cp314t-manylinux_2_28_x86_64.whl", hash = "sha256:bc77499ea1d6329b97658b1bae2e63265bec52642a1802630ff91fa6dad5d647", size = 1487939, upload-time = "2026-12-31T14:56:06.64Z" },
-    { url = "https://files.pythonhosted.org/packages/85/c2/e92c987453fc57af0d5f938d428fe00de5efe664b3ae6fa6dfc2c707feac/ledfx_senders-0.11.0-cp314-cp314t-manylinux_2_31_armv7l.whl", hash = "sha256:11f2e1ccd03d5bf9713231e82b95c954e4d44130002314ed5f7b3dc0ad2216e5", size = 1298159, upload-time = "2026-12-31T14:56:07.913Z" },
-    { url = "https://files.pythonhosted.org/packages/ed/7b/b84b4a4fec433f373ba17c9d13ca810f8ae0b4b15acb24c7154990d0e8de/ledfx_senders-0.11.0-cp314-cp314t-win_amd64.whl", hash = "sha256:1a1929053c6e45ece73fcd51edfddad4e8588c2138f3d6f48a3549b2898cc691", size = 1196566, upload-time = "2026-12-31T14:56:09.072Z" },
-    { url = "https://files.pythonhosted.org/packages/7b/67/ac564c2e03791d6dfef56458cbde635028751b5716a5354b28a272fa8106/ledfx_senders-0.11.0-cp315-cp315-macosx_10_15_x86_64.whl", hash = "sha256:a54da79ac4fda30cb386e1fb9e5e1d0076c31b1018496fbc6a86a6df7dbc3934", size = 1359875, upload-time = "2026-12-31T14:56:10.266Z" },
-    { url = "https://files.pythonhosted.org/packages/d3/2b/5262a525284b0c507bc9d34fc9bc831b5d33da52ac19c4bd4efd8553e1fc/ledfx_senders-0.11.0-cp315-cp315-macosx_11_0_arm64.whl", hash = "sha256:bad00aa83f9f54032bf94af9666ea36711813c6db61243c6029658c878b30b20", size = 1285741, upload-time = "2026-12-31T14:56:11.587Z" },
-    { url = "https://files.pythonhosted.org/packages/85/bb/e922e64e67e7952bf1e8336a2fb12cf15c1c3a71783044657dd6fb7f57b0/ledfx_senders-0.11.0-cp315-cp315-manylinux_2_28_aarch64.whl", hash = "sha256:257e609fa1730d3103e6d1383a1168f66c3f3ff2de3b63391fdd0cde233fab45", size = 1443833, upload-time = "2026-12-31T14:56:12.79Z" },
-    { url = "https://files.pythonhosted.org/packages/56/7a/a4b745523d9529fc64ebdcd1a839a972ef80d2628a845cca79fc6f6e5514/ledfx_senders-0.11.0-cp315-cp315-manylinux_2_28_x86_64.whl", hash = "sha256:23868e4a98cd4768e91132aad986205110e3da2651a5229264d2f07b3f06f05a", size = 1488319, upload-time = "2026-12-31T14:56:14.57Z" },
-    { url = "https://files.pythonhosted.org/packages/36/b9/083fa4c3f9ff3af662930ccb0aa5d2dcbf955d2626eef27d42a32fdd01db/ledfx_senders-0.11.0-cp315-cp315-manylinux_2_31_armv7l.whl", hash = "sha256:8a1cc711926d524f7ca72f352ade39c633d870717fda95f71fa39c614c28ab11", size = 1298398, upload-time = "2026-12-31T14:56:16.248Z" },
-    { url = "https://files.pythonhosted.org/packages/00/37/983bc8df5d09f7714faab5bc9d5a01815fa916a012432832fb65147e577a/ledfx_senders-0.11.0-cp315-cp315-win_amd64.whl", hash = "sha256:579fe4b9f7b412aaf72c97102afe86f437b5a1692d882aea6ed37dbdef81009f", size = 1199651, upload-time = "2026-12-31T14:56:17.784Z" },
-    { url = "https://files.pythonhosted.org/packages/bd/ad/210b4e405d9497175754209aae526836c25cc9f09fe0e663dceddf1a09ab/ledfx_senders-0.11.0-cp315-cp315t-macosx_10_15_x86_64.whl", hash = "sha256:baa745a112fb32287f962eea10b28ff6de33e5183bf94aa2e019150701ecbb8d", size = 1359776, upload-time = "2026-12-31T14:56:19.113Z" },
-    { url = "https://files.pythonhosted.org/packages/8e/41/ba73084cce4a6310aed67f97224c824c05be8e643e72ddfbfb000f11d4e8/ledfx_senders-0.11.0-cp315-cp315t-macosx_11_0_arm64.whl", hash = "sha256:792a08b8bfdf11d2ea47507ac729b954e119b907b3a677735ce96a0747cb0c13", size = 1282674, upload-time = "2026-12-31T14:56:20.351Z" },
-    { url = "https://files.pythonhosted.org/packages/a3/8d/e6243c7f4530cbf191f30ffd1c0441f5ca3cda28e980c9ef2f59eb00dd4c/ledfx_senders-0.11.0-cp315-cp315t-manylinux_2_28_aarch64.whl", hash = "sha256:266790568e362a8b5bc8879ca367c3a38a7dce7e5ead75a1acfa5dce719582ce", size = 1444484, upload-time = "2026-12-31T14:56:21.598Z" },
-    { url = "https://files.pythonhosted.org/packages/cd/4c/04417692a1a844a044c7f7f86642e04dc7cd4e6a2dd0a18d1f5469fb53ca/ledfx_senders-0.11.0-cp315-cp315t-manylinux_2_28_x86_64.whl", hash = "sha256:02c3a00b749afa560786a93558059c9ac11fbe218455eef91d90e3feb01a1723", size = 1487721, upload-time = "2026-12-31T14:56:22.837Z" },
-    { url = "https://files.pythonhosted.org/packages/c1/ea/b0b1b5fd5e01130b6627bbfc48716f863e7033f90e595af2c286985cd675/ledfx_senders-0.11.0-cp315-cp315t-manylinux_2_31_armv7l.whl", hash = "sha256:7acb2758467a9a16fe639fd754282dfe7c00dfa7ce4deae8681963678fc3a454", size = 1298998, upload-time = "2026-12-31T14:56:24.151Z" },
-    { url = "https://files.pythonhosted.org/packages/00/47/efb1a7a06f42981b039e6edae70357017186ff5636ea262fe63ea68753cd/ledfx_senders-0.11.0-cp315-cp315t-win_amd64.whl", hash = "sha256:0df527b87a1a62d86ceb24146987523186d0a3d7e2dc83f2657016b3e3921ea3", size = 1196334, upload-time = "2026-12-31T14:56:25.288Z" },
-]
 
 [[package]]
 name = "lifx-async"

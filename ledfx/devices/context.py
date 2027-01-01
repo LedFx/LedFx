@@ -15,8 +15,8 @@ from concurrent.futures import Executor
 from ipaddress import IPv4Address
 from typing import TYPE_CHECKING, Protocol, TypeVar, TypeVarTuple
 
-from ledfx_senders.artnet import ArtNetLayout
-from ledfx_senders.e131 import ChannelLayout
+from led_protocols.artnet import ArtNetLayout
+from led_protocols.e131 import ChannelLayout
 
 from ledfx.configuration.hubs import own_settings
 from ledfx.configuration.models import DeviceEntry, LedFxConfig

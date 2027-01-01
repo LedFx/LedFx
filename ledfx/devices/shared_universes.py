@@ -2,7 +2,7 @@
 
 A packet has all channels of its universe, so two senders would turn each other's
 lights dark. SharedUniverses groups the devices that send to the same address and meet
-in a universe. Each group has one sender of ledfx_senders, and each device an output of
+in a universe. Each group has one sender of led_protocols, and each device an output of
 its own there (SharedOutput), which fills in the device's channels. The group sends
 once all lights that keep up have drawn. A device that meets no other one has a group,
 and so a sender, to itself. See docs/developer/threading_model.md.
@@ -42,7 +42,7 @@ LEFT_FOR_GOOD_AFTER_S = 1.0
 
 
 class SenderPart(Protocol):
-    """One device's channels in a sender of ledfx_senders."""
+    """One device's channels in a sender of led_protocols."""
 
     def fill(self, frame: NDArray[np.generic], /) -> None: ...
 
@@ -52,7 +52,7 @@ class SenderPart(Protocol):
 
 
 class SenderOfMany(Protocol[LayoutT]):
-    """A shared sender of ledfx_senders, with what runs beside it."""
+    """A shared sender of led_protocols, with what runs beside it."""
 
     def suits(self, uses: Sequence[UniverseUse[LayoutT]]) -> bool:
         """Whether it sends as these devices together want it."""

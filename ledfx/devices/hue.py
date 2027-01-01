@@ -14,7 +14,7 @@ from weakref import WeakSet, WeakValueDictionary
 
 import numpy as np
 import requests
-from ledfx_senders import HueSender
+from led_protocols import HueSender
 from numpy.typing import NDArray
 from pydantic import Field, JsonValue, StrictFloat, model_validator
 from pydantic.json_schema import SkipJsonSchema

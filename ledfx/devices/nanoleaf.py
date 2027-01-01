@@ -9,8 +9,8 @@ from typing import Annotated, Literal, NotRequired, TypeVar
 
 import aiohttp
 import numpy as np
-from ledfx_senders import NanoleafSender
-from ledfx_senders.encoders import encode_nanoleaf_anim_data
+from led_protocols import NanoleafSender
+from led_protocols.encoders import encode_nanoleaf_anim_data
 from numpy.typing import NDArray
 from pydantic import Field, TypeAdapter, ValidationError
 from pydantic.json_schema import SkipJsonSchema

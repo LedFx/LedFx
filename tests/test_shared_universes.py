@@ -8,7 +8,7 @@ from unittest.mock import patch
 
 import numpy as np
 import pytest
-from ledfx_senders.artnet import ArtNetLayout
+from led_protocols.artnet import ArtNetLayout
 
 from ledfx.devices import native_packet, shared_universes
 from ledfx.devices.artnet import ArtNetDevice, ArtNetOutput

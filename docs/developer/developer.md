@@ -221,7 +221,7 @@ release it takes one commit of its `main`.
 
 ## Other repositories
 
-- [ledfx-senders](https://github.com/LedFx/ledfx-senders) sends the packets to the lights. It is written
+- [led-protocols](https://github.com/LedFx/led-protocols) sends the packets to the lights. It is written
   in Rust, and LedFx installs it ready-made: on a platform without such a file the installation fails,
   rather than start a Rust build.
 - [ledfx-tools](https://github.com/LedFx/ledfx-tools) measures how fast LedFx is, without lights. Use it

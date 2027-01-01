@@ -10,7 +10,7 @@ import aiohttp
 import numpy as np
 import requests
 import xled
-from ledfx_senders.encoders import RGBGather
+from led_protocols.encoders import RGBGather
 from numpy.typing import NDArray
 from pydantic import Field, TypeAdapter
 from requests import PreparedRequest, Response

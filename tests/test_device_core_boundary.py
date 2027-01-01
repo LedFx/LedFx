@@ -97,7 +97,7 @@ def scan(directory: Path) -> list[CoreUse]:
         ("events = self.ledfx.events", 1),
         # Not the core: the package, its modules, strings and comments.
         ("import ledfx.utils\nfrom ledfx.events import Event", 0),
-        ("x = ledfx_senders.E131Sender  # self._ledfx", 0),
+        ("x = led_protocols.E131Sender  # self._ledfx", 0),
         ('message = "self._ledfx"', 0),
         ("self._context.loop.call_soon(f)", 0),
     ],

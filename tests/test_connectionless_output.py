@@ -6,7 +6,7 @@ import errno
 
 import numpy as np
 import pytest
-from ledfx_senders import DDPSender
+from led_protocols import DDPSender
 from numpy.typing import NDArray
 
 from ledfx.devices.native_packet import ConnectionlessOutput, PacedOutput

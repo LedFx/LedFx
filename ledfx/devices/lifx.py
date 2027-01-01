@@ -9,7 +9,7 @@ from itertools import combinations
 from typing import TYPE_CHECKING, Annotated, Protocol
 
 import numpy as np
-from ledfx_senders import LifxSender
+from led_protocols import LifxSender
 from numpy.typing import NDArray
 from pydantic import Field
 from pydantic.json_schema import JsonDict

@@ -7,7 +7,7 @@ from ipaddress import IPv4Address
 from typing import Annotated
 
 import numpy as np
-from ledfx_senders.encoders import encode_openrgb
+from led_protocols.encoders import encode_openrgb
 from numpy.typing import NDArray
 from openrgb.orgb import Device as OpenRGBServerDevice
 from pydantic import Field

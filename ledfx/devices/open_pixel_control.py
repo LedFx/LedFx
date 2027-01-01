@@ -6,7 +6,7 @@ from ipaddress import IPv4Address
 from typing import Annotated, Literal
 
 import numpy as np
-from ledfx_senders import OPCSender
+from led_protocols import OPCSender
 from numpy.typing import NDArray
 from pydantic import Field
 from typing_extensions import override

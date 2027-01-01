@@ -8,7 +8,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import numpy as np
 import pytest
-from ledfx_senders import HueSender
+from led_protocols import HueSender
 
 from ledfx.devices.adalight import AdalightOutput
 from ledfx.devices.addresses import Host
