@@ -19,6 +19,7 @@ from time import monotonic
 import aiohttp
 
 from ledfx.errors import LedFxError
+from ledfx.log_records import Named
 from ledfx.loop_thread import on_a_daemon_thread
 from ledfx.nowplaying.album_art.base import AlbumArtProvider, SearchFailed
 from ledfx.nowplaying.models import TrackMetadata
@@ -483,9 +484,9 @@ class MusicBrainzArtProvider(AlbumArtProvider):
 
         _LOGGER.debug(
             "MusicBrainz: normalised metadata — artist=%r title=%r album=%r",
-            artist,
-            title,
-            album,
+            Named(artist),
+            Named(title),
+            Named(album),
         )
 
         recordings: dict[str, dict] = {}
@@ -531,14 +532,14 @@ class MusicBrainzArtProvider(AlbumArtProvider):
                 "recording=%r release_title=%r reason=%s",
                 candidate.score,
                 candidate.mbid,
-                candidate.recording_title,
-                candidate.release_title,
+                Named(candidate.recording_title),
+                Named(candidate.release_title),
                 candidate.reason,
             )
             if data := await self._fetch_cover_art(candidate.mbid):
                 _LOGGER.info(
                     "MusicBrainz: found the cover of %r (release %s, score %.1f)",
-                    candidate.recording_title,
+                    Named(candidate.recording_title),
                     candidate.mbid,
                     candidate.score,
                 )
@@ -594,7 +595,7 @@ class MusicBrainzArtProvider(AlbumArtProvider):
         too busy. Raises SearchFailed when it gives no answer."""
         for wait_s in _WAITS_WHEN_BUSY_S:
             await self._wait_for_turn()
-            _LOGGER.debug("MusicBrainz: search query=%r", query)
+            _LOGGER.debug("MusicBrainz: search query=%r", Named(query))
             try:
                 async with (
                     aiohttp.ClientSession() as session,

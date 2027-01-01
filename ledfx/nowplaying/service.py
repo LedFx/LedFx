@@ -46,6 +46,7 @@ from ledfx.events import (
     ResourceChangedEvent,
     SongDetectedEvent,
 )
+from ledfx.log_records import Named
 from ledfx.loop_thread import assert_loop_thread
 from ledfx.messages import Message
 from ledfx.now_playing_references import (
@@ -323,9 +324,9 @@ class NowPlayingService:
         if track_changed:
             _LOGGER.info(
                 "Track changed: %s - %s - %s",
-                metadata.artist or "Unknown artist",
-                metadata.title or "Unknown title",
-                metadata.album or "Unknown album",
+                Named(metadata.artist or "Unknown artist"),
+                Named(metadata.title or "Unknown title"),
+                Named(metadata.album or "Unknown album"),
             )
             self._fire_event(
                 NowPlayingTrackChangedEvent(
@@ -1318,7 +1319,7 @@ class NowPlayingService:
 
         _LOGGER.debug(
             "song_detected: %s pos=%s playing=%s art=%s",
-            metadata.title,
+            Named(metadata.title),
             None if metadata.position is None else round(metadata.position, 1),
             metadata.playing,
             bool(thumbnail),

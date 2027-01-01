@@ -826,6 +826,10 @@ class Events:
         with self._lock:
             return bool(self._listeners.get(event_type))
 
+    def count_listeners(self, event_type: str) -> int:
+        with self._lock:
+            return len(self._listeners.get(event_type, ()))
+
     def may_have_listeners(
         self, event_type: str, metadata: Mapping[str, object]
     ) -> bool:

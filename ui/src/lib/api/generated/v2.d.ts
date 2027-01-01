@@ -2781,8 +2781,11 @@ export interface paths {
          *     is posted.
          *
          *     LedFx sends it nowhere and keeps no copy, and the zip holds exactly the texts in
-         *     files. It can take some seconds. While one is being made, another request gets the
-         *     same one. It also works in safe mode.
+         *     files.
+         *
+         *     LedFx first records for about 5 seconds what it does, so the problem should be
+         *     happening meanwhile. While one is being made, another request gets the same one. It
+         *     also works in safe mode.
          */
         get: operations["get_support_package"];
         put?: never;

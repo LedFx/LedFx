@@ -93,6 +93,12 @@ def v2_ledfx() -> MagicMock:
     return fake_ledfx()
 
 
+@pytest.fixture(autouse=True)
+def _record_for_a_moment(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A support package takes no 5 seconds in a test."""
+    monkeypatch.setattr("ledfx.api.v2.recording.RECORD_FOR_S", 0.01)
+
+
 @pytest.fixture
 def v2_routers() -> list[Router]:
     """Extra routers v2_client mounts as extensions. Override to add some."""

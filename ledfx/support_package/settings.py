@@ -22,6 +22,7 @@ from ledfx.support_package.cleaning import (
     LEFT_OUT,
     Cleaner,
 )
+from ledfx.support_package.pause import pause
 from ledfx.support_package.shipped import is_shipped
 
 SECRET = "[a password or key]"
@@ -54,6 +55,7 @@ class KnownSettings:
                     self._names_of_types.add(str(getattr(plugin, "NAME", type_id)))
                     self.secret |= secret_fields(plugin.config_model())
                     self._add(plugin.config_model().model_json_schema(), "")
+                    pause()
         for setting in ("type", "effects", "last_effect", "user_presets"):
             self.choices.setdefault(setting, set()).update(types)
 

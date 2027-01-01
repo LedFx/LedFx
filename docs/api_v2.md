@@ -437,8 +437,10 @@ The support package is for people to add to a report, where everybody can read i
   texts, to save as `file_name`. LedFx sends it nowhere and keeps no copy.
 - A name, an id or an address of the user's is replaced by a word such as `[Light 1]`, the same one in
   every file. `[...]` stands where something was left out.
-- It takes some seconds, on a small computer more. A second request meanwhile gets the same one. The answer can have
-  some megabytes, and says `Cache-Control: no-store`.
+- LedFx first records for about 5 seconds what it does: a more detailed log, how long each frame took, how busy the
+  computer is, and who watches previews. Say to the user that the problem should be happening right then.
+- So it takes more than 5 seconds, on a small computer longer. A second request meanwhile gets the same one. The
+  answer can have some megabytes, and says `Cache-Control: no-store`.
 - It works in safe mode too. For a LedFx that doesn't start, `ledfx --support-package` writes
   the same file.
 

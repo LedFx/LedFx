@@ -35,6 +35,7 @@
 	const reading = new Reading(async () => {
 		if (!made) await make();
 	});
+	const isRecording = $derived(isMaking || !(made || reading.problem));
 	$effect(() => {
 		void connection.times; // what LedFx didn't answer goes again
 		if (!made) void reading.read();
@@ -72,11 +73,11 @@
 />
 
 <div class="grid max-w-4xl grid-cols-1 gap-6">
-	<PageSection title={m.report_file_look()} about={m.report_file_look_about()}>
+	<PageSection title={m.report_file_record()} about={m.report_file_record_about()}>
 		{#snippet actions()}
-			<Button variant="outline" disabled={isMaking || !(made || reading.problem)} onclick={press}>
+			<Button variant="outline" disabled={isRecording} onclick={press}>
 				<RotateCwIcon />
-				{#if isMaking}
+				{#if isRecording}
 					{m.report_file_making_again()}
 				{:else if reading.problem}
 					{m.action_try_again()}
@@ -85,6 +86,9 @@
 				{/if}
 			</Button>
 		{/snippet}
+	</PageSection>
+
+	<PageSection title={m.report_file_look()} about={m.report_file_look_about()}>
 		{#if made}
 			<ul class="divide-y overflow-hidden panel">
 				{#each made.files as { name, text } (name)}
@@ -97,8 +101,8 @@
 			</ul>
 		{:else}
 			<!-- As high as the list will be: "Save" is below. -->
-			<div class="grid h-61.5 place-content-center panel p-4 text-center">
-				{#if reading.problem && !isMaking}
+			<div class="grid h-98.25 content-start justify-center panel p-4 text-center">
+				{#if reading.problem && !isRecording}
 					<ErrorText message={reading.problem} />
 				{:else}
 					<p role="status" class="text-sm text-muted-foreground">{m.report_file_making()}</p>
@@ -117,7 +121,11 @@
 				role="status"
 				class="flex min-h-10 min-w-0 flex-1 items-center text-sm text-muted-foreground"
 			>
-				{#if made && !isMaking}{m.report_file_made({ when: dayAndTime(made.at) })}{/if}
+				{#if isMaking}
+					{m.report_file_recording()}
+				{:else if made}
+					{m.report_file_made({ when: dayAndTime(made.at) })}
+				{/if}
 			</p>
 		</div>
 		<p class="mt-3 max-w-prose text-sm">

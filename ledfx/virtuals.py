@@ -64,7 +64,7 @@ from ledfx.configuration.randomize import randomize_effect_config
 from ledfx.configuration.store import QUARANTINE_FILE_NAME
 from ledfx.devices import Device, MatrixShape, SegmentPixels, SubVirtual
 from ledfx.drafts import LightLost
-from ledfx.drawing import HANG_AFTER_S, ON_TIME, Drawn
+from ledfx.drawing import HANG_AFTER_S, ON_TIME, Drawn, NothingDrawn
 from ledfx.effect_builder.effect import BuiltEffect
 from ledfx.effect_transition import Switching, Transition
 from ledfx.effects import DummyEffect, Effect, settings_without_virtual
@@ -1741,9 +1741,10 @@ class Virtual:
         start_time = time.perf_counter()
         lock = self.lock
         if not lock.acquire(blocking=False):
-            return LOCK_RETRY_S
+            return NothingDrawn(LOCK_RETRY_S)
         frame_at = max(min(start_time, self._frame_due), start_time - MADE_UP_AT_MOST_S)
         self.frame_at = frame_at
+        has_failed = False
         try:
             switching = self._switching
             if switching is not None:
@@ -1797,6 +1798,7 @@ class Virtual:
         except Exception:  # noqa: BLE001 - logged by _frame_failed
             # A failing frame must not freeze the light: logged, and after a
             # few the light goes dark until a frame works again.
+            has_failed = True
             if self.lock is lock:
                 self._frame_failed(start_time)
         finally:
@@ -1808,7 +1810,12 @@ class Virtual:
         now = time.perf_counter()
         due_in = max(0.001, frame_at + self._between_two_frames() - now)
         self._frame_due = now + due_in
-        return due_in
+        return NothingDrawn(due_in) if has_failed else due_in
+
+    @property
+    def sends_frames(self) -> bool:
+        """Whether its frames go to its devices, and not only to the previews."""
+        return not self._paused and not self._config.preview_only
 
     def _between_two_frames(self) -> float:
         """In seconds. Without a device it has no rate, and nothing draws."""
@@ -1891,7 +1898,7 @@ class Virtual:
             self.id,
             began,
             target_fps=self.refresh_rate,
-            sends_frames=not self._paused and not self._config.preview_only,
+            sends_frames=self.sends_frames,
             standing=standing,
         )
         return pixels
@@ -2068,7 +2075,9 @@ class Virtual:
         """Drawn on the drawing thread from now on. A frame from before that
         still hangs is drawn to its end first."""
         if self._frames is None:
-            self._frames = Drawn(f"Virtual {self.log_name}", self.draw_frame)
+            self._frames = Drawn(
+                f"Virtual {self.log_name}", self.draw_frame, light_id=self.id
+            )
         self._ledfx.drawing.add(self._frames)
 
     def deactivate(self, *, frame_hangs: bool = False) -> None:

@@ -14,6 +14,7 @@ from ledfx.lifx_discovery import (
     lifx_with_serial,
 )
 from ledfx.lifx_library import load_lifx
+from ledfx.log_records import Named
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -83,9 +84,11 @@ class FindLifxEndpoint(RestEndpoint):
             }
             await self._ledfx.devices.add_new_device("lifx", device_config)
         except (LifxError, OSError, ValueError) as error:
-            _LOGGER.warning("LIFX add failed for %s: %s", seen.label, error)
+            _LOGGER.warning("LIFX add failed for %s: %s", Named(seen.label), error)
             return False
-        _LOGGER.info("LIFX added: %s (%s) at %s", seen.label, seen.serial, seen.ip)
+        _LOGGER.info(
+            "LIFX added: %s (%s) at %s", Named(seen.label), seen.serial, seen.ip
+        )
         return True
 
     async def get(self, request: web.Request) -> web.Response:
@@ -260,7 +263,7 @@ class FindLifxEndpoint(RestEndpoint):
 
             _LOGGER.info(
                 "LIFX discovery: %s (%s) at %s -> lifx (%s)",
-                label,
+                Named(label),
                 serial,
                 ip,
                 category,

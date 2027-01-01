@@ -1,5 +1,7 @@
 """Nothing private gets into a support package: people post it for everybody to read."""
 
+import csv
+import datetime
 import inspect
 import io
 import json
@@ -10,8 +12,10 @@ import sys
 import threading
 import zipfile
 from collections.abc import Iterable, Iterator
+from dataclasses import replace
 from errno import ECONNREFUSED, errorcode
 from pathlib import Path
+from random import Random
 from types import FrameType, FunctionType
 
 import pytest
@@ -23,22 +27,42 @@ from ledfx.configuration.migrations import CURRENT_SCHEMA_VERSION
 from ledfx.configuration.models import LedFxConfig
 from ledfx.devices import Device
 from ledfx.devices.output_supervisor import OutputNotReady
-from ledfx.drawing import Drawing, Drawn, WhenItHangs
+from ledfx.drawing import Draw, Drawing, Drawn, WhenItHangs
 from ledfx.effects import Effect
 from ledfx.integrations import Integration
-from ledfx.log_records import RecordHandler, Said, Stack, VersionText
+from ledfx.log_records import (
+    Named,
+    RecordedLines,
+    RecordHandler,
+    Said,
+    Stack,
+    VersionText,
+)
 from ledfx.messages import Message
 from ledfx.support_package import (
     Facts,
-    Named,
     Plain,
     SupportPackage,
     build,
     write_support_package,
 )
 from ledfx.support_package.cleaning import Cleaner, _forms_of
+from ledfx.support_package.computer import Load, cleaned_name
+from ledfx.support_package.recording import (
+    MOST_ROWS,
+    RecordedLight,
+    RecordedPreview,
+    Recording,
+)
 from ledfx.support_package.shipped import is_shipped
 from tests.test_utilities.private_home import MARK, PrivateHome, numbers_in
+
+
+@pytest.fixture(autouse=True)
+def _on_any_computer(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Without pauses, and with a processor that doesn't depend on who runs the tests."""
+    monkeypatch.setattr("ledfx.support_package.pause._PAUSE_S", 0)
+    monkeypatch.setattr("ledfx.support_package.processor", lambda: "Intel N100")
 
 
 @pytest.fixture(scope="module", autouse=True)
@@ -66,6 +90,55 @@ def write_home(home: Path, config: object, *lines: logging.LogRecord) -> None:
     for line in lines:
         handler.handle(line)
     handler.close()
+
+
+def recorded(
+    *light_ids: str,
+    log: Iterable[logging.LogRecord] = (),
+    frames: int = 3,
+    fps: int = 60,
+    counts_in_steps: bool = False,
+) -> Recording:
+    """A recording in which these lights had so many frames, each with a step of its
+    effect, and in which LedFx logged these lines."""
+    lines = RecordedLines()
+    for number, line in enumerate(log):
+        line.levelno, line.levelname = logging.DEBUG, "DEBUG"
+        line.lineno = number  # each from a place of its own, or some would be left out
+        lines.handle(line)
+    drawn = [
+        Drawn(f"Virtual {light_id}", lambda: None, light_id=light_id, is_step=is_step)
+        for light_id in light_ids
+        for is_step in (False, True)
+    ]
+    return Recording(
+        began_at=datetime.datetime(2027, 1, 1, 12),
+        began=100.0,
+        seconds=5.0,
+        load=Load(0.5, 40.0, {"Drawing 1": 45.0, "other": 5.0}),
+        lights=[
+            RecordedLight(light_id, 57_600, Plain("energy"), fps, True, 0.01)
+            for light_id in light_ids
+        ],
+        draws=[
+            Draw(one, 100 + n / fps, 0.002, 0.02, 0.015, f"Sender: {one.light_id}")
+            for n in range(frames)
+            for one in drawn
+        ],
+        draws_left_out=0,
+        previews=[
+            RecordedPreview(
+                Named(light_id), Plain("a light"), 2, False, 60, frames, 180, 320
+            )
+            for light_id in light_ids
+        ],
+        pages=1,
+        obs_sources=1,
+        listeners_of_v1=0,
+        log=lines.lines,
+        lines_left_out=lines.left_out,
+        counts_in_steps=counts_in_steps,
+    )
 
 
 def text_of(package: SupportPackage, name: str) -> str:
@@ -147,10 +220,15 @@ def test_no_text_of_any_setting_is_in_it(
             record(text, module="aiohttp.client"),
             record(text, module="ledfx.effects.zoes_own"),
             record("Something", module=text),
+            record("Something with %s", Named(text)),
         ]
     write_home(tmp_path, full_home.config, *log)
+    lights = [text for place, text in full_home.texts.items() if "virtuals" in place]
 
-    package = build(str(tmp_path), Facts(config=full_home.config))
+    package = build(
+        str(tmp_path),
+        Facts(config=full_home.config, recording=recorded(*lights, log=log)),
+    )
 
     said = everything_in(package).casefold()
     left = {
@@ -162,7 +240,9 @@ def test_no_text_of_any_setting_is_in_it(
     assert not left
     # Also no part of one: the number at its end, or a name in it.
     assert not re.search(r"zo\w{1,8}s|qx\d+q", said)
-    assert text_of(package, "ledfx.log").count("Something with") > 300
+    for name in ("ledfx.log", "recording.log"):
+        assert text_of(package, name).count("Something with") > 300
+    assert text_of(package, "frames.csv").count("frame") > len(lights) > 0
     assert "which only the last check found" not in text_of(package, "read-me.txt")
 
 
@@ -690,6 +770,186 @@ def test_a_screen_that_cannot_be_read_shows_in_the_stack(tmp_path: Path) -> None
     assert frame is not None
     write_home(tmp_path, config(), record("It hangs:\n%s", Stack(frame)))
     assert re.search(r"^ +mss\.base:\d+ ", "\n".join(log_of(tmp_path)), re.MULTILINE)
+
+
+# ---- the recording ----
+
+
+def test_a_song_that_is_called_like_an_effect_is_not_shown(tmp_path: Path) -> None:
+    """No setting has it, and LedFx has the word."""
+    log = [
+        record("song_detected: %s", Named("Rainbow")),
+        record("Found %r", Named("energy")),
+        record("The effect is %s", "Rainbow"),
+    ]
+    write_home(tmp_path, config(), *log)
+    package = build(str(tmp_path), Facts(recording=recorded(log=log)))
+    for name in ("ledfx.log", "recording.log"):
+        lines = text_of(package, name).splitlines()
+        shown = [re.split(r" (?:INFO|DEBUG) +", line)[1] for line in lines]
+        assert shown == ["song_detected: [...]", "Found [...]", "The effect is Rainbow"]
+
+
+@pytest.mark.parametrize(
+    "private",
+    [
+        "zoe",
+        "zoes-laptop.local",
+        "Zoes Wifi 5",
+        "/home/zoe/Music/Zoe sings.mp3",
+        "C:\\\\Users\\\\zoe\\\\AppData",
+        "http://zoe:zoe@192.168.77.23:8080/zoe?q=zoe",
+        "192.168.77.23",
+        "77:23:zoe",
+    ],
+)
+def test_no_debug_line_shows_what_is_in_no_setting(
+    tmp_path: Path, private: str
+) -> None:
+    """A user, a host, a network, a folder, a song, an address."""
+    write_home(tmp_path, config())
+    forms = [private, f"on {private}", [private], {private: private}, Path(private)]
+    forms += [Named(private), Said("a part: %s", private)]
+    forms += [raised(OSError(5, private, private)), raised(ValueError(private))]
+    log = [record(f"Something {how}", form) for how in ("%s", "%r") for form in forms]
+    log += [
+        record("Something %(name)s", {"name": private}),
+        record("Something failed", error=raised(RuntimeError(private))),
+        record(private, module="aiohttp.client"),
+        record(private, module="ledfx.effects.zoes_own"),
+        record("Something", module=private),
+    ]
+    recording = replace(recorded(private, log=log), pages=1)
+    package = build(str(tmp_path), Facts(recording=recording))
+    assert text_of(package, "recording.log").count("Something") > len(forms)
+    assert not re.search(r"zo\w*e|192\.168|77[.:]23", everything_in(package).casefold())
+
+
+def test_the_threads_in_it_have_no_name_of_a_device(tmp_path: Path) -> None:
+    write_home(tmp_path, config(virtuals=[light("Annas desk", "vrt_1111111111")]))
+    facts = Facts(recording=recorded("vrt_1111111111"))
+    package = build(str(tmp_path), facts)
+    rows = list(csv.DictReader(io.StringIO(text_of(package, "frames.csv"))))
+    assert {(row["light"], row["thread"]) for row in rows} == {("[Light 1]", "Sender")}
+    assert "1111111111" not in everything_in(package)
+
+
+def test_what_one_light_took_can_be_read_in_it(tmp_path: Path) -> None:
+    write_home(tmp_path, config(virtuals=[light("Hall", "a"), light("Desk", "b")]))
+    slow, quick = recorded("a", frames=100), recorded("b", frames=300)
+    both = replace(
+        quick,
+        lights=[*quick.lights, *slow.lights],
+        draws=[*quick.draws, *slow.draws],
+    )
+    said = text_of(build(str(tmp_path), Facts(recording=both)), "recording.txt")
+    # The one that has too few frames comes first: 100 and 300 in 5 seconds.
+    of_slow, of_quick = said.split("[Light 1]")[1].split("[Light 2]")[:2]
+    assert re.findall(r"\d+\.\d", of_slow)[0] == "20.0"
+    assert re.findall(r"\d+\.\d", of_quick)[0] == "60.0"
+    # How long a frame took on average and at most, the computing and the waiting.
+    assert re.findall(r"\d+\.\d", of_slow)[1:5] == ["20.0", "20.0", "15.0", "5.0"]
+
+
+def test_a_draw_that_drew_nothing_is_no_frame(tmp_path: Path) -> None:
+    """And one that hung is told of late, which makes no gap longer."""
+    write_home(tmp_path, config(virtuals=[light("Hall", "a")]))
+    one = recorded("a", frames=6, fps=1)  # 5 seconds, and a frame in each
+    first, *rest = [draw for draw in one.draws if not draw.drawn.is_step][:5]
+    gave_up = [first._replace(began=100.5, drew=False)] * 200
+    draws = [*rest, first, *gave_up]
+    package = build(str(tmp_path), Facts(recording=replace(one, draws=draws)))
+    said = text_of(package, "recording.txt")
+    assert re.findall(r"(\d+\.\d) frames a second, and", said) == ["1.0"]
+    assert " 1000 ms\n" in said
+    assert text_of(package, "frames.csv").count("nothing") == 200
+
+
+def test_windows_says_nothing_of_the_computing_of_one_frame(tmp_path: Path) -> None:
+    write_home(tmp_path, config())
+    for in_steps in (False, True):
+        facts = Facts(recording=recorded("a", counts_in_steps=in_steps))
+        text = text_of(build(str(tmp_path), facts), "frames.csv")
+        rows = list(csv.DictReader(io.StringIO(text)))
+        assert {row["computing_ms"] for row in rows} == {"" if in_steps else "15.00"}
+
+
+def test_a_hundred_lights_make_no_large_file(tmp_path: Path) -> None:
+    ids = [f"vrt_{n:010}" for n in range(100)]
+    write_home(tmp_path, config(virtuals=[light(f"Light {one}", one) for one in ids]))
+    log = [record("A line %d", n, module="ledfx.core") for n in range(500)]
+    recording = recorded(*ids, frames=300, log=log)
+    random = Random(1)
+    draws = [
+        one._replace(took=random.random() / 50, late=random.random() / 100)
+        for one in recording.draws
+    ]
+    facts = Facts(recording=replace(recording, draws=draws))
+    package = build(str(tmp_path), facts)
+    assert len(package.zipped) < 1_000_000
+    assert text_of(package, "frames.csv").count("\n") == MOST_ROWS + 1
+
+
+def test_a_place_that_logs_again_and_again_leaves_room_for_the_others() -> None:
+    lines = RecordedLines()
+    for number in range(5000):
+        lines.handle(record("Again %d", number))
+    other = record("Once")
+    other.lineno = 8
+    lines.handle(other)
+    of_a_library = record("Debug", module="aiohttp.client")
+    of_a_library.levelno = logging.DEBUG
+    lines.handle(of_a_library)
+    assert b"Once" in lines.lines[-1]
+    assert len(lines.lines) < 1000
+    assert len(lines.lines) + lines.left_out == 5001
+
+
+def test_without_a_running_ledfx_there_is_no_recording(tmp_path: Path) -> None:
+    write_home(tmp_path, config())
+    names = [file.name for file in build(str(tmp_path)).files]
+    assert "recording.txt" in names
+    assert "frames.csv" not in names
+
+
+def test_a_recording_that_failed_costs_nothing_else(tmp_path: Path) -> None:
+    write_home(tmp_path, config(), record("Fine"))
+    package = build(str(tmp_path), Facts(recording=ValueError("Annas desk")))
+    assert "ValueError" in text_of(package, "recording.txt")
+    assert "Fine" in text_of(package, "ledfx.log")
+    assert "Annas" not in everything_in(package)
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "AMD Ryzen 9 9900X 12-Core Processor",
+        "AMD Ryzen 7 5800X3D 8-Core Processor",
+        "AMD Ryzen AI 9 HX 370 w/ Radeon 890M",
+        "AMD EPYC 7763 64-Core Processor",
+        "AMD EPYC 9V74 80-Core Processor",
+        "AMD EPYC 9V45 96-Core Processor",
+        "Intel(R) Xeon(R) Platinum 8573C",
+        "Intel(R) Xeon(R) 6973P-C",
+        "13th Gen Intel(R) Core(TM) i7-13700K",
+        "Intel(R) Core(TM) i7-1065G7 CPU @ 1.30GHz",
+        "Intel(R) Core(TM) Ultra 7 155H",
+        "Intel(R) Xeon(R) CPU E5-2680 v4 @ 2.40GHz",
+        "Intel(R) Celeron(R) J4125 CPU @ 2.00GHz",
+        "Intel(R) N100",
+        "Snapdragon(R) X Elite - X1E78100 - Qualcomm(R) Oryon(TM) CPU",
+        "Apple M2 Pro",
+        "Raspberry Pi 4 Model B Rev 1.4",
+        "Common KVM processor",
+    ],
+)
+def test_the_name_of_a_processor_is_shown(name: str) -> None:
+    assert "[...]" not in cleaned_name(name)
+
+
+@pytest.mark.parametrize("name", ["", "Annas box", "Intel Annas box", "QEMU anna@home"])
+def test_a_name_that_somebody_gave_a_processor_is_not(name: str) -> None:
+    assert "nna" not in cleaned_name(name)
 
 
 # ---- what is stored ----

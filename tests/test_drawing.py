@@ -9,6 +9,7 @@ import logging
 import sys
 import threading
 import time
+import weakref
 from collections.abc import Callable, Iterator, Sequence
 from itertools import pairwise
 from pathlib import Path
@@ -30,8 +31,10 @@ from ledfx.drawing import (
     ON_TIME,
     QUICK_DRAW_S,
     SWITCH_INTERVAL_S,
+    Draw,
     Drawing,
     Drawn,
+    NothingDrawn,
     WhenItHangs,
     _Lane,
     _LaneName,
@@ -313,6 +316,62 @@ def test_late_frames_are_not_made_up_for(clock: FakeClock, faked: Drawing) -> No
 
     # Due again 10 ms after the 35 ms frame ended, not three times at once.
     assert log.times("light") == pytest.approx([0, 0.01, 0.055])
+
+
+def test_who_records_is_told_of_each_draw_until_it_stops(
+    clock: FakeClock, faked: Drawing
+) -> None:
+    log = Log(clock)
+    draws: list[Draw] = []
+    stop = faked.record(draws.append)
+    light = scripted(log, "light", [0.01, -0.035, 0.01, 0.01], clock)
+    faked.add(light)
+    # It is due at 10 ms, when the other one takes until 15.
+    faked.add(scripted(log, "other", [-0.015, None], clock))
+    clock.start()
+    log.wait_for(lambda: log.times("light")[2:] != [])
+    stop()
+
+    told = [draw for draw in draws if draw.drawn is light][:2]
+    assert [draw.late for draw in told] == pytest.approx([0, 0.005])
+    assert [draw.took for draw in told] == pytest.approx([0, 0.035])
+
+
+def wait_until(done: Callable[[], bool]) -> None:
+    gives_up_at = time.monotonic() + WAIT_S
+    while not done():
+        assert time.monotonic() < gives_up_at
+        time.sleep(0.01)
+
+
+def test_nothing_is_kept_of_a_recording_that_is_over(real: Drawing) -> None:
+    """Also while the thread that told of the draws waits for the next one."""
+
+    class Kept(list[Draw]):  # a list itself can't be referred to weakly
+        pass
+
+    def record_one() -> weakref.ref[Kept]:
+        kept = Kept()
+        stop = real.record(kept.append)
+        real.add(Drawn("light", lambda: 60))
+        wait_until(lambda: len(kept) == 1)
+        stop()
+        return weakref.ref(kept)
+
+    kept = record_one()
+    wait_until(lambda: kept() is None)
+
+
+def test_who_records_is_told_which_draws_drew_nothing(
+    clock: FakeClock, faked: Drawing
+) -> None:
+    log = Log(clock)
+    draws: list[Draw] = []
+    faked.record(draws.append)
+    faked.add(scripted(log, "light", [NothingDrawn(0.001), 0.001, 0.001]))
+    clock.start()
+    log.wait_for(lambda: len(log.drawn) == 4)
+    assert [draw.drew for draw in draws][:3] == [False, True, True]
 
 
 def test_a_draw_that_raises_stays_and_so_do_the_others(
