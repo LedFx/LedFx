@@ -52,7 +52,8 @@ the beat in slow music with nothing but a drum.
 Some effects react to each drum hit or new note.
 
 **How to find a new sound**: **hfc** suits most music. **superflux** is a little
-faster, but misses more when a lot is playing at once. You can try the others too.
+faster, but misses more when a lot is playing at once. **wphase** finds many sounds, but also reacts again and again
+while a long chord is held. You can try the others too.
 
 **Faster onsets** shows each new sound 40 to 60 milliseconds sooner, because LedFx doesn't wait to be sure.
 **Automatic** does that wherever it helps.
