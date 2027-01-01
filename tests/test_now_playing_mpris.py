@@ -206,6 +206,13 @@ class TestMPRISArtworkRouting:
         assert np.clear_artwork_calls == []
 
 
+async def _ended(task: asyncio.Task[None] | None) -> None:
+    """Waits until the task has ended, and the provider has logged its failure: a
+    task's done callbacks run in the order they were added, and this wait's is last."""
+    assert task is not None
+    await asyncio.wait({task})
+
+
 class TestMPRISFailures:
     """Nothing awaits the provider's tasks, so each must log its own failure."""
 
@@ -219,7 +226,7 @@ class TestMPRISFailures:
 
         with caplog.at_level(logging.ERROR):
             provider.start()
-            await asyncio.sleep(0.01)
+            await _ended(provider._init_task)
 
         assert "start broke" in caplog.text
 
@@ -233,7 +240,7 @@ class TestMPRISFailures:
 
         with caplog.at_level(logging.ERROR):
             provider._schedule_push_metadata(":1.5")
-            await asyncio.sleep(0.01)
+            await _ended(provider._push_task)
 
         assert "metadata broke" in caplog.text
 
