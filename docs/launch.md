@@ -5,7 +5,7 @@ LedFx doesn't need any options, but you can use them to change how it starts.
 | Option | What it does |
 |---|---|
 | `--open-ui` | Opens LedFx's page in your browser |
-| `-p`, `--port` | The port for the page, such as `--port 9000`. Without it, LedFx uses the one in the settings: 8888, unless you changed it |
+| `-p`, `--port` | The port for the page, such as `--port 9000`. Without it, LedFx uses the one in the settings: 8888, unless you changed it. With `--port 0` it takes any free one, which its log names |
 | `-p_s`, `--port_secure` | The same for HTTPS: 8443. LedFx only listens on it if it has a certificate: see [LedFx over HTTPS](howto/https.md) |
 | `--host` | The address on this computer that LedFx listens on. Without it, LedFx uses **Listen on** in the settings: `0.0.0.0`, which means all of them. With `127.0.0.1`, no other computer or phone can reach LedFx |
 | `-c`, `--config` | A different folder for the settings |

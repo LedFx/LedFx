@@ -1,4 +1,4 @@
-"""What --pause-all and --host mean to a LedFx that starts."""
+"""What --pause-all, --host and --port mean to a LedFx that starts."""
 
 import asyncio
 import socket
@@ -100,6 +100,27 @@ def test_the_browser_opens_the_host_that_ledfx_listens_on(
     core.open_ui()
 
     browser.open.assert_called_once_with(opened)
+
+
+async def test_port_0_is_any_free_port(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Not the port in the settings, which another LedFx may have."""
+    loop = asyncio.get_running_loop()
+    monkeypatch.setattr("ledfx.core.LedFxLoop", lambda: loop)
+    monkeypatch.setattr("ledfx.core.freeze_what_stays", MagicMock())
+    monkeypatch.setattr(LogQueue, "install", MagicMock())
+    core = LedFxCore(str(tmp_path), host="127.0.0.1", port=0, offline_mode=True)
+
+    await core.async_start()
+    assert core.http.runner is not None
+    listening = [address[1] for address in core.http.runner.addresses]
+    told = (core.port, core.http.base_url)
+    await core.async_stop(0)
+
+    [port] = listening
+    assert port != core.config.port
+    assert told == (port, f"http://127.0.0.1:{port}")
 
 
 @pytest.mark.parametrize("host", ["0.0.0.0", "127.0.0.1"])

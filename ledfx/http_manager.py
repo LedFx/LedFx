@@ -136,6 +136,8 @@ class HttpServer:
         port = self.port_s if ssl_context else self.port
         site = web.TCPSite(runner, self.host, port, ssl_context=ssl_context)
         await site.start()
+        if not ssl_context and self.port == 0:
+            self.port = port = runner.addresses[0][1]
         # Report the bound listener after both config and CLI overrides.
         if not ssl_context and (address_file := os.getenv("LEDFX_HTTP_ADDRESS_FILE")):
             address = runner.addresses[0]
