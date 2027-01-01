@@ -209,18 +209,18 @@ test('scenes are read again when one is on no more, not at each change of a ligh
 	const calm = page.getByRole('button', { name: 'Calm', exact: true });
 	await expect(calm).toHaveAttribute('aria-pressed', 'true');
 
-	const reads = { scenes: 0, virtuals: 0 };
+	const reads = { scenes: 0, light: 0 };
 	page.on('request', (asked) => {
 		const { pathname } = new URL(asked.url());
 		if (pathname === '/api/v2/scenes') reads.scenes++;
-		if (pathname === '/api/v2/virtuals') reads.virtuals++;
+		if (pathname === `/api/v2/virtuals/${DESK}`) reads.light++;
 	});
 	// Another light than the scene's.
 	for (const brightness of [0.5, 0.6, 0.7]) {
 		const data = { type: 'rainbow', config: { brightness } };
-		const before = reads.virtuals;
+		const before = reads.light;
 		await request.put(`/api/v2/virtuals/${DESK}/effect`, { data });
-		await expect.poll(() => reads.virtuals).toBeGreaterThan(before);
+		await expect.poll(() => reads.light).toBeGreaterThan(before);
 	}
 	await page.waitForTimeout(500); // LedFx tells of a scene up to a quarter of a second later
 	expect(reads.scenes).toBe(0);

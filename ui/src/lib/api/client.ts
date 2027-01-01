@@ -113,6 +113,7 @@ import {
 import {
 	addDevice,
 	endPattern,
+	getDevice,
 	getDevices,
 	removeDevice,
 	searchDevices,
@@ -159,6 +160,8 @@ const at = (id: VirtualId) => ({ params: { path: { virtual_id: id } } });
 
 export const api = {
 	virtuals: async () => (await answer(v2.GET('/api/v2/virtuals'))) as Virtual[],
+	virtual: async (id: VirtualId) =>
+		(await answer(v2.GET('/api/v2/virtuals/{virtual_id}', at(id)))) as Virtual,
 
 	addVirtual,
 	updateVirtual,
@@ -209,6 +212,7 @@ export const api = {
 	},
 
 	devices: getDevices,
+	device: getDevice,
 	addDevice,
 	updateDevice,
 	deviceRemoval: getDeviceRemoval,

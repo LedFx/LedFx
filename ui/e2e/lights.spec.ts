@@ -4,6 +4,7 @@ import { DESK, expect, lights, PANEL, read, ROOM, SHELF, test } from './fixtures
 import { isLit, pixels } from './fixtures/pixels';
 import { m } from '../src/lib/paraglide/messages.js';
 import { ledfxTexts, quoted, typeName } from './fixtures/names';
+import { goAway, noticesOf } from './fixtures/searches';
 
 const effectOf = async (request: APIRequestContext, id: string) =>
 	(await request.get(`/api/v2/virtuals/${id}`)).json().then((virtual) => virtual.effect);
@@ -291,6 +292,38 @@ test('a change from elsewhere shows without a reload', async ({ page, request })
 		typeName('effect', 'rainbow')
 	);
 	await request.put(`/api/v2/virtuals/${PANEL}/effect`, { data: { type: 'plasma2d' } });
+});
+
+test('two open pages show a change, and read only the light that changed', async ({
+	page,
+	context,
+	request
+}) => {
+	const light = `/api/v2/virtuals/${SHELF}`;
+	const { name } = await read(request, light);
+	const rename = (name: string) => request.patch(light, { data: { config: { name } } });
+	const other = await context.newPage();
+	await noticesOf(other);
+	const asked = new Set<string>();
+	for (const each of [page, other]) {
+		await each.goto('/#/');
+		await expect(each.getByRole('heading', { name })).toBeVisible();
+		await each.waitForLoadState('networkidle');
+		each.on('request', (one) => asked.add(new URL(one.url()).pathname));
+	}
+
+	await rename('Bookcase');
+	for (const each of [page, other])
+		await expect(each.getByRole('heading', { name: 'Bookcase' })).toBeVisible();
+	expect([...asked]).toEqual([light]);
+
+	// What changes while a page is away was announced to nobody there.
+	const comeBack = await goAway(other);
+	await rename('Cupboard');
+	await expect(page.getByRole('heading', { name: 'Cupboard' })).toBeVisible();
+	comeBack();
+	await expect(other.getByRole('heading', { name: 'Cupboard' })).toBeVisible({ timeout: 15_000 });
+	await rename(name);
 });
 
 test('a light turns off and on, and keeps its effect', async ({ page, request }) => {
