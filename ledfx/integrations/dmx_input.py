@@ -30,7 +30,6 @@ a limit, and a second sender can't take over a universe that is in use.
 """
 
 import asyncio
-import errno
 import logging
 import math
 import random
@@ -38,7 +37,7 @@ import socket
 import struct
 import time
 from collections.abc import Callable, Generator, Iterator, Mapping
-from contextlib import contextmanager, suppress
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from ipaddress import IPv4Address
 from typing import TYPE_CHECKING, Annotated, Literal, NamedTuple, Self
@@ -62,13 +61,13 @@ from ledfx.configuration.fields import (
 )
 from ledfx.configuration.migrations.dmx_mapping_ids import data_with_mapping_ids
 from ledfx.configuration.plugin import PluginConfig, TypedConfig
-from ledfx.devices.utils.shared_udp_socket import SharedUdpSocket
 from ledfx.errors import LedFxError, NotFound, Unavailable, ensure_writable
 from ledfx.events import DmxHeardEvent, Event, Resource, ResourceChangedEvent
 from ledfx.ids import IdKind, is_id, new_id
 from ledfx.integrations import Integration, StoredData
+from ledfx.listening import open_udp_port, why_not_listening
 from ledfx.loop_thread import assert_loop_thread, start_on_loop
-from ledfx.messages import BadValue, Message, Told
+from ledfx.messages import BadValue, Message
 from ledfx.trouble import TroubleCode
 from ledfx.udp_reading import read_packet
 from ledfx.udp_search import MOST_ANSWERS, OnAnswer, Question, ask_through
@@ -331,40 +330,6 @@ def parse_artdmx(data: bytes) -> tuple[int, bytes] | None:
     return universe, data[18 : 18 + length]
 
 
-# An address family, and an address of it with a port.
-_BindTo = tuple[int, tuple[object, ...]]
-
-
-async def _addresses_of(bind: str, port: int) -> list[_BindTo]:
-    """Raises OSError."""
-    found = await asyncio.get_running_loop().getaddrinfo(
-        bind, port, type=socket.SOCK_DGRAM
-    )
-    return [(family, address) for family, _, _, _, address in found]
-
-
-def _open_port(addresses: list[_BindTo]) -> socket.socket:
-    """Raises OSError."""
-    # A name such as localhost can have an IPv6 address that can't be used.
-    *others, last = addresses
-    for family, address in others:
-        with suppress(OSError):
-            return _socket_on(family, address)
-    return _socket_on(*last)
-
-
-def _socket_on(family: int, address: tuple[object, ...]) -> socket.socket:
-    sock = socket.socket(family, socket.SOCK_DGRAM)
-    try:
-        sock.setblocking(False)
-        sock.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
-        sock.bind(address)
-    except OSError:
-        sock.close()
-        raise
-    return sock
-
-
 class _ArtNetPort:
     """The open port. It hands on the DMX that arrives, and answers ArtPoll, so
     Art-Net controllers (e.g. SoundSwitch) find LedFx by themselves and nobody
@@ -383,6 +348,8 @@ class _ArtNetPort:
         port: int,
     ) -> None:
         self._sock = sock
+        # ask_nodes asks all of a network at once.
+        sock.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
         self._on_dmx = on_dmx
         self._reply = build_artpollreply(local_ip, port)
         self._replies_since = 0.0
@@ -453,24 +420,6 @@ class _ArtNetPort:
             self._replies = 0
         self._replies += 1
         return self._replies <= MAX_REPLIES_PER_SECOND
-
-
-def _why_not_listening(
-    error: OSError, bind: str, port: int
-) -> tuple[TroubleCode, Told]:
-    if error.errno == errno.EADDRINUSE:
-        return TroubleCode.IN_USE, Message(
-            "port_in_use", "Another program is using port {port}.", port=port
-        )
-    if error.errno == errno.EADDRNOTAVAIL or isinstance(error, socket.gaierror):
-        return TroubleCode.SETTINGS, Message(
-            "address_not_of_this_computer",
-            "{address} isn't one of this computer's addresses.",
-            address=bind,
-        )
-    return TroubleCode.LOCAL, Message(
-        "port_not_opened", "LedFx could not listen on port {port}.", port=port
-    )
 
 
 def _channel(dmx: bytes, ch: int) -> int:
@@ -874,13 +823,9 @@ class DMXInput(Integration):
             if not self._active or self._port is not None:
                 return  # switched off meanwhile, or on twice
             try:
-                addresses = await _addresses_of(bind, port)
-                # LedFx may search from it. Nothing may come between that and the
-                # opening: a search that starts then has the port.
-                await SharedUdpSocket.wait_for_turn(port)
-                sock = _open_port(addresses)
+                sock = await open_udp_port(bind, port)
             except OSError as e:
-                code, reason = _why_not_listening(e, bind, port)
+                code, reason = why_not_listening(e, bind, port)
                 _LOGGER.warning("%s: %s (%s)", self.log_name, reason, e)
                 self._give_up(code, reason)
                 return

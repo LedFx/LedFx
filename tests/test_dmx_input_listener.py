@@ -172,6 +172,16 @@ async def test_switched_off_and_on_at_once_it_listens_once(core: MagicMock) -> N
         other.bind(("127.0.0.1", integration.config.port))  # it is free
 
 
+async def test_it_may_ask_a_whole_network_for_nodes(core: MagicMock) -> None:
+    """Else the system refuses a packet to a broadcast address."""
+    integration = running(core)
+    await integration.activate()
+    assert await settled(integration) == Status.CONNECTED
+    assert integration._port is not None
+    sock = integration._port._sock
+    assert sock.getsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST)
+
+
 async def channels_heard(integration: DMXInput, universe: int) -> list[int]:
     """What it heard on a universe, once it has heard anything there."""
     async with asyncio.timeout(5):
