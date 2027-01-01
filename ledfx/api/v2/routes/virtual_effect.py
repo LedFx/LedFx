@@ -75,7 +75,12 @@ async def replace_virtual_effect(
         parts = checked_parts(body.parts, body.type, ledfx.effects)
     with ledfx.virtuals.noting_switched_off() as switched_off:
         virtual = ledfx.virtuals.set_effect(
-            virtual_id, body.type, config, parts=parts, fallback=body.restore_after_s
+            virtual_id,
+            body.type,
+            config,
+            parts=parts,
+            fallback=body.restore_after_s,
+            transition=body.transition,
         )
     return EffectStarted.on(virtual, ledfx.effects, switched_off)
 
