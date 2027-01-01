@@ -499,6 +499,12 @@ class EffectPut(BaseModel):
     config: EffectConfigBody | None = None
     parts: EffectPartsBody | None = None
     restore_after_s: Seconds | None = None
+    transition: bool | None = Field(
+        default=None,
+        description="Whether the virtual's transition is shown. Null: it is, but not "
+        "with restore_after_s. True with restore_after_s: also when the effect from "
+        "before comes back. A virtual that was off goes dark at once",
+    )
 
 
 class EffectPatch(BaseModel):

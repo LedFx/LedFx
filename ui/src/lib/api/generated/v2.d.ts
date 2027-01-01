@@ -16126,6 +16126,11 @@ export interface components {
             parts?: components["schemas"]["EffectPartsBody"] | null;
             /** Restore after (seconds) */
             restore_after_s?: number | null;
+            /**
+             * Transition
+             * @description Whether the virtual's transition is shown. Null: it is, but not with restore_after_s. True with restore_after_s: also when the effect from before comes back. A virtual that was off goes dark at once
+             */
+            transition?: boolean | null;
             /** Type */
             type: string;
         };

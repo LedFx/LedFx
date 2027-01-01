@@ -77,6 +77,8 @@ class TemporaryEffect:
     resume_active: bool
     # For which other virtual it was off before, if it was.
     off_because: OffBecause | None = None
+    # Whether what it replaced comes back with the virtual's transition.
+    transition: bool = False
     end_timer: asyncio.TimerHandle | None = None
 
 
@@ -156,6 +158,7 @@ class TemporaryEffects:
         resume_active: bool,
         displaced: Iterable[Virtual],
         off_because: OffBecause | None = None,
+        transition: bool = False,
     ) -> None:
         """effect has just replaced what ran on virtual: run it as a
         temporary effect, ending after seconds. previous is the effect it
@@ -164,6 +167,7 @@ class TemporaryEffects:
         for which other one it was off, and displaced the virtuals paused to
         get their pixels; its end brings all of it back. A renewal, while
         another temporary effect runs, keeps what the first one brings back.
+        transition is whether that comes back with the virtual's transition.
 
         Loop only."""
         assert_loop_thread(self._loop)
@@ -179,6 +183,7 @@ class TemporaryEffects:
             previous=previous,
             resume_active=resume_active,
             off_because=off_because,
+            transition=transition,
         )
         temporary.end_timer = self._loop.call_later(
             seconds, self._time_is_up, temporary
@@ -335,6 +340,9 @@ class TemporaryEffects:
         if temporary.effect.instance_number != event.effect_instance:
             return
         with self._events.automated():
+            if temporary.transition:
+                # Its next cycle has begun, and would show while it leaves.
+                temporary.virtual.go_black()
             self._end(temporary)
 
     def _end(self, temporary: TemporaryEffect) -> None:
@@ -347,6 +355,7 @@ class TemporaryEffects:
                 temporary.previous,
                 temporary.resume_active,
                 temporary.off_because,
+                transition=temporary.transition,
             )
             self.put_back_displaced_by(temporary.virtual)
 

@@ -1060,6 +1060,9 @@ Behaviour worth knowing:
   `restore_after_s` it comes back by itself. Until then the light has the same entry in
   `off_because`, also when no request of yours switched it off, as with the next
   scene of a playlist.
+- `PUT …/effect` shows the light's transition, but not with `restore_after_s`: that
+  effect cuts in, and the one from before comes back at once. Send `"transition": true`
+  to fade both, or `"transition": false` to let a lasting effect cut in.
 - `PUT …/effect` without a `config` restores the settings the virtual last used
   for the type; if one of them no longer passes the type's checks, that is a 409
   naming the field, and nothing starts.
