@@ -130,13 +130,17 @@ import {
 	checkForUpdate,
 	dismissUpdateReport,
 	getCrashReportExample,
+	getRecording,
 	getSupportPackage,
 	getSystem,
 	getUpdateReport,
 	getUpdates,
+	removeRecording,
 	restart,
 	setLightsOff,
-	setPaused
+	setPaused,
+	startRecording,
+	stopRecording
 } from './v2/system';
 
 /** All or nothing. Settings that aren't in config stay as they are; segments replace the old ones. */
@@ -312,6 +316,10 @@ export const api = {
 	system: getSystem,
 	crashReportExample: getCrashReportExample,
 	supportPackage: getSupportPackage,
+	recording: getRecording,
+	startRecording,
+	stopRecording,
+	removeRecording,
 	licenses: getLicenses,
 	setLightsOff,
 	startFlash,

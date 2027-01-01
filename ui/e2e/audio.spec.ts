@@ -74,6 +74,19 @@ test('the beat is found with beatnn, and somebody can go back to the older way',
 	await expect(method).toHaveText(ledfxTexts.schemas_tempo_method_choice_beatnn);
 });
 
+test('it says why the beat is found in another way than chosen, and that no input is wrong', async ({
+	page
+}) => {
+	const why = 'This computer is too slow.';
+	await page.route('**/api/v2/audio/devices', async (route) => {
+		const answer = await route.fetch();
+		await route.fulfill({ json: { ...(await answer.json()), beat_reason: why } });
+	});
+	await page.goto('/#/audio');
+	await expect(page.getByRole('region', { name: m.audio_hears() })).toContainText(why);
+	await expect(page.getByRole('region', { name: m.audio_input() })).not.toContainText(why);
+});
+
 test('a scene starts when the sound stops, and goes when it is back', async ({
 	page,
 	request,

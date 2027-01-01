@@ -389,6 +389,21 @@ class CrashReport(BaseModel):
     model_config = ConfigDict(extra="allow", frozen=True)
 
 
+class ProblemRecording(BaseModel):
+    """What LedFx records while somebody makes a problem happen."""
+
+    model_config = _CLOSED
+
+    state: Annotated[
+        Literal["none", "running", "stopped"],
+        Field(description="stopped: it is in the next support package"),
+    ]
+    started_at: AwareDatetime | None
+    duration_s: Annotated[float, Field(description="How long it is until now")]
+    longest_s: Annotated[float, Field(description="It ends by itself after that")]
+    ended_by_itself: bool
+
+
 class SupportPackageFile(BaseModel):
     """One of the files in a support package."""
 

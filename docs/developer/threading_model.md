@@ -33,6 +33,7 @@ counts its threads: `Worker_0`, `Worker_1`.
 | `Audio: PortAudio` | Hears an input of this computer. PortAudio starts it, and its first block names it | `ledfx/effects/audio.py` |
 | `Audio: Sendspin`, `Audio: Snapcast` | Hear a server on the network | `ledfx/sendspin/stream.py`, `ledfx/snapcast/stream.py` |
 | `Sendspin work_<n>` | Blocking work of the Sendspin library | `ledfx/sendspin/stream.py` |
+| `Live beat` | Finds the beat with Beat This! Live, if somebody chose it. It ends after 10 seconds without sound | `ledfx/effects/live_beat.py` |
 | `Audio change` | Opens or closes the audio input | `ledfx/effects/audio.py` |
 | `Audio devices` | Lists the audio devices anew when no input is in use | `ledfx/audio_service.py` |
 | `Worker_<n>` | Blocking work: files, sockets, HTTP | `LedFxCore.thread_executor` in `ledfx/core.py` |

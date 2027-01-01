@@ -1,6 +1,8 @@
 """The Settings manager: changing, importing and resetting LedFx's settings."""
 
 import asyncio
+import copy
+import errno
 import json
 import re
 import threading
@@ -11,10 +13,10 @@ import pytest
 from pydantic import ValidationError
 
 from ledfx.configuration.migrations import CURRENT_SCHEMA_VERSION, Step
-from ledfx.configuration.models import IntegrationEntry, LedFxConfig
+from ledfx.configuration.models import IntegrationEntry, LedFxConfig, VirtualEntry
 from ledfx.configuration.store import ConfigStore
 from ledfx.errors import Invalid
-from ledfx.events import BaseConfigUpdateEvent
+from ledfx.events import BaseConfigUpdateEvent, Event
 from ledfx.settings import ConfigNotWritten, MigrationFailed
 from tests.configuration.test_history_corpus import CORPUS
 from tests.test_utilities.fake_ledfx import fake_ledfx, give_real_store
@@ -91,6 +93,178 @@ def test_an_invalid_value_refuses_the_whole_update(core: MagicMock) -> None:
         core.settings.update({"port": 9999, "melbanks": {"samples": 1000}})
 
     assert core.config.port == 8888
+
+
+def _a_room() -> dict[str, object]:
+    """A config with something in each section."""
+    return {
+        "devices": [{"id": "lamp", "type": "fake", "config": {"name": "Lamp"}}],
+        "virtuals": [{"id": "lamp", "config": {"name": "Lamp"}, "segments": []}],
+        "scenes": {"party": {"name": "Party", "virtuals": {}}},
+        "user_presets": {"fire": {"mine": {"name": "Mine", "config": {"speed": 1}}}},
+    }
+
+
+@pytest.fixture
+def room(tmp_path: Path) -> MagicMock:
+    """As core, with lights, a scene and a preset."""
+    core = fake_ledfx()
+    give_real_store(core, tmp_path).data = LedFxConfig.model_validate(_a_room())
+    return core
+
+
+def _values(core: MagicMock) -> dict[str, object]:
+    """Every value of the config itself, by name: not a copy."""
+    return {name: getattr(core.config, name) for name in LedFxConfig.model_fields}
+
+
+def _changed(before: dict[str, object], core: MagicMock) -> set[str]:
+    """The names whose value is another object now."""
+    return {name for name, value in _values(core).items() if value is not before[name]}
+
+
+# Something for each section, and for settings of their own.
+EVERY_SECTION = {
+    "global_brightness": 0.5,
+    "audio": {"delay_ms": 20},
+    "silence_scene": {"enabled": True},
+    "wled_preferences": {"wled_preferred_mode": {"setting": "DDP"}},
+    "melbanks": {"max_frequencies": [300, 2000, 12000]},
+}
+
+
+def test_a_change_does_not_copy_the_lights(
+    room: MagicMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Somebody drags the brightness: with many lights and scenes, a copy of them
+    for each step keeps LedFx from drawing."""
+
+    def copied(*_args: object) -> None:
+        raise AssertionError("a light was copied")
+
+    monkeypatch.setattr(VirtualEntry, "__deepcopy__", copied)
+    before = _values(room)
+
+    assert room.settings.update({"global_brightness": 0.5}) == {"global_brightness"}
+
+    assert _changed(before, room) == {"global_brightness"}
+
+
+def test_a_change_replaces_a_section_and_never_writes_into_it(room: MagicMock) -> None:
+    """Who reads a section on another thread has all of the old one, or all of
+    the new one."""
+    before = _values(room)
+    as_it_was = copy.deepcopy(before)
+
+    changed = room.settings.update(EVERY_SECTION)
+
+    assert changed >= EVERY_SECTION.keys()
+    assert before == as_it_was
+    assert _changed(before, room) >= EVERY_SECTION.keys()
+    assert not _changed(before, room) & _a_room().keys()
+
+
+@pytest.mark.parametrize(
+    "refused",
+    [
+        {"port": "no number"},
+        {"audio": {"delay_ms": "no number"}},
+        {"silence_scene": {"enabled": "no answer"}},
+        {"wled_preferences": {"wled_preferred_mode": {"setting": 5}}},
+        {"melbanks": {"samples": 1000}},
+    ],
+)
+def test_a_refused_change_leaves_nothing_behind(
+    room: MagicMock, refused: dict[str, object]
+) -> None:
+    before = _values(room)
+    as_it_was = copy.deepcopy(before)
+
+    with pytest.raises((ValidationError, Invalid)):
+        room.settings.update({**EVERY_SECTION, **refused})
+
+    assert _changed(before, room) == set()
+    assert before == as_it_was
+
+
+def test_settings_changed_together_are_saved_together(room: MagicMock) -> None:
+    room.settings.update(EVERY_SECTION)
+
+    stored = ConfigStore.load(room.config_store.config_dir).data
+    assert stored == room.config
+    assert stored.global_brightness == 0.5
+    assert stored.audio.delay_ms == 20
+    assert stored.silence_scene.enabled
+    assert stored.wled_preferences.wled_preferred_mode.setting == "DDP"
+    assert stored.melbanks.max_frequencies == (300, 2000, 12000)
+
+
+def test_a_listener_finds_the_new_values_in_the_config(room: MagicMock) -> None:
+    before = _values(room)
+    seen: list[dict[str, object]] = []
+
+    def look(_event: Event) -> None:
+        seen.append(_values(room))
+
+    room.events.fire_event.side_effect = look
+
+    changed = room.settings.update(EVERY_SECTION)
+
+    (at_the_event,) = seen
+    assert at_the_event == _values(room)
+    # And what it kept from before is still the old one, to compare with.
+    assert {name for name in before if before[name] != at_the_event[name]} == changed
+
+
+def test_a_save_that_fails_changes_no_other_value_and_is_made_up_for(
+    room: MagicMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """LedFx goes on with the new value, and config.json keeps the old one whole
+    until a save works."""
+    store = room.config_store
+    assert store.save_now()
+    before = _values(room)
+
+    def full(*_args: object) -> None:
+        raise OSError(errno.ENOSPC, "No space left on device")
+
+    with monkeypatch.context() as disk:
+        disk.setattr(ConfigStore, "_write", full)
+        room.settings.update({"global_brightness": 0.5})
+    assert store.not_saved is not None
+    assert room.config.global_brightness == 0.5
+    assert _changed(before, room) == {"global_brightness"}
+    on_disk = ConfigStore.load(store.config_dir).data
+    assert on_disk.global_brightness == before["global_brightness"]
+    assert on_disk.virtuals == room.config.virtuals
+
+    room.settings.update({"audio": {"delay_ms": 20}})
+    assert ConfigStore.load(store.config_dir).data == room.config
+
+
+def test_what_was_sent_is_not_the_stored_value(room: MagicMock) -> None:
+    """Who changes what they sent, or the event that tells of it, changes nothing."""
+    sent = {"user_presets": {"fire": {"mine": {"name": "Mine", "config": {"a": [1]}}}}}
+    room.settings.update(sent)
+    as_stored = room.config.model_dump()
+
+    (event,) = room.events.fire_event.call_args.args
+    for given in (sent, event.config):
+        given["user_presets"]["fire"]["theirs"] = {"name": "Theirs", "config": {}}
+
+    assert room.config.model_dump() == as_stored
+
+
+def test_a_listener_that_fails_gets_every_old_value_back(room: MagicMock) -> None:
+    room.events.fire_event.side_effect = RuntimeError("listener failed")
+    before = _values(room)
+    as_it_was = copy.deepcopy(before)
+
+    with pytest.raises(RuntimeError):
+        room.settings.update(EVERY_SECTION)
+
+    assert _changed(before, room) == set()
+    assert before == as_it_was
 
 
 def test_a_listener_that_fails_undoes_the_update(core: MagicMock) -> None:

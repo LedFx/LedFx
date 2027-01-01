@@ -95,7 +95,7 @@ def v2_ledfx() -> MagicMock:
 
 @pytest.fixture(autouse=True)
 def _record_for_a_moment(monkeypatch: pytest.MonkeyPatch) -> None:
-    """A support package takes no 5 seconds in a test."""
+    """A support package takes no 10 seconds in a test."""
     monkeypatch.setattr("ledfx.api.v2.recording.RECORD_FOR_S", 0.01)
 
 

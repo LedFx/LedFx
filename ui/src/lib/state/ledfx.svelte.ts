@@ -60,6 +60,7 @@ import { Previews } from '$lib/preview/previews';
 import { parseFields, type Field } from '$lib/schema/fields';
 import { optionsByName } from '$lib/text';
 import { Presets } from './presets.svelte';
+import { RecordedProblem } from './problem-recording.svelte';
 import { CHANGES, readingAfter } from './changes';
 import { connection } from './connection.svelte';
 import { Install } from './install.svelte';
@@ -79,6 +80,7 @@ export class LedFx {
 		Promise.all(topics.map((topic) => this.refresh(topic)))
 	);
 	readonly install = new Install(this.api);
+	readonly problem = new RecordedProblem(this.api);
 	status = $state<ConnectionStatus>('connecting');
 	virtuals = $state.raw<Virtual[]>([]);
 	/** What LedFx is, and how it runs. */
@@ -220,6 +222,13 @@ export class LedFx {
 			'report',
 			async () => {
 				this.updateReport = await api.updateReport();
+			},
+			false
+		),
+		problem: this.#reader(
+			'problem',
+			async () => {
+				this.problem.isRead(await api.recording());
 			},
 			false
 		),

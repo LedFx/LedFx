@@ -30,7 +30,6 @@ a limit, and a second sender can't take over a universe that is in use.
 """
 
 import asyncio
-import errno
 import logging
 import math
 import random
@@ -38,7 +37,7 @@ import socket
 import struct
 import time
 from collections.abc import Callable, Generator, Iterator, Mapping
-from contextlib import contextmanager, suppress
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from ipaddress import IPv4Address
 from typing import TYPE_CHECKING, Annotated, Literal, NamedTuple, Self
@@ -53,6 +52,7 @@ from pydantic import (
 )
 from typing_extensions import override
 
+from ledfx.actions import PadPress
 from ledfx.configuration.fields import (
     HIDDEN,
     X_REQUIRED,
@@ -62,13 +62,13 @@ from ledfx.configuration.fields import (
 )
 from ledfx.configuration.migrations.dmx_mapping_ids import data_with_mapping_ids
 from ledfx.configuration.plugin import PluginConfig, TypedConfig
-from ledfx.devices.utils.shared_udp_socket import SharedUdpSocket
 from ledfx.errors import LedFxError, NotFound, Unavailable, ensure_writable
 from ledfx.events import DmxHeardEvent, Event, Resource, ResourceChangedEvent
 from ledfx.ids import IdKind, is_id, new_id
 from ledfx.integrations import Integration, StoredData
+from ledfx.listening import open_udp_port, why_not_listening
 from ledfx.loop_thread import assert_loop_thread, start_on_loop
-from ledfx.messages import BadValue, Message, Told
+from ledfx.messages import BadValue, Message
 from ledfx.trouble import TroubleCode
 from ledfx.udp_reading import read_packet
 from ledfx.udp_search import MOST_ANSWERS, OnAnswer, Question, ask_through
@@ -207,8 +207,7 @@ class _Mapping:
     failing: bool = False
     # trigger
     triggered: bool = False
-    # Which press of a pad it made last (VenueManager.press_that_is_on)
-    press: int | None = None
+    pad: PadPress | None = None  # that it pressed last
     # color: the color that each virtual got from it, by virtual id
     colored: dict[str, str] = field(default_factory=dict)
     # fixture
@@ -331,40 +330,6 @@ def parse_artdmx(data: bytes) -> tuple[int, bytes] | None:
     return universe, data[18 : 18 + length]
 
 
-# An address family, and an address of it with a port.
-_BindTo = tuple[int, tuple[object, ...]]
-
-
-async def _addresses_of(bind: str, port: int) -> list[_BindTo]:
-    """Raises OSError."""
-    found = await asyncio.get_running_loop().getaddrinfo(
-        bind, port, type=socket.SOCK_DGRAM
-    )
-    return [(family, address) for family, _, _, _, address in found]
-
-
-def _open_port(addresses: list[_BindTo]) -> socket.socket:
-    """Raises OSError."""
-    # A name such as localhost can have an IPv6 address that can't be used.
-    *others, last = addresses
-    for family, address in others:
-        with suppress(OSError):
-            return _socket_on(family, address)
-    return _socket_on(*last)
-
-
-def _socket_on(family: int, address: tuple[object, ...]) -> socket.socket:
-    sock = socket.socket(family, socket.SOCK_DGRAM)
-    try:
-        sock.setblocking(False)
-        sock.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
-        sock.bind(address)
-    except OSError:
-        sock.close()
-        raise
-    return sock
-
-
 class _ArtNetPort:
     """The open port. It hands on the DMX that arrives, and answers ArtPoll, so
     Art-Net controllers (e.g. SoundSwitch) find LedFx by themselves and nobody
@@ -383,6 +348,8 @@ class _ArtNetPort:
         port: int,
     ) -> None:
         self._sock = sock
+        # ask_nodes asks all of a network at once.
+        sock.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
         self._on_dmx = on_dmx
         self._reply = build_artpollreply(local_ip, port)
         self._replies_since = 0.0
@@ -453,24 +420,6 @@ class _ArtNetPort:
             self._replies = 0
         self._replies += 1
         return self._replies <= MAX_REPLIES_PER_SECOND
-
-
-def _why_not_listening(
-    error: OSError, bind: str, port: int
-) -> tuple[TroubleCode, Told]:
-    if error.errno == errno.EADDRINUSE:
-        return TroubleCode.IN_USE, Message(
-            "port_in_use", "Another program is using port {port}.", port=port
-        )
-    if error.errno == errno.EADDRNOTAVAIL or isinstance(error, socket.gaierror):
-        return TroubleCode.SETTINGS, Message(
-            "address_not_of_this_computer",
-            "{address} isn't one of this computer's addresses.",
-            address=bind,
-        )
-    return TroubleCode.LOCAL, Message(
-        "port_not_opened", "LedFx could not listen on port {port}.", port=port
-    )
 
 
 def _channel(dmx: bytes, ch: int) -> int:
@@ -874,13 +823,9 @@ class DMXInput(Integration):
             if not self._active or self._port is not None:
                 return  # switched off meanwhile, or on twice
             try:
-                addresses = await _addresses_of(bind, port)
-                # LedFx may search from it. Nothing may come between that and the
-                # opening: a search that starts then has the port.
-                await SharedUdpSocket.wait_for_turn(port)
-                sock = _open_port(addresses)
+                sock = await open_udp_port(bind, port)
             except OSError as e:
-                code, reason = _why_not_listening(e, bind, port)
+                code, reason = why_not_listening(e, bind, port)
                 _LOGGER.warning("%s: %s (%s)", self.log_name, reason, e)
                 self._give_up(code, reason)
                 return
@@ -1047,36 +992,31 @@ class DMXInput(Integration):
         if settings.venue_id is None or settings.pad_index is None:
             return
         if self._ledfx.venues.is_paused(settings.venue_id):
-            self._release_pad(mapping, settings)
+            self._release_pad(mapping)
             return
         value = _channel(dmx, settings.channels[0])
         if mapping.triggered:
             if value <= settings.off_threshold:
-                self._release_pad(mapping, settings)
+                self._release_pad(mapping)
             else:
                 self._follow_pauses(mapping, settings.venue_id)
         elif value >= settings.on_threshold:
             mapping.triggered = True
             try:
-                mapping.press = self._ledfx.venues.activate_override(
-                    settings.venue_id, settings.pad_index, by_dmx=True
+                mapping.pad = PadPress.make(
+                    self._ledfx.venues,
+                    settings.venue_id,
+                    settings.pad_index,
+                    by_dmx=True,
                 )
             except LedFxError as e:  # no such venue or pad
                 _LOGGER.warning("DMX Input: '%s' pressed no pad: %s", mapping.name, e)
-
-    def _holds_the_pad(self, mapping: _Mapping, venue_id: str) -> bool:
-        """Whether the pad that is on is the one that mapping pressed, and nobody
-        has pressed one since, be it the same."""
-        return (
-            mapping.press is not None
-            and self._ledfx.venues.press_that_is_on(venue_id) == mapping.press
-        )
 
     def _follow_pauses(self, mapping: _Mapping, venue_id: str) -> None:
         """While the button is down: a virtual that is paused loses the pad's
         color, and has it again when it is not paused any more."""
         venues = self._ledfx.venues
-        if not self._holds_the_pad(mapping, venue_id):
+        if mapping.pad is None or not mapping.pad.is_on():
             return
         for virtual in self._members(venue_id):
             shown = venues.shown_on(virtual.id)
@@ -1212,20 +1152,18 @@ class DMXInput(Integration):
         """Let go of the lights that a mapping holds. Someone else's color on
         them stays."""
         if isinstance(mapping.settings, TriggerSettings) and mapping.triggered:
-            self._release_pad(mapping, mapping.settings)
+            self._release_pad(mapping)
         for virtual_id in list(mapping.colored):
             self._release_color(mapping, virtual_id)
         for virtual_id in list(mapping.washed):
             self._release_wash(mapping, virtual_id)
         mapping.wash = None
 
-    def _release_pad(self, mapping: _Mapping, settings: TriggerSettings) -> None:
+    def _release_pad(self, mapping: _Mapping) -> None:
         mapping.triggered = False
-        venue_id = settings.venue_id
-        # Else someone pressed a pad by hand, or cleared this one.
-        if venue_id is not None and self._holds_the_pad(mapping, venue_id):
-            self._ledfx.venues.clear_override(venue_id)
-        mapping.press = None
+        if mapping.pad is not None:
+            mapping.pad.let_go()
+        mapping.pad = None
 
     def _release_color(self, mapping: _Mapping, virtual_id: str) -> None:
         color = mapping.colored.pop(virtual_id)

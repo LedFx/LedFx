@@ -6,13 +6,14 @@ import sys
 import threading
 import time
 from collections import defaultdict
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from contextlib import suppress
 from functools import cache
 from pathlib import Path
 from typing import NamedTuple
 
 from ledfx.crash_reports import what_a_thread_does
+from ledfx.drawing import EndedThread
 from ledfx.support_package.cleaning import LEFT_OUT
 
 # What the makers of processors call them. Somebody who sets up a virtual computer can
@@ -179,8 +180,9 @@ class Load(NamedTuple):
     threads: Mapping[str, float]
 
 
-def used_until_now() -> Used:
-    """It asks the system, which takes some ms: not on the loop."""
+def used_until_now(*, each_thread: bool) -> Used:
+    """It asks the system: not on the loop. Asking for each thread takes some 10 ms on
+    Windows, and no light is drawn meanwhile."""
     by_all = there_was = None
     by_thread: dict[int, float] = {}
     with suppress(Exception):  # only nice to know
@@ -190,7 +192,9 @@ def used_until_now() -> Used:
         guest = getattr(times, "guest", 0.0) + getattr(times, "guest_nice", 0.0)
         there_was = sum(times) - guest  # Linux counts that time twice
         by_all = there_was - times.idle - getattr(times, "iowait", 0.0)
-        if sys.platform != "darwin":  # it numbers them in another way than Python
+        if (
+            each_thread and sys.platform != "darwin"
+        ):  # it numbers them in another way than Python
             by_thread = {
                 one.id: one.user_time + one.system_time
                 for one in psutil.Process().threads()
@@ -205,7 +209,8 @@ def used_until_now() -> Used:
     )
 
 
-def load_between(before: Used, after: Used) -> Load:
+def load_between(before: Used, after: Used, ended: Iterable[EndedThread] = ()) -> Load:
+    """ended: threads that ended between them, which the system doesn't know any more."""
     seconds = max(after.at - before.at, 1e-3)
     all_percent = None
     if (
@@ -217,9 +222,15 @@ def load_between(before: Used, after: Used) -> Load:
     ):
         by_all = after.by_all - before.by_all
         all_percent = 100 * by_all / (after.there_was - before.there_was)
-    threads: defaultdict[str, float] = defaultdict(float)
     does = {**before.threads, **after.threads}
+    worked: defaultdict[str, float] = defaultdict(float)
+    # The system can give the number of an ended thread to a new one: what it had at the
+    # beginning is the first one's.
+    at_first = dict(before.by_thread)
+    if after.by_thread:  # else the system doesn't tell of the others
+        for number, name, used in ended:
+            worked[what_a_thread_does(name)] += used - at_first.pop(number, 0.0)
     for number, used in after.by_thread.items():
-        percent = 100 * (used - before.by_thread.get(number, 0.0)) / seconds
-        threads[does.get(number, "other")] += percent
+        worked[does.get(number, "other")] += used - at_first.pop(number, 0.0)
+    threads = {name: max(100 * used / seconds, 0.0) for name, used in worked.items()}
     return Load((after.by_ledfx - before.by_ledfx) / seconds, all_percent, threads)

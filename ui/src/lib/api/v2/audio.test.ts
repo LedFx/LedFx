@@ -12,7 +12,7 @@ const input = (id: string, name: string, more = {}) => ({
 });
 
 test('names what lists an input for people', () => {
-	const { inputs, chosen, state } = readAudio({
+	const { inputs, chosen, state, beatReason } = readAudio({
 		items: [
 			input('a', 'pulse'),
 			input('b', 'kitchen', { kind: 'sendspin', host_api: null }),
@@ -23,8 +23,11 @@ test('names what lists an input for people', () => {
 		active_id: null,
 		state: 'idle',
 		reason: null,
-		message: null
+		message: null,
+		beat_reason: 'too slow',
+		beat_reason_message: null
 	});
+	expect(beatReason).toBe('too slow');
 	expect(inputs.map(({ system }) => system)).toEqual([
 		'ALSA',
 		'Sendspin',

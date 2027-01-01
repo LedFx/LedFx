@@ -446,6 +446,16 @@ def test_a_virtual_stopped_meanwhile_leaves_the_light_closed(
         ("nanoleaf", {"ip_address": "192.0.2.1"}, True),
         ("udp", {"ip_address": "192.0.2.1"}, False),
         ("udp", {"ip_address": "192.0.2.1", "timeout": 255}, True),
+        # HyperHDR goes back after 3 s, whatever the setting says.
+        (
+            "udp",
+            {
+                "ip_address": "192.0.2.1",
+                "timeout": 255,
+                "udp_packet_type": "RGB (HyperHDR)",
+            },
+            False,
+        ),
         ("wled", {"ip_address": "192.0.2.1", "sync_mode": "DDP"}, False),
         ("wled", {"ip_address": "192.0.2.1", "sync_mode": "UDP"}, False),
         # LedFx tells it 1 s, whatever the setting says.

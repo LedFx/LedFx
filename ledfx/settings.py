@@ -237,7 +237,9 @@ class Settings:
                 raise _unknown_setting("core", key)
 
         config = self._ledfx.config
-        candidate = config.model_copy(deep=True)
+        # It has config's own values, lights and scenes too, as a copy of them all
+        # takes long. So nothing here writes into a value: each is replaced whole.
+        candidate = config.model_copy()
         rebuild_melbanks = False
         for key, value in top_level.items():
             setattr(candidate, key, value)

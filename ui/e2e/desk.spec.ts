@@ -1,3 +1,4 @@
+import { createSocket } from 'node:dgram';
 import { startDesk } from '../scripts/services.ts';
 import { expect, SHELF, test, read, removeAndConfirm, choose } from './fixtures/ledfx';
 import { isGreen } from './fixtures/pixels';
@@ -23,6 +24,8 @@ test('a lighting desk presses a pad, and its faders set a plain color', async ({
 	await page.getByRole('button', { name: m.action_add(), exact: true }).click();
 	const part = page.getByRole('region', { name: m.integration_guides_desk_use() });
 	await expect(part).toContainText(m.dmx_links_silent());
+	// It can't tell whether a desk is there, so it isn't "connected" to one.
+	await expect(page.getByText(m.integration_status_listening(), { exact: true })).toBeVisible();
 
 	const desk = startDesk(3);
 	desk.set(9, 255); // up all along, so it is not what was moved
@@ -265,6 +268,29 @@ test('a link that an older LedFx stored says what has to change, at the control'
 
 	await request.delete(`/api/v2/integrations/${desk.id}`);
 	await request.delete(`/api/v2/pad-sets/${venue.id}`);
+});
+
+test('a port that another program has is not one that LedFx listens on', async ({
+	page,
+	request
+}) => {
+	const other = createSocket('udp4');
+	await new Promise<void>((done) => other.bind(6454, '0.0.0.0', done));
+	const made = await request.post('/api/v2/integrations', {
+		data: { type: 'dmx_input', config: { name: 'Desk' }, active: true }
+	});
+	const address = `/integrations/${(await made.json()).id}`;
+
+	await page.goto(`/#${address}`);
+	await expect(page.getByText(m.integration_status_not_listening(), { exact: true })).toBeVisible();
+
+	// Once the port is free, it does.
+	await new Promise<void>((done) => other.close(done));
+	for (const active of [false, true])
+		await request.patch(`/api/v2${address}`, { data: { active } });
+	await expect(page.getByText(m.integration_status_listening(), { exact: true })).toBeVisible();
+
+	await request.delete(`/api/v2${address}`);
 });
 
 test('without a set of pads, a button of the desk leads to where one is made', async ({

@@ -29,19 +29,20 @@ privately](https://github.com/LedFx/LedFx/security/advisories/new).
 
 ## One file with everything
 
-1. Make the problem happen, and leave it going if you can.
-2. Open **Settings**, then **About**, and press **Report file**. It's also under **Log**.
-3. LedFx records for about five seconds, then puts the file together. The problem should be happening during that
-   time. If it wasn't, make it happen, then press **Make it again**.
-4. Look through the file: press a part to read it.
-5. Press **Save the file**, and drop it into your report or your post.
+1. Open **Settings**, then **About**, and press **Report file**. It's also under **Log**.
+2. Press **Start recording**.
+3. Make the problem happen. You can go to any page of LedFx, close it, or use it on another device: LedFx goes on
+   recording, and every page shows that it does.
+4. Press **Stop and save**, at the top of every page. If you forget, the recording stops by itself after 10 minutes,
+   and LedFx keeps it for an hour. If you restart LedFx, it's gone.
+5. Look through the file: press a part to read it. Then drop it into your report or your post.
 
-If your lights stutter while you look at a light's page, or while OBS shows them, leave that open. Open the report
-file in a second window, and keep both in view: a page in a hidden tab gets no pictures of the lights.
+If LedFx crashed, you don't need to record anything: press **Save the file** instead. The log already has what
+happened.
 
 It contains the log, your settings, your lights, the LedFx version, the operating system and the processor's name.
-From the recording, it has a more detailed log, how long each light took to draw, how busy the computer was, and how
-many pages and OBS sources were showing your lights. LedFx
+From the recording, it has a more detailed log, how fast each light was and when it was slowest, how busy the computer
+was, and how many pages and OBS sources were showing your lights. LedFx
 leaves out passwords and keys, and replaces names and addresses with words such as `[Light 1]` or
 `[Address 2]`, using the same word each time. But no program catches everything, so look through it before you
 post it. The log shows the times when LedFx was running, which can reveal when you're at home. LedFx doesn't send

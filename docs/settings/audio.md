@@ -35,7 +35,7 @@ listen, and shows nothing there.
 | They're ahead of the music, as with Bluetooth speakers | Raise **Delay of the lights**. 1000 is a second |
 | Beat effects light up too late | Raise **Show beats early**, under **Advanced** |
 | They stop during a break in a song | Raise **Keep the beat during silence**, under **Advanced** |
-| They miss the beat | Try the other choice for **How to find the beat**, or choose a **Tempo range**, both under **Advanced** |
+| They miss the beat | Try another choice for **How to find the beat**, or choose a **Tempo range**, both under **Advanced** |
 
 [Beat and note settings](beats_and_notes.md) explains more about the settings under
 **Advanced**.

@@ -1,12 +1,13 @@
 import { readFileSync } from 'node:fs';
+import type { Page } from '@playwright/test';
 import { breaksOff } from './fixtures/connection';
 import { faults } from './fixtures/faults';
-import { expect, test } from './fixtures/ledfx';
+import { expect, SHELF, test } from './fixtures/ledfx';
 import { m } from '../src/lib/paraglide/messages.js';
 
-const url = '**/api/v2/system/support-package';
-/** LedFx records for some seconds before it answers: only one test waits for that. */
-const answered = (log = 'A line.') => ({
+const url = '**/api/v2/system/support-package?*';
+const OF_A_RECORDING = ['recording.txt', 'recording.json', 'recording.log', 'frames.csv'];
+const answered = (withRecording: boolean) => ({
 	file_name: 'ledfx-support-2027-01-01.zip',
 	files: [
 		'read-me.txt',
@@ -14,25 +15,42 @@ const answered = (log = 'A line.') => ({
 		'lights.json',
 		'settings.json',
 		'ledfx.log',
-		'recording.txt',
-		'recording.log',
-		'frames.csv'
-	].map((name) => ({ name, text: log })),
+		...(withRecording ? OF_A_RECORDING : [])
+	].map((name) => ({ name, text: 'A line.' })),
 	zip_base64: ''
 });
+const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
+const placeOf = (page: Page, name: string) =>
+	button(page, name).evaluate((it) => it.getBoundingClientRect().top + window.scrollY);
 
-test('everything in the file for a report shows before somebody saves it', async ({ page }) => {
-	const comes = page.waitForResponse(url);
+test.afterEach(({ request }) => request.delete('/api/v2/system/problem-recording'));
+
+test('somebody makes the problem happen on another page, and saves the file', async ({
+	page,
+	request
+}) => {
+	await request.put(`/api/v2/virtuals/${SHELF}/effect`, { data: { type: 'rainbow' } });
 	await page.goto('/#/log');
 	await page.getByRole('link', { name: m.page_report_file() }).click();
-	const save = page.getByRole('button', { name: m.report_file_save_button() });
-	await expect(save).toBeDisabled();
-	const place = await save.boundingBox();
-	const answer = await comes;
-	const { file_name, files, zip_base64 } = await answer.json();
-	await expect(save).toBeEnabled();
-	expect(await save.boundingBox(), 'nothing moves when it comes').toEqual(place);
-	expect(files.length).toBeGreaterThan(0);
+	await button(page, m.report_file_start()).click();
+	await expect(button(page, m.report_file_stop())).toBeVisible();
+	await page.getByRole('link', { name: 'Lights' }).first().click();
+	await expect(page.getByText(m.recording_notice())).toBeVisible();
+	await page.reload(); // LedFx records, not the page
+	await expect(page.getByText(m.recording_notice())).toBeVisible();
+
+	const comes = page.waitForResponse(url);
+	const download = page.waitForEvent('download');
+	await button(page, m.report_file_stop()).click();
+	const { file_name, files, zip_base64 } = await (await comes).json();
+	expect((await download).suggestedFilename()).toBe(file_name);
+	const saved = readFileSync(await (await download).path());
+	expect(saved.equals(Buffer.from(zip_base64, 'base64'))).toBe(true);
+
+	await expect(button(page, m.report_file_again())).toBeVisible();
+	await expect(page.getByText(m.recording_notice())).toBeHidden();
+	const names = files.map(({ name }: { name: string }) => name);
+	expect(names).toEqual(expect.arrayContaining(OF_A_RECORDING));
 	for (const { name, text } of files) {
 		await page.getByRole('button', { name }).click();
 		const shown = page.getByRole('region', { name, exact: true });
@@ -42,100 +60,94 @@ test('everything in the file for a report shows before somebody saves it', async
 		await page.getByRole('button', { name }).click();
 	}
 	expect(await faults(page)).toEqual([]);
-
-	const download = page.waitForEvent('download');
-	await save.click();
-	expect((await download).suggestedFilename()).toBe(file_name);
-	const saved = readFileSync(await (await download).path());
-	expect(saved.equals(Buffer.from(zip_base64, 'base64'))).toBe(true);
 	await expect(page.locator('a[href*="template=bug_report.yml"]')).toHaveAttribute(
 		'href',
 		/template=bug_report\.yml&version=/
 	);
 });
 
-test('the file is made again after somebody did again what doesn’t work', async ({ page }) => {
-	await page.setViewportSize({ width: 390, height: 844 }); // a phone, where the time needs two lines
-	await page.route(url, (route) => route.fulfill({ json: answered() }));
+test('whoever presses twice doesn’t stop it, and a second page can', async ({ page, context }) => {
 	await page.goto('/#/report-file');
-	const again = page.getByRole('button', { name: m.report_file_again() });
-	const save = page.getByRole('button', { name: m.report_file_save_button() });
-	const made = page
-		.getByRole('main')
-		.getByRole('status')
-		.filter({ hasText: /\d\d:\d\d/ });
-	await expect(made).toBeVisible();
-	const before = await made.innerText();
-	await page.getByRole('button', { name: 'ledfx.log' }).click();
-	const log = page.getByRole('region', { name: 'ledfx.log' });
-	await expect(log).toBeVisible();
-	// On the page, not in the window: the button for it is far above, so the page scrolls.
-	const placeOf = () => save.evaluate((it) => it.getBoundingClientRect().top + window.scrollY);
-	const place = await placeOf();
+	await button(page, m.report_file_start()).dblclick();
+	await expect(button(page, m.report_file_stop())).toBeVisible();
+	const second = await context.newPage();
+	await second.goto('/#/report-file');
+	await button(second, m.report_file_cancel()).click();
+	for (const each of [second, page])
+		await expect(button(each, m.report_file_start())).toBeVisible();
+	await expect(page.getByText(m.report_file_lost())).toBeHidden();
+});
 
-	await page.unroute(url);
-	await page.route(url, (route) => route.abort());
-	await again.click();
-	await expect(page.getByText(m.report_file_not_made())).toBeVisible();
-	await expect(made).toHaveText(before);
-	await expect(save).toBeEnabled();
-
-	await page.unroute(url);
+test('the log shows at once, and the rest comes without moving anything', async ({ page }) => {
+	await page.setViewportSize({ width: 390, height: 844 });
 	const mayCome = Promise.withResolvers<void>();
 	await page.route(url, async (route) => {
-		await mayCome.promise;
-		await route.fulfill({ json: answered('It has the fault now.') });
+		const records = new URL(route.request().url()).searchParams.get('record') === 'true';
+		if (records) await mayCome.promise;
+		await route.fulfill({ json: answered(records) });
 	});
-	await again.click();
-	await expect(save).toBeDisabled();
-	expect(await placeOf()).toBe(place);
-	await page.waitForTimeout(1000); // the page shows the second it was made
+	await page.goto('/#/report-file');
+	await expect(page.getByRole('button', { name: 'ledfx.log' })).toBeVisible();
+	await expect(button(page, m.report_file_save_button())).toBeEnabled();
+	const place = await placeOf(page, m.report_file_save_button());
 	mayCome.resolve();
-	await expect(log).toHaveText('It has the fault now.');
-	await expect(made).not.toHaveText(before);
-	expect(await placeOf()).toBe(place);
+	await expect(page.getByRole('button', { name: 'frames.csv' })).toBeVisible();
+	expect(await placeOf(page, m.report_file_save_button())).toBe(place);
 });
 
-test('whoever got no file tries again, and nothing moves', async ({ page }) => {
+test('whoever got no file tries again', async ({ page, request }) => {
+	await request.post('/api/v2/system/problem-recording/start');
+	await page.goto('/#/report-file');
+	await page.route(url, (route) => route.fulfill({ status: 500 }));
+	await button(page, m.report_file_stop()).click();
+	await expect(page.getByText(m.report_file_not_made())).toBeVisible();
+	await page.unroute(url);
+	const download = page.waitForEvent('download');
+	await button(page, m.report_file_save_button()).click();
+	await download;
+	await expect(button(page, m.report_file_save_again())).toBeVisible();
+});
+
+test('whoever sees no files tries again, without a recording', async ({ page }) => {
 	await page.route(url, (route) => route.fulfill({ status: 500 }));
 	await page.goto('/#/report-file');
-	const problem = page.getByRole('main').getByRole('alert');
-	await expect(problem).toBeVisible();
-	const save = page.getByRole('button', { name: m.report_file_save_button() });
-	await expect(save).toBeDisabled();
-	const place = await save.boundingBox();
-
+	const again = button(page, m.action_try_again());
+	await expect(again).toBeVisible();
 	await page.unroute(url);
-	await page.route(url, (route) => route.fulfill({ json: answered() }));
-	await page.getByRole('button', { name: m.action_try_again() }).click();
-	await expect(save).toBeEnabled();
-	await expect(page.getByRole('button', { name: m.report_file_again() })).toBeEnabled();
-	await expect(problem).toBeHidden();
-	expect(await save.boundingBox()).toEqual(place);
+	await again.click();
+	await expect(page.getByRole('button', { name: 'ledfx.log' })).toBeVisible();
+	await expect(again).toBeHidden();
 });
 
-test('LedFx makes the file once when the connection breaks meanwhile', async ({ page }) => {
-	let asked = 0;
-	const made = Promise.withResolvers<void>();
+test('the log stays when the rest fails, and the rest can be tried again', async ({ page }) => {
+	let fails = true;
 	await page.route(url, async (route) => {
-		asked++;
-		await made.promise;
-		await route.fulfill({ json: answered() });
+		const records = new URL(route.request().url()).searchParams.get('record') === 'true';
+		await route.fulfill(records && fails ? { status: 500 } : { json: answered(records) });
 	});
+	await page.goto('/#/report-file');
+	const again = button(page, m.action_try_again());
+	await expect(again).toBeVisible();
+	await expect(page.getByRole('button', { name: 'ledfx.log' })).toBeVisible();
+	await expect(page.getByText(m.report_file_short_recording())).toBeHidden();
+	const place = await placeOf(page, m.report_file_save_button());
+	fails = false;
+	await again.click();
+	await expect(page.getByRole('button', { name: 'frames.csv' })).toBeVisible();
+	await expect(again).toBeHidden();
+	expect(await placeOf(page, m.report_file_save_button())).toBe(place);
+});
+
+test('the page says when a restart took the recording', async ({ page, request }) => {
+	await request.post('/api/v2/system/problem-recording/start');
 	const breakOff = await breaksOff(page);
 	await page.goto('/#/report-file');
-	await expect.poll(() => asked).toBe(1);
-	const isBack = page.waitForResponse('**/api/v2/virtuals');
+	await expect(button(page, m.report_file_stop())).toBeVisible();
+	const none = { state: 'none', started_at: null, duration_s: 0, longest_s: 600 };
+	await page.route('**/api/v2/system/problem-recording', (route) =>
+		route.fulfill({ json: { ...none, ended_by_itself: false } })
+	);
 	await breakOff();
-	await isBack;
-	made.resolve();
-	await expect(
-		page
-			.getByRole('main')
-			.getByRole('status')
-			.filter({ hasText: /\d\d:\d\d/ })
-	).toBeVisible();
-	// What was asked for before it would come after it, and take its place.
-	await page.evaluate(() => new Promise(requestAnimationFrame));
-	expect(asked).toBe(1);
+	await expect(page.getByText(m.report_file_lost()).first()).toBeVisible();
+	await expect(button(page, m.report_file_start())).toBeVisible();
 });
