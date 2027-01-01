@@ -8,9 +8,23 @@ A zip file that people add to a report on GitHub: `GET /api/v2/system/support-pa
 |---|---|
 | `read-me.txt` | What was replaced and left out, and that people should look through it |
 | `about.json` | The version, the system, how LedFx was installed, the sound |
-| `lights.json` | The state of the lights, devices and connections, how fast the lights are drawn, and what is wrong. Only from a LedFx that runs |
+| `lights.json` | The state of the lights, devices and connections, and what is wrong. Only from a LedFx that runs |
 | `settings.json` | The settings |
 | `ledfx.log` | The log, made from `ledfx.log.json` |
+| `recording.txt` | How fast each light was, how busy the computer was, and who watched the previews, for a person to read. Without a running LedFx, only that there is no recording |
+| `recording.log` | The log of these seconds, with the lines of LedFx that `ledfx.log` leaves out |
+| `frames.csv` | Each frame of these seconds, and each step of an effect. `nothing` is a draw that failed, or that had to wait while the light was being changed |
+
+## The recording
+
+A running LedFx records for five seconds before it makes the file (`ledfx/api/v2/recording.py`), whatever its settings say. Whoever asks meanwhile gets the same file. Nothing is measured before and after.
+
+- **The log:** a handler of its own keeps every line of LedFx's, and those of libraries from INFO on. Neither `ledfx.log` nor the console gets more than else. What one place logs more than 200 times is left out, and `recording.txt` says how many lines that were.
+- **The frames:** `Drawing.record()` tells of each draw when it was due, when it began, how long it took and how much of that its thread was computing. The rest is waiting: for another thread, a lock or the computer. Windows counts the computing in steps of 16 ms, so `frames.csv` leaves it out there, and only the average in `recording.txt` means something.
+- **The computer:** `ledfx/support_package/computer.py`. Of the processor's name, only words are shown that processors are known to have.
+- **The previews:** `PreviewSampler.record()` tells of each frame that was handed to who watches. Browser sources of OBS say in their `User-Agent` that they are.
+
+`recording.txt` is made of `Said(…)` lines, which are cleaned as a line of the log is.
 
 ## The log
 
@@ -26,6 +40,7 @@ _LOGGER.warning(f"Device {name}: {error}")  # no: the name would be shown to eve
 - Log an error itself, and not `str(error)`: then its type, place and cause are shown. Its own text is not, as it can quote anything.
 - A sentence with values that is itself a value: `Said("cannot send: %s", error)`.
 - Where a thread is: `Stack(frame)`. The module, line and function of each call are shown, if the module is LedFx's, Python's or a library's. `ledfx.log` has the lines of the code too, with their folders.
+- A name that comes from outside, such as a song's, or that of a light which was found and isn't in the settings: `Named(title)`. It is never shown, also if it is a word that LedFx has, such as "Rainbow".
 - The version of a program: `VersionText(package.version)`. Without it, a version is left out, as "7.5.2016" can also be the name of a light.
 - An error with a `Message` (`told`, or `message`) is shown with that sentence.
 

@@ -29,15 +29,19 @@ privately](https://github.com/LedFx/LedFx/security/advisories/new).
 
 ## One file with everything
 
-1. Repeat what isn't working, so that it shows up in the log.
+1. Make the problem happen, and leave it going if you can.
 2. Open **Settings**, then **About**, and press **Report file**. It's also under **Log**.
-3. Look through it: press a section to read it.
-4. Press **Save the file**, and drop it into your report or your post.
+3. LedFx records for about five seconds, then puts the file together. The problem should be happening during that
+   time. If it wasn't, make it happen, then press **Make it again**.
+4. Look through the file: press a part to read it.
+5. Press **Save the file**, and drop it into your report or your post.
 
-If you repeat the problem while the page is open, press **Make it again** before you save: the page shows when the
-file was made.
+If your lights stutter while you look at a light's page, or while OBS shows them, leave that open. Open the report
+file in a second window, and keep both in view: a page in a hidden tab gets no pictures of the lights.
 
-It contains the log, your settings, your lights, the LedFx version and the operating system. LedFx
+It contains the log, your settings, your lights, the LedFx version, the operating system and the processor's name.
+From the recording, it has a more detailed log, how long each light took to draw, how busy the computer was, and how
+many pages and OBS sources were showing your lights. LedFx
 leaves out passwords and keys, and replaces names and addresses with words such as `[Light 1]` or
 `[Address 2]`, using the same word each time. But no program catches everything, so look through it before you
 post it. The log shows the times when LedFx was running, which can reveal when you're at home. LedFx doesn't send
@@ -45,7 +49,7 @@ the file to anyone. Lines written to the log by a LedFx before 3.0.0 are left ou
 
 ### If LedFx doesn't start
 
-A command creates the same file, tells you where it is, and exits. It works even with a damaged `config.json`,
+A command creates the same file without a recording, as LedFx isn't running then. It tells you where the file is, and exits. It works even with a damaged `config.json`,
 and can take a few seconds.
 
 - **Windows, with the installer:** in PowerShell:

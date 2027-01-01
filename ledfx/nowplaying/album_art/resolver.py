@@ -11,6 +11,7 @@ import asyncio
 import logging
 from typing import TYPE_CHECKING
 
+from ledfx.log_records import Named
 from ledfx.loop_thread import assert_loop_thread
 from ledfx.nowplaying.album_art.base import AlbumArtProvider, SearchFailed
 from ledfx.nowplaying.models import TrackMetadata
@@ -160,8 +161,8 @@ class AlbumArtResolver:
             else:
                 _LOGGER.debug(
                     "AlbumArtResolver: no artwork found for %r - %r",
-                    metadata.artist,
-                    metadata.title,
+                    Named(metadata.artist),
+                    Named(metadata.title),
                 )
         finally:
             # A cancelled lookup ends after the next one has started.

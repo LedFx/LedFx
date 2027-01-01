@@ -26,6 +26,7 @@ from ledfx.finding import (
     announced_addresses,
 )
 from ledfx.lifx_library import lifx_is_loaded, load_lifx
+from ledfx.log_records import Named
 from ledfx.mdns import Mdns, address_of_service
 from ledfx.names import is_blank, reported_name
 from ledfx.udp_search import Question, ask_the_network
@@ -266,7 +267,7 @@ class LifxSearch(Generic[FoundT]):
             serial = (info.decoded_properties.get("id") or "").lower()
             ip = address_of_service(info)
             if not _can_be_asked(ip):
-                _LOGGER.info("LIFX %s has no address LedFx can use", info.name)
+                _LOGGER.info("LIFX %s has no address LedFx can use", Named(info.name))
                 return
             await self._ask_who(serial, ip, info.port or LIFX_UDP_PORT, "mdns", found)
 
@@ -322,7 +323,7 @@ class LifxSearch(Generic[FoundT]):
             lifx_class = type(device).__name__
             _LOGGER.info(
                 "LIFX discovered: %s (%s) at %s -> %s",
-                label,
+                Named(label),
                 device.serial,
                 device.ip,
                 lifx_class,

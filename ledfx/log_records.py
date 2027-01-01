@@ -13,6 +13,7 @@ import json
 import logging
 import sys
 import traceback
+from collections import Counter
 from collections.abc import Mapping
 from logging.handlers import RotatingFileHandler
 from numbers import Real
@@ -34,6 +35,8 @@ _LONGEST_LIST = 50
 _MOST_FRAMES = 12
 _MOST_FRAMES_OF_A_STACK = 40
 _MOST_CAUSES = 4
+_MOST_LINES_OF_A_PLACE = 200
+_MOST_BYTES_RECORDED = 3_000_000
 
 
 class Said:
@@ -72,6 +75,14 @@ def _module_of(frame: FrameType) -> str:
     return str(frame.f_globals.get("__name__"))
 
 
+class Named(str):
+    """The name or the id of something that isn't LedFx's, also if LedFx has such a word:
+    a song or a light on the network can be called "Rainbow". A support package never
+    shows it as it is. A name with its id beside it doesn't need this."""
+
+    __slots__ = ()
+
+
 class VersionText(str):
     """The version of a program, as a value of a line in the log. A support package shows
     only what is marked as one: "7.5.2016" can also be the name of a light."""
@@ -90,6 +101,8 @@ def _value(value: object) -> object:
         return {"stack": value.frames[-_MOST_FRAMES_OF_A_STACK:]}
     if isinstance(value, VersionText):
         return {"version": value[:_LONGEST_TEXT]}
+    if isinstance(value, Named):
+        return {"name": without_url_secrets(value)[:_LONGEST_TEXT]}
     if isinstance(value, Message):
         return _message(value)
     if isinstance(value, BaseException):
@@ -135,6 +148,36 @@ def _error(error: BaseException, causes: int = _MOST_CAUSES) -> dict[str, object
     return parts
 
 
+def is_ours(record: logging.LogRecord) -> bool:
+    """Whether LedFx logged it, and no library."""
+    return record.name.partition(".")[0] in ("ledfx", "__main__")
+
+
+def in_parts(record: logging.LogRecord) -> str:
+    """A line of the log as one JSON object."""
+    # Of a library, a support package shows no text, and it can have a login in it.
+    has_text = is_ours(record)
+    args = (record.args or ()) if has_text else ()
+    parts: dict[str, object] = {
+        "time": record.created,
+        "module": record.name,
+        "file": record.module,
+        "line": record.lineno,
+        "level": record.levelname,
+        "text": without_url_secrets(str(record.msg)) if has_text else "",
+        "values": {name: _value(value) for name, value in args.items()}
+        if isinstance(args, Mapping)
+        else [_value(value) for value in args],
+    }
+    if record.exc_info and record.exc_info[1] is not None:
+        parts["error"] = _error(record.exc_info[1])
+    line = json.dumps(parts)
+    if len(line) > _LONGEST_LINE:  # lists in lists
+        parts |= {"text": "a line that is too long", "values": [], "error": None}
+        return json.dumps(parts)
+    return line
+
+
 def records_file(log_file: str) -> str:
     return f"{log_file}.json"
 
@@ -155,27 +198,7 @@ class RecordHandler(RotatingFileHandler):
 
     @override
     def format(self, record: logging.LogRecord) -> str:
-        # Of a library, a support package shows no text, and it can have a login in it.
-        is_ours = record.name.partition(".")[0] in ("ledfx", "__main__")
-        args = (record.args or ()) if is_ours else ()
-        parts: dict[str, object] = {
-            "time": record.created,
-            "module": record.name,
-            "file": record.module,
-            "line": record.lineno,
-            "level": record.levelname,
-            "text": without_url_secrets(str(record.msg)) if is_ours else "",
-            "values": {name: _value(value) for name, value in args.items()}
-            if isinstance(args, Mapping)
-            else [_value(value) for value in args],
-        }
-        if record.exc_info and record.exc_info[1] is not None:
-            parts["error"] = _error(record.exc_info[1])
-        line = json.dumps(parts)
-        if len(line) > _LONGEST_LINE:  # lists in lists
-            parts |= {"text": "a line that is too long", "values": [], "error": None}
-            return json.dumps(parts)
-        return line
+        return in_parts(record)
 
     @override
     def shouldRollover(self, record: logging.LogRecord) -> bool:
@@ -190,6 +213,41 @@ class RecordHandler(RotatingFileHandler):
             self._has_failed = True
             error = sys.exc_info()[1]
             _LOGGER.warning("Can't write %s: %s", self.baseFilename, error)
+
+
+class RecordedLines(logging.Handler):
+    """Keeps every line for a few seconds, for a support package: also those of LedFx
+    that ledfx.log leaves out. While it is installed, each costs the time to write it as
+    JSON, so what logs again and again is left out after a while."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.lines: list[bytes] = []
+        self.left_out = 0
+        self._bytes = 0
+        self._of_a_place: Counter[tuple[str, int]] = Counter()
+
+    @override
+    def emit(self, record: logging.LogRecord) -> None:
+        # Of a library's line only the module is shown: hundreds of them say nothing.
+        if record.levelno < logging.INFO and not is_ours(record):
+            return
+        place = (record.name, record.lineno)
+        self._of_a_place[place] += 1
+        is_too_much = (
+            self._of_a_place[place] > _MOST_LINES_OF_A_PLACE
+            or self._bytes > _MOST_BYTES_RECORDED
+        )
+        if is_too_much:
+            self.left_out += 1
+            return
+        try:
+            line = in_parts(record).encode()
+        except Exception:  # noqa: BLE001 - as every handler of Python does
+            self.handleError(record)
+            return
+        self._bytes += len(line)
+        self.lines.append(line)
 
 
 def read_records(log_file: str) -> list[bytes]:

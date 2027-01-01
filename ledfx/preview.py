@@ -6,7 +6,7 @@ import asyncio
 import logging
 import math
 import threading
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from enum import Enum, auto
@@ -21,7 +21,7 @@ from PIL import Image
 from ledfx.configuration.models import LedFxConfig
 from ledfx.configuration.paths import Transmission
 from ledfx.events import DeviceUpdateEvent, Event, Events, VisualisationUpdateEvent
-from ledfx.loop_thread import call_on_loop
+from ledfx.loop_thread import assert_loop_thread, call_on_loop
 from ledfx.utils import pixels_boost, resize_pixels, shape_to_fit_len
 
 if TYPE_CHECKING:
@@ -80,6 +80,33 @@ class _EventStream:
 _Stream = PreviewStream | _EventStream
 
 
+class PreviewClient(NamedTuple):
+    """Who watches a stream: one websocket, so a page or a browser source of OBS."""
+
+    client_id: str
+    is_obs: bool
+
+
+class SentPreview(NamedTuple):
+    """The size of a frame of a preview that was handed to who watches."""
+
+    stream: PreviewStream
+    rows: int
+    columns: int
+    watchers: int
+    is_event: bool  # visualisation_update of API v1: Events knows who listens
+    clients: tuple[PreviewClient, ...] = ()  # those of the watchers that are known
+
+
+class _Watcher(NamedTuple):
+    deliver: Callable[[PreviewFrame], None]
+    client: PreviewClient | None
+
+
+def _clients_of(watchers: Iterable[_Watcher]) -> tuple[PreviewClient, ...]:
+    return tuple(one.client for one in watchers if one.client is not None)
+
+
 class PreviewFrame(NamedTuple):
     """The colors as the light gets them, row by row, a byte each for red,
     green and blue."""
@@ -126,9 +153,8 @@ class PreviewSampler:
         self._pending: dict[_Stream, _Frame] = {}
         self._due: dict[_Stream, float] = {}
         # Who gets the frames of each watched stream, by its source.
-        self._watched: dict[
-            _Source, dict[PreviewStream, list[Callable[[PreviewFrame], None]]]
-        ] = {}
+        self._watched: dict[_Source, dict[PreviewStream, list[_Watcher]]] = {}
+        self._recorders: tuple[Callable[[SentPreview], None], ...] = ()  # loop only
         # When the next tick runs: 0 when it is asked for, None without one.
         self._next_tick: float | None = None
         self._timer: asyncio.TimerHandle | None = None  # loop only
@@ -139,32 +165,63 @@ class PreviewSampler:
         self._errors: dict[str, tuple[float, int]] = {}
 
     def watch(
-        self, stream: PreviewStream, on_frame: Callable[[PreviewFrame], None]
+        self,
+        stream: PreviewStream,
+        on_frame: Callable[[PreviewFrame], None],
+        client: PreviewClient | None = None,
     ) -> Callable[[], None]:
         """Call on_frame, on the loop, with the frames of stream until the
         returned function is called. A light that is deleted and made again
-        is still watched."""
+        is still watched. client: for whom, for a support package."""
         source = (stream.kind, stream.source_id)
 
         def deliver(frame: PreviewFrame) -> None:  # one of its own for each watch()
             on_frame(frame)
 
+        watcher = _Watcher(deliver, client)
         with self._lock:
-            self._watched.setdefault(source, {}).setdefault(stream, []).append(deliver)
+            self._watched.setdefault(source, {}).setdefault(stream, []).append(watcher)
 
         def stop() -> None:
             with self._lock:
                 streams = self._watched.get(source, {})
                 watchers = streams.get(stream, [])
-                if deliver not in watchers:
+                if watcher not in watchers:
                     return
-                watchers.remove(deliver)
+                watchers.remove(watcher)
                 if not watchers:
                     del streams[stream]
                     self._pending.pop(stream, None)
                     self._due.pop(stream, None)
                 if not streams:
                     del self._watched[source]
+
+        return stop
+
+    def clients(self) -> set[PreviewClient]:
+        """Who watches a stream now, also one of which there are no frames."""
+        with self._lock:
+            return {
+                client
+                for streams in self._watched.values()
+                for watchers in streams.values()
+                for client in _clients_of(watchers)
+            }
+
+    def record(self, on_sent: Callable[[SentPreview], None]) -> Callable[[], None]:
+        """Call on_sent for each frame that is handed out, until the returned function
+        is called. Loop only."""
+        assert_loop_thread(self._ledfx.loop)
+
+        def recorder(sent: SentPreview) -> None:  # one of its own for each record()
+            on_sent(sent)
+
+        self._recorders += (recorder,)
+
+        def stop() -> None:
+            self._recorders = tuple(
+                one for one in self._recorders if one is not recorder
+            )
 
         return stop
 
@@ -344,7 +401,13 @@ class PreviewSampler:
         if self._closed or not self._wants_events(source):
             return
         try:
-            self._ledfx.events.fire_event(self._encode(*source, *frame))
+            event = self._encode(*source, *frame)
+            self._ledfx.events.fire_event(event)
+            fps = self._ledfx.config.visualisation_fps
+            rows, columns = event.shape
+            for tell in self._recorders:
+                sent = PreviewStream(*source, max_pixels=None, fps=fps)
+                tell(SentPreview(sent, rows, columns, watchers=0, is_event=True))
         except Exception as error:  # noqa: BLE001 - one bad source must not starve the rest
             self._report_error(stream.source_id, error, now)
 
@@ -389,13 +452,19 @@ class PreviewSampler:
         with self._lock:
             watched = self._watched.get(source, {})
             deliveries = [
-                (deliver, made[stream.size])
+                (stream, tuple(watched[stream]))
                 for stream in streams
-                if stream.size in made
-                for deliver in watched.get(stream, ())
+                if stream.size in made and stream in watched
             ]
-        for deliver, frame in deliveries:
-            self._deliver(deliver, frame, source_id, now)
+        for stream, watchers in deliveries:
+            frame = made[stream.size]
+            for watcher in watchers:
+                self._deliver(watcher.deliver, frame, source_id, now)
+            if self._recorders:
+                size, clients = (frame.rows, frame.columns), _clients_of(watchers)
+                sent = SentPreview(stream, *size, len(watchers), False, clients)
+                for tell in self._recorders:
+                    tell(sent)
         self._tick()
 
     def _deliver(

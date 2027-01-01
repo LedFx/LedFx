@@ -128,6 +128,11 @@ READ_CALLS = frozenset(
         "look_at",  # DerivedChanges compares, and changes none of what it reads
         "watch",  # FrameTimer measures how fast a light is drawn
         "watch()",  # until that is called
+        "clients",  # who watches the previews
+        "record",  # the same for all draws and previews, for a support package
+        "record()",
+        "count_listeners",
+        "__bool__",
         "look_soon",  # the same, when a hub that was asked has another answer now
         "__iter__",
         "__contains__",

@@ -21,6 +21,7 @@ from ledfx.devices.openrgb import (
 from ledfx.devices.output_supervisor import OutputNotReady
 from ledfx.errors import Unavailable
 from ledfx.finding import Seen
+from ledfx.log_records import Named
 from ledfx.messages import Sentence
 from ledfx.names import reported_name
 from ledfx.openrgb_client import EndingOpenRGBClient
@@ -67,10 +68,12 @@ async def ask_for_devices(address: str, port: int) -> list[ServerDevice]:
 def can_be_driven(device: ServerDevice) -> bool:
     """Not without LEDs, and not without a direct mode."""
     if not device.leds:
-        _LOGGER.debug("OpenRGB device %s has no LEDs: left out", device.name)
+        _LOGGER.debug("OpenRGB device %s has no LEDs: left out", Named(device.name))
         return False
     if not has_direct_mode(device):
-        _LOGGER.info("OpenRGB device %s has no direct mode: left out", device.name)
+        _LOGGER.info(
+            "OpenRGB device %s has no direct mode: left out", Named(device.name)
+        )
         return False
     return True
 

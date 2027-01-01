@@ -18,6 +18,13 @@ from collections.abc import Iterable, Iterator, Mapping
 
 LEFT_OUT = "[...]"
 
+
+class Plain(str):
+    """A text that LedFx's own code has written, and no user or device."""
+
+    __slots__ = ()
+
+
 # What the sections of config.json hold.
 _SECTIONS: Mapping[str, str] = {
     "devices": "Light",

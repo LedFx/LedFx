@@ -12,7 +12,14 @@ import numpy as np
 import pytest
 
 from ledfx.events import Event, Events, VisualisationUpdateEvent
-from ledfx.preview import PreviewFrame, PreviewKind, PreviewSampler, PreviewStream
+from ledfx.preview import (
+    PreviewClient,
+    PreviewFrame,
+    PreviewKind,
+    PreviewSampler,
+    PreviewStream,
+    SentPreview,
+)
 from ledfx.utils import pixels_boost, resize_pixels, shape_to_fit_len
 from tests.test_utilities.fake_loop import FakeLoop
 from tests.test_utilities.logged import logged
@@ -532,6 +539,46 @@ def test_a_watcher_that_fails_does_not_stop_the_others(
 
     assert len(frames) == 1
     assert "gone" in caplog.text
+
+
+def test_who_records_is_told_what_was_sent_and_to_how_many() -> None:
+    sampler, host = make_sampler()
+    page = PreviewClient("a page", is_obs=False)
+    source = PreviewClient("a source", is_obs=True)
+    stream = PreviewStream(VIRTUAL, "light", None, 60)
+    for client in (page, source):
+        sampler.watch(stream, lambda _: None, client)
+    listen(host)  # as a page of API v1 does
+    sent: list[SentPreview] = []
+    stop = sampler.record(sent.append)
+
+    def show() -> None:
+        sampler.submit(VIRTUAL, "light", np.zeros((6, 3)), 2)
+        settle(host)
+        host.loop.advance(1)
+
+    show()
+    stop()
+    show()
+
+    assert sampler.clients() == {page, source}
+    assert sorted(
+        (one.is_event, one.watchers, one.rows, one.columns, one.clients) for one in sent
+    ) == [(False, 2, 2, 3, (page, source)), (True, 0, 2, 3, ())]
+
+
+def test_what_nobody_gets_any_more_is_not_recorded() -> None:
+    """Who watched it left while the picture was made."""
+    sampler, host = make_sampler()
+    frames, stop = watch(sampler)
+    sent: list[SentPreview] = []
+    sampler.record(sent.append)
+    sampler.submit(VIRTUAL, "light", np.zeros((6, 3)), 2)
+    host.loop.run_ready()
+    assert host.loop.executor_jobs
+    stop()
+    settle(host)
+    assert (frames, sent) == ([], [])
 
 
 def test_a_frame_that_is_ready_when_it_closes_is_not_sent() -> None:

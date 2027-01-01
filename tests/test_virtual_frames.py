@@ -17,7 +17,7 @@ from typing_extensions import override
 
 from ledfx import virtuals
 from ledfx.configuration.fields import VirtualId
-from ledfx.drawing import Drawing, Drawn
+from ledfx.drawing import Drawing, Drawn, NothingDrawn
 from ledfx.effects import EffectRegistry
 from ledfx.effects.temporal import TemporalEffect
 from ledfx.virtuals import FAILED_FRAMES_BEFORE_DARK, LOCK_RETRY_S, Virtual
@@ -174,14 +174,14 @@ def fail(virtual: Virtual, frames: int, monkeypatch: pytest.MonkeyPatch) -> None
     with monkeypatch.context() as patched:
         patched.setattr(virtual.active_effect, "_render", raises)
         for _ in range(frames):
-            virtual.draw_frame()
+            assert isinstance(virtual.draw_frame(), NothingDrawn)
 
 
 def test_a_light_whose_effect_keeps_failing_goes_dark_and_comes_back(
     core: MagicMock, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:
     virtual, device = red_light(core)
-    virtual.draw_frame()
+    assert not isinstance(virtual.draw_frame(), NothingDrawn)
     assert device.sent[-1].any()
 
     with caplog.at_level(logging.WARNING, logger="ledfx.virtuals"):
