@@ -37,6 +37,9 @@
         "OpenSoundStream": {
           "$ref": "#/components/messages/OpenSoundStream"
         },
+        "Osc": {
+          "$ref": "#/components/messages/Osc"
+        },
         "Picture": {
           "$ref": "#/components/messages/Picture"
         },
@@ -81,6 +84,9 @@
         },
         "SubscribeLog": {
           "$ref": "#/components/messages/SubscribeLog"
+        },
+        "SubscribeOsc": {
+          "$ref": "#/components/messages/SubscribeOsc"
         },
         "SubscribeSignals": {
           "$ref": "#/components/messages/SubscribeSignals"
@@ -185,6 +191,13 @@
           "$ref": "#/components/schemas/OpenSoundStream"
         },
         "summary": "Be one of LedFx's sound inputs, and send it sound."
+      },
+      "Osc": {
+        "name": "osc",
+        "payload": {
+          "$ref": "#/components/schemas/Osc"
+        },
+        "summary": "What OSC control hears: the messages of buttons and faders."
       },
       "Picture": {
         "contentType": "application/octet-stream",
@@ -434,6 +447,14 @@
           "$ref": "#/components/schemas/SubscribeLog"
         },
         "summary": "Hear what LedFx logs, from the level info up."
+      },
+      "SubscribeOsc": {
+        "description": "What it heard last comes at once, and then all of it again whenever something\nchanges, at most ten times a second.",
+        "name": "subscribe_osc",
+        "payload": {
+          "$ref": "#/components/schemas/SubscribeOsc"
+        },
+        "summary": "Follow the OSC messages that OSC control hears."
       },
       "SubscribeSignals": {
         "description": "The sources are those of GET /effect-node-types, as they come from the sound: a\nsetting that follows one takes its own time to rise and to fall. They come only\nwhile LedFx listens to sound, which it does while an effect needs it. With a\ndraft_id it is what that draft hears, so also a made-up beat, until the draft\nends. Only the newest message waits for a slow client.",
@@ -963,6 +984,50 @@
         "type": "object"
       },
       "JsonValue": {},
+      "LiveOsc": {
+        "description": "GET /integrations/{integration_id}/osc.",
+        "properties": {
+          "left_out": {
+            "description": "How often more than 2000 messages a second came, where a large one counts as several: the packets over UDP that LedFx left out, and the TCP connections that it closed as they went on with it",
+            "title": "Left out",
+            "type": "integer"
+          },
+          "messages": {
+            "description": "Those that came last, newest first, each once",
+            "items": {
+              "$ref": "#/components/schemas/OscHeardMessage"
+            },
+            "title": "Messages",
+            "type": "array"
+          },
+          "tcp": {
+            "$ref": "#/components/schemas/OscPort"
+          },
+          "tcp_without_frames": {
+            "description": "Whether a program sent OSC over TCP without saying where a message ends, so that LedFx can't read it. It needs frames as in OSC 1.0 (the length first) or OSC 1.1 (SLIP)",
+            "title": "Tcp without frames",
+            "type": "boolean"
+          },
+          "udp": {
+            "$ref": "#/components/schemas/OscPort"
+          },
+          "unreadable": {
+            "description": "How much came that was no OSC, or over a limit",
+            "title": "Unreadable",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "udp",
+          "tcp",
+          "messages",
+          "unreadable",
+          "left_out",
+          "tcp_without_frames"
+        ],
+        "title": "LiveOsc",
+        "type": "object"
+      },
       "Log": {
         "description": "New lines of LedFx's log, oldest first.",
         "properties": {
@@ -1252,6 +1317,156 @@
         ],
         "title": "OpenSoundStream",
         "type": "object"
+      },
+      "Osc": {
+        "description": "What OSC control hears: the messages of buttons and faders.",
+        "properties": {
+          "id": {
+            "maximum": 4294967295,
+            "minimum": 0,
+            "title": "ID",
+            "type": "integer"
+          },
+          "osc": {
+            "$ref": "#/components/schemas/LiveOsc"
+          },
+          "type": {
+            "const": "osc",
+            "default": "osc",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "id",
+          "osc"
+        ],
+        "title": "Osc",
+        "type": "object"
+      },
+      "OscHeardMessage": {
+        "description": "A message, and what it did.",
+        "properties": {
+          "last_heard_at": {
+            "description": "In UTC, by the clock of the machine LedFx runs on",
+            "format": "date-time",
+            "title": "Last heard at",
+            "type": "string"
+          },
+          "message": {
+            "description": "As a mapping names it",
+            "title": "Message",
+            "type": "string"
+          },
+          "outcome": {
+            "$ref": "#/components/schemas/Outcome",
+            "description": "What came of it: not_set_up, when no mapping has it; switched_off, when its mapping is; nothing, when it did nothing yet, as a button that was only let go; done; or failed"
+          },
+          "times": {
+            "description": "How often it came since LedFx listens",
+            "title": "Times",
+            "type": "integer"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The last number in it, the newest time. Null when it has none",
+            "title": "Value"
+          },
+          "why": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OscReason"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why it failed"
+          }
+        },
+        "required": [
+          "message",
+          "value",
+          "times",
+          "last_heard_at",
+          "outcome",
+          "why"
+        ],
+        "title": "OscHeardMessage",
+        "type": "object"
+      },
+      "OscPort": {
+        "description": "Whether LedFx listens on the port, over UDP or TCP.",
+        "properties": {
+          "listens": {
+            "title": "Listens",
+            "type": "boolean"
+          },
+          "why_not": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OscReason"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null when it listens, and while the integration is off"
+          }
+        },
+        "required": [
+          "listens",
+          "why_not"
+        ],
+        "title": "OscPort",
+        "type": "object"
+      },
+      "OscReason": {
+        "description": "Why something does not work.",
+        "properties": {
+          "message": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MessageKey"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Which sentence reason is, for a client in another language. Null when there is none, or when it has no key yet: show the English"
+          },
+          "reason": {
+            "description": "A sentence for people, in English",
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason",
+          "message"
+        ],
+        "title": "OscReason",
+        "type": "object"
+      },
+      "Outcome": {
+        "description": "What a message did last.",
+        "enum": [
+          "not_set_up",
+          "switched_off",
+          "nothing",
+          "done",
+          "failed"
+        ],
+        "title": "Outcome",
+        "type": "string"
       },
       "Problem": {
         "properties": {
@@ -1947,6 +2162,36 @@
           "type"
         ],
         "title": "SubscribeLog",
+        "type": "object"
+      },
+      "SubscribeOsc": {
+        "additionalProperties": false,
+        "description": "Follow the OSC messages that OSC control hears.\n\nWhat it heard last comes at once, and then all of it again whenever something\nchanges, at most ten times a second.",
+        "properties": {
+          "id": {
+            "description": "Chosen by the client. It names what this message opens until a close or the end of the connection; used again, it replaces that.",
+            "maximum": 4294967295,
+            "minimum": 0,
+            "title": "ID",
+            "type": "integer"
+          },
+          "integration_id": {
+            "pattern": "^int_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
+            "title": "Integration",
+            "type": "string"
+          },
+          "type": {
+            "const": "subscribe_osc",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "type",
+          "integration_id"
+        ],
+        "title": "SubscribeOsc",
         "type": "object"
       },
       "SubscribeSignals": {
@@ -2796,6 +3041,53 @@
       "tags": [
         {
           "name": "log"
+        }
+      ]
+    },
+    "subscribe_osc": {
+      "action": "receive",
+      "channel": {
+        "$ref": "#/channels/websocket"
+      },
+      "messages": [
+        {
+          "$ref": "#/channels/websocket/messages/SubscribeOsc"
+        }
+      ],
+      "reply": {
+        "channel": {
+          "$ref": "#/channels/websocket"
+        },
+        "messages": [
+          {
+            "$ref": "#/channels/websocket/messages/Ok"
+          },
+          {
+            "$ref": "#/channels/websocket/messages/Refused"
+          }
+        ]
+      },
+      "summary": "Follow the OSC messages that OSC control hears.",
+      "tags": [
+        {
+          "name": "osc"
+        }
+      ]
+    },
+    "subscribe_osc.sends": {
+      "action": "send",
+      "channel": {
+        "$ref": "#/channels/websocket"
+      },
+      "messages": [
+        {
+          "$ref": "#/channels/websocket/messages/Osc"
+        }
+      ],
+      "summary": "What subscribe_osc opens.",
+      "tags": [
+        {
+          "name": "osc"
         }
       ]
     },

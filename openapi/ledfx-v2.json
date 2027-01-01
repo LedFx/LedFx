@@ -1406,6 +1406,34 @@
         "title": "AvailableDevice",
         "type": "object"
       },
+      "Brightness": {
+        "description": "Of one light, or of all.",
+        "properties": {
+          "type": {
+            "const": "brightness",
+            "title": "Type",
+            "type": "string"
+          },
+          "virtual_id": {
+            "anyOf": [
+              {
+                "maxLength": 128,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Light"
+          }
+        },
+        "required": [
+          "type"
+        ],
+        "title": "Brightness",
+        "type": "object"
+      },
       "BuiltinEffect": {
         "description": "An effect that comes with LedFx. It can't change, and has no definition.",
         "properties": {
@@ -28987,6 +29015,38 @@
         "title": "IntegrationConfigView_music_assistant",
         "type": "object"
       },
+      "IntegrationConfigView_osc_control": {
+        "properties": {
+          "bind_address": {
+            "default": "0.0.0.0",
+            "description": "An address of the computer LedFx runs on. 0.0.0.0 is all of them, and 127.0.0.1 is for programs on that computer only.",
+            "title": "Listen on",
+            "type": "string"
+          },
+          "description": {
+            "default": "OSC control",
+            "description": "Description of this integration",
+            "title": "Description",
+            "type": "string"
+          },
+          "name": {
+            "default": "OSC control",
+            "description": "What you want to call it.",
+            "title": "Name",
+            "type": "string"
+          },
+          "port": {
+            "default": 8000,
+            "description": "Enter this number in the program that sends. Only one program on a computer can listen on it.",
+            "maximum": 65535,
+            "minimum": 1,
+            "title": "Port",
+            "type": "integer"
+          }
+        },
+        "title": "IntegrationConfigView_osc_control",
+        "type": "object"
+      },
       "IntegrationConfigView_qlc": {
         "properties": {
           "description": {
@@ -29422,6 +29482,39 @@
         "title": "IntegrationConfig_music_assistant",
         "type": "object"
       },
+      "IntegrationConfig_osc_control": {
+        "additionalProperties": false,
+        "properties": {
+          "bind_address": {
+            "description": "An address of the computer LedFx runs on. 0.0.0.0 is all of them, and 127.0.0.1 is for programs on that computer only.",
+            "maxLength": 8192,
+            "title": "Listen on",
+            "type": "string"
+          },
+          "description": {
+            "description": "Description of this integration",
+            "maxLength": 8192,
+            "title": "Description",
+            "type": "string"
+          },
+          "name": {
+            "description": "What you want to call it.",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "port": {
+            "description": "Enter this number in the program that sends. Only one program on a computer can listen on it.",
+            "maximum": 65535,
+            "minimum": 1,
+            "title": "Port",
+            "type": "integer"
+          }
+        },
+        "title": "IntegrationConfig_osc_control",
+        "type": "object"
+      },
       "IntegrationConfig_qlc": {
         "additionalProperties": false,
         "properties": {
@@ -29559,6 +29652,9 @@
               },
               {
                 "$ref": "#/components/schemas/IntegrationConfig_music_assistant"
+              },
+              {
+                "$ref": "#/components/schemas/IntegrationConfig_osc_control"
               },
               {
                 "$ref": "#/components/schemas/IntegrationConfig_qlc"
@@ -29814,6 +29910,20 @@
               {
                 "allOf": [
                   {
+                    "$ref": "#/components/schemas/IntegrationConfig_osc_control"
+                  }
+                ],
+                "required": [
+                  "name",
+                  "description",
+                  "port",
+                  "bind_address"
+                ],
+                "type": "object"
+              },
+              {
+                "allOf": [
+                  {
                     "$ref": "#/components/schemas/IntegrationConfig_qlc"
                   }
                 ],
@@ -29891,6 +30001,9 @@
               },
               {
                 "$ref": "#/components/schemas/IntegrationConfig_music_assistant"
+              },
+              {
+                "$ref": "#/components/schemas/IntegrationConfig_osc_control"
               },
               {
                 "$ref": "#/components/schemas/IntegrationConfig_qlc"
@@ -30003,6 +30116,29 @@
           "config"
         ],
         "title": "Integration_music_assistant",
+        "type": "object"
+      },
+      "Integration_osc_control": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/IntegrationBase"
+          }
+        ],
+        "properties": {
+          "config": {
+            "$ref": "#/components/schemas/IntegrationConfigView_osc_control"
+          },
+          "type": {
+            "const": "osc_control",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "config"
+        ],
+        "title": "Integration_osc_control",
         "type": "object"
       },
       "Integration_qlc": {
@@ -30867,6 +31003,29 @@
         "title": "LightLost",
         "type": "string"
       },
+      "LightsOff": {
+        "description": "All of them. What runs on them goes on.",
+        "properties": {
+          "type": {
+            "const": "lights_off",
+            "title": "Type",
+            "type": "string"
+          },
+          "when_pressed": {
+            "enum": [
+              "switch",
+              "follow"
+            ],
+            "title": "When pressed",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type"
+        ],
+        "title": "LightsOff",
+        "type": "object"
+      },
       "Listener": {
         "description": "Sends its values to QLC+ whenever its event happens, while it is active\nand the integration is connected.",
         "properties": {
@@ -31146,6 +31305,50 @@
           "universes"
         ],
         "title": "LiveDmx",
+        "type": "object"
+      },
+      "LiveOsc": {
+        "description": "GET /integrations/{integration_id}/osc.",
+        "properties": {
+          "left_out": {
+            "description": "How often more than 2000 messages a second came, where a large one counts as several: the packets over UDP that LedFx left out, and the TCP connections that it closed as they went on with it",
+            "title": "Left out",
+            "type": "integer"
+          },
+          "messages": {
+            "description": "Those that came last, newest first, each once",
+            "items": {
+              "$ref": "#/components/schemas/OscHeardMessage"
+            },
+            "title": "Messages",
+            "type": "array"
+          },
+          "tcp": {
+            "$ref": "#/components/schemas/OscPort"
+          },
+          "tcp_without_frames": {
+            "description": "Whether a program sent OSC over TCP without saying where a message ends, so that LedFx can't read it. It needs frames as in OSC 1.0 (the length first) or OSC 1.1 (SLIP)",
+            "title": "Tcp without frames",
+            "type": "boolean"
+          },
+          "udp": {
+            "$ref": "#/components/schemas/OscPort"
+          },
+          "unreadable": {
+            "description": "How much came that was no OSC, or over a limit",
+            "title": "Unreadable",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "udp",
+          "tcp",
+          "messages",
+          "unreadable",
+          "left_out",
+          "tcp_without_frames"
+        ],
+        "title": "LiveOsc",
         "type": "object"
       },
       "LogLine": {
@@ -32022,6 +32225,21 @@
         "title": "NanoleafPairing",
         "type": "object"
       },
+      "NextScene": {
+        "description": "Of the playlist that plays.",
+        "properties": {
+          "type": {
+            "const": "next_scene",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type"
+        ],
+        "title": "NextScene",
+        "type": "object"
+      },
       "NoInputs": {
         "properties": {},
         "title": "NoInputs",
@@ -32794,6 +33012,403 @@
         ],
         "title": "ObjectSchema",
         "type": "object"
+      },
+      "OscHeardMessage": {
+        "description": "A message, and what it did.",
+        "properties": {
+          "last_heard_at": {
+            "description": "In UTC, by the clock of the machine LedFx runs on",
+            "format": "date-time",
+            "title": "Last heard at",
+            "type": "string"
+          },
+          "message": {
+            "description": "As a mapping names it",
+            "title": "Message",
+            "type": "string"
+          },
+          "outcome": {
+            "$ref": "#/components/schemas/Outcome",
+            "description": "What came of it: not_set_up, when no mapping has it; switched_off, when its mapping is; nothing, when it did nothing yet, as a button that was only let go; done; or failed"
+          },
+          "times": {
+            "description": "How often it came since LedFx listens",
+            "title": "Times",
+            "type": "integer"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The last number in it, the newest time. Null when it has none",
+            "title": "Value"
+          },
+          "why": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OscReason"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why it failed"
+          }
+        },
+        "required": [
+          "message",
+          "value",
+          "times",
+          "last_heard_at",
+          "outcome",
+          "why"
+        ],
+        "title": "OscHeardMessage",
+        "type": "object"
+      },
+      "OscMapping": {
+        "description": "What one message does, as LedFx stores it.",
+        "properties": {
+          "action": {
+            "discriminator": {
+              "mapping": {
+                "brightness": "#/components/schemas/Brightness",
+                "lights_off": "#/components/schemas/LightsOff",
+                "next_scene": "#/components/schemas/NextScene",
+                "press_pad": "#/components/schemas/PressPad",
+                "start_playlist": "#/components/schemas/StartPlaylist",
+                "start_scene": "#/components/schemas/StartScene",
+                "stop_playlist": "#/components/schemas/StopPlaylist"
+              },
+              "propertyName": "type"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/StartScene"
+              },
+              {
+                "$ref": "#/components/schemas/StartPlaylist"
+              },
+              {
+                "$ref": "#/components/schemas/NextScene"
+              },
+              {
+                "$ref": "#/components/schemas/StopPlaylist"
+              },
+              {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/LightsOff"
+                  }
+                ],
+                "required": [
+                  "type",
+                  "when_pressed"
+                ],
+                "type": "object"
+              },
+              {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/PressPad"
+                  }
+                ],
+                "required": [
+                  "type",
+                  "pad_set_id",
+                  "pad_index",
+                  "when_pressed"
+                ],
+                "type": "object"
+              },
+              {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/Brightness"
+                  }
+                ],
+                "required": [
+                  "type",
+                  "virtual_id"
+                ],
+                "type": "object"
+              }
+            ],
+            "title": "Action"
+          },
+          "active": {
+            "default": true,
+            "title": "Active",
+            "type": "boolean"
+          },
+          "dark_at": {
+            "default": 0.0,
+            "description": "What a fader sends at 0%. It can be more than at 100%. Only the brightness reads it",
+            "maximum": 1000000000.0,
+            "minimum": -1000000000.0,
+            "title": "Dark at",
+            "type": "number"
+          },
+          "full_at": {
+            "default": 1.0,
+            "description": "What a fader sends at 100%",
+            "maximum": 1000000000.0,
+            "minimum": -1000000000.0,
+            "title": "Full at",
+            "type": "number"
+          },
+          "id": {
+            "pattern": "^osc_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
+            "title": "ID",
+            "type": "string"
+          },
+          "message": {
+            "description": "The address, and behind it the texts that come with it, each after a space: /1/push1, or /13.13.1.6.1 Flash",
+            "maxLength": 200,
+            "pattern": "^/",
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "required": [
+          "message",
+          "action",
+          "id"
+        ],
+        "title": "OscMapping",
+        "type": "object"
+      },
+      "OscMappingBody": {
+        "additionalProperties": false,
+        "description": "POST and PATCH /integrations/{integration_id}/osc-mappings.",
+        "properties": {
+          "action": {
+            "description": "What LedFx does. brightness is for a fader, and the others are for a button",
+            "discriminator": {
+              "mapping": {
+                "brightness": "#/components/schemas/Brightness",
+                "lights_off": "#/components/schemas/LightsOff",
+                "next_scene": "#/components/schemas/NextScene",
+                "press_pad": "#/components/schemas/PressPad",
+                "start_playlist": "#/components/schemas/StartPlaylist",
+                "start_scene": "#/components/schemas/StartScene",
+                "stop_playlist": "#/components/schemas/StopPlaylist"
+              },
+              "propertyName": "type"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/StartScene",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/StartPlaylist",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/NextScene",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/StopPlaylist",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/LightsOff",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/PressPad",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/Brightness",
+                "unevaluatedProperties": false
+              }
+            ],
+            "title": "Action"
+          },
+          "active": {
+            "title": "Active",
+            "type": "boolean"
+          },
+          "dark_at": {
+            "description": "What a fader sends at 0%. It can be more than at 100%. Only the brightness reads it",
+            "maximum": 1000000000.0,
+            "minimum": -1000000000.0,
+            "title": "Dark at",
+            "type": "number"
+          },
+          "full_at": {
+            "description": "What a fader sends at 100%",
+            "maximum": 1000000000.0,
+            "minimum": -1000000000.0,
+            "title": "Full at",
+            "type": "number"
+          },
+          "message": {
+            "description": "The address, and behind it the texts that come with it, each after a space: /1/push1, or /13.13.1.6.1 Flash",
+            "maxLength": 200,
+            "pattern": "^/",
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "required": [
+          "message",
+          "action"
+        ],
+        "title": "OscMappingBody",
+        "type": "object"
+      },
+      "OscMappingBodyPartial": {
+        "additionalProperties": false,
+        "description": "POST and PATCH /integrations/{integration_id}/osc-mappings.",
+        "properties": {
+          "action": {
+            "description": "What LedFx does. brightness is for a fader, and the others are for a button",
+            "discriminator": {
+              "mapping": {
+                "brightness": "#/components/schemas/Brightness",
+                "lights_off": "#/components/schemas/LightsOff",
+                "next_scene": "#/components/schemas/NextScene",
+                "press_pad": "#/components/schemas/PressPad",
+                "start_playlist": "#/components/schemas/StartPlaylist",
+                "start_scene": "#/components/schemas/StartScene",
+                "stop_playlist": "#/components/schemas/StopPlaylist"
+              },
+              "propertyName": "type"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/StartScene",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/StartPlaylist",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/NextScene",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/StopPlaylist",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/LightsOff",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/PressPad",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/Brightness",
+                "unevaluatedProperties": false
+              }
+            ],
+            "title": "Action"
+          },
+          "active": {
+            "title": "Active",
+            "type": "boolean"
+          },
+          "dark_at": {
+            "description": "What a fader sends at 0%. It can be more than at 100%. Only the brightness reads it",
+            "maximum": 1000000000.0,
+            "minimum": -1000000000.0,
+            "title": "Dark at",
+            "type": "number"
+          },
+          "full_at": {
+            "description": "What a fader sends at 100%",
+            "maximum": 1000000000.0,
+            "minimum": -1000000000.0,
+            "title": "Full at",
+            "type": "number"
+          },
+          "message": {
+            "description": "The address, and behind it the texts that come with it, each after a space: /1/push1, or /13.13.1.6.1 Flash",
+            "maxLength": 200,
+            "pattern": "^/",
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "title": "OscMappingBody",
+        "type": "object"
+      },
+      "OscPort": {
+        "description": "Whether LedFx listens on the port, over UDP or TCP.",
+        "properties": {
+          "listens": {
+            "title": "Listens",
+            "type": "boolean"
+          },
+          "why_not": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OscReason"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null when it listens, and while the integration is off"
+          }
+        },
+        "required": [
+          "listens",
+          "why_not"
+        ],
+        "title": "OscPort",
+        "type": "object"
+      },
+      "OscReason": {
+        "description": "Why something does not work.",
+        "properties": {
+          "message": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MessageKey"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Which sentence reason is, for a client in another language. Null when there is none, or when it has no key yet: show the English"
+          },
+          "reason": {
+            "description": "A sentence for people, in English",
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason",
+          "message"
+        ],
+        "title": "OscReason",
+        "type": "object"
+      },
+      "Outcome": {
+        "description": "What a message did last.",
+        "enum": [
+          "not_set_up",
+          "switched_off",
+          "nothing",
+          "done",
+          "failed"
+        ],
+        "title": "Outcome",
+        "type": "string"
       },
       "Pad": {
         "description": "What a pad gives the lights: a color or a gradient.",
@@ -37041,6 +37656,42 @@
         "title": "PresetUpdate",
         "type": "object"
       },
+      "PressPad": {
+        "properties": {
+          "pad_index": {
+            "exclusiveMaximum": 256,
+            "minimum": 0,
+            "title": "Pad index",
+            "type": "integer"
+          },
+          "pad_set_id": {
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Pad set",
+            "type": "string"
+          },
+          "type": {
+            "const": "press_pad",
+            "title": "Type",
+            "type": "string"
+          },
+          "when_pressed": {
+            "enum": [
+              "switch",
+              "follow"
+            ],
+            "title": "When pressed",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "pad_set_id",
+          "pad_index"
+        ],
+        "title": "PressPad",
+        "type": "object"
+      },
       "Problem": {
         "properties": {
           "detail": {
@@ -40085,6 +40736,48 @@
         "title": "Speaker",
         "type": "object"
       },
+      "StartPlaylist": {
+        "properties": {
+          "playlist_id": {
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Playlist",
+            "type": "string"
+          },
+          "type": {
+            "const": "start_playlist",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "playlist_id"
+        ],
+        "title": "StartPlaylist",
+        "type": "object"
+      },
+      "StartScene": {
+        "properties": {
+          "scene_id": {
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Scene",
+            "type": "string"
+          },
+          "type": {
+            "const": "start_scene",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "scene_id"
+        ],
+        "title": "StartScene",
+        "type": "object"
+      },
       "StartedInstall": {
         "description": "An update that is ready: LedFx ends, and the new one starts.",
         "properties": {
@@ -40108,6 +40801,20 @@
           "started_at"
         ],
         "title": "StartedInstall",
+        "type": "object"
+      },
+      "StopPlaylist": {
+        "properties": {
+          "type": {
+            "const": "stop_playlist",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type"
+        ],
+        "title": "StopPlaylist",
         "type": "object"
       },
       "StopRequest": {
@@ -51475,6 +52182,7 @@
                             "mqtt": "#/components/schemas/Integration_mqtt",
                             "mqtt_hass": "#/components/schemas/Integration_mqtt_hass",
                             "music_assistant": "#/components/schemas/Integration_music_assistant",
+                            "osc_control": "#/components/schemas/Integration_osc_control",
                             "qlc": "#/components/schemas/Integration_qlc",
                             "spotify": "#/components/schemas/Integration_spotify",
                             "wled_audio_sync": "#/components/schemas/Integration_wled_audio_sync"
@@ -51493,6 +52201,9 @@
                           },
                           {
                             "$ref": "#/components/schemas/Integration_music_assistant"
+                          },
+                          {
+                            "$ref": "#/components/schemas/Integration_osc_control"
                           },
                           {
                             "$ref": "#/components/schemas/Integration_qlc"
@@ -51578,6 +52289,7 @@
                           "mqtt": "#/components/schemas/Integration_mqtt",
                           "mqtt_hass": "#/components/schemas/Integration_mqtt_hass",
                           "music_assistant": "#/components/schemas/Integration_music_assistant",
+                          "osc_control": "#/components/schemas/Integration_osc_control",
                           "qlc": "#/components/schemas/Integration_qlc",
                           "spotify": "#/components/schemas/Integration_spotify",
                           "wled_audio_sync": "#/components/schemas/Integration_wled_audio_sync"
@@ -51596,6 +52308,9 @@
                         },
                         {
                           "$ref": "#/components/schemas/Integration_music_assistant"
+                        },
+                        {
+                          "$ref": "#/components/schemas/Integration_osc_control"
                         },
                         {
                           "$ref": "#/components/schemas/Integration_qlc"
@@ -51825,6 +52540,7 @@
                           "mqtt": "#/components/schemas/Integration_mqtt",
                           "mqtt_hass": "#/components/schemas/Integration_mqtt_hass",
                           "music_assistant": "#/components/schemas/Integration_music_assistant",
+                          "osc_control": "#/components/schemas/Integration_osc_control",
                           "qlc": "#/components/schemas/Integration_qlc",
                           "spotify": "#/components/schemas/Integration_spotify",
                           "wled_audio_sync": "#/components/schemas/Integration_wled_audio_sync"
@@ -51843,6 +52559,9 @@
                         },
                         {
                           "$ref": "#/components/schemas/Integration_music_assistant"
+                        },
+                        {
+                          "$ref": "#/components/schemas/Integration_osc_control"
                         },
                         {
                           "$ref": "#/components/schemas/Integration_qlc"
@@ -51947,6 +52666,7 @@
                           "mqtt": "#/components/schemas/Integration_mqtt",
                           "mqtt_hass": "#/components/schemas/Integration_mqtt_hass",
                           "music_assistant": "#/components/schemas/Integration_music_assistant",
+                          "osc_control": "#/components/schemas/Integration_osc_control",
                           "qlc": "#/components/schemas/Integration_qlc",
                           "spotify": "#/components/schemas/Integration_spotify",
                           "wled_audio_sync": "#/components/schemas/Integration_wled_audio_sync"
@@ -51965,6 +52685,9 @@
                         },
                         {
                           "$ref": "#/components/schemas/Integration_music_assistant"
+                        },
+                        {
+                          "$ref": "#/components/schemas/Integration_osc_control"
                         },
                         {
                           "$ref": "#/components/schemas/Integration_qlc"
@@ -53821,6 +54544,599 @@
           }
         },
         "summary": "Put another mapping in the place of one, under its id.",
+        "tags": [
+          "integrations"
+        ]
+      }
+    },
+    "/api/v2/integrations/{integration_id}/osc": {
+      "get": {
+        "description": "It changes many times a second: to follow it, send subscribe_osc over the\nwebsocket.",
+        "operationId": "get_live_osc",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "integration_id",
+            "required": true,
+            "schema": {
+              "pattern": "^int_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LiveOsc"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Read which OSC messages come, and what they did.",
+        "tags": [
+          "integrations"
+        ]
+      }
+    },
+    "/api/v2/integrations/{integration_id}/osc-mappings": {
+      "get": {
+        "description": "The scene, playlist, pad or light of one can be gone: then the message does\nnothing. An integration of another type has none: a 404.",
+        "operationId": "list_osc_mappings",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "integration_id",
+            "required": true,
+            "schema": {
+              "pattern": "^int_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/OscMapping"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "List what each message does.",
+        "tags": [
+          "integrations"
+        ]
+      },
+      "post": {
+        "description": "GET /integrations/{integration_id}/osc lists the messages that come. One message\ndoes one thing: a second mapping of it is a 409.",
+        "operationId": "create_osc_mapping",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "integration_id",
+            "required": true,
+            "schema": {
+              "pattern": "^int_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OscMappingBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OscMapping"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Request Entity Too Large"
+          },
+          "415": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Have an OSC message do something.",
+        "tags": [
+          "integrations"
+        ]
+      }
+    },
+    "/api/v2/integrations/{integration_id}/osc-mappings/{osc_mapping_id}": {
+      "delete": {
+        "operationId": "delete_osc_mapping",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "integration_id",
+            "required": true,
+            "schema": {
+              "pattern": "^int_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "osc_mapping_id",
+            "required": true,
+            "schema": {
+              "pattern": "^osc_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Request Entity Too Large"
+          },
+          "415": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Delete a mapping: its message does nothing any more.",
+        "tags": [
+          "integrations"
+        ]
+      },
+      "get": {
+        "operationId": "get_osc_mapping",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "integration_id",
+            "required": true,
+            "schema": {
+              "pattern": "^int_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "osc_mapping_id",
+            "required": true,
+            "schema": {
+              "pattern": "^osc_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OscMapping"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Read what one message does.",
+        "tags": [
+          "integrations"
+        ]
+      },
+      "patch": {
+        "description": "An action takes the place of the whole old one.",
+        "operationId": "update_osc_mapping",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "integration_id",
+            "required": true,
+            "schema": {
+              "pattern": "^int_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "osc_mapping_id",
+            "required": true,
+            "schema": {
+              "pattern": "^osc_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OscMappingBodyPartial"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OscMapping"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Request Entity Too Large"
+          },
+          "415": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Change what a message does, or which message does it, or switch it off.",
         "tags": [
           "integrations"
         ]

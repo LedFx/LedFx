@@ -546,6 +546,9 @@ Integrations:
 | `GET`, `POST /integrations/{integration_id}/mappings` | DMX input: list the mappings, or let DMX channels control lights (`{"type": "fixture", "channels": {"dimmer": 1, "r": 2, "g": 3, "b": 4}, "virtual_id": "vrt_1z6v9g5efs"}`) |
 | `GET`, `PATCH`, `PUT`, `DELETE …/mappings/{mapping_id}` | DMX input: read a mapping, change only what you send of it (`{"active": false}`), put another in its place under its id, or delete it |
 | `GET …/dmx` | DMX input: the DMX it heard last, in each universe, to find a light's channels |
+| `GET`, `POST /integrations/{integration_id}/osc-mappings` | OSC control: list what each message does, or have one do something (`{"message": "/1/fader1", "action": {"type": "brightness"}}`) |
+| `GET`, `PATCH`, `DELETE …/osc-mappings/{osc_mapping_id}` | OSC control: read one of them, change only what you send of it (`{"active": false}`), or delete it |
+| `GET …/osc` | OSC control: the messages that came last and what they did, and whether LedFx listens over UDP and TCP |
 
 A stored effect whose type is no longer installed shows as
 `{"type": "…", "config": {…}, "available": false}`; it cannot run until the
@@ -811,6 +814,18 @@ Behaviour worth knowing:
 - A change of the mappings tells of the integration, and of each set of pads and
   virtual whose `dmx_mapped` changes. No notice tells of `GET …/dmx`, which changes many
   times a second: `subscribe_dmx` over the websocket follows it.
+- An OSC message does one thing, its `action`. For a button that is `start_scene`,
+  `start_playlist`, `next_scene`, `stop_playlist`, `lights_off` or `press_pad`, and for a
+  fader `brightness`, of one light (`virtual_id`) or of all (`null`). `lights_off` and
+  `press_pad` have `when_pressed`: `switch` changes it with each press, and `follow` has
+  it on for as long as the button is held.
+- `message` is the OSC address, and behind it the texts that come with it, each after a
+  space: grandMA3 sends `/13.13.1.6.1 Flash` and `/13.13.1.6.1 FaderMaster`. Its value is
+  the last number. 0 lets a button go, and everything else presses it, no number too. A
+  fader is at 0% at `dark_at` and at 100% at `full_at`, which can be less than `dark_at`.
+- The scene, playlist, pad or light of a new `action` must be there. If it is deleted
+  later, the mapping stays and does nothing: `GET …/osc` then has the outcome `failed`, and
+  why, once the message comes.
 - An integration that is switched on and can't connect has a `trouble`: a `reason`
   in one sentence for people, `since`, the time it stopped working, and a `code`
   for your program, such as `wrong_login` or `no_answer`. The spec lists the
@@ -825,6 +840,7 @@ Behaviour worth knowing:
   | MQTT, Home Assistant | the broker accepted the login | the address can't be the name of a host, or `tls` is on and the `ca_certificate` can't be used. Else LedFx goes on trying, also after a wrong login |
   | QLC+ | QLC+ answered | the address was not found when it was switched on. Else LedFx goes on trying |
   | DMX input | LedFx listens. It doesn't say whether a desk sends: `GET …/dmx` does | LedFx can't listen, for example because another program has the port |
+  | OSC control | LedFx listens over UDP, TCP or both: `GET …/osc` says which, and why not the other | it can't listen over either |
   | Spotify | Soloist is logged in, as somebody has chosen it as the speaker in the Spotify app. It stays so while another speaker plays. While it is `connecting`, the `trouble` says that Soloist does not answer (`no_answer`), or that nobody has chosen it yet (`wrong_login`) | never |
   | Music Assistant | the server accepted the `token` | it refused the `token` (`wrong_login`), or there is none. Else LedFx goes on trying |
   | Sound for WLED | LedFx has somewhere to send. Whether each chosen WLED can follow is in `devices` | `send_to` is `chosen`, and `device_ids` is empty. While it is `connecting`, the `trouble` says which WLED was not found, that the computer is on no network, or (`in_use`) that another device sends on the same port. LedFx sends to all it can reach meanwhile |
@@ -1362,6 +1378,11 @@ client can show which channels move. The first `dmx` comes at once. After
 that, all universes come again whenever a value changes, at most as often as the
 input's setting `update_fps` says.
 
+**Buttons and faders** (`subscribe_osc`): the OSC messages that come, and what they did,
+so that a person can press a button to choose what it does. The first `osc` comes at once.
+After that it comes again whenever something changes, at most ten times a second: a
+button that was pressed and let go meanwhile has a higher `times`.
+
 The messages and their fields are in an AsyncAPI 3.1 document, at
 `/api/v2/asyncapi.json` and in the repository at
 `openapi/ledfx-v2-asyncapi.json`. Every client message also has its `type` and
@@ -1384,6 +1405,7 @@ The messages and their fields are in an AsyncAPI 3.1 document, at
 | `subscribe_dmx` | `integration_id` | Follow the DMX that a DMX input hears. | `dmx` |
 | `subscribe_draft_preview` | `max_pixels`, `fps`, `draft_id` | Watch an effect that is being made, on a light or on none. | `PreviewFrame` |
 | `subscribe_log` | - | Hear what LedFx logs, from the level info up. | `log` |
+| `subscribe_osc` | `integration_id` | Follow the OSC messages that OSC control hears. | `osc` |
 | `subscribe_signals` | `sources`, `draft_id`, `fps` | Hear what a setting can follow in the sound. | `sound_signals` |
 | `subscribe_song_part` | - | Hear which part of a song plays, now and whenever it changes. | `song_part` |
 | `subscribe_spectrum` | `fps` | Hear how loud each band of the sound is. | `spectrum_bands`, `SpectrumFrame` |
@@ -1402,6 +1424,7 @@ The messages and their fields are in an AsyncAPI 3.1 document, at
 | `hello` | `client_id`, `api_version` | Always the first message. |
 | `log` | `lines`, `missed` | New lines of LedFx's log, oldest first. |
 | `ok` | `fps` | The message with this id was accepted. |
+| `osc` | `osc` | What OSC control hears: the messages of buttons and faders. |
 | `song_part` | `part` | Which part of a song LedFx hears now. |
 | `sound_signals` | `levels`, `hits` | What a setting can follow in the sound now. |
 | `spectrum_bands` | `frequencies_hz` | The bands of the spectrum, before its first frame and whenever they change. |

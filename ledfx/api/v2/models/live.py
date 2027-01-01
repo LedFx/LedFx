@@ -19,6 +19,7 @@ from pydantic import (
 from ledfx.api.client_messages import MAX_NAME_LENGTH, BroadcastType, ClientType
 from ledfx.api.v2.core.problem import Problem
 from ledfx.api.v2.models.dmx_input import Universe
+from ledfx.api.v2.models.osc_control import LiveOsc
 from ledfx.effect_builder.follow import Signals
 from ledfx.effect_builder.sources import SourceName
 from ledfx.events import Resource, ResourceChange
@@ -274,6 +275,14 @@ class Dmx(ServerMessage):
         description="Each universe that LedFx has heard since the DMX input was"
         " switched on, by number. Empty once it is off"
     )
+
+
+class Osc(ServerMessage):
+    """What OSC control hears: the messages of buttons and faders."""
+
+    type: Literal["osc"] = "osc"
+    id: StreamId
+    osc: LiveOsc
 
 
 class SpectrumBands(ServerMessage):

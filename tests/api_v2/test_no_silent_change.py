@@ -67,6 +67,7 @@ SHOWS: Mapping[str, Resource] = {
     "/integrations/{integration_id}": Resource.INTEGRATION,
     "/integrations/{integration_id}/listeners": Resource.INTEGRATION,
     "/integrations/{integration_id}/mappings": Resource.INTEGRATION,
+    "/integrations/{integration_id}/osc-mappings": Resource.INTEGRATION,
     "/jobs/{job_id}": Resource.JOB,
     "/now-playing": Resource.NOW_PLAYING,
     "/playlist-player": Resource.PLAYLIST_PLAYER,
@@ -136,6 +137,8 @@ NO_NOTICE = frozenset(
         "/integrations/{integration_id}/dmx",  # many times a second
         "/integrations/{integration_id}/event-types",  # it follows the scenes
         "/integrations/{integration_id}/mappings/{mapping_id}",  # the list has it
+        "/integrations/{integration_id}/osc",  # many times a second
+        "/integrations/{integration_id}/osc-mappings/{osc_mapping_id}",  # as above
         "/integrations/{integration_id}/speakers",  # read when a person chooses one
         "/integrations/{integration_id}/widgets",  # LedFx asks QLC+ each time
         "/scenes/{scene_id}/removal",  # it follows what uses the scene
@@ -180,6 +183,8 @@ DESK = "/integrations/int_desk000000"
 RAINBOW_LISTENER = "lst_0000000001"
 MIXER = "/integrations/int_m1xer00000"
 MATRIX_MAPPING = "dmx_0000000001"
+PHONE = "/integrations/int_ph0ne00000"
+OFF_MESSAGE = "osc_0000000001"
 SONG_MOMENT = "mom_0000000001"
 WAVE = "eff_0000000001"
 DRAFT = "drf_0000000001"
@@ -293,6 +298,16 @@ CALLS: Mapping[str, Call] = {
     ),
     "DELETE /integrations/{integration_id}/mappings/{mapping_id}": Call(
         f"{MIXER}/mappings/{MATRIX_MAPPING}"
+    ),
+    "POST /integrations/{integration_id}/osc-mappings": Call(
+        f"{PHONE}/osc-mappings",
+        {"message": "/fader", "action": {"type": "brightness"}},
+    ),
+    "PATCH /integrations/{integration_id}/osc-mappings/{osc_mapping_id}": Call(
+        f"{PHONE}/osc-mappings/{OFF_MESSAGE}", {"active": False}
+    ),
+    "DELETE /integrations/{integration_id}/osc-mappings/{osc_mapping_id}": Call(
+        f"{PHONE}/osc-mappings/{OFF_MESSAGE}"
     ),
     "POST /song-moments": Call(
         "/song-moments",
@@ -626,6 +641,20 @@ CONFIG: dict[str, object] = {
                         "type": "color",
                         "channels": [1, 2, 3],
                         "virtual_id": IDS.matrix,
+                    }
+                ]
+            },
+        },
+        {
+            "id": "int_ph0ne00000",
+            "type": "osc_control",
+            "config": {"name": "Phone"},
+            "data": {
+                "mappings": [
+                    {
+                        "id": OFF_MESSAGE,
+                        "message": "/off",
+                        "action": {"type": "lights_off"},
                     }
                 ]
             },

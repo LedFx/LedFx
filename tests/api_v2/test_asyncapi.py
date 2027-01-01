@@ -151,6 +151,7 @@ def test_every_message_of_the_table_is_in_it(document: Document) -> None:
         "spectrum_bands",
         "SpectrumFrame",
         "dmx",
+        "osc",
         "log",
         "client_messages",
         "SoundBlock",

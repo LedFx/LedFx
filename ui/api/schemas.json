@@ -15967,6 +15967,57 @@
           "title": "Name",
           "description": "What you want to call it.",
           "type": "string",
+          "default": "OSC control"
+        },
+        "description": {
+          "title": "Description",
+          "description": "Description of this integration",
+          "type": "string",
+          "default": "OSC control"
+        },
+        "port": {
+          "title": "Port",
+          "description": "Enter this number in the program that sends. Only one program on a computer can listen on it.",
+          "type": "integer",
+          "default": 8000,
+          "minimum": 1,
+          "maximum": 65535
+        },
+        "bind_address": {
+          "title": "Listen on",
+          "description": "An address of the computer LedFx runs on. 0.0.0.0 is all of them, and 127.0.0.1 is for programs on that computer only.",
+          "type": "string",
+          "default": "0.0.0.0"
+        }
+      },
+      "additionalProperties": true
+    },
+    "kind": "integration",
+    "type": "osc_control",
+    "name": "OSC control",
+    "summary": "Buttons and faders of a lighting desk, a phone or a show program operate your lights.",
+    "can_add": true,
+    "beta": false,
+    "discoverable_with": null,
+    "advanced": [
+      "name",
+      "bind_address"
+    ],
+    "hidden": [
+      "description"
+    ],
+    "secret": []
+  },
+  {
+    "schema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "title": "Config",
+      "type": "object",
+      "properties": {
+        "name": {
+          "title": "Name",
+          "description": "What you want to call it.",
+          "type": "string",
           "default": "QLC+"
         },
         "description": {

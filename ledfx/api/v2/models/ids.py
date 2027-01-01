@@ -79,6 +79,9 @@ FlashIdParam = Annotated[str, StringConstraints(pattern=id_pattern(IdKind.FLASH)
 MappingIdParam = Annotated[
     str, StringConstraints(pattern=id_pattern(IdKind.DMX_MAPPING))
 ]
+OscMappingIdParam = Annotated[
+    str, StringConstraints(pattern=id_pattern(IdKind.OSC_MAPPING))
+]
 JobIdParam = Annotated[
     JobId,
     StringConstraints(
