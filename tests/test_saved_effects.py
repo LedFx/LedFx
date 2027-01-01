@@ -26,6 +26,7 @@ from ledfx.effects import Effect
 from ledfx.errors import Conflict, InUse, Invalid, NotFound, SafeMode
 from ledfx.events import Resource, ResourceChangedEvent
 from ledfx.ids import IdKind, is_id
+from ledfx.log_records import Named
 from ledfx.saved_effects import SavedEffects
 from ledfx.scenes import SceneManager
 from ledfx.virtuals import Virtual
@@ -186,6 +187,7 @@ def test_a_new_name_is_the_effects_too(core: MagicMock, strip: Virtual) -> None:
     core.virtuals.set_effect(STRIP, effect_id, cfg({}))
     assert core.saved_effects.update(effect_id, name="mine").entry.name == "mine"
     assert _effect(strip).name == "mine"
+    assert isinstance(_effect(strip).name, Named)  # somebody's own words, for the log
 
 
 def test_a_stored_dial_that_no_longer_fits_takes_its_default(
