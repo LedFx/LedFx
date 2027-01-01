@@ -106,6 +106,11 @@ def _base_duration_ms(item: PlaylistItem, playlist: Playlist) -> int:
     return item.duration_ms
 
 
+def nothing_plays() -> Conflict:
+    """For who needs a playlist that plays."""
+    return Conflict(Message("no_playlist_playing", "No playlist is playing"))
+
+
 class PlaylistManager:
     def __init__(self, core):
         self._core = core

@@ -12,8 +12,7 @@ from ledfx.api.v2.models.playlist_player import (
     PlaylistPlayerUpdate,
     PlaylistStart,
 )
-from ledfx.errors import Conflict
-from ledfx.messages import Message
+from ledfx.playlists import nothing_plays
 
 if TYPE_CHECKING:
     from ledfx.core import LedFxCore
@@ -32,15 +31,6 @@ async def _shown_once_it_begins(ledfx: "LedFxCore") -> PlaylistPlayer:
     turn of the loop; before that it has no time to show."""
     await asyncio.sleep(0)
     return _shown(ledfx)
-
-
-def _nothing_plays() -> Conflict:
-    return Conflict(
-        Message(
-            "no_playlist_playing",
-            "No playlist is playing",
-        )
-    )
 
 
 @router.post("/playlists/{playlist_id}/start")
@@ -80,7 +70,7 @@ async def update_playlist_player(
     if ("paused",) in body.changed and not await ledfx.playlists.set_paused(
         update.paused
     ):
-        raise _nothing_plays()
+        raise nothing_plays()
     return await _shown_once_it_begins(ledfx)
 
 
@@ -95,7 +85,7 @@ async def stop_playlist(ledfx: LedFxDep) -> PlaylistPlayer:
 async def play_next_scene(ledfx: LedFxDep) -> PlaylistPlayer:
     """Go to the next scene now. When nothing plays it is a 409."""
     if not await ledfx.playlists.next():
-        raise _nothing_plays()
+        raise nothing_plays()
     return await _shown_once_it_begins(ledfx)
 
 
@@ -103,5 +93,5 @@ async def play_next_scene(ledfx: LedFxDep) -> PlaylistPlayer:
 async def play_previous_scene(ledfx: LedFxDep) -> PlaylistPlayer:
     """Go back to the previous scene now. When nothing plays it is a 409."""
     if not await ledfx.playlists.prev():
-        raise _nothing_plays()
+        raise nothing_plays()
     return await _shown_once_it_begins(ledfx)
