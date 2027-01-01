@@ -19,6 +19,7 @@
 	import BrandMark from './brand-mark.svelte';
 	import ByItself from './by-itself.svelte';
 	import LightsOffButton from './lights-off-button.svelte';
+	import RecordingNotice from './recording-notice.svelte';
 	import ReloadNotice from './reload-notice.svelte';
 	import UpdateAway from './update-away.svelte';
 	import UpdateDone from './update-done.svelte';
@@ -87,7 +88,7 @@
 	$effect.pre(() => {
 		if (!saysOff && offLine?.contains(document.activeElement)) void keepFocus();
 	});
-	let lines = $state<(ByItself | undefined)[]>([]);
+	let lines = $state<({ settle: () => void } | undefined)[]>([]);
 	// A page opens with what there is to say.
 	$effect.pre(() => {
 		void [router.current, ledfx.loaded];
@@ -206,6 +207,7 @@
 					{#if router.current.name !== 'lights'}<LightsOffButton size="sm" />{/if}
 				</div>
 			</ByItself>
+			{#if ledfx.loaded && !isLive}<RecordingNotice bind:this={lines[2]} />{/if}
 		</div>
 		<ReloadNotice />
 		{#if ledfx.loaded && !isLive}<UpdateNotice />{/if}
