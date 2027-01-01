@@ -1445,6 +1445,7 @@
           "pad_set",
           "song_moment",
           "migration_report",
+          "problem_recording",
           "job",
           "found_device"
         ],
@@ -1747,7 +1748,7 @@
                 "items": {
                   "$ref": "#/components/schemas/Resource"
                 },
-                "maxItems": 27,
+                "maxItems": 28,
                 "minItems": 1,
                 "type": "array"
               },

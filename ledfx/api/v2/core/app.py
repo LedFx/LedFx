@@ -81,6 +81,7 @@ def mount_v2(app: web.Application, ledfx: "LedFxCore | None") -> None:
         check_extension,
         mounted_spec,
     )
+    from ledfx.api.v2.problem_recording import add_problem_recorder
 
     builtins, extensions = discover_routers()
     routes = [bind(spec) for router in builtins for spec in router.routes]
@@ -117,6 +118,7 @@ def mount_v2(app: web.Application, ledfx: "LedFxCore | None") -> None:
 
     if ledfx is not None:
         app[LEDFX_KEY] = ledfx
+        add_problem_recorder(app, ledfx)
     app[BOUND_ROUTES_KEY] = routes
     app[OPENAPI_KEY] = ApiDocument(partial(mounted_spec, routes, version=API_VERSION))
     add_jobs(app, ledfx.events if ledfx is not None else None)

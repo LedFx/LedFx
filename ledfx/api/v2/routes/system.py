@@ -20,12 +20,14 @@ from ledfx.api.v2.models.system import (
     LedFxUpdate,
     LogLine,
     Notification,
+    ProblemRecording,
     SerialPort,
     StopRequest,
     SupportPackage,
     SystemInfo,
     SystemUpdate,
 )
+from ledfx.api.v2.problem_recording import ProblemRecorderDep
 from ledfx.api.v2.support_package import support_package
 from ledfx.client_log import RateLimited
 from ledfx.crash_reports import example_report
@@ -163,25 +165,70 @@ async def get_crash_report_example() -> CrashReport:
 
 
 @router.get("/system/support-package", keep=False)
-async def get_support_package(ledfx: LedFxDep, jobs: JobsDep) -> SupportPackage:
+async def get_support_package(
+    ledfx: LedFxDep,
+    jobs: JobsDep,
+    recorder: ProblemRecorderDep,
+    record: bool = True,
+) -> SupportPackage:
     """Make the file that people add to a report about a problem.
 
     It has the log, the settings, the state of the lights and the version. Passwords
     and keys are left out. Names, ids and addresses are replaced, the same one by the
     same word everywhere, such as [Light 1]. No program finds everything: show the
-    texts in files before somebody saves the zip, and say that everybody can read what
+    texts in files before somebody posts the zip, and say that everybody can read what
     is posted.
 
     LedFx sends it nowhere and keeps no copy, and the zip holds exactly the texts in
     files.
 
-    LedFx first records for about 5 seconds what it does, so the problem should be
-    happening meanwhile. While one is being made, another request gets the same one. It
-    also works in safe mode.
+    What somebody recorded (POST /system/problem-recording/start) is in it, also while that
+    still runs. Without one, LedFx first records for about 10 seconds what it does;
+    with record=false it doesn't, and answers at once. While one is being made, another
+    request gets the same one. It also works in safe mode.
     """
-    package = await support_package(ledfx, jobs)
+    package = await support_package(ledfx, jobs, recorder, record=record)
     # In a thread: it can be some megabytes.
     return await asyncio.to_thread(SupportPackage.of, package)
+
+
+@router.get("/system/problem-recording")
+async def get_problem_recording(recorder: ProblemRecorderDep) -> ProblemRecording:
+    """Get whether LedFx records what it does, for a support package.
+
+    There is one at most, which all clients share. It is gone once LedFx has been
+    restarted.
+    """
+    return recorder.shown()
+
+
+@router.post("/system/problem-recording/start")
+async def start_problem_recording(recorder: ProblemRecorderDep) -> ProblemRecording:
+    """Start recording what LedFx does, so that somebody can make a problem happen.
+
+    LedFx records how fast each light is drawn, how busy the computer is, and the log
+    with more details. One that runs already goes on; one that was stopped makes way.
+    It ends by itself after longest_s.
+    """
+    recorder.start()
+    return recorder.shown()
+
+
+@router.post("/system/problem-recording/stop", errors=[Conflict])
+async def stop_problem_recording(recorder: ProblemRecorderDep) -> ProblemRecording:
+    """Stop recording, and keep it for the next support package.
+
+    LedFx keeps it for an hour, or until it is deleted or the next one starts. Answers
+    409 if there is none, as after a restart.
+    """
+    recorder.stop()
+    return recorder.shown()
+
+
+@router.delete("/system/problem-recording", status=204)
+async def delete_problem_recording(recorder: ProblemRecorderDep) -> None:
+    """Throw the recording away, also while it runs."""
+    recorder.remove()
 
 
 @router.post("/system/shutdown", status=202)

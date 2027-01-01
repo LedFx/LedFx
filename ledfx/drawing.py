@@ -224,6 +224,20 @@ class Draw(NamedTuple):
     drew: bool = True  # not if it returned NothingDrawn
 
 
+class EndedThread(NamedTuple):
+    """A thread of the drawing that ends, with all the processor time it used."""
+
+    number: int  # that the system has for it
+    name: str
+    worked: float
+
+
+@dataclass(frozen=True, eq=False)
+class _Recorder:
+    on_draw: Callable[[Draw], None]
+    on_thread_end: Callable[[EndedThread], None]
+
+
 @dataclass(frozen=True)
 class Standing:
     """How the drawing keeps up with a Drawn."""
@@ -390,7 +404,7 @@ class Drawing:
         self._error_logged_at = float("-inf")
         # When something late last went back to the main lane.
         self._last_back = float("-inf")
-        self._recorders: tuple[Callable[[Draw], None], ...] = ()
+        self._recorders: tuple[_Recorder, ...] = ()
 
     def add(self, drawn: Drawn) -> None:
         """Draw drawn from now on, the first time at once. Adding it again
@@ -479,12 +493,15 @@ class Drawing:
         with self._changed:
             return drawn in self._entries
 
-    def record(self, on_draw: Callable[[Draw], None]) -> Callable[[], None]:
-        """Call on_draw after each draw, until the returned function is called. It runs
-        on the drawing threads, so it must return at once."""
-
-        def recorder(draw: Draw) -> None:  # one of its own for each record()
-            on_draw(draw)
+    def record(
+        self,
+        on_draw: Callable[[Draw], None],
+        on_thread_end: Callable[[EndedThread], None] = lambda _ended: None,
+    ) -> Callable[[], None]:
+        """Call on_draw after each draw, and on_thread_end when a thread ends, until the
+        returned function is called. They run on the drawing threads, so they must
+        return at once."""
+        recorder = _Recorder(on_draw, on_thread_end)
 
         def stop() -> None:
             with self._changed:
@@ -622,7 +639,8 @@ class Drawing:
         logged, and the thread goes on."""
         while True:
             try:
-                return run()
+                run()
+                return self._tell_that_this_thread_ends()
             except Exception:
                 now = self._clock()
                 if now - self._error_logged_at >= ERROR_LOG_INTERVAL_S:
@@ -707,8 +725,16 @@ class Drawing:
     def _tell_recorders(self, draw: Draw) -> None:
         """A method of its own: a variable of the loop in _run would keep the last
         recorder, with all that it holds, for as long as the thread lives."""
-        for tell in self._recorders:
-            tell(draw)
+        for recorder in self._recorders:
+            recorder.on_draw(draw)
+
+    def _tell_that_this_thread_ends(self) -> None:
+        me = threading.current_thread()
+        if me.native_id is None:
+            return
+        ended = EndedThread(me.native_id, me.name, self._processor_time())
+        for recorder in self._recorders:
+            recorder.on_thread_end(ended)
 
     def _take(self, entry: _Entry, lane: _Lane, now: float) -> None:
         """This thread draws entry, the next one on lane. The caller holds the lock."""

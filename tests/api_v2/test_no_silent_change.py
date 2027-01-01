@@ -84,6 +84,7 @@ SHOWS: Mapping[str, Resource] = {
     "/snapcast-servers/{server_id}": Resource.SNAPCAST_SERVER,
     "/system": Resource.SYSTEM,
     "/system/migration-report": Resource.MIGRATION_REPORT,
+    "/system/problem-recording": Resource.PROBLEM_RECORDING,
     "/system/update": Resource.UPDATE,
     "/pad-sets": Resource.PAD_SET,
     "/pad-sets/{pad_set_id}": Resource.PAD_SET,
@@ -217,6 +218,7 @@ CALLS: Mapping[str, Call] = {
     "PATCH /system/migration-report": Call(
         "/system/migration-report", {"acknowledged": True}
     ),
+    "POST /system/problem-recording/start": Call("/system/problem-recording/start"),
     "POST /effects": Call("/effects", {"name": "New", "definition": NOTHING}),
     "PUT /effects/{effect_id}": Call(
         f"/effects/{WAVE}", {"name": "Our wave", "definition": NOTHING}
@@ -453,6 +455,9 @@ NOT_CALLED = frozenset(
         "POST /image-cache/refresh",  # the same
         "POST /jobs/{job_id}/cancel",  # test_jobs.py has its notices
         "POST /notifications",  # it shows on LedFx's computer
+        # test_problem_recording_routes.py has the notices of these two
+        "POST /system/problem-recording/stop",
+        "DELETE /system/problem-recording",
         "POST /pairing",  # test_pairing_routes.py has the notices of what it adds
         "POST /hubs/{hub_id}/pairing",  # the same
         # test_wled_audio_sync.py has the notices of what it changes

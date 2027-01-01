@@ -10,8 +10,11 @@ import re
 import subprocess
 import sys
 import threading
+import time
+import weakref
 import zipfile
-from collections.abc import Iterable, Iterator
+from collections.abc import Collection, Iterable, Iterator, Sequence
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 from errno import ECONNREFUSED, errorcode
 from pathlib import Path
@@ -27,7 +30,9 @@ from ledfx.configuration.migrations import CURRENT_SCHEMA_VERSION
 from ledfx.configuration.models import LedFxConfig
 from ledfx.devices import Device
 from ledfx.devices.output_supervisor import OutputNotReady
-from ledfx.drawing import Draw, Drawing, Drawn, WhenItHangs
+from ledfx.drawing import Draw, Drawing, Drawn, EndedThread, WhenItHangs
+from ledfx.effect_builder.description import read_description
+from ledfx.effect_builder.saved_type import become, new_saved_type
 from ledfx.effects import Effect
 from ledfx.integrations import Integration
 from ledfx.log_records import (
@@ -47,12 +52,21 @@ from ledfx.support_package import (
     write_support_package,
 )
 from ledfx.support_package.cleaning import Cleaner, _forms_of
-from ledfx.support_package.computer import Load, cleaned_name
+from ledfx.support_package.computer import Load, Used, cleaned_name, load_between
+from ledfx.support_package.figures import Figures, figures_of
+from ledfx.support_package.kept_draws import (
+    DrawnLight,
+    KeptDraws,
+    RecordedDraws,
+    Second,
+    _Draws,
+)
 from ledfx.support_package.recording import (
-    MOST_ROWS,
+    Happened,
     RecordedLight,
     RecordedPreview,
     Recording,
+    Stretch,
 )
 from ledfx.support_package.shipped import is_shipped
 from tests.test_utilities.logged import logged
@@ -99,6 +113,9 @@ def recorded(
     frames: int = 3,
     fps: int = 60,
     counts_in_steps: bool = False,
+    seconds: float = 5.0,
+    draws: Iterable[Draw] | None = None,
+    happened: Sequence[Happened] = (),
 ) -> Recording:
     """A recording in which these lights had so many frames, each with a step of its
     effect, and in which LedFx logged these lines."""
@@ -112,21 +129,31 @@ def recorded(
         for light_id in light_ids
         for is_step in (False, True)
     ]
-    return Recording(
-        began_at=datetime.datetime(2027, 1, 1, 12),
-        began=100.0,
-        seconds=5.0,
-        load=Load(0.5, 40.0, {"Drawing 1": 45.0, "other": 5.0}),
-        lights=[
-            RecordedLight(light_id, 57_600, Plain("energy"), fps, True, 0.01)
-            for light_id in light_ids
-        ],
-        draws=[
+    if draws is None:
+        draws = [
             Draw(one, 100 + n / fps, 0.002, 0.02, 0.015, f"Sender: {one.light_id}")
             for n in range(frames)
             for one in drawn
+        ]
+    kept = KeptDraws(100.0)
+    kept.are_on(light_ids, 100.0)
+    for draw in draws:
+        kept.keep(draw)
+    load = Load(0.5, 40.0, {"Drawing 1": 45.0, "other": 5.0})
+    return Recording(
+        began_at=datetime.datetime(
+            2027, 1, 1, 12, tzinfo=datetime.timezone(datetime.timedelta(hours=11))
+        ),
+        began=100.0,
+        seconds=seconds,
+        load=load,
+        stretches=[Stretch(0.0, seconds, load, 1)],
+        happened=happened,
+        lights=[
+            RecordedLight(light_id, 57_600, Plain("energy"), fps, True, effect_s=0.01)
+            for light_id in light_ids
         ],
-        draws_left_out=0,
+        drawn=kept.until(100.0 + seconds),
         previews=[
             RecordedPreview(
                 Named(light_id), Plain("a light"), 2, False, 60, frames, 180, 320
@@ -859,60 +886,364 @@ def test_the_threads_in_it_have_no_name_of_a_device(tmp_path: Path) -> None:
     assert "1111111111" not in everything_in(package)
 
 
+def frames_of(
+    light_id: str,
+    times: Iterable[float],
+    *,
+    took: float = 0.02,
+    late: float = 0.002,
+    drew: bool = True,
+) -> list[Draw]:
+    """A light's frames that began so many seconds after the recording did."""
+    drawn = Drawn(f"Virtual {light_id}", lambda: None, light_id=light_id)
+    return [
+        Draw(drawn, 100 + one, late, took, 0.015, "Drawing 1", drew) for one in times
+    ]
+
+
 def test_what_one_light_took_can_be_read_in_it(tmp_path: Path) -> None:
     write_home(tmp_path, config(virtuals=[light("Hall", "a"), light("Desk", "b")]))
-    slow, quick = recorded("a", frames=100), recorded("b", frames=300)
-    both = replace(
-        quick,
-        lights=[*quick.lights, *slow.lights],
-        draws=[*quick.draws, *slow.draws],
-    )
+    slow = frames_of("a", [n / 20 for n in range(100)])
+    quick = frames_of("b", [n / 60 for n in range(300)])
+    both = recorded("b", "a", draws=[*quick, *slow])
     said = text_of(build(str(tmp_path), Facts(recording=both)), "recording.txt")
     # The one that has too few frames comes first: 100 and 300 in 5 seconds.
     of_slow, of_quick = said.split("[Light 1]")[1].split("[Light 2]")[:2]
     assert re.findall(r"\d+\.\d", of_slow)[0] == "20.0"
     assert re.findall(r"\d+\.\d", of_quick)[0] == "60.0"
     # How long a frame took on average and at most, the computing and the waiting.
-    assert re.findall(r"\d+\.\d", of_slow)[1:5] == ["20.0", "20.0", "15.0", "5.0"]
+    assert re.findall(r"\d+\.\d", of_slow)[1:5] == [
+        "20.0",
+        "20.0",
+        "15.0",
+        "5.0",
+    ]
 
 
 def test_a_draw_that_drew_nothing_is_no_frame(tmp_path: Path) -> None:
     """And one that hung is told of late, which makes no gap longer."""
     write_home(tmp_path, config(virtuals=[light("Hall", "a")]))
-    one = recorded("a", frames=6, fps=1)  # 5 seconds, and a frame in each
-    first, *rest = [draw for draw in one.draws if not draw.drawn.is_step][:5]
-    gave_up = [first._replace(began=100.5, drew=False)] * 200
-    draws = [*rest, first, *gave_up]
-    package = build(str(tmp_path), Facts(recording=replace(one, draws=draws)))
-    said = text_of(package, "recording.txt")
-    assert re.findall(r"(\d+\.\d) frames a second, and", said) == ["1.0"]
-    assert " 1000 ms\n" in said
+    first, *rest = frames_of("a", range(5))  # 5 seconds, and a frame in each
+    gave_up = frames_of("a", [0.5] * 200, drew=False)
+    recording = recorded("a", fps=1, draws=[*rest, first, *gave_up])
+    package = build(str(tmp_path), Facts(recording=recording))
+    [figures] = figures_in(package)["lights"]
+    assert (figures["fps"], figures["longest_gap_ms"]) == (1.0, 1000.0)
+    assert figures["drew_nothing"] == 200
     assert text_of(package, "frames.csv").count("nothing") == 200
+
+
+def steady(light_id: str, seconds: int, *, but: Collection[int] = ()) -> list[Draw]:
+    """60 frames a second, but in some seconds only the first half of them."""
+    return frames_of(
+        light_id,
+        (
+            second + n / 60
+            for second in range(seconds)
+            for n in range(30 if second in but else 60)
+        ),
+    )
+
+
+def figures_in(package: SupportPackage) -> Figures:
+    return json.loads(text_of(package, "recording.json"))
+
+
+def rows_of(package: SupportPackage, name: str) -> list[dict[str, str]]:
+    return list(csv.DictReader(io.StringIO(text_of(package, name))))
+
+
+def test_the_worst_moment_of_ten_minutes_is_still_there(tmp_path: Path) -> None:
+    """Somebody saw it in the second minute, and came back in the tenth."""
+    ids = [f"vrt_{n:010}" for n in range(9)]
+    write_home(tmp_path, config(virtuals=[light(f"Light {one}", one) for one in ids]))
+    draws = [
+        draw
+        for one in ids
+        for draw in steady(one, 600, but=[90] if one == ids[4] else ())
+    ]
+    draws.sort(key=lambda draw: draw.began)
+    recording = recorded(
+        *ids,
+        seconds=600,
+        draws=draws,
+        happened=[
+            Happened(20.0, Plain("a scene was started")),
+            Happened(90.3, Plain("an effect was started")),
+        ],
+    )
+    package = build(str(tmp_path), Facts(recording=recording))
+
+    figures = figures_in(package)
+    [worst] = figures["moments"]
+    assert worst["just_before"] == {"an effect was started": 1}
+    assert "12:01:30" in text_of(package, "recording.txt")
+
+    kept = {
+        (row["light"], int(float(row["began_ms"]) // 1000))
+        for row in rows_of(package, "frames.csv")
+    }
+    its_word = worst["light"]
+    assert (its_word, 91) in kept  # the gap ended there
+    assert (its_word, 300) not in kept
+    assert {second for _, second in kept} >= {597, 598, 599}
+    seconds = {
+        one["light"]: one["seconds"] for one in figures["lights"] if one["seconds"]
+    }
+    assert [one["second"] for one in seconds.values()] == [[*range(600)]] * 9
+    assert seconds[its_word]["frames"].index(30) == 90
+    assert [one["what"] for one in figures["happened"]] == [
+        "a scene was started",
+        "an effect was started",
+    ]
+    assert len(package.zipped) < 1_000_000
+
+
+def test_lights_that_stand_still_together_are_one_moment(tmp_path: Path) -> None:
+    write_home(tmp_path, config())
+    ids = ["a", "b", "c"]
+    draws = [draw for one in ids for draw in steady(one, 5, but=[2])]
+    facts = Facts(recording=recorded(*ids, draws=draws))
+    [moment] = figures_in(build(str(tmp_path), facts))["moments"]
+    assert moment["other_lights"] == 2
+
+
+def test_a_light_that_was_deleted_counts_only_while_it_was_on(tmp_path: Path) -> None:
+    write_home(tmp_path, config(virtuals=[light("Hall", "a")]))
+    kept = KeptDraws(100.0)
+    kept.are_on({"a", "b"}, 100.0)
+    for draw in [*steady("a", 30), *steady("b", 6)]:
+        kept.keep(draw)
+    kept.are_on({"a"}, 106.5)
+    recording = recorded("a", "b", seconds=30)
+    of_a, of_b = recording.lights
+    recording = replace(
+        recording, lights=[replace(of_b, is_there=False), of_a], drawn=kept.until(130.0)
+    )
+    package = build(str(tmp_path), Facts(recording=recording))
+    figures = figures_in(package)
+    assert [round(one["fps"]) for one in figures["lights"]] == [60, 60]
+    assert {one["light"]: one["was_deleted"] for one in figures["lights"]} == {
+        "[Light 1]": False,
+        "[Light 2]": True,
+    }
+    assert "12:00:05" in text_of(package, "recording.txt")
+    assert figures["moments"] == []
+
+
+def test_a_light_that_is_off_does_not_stand_still() -> None:
+    kept = KeptDraws(100.0)
+    kept.are_on({"a"}, 100.0)
+    for draw in frames_of("a", [0, 0.5, 1]):
+        kept.keep(draw)
+    kept.are_on(set(), 102.0)
+    for draw in frames_of("a", [60, 60.5, 61]):  # somebody switched it on again
+        kept.keep(draw)
+    kept.are_on({"a"}, 161.2)
+    did = kept.until(161.5).lights["a"]
+    assert (did.longest_gap, did.on_s) == (0.5, 2.5)
+    # One that is on, and has no frames any more.
+    assert kept.until(171.0).lights["a"].longest_gap == 10.0
+
+
+def test_a_light_that_hung_until_it_was_switched_off_stood_still() -> None:
+    kept = KeptDraws(100.0)
+    for second in range(10):
+        kept.are_on({"a"}, 100.0 + second)
+    for draw in frames_of("a", [0, 0.5, 1]):
+        kept.keep(draw)
+    kept.are_on(set(), 110.0)
+    (hung,) = frames_of("a", [1.5])  # it ends only now
+    kept.keep(hung)
+    did = kept.until(130.0).lights["a"]
+    assert (did.longest_gap, did.on_s, did.went_off) == (8.0, 9.0, 9.0)
+
+
+def test_draws_can_come_while_the_file_is_made() -> None:
+    kept = KeptDraws(100.0)
+    for one in steady("b", 90):  # it takes a while to read these
+        kept.keep(one)
+    (draw,) = frames_of("a", [0])
+
+    def go_on() -> None:
+        for number in range(15_000):  # a light can move to another thread
+            kept.keep(draw._replace(thread=f"Drawing {number}"))
+
+    with ThreadPoolExecutor() as threads:
+        drawing = threads.submit(go_on)
+        while not drawing.done():
+            kept.until(101.0)
+    assert len(kept.until(101.0).draws) == 15_000 + 90 * 60
+
+
+def test_somebodys_own_effect_is_not_named_also_if_ledfx_has_such_a_word(
+    tmp_path: Path,
+) -> None:
+    saved = new_saved_type("eff_0123456789")
+    document: dict[str, object] = {
+        "version": 1,
+        "nodes": list[object](),
+        "output": None,
+    }
+    become(saved, "Rainbow", read_description(document))
+    write_home(
+        tmp_path, config(), record("Effect %s activated.", saved.NAME), record("End")
+    )
+    assert "Rainbow" not in text_of(build(str(tmp_path)), "ledfx.log")
+
+
+def test_a_recording_lets_go_of_a_light_that_was_deleted() -> None:
+    """A Drawn holds its light, with all its pixels."""
+    kept = KeptDraws(100.0)
+    drawn = Drawn("Virtual a", lambda: None, light_id="a")
+    kept.keep(Draw(drawn, 100.5, 0.0, 0.01, 0.01, "Drawing 1"))
+    was_there = weakref.ref(drawn)
+    del drawn
+    assert was_there() is None
+    assert [draw.light_id for draw in kept.until(101.0).draws] == ["a"]
+
+
+def test_two_seconds_can_be_equally_bad() -> None:
+    """Two threads can tell of the same second of a light."""
+    kept = KeptDraws(100.0)
+    source = kept._source("a", False)
+    for _ in range(4):
+        kept._keep_if_worst(source, Second(1, 60, 0.5, 1.5, 0.0, 0.0), _Draws())
+    assert len(source.worst) == 3
+
+
+def test_a_drawing_thread_that_ended_meanwhile_counts_too() -> None:
+    """LedFx changes how many there are when it draws slowly, and the system can give the
+    number of one that ended to the next one."""
+
+    def used(at: float, **seconds: tuple[int, float]) -> Used:
+        names = {
+            number: name.replace("_", " ") for name, (number, _) in seconds.items()
+        }
+        return Used(at, 0.0, None, None, dict(seconds.values()), names)
+
+    load = load_between(
+        used(0.0, Drawing_1=(7, 5.0), MainThread=(1, 1.0)),
+        used(10.0, Drawing_2=(7, 3.0), MainThread=(1, 2.0)),
+        [
+            EndedThread(7, "Drawing 1", 9.0),
+            EndedThread(7, "Drawing 2", 0.5),
+            EndedThread(8, "Drawing 1 after hang", 1.0),
+        ],
+    )
+    # In 10 seconds: 4 and 1, 0.5 and 3, and 1.
+    assert load.threads == {"Drawing 1": 50.0, "Drawing 2": 35.0, "MainThread": 10.0}
 
 
 def test_windows_says_nothing_of_the_computing_of_one_frame(tmp_path: Path) -> None:
     write_home(tmp_path, config())
     for in_steps in (False, True):
         facts = Facts(recording=recorded("a", counts_in_steps=in_steps))
-        text = text_of(build(str(tmp_path), facts), "frames.csv")
+        package = build(str(tmp_path), facts)
+        text = text_of(package, "frames.csv")
         rows = list(csv.DictReader(io.StringIO(text)))
         assert {row["computing_ms"] for row in rows} == {"" if in_steps else "15.00"}
+        [one] = figures_in(package)["lights"]
+        assert one["computing_ms_average"] == (None if in_steps else 15.0)
+        assert (one["waiting_ms_average"] is None) is in_steps
 
 
 def test_a_hundred_lights_make_no_large_file(tmp_path: Path) -> None:
     ids = [f"vrt_{n:010}" for n in range(100)]
     write_home(tmp_path, config(virtuals=[light(f"Light {one}", one) for one in ids]))
     log = [record("A line %d", n, module="ledfx.core") for n in range(500)]
-    recording = recorded(*ids, frames=300, log=log)
     random = Random(1)
     draws = [
         one._replace(took=random.random() / 50, late=random.random() / 100)
-        for one in recording.draws
+        for light_id in ids
+        for one in steady(light_id, 60)
     ]
-    facts = Facts(recording=replace(recording, draws=draws))
-    package = build(str(tmp_path), facts)
-    assert len(package.zipped) < 1_000_000
-    assert text_of(package, "frames.csv").count("\n") == MOST_ROWS + 1
+    draws.sort(key=lambda draw: draw.began)
+    recording = recorded(*ids, seconds=60, draws=draws, log=log)
+    package = build(str(tmp_path), Facts(recording=recording))
+    assert len(package.zipped) < 1_500_000
+    assert len(rows_of(package, "frames.csv")) < 35_000
+    lights = figures_in(package)["lights"]
+    assert all(one["seconds"] is not None for one in lights)
+
+
+def test_the_seconds_of_all_lights_have_a_limit(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("ledfx.support_package.figures.MOST_SECONDS", 12)
+    write_home(tmp_path, config(virtuals=[light("Hall", "a"), light("Bath", "b")]))
+    draws = [*steady("a", 10), *steady("b", 10, but=[4])]
+    facts = Facts(recording=recorded("a", "b", seconds=10, draws=draws))
+    worse, other = figures_in(build(str(tmp_path), facts))["lights"]
+    assert worse["light"] == "[Light 2]"
+    assert worse["seconds"] is not None
+    assert other["seconds"] is None
+
+
+def test_the_text_says_what_the_figures_say(tmp_path: Path) -> None:
+    """Every number of the text is one of the figures, and the other way round where the
+    text has room."""
+    write_home(tmp_path, config(virtuals=[light("Hall", "a"), light("Bath", "b")]))
+    draws = [
+        one._replace(took=0.0123, late=0.0045, worked=0.0067)
+        for one in [*steady("a", 60, but=range(0, 60, 4)), *steady("b", 60, but=[7])]
+    ]
+    draws.sort(key=lambda one: one.began)
+    happened = [Happened(7.2, Plain("a scene was started"))]
+    recording = recorded("a", "b", seconds=60, draws=draws, happened=happened)
+    recording = replace(recording, drawn=replace(recording.drawn, left_out=7_200_000))
+    package = build(str(tmp_path), Facts(recording=recording))
+    figures, said = figures_in(package), text_of(package, "recording.txt")
+
+    of_lights, _, after = said.partition("WHEN IT WAS WORST")
+    for one in figures["lights"]:
+        text = of_lights.split(f"{one['light']}: ")[1].split("  [Light")[0]
+        for number in (
+            f"{one['leds']} LEDs, {one['effect']}",
+            f"{one['fps']:.1f} frames",
+            f"{one['took_ms_average']:.1f} ms",
+            f"{one['took_ms_longest']:.1f} at most",
+            f"{one['computing_ms_average']:.1f} ms",
+            f"{one['waiting_ms_average']:.1f} waiting",
+            f"{one['effect_ms_average']:.1f} ms",
+            f"{one['late_ms_average']:.1f} ms late",
+            f"{one['longest_gap_ms']:.0f} ms\n",
+            f"{one['one_processor_percent']:.0f} % busy",
+        ):
+            assert number in text
+        seconds = one["seconds"]
+        assert seconds is not None
+        assert sum(seconds["frames"]) == one["frames"]
+        assert max(seconds["longest_gap_ms"]) == round(one["longest_gap_ms"], 1)
+        assert max(seconds["longest_draw_ms"]) == round(one["took_ms_longest"], 1)
+        assert max(seconds["latest_ms"]) == round(one["late_ms_longest"], 1)
+    moments = figures["moments"]
+    gaps = re.findall(r"(\[Light \d\])\D+(\d+) ms\n", after)
+    assert gaps == [(one["light"], f"{one['gap_ms']:.0f}") for one in moments[:10]]
+    assert f" {len(moments) - 10} " in after
+    with_scene = [one for one in moments if one["just_before"]]
+    assert [one["just_before"] for one in with_scene] == [{"a scene was started": 1}]
+    assert f" {figures['frames']['left_out']} " in said
+    # No time zone: it would tell where somebody lives.
+    assert figures["started_at"] == "2027-01-01T12:00:00.000"
+    assert "+11" not in everything_in(package)
+    assert figures["frames"]["left_out"] == 7_200_000
+
+
+def test_ten_minutes_of_lights_that_are_always_slow_are_counted_quickly() -> None:
+    """Each of their seconds stood still."""
+    ids = [f"vrt_{n:010}" for n in range(100)]
+    slow = [Second(n, 12, 0.08, n + 0.5, 0.01, 0.01) for n in range(600)]
+    drawn = RecordedDraws({one: DrawnLight(slow, 600.0) for one in ids}, [], 0)
+    recording = replace(recorded(*ids, seconds=600), drawn=drawn)
+    began = time.process_time()
+    figures = figures_of(recording, 4)
+    assert time.process_time() - began < 2
+    assert {one["other_lights"] for one in figures["moments"]} == {99}
+    lights = figures["lights"]
+    assert (
+        sum(len(one["seconds"]["second"]) for one in lights if one["seconds"]) == 60_000
+    )
 
 
 def test_a_place_that_logs_again_and_again_leaves_room_for_the_others() -> None:
@@ -930,19 +1261,45 @@ def test_a_place_that_logs_again_and_again_leaves_room_for_the_others() -> None:
     assert len(lines.lines) + lines.left_out == 5001
 
 
+def test_the_oldest_lines_of_a_long_recording_go(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr("ledfx.log_records._MOST_BYTES_RECORDED", 10_000)
+    lines = RecordedLines()
+    for number in range(1000):
+        line = record("Number %d", number)
+        line.created = float(number)  # one a second
+        lines.handle(line)
+    assert b"999" in lines.lines[-1]
+    assert sum(map(len, lines.lines)) <= 10_000
+    assert len(lines.lines) + lines.left_out == 1000
+
+
 def test_without_a_running_ledfx_there_is_no_recording(tmp_path: Path) -> None:
     write_home(tmp_path, config())
-    names = [file.name for file in build(str(tmp_path)).files]
+    package = build(str(tmp_path))
+    names = [file.name for file in package.files]
     assert "recording.txt" in names
     assert "frames.csv" not in names
+    why = json.loads(text_of(package, "recording.json"))["why_none"]
+    assert f"{why}\n" == text_of(package, "recording.txt")
 
 
 def test_a_recording_that_failed_costs_nothing_else(tmp_path: Path) -> None:
     write_home(tmp_path, config(), record("Fine"))
     package = build(str(tmp_path), Facts(recording=ValueError("Annas desk")))
-    assert "ValueError" in text_of(package, "recording.txt")
+    for name in ("recording.txt", "recording.json"):
+        assert "ValueError" in text_of(package, name)
     assert "Fine" in text_of(package, "ledfx.log")
     assert "Annas" not in everything_in(package)
+
+
+def test_figures_that_fail_cost_nothing_else(tmp_path: Path) -> None:
+    write_home(tmp_path, config(), record("Fine"))
+    broken = replace(recorded("a"), seconds=0.0)
+    package = build(str(tmp_path), Facts(recording=broken))
+    assert "ZeroDivisionError" in text_of(package, "recording.txt")
+    assert "Fine" in text_of(package, "ledfx.log")
 
 
 @pytest.mark.parametrize(
