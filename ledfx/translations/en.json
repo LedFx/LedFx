@@ -364,6 +364,7 @@
 	"no_light_free_for_flash": "None of the chosen lights has room for another flash.",
 	"no_light_on_to_flash": "None of the chosen lights is on, so nothing can flash.",
 	"no_playlist_playing": "No playlist is playing",
+	"no_problem_recording": "LedFx isn't recording.",
 	"no_wled_at_address": "The device at this WLED's address isn't a WLED.",
 	"no_wled_chosen": "No WLED is chosen, so LedFx isn't sending to any.",
 	"node_id_taken": "Node {number} has this id too (counted from 0)",

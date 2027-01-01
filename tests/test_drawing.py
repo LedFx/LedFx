@@ -34,6 +34,7 @@ from ledfx.drawing import (
     Draw,
     Drawing,
     Drawn,
+    EndedThread,
     NothingDrawn,
     WhenItHangs,
     _Lane,
@@ -360,6 +361,23 @@ def test_nothing_is_kept_of_a_recording_that_is_over(real: Drawing) -> None:
 
     kept = record_one()
     wait_until(lambda: kept() is None)
+
+
+def test_who_records_is_told_what_a_thread_that_ends_had_used(real: Drawing) -> None:
+    ended: list[EndedThread] = []
+    numbers: list[int] = []
+
+    def computes() -> None:
+        numbers.append(threading.get_native_id())
+        since = time.thread_time()
+        while time.thread_time() - since < 0.05:
+            pass
+
+    real.record(lambda _draw: None, on_thread_end=ended.append)
+    real.add(Drawn("light", computes))
+    wait_until(lambda: "Drawing 1" in [one.name for one in ended])
+    [drew] = [one for one in ended if one.number in numbers]
+    assert drew.worked >= 0.05
 
 
 def test_who_records_is_told_which_draws_drew_nothing(

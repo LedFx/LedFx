@@ -410,6 +410,9 @@ LedFx itself:
 | `POST /system/update/install` | Update LedFx to its newest release; answers 202 with a job. LedFx ends when it is done, and the new one starts. Only when a person asks for it |
 | `GET /system/crash-report-example` | A crash report as LedFx would send it, for an error that did not happen, to show before you ask |
 | `GET /system/support-package` | One zip file for a report about a problem, without passwords, names and addresses: see below |
+| `GET /system/problem-recording` | Whether LedFx records what it does for the support package, since when and for how long |
+| `POST /system/problem-recording/start`, `…/stop` | Start recording, then let somebody make the problem happen; stop, and keep it for the support package |
+| `DELETE /system/problem-recording` | Throw the recording away, also while it runs |
 | `POST /system/shutdown`, `/system/restart` | Stop or restart, at once or after `{"delay_s": 5}` |
 | `GET /clients` | The clients that said who they are over the websocket, of v2 or of v1 |
 | `GET /serial-ports` | The serial ports of LedFx's computer; a device's `com_port` takes the `id` |
@@ -432,15 +435,18 @@ While LedFx installs an update:
 
 The support package is for people to add to a report, where everybody can read it:
 
-- `files` has the `name` and the `text` of each file in it: show them before somebody saves
+- `files` has the `name` and the `text` of each file in it: show them before somebody posts
   it, and say that no program finds everything. `zip_base64` is the zip with exactly these
   texts, to save as `file_name`. LedFx sends it nowhere and keeps no copy.
 - A name, an id or an address of the user's is replaced by a word such as `[Light 1]`, the same one in
   every file. `[...]` stands where something was left out.
-- LedFx first records for about 5 seconds what it does: a more detailed log, how long each frame took, how busy the
-  computer is, and who watches previews. Say to the user that the problem should be happening right then.
-- So it takes more than 5 seconds, on a small computer longer. A second request meanwhile gets the same one. The
-  answer can have some megabytes, and says `Cache-Control: no-store`.
+- It has what was recorded: a more detailed log, how fast each light was and when it was slowest, how busy the computer
+  was, and who watched previews. There is one recording at most, which all clients share: read it again when the
+  websocket says that `problem_recording` changed. It ends by itself after `longest_s`, and LedFx keeps it for an hour
+  after its end. It doesn't survive a restart.
+- Without one, LedFx first records for about 10 seconds. With `?record=false` it doesn't, and the file has no
+  recording. A second request meanwhile gets the same file. The answer can have some megabytes, and says
+  `Cache-Control: no-store`.
 - It works in safe mode too. For a LedFx that doesn't start, `ledfx --support-package` writes
   the same file.
 

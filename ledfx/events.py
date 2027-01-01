@@ -750,6 +750,7 @@ class Resource(StrEnum):
     PAD_SET = "pad_set"
     SONG_MOMENT = "song_moment"
     MIGRATION_REPORT = "migration_report"
+    PROBLEM_RECORDING = "problem_recording"
     JOB = "job"
     FOUND_DEVICE = "found_device"
 
