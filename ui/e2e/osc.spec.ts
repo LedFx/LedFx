@@ -230,6 +230,8 @@ test('what comes in moves nothing that somebody is about to press', async ({ pag
 	await request.post(mappings, { data: { message: '/next', action: { type: 'next_scene' } } });
 	await expect(rows).toContainText([m.osc_links_next()]);
 	const phone = startOscSender(PORT);
+	// Of two that are new at once, the page takes the first one.
+	await expect(part.locator('code')).toHaveText('/clock');
 	const addIt = part.getByRole('button', { name: m.osc_links_add_message() });
 	const place = async () => (await part.getByRole('list').boundingBox())!.y;
 	// On a phone, in a narrow column beside the settings, and in a wide one.
