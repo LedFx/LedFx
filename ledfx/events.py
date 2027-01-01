@@ -17,6 +17,7 @@ from ledfx.loop_thread import call_on_loop
 if TYPE_CHECKING:
     from ledfx.api.client_messages import BroadcastType, ClientType
     from ledfx.configuration.fields import DeviceId, VirtualId
+    from ledfx.integrations.osc_control import OscLive
 
 _LOGGER = logging.getLogger(__name__)
 _EVENT_AUTOMATED: ContextVar[bool] = ContextVar("ledfx_event_automated", default=False)
@@ -81,6 +82,7 @@ class Event:
     SILENCE_SCENE_EXITED = "silence_scene_exited"
     RESOURCE_CHANGED = "resource_changed"
     DMX_HEARD = "dmx_heard"
+    OSC_HEARD = "osc_heard"
 
     def __init__(self, type: str):
         """
@@ -785,6 +787,16 @@ class DmxHeardEvent(Event):
         super().__init__(Event.DMX_HEARD)
         self.integration_id = integration_id
         self.universes = universes
+
+
+class OscHeardEvent(Event):
+    """Event emitted ten times a second while someone listens: what OSC control hears
+    now. It may be the same as before."""
+
+    def __init__(self, integration_id: str, live: OscLive) -> None:
+        super().__init__(Event.OSC_HEARD)
+        self.integration_id = integration_id
+        self.live = live
 
 
 class LedFxShutdownEvent(Event):

@@ -21,6 +21,7 @@ from ledfx.flashes import Flashes
 from ledfx.hubs import HubManager
 from ledfx.integrations import IntegrationManager
 from ledfx.integrations.dmx_input import DMXInput
+from ledfx.integrations.osc_control import OSCControl
 from ledfx.network_audio_servers import NetworkAudioServers
 from ledfx.nowplaying.service import NowPlayingService
 from ledfx.palette import Palette, PaletteEntries
@@ -88,6 +89,16 @@ NOT_LOOP_ONLY: dict[type, set[str]] = {
         "stored_mapping",
         "stored_mappings",
         "with_ids",
+    },
+    OSCControl: {
+        "live",
+        "is_working",
+        "mapping",
+        "mappings",
+        # Its own tasks on the loop call these.
+        "read_tcp",
+        "read_udp",
+        "take",
     },
     HubManager: set(),
     IntegrationManager: {

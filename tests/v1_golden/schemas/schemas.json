@@ -190,6 +190,15 @@
             }
           },
           {
+            "osc_control": {
+              "schema": "d465583963d36e1b2123db471cf136ef916bb0453f0565bc9dc5a9bc5808853c",
+              "id": "osc_control",
+              "name": "OSC control",
+              "description": "Operate the lights with OSC messages, over UDP and TCP.",
+              "beta": false
+            }
+          },
+          {
             "qlc": {
               "schema": "86c091e8a7d809f455eddb1c573928546b2ede88c4e7c888a4d15de72ab88dc9",
               "id": "qlc",

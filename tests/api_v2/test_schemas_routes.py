@@ -1054,8 +1054,9 @@ async def test_a_port_is_an_advanced_setting(v2_client: Client) -> None:
         if "port" in as_dict(as_dict(item["schema"])["properties"])
         and "port" not in as_list(item["advanced"])
     }
-    # No port is usual for OSC: each program has its own.
-    assert in_sight == {"osc"}
+    # No port is usual for OSC: each program has its own. Who sends to LedFx has to enter
+    # the number there.
+    assert in_sight == {"osc", "osc_control"}
 
 
 # What somebody has to say before the first light, or can only say then. A new setting

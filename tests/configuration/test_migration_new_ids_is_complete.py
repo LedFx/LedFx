@@ -81,6 +81,7 @@ IDS_IN_INTEGRATION_DATA = {
     "mqtt_hass": None,
     "wled_audio_sync": None,
     "music_assistant": None,
+    "osc_control": None,  # newer than the step
 }
 
 

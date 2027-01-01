@@ -10,7 +10,7 @@ from typing import TYPE_CHECKING, Annotated, Literal, Self, assert_never
 from pydantic import BaseModel, ConfigDict, Field, TypeAdapter
 
 from ledfx.configuration.fields import PlaylistId, SceneId, VirtualId
-from ledfx.configuration.models import replace_model
+from ledfx.configuration.models import VENUE_GRID_MAX, replace_model
 from ledfx.errors import ensure_writable
 from ledfx.playlists import nothing_plays
 from ledfx.virtuals import VirtualChanges
@@ -19,6 +19,7 @@ if TYPE_CHECKING:
     from ledfx.core import LedFxCore
     from ledfx.venues import VenueManager
 
+_ID = Field(min_length=1, max_length=128)
 # switch: each press switches it on or off. follow: it is on while the button is.
 WhenPressed = Literal["switch", "follow"]
 
@@ -29,12 +30,12 @@ class _Action(BaseModel):
 
 class StartScene(_Action):
     type: Literal["start_scene"]
-    scene_id: SceneId
+    scene_id: SceneId = _ID
 
 
 class StartPlaylist(_Action):
     type: Literal["start_playlist"]
-    playlist_id: PlaylistId
+    playlist_id: PlaylistId = _ID
 
 
 class NextScene(_Action):
@@ -56,8 +57,8 @@ class LightsOff(_Action):
 
 class PressPad(_Action):
     type: Literal["press_pad"]
-    pad_set_id: str
-    pad_index: int = Field(ge=0)
+    pad_set_id: str = _ID
+    pad_index: int = Field(ge=0, lt=VENUE_GRID_MAX**2)
     when_pressed: WhenPressed = "switch"
 
 
@@ -65,7 +66,7 @@ class Brightness(_Action):
     """Of one light, or of all."""
 
     type: Literal["brightness"]
-    virtual_id: VirtualId | None = None
+    virtual_id: Annotated[VirtualId, _ID] | None = None
 
 
 ButtonAction = (
@@ -158,11 +159,15 @@ class Button:
 
 
 def set_brightness(ledfx: "LedFxCore", action: Brightness, share: float) -> None:
-    """share is from 0 to 1. Raises SafeMode, and NotFound for a light that is gone."""
+    """share is from 0 to 1. Raises SafeMode, and NotFound for a light that is gone.
+    Saves nothing when it is that already: some programs send a fader all the time."""
     ensure_writable(ledfx)
     if action.virtual_id is None:
-        ledfx.settings.update({"global_brightness": share})
+        if ledfx.config.global_brightness != share:
+            ledfx.settings.update({"global_brightness": share})
         return
     virtual = ledfx.virtuals.get_or_raise(action.virtual_id)
+    if virtual.config.max_brightness == share:
+        return
     config = replace_model(virtual.config, max_brightness=share)
     ledfx.virtuals.patch(action.virtual_id, VirtualChanges(config=config))

@@ -12772,6 +12772,48 @@
    "description": "Know what plays on the speakers of Music Assistant",
    "beta": false
   },
+  "osc_control": {
+   "schema": {
+    "properties": {
+     "name": {
+      "type": "string",
+      "title": "Name",
+      "description": "Name of this integration instance",
+      "default": "OSC control"
+     },
+     "description": {
+      "type": "string",
+      "title": "Description",
+      "description": "Description of this integration",
+      "default": "OSC control"
+     },
+     "port": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 65535,
+      "title": "Port",
+      "description": "The port to listen on, for UDP and for TCP",
+      "default": 8000
+     },
+     "bind_address": {
+      "type": "string",
+      "title": "Bind Address",
+      "description": "Local address to listen on. Use 0.0.0.0 to accept messages from any machine on the network, and 127.0.0.1 to accept them only from the same machine.",
+      "default": "0.0.0.0"
+     }
+    },
+    "required": [
+     "name",
+     "description",
+     "port",
+     "bind_address"
+    ]
+   },
+   "id": "osc_control",
+   "name": "OSC control",
+   "description": "Operate the lights with OSC messages, over UDP and TCP.",
+   "beta": false
+  },
   "qlc": {
    "schema": {
     "properties": {

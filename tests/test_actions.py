@@ -23,46 +23,17 @@ from ledfx.actions import (
     set_brightness,
 )
 from ledfx.configuration.fields import VirtualId
-from ledfx.configuration.models import Playlist, Scene
 from ledfx.errors import Conflict, Invalid, NotFound, SafeMode
-from ledfx.playlists import PlaylistManager
-from ledfx.scenes import SceneManager
-from ledfx.venues import VenueManager
+from tests.test_utilities.controlled_core import PAD_SET, controlled_core
 from tests.test_utilities.sentences import refused_with
-from tests.test_utilities.virtuals_core import (
-    add_venue,
-    enter_safe_mode,
-    running_core,
-)
+from tests.test_utilities.virtuals_core import enter_safe_mode, saves_and_removals
 
 BIRD = VirtualId("dj bird")
-SET = "stage"
 
 
 @pytest.fixture
 def ledfx(monkeypatch: pytest.MonkeyPatch) -> Iterator[MagicMock]:
-    """A core with the real managers, two scenes, a playlist of them and a set of
-    four pads on one light."""
-    for core in running_core(monkeypatch):
-        for name, color in (("red", "#ff0000"), ("blue", "#0000ff")):
-            core.config.scenes[name] = Scene.model_validate(
-                {
-                    "name": name,
-                    "virtuals": {
-                        BIRD: {"type": "single_color", "config": {"color": color}}
-                    },
-                }
-            )
-        items = [{"scene_id": name, "duration_ms": 60_000} for name in ("red", "blue")]
-        core.config.playlists["show"] = Playlist.model_validate(
-            {"id": "show", "name": "Show", "items": items}
-        )
-        add_venue(core, SET, "Stage", 2, 2)
-        core.scenes = SceneManager(core)
-        core.playlists = PlaylistManager(core)
-        core.venues = VenueManager(core)
-        core.venues.add_virtual(SET, BIRD)
-        yield core
+    yield from controlled_core(monkeypatch)
 
 
 def color_of_the_bird(ledfx: MagicMock) -> object:
@@ -133,7 +104,7 @@ async def test_the_lights_follow_a_button(ledfx: MagicMock) -> None:
 
 def pad(index: int, **more: object) -> PressPad:
     return PressPad.model_validate(
-        {"type": "press_pad", "pad_set_id": SET, "pad_index": index, **more}
+        {"type": "press_pad", "pad_set_id": PAD_SET, "pad_index": index, **more}
     )
 
 
@@ -142,13 +113,13 @@ async def test_each_press_switches_a_pad(ledfx: MagicMock) -> None:
 
     await first.press()
     first.let_go()
-    assert ledfx.venues.active_pad(SET) == 0
+    assert ledfx.venues.active_pad(PAD_SET) == 0
     await second.press()
-    assert ledfx.venues.active_pad(SET) == 1
+    assert ledfx.venues.active_pad(PAD_SET) == 1
     await first.press()
-    assert ledfx.venues.active_pad(SET) == 0
+    assert ledfx.venues.active_pad(PAD_SET) == 0
     await first.press()
-    assert ledfx.venues.active_pad(SET) is None
+    assert ledfx.venues.active_pad(PAD_SET) is None
 
 
 async def test_a_pad_follows_a_button(ledfx: MagicMock) -> None:
@@ -156,9 +127,9 @@ async def test_a_pad_follows_a_button(ledfx: MagicMock) -> None:
 
     button.let_go()
     await button.press()
-    assert ledfx.venues.active_pad(SET) == 0
+    assert ledfx.venues.active_pad(PAD_SET) == 0
     button.let_go()
-    assert ledfx.venues.active_pad(SET) is None
+    assert ledfx.venues.active_pad(PAD_SET) is None
 
 
 @pytest.mark.parametrize("pressed_since", [0, 1])
@@ -168,17 +139,17 @@ async def test_a_button_lets_go_only_of_its_own_press(
     button = Button(ledfx, pad(0, when_pressed="follow"))
     await button.press()
 
-    ledfx.venues.activate_override(SET, pressed_since)  # by hand, on the page
+    ledfx.venues.activate_override(PAD_SET, pressed_since)  # by hand, on the page
     button.let_go()
 
-    assert ledfx.venues.active_pad(SET) == pressed_since
+    assert ledfx.venues.active_pad(PAD_SET) == pressed_since
 
 
 def test_a_press_ends_with_its_set_of_pads(ledfx: MagicMock) -> None:
-    press = PadPress.make(ledfx.venues, SET, 0)
+    press = PadPress.make(ledfx.venues, PAD_SET, 0)
     assert press.is_on()
 
-    ledfx.venues.delete(SET)
+    ledfx.venues.delete(PAD_SET)
 
     assert not press.is_on()
     press.let_go()
@@ -197,6 +168,20 @@ def test_a_fader_sets_the_brightness(
     of_the_bird = ledfx.virtuals.get(BIRD).config.max_brightness
     assert (of_all, of_the_bird) == ((1.0, 0.25) if virtual_id else (0.25, 1.0))
     assert ledfx.virtuals.get(VirtualId("mirror")).config.max_brightness == 1.0
+
+
+@pytest.mark.parametrize("virtual_id", [None, BIRD])
+def test_a_fader_that_stays_where_it_is_writes_nothing(
+    ledfx: MagicMock, virtual_id: VirtualId | None
+) -> None:
+    """Some programs send it again and again, and each change is written to a file."""
+    fader = Brightness(type="brightness", virtual_id=virtual_id)
+    saves = saves_and_removals(ledfx)
+    set_brightness(ledfx, fader, 0.3)
+    assert saves
+    saves.clear()
+    set_brightness(ledfx, fader, 0.3)
+    assert saves == []
 
 
 @pytest.mark.parametrize(
@@ -229,7 +214,7 @@ async def test_safe_mode_allows_only_what_is_never_saved(ledfx: MagicMock) -> No
     await Button(ledfx, LightsOff(type="lights_off")).press()
     assert ledfx.devices.lights_off
     await Button(ledfx, pad(0)).press()
-    assert ledfx.venues.active_pad(SET) == 0
+    assert ledfx.venues.active_pad(PAD_SET) == 0
 
     refused: list[ButtonAction] = [
         StartScene(type="start_scene", scene_id="red"),
@@ -268,7 +253,7 @@ def test_an_action_can_be_stored(action: Action) -> None:
         {"type": "restart"},
         {"type": "start_scene"},
         {"type": "stop_playlist", "playlist_id": "show"},
-        {"type": "press_pad", "pad_set_id": SET, "pad_index": -1},
+        {"type": "press_pad", "pad_set_id": PAD_SET, "pad_index": -1},
     ],
 )
 def test_nothing_else_is_an_action(stored: dict[str, object]) -> None:
