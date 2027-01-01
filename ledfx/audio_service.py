@@ -555,6 +555,7 @@ class AudioService:
             active_id=None if active is None else active.id,
             state=self._input_state(),
             reason=self._input_reason(chosen, active, is_missing),
+            beat_reason=self._beat_reason(),
         )
 
     def _input_state(self) -> InputState:
@@ -632,6 +633,10 @@ class AudioService:
             name=name_for_people(chosen.full_name),
             other=name_for_people(active.full_name),
         )
+
+    def _beat_reason(self) -> Told | None:
+        """Why the beat isn't found in the chosen way, for people, or None."""
+        return None if self._source is None else self._source.beat_problem()
 
     async def close(self) -> None:
         """Close the stream for good: LedFx is stopping. Loop only: the stop

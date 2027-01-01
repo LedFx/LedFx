@@ -16,6 +16,8 @@ export interface Audio {
 	chosen?: AudioInput;
 	/** What is wrong with the chosen one. */
 	reason?: string;
+	/** Why LedFx finds the beat in another way than chosen. */
+	beatReason?: string;
 	/** Whether LedFx hears sound, or can't listen. None until it is read. */
 	state?: components['schemas']['AudioDevices']['state'];
 }
@@ -37,6 +39,7 @@ export function readAudio(audio: components['schemas']['AudioDevices']): Audio {
 		inputs,
 		chosen: inputs.find(({ id }) => id === audio.chosen_id),
 		reason: audio.reason ?? undefined,
+		beatReason: audio.beat_reason ?? undefined,
 		state: audio.state
 	};
 }

@@ -12,7 +12,10 @@ import sys
 from collections.abc import Iterator
 from pathlib import Path
 
+import aubio
+
 from ledfx.effects.audio import SENDSPIN_ONLY
+from ledfx.effects.live_beat import read_weights
 from ledfx.licenses import licenses
 from ledfx.utils import currently_frozen
 
@@ -104,6 +107,12 @@ def check_licenses() -> None:
     without = [name for name, text in texts.items() if not text]
     if without or "aiohttp" not in texts:
         raise RuntimeError(f"Of {len(texts)} licenses, these have no text: {without}")
+
+
+def check_live_beat() -> None:
+    """Raise when the weights of the live beat network aren't there, or aubio-ledfx
+    doesn't take them. LedFx would go on without them."""
+    aubio.livebeat(read_weights(), 500, 30000)
 
 
 async def check_windows_media() -> None:

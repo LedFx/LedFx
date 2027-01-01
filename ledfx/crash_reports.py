@@ -91,6 +91,7 @@ THREADS = frozenset(
         "Drawing slow lights",
         "Drawing watch",
         "Ending workers",
+        "Live beat",
         "MIDI search",
         "MQTT",
         "MQTT stop",
