@@ -97,6 +97,7 @@ NOT_A_CHANGE = frozenset(
         Event.CLIENT_BROADCAST,
         Event.SONG_DETECTED,
         Event.DMX_HEARD,  # subscribe_dmx sends it
+        Event.OSC_HEARD,  # subscribe_osc sends it
     }
 )
 

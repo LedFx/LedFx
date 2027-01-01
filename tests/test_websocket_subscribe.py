@@ -96,7 +96,7 @@ def test_raw_pixel_events_are_not_subscribable(
     assert send_error.call_args.args[0] == 1
 
 
-@pytest.mark.parametrize("event_type", ["resource_changed", "dmx_heard"])
+@pytest.mark.parametrize("event_type", ["resource_changed", "dmx_heard", "osc_heard"])
 def test_new_events_are_for_the_v2_websocket(
     event_type: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:

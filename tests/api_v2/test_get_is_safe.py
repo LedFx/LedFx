@@ -86,6 +86,7 @@ PATH_PARAM_FIXTURES: dict[str, str] = {
     "color_id": LEDFX_COLOR_IDS["red"],
     "gradient_id": LEDFX_GRADIENT_IDS["Rainbow"],
     "mapping_id": "dmx_0123456789",
+    "osc_mapping_id": "osc_0123456789",
     "effect_id": "eff_0000000001",
     "draft_id": "drf_0000000001",
     "part": "mask",
@@ -99,6 +100,9 @@ _INTEGRATION_WITH: dict[str, str] = {
     "/integrations/{integration_id}/mappings": "int_11ghts0000",
     "/integrations/{integration_id}/mappings/{mapping_id}": "int_11ghts0000",
     "/integrations/{integration_id}/dmx": "int_11ghts0000",
+    "/integrations/{integration_id}/osc-mappings": "int_ph0ne00000",
+    "/integrations/{integration_id}/osc-mappings/{osc_mapping_id}": "int_ph0ne00000",
+    "/integrations/{integration_id}/osc": "int_ph0ne00000",
     "/integrations/{integration_id}/devices/{device_id}/wled-effect": "int_s0vnd00000",
 }
 # Only an effect with parts has these.
@@ -222,6 +226,20 @@ async def _seed(app: web.Application, monkeypatch: pytest.MonkeyPatch) -> None:
             type="dmx_input",
             config={"name": "Lights"},
             data={"mappings": [{"type": "trigger", "id": "dmx_0123456789"}]},
+        ),
+        IntegrationEntry(
+            id="int_ph0ne00000",
+            type="osc_control",
+            config={"name": "Phone"},
+            data={
+                "mappings": [
+                    {
+                        "id": "osc_0123456789",
+                        "message": "/off",
+                        "action": {"type": "lights_off"},
+                    }
+                ]
+            },
         ),
         IntegrationEntry(
             id="int_s0vnd00000", type="wled_audio_sync", config={"name": "Sound"}

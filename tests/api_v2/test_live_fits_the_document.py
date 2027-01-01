@@ -41,7 +41,9 @@ from ledfx.events import (
 from ledfx.frame_times import FrameTimer
 from ledfx.integrations import IntegrationManager
 from ledfx.integrations.dmx_input import DMXInput
+from ledfx.integrations.osc_control import OSCControl
 from ledfx.log_queue import LogQueue
+from ledfx.osc_messages import OscMessage
 from ledfx.preview import PreviewKind, PreviewSampler
 from ledfx.signals import SignalWatchers
 from ledfx.song_parts import SongParts
@@ -58,6 +60,7 @@ from tests.test_utilities.virtuals_core import (
 )
 
 DESK = "int_desk000000"
+PHONE = "int_ph0ne00000"
 DRAFT = "drf_0000000001"
 DOCUMENT = build_standalone_asyncapi()
 MESSAGES = as_dict(as_dict(DOCUMENT["components"])["messages"])
@@ -155,6 +158,7 @@ CASES = {
     "subscribe_dmx": Case({"integration_id": DESK}),  # LedFx answers at once
     "subscribe_draft_preview": Case({"draft_id": DRAFT}),  # it is drawn at once
     "subscribe_log": Case({}, something_is_logged),
+    "subscribe_osc": Case({"integration_id": PHONE}),  # LedFx answers at once
     "subscribe_signals": Case({"fps": 60}, what_can_be_followed_is_heard),
     "subscribe_song_part": Case({}),  # LedFx answers at once
     "subscribe_spectrum": Case({"fps": 60}, the_sound_is_read),
@@ -194,11 +198,16 @@ async def v2_ledfx(monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[MagicMock]:
         wall._id = WALL
         core.devices._objects[WALL] = wall
         add_virtual(core, ROOM, "Room", [[WALL, 0, 9, False]])
-        core.config.integrations.append(IntegrationEntry(id=DESK, type="dmx_input"))
+        core.config.integrations += [
+            IntegrationEntry(id=DESK, type="dmx_input"),
+            IntegrationEntry(id=PHONE, type="osc_control"),
+        ]
         core.integrations = IntegrationManager(core)
         core.integrations.create_from_config(core.config.integrations)
         desk = core.integrations.get_of_type(DESK, DMXInput)
         desk._on_dmx("192.0.2.9", 1, bytes([10, 20]))
+        phone = core.integrations.get_of_type(PHONE, OSCControl)
+        phone.take(OscMessage("/1/fader1", 0.5))
         monkeypatch.setattr("ledfx.drafts.new_id", MagicMock(return_value=DRAFT))
         nothing_drawn = read_description({"version": 1, "nodes": [], "output": None})
         shape = Shape(pixel_count=10, rows=1)

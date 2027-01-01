@@ -166,6 +166,7 @@ NON_SUBSCRIBABLE_EVENTS = {
     "virtual_update": "visualisation_update",
     "resource_changed": "/api/v2/websocket",
     "dmx_heard": "/api/v2/websocket",
+    "osc_heard": "/api/v2/websocket",
 }
 
 # TODO: Have a more well defined registration and a more componetized solution.

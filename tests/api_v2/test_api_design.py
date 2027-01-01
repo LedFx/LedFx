@@ -37,6 +37,7 @@ SINGLETONS = {
     "image-cache",
     "migration-report",
     "now-playing",
+    "osc",
     "playlist-player",
     "problem-recording",
     "removal",

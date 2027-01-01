@@ -1708,6 +1708,75 @@ export interface paths {
         patch: operations["update_mapping"];
         trace?: never;
     };
+    "/api/v2/integrations/{integration_id}/osc": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read which OSC messages come, and what they did.
+         * @description It changes many times a second: to follow it, send subscribe_osc over the
+         *     websocket.
+         */
+        get: operations["get_live_osc"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/integrations/{integration_id}/osc-mappings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List what each message does.
+         * @description The scene, playlist, pad or light of one can be gone: then the message does
+         *     nothing. An integration of another type has none: a 404.
+         */
+        get: operations["list_osc_mappings"];
+        put?: never;
+        /**
+         * Have an OSC message do something.
+         * @description GET /integrations/{integration_id}/osc lists the messages that come. One message
+         *     does one thing: a second mapping of it is a 409.
+         */
+        post: operations["create_osc_mapping"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/integrations/{integration_id}/osc-mappings/{osc_mapping_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read what one message does. */
+        get: operations["get_osc_mapping"];
+        put?: never;
+        post?: never;
+        /** Delete a mapping: its message does nothing any more. */
+        delete: operations["delete_osc_mapping"];
+        options?: never;
+        head?: never;
+        /**
+         * Change what a message does, or which message does it, or switch it off.
+         * @description An action takes the place of the whole old one.
+         */
+        patch: operations["update_osc_mapping"];
+        trace?: never;
+    };
     "/api/v2/integrations/{integration_id}/speakers": {
         parameters: {
             query?: never;
@@ -4116,6 +4185,19 @@ export interface components {
              * @description Whether another app streams to it now, which keeps LedFx out. Null when that can't be told: for an OpenRGB server
              */
             used_by_another_app: boolean | null;
+        };
+        /**
+         * Brightness
+         * @description Of one light, or of all.
+         */
+        Brightness: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "brightness";
+            /** Light */
+            virtual_id?: string | null;
         };
         /**
          * BuiltinEffect
@@ -18058,6 +18140,33 @@ export interface components {
              */
             tls?: boolean;
         };
+        /** IntegrationConfigView_osc_control */
+        IntegrationConfigView_osc_control: {
+            /**
+             * Listen on
+             * @description An address of the computer LedFx runs on. 0.0.0.0 is all of them, and 127.0.0.1 is for programs on that computer only.
+             * @default 0.0.0.0
+             */
+            bind_address?: string;
+            /**
+             * Description
+             * @description Description of this integration
+             * @default OSC control
+             */
+            description?: string;
+            /**
+             * Name
+             * @description What you want to call it.
+             * @default OSC control
+             */
+            name?: string;
+            /**
+             * Port
+             * @description Enter this number in the program that sends. Only one program on a computer can listen on it.
+             * @default 8000
+             */
+            port?: number;
+        };
         /** IntegrationConfigView_qlc */
         IntegrationConfigView_qlc: {
             /**
@@ -18352,6 +18461,29 @@ export interface components {
              */
             token?: string | null;
         };
+        /** IntegrationConfig_osc_control */
+        IntegrationConfig_osc_control: {
+            /**
+             * Listen on
+             * @description An address of the computer LedFx runs on. 0.0.0.0 is all of them, and 127.0.0.1 is for programs on that computer only.
+             */
+            bind_address?: string;
+            /**
+             * Description
+             * @description Description of this integration
+             */
+            description?: string;
+            /**
+             * Name
+             * @description What you want to call it.
+             */
+            name?: string;
+            /**
+             * Port
+             * @description Enter this number in the program that sends. Only one program on a computer can listen on it.
+             */
+            port?: number;
+        };
         /** IntegrationConfig_qlc */
         IntegrationConfig_qlc: {
             /**
@@ -18433,7 +18565,7 @@ export interface components {
              */
             active?: boolean;
             /** Config */
-            config: components["schemas"]["IntegrationConfig_dmx_input"] | components["schemas"]["IntegrationConfig_mqtt"] | components["schemas"]["IntegrationConfig_mqtt_hass"] | components["schemas"]["IntegrationConfig_music_assistant"] | components["schemas"]["IntegrationConfig_qlc"] | components["schemas"]["IntegrationConfig_spotify"] | components["schemas"]["IntegrationConfig_wled_audio_sync"];
+            config: components["schemas"]["IntegrationConfig_dmx_input"] | components["schemas"]["IntegrationConfig_mqtt"] | components["schemas"]["IntegrationConfig_mqtt_hass"] | components["schemas"]["IntegrationConfig_music_assistant"] | components["schemas"]["IntegrationConfig_osc_control"] | components["schemas"]["IntegrationConfig_qlc"] | components["schemas"]["IntegrationConfig_spotify"] | components["schemas"]["IntegrationConfig_wled_audio_sync"];
             /** Type */
             type: string;
         };
@@ -18527,7 +18659,7 @@ export interface components {
             /** Active */
             active: boolean;
             /** Config */
-            config: WithRequired<components["schemas"]["IntegrationConfig_dmx_input"], "name" | "description" | "bind_address" | "port" | "update_fps" | "stale_timeout" | "hold_last_look"> | WithRequired<components["schemas"]["IntegrationConfig_mqtt_Partial"], "name" | "topic" | "ip_address" | "port" | "username" | "password" | "tls" | "ca_certificate"> | WithRequired<components["schemas"]["IntegrationConfig_mqtt_hass"], "name" | "topic" | "ip_address" | "port" | "username" | "password" | "tls" | "ca_certificate" | "description"> | WithRequired<components["schemas"]["IntegrationConfig_music_assistant"], "name" | "description" | "ip_address" | "port" | "token" | "tls" | "speaker"> | WithRequired<components["schemas"]["IntegrationConfig_qlc"], "name" | "description" | "ip_address" | "port"> | WithRequired<components["schemas"]["IntegrationConfig_spotify"], "name" | "description" | "port"> | WithRequired<components["schemas"]["IntegrationConfig_wled_audio_sync"], "name" | "description" | "send_to" | "device_ids" | "port">;
+            config: WithRequired<components["schemas"]["IntegrationConfig_dmx_input"], "name" | "description" | "bind_address" | "port" | "update_fps" | "stale_timeout" | "hold_last_look"> | WithRequired<components["schemas"]["IntegrationConfig_mqtt_Partial"], "name" | "topic" | "ip_address" | "port" | "username" | "password" | "tls" | "ca_certificate"> | WithRequired<components["schemas"]["IntegrationConfig_mqtt_hass"], "name" | "topic" | "ip_address" | "port" | "username" | "password" | "tls" | "ca_certificate" | "description"> | WithRequired<components["schemas"]["IntegrationConfig_music_assistant"], "name" | "description" | "ip_address" | "port" | "token" | "tls" | "speaker"> | WithRequired<components["schemas"]["IntegrationConfig_osc_control"], "name" | "description" | "port" | "bind_address"> | WithRequired<components["schemas"]["IntegrationConfig_qlc"], "name" | "description" | "ip_address" | "port"> | WithRequired<components["schemas"]["IntegrationConfig_spotify"], "name" | "description" | "port"> | WithRequired<components["schemas"]["IntegrationConfig_wled_audio_sync"], "name" | "description" | "send_to" | "device_ids" | "port">;
             /**
              * DMX paused
              * @description Only for a DMX input: whether its lights go on with their effects
@@ -18543,7 +18675,7 @@ export interface components {
             /** Active */
             active?: boolean;
             /** Config */
-            config?: components["schemas"]["IntegrationConfig_dmx_input"] | components["schemas"]["IntegrationConfig_mqtt_Partial"] | components["schemas"]["IntegrationConfig_mqtt_hass"] | components["schemas"]["IntegrationConfig_music_assistant"] | components["schemas"]["IntegrationConfig_qlc"] | components["schemas"]["IntegrationConfig_spotify"] | components["schemas"]["IntegrationConfig_wled_audio_sync"];
+            config?: components["schemas"]["IntegrationConfig_dmx_input"] | components["schemas"]["IntegrationConfig_mqtt_Partial"] | components["schemas"]["IntegrationConfig_mqtt_hass"] | components["schemas"]["IntegrationConfig_music_assistant"] | components["schemas"]["IntegrationConfig_osc_control"] | components["schemas"]["IntegrationConfig_qlc"] | components["schemas"]["IntegrationConfig_spotify"] | components["schemas"]["IntegrationConfig_wled_audio_sync"];
             /**
              * DMX paused
              * @description Only for a DMX input: whether its lights go on with their effects
@@ -18609,6 +18741,21 @@ export interface components {
              * @enum {string}
              */
             type: "music_assistant";
+        });
+        /** Integration_osc_control */
+        Integration_osc_control: {
+            config: components["schemas"]["IntegrationConfigView_osc_control"];
+            /**
+             * Type
+             * @constant
+             */
+            type: "osc_control";
+        } & (components["schemas"]["IntegrationBase"] & {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "osc_control";
         });
         /** Integration_qlc */
         Integration_qlc: {
@@ -18975,6 +19122,22 @@ export interface components {
          */
         LightLost: "effect" | "off" | "other_draft" | "other_light" | "gone" | "failed" | "too_slow";
         /**
+         * LightsOff
+         * @description All of them. What runs on them goes on.
+         */
+        LightsOff: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "lights_off";
+            /**
+             * When pressed
+             * @enum {string}
+             */
+            when_pressed?: "switch" | "follow";
+        };
+        /**
          * Listener
          * @description Sends its values to QLC+ whenever its event happens, while it is active
          *     and the integration is connected.
@@ -19117,6 +19280,34 @@ export interface components {
              * @description Each universe that LedFx has heard since the DMX input was switched on, by number
              */
             universes: components["schemas"]["Universe"][];
+        };
+        /**
+         * LiveOsc
+         * @description GET /integrations/{integration_id}/osc.
+         */
+        LiveOsc: {
+            /**
+             * Left out
+             * @description How often more than 2000 messages a second came, where a large one counts as several: the packets over UDP that LedFx left out, and the TCP connections that it closed as they went on with it
+             */
+            left_out: number;
+            /**
+             * Messages
+             * @description Those that came last, newest first, each once
+             */
+            messages: components["schemas"]["OscHeardMessage"][];
+            tcp: components["schemas"]["OscPort"];
+            /**
+             * Tcp without frames
+             * @description Whether a program sent OSC over TCP without saying where a message ends, so that LedFx can't read it. It needs frames as in OSC 1.0 (the length first) or OSC 1.1 (SLIP)
+             */
+            tcp_without_frames: boolean;
+            udp: components["schemas"]["OscPort"];
+            /**
+             * Unreadable
+             * @description How much came that was no OSC, or over a limit
+             */
+            unreadable: number;
         };
         /** LogLine */
         LogLine: {
@@ -19550,6 +19741,17 @@ export interface components {
              */
             type: "nanoleaf";
         };
+        /**
+         * NextScene
+         * @description Of the playlist that plays.
+         */
+        NextScene: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "next_scene";
+        };
         /** NoInputs */
         NoInputs: Record<string, never>;
         /**
@@ -19910,6 +20112,154 @@ export interface components {
              */
             type: "object";
         };
+        /**
+         * OscHeardMessage
+         * @description A message, and what it did.
+         */
+        OscHeardMessage: {
+            /**
+             * Last heard at
+             * Format: date-time
+             * @description In UTC, by the clock of the machine LedFx runs on
+             */
+            last_heard_at: string;
+            /**
+             * Message
+             * @description As a mapping names it
+             */
+            message: string;
+            /** @description What came of it: not_set_up, when no mapping has it; switched_off, when its mapping is; nothing, when it did nothing yet, as a button that was only let go; done; or failed */
+            outcome: components["schemas"]["Outcome"];
+            /**
+             * Times
+             * @description How often it came since LedFx listens
+             */
+            times: number;
+            /**
+             * Value
+             * @description The last number in it, the newest time. Null when it has none
+             */
+            value: number | null;
+            /** @description Why it failed */
+            why: components["schemas"]["OscReason"] | null;
+        };
+        /**
+         * OscMapping
+         * @description What one message does, as LedFx stores it.
+         */
+        OscMapping: {
+            /** Action */
+            action: components["schemas"]["StartScene"] | components["schemas"]["StartPlaylist"] | components["schemas"]["NextScene"] | components["schemas"]["StopPlaylist"] | components["schemas"]["LightsOff"] | components["schemas"]["PressPad"] | components["schemas"]["Brightness"];
+            /**
+             * Active
+             * @default true
+             */
+            active?: boolean;
+            /**
+             * Dark at
+             * @description What a fader sends at 0%. It can be more than at 100%. Only the brightness reads it
+             * @default 0
+             */
+            dark_at?: number;
+            /**
+             * Full at
+             * @description What a fader sends at 100%
+             * @default 1
+             */
+            full_at?: number;
+            /** ID */
+            id: string;
+            /**
+             * Message
+             * @description The address, and behind it the texts that come with it, each after a space: /1/push1, or /13.13.1.6.1 Flash
+             */
+            message: string;
+        };
+        /**
+         * OscMappingBody
+         * @description POST and PATCH /integrations/{integration_id}/osc-mappings.
+         */
+        OscMappingBody: {
+            /**
+             * Action
+             * @description What LedFx does. brightness is for a fader, and the others are for a button
+             */
+            action: components["schemas"]["StartScene"] | components["schemas"]["StartPlaylist"] | components["schemas"]["NextScene"] | components["schemas"]["StopPlaylist"] | components["schemas"]["LightsOff"] | components["schemas"]["PressPad"] | components["schemas"]["Brightness"];
+            /** Active */
+            active?: boolean;
+            /**
+             * Dark at
+             * @description What a fader sends at 0%. It can be more than at 100%. Only the brightness reads it
+             */
+            dark_at?: number;
+            /**
+             * Full at
+             * @description What a fader sends at 100%
+             */
+            full_at?: number;
+            /**
+             * Message
+             * @description The address, and behind it the texts that come with it, each after a space: /1/push1, or /13.13.1.6.1 Flash
+             */
+            message: string;
+        };
+        /**
+         * OscMappingBody
+         * @description POST and PATCH /integrations/{integration_id}/osc-mappings.
+         */
+        OscMappingBodyPartial: {
+            /**
+             * Action
+             * @description What LedFx does. brightness is for a fader, and the others are for a button
+             */
+            action?: components["schemas"]["StartScene"] | components["schemas"]["StartPlaylist"] | components["schemas"]["NextScene"] | components["schemas"]["StopPlaylist"] | components["schemas"]["LightsOff"] | components["schemas"]["PressPad"] | components["schemas"]["Brightness"];
+            /** Active */
+            active?: boolean;
+            /**
+             * Dark at
+             * @description What a fader sends at 0%. It can be more than at 100%. Only the brightness reads it
+             */
+            dark_at?: number;
+            /**
+             * Full at
+             * @description What a fader sends at 100%
+             */
+            full_at?: number;
+            /**
+             * Message
+             * @description The address, and behind it the texts that come with it, each after a space: /1/push1, or /13.13.1.6.1 Flash
+             */
+            message?: string;
+        };
+        /**
+         * OscPort
+         * @description Whether LedFx listens on the port, over UDP or TCP.
+         */
+        OscPort: {
+            /** Listens */
+            listens: boolean;
+            /** @description Null when it listens, and while the integration is off */
+            why_not: components["schemas"]["OscReason"] | null;
+        };
+        /**
+         * OscReason
+         * @description Why something does not work.
+         */
+        OscReason: {
+            /** @description Which sentence reason is, for a client in another language. Null when there is none, or when it has no key yet: show the English */
+            message: components["schemas"]["MessageKey"] | null;
+            /**
+             * Reason
+             * @description A sentence for people, in English
+             */
+            reason: string;
+        };
+        /**
+         * Outcome
+         * @description What a message did last.
+         * @enum {string}
+         */
+        Outcome: "not_set_up" | "switched_off" | "nothing" | "done" | "failed";
         /**
          * Pad
          * @description What a pad gives the lights: a color or a gradient.
@@ -20554,6 +20904,23 @@ export interface components {
             /** Name */
             name?: string;
             parts?: components["schemas"]["EffectPartsBody"] | null;
+        };
+        /** PressPad */
+        PressPad: {
+            /** Pad index */
+            pad_index: number;
+            /** Pad set */
+            pad_set_id: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "press_pad";
+            /**
+             * When pressed
+             * @enum {string}
+             */
+            when_pressed?: "switch" | "follow";
         };
         /** Problem */
         Problem: {
@@ -21699,6 +22066,26 @@ export interface components {
              */
             online: boolean;
         };
+        /** StartPlaylist */
+        StartPlaylist: {
+            /** Playlist */
+            playlist_id: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "start_playlist";
+        };
+        /** StartScene */
+        StartScene: {
+            /** Scene */
+            scene_id: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "start_scene";
+        };
         /**
          * StartedInstall
          * @description An update that is ready: LedFx ends, and the new one starts.
@@ -21713,6 +22100,14 @@ export interface components {
             started_at: string;
             /** To version */
             to_version: string;
+        };
+        /** StopPlaylist */
+        StopPlaylist: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "stop_playlist";
         };
         /** StopRequest */
         StopRequest: {
@@ -29193,7 +29588,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": ((components["schemas"]["Integration_dmx_input"] | components["schemas"]["Integration_mqtt"] | components["schemas"]["Integration_mqtt_hass"] | components["schemas"]["Integration_music_assistant"] | components["schemas"]["Integration_qlc"] | components["schemas"]["Integration_spotify"] | components["schemas"]["Integration_wled_audio_sync"]) | components["schemas"]["IntegrationNotLoaded"])[];
+                    "application/json": ((components["schemas"]["Integration_dmx_input"] | components["schemas"]["Integration_mqtt"] | components["schemas"]["Integration_mqtt_hass"] | components["schemas"]["Integration_music_assistant"] | components["schemas"]["Integration_osc_control"] | components["schemas"]["Integration_qlc"] | components["schemas"]["Integration_spotify"] | components["schemas"]["Integration_wled_audio_sync"]) | components["schemas"]["IntegrationNotLoaded"])[];
                 };
             };
             /** @description Forbidden */
@@ -29244,7 +29639,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": (components["schemas"]["Integration_dmx_input"] | components["schemas"]["Integration_mqtt"] | components["schemas"]["Integration_mqtt_hass"] | components["schemas"]["Integration_music_assistant"] | components["schemas"]["Integration_qlc"] | components["schemas"]["Integration_spotify"] | components["schemas"]["Integration_wled_audio_sync"]) | components["schemas"]["IntegrationNotLoaded"];
+                    "application/json": (components["schemas"]["Integration_dmx_input"] | components["schemas"]["Integration_mqtt"] | components["schemas"]["Integration_mqtt_hass"] | components["schemas"]["Integration_music_assistant"] | components["schemas"]["Integration_osc_control"] | components["schemas"]["Integration_qlc"] | components["schemas"]["Integration_spotify"] | components["schemas"]["Integration_wled_audio_sync"]) | components["schemas"]["IntegrationNotLoaded"];
                 };
             };
             /** @description Bad Request */
@@ -29329,7 +29724,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": (components["schemas"]["Integration_dmx_input"] | components["schemas"]["Integration_mqtt"] | components["schemas"]["Integration_mqtt_hass"] | components["schemas"]["Integration_music_assistant"] | components["schemas"]["Integration_qlc"] | components["schemas"]["Integration_spotify"] | components["schemas"]["Integration_wled_audio_sync"]) | components["schemas"]["IntegrationNotLoaded"];
+                    "application/json": (components["schemas"]["Integration_dmx_input"] | components["schemas"]["Integration_mqtt"] | components["schemas"]["Integration_mqtt_hass"] | components["schemas"]["Integration_music_assistant"] | components["schemas"]["Integration_osc_control"] | components["schemas"]["Integration_qlc"] | components["schemas"]["Integration_spotify"] | components["schemas"]["Integration_wled_audio_sync"]) | components["schemas"]["IntegrationNotLoaded"];
                 };
             };
             /** @description Forbidden */
@@ -29483,7 +29878,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": (components["schemas"]["Integration_dmx_input"] | components["schemas"]["Integration_mqtt"] | components["schemas"]["Integration_mqtt_hass"] | components["schemas"]["Integration_music_assistant"] | components["schemas"]["Integration_qlc"] | components["schemas"]["Integration_spotify"] | components["schemas"]["Integration_wled_audio_sync"]) | components["schemas"]["IntegrationNotLoaded"];
+                    "application/json": (components["schemas"]["Integration_dmx_input"] | components["schemas"]["Integration_mqtt"] | components["schemas"]["Integration_mqtt_hass"] | components["schemas"]["Integration_music_assistant"] | components["schemas"]["Integration_osc_control"] | components["schemas"]["Integration_qlc"] | components["schemas"]["Integration_spotify"] | components["schemas"]["Integration_wled_audio_sync"]) | components["schemas"]["IntegrationNotLoaded"];
                 };
             };
             /** @description Bad Request */
@@ -30734,6 +31129,471 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TriggerMapping"] | components["schemas"]["ColorMapping"] | components["schemas"]["FixtureMapping"] | components["schemas"]["UnusableMapping"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Request Entity Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unsupported Media Type */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_live_osc: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                integration_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveOsc"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    list_osc_mappings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                integration_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OscMapping"][];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    create_osc_mapping: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                integration_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OscMappingBody"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OscMapping"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Request Entity Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unsupported Media Type */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_osc_mapping: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                integration_id: string;
+                osc_mapping_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OscMapping"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    delete_osc_mapping: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                integration_id: string;
+                osc_mapping_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Request Entity Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unsupported Media Type */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    update_osc_mapping: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                integration_id: string;
+                osc_mapping_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OscMappingBodyPartial"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OscMapping"];
                 };
             };
             /** @description Bad Request */

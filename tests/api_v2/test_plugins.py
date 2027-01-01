@@ -39,7 +39,7 @@ PREFIX = {"effect": "Effect", "device": "Device", "integration": "Integration"}
 BASES = {"effect": Effect, "device": Device, "integration": Integration}
 # The registry sizes in the canonical environment (Linux, Python 3.12, every
 # extra); elsewhere plugins with a missing optional dependency don't load.
-COUNTS = {"effect": 68, "device": 20, "integration": 7}
+COUNTS = {"effect": 68, "device": 20, "integration": 8}
 CANONICAL = os.environ.get("LEDFX_CANONICAL_SPEC") == "1"
 # Device configs require these (no defaults).
 REQUIRED = {

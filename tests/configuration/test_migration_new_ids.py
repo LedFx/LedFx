@@ -172,6 +172,7 @@ def test_an_id_is_computed_from_the_old_one() -> None:
         IdKind.COLOR: "col_73byxg4pfn",
         IdKind.GRADIENT: "grd_mjek11hq2a",
         IdKind.DMX_MAPPING: "dmx_ndvq978pnc",
+        IdKind.OSC_MAPPING: "osc_xqmbkrw4mz",
         IdKind.QLC_LISTENER: "lst_d3xnj1faxv",
         IdKind.SAVED_EFFECT: "eff_9jqbs7q0k0",
         IdKind.DRAFT: "drf_wy7b3xnrag",

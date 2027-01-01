@@ -256,6 +256,34 @@ export interface components {
         };
         JsonValue: unknown;
         /**
+         * LiveOsc
+         * @description GET /integrations/{integration_id}/osc.
+         */
+        LiveOsc: {
+            /**
+             * Left out
+             * @description How often more than 2000 messages a second came, where a large one counts as several: the packets over UDP that LedFx left out, and the TCP connections that it closed as they went on with it
+             */
+            left_out: number;
+            /**
+             * Messages
+             * @description Those that came last, newest first, each once
+             */
+            messages: components["schemas"]["OscHeardMessage"][];
+            tcp: components["schemas"]["OscPort"];
+            /**
+             * Tcp without frames
+             * @description Whether a program sent OSC over TCP without saying where a message ends, so that LedFx can't read it. It needs frames as in OSC 1.0 (the length first) or OSC 1.1 (SLIP)
+             */
+            tcp_without_frames: boolean;
+            udp: components["schemas"]["OscPort"];
+            /**
+             * Unreadable
+             * @description How much came that was no OSC, or over a limit
+             */
+            unreadable: number;
+        };
+        /**
          * Log
          * @description New lines of LedFx's log, oldest first.
          */
@@ -446,6 +474,81 @@ export interface components {
              */
             type: "open_sound_stream";
         };
+        /**
+         * Osc
+         * @description What OSC control hears: the messages of buttons and faders.
+         */
+        Osc: {
+            /** ID */
+            id: number;
+            osc: components["schemas"]["LiveOsc"];
+            /**
+             * Type
+             * @default osc
+             * @constant
+             */
+            type: "osc";
+        };
+        /**
+         * OscHeardMessage
+         * @description A message, and what it did.
+         */
+        OscHeardMessage: {
+            /**
+             * Last heard at
+             * Format: date-time
+             * @description In UTC, by the clock of the machine LedFx runs on
+             */
+            last_heard_at: string;
+            /**
+             * Message
+             * @description As a mapping names it
+             */
+            message: string;
+            /** @description What came of it: not_set_up, when no mapping has it; switched_off, when its mapping is; nothing, when it did nothing yet, as a button that was only let go; done; or failed */
+            outcome: components["schemas"]["Outcome"];
+            /**
+             * Times
+             * @description How often it came since LedFx listens
+             */
+            times: number;
+            /**
+             * Value
+             * @description The last number in it, the newest time. Null when it has none
+             */
+            value: number | null;
+            /** @description Why it failed */
+            why: components["schemas"]["OscReason"] | null;
+        };
+        /**
+         * OscPort
+         * @description Whether LedFx listens on the port, over UDP or TCP.
+         */
+        OscPort: {
+            /** Listens */
+            listens: boolean;
+            /** @description Null when it listens, and while the integration is off */
+            why_not: components["schemas"]["OscReason"] | null;
+        };
+        /**
+         * OscReason
+         * @description Why something does not work.
+         */
+        OscReason: {
+            /** @description Which sentence reason is, for a client in another language. Null when there is none, or when it has no key yet: show the English */
+            message: components["schemas"]["MessageKey"] | null;
+            /**
+             * Reason
+             * @description A sentence for people, in English
+             */
+            reason: string;
+        };
+        /**
+         * Outcome
+         * @description What a message did last.
+         * @enum {string}
+         */
+        Outcome: "not_set_up" | "switched_off" | "nothing" | "done" | "failed";
         /** Problem */
         Problem: {
             /**
@@ -821,6 +924,27 @@ export interface components {
              * @constant
              */
             type: "subscribe_log";
+        };
+        /**
+         * SubscribeOsc
+         * @description Follow the OSC messages that OSC control hears.
+         *
+         *     What it heard last comes at once, and then all of it again whenever something
+         *     changes, at most ten times a second.
+         */
+        SubscribeOsc: {
+            /**
+             * ID
+             * @description Chosen by the client. It names what this message opens until a close or the end of the connection; used again, it replaces that.
+             */
+            id: number;
+            /** Integration */
+            integration_id: string;
+            /**
+             * Type
+             * @constant
+             */
+            type: "subscribe_osc";
         };
         /**
          * SubscribeSignals
