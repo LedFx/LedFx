@@ -307,7 +307,63 @@ _PART = "A part has no id: the setting whose place it takes names it"
 _HISTORY = "The effects that a virtual had: 'histories' would be those of many"
 
 # What breaks each rule on purpose, with the reason.
+
+
+def _is_message_key(schema: object) -> bool:
+    """Whether a field's schema is the MessageKey sentence key."""
+    schema = as_dict(schema)
+    if str(schema.get("$ref", "")).endswith("/MessageKey"):
+        return True
+    return any(
+        _is_message_key(part)
+        for key in ("anyOf", "oneOf", "allOf")
+        for part in as_list(schema.get(key))
+    )
+
+
+def message_keys_without_their_text(api: Api) -> list[str]:
+    """Every MessageKey field has its text field beside it.
+
+    The page matches a sentence key to its text by name only
+    (``inLanguage`` in ui/src/lib/api/sentences.ts): ``x_message``
+    belongs to ``x``, and a plain ``message`` belongs to the first
+    of the text fields listed below that is there. A key named any
+    other way is never found, so its sentence stays in English.
+    """
+    plain_text_fields = (
+        "detail",
+        "reason",
+        "msg",
+        "what_to_do",
+        "cannot_add",
+    )
+    problems = []
+    for name, schema in sorted(api.components.items()):
+        properties = as_dict(as_dict(schema).get("properties"))
+        for field, field_schema in sorted(properties.items()):
+            if not _is_message_key(field_schema):
+                continue
+            if field == "message":
+                if not any(text in properties for text in plain_text_fields):
+                    problems.append(
+                        f"{name}.message has no text field beside it "
+                        f"(one of {', '.join(plain_text_fields)})"
+                    )
+            elif field.endswith("_message"):
+                text_field = field.removesuffix("_message")
+                if text_field not in properties:
+                    problems.append(f"{name}.{field} has no {text_field} beside it")
+            else:
+                problems.append(
+                    f"{name}.{field} is a MessageKey whose name the "
+                    "page cannot match to a text field"
+                )
+    return problems
+
+
+# What breaks each rule on purpose, with the reason.
 EXCEPTIONS: dict[Rule, dict[str, str]] = {
+    message_keys_without_their_text: {},
     paths_that_are_not_kebab_case: {
         "/asyncapi.json": _DOWNLOAD,
         "/openapi.json": _DOWNLOAD,

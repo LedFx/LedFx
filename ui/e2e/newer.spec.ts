@@ -163,13 +163,13 @@ test.describe('on a phone on its side', () => {
 const CHECKING = {
 	can_install: false,
 	cannot_install_reason: 'LedFx is checking the new version.',
-	cannot_install_message: { key: 'update_being_checked', params: {} }
+	cannot_install_reason_message: { key: 'update_being_checked', params: {} }
 };
-const READY = { can_install: true, cannot_install_reason: null, cannot_install_message: null };
+const READY = { can_install: true, cannot_install_reason: null, cannot_install_reason_message: null };
 const REFUSED = {
 	can_install: false,
 	cannot_install_reason: 'LedFx can’t confirm that this version comes from us.',
-	cannot_install_message: { key: 'update_not_accepted', params: { version: RELEASE.version } }
+	cannot_install_reason_message: { key: 'update_not_accepted', params: { version: RELEASE.version } }
 };
 
 for (const width of [1440, 390, 320]) {

@@ -28,9 +28,9 @@ test('each sentence is in the language of the page, wherever it is in the answer
 test('a message beside a reason, with no field of its own name, is the key of the reason', () => {
 	const update = {
 		cannot_install_reason: 'A newer LedFx is available, but it cannot be installed here.',
-		cannot_install_message: key('config_unreadable'),
+		cannot_install_reason_message: key('config_unreadable'),
 		failure_reason: '"Sofa" is not active',
-		failure_message: key('light_not_active', { name: 'Sofa' })
+		failure_reason_message: key('light_not_active', { name: 'Sofa' })
 	};
 	expect(said(update)).toMatchObject({
 		cannot_install_reason: 'Die Einstellungen sind nicht lesbar.',

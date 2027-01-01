@@ -7,7 +7,7 @@ type Schemas = components['schemas'];
 export type Sentences = Schemas['Translation']['messages'];
 type Values = Schemas['MessageKey']['params'];
 
-/** What a "message" beside one of these is the key of. Any other says it in its own name: "x_message" of "x", or of "x_reason" when there is no "x". */
+/** What a "message" beside one of these is the key of. Any other says it in its own name: "x_message" of "x". */
 const TOLD = ['detail', 'reason', 'msg', 'what_to_do', 'cannot_add'];
 
 /** The sentence with its values. Undefined when it isn't translated. */
@@ -37,13 +37,8 @@ export function inLanguage<Data>(data: Data, sentences: Sentences, language: str
 		};
 		for (const [name, each] of Object.entries(value)) {
 			if (!isKey(each)) continue;
-			const base = name.replace(/_message$/, '');
 			const of =
-				name === 'message'
-					? TOLD.find((told) => told in copy)
-					: base in copy
-						? base
-						: `${base}_reason`;
+				name === 'message' ? TOLD.find((told) => told in copy) : name.replace(/_message$/, '');
 			say(of, each.key, each.params);
 		}
 		// A setting that was refused has the key as its type.

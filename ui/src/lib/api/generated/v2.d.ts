@@ -18684,7 +18684,7 @@ export interface components {
          */
         LastInstall: {
             /** @description Which sentence failure_reason is, for a client in another language. Null when there is none, or when it has no key yet: show the English */
-            failure_message: components["schemas"]["MessageKey"] | null;
+            failure_reason_message: components["schemas"]["MessageKey"] | null;
             /**
              * Failure reason
              * @description Why it did not succeed, for people, or null when it did
@@ -18747,7 +18747,7 @@ export interface components {
              */
             can_install: boolean;
             /** @description Which sentence cannot_install_reason is, for a client in another language. Null when there is none, or when it has no key yet: show the English */
-            cannot_install_message: components["schemas"]["MessageKey"] | null;
+            cannot_install_reason_message: components["schemas"]["MessageKey"] | null;
             /**
              * Cannot install reason
              * @description Why it can't, for people, or null when it can

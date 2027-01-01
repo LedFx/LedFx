@@ -20,7 +20,7 @@ export async function newer(page: Page, installation: Updates['installation']) {
 		installation,
 		can_install: false,
 		cannot_install_reason: 'It can’t.',
-		cannot_install_message: null,
+		cannot_install_reason_message: null,
 		install_job_id: null,
 		last_install: null
 	};

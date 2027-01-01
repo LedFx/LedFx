@@ -261,7 +261,7 @@ class LastInstall(BaseModel):
         str | None,
         Field(description="Why it did not succeed, for people, or null when it did"),
     ]
-    failure_message: Annotated[
+    failure_reason_message: Annotated[
         MessageKey | None, Field(description=WHICH_SENTENCE.format("failure_reason"))
     ]
 
@@ -273,7 +273,7 @@ class LastInstall(BaseModel):
             started_at=last.install.started_at,
             succeeded=last.failure is None,
             failure_reason=None if last.failure is None else str(last.failure),
-            failure_message=message_key(last.failure),
+            failure_reason_message=message_key(last.failure),
         )
 
 
@@ -332,7 +332,7 @@ class LedFxUpdate(BaseModel):
         str | None,
         Field(description="Why it can't, for people, or null when it can"),
     ]
-    cannot_install_message: Annotated[
+    cannot_install_reason_message: Annotated[
         MessageKey | None,
         Field(description=WHICH_SENTENCE.format("cannot_install_reason")),
     ]
@@ -377,7 +377,7 @@ class LedFxUpdate(BaseModel):
             installation=installation,
             can_install=why_not is None,
             cannot_install_reason=None if why_not is None else str(why_not),
-            cannot_install_message=message_key(why_not),
+            cannot_install_reason_message=message_key(why_not),
             install_job_id=install_job_id,
             last_install=None if last_install is None else LastInstall.of(last_install),
         )
