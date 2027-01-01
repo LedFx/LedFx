@@ -49,7 +49,7 @@ the same effect for that part, and then the preset. Save your scenes and presets
 | On LedFx 2's page | Now |
 |---|---|
 | MIDI controllers and gamepads | Not in LedFx 3.0.0. [Keep your mappings](#keep-your-midi-and-gamepad-mappings) for a later version. Until then, [Play live](play_live.md) shows your scenes as big buttons on a phone or a tablet |
-| The sound of another device's browser (web audio) | A [sound server, a cable or a microphone](where_is_your_music.md) |
+| The sound of another device's browser (web audio) | A [sound server, a cable or a microphone](where_is_your_music.md). An app that sends its own sound to LedFx still works |
 | An address that a scene calls | LedFx keeps the address, but nothing calls it any more: the old page did that itself. [Home Assistant](home_assistant.md#do-something-else-when-a-scene-starts) can do something when a scene starts |
 | The Spotify player | Spotify's own app. LedFx [follows the songs](song_moments.md) with Soloist, Spotify's speaker program |
 | The BG Visualiser | Nothing like it. The [Frontend](../effects/matrix/frontend.md) effect, which showed its picture, is still available for other programs |
