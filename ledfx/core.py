@@ -86,6 +86,7 @@ from ledfx.silence_scene import SilenceSceneController, StartupRecoveryOutcome
 from ledfx.smoke_test import (
     check_license,
     check_licenses,
+    check_live_beat,
     check_modules,
     check_support_package,
     check_windows_media,
@@ -809,6 +810,7 @@ class LedFxCore:
             check_license()
             check_support_package()
             await asyncio.to_thread(check_licenses)
+            await asyncio.to_thread(check_live_beat)
             if sys.platform == "win32":
                 await check_windows_media()
             _LOGGER.info("No module is missing")

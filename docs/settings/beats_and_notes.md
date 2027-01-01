@@ -7,17 +7,23 @@ something looks wrong, change one, and watch your lights with music you know.
 
 Effects such as **Bar**, **BPM Strobe** and **Keybeat2d** follow the beat.
 
-**How to find the beat** has two choices:
+**How to find the beat** has three choices:
 
-- **With a small neural network (beatnn)** follows most music better, but some songs worse. LedFx uses it
-  unless you choose the other one.
-- **As in LedFx 2** is the older way. Try it if the lights miss the beat in the music you play.
+- **With a small neural network (beatnn)** is best for dance music, and good for most other music. LedFx uses it
+  unless you choose another one.
+- **With a larger neural network (Beat This! Live)** is better for rock, pop, jazz and classical music. It uses a bit
+  more of your computer: 2 to 5 percent of one processor core on a fast PC. If your computer is too slow for it, LedFx uses
+  beatnn instead. Nobody has tried it on a Raspberry Pi or a Mac yet, so please
+  [tell us](https://github.com/LedFx/LedFx/issues/3785) how it goes.
+- **As in LedFx 2** is the older way. Try it if the lights miss the beat with the other two.
 
 You can change it at any time. LedFx then takes a few seconds to find the beat again. Updating to
 3.0.0 switches everyone from the older way to **beatnn** once. If you switch back afterwards, LedFx keeps your choice.
 
 Apart from **Keep the beat during silence**, these settings don't change how LedFx finds the parts of a song,
 such as the drop that **Drop Pulse** waits for.
+
+**Tempo range** and **Beat effects follow** change nothing with Beat This! Live, which has its own way.
 
 **Tempo range** helps if the lights flash twice as fast as the beat, or half as fast. LedFx expects about
 120 beats a minute, so drum and bass, at 174, can look like 87, and slow hip-hop, at 85, like 170.

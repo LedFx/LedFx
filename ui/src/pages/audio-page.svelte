@@ -88,6 +88,9 @@
 		<div class="panel p-4 md:p-5">
 			<Spectrum />
 			<div class="mt-4 border-t pt-4">
+				{#if audio.beatReason}
+					<p class="mb-4 text-sm text-muted-foreground">{audio.beatReason}</p>
+				{/if}
 				<ConfigSection section="audio" />
 			</div>
 			<div class="mt-4 border-t pt-4"><ReactMore /></div>
