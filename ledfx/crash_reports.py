@@ -1,5 +1,8 @@
 """Crash reports, which go to LedFx's developers at Sentry (sentry.io).
 
+What goes on failing, such as each frame of a light, sends one report and not
+thousands (_SentLately).
+
 Nothing goes out before start_crash_reports, which LedFxCore calls once the user
 has agreed (the setting crash_reports), and nothing after stop_crash_reports.
 
@@ -19,7 +22,11 @@ import re
 import subprocess
 import sys
 import threading
-from typing import TYPE_CHECKING, cast
+import traceback
+from collections import OrderedDict
+from collections.abc import Hashable, Iterator
+from time import monotonic
+from typing import TYPE_CHECKING, NamedTuple, cast
 
 import sentry_sdk
 from sentry_sdk.envelope import Envelope
@@ -212,31 +219,176 @@ def clean_log_line(crumb: "Breadcrumb", hint: "BreadcrumbHint") -> "Breadcrumb |
     return {**_only(crumb, _LOG_LINE), "message": _where_it_was_logged(record)}
 
 
+# ---- one report for what goes on failing ----
+
+# After so long without it, a fault that comes back is reported again. One that comes
+# now and then, such as with each loud beat, isn't back: it never went away.
+QUIET_FOR_S = 30 * 60.0
+# One that never goes away is reported again after so long.
+STILL_THERE_AFTER_S = 24 * 60 * 60.0
+# So many kinds of reports are remembered: those that came last.
+MOST_KINDS = 500
+
+
+class _Times(NamedTuple):
+    sent: float
+    seen: float
+
+
+def _errors_of(error: BaseException) -> Iterator[BaseException]:
+    """error, those it was raised from and those in its group: what a report has."""
+    left, known = [error], set[int]()
+    while left:
+        one = left.pop()
+        if id(one) in known:
+            continue
+        known.add(id(one))
+        yield one
+        cause = one.__cause__ if one.__suppress_context__ else one.__context__
+        if cause is not None:
+            left.append(cause)
+        if isinstance(one, BaseExceptionGroup):
+            left += one.exceptions
+
+
+def _places_of(error: BaseException) -> Iterator[tuple[str, str, int]]:
+    """The line that raised it, and the last one of LedFx's own code on the way there,
+    as a library raises the same error at the same line for all that call it."""
+    last = last_of_ledfx = None
+    for frame, line in traceback.walk_tb(error.__traceback__):
+        module = str(frame.f_globals.get("__name__"))
+        last = (module, frame.f_code.co_filename, line)
+        if module.startswith("ledfx"):
+            last_of_ledfx = last
+    if last is not None:
+        yield last
+    if last_of_ledfx is not None:
+        yield last_of_ledfx
+
+
+def _kind_of(
+    error: BaseException | None, record: logging.LogRecord | None
+) -> Hashable | None:
+    """What the reports of one fault have in common, never a text of it. None if
+    nothing tells."""
+    if error is not None and error.__traceback__ is not None:
+        return frozenset(
+            (type(one).__module__, type(one).__qualname__, *_places_of(one))
+            for one in _errors_of(error)
+        )
+    if record is None:
+        return None
+    # The way there is in stack_info, if the line has it.
+    return type(error).__name__, record.pathname, record.lineno, record.stack_info
+
+
+class _SentLately:
+    """Which kinds of reports one client has sent. Safe from any thread."""
+
+    def __init__(self) -> None:
+        # Reentrant: Python can clean up at any moment, and asyncio logs an error
+        # then if a task failed and nobody looked.
+        self._lock = threading.RLock()
+        # The one that came last is at the end.
+        self._kinds: OrderedDict[Hashable, _Times] = OrderedDict()
+
+    def has(self, kind: Hashable) -> bool:
+        """Whether one of this kind, which came now, is to be dropped."""
+        with self._lock:
+            now = monotonic()
+            before = self._kinds.get(kind)
+            if (
+                before is None
+                or now - before.seen >= QUIET_FOR_S
+                or now - before.sent >= STILL_THERE_AFTER_S
+            ):
+                return False
+            self._kinds[kind] = _Times(before.sent, seen=now)
+            self._kinds.move_to_end(kind)
+            return True
+
+    def add(self, kind: Hashable) -> bool:
+        """One of this kind is to be sent now. False if another thread was first."""
+        with self._lock:
+            if self.has(kind):
+                return False
+            now = monotonic()
+            self._kinds[kind] = _Times(sent=now, seen=now)
+            self._kinds.move_to_end(kind)
+            if len(self._kinds) > MOST_KINDS:
+                self._kinds.popitem(last=False)
+            return True
+
+    def clean_news(self, event: "Event", hint: "Hint") -> "Event | None":
+        """The report to send for event, or None if one of its kind went out lately."""
+        _, error, _ = hint.get("exc_info") or (None, None, None)
+        kind = _kind_of(error, hint.get("log_record"))
+        if kind is not None and not self.add(kind):
+            return None
+        return clean_report(event, hint)
+
+
+class _ErrorsInTheLog(LoggingIntegration):
+    """Makes reports of the errors in the log, but none that clean_news would drop.
+    Some errors come more than a thousand times a second, and the SDK takes long to
+    make a report. If a later SDK doesn't ask this any more, clean_news still drops
+    them."""
+
+    def __init__(self, sent_lately: _SentLately) -> None:
+        super().__init__(
+            level=None,  # of lines to send without any error
+            event_level=logging.ERROR,
+            breadcrumb_level=logging.INFO,
+        )
+        self._sent_lately = sent_lately
+
+    @override
+    def _handle_event_record(self, record: logging.LogRecord) -> None:
+        if record.levelno < logging.ERROR:
+            return
+        _, error, _ = record.exc_info or (None, None, None)
+        if not self._sent_lately.has(_kind_of(error, record)):
+            super()._handle_event_record(record)
+
+
 # ---- sending them ----
+
+# The pauses before each try. Another report of the same kind may not come: when LedFx
+# has no free file handles, it can't connect, and once it has some the errors end.
+TRIES_AFTER_S = (0.0, 10.0, 60.0, 600.0)
 
 
 class _ReportSender(HttpTransport):
     """Sends reports in a thread, nothing but reports, and none that still waits
     once it is killed."""
 
-    stopped = False
+    def __init__(self, options: dict[str, object]) -> None:
+        super().__init__(options)
+        self._stopped = threading.Event()
 
     @override
     def capture_envelope(self, envelope: Envelope) -> None:
         # The SDK's own lines of the log, times and counts didn't pass clean_report, nor
         # did a file beside a report. Nothing in LedFx adds one.
-        if not self.stopped and [item.type for item in envelope.items] == ["event"]:
+        if not self._stopped.is_set() and [item.type for item in envelope.items] == [
+            "event"
+        ]:
             super().capture_envelope(envelope)
 
     @override
     def kill(self) -> None:
-        self.stopped = True
+        self._stopped.set()
         super().kill()
 
     @override
     def _send_envelope(self, envelope: Envelope) -> None:
-        if not self.stopped:
-            super()._send_envelope(envelope)
+        for pause in TRIES_AFTER_S:
+            if self._stopped.wait(pause):
+                return
+            try:
+                return super()._send_envelope(envelope)
+            except Exception as error:  # noqa: BLE001 - urllib3's and the system's
+                _LOGGER.debug("A crash report could not be sent: %r", error)
 
 
 def _commit() -> str:
@@ -263,6 +415,7 @@ def _reporter(transport: type[Transport] | Transport) -> sentry_sdk.Client:
     # brings the same one again and again.
     ignore_logger_for_events("aiosendspin.client.connection")
     released = is_release()
+    sent_lately = _SentLately()
     return sentry_sdk.Client(
         _RELEASES_DSN if released else _DEVELOPMENT_DSN,
         transport=transport,
@@ -274,11 +427,7 @@ def _reporter(transport: type[Transport] | Transport) -> sentry_sdk.Client:
         default_integrations=False,
         auto_enabling_integrations=False,
         integrations=[
-            LoggingIntegration(
-                level=None,  # of lines to send without any error
-                event_level=logging.ERROR,
-                breadcrumb_level=logging.INFO,
-            ),
+            _ErrorsInTheLog(sent_lately),
             ExcepthookIntegration(),
             ThreadingIntegration(),
             AtexitIntegration(),
@@ -299,7 +448,7 @@ def _reporter(transport: type[Transport] | Transport) -> sentry_sdk.Client:
         # The rest of data_collection is for integrations that LedFx doesn't use.
         data_collection={"stack_frame_variables": False, "frame_context_lines": 0},
         before_breadcrumb=clean_log_line,
-        before_send=clean_report,
+        before_send=sent_lately.clean_news,
     )
 
 
