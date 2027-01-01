@@ -80,6 +80,7 @@
 		},
 		"inline-style-parser": "^0.2.11",
 		"openapi-typescript": {
+			"https-proxy-agent": "^7.0.7",
 			"typescript": "$typescript"
 		}
 	}
