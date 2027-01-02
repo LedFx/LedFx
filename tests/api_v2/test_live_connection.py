@@ -487,6 +487,46 @@ async def test_a_second_change_is_told_soon(meanwhile: str) -> None:
     assert 0.2 < waited < 1  # no more than 0.25 on a computer that isn't busy
 
 
+async def test_subscriptions_of_a_slow_client_take_turns(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """What one of them hears of changes again while each message goes out."""
+    monkeypatch.setattr(live_connection, "SAME_CHANGE_AFTER_S", 0.0)
+    send_str = web.WebSocketResponse.send_str
+
+    async with serve_live(make_core(), ROUTERS) as server:
+        client = await server.connect()
+        connection = server.connections[-1]
+
+        async def send_slowly(socket: web.WebSocketResponse, data: str) -> None:
+            connection.send_changes(7, [notice("dragged")])
+            await asyncio.sleep(0.01)
+            await send_str(socket, data)
+
+        monkeypatch.setattr(web.WebSocketResponse, "send_str", send_slowly)
+        connection.send_changes(7, [notice("dragged")])
+        connection.send_changes(8, [notice("another")])
+        told = [json.loads(await client.socket.receive_str())["id"] for _ in range(3)]
+
+    assert told == [7, 8, 7]
+
+
+async def test_an_id_used_again_hears_of_a_change_at_once(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(live_connection, "SAME_CHANGE_AFTER_S", 60.0)
+    async with serve_live(make_core(), ROUTERS) as server:
+        client = await server.connect()
+        connection = server.connections[-1]
+        for _ in range(2):
+            await client.ask("listen", 7)
+            connection.send_changes(7, [notice("light")])
+            told = json.loads(await client.socket.receive_str(timeout=5))
+            assert [one["id"] for one in told["changes"]] == ["light"]
+        await client.ask("close", 7)
+        assert connection._changes == {}
+
+
 def test_a_notice_is_due_when_its_timer_ends(monkeypatch: pytest.MonkeyPatch) -> None:
     """A timer ends up to one step of the clock early: 15.6 ms on Windows."""
     monkeypatch.setattr(live_connection, "CLOCK_STEP_S", 0.0156)

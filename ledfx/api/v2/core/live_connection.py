@@ -384,6 +384,8 @@ class Connection:
         now = asyncio.get_running_loop().time()
         for id, waiting in self._changes.items():
             if notices := waiting.take(now):
+                # As below: the others go first the next time.
+                self._changes[id] = self._changes.pop(id)
                 return Changes(id=id, changes=notices).as_json()
         if self._newest:
             # The stream that waits longest: one sent goes to the back.
