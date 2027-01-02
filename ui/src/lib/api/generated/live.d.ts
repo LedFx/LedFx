@@ -316,7 +316,7 @@ export interface components {
             level: "info" | "warning" | "error" | "critical";
             /**
              * Source
-             * @description What logged it, such as ledfx.virtuals
+             * @description What logged it, such as ledfx.core
              */
             source: string;
             /**

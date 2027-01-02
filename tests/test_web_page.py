@@ -7,8 +7,9 @@ import pytest
 from aiohttp import web
 from aiohttp.test_utils import TestClient, TestServer
 
+import ledfx
 from ledfx.core import LedFxCore
-from ledfx.web_page import add_web_page, check_web_page
+from ledfx.web_page import add_web_page, check_web_page, page_folder
 from tests.test_schemas_at_start import core
 
 __all__ = ["core"]  # a fixture
@@ -71,6 +72,14 @@ async def read(client: Client, path: str) -> str:
     async with client.get(path, allow_redirects=False) as response:
         assert response.status == 200, path
         return await response.text()
+
+
+def test_the_page_is_in_the_folder_of_ledfx(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.delenv("LEDFX_WEB_PAGE", raising=False)
+    monkeypatch.setattr(ledfx, "__file__", str(tmp_path / "__init__.py"))
+    assert page_folder() == str(tmp_path / "web")
 
 
 @pytest.mark.parametrize("name", NEW_FILES)
