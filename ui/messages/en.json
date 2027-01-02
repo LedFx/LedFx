@@ -535,6 +535,7 @@
 	"effect_picker_category": "Category",
 	"effect_picker_none": "No effect matches “{search}”.",
 	"effect_picker_none_of": "No {category} effect matches “{search}”.",
+	"effect_picker_old": "Older effects",
 	"effect_picker_search": "Search effects",
 	"effect_picker_search_all": [
 		{

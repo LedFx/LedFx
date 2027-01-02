@@ -43,8 +43,8 @@ This light keeps its **Brightness**, **Reverse** and **Mirror**. Other lights th
 own. If your lights take the colors of album covers, only the foreground changes with them. In a
 Blender, the background does too. A Blender that shows **Another light** or **Radial** can't be turned into layers.
 
-A light that has had a Blender still offers it, and so does every light once you have saved a preset of your
-own for it. Anywhere else, a search for it finds **Blend two effects**.
+A light that has had a Blender still offers it, last in the list, and so does every light once you have
+saved a preset of your own for it. Anywhere else, a search for it finds **Blend two effects**.
 
 ## Presets
 

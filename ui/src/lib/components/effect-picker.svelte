@@ -19,10 +19,13 @@
 		onchoose: (type: string) => void;
 		/** Comes after the running one, for the keyboard. */
 		next?: Snippet;
-		/** An effect that isn't offered any more, and what leads on from there whoever searches for it. */
-		replaced?: { effect: EffectType; by: Snippet };
+		/**
+		 * An effect that only some lights still offer, and what leads on from there whoever searches for it on
+		 * the others.
+		 */
+		old?: { effect: EffectType; isOffered: boolean; instead: Snippet };
 	}
-	let { effects, current, starting, onchoose, next, replaced }: Props = $props();
+	let { effects, current, starting, onchoose, next, old }: Props = $props();
 
 	let search = $state('');
 	let only = $state<string>();
@@ -37,9 +40,10 @@
 	/** By what people call it too. */
 	const isSought = ({ name, category, summary, searchWords }: EffectType) =>
 		isFound(search, name, category, summary ?? '', ...searchWords);
-	const isReplacedFound = $derived(
-		!!replaced && !only && search.trim() !== '' && isSought(replaced.effect)
+	const isOldFound = $derived(
+		!!old && (!only || only === old.effect.category) && isSought(old.effect)
 	);
+	const isOldShown = $derived(isOldFound && (old!.isOffered || search.trim() !== ''));
 	const categories = $derived([...new Set(effects.map(({ category }) => category))].toSorted());
 	/** Those with such a name come first. */
 	const found = $derived(
@@ -60,6 +64,27 @@
 	);
 </script>
 
+{#snippet tile(effect: EffectType)}
+	<div class="relative grid">
+		<PictureTile
+			name={effect.name}
+			about={effect.summary ?? undefined}
+			current={effect.id === current}
+			starting={effect.id === starting}
+			onclick={() => onchoose(effect.id)}
+		>
+			{#if effect.onlyAsPart}
+				<span class="grid aspect-2/1 place-items-center bg-stage text-stage-foreground">
+					<LightbulbIcon class="size-6" aria-hidden="true" />
+				</span>
+			{:else}
+				<EffectPicture type={effect.id} />
+			{/if}
+		</PictureTile>
+		{#if effect.id === current}{@render next?.()}{/if}
+	</div>
+{/snippet}
+
 <div class="mb-5 grid gap-3">
 	<SearchField
 		bind:this={field}
@@ -77,29 +102,12 @@
 			<h3 class="mb-2 text-sm text-muted-foreground">{section.category}</h3>
 			<div class="grid grid-cols-[repeat(auto-fill,minmax(8.25rem,1fr))] gap-3">
 				{#each section.effects as effect (effect.id)}
-					<div class="relative grid">
-						<PictureTile
-							name={effect.name}
-							about={effect.summary ?? undefined}
-							current={effect.id === current}
-							starting={effect.id === starting}
-							onclick={() => onchoose(effect.id)}
-						>
-							{#if effect.onlyAsPart}
-								<span class="grid aspect-2/1 place-items-center bg-stage text-stage-foreground">
-									<LightbulbIcon class="size-6" aria-hidden="true" />
-								</span>
-							{:else}
-								<EffectPicture type={effect.id} />
-							{/if}
-						</PictureTile>
-						{#if effect.id === current}{@render next?.()}{/if}
-					</div>
+					{@render tile(effect)}
 				{/each}
 			</div>
 		</section>
 	{:else}
-		{#if !isReplacedFound}
+		{#if !isOldShown}
 			<NoMatch
 				text={only
 					? m.effect_picker_none_of({ category: only, search })
@@ -108,6 +116,17 @@
 			/>
 		{/if}
 	{/each}
-	<!-- Last, so that it moves nothing when it comes. -->
-	{#if isReplacedFound}{@render replaced?.by()}{/if}
+	<!-- Last, so that it moves nothing when LedFx tells late that it is offered. -->
+	{#if old && isOldShown}
+		{#if old.isOffered}
+			<section aria-label={m.effect_picker_old()}>
+				<h3 class="mb-2 text-sm text-muted-foreground">{m.effect_picker_old()}</h3>
+				<div class="grid grid-cols-[repeat(auto-fill,minmax(8.25rem,1fr))] gap-3">
+					{@render tile(old.effect)}
+				</div>
+			</section>
+		{:else}
+			{@render old.instead()}
+		{/if}
+	{/if}
 </div>

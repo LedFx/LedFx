@@ -216,15 +216,18 @@ for (const isChanged of [false, true]) {
 		await expect(page.getByText(m.draft_bar_on({ light: 'Panel' }))).toBeVisible();
 		const layers = page.locator('li[data-key]');
 		await expect(layers).toHaveCount(2);
-		if (isChanged) {
+		const change = async () => {
 			await page.getByRole('button', { name: m.layer_list_add() }).click();
 			await page.getByRole('menuitem', { name: ledfxTexts.schemas_node_waves_name }).click();
-			await expect(layers).toHaveCount(3);
-		}
+		};
+		if (isChanged) await change();
+		await expect(layers).toHaveCount(isChanged ? 3 : 2);
 
 		page.on('dialog', (native) => void native.accept());
 		await page.reload();
 		await expect(layers).toHaveCount(isChanged ? 3 : 2);
+		if (isChanged) await change(); // before it is on the light again
+		await run(request, PANEL, 'rainbow', { brightness: 0.9 }); // such as by a playlist
 		await page.getByRole('button', { name: m.draft_bar_show({ light: 'Panel' }) }).click();
 		await expect(page.getByText(m.draft_bar_on({ light: 'Panel' }))).toBeVisible();
 		await page.getByRole('button', { name: m.action_save(), exact: true }).click();
@@ -233,7 +236,7 @@ for (const isChanged of [false, true]) {
 		await dialog.getByRole('button', { name: m.action_save(), exact: true }).click();
 		await expect(settings(page).getByRole('heading', { name: 'Once a Blender' })).toBeVisible();
 		const { type, config } = await effectOf(request, PANEL);
-		expect(config).toMatchObject(own);
+		expect(config).toMatchObject(own); // those of the Blender
 
 		// The light still offers the Blender, as it was.
 		await offered(page, 'blender').click();
@@ -316,6 +319,41 @@ test('work on a new effect is not lost when a Blender becomes layers', async ({
 	).toBeVisible();
 });
 
+test('work on the layers of one Blender is still there after another became layers', async ({
+	page,
+	context,
+	request
+}) => {
+	const still = { type: 'rainbow', config: {} };
+	const parts = { mask: still, foreground: still, background: still };
+	await blend(request, parts);
+	await blend(request, parts, SHELF);
+	const turn = async (on: Page, light: string, name: string) => {
+		await on.goto(`/#/lights/${light}`);
+		await settings(on).getByRole('button', { name: m.turn_into_layers() }).click();
+		await expect(on.getByText(m.draft_bar_on({ light: name }))).toBeVisible();
+	};
+	await turn(page, PANEL, 'Panel');
+	await page.getByRole('button', { name: m.layer_list_add() }).click();
+	await page.getByRole('menuitem', { name: ledfxTexts.schemas_node_waves_name }).click();
+	await expect(page.locator('li[data-key]')).toHaveCount(3);
+	await page.close(); // as a phone does, without asking
+
+	const second = await context.newPage();
+	const layers = second.locator('li[data-key]');
+	await turn(second, SHELF, 'Shelf strip');
+	await expect(layers).toHaveCount(2);
+	await second.goBack();
+	await expect(settings(second)).toBeVisible();
+	await turn(second, PANEL, 'Panel');
+	await expect(
+		second.getByText(m.effect_editor_unsaved_back({ name: m.effect_editor_new() }))
+	).toBeVisible();
+	await expect(layers).toHaveCount(3);
+	await second.getByRole('button', { name: /^Undo/ }).click();
+	await expect(layers).toHaveCount(2); // as the Blender is
+});
+
 test('a Blender with something that can’t be a layer says so', async ({ page, request }) => {
 	await blend(request, {
 		mask: { type: 'rainbow', config: {} },
@@ -382,6 +420,52 @@ test('whoever tries another effect finds their Blender again', async ({ page, re
 	await expect(offered(page, 'blender')).toBeVisible();
 	const { id } = await answer.json();
 	expect(await request.delete(`/api/v2/effects/blender/presets/${id}`)).toBeOK();
+});
+
+test('the effects don’t wait for LedFx to tell what a light had, and don’t move then', async ({
+	page,
+	request
+}) => {
+	await blend(request);
+	await run(request, PANEL, 'rainbow');
+	const answer = Promise.withResolvers<void>();
+	await page.route('**/effect-history', async (route) => {
+		await answer.promise;
+		await route.continue();
+	});
+	await page.goto(`/#/lights/${PANEL}`);
+	const tiles = page
+		.getByRole('region', { name: m.shared_effects() })
+		.locator('button[aria-pressed]');
+	await expect(offered(page, 'plasma2d')).toBeVisible();
+	const placesOf = () =>
+		tiles.evaluateAll((all) =>
+			all.map((each) => {
+				const { x, y } = each.getBoundingClientRect();
+				return [each.textContent, x, y];
+			})
+		);
+	const before = await placesOf();
+	expect(before.length).toBeGreaterThan(50);
+	await expect(offered(page, 'blender')).toBeHidden();
+	answer.resolve();
+	await expect(offered(page, 'blender')).toBeVisible();
+	expect((await placesOf()).slice(0, before.length)).toEqual(before);
+});
+
+test('the effects are there also when LedFx never tells what a light had', async ({
+	page,
+	request
+}) => {
+	await run(request, PANEL, 'rainbow');
+	let asked = 0;
+	for (const path of ['**/effect-history', '**/effects/blender/presets*'])
+		await page.route(path, () => void (asked += 1));
+	await page.route('**/effect-recipes*', (route) => route.fulfill({ status: 500, json: {} }));
+	await page.goto(`/#/lights/${PANEL}`);
+	await offered(page, 'plasma2d').click();
+	await expect.poll(async () => (await effectOf(request, PANEL)).type).toBe('plasma2d');
+	expect(asked).toBe(2);
 });
 
 test('a part of a Blender can show another light', async ({ page, request }) => {
