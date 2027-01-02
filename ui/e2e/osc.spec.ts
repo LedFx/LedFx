@@ -8,7 +8,13 @@ import { wider } from './fixtures/pages';
 import { addScene, removeScene } from './fixtures/scenes';
 
 const PORT = 8000;
+const MAPPINGS = '/api/v2/control-mappings';
 const config = { name: 'Phone', port: PORT };
+
+// What the buttons and faders do stays when the integration is removed.
+test.afterEach(async ({ request }) => {
+	for (const { id } of await read(request, MAPPINGS)) await request.delete(`${MAPPINGS}/${id}`);
+});
 
 /** Its page, and what is on it. */
 async function open(page: Page, request: APIRequestContext) {
@@ -18,8 +24,7 @@ async function open(page: Page, request: APIRequestContext) {
 	const { id } = await made.json();
 	await page.goto(`/#/integrations/${id}`);
 	await expect(page.getByText(m.integration_status_listening(), { exact: true })).toBeVisible();
-	const path = `/api/v2/integrations/${id}`;
-	return { path, mappings: `${path}/osc-mappings`, ...partsOf(page) };
+	return { path: `/api/v2/integrations/${id}`, ...partsOf(page) };
 }
 
 function partsOf(page: Page) {
@@ -102,15 +107,13 @@ test('a button that somebody presses is found among what comes by itself, and st
 	phone.stop();
 	await removeAndConfirm(page);
 	await expect(page.getByText(m.integration_list_empty())).toBeVisible();
+	expect(await read(request, MAPPINGS)).toHaveLength(1);
 	await removeScene(request, scene);
 });
 
 test('a fader fills in its range, and sets the brightness', async ({ page, request }) => {
 	await page.setViewportSize({ width: 390, height: 844 });
-	const { part, path, mappings, rows, add, dialog, status, message, save, pick } = await open(
-		page,
-		request
-	);
+	const { part, path, rows, add, dialog, status, message, save, pick } = await open(page, request);
 	const phone = startOscSender(PORT);
 	await expect(part).toContainText('/clock');
 	await add.click();
@@ -160,8 +163,11 @@ test('a fader fills in its range, and sets the brightness', async ({ page, reque
 	await pick(m.shared_lights(), 'Shelf strip');
 	await save.click();
 	await expect(dialog).toBeHidden();
-	expect(await read(request, mappings)).toMatchObject([
-		{ message: '/fader', dark_at: 127, full_at: 0, action: { virtual_id: SHELF } }
+	expect(await read(request, MAPPINGS)).toMatchObject([
+		{
+			control: { message: '/fader', sends_at_bottom: 127, sends_at_top: 0 },
+			action: { virtual_id: SHELF }
+		}
 	]);
 
 	phone.stop();
@@ -171,7 +177,7 @@ test('a fader fills in its range, and sets the brightness', async ({ page, reque
 
 test('a message that nothing is set up for can be added at once', async ({ page, request }) => {
 	const scene = await addScene(request, 'Evening', SHELF, 'rainbow');
-	const { part, path, mappings, rows, dialog, message, save, pick } = await open(page, request);
+	const { part, path, rows, dialog, message, save, pick } = await open(page, request);
 	const phone = startOscSender(PORT);
 	await expect(part).toContainText('/clock');
 	phone.send('/dark', 1);
@@ -196,15 +202,15 @@ test('a message that nothing is set up for can be added at once', async ({ page,
 
 	// Switched off, it does nothing, and the page says why.
 	await part.getByRole('switch', { name: m.osc_links_off() }).click();
-	await expect.poll(async () => (await read(request, mappings))[0].active).toBe(false);
+	await expect.poll(async () => (await read(request, MAPPINGS))[0].active).toBe(false);
 	phone.send('/dark', 1);
 	await expect(part).toContainText(m.osc_links_switched_off({ name: m.osc_links_off() }));
 	expect(await areOff()).toBe(false);
 
 	// Its scene was removed: the page says so, and it can start another.
-	const [{ id }] = await read(request, mappings);
+	const [{ id }] = await read(request, MAPPINGS);
 	const action = { type: 'start_scene', scene_id: scene };
-	await request.patch(`${mappings}/${id}`, { data: { action, active: true } });
+	await request.patch(`${MAPPINGS}/${id}`, { data: { action, active: true } });
 	await expect(rows).toContainText([m.osc_links_start({ name: 'Evening' })]);
 	await removeScene(request, scene);
 	await expect(rows).toContainText([m.osc_links_start_gone_scene()]);
@@ -220,14 +226,16 @@ test('a message that nothing is set up for can be added at once', async ({ page,
 	await choose(page, m.osc_links_next(), m.action_remove_more(), part);
 	await dialog.getByRole('button', { name: m.action_remove() }).click();
 	await expect(part).toContainText(m.osc_links_empty());
-	expect(await read(request, mappings)).toEqual([]);
+	expect(await read(request, MAPPINGS)).toEqual([]);
 	phone.stop();
 	await request.delete(path);
 });
 
 test('what comes in moves nothing that somebody is about to press', async ({ page, request }) => {
-	const { part, path, mappings, rows } = await open(page, request);
-	await request.post(mappings, { data: { message: '/next', action: { type: 'next_scene' } } });
+	const { part, path, rows } = await open(page, request);
+	await request.post(MAPPINGS, {
+		data: { control: { type: 'osc', message: '/next' }, action: { type: 'next_scene' } }
+	});
 	await expect(rows).toContainText([m.osc_links_next()]);
 	const phone = startOscSender(PORT);
 	// Of two that are new at once, the page takes the first one.

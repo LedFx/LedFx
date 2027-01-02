@@ -38,8 +38,8 @@ export async function everyPage(request: APIRequestContext, named = (name: strin
 		config: { name: named('Phone at the bar') },
 		active: false
 	});
-	await make(`/api/v2/integrations/${osc.id}/osc-mappings`, {
-		message: '/1/push1',
+	const button = await make('/api/v2/control-mappings', {
+		control: { type: 'osc', message: '/1/push1' },
 		action: { type: 'start_scene', scene_id: scene }
 	});
 
@@ -93,6 +93,7 @@ export async function everyPage(request: APIRequestContext, named = (name: strin
 			await request.delete(`/api/v2/effects/${effect.id}`);
 			await request.delete(`/api/v2/integrations/${integration.id}`);
 			await request.delete(`/api/v2/integrations/${osc.id}`);
+			await request.delete(`/api/v2/control-mappings/${button.id}`);
 		}
 	};
 }

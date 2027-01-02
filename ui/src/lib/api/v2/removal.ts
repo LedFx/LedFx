@@ -29,6 +29,8 @@ export interface Removal {
 	nowPlaying: Shown['now_playing'];
 	/** How many DMX links are left without their light. */
 	dmxLinks: number;
+	/** Faders are set up for it. They stay, without their light. */
+	hasControls: boolean;
 	/** The integrations that no longer send to it. */
 	integrations: IntegrationId[];
 }
@@ -40,6 +42,8 @@ export interface SceneRemoval {
 	shorter: PlaylistId[];
 	/** How many moments in songs start it. They are removed. */
 	songMoments: number;
+	/** Buttons are set up for it. They stay, without their scene. */
+	hasControls: boolean;
 	/** What integrations do at the scene, and no longer do. */
 	triggers: { from: IntegrationId[]; count: number };
 	/** LedFx starts with this scene, or with one of those playlists. */
@@ -63,6 +67,7 @@ function read(plan: Shown, own: string): Removal {
 		venues: plan.pad_set_ids as VenueId[],
 		nowPlaying: plan.now_playing,
 		dmxLinks: entries(plan.dmx_mappings),
+		hasControls: plan.control_mapping_ids.length > 0,
 		integrations: plan.integration_ids as IntegrationId[]
 	};
 }
@@ -90,6 +95,7 @@ export async function getSceneRemoval(id: SceneId): Promise<SceneRemoval> {
 		playlists: plan.playlist_ids as PlaylistId[],
 		shorter: plan.shortened_playlist_ids as PlaylistId[],
 		songMoments: plan.song_moment_ids.length,
+		hasControls: plan.control_mapping_ids.length > 0,
 		triggers: {
 			from: plan.integrations.map(({ integration_id }) => integration_id as IntegrationId),
 			count: entries(plan.integrations)

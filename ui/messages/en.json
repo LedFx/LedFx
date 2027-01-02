@@ -863,6 +863,7 @@
 	"integration_guides_osc_port_title": "LedFx’s address and port, set in that program",
 	"integration_guides_osc_program_text": "Many can, such as QLab, TouchOSC, Companion, QLC+, Resolume and grandMA3. UDP and TCP both work.",
 	"integration_guides_osc_program_title": "A program or a desk that sends OSC",
+	"integration_guides_osc_removes": "LedFx forgets its settings. What your buttons and faders do is kept.",
 	"integration_guides_osc_use": "What the buttons and faders do",
 	"integration_guides_qlc_check_address": "Is it the address of the computer that QLC+ runs on?",
 	"integration_guides_qlc_check_auth": "Was it started with --web-auth? LedFx can’t log in to it.",
@@ -1335,6 +1336,7 @@
 	"osc_links_ready": "Ready. Press the button or move the fader to try it.",
 	"osc_links_remove_about": "This button or fader no longer does anything in LedFx.",
 	"osc_links_silent": "Nothing has come in yet. Send to port {port} of the computer LedFx runs on.",
+	"osc_links_slider": "A slider of an effect",
 	"osc_links_start": "Start “{name}”",
 	"osc_links_start_gone_playlist": "Start a removed playlist",
 	"osc_links_start_gone_scene": "Start a removed scene",
@@ -1580,6 +1582,8 @@
 			}
 		}
 	],
+	"removal_controls_light": "Your faders for it are kept, but do nothing until you choose another light.",
+	"removal_controls_scene": "Your buttons for it are kept, but do nothing until you choose another scene.",
 	"removal_dmx_links": [
 		{
 			"declarations": ["input count", "local many = count: plural"],

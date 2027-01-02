@@ -4,6 +4,7 @@
 	import { Button } from '$lib/components/ui/button';
 	import { Finder } from '$lib/osc';
 	import { m } from '$lib/paraglide/messages.js';
+	import { connection } from '$lib/state/connection.svelte';
 	import { Reading } from '$lib/state/reading.svelte';
 	import { useLedFx } from '$lib/state/ledfx.svelte';
 	import { numberAsSent, timeOfDay, withStop } from '$lib/text';
@@ -20,12 +21,12 @@
 
 	let links = $state.raw<OscLink[]>();
 	const reading = new Reading(async () => {
-		links = await ledfx.api.oscLinks(integration.id);
+		links = await ledfx.api.oscLinks();
 	});
-	// A change of the links is told as a change of the integration, which is then another object.
 	$effect(() => {
-		void integration;
+		void connection.times; // what changed while LedFx was gone
 		void reading.read();
+		return ledfx.onControlsChanged(reading.read);
 	});
 
 	const id = $derived(integration.id);
@@ -77,6 +78,8 @@
 				return m.osc_links_off();
 			case 'pad':
 				return name === undefined ? m.osc_links_pad_gone({ pad }) : m.osc_links_pad({ pad, name });
+			case 'slider':
+				return m.osc_links_slider();
 			case 'brightness':
 				if (link.light === null) return m.osc_links_all_brightness();
 				return name === undefined
@@ -91,6 +94,8 @@
 				return m.osc_links_did_next();
 			case 'stop':
 				return m.osc_links_did_stop();
+			case 'slider':
+				return m.osc_links_slider();
 			case 'off':
 				return m.osc_links_did_off();
 			case 'brightness':
@@ -109,8 +114,8 @@
 			link.does === 'brightness'
 				? m.osc_links_range({
 						message: link.message,
-						from: numberAsSent(link.darkAt),
-						to: numberAsSent(link.fullAt)
+						from: numberAsSent(link.atBottom),
+						to: numberAsSent(link.atTop)
 					})
 				: link.message,
 		isLiteral: link.does !== 'brightness',
@@ -215,10 +220,9 @@
 		failed={reading.problem !== undefined}
 		about={aboutOf}
 		empty={m.osc_links_empty()}
-		turn={(link, active) =>
-			reading.change(ledfx.api.setOscLinkActive(integration.id, link.id, active))}
+		turn={(link, active) => reading.change(ledfx.api.setOscLinkActive(link.id, active))}
 		{edit}
-		remove={(link) => reading.change(ledfx.api.removeOscLink(integration.id, link.id))}
+		remove={(link) => reading.change(ledfx.api.removeOscLink(link.id))}
 		removeAbout={m.osc_links_remove_about()}
 		beside={counts.length > 0 ? missed : undefined}
 	/>
@@ -236,6 +240,5 @@
 		const other = links?.find((link) => link.message === message && link.id !== edited?.id);
 		return other && labelOf(other);
 	}}
-	save={(link) =>
-		reading.change(ledfx.api.saveOscLink(integration.id, { ...link, id: edited?.id }))}
+	save={(link) => reading.change(ledfx.api.saveOscLink({ ...link, id: edited?.id }))}
 />

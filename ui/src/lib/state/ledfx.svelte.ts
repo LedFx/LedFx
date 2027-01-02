@@ -349,6 +349,11 @@ export class LedFx {
 		return this.#live.onSongMomentsChanged(listener);
 	}
 
+	/** Calls the listener when what a button or a fader does was added, changed or removed. */
+	onControlsChanged(listener: () => void): () => void {
+		return this.#live.onControlsChanged(listener);
+	}
+
 	/** Calls the listener with each spectrum, until the returned function is called. */
 	onSpectrum(listener: (bands: number[]) => void): () => void {
 		return this.#live.onSpectrum(listener);

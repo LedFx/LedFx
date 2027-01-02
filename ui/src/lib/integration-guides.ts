@@ -193,7 +193,8 @@ export const GUIDES: Partial<Record<string, Guide>> = {
 			}
 		],
 		checks: [m.integration_guides_osc_check_port, m.integration_guides_osc_check_docker],
-		use: { title: m.integration_guides_osc_use, part: OscLinks }
+		use: { title: m.integration_guides_osc_use, part: OscLinks },
+		removes: m.integration_guides_osc_removes
 	},
 	// https://kno.wled.ge/advanced/audio-reactive/
 	wled_audio_sync: {

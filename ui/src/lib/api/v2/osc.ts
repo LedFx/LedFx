@@ -1,13 +1,14 @@
 // What the buttons and faders of a program or a desk do in LedFx, by the OSC message that each sends.
+// It is the same for all integrations that hear them.
 import type { OscDoes, OscRange } from '$lib/osc';
 import type { components } from '../generated/v2';
 import { answer, v2 } from '../http';
-import type { IntegrationId, PlaylistId, SceneId, VenueId, VirtualId } from '../types';
+import type { PlaylistId, SceneId, VenueId, VirtualId } from '../types';
 
 type Schemas = components['schemas'];
-export type StoredOscMapping = Schemas['OscMapping'];
+export type StoredOscMapping = Schemas['ControlMapping'];
 type Action = StoredOscMapping['action'];
-type Body = Schemas['OscMappingBody'];
+type Body = Schemas['ControlMappingBody'];
 
 export interface OscDraft extends OscRange {
 	/** Its address, and the texts that come with it. */
@@ -22,6 +23,8 @@ export interface OscDraft extends OscRange {
 	pad?: number;
 	/** Null for all lights. */
 	light: VirtualId | null;
+	/** The slider of every effect or of one type, and the part of it, as shares. */
+	slider?: { setting: string; effect: string | null; from: number; to: number };
 	/** Lights off, or a pad: each press switches it, or it is on while the button is. */
 	whenPressed: 'switch' | 'follow';
 }
@@ -52,12 +55,9 @@ export interface OscLive {
 	isTcpWithoutFrames: boolean;
 }
 
-const LIST = '/api/v2/integrations/{integration_id}/osc-mappings';
-const ONE = '/api/v2/integrations/{integration_id}/osc-mappings/{osc_mapping_id}';
-const at = (integration_id: IntegrationId) => ({ params: { path: { integration_id } } });
-const atOne = (integration_id: IntegrationId, osc_mapping_id: string) => ({
-	params: { path: { integration_id, osc_mapping_id } }
-});
+const LIST = '/api/v2/control-mappings';
+const ONE = '/api/v2/control-mappings/{control_mapping_id}';
+const at = (control_mapping_id: string) => ({ params: { path: { control_mapping_id } } });
 
 /** What a new one starts with. */
 export const NEW_OSC_DRAFT: OscDraft = {
@@ -65,13 +65,14 @@ export const NEW_OSC_DRAFT: OscDraft = {
 	active: true,
 	light: null,
 	whenPressed: 'switch',
-	darkAt: 0,
-	fullAt: 1
+	atBottom: 0,
+	atTop: 1
 };
 
 export function linkOf(mapping: StoredOscMapping): OscLink {
-	const { id, message, active = true, dark_at = 0, full_at = 1, action } = mapping;
-	const range = { darkAt: dark_at, fullAt: full_at };
+	const { id, control, active = true, action } = mapping;
+	const { message, sends_at_bottom = 0, sends_at_top = 1 } = control;
+	const range = { atBottom: sends_at_bottom, atTop: sends_at_top };
 	return { ...NEW_OSC_DRAFT, id, message, active, ...range, ...choiceOf(action) };
 }
 
@@ -96,6 +97,16 @@ function choiceOf(action: Action): Partial<OscDraft> {
 			};
 		case 'brightness':
 			return { does: 'brightness', light: (action.virtual_id ?? null) as VirtualId | null };
+		case 'effect_slider': {
+			const {
+				setting,
+				effect_type: effect = null,
+				from_share: from = 0,
+				to_share: to = 1
+			} = action;
+			const light = (action.virtual_id ?? null) as VirtualId | null;
+			return { does: 'slider', light, slider: { setting, effect, from, to } };
+		}
 	}
 }
 
@@ -121,13 +132,19 @@ function actionOf(draft: OscDraft): Action {
 			};
 		case 'brightness':
 			return { type: 'brightness', virtual_id: draft.light };
+		case 'slider': {
+			const { setting, effect, from, to } = draft.slider!;
+			const moves = { setting, effect_type: effect, from_share: from, to_share: to };
+			return { type: 'effect_slider', virtual_id: draft.light, ...moves };
+		}
 	}
 }
 
 export function bodyOf(draft: OscDraft): Body {
-	const { message, active, darkAt, fullAt } = draft;
-	const range = draft.does === 'brightness' ? { dark_at: darkAt, full_at: fullAt } : {};
-	return { message, active, action: actionOf(draft), ...range };
+	const { message, active, atBottom, atTop } = draft;
+	const isFader = draft.does === 'brightness' || draft.does === 'slider';
+	const range = isFader ? { sends_at_bottom: atBottom, sends_at_top: atTop } : {};
+	return { control: { type: 'osc', message, ...range }, active, action: actionOf(draft) };
 }
 
 export function liveOf(live: Schemas['LiveOsc']): OscLive {
@@ -147,29 +164,22 @@ export function liveOf(live: Schemas['LiveOsc']): OscLive {
 	};
 }
 
-export async function getOscLinks(id: IntegrationId): Promise<OscLink[]> {
-	return (await answer(v2.GET(LIST, at(id)))).map(linkOf);
+export async function getOscLinks(): Promise<OscLink[]> {
+	return (await answer(v2.GET(LIST))).map(linkOf);
 }
 
 /** Adds a link, or with its id changes it. */
-export async function saveOscLink(
-	id: IntegrationId,
-	link: OscDraft & { id?: string }
-): Promise<void> {
+export async function saveOscLink(link: OscDraft & { id?: string }): Promise<void> {
 	const body = bodyOf(link);
 	await (link.id === undefined
-		? answer(v2.POST(LIST, { ...at(id), body }))
-		: answer(v2.PATCH(ONE, { ...atOne(id, link.id), body })));
+		? answer(v2.POST(LIST, { body }))
+		: answer(v2.PATCH(ONE, { ...at(link.id), body })));
 }
 
-export async function setOscLinkActive(
-	id: IntegrationId,
-	link: string,
-	active: boolean
-): Promise<void> {
-	await answer(v2.PATCH(ONE, { ...atOne(id, link), body: { active } }));
+export async function setOscLinkActive(link: string, active: boolean): Promise<void> {
+	await answer(v2.PATCH(ONE, { ...at(link), body: { active } }));
 }
 
-export async function removeOscLink(id: IntegrationId, link: string): Promise<void> {
-	await answer(v2.DELETE(ONE, atOne(id, link)));
+export async function removeOscLink(link: string): Promise<void> {
+	await answer(v2.DELETE(ONE, at(link)));
 }

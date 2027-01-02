@@ -1,7 +1,7 @@
 // What sends OSC messages to LedFx: which button or fader somebody uses now, and its range.
 
 /** What a button or a fader can do. */
-export type OscDoes = 'scene' | 'playlist' | 'next' | 'stop' | 'off' | 'pad' | 'brightness';
+export type OscDoes = 'scene' | 'playlist' | 'next' | 'stop' | 'off' | 'pad' | 'brightness' | 'slider';
 
 interface Came {
 	message: string;
@@ -43,9 +43,9 @@ export class Finder {
 }
 
 export interface OscRange {
-	/** What a fader sends at 0%. It can be more than at 100%. */
-	darkAt: number;
-	fullAt: number;
+	/** What a fader sends at its bottom. It can be more than at its top. */
+	atBottom: number;
+	atTop: number;
 }
 
 /** What faders send at their top, in the programs that there are. */
@@ -54,10 +54,10 @@ const TOPS = [1, 100, 127, 255];
 /** The range of a fader, from the lowest and the highest that it sent. */
 export function rangeOf(low: number, high: number): OscRange {
 	// A volume in decibels goes up to 0, and a pan from -1 to 1.
-	if (low < 0 && high > low) return { darkAt: low, fullAt: high };
-	return { darkAt: Math.min(0, low), fullAt: TOPS.find((top) => high <= top) ?? high };
+	if (low < 0 && high > low) return { atBottom: low, atTop: high };
+	return { atBottom: Math.min(0, low), atTop: TOPS.find((top) => high <= top) ?? high };
 }
 
 /** Where in its range a fader is, from 0 to 1. */
-export const shareOf = (value: number, { darkAt, fullAt }: OscRange) =>
-	Math.min(1, Math.max(0, (value - darkAt) / (fullAt - darkAt)));
+export const shareOf = (value: number, { atBottom, atTop }: OscRange) =>
+	Math.min(1, Math.max(0, (value - atBottom) / (atTop - atBottom)));
