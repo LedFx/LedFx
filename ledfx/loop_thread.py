@@ -154,18 +154,22 @@ def call_on_loop(
     """Hand ``callback(*args)`` to ``loop``, which runs it on its own
     thread. Safe from any thread. Returns whether the call was queued.
 
-    The call is always queued with call_soon_threadsafe, even when the
-    caller is already on the loop: it never runs inside the caller, so a
-    caller holding a lock or iterating a list cannot be re-entered, and
-    calls run in the order they were made. A loop that has not started
-    yet runs the call once it starts.
+    The call is always queued, even when the caller is already on the
+    loop: it never runs inside the caller, so a caller holding a lock or
+    iterating a list cannot be re-entered, and calls run in the order
+    they were made. A loop that has not started yet runs the call once it
+    starts. From another thread the loop has to be woken, which costs a
+    system call; on the loop it is awake.
 
     If the loop is closed (shutdown), the call is dropped, logged at debug
     and False is returned: a foreign thread such as paho's must not die on
     the error.
     """
     try:
-        loop.call_soon_threadsafe(callback, *args)
+        if on_loop_thread(loop):
+            loop.call_soon(callback, *args)
+        else:
+            loop.call_soon_threadsafe(callback, *args)
     except RuntimeError:  # the loop closed during shutdown
         _LOGGER.debug("Event loop closed; dropped %r", callback)
         return False

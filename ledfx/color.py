@@ -2,6 +2,7 @@ import itertools
 import logging
 from collections import namedtuple
 from collections.abc import Collection, Mapping
+from functools import lru_cache
 from typing import TypedDict
 
 import numpy as np
@@ -296,10 +297,16 @@ def parse_color(color: str | list[int] | tuple[int, ...]) -> RGB:
                 )
             )
         return RGB(*color)
+    # Otherwise, it needs to be a string to continue
+    if not isinstance(color, str):
+        raise not_a_color(color)
+    return _parse_color_text(color)
+
+
+# Every change of a setting reads all colors of the effect, and most are the same.
+@lru_cache(maxsize=1024)
+def _parse_color_text(color: str) -> RGB:
     try:
-        # Otherwise, it needs to be a string to continue
-        if not isinstance(color, str):
-            raise ValueError  # noqa: TRY004 - the except below makes it not_a_color
         # Try to find the color in the pre-defined dict
         if color in LEDFX_COLORS:
             color = LEDFX_COLORS[color]
@@ -420,12 +427,20 @@ def validate_gradient(gradient: str) -> str:
         GradientWithoutColors: If gradient has no color stops.
         ValueError: If gradient is not a color or a gradient.
     """
+    if not isinstance(gradient, str):
+        raise not_a_gradient(gradient)
+    _check_can_be_drawn(gradient)
+    return gradient
+
+
+# As with colors. An error isn't remembered, so a bad one is logged each time.
+@lru_cache(maxsize=256)
+def _check_can_be_drawn(gradient: str) -> None:
     parse_gradient(gradient)
     if has_no_colors(gradient):
         raise GradientWithoutColors(
             escape_half_an_emoji(f"Gradient has no colors: {gradient}")
         )
-    return gradient
 
 
 def resolve_gradient(

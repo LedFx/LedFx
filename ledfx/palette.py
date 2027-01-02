@@ -454,9 +454,8 @@ class Palette:
 def palette_ids_in(config: BaseModel) -> dict[str, str]:
     """The settings of an effect, or of a node of a built one, that refer to a
     palette entry, with its id."""
-    settings = palette_settings(type(config))
     return {
         name: value
-        for name, value in config
-        if name in settings and settings[name].is_reference(value)
+        for name, setting in palette_settings(type(config)).items()
+        if setting.is_reference(value := getattr(config, name))
     }
