@@ -1,48 +1,15 @@
-"""v2 models of OSC control: what its messages do, and what it hears. Closed and
-bounded."""
+"""v2 models of what OSC control hears. Closed and bounded."""
 
-from typing import Annotated, Self
+from typing import Self
 
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
 
-from ledfx.actions import Action
-from ledfx.api.v2.core.message import WHICH_SENTENCE, MessageKey, message_key
-from ledfx.api.v2.core.problem import LOC_WITHOUT_MODEL
-from ledfx.integrations.osc_control import (
-    HeardMessage,
-    OscLive,
-    OscMappingSettings,
-    Outcome,
-    PortState,
-)
-from ledfx.messages import Told
+from ledfx.actions import Outcome
+from ledfx.api.v2.models.control_mappings import MappingDid, WhyNot
+from ledfx.integrations.osc_control import HeardMessage, OscLive, PortState
 from ledfx.osc_connections import MAX_A_SECOND
 
 _CLOSED = ConfigDict(extra="forbid", frozen=True)
-
-
-class OscMappingBody(OscMappingSettings):
-    """POST and PATCH /integrations/{integration_id}/osc-mappings."""
-
-    action: Annotated[Action, Field(discriminator="type"), LOC_WITHOUT_MODEL] = Field(
-        description="What LedFx does. brightness is for a fader, and the others are for "
-        "a button"
-    )
-
-
-class OscReason(BaseModel):
-    """Why something does not work."""
-
-    model_config = _CLOSED
-
-    reason: str = Field(description="A sentence for people, in English")
-    message: MessageKey | None = Field(description=WHICH_SENTENCE.format("reason"))
-
-    @classmethod
-    def saying(cls, told: Told | None) -> Self | None:
-        if told is None:
-            return None
-        return cls(reason=str(told), message=message_key(told))
 
 
 class OscPort(BaseModel):
@@ -51,13 +18,13 @@ class OscPort(BaseModel):
     model_config = _CLOSED
 
     listens: bool
-    why_not: OscReason | None = Field(
+    why_not: WhyNot | None = Field(
         description="Null when it listens, and while the integration is off"
     )
 
     @classmethod
     def of(cls, state: PortState) -> Self:
-        return cls(listens=state.listens, why_not=OscReason.saying(state.why_not))
+        return cls(listens=state.listens, why_not=WhyNot.saying(state.why_not))
 
 
 class OscHeardMessage(BaseModel):
@@ -65,7 +32,7 @@ class OscHeardMessage(BaseModel):
 
     model_config = _CLOSED
 
-    message: str = Field(description="As a mapping names it")
+    message: str = Field(description="As the control of a mapping names it")
     value: float | None = Field(
         description="The last number in it, the newest time. Null when it has none"
     )
@@ -74,11 +41,14 @@ class OscHeardMessage(BaseModel):
         description="In UTC, by the clock of the machine LedFx runs on"
     )
     outcome: Outcome = Field(
-        description="What came of it: not_set_up, when no mapping has it; switched_off, "
-        "when its mapping is; nothing, when it did nothing yet, as a button that was "
-        "only let go; done; or failed"
+        description="What came of it: not_set_up, when no mapping has it, or as in "
+        "mappings. Of several, it is the first of done, failed, not_now, nothing and "
+        "switched_off"
     )
-    why: OscReason | None = Field(description="Why it failed")
+    why: WhyNot | None = Field(description="Why it failed")
+    mappings: list[MappingDid] = Field(
+        description="What each mapping with this message did last"
+    )
 
     @classmethod
     def of(cls, heard: HeardMessage) -> Self:
@@ -87,8 +57,9 @@ class OscHeardMessage(BaseModel):
             value=heard.value,
             times=heard.times,
             last_heard_at=heard.at,
-            outcome=heard.outcome,
-            why=OscReason.saying(heard.why),
+            outcome=heard.did.result.outcome,
+            why=WhyNot.saying(heard.did.result.why),
+            mappings=[MappingDid.of(*one) for one in heard.did.by_mapping],
         )
 
 

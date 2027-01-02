@@ -76,6 +76,9 @@ _NOT_FOUND = {
     "Built-in asset": Sentence(
         "builtin_picture_not_found", "Built-in picture '{id}' not found"
     ),
+    "Control mapping": Sentence(
+        "control_mapping_not_found", "Control mapping '{id}' not found"
+    ),
     "Device": Sentence("device_not_found", "Device '{id}' not found"),
     "Draft": Sentence(
         "tried_out_effect_not_found", "No effect '{id}' is being tried out"
@@ -126,6 +129,7 @@ _UNKNOWN_ID = {
     ),
     "color": Sentence("color_id_unknown", "No color has the id '{id}'"),
     "device": Sentence("device_id_unknown", "No device has the id '{id}'"),
+    "effect": Sentence("effect_id_unknown", "No effect has the id '{id}'"),
     "gradient": Sentence("gradient_id_unknown", "No gradient has the id '{id}'"),
     "playlist": Sentence("playlist_id_unknown", "No playlist has the id '{id}'"),
     "scene": Sentence("scene_id_unknown", "No scene has the id '{id}'"),

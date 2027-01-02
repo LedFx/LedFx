@@ -86,6 +86,7 @@ OWNERS = {
     "ledfx/saved_effects.py": "effect_definitions section",
     "ledfx/playlists.py": "playlists section",
     "ledfx/song_moments.py": "song_moments section",
+    "ledfx/controls/controls.py": "control_mappings section",
     "ledfx/found.py": "ignored_found section",
     "ledfx/integrations/__init__.py": "integrations section",
     "ledfx/effects/audio.py": "audio section (AudioInputSource persists its own)",

@@ -38,7 +38,7 @@ class IdKind(StrEnum):
     COLOR = "col"
     GRADIENT = "grd"
     DMX_MAPPING = "dmx"
-    OSC_MAPPING = "osc"
+    CONTROL_MAPPING = "ctl"
     QLC_LISTENER = "lst"
     SAVED_EFFECT = "eff"
     DRAFT = "drf"

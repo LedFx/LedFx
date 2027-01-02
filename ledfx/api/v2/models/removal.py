@@ -71,6 +71,10 @@ class Removal(BaseModel):
         description="The integrations that stay, and use a deleted device: Sound for WLED "
         "no longer sends to it. One that sends to all WLEDs is not among them: it goes on"
     )
+    control_mapping_ids: list[str] = Field(
+        description="What buttons and faders do with a deleted virtual. These mappings "
+        "stay, and do nothing until they get another one"
+    )
 
     @classmethod
     def of(cls, removal: PlannedRemoval, references: VirtualReferences) -> Self:
@@ -84,6 +88,7 @@ class Removal(BaseModel):
             now_playing=references.now_playing,
             dmx_mappings=IntegrationEntries.each_of(references.dmx_mappings),
             integration_ids=references.integration_ids,
+            control_mapping_ids=references.control_mapping_ids,
         )
 
 
@@ -104,6 +109,10 @@ class SceneRemoval(BaseModel):
     integrations: list[IntegrationEntries] = Field(
         description="The listeners that are deleted"
     )
+    control_mapping_ids: list[str] = Field(
+        description="The mappings of the buttons that start it. They stay, and do "
+        "nothing until they get another scene"
+    )
     startup_scene: bool = Field(
         description="Whether LedFx starts with this scene. It then starts with none"
     )
@@ -122,6 +131,7 @@ class SceneRemoval(BaseModel):
             shortened_playlist_ids=removal.shortened_playlist_ids,
             song_moment_ids=removal.song_moment_ids,
             integrations=IntegrationEntries.each_of(removal.integration_entries),
+            control_mapping_ids=removal.control_mapping_ids,
             startup_scene=removal.is_startup_scene,
             startup_playlist=removal.takes_startup_playlist,
             silence_scene=removal.is_silence_scene,

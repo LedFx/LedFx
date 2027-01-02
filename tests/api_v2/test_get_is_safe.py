@@ -42,6 +42,7 @@ from ledfx.configuration.models import (
     SnapcastServerConfig,
     Venue,
 )
+from ledfx.controls.controls import Controls
 from ledfx.devices import DeviceManager
 from ledfx.drafts import Draft, DraftEffect
 from ledfx.effect_builder.description import read_description
@@ -86,7 +87,7 @@ PATH_PARAM_FIXTURES: dict[str, str] = {
     "color_id": LEDFX_COLOR_IDS["red"],
     "gradient_id": LEDFX_GRADIENT_IDS["Rainbow"],
     "mapping_id": "dmx_0123456789",
-    "osc_mapping_id": "osc_0123456789",
+    "control_mapping_id": "ctl_0123456789",
     "effect_id": "eff_0000000001",
     "draft_id": "drf_0000000001",
     "part": "mask",
@@ -100,8 +101,6 @@ _INTEGRATION_WITH: dict[str, str] = {
     "/integrations/{integration_id}/mappings": "int_11ghts0000",
     "/integrations/{integration_id}/mappings/{mapping_id}": "int_11ghts0000",
     "/integrations/{integration_id}/dmx": "int_11ghts0000",
-    "/integrations/{integration_id}/osc-mappings": "int_ph0ne00000",
-    "/integrations/{integration_id}/osc-mappings/{osc_mapping_id}": "int_ph0ne00000",
     "/integrations/{integration_id}/osc": "int_ph0ne00000",
     "/integrations/{integration_id}/devices/{device_id}/wled-effect": "int_s0vnd00000",
 }
@@ -228,18 +227,7 @@ async def _seed(app: web.Application, monkeypatch: pytest.MonkeyPatch) -> None:
             data={"mappings": [{"type": "trigger", "id": "dmx_0123456789"}]},
         ),
         IntegrationEntry(
-            id="int_ph0ne00000",
-            type="osc_control",
-            config={"name": "Phone"},
-            data={
-                "mappings": [
-                    {
-                        "id": "osc_0123456789",
-                        "message": "/off",
-                        "action": {"type": "lights_off"},
-                    }
-                ]
-            },
+            id="int_ph0ne00000", type="osc_control", config={"name": "Phone"}
         ),
         IntegrationEntry(
             id="int_s0vnd00000", type="wled_audio_sync", config={"name": "Sound"}
@@ -248,6 +236,14 @@ async def _seed(app: web.Application, monkeypatch: pytest.MonkeyPatch) -> None:
             id="int_r00ms00000", type="music_assistant", config={"name": "Rooms"}
         ),
     ]
+    core.config.control_mappings = [
+        {
+            "id": "ctl_0123456789",
+            "control": {"type": "osc", "message": "/off"},
+            "action": {"type": "lights_off"},
+        }
+    ]
+    core.controls = Controls(core)
     core.integrations = IntegrationManager(core)
     core.integrations.create_from_config(core.config.integrations)
     # A connection to QLC+, which has no widgets.

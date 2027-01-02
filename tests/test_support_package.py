@@ -407,18 +407,21 @@ def test_a_free_text_is_left_out_also_when_ledfx_has_such_a_word(
 def test_what_an_osc_button_sends_is_not_in_it(tmp_path: Path) -> None:
     """A program can put the name of a show or a person in it."""
     mapping = {
-        "id": "osc_0123456789",
-        "message": "/smith/wedding Flash",
+        "id": "ctl_0123456789",
+        "control": {
+            "type": "osc",
+            "message": "/smith/wedding Flash",
+            "sends_at_top": 9,
+        },
         "action": {"type": "lights_off"},
-        "full_at": 100,
     }
-    phone = {"id": "int_0123456789", "type": "osc_control", "config": {"port": 8000}}
-    write_home(
-        tmp_path, config(integrations=[{**phone, "data": {"mappings": [mapping]}}])
-    )
+    write_home(tmp_path, config(control_mappings=[mapping]))
     package = build(str(tmp_path))
     assert "wedding" not in everything_in(package)
-    assert '"port": 8000' in text_of(package, "settings.json")
+    settings = json.loads(text_of(package, "settings.json"))
+    (shown,) = settings["control_mappings"]
+    assert shown["action"] == {"type": "lights_off"}
+    assert shown["control"]["sends_at_top"] == 9
 
 
 def test_a_light_called_like_an_effect_or_a_color_does_not_show_by_that(

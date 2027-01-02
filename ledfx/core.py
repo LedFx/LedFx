@@ -25,6 +25,7 @@ from ledfx.configuration.paths import get_ssl_certs
 from ledfx.configuration.schema import generate_schemas
 from ledfx.configuration.store import ConfigStore, backup_config_file
 from ledfx.consts import PROJECT_VERSION
+from ledfx.controls.controls import Controls
 from ledfx.crash_reports import start_crash_reports, stop_crash_reports
 from ledfx.derived_changes import DerivedChanges
 from ledfx.devices import DeviceManager
@@ -773,6 +774,7 @@ class LedFxCore:
         # when the user has opted in.
         self.now_playing = NowPlayingService(self)
         self.song_moments = SongMoments(self)
+        self.controls = Controls(self)
         if not SENDSPIN_ONLY:
             self._local_players = local_players(self)
         self.reconcile_now_playing_runtime("startup")

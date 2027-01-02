@@ -331,6 +331,18 @@ export interface components {
             time: string;
         };
         /**
+         * MappingDid
+         * @description What one mapping of a button or a fader did last.
+         */
+        MappingDid: {
+            /** Control mapping */
+            control_mapping_id: string;
+            /** @description switched_off, when it is; nothing, when it did nothing yet, as with a button that was only let go; not_now, when it isn't for the effects that run now, or another mapping of the same fader goes first; done; or failed */
+            outcome: components["schemas"]["Outcome"];
+            /** @description Why it failed */
+            why: components["schemas"]["WhyNot"] | null;
+        };
+        /**
          * MessageFromClient
          * @description What another client sent.
          */
@@ -501,11 +513,16 @@ export interface components {
              */
             last_heard_at: string;
             /**
+             * Mappings
+             * @description What each mapping with this message did last
+             */
+            mappings: components["schemas"]["MappingDid"][];
+            /**
              * Message
-             * @description As a mapping names it
+             * @description As the control of a mapping names it
              */
             message: string;
-            /** @description What came of it: not_set_up, when no mapping has it; switched_off, when its mapping is; nothing, when it did nothing yet, as a button that was only let go; done; or failed */
+            /** @description What came of it: not_set_up, when no mapping has it, or as in mappings. Of several, it is the first of done, failed, not_now, nothing and switched_off */
             outcome: components["schemas"]["Outcome"];
             /**
              * Times
@@ -518,7 +535,7 @@ export interface components {
              */
             value: number | null;
             /** @description Why it failed */
-            why: components["schemas"]["OscReason"] | null;
+            why: components["schemas"]["WhyNot"] | null;
         };
         /**
          * OscPort
@@ -528,27 +545,14 @@ export interface components {
             /** Listens */
             listens: boolean;
             /** @description Null when it listens, and while the integration is off */
-            why_not: components["schemas"]["OscReason"] | null;
-        };
-        /**
-         * OscReason
-         * @description Why something does not work.
-         */
-        OscReason: {
-            /** @description Which sentence reason is, for a client in another language. Null when there is none, or when it has no key yet: show the English */
-            message: components["schemas"]["MessageKey"] | null;
-            /**
-             * Reason
-             * @description A sentence for people, in English
-             */
-            reason: string;
+            why_not: components["schemas"]["WhyNot"] | null;
         };
         /**
          * Outcome
-         * @description What a message did last.
+         * @description What came of a button or a fader, the last time that somebody used it.
          * @enum {string}
          */
-        Outcome: "not_set_up" | "switched_off" | "nothing" | "done" | "failed";
+        Outcome: "not_set_up" | "switched_off" | "nothing" | "not_now" | "done" | "failed";
         /** Problem */
         Problem: {
             /**
@@ -625,7 +629,7 @@ export interface components {
          * @description What can change, as API v2 names it.
          * @enum {string}
          */
-        Resource: "virtual" | "device" | "hub" | "scene" | "preset" | "playlist" | "playlist_player" | "color" | "gradient" | "effect" | "effect_draft" | "schema" | "integration" | "config" | "audio_device" | "system" | "update" | "now_playing" | "client" | "asset" | "sendspin_server" | "snapcast_server" | "pad_set" | "song_moment" | "migration_report" | "problem_recording" | "job" | "found_device";
+        Resource: "virtual" | "device" | "hub" | "scene" | "preset" | "playlist" | "playlist_player" | "color" | "gradient" | "effect" | "effect_draft" | "schema" | "integration" | "config" | "audio_device" | "system" | "update" | "now_playing" | "client" | "asset" | "sendspin_server" | "snapcast_server" | "pad_set" | "song_moment" | "control_mapping" | "migration_report" | "problem_recording" | "job" | "found_device";
         /**
          * ResourceNotice
          * @description One thing to read again.
@@ -1172,6 +1176,19 @@ export interface components {
              * @constant
              */
             type: "virtual_diagnostics";
+        };
+        /**
+         * WhyNot
+         * @description Why something does not work.
+         */
+        WhyNot: {
+            /** @description Which sentence reason is, for a client in another language. Null when there is none, or when it has no key yet: show the English */
+            message: components["schemas"]["MessageKey"] | null;
+            /**
+             * Reason
+             * @description A sentence for people, in English
+             */
+            reason: string;
         };
     };
     responses: never;

@@ -13,27 +13,56 @@ from ledfx.actions import (
     Brightness,
     Button,
     ButtonAction,
+    EffectSlider,
+    Fader,
+    FaderAction,
     LightsOff,
     NextScene,
+    Outcome,
     PadPress,
     PressPad,
+    Result,
     StartPlaylist,
     StartScene,
     StopPlaylist,
-    set_brightness,
 )
 from ledfx.configuration.fields import VirtualId
+from ledfx.effects import Effect
 from ledfx.errors import Conflict, Invalid, NotFound, SafeMode
 from tests.test_utilities.controlled_core import PAD_SET, controlled_core
-from tests.test_utilities.sentences import refused_with
-from tests.test_utilities.virtuals_core import enter_safe_mode, saves_and_removals
+from tests.test_utilities.sentences import key_of, refused_with
+from tests.test_utilities.virtuals_core import cfg, enter_safe_mode, saves_and_removals
 
 BIRD = VirtualId("dj bird")
+MIRROR = VirtualId("mirror")
 
 
 @pytest.fixture
 def ledfx(monkeypatch: pytest.MonkeyPatch) -> Iterator[MagicMock]:
     yield from controlled_core(monkeypatch)
+
+
+def move(ledfx: MagicMock, share: float, *actions: FaderAction) -> list[Result]:
+    return Fader(ledfx, actions).move(share)
+
+
+def slider(
+    setting: str, virtual_id: VirtualId | None = BIRD, **more: object
+) -> EffectSlider:
+    return EffectSlider.model_validate(
+        {
+            "type": "effect_slider",
+            "virtual_id": virtual_id,
+            "setting": setting,
+            **more,
+        }
+    )
+
+
+def why_not(results: list[Result]) -> str | None:
+    (result,) = results
+    assert result.outcome == Outcome.FAILED
+    return key_of(result.why)
 
 
 def color_of_the_bird(ledfx: MagicMock) -> object:
@@ -160,9 +189,7 @@ def test_a_fader_sets_the_brightness(
     ledfx: MagicMock, virtual_id: VirtualId | None
 ) -> None:
     for share in (0.0, 1.0, 0.25):
-        set_brightness(
-            ledfx, Brightness(type="brightness", virtual_id=virtual_id), share
-        )
+        move(ledfx, share, Brightness(type="brightness", virtual_id=virtual_id))
 
     of_all = ledfx.config.global_brightness
     of_the_bird = ledfx.virtuals.get(BIRD).config.max_brightness
@@ -177,10 +204,10 @@ def test_a_fader_that_stays_where_it_is_writes_nothing(
     """Some programs send it again and again, and each change is written to a file."""
     fader = Brightness(type="brightness", virtual_id=virtual_id)
     saves = saves_and_removals(ledfx)
-    set_brightness(ledfx, fader, 0.3)
+    move(ledfx, 0.3, fader)
     assert saves
     saves.clear()
-    set_brightness(ledfx, fader, 0.3)
+    move(ledfx, 0.3, fader)
     assert saves == []
 
 
@@ -203,9 +230,214 @@ async def test_what_a_button_is_for_can_be_gone(
 
 
 def test_the_light_of_a_fader_can_be_gone(ledfx: MagicMock) -> None:
+    gone = VirtualId("gone")
+    for fader in (
+        Brightness(type="brightness", virtual_id=gone),
+        slider("speed", virtual_id=gone),
+    ):
+        assert why_not(move(ledfx, 0.5, fader)) == "light_not_found"
+
+
+def start(ledfx: MagicMock, virtual_id: VirtualId, effect: str) -> Effect:
+    ledfx.virtuals.set_effect(virtual_id, effect, cfg({}))
+    return running(ledfx, virtual_id)
+
+
+def running(ledfx: MagicMock, virtual_id: VirtualId) -> Effect:
+    effect = ledfx.virtuals.get_or_raise(virtual_id).running_effect
+    assert effect is not None
+    return effect
+
+
+def setting_of(ledfx: MagicMock, virtual_id: VirtualId, setting: str) -> object:
+    return getattr(running(ledfx, virtual_id).config, setting)
+
+
+@pytest.mark.parametrize(
+    ("effect", "setting", "share", "value"),
+    [
+        ("rainbow", "speed", 0.0, 0.1),
+        ("rainbow", "speed", 0.5, 10.05),
+        ("rainbow", "speed", 1.0, 20.0),
+        ("scan", "count", 0.0, 1),
+        ("scan", "count", 0.5, 6),  # a whole number
+        ("scan", "count", 1.0, 10),
+    ],
+)
+def test_a_fader_moves_a_slider_of_the_effect(
+    ledfx: MagicMock, effect: str, setting: str, share: float, value: float
+) -> None:
+    started = start(ledfx, BIRD, effect)
+    move(ledfx, share, slider(setting))
+
+    moved = setting_of(ledfx, BIRD, setting)
+    assert moved == pytest.approx(value)
+    assert type(moved) is type(value)
+    assert running(ledfx, BIRD) is started  # it goes on, and isn't a new one
+    stored = ledfx.virtuals.get_or_raise(BIRD).entry.effect.config[setting]
+    assert stored == moved
+
+
+@pytest.mark.parametrize(
+    ("from_share", "to_share", "share", "value"),
+    [(0.2, 0.4, 0.0, 20), (0.2, 0.4, 1.0, 40), (1.0, 0.0, 0.25, 75)],
+)
+def test_a_fader_for_a_part_of_a_slider(
+    ledfx: MagicMock, from_share: float, to_share: float, share: float, value: float
+) -> None:
+    start(ledfx, BIRD, "scan")
+    fader = slider("speed", from_share=from_share, to_share=to_share)
+    move(ledfx, share, fader)
+    assert setting_of(ledfx, BIRD, "speed") == pytest.approx(value)
+
+
+def test_a_fader_stays_with_the_setting_when_the_effect_changes(
+    ledfx: MagicMock,
+) -> None:
+    fader = slider("speed")
+    start(ledfx, BIRD, "rainbow")
+    move(ledfx, 1.0, fader)
+    start(ledfx, BIRD, "scan")
+    assert setting_of(ledfx, BIRD, "speed") != 100  # not before it moves again
+    move(ledfx, 1.0, fader)
+    assert setting_of(ledfx, BIRD, "speed") == 100
+
+
+@pytest.mark.parametrize(
+    ("effect", "setting"),
+    [
+        ("rainbow", "count"),  # of other effects
+        ("rainbow", "mirror"),  # a switch
+        ("bar", "mode"),  # a list
+        ("single_color", "color"),
+        ("gradient", "gradient_roll_bass"),  # which that effect hides
+    ],
+)
+def test_an_effect_without_such_a_slider(
+    ledfx: MagicMock, effect: str, setting: str
+) -> None:
+    before = start(ledfx, BIRD, effect).config
+    for_all = slider(setting, virtual_id=None)
+    assert why_not(move(ledfx, 0.5, slider(setting))) == "effect_without_setting"
+    assert why_not(move(ledfx, 0.5, for_all)) == "no_effect_with_setting"
+    assert running(ledfx, BIRD).config == before
+
+
+def test_a_fader_for_a_light_that_runs_nothing(ledfx: MagicMock) -> None:
+    assert why_not(move(ledfx, 0.5, slider("speed"))) == "light_without_effect"
+
+
+def test_a_fader_for_the_effects_of_all_lights(ledfx: MagicMock) -> None:
+    start(ledfx, BIRD, "rainbow")
+    start(ledfx, MIRROR, "scan")
+    move(ledfx, 1.0, slider("speed", virtual_id=None))
+    assert setting_of(ledfx, BIRD, "speed") == 20
+    assert setting_of(ledfx, MIRROR, "speed") == 100
+    move(ledfx, 1.0, slider("count", virtual_id=None))  # only one has it
+    assert setting_of(ledfx, MIRROR, "count") == 10
+
+
+def test_a_fader_moves_the_effect_of_a_light_that_is_off(ledfx: MagicMock) -> None:
+    start(ledfx, BIRD, "rainbow")
+    ledfx.virtuals.set_active(BIRD, False)
+    move(ledfx, 1.0, slider("speed"))
+    assert setting_of(ledfx, BIRD, "speed") == 20
+    assert not ledfx.virtuals.get_or_raise(BIRD).active
+
+
+def test_a_slider_that_stays_where_it_is_writes_nothing(ledfx: MagicMock) -> None:
+    start(ledfx, BIRD, "rainbow")
+    saves = saves_and_removals(ledfx)
+    move(ledfx, 0.3, slider("speed"))
+    assert saves
+    saves.clear()
+    move(ledfx, 0.3, slider("speed"))
+    assert saves == []
+
+
+# ---- a fader that does several things ----
+
+
+def outcomes(results: list[Result]) -> list[Outcome]:
+    return [result.outcome for result in results]
+
+
+def test_one_fader_moves_several_sliders(ledfx: MagicMock) -> None:
+    start(ledfx, BIRD, "scan")
+    start(ledfx, MIRROR, "rainbow")
+    results = move(
+        ledfx,
+        1.0,
+        slider("speed"),
+        slider("count", from_share=1.0, to_share=0.0),
+        slider("speed", virtual_id=MIRROR),
+        Brightness(type="brightness", virtual_id=MIRROR),
+    )
+    assert outcomes(results) == [Outcome.DONE] * 4
+    assert setting_of(ledfx, BIRD, "speed") == 100
+    assert setting_of(ledfx, BIRD, "count") == 1
+    assert setting_of(ledfx, MIRROR, "speed") == 20
+
+
+def test_a_fader_moves_another_setting_with_each_effect(ledfx: MagicMock) -> None:
+    with_rainbow = slider("frequency", effect_type="rainbow")
+    with_scan = slider("speed", effect_type="scan")
+    start(ledfx, BIRD, "scan")
+    results = move(ledfx, 1.0, with_rainbow, with_scan)
+    assert outcomes(results) == [Outcome.NOT_NOW, Outcome.DONE]
+    start(ledfx, BIRD, "rainbow")
+    results = move(ledfx, 1.0, with_rainbow, with_scan)
+    assert outcomes(results) == [Outcome.DONE, Outcome.NOT_NOW]
+    ledfx.virtuals.clear_effect(BIRD)
+    results = move(ledfx, 1.0, with_rainbow, with_scan)
+    assert outcomes(results) == [Outcome.NOT_NOW, Outcome.NOT_NOW]
+
+
+@pytest.mark.parametrize(
+    ("first", "second"),
+    [
+        # One effect goes before every effect.
+        (slider("speed", effect_type="scan"), slider("count")),
+        # For the same setting, this light goes before all lights.
+        (slider("speed"), slider("speed", virtual_id=None, to_share=0.5)),
+        # This light also goes before all lights with this effect.
+        (slider("speed"), slider("count", virtual_id=None, effect_type="scan")),
+    ],
+)
+def test_what_goes_first(
+    ledfx: MagicMock, first: EffectSlider, second: EffectSlider
+) -> None:
+    start(ledfx, BIRD, "scan")
+    before = setting_of(ledfx, BIRD, "count")
+    for faders in ((first, second), (second, first)):
+        results = move(ledfx, 1.0, *faders)
+        came = dict(zip(faders, outcomes(results), strict=True))
+        assert came == {first: Outcome.DONE, second: Outcome.NOT_NOW}
+    assert setting_of(ledfx, BIRD, "speed") == 100
+    assert setting_of(ledfx, BIRD, "count") == before
+
+
+def test_what_goes_first_is_settled_for_each_light(ledfx: MagicMock) -> None:
+    start(ledfx, BIRD, "scan")
+    start(ledfx, MIRROR, "scan")
+    for_all = slider("speed", virtual_id=None, to_share=0.5)
+    results = move(ledfx, 1.0, slider("speed"), for_all)
+    assert outcomes(results) == [Outcome.DONE, Outcome.DONE]
+    assert setting_of(ledfx, BIRD, "speed") == 100
+    assert setting_of(ledfx, MIRROR, "speed") == 50
+
+
+def test_two_settings_of_all_lights_go_together(ledfx: MagicMock) -> None:
+    start(ledfx, BIRD, "scan")
+    both = [slider(setting, virtual_id=None) for setting in ("speed", "count")]
+    assert outcomes(move(ledfx, 1.0, *both)) == [Outcome.DONE, Outcome.DONE]
+
+
+def test_what_fails_leaves_the_others_alone(ledfx: MagicMock) -> None:
+    start(ledfx, BIRD, "scan")
     gone = Brightness(type="brightness", virtual_id=VirtualId("gone"))
-    with pytest.raises(NotFound):
-        set_brightness(ledfx, gone, 0.5)
+    results = move(ledfx, 1.0, gone, slider("blur"), slider("speed"))
+    assert outcomes(results) == [Outcome.FAILED, Outcome.DONE, Outcome.DONE]
 
 
 async def test_safe_mode_allows_only_what_is_never_saved(ledfx: MagicMock) -> None:
@@ -224,10 +456,9 @@ async def test_safe_mode_allows_only_what_is_never_saved(ledfx: MagicMock) -> No
         with pytest.raises(SafeMode):
             await Button(ledfx, action).press()
     for virtual_id in (None, BIRD):
-        with pytest.raises(SafeMode):
-            set_brightness(
-                ledfx, Brightness(type="brightness", virtual_id=virtual_id), 0.5
-            )
+        brightness = Brightness(type="brightness", virtual_id=virtual_id)
+        for fader in (brightness, slider("speed", virtual_id=virtual_id)):
+            assert why_not(move(ledfx, 0.5, fader)) == "safe_mode_saves_nothing"
     assert ledfx.config.global_brightness == 1.0
 
 
@@ -239,6 +470,7 @@ ALL: list[Action] = [
     LightsOff(type="lights_off"),
     pad(0),
     Brightness(type="brightness"),
+    EffectSlider(type="effect_slider", setting="speed"),
 ]
 
 
@@ -254,6 +486,8 @@ def test_an_action_can_be_stored(action: Action) -> None:
         {"type": "start_scene"},
         {"type": "stop_playlist", "playlist_id": "show"},
         {"type": "press_pad", "pad_set_id": PAD_SET, "pad_index": -1},
+        {"type": "effect_slider"},
+        {"type": "effect_slider", "setting": "speed", "to_share": 1.1},
     ],
 )
 def test_nothing_else_is_an_action(stored: dict[str, object]) -> None:

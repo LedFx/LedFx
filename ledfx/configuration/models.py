@@ -1510,6 +1510,11 @@ class LedFxConfig(HoldsSecrets):
     effect_definitions: dict[str, EffectDefinition] = Field(
         dict[str, EffectDefinition](), json_schema_extra={X_LEGACY: {"omit": True}}
     )
+    # What buttons and faders do, as ledfx.controls has it. Not checked here: one that
+    # a later LedFx stored stays as it is.
+    control_mappings: list[dict[str, object]] = Field(
+        list[dict[str, object]](), json_schema_extra={X_LEGACY: {"omit": True}}
+    )
     # Nothing reads it since 3.0.0. It is kept for v1, and for people who go back to 2.2.1.
     scan_on_startup: bool = False
     find_devices: Annotated[

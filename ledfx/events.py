@@ -751,6 +751,7 @@ class Resource(StrEnum):
     SNAPCAST_SERVER = "snapcast_server"
     PAD_SET = "pad_set"
     SONG_MOMENT = "song_moment"
+    CONTROL_MAPPING = "control_mapping"
     MIGRATION_REPORT = "migration_report"
     PROBLEM_RECORDING = "problem_recording"
     JOB = "job"
