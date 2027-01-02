@@ -61,6 +61,7 @@ class DummyEffect:
     is_active = _active
     NAME = name = ""
     logsec = None
+    left_out_a_frame = False
 
     def __init__(self, pixel_count):
         self.pixels = np.zeros((pixel_count, 3))

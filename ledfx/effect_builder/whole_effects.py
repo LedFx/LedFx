@@ -8,7 +8,7 @@ layers around it change.
 import logging
 import time
 import timeit
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
@@ -51,8 +51,8 @@ class WholeEffects:
     def __init__(self, ledfx: "LedFxCore", owner: type[Effect]) -> None:
         self._ledfx = ledfx
         self._parts = RunningParts(owner)
-        # Whether another built effect runs them now.
-        self._are_handed_over = False
+        # Those that another built effect runs now; None while none took over.
+        self._handed_over: Collection[Effect] | None = None
         # Seconds that they took in this frame, and that this thread worked for them.
         self.taken = 0.0
         self.worked = 0.0
@@ -72,7 +72,9 @@ class WholeEffects:
     def take(self, wanted: Mapping[str, WholeEffect], light: PartsLight | None) -> None:
         """Run these, by their nodes, on light if there is one. One that is there
         already goes on, with its new settings. It raises nothing: one that fails is
-        black."""
+        black. Nothing once another built effect took over."""
+        if self._handed_over is not None:
+            return
         for name, effect in self._parts.all.items():
             if name not in wanted or effect.type != wanted[name].type:
                 new = self._new(wanted[name]) if name in wanted else None
@@ -118,24 +120,27 @@ class WholeEffects:
         self._parts.start(light)
 
     def stop(self) -> None:
-        """Nothing if another built effect runs them on."""
-        if not self._are_handed_over:
-            self._parts.stop_all()
+        """Not those that another built effect runs on."""
+        for name, effect in self._parts.all.items():
+            if effect.is_active and effect not in (self._handed_over or ()):
+                self._parts.stop(name, effect)
 
     def hand_over(self, successor: "WholeEffects") -> None:
         """Have successor run these on, on the same light. Until this built effect
         stops it shows them too."""
+        handed_over = []
         for name, effect in self._parts.all.items():
             there = successor._parts.all.get(name)
             if there is not None and there.type == effect.type:
                 successor._replace(name, effect)
-        self._are_handed_over = True
+                handed_over.append(effect)
+        self._handed_over = handed_over
 
     def take_back(
         self, wanted: Mapping[str, WholeEffect], light: PartsLight | None
     ) -> None:
         """The successor didn't come to the light. Those that it stopped start anew."""
-        self._are_handed_over = False
+        self._handed_over = None
         self.take(wanted, light)
 
     def frequency_range_changed(self) -> None:

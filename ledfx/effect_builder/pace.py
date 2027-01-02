@@ -110,7 +110,9 @@ class PaceKeeper:
         self.too_slow = not within and is_to_blame and self.pace is Pace.HALF_RATE
         if within:
             return
-        slower = self._slower_pace(effects_take_most)
+        # Coarser layers help however long the effects beside them take, if they are
+        # too much by themselves.
+        slower = self._slower_pace(effects_take_most and not is_to_blame)
         if slower is not self.pace:
             self._go_to(slower)
             if self._tried_at is not None:

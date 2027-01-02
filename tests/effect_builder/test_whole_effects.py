@@ -510,6 +510,22 @@ async def test_a_save_that_the_light_refuses_leaves_the_draft_as_it_was(
     assert not any(effect.is_active for effect in running)
 
 
+def test_who_takes_over_runs_what_it_has_and_the_rest_ends(
+    core: MagicMock, matrix: Virtual
+) -> None:
+    """As when the saved effect couldn't make one of them, or the draft went back to
+    another version in between."""
+    draft = _run(core, matrix, _shows("plasma2d"), _shows("smoke2d"))
+    goes, stays = draft.whole_effects["a"], draft.whole_effects["b"]
+    saved = BuiltEffect(core, {}, _version(core, _shows("plasma2d"), _shows("noise2d")))
+    saved.take_over_from(draft)
+    draft._run_whole_effects()  # late, for a version before
+    matrix.set_effect(saved, transition=False)
+    assert saved.whole_effects["a"] is goes
+    assert goes.is_active
+    assert not stays.is_active
+
+
 @pytest.mark.parametrize("on_a_light", [True, False])
 async def test_other_settings_in_a_draft_are_told_to_nobody(
     core: MagicMock,

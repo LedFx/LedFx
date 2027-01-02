@@ -182,6 +182,17 @@ def test_only_the_layers_themselves_can_be_too_slow() -> None:
     assert frames.keeper.too_slow
 
 
+def test_layers_that_are_too_much_themselves_are_coarser_beside_slow_effects_too() -> (
+    None
+):
+    frames = _Frames()
+    for _ in range(3):
+        frames.draw(0.6, 12 * BUDGET, by_effects=30 * BUDGET)
+    assert frames.keeper.pace is Pace.HALF_RATE
+    frames.draw(1, 12 * BUDGET, by_effects=30 * BUDGET)
+    assert frames.keeper.too_slow
+
+
 def test_effects_that_have_time_again_are_drawn_in_every_frame_again() -> None:
     frames = _Frames(Pace.EVERY_SECOND_FRAME)
     assert frames.draw(9, 0, by_effects=0.6 * BUDGET) is Pace.EVERY_SECOND_FRAME
