@@ -52,8 +52,12 @@ class RunningParts:
     the lock of the effect that has them. The lock of a part is taken after that, never
     before."""
 
-    def __init__(self, owner: type[Effect]) -> None:
+    def __init__(self, owner: type[Effect], *, with_backgrounds: bool) -> None:
+        """with_backgrounds: matrix effects have the background color that is mixed into
+        the whole picture, as on a light. A Blender never showed it, and the Blenders
+        that there are are to look the same."""
         self._owner = owner
+        self._with_backgrounds = with_backgrounds
         # Replaced, never changed in place: the drawing thread may read it.
         self._parts: Mapping[str, Effect] = {}
         # The settings with which each part failed last, so that it is logged once.
@@ -183,7 +187,7 @@ class RunningParts:
         try:
             part._render()
             if isinstance(part, Twod):
-                picture = part.get_matrix()
+                picture = part.get_matrix(background=self._with_backgrounds)
                 if isinstance(part, AudioReactiveEffect):
                     # The sound that came while it was drawn. get_pixels does this too.
                     part._hear_what_came()
@@ -228,7 +232,7 @@ class EffectWithParts(Effect):
     of the direct bases only."""
 
     def __init__(self, ledfx: "EffectHost", config: Mapping[str, object]) -> None:
-        self._running_parts = RunningParts(type(self))
+        self._running_parts = RunningParts(type(self), with_backgrounds=False)
         super().__init__(ledfx, config)
 
     @property

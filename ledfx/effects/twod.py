@@ -210,13 +210,23 @@ class Twod(AudioReactiveEffect):
             width=1,
         )
 
-    def get_matrix(self, brightness=True):
+    def get_matrix(self, brightness=True, background: bool = False):
         """A copy of the last picture that is complete, or None before the first. Safe
         from any thread. It doesn't wait for a frame that is drawn now, which may take
-        long or hang."""
+        long or hang.
+
+        background: with the color that is mixed into the whole picture, which a light
+        adds to its pixels."""
         picture = self._last_picture  # once: the next frame has another one
         if picture is None:
             return None
+        if background and self.bg_color_use and self.background_mode == "additive":
+            # As the light does it: where both are bright, the sum is dimmed, and only
+            # then cut off.
+            pixels = np.asarray(picture, np.float32) + self._bg_color
+            if brightness:
+                pixels *= self.brightness
+            return Image.fromarray(np.clip(pixels, 0, 255).astype(np.uint8), "RGB")
         result = picture.copy()
         if brightness and self.brightness != 1.0:
             result = ImageEnhance.Brightness(result).enhance(self.brightness)

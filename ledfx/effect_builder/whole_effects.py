@@ -51,7 +51,7 @@ class WholeEffects:
 
     def __init__(self, ledfx: "LedFxCore", owner: type[Effect]) -> None:
         self._ledfx = ledfx
-        self._parts = RunningParts(owner)
+        self._parts = RunningParts(owner, with_backgrounds=True)
         self._feed: SoundFeed | None = None
         # Those that another built effect runs now; None while none took over.
         self._handed_over: Collection[Effect] | None = None
