@@ -3,28 +3,21 @@
 	import { messageOf } from '$lib/api/errors';
 	import type { EffectRecipe } from '$lib/api/types';
 	import { m } from '$lib/paraglide/messages.js';
-	import { useLedFx } from '$lib/state/ledfx.svelte';
 	import ErrorText from './error-text.svelte';
 	import RecipeGallery from './recipe-gallery.svelte';
 
 	interface Props {
-		/** An effect is being started: no second one. */
-		disabled?: boolean;
+		/** The ready-made effects, as LedFx answers. */
+		recipes: Promise<EffectRecipe[]>;
 		onchoose: (recipe: EffectRecipe) => void;
 	}
-	let { disabled, onchoose }: Props = $props();
-
-	const recipes = useLedFx().api.effectRecipes();
+	let { recipes, onchoose }: Props = $props();
 </script>
 
 <section aria-label={m.light_page_own_effect()}>
 	<h3 class="mb-2 text-sm text-muted-foreground">{m.light_page_own_effect()}</h3>
 	{#await recipes then ready}
-		<RecipeGallery
-			recipes={ready.filter(({ id }) => id === 'blend-two-effects')}
-			{disabled}
-			{onchoose}
-		/>
+		<RecipeGallery recipes={ready.filter(({ id }) => id === 'blend-two-effects')} {onchoose} />
 	{:catch error}
 		<ErrorText message={messageOf(error)} />
 	{/await}

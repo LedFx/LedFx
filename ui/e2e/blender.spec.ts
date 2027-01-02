@@ -181,7 +181,8 @@ test('a Blender becomes layers, and stays as it is until they are saved', async 
 	await dialog.getByRole('textbox').fill('Was a Blender');
 	await dialog.getByRole('button', { name: m.action_save(), exact: true }).click();
 	await expect(page.getByText(m.effect_editor_runs({ light: 'Panel' }))).toBeVisible();
-	const { type } = await effectOf(request, PANEL);
+	const { type, config } = await effectOf(request, PANEL);
+	expect(config).toHaveProperty('gradient'); // it takes new colors for all lights
 	const { name, definition } = await read(request, `/api/v2/effects/${type}`);
 	expect(name).toBe('Was a Blender');
 	type Node = { type: string; params: { effect: Effect } };
@@ -194,6 +195,57 @@ test('a Blender becomes layers, and stays as it is until they are saved', async 
 	await run(request, PANEL, 'rainbow');
 	expect(await request.delete(`/api/v2/effects/${type}`)).toBeOK();
 });
+
+/** The name of its tile, among the effects. */
+const offered = (page: Page, type: string) =>
+	page.getByRole('button', { name: typeName('effect', type), exact: true });
+
+for (const isChanged of [false, true]) {
+	const which = isChanged ? 'changed' : 'the same';
+	test(`layers of a Blender, ${which}, are still there after a reload, with the settings of its light`, async ({
+		page,
+		request
+	}) => {
+		const part = { type: 'plasma2d', config: {} };
+		await blend(request, { mask: part, foreground: part, background: part });
+		const own = { brightness: 0.4, flip: true, mirror: true };
+		const url = `/api/v2/virtuals/${PANEL}/effect`;
+		expect(await request.patch(url, { data: { config: own } })).toBeOK();
+		await page.goto(`/#/lights/${PANEL}`);
+		await settings(page).getByRole('button', { name: m.turn_into_layers() }).click();
+		await expect(page.getByText(m.draft_bar_on({ light: 'Panel' }))).toBeVisible();
+		const layers = page.locator('li[data-key]');
+		await expect(layers).toHaveCount(2);
+		if (isChanged) {
+			await page.getByRole('button', { name: m.layer_list_add() }).click();
+			await page.getByRole('menuitem', { name: ledfxTexts.schemas_node_waves_name }).click();
+			await expect(layers).toHaveCount(3);
+		}
+
+		page.on('dialog', (native) => void native.accept());
+		await page.reload();
+		await expect(layers).toHaveCount(isChanged ? 3 : 2);
+		await page.getByRole('button', { name: m.draft_bar_show({ light: 'Panel' }) }).click();
+		await expect(page.getByText(m.draft_bar_on({ light: 'Panel' }))).toBeVisible();
+		await page.getByRole('button', { name: m.action_save(), exact: true }).click();
+		const dialog = page.getByRole('dialog');
+		await dialog.getByRole('textbox').fill('Once a Blender');
+		await dialog.getByRole('button', { name: m.action_save(), exact: true }).click();
+		await expect(settings(page).getByRole('heading', { name: 'Once a Blender' })).toBeVisible();
+		const { type, config } = await effectOf(request, PANEL);
+		expect(config).toMatchObject(own);
+
+		// The light still offers the Blender, as it was.
+		await offered(page, 'blender').click();
+		await expect(row(page, 'mask')).toContainText(typeName('effect', 'plasma2d'));
+		expect(await effectOf(request, PANEL)).toMatchObject({ type: 'blender', config: own });
+		expect(await request.delete(`/api/v2/effects/${type}`)).toBeOK();
+
+		// A new one has nothing of it.
+		await page.goto(`/#/effect-editor/${PANEL}`);
+		await expect(page.getByText(m.layer_list_empty())).toBeVisible();
+	});
+}
 
 test('a Blender as layers shows the same picture, also with a background that it left out', async ({
 	page,
@@ -277,35 +329,59 @@ test('a Blender with something that can’t be a layer says so', async ({ page, 
 	expect(await faults(page)).toEqual([]);
 });
 
-test('only a light that runs a Blender offers it, and a search leads on', async ({
+test('a light that had no Blender doesn’t offer one, and a search leads on', async ({
 	page,
 	request
 }) => {
 	await run(request, PANEL, 'rainbow');
+	await request.delete(`/api/v2/virtuals/${PANEL}/effect-history/blender`);
 	await page.goto(`/#/lights/${PANEL}`);
-	const offered = (type: string) =>
-		page.getByRole('button', { name: typeName('effect', type), exact: true });
 	const search = page.getByRole('searchbox', { name: m.effect_picker_search() });
-	await expect(offered('plasma2d')).toBeVisible();
-	await expect(offered('blender')).toBeHidden();
+	await expect(offered(page, 'plasma2d')).toBeVisible();
+	await expect(offered(page, 'blender')).toBeHidden();
 
 	const recipes: { id: string; name: string }[] = await read(request, '/api/v2/effect-recipes');
 	const { name } = recipes.find(({ id }) => id === 'blend-two-effects')!;
-	await search.fill('blender');
-	await page.getByRole('button').filter({ hasText: name }).click();
+	const card = page.getByRole('button').filter({ hasText: name });
+	for (const words of [name, 'mix', 'two effects', 'blender']) {
+		await search.fill(words);
+		await expect(card).toBeVisible();
+	}
+	await card.focus();
+	await page.keyboard.press('Enter');
 	await expect(settings(page).getByRole('heading', { name, exact: true })).toBeVisible();
+	await expect(card).toBeFocused();
 	const { type } = await effectOf(request, PANEL);
 	expect(await read(request, `/api/v2/effects/${type}`)).toMatchObject({ name });
 	expect(await faults(page)).toEqual([]);
-
-	// Whoever tries another one can go back to the Blender.
-	await blend(request);
-	await search.fill('');
-	await expect(offered('blender')).toBeVisible();
 	await run(request, PANEL, 'rainbow');
-	await expect(offered('rainbow')).toHaveAttribute('aria-pressed', 'true');
-	await expect(offered('blender')).toBeVisible();
 	expect(await request.delete(`/api/v2/effects/${type}`)).toBeOK();
+});
+
+test('whoever tries another effect finds their Blender again', async ({ page, request }) => {
+	await blend(request);
+	await page.goto(`/#/lights/${PANEL}`);
+	await offered(page, 'rainbow').click();
+	await expect(offered(page, 'rainbow')).toHaveAttribute('aria-pressed', 'true');
+	await expect(offered(page, 'blender')).toBeVisible();
+	await page.goto('/#/');
+	await page.reload();
+	await page.getByRole('link', { name: 'Panel', exact: true }).click();
+	await expect(offered(page, 'blender')).toBeVisible();
+
+	// On another light too, once they have a preset of their own for it.
+	await request.delete(`/api/v2/virtuals/${SHELF}/effect-history/blender`);
+	await page.goto(`/#/lights/${SHELF}`);
+	await expect(offered(page, 'rainbow')).toBeVisible();
+	await expect(offered(page, 'blender')).toBeHidden();
+	await blend(request);
+	const answer = await request.post(`/api/v2/virtuals/${PANEL}/save-preset`, {
+		data: { name: 'My mix', type: 'blender' }
+	});
+	expect(answer, await answer.text()).toBeOK();
+	await expect(offered(page, 'blender')).toBeVisible();
+	const { id } = await answer.json();
+	expect(await request.delete(`/api/v2/effects/blender/presets/${id}`)).toBeOK();
 });
 
 test('a part of a Blender can show another light', async ({ page, request }) => {

@@ -34,19 +34,17 @@
 		field?.focus();
 	}
 
+	/** By what people call it too. */
+	const isSought = ({ name, category, summary, searchWords }: EffectType) =>
+		isFound(search, name, category, summary ?? '', ...searchWords);
 	const isReplacedFound = $derived(
-		!!replaced &&
-			!only &&
-			search.trim() !== '' &&
-			isFound(search, replaced.effect.name, ...replaced.effect.searchWords)
+		!!replaced && !only && search.trim() !== '' && isSought(replaced.effect)
 	);
 	const categories = $derived([...new Set(effects.map(({ category }) => category))].toSorted());
-	/** By what people call it too. Those with such a name come first. */
+	/** Those with such a name come first. */
 	const found = $derived(
 		effects
-			.filter(({ name, category, summary, searchWords }) =>
-				isFound(search, name, category, summary ?? '', ...searchWords)
-			)
+			.filter(isSought)
 			.toSorted(
 				(a, b) => Number(isFound(search, b.name)) - Number(isFound(search, a.name)) || byName(a, b)
 			)
@@ -74,7 +72,6 @@
 </div>
 
 <div class="grid gap-6">
-	{#if isReplacedFound}{@render replaced?.by()}{/if}
 	{#each sections as section (section.category)}
 		<section aria-label={section.category}>
 			<h3 class="mb-2 text-sm text-muted-foreground">{section.category}</h3>
@@ -111,4 +108,6 @@
 			/>
 		{/if}
 	{/each}
+	<!-- Last, so that it moves nothing when it comes. -->
+	{#if isReplacedFound}{@render replaced?.by()}{/if}
 </div>

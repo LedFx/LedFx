@@ -246,8 +246,8 @@ RECIPES: Sequence[Recipe] = (
     Recipe(
         "blend-two-effects",
         "Blend two effects",
-        "One effect in the letters of a text, and another one behind them. Change any "
-        "of the three",
+        "One effect in the letters of a text, and another one behind them. You can "
+        "change the text and both effects",
         Suits.MATRIX,
         _definition(
             _node(
