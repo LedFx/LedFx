@@ -549,6 +549,7 @@ test('a part of a Blender can show another light', async ({ page, request }) => 
 	await blend(request, { mask: showing(dark) });
 	await expect(row(page, 'mask')).toContainText(m.part_row_shows_nothing({ name: 'Dark strip' }));
 	await blend(request, { mask: showing(SHELF) });
+	await expect(row(page, 'mask')).toContainText('Shelf strip'); // else it still leads to the other
 	await row(page, 'mask').click();
 	await shelf.click();
 	await expect(page).toHaveURL(new RegExp(`#/lights/${SHELF}$`));
