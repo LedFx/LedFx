@@ -853,3 +853,42 @@ for (const width of [1280, 390]) {
 		expect(seen.slider).toHaveLength(1);
 	});
 }
+
+test('the settings of a chosen effect come at once with its presets', async ({ page }) => {
+	await page.route(/\/api\/v2\/.*presets/, async (route) => {
+		await new Promise((done) => setTimeout(done, 400));
+		await route.continue();
+	});
+	await open(page);
+	await page.getByRole('button', { name: m.editor_layout_show_layers() }).click();
+	await page.getByRole('button', { name: m.layer_list_add() }).click();
+	await page
+		.getByRole('menuitem', { name: new RegExp(`^${ledfxTexts.schemas_node_effect_name}`) })
+		.click();
+	const SMOKE = typeName('effect', 'smoke2d');
+	const smoke = page.getByRole('button', { name: SMOKE, exact: true });
+	await smoke.scrollIntoViewIfNeeded();
+	const places = await watchPlaces(page, {
+		settings: '[data-field="brightness"]',
+		mixing: '[data-field="opacity"]'
+	});
+	await smoke.click();
+	const presets = page.getByRole('group', { name: m.shared_presets() });
+	await expect(presets).toBeVisible();
+	await expect(page.locator('[data-effect]')).toBeFocused();
+	const chosen = await places();
+	expect(chosen.settings).toHaveLength(1);
+	// Once below the list of effects, and once below the settings.
+	expect(chosen.mixing).toHaveLength(2);
+
+	// The same when a layer is opened whose presets this page hasn't read yet.
+	await page.reload();
+	await page.getByRole('button', { name: m.editor_layout_show_layers() }).click();
+	const again = await watchPlaces(page, {
+		settings: '[data-field="brightness"]',
+		mixing: '[data-field="opacity"]'
+	});
+	await smoke.click();
+	await expect(presets).toBeVisible();
+	expect((await again()).settings).toHaveLength(1);
+});

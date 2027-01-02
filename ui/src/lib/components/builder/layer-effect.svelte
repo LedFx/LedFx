@@ -24,10 +24,13 @@
 	const ledfx = useLedFx();
 
 	let choosing = $state(false);
+	/** What the list was opened from, or nothing. */
+	let from = $state.raw<ShownEffect>();
 	const effects = $derived(ledfx.effectTypes.filter(({ usableAsLayer }) => usableAsLayer));
 	const isKnown = $derived(!!shown && !!ledfx.effectType(shown.type));
 	const fields = $derived(shown ? ledfx.effectFields(shown.type) : []);
-	const presets = $derived(isKnown ? ledfx.presetsOf(shown!.type).list : []);
+	const reader = $derived(isKnown ? ledfx.presetsOf(shown!.type) : undefined);
+	const presets = $derived(reader?.list ?? []);
 	const values = $derived({
 		...Object.fromEntries(fields.map((field) => [field.key, field.default])),
 		...shown?.config
@@ -41,27 +44,32 @@
 	let root = $state<HTMLElement>();
 	/** What had the focus goes when one of the two takes the place of the other. */
 	async function turnTo(chooses: boolean) {
+		from = shown;
 		choosing = chooses;
 		await tick();
 		root?.querySelector<HTMLElement>(chooses ? 'h3' : '[data-effect]')?.focus();
 	}
-	function choose(type: string) {
+	/** The list stays until the presets are there: coming later, they would move the settings. */
+	async function choose(type: string) {
+		from = shown;
+		choosing = true;
 		if (type !== shown?.type) onchange({ type, config: {} }, ledfx.effectName(type));
-		void turnTo(false);
+		await ledfx.presetsOf(type).prepare();
+		if (shown?.type === type) await turnTo(false); // or another one was chosen meanwhile
 	}
 </script>
 
 <div bind:this={root} class="grid gap-4">
 	{#if !shown || choosing}
-		{#if shown}
+		{#if shown && from}
 			<button
 				type="button"
-				aria-label={m.light_page_back({ name: ledfx.effectName(shown.type) })}
+				aria-label={m.light_page_back({ name: ledfx.effectName(from.type) })}
 				class="-ml-1 inline-flex min-h-10 min-w-0 items-center gap-1 justify-self-start text-sm text-muted-foreground hover:text-foreground"
 				onclick={() => turnTo(false)}
 			>
 				<ChevronLeftIcon class="size-4 shrink-0" aria-hidden="true" />
-				<span class="truncate">{ledfx.effectName(shown.type)}</span>
+				<span class="truncate">{ledfx.effectName(from.type)}</span>
 			</button>
 		{/if}
 		<div>
@@ -83,7 +91,9 @@
 				{m.action_change()}<ChevronRightIcon class="size-4" aria-hidden="true" />
 			</span>
 		</button>
-		{#if isKnown}
+		{#if reader && !reader.isRead}
+			<!-- Nothing yet: the presets would push the settings down. -->
+		{:else if isKnown}
 			{#if presets.length > 0}
 				<!-- No region: the mask of the layer may have presets too. -->
 				<div role="group" aria-label={m.shared_presets()}>
