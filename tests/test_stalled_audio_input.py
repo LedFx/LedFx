@@ -45,6 +45,7 @@ from tests.test_utilities.fake_portaudio import (
 __all__ = ["portaudio", "short_wait"]  # fixtures
 
 HOUR = 3600.0
+MINUTES = 180.0  # LedFx hears silence all the while, which takes the test time
 LOOPBACK = "Speakers [Loopback]"
 
 
@@ -178,7 +179,7 @@ def test_a_loopback_of_a_computer_that_plays_nothing_is_left_alone(
     streams = list(portaudio.streams)
     caplog.clear()
 
-    loopback_core.loop.advance(HOUR)
+    loopback_core.loop.advance(MINUTES)
 
     assert portaudio.streams == streams
     assert open_devices(portaudio) == [LOOPBACK]
@@ -380,7 +381,7 @@ def test_a_pipewire_stream_that_nobody_linked_is_left_alone(
     streams = list(portaudio.streams)
     caplog.clear()
 
-    core.loop.advance(HOUR)
+    core.loop.advance(MINUTES)
 
     assert portaudio.streams == streams
     assert streams[-1].is_open

@@ -16,15 +16,18 @@ from typing import (
     TYPE_CHECKING,
     Annotated,
     ClassVar,
+    Literal,
     Protocol,
     TypeVarTuple,
     cast,
+    overload,
 )
 
 import aubio
 import numpy as np
 import samplerate
 from audio_hotplug import add_loopback
+from numpy.typing import NDArray
 from typing_extensions import Buffer, override
 
 from ledfx import audio_devices
@@ -112,6 +115,7 @@ from ledfx.pipewire_route import is_stalled_when_quiet
 from ledfx.portaudio_retry import PortAudioRetry
 from ledfx.sendspin import SENDSPIN_AVAILABLE
 from ledfx.sendspin.config import is_always_on as is_sendspin_device
+from ledfx.silence_feed import SilenceFeed
 from ledfx.snapcast.config import HOSTAPI_NAME as SNAPCAST_HOSTAPI
 from ledfx.snapcast.stream import SnapcastAudioStream
 from ledfx.song_parts import SongPart
@@ -404,6 +408,8 @@ class AudioInputSource:
     # The PortAudio stream this source opened last: the only kind that can stall.
     # Web audio pauses, and Sendspin and Snapcast reconnect by themselves.
     _portaudio_stream: "PortAudioStream | None" = None
+    # Gives the silence while that stream sends nothing. None before the first one.
+    _silence_feed: SilenceFeed | None = None
     # Whether it can be well and send nothing: a WASAPI loopback while the computer
     # plays nothing, or one that may come through PipeWire (is_stalled_when_quiet).
     _may_pause = False
@@ -1323,6 +1329,8 @@ class AudioInputSource:
                     device["max_input_channels"],
                 )
 
+            # Web audio, Sendspin and Snapcast fill their gaps themselves.
+            silence_feed: SilenceFeed | None = None
             if hostapis[device["hostapi"]]["name"] == WEB_AUDIO:
                 stream = ledfx.api.websocket.ACTIVE_AUDIO_STREAM = WebAudioStream(
                     device["client"],
@@ -1360,6 +1368,12 @@ class AudioInputSource:
             elif self._audio is None:
                 raise OSError("PortAudio is not running")
             else:
+                # One for all streams: a quiet input can be opened again and again.
+                if self._silence_feed is None:
+                    self._silence_feed = SilenceFeed(
+                        self._ledfx.loop, self._hear_silence
+                    )
+                silence_feed = self._silence_feed
                 stream = self._audio.InputStream(
                     samplerate=int(device["default_samplerate"]),
                     device=device_idx,
@@ -1415,6 +1429,13 @@ class AudioInputSource:
                 self.refused_input = None
             self._input_away = False
             call_on_loop(self._ledfx.loop, self._stall_watch.start)
+            if silence_feed is not None:
+                call_on_loop(
+                    self._ledfx.loop,
+                    silence_feed.start,
+                    lambda: AudioInputSource._stream is stream,
+                    self._config.sample_rate,
+                )
 
         def restart_and_list_again() -> bool:
             """Restart PortAudio (clears poisoned state from WDM-KS devices)
@@ -1933,6 +1954,8 @@ class AudioInputSource:
         waits for all of its work: a driver can hang."""
         self._cancel_idle_stop()
         self._stall_watch.stop()
+        if self._silence_feed is not None:
+            self._silence_feed.stop()
         loop = asyncio.get_running_loop()
         closed = asyncio.Event()
         off_the_loop(
@@ -1990,6 +2013,8 @@ class AudioInputSource:
 
     def _audio_sample_callback(self, in_data, frame_count, time_info, status):
         """Callback for when a new audio sample is acquired"""
+        if self._silence_feed is not None:
+            self._silence_feed.sound_came()
         self._in_callback = True
         try:
             self._take_block(in_data, status)
@@ -2026,23 +2051,41 @@ class AudioInputSource:
             )
             return
 
-        # handle delaying the audio with the queue
+        with self.block_lock:
+            self._delay_and_analyse(processed_audio_sample)
+        self._blocks_done += 1
+
+    def _hear_silence(self) -> None:
+        """Hear a block of silence, as the open stream sends nothing. The stall watch
+        doesn't count it. Loop only."""
+        # Never wait for the audio thread: an effect can hang in its block.
+        if not self.block_lock.acquire(blocking=False):
+            return
+        try:
+            self._delay_and_analyse(
+                np.zeros(MIC_RATE // self._config.sample_rate, dtype=np.float32)
+            )
+        except Exception as err:  # noqa: BLE001 - sound fails too: the stall watch says so
+            _LOGGER.debug("Could not hear the silence: %r", err)
+        finally:
+            self.block_lock.release()
+
+    def _delay_and_analyse(self, sample: NDArray[np.float32]) -> None:
+        """Work out this block, or with a delay the one whose time has come. The caller
+        holds block_lock."""
         if self.delay_queue:
             # A block that needed no resampling is a view of PortAudio's
             # buffer, which the next block overwrites.
-            delayed_sample = processed_audio_sample.copy()
+            delayed_sample = sample.copy()
             try:
                 self.delay_queue.put_nowait(delayed_sample)
             except queue.Full:
-                with self.block_lock:
-                    self._raw_audio_sample = self.delay_queue.get_nowait()
-                    self.delay_queue.put_nowait(delayed_sample)
-                    self._analyse()
-        else:
-            with self.block_lock:
-                self._raw_audio_sample = processed_audio_sample
+                self._raw_audio_sample = self.delay_queue.get_nowait()
+                self.delay_queue.put_nowait(delayed_sample)
                 self._analyse()
-        self._blocks_done += 1
+        else:
+            self._raw_audio_sample = sample
+            self._analyse()
 
     def _analyse(self) -> None:
         """Work out the new block and tell everybody. The caller holds block_lock."""
@@ -2110,7 +2153,11 @@ class AudioInputSource:
         else:
             self._frequency_domain = self._frequency_domain_null
 
-    def audio_sample(self, raw=False):
+    @overload
+    def audio_sample(self, raw: Literal[True]) -> NDArray[np.float32]: ...
+    @overload
+    def audio_sample(self, raw: bool = False) -> NDArray[np.float32] | None: ...
+    def audio_sample(self, raw: bool = False) -> NDArray[np.float32] | None:
         """Returns the raw audio sample"""
 
         if raw:

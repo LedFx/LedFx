@@ -12,6 +12,7 @@ from numpy.typing import NDArray
 from typing_extensions import Buffer
 
 from ledfx.events import AudioDeviceListChangedEvent, Events
+from ledfx.silence_feed import SilenceFeed
 
 if TYPE_CHECKING:
     from ledfx.core import LedFxCore
@@ -30,12 +31,6 @@ WEB_AUDIO_SAMPLE_RATES = range(8000, 384001)
 # of less than a 256th.
 LEAST_SAMPLES_WITHOUT_RATE = 2
 MOST_SAMPLES_WITHOUT_RATE = 96000
-
-# A break in the sound longer than this many seconds is silence. A shorter one can be the
-# network's.
-SILENCE_AFTER = 0.25
-# In seconds, once the loop was late, or the computer slept.
-MOST_SILENCE_AT_ONCE = 0.1
 
 # The connections that each of them comes with, the latest last, with the sample rate
 # that each gave. A browser can be back before its old connection ends, and two
@@ -116,8 +111,9 @@ class WebAudioStream:
     ):
         self.client = client
         self._loop = loop
-        # The next block of silence is due then, by the loop's clock.
-        self._silence_due = 0.0
+        self._silence_feed = (
+            None if loop is None else SilenceFeed(loop, self._hear_silence)
+        )
         # As long as the blocks of sound, once there were some.
         self._silence = np.zeros(48000 // blocks_per_second, np.float32)
         self.callback = callback
@@ -132,8 +128,13 @@ class WebAudioStream:
     def start(self):
         self._leftover = np.empty(0, np.float32)
         self._active = True
-        if self._loop is not None:  # which can run on another thread
-            self._loop.call_soon_threadsafe(self._start_silence, self._loop)
+        if self._loop is not None and self._silence_feed is not None:
+            # The loop can run on another thread.
+            self._loop.call_soon_threadsafe(
+                self._silence_feed.start,
+                lambda: self._active,
+                self._blocks_per_second,
+            )
 
     def stop(self):
         self._active = False
@@ -154,9 +155,8 @@ class WebAudioStream:
                 self._hear(block)
             if blocks:
                 self._silence = np.zeros_like(blocks[-1])
-            if self._loop is not None:
-                seconds = len(blocks) / self._blocks_per_second
-                self._silence_due = self._loop.time() + seconds + SILENCE_AFTER
+            if self._silence_feed is not None:
+                self._silence_feed.sound_came(len(blocks) / self._blocks_per_second)
 
     def _hear(self, block: Samples) -> None:
         try:
@@ -164,22 +164,8 @@ class WebAudioStream:
         except Exception as e:  # noqa: BLE001
             _LOGGER.error("%s", e)
 
-    def _start_silence(self, loop: asyncio.AbstractEventLoop) -> None:
-        self._silence_due = max(self._silence_due, loop.time() + SILENCE_AFTER)
-        self._feed_silence(loop)
-
-    def _feed_silence(self, loop: asyncio.AbstractEventLoop) -> None:
-        """While no sound comes, give LedFx the silence that a microphone in a quiet
-        room does. The lights settle then instead of holding their last frame, and
-        the action for silence starts."""
-        if not self._active:
-            return
-        seconds, now = 1 / self._blocks_per_second, loop.time()
-        self._silence_due = max(self._silence_due, now - MOST_SILENCE_AT_ONCE)
-        while self._silence_due <= now:
-            self._hear(self._silence)
-            self._silence_due += seconds
-        loop.call_later(seconds, self._feed_silence, loop)
+    def _hear_silence(self) -> None:
+        self._hear(self._silence)
 
     def drop(self, reason: str) -> None:
         """A message can't be used. Logged once, until a good one comes: a client
