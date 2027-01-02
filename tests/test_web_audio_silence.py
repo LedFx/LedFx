@@ -11,10 +11,11 @@ import pytest
 import samplerate
 
 from ledfx.api import web_audio
-from ledfx.api.web_audio import SILENCE_AFTER, WebAudioStream
+from ledfx.api.web_audio import WebAudioStream
 from ledfx.effects.audio import AudioAnalysisSource
 from ledfx.effects.energy import EnergyAudioEffect
 from ledfx.effects.melbank import FrequencyRange
+from ledfx.silence_feed import SILENCE_AFTER
 from tests.effect_builder.test_listen import audio
 from tests.test_effects_at_any_frame_rate import draw, pixels_of
 from tests.test_utilities.fake_ledfx import fake_ledfx

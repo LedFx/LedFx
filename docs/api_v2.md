@@ -1232,8 +1232,9 @@ while LedFx listens to sound, which it does while an effect needs it.
 **The sound's level** (`subscribe_audio_level`) comes ten times a second, the
 first at once: `{"type": "audio_level", "id": 7, "level": 0.42}`. It is on the scale
 of the audio setting `min_volume` and comes below that too, so that people can set
-what counts as silence by eye. `null` means that LedFx hears nothing: no input is
-open, or it sends no sound. It comes once, and the numbers go on with the sound.
+what counts as silence by eye. An open input that sends nothing counts as silent: 0.
+The level is `null` while no input is open, and for a moment after one opens; with
+Sendspin until its first sound. `null` comes once, until there is a number again.
 Watching the level doesn't open the input.
 
 **The part of a song** (`subscribe_song_part`) comes at once, and then whenever it

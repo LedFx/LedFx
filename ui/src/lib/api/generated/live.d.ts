@@ -12,7 +12,7 @@ export interface components {
             id: number;
             /**
              * Level
-             * @description 0 to 1, on the scale of the audio setting min_volume: 1 plus a hundredth of the level in dB, so 1 is 0 dB, as loud as an input can be, and 0.2 is -80 dB. The dB are of the average power of the latest block of sound, which is as long as 1 / sample_rate, after LedFx's filter for min_volume, which smooths it hardly at all. null when LedFx hears nothing: no input is open, or it sends no sound. null comes once, and the numbers go on with the sound
+             * @description 0 to 1, on the scale of the audio setting min_volume: 1 plus a hundredth of the level in dB, so 1 is 0 dB, as loud as an input can be, and 0.2 is -80 dB. The dB are of the average power of the latest block of sound, which is as long as 1 / sample_rate, after LedFx's filter for min_volume, which smooths it hardly at all. An open input that sends nothing counts as silent: 0. null while no input is open, and for a moment after one opens; with Sendspin until its first sound. null comes once, until there is a number again
              */
             level: number | null;
             /**
