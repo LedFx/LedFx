@@ -38,9 +38,9 @@ more layers. [Change its layers](#change-its-layers) has the rest.
 
 **If a light runs a Blender,** the effect that did this before, it goes on as it is. Press **Change** to open
 one of its three effects, and the arrow above the settings to go back. **Turn into layers…** opens the same
-mix as a new effect of your own. Until you save it, nothing changes. **Reverse** and **Mirror** don't come
-along: switch them on again on the light. A Blender that shows **Another light** or **Radial** can't be turned
-into layers.
+mix as a new effect of your own. Until you save it, nothing changes.
+This light keeps its **Brightness**, **Reverse** and **Mirror**. Other lights that you run it on have their
+own. A Blender that shows **Another light** or **Radial** can't be turned into layers.
 
 Other lights don't offer the Blender any more. If you search for it, you'll find **Blend two effects**.
 

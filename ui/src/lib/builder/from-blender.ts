@@ -17,8 +17,8 @@ function asSeen({ type, config }: Effect): ShownEffect {
 }
 
 /**
- * A Blender as layers, which look the same: its foreground with the mask, over its background. Flip and
- * Mirror are each light's own, also for what a person built. nameOf: what people call each of its parts.
+ * A Blender as layers: its foreground with the mask, over its background. What every effect has, such as
+ * the brightness, is each light's own, so it isn't in here. nameOf: what people call each of its parts.
  * undefined: one of them is still to be chosen.
  */
 export function layersOf(
@@ -28,16 +28,10 @@ export function layersOf(
 ): Look | undefined {
 	const { mask, foreground, background } = parts ?? {};
 	if (!mask || !foreground || !background) return undefined;
-	// A layer has no brightness, so each of the two effects takes that of the Blender.
-	const dimmed = (effect: Effect): ShownEffect => {
-		const { type, config: own } = asSeen(effect);
-		const brightness = Number(own?.brightness ?? 1) * Number(config.brightness ?? 1);
-		return { type, config: { ...own, brightness: Number(brightness.toFixed(3)) } };
-	};
 	const over = {
 		...newLayer(EFFECT),
 		name: nameOf('foreground'),
-		effect: dimmed(foreground),
+		effect: asSeen(foreground),
 		mask: {
 			...newMask(EFFECT),
 			name: nameOf('mask'),
@@ -46,6 +40,6 @@ export function layersOf(
 		invertMask: !!config.invert_mask,
 		maskCutoff: Number(config.mask_cutoff ?? 1)
 	};
-	const under = { ...newLayer(EFFECT), name: nameOf('background'), effect: dimmed(background) };
+	const under = { ...newLayer(EFFECT), name: nameOf('background'), effect: asSeen(background) };
 	return { name, layers: [over, under], dials: [] };
 }

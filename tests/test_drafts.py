@@ -16,7 +16,7 @@ from PIL import Image
 
 from ledfx import drafts
 from ledfx.configuration.fields import VirtualId
-from ledfx.configuration.models import replace_model
+from ledfx.configuration.models import EffectPart, replace_model
 from ledfx.drafts import MAX_DRAFTS, Draft, DraftChanges, DraftSound, LightLost
 from ledfx.effect_builder.description import Description, read_description
 from ledfx.effect_builder.drawing import PictureDrawer
@@ -30,6 +30,7 @@ from ledfx.effect_builder.program import NodeFailed, Program
 from ledfx.effect_builder.saved_type import SavedEffect
 from ledfx.effect_builder.screen import Screen, Shape, shape_of
 from ledfx.effect_builder.version import TooHeavy, Version, version_of
+from ledfx.effects.temporal import TemporalEffect
 from ledfx.errors import Conflict, Invalid, NotFound, SafeMode
 from ledfx.events import Events, Resource, ResourceChangedEvent, is_automated
 from ledfx.preview import PreviewFrame, PreviewKind, PreviewSampler, PreviewStream
@@ -2423,3 +2424,98 @@ async def test_a_save_that_fails_once_the_light_is_gone_leaves_it_on_the_screen(
     assert (draft.virtual_id, draft.light_lost) == (None, LightLost.EFFECT)
     count = light.effective_pixel_count
     await _until_drawn(frames, _all_of(1, count, RED))
+
+
+# ---- with the settings of the light --------------------------------------------
+
+_OF_THE_LIGHT = {
+    "brightness": 0.5,
+    "flip": True,
+    "mirror": True,
+    "blur": 2.0,
+    "background_color": "#000040",
+    "background_brightness": 0.5,
+}
+_PARTS = {
+    "mask": EffectPart(type="single_color", config={"color": "#ffffff"}),
+    "foreground": EffectPart(
+        type="single_color", config={"color": "#ff0000", "background_color": "#ff8000"}
+    ),
+    "background": EffectPart(type="single_color"),
+}
+
+
+def _blender_as_layers(core: MagicMock) -> Description:
+    """As the page makes them of _PARTS."""
+    nodes: list[dict[str, object]] = [
+        {"id": name, "type": "effect", "params": {"effect": part.model_dump()}}
+        for name, part in _PARTS.items()
+    ]
+    above = {"image": "foreground", "below": "under", "mask": "mask"}
+    nodes += [
+        {"id": "under", "type": "layer", "inputs": {"image": "background"}},
+        {"id": "over", "type": "layer", "inputs": above},
+    ]
+    return read_description(
+        {"version": 1, "nodes": nodes, "output": "over"}, core.effects.settings_of_layer
+    )
+
+
+def _picture(virtual: Virtual) -> list[list[float]]:
+    """Once each of its effects has taken a step, which they do at their own pace."""
+    effect = virtual.draft or virtual.active_effect
+    assert effect is not None
+    inside = effect.whole_effects if isinstance(effect, BuiltEffect) else effect.parts
+    for one in inside.values():
+        if isinstance(one, TemporalEffect):
+            one.step()
+    virtual.assembled_frame = None
+    draw_frame(virtual)
+    assert virtual.assembled_frame is not None
+    return np.round(virtual.assembled_frame).tolist()
+
+
+async def test_a_blender_looks_the_same_as_a_draft_and_once_that_is_saved(
+    core: MagicMock,
+) -> None:
+    """Its colors add up to more than a light has, so it has to be dimmed last."""
+    core.drawing.stop(1)  # no steps but those that this test takes
+    core.virtuals.set_effect(BIRD, "blender", cfg(_OF_THE_LIGHT), parts=_PARTS)
+    bird = core.virtuals.get_or_raise(BIRD)
+    before = _picture(bird)
+    assert np.any(before)
+    draft = await core.drafts.create(
+        _blender_as_layers(core), duration_s=60, virtual_id=BIRD, as_on_light=True
+    )
+    assert _picture(bird) == before
+    change = core.drafts.save(draft.id, name="Layers")
+    assert bird.active_effect.type == change.entry.id
+    assert _picture(bird) == before
+    config = bird.active_effect.stored_config.as_dict()
+    assert {name: config[name] for name in _OF_THE_LIGHT} == _OF_THE_LIGHT
+
+
+async def test_the_settings_of_a_light_stay_with_that_light(core: MagicMock) -> None:
+    red = _solid("#ff0000")
+    dimmed = [127.5, 0.0, 0.0]
+    core.virtuals.set_effect(BIRD, "rainbow", cfg({"brightness": 0.5}))
+    bird, matrix = (core.virtuals.get_or_raise(light) for light in (BIRD, MATRIX))
+    draft = await core.drafts.create(
+        red, duration_s=60, virtual_id=BIRD, as_on_light=True
+    )
+    assert _next_color(bird) == dimmed
+    await core.drafts.change(draft.id, virtual_id=MATRIX)
+    assert _next_color(matrix) == RED
+    await core.drafts.change(draft.id, virtual_id=BIRD)
+    assert _next_color(bird) == dimmed
+    await core.drafts.change(draft.id, virtual_id=MATRIX)
+    core.drafts.save(draft.id, name="Red")
+    assert matrix.active_effect.stored_config.as_dict()["brightness"] == 1
+
+
+async def test_a_draft_has_settings_of_its_own_unless_it_is_to_have_the_lights(
+    core: MagicMock,
+) -> None:
+    core.virtuals.set_effect(BIRD, "rainbow", cfg({"brightness": 0.5}))
+    await core.drafts.create(_solid("#ff0000"), duration_s=60, virtual_id=BIRD)
+    assert _next_color(core.virtuals.get_or_raise(BIRD)) == RED

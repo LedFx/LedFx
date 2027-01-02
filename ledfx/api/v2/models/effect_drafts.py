@@ -176,6 +176,13 @@ class EffectDraftCreate(BaseModel):
         description="test: a made-up beat, for when no music plays",
     )
     shape: EffectDraftShape | None = Field(default=None, description=_OWN_SHAPE)
+    as_on_light: bool = Field(
+        default=False,
+        description="For an effect that takes the place of the one on virtual_id: on "
+        "that light, the draft and the new effect that it is saved as have the settings "
+        "that every effect has (brightness, flip, mirror, blur and the background) as "
+        "the light's own effect has them now. On another light they have their defaults",
+    )
 
 
 class EffectDraftUpdate(BaseModel):

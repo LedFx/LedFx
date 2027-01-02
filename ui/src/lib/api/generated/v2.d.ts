@@ -14923,6 +14923,11 @@ export interface components {
          * @description POST /effect-drafts.
          */
         EffectDraftCreate: {
+            /**
+             * As on light
+             * @description For an effect that takes the place of the one on virtual_id: on that light, the draft and the new effect that it is saved as have the settings that every effect has (brightness, flip, mirror, blur and the background) as the light's own effect has them now. On another light they have their defaults
+             */
+            as_on_light?: boolean;
             /** Definition */
             definition: components["schemas"]["EffectDescription-Input"];
             /** Duration (seconds) */

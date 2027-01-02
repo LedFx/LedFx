@@ -7,7 +7,7 @@
 	import { History } from '$lib/builder/history.svelte';
 	import { same, withDials, type Look } from '$lib/builder/look';
 	import type { Signal } from '$lib/builder/signals';
-	import { forgetWork, keepWork, workOn } from '$lib/builder/unsaved-work';
+	import { forgetWork, keepWork, TURNED, workOn } from '$lib/builder/unsaved-work';
 	import { errorsOf, fromDefinition, toDefinition } from '$lib/builder/wire';
 	import ChooseLight from '$lib/components/choose-light.svelte';
 	import ConfirmDialog from '$lib/components/confirm-dialog.svelte';
@@ -71,11 +71,15 @@
 			start
 		}))
 	);
+	/** A new one that begins with the layers of what the light runs. */
+	const isTurned = untrack(() => !id && start !== saved);
+	/** Where its work is kept. Not with that on another new one, which would be lost. */
+	const kept = id ?? (isTurned || (!workOn(undefined) && workOn(TURNED)) ? TURNED : undefined);
 	const history = new History(untrack(() => base.start));
 	const isUnsaved = $derived(history.value !== base.start);
 	untrack(() => {
-		// The browser closed the page before they were saved. A new one that begins with layers is another.
-		const work = id || start === saved ? workOn(id) : undefined;
+		// The browser closed the page before they were saved.
+		const work = isTurned ? undefined : workOn(kept);
 		const look = work && fromDefinition(work.now, base.effect.name);
 		if (!look || same(work.now, base.effect.definition)) return;
 		base = { ...base, effect: { ...base.effect, definition: work.from } };
@@ -96,7 +100,8 @@
 		ledfx,
 		id ?? null,
 		untrack(() => (asked ? first.id : null)),
-		untrack(() => ({ pixels: first.pixel_count, rows: rowsOf(first) }))
+		untrack(() => ({ pixels: first.pixel_count, rows: rowsOf(first) })),
+		untrack(() => (isTurned ? first.id : null))
 	);
 	onDestroy(() => session.close());
 	/** Whether the light was to show it, at any time. */
@@ -120,11 +125,12 @@
 		)
 	);
 	$effect(() => {
-		if (isUnsaved) keepWork(id, { from: base.effect.definition, now: toDefinition(history.value) });
-		else forgetWork(id);
+		if (isUnsaved)
+			keepWork(kept, { from: base.effect.definition, now: toDefinition(history.value) });
+		else forgetWork(kept);
 	});
 	// Whoever leaves has saved it, or was asked. A page that the browser closes doesn't come here.
-	onDestroy(() => forgetWork(id));
+	onDestroy(() => forgetWork(kept));
 
 	const now = $derived(ledfx.savedEffects.find((each) => each.id === id));
 	const isRemoved = $derived(!!id && ledfx.loaded && !now);

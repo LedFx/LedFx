@@ -25,11 +25,11 @@ test('the foreground lies over the background, with the mask', () => {
 	expect(fromDefinition(toDefinition(look), 'New')?.layers).toEqual(look.layers);
 });
 
-test('both are as dark as the Blender made them, and the mask stays as it is', () => {
-	const [foreground, background] = asLayers(blender({ brightness: 0.5 }))!.layers;
-	expect(foreground!.effect!.config!.brightness).toBe(0.25);
-	expect(background!.effect!.config!.brightness).toBe(0.5);
-	expect(foreground!.mask!.effect!.config!.brightness).toBe(0.8);
+test('each effect keeps its own brightness: that of the Blender is the light’s', () => {
+	const [foreground, background] = asLayers(blender({ brightness: 0.7 }))!.layers;
+	expect(foreground!.effect).toEqual(smoke);
+	expect(foreground!.mask!.effect).toEqual(text);
+	expect(background!.effect).toEqual(plasma);
 });
 
 test('a background that the Blender never showed stays out of sight', () => {

@@ -65,6 +65,7 @@ async def create_effect_draft(body: EffectDraftCreate, ledfx: LedFxDep) -> Effec
         virtual_id=body.virtual_id,
         shape=body.shape.as_shape() if body.shape else None,
         sound=body.sound,
+        as_on_light=body.as_on_light,
     )
     return await _shown(draft, ledfx)
 

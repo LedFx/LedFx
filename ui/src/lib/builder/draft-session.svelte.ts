@@ -28,6 +28,7 @@ export class DraftSession {
 	#effect: string | null;
 	#light: VirtualId | null;
 	#shape: Shape;
+	#like: VirtualId | null;
 	#wanted!: Definition;
 	#isClosed = false;
 	#isStarting = false;
@@ -41,18 +42,21 @@ export class DraftSession {
 
 	/**
 	 * effect: the saved one that it is to change, or null for a new one. light: null for none, until show(). shape: to draw it in
-	 * meanwhile. The draft begins with the first change.
+	 * meanwhile. like: the light whose effect it is to replace, so it takes the brightness and such from that,
+	 * there. The draft begins with the first change.
 	 */
 	constructor(
 		ledfx: Pick<LedFx, 'api' | 'onDraftChanged'>,
 		effect: string | null,
 		light: VirtualId | null,
-		shape: Shape
+		shape: Shape,
+		like: VirtualId | null = null
 	) {
 		this.#ledfx = ledfx;
 		this.#effect = effect;
 		this.#light = light;
 		this.#shape = shape;
+		this.#like = like;
 		this.#timer = setInterval(() => void this.#renew(), RENEW_MS);
 	}
 
@@ -167,7 +171,12 @@ export class DraftSession {
 		const { api } = this.#ledfx;
 		const light = this.#light;
 		const turn = ++this.#turn;
-		const on = { light, sound: this.sound, shape: light ? undefined : this.#shape };
+		const on = {
+			light,
+			sound: this.sound,
+			shape: light ? undefined : this.#shape,
+			...(light && light === this.#like && { asOnLight: true })
+		};
 		this.#isStarting = true;
 		this.#startedOn = light;
 		try {

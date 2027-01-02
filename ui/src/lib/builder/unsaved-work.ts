@@ -9,6 +9,9 @@ interface Work {
 	now: Definition;
 }
 
+/** In place of an effect's id: a new one that began with the layers of a Blender. */
+export const TURNED = 'turned';
+
 /** effect: its id, or none for a new one. */
 const keyOf = (effect = 'new') => `ledfx-ui:unsaved-effect:${effect}`;
 

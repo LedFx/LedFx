@@ -15,7 +15,7 @@ const numbered = (width: number): Definition => ({
 });
 
 /** A LedFx that takes everything, unless a test says otherwise. */
-function pretend(on: VirtualId | null = SHELF) {
+function pretend(on: VirtualId | null = SHELF, like: VirtualId | null = null) {
 	let revision = 0;
 	const answer = (light: VirtualId | null = SHELF): EffectDraft => ({
 		id: 'drf_1',
@@ -45,7 +45,7 @@ function pretend(on: VirtualId | null = SHELF) {
 		tell = listener;
 		return () => (tell = () => {});
 	};
-	const session = new DraftSession({ api, onDraftChanged } as never, 'eff_1', on, STRIP);
+	const session = new DraftSession({ api, onDraftChanged } as never, 'eff_1', on, STRIP, like);
 	return { api, session, tell: () => tell(), answer };
 }
 /** A change of nothing, as LedFx gets it. */
@@ -201,6 +201,21 @@ test('nothing is sent until somebody asks for it', async () => {
 		sound: 'live'
 	});
 	expect(api.moveDraft).not.toHaveBeenCalled();
+});
+
+test('the settings of a light are for that light', async () => {
+	const other = 'vrt_2' as VirtualId;
+	for (const [light, asOnLight] of [
+		[SHELF, true],
+		[other, undefined]
+	] as const) {
+		const { api, session } = pretend(light, SHELF);
+		session.change(numbered(1));
+		await later();
+		expect(api.startDraft.mock.calls[0]![1]).toMatchObject({ light });
+		expect((api.startDraft.mock.calls[0]![1] as { asOnLight?: boolean }).asOnLight).toBe(asOnLight);
+		session.close();
+	}
 });
 
 test('a light that is chosen while LedFx starts the draft gets it', async () => {

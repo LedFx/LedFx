@@ -210,6 +210,11 @@ test('a Blender as layers shows the same picture, also with a background that it
 		foreground: word('H', '#ff0000', '#004000'),
 		background: word('O', '#0000ff', '#404000')
 	});
+	// What every effect has is the light's own, so it stays.
+	const own = { brightness: 0.5, flip: true, mirror: true };
+	const url = `/api/v2/virtuals/${PANEL}/effect`;
+	expect(await request.patch(url, { data: { config: own } })).toBeOK();
+	await expect.poll(async () => (await effectOf(request, PANEL)).config).toMatchObject(own);
 	await page.goto(`/#/lights/${PANEL}`);
 	const preview = page.getByLabel(m.light_preview_label({ name: 'Panel' }), { exact: true });
 	await expect.poll(() => isLit(preview)).toBe(true);
@@ -224,9 +229,39 @@ test('a Blender as layers shows the same picture, also with a background that it
 	await expect(settings(page).getByRole('heading', { name: 'Same picture' })).toBeVisible();
 	await expect.poll(() => pixels(preview)).toBe(before);
 
-	const { type } = await effectOf(request, PANEL);
+	const { type, config } = await effectOf(request, PANEL);
+	expect(config).toMatchObject(own);
 	await run(request, PANEL, 'rainbow');
 	expect(await request.delete(`/api/v2/effects/${type}`)).toBeOK();
+});
+
+test('work on a new effect is not lost when a Blender becomes layers', async ({
+	page,
+	context,
+	request
+}) => {
+	const still = { type: 'rainbow', config: {} };
+	await blend(request, { mask: still, foreground: still, background: still });
+	const waves = ledfxTexts.schemas_node_waves_name;
+	await page.goto(`/#/effect-editor/${PANEL}`);
+	await page.getByRole('button', { name: m.layer_list_add() }).click();
+	await page.getByRole('menuitem', { name: waves }).click();
+	await expect(page.getByText(m.editor_layout_not_saved(), { exact: true })).toBeVisible();
+	await page.close(); // as a phone does, without asking
+
+	const second = await context.newPage();
+	const back = second.getByText(m.effect_editor_unsaved_back({ name: m.effect_editor_new() }));
+	await second.goto(`/#/lights/${PANEL}`);
+	await settings(second).getByRole('button', { name: m.turn_into_layers() }).click();
+	await expect(second.getByText(m.draft_bar_on({ light: 'Panel' }))).toBeVisible();
+	await expect(back).toBeHidden();
+	await second.goBack();
+	await expect(settings(second)).toBeVisible();
+	await second.goto(`/#/effect-editor/${PANEL}`);
+	await expect(back).toBeVisible();
+	await expect(
+		second.getByRole('region', { name: m.editor_layout_settings({ name: waves }) })
+	).toBeVisible();
 });
 
 test('a Blender with something that can’t be a layer says so', async ({ page, request }) => {
