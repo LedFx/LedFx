@@ -1,7 +1,8 @@
 """An effect goes on from where it is while somebody drags one of its sliders, on the page
 or with a fader: each step is a change of its settings, and is for that setting only."""
 
-from collections.abc import Iterator
+import asyncio
+from collections.abc import Coroutine, Iterator
 from unittest.mock import MagicMock
 
 import numpy as np
@@ -14,11 +15,14 @@ from ledfx.effects.equalizer2d import Equalizer2d
 from ledfx.effects.fade import FadeEffect
 from ledfx.effects.fire import Fire
 from ledfx.effects.game_of_life import GameOfLifeVisualiser
+from ledfx.effects.gifplayer import GifPlayer
 from ledfx.effects.gradient import GradientEffect, TemporalGradientEffect
+from ledfx.effects.keybeat2d import Keybeat2d
 from ledfx.effects.real_strobe import Strobe
 from ledfx.effects.single_color import SingleColorEffect
 from ledfx.effects.temporal import TemporalEffect
 from ledfx.effects.texter2d import Texter2d
+from ledfx.effects.utils import image_asset
 from tests.test_every_effect_at_two_frame_rates import (
     SLOW,
     Clock,
@@ -30,6 +34,24 @@ from tests.test_every_effect_at_two_frame_rates import (
 from tests.test_utilities.fake_ledfx import fake_ledfx
 
 new_generator = np.random.default_rng
+
+
+class Loading:
+    def __init__(self) -> None:
+        self._waiting: list[Coroutine[object, object, object]] = []
+
+    def add(self, _loop: object, coroutine: Coroutine[object, object, object]) -> None:
+        self._waiting.append(coroutine)
+
+    def load_all(self) -> None:
+        while self._waiting:
+            asyncio.run(_finish(self._waiting.pop(0)))
+
+
+async def _finish(coroutine: Coroutine[object, object, object]) -> None:
+    await coroutine
+
+
 # They would show a test picture or write files.
 LEFT_AS_THEY_ARE = {"test", "diag", "deep_diag", "advanced", "capture", "dump"}
 
@@ -38,6 +60,14 @@ LEFT_AS_THEY_ARE = {"test", "diag", "deep_diag", "advanced", "capture", "dump"}
 def nothing_moves_by_itself(monkeypatch: pytest.MonkeyPatch) -> None:
     """Else the effects that draw at their own pace would move on during a test."""
     monkeypatch.setattr(TemporalEffect, "_planned_step", MagicMock(return_value=60.0))
+
+
+@pytest.fixture(autouse=True)
+def loading(monkeypatch: pytest.MonkeyPatch) -> Loading:
+    """What the effects load, for load_all: no event loop runs here."""
+    loading = Loading()
+    monkeypatch.setattr(image_asset, "start_on_loop", loading.add)
+    return loading
 
 
 def other_switches(effect_type: str) -> dict[str, object]:
@@ -71,6 +101,7 @@ def effects_to_try() -> Iterator[tuple[str, dict[str, object]]]:
 def test_an_effect_goes_on_while_a_slider_moves(
     ledfx: MagicMock,  # noqa: F811
     monkeypatch: pytest.MonkeyPatch,
+    loading: Loading,
     effect_type: str,
     settings: dict[str, object],
 ) -> None:
@@ -78,9 +109,16 @@ def test_an_effect_goes_on_while_a_slider_moves(
     # The same chance for both.
     monkeypatch.setattr(np.random, "default_rng", lambda seed=0: new_generator(seed))
 
-    left_alone = pictures(ledfx, monkeypatch, effect_type, SLOW, **settings)
+    def load(_effect: Effect) -> None:
+        loading.load_all()
+
+    def load_and_change(effect: Effect) -> None:
+        loading.load_all()
+        change_nothing(effect)
+
+    left_alone = pictures(ledfx, monkeypatch, effect_type, SLOW, load, **settings)
     dragged = pictures(
-        ledfx, monkeypatch, effect_type, SLOW, change_nothing, **settings
+        ledfx, monkeypatch, effect_type, SLOW, load_and_change, **settings
     )
     np.testing.assert_array_equal(dragged, left_alone)
 
@@ -157,6 +195,64 @@ def test_a_text_goes_on_at_another_speed(ledfx: MagicMock) -> None:  # noqa: F81
     texter.update_config({"speed_option_1": 0})  # it stands in the middle
     texter.render()
     assert word.pose.x == pytest.approx(0)
+
+
+@pytest.mark.parametrize(
+    ("effect_type", "place", "changes"),
+    [
+        ("keybeat2d", "frame_c", {"image_brightness": 0.5}),
+        ("gifplayer", "steps_played", {"resize_method": "Slowest"}),
+    ],
+)
+def test_only_another_picture_begins_anew(
+    ledfx: MagicMock,  # noqa: F811
+    loading: Loading,
+    effect_type: str,
+    place: str,
+    changes: dict[str, object],
+) -> None:
+    """These make all its frames again."""
+    effect = started(ledfx, effect_type)
+    assert isinstance(effect, Keybeat2d | GifPlayer)
+    effect.render()
+    loading.load_all()
+    first_frames = effect.frames
+    setattr(effect, place, 3)
+
+    effect.update_config(changes)
+    effect.do_once()
+    loading.load_all()
+    assert effect.frames is not first_frames
+    assert getattr(effect, place) == 3
+
+    effect.update_config({"image_location": "builtin://test-pattern.png"})
+    effect.do_once()
+    loading.load_all()
+    assert getattr(effect, place) == 0
+
+
+def test_the_beat_stays_within_fewer_frames(
+    ledfx: MagicMock,  # noqa: F811
+    loading: Loading,
+) -> None:
+    many = {"ping_pong": True, "beat_frames": "0 2 4 6", "skip_frames": ""}
+    effect = started(ledfx, "keybeat2d", **many)
+    assert isinstance(effect, Keybeat2d)
+    effect.render()
+    loading.load_all()
+    for fewer in (
+        {"ping_pong": False},
+        {"beat_frames": "0 2"},
+        {"beat_frames": ""},
+        {"ping_pong": False, "skip_frames": "1 2 3 4 5"},
+    ):
+        effect.update_config(many)
+        effect.frame_c = effect.framecount - 1
+        effect.beat_idx = effect.num_beat_frames - 1
+        effect.update_config(fewer)
+        effect.render()
+        assert effect.frame_c < effect.framecount
+        assert effect.beat_idx < max(1, effect.num_beat_frames)
 
 
 def test_cells_live_on_until_the_matrix_changes(ledfx: MagicMock) -> None:  # noqa: F811

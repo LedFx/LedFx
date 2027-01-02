@@ -58,6 +58,10 @@ class LoadedImage:
         # Made by the effect's FrameRecipe; none without one.
         self.frames: list[Image.Image] = []
 
+    def shows_the_same_as(self, other: "LoadedImage | None") -> bool:
+        """Whether other is the same picture: its frames may have another size."""
+        return other is not None and self.encoded == other.encoded
+
     def close(self) -> None:
         for frame in self.frames:
             frame.close()
