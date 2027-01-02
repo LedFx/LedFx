@@ -4,8 +4,10 @@
 	import { messageOf } from '$lib/api/errors';
 	import type { VirtualId } from '$lib/api/types';
 	import { takeAsked } from '$lib/builder/asked';
-	import { emptyLook } from '$lib/builder/look';
+	import { emptyLook, same } from '$lib/builder/look';
 	import { lookOn } from '$lib/builder/on-light';
+	import { forgetWork, TURNED, workOn, type Work } from '$lib/builder/unsaved-work';
+	import { fromDefinition, toDefinition } from '$lib/builder/wire';
 	import EffectEditor from '$lib/components/builder/effect-editor.svelte';
 	import EmptyState from '$lib/components/empty-state.svelte';
 	import ErrorText from '$lib/components/error-text.svelte';
@@ -20,12 +22,24 @@
 	const ledfx = useLedFx();
 
 	const asked = untrack(() => takeAsked(id, type));
+	/** Of a light's Blender that becomes layers: now, or before the browser closed the page. */
+	const turned = untrack((): Work | undefined => {
+		if (type) return;
+		if (asked?.start) {
+			const definition = toDefinition(asked.start) as never;
+			return { from: definition, now: definition, light: id };
+		}
+		const work = workOn(TURNED);
+		if (!asked || !work || !same(work.from, work.now)) return work;
+		forgetWork(TURNED); // somebody wants a new one, and nothing was changed in that
+	});
 	const light = $derived(ledfx.virtual(id));
 	const saved = $derived(ledfx.savedEffects.find((each) => each.id === type));
 	const looks = $derived.by(() => {
 		if (!type) {
 			const empty = emptyLook(m.effect_editor_new());
-			return { saved: empty, now: asked?.start ?? empty, own: {} };
+			const start = turned && fromDefinition(turned.from, empty.name);
+			return { saved: empty, now: start ?? empty, own: {} };
 		}
 		return saved && light && lookOn(saved, light, ledfx.effectFields(type));
 	});
@@ -44,7 +58,7 @@
 
 {#if opened}
 	{#await nodes then nodes}
-		<EffectEditor {...opened} {...nodes} asked={!!asked} />
+		<EffectEditor {...opened} {...nodes} {turned} asked={!!asked} />
 	{:catch error}
 		<ErrorText message={messageOf(error)} />
 	{/await}

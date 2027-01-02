@@ -10,7 +10,13 @@ const blender = (config: object, parts = {}) =>
 		config: { brightness: 1, invert_mask: false, mask_cutoff: 1, ...config },
 		parts: { mask: text, foreground: smoke, background: plasma, ...parts }
 	}) as never;
-const asLayers = (effect: never) => layersOf(effect, 'New', (part) => part);
+const asLayers = (effect: never, colored: string[] = []) =>
+	layersOf(
+		effect,
+		'New',
+		(part) => part,
+		(type) => colored.includes(type)
+	);
 
 test('the foreground lies over the background, with the mask', () => {
 	const look = asLayers(blender({ invert_mask: true, mask_cutoff: 0.4 }))!;
@@ -30,6 +36,23 @@ test('each effect keeps its own brightness: that of the Blender is the light’s
 	expect(foreground!.effect).toEqual(smoke);
 	expect(foreground!.mask!.effect).toEqual(text);
 	expect(background!.effect).toEqual(plasma);
+});
+
+test('new colors for all lights go to what is seen of it', () => {
+	const openedOf = (colored: string[]) => {
+		const { layers, dials } = asLayers(blender({}), colored)!;
+		const names = new Map(
+			layers.flatMap(({ key, mask, name }) => [
+				[key, name],
+				[mask?.key, 'mask']
+			])
+		);
+		return dials.map(({ id, node, param, setting }) => [id, names.get(node), param, setting]);
+	};
+	const gradientOf = (name: string) => [['gradient', name, 'effect', 'gradient']];
+	expect(openedOf(['texter2d', 'smoke2d', 'plasma2d'])).toEqual(gradientOf('foreground'));
+	expect(openedOf(['texter2d', 'plasma2d'])).toEqual(gradientOf('background'));
+	expect(openedOf(['texter2d'])).toEqual([]);
 });
 
 test('a background that the Blender never showed stays out of sight', () => {

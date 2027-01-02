@@ -1,12 +1,14 @@
 // Work on an effect that nobody saved, kept in this browser: a phone throws pages away without asking.
-import type { SavedEffect } from '$lib/api/types';
+import type { SavedEffect, VirtualId } from '$lib/api/types';
 import { readStored, store } from '$lib/stored';
 import type { Definition } from './wire';
 
-interface Work {
-	/** The saved version that it goes on from. */
+export interface Work {
+	/** The saved version that it goes on from. Of a Blender that becomes layers, how they began. */
 	from: SavedEffect['definition'];
 	now: Definition;
+	/** The one whose Blender became layers. */
+	light?: VirtualId;
 }
 
 /** In place of an effect's id: a new one that began with the layers of a Blender. */

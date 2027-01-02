@@ -26,7 +26,9 @@
 	);
 	const labels = $derived(ledfx.effectType(effect.type)?.parts ?? []);
 	const nameOf = (part: string) => labels.find(({ key }) => key === part)?.label ?? part;
-	const layers = $derived(layersOf(effect, m.effect_editor_new(), nameOf));
+	const hasGradient = (type: string) =>
+		ledfx.effectFields(type).some(({ key }) => key === 'gradient');
+	const layers = $derived(layersOf(effect, m.effect_editor_new(), nameOf, hasGradient));
 	let button = $state<HTMLElement | null>(null);
 	async function open() {
 		await settled();

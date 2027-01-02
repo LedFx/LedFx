@@ -1,5 +1,5 @@
 import type { Effect } from '$lib/api/types';
-import { EFFECT, newLayer, newMask, type Look, type ShownEffect } from './look';
+import { EFFECT, MAIN_GRADIENT, newLayer, newMask, type Look, type ShownEffect } from './look';
 
 /** The type of the effect that mixes two others by a third. */
 export const BLENDER = 'blender';
@@ -18,13 +18,15 @@ function asSeen({ type, config }: Effect): ShownEffect {
 
 /**
  * A Blender as layers: its foreground with the mask, over its background. What every effect has, such as
- * the brightness, is each light's own, so it isn't in here. nameOf: what people call each of its parts.
- * undefined: one of them is still to be chosen.
+ * the brightness, is each light's own, so it isn't in here. New colors for all lights go to the
+ * foreground, or else to the background. nameOf: what people call each of its parts. hasGradient: whether
+ * an effect has that setting. undefined: one of them is still to be chosen.
  */
 export function layersOf(
 	{ config, parts }: Pick<Effect, 'config' | 'parts'>,
 	name: string,
-	nameOf: (part: string) => string
+	nameOf: (part: string) => string,
+	hasGradient: (type: string) => boolean
 ): Look | undefined {
 	const { mask, foreground, background } = parts ?? {};
 	if (!mask || !foreground || !background) return undefined;
@@ -41,5 +43,9 @@ export function layersOf(
 		maskCutoff: Number(config.mask_cutoff ?? 1)
 	};
 	const under = { ...newLayer(EFFECT), name: nameOf('background'), effect: asSeen(background) };
-	return { name, layers: [over, under], dials: [] };
+	const layers = [over, under];
+	const colored = layers.find(({ effect }) => hasGradient(effect.type));
+	const setting = { param: EFFECT, setting: 'gradient' };
+	const dials = colored ? [{ id: MAIN_GRADIENT, node: colored.key, ...setting }] : [];
+	return { name, layers, dials };
 }
