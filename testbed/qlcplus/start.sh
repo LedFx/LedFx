@@ -1,6 +1,6 @@
 #!/bin/sh
-# Sends its Art-Net to LedFx only, not to every light: it broadcasts by default, and wants an address
-# where the project has LedFx's name.
+# Sends its Art-Net and OSC to LedFx only, not to every light: it broadcasts by default, and wants an
+# address where the project has LedFx's name.
 set -eu
 address=$(getent ahostsv4 ledfx | awk 'NR == 1 { print $1 }')
 sed "s/outputIP=\"ledfx\"/outputIP=\"${address:?LedFx has no address}\"/" /project.qxw >/tmp/project.qxw

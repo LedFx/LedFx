@@ -148,6 +148,7 @@ You can also ask on `Discord <https://discord.gg/xyyHEquZKQ>`_. LedFx's code is 
 
    /guide/home_assistant
    /howto/soundswitch_dmx
+   /howto/osc_control
    /howto/wled_sound_effects
 
 .. toctree::

@@ -2,7 +2,8 @@
 
 OSC is a way for programs and stage gear to talk to each other over the network. With this device, LedFx sends
 its colors as OSC messages to a program of yours that can use them. For LED strips and lights
-that support [DDP](ddp.md) or [Art-Net](artnet.md), use those instead.
+that support [DDP](ddp.md) or [Art-Net](artnet.md), use those instead. To operate LedFx from that program, see
+[Buttons and faders over OSC](../howto/osc_control.md).
 
 ## Set it up
 

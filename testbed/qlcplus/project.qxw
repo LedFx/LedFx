@@ -12,6 +12,9 @@
     <Output Plugin="ArtNet" Line="1">
      <PluginParameters outputIP="ledfx"/>
     </Output>
+    <Output Plugin="OSC" Line="1">
+     <PluginParameters outputIP="ledfx" outputPort="8000"/>
+    </Output>
    </Universe>
   </InputOutputMap>
   <Fixture>

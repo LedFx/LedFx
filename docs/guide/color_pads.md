@@ -18,4 +18,5 @@ pad's color; a light that's switched off stays off.
 
 At a party, [Play live](play_live.md) puts the pads on your phone, beside your scenes. A
 lighting desk's buttons can press them too: see
-[Lighting desk (DMX)](../howto/soundswitch_dmx.md).
+[Lighting desk (DMX)](../howto/soundswitch_dmx.md). So can a phone or another program: see
+[Buttons and faders over OSC](../howto/osc_control.md).
