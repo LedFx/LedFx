@@ -26,7 +26,7 @@ def load_plugin_registries() -> None:
 
 
 def build_standalone_spec() -> dict[str, object]:
-    """The v2 OpenAPI document, built the way HttpServer.start() builds it."""
+    """The v2 OpenAPI document, built the way LedFx builds it."""
     load_plugin_registries()
     app = web.Application()
     mount_v2(app, None)

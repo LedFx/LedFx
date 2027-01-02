@@ -269,6 +269,7 @@ async def serving(
     """The web server of a LedFx with this folder of settings, and that LedFx."""
     ledfx = core()
     server = HttpServer(ledfx, HOST, port_of_its_own(), port_s)
+    server.build_api_v2()
     await server.start(get_ssl_certs(str(config_folder)))
     try:
         yield server, ledfx
@@ -443,6 +444,7 @@ async def test_a_stop_during_the_start_ends_it_before_https(
     GOOD.store(tmp_path)
     port_s = port_of_its_own()
     server = HttpServer(core(), HOST, port_of_its_own(), port_s)
+    server.build_api_v2()
     start_listener = server.start_tcpsite
 
     async def stopped_meanwhile(

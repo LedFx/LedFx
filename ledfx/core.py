@@ -793,7 +793,11 @@ class LedFxCore:
 
         self.wled_discovery = WLEDDiscovery(self)
         self.virtuals.keep_own_virtuals_whole(pixel_counts_before)
-        # Before the first light runs, as it stops every thread for a moment.
+        # Before the first light runs: the threads that draw and this one would wait
+        # for each other's turn with Python's interpreter lock. With 200 lights, the
+        # building took ten times as long.
+        self.http.build_api_v2()
+        # Also before, as it stops every thread for a moment.
         freeze_what_stays()
         self.virtuals.create_from_config(self.config.virtuals, pause_all=pause_all)
         self.virtuals.add_missing_own_virtuals()
