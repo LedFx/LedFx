@@ -6,7 +6,8 @@ import { answer, v2 } from '../http';
 import type { PlaylistId, SceneId, VenueId, VirtualId } from '../types';
 
 type Schemas = components['schemas'];
-export type StoredOscMapping = Schemas['ControlMapping'];
+type StoredMapping = Schemas['ControlMapping'];
+export type StoredOscMapping = StoredMapping & { control: { type: 'osc' } };
 type Action = StoredOscMapping['action'];
 type Body = Schemas['ControlMappingBody'];
 
@@ -169,7 +170,8 @@ export function liveOf(live: Schemas['LiveOsc']): OscLive {
 }
 
 export async function getOscLinks(): Promise<OscLink[]> {
-	return (await answer(v2.GET(LIST))).map(linkOf);
+	const isOsc = (each: StoredMapping): each is StoredOscMapping => each.control.type === 'osc';
+	return (await answer(v2.GET(LIST))).filter(isOsc).map(linkOf);
 }
 
 /** Adds a link, or with its id changes it. */

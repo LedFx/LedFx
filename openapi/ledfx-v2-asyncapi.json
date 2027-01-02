@@ -16,6 +16,9 @@
         "Close": {
           "$ref": "#/components/messages/Close"
         },
+        "ControlInUse": {
+          "$ref": "#/components/messages/ControlInUse"
+        },
         "Dmx": {
           "$ref": "#/components/messages/Dmx"
         },
@@ -72,6 +75,9 @@
         },
         "SubscribeChanges": {
           "$ref": "#/components/messages/SubscribeChanges"
+        },
+        "SubscribeControls": {
+          "$ref": "#/components/messages/SubscribeControls"
         },
         "SubscribeDevicePreview": {
           "$ref": "#/components/messages/SubscribeDevicePreview"
@@ -139,6 +145,13 @@
           "$ref": "#/components/schemas/Close"
         },
         "summary": "End what the message with this id opened."
+      },
+      "ControlInUse": {
+        "name": "control_in_use",
+        "payload": {
+          "$ref": "#/components/schemas/ControlInUse"
+        },
+        "summary": "The button or the fader that somebody uses now."
       },
       "Dmx": {
         "name": "dmx",
@@ -415,6 +428,14 @@
           "$ref": "#/components/schemas/SubscribeChanges"
         },
         "summary": "Hear which resources change."
+      },
+      "SubscribeControls": {
+        "description": "Nothing comes until somebody uses one, over OSC or on a lighting desk. Then LedFx\ntells of that one, whenever it sends something else. What sends by itself is left\nout: OSC messages that came in the 2 seconds before, and channels of a desk that go\non moving as they did until now.\n\nWhen something moves on a desk and none of it can be named, one message says so. That\nis so beside a chase until somebody moves a fader.\n\nWhat runs on a desk can still look like a hand. So show people what was found before\nyou set it up, and go on reading: when somebody moves another channel later, or\nsomething that sends OSC, a message names that one instead. One that sends OSC stays.\nClose the subscription to end the search, and subscribe again to find another.",
+        "name": "subscribe_controls",
+        "payload": {
+          "$ref": "#/components/schemas/SubscribeControls"
+        },
+        "summary": "Find the button or the fader that somebody uses from now on."
       },
       "SubscribeDevicePreview": {
         "description": "As for a virtual, with the frames of whichever virtuals stream to it, in\nthe rows of the device's own virtual. A device that no virtual uses has no\nfirst frame.",
@@ -719,6 +740,41 @@
         "title": "Close",
         "type": "object"
       },
+      "ControlInUse": {
+        "description": "The button or the fader that somebody uses now.",
+        "properties": {
+          "id": {
+            "maximum": 4294967295,
+            "minimum": 0,
+            "title": "ID",
+            "type": "integer"
+          },
+          "type": {
+            "const": "control_in_use",
+            "default": "control_in_use",
+            "title": "Type",
+            "type": "string"
+          },
+          "used": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/UsedControl"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null when something moves on a desk, and LedFx can't tell whether somebody moves it: a chase, say. A later message can name one, or another one than this"
+          }
+        },
+        "required": [
+          "type",
+          "id",
+          "used"
+        ],
+        "title": "ControlInUse",
+        "type": "object"
+      },
       "DeviceDiagnostics": {
         "description": "A WLED that a virtual sends to. All but its device_id and sent_fps is what\nit says of itself, at most 15 seconds ago, and null while it has not answered or\nno longer does.",
         "properties": {
@@ -864,6 +920,43 @@
           "universes"
         ],
         "title": "Dmx",
+        "type": "object"
+      },
+      "DmxControl": {
+        "description": "A button or a fader that is a channel of DMX.",
+        "properties": {
+          "channel": {
+            "maximum": 512,
+            "minimum": 1,
+            "title": "Channel",
+            "type": "integer"
+          },
+          "protocol": {
+            "const": "artnet",
+            "default": "artnet",
+            "description": "What it comes over. Each has universes of its own",
+            "title": "Protocol",
+            "type": "string"
+          },
+          "type": {
+            "const": "dmx",
+            "title": "Type",
+            "type": "string"
+          },
+          "universe": {
+            "description": "Its number, as a DMX input shows it. Some programs count from 1 what others count from 0",
+            "maximum": 32767,
+            "minimum": 0,
+            "title": "Universe",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "type",
+          "universe",
+          "channel"
+        ],
+        "title": "DmxControl",
         "type": "object"
       },
       "EveryOtherClient": {
@@ -1112,7 +1205,7 @@
           },
           "outcome": {
             "$ref": "#/components/schemas/Outcome",
-            "description": "switched_off, when it is; nothing, when it did nothing yet, as with a button that was only let go; not_now, when it isn't for the effects that run now, or another mapping of the same fader goes first; done; or failed"
+            "description": "switched_off, when it is; nothing, when it did nothing yet, as with a button that was only let go; not_now, when it isn't for the effects that run now, another mapping of the same fader goes first, or its light keeps DMX off; done; or failed"
           },
           "why": {
             "anyOf": [
@@ -2003,6 +2096,30 @@
         "title": "SubscribeChanges",
         "type": "object"
       },
+      "SubscribeControls": {
+        "additionalProperties": false,
+        "description": "Find the button or the fader that somebody uses from now on.\n\nNothing comes until somebody uses one, over OSC or on a lighting desk. Then LedFx\ntells of that one, whenever it sends something else. What sends by itself is left\nout: OSC messages that came in the 2 seconds before, and channels of a desk that go\non moving as they did until now.\n\nWhen something moves on a desk and none of it can be named, one message says so. That\nis so beside a chase until somebody moves a fader.\n\nWhat runs on a desk can still look like a hand. So show people what was found before\nyou set it up, and go on reading: when somebody moves another channel later, or\nsomething that sends OSC, a message names that one instead. One that sends OSC stays.\nClose the subscription to end the search, and subscribe again to find another.",
+        "properties": {
+          "id": {
+            "description": "Chosen by the client. It names what this message opens until a close or the end of the connection; used again, it replaces that.",
+            "maximum": 4294967295,
+            "minimum": 0,
+            "title": "ID",
+            "type": "integer"
+          },
+          "type": {
+            "const": "subscribe_controls",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "type"
+        ],
+        "title": "SubscribeControls",
+        "type": "object"
+      },
       "SubscribeDevicePreview": {
         "additionalProperties": false,
         "description": "Watch what a device is sent, or would be if the lights weren't off.\n\nAs for a virtual, with the frames of whichever virtuals stream to it, in\nthe rows of the device's own virtual. A device that no virtual uses has no\nfirst frame.",
@@ -2466,6 +2583,97 @@
         "title": "Universe",
         "type": "object"
       },
+      "UsedControl": {
+        "description": "The button or the fader that somebody uses.",
+        "properties": {
+          "control": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/UsedOsc"
+              },
+              {
+                "$ref": "#/components/schemas/DmxControl"
+              }
+            ],
+            "description": "As a new control mapping takes it",
+            "title": "Control"
+          },
+          "highest": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The highest that it sent",
+            "title": "Highest"
+          },
+          "looks_like": {
+            "description": "What it is, going by what it sent until now: a button sends two numbers, or one, or none",
+            "enum": [
+              "button",
+              "fader"
+            ],
+            "title": "Looks like",
+            "type": "string"
+          },
+          "lowest": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The lowest that it sent",
+            "title": "Lowest"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What it sends now. Null when that is no number",
+            "title": "Value"
+          }
+        },
+        "required": [
+          "control",
+          "value",
+          "lowest",
+          "highest",
+          "looks_like"
+        ],
+        "title": "UsedControl",
+        "type": "object"
+      },
+      "UsedOsc": {
+        "description": "The button or the fader that sends an OSC message.",
+        "properties": {
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "type": {
+            "const": "osc",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "message"
+        ],
+        "title": "UsedOsc",
+        "type": "object"
+      },
       "VirtualDiagnostics": {
         "description": "How fast a virtual was drawn in the last second.",
         "properties": {
@@ -2895,6 +3103,53 @@
       "tags": [
         {
           "name": "changes"
+        }
+      ]
+    },
+    "subscribe_controls": {
+      "action": "receive",
+      "channel": {
+        "$ref": "#/channels/websocket"
+      },
+      "messages": [
+        {
+          "$ref": "#/channels/websocket/messages/SubscribeControls"
+        }
+      ],
+      "reply": {
+        "channel": {
+          "$ref": "#/channels/websocket"
+        },
+        "messages": [
+          {
+            "$ref": "#/channels/websocket/messages/Ok"
+          },
+          {
+            "$ref": "#/channels/websocket/messages/Refused"
+          }
+        ]
+      },
+      "summary": "Find the button or the fader that somebody uses from now on.",
+      "tags": [
+        {
+          "name": "controls"
+        }
+      ]
+    },
+    "subscribe_controls.sends": {
+      "action": "send",
+      "channel": {
+        "$ref": "#/channels/websocket"
+      },
+      "messages": [
+        {
+          "$ref": "#/channels/websocket/messages/ControlInUse"
+        }
+      ],
+      "summary": "What subscribe_controls opens.",
+      "tags": [
+        {
+          "name": "controls"
         }
       ]
     },

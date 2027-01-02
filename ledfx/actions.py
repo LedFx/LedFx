@@ -157,62 +157,15 @@ class PadPress:
             self._venues.clear_override(self._venue_id)
 
 
-class Button:
-    """A button, and what it does."""
-
-    def __init__(self, ledfx: "LedFxCore", action: ButtonAction) -> None:
-        self._ledfx = ledfx
-        self.action = action
-        self._pad: PadPress | None = None  # that it holds
-
-    async def press(self) -> None:
-        """Raises a LedFxError when it can't be done, such as for a scene that is
-        gone."""
-        ledfx = self._ledfx
-        match self.action:
-            case StartScene(scene_id=scene_id):
-                # A light that refuses what the scene has for it is in the log.
-                ledfx.scenes.start(scene_id)
-            case StartPlaylist(playlist_id=playlist_id):
-                await ledfx.playlists.start_or_raise(playlist_id)
-            case NextScene():
-                if not await ledfx.playlists.next():
-                    raise nothing_plays()
-            case StopPlaylist():
-                await ledfx.playlists.stop()
-            case LightsOff(when_pressed=when_pressed):
-                follows = when_pressed == "follow"
-                ledfx.devices.set_lights_off(follows or not ledfx.devices.lights_off)
-            case PressPad() as pad:
-                self._press_pad(pad)
-            case _:
-                assert_never(self.action)
-
-    def _press_pad(self, pad: PressPad) -> None:
-        venues = self._ledfx.venues
-        is_on = venues.active_pad(pad.pad_set_id) == pad.pad_index
-        if is_on and pad.when_pressed == "switch":
-            venues.clear_override(pad.pad_set_id)
-        else:
-            self._pad = PadPress.make(venues, pad.pad_set_id, pad.pad_index)
-
-    def let_go(self) -> None:
-        """The button is up again. Only what follows it changes."""
-        match self.action:
-            case LightsOff(when_pressed="follow"):
-                self._ledfx.devices.set_lights_off(False)
-            case PressPad(when_pressed="follow") if self._pad is not None:
-                self._pad.let_go()
-                self._pad = None
-
-
 class Outcome(StrEnum):
     """What came of a button or a fader, the last time that somebody used it."""
 
     NOT_SET_UP = "not_set_up"  # nobody has
     SWITCHED_OFF = "switched_off"  # what was set up is
     NOTHING = "nothing"  # nothing yet, as it was only let go, say
-    NOT_NOW = "not_now"  # not with the effects that run now, or another one goes first
+    # Not with the effects that run now, another one goes first, or the lights keep a
+    # lighting desk off.
+    NOT_NOW = "not_now"
     DONE = "done"
     FAILED = "failed"
 
@@ -235,11 +188,73 @@ def failed(error: Exception, *, doing: str) -> Result:
     return Result(Outcome.FAILED, told)
 
 
+class Button:
+    """A button, and what it does."""
+
+    def __init__(
+        self, ledfx: "LedFxCore", action: ButtonAction, *, by_dmx: bool = False
+    ) -> None:
+        """by_dmx: it is one of a lighting desk, which lights can be kept off."""
+        self._ledfx = ledfx
+        self.action = action
+        self._by_dmx = by_dmx
+        self._pad: PadPress | None = None  # that it holds
+
+    async def press(self) -> Result:
+        """What came of it. Raises a LedFxError when it can't be done, such as for a
+        scene that is gone."""
+        ledfx = self._ledfx
+        match self.action:
+            case StartScene(scene_id=scene_id):
+                # A light that refuses what the scene has for it is in the log.
+                ledfx.scenes.start(scene_id)
+            case StartPlaylist(playlist_id=playlist_id):
+                await ledfx.playlists.start_or_raise(playlist_id)
+            case NextScene():
+                if not await ledfx.playlists.next():
+                    raise nothing_plays()
+            case StopPlaylist():
+                await ledfx.playlists.stop()
+            case LightsOff(when_pressed=when_pressed):
+                follows = when_pressed == "follow"
+                ledfx.devices.set_lights_off(follows or not ledfx.devices.lights_off)
+            case PressPad() as pad:
+                return self._press_pad(pad)
+            case _:
+                assert_never(self.action)
+        return DONE
+
+    def _press_pad(self, pad: PressPad) -> Result:
+        venues = self._ledfx.venues
+        if self._by_dmx and venues.is_paused(pad.pad_set_id):
+            return NOT_NOW
+        is_on = venues.active_pad(pad.pad_set_id) == pad.pad_index
+        if is_on and pad.when_pressed == "switch":
+            if self._by_dmx and not venues.may_dmx_clear(pad.pad_set_id):
+                return NOT_NOW
+            venues.clear_override(pad.pad_set_id)
+        else:
+            self._pad = PadPress.make(
+                venues, pad.pad_set_id, pad.pad_index, by_dmx=self._by_dmx
+            )
+        return DONE
+
+    def let_go(self) -> None:
+        """The button is up again. Only what follows it changes."""
+        match self.action:
+            case LightsOff(when_pressed="follow"):
+                self._ledfx.devices.set_lights_off(False)
+            case PressPad(when_pressed="follow") if self._pad is not None:
+                self._pad.let_go()
+                self._pad = None
+
+
 class FaderMove(NamedTuple):
     """Where a fader is now, and what follows it."""
 
     share: float  # from 0 to 1
     actions: Sequence[FaderAction]
+    by_dmx: bool = False  # it is one of a lighting desk, which lights can be kept off
 
 
 def move_faders(
@@ -259,17 +274,20 @@ def move_faders(
     for move, came in zip(moves, results, strict=True):
         for action in move.actions:
             if isinstance(action, Brightness):
-                came[action] = _set_brightness(ledfx, action, move.share)
+                came[action] = _set_brightness(ledfx, action, move)
     return results
 
 
-def _set_brightness(ledfx: "LedFxCore", action: Brightness, share: float) -> Result:
+def _set_brightness(ledfx: "LedFxCore", action: Brightness, move: FaderMove) -> Result:
+    share = move.share
     try:
         if action.virtual_id is None:
             if ledfx.config.global_brightness != share:
                 ledfx.settings.update({"global_brightness": share})
             return DONE
         virtual = ledfx.virtuals.get_or_raise(action.virtual_id)
+        if move.by_dmx and ledfx.venues.keep_dmx_off(virtual):
+            return NOT_NOW
         if virtual.config.max_brightness != share:
             config = replace_model(virtual.config, max_brightness=share)
             ledfx.virtuals.patch(virtual.id, VirtualChanges(config=config))
@@ -291,6 +309,7 @@ def _move_sliders(
         effect = virtual.running_effect
         if effect is None:
             continue
+        keeps_dmx_off = ledfx.venues.keep_dmx_off(virtual)
         settings: dict[str, float] = {}
         # Where the result goes of what moves it.
         movers: list[tuple[dict[FaderAction, Result], EffectSlider]] = []
@@ -302,7 +321,8 @@ def _move_sliders(
                 and slider.effect_type in (None, effect.type)
                 and (value := _value_of(slider, type(effect), move.share)) is not None
             }
-            going_first = _going_first(list(values))
+            may_move = not (move.by_dmx and keeps_dmx_off)
+            going_first = _going_first(list(values)) if may_move else []
             for slider, value in values.items():
                 if slider in going_first:
                     settings[slider.setting] = value

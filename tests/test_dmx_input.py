@@ -1,12 +1,15 @@
 """Tests for the DMX Input (Art-Net) integration parser and mapping logic."""
 
 import struct
+from functools import partial
 from unittest.mock import MagicMock
 
 import pytest
 
 from ledfx.configuration.models import Venue
+from ledfx.controls.controls import Controls
 from ledfx.integrations.dmx_input import DMXInput, _channel, parse_artdmx
+from ledfx.venues import VenueManager
 from tests.test_utilities.dmx_mappings import id_at
 
 DESK = "10.0.0.2"  # the address of the one that sends DMX
@@ -79,6 +82,12 @@ def test_channel_out_of_range_returns_zero() -> None:
     assert _channel(dmx, 0) == 0
 
 
+def _has_venues(ledfx: MagicMock, venues: dict[str, Venue]) -> None:
+    ledfx.venues._venues = venues
+    ledfx.venues.list_venues.return_value = venues
+    ledfx.venues.keep_dmx_off = partial(VenueManager.keep_dmx_off, ledfx.venues)
+
+
 def _make_dmx_input(
     monkeypatch: pytest.MonkeyPatch, virtual: MagicMock, stale_timeout: float = 2.0
 ) -> DMXInput:
@@ -92,13 +101,14 @@ def _make_dmx_input(
     ledfx = MagicMock()
     ledfx.config_store.read_only = False
     ledfx.loop.is_running.return_value = False  # so the loop-only guards do nothing
+    ledfx.controls = Controls(ledfx)
     ledfx.virtuals.get.return_value = virtual
     # MagicMock()'s default attributes are truthy, so an un-configured
     # `is_dmx_paused()` would look "paused" to `_targets` and silently
     # filter the virtual out. Default every fake virtual to unpaused.
     virtual.is_dmx_paused.return_value = False
     no_venues: dict[str, Venue] = {}
-    ledfx.venues.list_venues.return_value = no_venues
+    _has_venues(ledfx, no_venues)
     config = {
         "name": "test",
         "description": "test",
@@ -295,10 +305,11 @@ def _make_venue_mapped_dmx_input(
     ledfx = MagicMock()
     ledfx.config_store.read_only = False
     ledfx.loop.is_running.return_value = False  # so the loop-only guards do nothing
+    ledfx.controls = Controls(ledfx)
     ledfx.virtuals.get.side_effect = virtuals_by_id.get
 
     venue = Venue(name="venue", virtual_ids=list(virtuals_by_id.keys()))
-    ledfx.venues.list_venues.return_value = {venue_id: venue}
+    _has_venues(ledfx, {venue_id: venue})
 
     for virtual_id, v in virtuals_by_id.items():
         v.id = virtual_id

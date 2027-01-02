@@ -20,6 +20,9 @@ The incoming Art-Net "signal" is just DMX; no reverse engineering of SoundSwitch
 internals is required. SoundSwitch is configured to mirror its USB universe to
 Art-Net on the loopback interface.
 
+Besides these, a channel can be a button or a fader of ledfx.controls, which knows what it
+does. DMX says all the time where every channel is, so only a change counts.
+
 Mappings are persisted in the integration ``data`` blob (mirroring the QLC+
 integration pattern) as a list of dicts, exactly as the editor sent them. See
 ``MappingSettings`` for what LedFx reads of them.
@@ -62,6 +65,9 @@ from ledfx.configuration.fields import (
 )
 from ledfx.configuration.migrations.dmx_mapping_ids import data_with_mapping_ids
 from ledfx.configuration.plugin import PluginConfig, TypedConfig
+from ledfx.controls.finding import Universe
+from ledfx.controls.mappings import DmxKey
+from ledfx.controls.moves import Moves
 from ledfx.errors import LedFxError, NotFound, Unavailable, ensure_writable
 from ledfx.events import DmxHeardEvent, Event, Resource, ResourceChangedEvent
 from ledfx.ids import IdKind, is_id, new_id
@@ -80,6 +86,7 @@ if TYPE_CHECKING:
 
 _LOGGER = logging.getLogger(__name__)
 
+PROTOCOL = "artnet"  # as a DmxControl names it
 ARTNET_ID = b"Art-Net\x00"
 OPCODE_ARTDMX = 0x5000
 OPCODE_ARTPOLL = 0x2000
@@ -100,6 +107,8 @@ MAX_UNMAPPED_UNIVERSES = 64
 # Seconds a sender may be silent before another one can have its universe.
 # Art-Net repeats DMX that does not change at least every 4 seconds.
 SOURCE_TIMEOUT = 4.0
+# Seconds from one look at what the channels do to the next, see _look_for_moves.
+LOOK_EVERY = 0.1
 
 # Seconds from one warning about a second sender to the next, for all universes
 # together: a stranger can send every one of them.
@@ -235,6 +244,13 @@ class _Stream:
     heard_at: float
     # Whether the mappings have seen it, see DMXInput._process.
     is_new: bool = True
+    # What ledfx.controls knows of it. None: what comes next is where the faders are.
+    told: bytes | None = None
+    # What its channels did lately, for whoever looks for a fader.
+    moves: Moves | None = None
+    # When they were looked at last, and what they were then.
+    looked_at: float = 0.0
+    seen: bytes = b""
     told_of_second_source: bool = False
 
 
@@ -433,8 +449,9 @@ def _channel(dmx: bytes, ch: int) -> int:
 def compute_dmx_mapped(
     ledfx: "LedFxCore", *, also: "DMXInput | None" = None
 ) -> tuple[set[str], set[str]]:
-    """Cross-reference every ``dmx_input`` integration's mappings to find
-    which virtuals and venues are currently targeted by DMX Input.
+    """Cross-reference every ``dmx_input`` integration's mappings, and the
+    buttons and faders that are channels of DMX, to find which virtuals and
+    venues are currently targeted by DMX Input.
 
     also is one that is not in LedFx any more.
 
@@ -449,8 +466,7 @@ def compute_dmx_mapped(
         included if any mapping targets it directly, or targets a venue it
         belongs to.
     """
-    mapped_virtual_ids: set[str] = set()
-    mapped_venue_ids: set[str] = set()
+    mapped_virtual_ids, mapped_venue_ids = ledfx.controls.moved_by_dmx()
 
     for integration in (*ledfx.integrations.values(), also):
         if isinstance(integration, DMXInput):
@@ -905,6 +921,9 @@ class DMXInput(Integration):
                     )
                 return
             stream.source = source
+            stream.told = None  # its faders may be elsewhere, and that is no move
+        elif self._has_stopped(stream):
+            self._tell_of_silence(universe, stream)
         stream.dmx = dmx
         stream.heard_at = now
 
@@ -912,9 +931,12 @@ class DMXInput(Integration):
         """Before a universe is added: forget the one that was silent longest
         when there are too many that no mapping uses."""
         mapped = {m.settings.universe for m in self._mappings if m.settings}
+        mapped |= self._ledfx.controls.dmx_channels(PROTOCOL).keys()
         unmapped = self._streams.keys() - mapped
         if len(unmapped) >= MAX_UNMAPPED_UNIVERSES:
-            del self._streams[min(unmapped, key=lambda u: self._streams[u].heard_at)]
+            oldest = min(unmapped, key=lambda u: self._streams[u].heard_at)
+            del self._streams[oldest]
+            self._ledfx.controls.silent(self._place_of(oldest))
 
     # ------------------------------------------------------------------
     # Coalesced processing loop
@@ -947,8 +969,75 @@ class DMXInput(Integration):
                 if not mapping.failing:  # not again with every frame
                     _LOGGER.exception("DMX Input: mapping '%s' failed", mapping.name)
                 mapping.failing = True
-        for stream in self._streams.values():
+        for universe, stream in self._streams.items():
             stream.is_new = False
+            self._tell_controls(universe, stream)
+
+    def _has_stopped(self, stream: _Stream) -> bool:
+        """Whether the desk was silent for too long. Always False with 0."""
+        silent = time.monotonic() - stream.heard_at
+        return 0 < self.config.stale_timeout < silent
+
+    def _tell_of_silence(self, universe: int, stream: _Stream) -> None:
+        """The desk has stopped: what comes next is where its faders are."""
+        if stream.told is not None and not self.config.hold_last_look:
+            self._ledfx.controls.silent(self._place_of(universe))
+        stream.told = None
+
+    def _tell_controls(self, universe: int, stream: _Stream) -> None:
+        """Say which channels changed, of those that somebody set up or looks for."""
+        controls = self._ledfx.controls
+        if self._has_stopped(stream):
+            self._tell_of_silence(universe, stream)
+            return
+        before = stream.told
+        # Some programs send only the channels up to the last one that they use.
+        now = stream.dmx + (before or b"")[len(stream.dmx) :]
+        stream.told = now
+        channels = controls.dmx_channels(PROTOCOL).get(universe, ())
+        at = time.monotonic()  # as the time of the loop, which whoever looks goes by
+        if before is None or stream.moves is None:
+            stream.moves = Moves(now, at)
+            stream.looked_at, stream.seen = at, now
+            for channel in channels:
+                controls.stands_at(
+                    DmxKey(universe, channel, PROTOCOL), _channel(now, channel)
+                )
+            return
+        self._look_for_moves(universe, stream, now, at)
+        if now == before:
+            return
+        for channel in channels:
+            value, last = _channel(now, channel), _channel(before, channel)
+            if value != last:
+                controls.heard(
+                    DmxKey(universe, channel, PROTOCOL),
+                    value,
+                    last=last,
+                    quiet_for=0.0,  # a desk sends all the time
+                    source=self._place_of(universe),
+                )
+
+    def _look_for_moves(
+        self, universe: int, stream: _Stream, now: bytes, at: float
+    ) -> None:
+        """What the channels do, for whoever looks for a fader. While nobody does, a few
+        looks a second tell enough."""
+        controls = self._ledfx.controls
+        is_finding = controls.is_finding()
+        if stream.moves is None or now == stream.seen:
+            return
+        if not is_finding and at - stream.looked_at < LOOK_EVERY:
+            return
+        stream.looked_at, stream.seen = at, now
+        went_far = stream.moves.add(now, at)
+        if is_finding:
+            heard = Universe(PROTOCOL, universe, stream.moves)
+            controls.desk_sent(self._place_of(universe), heard, went_far=went_far)
+
+    def _place_of(self, universe: int) -> str:
+        """Where its buttons and faders are, for ledfx.controls."""
+        return f"{self.id}/{universe}"
 
     def _apply(self, mapping: _Mapping) -> None:
         settings = mapping.settings
@@ -969,8 +1058,7 @@ class DMXInput(Integration):
             return
 
         # Stale-stream handling: release owned looks if the source stopped.
-        silent = time.monotonic() - stream.heard_at
-        if 0 < self.config.stale_timeout < silent and not self.config.hold_last_look:
+        if self._has_stopped(stream) and not self.config.hold_last_look:
             self._release_mapping(mapping)
             return
 
@@ -998,8 +1086,6 @@ class DMXInput(Integration):
         if mapping.triggered:
             if value <= settings.off_threshold:
                 self._release_pad(mapping)
-            else:
-                self._follow_pauses(mapping, settings.venue_id)
         elif value >= settings.on_threshold:
             mapping.triggered = True
             try:
@@ -1011,24 +1097,6 @@ class DMXInput(Integration):
                 )
             except LedFxError as e:  # no such venue or pad
                 _LOGGER.warning("DMX Input: '%s' pressed no pad: %s", mapping.name, e)
-
-    def _follow_pauses(self, mapping: _Mapping, venue_id: str) -> None:
-        """While the button is down: a virtual that is paused loses the pad's
-        color, and has it again when it is not paused any more."""
-        venues = self._ledfx.venues
-        if mapping.pad is None or not mapping.pad.is_on():
-            return
-        for virtual in self._members(venue_id):
-            shown = venues.shown_on(virtual.id)
-            if shown is None or virtual.gets_color_from_dmx:
-                continue
-            if virtual.is_dmx_paused():
-                if virtual.color_override == shown:
-                    virtual.clear_color_override()
-                    self._ledfx.virtuals.follow_pads()
-            elif virtual.color_override != shown:
-                virtual.set_color_override(shown)
-                self._ledfx.virtuals.follow_pads()
 
     def _apply_color(
         self, mapping: _Mapping, settings: ColorSettings, dmx: bytes
@@ -1138,14 +1206,8 @@ class DMXInput(Integration):
             virtuals = self._members(settings.venue_id)
         else:
             return
-        in_paused_venue = {
-            virtual_id
-            for venue in self._ledfx.venues.list_venues().values()
-            if venue.paused
-            for virtual_id in venue.virtual_ids
-        }
         for virtual in virtuals:
-            if not virtual.is_dmx_paused() and virtual.id not in in_paused_venue:
+            if not self._ledfx.venues.keep_dmx_off(virtual):
                 yield virtual
 
     def _release_mapping(self, mapping: _Mapping) -> None:
@@ -1187,3 +1249,6 @@ class DMXInput(Integration):
         """Release every override / takeover this integration owns."""
         for mapping in self._mappings:
             self._release_mapping(mapping)
+        for universe, stream in self._streams.items():
+            stream.told = None
+            self._ledfx.controls.silent(self._place_of(universe))

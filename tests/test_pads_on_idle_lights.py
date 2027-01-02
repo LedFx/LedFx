@@ -647,11 +647,11 @@ def test_a_pad_that_dmx_presses(core: MagicMock) -> None:
     assert _next_color(light) == RED
 
     # The pause of a light holds off DMX, also while the button is down.
-    light.set_dmx_paused(True)
+    core.virtuals.set_dmx_paused(MATRIX, True)
     _press(integration, 255)
     assert _is_dark(light)
     assert _not_shown_on(core) == {MATRIX: PadNotShown.DMX_PAUSED}
-    light.set_dmx_paused(False)
+    core.virtuals.set_dmx_paused(MATRIX, False)
     _press(integration, 255)
     assert _next_color(light) == RED
     _press(integration, 0)

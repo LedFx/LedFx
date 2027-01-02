@@ -1436,7 +1436,12 @@ class Virtual:
     @property
     def gets_color_from_dmx(self) -> bool:
         """Whether a DMX mapping sets its color now, or makes it a wash light."""
-        return self._dmx_wash is not None or self._followed_color is not None
+        return self._dmx_wash is not None or self.follows_color
+
+    @property
+    def follows_color(self) -> bool:
+        """Whether a DMX mapping sets its color now. A wash lies over that."""
+        return self._followed_color is not None
 
     def set_dmx_paused(self, paused: bool) -> None:
         """Mute (or unmute) DMX Input for this virtual. The DMX Input
@@ -4613,6 +4618,7 @@ class VirtualManager:
         if virtual.is_dmx_paused() == paused:
             return virtual
         virtual.set_dmx_paused(paused)
+        self._ledfx.venues.dmx_pause_changed(virtual)
         entry = virtual.entry
         if entry is not None:
             entry.dmx_paused = paused
