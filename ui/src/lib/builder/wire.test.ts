@@ -300,6 +300,8 @@ test('an effect of LedFx in a layer and its mask stays as it was sent', () => {
 		none.nodes[0]!.params = params as never;
 		expect(toDefinition(opened(none))).toEqual(none);
 	}
+	const open = { ...whole(), dials: [{ id: 'd', node: 'a', param: 'effect', setting: 'blur' }] };
+	expect(toDefinition(opened(open))).toEqual(open);
 	const odd = whole();
 	odd.nodes[0]!.params = { effect: { type: 7 } } as never;
 	expect(fromDefinition(odd)).toBeUndefined();

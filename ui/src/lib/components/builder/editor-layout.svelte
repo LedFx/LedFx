@@ -13,7 +13,7 @@
 	import type { History } from '$lib/builder/history.svelte';
 	import * as looks from '$lib/builder/look';
 	import type { Layer, Look, Param, Place, Plain, ShownEffect } from '$lib/builder/look';
-	import type { Reason } from '$lib/builder/wire';
+	import type { Reason, Refusal } from '$lib/builder/wire';
 	import NameDialog from '$lib/components/name-dialog.svelte';
 	import PageHeader from '$lib/components/page-header.svelte';
 	import UndoRedo from '$lib/components/undo-redo.svelte';
@@ -27,7 +27,7 @@
 	import LayerList from './layer-list.svelte';
 	import LayerSettings from './layer-settings.svelte';
 	import OnceRead from './once-read.svelte';
-	import { layerNames, settingsOf, typeName, valueAt } from './stack';
+	import { layerNames, settingsOf, typeName, valueAt, type Setting } from './stack';
 	import type { DraftState, NodeType } from './types';
 
 	type Part = Place['part'];
@@ -100,7 +100,9 @@
 	let opened = $state(false);
 
 	const settings = $derived(
-		look.layers.flatMap((layer) => settingsOf(layer, { types, masks, mixing }))
+		look.layers.flatMap((layer) =>
+			settingsOf(layer, { types, masks, mixing }, (type) => ledfx.effectFields(type))
+		)
 	);
 	/**
 	 * The settings that the look's dials open, each once: both ends of a follow are one control.
@@ -109,12 +111,7 @@
 	const shown = $derived.by(() => {
 		const opened = look.dials.flatMap((dial) => {
 			const place = looks.placeOfDial(look, dial);
-			const setting = settings.find(
-				(each) =>
-					each.place.key === place?.key &&
-					each.place.part === place.part &&
-					each.place.name === place.name
-			);
+			const setting = settings.find((each) => looks.same(each.place, place));
 			if (!setting) return [];
 			const label = dial.label ?? setting.field.label;
 			return [{ ...setting, field: { ...setting.field, label, advanced: false } as Field }];
@@ -134,6 +131,8 @@
 			return { ...problem, place };
 		})
 	);
+	const isAt = (one: Partial<Refusal> | undefined, { key, part, name, setting }: Place) =>
+		one?.key === key && one.part === part && one.name === name && one.setting === setting;
 	const refused = $derived(new Set(placed.flatMap(({ place }) => place?.key ?? [])));
 	const first = $derived(placed.find(({ place }) => place)?.place);
 	/** Of a single layer everybody knows it. */
@@ -205,6 +204,18 @@
 			what: m.editor_layout_change_setting({ setting: by.label, layer: names.get(layer.key)! }),
 			group: isNumber ? `${layer.key}.${part}.effect.${by.key}` : undefined
 		});
+	}
+
+	/** A setting that a light shows too, as if it were changed at its layer. */
+	function turn({ layer, place, field }: Setting, value: Param) {
+		const { part } = place;
+		const shows = part === 'params' ? layer.effect : layer.mask?.effect;
+		if (part === 'layer' || place.setting === undefined || !shows) {
+			set(layer, part, field, value);
+			return;
+		}
+		const config = { ...shows.config, [place.setting]: value };
+		setEffect(layer, part, { ...shows, config }, field);
 	}
 
 	function stop(layer: Layer, part: Part, field: Field) {
@@ -370,21 +381,21 @@
 	{#if !showsLayers}
 		<div class="mt-4 grid max-w-xl gap-4">
 			<div class="grid gap-4 panel p-4">
-				{#each shown as { id, layer, place: { part }, field } (id)}
-					{const value = $derived(valueAt(layer, part, field.key))}
+				{#each shown as setting (setting.id)}
+					{const { layer, place, field } = $derived(setting)}
+					{const { part } = $derived(place)}
+					{const value = $derived(valueAt(layer, part, place.name, place.setting))}
 					<LayerForm
 						{...shared}
 						fields={[field]}
 						values={value === undefined ? {} : { [field.key]: value }}
 						errors={Object.fromEntries(
-							placed.flatMap(({ message, place }) =>
-								place?.key === layer.key && place.part === part && place.name === field.key
-									? [[field.key, { message }]]
-									: []
+							placed.flatMap((problem) =>
+								isAt(problem.place, place) ? [[field.key, { message: problem.message }]] : []
 							)
 						)}
 						formulas={false}
-						onchange={(_, next) => set(layer, part, field, next)}
+						onchange={(_, next) => turn(setting, next)}
 						onstop={() => stop(layer, part, field)}
 					/>
 				{/each}

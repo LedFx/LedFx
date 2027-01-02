@@ -922,3 +922,58 @@ test('the list of effects that somebody opened again stays open', async ({ page 
 	await page.waitForTimeout(200);
 	await expect(list).toBeVisible();
 });
+
+test('a light sets what an effect in a layer shows', async ({ page, request }) => {
+	await page.goto(`/#/effect-editor/${SHELF}`);
+	await page.getByRole('button', { name: m.layer_list_add() }).click();
+	await page
+		.getByRole('menuitem', { name: new RegExp(`^${ledfxTexts.schemas_node_effect_name}`) })
+		.click();
+	const SMOKE = typeName('effect', 'smoke2d');
+	await page.getByRole('button', { name: SMOKE, exact: true }).click();
+	const settings = page.getByRole('region', { name: m.editor_layout_settings({ name: SMOKE }) });
+	const brightness = settings.locator('[data-field="brightness"]').getByRole('spinbutton');
+	await brightness.fill('40');
+	await brightness.press('Tab');
+
+	const BRIGHTNESS = ledfxTexts.schemas_brightness_title;
+	const dialog = page.getByRole('dialog', { name: m.dial_picker_title() });
+	await page.getByRole('button', { name: m.editor_layout_dials() }).click();
+	await dialog.getByRole('checkbox', { name: `${BRIGHTNESS} ${SMOKE}`, exact: true }).click();
+	expect(await faults(page)).toEqual([]);
+	await dialog.getByRole('button', { name: m.action_done() }).click();
+
+	// Here it is the same setting, in one step for Undo.
+	await page.getByRole('button', { name: m.editor_layout_fewer() }).click();
+	await expect(brightness).toBeHidden();
+	const alone = page.locator('[data-field="brightness"]').getByRole('spinbutton');
+	await expect(alone).toHaveValue('40');
+	await alone.fill('50');
+	await alone.press('Tab');
+
+	await page.getByRole('button', { name: m.draft_bar_show({ light: 'Shelf strip' }) }).click();
+	await expect(page.getByText(m.draft_bar_on({ light: 'Shelf strip' }))).toBeVisible();
+	await page.getByRole('button', { name: m.action_save(), exact: true }).click();
+	await page.getByRole('dialog').getByRole('button', { name: m.action_save() }).click();
+	await expect(page).toHaveURL(new RegExp(`lights/${SHELF}`));
+
+	const made = (await light(request, SHELF)).effect!.type;
+	const { definition } = await read(request, `/api/v2/effects/${made}`);
+	const [dial] = definition.dials;
+	expect(dial).toMatchObject({ param: 'effect', setting: 'brightness' });
+	expect((await saved(request, made)).effect).toMatchObject({
+		effect: { type: 'smoke2d', config: { brightness: 0.5 } }
+	});
+	// The effect has a brightness of its own there, so this one says whose it is.
+	const onLight = page.locator(`[data-field="${dial.id}"]`);
+	const label = m.stack_label_with_layer({ setting: BRIGHTNESS, layer: SMOKE });
+	await expect(onLight.getByText(label, { exact: true })).toBeVisible();
+	const number = onLight.getByRole('spinbutton');
+	await expect(number).toHaveValue('50');
+	await number.fill('30');
+	await number.press('Tab');
+	const config = async (): Promise<Record<string, unknown>> =>
+		(await light(request, SHELF)).effect?.config ?? {};
+	await expect.poll(async () => (await config())[dial.id]).toBe(0.3);
+	expect((await config()).brightness).toBe(1);
+});

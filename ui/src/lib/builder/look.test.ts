@@ -12,9 +12,11 @@ import {
 	newLayer,
 	newMask,
 	openDial,
+	placeOfDial,
 	remove,
 	renameLayer,
 	restore,
+	setEffect,
 	setFormula,
 	setHidden,
 	setInvertMask,
@@ -268,6 +270,37 @@ test('of one that follows the value at loud is opened, and both ends are closed'
 	expect(openDial(faint, mode).dials[0]).not.toHaveProperty('end');
 	const ends = savedDial(savedDial(following, width, 'Least', 'from'), width, 'Most', 'to');
 	expect(closeDial(ends, width).dials).toEqual([]);
+});
+
+test('a setting inside an effect is opened by its own name, and goes with that effect', () => {
+	const smoke = { type: 'smoke2d', config: { blur: 2 } };
+	const fade = { ...newMask('effect'), effect: { type: 'plasma2d' } };
+	const layer = { ...newLayer('effect'), effect: smoke, mask: fade };
+	const shows: Look = { name: 'Fog', layers: [layer], dials: [] };
+	const at = (part: 'params' | 'mask', setting: string) => {
+		return { key: layer.key, part, name: 'effect', setting } as const;
+	};
+	const blur = at('params', 'blur');
+	const twist = at('mask', 'twist');
+	const opened = openDial(openDial(shows, blur), twist);
+	expect(opened.dials).toMatchObject([
+		{ node: layer.key, param: 'effect', setting: 'blur' },
+		{ node: fade.key, param: 'effect', setting: 'twist' }
+	]);
+	expect(opened.dials.map((dial) => placeOfDial(opened, dial))).toEqual([blur, twist]);
+	expect(hasDial(opened, at('params', 'twist'))).toBe(false);
+
+	// What a light has, also for one that the effect leaves at its default.
+	const [first, second] = opened.dials;
+	const turned = withDials(opened, { [first!.id]: 5, [second!.id]: 0.3 });
+	expect(turned.layers[0]!.effect).toEqual({ type: 'smoke2d', config: { blur: 5 } });
+	expect(turned.layers[0]!.mask!.effect).toEqual({ type: 'plasma2d', config: { twist: 0.3 } });
+
+	const preset = { type: 'smoke2d', config: {} };
+	expect(setEffect(opened, layer.key, 'params', preset).dials).toBe(opened.dials);
+	const other = setEffect(opened, layer.key, 'params', { type: 'noise2d' });
+	expect(other.dials).toEqual([second]);
+	expect(closeDial(opened, blur).dials).toEqual([second]);
 });
 
 test('one that is opened again is the one that was saved', () => {

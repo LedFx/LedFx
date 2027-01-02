@@ -93,7 +93,7 @@ back to its own effect.
 - **Test beat** plays a beat that only this effect hears, so that you can see what follows
   the sound while no music is playing.
 - **Choose settings to show…** picks which settings appear on every light that runs the effect,
-  each light with its own values.
+  each light with its own values. Those of an effect in a layer are in the list too.
 - **Undo** undoes one step at a time.
 - **Save** changes the effect for every light that runs it. **Save as new…** leaves the old
   one as it is.
