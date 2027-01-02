@@ -1123,7 +1123,7 @@
                 "type": "null"
               }
             ],
-            "description": "Why it failed"
+            "description": "Why it failed, or did nothing with the effects that run now"
           }
         },
         "required": [

@@ -159,7 +159,6 @@
 	"effect_has_no_presets": "The effect {effect} has no presets",
 	"effect_has_no_such_part": "The effect {effect} has no part \"{part}\"",
 	"effect_id_not_valid": "'{id}' isn't the id of a saved effect",
-	"effect_id_unknown": "No effect has the id '{id}'",
 	"effect_in_use": "The effect \"{name}\" is used by {users}",
 	"effect_name_missing": "An effect needs a name",
 	"effect_name_not_allowed": "An effect can't be called \"{name}\"",

@@ -219,7 +219,7 @@ class Outcome(StrEnum):
 
 class Result(NamedTuple):
     outcome: Outcome
-    why: Told | None = None  # it failed
+    why: Told | None = None  # it failed, or did nothing
 
 
 DONE, NOT_NOW = Result(Outcome.DONE), Result(Outcome.NOT_NOW)
@@ -334,7 +334,9 @@ def _going_first(sliders: Sequence[EffectSlider]) -> list[EffectSlider]:
     ):
         sliders = for_effect
     else:
-        sliders = for_every
+        # One that is the same but for its effect stands in for it.
+        named = {(one.virtual_id, one.setting): one for one in for_effect}
+        sliders = [named.get((one.virtual_id, one.setting), one) for one in for_every]
     return [
         one
         for one in sliders
@@ -387,7 +389,7 @@ def _why_nothing_moved(ledfx: "LedFxCore", slider: EffectSlider) -> Result:
             "no_effect_with_setting",
             "None of the effects that are running has this setting.",
         )
-        return Result(Outcome.FAILED, told)
+        return Result(Outcome.NOT_NOW, told)
     virtual = ledfx.virtuals.get(slider.virtual_id)
     if virtual is None:
         return Result(Outcome.FAILED, NotFound("Virtual", slider.virtual_id).told)
@@ -397,10 +399,10 @@ def _why_nothing_moved(ledfx: "LedFxCore", slider: EffectSlider) -> Result:
     ):
         return NOT_NOW
     if effect is None:
-        return Result(Outcome.FAILED, runs_nothing(virtual).told)
+        return Result(Outcome.NOT_NOW, runs_nothing(virtual).told)
     told = Message(
         "effect_without_setting",
         'The effect on "{light}" doesn\'t have this setting.',
         light=virtual.name,
     )
-    return Result(Outcome.FAILED, told)
+    return Result(Outcome.NOT_NOW, told)

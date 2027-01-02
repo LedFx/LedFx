@@ -25,6 +25,7 @@ from ledfx.actions import (
     StartPlaylist,
     StartScene,
     StopPlaylist,
+    _going_first,
     move_faders,
 )
 from ledfx.configuration.fields import VirtualId
@@ -62,9 +63,9 @@ def slider(
     )
 
 
-def why_not(results: list[Result]) -> str | None:
+def why_not(results: list[Result], outcome: Outcome = Outcome.FAILED) -> str | None:
     (result,) = results
-    assert result.outcome == Outcome.FAILED
+    assert result.outcome == outcome
     return key_of(result.why)
 
 
@@ -321,13 +322,17 @@ def test_an_effect_without_such_a_slider(
 ) -> None:
     before = start(ledfx, BIRD, effect).config
     for_all = slider(setting, virtual_id=None)
-    assert why_not(move(ledfx, 0.5, slider(setting))) == "effect_without_setting"
-    assert why_not(move(ledfx, 0.5, for_all)) == "no_effect_with_setting"
+    for fader, why in (
+        (slider(setting), "effect_without_setting"),
+        (for_all, "no_effect_with_setting"),
+    ):
+        assert why_not(move(ledfx, 0.5, fader), Outcome.NOT_NOW) == why
     assert running(ledfx, BIRD).config == before
 
 
 def test_a_fader_for_a_light_that_runs_nothing(ledfx: MagicMock) -> None:
-    assert why_not(move(ledfx, 0.5, slider("speed"))) == "light_without_effect"
+    came = move(ledfx, 0.5, slider("speed"))
+    assert why_not(came, Outcome.NOT_NOW) == "light_without_effect"
 
 
 def test_a_fader_for_the_effects_of_all_lights(ledfx: MagicMock) -> None:
@@ -433,6 +438,45 @@ def test_what_is_held_back_still_goes_before_all_lights(ledfx: MagicMock) -> Non
     assert setting_of(ledfx, BIRD, "speed") == before
 
 
+def test_one_for_the_effect_stands_in_for_one_for_every_effect(
+    ledfx: MagicMock,
+) -> None:
+    start(ledfx, BIRD, "scan")
+    faders = (
+        slider("speed", virtual_id=None, effect_type="scan", to_share=0.5),
+        slider("speed", virtual_id=None),
+        slider("count"),
+    )
+    results = outcomes(move(ledfx, 1.0, *faders))
+    assert results == [Outcome.DONE, Outcome.NOT_NOW, Outcome.DONE]
+    assert setting_of(ledfx, BIRD, "speed") == 50
+
+
+def test_what_goes_first_in_every_list() -> None:
+    """Of all lists of what one fader can do on a light with three settings."""
+    every = [
+        slider(setting, virtual_id=virtual_id, effect_type=effect_type)
+        for setting in ("speed", "count", "blur")
+        for virtual_id in (BIRD, None)
+        for effect_type in ("scan", None)
+    ]
+    for chosen in range(1, 2 ** len(every)):
+        rows = [row for place, row in enumerate(every) if chosen >> place & 1]
+        first = _going_first(rows)
+        assert first, rows
+        settings = [row.setting for row in first]
+        assert len(settings) == len(set(settings)), rows
+        for row in rows:
+            better = [
+                row.model_copy(update=narrower)
+                for narrower in ({"effect_type": "scan"}, {"virtual_id": BIRD})
+            ]
+            if any(one in rows and one != row for one in better):
+                assert row not in first, rows
+        for_it_alone = every[0], every[4], every[8]
+        assert all(row in first for row in rows if row in for_it_alone), rows
+
+
 def test_what_goes_first_is_settled_for_each_light(ledfx: MagicMock) -> None:
     start(ledfx, BIRD, "scan")
     start(ledfx, MIRROR, "scan")
@@ -460,7 +504,7 @@ def test_a_light_changes_once_for_all_faders(
     came = move_faders(ledfx, [FaderMove(share, [one]) for one, share in faders])
     assert [result.outcome for each in came for result in each.values()] == [
         *[Outcome.DONE] * 3,
-        Outcome.FAILED,
+        Outcome.NOT_NOW,
     ]
     patch.assert_called_once()
     assert setting_of(ledfx, BIRD, "speed") == 100  # the last one counts

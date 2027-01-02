@@ -339,7 +339,7 @@ export interface components {
             control_mapping_id: string;
             /** @description switched_off, when it is; nothing, when it did nothing yet, as with a button that was only let go; not_now, when it isn't for the effects that run now, or another mapping of the same fader goes first; done; or failed */
             outcome: components["schemas"]["Outcome"];
-            /** @description Why it failed */
+            /** @description Why it failed, or did nothing with the effects that run now */
             why: components["schemas"]["WhyNot"] | null;
         };
         /**

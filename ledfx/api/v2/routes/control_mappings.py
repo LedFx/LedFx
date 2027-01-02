@@ -17,7 +17,7 @@ from ledfx.api.v2.core.router import Router
 from ledfx.api.v2.models.control_mappings import ControlMappingBody
 from ledfx.api.v2.models.ids import ControlMappingIdParam
 from ledfx.controls.mappings import ControlMapping
-from ledfx.errors import Invalid, UnknownId, ensure_writable
+from ledfx.errors import Invalid, UnknownId, ensure_writable, unknown_type
 from ledfx.messages import Message
 
 if TYPE_CHECKING:
@@ -49,7 +49,8 @@ def _check_target(ledfx: "LedFxCore", action: Action) -> None:
             raise UnknownId("virtual", virtual_id, loc=(*_AT, "virtual_id"))
         case EffectSlider(effect_type=str(effect_type), setting=setting):
             if not ledfx.effects.lights_can_run(effect_type):
-                raise UnknownId("effect", effect_type, loc=(*_AT, "effect_type"))
+                told = unknown_type("effect", effect_type)
+                raise Invalid(told, loc=(*_AT, "effect_type"))
             effect_class = ledfx.effects.get_class(effect_type)
             if not has_slider(effect_class, setting):
                 told = Message(

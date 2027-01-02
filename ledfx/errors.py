@@ -129,7 +129,6 @@ _UNKNOWN_ID = {
     ),
     "color": Sentence("color_id_unknown", "No color has the id '{id}'"),
     "device": Sentence("device_id_unknown", "No device has the id '{id}'"),
-    "effect": Sentence("effect_id_unknown", "No effect has the id '{id}'"),
     "gradient": Sentence("gradient_id_unknown", "No gradient has the id '{id}'"),
     "playlist": Sentence("playlist_id_unknown", "No playlist has the id '{id}'"),
     "scene": Sentence("scene_id_unknown", "No scene has the id '{id}'"),

@@ -54,7 +54,9 @@ class MappingDid(BaseModel):
         "with a button that was only let go; not_now, when it isn't for the effects that "
         "run now, or another mapping of the same fader goes first; done; or failed"
     )
-    why: WhyNot | None = Field(description="Why it failed")
+    why: WhyNot | None = Field(
+        description="Why it failed, or did nothing with the effects that run now"
+    )
 
     @classmethod
     def of(cls, mapping_id: str, result: Result) -> Self:

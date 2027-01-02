@@ -845,7 +845,7 @@ Behaviour worth knowing:
 - When several mappings of one fader fit a light, those with an `effect_type` go before those
   without, and one for the light goes before one for all lights. But what is for the
   light always goes before what is for all. Both of two that differ only in their `setting`
-  move.
+  move. One with an `effect_type` takes the place of one without that is the same otherwise.
 - The `message` of a `control` of type `osc` is the OSC address, and behind it the texts that
   come with it, each after a space: grandMA3 sends `/13.13.1.6.1 Flash` and
   `/13.13.1.6.1 FaderMaster`. Its value is the last number. 0 lets a button go, and
@@ -855,8 +855,9 @@ Behaviour worth knowing:
 - The scene, playlist, pad, light or effect of a new `action` must be there. If it is deleted
   later, the mapping stays and does nothing until you give it another. `GET …/osc` says
   of each message what came of it (`outcome`), and in `mappings` what each of its mappings
-  did. `not_now` is one for another effect than the one that runs, or one that another
-  mapping of the same fader goes before. `failed` has a `why`.
+  did. `not_now` is one for another effect than the one that runs, one for a setting
+  that this effect doesn't have, or one that another mapping of the same fader goes before.
+  `failed` has a `why`, and `not_now` has one when no effect has the setting.
 - An integration that is switched on and can't connect has a `trouble`: a `reason`
   in one sentence for people, `since`, the time it stopped working, and a `code`
   for your program, such as `wrong_login` or `no_answer`. The spec lists the
