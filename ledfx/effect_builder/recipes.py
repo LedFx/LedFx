@@ -53,6 +53,19 @@ def _dial(
     }
 
 
+def _effect(effect_type: str, **settings: object) -> dict[str, object]:
+    """What a node shows that shows one of LedFx's own."""
+    return {"type": effect_type, "config": settings}
+
+
+def _dial_inside(
+    node: str, setting: str, label: str, dial_id: str | None = None
+) -> dict[str, object]:
+    """Of a setting of the effect that the node shows."""
+    dial = _dial(node, "effect", label, dial_id or f"{node}_{setting}")
+    return {**dial, "setting": setting}
+
+
 def _main_colors(node: str, label: str) -> dict[str, object]:
     """Has the name of the setting that the colors of an album, and a change of
     all effects at once, go to."""
@@ -227,6 +240,39 @@ RECIPES: Sequence[Recipe] = (
                 _dial("steps", "beats", "Beats for each color"),
                 _dial("steps", "count", "How many colors"),
                 _dial("steps", "fade_ms", "Fade (ms)"),
+            ],
+        ),
+    ),
+    Recipe(
+        "blend-two-effects",
+        "Blend two effects",
+        "One effect in the letters of a text, and another one behind them. Change any "
+        "of the three",
+        Suits.MATRIX,
+        _definition(
+            _node(
+                "background",
+                "effect",
+                "Background",
+                effect=_effect("noise2d", gradient=_OCEAN, brightness=0.5),
+            ),
+            _node(
+                "foreground",
+                "effect",
+                "Foreground",
+                effect=_effect("plasma2d", gradient=_SUNSET),
+            ),
+            _node("mask", "effect", "Mask", effect=_effect("texter2d")),
+            _layer("background_layer", "background"),
+            _layer(
+                "foreground_layer", "foreground", below="background_layer", mask="mask"
+            ),
+            dials=[
+                _dial_inside(
+                    "foreground", "gradient", "Colors of the letters", "gradient"
+                ),
+                _dial_inside("background", "gradient", "Colors behind them"),
+                _dial_inside("mask", "text", "Text"),
             ],
         ),
     ),

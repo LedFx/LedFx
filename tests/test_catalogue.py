@@ -492,7 +492,8 @@ def _bracketed(made_up: MakeLanguage) -> Say:
 
 def _saved(definition: Mapping[str, object]) -> EffectSchema:
     saved_type = new_saved_type("eff_0000000001")
-    become(saved_type, "Rainbow", read_description(definition))
+    settings_of = EffectRegistry(fake_ledfx()).settings_of_layer
+    become(saved_type, "Rainbow", read_description(definition, settings_of))
     return EffectSchema.of_saved("eff_0000000001", saved_type)
 
 
