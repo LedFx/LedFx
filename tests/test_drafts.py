@@ -30,6 +30,7 @@ from ledfx.effect_builder.program import NodeFailed, Program
 from ledfx.effect_builder.saved_type import SavedEffect
 from ledfx.effect_builder.screen import Screen, Shape, shape_of
 from ledfx.effect_builder.version import TooHeavy, Version, version_of
+from ledfx.effects import DummyEffect
 from ledfx.effects.temporal import TemporalEffect
 from ledfx.errors import Conflict, Invalid, NotFound, SafeMode
 from ledfx.events import Events, Resource, ResourceChangedEvent, is_automated
@@ -2511,6 +2512,20 @@ async def test_the_settings_of_a_light_stay_with_that_light(core: MagicMock) -> 
     await core.drafts.change(draft.id, virtual_id=MATRIX)
     core.drafts.save(draft.id, name="Red")
     assert matrix.active_effect.stored_config.as_dict()["brightness"] == 1
+
+
+async def test_a_light_without_an_effect_has_no_settings_to_take(
+    core: MagicMock,
+) -> None:
+    bird = _light(core)
+    bird.replace_config(replace_model(bird.config, transition_time=5))
+    core.virtuals.set_effect(BIRD, "rainbow", cfg({"brightness": 0.5}))
+    core.virtuals.clear_effect(BIRD)
+    assert isinstance(bird.active_effect, DummyEffect)  # the last one fades out
+    await core.drafts.create(
+        _solid("#ff0000"), duration_s=60, virtual_id=BIRD, as_on_light=True
+    )
+    assert _next_color(bird) == RED
 
 
 async def test_a_draft_has_settings_of_its_own_unless_it_is_to_have_the_lights(

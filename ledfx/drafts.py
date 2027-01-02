@@ -447,7 +447,7 @@ class Drafts:
         draft = Draft(draft_id, name, effect_id, description, duration_s, effect)
         draft.own_shape = shape
         if virtual_id is not None:
-            running = self._ledfx.virtuals.get_or_raise(virtual_id).active_effect
+            running = self._ledfx.virtuals.get_or_raise(virtual_id).running_effect
             if isinstance(running, BuiltEffect) and running.type == effect_id:
                 effect.go_on_from(running)
             if as_on_light and running is not None:
