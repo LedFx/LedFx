@@ -77,6 +77,7 @@ export type { Audio, AudioInput } from './v2/audio';
 export type { FoundServer, SoundServer } from './sound-servers';
 export type { Integration, Trouble } from './v2/integrations';
 export type { DmxDraft, DmxEntry, DmxLink, DmxTarget } from './v2/dmx';
+export type { OscDraft, OscHeard, OscLink, OscLive } from './v2/osc';
 export type { QlcEvent, QlcLink, QlcLinkDraft, QlcWidget } from './v2/qlc';
 export type { AcceptedPictures, Picture } from './v2/pictures';
 export type { Preset } from './v2/presets';

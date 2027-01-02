@@ -600,14 +600,17 @@ class OSCControl(Integration):
             for control in self._controls:
                 control.end()
             heard = sum(message.times for message in self._heard.values())
-            self._heard.clear()
-            if not self._active:  # else both broke, and why stays
-                self._udp = self._tcp = _CLOSED
-            self._tell_what_it_hears()
-            await super().disconnect(
+            stopped = (
                 f"{self.log_name} stopped. Messages: {heard}, not readable: "
                 f"{self._unreadable}, left out: {self._left_out}"
             )
+            self._heard.clear()
+            self._unreadable = self._left_out = 0
+            self._tcp_without_frames = False
+            if not self._active:  # else both broke, and why stays
+                self._udp = self._tcp = _CLOSED
+            self._tell_what_it_hears()
+            await super().disconnect(stopped)
 
     def _broken(self, error: OSError) -> PortState:
         reason = Message(

@@ -133,3 +133,19 @@ test('gives what a lighting desk sends, by universe', () => {
 	stop();
 	expect(server.latest.sent.at(-1)).toEqual({ id, type: 'close' });
 });
+
+test('gives the OSC messages that come', () => {
+	const came = vi.fn();
+	const stop = live.onOsc('int_1' as IntegrationId, came);
+	const id = opened();
+	const port = { listens: true, why_not: null };
+	const counts = { unreadable: 0, left_out: 0, tcp_without_frames: false };
+	server.latest.receive({
+		type: 'osc',
+		id,
+		osc: { udp: port, tcp: port, messages: [], ...counts }
+	});
+	expect(came).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ messages: [] }));
+	stop();
+	expect(server.latest.sent.at(-1)).toEqual({ id, type: 'close' });
+});

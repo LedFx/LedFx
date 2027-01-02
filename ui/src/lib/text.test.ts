@@ -6,6 +6,7 @@ import {
 	freeName,
 	isFound,
 	keptOrder,
+	numberAsSent,
 	optionsByName,
 	region,
 	whyNot
@@ -91,4 +92,14 @@ test('what comes later comes last, and what gets another name stays where it is'
 	expect(names(attic, shelf, { ...desk, name: 'Table' })).toEqual(['Table', 'Shelf', 'Attic']);
 	expect(names(attic, desk)).toEqual(['Desk', 'Attic']);
 	expect(names(attic, shelf, desk)).toEqual(['Desk', 'Shelf', 'Attic']);
+});
+
+test('a number that came as a float is shown as somebody set it', () => {
+	expect([0.6200000047683716, 1, 127, -0.10000000149011612].map(numberAsSent)).toEqual([
+		'0.62',
+		'1',
+		'127',
+		'-0.1'
+	]);
+	expect([1234567, 1000001].map(numberAsSent)).toEqual(['1234567', '1000001']);
 });

@@ -170,6 +170,35 @@ export function startDesk(universe: number) {
 	};
 }
 
+/** What sends OSC over UDP: a phone with TouchOSC, say. A number goes as a float, as most send it. */
+export function startOscSender(port: number) {
+	const socket = createSocket('udp4');
+	/** Ends with a zero, and fills up to four bytes. */
+	const text = (value: string) => {
+		const bytes = Buffer.from(value);
+		return Buffer.concat([bytes, Buffer.alloc(4 - (bytes.length % 4))]);
+	};
+	const float = (value: number) => {
+		const bytes = Buffer.alloc(4);
+		bytes.writeFloatBE(value);
+		return bytes;
+	};
+	const send = (address: string, ...values: (string | number)[]) => {
+		const types = values.map((value) => (typeof value === 'string' ? 's' : 'f')).join('');
+		const all = values.map((value) => (typeof value === 'string' ? text(value) : float(value)));
+		socket.send(Buffer.concat([text(address), text(`,${types}`), ...all]), port, '127.0.0.1');
+	};
+	let beat = 0;
+	const clock = setInterval(() => send('/clock', beat++), 200);
+	return {
+		send,
+		stop() {
+			clearInterval(clock);
+			socket.close();
+		}
+	};
+}
+
 /**
  * A Nanoleaf with three panels, as https://forum.nanoleaf.me/docs describes its Open API. It lets
  * somebody in only for a while after its power button was held.

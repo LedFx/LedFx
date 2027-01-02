@@ -9,6 +9,7 @@ import { LiveSocket } from './live-socket';
 import { Notices, type Notice, type Resource } from './notices';
 import type { IntegrationId, LogLine, VirtualId } from './types';
 import { jobChanged } from './v2/jobs';
+import { liveOf, type OscLive } from './v2/osc';
 
 export type ConnectionStatus = 'connecting' | 'ready' | 'reconnecting';
 
@@ -208,6 +209,14 @@ export class Live {
 		return this.#socket.open(
 			{ type: 'subscribe_dmx', integration_id },
 			{ onMessage: ({ universes }) => listener(valuesOf(universes)) }
+		);
+	}
+
+	/** The OSC messages that come, and what they did: at once and at each change. */
+	onOsc(integration_id: IntegrationId, listener: (live: OscLive) => void): () => void {
+		return this.#socket.open(
+			{ type: 'subscribe_osc', integration_id },
+			{ onMessage: ({ osc }) => listener(liveOf(osc)) }
 		);
 	}
 
