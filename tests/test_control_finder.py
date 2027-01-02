@@ -324,6 +324,18 @@ def test_osc_goes_before_a_desk(desk: Desk) -> None:
     assert desk.found() == (OscKey("/1"), "button")
 
 
+def test_the_last_channel_and_one_of_another_universe(desk: Desk) -> None:
+    """Nothing comes after the last one."""
+    assert desk.finder is not None
+    other = Moves(bytes(CHANNELS), desk.loop.time() - 30)
+    desk.set_up.update({DmxKey(0, 512), DmxKey(1, 1)})
+    desk.set(c512=255)
+    went_far = other.add(b"\xff" + bytes(CHANNELS - 1), desk.loop.time())
+    desk.finder.desk_sent("other", Universe("artnet", 1, other), went_far=went_far)
+    desk.loop.advance(0.5)
+    assert desk.told == [None]
+
+
 def test_nothing_is_told_after_the_end(desk: Desk) -> None:
     desk.set(c5=255)
     assert desk.finder is not None

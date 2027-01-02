@@ -917,6 +917,8 @@ class DMXInput(Integration):
                 return
             stream.source = source
             stream.told = None  # its faders may be elsewhere, and that is no move
+        elif self._has_stopped(stream):
+            self._tell_of_silence(universe, stream)
         stream.dmx = dmx
         stream.heard_at = now
 
@@ -971,15 +973,19 @@ class DMXInput(Integration):
         silent = time.monotonic() - stream.heard_at
         return 0 < self.config.stale_timeout < silent
 
+    def _tell_of_silence(self, universe: int, stream: _Stream) -> None:
+        """The desk has stopped: what comes next is where its faders are."""
+        if stream.told is not None and not self.config.hold_last_look:
+            self._ledfx.controls.silent(self._place_of(universe))
+        stream.told = None
+
     def _tell_controls(self, universe: int, stream: _Stream) -> None:
         """Say which channels changed, of those that somebody set up or looks for."""
         controls = self._ledfx.controls
-        before = stream.told
         if self._has_stopped(stream):
-            stream.told = None
-            if before is not None and not self.config.hold_last_look:
-                controls.silent(self._place_of(universe))
+            self._tell_of_silence(universe, stream)
             return
+        before = stream.told
         # Some programs send only the channels up to the last one that they use.
         now = stream.dmx + (before or b"")[len(stream.dmx) :]
         stream.told = now

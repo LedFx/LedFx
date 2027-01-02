@@ -285,8 +285,10 @@ class ControlFinder:
                 source,
                 key._replace(channel=key.channel + 1),
             )
+            if not is_pair:
+                return None
             is_fine = moves.turns(channel) == 0 and moves.turns(channel + 1) > 1
-            return first.place if is_pair and is_fine else None
+            return first.place if is_fine else None
         rest = moves.rest_since(self._loop.time() - _LET_GO)
         moves_too = channel > 0 and not rest[channel - 1]
         if moves_too and moves.strays(channel - 1) > _TREMBLES:

@@ -187,7 +187,7 @@ class VenueManager:
         assert_loop_thread(self._ledfx.loop)
         for venue_id, active in self._active_pads.items():
             if virtual_id in self._venues[venue_id].virtual_ids:
-                is_for_it = self._it_is_for(active, [virtual_id])
+                is_for_it = self._those_it_is_for([virtual_id], by_dmx=active.by_dmx)
                 return active.shown if is_for_it else None
         return None
 
@@ -318,7 +318,7 @@ class VenueManager:
         if active is None:
             self._clear_colors(moved)
         else:
-            shows_it = self._it_is_for(active, joining)
+            shows_it = self._those_it_is_for(joining, by_dmx=active.by_dmx)
             self._clear_colors([v for v in moved if v not in shows_it])
             self._show(shows_it, active.shown)
         self._ledfx.config_store.request_save()
@@ -503,28 +503,31 @@ class VenueManager:
         was_on = self.active_pad(venue_id)
         pressed = ActivePad(pad_index, pad_shows(pad), next(self._presses), by_dmx)
         self._active_pads[venue_id] = pressed
-        self._show(self._it_is_for(pressed, venue.virtual_ids), pressed.shown)
+        self._show(
+            self._those_it_is_for(venue.virtual_ids, by_dmx=by_dmx), pressed.shown
+        )
         if was_on != pad_index:
             self._changed(venue_id)
         self._ledfx.virtuals.ask_for_light()
         return pressed.press
 
-    def _it_is_for(
-        self, pad: ActivePad, virtual_ids: Sequence[VirtualId]
+    def _those_it_is_for(
+        self, virtual_ids: Sequence[VirtualId], *, by_dmx: bool
     ) -> list[VirtualId]:
         virtuals = self._ledfx.virtuals
         return [
             virtual_id
             for virtual_id in virtual_ids
             if (virtual := virtuals.get(virtual_id)) is not None
-            and not (pad.by_dmx and virtual.is_dmx_paused())
+            and not (by_dmx and virtual.is_dmx_paused())
         ]
 
-    def clear_override(self, venue_id: str) -> None:
-        """Take the pad's color off the venue's virtuals."""
+    def clear_override(self, venue_id: str, *, by_dmx: bool = False) -> None:
+        """Take the pad's color off the venue's virtuals. by_dmx leaves out those that
+        keep DMX off."""
         assert_loop_thread(self._ledfx.loop)
         venue = self.get_or_raise(venue_id)
-        self._clear_colors(venue.virtual_ids)
+        self._clear_colors(self._those_it_is_for(venue.virtual_ids, by_dmx=by_dmx))
         if self._active_pads.pop(venue_id, None) is not None:
             self._changed(venue_id)
 

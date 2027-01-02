@@ -284,6 +284,32 @@ async def test_a_pad_of_a_hand_on_a_light_that_keeps_the_desk_off(
     assert outcome(ledfx, 1) == Outcome.NOT_NOW
 
 
+@pytest.mark.parametrize("when_pressed", ["switch", "follow"])
+async def test_a_desk_takes_off_only_what_it_gave(
+    ledfx: MagicMock, when_pressed: str
+) -> None:
+    """A light that keeps it off goes on with the color that a hand gave it."""
+    set_up(ledfx, 1, PAD.model_copy(update={"when_pressed": when_pressed}))
+    ledfx.venues.add_virtual(PAD_SET, MIRROR)
+    ledfx.virtuals.set_dmx_paused(BIRD, True)
+    ledfx.venues.activate_override(PAD_SET, 0)
+    bird, mirror = ledfx.virtuals.get(BIRD), ledfx.virtuals.get(MIRROR)
+    of_hand = bird.color_override
+    assert of_hand is not None
+    await send(ledfx, 0)
+    await send(ledfx, 255)
+    assert bird.color_override == of_hand
+    assert mirror.color_override not in (None, of_hand)
+    await send(ledfx, 0)
+    if when_pressed == "switch":
+        await send(ledfx, 255)
+    assert ledfx.venues.active_pad(PAD_SET) is None
+    assert bird.color_override == of_hand
+    assert mirror.color_override is None
+    ledfx.venues.clear_override(PAD_SET)
+    assert bird.color_override is None
+
+
 def test_what_a_desk_operates(ledfx: MagicMock) -> None:
     others = {virtual.id for virtual in ledfx.virtuals.values()} - {BIRD}
     assert compute_dmx_mapped(ledfx) == (set(), set())
@@ -346,3 +372,18 @@ async def test_another_desk_takes_over(ledfx: MagicMock, clock: HandClock) -> No
     desk._process()
     await until(lambda: not ledfx.controls.is_working())
     assert brightness(ledfx) == pytest.approx(0.4)
+
+
+async def test_a_desk_that_comes_back_before_ledfx_looks_again(
+    ledfx: MagicMock, clock: HandClock
+) -> None:
+    """LedFx looks a few times a second whether the desk has stopped."""
+    set_up(ledfx, 1, BRIGHTNESS)
+    await send(ledfx, 0)
+    before = brightness(ledfx)
+    clock.now += desk_of(ledfx).config.stale_timeout + 0.1
+    await send(ledfx, 102)
+    assert brightness(ledfx) == before
+    clock.now += 0.1
+    await send(ledfx, 51)
+    assert brightness(ledfx) == pytest.approx(0.2)
