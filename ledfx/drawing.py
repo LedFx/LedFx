@@ -30,12 +30,14 @@ import sys
 import threading
 import time
 from collections import Counter
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass, field
-from typing import NamedTuple
+from typing import NamedTuple, TypeVar
 
 from ledfx.log_records import Stack
 from ledfx.timed_condition import TimedCondition
+
+_Each = TypeVar("_Each")
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -122,6 +124,11 @@ CORES_FOR_TWO_THREADS = 3
 # sends, and gets it back this much later while late work computes: with twelve
 # lights and 5 ms, that was 60 ms for one frame of each.
 SWITCH_INTERVAL_S = 0.001
+# What does something with every light on the loop: how long it works before the lights
+# are drawn again, and for how long (Drawing.in_turns). Of the time a frame is late,
+# the light makes up MADE_UP_AT_MOST_S.
+WORKS_FOR_S = 0.001
+DRAWS_FOR_S = 0.001
 # How long after a draw that raised it is due again.
 AFTER_AN_ERROR_S = 0.1
 # A lane is behind while it never has longer than this to wait (a light that
@@ -471,6 +478,26 @@ class Drawing:
                     break
                 self._changed.wait(wait)
             return [entry.drawn for entry in running]
+
+    def in_turns(self, each: Iterable[_Each]) -> Iterator[_Each]:
+        """each, for a change of many lights that has to be one for whoever looks: the
+        lights are drawn now and then while it goes on.
+
+        A frame gives the interpreter lock up whenever it sends, and gets it back
+        SWITCH_INTERVAL_S later. So while the caller computes, the lights hardly move.
+        Here it sleeps in between: that holds the loop up too, so a change that needn't
+        be one awaits something instead. While the drawing has no time to spare, a sleep
+        ends late. So it sleeps no longer in all than it has worked."""
+        began = works_since = time.perf_counter()
+        slept = 0.0
+        for one in each:
+            now = time.perf_counter()
+            worked = now - began - slept
+            if now - works_since >= WORKS_FOR_S and slept <= worked and self._entries:
+                time.sleep(DRAWS_FOR_S)
+                works_since = time.perf_counter()
+                slept += works_since - now
+            yield one
 
     def has_run_for(self, drawn: Drawn) -> float:
         """How long the draw of drawn that runs now has taken, in seconds; 0 while

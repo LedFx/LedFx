@@ -5619,7 +5619,7 @@ class VirtualManager:
             if saved is not None:
                 changes["gradient"] = saved.id
         result = _apply_to_running_effects(
-            self.values(),
+            self._ledfx.drawing.in_turns(self.values()),
             changes,
             self._change_settings,
             target_ids=virtual_ids,

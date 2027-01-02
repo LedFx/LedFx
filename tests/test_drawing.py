@@ -24,6 +24,7 @@ from ledfx.core import LedFxCore
 from ledfx.drawing import (
     AFTER_AN_ERROR_S,
     BACK_APART_S,
+    DRAWS_FOR_S,
     ERROR_LOG_INTERVAL_S,
     HANG_AFTER_S,
     LOOK_AGAIN_AFTER_S,
@@ -31,6 +32,7 @@ from ledfx.drawing import (
     ON_TIME,
     QUICK_DRAW_S,
     SWITCH_INTERVAL_S,
+    WORKS_FOR_S,
     Draw,
     Drawing,
     Drawn,
@@ -42,6 +44,7 @@ from ledfx.drawing import (
     _LaneName,
 )
 from ledfx.log_queue import LogQueue
+from tests.test_utilities.clock import HandClock
 from tests.test_utilities.logged import logged
 
 # Seconds a test waits for a thread before it fails; one that works waits less.
@@ -1402,6 +1405,48 @@ def test_a_core_has_threads_give_way_to_each_other_sooner(
     LedFxCore(str(tmp_path), offline_mode=True).loop.close()
 
     set_interval.assert_called_once_with(SWITCH_INTERVAL_S)
+
+
+@pytest.mark.parametrize("has_lights", [True, False])
+def test_the_lights_are_drawn_during_a_change_of_many(
+    real: Drawing, monkeypatch: pytest.MonkeyPatch, has_lights: bool
+) -> None:
+    if has_lights:
+        real.add(Drawn("light", lambda: WAIT_S))
+    clock = HandClock()
+    slept: list[float] = []
+    monkeypatch.setattr(
+        drawing, "time", SimpleNamespace(perf_counter=clock, sleep=slept.append)
+    )
+    changed = []
+    for light in real.in_turns(range(6)):
+        clock.now += 0.6 * WORKS_FOR_S
+        changed.append(light)
+    assert changed == [0, 1, 2, 3, 4, 5]
+    assert slept == ([DRAWS_FOR_S] * 2 if has_lights else [])
+
+
+def test_a_change_of_many_sleeps_no_longer_than_it_works(
+    real: Drawing, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A sleep ends late while the drawing has no time to spare."""
+    real.add(Drawn("light", lambda: WAIT_S))
+    clock = HandClock()
+    began, slept = clock.now, 0
+
+    def sleep(_seconds: float) -> None:
+        nonlocal slept
+        slept += 1
+        clock.now += 5 * WORKS_FOR_S
+
+    monkeypatch.setattr(
+        drawing, "time", SimpleNamespace(perf_counter=clock, sleep=sleep)
+    )
+    for _ in real.in_turns(range(20)):
+        clock.now += WORKS_FOR_S
+    worked = 20 * WORKS_FOR_S
+    assert slept > 1
+    assert clock.now - began <= 2 * worked + 5 * WORKS_FOR_S
 
 
 # ---- a computer that has run out of resources
