@@ -69,19 +69,19 @@ test('no way back to a light that is gone', async () => {
 	expect(onotherlight).toHaveBeenCalled();
 });
 
-test('a refused, slowed and dark draft has a note for each', () => {
-	show({ isStale: true, slowed: 'half_size', isDark: true });
+test('there is one note at a time, and what matters most comes first', () => {
 	// The second one is for what comes below the buttons.
-	const notes = [...screen.getAllByRole('status')[1]!.children].map((note) => note.textContent);
-	expect(notes.map((note) => note!.trim())).toEqual([
-		m.draft_bar_stale(SHELF),
-		m.draft_bar_coarser(),
-		m.draft_bar_dark(SHELF)
-	]);
+	const note = () => screen.getAllByRole('status').at(-1);
+	show({ isStale: true, slowed: 'half_size', isDark: true });
+	expect(note()).toHaveTextContent(m.draft_bar_stale(SHELF));
+	show({ slowed: 'half_size', isDark: true });
+	expect(note()).toHaveTextContent(m.draft_bar_dark(SHELF));
+	show({ isOn: false, slowed: 'half_size', isOnScreen: true });
+	expect(note()).toHaveTextContent(m.draft_bar_coarser());
 });
 
 test('the slowest layer is named only while the draft is slowed down', () => {
-	const slowest = m.draft_bar_slowest({ name: 'Smoke' });
+	const slowest = m.draft_bar_less_often_for({ name: 'Smoke' });
 	show({ slowest: 'Smoke' });
 	expect(screen.queryByText(slowest)).toBeNull();
 	show({ slowest: 'Smoke', slowed: 'half_rate' });

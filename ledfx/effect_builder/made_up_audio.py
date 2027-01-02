@@ -97,6 +97,8 @@ class MadeUpAudio(AudioAnalysisSource):
         self._is_on_beat = False
         self._prepare_for_blocks()
         self.initialise_analysis()
+        # The song is never silent, and a tracker that has to find its beat hears it.
+        self._tempo_waiting = False
         self._add_own_callbacks(*self._steps())
 
     @override
@@ -126,6 +128,8 @@ class MadeUpAudio(AudioAnalysisSource):
         with self.block_lock:
             self._beats = number * size / MIC_RATE * BEATS_PER_SECOND
             self._is_on_beat = math.floor(self._beats) > math.floor(before)
+            # Effects read this one too, and only the method that finds the beat sets it.
+            self.beat_counter = math.floor(self._beats) % BEATS_PER_BAR
             self._raw_audio_sample = np.take(_bar(), at, mode="wrap")
             self._analyse()
 
@@ -144,6 +148,10 @@ class MadeUpAudio(AudioAnalysisSource):
     @override
     def bar_oscillator(self) -> float:
         return self._beats % BEATS_PER_BAR
+
+    @override
+    def _tempo_suits_sections(self) -> bool:
+        return False  # it hears nothing here, so they need one of their own
 
     @override
     def tempo_bpm(self) -> float:

@@ -781,3 +781,114 @@ test('a layer and its mask show effects of LedFx', async ({ page, request }) => 
 		{ effect: { type: 'plasma2d', config: {} } }
 	]);
 });
+
+/** Notes where each of these is in every frame from now on, and gives the places once asked. */
+async function watchPlaces(page: Page, selectors: Record<string, string>) {
+	await page.evaluate((selectors) => {
+		const places: Record<string, string[]> = {};
+		const look = () => {
+			for (const [name, selector] of Object.entries(selectors)) {
+				const box = document.querySelector(selector)?.getBoundingClientRect();
+				const place = box && `${box.top} to ${box.bottom}`;
+				if (place && places[name]?.at(-1) !== place) (places[name] ??= []).push(place);
+			}
+			requestAnimationFrame(look);
+		};
+		look();
+		Object.assign(window, { places });
+	}, selectors);
+	return () =>
+		page.evaluate(() => (window as unknown as { places: Record<string, string[]> }).places);
+}
+
+for (const width of [1280, 390]) {
+	test(`a slider stays under the finger while LedFx slows the effect down, ${width} pixels wide`, async ({
+		page
+	}) => {
+		await page.setViewportSize({ width, height: 844 });
+		let now: { slowed: string | null; slowest?: string } = { slowed: null };
+		await page.route('**/api/v2/effect-drafts/*', async (route) => {
+			if (!['GET', 'PATCH'].includes(route.request().method())) return route.fallback();
+			const response = await route.fetch();
+			if (!response.ok()) return route.fulfill({ response }); // it has ended
+			const draft = await response.json();
+			const slowest = draft.definition.nodes.find(
+				({ type }: { type: string }) => type === now.slowest
+			);
+			const json = { ...draft, slowed: now.slowed, slowest_node: slowest?.id ?? null };
+			await route.fulfill({ response, json });
+		});
+		await open(page);
+		await page.getByRole('button', { name: m.editor_layout_show_layers() }).click();
+		await page.getByRole('button', { name: m.layer_list_add() }).click();
+		await page.getByRole('menuitem', { name: new RegExp(`^${SPARKS}`) }).click();
+		if (width < 768) await page.getByRole('button', { name: m.editor_layout_layers() }).click();
+		await page.getByRole('button', { name: layer, exact: true }).click();
+
+		const slider = page.locator('[data-field="width"]').getByRole('slider');
+		await slider.evaluate((each) => each.scrollIntoView({ block: 'center' }));
+		const places = await watchPlaces(page, {
+			bar: '[data-on-top]',
+			slider: '[data-field="width"] [role=slider]'
+		});
+		const box = (await slider.boundingBox())!;
+		const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+		await page.mouse.move(x, y);
+		await page.mouse.down();
+		const note = page.locator('[data-on-top]').getByRole('status').nth(1);
+		const states = [
+			{ slowed: 'half_size', says: m.draft_bar_coarser() },
+			{ slowed: 'half_rate', says: m.draft_bar_less_often() },
+			{ slowed: 'half_rate', slowest: 'waves', says: m.draft_bar_less_often_for({ name: layer }) },
+			{ slowed: null, says: '' }
+		];
+		for (const [index, { says, ...state }] of states.entries()) {
+			now = state;
+			await page.mouse.move(x + 15 * (index + 1), y);
+			await expect(note).toHaveText(says);
+		}
+		await page.mouse.up();
+		const seen = await places();
+		expect(seen.bar).toHaveLength(1);
+		expect(seen.slider).toHaveLength(1);
+	});
+}
+
+test('the settings of a chosen effect come at once with its presets', async ({ page }) => {
+	await page.route(/\/api\/v2\/.*presets/, async (route) => {
+		await new Promise((done) => setTimeout(done, 400));
+		await route.continue();
+	});
+	await open(page);
+	await page.getByRole('button', { name: m.editor_layout_show_layers() }).click();
+	await page.getByRole('button', { name: m.layer_list_add() }).click();
+	await page
+		.getByRole('menuitem', { name: new RegExp(`^${ledfxTexts.schemas_node_effect_name}`) })
+		.click();
+	const SMOKE = typeName('effect', 'smoke2d');
+	const smoke = page.getByRole('button', { name: SMOKE, exact: true });
+	await smoke.scrollIntoViewIfNeeded();
+	const places = await watchPlaces(page, {
+		settings: '[data-field="brightness"]',
+		mixing: '[data-field="opacity"]'
+	});
+	await smoke.click();
+	const presets = page.getByRole('group', { name: m.shared_presets() });
+	await expect(presets).toBeVisible();
+	await expect(page.locator('[data-effect]')).toBeFocused();
+	const chosen = await places();
+	expect(chosen.settings).toHaveLength(1);
+	// Once below the list of effects, and once below the settings.
+	expect(chosen.mixing).toHaveLength(2);
+
+	// The same when a layer is opened whose presets this page hasn't read yet.
+	await page.reload();
+	await page.getByRole('button', { name: m.editor_layout_show_layers() }).click();
+	const again = await watchPlaces(page, {
+		settings: '[data-field="brightness"]',
+		mixing: '[data-field="opacity"]'
+	});
+	await smoke.click();
+	await expect(presets).toBeVisible();
+	expect((await again()).settings).toHaveLength(1);
+});

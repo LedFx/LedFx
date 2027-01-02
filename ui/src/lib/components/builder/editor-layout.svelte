@@ -26,6 +26,7 @@
 	import LayerForm, { type Shared } from './layer-form.svelte';
 	import LayerList from './layer-list.svelte';
 	import LayerSettings from './layer-settings.svelte';
+	import OnceRead from './once-read.svelte';
 	import { layerNames, settingsOf, typeName, valueAt } from './stack';
 	import type { DraftState, NodeType } from './types';
 
@@ -340,7 +341,14 @@
 		class="sticky top-0 z-10 -mx-4 grid grid-cols-1 gap-2 border-b bg-background px-4 pt-1 pb-3 md:mx-0 md:px-0"
 	>
 		{@render preview()}
-		<DraftBar draft={shownDraft} {onotherlight} {onputback} {onshow} {ontestbeat} />
+		<DraftBar
+			draft={shownDraft}
+			layers={[...names.values()]}
+			{onotherlight}
+			{onputback}
+			{onshow}
+			{ontestbeat}
+		/>
 		{#if first}
 			<Button
 				variant="ghost"
@@ -457,28 +465,30 @@
 						</h2>
 					</div>
 					{#key selected.key}
-						<LayerSettings
-							{...shared}
-							layer={selected}
-							type={typeOf(selected)}
-							{mixing}
-							{masks}
-							problems={placed.filter(({ place }) => place?.key === selected.key)}
-							compact={narrow.current}
-							onset={(part, field, value) => set(selected, part, field, value)}
-							onstop={(part, field) => stop(selected, part, field)}
-							oneffect={(part, effect, by) => setEffect(selected, part, effect, by)}
-							onmask={(type) =>
-								commit(
-									looks.setMask(look, selected.key, type ? looks.newMask(type) : undefined),
-									m.editor_layout_change_mask({ name: names.get(selected.key)! })
-								)}
-							oninvert={(invert) =>
-								commit(
-									looks.setInvertMask(look, selected.key, invert),
-									m.editor_layout_change_invert({ name: names.get(selected.key)! })
-								)}
-						/>
+						<OnceRead effects={[selected.effect, selected.mask?.effect]}>
+							<LayerSettings
+								{...shared}
+								layer={selected}
+								type={typeOf(selected)}
+								{mixing}
+								{masks}
+								problems={placed.filter(({ place }) => place?.key === selected.key)}
+								compact={narrow.current}
+								onset={(part, field, value) => set(selected, part, field, value)}
+								onstop={(part, field) => stop(selected, part, field)}
+								oneffect={(part, effect, by) => setEffect(selected, part, effect, by)}
+								onmask={(type) =>
+									commit(
+										looks.setMask(look, selected.key, type ? looks.newMask(type) : undefined),
+										m.editor_layout_change_mask({ name: names.get(selected.key)! })
+									)}
+								oninvert={(invert) =>
+									commit(
+										looks.setInvertMask(look, selected.key, invert),
+										m.editor_layout_change_invert({ name: names.get(selected.key)! })
+									)}
+							/>
+						</OnceRead>
 					{/key}
 				</section>
 			{/if}
