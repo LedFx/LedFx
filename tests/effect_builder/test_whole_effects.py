@@ -861,6 +861,19 @@ def test_the_colors_of_a_cover_leave_an_effect_in_a_layer_alone_as_by_itself(
     assert _with_gradient_for_all(core, automatic=automatic) == by_itself
 
 
+def test_a_layer_that_keeps_its_gradient_says_nothing_of_another_one(
+    core: MagicMock,
+) -> None:
+    """Also when its choice is called as the setting of LedFx's own effects is."""
+    document = _with_dials(
+        _document(_shows("gradient", gradient_source="manual"), _shows("gradient")),
+        gradient_source=("a", "gradient_source"),
+        gradient=("b", "gradient"),
+    )
+    _save_and_run(core, document)
+    assert _with_gradient_for_all(core, automatic=True) == "#00ff00"
+
+
 def _masked(image: Json, mask: Json, **dials: tuple[str, str]) -> Json:
     """One layer: a, where the mask m is bright."""
     inputs = {"image": "a", "mask": "m"}
