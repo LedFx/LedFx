@@ -1930,6 +1930,8 @@
 	"track_play": "Play the song",
 	"track_previous": "Previous song",
 	"trouble_text_since": "{reason} Since {#time}{when}{/time}.",
+	"turn_into_layers": "Turn into layers…",
+	"turn_into_layers_not": "“{effect}” can’t be a layer, so this Blender can’t be turned into layers.",
 	"update_available_close": "Close until the next version",
 	"update_available_failed": "LedFx couldn’t update itself",
 	"update_available_under_way": "LedFx is updating itself.",

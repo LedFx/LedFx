@@ -35,7 +35,7 @@
 		/** None: a new one. */
 		effect?: SavedEffect;
 		saved: Look;
-		/** What to begin with: the saved one, with the light's own settings. */
+		/** What to begin with: the saved one, with the light's own settings. A new one may begin with layers. */
 		start: Look;
 		/** Those settings, by dial. */
 		own: Readonly<Record<string, unknown>>;
@@ -74,8 +74,8 @@
 	const history = new History(untrack(() => base.start));
 	const isUnsaved = $derived(history.value !== base.start);
 	untrack(() => {
-		// The browser closed the page before they were saved.
-		const work = workOn(id);
+		// The browser closed the page before they were saved. A new one that begins with layers is another.
+		const work = id || start === saved ? workOn(id) : undefined;
 		const look = work && fromDefinition(work.now, base.effect.name);
 		if (!look || same(work.now, base.effect.definition)) return;
 		base = { ...base, effect: { ...base.effect, definition: work.from } };
@@ -261,7 +261,7 @@
 		? id
 			? m.shared_saved()
 			: undefined
-		: isUnsaved
+		: isUnsaved || !id
 			? m.editor_layout_not_saved()
 			: m.effect_editor_own_settings({ light: first.name })}
 	canReplace={!isRemoved && history.value !== base.saved}

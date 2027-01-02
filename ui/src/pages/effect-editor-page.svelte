@@ -3,7 +3,7 @@
 	import { untrack, type ComponentProps } from 'svelte';
 	import { messageOf } from '$lib/api/errors';
 	import type { VirtualId } from '$lib/api/types';
-	import { wasAskedFor } from '$lib/builder/asked';
+	import { takeAsked } from '$lib/builder/asked';
 	import { emptyLook } from '$lib/builder/look';
 	import { lookOn } from '$lib/builder/on-light';
 	import EffectEditor from '$lib/components/builder/effect-editor.svelte';
@@ -19,17 +19,17 @@
 	let { id, effect: type }: { id: VirtualId; effect?: string } = $props();
 	const ledfx = useLedFx();
 
+	const asked = untrack(() => takeAsked(id, type));
 	const light = $derived(ledfx.virtual(id));
 	const saved = $derived(ledfx.savedEffects.find((each) => each.id === type));
 	const looks = $derived.by(() => {
 		if (!type) {
 			const empty = emptyLook(m.effect_editor_new());
-			return { saved: empty, now: empty, own: {} };
+			return { saved: empty, now: asked?.start ?? empty, own: {} };
 		}
 		return saved && light && lookOn(saved, light, ledfx.effectFields(type));
 	});
 	const nodes = ledfx.api.effectNodes();
-	const asked = untrack(() => wasAskedFor(id, type));
 
 	/** Stays, also when the light or the effect is removed meanwhile: somebody's work is in it. */
 	let opened =
@@ -44,7 +44,7 @@
 
 {#if opened}
 	{#await nodes then nodes}
-		<EffectEditor {...opened} {...nodes} {asked} />
+		<EffectEditor {...opened} {...nodes} asked={!!asked} />
 	{:catch error}
 		<ErrorText message={messageOf(error)} />
 	{/await}

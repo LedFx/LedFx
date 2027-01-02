@@ -2,7 +2,7 @@
 // light that Radial bends.
 import type { APIRequestContext, Page } from '@playwright/test';
 import { faults } from './fixtures/faults';
-import { DESK, expect, lights, PANEL, SHELF, test } from './fixtures/ledfx';
+import { DESK, expect, lights, PANEL, read, SHELF, test } from './fixtures/ledfx';
 import { isLit } from './fixtures/pixels';
 import { m } from '../src/lib/paraglide/messages.js';
 import { ledfxTexts, quoted, typeName } from './fixtures/names';
@@ -146,6 +146,66 @@ test('a Blender runs its mask itself, with the mix in sight', async ({ page, req
 	await blend(request);
 	await expect(mask).toBeVisible();
 	await expect(back(page)).toBeHidden();
+});
+
+test('a Blender becomes layers, and stays as it is until they are saved', async ({
+	page,
+	request
+}) => {
+	const parts = {
+		mask: { type: 'texter2d', config: { text: 'Hi' } },
+		foreground: { type: 'plasma2d', config: {} },
+		background: { type: 'noise2d', config: { brightness: 0.5 } }
+	};
+	await blend(request, parts);
+	await page.goto(`/#/lights/${PANEL}`);
+	const turn = settings(page).getByRole('button', { name: m.turn_into_layers() });
+	await turn.click();
+	await expect(page.getByRole('heading', { name: m.effect_editor_new(), level: 1 })).toBeFocused();
+	await expect(page.getByText(m.draft_bar_on({ light: 'Panel' }))).toBeVisible();
+	await expect(page.getByText(m.editor_layout_not_saved(), { exact: true })).toBeVisible();
+	expect(await faults(page)).toEqual([]);
+	expect((await effectOf(request, PANEL)).type).toBe('blender');
+	const count = (await read(request, '/api/v2/effects')).length;
+
+	// Whoever leaves has the Blender as it was.
+	await page.goBack();
+	await expect(turn).toBeVisible();
+	await expect.poll(() => read(request, '/api/v2/effect-drafts')).toEqual([]);
+	expect(await effectOf(request, PANEL)).toMatchObject({ type: 'blender', parts });
+	expect(await read(request, '/api/v2/effects')).toHaveLength(count);
+
+	await turn.click();
+	await page.getByRole('button', { name: m.action_save(), exact: true }).click();
+	const dialog = page.getByRole('dialog');
+	await dialog.getByRole('textbox').fill('Was a Blender');
+	await dialog.getByRole('button', { name: m.action_save(), exact: true }).click();
+	await expect(page.getByText(m.effect_editor_runs({ light: 'Panel' }))).toBeVisible();
+	const { type } = await effectOf(request, PANEL);
+	const { name, definition } = await read(request, `/api/v2/effects/${type}`);
+	expect(name).toBe('Was a Blender');
+	type Node = { type: string; params: { effect: Effect } };
+	const shown = (definition.nodes as Node[]).filter((node) => node.type === 'effect');
+	expect(shown.map(({ params }) => params.effect.type).sort()).toEqual([
+		'noise2d',
+		'plasma2d',
+		'texter2d'
+	]);
+	await run(request, PANEL, 'rainbow');
+	expect(await request.delete(`/api/v2/effects/${type}`)).toBeOK();
+});
+
+test('a Blender with something that can’t be a layer says so', async ({ page, request }) => {
+	await blend(request, {
+		mask: { type: 'rainbow', config: {} },
+		foreground: { type: 'rainbow', config: {} },
+		background: showing(SHELF)
+	});
+	await page.goto(`/#/lights/${PANEL}`);
+	const why = m.turn_into_layers_not({ effect: typeName('effect_part', 'another_light') });
+	await expect(settings(page).getByText(why)).toBeVisible();
+	await expect(settings(page).getByRole('button', { name: m.turn_into_layers() })).toBeHidden();
+	expect(await faults(page)).toEqual([]);
 });
 
 test('a part of a Blender can show another light', async ({ page, request }) => {
