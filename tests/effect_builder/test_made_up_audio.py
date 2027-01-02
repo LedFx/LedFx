@@ -1,11 +1,14 @@
 """The sound of the made-up song, which the effects of LedFx in a draft hear."""
 
+import ast
 from collections.abc import Iterator
+from pathlib import Path
 from unittest.mock import MagicMock
 
 import numpy as np
 import pytest
 
+import ledfx.effects
 from ledfx.effect_builder.made_up_audio import MadeUpAudio
 from ledfx.effect_builder.made_up_sound import made_up_sound
 from ledfx.effects.audio import AudioAnalysisSource, AudioInputSource
@@ -46,6 +49,67 @@ def test_each_beat_comes_once(audio: MadeUpAudio) -> None:
     beats = [now for now in _play(audio, 4) if audio.bpm_beat_now()]
     # Where it starts, nobody was there for the beat before.
     assert beats[-7:] == pytest.approx([START + half / 2 for half in range(1, 8)])
+
+
+def _names_that_effects_read() -> set[str]:
+    """Of the sound, which they call data, audio or self.audio."""
+    names = set()
+    for path in Path(ledfx.effects.__path__[0]).glob("*.py"):
+        if path.stem in ("audio", "melbank"):
+            continue
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+            if isinstance(node, ast.Attribute):
+                of = node.value
+                name = of.attr if isinstance(of, ast.Attribute) else None
+                name = of.id if isinstance(of, ast.Name) else name
+                if name in ("data", "audio", "_audio"):
+                    names.add(node.attr)
+    return names
+
+
+@pytest.fixture
+def finds_the_beat(core: MagicMock) -> MadeUpAudio:
+    """Hears the same song, and has to find the beat in it as LedFx's source does."""
+    base = vars(AudioAnalysisSource)
+    knows = [name for name in vars(MadeUpAudio) if name in base and name[:2] != "__"]
+    assert "bar_oscillator" in knows
+    return type("FindsTheBeat", (MadeUpAudio,), {n: base[n] for n in knows})(core)
+
+
+def test_what_effects_read_moves_as_in_ledfx_own_analysis(
+    audio: MadeUpAudio, finds_the_beat: MadeUpAudio
+) -> None:
+    """Also what a method sets besides what it returns, such as beat_counter."""
+    sources = {"knows": audio, "finds": finds_the_beat}
+    seen: dict[str, dict[str, set[str]]] = {name: {} for name in sources}
+    names = {name for name in _names_that_effects_read() if hasattr(audio, name)}
+    assert {"beat_counter", "lows_power", "sections"} <= names
+    for _ in _play(audio, 12):
+        finds_the_beat.play_until(audio._next / 60 - BLOCK_S / 2)
+        for which, source in sources.items():
+            for name in names:
+                value = getattr(source, name)
+                try:
+                    value = value() if callable(value) else value
+                except TypeError:
+                    continue  # it wants to know which part of the sound
+                seen[which].setdefault(name, set()).add(repr(value))
+    moves = {
+        which: {name for name, values in of.items() if len(values) > 1}
+        for which, of in seen.items()
+    }
+    assert moves["knows"] >= moves["finds"] - {"tempo_bpm", "tempo_confidence"}
+
+
+def test_the_song_parts_are_those_of_ledfx_own_analysis(
+    audio: MadeUpAudio, finds_the_beat: MadeUpAudio, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """They need a beat tracker, also where the beat is known."""
+    # Both of them get one when they are first read, and not one that heard more.
+    monkeypatch.setattr(finds_the_beat, "_tempo_suits_sections", lambda: False)
+    for now in _play(audio, 40):
+        finds_the_beat.play_until(now + BLOCK_S / 2)
+        assert audio.sections() == finds_the_beat.sections(), now - START
 
 
 def test_the_analysis_hears_the_drums(audio: MadeUpAudio) -> None:
