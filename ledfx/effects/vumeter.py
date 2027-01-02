@@ -88,6 +88,11 @@ class VuMeterAudioEffect(AudioReactiveEffect):
 
     config = TypedConfig(Config)
 
+    volume: float = 0
+    volume_peak: float = 0
+    volume_min_peak: float = 0
+    volume_min: float = 0
+
     def on_activate(self, pixel_count):
         pass
 
@@ -106,10 +111,6 @@ class VuMeterAudioEffect(AudioReactiveEffect):
         self.color_mid = parse_color(self.config.color_mid)
         self.peak_percent = self.config.peak_percent
         self.vol_max = self.config.max_volume
-        self.volume: float = 0
-        self.volume_peak = 0
-        self.volume_min_peak = 0
-        self.volume_min = 0
 
     def audio_data_updated(self, data):
         # grab the raw volume from the audio driver

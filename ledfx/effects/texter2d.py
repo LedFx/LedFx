@@ -205,9 +205,21 @@ class Texter2d(Twod, GradientEffect):
 
     config = TypedConfig(Config)
 
+    lows_impulse = 0.0
+    mids_impulse = 0.0
+    high_impulse = 0.0
+    _layout: tuple[object, ...] | None = None  # what the words were laid out for
+
     def __init__(self, ledfx, config):
         super().__init__(ledfx, config)
         self.bar = 0
+        self.values = deque(maxlen=1024)
+        self.values2 = deque(maxlen=1024)
+
+    @override
+    def on_activate(self, pixel_count: int) -> None:
+        super().on_activate(pixel_count)
+        self._layout = None  # begin anew
 
     def config_updated(self, config):
         super().config_updated(config)
@@ -239,30 +251,40 @@ class Texter2d(Twod, GradientEffect):
             alpha_decay=self.config.impulse_decay, alpha_rise=0.99
         )
 
-        self.lows_impulse = 0
-        self.mids_impulse = 0
-        self.high_impulse = 0
-
-        self.values = deque(maxlen=1024)
-        self.values2 = deque(maxlen=1024)
-
     def do_once(self):
         super().do_once()
         # self.r_width and self.r_height should be used for the (r)ender space
         # as the self.matrix will not exist yet
         self._text_laid_out = self._text_to_show()
-        self.sentence = Sentence(
-            self._text_laid_out,
-            self.config.font,
-            # On a low light a small size rounds to 0, which no font can draw.
-            max(1, round(self.r_height * self.config.height_percent / 100)),
-            (self.r_width, self.r_height),
-        )
+        # On a low light a small size rounds to 0, which no font can draw.
+        points = max(1, round(self.r_height * self.config.height_percent / 100))
+        size = (self.r_width, self.r_height)
         if self.deep_diag:
             self.overlay = Overlay(self.r_height, self.r_width)
 
+        moves = (self.config.text_effect, self.scrolls_right, self.alpha, self.option_1)
+        layout = (self._text_laid_out, self.config.font, points, size, *moves)
+        if layout == self._layout:
+            self._go_on_at_new_speed()
+            return
+        self._layout = layout
+        self.sentence = Sentence(self._text_laid_out, self.config.font, points, size)
         if self.sentence.wordcount > 0:
             getattr(self, self.text_effect_funcs["init"])()
+
+    def _go_on_at_new_speed(self) -> None:
+        """Another setting has changed: the words go on from where they are."""
+        if self.sentence.wordcount == 0:
+            return
+        if self.config.text_effect == "Spokes":
+            self._set_spokes_turns()
+        elif self.config.text_effect == "Side Scroll":
+            if 0 in (self.base_speed, self.speed_option_1):
+                self.side_scroll_init()  # it stands in the middle, or did
+            else:
+                self._set_scroll_speed()
+                for word in self.sentence.wordblocks:
+                    word.pose.d_pos = self.scroll_velocity
 
     def audio_data_updated(self, data):
         # Grab your audio input here, such as bar oscillator
@@ -342,8 +364,7 @@ class Texter2d(Twod, GradientEffect):
 
     def side_scroll_init(self):
         # Positions are in screen units: -1 is the left edge, 1 the right one.
-        self.base_speed = self.speed_option_1
-        self.scroll_velocity = (self.base_speed, 0.0 if self.scrolls_right else 0.5)
+        self._set_scroll_speed()
 
         space = self.sentence.space_block.w_width
         # Right to Left keeps the order it had before the text could move right.
@@ -367,6 +388,10 @@ class Texter2d(Twod, GradientEffect):
             left += word.w_width + space
 
         self.last_to_leave = words[0] if self.scrolls_right else words[-1]
+
+    def _set_scroll_speed(self) -> None:
+        self.base_speed = self.speed_option_1
+        self.scroll_velocity = (self.base_speed, 0.0 if self.scrolls_right else 0.5)
 
     def side_scroll_func(self):
         word = self.last_to_leave
@@ -519,7 +544,10 @@ class Texter2d(Twod, GradientEffect):
         self.sentence.word_focus_active = True
         self.sentence.word_focused_on = 0
         self.sentence.word_focus = 0
-        # this should set how long it takes word_focus to get from 0 to 1
+        self._set_spokes_turns()
+
+    def _set_spokes_turns(self) -> None:
+        # how long it takes word_focus to get from 0 to 1
         self.sentence.d_word_focus = 1 / (max(0.01, self.value_option_1) * 5)
 
     def spokes_func(self):

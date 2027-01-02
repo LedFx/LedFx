@@ -6,6 +6,7 @@ from typing import Annotated
 import numpy as np
 from PIL import Image, ImageDraw
 from pydantic import Field
+from typing_extensions import override
 
 from ledfx.configuration.fields import CoercedFloat, CoercedInt, InForms, OneOf
 from ledfx.configuration.plugin import TypedConfig
@@ -35,6 +36,14 @@ class Bleeper:
         so that further init cycles can copy forward
         """
         self.amplitudes = np.zeros(1)
+        self.begin()
+
+    def begin(self) -> None:
+        """Scroll on from now."""
+        # this is not an effect class inheritance, so we need to
+        # use timeit to get the current time
+        self.last_time = timeit.default_timer()
+        self.progress = 0.0
 
     def init(
         self,
@@ -74,10 +83,6 @@ class Bleeper:
         self.shape = shape
         self.norm_shape = (self.shape[0] - 1, self.shape[1] - 1)
         self.scroll_time = scroll_time
-        # this is not an effect class inheritance, so we need to
-        # use timeit to get the current time
-        self.last_time = timeit.default_timer()
-        self.progress = 0.0
         self.step_time = self.scroll_time / self.points
         self.mirror = mirror
         self.render_func = render_func
@@ -266,6 +271,11 @@ class Bleep(Twod, GradientEffect):
     def __init__(self, ledfx, config):
         super().__init__(ledfx, config)
         self.bleeper = Bleeper()
+
+    @override
+    def on_activate(self, pixel_count: int) -> None:
+        super().on_activate(pixel_count)
+        self.bleeper.begin()
 
     def config_updated(self, config):
         super().config_updated(config)

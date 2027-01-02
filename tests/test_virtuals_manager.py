@@ -525,6 +525,21 @@ def test_restarts_effect_is_a_color_change_on_a_blending_effect(
     assert not restarts_effect(effect, cfg({"color": "#00ff00"}))
 
 
+@pytest.mark.parametrize(
+    ("effect_type", "setting", "value"),
+    [("bar", "color_step", 0.3), ("scan", "color_intensity", False)],
+)
+def test_a_number_or_a_switch_about_colors_restarts_nothing(
+    ledfx: MagicMock, effect_type: str, setting: str, value: object
+) -> None:
+    """Somebody who drags such a slider would start the effect many times a second."""
+    ledfx.virtuals.set_effect(BIRD, effect_type, cfg({}))
+    started = _effect(ledfx)
+    ledfx.virtuals.patch_effect(BIRD, cfg({setting: value}))
+    assert _effect(ledfx) is started
+    assert _setting(ledfx, setting) == value
+
+
 def test_patch_effect_updates_the_running_effect(ledfx: MagicMock) -> None:
     ledfx.virtuals.set_effect(BIRD, "rainbow", cfg({}))
     started = _effect(ledfx)

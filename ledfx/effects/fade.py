@@ -34,10 +34,8 @@ class FadeEffect(TemporalEffect, GradientEffect):
 
     config = TypedConfig(Config)
 
-    def config_updated(self, config):
-        super().config_updated(config)
-        self.idx = 0
-        self.forward = True
+    idx = 0.0
+    forward = True
 
     def on_activate(self, pixel_count):
         pass

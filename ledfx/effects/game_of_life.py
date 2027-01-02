@@ -147,6 +147,8 @@ class GameOfLifeVisualiser(Twod):
 
     config = TypedConfig(Config)
 
+    impulse = 0.0
+
     def __init__(self, ledfx, config):
         super().__init__(ledfx, config)
         self.onset = None
@@ -171,10 +173,11 @@ class GameOfLifeVisualiser(Twod):
         self.impulse_filter = self.create_filter(
             alpha_decay=self.decay, alpha_rise=0.99
         )
-        self.impulse = 0.0
 
     def do_once(self):
         super().do_once()
+        if self.game and self.game.board_size == [self.r_height, self.r_width]:
+            return  # another setting has changed: the cells live on
         self.game = GameOfLife(
             height=self.r_height, width=self.r_width, depth=self.history
         )

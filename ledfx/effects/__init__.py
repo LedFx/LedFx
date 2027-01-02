@@ -570,6 +570,7 @@ class Effect(BaseRegistry):
                 vars(self).update(old_state)
                 self.logsec.diag = old_diag
                 raise
+            self._go_on_from(old_state)
 
             # Not the values: the address of an image can hold a login or token.
             _LOGGER.debug("Effect %s: changed %s", self.NAME, sent)
@@ -582,12 +583,19 @@ class Effect(BaseRegistry):
             self.lock.release()
         return True
 
+    def _go_on_from(self, before: Mapping[str, object]) -> None:
+        """config_updated has run. before: what each attribute was."""
+
     def config_updated(self, config):
         """
         Optional event for when an effect's config is updated. This
         should be used by the subclass only if they need to build up
         complex properties off the configuration, otherwise the config
         should just be referenced in the effect's loop directly.
+
+        It runs at every step of a slider that somebody drags, so what the effect
+        has come to, such as its place or its power, is set elsewhere: in __init__,
+        on_activate or the class.
 
         An override passes config on with super().config_updated(config), first
         of all: its base classes prepare what they need too.

@@ -38,9 +38,10 @@ class Lavalamp(AudioReactiveEffect, HSVEffect):
 
     config = TypedConfig(Config)
 
+    _lows_power = 0.0
+
     def config_updated(self, config):
         super().config_updated(config)
-        self._lows_power = 0
         reactivity = self.config.reactivity
         self._lows_filter = self.create_filter(alpha_decay=0.05, alpha_rise=reactivity)
         self._contrast = 1 - self.config.contrast

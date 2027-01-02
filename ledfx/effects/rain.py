@@ -83,6 +83,7 @@ class RainAudioEffect(AudioReactiveEffect):
         self.drop_frames = np.zeros(self.pixel_count, dtype=int)
         self.drop_colors = np.zeros((3, self.pixel_count))
         self.pulse_pixels = np.zeros((self.pixel_count, 3))
+        self.filtered_intensities = np.zeros(3)
 
     def config_updated(self, config):
         super().config_updated(config)
@@ -93,7 +94,6 @@ class RainAudioEffect(AudioReactiveEffect):
         self.frame_side_lengths = self.frame_centre_index - 1
 
         self.intensity_filter = self.create_filter(alpha_decay=0.5, alpha_rise=0.99)
-        self.filtered_intensities = np.zeros(3)
 
     def new_drop(self, location, color):
         """
