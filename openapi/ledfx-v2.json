@@ -7898,6 +7898,19 @@
               }
             ],
             "title": "Part"
+          },
+          "setting": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Of a node that shows an effect of LedFx, whose param is effect: which setting of that effect",
+            "title": "Setting"
           }
         },
         "required": [

@@ -155,7 +155,8 @@ class BuiltEffect(AudioReactiveEffect):
         # Whether another node may take the most time since a change.
         self._find_slowest_anew = False
         super().__init__(ledfx, config)
-        self._whole_effects.take(version.description.whole_effects, None)
+        # Not those of version: the settings of a saved effect may have put another there.
+        self._whole_effects.take(self._running.description.whole_effects, None)
 
     # ---- for whoever shows it on a light
 

@@ -1,7 +1,8 @@
 """The dials of a built effect: settings of its nodes that it shows as its own.
 
 A dial is a plain value for whoever uses the effect, also where the node's
-setting follows the sound: then it is one end of that.
+setting follows the sound: then it is one end of that. It can also be a setting of
+the effect of LedFx that a node shows.
 """
 
 import copy
@@ -19,6 +20,7 @@ from ledfx.configuration.fields import (
     InForms,
     PaletteSetting,
 )
+from ledfx.configuration.plugin import PluginConfig
 from ledfx.effect_builder.description import Description, Dial, Node
 from ledfx.effect_builder.node_types import Params
 from ledfx.effect_builder.parameters import IS_PLAIN, Choices, Follow, number_of
@@ -43,9 +45,19 @@ def with_dials(description: Description, settings: Mapping[str, object]) -> Desc
 
     def turned(node: Node) -> Node:
         params = node.params
+        of_effect: dict[str, object] = {}
         for dial in dials.get(node.id, ()):
-            params = _with_value(params, dial, settings[dial.id])
-        return node if params is node.params else replace(node, params=params)
+            if dial.setting is None:
+                params = _with_value(params, dial, settings[dial.id])
+            else:
+                of_effect[dial.setting] = settings[dial.id]
+        effect = node.effect
+        if effect is not None and of_effect:
+            own = effect.settings.with_values(**of_effect)
+            effect = replace(effect, settings=own)
+        if params is node.params and effect is node.effect:
+            return node
+        return replace(node, params=params, effect=effect)
 
     return replace(
         description,
@@ -69,6 +81,8 @@ def _with_value(params: Params, dial: Dial, value: object) -> Params:
 
 
 def _field_of(dial: Dial, node: Node) -> tuple[object, object]:
+    if node.effect is not None and dial.setting is not None:
+        return _field_of_effect(dial, dial.setting, node.effect.settings)
     param = type(node.params).model_fields[dial.param]
     default = _value_of(node.params, dial)
     title = dial.label or param.title
@@ -97,6 +111,25 @@ def _field_of(dial: Dial, node: Node) -> tuple[object, object]:
         for data in param.metadata
         if not isinstance(data, Choices) and data is not IS_PLAIN
     ]
+    return param.annotation, own
+
+
+def _field_of_effect(
+    dial: Dial, setting: str, settings: PluginConfig
+) -> tuple[object, object]:
+    """As the effect has it, but always in sight: somebody chose to have it there."""
+    param = type(settings).model_fields[setting]
+    own = copy.copy(param)
+    own.default = getattr(settings, setting)
+    own.metadata = [
+        replace(data, default=None, advanced=False, hidden=False, leads=False)
+        if isinstance(data, InForms)
+        else data
+        for data in param.metadata
+    ]
+    if dial.label:
+        own.title = dial.label
+        own.metadata.append(InForms(title=dial.label))
     return param.annotation, own
 
 

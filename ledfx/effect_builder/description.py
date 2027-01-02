@@ -112,6 +112,11 @@ class Dial(BaseModel):
     id: Annotated[str, Field(pattern=r"^[a-z][a-z0-9_]{0,31}$")]
     node: NodeId
     param: Annotated[str, Field(max_length=64)]
+    setting: Annotated[str, Field(max_length=64)] | None = Field(
+        None,
+        description="Of a node that shows an effect of LedFx, whose param is "
+        "effect: which setting of that effect",
+    )
     # Of a setting that follows: which end of it.
     part: Literal["from", "to"] | None = None
     label: Annotated[str, Field(max_length=_MAX_NAME)] | None = None
@@ -328,7 +333,7 @@ class _Reader:
     def _read_dials(self, values: Sequence[object]) -> tuple[Dial, ...]:
         dials: dict[str, Dial] = {}
         # The dial of each setting that has one.
-        opened: dict[tuple[str, str, str | None], str] = {}
+        opened: dict[tuple[str, str, str | None, str | None], str] = {}
         for index, value in enumerate(values):
             at: Loc = ("dials", index)
             dial = self._checked(Dial, value, at)
@@ -353,7 +358,7 @@ class _Reader:
                 self._note((*at, "id"), message)
             dials.setdefault(dial.id, dial)
             self._check_target(dial, at)
-            setting = (dial.node, dial.param, dial.part)
+            setting = (dial.node, dial.param, dial.setting, dial.part)
             if setting in opened:
                 message = Message(
                     "setting_has_a_dial",
@@ -379,8 +384,10 @@ class _Reader:
             )
             self._note((*at, "param"), message)
             return
+        if dial.setting is not None:
+            self._check_setting_of_effect(node, dial.setting, at)
         value: object = getattr(node.params, dial.param)
-        if isinstance(node.params, EffectParams):
+        if isinstance(node.params, EffectParams) and dial.setting is None:
             message = Message(
                 "whole_effect_not_a_dial", "The effect of a layer can't be a dial"
             )
@@ -401,6 +408,20 @@ class _Reader:
                 "Only a setting that follows the sound has from and to",
             )
             self._note((*at, "part"), message)
+
+    def _check_setting_of_effect(self, node: Node, setting: str, at: Loc) -> None:
+        if isinstance(node.params, EffectParams) and node.params.effect is not None:
+            if node.effect is None:  # it has problems of its own
+                return
+            if setting in type(node.effect.settings).model_fields:
+                return
+        message = Message(
+            "node_setting_unknown",
+            "Node '{node}' has no setting '{setting}'",
+            node=node.id,
+            setting=setting[:32],
+        )
+        self._note((*at, "setting"), message)
 
     # ---- problems
 

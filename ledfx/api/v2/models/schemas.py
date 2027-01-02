@@ -324,11 +324,12 @@ def _core_schema() -> ObjectSchema:
 
 @dataclass(frozen=True)
 class DialWords:
-    """Where the words of a saved effect's dial come from: the setting of a node, and
-    for the title a person, who may have given it a label."""
+    """Where the words of a saved effect's dial come from: the setting of a node or of
+    the effect that it shows, and for the title a person, who may have given it a
+    label."""
 
-    node_type: str
-    param: str
+    of_type: str  # "node_waves", "effect_smoke2d"
+    setting: str
     has_label: bool
 
 
@@ -506,16 +507,22 @@ class EffectSchema(_SettingsSchema):
 
     @classmethod
     def of_saved(cls, type_id: str, effect: type[SavedEffect]) -> "EffectSchema":
-        exported = export_changing_schema(effect.config_model())
+        nodes = {node.id: node for node in effect.DESCRIPTION.nodes}
+        dials: dict[str, DialWords] = {}
+        of_extension: set[str] = set()
+        for dial in effect.DESCRIPTION.dials:
+            node, has_label = nodes[dial.node], bool(dial.label)
+            of_type, setting = f"node_{node.type}", dial.param
+            if node.effect is not None and dial.setting is not None:
+                of_type, setting = f"effect_{node.effect.type}", dial.setting
+                if not _is_ledfx(_declares(setting, type(node.effect.settings))):
+                    of_extension.add(dial.id)
+            dials[dial.id] = DialWords(of_type, setting, has_label=has_label)
+        own_names = {dial: words.setting for dial, words in dials.items()}
+        exported = export_changing_schema(effect.config_model(), own_names)
         schema = _OBJECT_SCHEMA.validate_python(exported)
-        node_types = {node.id: node.type for node in effect.DESCRIPTION.nodes}
-        dials = {
-            dial.id: DialWords(
-                node_types[dial.node], dial.param, has_label=bool(dial.label)
-            )
-            for dial in effect.DESCRIPTION.dials
-        }
-        return cls._with(type_id, effect, schema).from_origin(Origin(dials=dials))
+        origin = Origin(dials=dials, of_extension=frozenset(of_extension))
+        return cls._with(type_id, effect, schema).from_origin(origin)
 
     @classmethod
     def _with(

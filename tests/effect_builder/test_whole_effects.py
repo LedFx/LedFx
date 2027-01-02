@@ -12,6 +12,7 @@ import numpy as np
 import pytest
 from numpy.typing import NDArray
 
+from ledfx.api.v2.models.schemas import EffectSchema
 from ledfx.configuration.fields import VirtualId
 from ledfx.configuration.models import replace_model
 from ledfx.drafts import Draft, DraftSound
@@ -25,6 +26,7 @@ from ledfx.effect_builder.drawing import DRAWERS
 from ledfx.effect_builder.effect import BuiltEffect
 from ledfx.effect_builder.made_up_audio import MadeUpAudio
 from ledfx.effect_builder.pace import Pace
+from ledfx.effect_builder.saved_type import become, new_saved_type
 from ledfx.effect_builder.screen import Screen, Shape
 from ledfx.effect_builder.version import Version, version_of
 from ledfx.effects import Effect, EffectRegistry, is_usable_as_layer
@@ -154,6 +156,40 @@ def test_which_effect_a_layer_shows_is_no_setting_of_a_light(core: MagicMock) ->
     document = {**_document(_shows("plasma2d")), "dials": [dial]}
     [(loc, _kind)] = _problems(core, document)
     assert loc == ("dials", 0, "param")
+
+
+@pytest.mark.parametrize(
+    ("effect", "dial", "place"),
+    [
+        (_shows("plasma2d"), {"setting": "no_such_setting"}, "setting"),
+        (_shows("plasma2d"), {"setting": "blur", "part": "to"}, "part"),
+        (_shows(None), {"setting": "blur"}, "setting"),
+    ],
+)
+def test_a_dial_inside_an_effect_that_is_wrong(
+    core: MagicMock, effect: Json, dial: Json, place: str
+) -> None:
+    dial = {"id": "it", "node": "a", "param": "effect", **dial}
+    document = {**_document(effect), "dials": [dial]}
+    [(loc, _kind)] = _problems(core, document)
+    assert loc == ("dials", 0, place)
+
+
+def test_only_an_effect_has_settings_inside(core: MagicMock) -> None:
+    node: Json = {"id": "w", "type": "waves"}
+    dial: Json = {"id": "it", "node": "w", "param": "speed", "setting": "blur"}
+    document: Json = {"version": 1, "nodes": [node], "output": "w", "dials": [dial]}
+    [(loc, _kind)] = _problems(core, document)
+    assert loc == ("dials", 0, "setting")
+
+
+def test_an_effect_with_a_problem_has_no_second_one_for_its_dial(
+    core: MagicMock,
+) -> None:
+    dial: Json = {"id": "it", "node": "a", "param": "effect", "setting": "blur"}
+    document = {**_document(_shows("plasma2d", blur="a lot")), "dials": [dial]}
+    [(loc, _kind)] = _problems(core, document)
+    assert loc == ("nodes", 0, "params", "effect", "config", "blur")
 
 
 def test_what_was_sent_is_kept_as_it_was(core: MagicMock) -> None:
@@ -441,6 +477,100 @@ def test_one_in_a_hidden_layer_is_not_the_slowest(
     for _ in range(2):  # one of them is left out
         built._render()
     assert built.slowest_node == "a"
+
+
+# ---- its settings on each light --------------------------------------------------
+
+
+def _with_dials(document: Json, **settings: tuple[str, str]) -> Json:
+    """settings: by the id of each dial, its node and the setting of the effect there."""
+    dials: list[Json] = [
+        {"id": dial, "node": node, "param": "effect", "setting": setting}
+        for dial, (node, setting) in settings.items()
+    ]
+    return {**document, "dials": dials}
+
+
+def _save_and_run(
+    core: MagicMock, document: Json, **settings: object
+) -> tuple[str, BuiltEffect]:
+    saved = core.saved_effects.create("Mine", _read(core, document))
+    core.virtuals.set_effect(MATRIX, saved.id, cfg(settings))
+    built = core.virtuals.get_or_raise(MATRIX).active_effect
+    assert isinstance(built, BuiltEffect)
+    return saved.id, built
+
+
+def test_a_light_sets_a_setting_inside_an_effect(
+    core: MagicMock, matrix: Virtual
+) -> None:
+    """Only that one changes, and the effect runs on."""
+    document = _with_dials(
+        _document(_shows("plasma2d", brightness=0.5), _shows("plasma2d", blur=3)),
+        bright=("a", "brightness"),
+    )
+    _id, built = _save_and_run(core, document, bright=0.25)
+    shown, other = built.whole_effects["a"], built.whole_effects["b"]
+    assert shown.config.brightness == 0.25
+    assert other.config.brightness == 1
+    built.update_config({"bright": 0.75})
+    assert matrix.active_effect is built
+    assert built.whole_effects["a"] is shown
+    assert shown.config.brightness == 0.75
+    assert other.config.blur == 3
+
+
+def test_a_light_that_sets_nothing_has_what_was_saved(core: MagicMock) -> None:
+    document = _with_dials(
+        _document(_shows("plasma2d", brightness=0.5)), bright=("a", "brightness")
+    )
+    _id, built = _save_and_run(core, document)
+    assert built.whole_effects["a"].config.brightness == 0.5
+
+
+def test_every_setting_of_every_effect_can_be_on_a_light(core: MagicMock) -> None:
+    """With the same range, choices and words as where the effect runs by itself."""
+    for effect_type, effect in Effect.registry().items():
+        if not is_usable_as_layer(effect):
+            continue
+        alone = EffectSchema.of(effect_type, effect).json_schema["properties"]
+        settings = core.effects.validate_config(effect_type, {})
+        for name, by_itself in alone.items():
+            document = _with_dials(_document(_shows(effect_type)), it=("a", name))
+            saved_type = new_saved_type("eff_0000000001")
+            become(saved_type, "Mine", _read(core, document))
+            schema = EffectSchema.of_saved("eff_0000000001", saved_type)
+            expected = {**by_itself, "default": getattr(settings, name)}
+            expected.pop("x-ledfx-leads", None)
+            told = schema.json_schema["properties"]["it"]
+            assert told == expected, (effect_type, name)
+            assert "it" not in (*schema.hidden, *schema.advanced)
+
+
+def test_a_saved_color_that_a_light_sets_inside_an_effect(core: MagicMock) -> None:
+    color = core.palette.gradients.create("Sea", "#0000ff")
+    document = _with_dials(_document(_shows("gradient")), colors=("a", "gradient"))
+    _id, built = _save_and_run(core, document, colors=color.id)
+    shown = built.whole_effects["a"]
+    _step(shown)
+    assert np.all(_next_frame(built) == (0, 0, 255))
+    core.palette.gradients.update(color.id, value="#00ff00")
+    _step(shown)
+    assert np.all(_next_frame(built) == GREEN)
+    assert built.whole_effects["a"] is shown
+
+
+def test_a_setting_inside_an_effect_that_was_never_turned_follows_a_save(
+    core: MagicMock,
+) -> None:
+    def document(blur: float) -> Json:
+        shows = _shows("plasma2d", blur=blur)
+        return _with_dials(_document(shows), soft=("a", "blur"))
+
+    effect_id, _built = _save_and_run(core, document(2))
+    core.saved_effects.update(effect_id, description=_read(core, document(5)))
+    built = core.virtuals.get_or_raise(MATRIX).active_effect
+    assert built.whole_effects["a"].config.blur == 5
 
 
 # ---- saved colors and pictures -----------------------------------------------------
