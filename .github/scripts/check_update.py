@@ -330,6 +330,13 @@ def published_setup(version: str, folder: Path) -> Path | None:
     return folder / f"LedFx-{newest}-setup.exe"
 
 
+def source_file(app: Path) -> Path:
+    """The update_source.json of an installed LedFx. The one that gets the update can be
+    older than this code, with the file in another folder of ledfx/."""
+    (file,) = (app / "_internal" / "ledfx").rglob("update_source.json")
+    return file
+
+
 def check_update(
     ledfx: Installation, settings: Path, version: str, package: Path
 ) -> str:
@@ -342,8 +349,7 @@ def check_update(
         (package / package_name(version)).read_bytes(),
     )
     github = GitHub(right)
-    source = ledfx.folder / "_internal" / "ledfx" / "update_source.json"
-    source.write_text(json.dumps(github.source(key)))
+    source_file(ledfx.folder).write_text(json.dumps(github.source(key)))
 
     subprocess.Popen(
         [ledfx.program, "-c", settings, "-p", str(PORT), "-vv"],

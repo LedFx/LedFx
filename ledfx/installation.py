@@ -6,6 +6,7 @@ from importlib.metadata import PackageNotFoundError, distribution
 from pathlib import Path
 from typing import Literal
 
+import ledfx
 from ledfx.utils import currently_frozen
 from ledfx.windows_app import is_installed
 
@@ -52,7 +53,7 @@ def _kind_of_app() -> InstallationKind:
 
 
 def _kind_of_package() -> InstallationKind:
-    running = Path(__file__).resolve().parent
+    running = Path(ledfx.__file__).resolve().parent
     try:
         installed = Path(str(distribution("ledfx").locate_file("ledfx"))).resolve()
     except PackageNotFoundError:

@@ -18174,7 +18174,7 @@
         },
         "EffectDefinition": {
           "title": "EffectDefinition",
-          "description": "An effect the user built, by its id in LedFxConfig.effect_definitions.\nThe definition is checked when it is used (ledfx.saved_effects), so that one\nfrom a newer LedFx is kept.",
+          "description": "An effect the user built, by its id in LedFxConfig.effect_definitions.\nThe definition is checked when it is used, so that one from a newer LedFx is\nkept.",
           "type": "object",
           "additionalProperties": false,
           "properties": {
@@ -19176,7 +19176,7 @@
         },
         "SongMoment": {
           "title": "SongMoment",
-          "description": "A moment of a song, at which LedFx starts a scene (ledfx.song_moments).",
+          "description": "A moment of a song, at which LedFx starts a scene.",
           "type": "object",
           "additionalProperties": false,
           "properties": {

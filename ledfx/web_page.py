@@ -6,6 +6,8 @@ import aiohttp
 from aiohttp import web
 from aiohttp.typedefs import Handler
 
+import ledfx
+
 WORKERS = ("serviceWorker.js", "service-worker.js")
 # What the page has beside its index.html and /static.
 FILES = ("manifest.json", *WORKERS)
@@ -54,7 +56,9 @@ def add_web_page(app: web.Application) -> None:
 
 def page_folder() -> str:
     """Where "npm run build" in ui/ puts the page, unless LEDFX_WEB_PAGE names a folder."""
-    return os.getenv("LEDFX_WEB_PAGE") or os.path.join(os.path.dirname(__file__), "web")
+    return os.getenv("LEDFX_WEB_PAGE") or os.path.join(
+        os.path.dirname(ledfx.__file__), "web"
+    )
 
 
 def _file(folder: str, name: str) -> Handler:

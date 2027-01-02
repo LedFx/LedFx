@@ -83,3 +83,13 @@ def test_the_update_starts_from_the_newest_release_before_it(
     else:
         assert setup == tmp_path / f"LedFx-{chosen}-setup.exe"
         assert setup.read_text() == f"v{chosen}"
+
+
+@pytest.mark.parametrize("folder", ["", "updates"])
+def test_the_older_ledfx_can_have_its_source_file_elsewhere(
+    tmp_path: Path, folder: str
+) -> None:
+    source = tmp_path / "_internal" / "ledfx" / folder / "update_source.json"
+    source.parent.mkdir(parents=True)
+    source.touch()
+    assert check_update.source_file(tmp_path) == source

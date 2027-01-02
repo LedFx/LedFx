@@ -1296,8 +1296,8 @@ class SavedGradient(LedFxModel):
 
 class EffectDefinition(LedFxModel):
     """An effect the user built, by its id in LedFxConfig.effect_definitions.
-    The definition is checked when it is used (ledfx.saved_effects), so that one
-    from a newer LedFx is kept."""
+    The definition is checked when it is used, so that one from a newer LedFx is
+    kept."""
 
     name: str
     definition: dict[str, object]
@@ -1334,7 +1334,7 @@ class Venue(LedFxModel):
 
 
 class SongMoment(LedFxModel):
-    """A moment of a song, at which LedFx starts a scene (ledfx.song_moments)."""
+    """A moment of a song, at which LedFx starts a scene."""
 
     id: str
     scene_id: SceneId

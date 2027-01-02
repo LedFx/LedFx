@@ -1079,7 +1079,7 @@
             "type": "string"
           },
           "source": {
-            "description": "What logged it, such as ledfx.virtuals",
+            "description": "What logged it, such as ledfx.core",
             "title": "Source",
             "type": "string"
           },

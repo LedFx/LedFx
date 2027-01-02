@@ -360,7 +360,7 @@ class LogLine(ServerMessage):
 
     time: AwareDatetime
     level: LogLevel
-    source: str = Field(description="What logged it, such as ledfx.virtuals")
+    source: str = Field(description="What logged it, such as ledfx.core")
     text: str = Field(
         description="Without the login and query of any URL. An error can have a"
         " traceback, on more lines."

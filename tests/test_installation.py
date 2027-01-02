@@ -6,6 +6,7 @@ from unittest.mock import MagicMock
 
 import pytest
 
+import ledfx
 from ledfx import installation
 from ledfx.installation import installation_kind
 
@@ -87,7 +88,7 @@ def environment(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Path:
     """LedFx's code runs from an environment in which it is installed."""
     package = tmp_path / "site-packages" / "ledfx"
     package.mkdir(parents=True)
-    monkeypatch.setattr(installation, "__file__", str(package / "installation.py"))
+    monkeypatch.setattr(ledfx, "__file__", str(package / "__init__.py"))
     monkeypatch.setattr(sys, "prefix", str(tmp_path))
     installed = MagicMock()
     installed.locate_file.side_effect = package.parent.joinpath
@@ -107,8 +108,8 @@ def test_a_tool_of_uv(environment: Path) -> None:
 def test_code_that_runs_from_elsewhere_than_the_installed_package(
     environment: Path, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    checkout = tmp_path / "LedFx" / "ledfx" / "installation.py"
-    monkeypatch.setattr(installation, "__file__", str(checkout))
+    checkout = tmp_path / "LedFx" / "ledfx" / "__init__.py"
+    monkeypatch.setattr(ledfx, "__file__", str(checkout))
     assert installation_kind() == "source"
 
 
